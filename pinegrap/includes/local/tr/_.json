@@ -2583,6 +2583,7 @@
     "{var:1}, stock now {var:2}": "{var:1}, stok şimdi {var:2}",
     "{var:1}, the product no longer tracks stock": "{var:1}, ürün artık stok takip etmiyor",
     "{var:1}, the sample account": "{var:1}, örnek hesap",
+    "{var:1}, then {var:2}": "{var:1}, ardından {var:2}",
     "{var:1}, waiting to be counted": "{var:1}, sayılmayı bekliyor",
     "{var:1}, {var:2}": "{var:1}, {var:2}",
     "{var:1}, {var:2} across, {var:3} up": "{var:1}, yatayda {var:2}, dikeyde {var:3}",

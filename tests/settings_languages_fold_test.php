@@ -110,3 +110,11 @@ function test_settings_languages_fold_pane_keeps_its_names()
 	pg_assert_same(1, substr_count($source, '$pg_settings_cards[]'), 'the pane is one fold');
 	pg_assert_true(strpos($source, 'pg_settings_fold($languages_rows)') !== false, 'drawn as folded rows');
 }
+
+function test_settings_languages_target_line()
+{
+	pg_assert_same('/en/ · Claude', pg_languages_target_line('en', 'Claude', '', null, 'reviewed'), 'the address and the engine; the default policy is not said');
+	pg_assert_same('/pt-br/ · ' . lang(array('string' => '{var:1}, then {var:2}', 'vars' => array('Claude', 'Browser engine'))) . ' · ' . lang('translated on save'), pg_languages_target_line('/pt-br/', 'Claude', 'Browser engine', true, 'reviewed'), 'the fallback after the engine, translated on save');
+	pg_assert_same('/de/ · Google · ' . lang('machine translations too in search engines'), pg_languages_target_line('de', 'Google', 'Google', false, 'all'), 'a fallback equal to the engine is not repeated; machine translations indexed');
+	pg_assert_same('/ar/ · By hand · ' . lang('not in search engines'), pg_languages_target_line('ar', 'By hand', '', false, 'none'), 'not indexed');
+}

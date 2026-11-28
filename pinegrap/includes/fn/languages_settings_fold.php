@@ -186,3 +186,40 @@ function pg_languages_fold_engines($ready, $google)
         'attention' => false,
     );
 }
+
+/**
+ * A target language's line in the opened Site languages list: its address,
+ * its engine with the fallback, "translated on save" when it is, and the
+ * index policy when it is not the default (reviewed texts only).
+ *
+ * @param string    $prefix   the address prefix, without slashes
+ * @param string    $engine   the engine's name
+ * @param string    $fallback the fallback engine's name, '' for none
+ * @param bool|null $auto     Translate on save; null before its column exists
+ * @param string    $policy   reviewed, all or none
+ * @return string
+ */
+function pg_languages_target_line($prefix, $engine, $fallback, $auto, $policy)
+{
+    $parts = array('/' . trim((string) $prefix, '/') . '/');
+    $engine = (string) $engine;
+    $fallback = (string) $fallback;
+
+    if ($engine !== '') {
+        $parts[] = (($fallback !== '') && ($fallback !== $engine))
+            ? lang(array('string' => '{var:1}, then {var:2}', 'vars' => array($engine, $fallback)))
+            : $engine;
+    }
+
+    if ($auto) {
+        $parts[] = lang('translated on save');
+    }
+
+    if ($policy === 'all') {
+        $parts[] = lang('machine translations too in search engines');
+    } elseif ($policy === 'none') {
+        $parts[] = lang('not in search engines');
+    }
+
+    return implode(' · ', $parts);
+}
