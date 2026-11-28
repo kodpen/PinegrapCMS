@@ -16,7 +16,7 @@ module: ws_file_groups
 ## How is a member written?
 - `ws_attach` and `ws_library_attach` take `group` (the head's message id) and pass it as the `file_group` option of `ws_message_send_file_bytes()`. A `/create` command's file passes 0.
 - The head is checked before the message is written; after it, `ws_file_group_mark()` writes the member and marks the head (only while it is 0). Both routes answer `file_group`: the head joined, or 0 when the file was posted alone.
-- A refused group never loses a file: it is posted alone, and the screen may start a new group with it (the eleventh file).
+- A refused group never loses a file: it is posted alone and may head a new group.
 
 ## What does a member send?
 - `ws_message_send()` takes the checked head as its `file_group` option and writes the member's column in the insert; `ws_file_group_mark()` then marks the head. A member sends no mention notice, checklist ring or application notice (`workspace.app.mentioned`); `workspace.message.created` stays one per message.
@@ -38,5 +38,5 @@ module: ws_file_groups
 - Pinning a member pins its head.
 - Search and the Files tab keep one row per file (no change).
 
-## Where are the screen and what is left?
-- The screen: `workspace-file-groups-screen.md`. API, MCP, webhook and agents: `workspace-file-groups-agents.md`.
+## Where are the rest?
+- The screen: `workspace-file-groups-screen.md`. API, MCP, webhook and agents: `workspace-file-groups-agents.md`. Bounds, what is left out, how it was tried: `workspace-file-groups-limits.md`.

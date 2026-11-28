@@ -14,4 +14,4 @@ description: Decisions made, schema part 56 (2026-11-28 on): files sent together
 - The key was not in the poll's text. The architect named it to him under the poll (message 15452) as part of the same change: no data lost, no stored row rewritten.
 - His yes covers this column with its key and nothing else. A message still carries one file (`file_id`, `file_name`).
 - Running sites: no stored message is rewritten and none is grouped afterwards; a message from before the column reads 0 and is drawn as today.
-- The architect's, not the owner's words: the column's name and meaning, the bound of 10 files a group, how a group is drawn, sent and deleted (`plans/channel-file-groups.md`).
+- The architect's, not the owner's words: the column's name and meaning, the bound of 10 files a group, how a group is drawn, sent and deleted (`workspace/workspace-file-groups.md`).
