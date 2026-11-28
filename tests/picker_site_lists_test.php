@@ -91,8 +91,8 @@ function test_picker_site_lists_workspace_paperclip()
 
 	pg_assert_contains("window.pgPicker.open({ kind: 'channel_file'", $attach, 'the one picker under the paperclip');
 	pg_assert_true(strpos($attach, 'waitingFiles().push({ library: file.id') > strpos($attach, 'pgPicker.open('), 'a picked file waits in the box for Send');
-	$upload = substr($workspace, strpos($workspace, 'uploadFiles: function'), 6000);
-	pg_assert_contains("api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head })", $upload, 'Send posts the copy');
+	$upload = substr($workspace, strpos($workspace, 'uploadFiles: function'), 8000);
+	pg_assert_contains("api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head, follow: follow })", $upload, 'Send posts the copy');
 	pg_assert_false(strpos($workspace, 'function libraryPicker(') !== false, 'the drawer is gone');
 	pg_assert_false(strpos($workspace, "'ws_library_browse'") !== false);
 	pg_assert_contains('$lightbox .= pg_picker_script();', $screen, 'a channel prints the picker');

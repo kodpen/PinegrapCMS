@@ -4067,14 +4067,14 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = 'The request (message ' . (int) $message['id'] . '):';
         $parts[] = pg_ai_data_block('request', $request_text);
 
-        // The files it carries, every file sent with it (ws_file_groups.php).
-        $parts = array_merge($parts, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message))));
-
         if ($unheard !== '') {
             $parts[] = ws_voice_unheard_line($unheard);
         } elseif ($heard_line !== '') {
             $parts[] = $heard_line;
         }
+
+        // The files it carries, every file sent with it (ws_file_groups.php).
+        $parts = array_merge($parts, ws_file_group_brief_lines(ws_file_group_files($message, ws_file_group_rows($message))));
 
         // Tagged outside a message (a shared note, a table cell, a task).
         $item = function_exists('ws_item_of') ? ws_item_of($row) : null;
