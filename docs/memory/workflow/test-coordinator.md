@@ -13,7 +13,7 @@ description: Test coordinator (2026-10-31): starts no workers, tests and opens `
 - A fault whose fix needs a product or schema decision goes to the architect as one agent-channel message instead (`architect-asking.md`); no `architect` issue is opened.
 
 ## What happens to a `bug` issue?
-- Since 2026-11-13 it is work for every coordinator, given to a worker like a plan step, inside the queue limit and the coordinator's 8 workers (`coordinator-no-plans.md`). The open ones, the earlier hunts' included:
+- Since 2026-11-13 it is work for every coordinator, given to a worker like a plan step, inside the queue limit and the coordinator's 10 workers (`coordinator-no-plans.md`). The open ones, the earlier hunts' included:
   `gh api 'repos/kodpen/pinegrapcms/issues?state=open&labels=bug&per_page=100' --jq '.[]|select(.pull_request|not)|"#\(.number) \(.title)"'`
 - One issue per worker and PR: the fix PR names it (`Fixes #<n>` in the body), fails a test first and finishes as any PR (`CLAUDE.md`, Claim work); an open PR that names the issue holds it, so a coordinator checks the open PR bodies before giving one out.
 
