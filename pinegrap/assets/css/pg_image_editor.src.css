@@ -60,6 +60,8 @@
   --pgie-danger: #c62828;
   /* A page of a design file not read whole, the report line after it. */
   --pgie-amber: #f9a825;
+  /* The document head's tile of the canvas kind. */
+  --pgie-rose: var(--pg-tone-rose, #e11d48);
   --pgie-shadow: 0 10px 30px rgba(16, 24, 40, 0.16);
   position: relative;
   display: flex;
@@ -132,38 +134,268 @@
   background: var(--pgie-line);
 }
 
-/* Top bar */
+/* Top bar: the document head (assets/js/pg_doc_head.js, .pg-doc-head).
+   The panel's stylesheet draws the head on panel pages; a site page and the
+   designer have none, so every rule the canvas's head needs is here, in the
+   canvas's colours. These rules are not layered and win over the panel's. */
 
 .pgie-top {
-  height: 56px;
+  position: relative;
+  height: 52px;
   flex: none;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 12px;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 10px 0 14px;
   background: var(--pgie-surface);
   border-bottom: 1px solid var(--pgie-line);
 }
 
-.pgie-file {
+.pgie .pg-doc-head-ident,
+.pgie .pg-doc-head-history,
+.pgie .pg-doc-head-acts,
+.pgie .pg-doc-head-slot,
+.pgie .pg-doc-head-slot-items {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 4px;
   min-width: 0;
-  margin: 0 6px;
 }
 
-.pgie-fname {
-  max-width: 40vw;
+.pgie .pg-doc-head-ident {
+  flex: 0 1 auto;
+}
+
+.pgie .pg-doc-head-history,
+.pgie .pg-doc-head-acts {
+  flex: none;
+}
+
+.pgie .pg-doc-head-slot-items {
+  gap: 6px;
+}
+
+.pgie .pg-doc-head-space {
+  flex: 1 1 0;
+  min-width: 8px;
+}
+
+.pgie .pg-doc-head-back {
+  margin-left: -6px;
+}
+
+/* The kind's tile: the Design Canvas's icon on a rose tint. */
+.pgie .pg-doc-head-tile {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  margin-right: 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--pgie-rose) 14%, transparent);
+}
+
+.pgie .pg-doc-head-name {
+  min-width: 0;
+  max-width: 28rem;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
+  color: var(--pgie-tx);
+  font-size: 15px;
   font-weight: 650;
+  line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.pgie-fmeta {
-  font-size: 12px;
+.pgie .pg-doc-head-meta {
+  flex: none;
+  margin-left: 6px;
   color: var(--pgie-muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pgie .pg-doc-head-meta[hidden],
+.pgie .pg-doc-head-state[hidden],
+.pgie .pg-doc-head-menu[hidden] {
+  display: none;
+}
+
+/* The save state: a 6 px dot and its words. */
+.pgie .pg-doc-head-state {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  color: var(--pgie-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.pgie .pg-doc-head-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--pgie-muted);
+}
+
+.pgie .pg-doc-head-state.is-unsaved .pg-doc-head-dot {
+  background: var(--pgie-amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--pgie-amber) 22%, transparent);
+}
+
+.pgie .pg-doc-head-sep {
+  width: 1px;
+  height: 20px;
+  flex: none;
+  margin: 0 8px;
+  background: var(--pgie-line);
+}
+
+.pgie .pg-doc-head .pg-icon-button {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pgie-tx);
+  cursor: pointer;
+}
+
+.pgie .pg-doc-head .pg-icon-button:hover {
+  background: var(--pgie-hover);
+}
+
+.pgie .pg-doc-head .pg-icon-button:disabled {
+  opacity: 0.38;
+  background: transparent;
+  cursor: default;
+}
+
+.pgie .pg-doc-head .pg-icon-button[aria-pressed="true"] {
+  color: var(--pgie-ink);
+}
+
+.pgie .pg-doc-head-more-button .pgie-ic {
+  stroke-width: 2.8;
+}
+
+.pgie .pg-doc-head-acts > .pgie-savebox {
+  margin: 0 4px;
+}
+
+/* The "more" menu: the head's own, under its button at the right. */
+.pgie .pg-doc-head-more {
+  position: relative;
+  display: inline-flex;
+}
+
+.pgie .pg-doc-head-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: 268px;
+  max-height: min(70vh, 32rem);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--pgie-line);
+  border-radius: 14px;
+  background: var(--pgie-surface);
+  box-shadow: var(--pgie-shadow);
+}
+
+.pgie .pg-doc-head-menu-item {
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--pgie-tx);
+  text-align: left;
+  cursor: pointer;
+}
+
+.pgie .pg-doc-head-menu-item .pgie-ic {
+  width: 16px;
+  height: 16px;
+  color: var(--pgie-muted);
+}
+
+.pgie .pg-doc-head-menu-item:hover,
+.pgie .pg-doc-head-menu-item:focus-visible {
+  background: var(--pgie-hover);
+  outline: 0;
+}
+
+.pgie .pg-doc-head-menu-item:disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.pgie .pg-doc-head-menu-line {
+  margin: 5px 4px;
+  border: 0;
+  border-top: 1px solid var(--pgie-line);
+}
+
+.pgie .pg-doc-head-menu-slot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 6px;
+}
+
+.pgie .pg-doc-head-menu-slot .pg-doc-head-slot-items {
+  flex-wrap: wrap;
+}
+
+.pgie .pg-doc-head .pg-doc-head-phone-only {
+  display: none;
+}
+
+/* A phone: Back in place of Close, the name, the state's dot alone, Save
+   and the menu; Undo, Redo and the slot move into the menu. */
+@media (max-width: 639.98px) {
+  .pgie .pg-doc-head .pg-doc-head-phone-only {
+    display: inline-grid;
+  }
+
+  .pgie .pg-doc-head .pg-doc-head-tile,
+  .pgie .pg-doc-head .pg-doc-head-meta,
+  .pgie .pg-doc-head .pg-doc-head-state-text,
+  .pgie .pg-doc-head .pg-doc-head-history,
+  .pgie .pg-doc-head .pg-doc-head-single,
+  .pgie .pg-doc-head .pg-doc-head-grow,
+  .pgie .pg-doc-head .pg-doc-head-close {
+    display: none;
+  }
+
+  .pgie .pg-doc-head-ident {
+    flex: 1 1 auto;
+  }
+
+  .pgie .pg-doc-head-name {
+    max-width: none;
+  }
+
+  .pgie .pg-doc-head-state {
+    margin-left: 6px;
+  }
 }
 
 /* The Design Canvas's icon (pg_design_canvas_icon()): the design colour and
@@ -172,7 +404,6 @@
 .pgie-brand {
   display: flex;
   flex: none;
-  margin-inline-start: 6px;
 }
 
 .pgie .pg-dc-icon {
@@ -983,7 +1214,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pgie-muted);
 }
@@ -1243,7 +1474,7 @@
   padding: 0 12px;
   background: var(--pgie-surface);
   border-top: 1px solid var(--pgie-line);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--pgie-muted);
 }
 
@@ -3858,8 +4089,6 @@ a.pgie-langthumb:focus-visible {
     height: 44px;
   }
 
-  .pgie-fmeta,
-  .pgie-top .pgie-sepv,
   .pgie-foot,
   .pgie .pgie-tool span {
     display: none;
@@ -3904,10 +4133,9 @@ a.pgie-langthumb:focus-visible {
     gap: 1px;
   }
 
-  .pgie-top .pgie-file {
+  .pgie-top .pg-doc-head-ident {
     flex: 1 1 0;
     min-width: 0;
-    margin: 0 2px;
   }
 
   .pgie-top .pgie-savebox {
@@ -3939,21 +4167,11 @@ a.pgie-langthumb:focus-visible {
     padding: env(safe-area-inset-top) 6px 0;
   }
 
-  .pgie-fmeta,
-  .pgie-top .pgie-sepv,
-  .pgie-top .pgie-grow,
   .pgie-foot {
     display: none;
   }
 
-  .pgie-file {
-    flex: 1;
-    min-width: 0;
-    margin: 0 4px;
-  }
-
-  .pgie-fname {
-    max-width: none;
+  .pgie-top .pg-doc-head-name {
     font-size: 13.5px;
   }
 

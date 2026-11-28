@@ -8217,7 +8217,7 @@ function pg_js_bundles()
         // first open): the pure model, the core modal, then each tool's file,
         // which hangs its code on the core.
         'assets/js/pg_image_editor.min.js'         => array(
-            'assets/js/pg_google_fonts.js', 'assets/js/pg_image_editor_model.js', 'assets/js/pg_image_editor.js',
+            'assets/js/pg_google_fonts.js', 'assets/js/pg_doc_head.js', 'assets/js/pg_image_editor_model.js', 'assets/js/pg_image_editor.js',
             'assets/js/pg_image_editor_crop.js', 'assets/js/pg_image_editor_adjust.js', 'assets/js/pg_image_editor_layers.js',
             'assets/js/pg_image_editor_draw.js', 'assets/js/pg_image_editor_text.js', 'assets/js/pg_image_editor_sticker.js',
             'assets/js/pg_image_editor_redact.js', 'assets/js/pg_image_editor_area.js', 'assets/js/pg_image_editor_versions.js', 'assets/js/pg_image_editor_artboard.js', 'assets/js/pg_image_editor_langview.js',

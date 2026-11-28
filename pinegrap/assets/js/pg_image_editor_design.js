@@ -519,7 +519,7 @@
         this.opts.save = Object.assign({}, this.opts.save || {}, { mode: 'replace', name: file.name });
         this.saveMode = 'replace';
         this.file = { id: file.id, name: file.name, url: file.url, replace: true };
-        this.nameEl.textContent = file.name;
+        this.head.setName(file.name);
         this.dialog.setAttribute('aria-label', t('dialog') + ': ' + file.name);
         this.history = new M.History(100);
         this.opening = null;

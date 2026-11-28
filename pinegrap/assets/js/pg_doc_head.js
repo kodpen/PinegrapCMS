@@ -219,7 +219,16 @@
         return node;
     }
 
-    function icon(name) {
+    // `own` (options.icon) may draw the icon itself: a window whose page
+    // has no Bootstrap Icons (the Artifact Canvas on a site page) gives its
+    // own; a null answer falls back to the font's glyph.
+    function icon(name, own) {
+        var drawn = typeof own === 'function' ? own(name) : null;
+
+        if (drawn) {
+            return drawn;
+        }
+
         var node = el('i', 'bi ' + name);
 
         node.setAttribute('aria-hidden', 'true');
@@ -227,24 +236,24 @@
         return node;
     }
 
-    function iconButton(name, label, className) {
+    function iconButton(name, label, className, own) {
         var button = el('button', 'pg-icon-button' + (className ? ' ' + className : ''));
 
         button.type = 'button';
         button.title = label;
         button.setAttribute('aria-label', label);
-        button.appendChild(icon(name));
+        button.appendChild(icon(name, own));
 
         return button;
     }
 
-    function textButton(className, iconName, label) {
+    function textButton(className, iconName, label, own) {
         var button = el('button', className);
 
         button.type = 'button';
 
         if (iconName) {
-            button.appendChild(icon(iconName));
+            button.appendChild(icon(iconName, own));
         }
 
         button.appendChild(el('span', 'pg-btn-label', label));
@@ -293,12 +302,15 @@
      *   grow     {onClick, label, icon}
      *   close    {onClick, label}
      *   words    the caller's words over the page's
+     *   icon     function (name) -> an element for a Bootstrap Icons name,
+     *            or null for the font's own glyph
      * Returns {root, setName, setMeta, setState, setUndo, setMain, isDirty,
      * closeMenu, destroy}.
      */
     DH.build = function (options) {
         var o = options || {};
         var words = o.words || null;
+        var own = typeof o.icon === 'function' ? o.icon : null;
         var root = el('div', 'pg-doc-head');
         var ident = el('div', 'pg-doc-head-ident');
         var history = el('div', 'pg-doc-head-history');
@@ -313,7 +325,7 @@
         // Identity: Back, the tile, the name, the meta, the state.
         if (o.back || o.close) {
             var back = o.back || o.close;
-            var backButton = iconButton('bi-arrow-left', back === o.back && o.back.label ? o.back.label : DH.word('Back', words), 'pg-doc-head-back' + (o.back ? '' : ' pg-doc-head-phone-only'));
+            var backButton = iconButton('bi-arrow-left', back === o.back && o.back.label ? o.back.label : DH.word('Back', words), 'pg-doc-head-back' + (o.back ? '' : ' pg-doc-head-phone-only'), own);
 
             backButton.addEventListener('click', function () {
                 call(back.onClick);
@@ -324,7 +336,7 @@
         if (o.kind) {
             var tile = el('span', 'pg-icon-tile pg-doc-head-tile' + (o.kind.tone ? ' pg-tone-' + o.kind.tone : ''));
 
-            tile.appendChild(icon(o.kind.icon || 'bi-file-earmark'));
+            tile.appendChild(icon(o.kind.icon || 'bi-file-earmark', own));
 
             if (o.kind.label) {
                 tile.title = o.kind.label;
@@ -361,8 +373,8 @@
 
         // History and slot.
         if (o.undo) {
-            undoButton = iconButton('bi-arrow-counterclockwise', DH.word('Undo', words), 'pg-doc-head-undo');
-            redoButton = iconButton('bi-arrow-clockwise', DH.word('Redo', words), 'pg-doc-head-redo');
+            undoButton = iconButton('bi-arrow-counterclockwise', DH.word('Undo', words), 'pg-doc-head-undo', own);
+            redoButton = iconButton('bi-arrow-clockwise', DH.word('Redo', words), 'pg-doc-head-redo', own);
             undoButton.addEventListener('click', function () {
                 call(o.undo.onUndo);
             });
@@ -414,7 +426,7 @@
         var shareButton = null;
 
         if (o.share) {
-            shareButton = textButton('pg-button pg-button-ghost pg-button-sm pg-doc-head-share', 'bi-person-plus', o.share.label || DH.word('Share', words));
+            shareButton = textButton('pg-button pg-button-ghost pg-button-sm pg-doc-head-share', 'bi-person-plus', o.share.label || DH.word('Share', words), own);
             shareButton.addEventListener('click', function () {
                 call(o.share.onClick);
             });
@@ -422,7 +434,7 @@
         }
 
         if (o.download) {
-            var downloadButton = iconButton('bi-download', DH.word('Download', words), 'pg-doc-head-download');
+            var downloadButton = iconButton('bi-download', DH.word('Download', words), 'pg-doc-head-download', own);
 
             downloadButton.addEventListener('click', function () {
                 call(o.download.onClick);
@@ -435,7 +447,7 @@
             o.main.node.classList.add('pg-doc-head-main-node');
             acts.appendChild(o.main.node);
         } else if (o.main) {
-            mainButton = textButton(DH.mainClass(o.main), o.main.icon || null, o.main.label || DH.word('Save', words));
+            mainButton = textButton(DH.mainClass(o.main), o.main.icon || null, o.main.label || DH.word('Save', words), own);
             mainButton.addEventListener('click', function (event) {
                 if (mainButton.getAttribute('aria-disabled') === 'true') {
                     event.preventDefault();
@@ -467,7 +479,7 @@
         }
 
         if (single) {
-            var singleButton = iconButton(single.icon, single.label, 'pg-doc-head-single' + (single.danger ? ' is-danger' : ''));
+            var singleButton = iconButton(single.icon, single.label, 'pg-doc-head-single' + (single.danger ? ' is-danger' : ''), own);
 
             singleButton.addEventListener('click', function () {
                 call(single.run);
@@ -477,7 +489,7 @@
 
         if (groups.length || phoneFirst.length || slot) {
             moreWrap = el('span', 'pg-doc-head-more');
-            moreButton = iconButton('bi-three-dots', DH.word('More actions', words), 'pg-doc-head-more-button' + (groups.length > 0 && !single ? '' : ' pg-doc-head-phone-only'));
+            moreButton = iconButton('bi-three-dots', DH.word('More actions', words), 'pg-doc-head-more-button' + (groups.length > 0 && !single ? '' : ' pg-doc-head-phone-only'), own);
             moreButton.setAttribute('aria-haspopup', 'menu');
             moreButton.setAttribute('aria-expanded', 'false');
             menuNode = el('div', 'pg-doc-head-menu');
@@ -498,7 +510,7 @@
 
         if (o.grow) {
             var growLabel = o.grow.label || DH.word('Full screen', words);
-            var growButton = iconButton(o.grow.icon || 'bi-arrows-fullscreen', growLabel, 'pg-doc-head-grow');
+            var growButton = iconButton(o.grow.icon || 'bi-arrows-fullscreen', growLabel, 'pg-doc-head-grow', own);
 
             growButton.addEventListener('click', function () {
                 call(o.grow.onClick);
@@ -507,7 +519,7 @@
         }
 
         if (o.close) {
-            var closeButton = iconButton('bi-x-lg', o.close.label || DH.word('Close', words), 'pg-doc-head-close');
+            var closeButton = iconButton('bi-x-lg', o.close.label || DH.word('Close', words), 'pg-doc-head-close', own);
 
             closeButton.addEventListener('click', function () {
                 call(o.close.onClick, api.isDirty());
@@ -525,7 +537,7 @@
             item.type = 'button';
             item.setAttribute('role', 'menuitem');
             item.setAttribute('data-row', row.key);
-            item.appendChild(icon(row.icon));
+            item.appendChild(icon(row.icon, own));
             item.appendChild(el('span', 'pg-doc-head-menu-label', row.label));
 
             if (row.count !== null && row.count !== undefined) {
