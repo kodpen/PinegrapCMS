@@ -30374,6 +30374,29 @@
         return box;
     }
 
+    // The people of a note as the document head's faces (pgDocHead.build()):
+    // the owner, then whom it is shared with; a picture where the person has
+    // one, else their initials. Each tooltip says who and their access.
+    function noteHeadFaces(note) {
+        var people = [];
+
+        if (note.owner) {
+            people.push({ person: note.owner, role: t('notes_owner', note.owner.name) });
+        }
+
+        (note['with'] || []).forEach(function (share) {
+            people.push({ person: share.person, role: share.person.name + ' · ' + (share.can_edit ? t('notes_can_edit') : t('notes_can_view')) });
+        });
+
+        return people.map(function (entry) {
+            var data = entry.person || {};
+            var src = data.avatar ? String(data.avatar) : '';
+            var picture = (src && (src.indexOf('data:image/svg+xml') !== 0) && (data.avatar_kind !== 'contact') && (data.avatar_kind !== 'user')) ? src : '';
+
+            return { initials: data.initials ? String(data.initials) : avatarInitials(data.name), name: entry.role, picture: picture };
+        });
+    }
+
     // A note card whose note the person may change.
     function noteCardEditable(card) {
         return !!card && (card.access === 'owner' || card.access === 'edit');
@@ -30648,7 +30671,7 @@
             var items = [{ header: note.name }];
             var mine = (note.access === 'owner');
 
-            items.push({ icon: 'bi-box-arrow-in-right', label: t('notes_open'), action: function () { openNote(note.id); } });
+            items.push({ icon: 'bi-box-arrow-in-right', label: t('notes_open'), key: 'self', action: function () { openNote(note.id); } });
 
             if (mine) {
                 items.push({ icon: note.pinned ? 'bi-pin-angle-fill' : 'bi-pin-angle', label: note.pinned ? t('notes_unpin') : t('notes_pin'), action: function () { pin(note); } });
@@ -30663,7 +30686,7 @@
                 items.push({ icon: 'bi-plus-square', label: t('notes_to_channel'), action: function () { toChannel(note); } });
             }
 
-            items.push({ icon: 'bi-link-45deg', label: t('notes_copy_link'), action: function () { copyText(absoluteUrl(CFG.urls.notes + '?note=' + note.id)); } });
+            items.push({ icon: 'bi-link-45deg', label: t('notes_copy_link'), key: 'copyLink', action: function () { copyText(absoluteUrl(CFG.urls.notes + '?note=' + note.id)); } });
 
             var groups = groupsCtx();
 
@@ -30675,8 +30698,8 @@
             // (workspace_notes_export.php).
             if (CFG.urls.notes_export) {
                 items.push('-');
-                items.push({ icon: 'bi-filetype-md', label: t('notes_export_md'), action: function () { window.location.href = CFG.urls.notes_export + '?note=' + note.id; } });
-                items.push({ icon: 'bi-printer', label: t('notes_print'), action: function () { window.open(CFG.urls.notes_export + '?note=' + note.id + '&print=1', '_blank', 'noopener'); } });
+                items.push({ icon: 'bi-filetype-md', label: t('notes_export_md'), key: 'export', action: function () { window.location.href = CFG.urls.notes_export + '?note=' + note.id; } });
+                items.push({ icon: 'bi-printer', label: t('notes_print'), key: 'print', action: function () { window.open(CFG.urls.notes_export + '?note=' + note.id + '&print=1', '_blank', 'noopener'); } });
             }
 
             // A meeting note's decisions and action items (meetings.php).
@@ -30687,9 +30710,9 @@
             items.push('-');
 
             if (mine) {
-                items.push({ icon: 'bi-trash', label: t('notes_delete'), danger: true, action: function () { removeNote(note); } });
+                items.push({ icon: 'bi-trash', label: t('notes_delete'), danger: true, key: 'delete', action: function () { removeNote(note); } });
             } else {
-                items.push({ icon: 'bi-box-arrow-left', label: t('notes_leave'), danger: true, action: function () { leaveNote(note); } });
+                items.push({ icon: 'bi-box-arrow-left', label: t('notes_leave'), danger: true, key: 'delete', action: function () { leaveNote(note); } });
             }
 
             return items;
@@ -31125,26 +31148,27 @@
 
         // ── saving ──
 
-        var status = null;
-        var lastChange = null;
+        // The note's document head (pgDocHead.build(), drawHead()): it shows
+        // the save state with its time and who changed the note last.
+        var head = null;
 
-        function setStatus(state) {
-            if (!status) {
+        // A save made here is timed by this browser's clock (savedAt), so
+        // "Just now" is not moved by the server's; an opened note by the
+        // server's time of its last change.
+        function setStatus(state, reason) {
+            if (!head || !current) {
                 return;
             }
 
-            status.textContent = state === 'saving' ? t('notes_saving') : (state === 'unsaved' ? t('notes_unsaved') : (state === 'saved' ? t('notes_saved') : ''));
-            status.className = 'ws-nb-status ws-nb-status-' + state;
+            var time = current.savedAt || (current.updated_at ? current.updated_at * 1000 : Date.now());
+
+            head.setState(state || null, state === 'saved' ? { time: time, ago: true } : { reason: reason || '' });
         }
 
         function drawLastChange() {
-            if (!lastChange) {
-                return;
+            if (head) {
+                head.setMeta((current && current.updated_by) ? t('notes_last_change', current.updated_by.name, current.updated) : '');
             }
-
-            lastChange.textContent = (current && current.updated_by) ? t('notes_last_change', current.updated_by.name, current.updated) : '';
-            // The head may cut it short on a narrow pane.
-            lastChange.title = lastChange.textContent;
         }
 
         function payload(force) {
@@ -31222,6 +31246,7 @@
                         drawHead();
                     }
 
+                    note.savedAt = Date.now();
                     drawLastChange();
                     setStatus(dirty ? 'unsaved' : 'saved');
                 }
@@ -31232,7 +31257,7 @@
 
                 if (note === current) {
                     dirty = true;
-                    setStatus('unsaved');
+                    setStatus(error.field === 'conflict' ? 'unsaved' : 'failed', error.message);
                 }
 
                 if (error.field === 'conflict') {
@@ -31516,27 +31541,23 @@
             }
         }
 
+        // The note's head is the document head (pgDocHead.build(),
+        // assets/js/pg_doc_head.js): Back below 1024 px, the amber tile, the
+        // name (renamed in place, the same as the title on the sheet), who
+        // changed it last, the save state with its time; Undo and Redo of
+        // the writing box; the faces, Share and "⋯" with the note's rows
+        // (its versions among them).
         function drawHead() {
             if (!headNode || !current) {
                 return;
             }
 
-            clear(headNode);
-
-            var back = button('pg-icon-button pg-icon-button-sm lg:d-none', '', 'bi-arrow-left', t('notes_back'));
-            back.addEventListener('click', function () {
-                save();
-                current = null;
-                field = null;
-                remember(0);
-                drawList();
-                showList();
-            });
-            headNode.appendChild(back);
-
-            if (current.id) {
-                headNode.appendChild(noteFaces(current, 5));
+            if (head) {
+                head.destroy();
+                head = null;
             }
+
+            clear(headNode);
 
             // The title heads the page's column, one large line without a
             // field's frame. Drawn again after a new note's first save, the
@@ -31550,70 +31571,110 @@
                 title.placeholder = t('notes_title');
                 title.value = (current.titleInput ? current.titleInput.value : current.title) || '';
                 title.setAttribute('aria-label', t('notes_title'));
-                title.addEventListener('input', changed);
+                title.addEventListener('input', function () {
+                    if (head) {
+                        head.setName(title.value.trim() || t('notes_untitled'));
+                    }
+
+                    changed();
+                });
                 current.titleInput = title;
                 sheetNode.insertBefore(title, sheetNode.firstChild);
             }
 
             title.readOnly = !editable();
 
-            // "Saved" and who changed the note last, on one quiet line.
-            var meta = el('span', 'ws-nb-meta');
+            var options = {
+                back: {
+                    label: t('notes_back'),
+                    onClick: function () {
+                        save();
+                        current = null;
+                        field = null;
+                        remember(0);
+                        drawList();
+                        showList();
+                    }
+                },
+                kind: { icon: 'bi-journal-text', tone: 'amber' },
+                name: title.value.trim() || t('notes_untitled')
+            };
 
-            status = el('span', 'ws-nb-status');
-            meta.appendChild(status);
-            lastChange = el('span', 'ws-nb-last');
-            meta.appendChild(lastChange);
-            headNode.appendChild(meta);
-            setStatus(dirty ? 'unsaved' : (current.id && editable() ? 'saved' : ''));
-            drawLastChange();
-
-            if (current.access === 'owner' || !current.id) {
-                var share = menuButton(button('pg-button pg-button-ghost pg-button-sm', t('notes_share'), 'bi-send'));
-                share.disabled = !current.id;
-                share.addEventListener('click', function (event) {
-                    var box = share.getBoundingClientRect();
-
-                    event.stopPropagation();
-                    ctxMenu(box.left, box.bottom + 4, [
-                        { icon: 'bi-person-plus', label: t('notes_share_people'), action: function () { sharePeople(current); } },
-                        { icon: 'bi-hash', label: t('notes_share_channel'), action: function () { shareChannel(current); } },
-                        { icon: 'bi-plus-square', label: t('notes_to_channel'), action: function () { toChannel(current); } }
-                    ]);
-                });
-                headNode.appendChild(share);
-                headButtons.share = share;
+            // Renamed in the head, the title on the sheet follows, and the
+            // change is saved as one typed there.
+            if (editable()) {
+                options.rename = function (name) {
+                    title.value = name;
+                    changed();
+                };
+                options.undo = {
+                    onUndo: function () { if (field) { field.rich.undo(); } },
+                    onRedo: function () { if (field) { field.rich.redo(); } }
+                };
             }
 
-            // A meeting note (one that tags a plan item and has decisions or
-            // action items): its own button to bring them into a channel.
-            if (CFG.meetings && current.id && editable() && /<#plan:\d+>/.test(current.body || '')
-                && ((current.body || '').indexOf('::: ' + t('meeting_decisions')) !== -1 || (current.body || '').indexOf('::: ' + t('meeting_actions')) !== -1)) {
-                var transfer = button('pg-button pg-button-ghost pg-button-sm', t('meeting_transfer'), 'bi-box-arrow-in-right');
-                transfer.addEventListener('click', function () { meetingTransfer(current); });
-                headNode.appendChild(transfer);
+            if (current.id) {
+                options.faces = noteHeadFaces(current);
+            }
+
+            if (current.access === 'owner' && current.id) {
+                options.share = {
+                    label: t('notes_share'),
+                    onClick: function () {
+                        // After the click that opened it has passed, which
+                        // would close the menu again.
+                        window.setTimeout(function () {
+                            var anchor = head ? head.root.querySelector('.pg-doc-head-share') : null;
+
+                            if (!anchor || !anchor.getClientRects().length) {
+                                anchor = head ? head.root.querySelector('.pg-doc-head-more-button') : null;
+                            }
+
+                            var box = anchor ? anchor.getBoundingClientRect() : { left: 0, bottom: 0 };
+
+                            ctxMenu(box.left, box.bottom + 4, [
+                                { icon: 'bi-person-plus', label: t('notes_share_people'), action: function () { sharePeople(current); } },
+                                { icon: 'bi-hash', label: t('notes_share_channel'), action: function () { shareChannel(current); } },
+                                { icon: 'bi-plus-square', label: t('notes_to_channel'), action: function () { toChannel(current); } }
+                            ]);
+                        }, 0);
+                    }
+                };
             }
 
             // What the note held before: kept on the server, put back as a
             // step the person can undo.
-            if (current.id && current.versions) {
-                var versions = button('pg-icon-button pg-icon-button-sm', '', 'bi-clock-history', t('notes_versions'));
-                versions.addEventListener('click', function () { showVersions(current); });
-                headNode.appendChild(versions);
+            if (current.id) {
+                var note = current;
+
+                options.menu = window.PGWsNotePage.headMenu(noteMenu(note), note.versions ? {
+                    label: t('notes_versions'),
+                    count: note.versions,
+                    onClick: function () { showVersions(note); }
+                } : null);
             }
 
-            var more = menuButton(button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots', t('more')));
-            more.disabled = !current.id;
-            more.addEventListener('click', function (event) {
-                var box = more.getBoundingClientRect();
+            head = window.pgDocHead.build(options);
 
-                event.stopPropagation();
-                ctxMenu(box.left, box.bottom + 4, noteMenu(current));
-            });
-            headNode.appendChild(more);
-            headButtons.more = more;
+            var backButton = head.root.querySelector('.pg-doc-head-back');
 
+            // A list stands beside the note from 1024 px on.
+            if (backButton) {
+                backButton.classList.add('lg:d-none');
+            }
+
+            headNode.appendChild(head.root);
+            setStatus(dirty ? 'unsaved' : (current.id && editable() ? 'saved' : ''));
+            drawLastChange();
+            headUndo();
             drawInfo();
+        }
+
+        // Undo and Redo of the head follow the writing box's history.
+        function headUndo() {
+            if (head && field) {
+                head.setUndo(field.rich.canUndo(), field.rich.canRedo());
+            }
         }
 
         // When it was made, where it came from, who can see it (who changed
@@ -33527,9 +33588,10 @@
             }).catch(fail);
         }
 
-        // The note's row of tools (PGWsEditor.toolbar()): undo and redo, the
-        // marks, the cards, tags and assistants, files and emoji. The marks
-        // and the steps are the box's own, so they are undone like typing.
+        // The note's row of tools (PGWsEditor.toolbar()): the marks, the
+        // cards, tags and assistants, files and emoji (Undo and Redo stand in
+        // the head). The marks and the steps are the box's own, so they are
+        // undone like typing.
         // One line: what does not fit is offered by More at its end
         // (workspace_note_page.js).
         function toolbar() {
@@ -33587,7 +33649,6 @@
             files.push(emoji);
 
             var row = window.PGWsEditor.toolbar(rich, [
-                ['undo', 'redo'],
                 ['bold', 'italic', 'strike', 'highlight'],
                 ['bullets', 'numbers', 'quote'],
                 ['heading1', 'heading2', 'heading3', 'rule'],
@@ -33649,7 +33710,7 @@
             // title and the text in one column under it (.ws-nb-page, whose
             // rules draw only this pane).
             var card = el('div', 'card pg-card ws-nb-card ws-nb-page');
-            headNode = el('div', 'card-header ws-nb-head');
+            headNode = el('div', 'ws-nb-doc-head');
             infoNode = el('div', 'ws-nb-info d-none');
             sheetNode = el('div', 'ws-nb-sheet');
 
@@ -33746,6 +33807,8 @@
             });
 
             body.insertBefore(toolbar(), sheetNode);
+            field.rich.watch(headUndo);
+            headUndo();
 
             voiceRow = el('div', 'ws-nb-voice d-none');
             sheetNode.appendChild(voiceRow);

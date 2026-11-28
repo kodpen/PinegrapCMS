@@ -1,0 +1,182 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a note's document head: My Notes' note card (workspace.js
+ * drawHead()) and a channel note's Edit window (workspace_channel_notes.js
+ * edit()) draw pgDocHead.build() (assets/js/pg_doc_head.js); the note's
+ * menu put in the head's groups (PGWsNotePage.headMenu(), run in Node,
+ * skipped where Node cannot run); Undo and Redo leaving the rows of tools;
+ * the head's script on the Workspace screens.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function workspace_note_head_test_source($path)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+}
+
+// The source of one function of a script, from its line to the next
+// function at the same indent.
+function workspace_note_head_test_function($source, $signature)
+{
+	$at = strpos($source, $signature);
+
+	if ($at === false) {
+		return '';
+	}
+
+	preg_match('#^( *)#', substr($source, strrpos(substr($source, 0, $at), "\n") + 1), $indent);
+	$next = strpos($source, "\n" . $indent[1] . 'function ', $at + strlen($signature));
+
+	return substr($source, $at, ($next === false) ? null : $next - $at);
+}
+
+// Runs $body against the note page script in Node; null when Node cannot run.
+function workspace_note_head_test_node($body)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$script = "var window = {};\n" . workspace_note_head_test_source('assets/js/workspace_note_page.js') . "\n"
+		. "var P = window.PGWsNotePage.pure;\n"
+		. 'console.log(JSON.stringify((function () {' . $body . '}())));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pghead');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The note's menu in the head's groups: known rows by key with the note's
+// own words, the rest in order, the header, the lines and Open left out.
+function test_workspace_note_head_menu_groups_the_rows()
+{
+	$result = workspace_note_head_test_node('
+		var f = function () {};
+		var menu = P.headMenu([
+			{ header: "My note" },
+			{ icon: "bi-box-arrow-in-right", label: "Open the note", key: "self", action: f },
+			{ icon: "bi-pin-angle", label: "Pin", action: f },
+			"-",
+			{ icon: "bi-link-45deg", label: "Copy the link", key: "copyLink", action: f },
+			{ icon: "bi-folder-symlink", label: "Move", action: f },
+			{ icon: "bi-printer", label: "Print", key: "print", action: f },
+			{ icon: "bi-trash", label: "Delete", danger: true, key: "delete", action: f },
+			{ icon: "bi-x", label: "No action" }
+		], { label: "Earlier versions", count: 3, onClick: f });
+		var empty = P.headMenu([{ header: "x" }, "-"], null);
+		var keys = Object.keys(menu).sort();
+
+		return {
+			keys: keys,
+			own: menu.own.map(function (row) { return row.label; }),
+			link: menu.copyLink.label,
+			linkIcon: menu.copyLink.icon,
+			danger: !!menu["delete"].danger,
+			versions: menu.versions.count,
+			empty: Object.keys(empty)
+		};
+	');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('copyLink', 'delete', 'own', 'print', 'versions'), $result['keys'], 'the known rows by key');
+	pg_assert_same(array('Pin', 'Move'), $result['own'], 'the note\'s own rows in their order; Open and a row with no action left out');
+	pg_assert_same('Copy the link', $result['link'], 'a known row keeps the note\'s words');
+	pg_assert_same('bi-link-45deg', $result['linkIcon']);
+	pg_assert_true($result['danger'], 'Delete stays rose');
+	pg_assert_same(3, $result['versions'], 'Versions with its count');
+	pg_assert_same(array(), $result['empty'], 'nothing to show, no row');
+}
+
+// My Notes' note: the head is the document head; Undo and Redo left the
+// row of tools; the meta line and its classes are gone.
+function test_workspace_note_head_my_notes()
+{
+	$main = workspace_note_head_test_source('assets/js/workspace.js');
+	$draw = workspace_note_head_test_function($main, 'function drawHead() {');
+	$tools = workspace_note_head_test_function($main, 'function toolbar() {');
+
+	pg_assert_contains('window.pgDocHead.build(options)', $draw, 'drawHead() builds the document head');
+	pg_assert_contains("kind: { icon: 'bi-journal-text', tone: 'amber' }", $draw, 'the amber note tile');
+	pg_assert_contains('options.rename = function (name)', $draw, 'renamed in place');
+	pg_assert_contains('title.value = name;', $draw, 'a rename sets the title on the sheet');
+	pg_assert_contains('options.undo = {', $draw, 'Undo and Redo in the head');
+	pg_assert_contains('window.PGWsNotePage.headMenu(noteMenu(note)', $draw, 'the head\'s menu is the note\'s');
+	pg_assert_contains("backButton.classList.add('lg:d-none')", $draw, 'Back only below 1024 px');
+	pg_assert_false(strpos($tools, "['undo', 'redo']") !== false, 'the row of tools has no Undo and Redo');
+	pg_assert_contains('field.rich.watch(headUndo);', $main, 'the head follows the box\'s history');
+	pg_assert_contains("headNode = el('div', 'ws-nb-doc-head');", $main);
+	pg_assert_false(strpos($main, "'ws-nb-meta'") !== false, 'no meta line of its own');
+
+	foreach (array("key: 'copyLink'", "key: 'export'", "key: 'print'", "key: 'self'") as $key) {
+		pg_assert_contains($key, workspace_note_head_test_function($main, 'function noteMenu(note) {'), 'noteMenu() marks ' . $key);
+	}
+}
+
+// A channel note's Edit window: the head with Save and Close, no foot;
+// Close asks while unsaved; Write a note keeps its row with Undo.
+function test_workspace_note_head_channel_edit()
+{
+	$channel = workspace_note_head_test_source('assets/js/workspace_channel_notes.js');
+	$edit = workspace_note_head_test_function($channel, 'function edit(kit, hooks, card) {');
+	$write = workspace_note_head_test_function($channel, 'function write(kit, hooks) {');
+
+	pg_assert_contains('window.pgDocHead.build({', $edit, 'Edit draws the document head');
+	pg_assert_contains('main: { label: kit.t(\'save\'), gate: true', $edit, 'Save as the main button, dim until a change');
+	pg_assert_contains('close: {', $edit, 'Close in the head');
+	pg_assert_contains('headWindow(kit, head)', $edit, 'a window with no foot');
+	pg_assert_false(strpos($edit, 'win.footer') !== false, 'no foot');
+	pg_assert_contains("pgUI.dialog.on(win.node, 'hide'", $edit, 'closing is watched');
+	pg_assert_contains("kit.ask(kit.t('cn_close_unsaved'), kit.t('cn_close_discard'), true)", $edit, 'unsaved: the confirm dialog asks');
+	pg_assert_contains('note.labels, true);', $edit, 'its writing box leaves Undo and Redo to the head');
+	pg_assert_contains("'', '', {});", $write, 'Write a note keeps Undo and Redo on its row');
+
+	$words = workspace_note_head_test_source('includes/workspace/notes.php');
+
+	pg_assert_contains("'cn_close_unsaved'", $words);
+	pg_assert_contains("'cn_close_discard'", $words);
+}
+
+// The head's script and words are printed on the Workspace screens, before
+// the bundle, never on a record's screen (its drawer loads on demand).
+function test_workspace_note_head_script_on_the_screens()
+{
+	$assets = workspace_note_head_test_function(workspace_note_head_test_source('includes/workspace/screen.php'), 'function ws_screen_assets(');
+	$head = strpos($assets, 'pg_doc_head_includes()');
+	$record = strpos($assets, "if (\$mode === 'record')");
+
+	pg_assert_true($head !== false, 'the head is printed');
+	pg_assert_true($head < strpos($assets, "pg_js_bundle_tags('assets/js/workspace.min.js');"), 'before the bundle');
+	pg_assert_true($record !== false && $record < $head, 'after a record screen has returned');
+}

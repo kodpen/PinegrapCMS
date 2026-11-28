@@ -27500,15 +27500,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-nb-head .ws-nb-faces {
     margin-right: .6rem;
 }
-.ws-nb-status {
-    margin-right: .25rem;
-    font-size: .75rem;
-    color: var(--pg-fg-2);
-    white-space: nowrap;
-}
-.ws-nb-status-unsaved {
-    color: var(--pg-warning-fg-emphasis);
-}
 .ws-nb-info {
     display: flex;
     flex-wrap: wrap;
@@ -27577,8 +27568,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
     }
 }
 /* My Notes' note drawn as a page (drawNote() in workspace.js). The head
-   keeps "Saved" and the last change on one quiet line that is cut short
-   before the buttons wrap. One row of tools spans the card, sticky under the
+   is the document head (pgDocHead.build(), "Look A: document head"). One row of tools spans the card, sticky under the
    panel's fixed header, and never wraps: the tools that do not fit are
    folded into its More menu (workspace_note_page.js). The title and the
    text stand in a column of at most 46rem, written on the card without a
@@ -27586,25 +27576,15 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
    at .ws-nb-page, so a channel's note, the highlights and lock panes, the
    task description and the other writing boxes keep the rules above. */
 /* As tall as the list card's head, so their lines meet. */
-.ws-nb-page > .ws-nb-head {
-    min-height: 46px;
-    padding-block: 4px;
+.ws-nb-page > .ws-nb-doc-head > .pg-doc-head {
+    height: 46px;
 }
-.ws-nb-page .ws-nb-meta {
-    flex: 1 1 0;
-    min-width: 5rem;
+/* Who changed the note last gives way first on a narrow card. */
+.ws-nb-page > .ws-nb-doc-head .pg-doc-head-meta {
+    flex: 0 1 auto;
+    min-width: 0;
     overflow: hidden;
-    font-size: var(--pg-text-meta);
-    color: var(--pg-fg-2);
     text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.ws-nb-page .ws-nb-meta .ws-nb-status {
-    margin-right: 0;
-}
-.ws-nb-page .ws-nb-status:not(:empty) + .ws-nb-last:not(:empty)::before {
-    content: "\00B7";
-    margin: 0 .4rem;
 }
 .ws-nb-page .ws-nb-tools {
     top: var(--pg-navbar-h);

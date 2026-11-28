@@ -1282,6 +1282,10 @@ function ws_screen_assets($viewer, $mode, $extra = array())
     // player in workspace.min.js asks for.
     $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
 
+    // The document head (assets/js/pg_doc_head.js): My Notes' note and a
+    // channel note's Edit window draw it.
+    $output .= pg_doc_head_includes();
+
     $output .= pg_js_bundle_tags('assets/js/workspace.min.js');
 
     // The search box, on every workspace screen; it searches the

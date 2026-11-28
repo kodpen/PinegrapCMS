@@ -27,7 +27,7 @@ function workspace_note_page_test_source($path)
 // The page's classes: none of them is drawn or styled outside My Notes.
 function workspace_note_page_test_classes()
 {
-	return array('ws-nb-page', 'ws-nb-sheet', 'ws-nb-meta', 'ws-nb-last', 'ws-nb-more', 'ws-nb-folded');
+	return array('ws-nb-page', 'ws-nb-sheet', 'ws-nb-doc-head', 'ws-nb-more', 'ws-nb-folded');
 }
 
 // Runs $body against the script in Node and answers what it printed as JSON;

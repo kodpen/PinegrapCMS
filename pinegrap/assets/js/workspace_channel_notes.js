@@ -18,7 +18,9 @@
  * note becomes the channel's. A channel's note offers "Copy to my notes"
  * (ws_note_copy_mine), the way back.
  *
- * Edit is a window over the channel with the note's writing box; a stale
+ * Edit is a window over the channel with the note's writing box under the
+ * document head (pgDocHead.build(): the name, the save state, Undo and
+ * Redo, Save, Close asking first while unsaved), no foot; a stale
  * save says who changed the note meanwhile and offers their version or
  * the writer's own, as the notes screen does. Versions is a drawer of the
  * kept versions read through ws_note_get (versions / version), the same
@@ -241,8 +243,9 @@
     }
 
     // The note's writing box: the title and the text with its row of tools
-    // (marks, lists, headings, a table, code), as the notes screen gives.
-    function writingBox(kit, hooks, holder, title, body, labels) {
+    // (marks, lists, headings, a table, code), as the notes screen gives;
+    // with headHistory the row has no Undo and Redo (a head holds them).
+    function writingBox(kit, hooks, holder, title, body, labels, headHistory) {
         var titleInput = kit.form.input('text', title || '');
 
         titleInput.maxLength = 200;
@@ -262,13 +265,13 @@
         }
 
         wrap.appendChild(field.input);
-        wrap.appendChild(window.PGWsEditor.toolbar(field.rich, [
-            ['undo', 'redo'],
+        // Undo and Redo leave the row where the window's head holds them.
+        wrap.appendChild(window.PGWsEditor.toolbar(field.rich, (headHistory ? [] : [['undo', 'redo']]).concat([
             ['bold', 'italic', 'strike'],
             ['bullets', 'numbers', 'quote', 'checklist'],
             ['heading1', 'heading2', 'heading3', 'rule'],
             ['table', 'codeblock']
-        ], {
+        ]), {
             className: 'ws-nb-tools',
             groupClass: 'ws-nb-tool-group',
             label: kit.t('tool_bar_note'),
@@ -336,24 +339,104 @@
         pgUI.dialog.show(win.node);
     }
 
-    // Edit: the note in its writing box over the channel. A save over a
-    // change made meanwhile names who made it; their version can be loaded
-    // or the writer's own kept.
+    // A dialog whose head is the document head (pgDocHead.build()): the
+    // head, then the body; no foot. Added to the page, removed once closed.
+    function headWindow(kit, head) {
+        var node = kit.el('dialog', 'dialog dialog-lg dialog-scrollable md-down:dialog-fullscreen ws-cn-window ws-cn-head-window');
+        var body = kit.el('div', 'dialog-body');
+
+        node.tabIndex = -1;
+        node.appendChild(head.root);
+        node.appendChild(body);
+        document.body.appendChild(node);
+        pgUI.dialog.on(node, 'hidden', function () {
+            head.destroy();
+            node.remove();
+        });
+
+        return { node: node, body: body };
+    }
+
+    // Edit: the note in its writing box over the channel, under the
+    // document head: the note's tile and name (renamed in place, the same
+    // as the Title field), the save state, Undo and Redo, Save and Close.
+    // Save keeps the window open and the state tells it; Close, Escape or
+    // a press outside ask first while there are unsaved changes. A save
+    // over a change made meanwhile names who made it; their version can be
+    // loaded or the writer's own kept.
     function edit(kit, hooks, card) {
+        // Without the head's script (a screen that does not load it) the
+        // note opens on the notes screen.
+        if (!window.pgDocHead) {
+            window.location.href = kit.cfg.urls.notes + '?note=' + card.id;
+            return;
+        }
+
         kit.api('ws_note_get', { note_id: card.id }).then(function (data) {
             var note = data.note;
-            var win = windowNode(kit, kit.t('notes_card_edit'), 'bi-pencil-square');
+            var box = null;
+            var dirty = false;
+            var leaving = false;
+            var win = null;
+            var head = window.pgDocHead.build({
+                kind: { icon: 'bi-journal-text', tone: 'amber', label: kit.t('notes_card_edit') },
+                name: note.title || kit.t('notes_untitled'),
+                rename: function (name) {
+                    if (box) {
+                        box.title.value = name;
+                        touched();
+                    }
+                },
+                undo: {
+                    onUndo: function () { if (box) { box.field.rich.undo(); } },
+                    onRedo: function () { if (box) { box.field.rich.redo(); } }
+                },
+                main: { label: kit.t('save'), gate: true, onClick: function () { send(false); } },
+                close: {
+                    label: kit.t('close'),
+                    onClick: function () { pgUI.dialog.hide(win.node); }
+                }
+            });
             var stale = kit.el('div', 'd-none');
             var holder = kit.el('div');
-            var box = null;
 
+            win = headWindow(kit, head);
+            win.node.setAttribute('aria-label', kit.t('notes_card_edit'));
             win.body.appendChild(stale);
             win.body.appendChild(holder);
+
+            var undoState = function () {
+                if (box) {
+                    head.setUndo(box.field.rich.canUndo(), box.field.rich.canRedo());
+                }
+            };
+
+            var touched = function () {
+                dirty = true;
+                head.setState('unsaved');
+                head.setMain({ dirty: true });
+            };
 
             var fill = function (fresh) {
                 note = fresh;
                 kit.clear(holder);
-                box = writingBox(kit, hooks, holder, note.title, note.body, note.labels);
+                box = writingBox(kit, hooks, holder, note.title, note.body, note.labels, true);
+
+                if (!box) {
+                    return;
+                }
+
+                dirty = false;
+                head.setName(note.title || kit.t('notes_untitled'));
+                head.setState(null);
+                head.setMain({ dirty: false });
+                box.title.addEventListener('input', function () {
+                    head.setName(box.title.value.trim() || kit.t('notes_untitled'));
+                    touched();
+                });
+                box.field.rich.node.addEventListener('input', touched);
+                box.field.rich.watch(undoState);
+                undoState();
             };
 
             fill(note);
@@ -363,43 +446,45 @@
                 return;
             }
 
-            win.footer.appendChild(kit.el('span', 'flex-grow-1'));
-
-            var cancel = lookButton(kit, 'ghost', kit.t('cancel'));
-
-            cancel.setAttribute('data-bs-dismiss', 'dialog');
-            win.footer.appendChild(cancel);
-
-            var save = lookButton(kit, 'fill', kit.t('save'));
-
-            win.footer.appendChild(save);
-
             var send = function (force) {
-                busy(save, true);
+                var title = box.title.value;
+                var body = box.field.value();
+
+                head.setMain({ disabled: true });
+                head.setState('saving');
                 stale.classList.add('d-none');
+                // A change typed while the save runs stays unsaved.
+                dirty = false;
 
                 kit.api('ws_note_save', {
                     note_id: note.id,
-                    title: box.title.value,
-                    body: box.field.value(),
+                    title: title,
+                    body: body,
                     revision: force ? 0 : (note.revision || 0),
                     base: force ? 0 : (note.updated_at || 0)
-                }).then(function () {
-                    pgUI.dialog.hide(win.node).then(function () {
-                        kit.toast(kit.t('notes_saved'), 'success');
+                }).then(function (saved) {
+                    if (saved && saved.note) {
+                        note.revision = saved.note.revision;
+                        note.updated_at = saved.note.updated_at;
+                    }
 
-                        if (hooks.sync) {
-                            hooks.sync();
-                        }
-                    });
+                    head.setMain({ disabled: false, dirty: dirty });
+                    head.setState(dirty ? 'unsaved' : 'saved', { time: Date.now(), ago: true });
+
+                    if (hooks.sync) {
+                        hooks.sync();
+                    }
                 }).catch(function (error) {
-                    busy(save, false);
+                    dirty = true;
+                    head.setMain({ disabled: false, dirty: true });
 
                     if (error.field === 'conflict') {
+                        head.setState('unsaved');
                         showStale(error.message);
                         return;
                     }
 
+                    head.setState('failed', { reason: error.message || '' });
                     kit.fail(error);
                 });
             };
@@ -428,7 +513,22 @@
                 stale.appendChild(keep);
             };
 
-            save.addEventListener('click', function () { send(false); });
+            // Unsaved changes: the look's confirm dialog asks before the
+            // window closes, whichever way it is closed.
+            pgUI.dialog.on(win.node, 'hide', function (event) {
+                if (!dirty || leaving) {
+                    return;
+                }
+
+                event.preventDefault();
+                kit.ask(kit.t('cn_close_unsaved'), kit.t('cn_close_discard'), true).then(function (yes) {
+                    if (yes) {
+                        leaving = true;
+                        pgUI.dialog.hide(win.node);
+                    }
+                });
+            });
+
             pgUI.dialog.show(win.node);
         }).catch(kit.fail);
     }
