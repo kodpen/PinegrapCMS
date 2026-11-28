@@ -58,8 +58,11 @@ function test_settings_group_names_language_block_is_named_by_its_language()
 {
 	$src = settings_group_names_source('includes/settings/languages.php');
 
-	pg_assert_contains('<div class="pg-tr-language border rounded-4 p-5" data-code="\' . h($translation_code) . \'" role="group" aria-labelledby="tr_name_\' . h($translation_code) . \'">', $src, 'each language block is a group');
-	pg_assert_contains('<strong class="me-auto" id="tr_name_\' . h($translation_code) . \'">', $src, 'named by the language name');
+	// A target language is a list row; its fields sit in its drawer, which
+	// pg_settings_drawer() names by its title, the language's name.
+	pg_assert_contains('<div class="pg-list-row" data-pg-lang-row="\' . h($translation_code) . \'">', $src, 'each language is a list row');
+	pg_assert_contains('$translation_drawer = \'pgset-lang-\' . $translation_code;', $src, 'each language has its drawer');
+	pg_assert_contains('h($translation_label),', $src, 'the drawer is titled by the language name');
 }
 
 function test_settings_group_names_sms_text_is_named_by_its_event()

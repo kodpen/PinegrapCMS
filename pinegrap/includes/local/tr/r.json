@@ -1293,6 +1293,7 @@
     "Removed the pages and page styles of the starter site": "Başlangıç sitesinin sayfaları ve sayfa stilleri kaldırıldı",
     "Removed the tables of an unfinished restore": "Yarım kalmış bir geri yüklemenin tabloları kaldırıldı",
     "Removed the tables of the old site": "Eski sitenin tabloları kaldırıldı",
+    "Removed when the settings are saved": "Ayarlar kaydedilince kaldırılır",
     "Removed {var:1} ({var:2}).": "{var:1} kaldırıldı ({var:2}).",
     "Removed {var:1} of {var:2}": "{var:2} öğeden {var:1} tanesi kaldırıldı",
     "Removed {var}": "{var} öğe kaldırıldı",
