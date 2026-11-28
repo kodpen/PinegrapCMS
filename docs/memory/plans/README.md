@@ -18,7 +18,6 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `addon-hook-*`: 11 files.
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
-- `markets-price-*`: 8 files.
 - `sales-channels-*`: 8 files.
 - `storefront-api-*`: 9 files.
 
