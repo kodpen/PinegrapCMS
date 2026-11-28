@@ -3458,6 +3458,7 @@
     "Shown beside a box the customer may leave unticked; the answer is kept with the order. Leave it empty for no box.": "Müşterinin işaretlemeden bırakabileceği bir kutunun yanında gösterilir; yanıt siparişle birlikte saklanır. Kutu istemiyorsanız boş bırakın.",
     "Shown beside the calculated VAT, which stays in full": "Hesaplanan KDV'nin yanında gösterilir, hesaplanan KDV tam kalır",
     "Shown by default": "Varsayılan olarak gösterilen",
+    "Shown by the Google Reviews widget": "Google Yorumları bileşeninde gösteriliyor",
     "Shown for reference only. This file cannot be edited here.": "Yalnızca görüntülemek için. Bu dosya burada düzenlenemez.",
     "Shown from the linked row; change it there.": "Bağlı satırdan gösterilir; orada değiştirin.",
     "Shown from {var:1} views": "{var:1} görüntülemeden itibaren gösterilir",

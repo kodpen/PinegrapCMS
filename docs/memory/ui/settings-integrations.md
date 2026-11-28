@@ -1,0 +1,25 @@
+---
+name: settings-integrations
+description: Site Settings › Integrations as three folded rows (Application API, Uploads and logs, Google reviews) and Related screens as quiet links under them: each row's line, the switches, what stays
+module: integrations_settings_fold
+---
+
+## How is the pane drawn?
+- `includes/settings/api.php` builds the three cards and hands them to `pg_settings_fold()` (`settings-fold-rows.md`); faces, order and lines are `includes/fn/integrations_settings_fold.php`. Test: `tests/settings_integrations_fold_test.php`.
+- Rows: Application API (plug, teal), Uploads and logs (cloud-arrow-up, blue), Google reviews (star, amber). No row asks for attention, so the first opens.
+- "Related screens" is no row: `pg_integrations_settings_links_html()` draws a group label and one quiet small button a screen under the rows, inside `pgset-integration-links`; nothing when the user may open none (`pg_settings_integration_links()`).
+
+## What does each row say closed?
+- Application API: "On", then "HTTPS required" and "team devices may sign in" when those are on; "Off". No pill. Before the 2026.4.4 upgrade: "Arrives with the 2026.4.4 upgrade".
+- Uploads and logs: `Uploads go to "<folder>"` or "No upload folder chosen", then "the log is kept N days".
+- Google reviews: "Shown by the Google Reviews widget" with the teal pill "Connected"; else "Type the Places API key in Connections" with the grey pill "Not connected" (no attention: the widget may be unused).
+
+## How are the rows drawn open?
+- Application API: four `pg-switch` rows (`pg_maintenance_settings_switch()`), one help line each. The three under the first sit in `#api_switches_more`, hidden with `d-none` while "Enable the application API" is off, never disabled, so they stay posted. The Application Access link ends the row.
+- Uploads and logs: the folder select and the days field as before.
+- Google reviews: `pg_grev_settings_connection_html()` draws a connect row (tile, name, its sentence, pill, "Manage in Connections" / "Connect in Connections"); id `pgsub-google-reviews-connection` stays.
+
+## What stays?
+- Card ids `pgset-api`, `pgset-api-storage`, `pgset-google-reviews`, `pgset-integration-links`, their search words ("Uploads & Logs" is still the card's heading and section label), every field name and `api.save.php`.
+
+Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/connections-one-place.md, docs/memory/plans/settings-integrations-tidy.md

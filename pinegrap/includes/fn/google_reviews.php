@@ -416,24 +416,26 @@ function pg_grev_connections_url()
 
 /**
  * The Google Reviews card of Site Settings › Integrations: no key, only the
- * connection's state and the way to its page on Connections. Pure.
+ * connection as a connect row (tile, name, its sentence, the pill, the way to
+ * its page on Connections). Pure.
  *
  * @param bool $connected pg_grev_configured()
- * @return string HTML
+ * @return string HTML, a column of the card's row
  */
 function pg_grev_settings_connection_html($connected)
 {
     return '
-                                        <div class="col-12 form-text">' . h(lang('Shows the rating and up to five reviews of the business from Google in the Google Reviews widget of the Page Design Studio.')) . '</div>
                                         <div class="col-12" id="pgsub-google-reviews-connection">
-                                            <div class="d-flex flex-column align-items-start gap-2">
-                                                <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang('Google reviews connection')) . '</span>' . ($connected
-                                                    ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
-                                                    : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>
-                                                <div class="form-text mt-0">' . h($connected
-                                                    ? lang('The Places API key and the Place ID are kept on the Google reviews page of Connections.')
-                                                    : lang('Type the Places API key and the Place ID on the Google reviews page of Connections; until then the widget shows nothing.')) . '</div>
-                                                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_grev_connections_url()) . '">' . h($connected ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a>
+                                            <div class="pg-card-inner connections-list">
+                                                <div class="pg-card-inner-row connections-row">
+                                                    <span class="pg-icon-tile pg-icon-tile-lg pg-tone-amber" aria-hidden="true"><i class="bi bi-star"></i></span>
+                                                    <span class="connections-row-main"><span class="connections-row-name">' . h(lang('Google reviews')) . '</span><span class="pg-text-meta d-block">' . h($connected
+                                                        ? lang('The Places API key and the Place ID are kept on the Google reviews page of Connections.')
+                                                        : lang('Type the Places API key and the Place ID on the Google reviews page of Connections; until then the widget shows nothing.')) . '</span></span>
+                                                    <span class="connections-row-side">' . ($connected
+                                                        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
+                                                        : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(pg_grev_connections_url()) . '">' . h($connected ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a></span>
+                                                </div>
                                             </div>
                                         </div>';
 }
