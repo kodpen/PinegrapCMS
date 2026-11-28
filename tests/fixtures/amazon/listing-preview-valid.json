@@ -1,0 +1,13 @@
+{
+  "sku": "KOFFER-55-BLAU",
+  "status": "VALID",
+  "submissionId": "f1dc2914-75dd-11ea-bc55-0242ac130003",
+  "issues": [
+    {
+      "code": "18027",
+      "message": "The price is far below the reference price of this product.",
+      "severity": "WARNING",
+      "attributeNames": ["purchasable_offer"]
+    }
+  ]
+}

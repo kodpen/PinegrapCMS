@@ -1,0 +1,40 @@
+{
+  "numberOfResults": 2,
+  "items": [
+    {
+      "asin": "B07N4M94X4",
+      "identifiers": [
+        {
+          "marketplaceId": "A1PA6795UKMFR9",
+          "identifiers": [
+            {"identifierType": "EAN", "identifier": "4006381333931"},
+            {"identifierType": "UPC", "identifier": "040063813339"}
+          ]
+        }
+      ],
+      "productTypes": [
+        {"marketplaceId": "A1PA6795UKMFR9", "productType": "LUGGAGE"}
+      ],
+      "summaries": [
+        {"marketplaceId": "A1PA6795UKMFR9", "itemName": "Reisekoffer 55 cm, blau", "brand": "Example"}
+      ]
+    },
+    {
+      "asin": "B0CXYZ1234",
+      "identifiers": [
+        {
+          "marketplaceId": "A1PA6795UKMFR9",
+          "identifiers": [
+            {"identifierType": "EAN", "identifier": "0012345678905"}
+          ]
+        }
+      ],
+      "productTypes": [
+        {"marketplaceId": "A1PA6795UKMFR9", "productType": "BACKPACK"}
+      ],
+      "summaries": [
+        {"marketplaceId": "A1PA6795UKMFR9", "itemName": "Rucksack 20 l"}
+      ]
+    }
+  ]
+}
