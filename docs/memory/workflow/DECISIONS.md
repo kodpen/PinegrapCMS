@@ -217,6 +217,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-121.md: Where are the rules and the earlier parts?
 - decisions-made-product-121.md: What is the document family called? (owner, 2026-11-28, agent channel poll 257, message 15514)
 - decisions-made-product-121.md: Under which licence is the family? (owner, 2026-11-28, agent channel message 15519; poll 258, message 15520)
+- decisions-made-product-122.md: Where are the rules and the earlier parts?
+- decisions-made-product-122.md: What does a new installation ask and open? (owner, 2026-11-28, agent channel polls 260 to 262, messages 15600 to 15602)
+- decisions-made-product-122.md: Does a new site start in maintenance mode? (owner, 2026-11-28, agent channel poll 263, message 15603)
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
@@ -1536,6 +1539,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/email-campaign-create-refusals.md: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
 - ui/explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before
 - ui/file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved
+- ui/first-day-drawing.md: The first day of a new site's owner (2026-11-28): what the code shows between the installer's last screen and the dashboard, the four faults, the three changes the owner accepted, the sheet
 - ui/graph-canvas-core-module.md: The graph canvas core (pg_graph_canvas.js, window.PGGraphCanvas, includes/fn/graph_canvas.php): what it owns, its adapter, its texts, its pgc- CSS and tokens, its first user the Flows canvas
 - ui/image-editor-actions.md: The Artifact Canvas's selection bar, over the object on the desktop and at the stage's foot on a small screen: its commands (M.actionList()), labels, place and when it hides
 - ui/image-editor-animation.md: The Artifact Canvas's animation as a whole: what binds it (own code, no schema change, editor-only presentation), the AN step ids and their topic files, the timeline keys and the WCAG 2.2.2 note
