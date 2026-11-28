@@ -25,6 +25,18 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * The condition of the "All Out of Stock Products" view, which the main
+ * menu's count reads on every panel page without building the other views
+ * (and so without loading seo.php).
+ *
+ * @return string SQL condition on products
+ */
+function pg_product_out_of_stock_where()
+{
+    return "products.out_of_stock = '1'";
+}
+
+/**
  * The views the filter menu offers, with their conditions. The SEO views are
  * offered only once the columns they read exist.
  *
@@ -64,8 +76,11 @@ function pg_product_list_filters()
         'out_of_stock_products' => array(
             'label' => lang('All Out of Stock Products'),
             'description' => lang('Products that are out of stock, including those sold out by customer orders.'),
-            'where' => "products.out_of_stock = '1'"),
+            'where' => pg_product_out_of_stock_where()),
     );
+
+    // seo.php is not loaded by functions.php.
+    require_once(PG_FUNCTIONS_DIR . '/seo.php');
 
     if (pg_seo_schema_ready()) {
         // Uncalculated rows are excluded: their stored 0 means unknown.
@@ -1183,9 +1198,7 @@ function pg_product_modify_dialog($form_id, $warning = '')
  */
 function pg_product_out_of_stock_menu_sql($catalog_bin)
 {
-    $filters = pg_product_list_filters();
-
-    return 'SELECT COUNT(products.id) FROM products WHERE ' . $filters['out_of_stock_products']['where']
+    return 'SELECT COUNT(products.id) FROM products WHERE ' . pg_product_out_of_stock_where()
         . ($catalog_bin ? " AND (products.recycled = '0')" : '');
 }
 
