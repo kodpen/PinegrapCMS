@@ -836,10 +836,10 @@ function ws_github_links_settings_card($viewer)
                 <span class="pg-title-section">' . h(lang('GitHub repositories')) . '</span>
             </div>
             <div class="card-body">
-                <p class="small fg-secondary">' . h(($count > 0)
+                <div class="pg-text-2 mb-3">' . h(($count > 0)
                     ? lang(array('string' => 'Linked repositories: {var:1}. They are linked and removed on GitHub\'s page of Connections.', 'vars' => pg_format_number($count, 0)))
-                    : lang('No repository is linked yet. Repositories are linked on GitHub\'s page of Connections.')) . '</p>
-                <a class="pg-button pg-button-sm pg-button-quiet" href="' . h(ws_github_links_page_url()) . '">' . h(lang('Manage in Connections')) . ' <i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></a>
+                    : lang('No repository is linked yet. Repositories are linked on GitHub\'s page of Connections.')) . '</div>
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(ws_github_links_page_url()) . '"><span class="pg-btn-label">' . h(lang('Manage in Connections')) . '</span><i class="bi bi-arrow-right" aria-hidden="true"></i></a>
             </div>
         </div>
     </div>';

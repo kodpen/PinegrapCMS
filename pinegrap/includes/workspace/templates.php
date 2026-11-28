@@ -1416,26 +1416,71 @@ function ws_templates_js_strings()
 /**
  * The Channel templates card of the workspace settings: the built-in ones to
  * copy, the site's own to change or archive. In Site Settings (Channels,
- * mail and voice, with $form) Archive and Bring it back are named submit
- * buttons of the settings form (ws_template_archive, ws_template_restore,
- * value the template's id) that run after the pane's save; Edit, Copy and New
- * template open the template screen as before.
+ * with $form) a template is a list row (its tile and name, "Built-in" or "In
+ * the archive" as a grey pill, the actions as quiet buttons, under a "More
+ * actions" menu on a phone); five rows show, then "Show all N" opens the
+ * drawer pgset-ws-templates-all, whose rows the card hands back through
+ * $all. Archive and Bring it back are named submit buttons of the settings
+ * form (ws_template_archive, ws_template_restore, value the template's id)
+ * that run after the pane's save; Edit, Copy and New template open the
+ * template screen as before.
  *
  * @param string      $self_url
  * @param array       $viewer
  * @param string|null $form the Site Settings form's id, null on Workspace Settings
+ * @param string|null $all  set to every row's markup when more than five are cut (Site Settings)
  * @return string
  */
-function ws_templates_settings_card($self_url, $viewer, $form = null)
+function ws_templates_settings_card($self_url, $viewer, $form = null, &$all = null)
 {
     if (!ws_can_write_templates($viewer)) {
         return '';
     }
 
     $edit_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace_template.php';
+    $templates = ws_templates_list($viewer, true);
+    $new_label = '<i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('New template')) . '</span>';
+
+    if ($form !== null) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
+
+        $rows = '';
+        $count = 0;
+
+        foreach ($templates as $template) {
+            $row = ws_templates_settings_row_html(ws_template_present($template), $edit_url, $form);
+            $all .= $row;
+
+            if ($count < 5) {
+                $rows .= $row;
+            }
+
+            $count++;
+        }
+
+        if ($count <= 5) {
+            $all = null;
+        }
+
+        return '
+    <div id="pgset-ws-templates" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
+                <span class="pg-title-section ws-grow">' . h(lang('Channel templates')) . '</span>
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($edit_url) . '">' . $new_label . '</a>
+            </div>
+            <div class="card-body">
+                <div class="pg-field-help mt-0 mb-3">' . h(lang('A template sets a channel up with its tasks, notes, summary and pinned message.')) . '</div>
+                ' . (($rows !== '') ? '<div>' . $rows . '</div>' : '<div class="pg-text-meta">' . h(lang('No template yet.')) . '</div>') . '
+                ' . ws_assistants_show_all_html('ws-templates', $count) . '
+            </div>
+        </div>
+    </div>';
+    }
+
     $rows = '';
 
-    foreach (ws_templates_list($viewer, true) as $template) {
+    foreach ($templates as $template) {
         $present = ws_template_present($template);
         $icon = ($present['icon'] !== '') ? $present['icon'] : 'bi-layout-text-window';
         $actions = '';
@@ -1443,20 +1488,13 @@ function ws_templates_settings_card($self_url, $viewer, $form = null)
         if ($present['builtin']) {
             $actions .= '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($edit_url . '?copy=' . rawurlencode($present['id'])) . '"><i class="bi bi-copy" aria-hidden="true"></i>' . h(lang('Copy')) . '</a>';
         } else {
-            $label = $present['archived'] ? lang('Bring it back') : lang('Move to the archive');
-            $icon_name = $present['archived'] ? 'bi-arrow-counterclockwise' : 'bi-archive';
             $actions .= '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($edit_url . '?id=' . (int) $present['id']) . '"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Edit')) . '</a>';
-
-            if ($form !== null) {
-                $actions .= '<button type="submit" name="' . ($present['archived'] ? 'ws_template_restore' : 'ws_template_archive') . '" value="' . (int) $present['id'] . '" form="' . h($form) . '" class="pg-icon-button pg-icon-button-sm" title="' . h($label) . '" aria-label="' . h($label) . '"><i class="bi ' . $icon_name . '" aria-hidden="true"></i></button>';
-            } else {
-                $actions .= '<form method="post" action="' . h($self_url) . '" class="d-inline">' . get_token_field()
-                . '<input type="hidden" name="ws_action" value="template_archive">'
-                . '<input type="hidden" name="template_id" value="' . (int) $present['id'] . '">'
-                . '<input type="hidden" name="archive" value="' . ($present['archived'] ? 0 : 1) . '">'
-                . '<button type="submit" class="pg-icon-button pg-icon-button-sm" title="' . h($present['archived'] ? lang('Bring it back') : lang('Move to the archive')) . '" aria-label="' . h($present['archived'] ? lang('Bring it back') : lang('Move to the archive')) . '"><i class="bi ' . ($present['archived'] ? 'bi-arrow-counterclockwise' : 'bi-archive') . '" aria-hidden="true"></i></button>'
-                . '</form>';
-            }
+            $actions .= '<form method="post" action="' . h($self_url) . '" class="d-inline">' . get_token_field()
+            . '<input type="hidden" name="ws_action" value="template_archive">'
+            . '<input type="hidden" name="template_id" value="' . (int) $present['id'] . '">'
+            . '<input type="hidden" name="archive" value="' . ($present['archived'] ? 0 : 1) . '">'
+            . '<button type="submit" class="pg-icon-button pg-icon-button-sm" title="' . h($present['archived'] ? lang('Bring it back') : lang('Move to the archive')) . '" aria-label="' . h($present['archived'] ? lang('Bring it back') : lang('Move to the archive')) . '"><i class="bi ' . ($present['archived'] ? 'bi-arrow-counterclockwise' : 'bi-archive') . '" aria-hidden="true"></i></button>'
+            . '</form>';
         }
 
         $rows .= '
@@ -1466,33 +1504,11 @@ function ws_templates_settings_card($self_url, $viewer, $form = null)
                     <div class="small fw-semibold">' . h($present['name'])
                         . ($present['builtin'] ? ' <span class="badge badge-subtle theme-secondary ms-1">' . h(lang('Built-in')) . '</span>' : '')
                         . ($present['archived'] ? ' <span class="badge theme-secondary ms-1">' . h(lang('In the archive')) . '</span>' : '') . '</div>
-                    <div class="small fg-secondary">'
-                        . h(lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array($present['tasks'], $present['notes']))))
-                        . ($present['builtin'] ? '' : ' · ' . h(lang(array('string' => 'used {var:1} times', 'vars' => $present['uses']))))
-                        . ($present['description'] !== '' ? ' · ' . h($present['description']) : '') . '
+                    <div class="small fg-secondary">' . h(ws_templates_settings_row_line($present)) . '
                     </div>
                 </div>
                 ' . $actions . '
             </div>';
-    }
-
-    $intro = '<p class="small fg-secondary">' . h(lang('A template sets a channel up with its tasks, notes, summary and pinned message: when a channel is made from it, or later from the channel\'s menu.')) . '</p>';
-    $new = '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($edit_url) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New template')) . '</a>';
-
-    if ($form !== null) {
-        return '
-    <div id="pgset-ws-templates" class="pg-set-card">
-        <div class="card">
-            <div class="card-header bg-reset border-0 d-flex flex-wrap align-items-center gap-3">
-                <span class="pg-title-section ws-grow">' . h(lang('Channel templates')) . '</span>
-                ' . $new . '
-            </div>
-            <div class="card-body">
-                ' . $intro . '
-                ' . $rows . '
-            </div>
-        </div>
-    </div>';
     }
 
     return '
@@ -1506,6 +1522,82 @@ function ws_templates_settings_card($self_url, $viewer, $form = null)
                     ' . $rows . '
                 </div>
             </div>';
+}
+
+/**
+ * A template row's line: its tasks and notes, how often it was used (the
+ * site's own), its description.
+ *
+ * @param array $present ws_template_present()
+ * @return string plain text
+ */
+function ws_templates_settings_row_line($present)
+{
+    return lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array($present['tasks'], $present['notes'])))
+        . ($present['builtin'] ? '' : ' · ' . lang(array('string' => 'used {var:1} times', 'vars' => $present['uses'])))
+        . ($present['description'] !== '' ? ' · ' . $present['description'] : '');
+}
+
+/**
+ * One template as a list row of Site Settings > Channels: its tile, name and
+ * line, a grey pill for "Built-in" or "In the archive", the actions as quiet
+ * buttons; under 576 px the same actions in a "More actions" menu. Archive
+ * and Bring it back submit the settings form ($form) by name and value.
+ *
+ * @param array  $present  ws_template_present()
+ * @param string $edit_url the template screen
+ * @param string $form     the settings form's id
+ * @return string HTML
+ */
+function ws_templates_settings_row_html($present, $edit_url, $form)
+{
+    $icon = ($present['icon'] !== '') ? $present['icon'] : 'bi-layout-text-window';
+    $name = $present['name'];
+    $actions = array();
+
+    if ($present['builtin']) {
+        $actions[] = array('href' => $edit_url . '?copy=' . rawurlencode($present['id']), 'icon' => 'bi-copy', 'label' => lang('Copy'));
+    } else {
+        $actions[] = array('href' => $edit_url . '?id=' . (int) $present['id'], 'icon' => 'bi-pencil', 'label' => lang('Edit'));
+        $actions[] = $present['archived']
+            ? array('submit' => 'ws_template_restore', 'icon' => 'bi-arrow-counterclockwise', 'label' => lang('Bring it back'))
+            : array('submit' => 'ws_template_archive', 'icon' => 'bi-archive', 'label' => lang('Move to the archive'));
+    }
+
+    $buttons = '';
+    $items = '';
+
+    foreach ($actions as $action) {
+        $aria = ' aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($action['label'], $name)))) . '"';
+        $inner = '<i class="bi ' . $action['icon'] . '" aria-hidden="true"></i><span class="pg-btn-label">' . h($action['label']) . '</span>';
+        $item = '<i class="bi ' . $action['icon'] . ' me-3" aria-hidden="true"></i>' . h($action['label']);
+
+        if (isset($action['href'])) {
+            $buttons .= '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($action['href']) . '"' . $aria . '>' . $inner . '</a>';
+            $items .= '<li><a class="menu-item" href="' . h($action['href']) . '">' . $item . '</a></li>';
+        } else {
+            $submit = ' type="submit" name="' . $action['submit'] . '" value="' . (int) $present['id'] . '" form="' . h($form) . '"';
+            $buttons .= '<button' . $submit . ' class="pg-button pg-button-quiet pg-button-sm"' . $aria . '>' . $inner . '</button>';
+            $items .= '<li><button' . $submit . ' class="menu-item">' . $item . '</button></li>';
+        }
+    }
+
+    $pill = $present['archived'] ? lang('In the archive') : ($present['builtin'] ? lang('Built-in') : '');
+
+    return '
+                        <div class="pg-list-row">
+                            <span class="ws-tpl-icon"' . ($present['hex'] !== '' ? ' style="background:' . h($present['hex']) . '"' : '') . ' aria-hidden="true"><i class="bi ' . h($icon) . '"></i></span>
+                            <div class="pg-list-row-main">
+                                <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($name) . '</span>'
+                                    . (($pill !== '') ? '<span class="pg-pill pg-tone-gray">' . h($pill) . '</span>' : '') . '</div>
+                                <div class="pg-list-row-text">' . h(ws_templates_settings_row_line($present)) . '</div>
+                            </div>
+                            <div class="d-none sm:d-flex align-items-center gap-1 align-self-center">' . $buttons . '</div>
+                            <span class="pg-menu-wrap sm:d-none align-self-center">
+                                <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" aria-expanded="false" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('More actions'), $name)))) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                                <ul class="menu pg-menu-end">' . $items . '</ul>
+                            </span>
+                        </div>';
 }
 
 /**
