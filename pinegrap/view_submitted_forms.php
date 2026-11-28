@@ -457,6 +457,12 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         $output_unpaid_filter = '<a class="btn btn-sm btn-outline theme-warning m-1' . ($unpaid_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unpaid_on ? 'true' : 'false') . '" title="' . h(lang('Show only the forms whose fee is not paid yet')) . '" href="view_submitted_forms.php?payment=' . ($unpaid_on ? 'any' : 'unpaid') . '"><i class="bi bi-cash-coin me-1" aria-hidden="true"></i>' . lang('Unpaid') . '</a>';
     }
 
+    // The Unread filter: a toggle kept in the session as 'unread', the
+    // submissions whose bell row the viewer has not read (the main menu's
+    // Forms count and its "Unread" entry).
+    $unread_on = (pg_submitted_form_list_value($_SESSION['software']['forms']['view_submitted_forms'] ?? array(), 'unread') === '1');
+    $output_unread_filter = '<a class="pg-button pg-button-quiet pg-button-sm' . ($unread_on ? ' active' : '') . '" role="button" aria-pressed="' . ($unread_on ? 'true' : 'false') . '" title="' . h(lang('Show only the submissions you have not read yet')) . '" href="view_submitted_forms.php?unread=' . ($unread_on ? '0' : '1') . '"><i class="bi bi-envelope-exclamation" aria-hidden="true"></i>' . lang('Unread') . '</a>';
+
     // On a site with Record rows fields the question names the rows that go
     // too: the selection is counted by delete_submitted_forms.php (rows_count)
     // and the script below puts the answer on the button.
@@ -773,6 +779,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                                     ' . $output_custom_form_selection . '
                                 </div>
                             </form>
+                            ' . $output_unread_filter . '
                             ' . $output_unpaid_filter . '
                             <a class="pg-icon-button' . $output_advanced_filters_class . '" title="' . $output_advanced_filters_label . '" aria-label="' . $output_advanced_filters_label . '" href="view_submitted_forms.php?advanced_filters=' . $output_advanced_filters_value . '"><i class="bi ' . $advanced_filters_icon . '" aria-hidden="true"></i></a>
                             ' . pg_period_nav('view_submitted_forms.php', ($_SESSION['software']['forms']['view_submitted_forms'] ?? array()), array(

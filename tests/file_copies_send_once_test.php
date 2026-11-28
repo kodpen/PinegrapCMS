@@ -36,8 +36,9 @@ function file_copies_send_once_function($src, $header)
 	return (string) substr($src, (int) $start, ($end === false) ? null : $end - $start);
 }
 
-// One conversion at a time: the flag is checked first, the three buttons are
-// disabled while it runs and enabled again on every outcome.
+// One conversion at a time: the flag is checked first, a press of one of the
+// head's three menu rows while it runs does nothing, and every outcome
+// clears it.
 function test_rasterize_svg_runs_once()
 {
 	$src = file_copies_send_once_source('view_folders.php');
@@ -47,8 +48,7 @@ function test_rasterize_svg_runs_once()
 	pg_assert_contains('if (rasterizing) { return; }', $fn, 'a run in progress turns a press away');
 	pg_assert_contains('setBusy(true);', $fn, 'the flag is set');
 	pg_assert_contains('rasterizing = busy;', $fn, 'the flag follows the busy state');
-	pg_assert_contains('[data-file-tool="rasterize"]', $fn, 'all three buttons are reached');
-	pg_assert_contains('button.disabled = busy;', $fn, 'the buttons follow the flag');
+	pg_assert_contains("own.push({ icon: 'bi-file-earmark-image', label: fmt(L.save_copy_as, [type.toUpperCase()]), onClick: function () { rasterizeSvg(file, type); } });", $src, 'the three rows of the head\'s menu run it');
 	pg_assert_false(strpos($fn, 'spinner-border') !== false, 'the labels stay as they are');
 
 	// Every outcome ends the run: the answer (refusal or success), a request

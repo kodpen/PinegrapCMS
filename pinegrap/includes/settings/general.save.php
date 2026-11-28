@@ -32,12 +32,23 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $liveform->mark_error($email_field, $email_error);
     }
 
-    // The Software Language is one of the offered languages
-    // (pg_software_languages()); a code outside that list refuses the save.
+    // The Software Language is written whenever config.software_language
+    // exists and the posted code is offered (pg_software_languages()) and
+    // listed by the column's own ENUM: before the upgrade widens the column,
+    // the non-strict session would store a code it cannot hold as ''.
     $posted_software_language = (string) ($_POST['software_language'] ?? '');
+    $software_language_column = db_item("SHOW COLUMNS FROM config WHERE Field = 'software_language'");
+    $software_language_decision = pg_software_language_save_decision(
+        is_array($software_language_column),
+        $posted_software_language,
+        array_keys(pg_software_languages()),
+        is_array($software_language_column) ? pg_software_language_enum_codes($software_language_column['Type']) : array()
+    );
 
-    if (($posted_software_language !== '') && !pg_software_language_offered($posted_software_language)) {
+    if ($software_language_decision === 'not_offered') {
         $liveform->mark_error('software_language', lang('Choose a software language from the list.'));
+    } elseif ($software_language_decision === 'upgrade') {
+        $liveform->mark_error('software_language', lang('This language needs the database upgrade. Run the software update first, then choose it again.'));
     }
 
     if ($liveform->check_form_errors()) {
@@ -54,18 +65,10 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 
 
-    // if null mean no software update yet so software language and theme not gonna update
-    $sql_software_language ='';
-    //check if not null, than update.
-    $query = "SELECT * FROM config";
-    $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
-    $row = mysqli_fetch_assoc($result);
+    $sql_software_language = ($software_language_decision === 'write')
+        ? "software_language = '" . escape($posted_software_language) . "',"
+        : '';
 
-    $software_language = $row['software_language'];
-    if (($software_language != NULL) && pg_software_language_offered($posted_software_language)) {
-        $sql_software_language ="software_language = '" . escape($posted_software_language) . "',";
-    }
-   
     // The licence key in its one form (dashes and blanks out, upper case);
     // nothing is refused here, the licence check judges the key.
     $subscription_key = pg_license_key_normalize((string) post_value('subscription_key'));

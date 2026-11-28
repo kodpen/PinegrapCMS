@@ -154,6 +154,13 @@ if (pg_post_body_discarded()) {
 
 // if form has not been submitted yet
 if (!$_POST) {
+    // Opening a submission reads its bell row for whoever manages it, so the
+    // main menu's Forms count falls where the work is done.
+    if ($submitted_forms_manager) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+        pg_form_unread_mark_read($id, (int) $user['id']);
+    }
+
     // get form information
     $query =
         "SELECT

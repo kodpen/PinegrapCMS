@@ -145,3 +145,66 @@ function pg_software_language_options_html($selected)
 
     return $html;
 }
+
+// The members of an ENUM column type ("enum('en','tr')", as SHOW COLUMNS
+// gives it), in order; an empty list for any other type.
+function pg_software_language_enum_codes($column_type)
+{
+    if (!preg_match('/^enum\((.*)\)$/i', trim((string) $column_type), $match)) {
+        return array();
+    }
+
+    preg_match_all("/'((?:[^']|'')*)'/", $match[1], $members);
+
+    return array_map(function ($member) {
+        return str_replace("''", "'", $member);
+    }, $members[1]);
+}
+
+// The option the Site Settings Software Language select starts on, null
+// when it is not drawn. $row is the config row: the select is drawn
+// whenever the column exists, whatever it holds. An empty stored value
+// selects the language the panel runs in (pg_software_language_pick() of
+// config.php's $enforcement and $default, English when none), so the next
+// save stores a real code.
+function pg_software_language_setting_selected($row, $enforcement, $default)
+{
+    if (!is_array($row) || !array_key_exists('software_language', $row)) {
+        return null;
+    }
+
+    $stored = (string) $row['software_language'];
+
+    if (($stored !== '') && ($stored !== 'undefined')) {
+        return $stored;
+    }
+
+    $running = pg_software_language_pick($enforcement, '', $default);
+
+    return ($running !== '') ? $running : 'en';
+}
+
+// What the Site Settings save does with the posted Software Language:
+// 'write' a code that is offered and listed by the column's own ENUM
+// ($column_codes); 'not_offered' refuses a code outside $offered;
+// 'upgrade' refuses a code the column cannot hold yet (a non-strict session
+// would store it as ''); 'skip' leaves the column alone when it does not
+// exist or nothing was posted. An empty value is never written.
+function pg_software_language_save_decision($column_exists, $posted, $offered, $column_codes)
+{
+    $posted = (string) $posted;
+
+    if (!$column_exists || ($posted === '')) {
+        return 'skip';
+    }
+
+    if (!in_array($posted, (array) $offered, true)) {
+        return 'not_offered';
+    }
+
+    if (!in_array($posted, (array) $column_codes, true)) {
+        return 'upgrade';
+    }
+
+    return 'write';
+}

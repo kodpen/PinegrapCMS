@@ -594,6 +594,13 @@ function pg_submitted_form_list_filter($user)
         $conditions[] = $payment_condition;
     }
 
+    // The Unread filter (the main menu's Forms count): the submissions whose
+    // bell row the viewer has not read, in the simple and the advanced view.
+    if (pg_submitted_form_list_value($state, 'unread') === '1') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+        $conditions[] = pg_form_unread_condition((int) $user['id'], pg_notification_reads_available(), pg_notification_targets_available());
+    }
+
     $access = pg_submitted_form_list_access($user);
 
     if ($access['sql'] !== '') {

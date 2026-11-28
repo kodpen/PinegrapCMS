@@ -264,6 +264,8 @@ $explorer_lang = array(
     'selected' => lang('selected'),
     'open_folder' => lang('Open folder'),
     'open_in_new_tab' => lang('Open in new tab'),
+    'unsaved_changes' => lang('You have unsaved changes.'),
+    'close_without_saving' => lang('Close without saving'),
     'edit' => lang('Edit'),
     'download' => lang('Download'),
     'cut' => lang('Cut'),
@@ -1923,14 +1925,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <!-- The file window: what edit_file.php was, on this screen.
      A picture, a video, a sound or a PDF is shown; a text format is opened in
      the code editor; everything else gets its glyph. Under that, the four
-     things every file has -- name, folder, description, and for a designer
-     the design flag. The tools along the bottom are the actions the file's
-     kind allows and nothing more. -->
+     things every file has -- folder, description, and for a designer the
+     design flag. The document head on top (drawFileEditHead()) holds the
+     name, renamed in place, the save state, Save and the actions the file's
+     kind allows; there is no foot. -->
 <dialog class="dialog pg-dialog-centered dialog-xl dialog-scrollable" id="file_edit_modal" aria-labelledby="file_edit_modal_label" style="border-radius:.9rem;">
-            <div class="dialog-header">
-                <h5 class="dialog-title" id="file_edit_modal_label"><span class="bi bi-pencil-square me-3"></span><?php echo lang('Edit File'); ?></h5>
-                <button type="button" class="btn-close" id="file_edit_close" aria-label="<?php echo lang('Close'); ?>"></button>
-            </div>
+            <h2 class="visually-hidden" id="file_edit_modal_label"><?php echo lang('Edit File'); ?></h2>
+            <div id="file_edit_head"></div>
             <div class="dialog-body">
 
                 <div id="file_edit_preview"></div>
@@ -1940,12 +1941,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     <div class="form-text" id="file_edit_editor_note"></div>
                 </div>
 
+                <!-- The name the head shows and renames; sent with Save. -->
+                <input type="hidden" id="file_edit_name" />
+
                 <div class="row g-5 mt-0">
-                    <div class="col-12 md:col-6">
-                        <label class="form-label" for="file_edit_name"><?php echo lang('Name'); ?></label>
-                        <input type="text" class="form-control" id="file_edit_name" autocomplete="off" />
-                    </div>
-                    <div class="col-12 md:col-6">
+                    <div class="col-12">
                         <label class="form-label" for="file_edit_folder"><?php echo lang('Folder'); ?></label>
                         <select class="form-control" id="file_edit_folder"></select>
                     </div>
@@ -1965,13 +1965,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <div class="small fg-secondary mt-5" id="file_edit_facts"></div>
 
                 <div class="alert theme-danger mt-5 mb-0 d-none" id="file_edit_error"></div>
-            </div>
-            <div class="dialog-footer flex-wrap gap-3">
-                <div class="d-flex flex-wrap gap-3 me-auto" id="file_edit_tools"></div>
-                <span class="fg-emphasis-warning small d-none" id="file_edit_unsaved"><span class="bi bi-exclamation-triangle me-1"></span><?php echo lang('You have unsaved changes.'); ?></span>
-                <button type="button" class="btn btn-outline theme-danger d-none" id="file_edit_discard"><?php echo lang('Close without saving'); ?></button>
-                <button type="button" class="btn btn-solid theme-secondary" id="file_edit_cancel"><?php echo lang('Cancel'); ?></button>
-                <button type="button" class="btn btn-solid theme-primary" id="file_edit_save"><span class="bi bi-check2 me-1"></span><?php echo lang('Save'); ?></button>
             </div>
 </dialog>
 
@@ -2242,7 +2235,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <div class="toast-container position-fixed bottom-0 end-0 p-5" id="explorer_toasts" aria-live="polite"></div>
 <div class="visually-hidden" id="explorer_search_status" role="status" aria-live="polite"></div>
 
-<?php echo pg_code_editor_includes(); ?>
+<?php echo pg_code_editor_includes() . pg_doc_head_includes(); ?>
 <?php echo get_date_picker_format() . pg_fields_script() . pg_picker_script(); ?>
 <script type="text/javascript">
 (function () {
@@ -15096,10 +15089,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                                 return item ? { url: item.url, name: item.text } : null;
                             });
                         },
-                        // The unsaved notice steps back when the last change
-                        // is undone, as it does for the fields.
-                        onChange: function () {
-                            if (fileEdit && !fileEditDirty()) { showFileEditUnsaved(false); }
+                        // The head's state and Save follow the changes.
+                        onChange: function () { refreshFileEditState(); },
+                        // Undo and Redo stand in the window's head: drawn
+                        // there once the view has a list of changes.
+                        history: function (canUndo, canRedo) {
+                            if (!fileEdit || !fileEdit.file || (fileEdit.file.id !== fileId)) { return; }
+                            if (!fileEdit.headUndo) { fileEdit.headUndo = true; drawFileEditHead(true); }
+                            if (fileEditHead) { fileEditHead.setUndo(canUndo, canRedo); }
                         }
                     };
                 }
@@ -15240,6 +15237,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // The fade is tracked, and a show that lands inside it waits for its end.
     var fileEditHiding = false;
     var fileEditPending = false;
+    var fileEditHead = null;
 
     function fileEditKind(file) {
         if (file.is_image) { return 'image'; }
@@ -15308,44 +15306,130 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return '<span class="bi ' + (FILETYPE_ICONS[file.type] || 'bi-file-earmark') + ' file-edit-glyph"></span>';
     }
 
-    function fileEditToolsHtml(file, kind) {
+    // The kind's own controls in the head's slot: Edit in Artifact Canvas
+    // and a quarter turn. Null when the kind has none.
+    function fileEditSlot(file, kind) {
 
         var html = '';
-
-        function tool(action, icon, label, extra) {
-            return '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-file-tool="' + action + '"' + (extra || '') + '>' +
-                menuIcon(icon, 'me-1') + esc(label) + '</button>';
-        }
 
         // A video the image editor saved opens again as its project; any
         // other MP4 or WebM as a new canvas holding it.
         if (((kind === 'image') && file.on_disk && (file.type !== 'svg')) ||
             ((kind === 'video') && file.on_disk && (CANVAS_VIDEO_TYPES.indexOf(file.type) !== -1))) {
-            html += tool('image_editor', L.image_editor_icon, L.image_editor);
+            html += '<button type="button" class="pg-button pg-button-ghost pg-button-sm" data-file-tool="image_editor">' +
+                menuIcon(L.image_editor_icon, '') + '<span class="pg-btn-label">' + esc(L.image_editor) + '</span></button>';
         }
 
         // A quarter turn to the right, with no editor to open: a photo that
         // came off a phone lying on its side is the whole reason. The glyph
-        // alone, as asked -- the word is in the tooltip and for screen
-        // readers.
+        // alone -- the word is in the tooltip and for screen readers.
         if ((kind === 'image') && file.on_disk && (ROTATABLE_TYPES.indexOf(file.type) !== -1)) {
-            html += '<button type="button" class="btn btn-sm btn-outline theme-secondary" data-file-tool="rotate" title="' + esc(L.rotate_right) + '" aria-label="' + esc(L.rotate_right) + '">' +
-                '<span class="bi bi-arrow-clockwise"></span></button>';
+            html += '<button type="button" class="pg-icon-button" data-file-tool="rotate" title="' + esc(L.rotate_right) + '" aria-label="' + esc(L.rotate_right) + '">' +
+                '<span class="bi bi-arrow-clockwise" aria-hidden="true"></span></button>';
         }
 
+        if (!html) { return null; }
+
+        var slot = document.createElement('span');
+
+        slot.className = 'pg-doc-head-slot-items';
+        slot.innerHTML = html;
+
+        // The slot moves into the head's menu on a phone; its listener
+        // goes with it.
+        slot.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-file-tool]');
+            if (button) { runFileTool(button.getAttribute('data-file-tool'), button); }
+        });
+
+        return slot;
+    }
+
+    // The tile's tone by what the file is: a Word file blue, a workbook
+    // teal, a presentation amber, a picture or a video the canvas's rose.
+    function fileEditTone(file, kind) {
+
+        if (['doc', 'docx', 'odt', 'rtf'].indexOf(file.type) !== -1) { return 'blue'; }
+        if (['xls', 'xlsx', 'ods', 'csv', 'tsv'].indexOf(file.type) !== -1) { return 'teal'; }
+        if (['ppt', 'pptx', 'odp'].indexOf(file.type) !== -1) { return 'amber'; }
+        if ((kind === 'image') || (kind === 'video') || (kind === 'pdf')) { return 'rose'; }
+        if (kind === 'audio') { return 'violet'; }
+
+        return 'gray';
+    }
+
+    // The window's head (pgDocHead): the kind's tile, the name renamed in
+    // place (sent with Save, never saved by itself), the size, the state,
+    // Undo and Redo of a workbook or a document typed in the window, the
+    // slot, Save, the menu and Close. Drawn again with Undo and Redo once
+    // the Office view says it has a list of changes.
+    function drawFileEditHead(withUndo) {
+
+        if (fileEditHead) { fileEditHead.destroy(); fileEditHead = null; }
+
+        var host = document.getElementById('file_edit_head');
+
+        if (!fileEdit || !window.pgDocHead || !host) { return; }
+
+        var file = fileEdit.file;
+        var own = [];
+
         // A drawing becomes a picture here: the file is drawn onto a canvas
-        // at its own size and saved beside itself through the image editor's
-        // endpoint, which already knows how to write a copy.
+        // at its own size and saved beside itself.
         if ((file.type === 'svg') && file.on_disk) {
             ['png', 'jpg', 'webp'].forEach(function (type) {
-                html += tool('rasterize', 'bi-file-earmark-image', fmt(L.save_copy_as, [type.toUpperCase()]), ' data-type="' + type + '"');
+                own.push({ icon: 'bi-file-earmark-image', label: fmt(L.save_copy_as, [type.toUpperCase()]), onClick: function () { rasterizeSvg(file, type); } });
             });
         }
 
-        html += tool('open', 'bi-box-arrow-up-right', L.open_in_new_tab);
-        html += tool('download', 'bi-download', L.download);
+        function office(step) {
+            if (fileEdit && fileEdit.office && (typeof fileEdit.office[step] === 'function')) { fileEdit.office[step](); }
+        }
 
-        return html;
+        fileEditHead = window.pgDocHead.build({
+            kind: { icon: FILETYPE_ICONS[file.type] || 'bi-file-earmark', tone: fileEditTone(file, fileEdit.kind), label: itemTypeLabel(file) },
+            name: document.getElementById('file_edit_name').value,
+            rename: function (name) {
+                document.getElementById('file_edit_name').value = name;
+                refreshFileEditState();
+            },
+            meta: file.size_label || '',
+            undo: withUndo ? { onUndo: function () { office('undo'); }, onRedo: function () { office('redo'); }, canUndo: false, canRedo: false } : null,
+            slot: fileEditSlot(file, fileEdit.kind),
+            main: { icon: 'bi-check2', gate: true, onClick: function () { saveFileEditor(); } },
+            menu: {
+                open: { label: L.open_in_new_tab, onClick: function () { runFileTool('open'); } },
+                download: { label: L.download, onClick: function () { runFileTool('download'); } },
+                own: own
+            },
+            close: { onClick: function () { requestCloseFileEditor(); } }
+        });
+
+        host.appendChild(fileEditHead.root);
+        refreshFileEditState();
+    }
+
+    // The head's state and Save after anything that may have changed what
+    // a save would send: "Unsaved changes" and Save at full strength while
+    // it differs from what was opened. A failed save keeps its words until
+    // the next change.
+    function refreshFileEditState() {
+
+        if (!fileEditHead || !fileEdit) { return; }
+
+        var dirty = fileEditDirty();
+
+        fileEditHead.setMain({ dirty: dirty });
+
+        if (fileEdit.saving) { return; }
+
+        if (fileEdit.failed && dirty) {
+            var snapshot = fileEditSnapshot();
+            if (snapshot === fileEdit.failed) { return; }
+        }
+
+        fileEdit.failed = null;
+        fileEditHead.setState(dirty ? 'unsaved' : null);
     }
 
     // The line under the fields: kind, size, pixels, when and by whom. Drawn
@@ -15441,6 +15525,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     function disposeFileEditor() {
 
+        if (fileEditHead) { fileEditHead.destroy(); fileEditHead = null; }
+
         if (fileEdit && fileEdit.editor) {
             try { fileEdit.editor.destroy(); } catch (e) { }
             if (fileEdit.host && fileEdit.host.parentNode) { fileEdit.host.parentNode.removeChild(fileEdit.host); }
@@ -15460,7 +15546,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         disposeFileEditor();
 
-        fileEdit = { item: item, file: file, kind: kind, editor: null, host: null, baseline: null, office: null };
+        fileEdit = { item: item, file: file, kind: kind, editor: null, host: null, baseline: null, office: null, headUndo: false, saving: false, failed: null };
 
         document.getElementById('file_edit_preview').innerHTML = filePreviewHtml(file, kind);
 
@@ -15511,6 +15597,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     theme: (document.documentElement.getAttribute('data-bs-theme') === 'dark') ? 'dark' : 'light',
                     labels: { syntaxError: L.syntax_error },
                     keys: [{ key: 'Mod-s', run: function () { saveFileEditor(); return true; } }],
+                    onChange: function () { refreshFileEditState(); },
                     // The editor's content is what a screen reader lands on;
                     // the note under it says how Tab leaves the code, or that
                     // the file is read-only.
@@ -15537,17 +15624,16 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('file_edit_description').value = file.description || '';
         document.getElementById('file_edit_design').checked = !!file.design;
         document.getElementById('file_edit_error').classList.add('d-none');
-        document.getElementById('file_edit_tools').innerHTML = fileEditToolsHtml(file, kind);
 
+        drawFileEditHead(false);
         renderFileEditFacts(file);
 
         loadFolderOptionsInto(document.getElementById('file_edit_folder'), file.folder_id, function () {
             // The baseline is taken once the folder list is in, so the select
             // settling on its value does not read as a change.
             if (fileEdit) { fileEdit.baseline = fileEditSnapshot(); }
+            refreshFileEditState();
         });
-
-        showFileEditUnsaved(false);
 
         var modalElement = document.getElementById('file_edit_modal');
 
@@ -15607,19 +15693,18 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return !!(fileEdit && (fileEdit.baseline !== null) && (fileEditSnapshot() !== fileEdit.baseline));
     }
 
-    function showFileEditUnsaved(on) {
-        document.getElementById('file_edit_unsaved').classList.toggle('d-none', !on);
-        document.getElementById('file_edit_discard').classList.toggle('d-none', !on);
-    }
-
-    // Cancel and the cross ask this. With nothing changed the window simply
-    // closes; with something changed it stays, says so, and offers the one
-    // button that closes it anyway.
+    // Close asks this. With nothing changed the window simply closes; with
+    // something changed the confirm dialog asks, and only "Close without
+    // saving" throws the changes away.
     function requestCloseFileEditor() {
 
-        if (fileEditDirty()) { showFileEditUnsaved(true); return; }
+        if (!fileEditDirty()) { hideModal(fileEditModal, 'file_edit_modal'); return; }
 
-        hideModal(fileEditModal, 'file_edit_modal');
+        var close = function (ok) { if (ok) { hideModal(fileEditModal, 'file_edit_modal'); } };
+
+        if (typeof window.pgConfirm !== 'function') { close(window.confirm(L.unsaved_changes)); return; }
+
+        window.pgConfirm({ title: L.unsaved_changes, message: '', confirmText: L.close_without_saving, cancelText: L.cancel, variant: 'warning' }).then(close);
     }
 
     function saveFileEditor() {
@@ -15628,7 +15713,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var file = fileEdit.file;
         var error = document.getElementById('file_edit_error');
-        var button = document.getElementById('file_edit_save');
+        var head = fileEditHead;
 
         var payload = {
             type: 'explorer_file_save',
@@ -15655,15 +15740,23 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         error.classList.add('d-none');
-        button.disabled = true;
+        fileEdit.saving = true;
+
+        if (head) { head.setMain({ disabled: true }); head.setState('saving'); }
+
+        // The head's state after a refusal: "Could not save", the reason
+        // as its tooltip, until the next change.
+        function failed(message) {
+            if (fileEdit) { fileEdit.saving = false; fileEdit.failed = fileEditSnapshot(); }
+            if (head) { head.setMain({ disabled: false }); head.setState('failed', { reason: message }); }
+            error.textContent = message;
+            error.classList.remove('d-none');
+        }
 
         api(payload, function (response) {
 
-            button.disabled = false;
-
             if (response.status !== 'success') {
-                error.textContent = response.message || L.request_failed;
-                error.classList.remove('d-none');
+                failed(response.message || L.request_failed);
 
                 // Under a sheet or the code editor the message sits below the
                 // fold of the window's body; it is brought up where it is read.
@@ -15676,7 +15769,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if ((file.type === 'svg') && (payload.content !== undefined)) { imageVersions[file.id] = Date.now(); }
 
             // Closed without the unsaved question: what was typed is saved.
-            if (fileEdit) { fileEdit.baseline = fileEditSnapshot(); }
+            if (fileEdit) { fileEdit.saving = false; fileEdit.baseline = fileEditSnapshot(); }
+            if (head) { head.setMain({ disabled: false }); head.setState('saved', { time: Date.now() }); }
 
             // A file name is its address, so a name the server had to change
             // (letters an address cannot carry) is said, as a rename says it.
@@ -15688,9 +15782,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             hideModal(fileEditModal, 'file_edit_modal');
             reload();
         }, function () {
-            button.disabled = false;
-            error.textContent = L.request_failed;
-            error.classList.remove('d-none');
+            failed(L.request_failed);
         });
     }
 
@@ -15702,9 +15794,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // square; a JPG gets white behind it, since it has no transparency to
     // keep.
     //
-    // Every run writes a new file, and the buttons are type=button, which the
-    // window's double-submit guard never sees: one conversion at a time, the
-    // three buttons disabled while it runs, labels left as they are.
+    // Every run writes a new file, and the head's menu rows are no form
+    // buttons the window's double-submit guard sees: one conversion at a
+    // time, a press while one runs does nothing.
     var rasterizing = false;
 
     function rasterizeSvg(file, type) {
@@ -15713,9 +15805,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         function setBusy(busy) {
             rasterizing = busy;
-            Array.prototype.forEach.call(document.querySelectorAll('#file_edit_tools [data-file-tool="rasterize"]'), function (button) {
-                button.disabled = busy;
-            });
         }
 
         function settle() { setBusy(false); }
@@ -15770,27 +15859,21 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         picture.src = imageUrl(file);
     }
 
-    document.getElementById('file_edit_save').addEventListener('click', saveFileEditor);
-    document.getElementById('file_edit_cancel').addEventListener('click', requestCloseFileEditor);
-    document.getElementById('file_edit_close').addEventListener('click', requestCloseFileEditor);
-    document.getElementById('file_edit_discard').addEventListener('click', function () { hideModal(fileEditModal, 'file_edit_modal'); });
-
-    // The unsaved notice steps back the moment the change is undone.
+    // The head changes with what was typed, chosen or undone.
     ['input', 'change'].forEach(function (name) {
         document.getElementById('file_edit_modal').addEventListener(name, function () {
-            if (fileEdit && !fileEditDirty()) { showFileEditUnsaved(false); }
+            refreshFileEditState();
         });
     });
 
-    document.getElementById('file_edit_tools').addEventListener('click', function (event) {
+    // A tool of the head's slot or menu, by its name.
+    function runFileTool(action, button) {
 
-        var button = event.target.closest('[data-file-tool]');
-
-        if ((!button) || (!fileEdit)) { return; }
+        if (!fileEdit) { return; }
 
         var file = fileEdit.file;
 
-        switch (button.getAttribute('data-file-tool')) {
+        switch (action) {
 
             case 'image_editor':
                 (((fileEditKind(file) === 'video') && !file.editor_project) ? openVideoCanvas : openImageEditorFor)(file, function () {
@@ -15800,10 +15883,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     if (preview) { preview.innerHTML = filePreviewHtml(file, fileEditKind(file)); }
                     reload();
                 });
-                break;
-
-            case 'rasterize':
-                rasterizeSvg(file, button.getAttribute('data-type'));
                 break;
 
             case 'rotate':
@@ -15823,7 +15902,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 link.remove();
                 break;
         }
-    });
+    }
 
     // ── Event wiring ────────────────────────────────────────────────────
 

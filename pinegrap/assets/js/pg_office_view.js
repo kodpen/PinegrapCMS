@@ -22,6 +22,11 @@
  *             onChange  called with the number of changes whenever it may
  *                       have moved: a value kept or undone, a key typed
  *             onSave    called on Ctrl+S / Cmd+S inside the view
+ *             history   function (canUndo, canRedo): the window draws Undo
+ *                       and Redo itself (the document head) and calls
+ *                       view.undo() / view.redo(); the bar then has no
+ *                       pair, and this is called whenever the pair would
+ *                       be drawn again
  *           for a .csv (kind 'csv', only looked at):
  *             reread    function (choice, done): reads the file again with
  *                       choice.delimiter and choice.encoding and calls
@@ -50,7 +55,8 @@
  * sheet_delete, sheet, name} / {op: sheet_move, sheet, name, to}, each
  * position and name the workbook's at that point of the list; [{p, text}]
  * for a document),
- * view.version, and
+ * view.version,
+ * view.undo() and view.redo() (one change of the list, as the keys), and
  * view.reset() to drop every change. What is being typed counts already, so
  * a Save pressed before Enter sends it too. Nothing is saved from here; the
  * window that drew the view sends the edits.
@@ -1752,6 +1758,7 @@
         var looks = office.looks || {};
         var bar = editable ? el('div', 'office-format') : null;
         var controls = {};
+        var headHistory = (editable && options && typeof options.history === 'function') ? options.history : null;
 
         // Undo and Redo of the list: each change made through change()
         // below is one press (listHistory()).
@@ -2449,7 +2456,12 @@
 
             // Undo and Redo at the bar's start, on the whole list; shown on
             // every sheet, the format controls only where cells take one.
+            // A window that draws the pair itself takes it off the bar.
             [['undo', 'bi-arrow-counterclockwise', strings.doc_undo], ['redo', 'bi-arrow-clockwise', strings.doc_redo]].forEach(function (item) {
+                if (headHistory) {
+                    return;
+                }
+
                 var button = barButton('pg-icon-button pg-icon-button-sm', item[1], item[2] || '');
 
                 button.removeAttribute('aria-pressed');
@@ -2640,6 +2652,9 @@
                 }
             });
 
+            // Without the pair a sheet that takes no format has no bar.
+            bar.classList.toggle('d-none', !offered && !controls.undo);
+
             if (!offered) {
                 return;
             }
@@ -2682,6 +2697,10 @@
             if (controls.undo) {
                 controls.undo.disabled = !stepHistory.canUndo();
                 controls.redo.disabled = !stepHistory.canRedo();
+            }
+
+            if (headHistory) {
+                headHistory(stepHistory.canUndo(), stepHistory.canRedo());
             }
         }
 
@@ -4657,6 +4676,12 @@
             kind: 'xlsx',
             version: office.version || '',
             count: count,
+            undo: function () {
+                undoStep(true);
+            },
+            redo: function () {
+                undoStep(false);
+            },
             edits: function () {
                 return listEdits(listNow(), office.sheets.map(function (sheet) { return sheet.name; }), rangeName);
             },
@@ -5485,6 +5510,7 @@
         var looks = {};
         var bar = null;
         var controls = {};
+        var headHistory = (editable && options && typeof options.history === 'function') ? options.history : null;
         var barMenuOpen = null;
 
         // The paragraphs marked, the one picked, the one being typed in
@@ -8026,6 +8052,10 @@
                 stepControls.redo.disabled = !steps.canRedo();
             }
 
+            if (headHistory) {
+                headHistory(steps.canUndo(), steps.canRedo());
+            }
+
             if (kindChoice) {
                 var position = kindPosition();
                 var kind = position === null ? '' : (own(wantKinds, position) ? wantKinds[position] : kinds[position]);
@@ -8600,7 +8630,7 @@
 
             // The browser's own undo and redo (its menu) work on the
             // document's list instead.
-            if (/^history(Undo|Redo)$/.test(type) && stepControls && paper.contains(event.target)) {
+            if (/^history(Undo|Redo)$/.test(type) && bar && paper.contains(event.target)) {
                 event.preventDefault();
                 undoStep(type === 'historyUndo');
                 return;
@@ -8761,7 +8791,7 @@
 
             // Ctrl+Z undoes a change of the document; Ctrl+Y and
             // Ctrl+Shift+Z do it again. The browser's own undo is not used.
-            var asked = stepControls ? historyKey(event) : '';
+            var asked = bar ? historyKey(event) : '';
 
             if (asked) {
                 event.preventDefault();
@@ -8859,10 +8889,15 @@
             bar.setAttribute('role', 'toolbar');
             bar.setAttribute('aria-label', strings.doc_format_bar || '');
 
-            // Undo and Redo at the bar's start, on the document's own list.
-            stepControls = {};
+            // Undo and Redo at the bar's start, on the document's own list,
+            // unless the window draws the pair itself.
+            stepControls = headHistory ? null : {};
 
             [['undo', 'bi-arrow-counterclockwise', strings.doc_undo], ['redo', 'bi-arrow-clockwise', strings.doc_redo]].forEach(function (item) {
+                if (headHistory) {
+                    return;
+                }
+
                 var button = el('button', 'pg-icon-button pg-icon-button-sm');
                 var glyph = el('span', 'bi ' + item[1]);
 
@@ -9226,6 +9261,16 @@
             kind: 'docx',
             version: office.version || '',
             count: count,
+            undo: function () {
+                if (bar) {
+                    undoStep(true);
+                }
+            },
+            redo: function () {
+                if (bar) {
+                    undoStep(false);
+                }
+            },
             edits: function () {
                 var list = changesNow();
 

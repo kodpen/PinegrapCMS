@@ -150,11 +150,51 @@ function test_software_languages_readers()
 
 	$prep = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
 	pg_assert_contains('pg_software_language_options_html(', $prep);
+	pg_assert_contains('pg_software_language_setting_selected(', $prep);
+	pg_assert_false(strpos($prep, '$software_language != NULL') !== false, 'the select is drawn by the column, not its value');
 
 	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/general.save.php');
-	pg_assert_contains('pg_software_language_offered(', $save);
+	pg_assert_contains('pg_software_language_save_decision(', $save);
+	pg_assert_contains('pg_software_languages()', $save);
+	pg_assert_contains('pg_software_language_enum_codes(', $save);
 
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
 	pg_assert_contains('pg_software_language_first_day(', $core);
 	pg_assert_false(strpos($core, "lang(array('info' => '')) == 'tr'") !== false, 'the week start is a property of the language');
+}
+
+// The members of an ENUM column type as SHOW COLUMNS gives it.
+function test_software_languages_enum_codes()
+{
+	pg_assert_same(array('en', 'tr'), pg_software_language_enum_codes("enum('en','tr')"));
+	pg_assert_same(array('en', 'tr', 'de'), pg_software_language_enum_codes("ENUM('en','tr','de')"));
+	pg_assert_same(array(), pg_software_language_enum_codes('varchar(2)'), 'not an ENUM');
+	pg_assert_same(array(), pg_software_language_enum_codes(''));
+}
+
+// The Software Language select is drawn by the column, never by its value;
+// an empty stored value selects the language the panel runs in.
+function test_software_languages_setting_field()
+{
+	pg_assert_same(null, pg_software_language_setting_selected(array('hostname' => 'x'), '', 'tr'), 'no column, no field');
+	pg_assert_same('tr', pg_software_language_setting_selected(array('software_language' => ''), '', 'tr'), 'empty value: config.php default');
+	pg_assert_same('de', pg_software_language_setting_selected(array('software_language' => ''), 'de', 'tr'), 'empty value: enforced language');
+	pg_assert_same('en', pg_software_language_setting_selected(array('software_language' => null), '', ''), 'nothing set: English');
+	pg_assert_same('en', pg_software_language_setting_selected(array('software_language' => 'undefined'), '', ''));
+	pg_assert_same('de', pg_software_language_setting_selected(array('software_language' => 'de'), 'tr', 'tr'), 'stored value wins on the screen');
+}
+
+// The save writes a code that is offered and listed by the column's own
+// ENUM; a code the column cannot hold asks for the upgrade, never ''.
+function test_software_languages_save_decision()
+{
+	$offered = array('en', 'tr', 'de');
+	$wide = pg_software_language_codes();
+
+	pg_assert_same('skip', pg_software_language_save_decision(false, 'de', $offered, array()), 'missing column');
+	pg_assert_same('skip', pg_software_language_save_decision(true, '', $offered, $wide), 'not posted');
+	pg_assert_same('write', pg_software_language_save_decision(true, 'de', $offered, $wide));
+	pg_assert_same('upgrade', pg_software_language_save_decision(true, 'de', $offered, array('en', 'tr')), 'a code outside the column list');
+	pg_assert_same('not_offered', pg_software_language_save_decision(true, 'fr', $offered, $wide));
+	pg_assert_same('not_offered', pg_software_language_save_decision(true, 'xx', $offered, $wide));
 }

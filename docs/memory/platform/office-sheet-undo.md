@@ -5,7 +5,7 @@ module: office
 ---
 
 ## Where are Undo and Redo?
-- At the start of the sheet bar (`.office-format`), before Bold: two `pg-icon-button pg-icon-button-sm`, `bi-arrow-counterclockwise` "Undo (Ctrl+Z)" and `bi-arrow-clockwise` "Redo (Ctrl+Y)" (the strings `doc_undo`, `doc_redo` the Word sheet uses, `office-docx-undo.md`). Greyed while there is nothing to undo or redo.
+- At the start of the sheet bar (`.office-format`), before Bold: two `pg-icon-button pg-icon-button-sm`, `bi-arrow-counterclockwise` "Undo (Ctrl+Z)" and `bi-arrow-clockwise` "Redo (Ctrl+Y)" (the strings `doc_undo`, `doc_redo` the Word sheet uses, `office-docx-undo.md`). Greyed while there is nothing to undo or redo. In the File Manager's file window the pair stands in the window's head instead (option `history`, `ui/explorer-file-window-head.md`).
 - The pair shows on every sheet of an editable workbook, the format controls beside it only where cells take a format (`office-sheet-format-controls.md`).
 - Keys anywhere in the workbook (grid, tabs, bar): Ctrl/Cmd+Z undo, Ctrl/Cmd+Y and Ctrl/Cmd+Shift+Z redo (`historyKey()`), kept from the File Manager's own Ctrl+Z. A field keeps its own: the find box, a tab's name being typed.
 - In the cell being typed in the keys are the field's while its value differs from the one it opened with; with that value they go to the list. A press of the button while typing keeps the typed value first, so that is the change undone.
