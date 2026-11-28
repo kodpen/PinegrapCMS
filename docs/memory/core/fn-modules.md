@@ -237,6 +237,7 @@ description: Generated from the module field of the memory files: each includes/
 - `imap_client`: [[mail-imap-client]]
 - `importers`: [[bug-hunt-areas-site-imports]], [[import-collection-csv]], [[import-framework]], [[import-media]], [[import-records]], [[import-redirects]], [[import-screen]], [[import-shopify]], [[import-sources]], [[import-squarespace]], [[import-webflow]], [[import-wix]], [[import-woocommerce]]
 - `innodb`: [[innodb-conversion-marker]], [[panel-script-number-format]]
+- `install_first_day`: [[install-site-name]]
 - `integrations_settings_fold`: [[settings-integrations]]
 - `kb_votes`: [[kb-votes-helpful]]
 - `key_code_list_edit`: [[list-table-quick-edit-key-codes]]
