@@ -1706,6 +1706,14 @@ function pg_connect_start($provider_key, $purpose_key, $owner, $user, $return, $
         return $fail(lang('This kind of connection is not available.'));
     }
 
+    // A provider connected from a pasted refresh token has no consent page
+    // to send the browser to.
+    if (pg_connect_pasted($provider)) {
+        return $fail(lang(array(
+            'string' => 'Paste a refresh token in the {var:1} panel of the Connections list and press Connect.',
+            'vars'   => $provider['label'])));
+    }
+
     $app = pg_connect_app($provider_key);
 
     if (!pg_connect_app_ready($app) || (pg_connect_provider_redirect($provider, $app) === '')) {
@@ -1809,6 +1817,104 @@ function pg_connect_return_params($provider, $query)
     }
 
     return $kept;
+}
+
+/**
+ * Keeps a connection that was just made: the row of the provider, owner and
+ * account is updated or added, its purposes and scopes merged with what it
+ * already served, the refresh token and the first access token sealed.
+ * Shared by the provider's redirect (pg_connect_finish()) and a pasted
+ * refresh token (pg_connect_paste()).
+ *
+ * @param array  $provider
+ * @param array  $purpose  the purpose connected now
+ * @param array  $purposes every purpose the connection serves after this
+ * @param int    $owner_id 0 for the site, else the person's id
+ * @param int    $user_id  the person connecting
+ * @param array  $identity id, label (pg_connect_identity())
+ * @param array  $tokens   pg_connect_token_response()
+ * @param int    $now
+ * @return array ok, error, connection_id
+ */
+function pg_connect_save_account($provider, $purpose, $purposes, $owner_id, $user_id, $identity, $tokens, $now)
+{
+    $owner_id = (int) $owner_id;
+
+    $existing = db_item(
+        "SELECT * FROM connect_accounts
+        WHERE
+            provider = '" . e($provider['key']) . "'
+            AND user_id = '" . $owner_id . "'
+            AND external_id = '" . e($identity['id']) . "'");
+
+    $secret = is_array($existing) ? pg_connect_unseal($existing['secret']) : array();
+
+    if ($tokens['refresh_token'] !== '') {
+        $secret['refresh_token'] = $tokens['refresh_token'];
+    }
+
+    // Without a refresh token the connection lasts as long as its access
+    // token; a provider that may hand out none says so, and the account is
+    // connected again when the token stops working.
+    if ((!isset($secret['refresh_token']) || ($secret['refresh_token'] === '')) && empty($provider['refresh_optional'])) {
+        return array('ok' => false, 'connection_id' => 0, 'error' => lang(array(
+            'string' => '{var:1} gave no lasting permission, so the account could not be kept connected. Remove this site from the account\'s connected apps and try again.',
+            'vars'   => $provider['label'])));
+    }
+
+    // A provider that issues one token per resource answers the code with a
+    // token for whichever resource it picked; the first call fetches the one
+    // it needs instead of trusting a cache entry that may name the wrong one.
+    if (empty($provider['token_per_scope'])) {
+        $secret = pg_connect_store_access($secret, 'default', $tokens['access_token'], $tokens['expires_at'], $now);
+    }
+
+    // What the account now allows. A provider with one token per resource
+    // lists only that token's resource in its answer, though the person
+    // agreed to everything asked for on one screen, so the request counts.
+    $requested = pg_connect_request_scopes($provider, $purpose);
+
+    if (!$tokens['scopes']) {
+        $granted = $requested;
+    } elseif (!empty($provider['token_per_scope'])) {
+        $granted = pg_connect_scope_list(array_merge($requested, $tokens['scopes']));
+    } else {
+        $granted = $tokens['scopes'];
+    }
+
+    $scopes = $granted;
+
+    if (is_array($existing)) {
+        $purposes = pg_connect_scope_list(array_merge(pg_connect_scope_list(str_replace(',', ' ', (string) $existing['purposes'])), $purposes));
+        $scopes = pg_connect_scope_list(array_merge(pg_connect_scope_list((string) $existing['scopes']), $granted));
+    }
+
+    $columns = "label = '" . e($identity['label']) . "',
+        purposes = '" . e(implode(',', $purposes)) . "',
+        scopes = '" . e(implode(' ', $scopes)) . "',
+        secret = '" . e(pg_connect_seal($secret)) . "',
+        status = 'active',
+        last_error = '',
+        refreshed_timestamp = '" . $now . "'";
+
+    if (is_array($existing)) {
+        db("UPDATE connect_accounts SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
+
+        $connection_id = (int) $existing['id'];
+    } else {
+        db(
+            "INSERT INTO connect_accounts SET
+                provider = '" . e($provider['key']) . "',
+                user_id = '" . $owner_id . "',
+                external_id = '" . e($identity['id']) . "',
+                created_user_id = '" . (int) $user_id . "',
+                created_timestamp = '" . $now . "',
+                " . $columns);
+
+        $connection_id = (int) mysqli_insert_id(db::$con);
+    }
+
+    return array('ok' => true, 'error' => '', 'connection_id' => (int) $connection_id);
 }
 
 /**
@@ -1939,82 +2045,15 @@ function pg_connect_finish($query, $user)
             'vars'   => $provider['label'])), $return);
     }
 
-    $owner_id = ($pending['owner'] === 'person') ? (int) $user['id'] : 0;
+    $saved = pg_connect_save_account($provider, $purpose,
+        (isset($pending['purposes']) && is_array($pending['purposes'])) ? $pending['purposes'] : array($purpose['key']),
+        ($pending['owner'] === 'person') ? (int) $user['id'] : 0, (int) $user['id'], $identity, $tokens, $now);
 
-    $existing = db_item(
-        "SELECT * FROM connect_accounts
-        WHERE
-            provider = '" . e($provider['key']) . "'
-            AND user_id = '" . $owner_id . "'
-            AND external_id = '" . e($identity['id']) . "'");
-
-    $secret = is_array($existing) ? pg_connect_unseal($existing['secret']) : array();
-
-    if ($tokens['refresh_token'] !== '') {
-        $secret['refresh_token'] = $tokens['refresh_token'];
+    if (!$saved['ok']) {
+        return $fail($saved['error'], $return);
     }
 
-    // Without a refresh token the connection lasts as long as its access
-    // token; a provider that may hand out none says so, and the account is
-    // connected again when the token stops working.
-    if ((!isset($secret['refresh_token']) || ($secret['refresh_token'] === '')) && empty($provider['refresh_optional'])) {
-        return $fail(lang(array(
-            'string' => '{var:1} gave no lasting permission, so the account could not be kept connected. Remove this site from the account\'s connected apps and try again.',
-            'vars'   => $provider['label'])), $return);
-    }
-
-    // A provider that issues one token per resource answers the code with a
-    // token for whichever resource it picked; the first call fetches the one
-    // it needs instead of trusting a cache entry that may name the wrong one.
-    if (empty($provider['token_per_scope'])) {
-        $secret = pg_connect_store_access($secret, 'default', $tokens['access_token'], $tokens['expires_at'], $now);
-    }
-
-    // What the account now allows. A provider with one token per resource
-    // lists only that token's resource in its answer, though the person
-    // agreed to everything asked for on one screen, so the request counts.
-    $requested = pg_connect_request_scopes($provider, $purpose);
-
-    if (!$tokens['scopes']) {
-        $granted = $requested;
-    } elseif (!empty($provider['token_per_scope'])) {
-        $granted = pg_connect_scope_list(array_merge($requested, $tokens['scopes']));
-    } else {
-        $granted = $tokens['scopes'];
-    }
-
-    $purposes = (isset($pending['purposes']) && is_array($pending['purposes'])) ? $pending['purposes'] : array($purpose['key']);
-    $scopes = $granted;
-
-    if (is_array($existing)) {
-        $purposes = pg_connect_scope_list(array_merge(pg_connect_scope_list(str_replace(',', ' ', (string) $existing['purposes'])), $purposes));
-        $scopes = pg_connect_scope_list(array_merge(pg_connect_scope_list((string) $existing['scopes']), $granted));
-    }
-
-    $columns = "label = '" . e($identity['label']) . "',
-        purposes = '" . e(implode(',', $purposes)) . "',
-        scopes = '" . e(implode(' ', $scopes)) . "',
-        secret = '" . e(pg_connect_seal($secret)) . "',
-        status = 'active',
-        last_error = '',
-        refreshed_timestamp = '" . $now . "'";
-
-    if (is_array($existing)) {
-        db("UPDATE connect_accounts SET " . $columns . " WHERE id = '" . (int) $existing['id'] . "'");
-
-        $connection_id = (int) $existing['id'];
-    } else {
-        db(
-            "INSERT INTO connect_accounts SET
-                provider = '" . e($provider['key']) . "',
-                user_id = '" . $owner_id . "',
-                external_id = '" . e($identity['id']) . "',
-                created_user_id = '" . (int) $user['id'] . "',
-                created_timestamp = '" . $now . "',
-                " . $columns);
-
-        $connection_id = (int) mysqli_insert_id(db::$con);
-    }
+    $connection_id = $saved['connection_id'];
 
     if (function_exists('log_activity')) {
         log_activity(lang(array(
@@ -2024,6 +2063,137 @@ function pg_connect_finish($query, $user)
 
     return array('ok' => true, 'error' => '', 'return' => $return, 'connection_id' => $connection_id, 'label' => $identity['label'],
         'params' => pg_connect_return_params($provider, $query));
+}
+
+/**
+ * Whether a provider's accounts are connected from a refresh token the
+ * person pastes ('connect_by' => 'refresh_token'): a private application
+ * the account's own owner authorized in the provider's console (Amazon),
+ * with no consent page and no return address. Pure.
+ *
+ * @param array|null $provider
+ * @return bool
+ */
+function pg_connect_pasted($provider)
+{
+    return is_array($provider) && isset($provider['connect_by']) && ($provider['connect_by'] === 'refresh_token');
+}
+
+/**
+ * A pasted refresh token, trimmed, or '' when it cannot be one: empty,
+ * longer than 2,048 characters, or holding a space or a character outside
+ * printable ASCII. Pure.
+ *
+ * @param mixed $token
+ * @return string
+ */
+function pg_connect_pasted_token($token)
+{
+    $token = is_string($token) ? trim($token) : '';
+
+    if (($token === '') || (strlen($token) > 2048) || !preg_match('/^[\x21-\x7E]+$/D', $token)) {
+        return '';
+    }
+
+    return $token;
+}
+
+/**
+ * Connects an account from a refresh token the person pasted. The token is
+ * tried at once on the provider's token endpoint; the account it names is
+ * the provider's 'paste_identity' function's answer for the access token
+ * it gave (Amazon: the region whose API accepts it), else one account per
+ * owner. Pasting a token for an account already connected replaces its
+ * token, so the same form connects it again.
+ *
+ * @param string $provider_key
+ * @param string $purpose_key
+ * @param string $owner         'site' or 'person'
+ * @param array  $user          the signed-in person
+ * @param string $refresh_token as pasted
+ * @return array ok, error, connection_id, label
+ */
+function pg_connect_paste($provider_key, $purpose_key, $owner, $user, $refresh_token)
+{
+    $fail = function ($error) {
+        return array('ok' => false, 'error' => $error, 'connection_id' => 0, 'label' => '');
+    };
+
+    if (!pg_connect_can_seal()) {
+        return $fail(lang('This site has no encryption key, so it cannot keep the permissions of a connected account.'));
+    }
+
+    $provider = pg_connect_provider($provider_key);
+    $purpose = pg_connect_purpose($purpose_key);
+
+    if (!pg_connect_pasted($provider) || !pg_connect_purpose_allows($purpose, $provider_key, $owner)) {
+        return $fail(lang('This kind of connection is not available.'));
+    }
+
+    $app = pg_connect_app($provider_key);
+
+    if (!pg_connect_app_ready($app)) {
+        return $fail(lang(array(
+            'string' => 'The {var:1} application is not set up yet. Enter it on Connected accounts first.',
+            'vars'   => $provider['label'])));
+    }
+
+    $refresh_token = pg_connect_pasted_token($refresh_token);
+
+    if ($refresh_token === '') {
+        return $fail(lang('Paste the whole refresh token, with no spaces.'));
+    }
+
+    $response = pg_connect_token_request($provider, $app, array('grant_type' => 'refresh_token', 'refresh_token' => $refresh_token));
+
+    if (!$response['ok']) {
+        if (function_exists('log_activity')) {
+            log_activity(lang(array(
+                'string' => 'connecting a {var:1} account failed ({var:2})',
+                'vars'   => array($provider['label'], $response['error']))), '');
+        }
+
+        return $fail(lang(array(
+            'string' => '{var:1} did not connect the account: {var:2}',
+            'vars'   => array($provider['label'], $response['error']))));
+    }
+
+    $now = time();
+    $tokens = pg_connect_token_response($response['data'], $now, pg_connect_default_ttl($provider), pg_connect_scope_delimiter($provider));
+
+    // The endpoint answers a renewal without a new refresh token, or with the
+    // same one: the pasted token is what lasts.
+    if ($tokens['refresh_token'] === '') {
+        $tokens['refresh_token'] = $refresh_token;
+    }
+
+    $identity = array('id' => 'account', 'label' => isset($provider['account_label']) ? (string) $provider['account_label'] : (string) $provider['label']);
+
+    if (!empty($provider['paste_identity']) && is_string($provider['paste_identity']) && function_exists($provider['paste_identity'])) {
+        $named = call_user_func($provider['paste_identity'], $tokens['access_token']);
+
+        if (!is_array($named) || empty($named['ok'])) {
+            return $fail(lang(array(
+                'string' => '{var:1} did not connect the account: {var:2}',
+                'vars'   => array($provider['label'], pg_connect_clip(is_array($named) && isset($named['error']) ? (string) $named['error'] : '')))));
+        }
+
+        $identity = array('id' => (string) $named['id'], 'label' => (string) $named['label']);
+    }
+
+    $saved = pg_connect_save_account($provider, $purpose, array($purpose['key']), ($owner === 'person') ? (int) $user['id'] : 0, (int) $user['id'], $identity, $tokens, $now);
+
+    if (!$saved['ok']) {
+        return $fail($saved['error']);
+    }
+
+    if (function_exists('log_activity')) {
+        log_activity(lang(array(
+            'string' => 'connected the {var:1} account {var:2} ({var:3})',
+            'vars'   => array($provider['label'], $identity['label'], $purpose['label']))), $_SESSION['sessionusername'] ?? '');
+    }
+
+    return array('ok' => true, 'error' => '', 'connection_id' => $saved['connection_id'], 'label' => $identity['label']);
 }
 
 /**

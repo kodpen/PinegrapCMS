@@ -1,0 +1,64 @@
+{
+  "payload": [
+    {
+      "marketplace": {
+        "id": "A1PA6795UKMFR9",
+        "countryCode": "DE",
+        "name": "Amazon.de",
+        "defaultCurrencyCode": "EUR",
+        "defaultLanguageCode": "de_DE",
+        "domainName": "www.amazon.de"
+      },
+      "storeName": "Example Store",
+      "participation": {
+        "isParticipating": true,
+        "hasSuspendedListings": false
+      }
+    },
+    {
+      "marketplace": {
+        "id": "A33AVAJ2PDY3EV",
+        "countryCode": "TR",
+        "name": "Amazon.com.tr",
+        "defaultCurrencyCode": "TRY",
+        "defaultLanguageCode": "tr_TR",
+        "domainName": "www.amazon.com.tr"
+      },
+      "storeName": "Example Store",
+      "participation": {
+        "isParticipating": true,
+        "hasSuspendedListings": false
+      }
+    },
+    {
+      "marketplace": {
+        "id": "A1F83G8C2ARO7P",
+        "countryCode": "GB",
+        "name": "Amazon.co.uk",
+        "defaultCurrencyCode": "GBP",
+        "defaultLanguageCode": "en_GB",
+        "domainName": "www.amazon.co.uk"
+      },
+      "storeName": "Example Store",
+      "participation": {
+        "isParticipating": false,
+        "hasSuspendedListings": false
+      }
+    },
+    {
+      "marketplace": {
+        "id": "A2Q3Y263D00KWX",
+        "countryCode": "XX",
+        "name": "Unknown",
+        "defaultCurrencyCode": "XXX",
+        "defaultLanguageCode": "en_US",
+        "domainName": "www.amazon.example"
+      },
+      "storeName": "Example Store",
+      "participation": {
+        "isParticipating": true,
+        "hasSuspendedListings": false
+      }
+    }
+  ]
+}

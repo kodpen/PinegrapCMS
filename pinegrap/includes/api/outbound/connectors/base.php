@@ -213,6 +213,19 @@ function mp_providers() {
 				'when_made'        => array('label' => 'When it was made',   'type' => 'select', 'remote' => true, 'options' => array())
 			)
 		),
+		// The seller pastes its private application's refresh token on
+		// Connections (the amazon provider of connected accounts), one
+		// connection a region; an account is one marketplace, a country, and
+		// holds no key of its own.
+		'amazon' => array(
+			'name'   => 'Amazon',
+			'file'   => 'amazon.php',
+			'help'   => 'Connect your Amazon seller account on Connections first, once for each region you sell in. One account sells in one Amazon marketplace: add an account for each further country. Enter the seller id, save, then test the connection to read the marketplaces you sell in.',
+			'fields' => array(
+				'seller_id'   => array('label' => 'Seller ID (Merchant Token)', 'secret' => false),
+				'marketplace' => array('label' => 'Amazon marketplace', 'type' => 'select', 'remote' => true, 'options' => array())
+			)
+		),
 		// Managed: no fields of its own. Its page of Connections writes and
 		// deletes its account row (includes/fn/merchant_center_push.php); this
 		// screen lists it and never offers it under "add account".

@@ -5,7 +5,9 @@
  * Connecting an outside account (includes/fn/connect.php).
  *
  * POST: a panel screen starts a connection (provider, purpose, owner, the
- * screen to come back to); the browser is sent to the provider.
+ * screen to come back to); the browser is sent to the provider. A provider
+ * connected from a pasted refresh token (pg_connect_paste()) is connected
+ * here at once.
  *
  * GET: the provider sends the browser back here with a code, which is traded
  * for tokens; the browser then returns to the screen it came from with a
@@ -60,6 +62,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 	if (is_array($requested) && !empty($requested['built'])) {
 		pg_connect_flash('error', lang('This kind of connection is not available.'));
+		$back($return);
+	}
+
+	// A private application's account is connected from the refresh token
+	// its owner copied from the provider's console (Amazon): it is tried at
+	// once and the browser goes straight back.
+	if (pg_connect_pasted($requested) && isset($_POST['refresh_token']) && is_string($_POST['refresh_token'])) {
+		$pasted = pg_connect_paste(
+			(string) $_POST['provider'],
+			isset($_POST['purpose']) ? (string) $_POST['purpose'] : '',
+			$owner,
+			$user,
+			(string) $_POST['refresh_token']);
+
+		if ($pasted['ok']) {
+			pg_connect_flash('notice', lang(array('string' => '{var:1} is connected.', 'vars' => $pasted['label'])), $pasted['connection_id']);
+		} else {
+			pg_connect_flash('error', $pasted['error']);
+		}
+
 		$back($return);
 	}
 

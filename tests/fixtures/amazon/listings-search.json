@@ -1,0 +1,20 @@
+{
+  "numberOfResults": 1,
+  "pagination": {
+    "nextToken": "xsdflkj324lkjsdlkj3423klkjsdfkjlsd2421"
+  },
+  "items": [
+    {
+      "sku": "ABC-123",
+      "summaries": [
+        {
+          "marketplaceId": "A1PA6795UKMFR9",
+          "asin": "B07N4M94X4",
+          "productType": "LUGGAGE",
+          "status": ["BUYABLE"],
+          "itemName": "Example item"
+        }
+      ]
+    }
+  ]
+}
