@@ -840,6 +840,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-56.md: Which column do files sent together get? (owner, 2026-11-28, agent channel poll 255, message 15447)
 - decisions-made-schema-57.md: Where are the rules and the earlier parts?
 - decisions-made-schema-57.md: What does a person's status get? (owner, 2026-11-28, agent channel message 15451)
+- decisions-made-schema-58.md: Where are the rules and the earlier parts?
+- decisions-made-schema-58.md: Does a panel reply to a form submission get a table of its own? (owner, 2026-11-29, agent channel poll 270, message 15631)
+- decisions-made-schema-58.md: What are the architect's readings, not his words?
 - decisions-made-schema-6.md: Where are the rules and the earlier steps?
 - decisions-made-schema-6.md: Which schema was approved on 2026-10-30 (midday)?
 - decisions-made-schema-6.md: Which schema was approved on 2026-10-30 (afternoon)?

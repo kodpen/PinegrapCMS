@@ -8,7 +8,7 @@
 - code-lookup-ignorable-characters.md: utf8mb4_unicode_ci weighs NUL, U+0001 and a zero-width space as nothing, so a lookup by a code column that can be empty matched them; the campaign web version checks the code's shape
 - comment-page-copy-columns.md: Which comment columns Duplicate Page writes on the copied comments (stars, store answer, question kind) and why verified_order_id stays 0.
 - comments-author-index.md: comments.idx_author (created_user_id, created_timestamp), 2026.11.0 step 11.0.36: why it exists, what reads it, how the step pauses, how it was checked
-- comments-table.md: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14, parent_id 11.0.31), indexes and their readers, copy cost on MyISAM, code that copies or exports rows.
+- comments-table.md: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14, parent_id 11.0.31), indexes and their readers, copy cost on MyISAM, code that copies or exports rows. [decision: decisions-made-schema-58.md]
 - common-region-queries.md: Classic pages read <cregion> rows through pg_common_regions(): one query per nesting level per request, how a name finds its row (collation, lowest id), what the output must keep
 - config-table-no-varchar.md: The config table takes no new column since 11.0.145 (before that no VARCHAR, TEXT only): the InnoDB row-size reasons, the test that enforces it, config_text for new settings. [decision: decisions-made-product-118.md, decisions-made-schema-15.md, decisions-made-schema-46.md, decisions-made-schema-8.md]
 - content-tables.md: Columns, joins and edit-screen URLs for page, pregion, cregion, dregion, forms/form_data, style, ads and comments; the form_data.id vs forms.id trap.

@@ -44,7 +44,8 @@
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - first-day.md: Plan (owner 2026-11-28, polls 260 to 262): a new installation asks the site's name, its last button signs the administrator in and opens the new dashboard with "Set up your site"; steps FD1 to FD3
-- form-reply.md: Plan (owner 2026-11-28, poll 266; table asked with poll 270): "Reply" on a form submission e-mails the person who wrote and stays under it, "Answered" in the list; steps FR1 to FR4
+- form-reply-rules.md: Rules of plan form-reply: what marks a panel reply among comments rows (page_id 0), its one writer, every reader of comments sorted (119 queries, 44 files, read 2026-11-29), the guard test
+- form-reply.md: Plan (owner 2026-11-28 poll 266, 2026-11-29 poll 270): "Reply" on a form submission e-mails the person who wrote; the reply is a comments row without a page; steps FR1 to FR4
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
