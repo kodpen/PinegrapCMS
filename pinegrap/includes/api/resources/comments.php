@@ -223,7 +223,11 @@ function api_comment_schema() {
 
 function api_comment_load_or_fail($id) {
 
-	$row = api_row(api_comment_select() . " WHERE comments.id = '" . (int)$id . "' LIMIT 1");
+	// A reply to a form submission is answered as a comment that does not
+	// exist: the API never shows or changes one.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+	$row = api_row(api_comment_select() . " WHERE comments.id = '" . (int)$id . "' AND " . pg_form_reply_out_sql() . " LIMIT 1");
 
 	if ($row === null) {
 
@@ -238,7 +242,10 @@ function api_comment_load_or_fail($id) {
 // Newest first.
 function api_comments_list($params) {
 
-	$where = array();
+	// A reply to a form submission is never listed.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+	$where = array(pg_form_reply_out_sql());
 
 	if (isset($params['page_id'])) {
 

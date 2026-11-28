@@ -380,7 +380,9 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 pg_dashboard_v2_pipeline_flag($signals['overdue'] ?? 0, '{var:1} overdue', 'bad'));
 
         case 'comments':
-            $live = pg_comment_live_page_sql(pg_recycle_bin_folder_ids());
+            // A reply to a form submission is not a comment of the site.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+            $live = ' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids());
             $waiting = (int) db_value("SELECT COUNT(*) FROM comments LEFT JOIN page ON comments.page_id = page.page_id WHERE comments.published = '0'" . $live);
             return pg_dashboard_v2_pipeline_box($key, lang('Engagement'),
                 pg_dashboard_v2_pipeline_spans('comments LEFT JOIN page ON comments.page_id = page.page_id', 'comments.created_timestamp', $live, $edges),

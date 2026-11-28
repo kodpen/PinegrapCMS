@@ -24,8 +24,11 @@ validate_area_access($user, 'user');
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
 // "not found" screen instead of PHP notices from the unchecked row below or
 // an error page.
+// A reply to a form submission is opened on Edit Submitted Form only: here
+// it is a comment that does not exist.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 $id = is_scalar($_REQUEST['id'] ?? null) ? (int) $_REQUEST['id'] : 0;
-if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM comments WHERE id = '" . $id . "'") < 1)) {
+if (($id < 1) || ((int) db_value("SELECT COUNT(*) FROM comments WHERE (id = '" . $id . "') AND " . pg_form_reply_out_sql()) < 1)) {
     output_error(lang('Record not found.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.', 404);
 }
 
