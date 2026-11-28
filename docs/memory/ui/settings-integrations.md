@@ -5,6 +5,7 @@ module: integrations_settings_fold
 ---
 
 ## How is the pane drawn?
+- Since #12324 (2026-11-28): the four open cards with old `div.switch` switches and the Google reviews helper's old buttons became folded rows drawn in the look (owner, 2026-11-21: every old settings screen made modern).
 - `includes/settings/api.php` builds the three cards and hands them to `pg_settings_fold()` (`settings-fold-rows.md`); faces, order and lines are `includes/fn/integrations_settings_fold.php`. Test: `tests/settings_integrations_fold_test.php`.
 - Rows: Application API (plug, teal), Uploads and logs (cloud-arrow-up, blue), Google reviews (star, amber). No row asks for attention, so the first opens.
 - "Related screens" is no row: `pg_integrations_settings_links_html()` draws a group label and one quiet small button a screen under the rows, inside `pgset-integration-links`; nothing when the user may open none (`pg_settings_integration_links()`).
@@ -22,4 +23,4 @@ module: integrations_settings_fold
 ## What stays?
 - Card ids `pgset-api`, `pgset-api-storage`, `pgset-google-reviews`, `pgset-integration-links`, their search words ("Uploads & Logs" is still the card's heading and section label), every field name and `api.save.php`.
 
-Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/connections-one-place.md, docs/memory/plans/settings-integrations-tidy.md
+Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/connections-one-place.md
