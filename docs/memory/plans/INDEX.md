@@ -28,6 +28,8 @@
 - channel-file-groups.md: Plan (owner 2026-11-28, poll 255): files sent together in a channel are one group, drawn as one message with a grid, by ws_messages.file_group; steps FG1 to FG5
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
+- daily-work-steps.md: Plan daily-work, each step's detail (DW1 to DW4): the functions "Mark as shipped" reuses, the mail test, the product views, how the blog form is found, the new installation's marker and e-mail
+- daily-work.md: Plan (owner 2026-11-28, polls 264, 265, 267 to 269): "Mark as shipped" on an order, the shipping e-mail, stock from the dashboard, "Write a post", the new dashboard for all; steps DW1 to DW5
 - design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
@@ -42,6 +44,7 @@
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - first-day.md: Plan (owner 2026-11-28, polls 260 to 262): a new installation asks the site's name, its last button signs the administrator in and opens the new dashboard with "Set up your site"; steps FD1 to FD3
+- form-reply.md: Plan (owner 2026-11-28, poll 266; table asked with poll 270): "Reply" on a form submission e-mails the person who wrote and stays under it, "Answered" in the list; steps FR1 to FR4
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open

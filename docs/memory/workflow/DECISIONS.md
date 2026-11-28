@@ -220,6 +220,15 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-122.md: Where are the rules and the earlier parts?
 - decisions-made-product-122.md: What does a new installation ask and open? (owner, 2026-11-28, agent channel polls 260 to 262, messages 15600 to 15602)
 - decisions-made-product-122.md: Does a new site start in maintenance mode? (owner, 2026-11-28, agent channel poll 263, message 15603)
+- decisions-made-product-123.md: Where are the rules and the earlier parts?
+- decisions-made-product-123.md: What was asked? (owner, 2026-11-28, agent channel polls 264 to 269, messages 15611 to 15616)
+- decisions-made-product-123.md: How is one order marked shipped? (poll 264)
+- decisions-made-product-123.md: Is the customer told, and does the screen say so? (poll 265)
+- decisions-made-product-123.md: Can a form submission be answered from the panel? (poll 266)
+- decisions-made-product-123.md: Where does "Add stock" lead? (poll 267)
+- decisions-made-product-123.md: Where does "Write a post" lead? (poll 268)
+- decisions-made-product-123.md: Who starts on the new dashboard? (poll 269)
+- decisions-made-product-123.md: What are the architect's readings, not his words?
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
@@ -1524,6 +1533,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/connections-screen-layout.md: Connections screen (connections.php, CN3): registry services in groups with their state, the attention block, search and filter, rows under their place's gate
 - ui/connections-service-page-layout.md: How a service's page on Connections is laid out: a page not the 480 px drawer, the cards Status, Connection details, Where it is used and one named card, the filled Save button, who sees a card
 - ui/connections-sms-providers-page.md: Netgsm's, İleti Merkezi's and Twilio's pages on Connections (CX11d2): each account typed there under the Communication gate; the SMS card keeps the switch, the Provider select and the connection
+- ui/daily-work-drawing.md: The sheet of five everyday jobs in the panel (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stops today, what was decided, the plans
 - ui/dashboard-system-status-gauge.md: The System Status gauge, check chips and Release Notes dialog shared by dashboard widget 2 and the new dashboard's card: functions, the two palettes, what stays byte for byte, the fixtures test
 - ui/dashboard-v2-ai-card.md: New dashboard Assistant card (cards/ai.php, pg_dash_cards_assistant.js): connected or not, proposals, giving Claude a job through ws_send, the chat box; the daily summary
 - ui/dashboard-v2-brief.md: The old dashboard's brief on the new dashboard (#6431): placement in the greeting card, v2 wording and hour, the phone box, the Top section switch, pg_dash_brief.js
