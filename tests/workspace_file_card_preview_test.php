@@ -171,7 +171,7 @@ function test_workspace_file_card_preview_save_as_data_button()
 {
 	$js = workspace_file_card_preview_test_js();
 
-	pg_assert_contains("tableSlot.appendChild(previewTableButton(file, data.table_import, box));", $js, 'the window\'s head carries Save as data when offered');
+	pg_assert_contains("now.slot = previewTableButton(file, data.table_import, box);", $js, 'the window\'s head slot carries Save as data when offered');
 	pg_assert_contains("lookButton('pg-button pg-button-quiet pg-button-sm', t('file_table_save'), 'bi-table')", $js, 'as a quiet button');
 	pg_assert_contains("['wt_action', 'import_read'], ['wt_table', into.value], ['message', String(file.message_id)], ['sheet', String(previewSheetShown(box))]", $js, 'posting the import\'s own route');
 
