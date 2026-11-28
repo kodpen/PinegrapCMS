@@ -387,6 +387,7 @@
     "Paragraph {var:1} is not in the file.": "{var:1}. paragraf dosyada yok.",
     "Paragraph {var:1} is the last paragraph of a table cell, which cannot be left without one, so it is not deleted.": "{var:1}. paragraf, paragrafsız bırakılamayan bir tablo hücresinin son paragrafı, bu yüzden silinmez.",
     "Paragraph {var:1} is the last paragraph of the document, so it is not deleted. Its text can be emptied.": "{var:1}. paragraf belgenin son paragrafı, bu yüzden silinmez. Metni boşaltılabilir.",
+    "Paragraph {var:1} is the only paragraph between two tables, which would otherwise be read as one table, so it is not deleted.": "{var:1}. paragraf iki tablo arasındaki tek paragraftır; o olmazsa iki tablo tek tablo olarak okunur, bu yüzden silinmez.",
     "Paragraphs in different table cells are not joined.": "Farklı tablo hücrelerindeki paragraflar birleştirilmez.",
     "Parallax": "Paralaks",
     "Parallel Sessions": "Paralel Oturumlar",

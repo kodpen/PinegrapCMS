@@ -11,8 +11,8 @@
  * list, a heading stays a heading. A section break, a page break before and
  * a tracked change of those properties are not copied. A paragraph is
  * deleted whole; one that holds a picture, ends a section, is the last of a
- * table cell or of the document, holds more than text or one end of a
- * bookmark reaching elsewhere is refused with its reason, as deleting it
+ * table cell or of the document, is the only one between two tables, holds
+ * more than text or one end of a bookmark reaching elsewhere is refused with its reason, as deleting it
  * would lose what it holds or leave the file damaged.
  *
  * @author      Erdal Güral (Kodpen)
@@ -29,7 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * Why a paragraph cannot be deleted here, as it stands in the document.
  *
  * @param DOMElement $paragraph
- * @return string '' when it may; section, picture (one that is not a plain picture), locked, cell, last or bookmark
+ * @return string '' when it may; section, picture (one that is not a plain picture), locked, cell, last, tables or bookmark
  */
 function pg_office_docx_delete_refusal($paragraph)
 {
@@ -70,6 +70,12 @@ function pg_office_docx_delete_refusal($paragraph)
         return ($parent->localName === 'tc') ? 'cell' : 'last';
     }
 
+    // The only paragraph between two tables keeps them apart: two tables
+    // side by side are read by a word processor as one.
+    if ((pg_office_docx_block_sibling($paragraph, 'previousSibling') === 'tbl') && (pg_office_docx_block_sibling($paragraph, 'nextSibling') === 'tbl')) {
+        return 'tables';
+    }
+
     // A bookmark or an editing permission that starts here and ends in
     // another paragraph, or the other way round, would lose one end.
     $open = array();
@@ -86,6 +92,25 @@ function pg_office_docx_delete_refusal($paragraph)
     foreach ($open as $balance) {
         if ($balance !== 0) {
             return 'bookmark';
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The kind of block (p, tbl, sdt, customXml or altChunk) right before or
+ * after a node, passing over markers such as bookmark ends.
+ *
+ * @param DOMNode $node
+ * @param string  $direction previousSibling or nextSibling
+ * @return string the block's local name, '' when there is none
+ */
+function pg_office_docx_block_sibling($node, $direction)
+{
+    for ($node = $node->$direction; $node !== null; $node = $node->$direction) {
+        if (($node instanceof DOMElement) && in_array($node->localName, array('p', 'tbl', 'sdt', 'customXml', 'altChunk'), true)) {
+            return $node->localName;
         }
     }
 
