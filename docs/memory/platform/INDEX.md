@@ -197,7 +197,8 @@
 - office-paragraph-edits.md: Word paragraph text saved from the file window and the Workspace (office_edit.php, PR #702): which paragraphs, the save entry, new text in the runs (#1149, #1158), refusals
 - office-pptx-canvas-mapper.md: The design file mapper pg_pptx_canvas_slide() (DF2): a .pptx slide as an Artifact Canvas document; units, font lookup, paragraph breaks, pictures for the caller, the report
 - office-pptx-design-reader.md: The design file reader pg_pptx_design_read() (PR #11840): a .pptx read as slides of placed elements for the Artifact Canvas; units, what each element gives, what is left out and counted, limits
-- office-pptx-preview.md: .pptx as a list of slides in Quick Look, the file window and a channel's Preview (PR #10585): title, text in reading order, pictures, speaker notes; limits, refusals, view only
+- office-pptx-present.md: The .pptx preview's Present (slides full screen, keys, Esc) and Edit in Artifact Canvas (the File Manager opens the file in the canvas through design_file), DF3
+- office-pptx-preview.md: .pptx text reader and the preview's Text tab (PR #10585): title, text in reading order, pictures, speaker notes; limits, refusals; the Slides tab, Present and the canvas door elsewhere
 - office-pptx-slides-measure.md: DF1 measure of a .pptx drawn as slides: server's Imagick draw against the editor's painter in a browser, seconds to the first and all slides, what each leaves out; DF2 takes the painter
 - office-pptx-slides-preview.md: The .pptx preview's Slides tab (DF2): slides drawn in the browser by the image editor's painter, pictures per slide through the preview's own door as data: addresses, the left-out line, keys, limits
 - office-save-list.md: One workbook save as an ordered list of changes of every kind (office_edit.php): steps, one lock and version check, each change on the workbook the one before left, refusals naming their place
