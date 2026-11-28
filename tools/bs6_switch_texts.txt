@@ -427,21 +427,8 @@ text tone. Every value is a theme colour.
     return '<span class="badge theme-' . h($tone) . '">' . h(lang('Invoiced through the ERP')) . '</span>'
 >>>
 
-Check markup whose class attribute is built in code: the structured
-data switch of the settings and the custom layout radio's label.
-
-@@ includes/settings/prep.php
-<<<
-                                            <div class="form-field">
-                                                <input value="1"' . $strutured_data_switch_checked . ' class="form-check-input' . (($output_structured_data_dependent != '') ? ' collapse-switcher' : '') . '" type="checkbox" id="strutured_data" name="strutured_data"' . (($output_structured_data_dependent != '') ? ' data-bs-target="#strutured_data_dependent_row"' : '') . '/>
-
-===
-                                            <div class="form-field">
-                                                <div class="switch">
-                                                    <input value="1"' . $strutured_data_switch_checked . ' class="' . (($output_structured_data_dependent != '') ? 'collapse-switcher' : '') . '" switch type="checkbox" id="strutured_data" name="strutured_data"' . (($output_structured_data_dependent != '') ? ' data-bs-target="#strutured_data_dependent_row"' : '') . '/>
-                                                </div>
-
->>>
+Check markup whose class attribute is built in code: the custom layout
+radio's label.
 
 @@ includes/forms/page_form.php
 <<<
