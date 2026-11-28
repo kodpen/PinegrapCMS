@@ -17,7 +17,7 @@ module: software_languages
 - Fresh installs get the wide ENUM from the step too (the starter dumps are older and every install runs the migrations); the installer's fallback `ALTER` builds its ENUM from `pg_software_language_codes()`.
 
 ## Who reads the list?
-- Site Settings > General, Software Language select (`includes/settings/prep.php`, `pg_software_language_options_html()`), each language under its own name. Its save (`general.save.php`) refuses a code that is not offered with "Choose a software language from the list." and never writes an empty value.
+- Site Settings > General, Software Language select (`includes/settings/prep.php`, `pg_software_language_options_html()`), each language under its own name. Its save (`general.save.php`) refuses a code that is not offered with "Choose a software language from the list." and never writes an empty value. When it is drawn and what it writes: [[software-language-setting]].
 - The installer's select, `?local=`, browser language and designer words (`install/index.php`, which loads the module before `functions.php`), `PG_INSTALL_LANGUAGE` (`includes/install_cli.php`), `router.php`'s `?local=` and `dedect_user_language()`.
 - The browser language is the first Accept-Language tag that is offered (`pg_software_language_from_header()`), else English; weights are not read.
 - The panel's `<html lang>` prints the code (`output.php`, escaped with `h()`).

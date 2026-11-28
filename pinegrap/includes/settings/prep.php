@@ -888,10 +888,17 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if( defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ){
         $output_enforcement = ' (' . lang('Enforcement: ') . ENFORCEMENT_SOFTWARE_LANGUAGE . ')';
     }
-    $software_language = $row['software_language'];
-    if($software_language != NULL){
+    // Drawn whenever config.software_language exists, whatever it holds; an
+    // empty stored value starts on the language the panel runs in.
+    $output_software_language = '';
+    $software_language = pg_software_language_setting_selected(
+        $row,
+        defined('ENFORCEMENT_SOFTWARE_LANGUAGE') ? ENFORCEMENT_SOFTWARE_LANGUAGE : '',
+        defined('DEFAULT_SOFTWARE_LANGUAGE') ? DEFAULT_SOFTWARE_LANGUAGE : ''
+    );
+    if ($software_language !== null) {
         // Each offered language under its own name (pg_software_languages()).
-        $select_software_language_options = pg_software_language_options_html((string) $software_language);
+        $select_software_language_options = pg_software_language_options_html($software_language);
         $output_software_language ='
         <div class="pg-f-md">
             <label class="form-label" for="software_language">' . lang('Software Language') . $output_enforcement . '</label>
