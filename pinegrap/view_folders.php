@@ -15624,7 +15624,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('file_edit_description').value = file.description || '';
         document.getElementById('file_edit_design').checked = !!file.design;
         document.getElementById('file_edit_error').classList.add('d-none');
-        document.getElementById('file_edit_modal').setAttribute('aria-label', file.name);
 
         drawFileEditHead(false);
         renderFileEditFacts(file);

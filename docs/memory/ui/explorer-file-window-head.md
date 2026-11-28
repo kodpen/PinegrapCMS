@@ -6,7 +6,7 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 ## What is the file window's head?
 - Since DH5 (plan `document-head`, PR #12306) the window has no dialog head and no foot: one document head (`document-head-part.md`) built by `drawFileEditHead()` in `view_folders.php`, for every kind of file the window opens. The page prints `pg_doc_head_includes()` beside the code editor's includes.
 - Left to right: the kind's tile (`FILETYPE_ICONS`; Word blue, workbook teal, presentation amber, picture, video and PDF rose, sound violet, the rest gray: `fileEditTone()`), the name, the size (`size_label`), the state; Undo and Redo of a Word or Excel file; the slot; Save; ⋯; Close.
-- The dialog's title "Edit File" stays for screen readers (`visually-hidden`), and the dialog is labelled with the file's name.
+- The dialog's title "Edit File" stays as the dialog's label for screen readers (`visually-hidden`).
 
 ## Where did the Name field go?
 - Into the head: the name is renamed in place (click, Enter or leaving keeps, Esc restores). It is not saved by itself: it fills the hidden `#file_edit_name` and goes with Save, as the field did. Folder, description and the design flag stay in the body.

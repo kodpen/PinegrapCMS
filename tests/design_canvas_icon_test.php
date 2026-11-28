@@ -56,7 +56,7 @@ function test_design_canvas_icon_reaches_its_places()
 	$folders = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
 	pg_assert_contains("'image_editor_icon' => pg_design_canvas_icon_one_colour(),", $folders, 'the File Manager gets the one-colour form');
 	pg_assert_contains("menuItem(L.image_editor_icon, L.image_editor, 'image_editor', multi)", $folders, 'in the context menu');
-	pg_assert_contains("tool('image_editor', L.image_editor_icon, L.image_editor)", $folders, 'and among the file tools');
+	pg_assert_contains("data-file-tool=\"image_editor\">' +\n                menuIcon(L.image_editor_icon, '')", $folders, 'and in the file window head\'s slot');
 
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php');
 	pg_assert_contains("'canvas_icon'  => pg_design_canvas_icon_one_colour(),", $screen, 'Workspace gets the one-colour form');
