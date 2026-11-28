@@ -1253,6 +1253,10 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // The message this one answers (Reply in the panel), of the same
         // channel or discussion.
         'parent_id'   => ((int) ($row['parent_id'] ?? 0) > 0) ? (int) $row['parent_id'] : null,
+        // The group of files sent together it belongs to (ws_file_groups.php):
+        // the id of the group's first message, which carries its own id;
+        // null for a message alone.
+        'file_group'  => ((int) ($row['file_group'] ?? 0) > 0) ? (int) $row['file_group'] : null,
         'file'        => $file,
         'deleted'     => $deleted,
         'hidden'      => isset($hidden[(int) $row['id']]),
@@ -1353,6 +1357,7 @@ function ws_api_message_schema()
         'body'        => 'string',
         'task_id'     => 'integer?',
         'parent_id'   => 'integer?',
+        'file_group'  => 'integer?',
         'file'        => 'WorkspaceMessageFile?',
         'deleted'     => 'boolean',
         'hidden'      => 'boolean',
