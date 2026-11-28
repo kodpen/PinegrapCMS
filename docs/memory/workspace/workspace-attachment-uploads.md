@@ -10,7 +10,8 @@ description: How the Workspace screen sends channel and note attachments: a form
 
 ## What does the person see, and what does Cancel do?
 - `uploadCard()`: a card in the notice corner with "Uploading…" (or "Uploading 2 of 5…"), the file's name, the shared `progressBar()`, "1.4 MB of 6.0 MB" (`sizeLabel()`, module level) and "Cancel upload". A browser without figures gets the striped, moving bar.
-- Cancel aborts the request ("Upload cancelled."). In a channel it also drops the files still queued behind it; files already posted stay. A file that fails otherwise goes back to the box to wait (`back()`). A note's files go side by side, one card each.
+- A channel's send of several files shows one card (FG3): "Uploading 2 of 5…", the file going (`step()`), one bar over all the files' bytes, and a file the server refuses named in a line on the card (`note()`) while others follow; each next file is sent with `group` (`workspace-file-groups-screen.md`).
+- Cancel aborts the request ("Upload cancelled."). In a channel it also drops the files still queued behind it; files already posted stay, as the group they are. A file that fails otherwise goes back to the box to wait (`back()`). A note's files go side by side, one card each.
 - While any card stands a `beforeunload` guard asks before leaving; it is removed with the last card (back-forward cache).
 
 ## How does the server read it?

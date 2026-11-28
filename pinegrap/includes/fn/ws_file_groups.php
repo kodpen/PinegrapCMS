@@ -394,3 +394,32 @@ function ws_file_group_take_out($viewer, $message)
 
     return array('ok' => true, 'error' => '');
 }
+
+/**
+ * How a group reads where only one line of it shows (the pinned message):
+ * the count of its files and the first picture's file id. Pure.
+ *
+ * @param array[]  $rows       the group's undeleted messages, oldest first
+ *                             (file_id, file_name)
+ * @param callable $is_picture file name => whether it is a picture
+ * @return array files (count), picture (file id of the first picture, 0 none)
+ */
+function ws_file_group_face($rows, $is_picture)
+{
+    $files = 0;
+    $picture = 0;
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['file_id'] ?? 0) <= 0) {
+            continue;
+        }
+
+        $files++;
+
+        if (($picture === 0) && $is_picture((string) ($row['file_name'] ?? ''))) {
+            $picture = (int) $row['file_id'];
+        }
+    }
+
+    return array('files' => $files, 'picture' => $picture);
+}
