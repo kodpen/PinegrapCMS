@@ -17,7 +17,7 @@ description: Census (2026-11-27): the marketplace tables for listings, category 
 
 ## Do they fit several currencies?
 - Orders: yes. `orders.currency_code` holds the package's currency and its lines are in that currency's minor units (`commerce/marketplace-order-money.md`).
-- Listing prices: no. `mp_product_row()` gives one price in the base currency; a EUR, GBP or USD offer from a TRY shop needs a converted price or a price list. A price per country belongs to the markets plan (`plans/markets-price-lists.md`).
+- Listing prices: no. `mp_product_row()` gives one price in the base currency; a EUR, GBP or USD offer from a TRY shop needs a converted price or a price list. A price per country is a market's (`commerce/markets-overview.md`); a marketplace is not sent it yet.
 - Repricer: `marketplace_price_state` has no currency; `marketplace_price_log` has `currency`.
 
 ## Where do the OAuth tokens go?

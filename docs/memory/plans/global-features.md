@@ -14,7 +14,7 @@ priority: 5
   - Importers from Wix, Squarespace and Webflow: done, `platform/import-sources.md`.
   - Panel language packs: `plans/panel-language-packs.md` (the mechanism), then `plans/panel-language-german.md`. Arabic with the right-to-left panel and further languages follow German (owner, poll 247).
 - Then the six that may need a table or a column. Each plan starts with a census step, and each table is asked of the owner on its own:
-  - Markets: `plans/markets-price-lists.md`.
+  - Markets: done, `commerce/markets-overview.md`.
   - Automatic tax: `plans/tax-automatic.md`.
   - A whole site from one brief: done, `designer/site-from-brief.md`.
   - A knowledge base and support requests: done, `workspace/support-requests.md` and `designer/help-centre-collections.md`.

@@ -13,7 +13,7 @@ description: Automatic tax as built (2026.11.0): which files hold each part, the
 ## What does every part keep?
 - A shop that sets its rates by hand keeps everything: with "Rates by the buyer's country" off nothing changes, and with it on a tax zone and a product's own rate still win; no zone or product rate is rewritten.
 - A shop selling in one country sees nothing new; the switch starts off.
-- A price stays net, the tax on top: a buyer in a higher-rate state pays more. A price that holds its tax belongs to `plans/markets-price-lists.md`.
+- A price stays net, the tax on top: a buyer in a higher-rate state pays more. A price that holds its tax is not built; markets convert net prices (`markets-overview.md`).
 - A wrong rate is the shop's liability; the note beside the switch says so, as the Commission's own notice takes no liability for its data.
 - Amounts are integer minor units rounded with `round()`; no table and no column beyond `products.tax_class` and `order_items.tax_country`.
 
