@@ -21,7 +21,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 ## Can a form submission be answered from the panel? (poll 266)
 - Owner: "Evet, panelden yanıt". Not chosen: only a link to the conversation on the site; as today.
 - "Reply" on a submission e-mails the person who wrote, and the reply stays under the submission. Where the submission has a conversation on the site, the button opens that conversation. The list shows "Answered"; the dashboard's "Reply" opens what is not answered.
-- Told to him under the poll: if keeping the reply needs a new column or table, that schema step is asked of him on its own, and the step does not start before his answer. Asked with poll 270 (message 15631): a table `form_reply`.
+- Told to him under the poll: if keeping the reply needs a new column or table, that schema step is asked of him on its own, and the step does not start before his answer. Asked with poll 270 (message 15631) and answered: no table, a reply is a `comments` row (`decisions-made-schema-58.md`).
 
 ## Where does "Add stock" lead? (poll 267)
 - Owner: "Evet". Not chosen: only the column; as today.
