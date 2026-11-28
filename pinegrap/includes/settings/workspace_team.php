@@ -3,8 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Site Settings - Team and working hours: the departments (each created or
- * changed in a drawer), the team members' rows (job title, working day, taken
- * out of the team), the Workspace defaults (the hours of a working day, the
+ * changed in a drawer), the team members (each a list row, edited in a
+ * drawer: job title, working day, taken out of the team), the Workspace defaults (the hours of a working day, the
  * working week, the hours a task with no estimate counts as), and the
  * working calendar (days off kept by hand, public holiday calendar
  * addresses and the days read from them).
@@ -29,6 +29,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 // A drawer sits outside the settings form (the dialog's drawer host, or the
@@ -78,6 +79,40 @@ $ws_parts['ws-departments'] = array('html' => '
     </div>') + ws_team_fold_departments(ws_team_fold_facts_departments($ws_departments));
 
 // ── Team members ──
+// A member is a list row; Edit opens the member's drawer, whose fields join
+// the settings form by its id. Five rows stand in the pane, the rest in the
+// drawer "Show all N" opens, where a row's Edit opens the member's drawer
+// over it.
+$ws_decimal = pg_number_separators()['decimal'];
+$ws_week = array('day_minutes' => (int) WS_DAY_MINUTES, 'workdays' => ws_workweek());
+$ws_person_rows = array();
+
+foreach ($ws_candidates as $ws_person) {
+    $ws_person_id = (int) $ws_person['id'];
+    $ws_person_rows[$ws_person_id] = ws_settings_person_row_html($ws_person, ws_team_fold_person_line($ws_person, $ws_week, $ws_decimal));
+    $pg_settings_modals[] = ws_settings_person_drawer($ws_person, $ws_viewer, function ($field) use ($ws_person_id) {
+        return 'ws_people[' . $ws_person_id . '][' . $field . ']';
+    }, $ws_form, !empty($pg_settings_in_dialog));
+}
+
+$ws_people_shown = '';
+
+foreach (ws_team_fold_people_cut(array_keys($ws_person_rows)) as $ws_person_id) {
+    $ws_people_shown .= $ws_person_rows[$ws_person_id];
+}
+
+if (count($ws_person_rows) > 5) {
+    $ws_people_all = implode('', $ws_person_rows);
+
+    // Inside the dialog a drawer opens another over it by the dialog's own
+    // trigger, as the long lists of Assistants and agents do.
+    if (!empty($pg_settings_in_dialog)) {
+        $ws_people_all = str_replace('data-bs-toggle="drawer"', 'data-pgdrawer="open"', $ws_people_all);
+    }
+
+    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-people-all', h(lang('Team members')), $ws_people_all, !empty($pg_settings_in_dialog));
+}
+
 $ws_parts['ws-people'] = array('html' => '
     <div id="pgset-ws-people" class="pg-set-card">
         <div class="card">
@@ -85,22 +120,8 @@ $ws_parts['ws-people'] = array('html' => '
                 ' . h(lang('Team members')) . '
             </div>
             <div class="card-body">
-                <div class="table-responsive">
-                    <table class="table table-hover mb-3 pg-embedded-table ws-people-table">
-                        <thead>
-                            <tr>
-                                <th>' . h(lang('Team member')) . '</th>
-                                <th>' . h(lang('Job title')) . '</th>
-                                <th>' . h(lang('Hours a day')) . '</th>
-                                <th>' . h(lang('Working days')) . '</th>
-                                <th class="text-center">' . h(lang('Not in the team')) . '</th>
-                            </tr>
-                        </thead>
-                        <tbody>' . ws_settings_people_rows_html($ws_candidates, $ws_departments, $ws_viewer, function ($person_id, $field) {
-                            return 'ws_people[' . (int) $person_id . '][' . $field . ']';
-                        }) . '</tbody>
-                    </table>
-                </div>
+                <div class="ws-people-list">' . $ws_people_shown . '</div>
+                ' . ws_assistants_show_all_html('ws-people', count($ws_person_rows)) . '
                 <div class="form-text">' . h(lang('Every administrator, designer and manager is in the team, unless taken out of it on this screen.')) . ' ' . h(lang('A basic user joins the team when the Workspace right is switched on in their user settings. The same place gives them the right to hand work to others, to see the whole team\'s board and to change these settings.')) . ' <a href="view_users.php">' . h(lang('Users')) . '</a></div>
             </div>
         </div>
@@ -132,7 +153,7 @@ $ws_parts['ws-defaults'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + ws_team_fold_week(array('day_minutes' => (int) WS_DAY_MINUTES, 'workdays' => ws_workweek()), pg_number_separators()['decimal']);
+    </div>') + ws_team_fold_week($ws_week, $ws_decimal);
 
 // ── Working calendar ──
 // Its row actions are named submit buttons of the settings form, run after

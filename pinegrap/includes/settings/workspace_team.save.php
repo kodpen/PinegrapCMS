@@ -39,6 +39,8 @@ $ws_people = ws_settings_people_check($ws_viewer, ws_settings_candidates(), post
 
 foreach ($ws_people['refused'] as $ws_person_id => $ws_sentence) {
     $liveform->mark_error('ws_people[' . (int) $ws_person_id . '][day_hours]', $ws_sentence);
+    // The box sits in the member's drawer: the pane opens it again.
+    pg_settings_drawer_refused('pgset-ws-person-' . (int) $ws_person_id);
 }
 
 // A department's drawer asked for this save: its own fields, by its id.
