@@ -81,8 +81,8 @@ function test_settings_integrations_google_reviews_card_moved()
 	pg_assert_same(false, strpos($contact, 'id="pgset-google-reviews"'), 'not drawn in Communication');
 	pg_assert_same(false, strpos($contact, 'pg_grev_settings_fields('), 'nor its fields');
 	pg_assert_contains('id="pgset-google-reviews"', $cards, 'drawn here');
-	pg_assert_contains('pg_grev_settings_connection_html(pg_grev_configured())', $cards, 'with its connection, the fields being on Connections');
-	pg_assert_contains('id="pgset-integration-links"', $cards, 'and the links card');
+	pg_assert_contains('pg_grev_settings_connection_html($integrations_reviews_connected)', $cards, 'with its connection, the fields being on Connections');
+	pg_assert_contains('id="pgset-integration-links"', settings_integrations_test_source('includes/fn/integrations_settings_fold.php'), 'and the links card');
 	pg_assert_contains('pg_settings_integration_links($user)', $cards, 'from the gated list');
 }
 
