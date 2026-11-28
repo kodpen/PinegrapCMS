@@ -1708,6 +1708,7 @@
     "{var:1} not made": "{var:1} yapılamadı",
     "{var:1} not seen": "{var:1} görülmedi",
     "{var:1} not seen yet": "{var:1} henüz görülmedi",
+    "{var:1} not served": "{var:1} sunulmuyor",
     "{var:1} not shipped": "{var:1} kargolanmadı",
     "{var:1} note file(s) found": "{var:1} not dosyası bulundu",
     "{var:1} note(s) added, {var:2} brought up to date, {var:3} left as they were.": "{var:1} not eklendi, {var:2} not güncellendi, {var:3} not olduğu gibi bırakıldı.",

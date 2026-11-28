@@ -5,6 +5,9 @@
  * Site Settings - the Languages and Translation cards: the source language
  * and the target languages with their settings, and the translation engines.
  *
+ * Each part is one folded row (includes/settings/fold.php) holding its card;
+ * the rows' order, names and lines are includes/fn/languages_settings_fold.php.
+ *
  * Fills $pg_settings_cards, one grid column per card, in reading order. Which
  * cards belong here is said once, in includes/settings/registry.php; this file
  * holds them, and <key>.save.php writes what they edit. The variables they read
@@ -21,6 +24,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/languages_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 pg_tr_load();
 
@@ -54,6 +59,10 @@ $output_translation_rows = '';
 // the rows, and only when a row has that control.
 $translation_auto_column = false;
 
+// The target languages as the closed row names them: in the panel's
+// language, with whether each is served.
+$translation_fold_targets = array();
+
 foreach ($translation_languages as $translation_code => $translation_row) {
 
     if ($translation_code === $translation_source) {
@@ -73,6 +82,11 @@ foreach ($translation_languages as $translation_code => $translation_row) {
     $translation_og_example = $translation_is_known ? $translation_known[$translation_code][2] : 'en_US';
     $translation_label = ($translation_row['label'] !== '') ? $translation_row['label'] : (isset($translation_known[$translation_code]) ? $translation_known[$translation_code][1] : $translation_code);
     $translation_prefix = mb_strtolower(($translation_row['prefix'] !== '') ? $translation_row['prefix'] : $translation_code);
+
+    $translation_fold_targets[] = array(
+        'name'   => $translation_is_known ? lang($translation_known[$translation_code][0]) : $translation_label,
+        'served' => ((int) $translation_row['enabled'] === 1),
+    );
 
     $output_translation_engines = '';
 
@@ -208,7 +222,9 @@ $output_translation_languages = '
                         </div>
                     </div>';
 
-$pg_settings_cards[] = '
+$languages_parts = array();
+
+$languages_parts['languages'] = array('html' => '
     <div id="pgset-languages" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
@@ -220,7 +236,9 @@ $pg_settings_cards[] = '
                 </div>
             </div>
         </div>
-    </div>';
+    </div>') + ($translation_settings_ready
+    ? pg_languages_fold_languages(isset($translation_known[$translation_source]) ? lang($translation_known[$translation_source][0]) : pg_tr_language_label($translation_source), $translation_fold_targets)
+    : pg_languages_fold_not_ready());
 
 // ── Automatic Language Redirect ──
 
@@ -340,7 +358,7 @@ if (!empty($language_redirect_ready)) {
                     </div>';
 }
 
-$pg_settings_cards[] = '
+$languages_parts['language-redirect'] = array('html' => '
     <div id="pgset-language-redirect" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
@@ -354,7 +372,9 @@ $pg_settings_cards[] = '
                 </div>
             </div>
         </div>
-    </div>';
+    </div>') + (!empty($language_redirect_ready)
+    ? pg_languages_fold_redirect(!empty($language_redirect), $language_redirect_mode, $language_redirect_scope, $language_redirect_targets)
+    : pg_languages_fold_not_ready());
 
 // ── Translation Engines ──
 
@@ -413,7 +433,21 @@ $output_translation_engines_card = '
                         </div>
                     </div>';
 
-$pg_settings_cards[] = '
+// The engines a language can be set to that can run now, by name; By hand
+// is no engine to wait for.
+$translation_fold_ready = array();
+
+if ($translation_settings_ready) {
+    foreach (pg_tr_engine_options() as $translation_engine_key => $translation_engine_label) {
+        $translation_engine_spec = pg_tr_engine($translation_engine_key);
+
+        if (($translation_engine_key !== 'manual') && $translation_engine_spec && !empty($translation_engine_spec['ready'])) {
+            $translation_fold_ready[] = $translation_engine_label;
+        }
+    }
+}
+
+$languages_parts['translation-engines'] = array('html' => '
     <div id="pgset-translation-engines" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
@@ -424,4 +458,17 @@ $pg_settings_cards[] = '
                 </div>
             </div>
         </div>
-    </div>';
+    </div>') + ($translation_settings_ready
+    ? pg_languages_fold_engines($translation_fold_ready, !empty($translation_google_key_stored))
+    : pg_languages_fold_not_ready());
+
+// ── The rows ──
+$languages_rows = array();
+
+foreach (pg_languages_fold_order() as $languages_key) {
+    if (isset($languages_parts[$languages_key])) {
+        $languages_rows[] = array('key' => $languages_key) + pg_languages_fold_face($languages_key) + $languages_parts[$languages_key];
+    }
+}
+
+$pg_settings_cards[] = pg_settings_fold($languages_rows);
