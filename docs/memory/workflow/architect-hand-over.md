@@ -21,7 +21,7 @@ description: Hand-over note of the architect session of 2026-11-24 to 26, writte
 - The ease-of-use study before the launch, in four areas, for a site owner and for an agency. The designer's part is the designer plans, Site Settings the `settings-*` plans; first setup and first day and the daily jobs are not started.
 - After DF4 has landed: a poll whether the Page Design Studio's Canva start reads the same .pptx file.
 - EC5's open point: where the seller's identity stands, General › Organization or Product feeds.
-- Three plans have no coordinator (the Paraşüt DevHub connection, the security scan, the Claude plugin bundle): whose they are is his call. SEO, Languages and Translation, Fediverse, Integrations, Channels and Team have no tidy plan yet (`plans/settings-scan-findings.md`).
+- Three plans have no coordinator (the Paraşüt DevHub connection, the security scan, the Claude plugin bundle): whose they are is his call. The last six Site Settings panes have their tidy plans since 2026-11-28 (`plans/settings-tidy-census-order.md`).
 - AH4 waits for his yes to the `addons` table.
 - Paraşüt: PS1 has landed (#11819). The connect of dev with his staging client and the live round are k2's, in a local session on the dev machine he started on 2026-11-26 (agent channel request 3220 says what it may touch); he enters the client secret himself.
 - The staging sign-in mail to his address with a "+" does not arrive, and Paraşüt's account form refuses that character. k2's close-out PR writes what is found into `erp/` and deletes the two DevHub plans; the partner approval is his poll.

@@ -14,7 +14,8 @@ description: Faults the 2026-11-21 scan of the Site Settings panes left on SEO, 
 - Team: the member table overflows a phone, label weights.
 - Updates and maintenance: the 10% bubble always open, a missing line, the mini map on a one-line command; its plan closed without them (`ui/settings-maintenance.md`).
 
-## Which panes still need a plan?
-- SEO, Languages and Translation, Fediverse, Integrations, Channels, Team: folded-row plans by the research agent. Ecommerce (`ui/settings-ecommerce.md`), Accounting and Updates and maintenance are done (`ui/settings-accounting.md`, `ui/settings-maintenance.md`).
+## Which plan takes each line?
+- Languages and Translation: `settings-languages-tidy.md` (SL3). SEO: `settings-seo-tidy.md` (SE2). Channels: `settings-channels-tidy.md` (SC2). Team: `settings-team-tidy.md` (ST2 the table, ST3 the labels). The Updates and maintenance line has no plan.
+- Fediverse and Integrations have no line here; their plans are `settings-fediverse-tidy.md` and `settings-integrations-tidy.md`. The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
 
 Related: docs/memory/ui/screen-composition-nesting.md, docs/memory/plans/settings-tidy-census-order.md
