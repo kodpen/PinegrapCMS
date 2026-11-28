@@ -1609,6 +1609,7 @@
     "{var:1} months": "{var:1} ay",
     "{var:1} more": "{var:1} daha",
     "{var:1} more copies of repeating tasks are coming this month.": "Bu ay tekrarlayan görevlerin {var:1} kopyası daha gelecek.",
+    "{var:1} more files": "{var:1} dosya daha",
     "{var:1} more in the Workspace": "Çalışma Alanı'nda {var:1} tane daha",
     "{var:1} more lines": "{var:1} satır daha",
     "{var:1} more names": "{var:1} ad daha",

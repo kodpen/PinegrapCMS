@@ -92,14 +92,16 @@ function fail() { toasts.push('fail'); }
 function touchScreen() { return false; }
 function playMotion() {}
 function sizeLabel(bytes) { return bytes + ' B'; }
-function uploadCard() { return { remove: function () {}, progress: function () {} }; }
+var cards = 0;
+var messageIds = 100;
+function uploadCard() { cards++; return { remove: function () {}, progress: function () {}, step: function () {}, note: function (text) { toasts.push('card:' + text); } }; }
 function apiUpload(action, fields, file, name) {
-  posted.push({ action: action, name: name, body: fields.body, parent: fields.parent_id });
-  return { xhr: { abort: function () {} }, done: failing[name] ? Promise.reject(new Error('down')) : Promise.resolve({}) };
+  posted.push({ action: action, name: name, body: fields.body, parent: fields.parent_id, group: fields.group });
+  return { xhr: { abort: function () {} }, done: failing[name] ? Promise.reject(new Error('down')) : Promise.resolve({ message_id: ++messageIds, file_group: fields.group }) };
 }
 function api(action, data) {
-  posted.push({ action: action, file: data.file_id || 0, body: data.body });
-  return Promise.resolve({});
+  posted.push({ action: action, file: data.file_id || 0, body: data.body, group: data.group });
+  return Promise.resolve({ message_id: ++messageIds, file_group: data.group });
 }
 function node(tag, className) {
   return { tagName: tag, className: className || '', children: [], attrs: {}, listeners: {}, hidden: false, isConnected: true, textContent: '',
@@ -260,7 +262,7 @@ view.waitingFiles().push({ library: 9, name: 'price.xlsx', size: 30, url: '' });
 failing['two.pdf'] = true;
 view.send();
 await settle(); await settle(); await settle();
-var first = { posted: posted.slice(), words: view.words, chips: chips(view).map(function (chip) { return chip[0]; }), reply: view.reply, toasts: toasts.slice(), synced: !!view.synced };
+var first = { posted: posted.slice(), words: view.words, chips: chips(view).map(function (chip) { return chip[0]; }), reply: view.reply, toasts: toasts.slice(), synced: !!view.synced, cards: cards };
 posted.length = 0;
 var empty = screen('');
 empty.send();
@@ -282,16 +284,17 @@ JS
 	$first = $got['first'];
 
 	pg_assert_same(array(
-		array('action' => 'ws_attach', 'name' => 'one.png', 'body' => 'Here are both', 'parent' => 77),
-		array('action' => 'ws_attach', 'name' => 'two.pdf', 'body' => '', 'parent' => 77),
-		array('action' => 'ws_library_attach', 'file' => 9, 'body' => ''),
-	), $first['posted'], 'one message a file, the words with the first');
+		array('action' => 'ws_attach', 'name' => 'one.png', 'body' => 'Here are both', 'parent' => 77, 'group' => 0),
+		array('action' => 'ws_attach', 'name' => 'two.pdf', 'body' => '', 'parent' => 77, 'group' => 101),
+		array('action' => 'ws_library_attach', 'file' => 9, 'body' => '', 'group' => 101),
+	), $first['posted'], 'one message a file, the words with the first, the next ones in its group');
+	pg_assert_same(1, $first['cards'], 'one upload card for the send');
 	pg_assert_same('', $first['words'], 'the box is emptied of the words sent');
 	pg_assert_same(array('two.pdf'), $first['chips'], 'the file that failed waits again');
 	pg_assert_same(null, $first['reply'], 'the reply bar is closed');
-	pg_assert_same(array('fail'), $first['toasts'], 'the failure is said');
+	pg_assert_same(array('card:down'), $first['toasts'], 'the refusal is named on the card while others follow');
 	pg_assert_true($first['synced'], 'the conversation is read again');
-	pg_assert_same(array(array('action' => 'ws_attach', 'name' => 'alone.png', 'body' => '', 'parent' => 0)), $got['rest'], 'an empty box sends nothing; a file alone is sent');
+	pg_assert_same(array(array('action' => 'ws_attach', 'name' => 'alone.png', 'body' => '', 'parent' => 0, 'group' => 0)), $got['rest'], 'an empty box sends nothing; a file alone is sent');
 	pg_assert_false($got['other'], 'another conversation does not see the files');
 	pg_assert_same(0, $got['otherFiles'], 'and lets them go');
 }

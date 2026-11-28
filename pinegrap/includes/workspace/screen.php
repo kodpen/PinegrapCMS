@@ -684,6 +684,12 @@ function ws_js_strings()
         'unpin'                  => lang('Unpin'),
         'unpinned_done'          => lang('Unpinned.'),
         'uploading_count'        => ws_js_template('Uploading {var:1} of {var:2}…', 2),
+        // Files sent together (ws_file_groups.php).
+        'group_files'            => ws_js_template('{var:1} files', 1),
+        'group_more_files'       => ws_js_template('{var:1} more files', 1),
+        'group_file_delete'      => lang('Delete this file'),
+        'group_file_delete_confirm' => ws_js_template('Delete {var:1}? It is taken out of the message alone.', 1),
+        'group_delete_confirm'   => ws_js_template('Delete this message and its {var:1} files?', 1),
         'videos'                 => lang('Videos'),
         'voice_and_audio'        => lang('Voice messages and audio'),
         'view_image'             => lang('View the picture'),

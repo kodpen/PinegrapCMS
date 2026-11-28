@@ -5529,6 +5529,27 @@
         }
     }
 
+    // A file of a group sent together (ws_file_groups.php) that is not its
+    // head: drawn inside the head's message, never as a message of its own.
+    function groupMember(message) {
+        return !!message && (message.file_group > 0) && (message.file_group !== message.id);
+    }
+
+    // The files of a head's group in their order, the head's own first,
+    // from the messages loaded: those not deleted and still carrying a
+    // file. Pure.
+    function groupFileMessages(head, messages) {
+        var list = (head.file && !head.deleted) ? [head] : [];
+
+        (messages || []).forEach(function (message) {
+            if ((message.file_group === head.id) && (message.id !== head.id) && !message.deleted && message.file) {
+                list.push(message);
+            }
+        });
+
+        return list;
+    }
+
     // A recording made with the writing box's microphone (workspace_voice.js).
     function voiceFile(file) {
         return !!(file && window.PGWsVoice && window.PGWsVoice.isVoice(file.name));
@@ -9941,6 +9962,16 @@
             text.title = t('pin_go') + (pin.pinned_by ? ' · ' + t('pin_by', pin.pinned_by) : '');
             text.setAttribute('aria-label', text.title);
             text.appendChild(icon('bi-pin-angle-fill', 'ws-pin-icon'));
+
+            // Files sent together: their first picture's thumb.
+            if (pin.thumb) {
+                var thumb = el('img', 'ws-pin-thumb');
+
+                thumb.src = pin.thumb;
+                thumb.alt = '';
+                text.appendChild(thumb);
+            }
+
             words.appendChild(el('b', 'me-1', (pin.sender ? pin.sender.name : '') + ':'));
             words.appendChild(document.createTextNode(pin.text));
             text.appendChild(words);
@@ -13881,9 +13912,10 @@
             var previous = null;
             var fresh = self.era ? null : newLineAt(self.messages, self.readMark, self.readMarkUpto, !self.hasMore);
 
-            // A message deleted leaves no trace in the conversation.
+            // A message deleted leaves no trace in the conversation; a file
+            // of a group is drawn in its head.
             self.messages.forEach(function (message) {
-                if (message.deleted) {
+                if (message.deleted || self.drawnInHead(message)) {
                     return;
                 }
 
@@ -14057,7 +14089,7 @@
         // The newest message still on the screen.
         lastShown: function () {
             for (var i = this.messages.length - 1; i >= 0; i--) {
-                if (!this.messages[i].deleted) {
+                if (!this.messages[i].deleted && !this.drawnInHead(this.messages[i])) {
                     return this.messages[i];
                 }
             }
@@ -14431,8 +14463,13 @@
                 main.appendChild(self.listTasksNode(message));
             }
 
-            // A poll question's own picture is drawn in its box, not here.
-            if (message.file && !self.pollQuestionPicture(message)) {
+            // Files sent together: one grid and rows under the words.
+            var group = self.groupFiles(message);
+
+            if (group) {
+                main.appendChild(self.fileGroupNode(message, group));
+            } else if (message.file && !self.pollQuestionPicture(message)) {
+                // A poll question's own picture is drawn in its box, not here.
                 var fileBox = el('div', 'ws-msg-file');
                 fileBox.appendChild(self.shareMark(self.filePreview(message), message.file));
 
@@ -14600,6 +14637,254 @@
             }
 
             return null;
+        },
+
+        // ── Files sent together (includes/fn/ws_file_groups.php) ──
+
+        // A member whose head is loaded is drawn inside it.
+        drawnInHead: function (message) {
+            return groupMember(message) && !!this.findMessage(message.file_group);
+        },
+
+        // The files of a head's group as loaded, or null for a message that
+        // heads none: a file alone draws as it always did.
+        groupFiles: function (message) {
+            if (!message || message.deleted || (message.file_group !== message.id)) {
+                return null;
+            }
+
+            var files = groupFileMessages(message, this.messages);
+
+            return ((files.length > 1) || ((files.length === 1) && (files[0] !== message))) ? files : null;
+        },
+
+        // Draws a message again where it stands (a file of its group came,
+        // went or changed).
+        redrawMessage: function (id) {
+            var message = this.findMessage(id);
+
+            if (message) {
+                this.replaceMessage(message, true);
+            }
+        },
+
+        // The group under the head's words: the pictures and videos as a
+        // grid (1 as a single picture; 2 and 3 in a row; 4 in two rows; 5
+        // and more as 4, the last under "+N"), the other files as rows. A
+        // list named by its count for a screen reader.
+        fileGroupNode: function (head, files) {
+            var self = this;
+            var box = el('div', 'ws-msg-file ws-file-group');
+            var pictures = files.filter(function (item) {
+                return item.file.image || (item.file.kind === 'video');
+            });
+            var rest = files.filter(function (item) {
+                return pictures.indexOf(item) === -1;
+            });
+
+            box.setAttribute('role', 'list');
+            box.setAttribute('aria-label', t('group_files', files.length));
+
+            if (pictures.length === 1) {
+                var single = el('div', 'ws-file-group-row');
+
+                single.setAttribute('role', 'listitem');
+                single.appendChild(self.filePreview(pictures[0]));
+                single.appendChild(self.groupFileMore(head, pictures[0]));
+                box.appendChild(single);
+            } else if (pictures.length > 1) {
+                var shown = Math.min(pictures.length, 4);
+                var grid = el('div', 'ws-file-grid ws-file-grid-' + shown);
+
+                pictures.slice(0, shown).forEach(function (item, index) {
+                    var hidden = (index === shown - 1) ? pictures.length - shown : 0;
+
+                    grid.appendChild(self.groupTile(head, item, files, hidden ? pictures[shown] : null, hidden));
+                });
+                box.appendChild(grid);
+            }
+
+            rest.forEach(function (item) {
+                var row = el('div', 'ws-file-group-row');
+
+                row.setAttribute('role', 'listitem');
+                row.appendChild(self.filePreview(item));
+                row.appendChild(self.groupFileMore(head, item));
+                box.appendChild(row);
+            });
+
+            return box;
+        },
+
+        // One square of the grid: the picture cropped to it (its thumb, the
+        // look's skeleton until it is read), a video with the play mark. A
+        // click opens Quick Look on it; the last tile of a larger group,
+        // under "+N", opens the first picture not shown (opens).
+        groupTile: function (head, item, files, opens, hidden) {
+            var self = this;
+            var file = item.file;
+            var cell = el('div', 'ws-file-tile');
+            var open = el('button', 'ws-file-tile-open ws-file-tile-wait');
+            var read = function () {
+                open.classList.remove('ws-file-tile-wait');
+            };
+
+            cell.setAttribute('role', 'listitem');
+            open.type = 'button';
+            open.title = file.name;
+            open.setAttribute('aria-label', hidden ? t('group_more_files', hidden) : file.name);
+
+            if (file.kind === 'video') {
+                var video = el('video');
+
+                video.src = file.url + '#t=0.1';
+                video.preload = 'metadata';
+                video.muted = true;
+                video.playsInline = true;
+                video.tabIndex = -1;
+                video.setAttribute('aria-hidden', 'true');
+                video.addEventListener('loadeddata', read);
+                video.addEventListener('error', read);
+                open.appendChild(video);
+                open.appendChild(icon('bi-play-fill', 'ws-file-tile-play'));
+            } else {
+                var img = el('img');
+
+                img.src = file.thumb || file.url;
+                img.alt = '';
+                img.loading = 'lazy';
+                img.addEventListener('load', read);
+                img.addEventListener('error', read);
+                open.appendChild(img);
+            }
+
+            if (hidden) {
+                open.appendChild(el('span', 'ws-file-tile-veil', '+' + hidden));
+            }
+
+            open.addEventListener('click', function () {
+                self.showGroupFile(opens || item, files);
+            });
+
+            cell.appendChild(open);
+            cell.appendChild(self.groupFileMore(head, item));
+            onContext(cell, function () {
+                return self.groupFileActions(head, item);
+            });
+
+            return cell;
+        },
+
+        // The ⋯ on a tile's corner or at a file row's end.
+        groupFileMore: function (head, item) {
+            var self = this;
+            var more = menuButton(button('pg-icon-button pg-icon-button-sm ws-file-tile-more', '', 'bi-three-dots', t('more')));
+
+            more.addEventListener('click', function (event) {
+                var box = more.getBoundingClientRect();
+
+                event.stopPropagation();
+                ctxMenu(box.left, box.bottom + 4, self.groupFileActions(head, item));
+            });
+
+            return more;
+        },
+
+        // A file of a group: what a message of that file alone offers for
+        // it, and Delete, which takes it out alone, for whoever may delete
+        // the message.
+        groupFileActions: function (head, item) {
+            var self = this;
+            var file = item.file;
+            var items = [];
+
+            items.push({ icon: file.image ? 'bi-arrows-fullscreen' : 'bi-box-arrow-up-right', label: file.image ? t('view_image') : t('open_file'), action: function () {
+                self.showGroupFile(item, self.groupFiles(head) || [item]);
+            } });
+
+            if (file.image && self.channel.can_post) {
+                items.push({ icon: 'pg-design-canvas', label: t('file_edit_image'), action: function () { self.editImage(item); } });
+            }
+
+            if (file.text) {
+                items.push({ icon: 'bi-file-earmark-text', label: t('file_edit_text'), action: function () { self.openText(item); } });
+            }
+
+            items.push({ icon: 'bi-download', label: t('download'), action: function () {
+                var link = el('a');
+
+                link.href = file.url;
+                link.setAttribute('download', file.name);
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            } });
+
+            items = items.concat(self.shareItems(item));
+
+            if (head.can_delete) {
+                items.push('-');
+                items.push({ icon: 'bi-trash', label: t('group_file_delete'), danger: true, action: function () { self.deleteGroupFile(head, item); } });
+            }
+
+            return items;
+        },
+
+        // Quick Look on a file of a group: a picture in the viewer, whose
+        // arrows step through the group's pictures in their order; any
+        // other file in its own preview.
+        showGroupFile: function (item, files) {
+            var self = this;
+            var file = item.file;
+            var images = [];
+            var start = 0;
+
+            if (!file.image) {
+                if (fileShowWay(file) === 'text') {
+                    self.openText(item);
+                } else {
+                    previewFile(file, function (result) { self.fileEdited(result); });
+                }
+
+                return;
+            }
+
+            files.forEach(function (one) {
+                if (!one.file || !one.file.image) {
+                    return;
+                }
+
+                if (one === item) {
+                    start = images.length;
+                }
+
+                images.push({ src: one.file.drawn || one.file.url, alt: one.file.name, caption: (one.sender ? one.sender.name + ' · ' : '') + one.time + ' · ' + one.file.name });
+            });
+
+            viewImages(images, start);
+        },
+
+        // One file out of its group, after the confirm: the head keeps its
+        // words (ws_file_group_take_out()).
+        deleteGroupFile: function (head, item) {
+            var self = this;
+
+            ask(t('group_file_delete_confirm', item.file.name), t('delete'), true).then(function (yes) {
+                if (!yes) {
+                    return;
+                }
+
+                api('ws_delete', { message_id: item.id, file: 1 }).then(function () {
+                    if (item === head) {
+                        head.file = null;
+                    } else {
+                        item.deleted = true;
+                    }
+
+                    self.redrawMessage(head.id);
+                    self.sync();
+                }).catch(fail);
+            });
         },
 
         // What can be done with a message: the hover bar shows the first
@@ -14887,12 +15172,19 @@
                 });
             }
 
-            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : t('delete_confirm')), t('delete'), true, details).then(function (yes) {
+            // A group's head names the files that go with it.
+            var group = self.groupFiles(message);
+            var everyone = group ? t('group_delete_confirm', group.length) : t('delete_confirm');
+
+            ask(scopes.length > 1 ? t('delete_which') : (chosen === 'me' ? t('delete_for_me_confirm') : everyone), t('delete'), true, details).then(function (yes) {
                 if (!yes) {
                     return;
                 }
 
                 api('ws_delete', { message_id: message.id, scope: chosen }).then(function () {
+                    (group || []).forEach(function (item) {
+                        item.deleted = true;
+                    });
                     message.deleted = true;
                     message.html = '';
                     message.file = null;
@@ -16039,6 +16331,17 @@
                         }
                     }
                 }
+            }
+
+            // A file of a group: its head is drawn again.
+            if (this.drawnInHead(message)) {
+                var head = this.findMessage(message.file_group);
+
+                if (head !== message) {
+                    this.replaceMessage(head, true);
+                }
+
+                return;
             }
 
             // Deleted: it goes from the conversation without a trace.
@@ -24580,13 +24883,31 @@
                         empty.remove();
                     }
 
+                    var heads = {};
+
                     data.messages.forEach(function (message) {
-                        if (self.findMessage(message.id)) {
+                        var known = self.findMessage(message.id);
+
+                        // A head read again with its group (a file joined
+                        // it): its mark is taken.
+                        if (known) {
+                            if (known.file_group !== message.file_group) {
+                                known.file_group = message.file_group;
+                                heads[message.id] = true;
+                            }
+
                             return;
                         }
 
                         var previous = self.lastShown();
                         self.messages.push(message);
+
+                        // A file joining a group grows the head's grid in
+                        // place; the message is not moved or announced.
+                        if (self.drawnInHead(message)) {
+                            heads[message.file_group] = true;
+                            return;
+                        }
 
                         if (message.deleted) {
                             return;
@@ -24600,6 +24921,10 @@
                         if (!message.mine && message.kind !== 'system') {
                             arrived++;
                         }
+                    });
+
+                    Object.keys(heads).forEach(function (id) {
+                        self.redrawMessage(parseInt(id, 10));
                     });
 
                     // A line that arrives joins its run on the screen.

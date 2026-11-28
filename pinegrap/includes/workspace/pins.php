@@ -160,7 +160,7 @@ function ws_channel_pin_hidden($membership, $message)
  * @param array      $viewer
  * @param array      $channel
  * @param array|null $membership
- * @return array|null id, sender, text, time, pinned_by, hidden, ack, ack_can_request
+ * @return array|null id, sender, text, thumb (a group's first picture), time, pinned_by, hidden, ack, ack_can_request
  */
 function ws_channel_pin_present($viewer, $channel, $membership)
 {
@@ -174,15 +174,36 @@ function ws_channel_pin_present($viewer, $channel, $membership)
     $sender = ws_message_row_sender($message, $people, $mail);
 
     $text = ws_plain_excerpt($viewer, (string) $message['body'], 280);
+    $words = $text;
 
     if (($text === '') && ((string) $message['file_name'] !== '')) {
         $text = (string) $message['file_name'];
+    }
+
+    // Files sent together: the words, else their count; the first
+    // picture's thumb on the line (ws_file_groups.php).
+    $thumb = '';
+
+    if (((int) ($message['file_group'] ?? 0) === (int) $message['id']) && ws_file_group_ready()) {
+        $face = ws_file_group_face((array) db_items("SELECT file_id, file_name FROM ws_messages
+            WHERE file_group = '" . (int) $message['id'] . "' AND deleted_at = 0
+            ORDER BY id ASC"), function ($name) {
+                return ws_file_kind($name) === 'image';
+            });
+
+        if (($face['files'] > 1) && (trim($words) === '')) {
+            $text = lang(array('string' => '{var:1} files', 'vars' => $face['files']));
+        }
+
+        $stored = ($face['picture'] > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $face['picture'] . "'") : '';
+        $thumb = ($stored !== '') ? ws_file_thumb_url(PATH . encode_url_path($stored)) : '';
     }
 
     return array(
         'id'        => (int) $message['id'],
         'sender'    => $sender,
         'text'      => $text,
+        'thumb'     => $thumb,
         'time'      => ws_time_label($message['created_at']),
         'pinned_by' => ws_person_name($channel['pinned_by'] ?? 0),
         'hidden'    => ws_channel_pin_hidden($membership, $message),

@@ -358,6 +358,11 @@
                 return;
             }
 
+            // A file sent with others is drawn in its head's message.
+            if (groupHead(message)) {
+                return;
+            }
+
             log.insertBefore(drawMessage(message), anchor);
         });
 
@@ -421,7 +426,11 @@
         wireBody(body, message);
         bubble.appendChild(body);
 
-        if (message.file) {
+        var group = groupFiles(message);
+
+        if (group) {
+            bubble.appendChild(drawGroup(group));
+        } else if (message.file) {
             bubble.appendChild(drawFile(message.file));
         }
 
@@ -529,6 +538,112 @@
                 }
             });
         });
+    }
+
+    // The head a file sent with others is drawn in, when it is on the page
+    // (ws_file_groups.php); null for any other message.
+    function groupHead(message) {
+        if (!(message.file_group > 0) || (message.file_group === message.id)) {
+            return null;
+        }
+
+        for (var i = 0; i < state.messages.length; i++) {
+            if (state.messages[i].id === message.file_group) {
+                return state.messages[i];
+            }
+        }
+
+        return null;
+    }
+
+    // The files of a head's group in their order, its own first; null for a
+    // message that heads none.
+    function groupFiles(message) {
+        if (message.file_group !== message.id) {
+            return null;
+        }
+
+        var files = message.file ? [message.file] : [];
+
+        state.messages.forEach(function (other) {
+            if ((other.file_group === message.id) && (other.id !== message.id) && other.file) {
+                files.push(other.file);
+            }
+        });
+
+        return ((files.length > 1) || (files.length && !message.file)) ? files : null;
+    }
+
+    // The files of a group as the staff's screen draws them, without the
+    // menu: the pictures and videos as a grid of squares (4 at most, the
+    // last under "+N" for those not shown), the other files under it.
+    function drawGroup(files) {
+        var box = el('div', 'pg-guest-file pg-guest-group');
+        var pictures = files.filter(function (file) {
+            return ((file.kind === 'image') && !(file.canvas && file.pending)) || (file.kind === 'video');
+        });
+        var rest = files.filter(function (file) {
+            return pictures.indexOf(file) === -1;
+        });
+
+        box.setAttribute('role', 'list');
+        box.setAttribute('aria-label', t('group_files', files.length));
+
+        if (pictures.length === 1) {
+            rest.unshift(pictures[0]);
+        } else if (pictures.length > 1) {
+            var shown = Math.min(pictures.length, 4);
+            var grid = el('div', 'pg-guest-grid pg-guest-grid-' + shown);
+
+            pictures.slice(0, shown).forEach(function (file, index) {
+                var hidden = (index === shown - 1) ? pictures.length - shown : 0;
+                var opens = hidden ? pictures[shown] : file;
+                var tile = el('a', 'pg-guest-tile');
+
+                tile.setAttribute('role', 'listitem');
+                tile.href = opens.url;
+                tile.target = '_blank';
+                tile.rel = 'noopener';
+                tile.title = file.name;
+                tile.setAttribute('aria-label', hidden ? t('group_more_files', hidden) : file.name);
+
+                if (file.kind === 'video') {
+                    var video = el('video');
+
+                    video.src = file.url + '#t=0.1';
+                    video.preload = 'metadata';
+                    video.muted = true;
+                    video.playsInline = true;
+                    video.setAttribute('aria-hidden', 'true');
+                    tile.appendChild(video);
+                    tile.appendChild(el('i', 'bi bi-play-fill pg-guest-tile-play'));
+                } else {
+                    var picture = el('img');
+
+                    picture.src = file.url;
+                    picture.alt = '';
+                    picture.loading = 'lazy';
+                    tile.appendChild(picture);
+                }
+
+                if (hidden) {
+                    tile.appendChild(el('span', 'pg-guest-tile-veil', '+' + hidden));
+                }
+
+                grid.appendChild(tile);
+            });
+
+            box.appendChild(grid);
+        }
+
+        rest.forEach(function (file) {
+            var row = drawFile(file);
+
+            row.setAttribute('role', 'listitem');
+            box.appendChild(row);
+        });
+
+        return box;
     }
 
     // A picture, a video, a sound or a document staff put in the room.

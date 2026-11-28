@@ -14903,6 +14903,14 @@ html[data-bs-theme="dark"] .ws-group-icon {
   color: inherit;
   text-align: left;
 }
+/* The first picture of a pinned group of files. */
+.ws-pin-thumb {
+  flex: 0 0 auto;
+  width: 1.5rem;
+  height: 1.5rem;
+  object-fit: cover;
+  border-radius: .25rem;
+}
 .ws-pin-words {
   min-width: 0;
   overflow: hidden;
@@ -18237,6 +18245,113 @@ html[data-bs-theme="dark"] .ws-hl {
   border-radius: var(--ws-radius-sm);
   border: 1px solid var(--pg-border-color-translucent);
   background: var(--pg-bg-1);
+}
+/* Files sent together (ws_file_groups.php): the pictures as a grid as wide
+   as a single picture, squares 4 px apart, the picture's corners on the
+   grid's outer corners; the other files as rows under it. */
+.ws-file-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .35rem;
+}
+.ws-file-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  width: min(26rem, 100%);
+  border-radius: var(--ws-radius-sm);
+  overflow: hidden;
+}
+.ws-file-grid-3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+.ws-file-tile {
+  position: relative;
+  aspect-ratio: 1;
+  min-width: 0;
+}
+.ws-file-tile-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  cursor: zoom-in;
+  background: var(--pg-bg-2);
+}
+.ws-msg-file .ws-file-tile-open img,
+.ws-file-tile-open video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+  border: 0;
+  border-radius: 0;
+}
+.ws-file-tile-open:hover img,
+.ws-file-tile-open:hover video {
+  filter: brightness(.95);
+}
+.ws-file-tile-open:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.ws-file-tile-play {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.5rem;
+  color: var(--pg-media-mark-fg);
+  filter: drop-shadow(0 0 .25rem var(--pg-media-mark-bg));
+  pointer-events: none;
+}
+/* The media mark's white on its dark at 66 %: at least 4.5:1 over any
+   picture, white included, in both themes (a picture keeps its colours). */
+.ws-file-tile-veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  font-weight: 650;
+  color: var(--pg-media-mark-fg);
+  background: color-mix(in srgb, var(--pg-media-mark-bg) 66%, transparent);
+  pointer-events: none;
+}
+.ws-file-tile-more {
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  opacity: 0;
+  background: var(--pg-surface-float);
+}
+.ws-file-tile:hover .ws-file-tile-more,
+.ws-file-tile:focus-within .ws-file-tile-more {
+  opacity: 1;
+}
+.ws-file-group-row {
+  display: flex;
+  align-items: flex-start;
+  gap: .25rem;
+  max-width: 100%;
+}
+@media (hover: none) {
+  .ws-file-tile-more {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ws-file-tile-wait {
+    background: linear-gradient(90deg, var(--pg-bg-2) 25%, var(--pg-bg-1) 50%, var(--pg-bg-2) 75%);
+    background-size: 200% 100%;
+    animation: ws-skeleton-shine 1.4s ease-in-out infinite;
+  }
 }
 .ws-file-link {
   display: inline-flex;

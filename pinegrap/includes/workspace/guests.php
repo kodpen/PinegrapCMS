@@ -1516,7 +1516,10 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
     $floor = ws_guest_room_floor($channel_id);
     $agent_apps = ws_guest_agent_apps();
 
-    $rows = array_reverse((array) db_items("SELECT id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at
+    // Files sent together are drawn as one message (ws_file_groups.php).
+    $group_column = ws_file_group_ready() ? ', file_group' : '';
+
+    $rows = array_reverse((array) db_items("SELECT id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column . "
         FROM ws_messages
         WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0
         AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql(array_keys($agent_apps)) . "
@@ -1637,6 +1640,8 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
             'edited'    => ((int) $row['edited_at'] > 0),
             'parent'    => null,
             'file'      => null,
+            // The head's id for a file sent with others, 0 alone.
+            'file_group' => (int) ($row['file_group'] ?? 0),
             'poll'      => null,
             'approval'  => null,
             'task'      => null,
@@ -2401,6 +2406,8 @@ function ws_guest_page_strings()
         'offline'      => lang('The connection was lost. Trying again…'),
         'hint'         => lang('Enter sends, Shift+Enter starts a new line.'),
         'download'     => lang('Download'),
+        'group_files'  => ws_js_template('{var:1} files', 1),
+        'group_more_files' => ws_js_template('{var:1} more files', 1),
         'task'         => lang('Task'),
         'preview_not_ready' => lang('The preview is not ready yet.'),
         'page_by'      => ws_js_template('Live page by @{var:1}. It is the agent\'s work, not the site\'s.', 1),

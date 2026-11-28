@@ -470,6 +470,7 @@ function pg_look_examples_patterns($prefix = 'light')
     $patterns[] = pg_look_examples_figure_grid_pattern();
     $patterns[] = pg_look_examples_address_pattern($p);
     $patterns[] = pg_look_examples_line_row_pattern($p);
+    $patterns[] = pg_look_examples_file_group_pattern($p);
     $patterns[] = pg_look_examples_slides_pattern($p);
     $patterns[] = pg_look_examples_tools_dock_pattern($p);
     $patterns[] = pg_look_examples_flow_box_pattern($p);
@@ -1054,6 +1055,41 @@ function pg_look_examples_address_pattern($p)
             . '<dl class="pg-kv"><div><dt>' . h(lang('VKN / TCKN')) . '</dt><dd>1234567890</dd></div><div><dt>' . h(lang('Tax Office')) . '</dt><dd>Tire</dd></div></dl></div>'
             . '</div>'
             . '<p class="pg-text-meta">' . h(lang('From View Order: a postal address as its lines, an empty part left out, the name set apart; the copy button copies the lines. A grey line with a check under it; the rows that hold a value under a hairline.')) . '</p>',
+    );
+}
+
+/**
+ * Files sent together in a Workspace channel (ws_file_groups.php): the grid
+ * of pictures with the "+N" veil and a tile's ⋯, a file row under it.
+ *
+ * @param string $p the pane's id prefix, already cleaned
+ * @return array id, title, classes, html
+ */
+function pg_look_examples_file_group_pattern($p)
+{
+    $more = '<button type="button" class="pg-icon-button pg-icon-button-sm ws-file-tile-more" aria-label="' . h(lang('More')) . '"><i class="bi bi-three-dots"></i></button>';
+    $tiles = '';
+
+    foreach (array('photo-1.jpg', 'photo-2.jpg', 'photo-3.jpg', 'photo-4.jpg') as $index => $name) {
+        $veil = ($index === 3) ? '<span class="ws-file-tile-veil">+3</span>' : '';
+        $label = ($index === 3) ? lang(array('string' => '{var:1} more files', 'vars' => 3)) : $name;
+
+        $tiles .= '<div class="ws-file-tile" role="listitem">'
+            . '<button type="button" class="ws-file-tile-open ws-file-tile-wait" title="' . h($name) . '" aria-label="' . h($label) . '">' . $veil . '</button>'
+            . $more . '</div>';
+    }
+
+    return array(
+        'id'      => 'pattern-file-group',
+        'title'   => lang('Files sent together'),
+        'classes' => array('.ws-msg-file', '.ws-file-group', '.ws-file-grid', '.ws-file-tile', '.ws-file-tile-open', '.ws-file-tile-wait', '.ws-file-tile-veil', '.ws-file-tile-more', '.ws-file-group-row', '.ws-file-card', '.ws-file-ext', '.ws-file-name'),
+        'html'    => '<div id="ws-look-files-' . $p . '">'
+            . '<div class="ws-msg-file ws-file-group" role="list" aria-label="' . h(lang(array('string' => '{var:1} files', 'vars' => 8))) . '">'
+            . '<div class="ws-file-grid ws-file-grid-4">' . $tiles . '</div>'
+            . '<div class="ws-file-group-row" role="listitem"><div class="ws-file-card"><span class="ws-file-ext ws-ext-pdf">pdf</span>'
+            . '<a class="ws-file-name" href="#">offer.pdf</a></div>' . $more . '</div>'
+            . '</div></div>'
+            . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: files sent together are one message. Its pictures are a grid as wide as a single picture, squares 4 px apart (two side by side, three in a row, four in two rows; the fourth under "+N" when there are more), a skeleton until read, a ⋯ on hover; the other files are rows under it.')) . '</p>',
     );
 }
 
