@@ -56,6 +56,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/person_status_command.php');
 
 /**
  * The commands, each under the names it answers to.

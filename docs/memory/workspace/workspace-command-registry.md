@@ -1,10 +1,10 @@
 ---
 name: workspace-command-registry
-description: The built-in / command registry ws_command_registry() (command_registry.php): its 35 entries in five groups, an entry's fields, who reads it, what a new command adds, shadowed application commands
+description: The built-in / command registry ws_command_registry() (command_registry.php): its 36 entries in five groups, an entry's fields, who reads it, what a new command adds, shadowed application commands
 ---
 
 ## Where is the registry?
-- `includes/workspace/command_registry.php`, `ws_command_registry()`: a PHP array, one entry per built-in command (35), sorted by `order`, cached per language a request. No table, no hook (architect, 2026-11-16, agent channel message 6770).
+- `includes/workspace/command_registry.php`, `ws_command_registry()`: a PHP array, one entry per built-in command (36), sorted by `order`, cached per language a request. No table, no hook (architect, 2026-11-16, agent channel message 6770).
 - Groups (`ws_command_groups()`, headers `ws_command_group_labels()`): Tasks, Plan, The channel, Records, Agents and applications. Each group's entries sit in a function of their own (`ws_command_registry_tasks()`, `_plan()`, `_channel()`, `_records()`, `_agents()`).
 
 ## What does an entry hold?

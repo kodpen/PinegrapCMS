@@ -9,7 +9,7 @@ module: person_status
 - The script parts are in `workspace.js` beside the person card: `personStatusDialog()`, `personStatusMark()`, `personStatusCardLine()`, and the pure `personStatusActive()`, `personStatusShown()`, `personStatusWords()`, `personStatusComposerLines()` (`tests/person_status_screens_test.php`).
 
 ## What does the Status dialog hold?
-- The six kinds as the choice cards (`.pg-start-choice`) three across, a native radio group (the arrow keys walk it); Note with its count of 80; "Clear after" with an extra "Until morning" (the end `morning`, Sleeping's default, which the screens file had no option for); "Choose a time…" shows a date and time field.
+- The six kinds as the choice cards (`.pg-start-choice`) three across, a native radio group (the arrow keys walk it); Note with its count of 80; "Clear after" with an extra "Until morning" (the end `morning`, Sleeping's default); "Choose a time…" shows a date and time field.
 - Choosing a kind sets its default end until the person changes the select. A chosen time is sent as a Unix time read in the browser's zone.
 - Foot: Clear status (only while one is set) at the left, Cancel and Save. A refused field's message is said under that field.
 

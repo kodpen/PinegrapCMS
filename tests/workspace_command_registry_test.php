@@ -64,10 +64,10 @@ function test_workspace_command_registry_every_key_has_a_runner()
 // The order, the keys and the names are today's.
 function test_workspace_command_registry_keeps_the_order_and_names()
 {
-	pg_assert_same(array('task', 'assign', 'done', 'postpone', 'status', 'timer', 'schedule', 'away', 'meeting', 'decision', 'note', 'plan', 'remind', 'poll', 'recap', 'approval', 'update', 'checkin', 'price', 'stock', 'tracking', 'create', 'product', 'flow', 'wake', 'agent_channel', 'claude', 'ai', 'notify', 'invite', 'leave', 'topic', 'search', 'memory', 'help'),
+	pg_assert_same(array('task', 'assign', 'done', 'postpone', 'status', 'timer', 'schedule', 'away', 'meeting', 'decision', 'note', 'plan', 'remind', 'mystatus', 'poll', 'recap', 'approval', 'update', 'checkin', 'price', 'stock', 'tracking', 'create', 'product', 'flow', 'wake', 'agent_channel', 'claude', 'ai', 'notify', 'invite', 'leave', 'topic', 'search', 'memory', 'help'),
 		array_keys(ws_command_registry()), 'the registry in picker order');
 
-	pg_assert_same(array('task', 'assign', 'done', 'postpone', 'status', 'timer', 'schedule', 'away', 'meeting', 'decision', 'note', 'plan', 'remind', 'poll', 'recap', 'approval', 'update', 'checkin', 'price', 'stock', 'tracking', 'create', 'product', 'flow', 'wake', 'agent_channel', 'notify', 'invite', 'leave', 'topic', 'search', 'memory', 'help'),
+	pg_assert_same(array('task', 'assign', 'done', 'postpone', 'status', 'timer', 'schedule', 'away', 'meeting', 'decision', 'note', 'plan', 'remind', 'mystatus', 'poll', 'recap', 'approval', 'update', 'checkin', 'price', 'stock', 'tracking', 'create', 'product', 'flow', 'wake', 'agent_channel', 'notify', 'invite', 'leave', 'topic', 'search', 'memory', 'help'),
 		array_column(ws_commands(null), 'key'), 'without a person the assistants are left out');
 
 	pg_assert_same(array(
@@ -84,6 +84,7 @@ function test_workspace_command_registry_keeps_the_order_and_names()
 		'not' => 'note', 'note' => 'note',
 		'plan' => 'plan',
 		'hatırlat' => 'remind', 'hatirlat' => 'remind', 'remind' => 'remind',
+		'durumum' => 'mystatus', 'mystatus' => 'mystatus',
 		'oylama' => 'poll', 'anket' => 'poll', 'sor' => 'poll', 'poll' => 'poll',
 		'özet' => 'recap', 'ozet' => 'recap', 'recap' => 'recap',
 		'onay' => 'approval', 'approval' => 'approval',
@@ -114,7 +115,7 @@ function test_workspace_command_registry_keeps_the_order_and_names()
 		}
 	}
 
-	pg_assert_same(array('task', 'status', 'timer', 'schedule', 'away', 'meeting', 'remind', 'approval', 'update', 'checkin', 'notify', 'invite', 'leave', 'topic', 'search', 'memory'), $live, 'the commands with a live line');
+	pg_assert_same(array('task', 'status', 'timer', 'schedule', 'away', 'meeting', 'remind', 'mystatus', 'approval', 'update', 'checkin', 'notify', 'invite', 'leave', 'topic', 'search', 'memory'), $live, 'the commands with a live line');
 
 	$classes = array();
 

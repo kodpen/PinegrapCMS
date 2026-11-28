@@ -271,6 +271,18 @@ function ws_command_registry_plan()
             'gate' => 'ws_command_gate_remind', 'runner' => 'ws_command_run_remind', 'live' => 'ws_command_live_remind',
             'api' => 'ws_api_command_kind_remind',
         ),
+        array(
+            'key' => 'mystatus', 'tr' => 'durumum', 'en' => 'mystatus', 'label' => '/mystatus · /durumum',
+            'description' => lang('Sets your own status: busy, out, sleeping and the like, when it ends (1h, today, 18:00), then a note. Alone it shows yours; clear clears it.'),
+            'example'     => lang('/mystatus out 18:00 At the dentist'),
+            'args'        => array(
+                $arg('kind', 'text', lang('status or clear'), true),
+                $arg('end', 'text', lang('when it ends'), true),
+                $arg('note', 'text', lang('note'), true),
+            ),
+            'names' => array('durumum', 'mystatus'), 'group' => 'plan', 'order' => 127,
+            'gate' => 'ws_command_gate_mystatus', 'runner' => 'ws_command_run_mystatus', 'live' => 'ws_command_live_mystatus',
+        ),
     );
 }
 
