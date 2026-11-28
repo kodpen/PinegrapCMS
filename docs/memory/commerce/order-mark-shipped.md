@@ -1,6 +1,6 @@
 ---
 name: order-mark-shipped
-description: "Mark as shipped" on View Order's shipment card (DW1): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
+description: "Mark as shipped" on View Order's shipment card (DW1, #12335): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
 module: order_ship_mark
 ---
 
