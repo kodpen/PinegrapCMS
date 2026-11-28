@@ -3767,6 +3767,7 @@ function pg_office_view_strings()
         'keep_picture'      => lang('This paragraph holds a drawing, a text box or an embedded object, so it is not deleted here.'),
         'keep_section'      => lang('This paragraph ends a section of the document, which holds its page layout, so it is not deleted here.'),
         'keep_cell'         => lang('This is the last paragraph of a table cell, which cannot be left without one, so it is not deleted.'),
+        'keep_tables'       => lang('This is the only paragraph between two tables, which would otherwise be read as one table, so it is not deleted.'),
         'keep_last'         => lang('This is the last paragraph of the document, so it is not deleted. Its text can be emptied.'),
         'keep_bookmark'     => lang('This paragraph holds one end of a bookmark that reaches into other paragraphs, so it is not deleted here.'),
         'keep_locked'       => lang('This paragraph holds more than text, so it is not deleted here.'),

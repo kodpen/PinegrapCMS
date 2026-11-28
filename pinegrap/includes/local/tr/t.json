@@ -10252,6 +10252,7 @@
     "This is the last page of the design; the design stays with no pages and the editor returns to its home screen.": "Bu, tasarımın son sayfası; tasarım sayfasız kalır ve editör ana ekranına döner.",
     "This is the last paragraph of a table cell, which cannot be left without one, so it is not deleted.": "Bu, paragrafsız bırakılamayan bir tablo hücresinin son paragrafı, bu yüzden silinmez.",
     "This is the last paragraph of the document, so it is not deleted. Its text can be emptied.": "Bu belgenin son paragrafı, bu yüzden silinmez. Metni boşaltılabilir.",
+    "This is the only paragraph between two tables, which would otherwise be read as one table, so it is not deleted.": "Bu, iki tablo arasındaki tek paragraftır; o olmazsa iki tablo tek tablo olarak okunur, bu yüzden silinmez.",
     "This is the server or a proxy, not your own address: every visitor reaches the site through it, so listing it lets everyone see the site. Add it to Trusted Proxies on the Firewall card first; then this line shows your own address.": "Bu sizin adresiniz değil, sunucunun ya da bir vekil sunucunun adresi: her ziyaretçi siteye onun üzerinden geliyor, listeye eklenirse siteyi herkes görür. Önce Güvenlik Duvarı kartında Güvenilen Vekil Sunucular'a ekleyin; sonra bu satır sizin adresinizi gösterir.",
     "This is where the design's activity begins.": "Tasarımın etkinliği burada başlıyor.",
     "This is your own account. Ask another administrator to erase it.": "Bu sizin kendi hesabınız. Silmesi için başka bir yöneticiye başvurun.",

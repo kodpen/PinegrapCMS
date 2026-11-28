@@ -4455,6 +4455,8 @@ function pg_office_docx_edit_message($code, $paragraph = '')
             return lang(array('string' => 'Paragraph {var:1} is the last paragraph of a table cell, which cannot be left without one, so it is not deleted.', 'vars' => array($paragraph)));
         case 'delete_last':
             return lang(array('string' => 'Paragraph {var:1} is the last paragraph of the document, so it is not deleted. Its text can be emptied.', 'vars' => array($paragraph)));
+        case 'delete_tables':
+            return lang(array('string' => 'Paragraph {var:1} is the only paragraph between two tables, which would otherwise be read as one table, so it is not deleted.', 'vars' => array($paragraph)));
         case 'delete_bookmark':
             return lang(array('string' => 'Paragraph {var:1} holds one end of a bookmark that reaches into other paragraphs, so it is not deleted here.', 'vars' => array($paragraph)));
         case 'add_locked':

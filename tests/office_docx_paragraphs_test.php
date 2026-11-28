@@ -129,6 +129,22 @@ function test_office_docx_paragraphs_delete_refusal()
 	pg_assert_same('', pg_office_docx_delete_refusal($paragraphs[6]), 'a permission range that starts and ends in it');
 	pg_assert_same('last', pg_office_docx_delete_refusal($paragraphs[7]), 'the body\'s last paragraph');
 	pg_assert_same(false, pg_office_docx_add_allowed($paragraphs[5]), 'nothing is added inside a content control');
+
+	// The only paragraph between two tables keeps them apart: two tables
+	// side by side are read by a word processor as one.
+	$document = new DOMDocument();
+	$document->loadXML('<w:document xmlns:w="' . $w . '"><w:body>'
+		. '<w:tbl/><w:p/><w:bookmarkEnd w:id="3"/><w:tbl/>'
+		. '<w:p/><w:p/><w:tbl/>'
+		. '<w:tbl><w:tr><w:tc><w:tbl/><w:p/><w:tbl/><w:p/></w:tc></w:tr></w:tbl>'
+		. '<w:p/><w:sectPr/></w:body></w:document>');
+	$paragraphs = pg_office_docx_paragraphs($document);
+
+	pg_assert_same('tables', pg_office_docx_delete_refusal($paragraphs[0]), 'the only paragraph between two tables, a marker after it');
+	pg_assert_same('', pg_office_docx_delete_refusal($paragraphs[1]), 'the first of two paragraphs after a table');
+	pg_assert_same('', pg_office_docx_delete_refusal($paragraphs[2]), 'the second of two paragraphs before a table');
+	pg_assert_same('tables', pg_office_docx_delete_refusal($paragraphs[3]), 'the only paragraph between two tables in a cell');
+	pg_assert_same('cell', pg_office_docx_delete_refusal($paragraphs[4]), 'a cell\'s last paragraph after a table');
 	pg_assert_same(true, pg_office_docx_add_allowed($paragraphs[3]), 'a paragraph may follow a cell\'s last one');
 }
 
@@ -232,6 +248,27 @@ function test_office_docx_paragraphs_refusals()
 
 		pg_assert_same($before, file_get_contents($path), 'the file as it was: ' . $case[1]);
 	}
+
+	office_docx_paragraphs_test_done($path);
+
+	// The only paragraph between two tables stays, so they stay apart.
+	$table = '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Hücre</w:t></w:r></w:p></w:tc></w:tr></w:tbl>';
+	list($path) = office_docx_paragraphs_test_file(array($table, '<w:p><w:r><w:t>Ara</w:t></w:r></w:p>', $table, '<w:p/>'));
+	$read = pg_office_read($path, 'tablolar.docx', true);
+	$before = file_get_contents($path);
+
+	pg_assert_same(array('0' => 'cell', '1' => 'tables', '2' => 'cell', '3' => 'last'), json_decode(json_encode($read['edit']['keeps']), true), 'the paragraph between the tables is kept');
+
+	$saved = pg_office_docx_save($path, array(array('p' => 1, 'delete' => true)), $read['version'], $directory);
+
+	pg_assert_same('delete_tables', $saved['code'], 'refused: delete_tables');
+	pg_assert_contains('Paragraph 2 ', $saved['error'], 'the message names the paragraph');
+	pg_assert_contains('between two tables', $saved['error'], 'the message says why');
+	pg_assert_same($before, file_get_contents($path), 'the file as it was: delete_tables');
+
+	$saved = pg_office_docx_save($path, array(array('after' => 1, 'text' => 'yeni'), array('p' => 1, 'delete' => true)), $read['version'], $directory);
+
+	pg_assert_true($saved['ok'], 'deleted once a paragraph was added after it: ' . (isset($saved['error']) ? $saved['error'] : ''));
 
 	office_docx_paragraphs_test_done($path);
 
