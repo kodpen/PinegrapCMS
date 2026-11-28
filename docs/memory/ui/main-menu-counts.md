@@ -30,6 +30,6 @@ module: output
 - Forms: `main-menu-forms-unread.md`. Orders: `commerce/orders-list-quick-filters.md`. Products: `main-menu-products-out-of-stock.md`. E-mail: `main-menu-mail-row.md`. Workspace: `notifications-one-inbox.md`, `workspace/workspace-menu-list.md`. Flows: `main-menu-automation-flows-row.md`.
 
 ## How was the menu checked at the close?
-- 2026-11-28: `tools/screenshots/shoot.js` on the sandbox, the menu expanded and mini at 1440 and 1024 px and the drawer at 390 px, light and dark: the filled tile of the open row (`main-menu-open-row.md`) and each count readable in both themes.
+- 2026-11-28 (#12355), on a `setup_sandbox.sh` instance with five products out of stock: All Orders and Products with the menu expanded and mini at 1440 and 1024 px and the drawer at 390 px, light and dark, by Playwright (`shoot.js` has no 1024 px viewport). The open row's filled tile (`main-menu-open-row.md`) and the Products quiet count read in both themes, no script error. The sandbox had no order to ship, so the red pill was not seen there.
 
 Related: docs/memory/ui/main-menu-overview.md, docs/memory/ui/main-menu-open-row.md, docs/memory/workflow/decisions-made-panel-20.md
