@@ -10281,6 +10281,7 @@
     "This language is translated by hand: \"{var:1}\" scans the pages and lists the pending texts here.": "Bu dil elle çevrilir: \"{var:1}\" düğmesi sayfaları tarar ve bekleyen metinleri burada listeler.",
     "This language is translated by hand: no engine takes its texts. Write them with POST /translations.": "Bu dil elle çevriliyor: metinlerini alan bir motor yok. Çevirileri POST /translations ile yazın.",
     "This language is translated by hand: there is no engine to send the texts to.": "Bu dil elle çevriliyor: metinlerin gönderileceği bir motor yok.",
+    "This language needs the database upgrade. Run the software update first, then choose it again.": "Bu dil veritabanı yükseltmesini gerektiriyor. Önce yazılım güncellemesini çalıştırın, sonra dili yeniden seçin.",
     "This language's engine runs in the browser and translates only while the Translations screen is open.": "Bu dilin motoru tarayıcıda çalışır ve yalnızca Çeviriler ekranı açıkken çevirir.",
     "This language's picture could not be shown.": "Bu dilin görseli gösterilemedi.",
     "This layer could not be carried.": "Bu katman aktarılamadı.",
