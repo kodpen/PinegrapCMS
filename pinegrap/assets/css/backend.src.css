@@ -2325,6 +2325,28 @@ body:not(.toolbar) .software-content > #footer {
     animation: pg-menu-live 1.8s ease-out infinite;
   }
 }
+/* The quiet count of what only informs (the Products row's products out of
+   stock): the same number, its dot in the warning tone and still. */
+#menu .pg-menu-live.pg-menu-live-warning::before {
+  background: var(--pg-warning-ink);
+  animation: none;
+}
+/* On the panel entry it is about, in the entry's right padding as the red
+   count is. */
+#menu .menu-body .pg-menu-panel-body > a .pg-menu-live {
+  position: absolute;
+  right: 0.625rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--pg-fg-2);
+  pointer-events: none;
+}
 @keyframes pg-menu-live {
   from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--pg-success-ink) 60%, transparent); }
   to { box-shadow: 0 0 0 0.4375rem transparent; }
