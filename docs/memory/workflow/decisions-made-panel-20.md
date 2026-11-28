@@ -21,6 +21,6 @@ description: Decisions list, panel part 20 (2026-11-28 on): the main menu's open
 - His words: "siparişler vb. bildirimler (ürünlerde stok tükenmesi de olabilir) bildirim sayısı gelmediklerini düşünüyorum teyit edip geliştirmeye katalım"; on the proposal: "rozet önerileri de uygun, planı yaz".
 - A red pill for what waits for the person: Orders, the orders to ship; Forms, the unread submissions.
 - A quiet count for what only informs: Products, the products out of stock. Why quiet: not every row should turn red.
-- Plan: `plans/main-menu-counts-active.md`.
+- Built: `ui/main-menu-counts.md` (every count), `ui/main-menu-open-row.md`.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/ui/main-menu-overview.md
