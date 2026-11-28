@@ -9,9 +9,11 @@
  * working calendar (days off kept by hand, public holiday calendar
  * addresses and the days read from them).
  *
- * Fills $pg_settings_cards, one grid column per card, in reading order. Which
- * cards belong here is said once, in includes/settings/registry.php; this file
- * holds them, and workspace_team.save.php writes what they edit. The fields
+ * Each part is one folded row (includes/settings/fold.php) holding its card
+ * unchanged; the rows' names and lines of state are in
+ * includes/workspace/team_fold.php. Fills $pg_settings_cards with the rows.
+ * Which cards belong here is said once, in includes/settings/registry.php;
+ * this file holds them, and workspace_team.save.php writes what they edit. The fields
  * are named ws_* so they stay apart from every other category's.
  *
  * @author      Erdal Güral (Kodpen)
@@ -26,6 +28,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 // A drawer sits outside the settings form (the dialog's drawer host, or the
 // page's Bootstrap drawer after the form), so its fields and its button join
@@ -34,6 +38,10 @@ $ws_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_setti
 $ws_viewer = ws_viewer($user);
 $ws_departments = ws_departments(true, true);
 $ws_people_by_id = ws_people(ws_team_ids());
+$ws_candidates = ws_settings_candidates();
+
+// Each part is one folded row: key => its card and its line of state.
+$ws_parts = array();
 
 // ── Departments ──
 $ws_department_rows = '';
@@ -56,7 +64,7 @@ if ($ws_department_rows === '') {
     $ws_department_rows = '<div class="ws-empty pg-text-meta py-5"><i class="bi bi-diagram-3" aria-hidden="true"></i>' . h(lang('No departments yet. A department groups people so work can be handed to it and its lead sees its board.')) . '</div>';
 }
 
-$pg_settings_cards[] = '
+$ws_parts['ws-departments'] = array('html' => '
     <div id="pgset-ws-departments" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 d-flex align-items-center gap-3">
@@ -67,10 +75,10 @@ $pg_settings_cards[] = '
                 ' . $ws_department_rows . '
             </div>
         </div>
-    </div>';
+    </div>') + ws_team_fold_departments(ws_team_fold_facts_departments($ws_departments));
 
 // ── Team members ──
-$pg_settings_cards[] = '
+$ws_parts['ws-people'] = array('html' => '
     <div id="pgset-ws-people" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
@@ -88,7 +96,7 @@ $pg_settings_cards[] = '
                                 <th class="text-center">' . h(lang('Not in the team')) . '</th>
                             </tr>
                         </thead>
-                        <tbody>' . ws_settings_people_rows_html(ws_settings_candidates(), $ws_departments, $ws_viewer, function ($person_id, $field) {
+                        <tbody>' . ws_settings_people_rows_html($ws_candidates, $ws_departments, $ws_viewer, function ($person_id, $field) {
                             return 'ws_people[' . (int) $person_id . '][' . $field . ']';
                         }) . '</tbody>
                     </table>
@@ -96,10 +104,10 @@ $pg_settings_cards[] = '
                 <div class="form-text">' . h(lang('Every administrator, designer and manager is in the team, unless taken out of it on this screen.')) . ' ' . h(lang('A basic user joins the team when the Workspace right is switched on in their user settings. The same place gives them the right to hand work to others, to see the whole team\'s board and to change these settings.')) . ' <a href="view_users.php">' . h(lang('Users')) . '</a></div>
             </div>
         </div>
-    </div>';
+    </div>') + ws_team_fold_people(ws_team_fold_facts_people($ws_candidates));
 
 // ── Defaults ──
-$pg_settings_cards[] = '
+$ws_parts['ws-defaults'] = array('html' => '
     <div id="pgset-ws-defaults" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
@@ -124,7 +132,7 @@ $pg_settings_cards[] = '
                 </div>
             </div>
         </div>
-    </div>';
+    </div>') + ws_team_fold_week(array('day_minutes' => (int) WS_DAY_MINUTES, 'workdays' => ws_workweek()), pg_number_separators()['decimal']);
 
 // ── Working calendar ──
 // Its row actions are named submit buttons of the settings form, run after
@@ -142,9 +150,10 @@ if (ws_workdays_ready()) {
             . (($label !== '') ? ' aria-label="' . h($label) . '"' : '') . '>' . $inner . '</button>';
     };
     $ws_calendar_departments = ws_departments();
+    $ws_feed_rows = ws_holiday_feeds();
     $ws_feeds = '';
 
-    foreach (ws_holiday_feeds() as $ws_feed) {
+    foreach ($ws_feed_rows as $ws_feed) {
         $ws_id = (int) $ws_feed['id'];
         $ws_days = ws_holiday_feed_days_html($ws_feed, $ws_button);
         $ws_feeds .= ws_holiday_feed_row_html($ws_feed, $ws_calendar_departments, $ws_days['left_out'], $ws_button, ($ws_days['count'] > 0)
@@ -172,7 +181,7 @@ if (ws_workdays_ready()) {
                     </div>
             <button type="submit" name="ws_feed_add" value="1" form="' . h($ws_form) . '" class="pg-button pg-button-fill mt-5">' . h(lang('Add and read')) . '</button>', !empty($pg_settings_in_dialog));
 
-    $pg_settings_cards[] = '
+    $ws_parts['ws-calendar'] = array('html' => '
     <div id="pgset-ws-calendar" class="pg-set-card">
         <div class="card">
             <div class="card-header bg-reset border-0 pg-title-section">
@@ -194,5 +203,20 @@ if (ws_workdays_ready()) {
                 </div>
             </div>
         </div>
-    </div>' . get_date_picker_format() . pg_fields_script();
+    </div>' . get_date_picker_format() . pg_fields_script()) + ws_team_fold_calendar(ws_team_fold_facts_calendar(ws_holiday_year((int) date('Y')), $ws_feed_rows));
+}
+
+// ── The rows ──
+$ws_rows = array();
+
+foreach (ws_team_fold_order(ws_workdays_ready()) as $ws_key) {
+    if (isset($ws_parts[$ws_key])) {
+        $ws_rows[] = array('key' => $ws_key) + ws_team_fold_face($ws_key) + $ws_parts[$ws_key];
+    }
+}
+
+$ws_card = pg_settings_fold($ws_rows);
+
+if ($ws_card !== '') {
+    $pg_settings_cards[] = $ws_card;
 }

@@ -613,6 +613,7 @@
     "Cannot be imported": "İçe aktarılamaz",
     "Cannot be opened": "Açılamaz",
     "Cannot be reached": "Ulaşılamıyor",
+    "Cannot be read": "Okunamıyor",
     "Cannot be replaced: {var:1}": "Değiştirilemiyor: {var:1}",
     "Cannot be saved": "Kaydedilemiyor",
     "Cannot come in person?": "Gelemiyor musunuz?",
