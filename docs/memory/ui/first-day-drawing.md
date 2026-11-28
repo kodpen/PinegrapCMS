@@ -14,10 +14,11 @@ description: The first day of a new site's owner (2026-11-28): what the code sho
 - `welcome.php` draws the old dashboard: the new one is a switch a person, off by default (`dashboard-v2-overview.md`). "Set up your site", the go-live check and the first week are cards of the new dashboard only (`launch-journey.md`); the old one has no first-day help.
 - Maintenance mode starts off: the starter's sample pages and products are open to visitors from the first minute.
 
-## What is proposed? (board B; each is the owner's to decide, asked by poll on 2026-11-28)
+## What is proposed? (board B; each is the owner's to decide)
+- Asked on 2026-11-28 in the agent channel: the sheet is message 15598, the questions are polls 260 to 263 (messages 15600 to 15603), each with boards A and B in its box.
 - 1: a "Site name" field on the installer's Administrator step, filling the browser title and the organization name.
-- 2: the last screen's filled button is "Set up your site"; the installing administrator's first sign-in opens the dashboard, not the staff page.
-- 3: on a new installation the installing administrator starts on the new dashboard. A running site's people keep what they have; the switch stays.
+- 2: the last screen's filled button is "Set up your site"; the installing administrator's first sign-in opens the dashboard, not the staff page. Poll 261 also asks whether the button signs the administrator in or goes through the sign-in screen.
+- 3: on a new installation the installing administrator starts on the new dashboard. A running site's people keep what they have; the switch stays. The other choice asked: a "Set up your site" line on the old dashboard.
 - 4: a new site starts in maintenance mode; "Go live" opens it, as the go-live check already does (`launch-journey-go-live.md`). A signed-in manager or above passes the gate (`platform/maintenance-mode-health.md`).
 - Nothing of it is planned or built before his answers; an answer goes to the decisions list and then to a plan.
 
