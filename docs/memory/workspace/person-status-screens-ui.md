@@ -24,4 +24,4 @@ module: person_status
 
 ## What is not drawn?
 - Workspace channels have no direct messages (they are the panel chat, `chat_backend.src.js`, open to people outside the team), so the side list's direct-message row and the composer's always-shown line in one are not drawn.
-- The line under an agent question is PS3's.
+- The line under an open agent question: `person-status-agents.md`.

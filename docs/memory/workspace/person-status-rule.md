@@ -24,4 +24,4 @@ module: person_status
 - `GET` and `POST /workspace/status` (`workspace:read` / `workspace:write`) start with `ws_api_person_only()`: the team devices session and the person's own OAuth connection pass, an application key gets 403. Both are MCP tools (no `'mcp' => false`). The write rehearses: check, `api_dry_run_stop()`, write. Bad field 422 on `kind`, `note`, `end` or `until`; no column 503.
 
 ## What does a brief carry?
-- `ws_person_brief()` gains `status`: null, or `kind`, `label`, `note`, `until`, `until_words`, `at` (`pg_person_status_present()`). The API's member objects and the person card do not carry it yet (PS3).
+- `ws_person_brief()` gains `status`: null, or `kind`, `label`, `note`, `until`, `until_words`, `at` (`pg_person_status_present()`). The API's person card and channel members carry it too, and briefs tell it (`person-status-agents.md`).

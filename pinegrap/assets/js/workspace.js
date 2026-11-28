@@ -19040,6 +19040,13 @@
 
             foot.appendChild(el('span', 'ws-grow', note));
 
+            // Everyone asked is away or in quiet hours: when an answer can
+            // be expected, as the server worded it; gone with the next
+            // refresh once one of them is back.
+            if (poll.away_line && !poll.withdrawn) {
+                card.appendChild(el('div', 'pg-text-meta ws-poll-away', poll.away_line));
+            }
+
             return finish();
         },
 
