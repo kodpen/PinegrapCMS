@@ -22886,6 +22886,9 @@
             // recording is never grouped.
             var grouped = (total > 1) && !settings.voice;
             var head = 0;
+            // The assistants the words ask wait for the files still to
+            // come (follow); a send cut short tells the server so.
+            var waiting = 0;
             // One card for the whole send: the count, the file going, one
             // bar over all the bytes; Cancel stops what is not sent yet.
             var card = null;
@@ -22940,6 +22943,12 @@
                 }
 
                 if (!file) {
+                    if (waiting && head) {
+                        api('ws_file_group_done', { channel_id: channel.id, group: head }).catch(function () {});
+                    }
+
+                    waiting = 0;
+
                     if (card) {
                         card.remove();
                         card = null;
@@ -22961,11 +22970,17 @@
                 }
 
                 var size = (!file.library && file.size) ? file.size : 0;
+                // The files after this one that will be sent: one too large
+                // is refused here and never sent.
+                var follow = grouped ? queue.filter(function (rest) {
+                    return rest.library || !rest.size || (rest.size <= BOOT.upload.max);
+                }).length : 0;
 
                 function posted(result) {
                     request = null;
                     sentBytes += size;
                     done++;
+                    waiting = follow;
 
                     // The group the file joined, or a new one it heads (the
                     // first file, or one the server posted alone: the
@@ -23024,7 +23039,7 @@
                         cardFor(file.wsName || file.name || '');
                     }
 
-                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head }).then(posted).catch(failed);
+                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head, follow: follow }).then(posted).catch(failed);
                     return;
                 }
 
@@ -23043,6 +23058,7 @@
                     name: name,
                     body: body,
                     group: head,
+                    follow: follow,
                     parent_id: settings.parent_id || 0,
                     voice_duration_ms: settings.voice ? Math.round(settings.voice.duration_ms || 0) : 0,
                     voice_peaks: settings.voice ? (settings.voice.peaks || '') : '',

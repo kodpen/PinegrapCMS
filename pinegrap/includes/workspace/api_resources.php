@@ -1256,6 +1256,10 @@ function ws_api_message_present($viewer, $row, $refs, $reactions = null, $acks =
         // The message this one answers (Reply in the panel), of the same
         // channel or discussion.
         'parent_id'   => ((int) ($row['parent_id'] ?? 0) > 0) ? (int) $row['parent_id'] : null,
+        // The group of files sent together it belongs to (ws_file_groups.php):
+        // the id of the group's first message, which carries its own id;
+        // null for a message alone.
+        'file_group'  => ((int) ($row['file_group'] ?? 0) > 0) ? (int) $row['file_group'] : null,
         'file'        => $file,
         'deleted'     => $deleted,
         'hidden'      => isset($hidden[(int) $row['id']]),
@@ -1356,6 +1360,7 @@ function ws_api_message_schema()
         'body'        => 'string',
         'task_id'     => 'integer?',
         'parent_id'   => 'integer?',
+        'file_group'  => 'integer?',
         'file'        => 'WorkspaceMessageFile?',
         'deleted'     => 'boolean',
         'hidden'      => 'boolean',
@@ -2392,18 +2397,32 @@ function ws_api_files_create($params)
         api_fail_validation($stored['error'], $upload['field']);
     }
 
+    // group: the file joins the group of a message the same writer posted
+    // just before, when it may (ws_file_group_head()); else it is posted
+    // alone and heads a group of its own. follow: the files of the same send
+    // still to come, which the assistants its words ask wait for.
+    $sender = ws_file_group_sender_for($channel, $viewer, $app_id);
+    $asked_group = (int) ($params['group'] ?? 0);
+    $group_head = ($asked_group > 0) ? ws_file_group_head($sender, $asked_group, $stored['name']) : 0;
+    $follow = ws_file_group_follow_count($params['follow'] ?? 0);
+    ws_file_group_sending($follow > 0);
+
     $result = ws_message_send($viewer, $channel, (string) ($params['text'] ?? ''), array(
         'app_id'    => $app_id,
         'via_client_id' => $writer['via_client_id'],
         'file_id'   => $stored['file_id'],
         'file_name' => $stored['name'],
         'parent_id' => $parent_id,
+        'file_group' => $group_head,
     ));
 
     if (!$result['ok']) {
+        ws_file_group_sending(false);
         ws_upload_discard($stored['file_id']);
         api_fail_validation($result['error'], 'text');
     }
+
+    $joined = (($group_head > 0) && ws_file_group_mark($result['message_id'], $group_head)) ? $group_head : 0;
 
     // A voice message waits to be written out (voice.php); the assistants
     // its words ask are asked once it is, or now when it will not be, as
@@ -2418,6 +2437,12 @@ function ws_api_files_create($params)
             // agents they name or answer, as its text message's do.
             ws_api_assistants_carry_on(ws_agent_after_app_send($viewer, $channel, $result['message_id'], (string) ($params['text'] ?? '')));
         }
+    }
+
+    ws_file_group_sending(false);
+
+    if (ws_file_group_follow_after($sender, (int) $result['message_id'], $joined, $asked_group, $follow) && function_exists('ws_claude_dispatch')) {
+        ws_claude_dispatch();
     }
 
     $row = ws_message($result['message_id']);

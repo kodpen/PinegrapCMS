@@ -3812,19 +3812,27 @@ function ws_handle_action($action, $request)
             // measured, and where no service writes it out the text the
             // sender's browser wrote, cleaned before they are kept
             // (ws_voice_queue()).
+            // follow: the files of the same send still to come; the
+            // assistants the words ask wait for them (ws_file_groups.php).
+            $asked_group = $product_file ? 0 : (int) ($request['group'] ?? 0);
+            $follow = $product_file ? 0 : ws_file_group_follow_count($request['follow'] ?? 0);
+            ws_file_group_sending($follow > 0);
             $result = ws_message_send_file_bytes($viewer, $channel, $body, $file['name'], $file['binary'], array(
                 'parent_id' => $parent_id,
-                'file_group' => $product_file ? 0 : (int) ($request['group'] ?? 0),
+                'file_group' => $asked_group,
                 'voice'     => array(
                     'duration_ms' => $request['voice_duration_ms'] ?? 0,
                     'peaks'       => $request['voice_peaks'] ?? '',
                     'transcript'  => $request['voice_transcript'] ?? '',
                 ),
             ));
+            ws_file_group_sending(false);
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
             }
+
+            $released = ws_file_group_follow_after(ws_file_group_sender_for($channel, $viewer, 0), (int) $result['message_id'], (int) ($result['file_group'] ?? 0), $asked_group, $follow);
 
             // The file is posted whatever its rows say; a refusal of them
             // comes back as the command's error.
@@ -3837,7 +3845,7 @@ function ws_handle_action($action, $request)
             // screen carries Pinegrap AI on as after a message.
             $asked = (array) ($result['asked'] ?? array());
 
-            if (!empty($asked['claude']) && function_exists('ws_claude_dispatch')) {
+            if ((!empty($asked['claude']) || $released) && function_exists('ws_claude_dispatch')) {
                 ws_claude_dispatch();
             }
 
@@ -3861,19 +3869,25 @@ function ws_handle_action($action, $request)
             // joined when it may be (ws_file_group_head()), else the file is
             // posted alone; ws_attach takes it the same way but for a /create
             // command's file.
+            $asked_group = (int) ($request['group'] ?? 0);
+            $follow = ws_file_group_follow_count($request['follow'] ?? 0);
+            ws_file_group_sending($follow > 0);
             $result = ws_library_send($viewer, $channel, (int) ($request['file_id'] ?? 0), (string) ($request['body'] ?? ''), array(
-                'file_group' => (int) ($request['group'] ?? 0),
+                'file_group' => $asked_group,
             ));
+            ws_file_group_sending(false);
 
             if (!$result['ok']) {
                 return ws_action_error($result['error']);
             }
 
+            $released = ws_file_group_follow_after(ws_file_group_sender_for($channel, $viewer, 0), (int) $result['message_id'], (int) ($result['file_group'] ?? 0), $asked_group, $follow);
+
             // Its words asked as a message's (ws_voice_posted()): Claude's
             // run starts now, the screen carries the others on.
             $asked = (array) ($result['asked'] ?? array());
 
-            if (!empty($asked['claude']) && function_exists('ws_claude_dispatch')) {
+            if ((!empty($asked['claude']) || $released) && function_exists('ws_claude_dispatch')) {
                 ws_claude_dispatch();
             }
 
@@ -3885,6 +3899,24 @@ function ws_handle_action($action, $request)
                 'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name']),
                 'url'        => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $channel['id'] . '&message=' . (int) $result['message_id'],
             ));
+
+        // A send of files ended before the files it announced (a file
+        // refused, Cancel): the assistants its head asked wait no longer
+        // (ws_file_groups.php). Only the head's sender ends its hold.
+        case 'ws_file_group_done':
+            $channel = ws_action_channel($viewer, $request, 'post');
+
+            if (!is_array($channel)) {
+                return ws_action_error($channel);
+            }
+
+            $released = ws_file_group_follow_after(ws_file_group_sender_for($channel, $viewer, 0), 0, 0, (int) ($request['group'] ?? 0), 0);
+
+            if ($released && function_exists('ws_claude_dispatch')) {
+                ws_claude_dispatch();
+            }
+
+            return ws_action_ok();
 
         // A conversation with a guest (guests.php): started, a new link
         // given, ended. Staff in the room only; the functions check.

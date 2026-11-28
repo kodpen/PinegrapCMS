@@ -142,9 +142,10 @@ function ws_webhook_event_payloads()
 				'app_id'     => array('integer', 'The application that wrote it, 0 for a person.'),
 				'kind'       => array('string', 'The kind of message, such as text.'),
 				'text'       => array('string', 'The message as plain text.'),
-				'task_id'    => array('integer', 'The task it is about, 0 for none.')
+				'task_id'    => array('integer', 'The task it is about, 0 for none.'),
+				'file_group' => array('integer', 'For a file sent together with others: the id of the group\'s first message, which the files after it join; 0 for a message alone and for the first file.')
 			),
-			'sample' => array('id' => 90211, 'channel_id' => 14, 'channel' => 'orders', 'sender_id' => 12, 'app_id' => 0, 'kind' => 'text', 'text' => 'Order 100318 is packed.', 'task_id' => 0)
+			'sample' => array('id' => 90211, 'channel_id' => 14, 'channel' => 'orders', 'sender_id' => 12, 'app_id' => 0, 'kind' => 'text', 'text' => 'Order 100318 is packed.', 'task_id' => 0, 'file_group' => 0)
 		),
 
 		'workspace.message.transcribed' => array(

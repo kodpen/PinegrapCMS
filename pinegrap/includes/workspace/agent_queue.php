@@ -753,8 +753,10 @@ function ws_agent_answer_text($text, $requested_by, $plain)
 function ws_agent_knock($agent, $request_id)
 {
     // A request whose message is being edited is knocked when the hold ends
-    // (edit_hold.php).
-    if (function_exists('ws_edit_hold_request_held') && ws_edit_hold_request_held($request_id)) {
+    // (edit_hold.php); so is one asked by a file that more files of its
+    // send follow, held once it is queued (ws_file_group_follow_after()).
+    if ((function_exists('ws_edit_hold_request_held') && ws_edit_hold_request_held($request_id))
+        || (function_exists('ws_file_group_sending') && ws_file_group_sending())) {
         return true;
     }
 
@@ -1416,6 +1418,16 @@ function ws_agent_brief($agent, $row, $scopes)
         $lines[] = '';
         $lines[] = $wake ? 'The note your wake carries:' : 'The request:';
         $lines[] = pg_ai_data_block('request', $request);
+    }
+
+    // The files the asking message carries, every file sent with it
+    // (ws_file_groups.php).
+    $asking = (!$wake && !$task_run && ((int) $row['message_id'] > 0)) ? ws_message($row['message_id']) : null;
+    $file_lines = ($asking && ((int) $asking['deleted_at'] === 0)) ? ws_file_group_brief_lines(ws_file_group_files($asking, ws_file_group_rows($asking))) : array();
+
+    if (!empty($file_lines)) {
+        $lines[] = '';
+        $lines = array_merge($lines, $file_lines);
     }
 
     $lines[] = '';

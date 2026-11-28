@@ -81,7 +81,7 @@ function test_ws_file_group_routes_pass_the_group()
 	$actions = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
 	$files = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/files.php');
 
-	pg_assert_true(strpos($actions, "'file_group' => \$product_file ? 0 : (int) (\$request['group'] ?? 0)") !== false, 'ws_attach passes group, never for /create');
-	pg_assert_true(strpos($actions, "'file_group' => (int) (\$request['group'] ?? 0),\n            ));") !== false, 'ws_library_attach passes group');
+	pg_assert_true(strpos($actions, "\$asked_group = \$product_file ? 0 : (int) (\$request['group'] ?? 0);") !== false, 'ws_attach passes group, never for /create');
+	pg_assert_same(2, substr_count($actions, "'file_group' => \$asked_group,"), 'ws_attach and ws_library_attach pass group');
 	pg_assert_true(strpos($files, 'ws_file_group_head(') !== false && strpos($files, 'ws_file_group_mark(') !== false, 'the send reads and writes the group');
 }

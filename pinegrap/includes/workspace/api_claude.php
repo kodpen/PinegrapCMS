@@ -319,6 +319,25 @@ function ws_api_voice_transcript($message)
     return function_exists('ws_voice_transcript_of') ? ws_voice_transcript_clean(ws_voice_transcript_of($message)) : '';
 }
 
+/**
+ * The files a request's asking message carries, as message.files gives
+ * them: every file of its group, the head's first, each with the call that
+ * fetches it; [] for a deleted message or one with no file.
+ *
+ * @param array|null $message ws_messages row
+ * @return array[] message_id, file_id, name, kind, api_url
+ */
+function ws_api_request_files($message)
+{
+    if (!is_array($message) || ((int) $message['deleted_at'] > 0) || !function_exists('ws_file_group_files')) {
+        return array();
+    }
+
+    return array_map(function ($file) {
+        return $file + array('api_url' => ws_api_file_url($file['message_id']));
+    }, ws_file_group_files($message, ws_file_group_rows($message)));
+}
+
 function ws_api_claude_request_present($viewer, $row)
 {
     $message = ws_message($row['message_id']);
@@ -416,6 +435,9 @@ function ws_api_claude_request_present($viewer, $row)
             // person's own words; '' while there is none (yet).
             'transcript'          => ($message && ($body === (string) $message['body'])) ? ws_api_voice_transcript($message) : '',
             'reply_to_transcript' => $parent ? ws_api_voice_transcript($parent) : '',
+            // The files it carries: every file of the group of files sent
+            // with it (ws_file_groups.php), else its own; [] for none.
+            'files'               => ws_api_request_files($message),
         ),
         'note'             => array(
             'id'    => $note ? (int) $note['id'] : 0,
@@ -477,7 +499,8 @@ function ws_api_claude_request_schema()
         'id'               => 'integer',
         'status'           => 'string',
         'channel'          => array('id' => 'integer', 'name' => 'string', 'kind' => 'string'),
-        'message'          => array('id' => 'integer', 'text' => 'string', 'body' => 'string', 'reply_to_id' => 'integer?', 'reply_to_text' => 'string', 'transcript' => 'string', 'reply_to_transcript' => 'string'),
+        'message'          => array('id' => 'integer', 'text' => 'string', 'body' => 'string', 'reply_to_id' => 'integer?', 'reply_to_text' => 'string', 'transcript' => 'string', 'reply_to_transcript' => 'string',
+            'files' => array(array('message_id' => 'integer', 'file_id' => 'integer', 'name' => 'string', 'kind' => 'string', 'api_url' => 'string'))),
         'note'             => array('id' => 'integer', 'title' => 'string', 'body' => 'string'),
         'design'           => array('page_id' => 'integer', 'page_name' => 'string', 'node_id' => 'string', 'scope' => 'string', 'from_editor' => 'boolean'),
         'task'             => ws_api_claude_task_schema(),

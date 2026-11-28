@@ -73,7 +73,7 @@ function test_ws_item_tags_are_wired()
 
 	$actions = $read('includes/workspace/actions.php');
 	pg_assert_contains("ws_message_ask_added(\$viewer, ws_channel(\$message['channel_id']), \$message['id'], (string) \$message['body'], (string) \$edited['body']);", $actions, 'the panel\'s edit');
-	pg_assert_contains("\$asked = (array) (\$result['asked'] ?? array());\n\n            if (!empty(\$asked['claude'])", $actions, 'the file manager\'s attach');
+	pg_assert_contains("\$asked = (array) (\$result['asked'] ?? array());\n\n            if ((!empty(\$asked['claude']) || \$released)", $actions, 'the file manager\'s attach');
 
 	$api = $read('includes/workspace/api_resources.php');
 	pg_assert_contains("ws_message_ask_added(\$viewer, ws_channel(\$message['channel_id']), \$message['id'], (string) \$message['body'], (string) \$row['body'], \$as_app > 0)", $api, 'the API\'s edit');

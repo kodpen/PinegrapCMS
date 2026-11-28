@@ -1316,14 +1316,16 @@ function ws_claude_requests_map($message_ids)
  * @param array $row
  * @param bool  $session with the link to the run on claude.ai (the settings
  *                       card; administrators only)
+ * @param array|null $message the asking message, when the caller has it
  * @return array status, label, icon, session_url
  */
-function ws_claude_request_state($viewer, $row, $session = false)
+function ws_claude_request_state($viewer, $row, $session = false, $message = null)
 {
     $state = ws_claude_request_state_own($viewer, $row, $session);
 
-    // While its message is being edited every agent's line says it waits.
-    return function_exists('ws_edit_hold_state') ? ws_edit_hold_state($state, $row, time()) : $state;
+    // While its message is being edited, or the files sent with it still
+    // arrive, every agent's line says it waits.
+    return function_exists('ws_edit_hold_state') ? ws_edit_hold_state($state, $row, time(), $message) : $state;
 }
 
 /**

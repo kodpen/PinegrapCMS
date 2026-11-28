@@ -23,7 +23,7 @@ module: ws_file_groups
 
 ## How is a group read?
 - `ws_messages_page()`, `ws_messages_around()` and `ws_messages_since()` pass their rows through `ws_file_group_whole()`: a group the page's edge cut is read whole by `idx_file_group`, merged by id, oldest first. A new file brings its whole group back through since.
-- The panel's and the guest page's message payloads carry `file_group`. The API's message object gets it in FG4.
+- The panel's and the guest page's message payloads carry `file_group`, the API's message object too (`workspace-file-groups-agents.md`).
 - A link or jump to a member (`message_id` of the channel open) lands on the head (`ws_file_group_target_id()`).
 
 ## How is a group counted?
@@ -39,4 +39,4 @@ module: ws_file_groups
 - Search and the Files tab keep one row per file (no change).
 
 ## Where are the screen and what is left?
-- The screen: `workspace-file-groups-screen.md`. API, MCP, webhook and agents: FG4 (`plans/channel-file-groups.md`).
+- The screen: `workspace-file-groups-screen.md`. API, MCP, webhook and agents: `workspace-file-groups-agents.md`.

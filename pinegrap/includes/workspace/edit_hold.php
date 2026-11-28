@@ -371,14 +371,25 @@ function ws_edit_hold_agent_name($row)
  * The line under a held message, put over the request's own line. Pure
  * but for the name.
  *
- * @param array $state the request's line (ws_claude_request_state())
- * @param array $row   ws_ai_requests
- * @param int   $now
+ * @param array      $state   the request's line (ws_claude_request_state())
+ * @param array      $row     ws_ai_requests
+ * @param int        $now
+ * @param array|null $message the asking message, when known: a request held
+ *                            while the files sent with it still arrive says
+ *                            so (ws_file_group_waits())
  * @return array the line
  */
-function ws_edit_hold_state($state, $row, $now)
+function ws_edit_hold_state($state, $row, $now, $message = null)
 {
     if (!is_array($state) || !ws_edit_hold_is_held($row, $now)) {
+        return $state;
+    }
+
+    if (function_exists('ws_file_group_waits') && ws_file_group_waits($message, $now)) {
+        $state['label'] = lang(array('string' => 'Files are still arriving, {var:1} is waiting', 'vars' => ws_edit_hold_agent_name($row)));
+        $state['icon'] = 'bi-paperclip';
+        $state['held'] = true;
+
         return $state;
     }
 
