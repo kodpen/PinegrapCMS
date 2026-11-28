@@ -23,6 +23,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_open.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
 
 // Each part's card by row key; drawn as rows at the end in
@@ -42,10 +43,6 @@ $seo_parts['seo'] = '
                                 </div>
                                 <div class="card-body">
                                    <div class="row gy-5">
-                                        <div class="col-12">
-                                            <a class="pg-button pg-button-quiet pg-button-sm" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/search_audits.php"><i class="bi bi-activity" aria-hidden="true"></i>' . lang('Search and audits') . '</a>
-                                            <div class="form-text">' . lang('The search index and the SEO, structure and accessibility checks: their last runs, progress, schedule and Run now.') . '</div>
-                                        </div>
                                         <div class="pg-f-lg">
                                             <label for="setting_title" class="form-label">' . lang('Web Browser Title') . '</label>
                                             <input type="text" name="title" id="setting_title" class="form-control" maxlength="255" value="' . h($title) . '"/>
@@ -55,47 +52,33 @@ $seo_parts['seo'] = '
                                             <label for="setting_meta_description" class="form-label">' . lang('Web Browser Description') . '</label>
                                             <textarea name="meta_description" id="setting_meta_description" class="form-control" maxlength="255" >' . h($meta_description) . '</textarea>
                                             <div id="setting_seo_c_meta_description"></div>
-                                        </div>
-                                        <div id="pgsub-sitemap" class="col-12  mb-0"><h6 class="pg-group-label">' . lang('Site Map and Crawling') . '</h6></div>
-                                        <div class="pg-f-lg">
-                                            <label for="additional_sitemap_content" class="form-label">' . lang('Additional sitemap.xml Content') . '</label>
-                                            <textarea name="additional_sitemap_content" id="additional_sitemap_content" class="form-control" >' . h($additional_sitemap_content) . '</textarea>
-                                            ' . pg_code_editor_attach(array('id' => 'additional_sitemap_content', 'code_type' => 'xml.text')) . '
-                                        </div>
-                                        <div class="pg-f-lg">
-                                            <label for="additional_robots_content" class="form-label">' . lang('Additional robots.txt Content') . '</label>
-                                            <textarea name="additional_robots_content" id="additional_robots_content" class="form-control" >' . h($additional_robots_content) . '</textarea>
-                                            ' . pg_code_editor_attach(array('id' => 'additional_robots_content', 'code_type' => 'plain')) . '
-                                            <div class="">
-                                                <button type="button" class="pg-button pg-button-quiet pg-button-sm" onclick="pgRobotsNoIndex()" title="' . lang('Adds the rule that closes the entire site to search engines.') . '"><i class="bi bi-slash-circle" aria-hidden="true"></i>' . lang('Block All Search Engines') . '</button>
-                                                <div class="form-text fg-warning d-none" id="robots_noindex_hint"></div>
-                                            </div>
-                                        </div>
-
+                                        </div>'
+                                        . pg_seo_settings_group(lang('Site map and crawling'), 'pgsub-sitemap')
+                                        . pg_seo_settings_code_fold('additional_sitemap_content', lang('Additional sitemap.xml Content'), $additional_sitemap_content, pg_code_editor_attach(array('id' => 'additional_sitemap_content', 'code_type' => 'xml.text')))
+                                        . pg_seo_settings_code_fold('additional_robots_content', lang('Additional robots.txt Content'), $additional_robots_content, pg_code_editor_attach(array('id' => 'additional_robots_content', 'code_type' => 'plain'))) . '
                                         <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($max_image_preview_large ? ' checked="checked"' : '') . ' class="" type="checkbox" id="max_image_preview_large" name="max_image_preview_large"/></div>
-                                                <label class="" for="max_image_preview_large">' . lang('Allow large image previews in search results') . '</label>
-                                                <div class="form-text">' . lang('Adds max-image-preview:large to the robots meta tag of every page in the search engines, so a page can be shown with its large picture, as Google Discover does. Pages closed to search engines never get it.') . '</div>
+                                            <button type="button" class="pg-button pg-button-quiet pg-button-sm" onclick="pgRobotsNoIndex()" aria-describedby="robots_noindex_help"><i class="bi bi-slash-circle" aria-hidden="true"></i>' . lang('Block All Search Engines') . '</button>
+                                            <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="robots_noindex_help">' . lang('Adds the rule that closes the entire site to search engines.') . '</p>
+                                            <div class="form-text fg-warning d-none" id="robots_noindex_hint"></div>
+                                        </div>'
+                                        . pg_seo_settings_switch('max_image_preview_large', (bool) $max_image_preview_large, lang('Allow large image previews in search results'), lang('A page can be shown with its large picture, as Google Discover does.'))
+                                        . pg_seo_settings_switch('main_host_redirect', (bool) $main_host_redirect, lang('Redirect other host names to the site address'), lang(array('string' => 'Search engines see one copy of each page, on {var:1}. Turn it on once that name opens this site.', 'vars' => array(HOSTNAME_SETTING))))
+                                        . pg_seo_settings_group('IndexNow') . '
+                                        <div id="pgsub-indexnow" class="col-12">
+                                            <div class="pg-card-inner connections-list">
+                                                <div class="pg-card-inner-row connections-row">
+                                                    <span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-lightning-charge"></i></span>
+                                                    <span class="connections-row-main"><span class="connections-row-name">IndexNow</span><span class="pg-text-meta d-block">' . h($indexnow_connected
+                                                        ? lang('Told when a page changes.')
+                                                        : lang('Search engines that support IndexNow are told when a page changes.')) . '</span></span>
+                                                    <span class="connections-row-side">' . ($indexnow_connected
+                                                        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
+                                                        : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('indexnow', 'seo', 'pgset-seo')) . '">' . h($indexnow_connected ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a></span>
+                                                </div>
                                             </div>
                                         </div>
                                         <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($main_host_redirect ? ' checked="checked"' : '') . ' class="" type="checkbox" id="main_host_redirect" name="main_host_redirect"/></div>
-                                                <label class="" for="main_host_redirect">' . lang('Redirect other host names to the site address') . '</label>
-                                                <div class="form-text">' . h(lang(array('string' => 'A page opened on another name of this site (with or without www) moves to the same address on {var:1} with a permanent redirect, so search engines see one copy of each page. Turn it on only once that name opens this site. The panel, the API and file downloads answer on every name.', 'vars' => array(HOSTNAME_SETTING)))) . '</div>
-                                            </div>
-                                        </div>
-                                        <div id="pgsub-indexnow" class="col-12 pg-set-ruled">
-                                            <div class="d-flex flex-column align-items-start gap-2">
-                                                <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang(array('string' => '{var:1} connection', 'vars' => 'IndexNow'))) . '</span>' . ($indexnow_connected
-                                                    ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
-                                                    : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>
-                                                <div class="form-text mt-0">' . h($indexnow_connected
-                                                    ? lang('Search engines that support IndexNow are told when the sitemap.xml file changes. Its key is kept on IndexNow\'s page of Connections.')
-                                                    : lang('With an IndexNow key, search engines that support IndexNow are told when the sitemap.xml file changes. The key is set on IndexNow\'s page of Connections.')) . '</div>
-                                                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('indexnow', 'seo', 'pgset-seo')) . '">' . h($indexnow_connected ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a>
-                                            </div>
+                                            <a class="pg-button pg-button-ghost pg-button-sm" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/search_audits.php">' . lang('Search and audits') . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                                         </div>
                                     </div>
                                 </div>
@@ -165,6 +148,12 @@ $pg_settings_scripts[] = '
                 return;
             }
 
+            // The field is folded under its name: open it, so the rule is seen.
+            var fold = document.getElementById("additional_robots_content_fold");
+            if (fold) {
+                fold.open = true;
+            }
+
             var cm = (window.pgCodeEditors && window.pgCodeEditors.additional_robots_content) || null;
             if (cm && cm.isDestroyed && cm.isDestroyed()) {
                 cm = null;
@@ -211,42 +200,20 @@ $seo_parts['ai'] = '
                                     ' . lang('AI Crawlers') . '
                                 </div>
                                 <div class="card-body">
-                                   <div class="row gy-5">
+                                   <div class="row gy-5">' . (!$ai_crawlers['ready'] ? '
                                         <div class="col-12">
-                                            <div class="form-text">' . lang('What the site tells AI tools: in robots.txt, how they may use its pages and which of their crawlers should stay away; in llms.txt, where to start reading. Both are requests that well-behaved crawlers follow; the firewall is what turns a crawler away.') . '</div>' . (!$ai_crawlers['ready'] ? '
-                                            <div class="form-text fg-warning">' . h(lang('These settings become available once the database upgrade has run.')) . '</div>' : '') . '
-                                        </div>
-                                        <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($ai_crawlers['rules'] ? ' checked="checked"' : '') . ' class="" type="checkbox" id="robots_ai_rules" name="robots_ai_rules"/></div>
-                                                <label class="" for="robots_ai_rules">' . lang('Write AI crawler rules into robots.txt') . '</label>
-                                                <div class="form-text">' . lang('Adds a Content-Signal line that says how AI tools may use the pages, and a group that asks each AI crawler not allowed here to stay away. A crawler the Additional robots.txt Content field already has a group for is left to that field.') . '</div>
-                                            </div>
-                                        </div>
-                                        <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($ai_crawlers['training'] ? ' checked="checked"' : '') . ' class="" type="checkbox" id="robots_ai_training" name="robots_ai_training"/></div>
-                                                <label class="" for="robots_ai_training">' . lang('Allow AI training') . '</label>
-                                                <div class="form-text">' . h(lang(array('string' => 'Lets {var:1} use the pages to train AI models: robots.txt says ai-train=yes, and the firewall stops turning those crawlers away, while its limits and bans still apply to them. Turned off, robots.txt asks them to stay away and says ai-train=no, and the firewall turns them away as bad bots.', 'vars' => array(implode(', ', $ai_crawlers_catalog['train']))))) . '</div>
-                                            </div>
-                                        </div>
-                                        ' . (($output_waf_ai_block !== '') ? '<div class="col-12 mb-0"><h6 class="pg-group-label">' . lang('Firewall') . '</h6></div>
-                                        <div class="col-12">
-                                            <div class="form-text">' . lang('Whether the firewall lets assistants and AI search in; robots.txt says the same for them.') . '</div>
-                                        </div>' . $output_waf_ai_block : '') . '
-                                        <div class="col-12 mb-0"><h6 class="pg-group-label">llms.txt</h6></div>
-                                        <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($ai_crawlers['llms'] ? ' checked="checked"' : '') . ' class="" type="checkbox" id="llms_txt" name="llms_txt"/></div>
-                                                <label class="" for="llms_txt">' . lang('Publish llms.txt') . '</label>
-                                                <div class="form-text">' . lang('A short guide to the site for AI tools at /llms.txt: the organization name and the web browser description, then up to 50 of the pages the site map lists, the home page and the most visited first. Google does not read it; some AI tools do. Turned on, it is answered instead of a file of that name in the file manager.') . '</div>
-                                            </div>
-                                        </div>
+                                            <p class="pg-text-meta fg-warning mb-0">' . h(lang('These settings become available once the database upgrade has run.')) . '</p>
+                                        </div>' : '')
+                                        . pg_seo_settings_switch('robots_ai_rules', (bool) $ai_crawlers['rules'], lang('Write AI crawler rules into robots.txt'), lang('Says how AI tools may use the pages and asks the crawlers not allowed here to stay away.'))
+                                        . pg_seo_settings_switch('robots_ai_training', (bool) $ai_crawlers['training'], lang('Allow AI training'), lang(array('string' => 'Lets {var:1} train AI models on the pages; turned off, the firewall turns them away.', 'vars' => array(implode(', ', $ai_crawlers_catalog['train'])))))
+                                        . (($output_waf_ai_block !== '') ? pg_seo_settings_group(lang('Firewall')) . $output_waf_ai_block : '')
+                                        . pg_seo_settings_group('llms.txt')
+                                        . pg_seo_settings_switch('llms_txt', (bool) $ai_crawlers['llms'], lang('Publish llms.txt'), lang('A short guide to the site for AI tools at /llms.txt: its description and up to 50 pages.')) . '
                                         <div class="pg-f-lg">
                                             <label for="additional_llms_content" class="form-label">' . lang('Additional llms.txt Content') . '</label>
-                                            <textarea name="additional_llms_content" id="additional_llms_content" class="form-control" >' . h($ai_crawlers['llms_text']) . '</textarea>
+                                            <textarea name="additional_llms_content" id="additional_llms_content" class="form-control" aria-describedby="additional_llms_content_help">' . h($ai_crawlers['llms_text']) . '</textarea>
                                             ' . pg_code_editor_attach(array('id' => 'additional_llms_content', 'code_type' => 'plain')) . '
-                                            <div class="form-text">' . lang('Markdown, written after the description. A part that starts with a ## heading gives AI tools a list of links of your own.') . '</div>
+                                            <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="additional_llms_content_help">' . lang('Markdown, written after the description. A part that starts with a ## heading gives AI tools a list of links of your own.') . '</p>
                                         </div>
                                         <div class="col-12 d-flex flex-wrap gap-2">
                                             <a class="pg-button pg-button-quiet pg-button-sm" href="' . h(PATH . 'robots.txt') . '" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>robots.txt</a>' . ($ai_crawlers['llms'] ? '

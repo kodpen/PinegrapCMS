@@ -3105,6 +3105,7 @@
     "Products we use": "Kullandığımız ürünler",
     "Products whose description markup has a serious fault, such as invalid nesting or images with no alt text.": "Açıklama işaretlemesinde ciddi kusur bulunan ürünler: geçersiz iç içe geçme veya alt metni olmayan görsel gibi.",
     "Products with a rhythm": "Ritmi olan ürünler",
+    "Products, blog posts, breadcrumbs and your organization, in machine-readable form. The fields below apply while this is on.": "Ürünler, blog yazıları, gezinti yolları ve kuruluşunuz makinenin okuyabileceği biçimde. Aşağıdaki alanlar bu açıkken geçerlidir.",
     "Products, cart and orders. Opens in its own category.": "Ürünler, sepet ve siparişler. Kendi kategorisinde açılır.",
     "Products, cart and orders; turned on and set up in its own category.": "Ürünler, sepet ve siparişler; kendi kategorisinde açılır ve ayarlanır.",
     "Products, cart, checkout and orders come with the platform; switch the shop on in the settings.": "Ürünler, sepet, ödeme ve siparişler platformla birlikte gelir; mağazayı ayarlardan açın.",

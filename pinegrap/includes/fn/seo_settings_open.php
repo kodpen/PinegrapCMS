@@ -120,7 +120,7 @@ function pg_seo_settings_code_fold($id, $label, $text, $more = '')
 function pg_seo_settings_swatch($name, $label, $value)
 {
     return '
-                    <div class="col-12 col-md-6">
+                    <div class="col-12 md:col-6">
                         <div>
                             <label for="' . h($name) . '" class="form-label">' . h($label) . '</label>
                             <div class="d-flex align-items-center gap-3">
