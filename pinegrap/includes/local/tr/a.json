@@ -6348,6 +6348,7 @@
     "Amazon names no marketplace the seller sells in for the regions connected.": "Amazon, bağlı bölgelerde satıcının satış yaptığı bir pazar yeri bildirmiyor.",
     "Amazon returned no product types for this marketplace.": "Amazon bu pazar yeri için ürün türü döndürmedi.",
     "Amazon's Data Protection Policy lets a buyer's data be kept at most 30 days after delivery and asks that a leak be reported within 24 hours.": "Amazon'un Veri Koruma Politikası, alıcı verisinin teslimattan sonra en çok 30 gün saklanmasına izin verir ve bir sızıntının 24 saat içinde bildirilmesini ister.",
+    "Amazon's catalogue on {var:1} has no product with the barcode {var:2}, so {var:3} cannot be offered there yet.": "{var:1} üzerindeki Amazon kataloğunda {var:2} barkodlu ürün yok, bu yüzden {var:3} orada henüz satışa sunulamıyor.",
     "Amber": "Kehribar",
     "Amenities": "Olanaklar",
     "Amenity": "Olanak",

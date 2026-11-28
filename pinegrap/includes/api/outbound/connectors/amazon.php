@@ -23,6 +23,12 @@
  * required attributes come from its JSON Schema (category_attributes()),
  * which Amazon answers as a link to download.
  *
+ * create_listings() puts an offer on a product Amazon's catalogue already
+ * has, found by the product's barcode (searchCatalogItems), validated first
+ * in VALIDATION_PREVIEW and then sent (putListingsItem, LISTING_OFFER_ONLY).
+ * listing_status() reads each listing back (getListingsItem): its ASIN once
+ * Amazon has it, or the issues it was refused for.
+ *
  * The Amazon functions of their own (regions, marketplaces, the provider,
  * the parsers of these answers) are in includes/fn/amazon.php.
  *
@@ -44,7 +50,9 @@ function mp_amazon_connector() {
 		'test_credentials'    => 'mp_amazon_test_credentials',
 		'category_key'        => 'mp_amazon_category_key',
 		'category_tree'       => 'mp_amazon_category_tree',
-		'category_attributes' => 'mp_amazon_category_attributes'
+		'category_attributes' => 'mp_amazon_category_attributes',
+		'create_listings'     => 'mp_amazon_create_listings',
+		'listing_status'      => 'mp_amazon_listing_status'
 	);
 
 }
@@ -80,15 +88,16 @@ function mp_amazon_connections() {
 
 }
 
-// A call to SP-API: function ($region, $path, $max_body = 1048576)
-// answering array(ok, status, data, error), data always an array. The access token goes in
+// A call to SP-API: function ($region, $path, $max_body = 1048576,
+// $method = 'GET', $body = null) answering array(ok, status, data, error),
+// data always an array; $body goes as JSON. The access token goes in
 // x-amz-access-token; SP-API refuses an expired one with 403, so a renewed
 // token is tried once. A region with no connection answers an error.
 function mp_amazon_api_call() {
 
 	$connections = mp_amazon_connections();
 
-	return function ($region, $path, $max_body = 1048576) use ($connections) {
+	return function ($region, $path, $max_body = 1048576, $method = 'GET', $body = null) use ($connections) {
 
 		if (!isset($connections[$region])) {
 
@@ -108,7 +117,7 @@ function mp_amazon_api_call() {
 
 			}
 
-			$result = pg_amazon_get($token['token'], pg_amazon_endpoint($region) . $path, null, $max_body);
+			$result = pg_amazon_request($token['token'], $method, pg_amazon_endpoint($region) . $path, $body, null, $max_body);
 
 			if (!pg_amazon_token_expired($result)) {
 
@@ -355,5 +364,363 @@ function mp_amazon_category_attributes($account, $category_id, $call = null, $fe
 	}
 
 	return mp_ok(array('attributes' => pg_amazon_attribute_rows($schema['data'])));
+
+}
+
+/* --------------------------------------------------------------- offers */
+
+// The rate from the shop's currency to $currency today (1 for the same
+// currency), or null when none is recorded (Settings › Currencies).
+function mp_amazon_rate($currency) {
+
+	$base = defined('BASE_CURRENCY_CODE') ? strtoupper((string)BASE_CURRENCY_CODE) : '';
+
+	if ($base === strtoupper($currency)) {
+
+		return 1.0;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/currency_rates.php');
+
+	$rate = pg_currency_rate($currency, date('Y-m-d'));
+
+	return is_array($rate) ? (float)$rate['rate'] : null;
+
+}
+
+// The account's marketplace, its seller id and the listing path of a SKU's
+// listing there, or an error answer.
+function mp_amazon_listing_target($account) {
+
+	$marketplace = mp_amazon_account_marketplace($account);
+
+	if (!$marketplace['ok']) {
+
+		return $marketplace;
+
+	}
+
+	$seller_id = mp_amazon_credential($account, 'seller_id');
+
+	if (!pg_amazon_seller_id_valid($seller_id)) {
+
+		return mp_error(lang('Enter the seller id: the Merchant Token in Seller Central under Settings › Account Info › Your Merchant Token.'));
+
+	}
+
+	return mp_ok(array('marketplace' => $marketplace['data']['marketplace'], 'seller_id' => $seller_id));
+
+}
+
+// The path of one SKU's listing of the seller on the marketplace.
+function mp_amazon_listing_path($seller_id, $sku, $marketplace, $query = '') {
+
+	return '/listings/2021-08-01/items/' . rawurlencode($seller_id) . '/' . rawurlencode($sku)
+		. '?marketplaceIds=' . rawurlencode($marketplace) . $query;
+
+}
+
+// The catalogue products of the marketplace carrying each identifier of
+// $identifiers (type => list of values), twenty to a call
+// (searchCatalogItems), as pg_amazon_catalog_matches() gives them; or the
+// error answer of the first call that failed.
+function mp_amazon_catalog_search($call, $marketplace, $identifiers) {
+
+	$region = pg_amazon_marketplace_region($marketplace);
+
+	$matches = array();
+
+	foreach ($identifiers as $type => $values) {
+
+		foreach (array_chunk(array_values(array_unique($values)), 20) as $chunk) {
+
+			$answer = call_user_func($call, $region, '/catalog/2022-04-01/items?identifiers=' . rawurlencode(implode(',', $chunk))
+				. '&identifiersType=' . rawurlencode($type) . '&marketplaceIds=' . rawurlencode($marketplace)
+				. '&includedData=identifiers,productTypes,summaries&pageSize=20');
+
+			if (!$answer['ok']) {
+
+				return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+
+			}
+
+			foreach (pg_amazon_catalog_matches($answer['data'], $marketplace) as $key => $found) {
+
+				$matches[$key] = isset($matches[$key]) ? $matches[$key] : array();
+
+				foreach ($found as $one) {
+
+					if (!in_array($one['asin'], array_column($matches[$key], 'asin'), true)) {
+
+						$matches[$key][] = $one;
+
+					}
+
+				}
+
+			}
+
+		}
+
+	}
+
+	return mp_ok(array('matches' => $matches));
+
+}
+
+// One SKU's offer, validated in preview and then sent: array(ok, error,
+// retry). A preview Amazon refuses is the verdict, and nothing is sent.
+function mp_amazon_offer_put($call, $target, $sku, $body) {
+
+	$region = pg_amazon_marketplace_region($target['marketplace']);
+
+	foreach (array('&mode=VALIDATION_PREVIEW&includedData=issues', '&includedData=issues') as $query) {
+
+		$answer = call_user_func($call, $region, mp_amazon_listing_path($target['seller_id'], $sku, $target['marketplace'], $query), 1048576, 'PUT', $body);
+
+		// Amazon answers 400 with the submission's issues as well as a plain
+		// error; the issues are its verdict.
+		if (!$answer['ok'] && (pg_amazon_retry($answer) || !isset($answer['data']['issues']))) {
+
+			return array('ok' => false, 'error' => pg_amazon_error_text($answer), 'retry' => pg_amazon_retry($answer));
+
+		}
+
+		$verdict = pg_amazon_submission_verdict($answer['data']);
+
+		if (!$verdict['ok']) {
+
+			return array('ok' => false, 'error' => $verdict['error'], 'retry' => false);
+
+		}
+
+	}
+
+	return array('ok' => true, 'error' => '', 'retry' => false);
+
+}
+
+// List one article's items on the account's Amazon marketplace as offers on
+// products Amazon's catalogue already has.
+//
+// Refused before any call, as an article (mp_sync_send_listings() writes it
+// on the article's row): no marketplace or seller id, no rate to the
+// marketplace's currency, an item with no price, or no item with a barcode
+// Amazon can be searched by. An item without such a barcode, too long a
+// SKU, a barcode the catalogue does not have or has under several products,
+// or an offer Amazon's preview refuses is that item's verdict in
+// data['results'] (SKU => ok, error); the others are sent. A product the
+// catalogue lacks is not created here.
+//
+// No answer, 429 or 5xx gives the whole article back to the queue: every
+// call reads or replaces. $call and $rate replace Amazon and the rate table
+// in tests.
+function mp_amazon_create_listings($account, $items, $call = null, $rate = null) {
+
+	$items = array_values((array)$items);
+
+	$target = mp_amazon_listing_target($account);
+
+	if (!$target['ok']) {
+
+		return $target;
+
+	}
+
+	$target = $target['data'];
+
+	if (!$items) {
+
+		return mp_ok(array('task_id' => '', 'results' => array()));
+
+	}
+
+	$marketplaces = pg_amazon_marketplaces();
+
+	$currency = $marketplaces[$target['marketplace']]['currency'];
+
+	$rate = ($rate === null) ? mp_amazon_rate($currency) : $rate;
+
+	if (!is_numeric($rate) || ((float)$rate <= 0)) {
+
+		return mp_error(lang(array(
+			'string' => 'There is no exchange rate from {var:1} to {var:2} yet, so the price on Amazon cannot be worked out.',
+			'vars'   => array(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $currency)
+		)));
+
+	}
+
+	$results = array();
+
+	$prices = array();
+
+	$identifiers = array();
+
+	$wanted = array();
+
+	foreach ($items as $item) {
+
+		$sku = (string)$item['code'];
+
+		$prices[$sku] = pg_amazon_offer_price(isset($item['price_major']) ? $item['price_major'] : 0, $rate, $currency);
+
+		if ($prices[$sku] === null) {
+
+			return mp_error(lang(array('string' => '{var:1} has no price.', 'vars' => array($sku))));
+
+		}
+
+		$barcode = isset($item['barcode']) ? trim((string)$item['barcode']) : '';
+
+		$identifier = pg_amazon_identifier($barcode, $target['marketplace']);
+
+		if (($sku === '') || (mb_strlen($sku) > 40)) {
+
+			$results[$sku] = array('ok' => false, 'error' => lang(array(
+				'string' => 'The product code {var:1} is not a SKU Amazon takes: at most 40 characters.',
+				'vars'   => array($sku)
+			)));
+
+		} elseif ($barcode === '') {
+
+			$results[$sku] = array('ok' => false, 'error' => lang(array(
+				'string' => '{var:1} has no barcode. Amazon finds the product in its catalogue by the barcode; give it one first.',
+				'vars'   => array($sku)
+			)));
+
+		} elseif ($identifier === null) {
+
+			$results[$sku] = array('ok' => false, 'error' => lang(array(
+				'string' => 'The barcode {var:1} of {var:2} is not an EAN, UPC or GTIN with a correct check digit, so Amazon\'s catalogue cannot be searched by it.',
+				'vars'   => array($barcode, $sku)
+			)));
+
+		} else {
+
+			$identifiers[$identifier['type']][] = $identifier['value'];
+
+			$wanted[$sku] = pg_amazon_gtin14($identifier['value']);
+
+		}
+
+	}
+
+	if (!$wanted) {
+
+		$first = reset($results);
+
+		return mp_error($first['error']);
+
+	}
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$search = mp_amazon_catalog_search($call, $target['marketplace'], $identifiers);
+
+	if (!$search['ok']) {
+
+		return $search;
+
+	}
+
+	$matches = $search['data']['matches'];
+
+	$domain = $marketplaces[$target['marketplace']]['domain'];
+
+	foreach ($items as $item) {
+
+		$sku = (string)$item['code'];
+
+		if (!isset($wanted[$sku])) {
+
+			continue;
+
+		}
+
+		$found = isset($matches[$wanted[$sku]]) ? $matches[$wanted[$sku]] : array();
+
+		if (!$found) {
+
+			$results[$sku] = array('ok' => false, 'error' => lang(array(
+				'string' => 'Amazon\'s catalogue on {var:1} has no product with the barcode {var:2}, so {var:3} cannot be offered there yet.',
+				'vars'   => array($domain, (string)$item['barcode'], $sku)
+			)));
+
+			continue;
+
+		}
+
+		if (count($found) > 1) {
+
+			$results[$sku] = array('ok' => false, 'error' => lang(array(
+				'string' => 'The barcode {var:1} belongs to several products in Amazon\'s catalogue on {var:2} ({var:3}), so the offer is not guessed.',
+				'vars'   => array((string)$item['barcode'], $domain, implode(', ', array_column($found, 'asin')))
+			)));
+
+			continue;
+
+		}
+
+		$offer = mp_amazon_offer_put($call, $target, $sku,
+			pg_amazon_offer_body($item, $found[0], $target['marketplace'], $currency, $prices[$sku]));
+
+		if (!$offer['ok'] && $offer['retry']) {
+
+			return mp_error($offer['error'], true);
+
+		}
+
+		$results[$sku] = array('ok' => $offer['ok'], 'error' => $offer['error']);
+
+	}
+
+	return mp_ok(array('task_id' => '', 'results' => $results));
+
+}
+
+// Where each SKU's listing stands on the account's marketplace
+// (pg_amazon_listing_state()): data['listings'], SKU => state. One
+// getListingsItem call a SKU; a SKU with no listing there (404) is unknown.
+// $call replaces Amazon in tests.
+function mp_amazon_listing_status($account, $codes, $call = null) {
+
+	$target = mp_amazon_listing_target($account);
+
+	if (!$target['ok']) {
+
+		return $target;
+
+	}
+
+	$target = $target['data'];
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$region = pg_amazon_marketplace_region($target['marketplace']);
+
+	$listings = array();
+
+	foreach (array_unique(array_map('strval', (array)$codes)) as $sku) {
+
+		if ($sku === '') {
+
+			continue;
+
+		}
+
+		$answer = call_user_func($call, $region, mp_amazon_listing_path($target['seller_id'], $sku, $target['marketplace'], '&includedData=summaries,issues'));
+
+		if (!$answer['ok'] && ((int)$answer['status'] !== 404)) {
+
+			return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+
+		}
+
+		$listings[$sku] = $answer['ok'] ? pg_amazon_listing_state($answer['data'], $target['marketplace']) : array('state' => 'unknown');
+
+	}
+
+	return mp_ok(array('listings' => $listings));
 
 }
