@@ -24,4 +24,4 @@ module: markets
 - Delete while an order names the market (`pg_market_order_count()`): it is switched off instead.
 
 ## What does a site without a market do?
-- Exactly what it did: the site reads only enabled markets (`market-site-prices.md`). Plan: `plans/markets-price-lists.md`.
+- Exactly what it did: the site reads only enabled markets (`market-site-prices.md`). The map and its rules: `markets-overview.md`.

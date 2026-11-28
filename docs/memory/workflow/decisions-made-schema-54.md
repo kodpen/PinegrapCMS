@@ -18,7 +18,7 @@ description: Decisions made, schema part 54 (2026-11-27 on): the help centre's p
 - Running sites: a conversation stored before reads as Normal with the source mail; nothing is rewritten.
 
 ## What do markets add to the database? (owner, 2026-11-27, agent channel poll 251, message 14926)
-- Asked after the count: every amount is in the site's base currency today and another currency is display only; marketplace orders are stored in their own currency, yet the dashboard and the reports add them up as base. The behaviour was told as settled by the architect (`plans/markets-price-lists.md`); the additions were his to give.
+- Asked after the count: every amount is in the site's base currency today and another currency is display only; marketplace orders are stored in their own currency, yet the dashboard and the reports add them up as base. The behaviour was told as settled by the architect (now `commerce/markets-overview.md`); the additions were his to give.
 - Owner: "Hepsi". Offered beside it and not chosen: markets without fixed prices; only the order's currency; nothing for now.
 - So, each by a step of the open version with the idempotent helpers:
   - `orders.charged_currency` CHAR(3) and `orders.charged_rate` DECIMAL(18,8) (base units for one charged unit on the order's day): MK2. An order is kept in the currency it is charged in, so no second total is stored.

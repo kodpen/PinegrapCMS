@@ -11,7 +11,7 @@ module: ebay
 ## Which rules bind it?
 - Architect (2026-11-27): each site registers its own eBay application, as every connected account does; one central application was put off by the owner (`workflow/decisions-made-panel-14.md`).
 - Architect (2026-11-27): one marketplace account a country (eBay site), the site in the sealed credentials; one sign-in serves every site's account of an environment.
-- Architect (2026-11-27): a price abroad is the base price converted when sent (`pg_currency_rate()` of today, rounded to the site's cent), until `plans/markets-price-lists.md` gives a price a country.
+- Architect (2026-11-27): a price abroad is the base price converted when sent (`pg_currency_rate()` of today, rounded to the site's cent), a market's price is not sent (`markets-overview.md`).
 - Orders only by the scheduled pull: no eBay order notice is subscribed.
 - n11, Trendyol and Merchant Center work as before: every base change below is an ability a connector may leave out.
 
