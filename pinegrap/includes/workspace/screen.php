@@ -1278,13 +1278,13 @@ function ws_screen_assets($viewer, $mode, $extra = array())
         $output .= pg_ai_write_assets();
     }
 
-    // "Convert to text" under a voice message (pg_voice_text.js), which the
-    // player in workspace.min.js asks for.
-    $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
-
     // The document head (assets/js/pg_doc_head.js): My Notes' note and a
     // channel note's Edit window draw it.
     $output .= pg_doc_head_includes();
+
+    // "Convert to text" under a voice message (pg_voice_text.js), which the
+    // player in workspace.min.js asks for.
+    $output .= pg_js_bundle_tags('assets/js/pg_voice_text.min.js');
 
     $output .= pg_js_bundle_tags('assets/js/workspace.min.js');
 

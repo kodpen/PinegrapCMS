@@ -59,5 +59,5 @@ function test_workspace_view_back_kept_where_the_arrow_cannot_reach()
 	pg_assert_contains("pg-button-sm mb-3', t('notes_onenote_back'), 'bi-arrow-left')", $source, 'OneNote back stays in the dialog');
 	// The phone switch between the note list and a note: on a wide screen
 	// both are shown, so it is no step back.
-	pg_assert_contains("lg:d-none', '', 'bi-arrow-left', t('notes_back')", $source, 'phone list switch kept');
+	pg_assert_contains("backButton.classList.add('lg:d-none')", $source, 'phone list switch kept');
 }
