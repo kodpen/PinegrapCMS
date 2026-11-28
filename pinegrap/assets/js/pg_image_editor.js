@@ -84,6 +84,8 @@
         undo: 'M9 14L4.5 9.5 9 5M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3',
         redo: 'M15 14l4.5-4.5L15 5M19.5 9.5H10a5.5 5.5 0 0 0 0 11h3',
         close: 'M6 6l12 12M18 6L6 18',
+        arrowleft: 'M19.5 12h-15M10.5 6l-6 6 6 6',
+        dots: 'M5.5 12h.01M12 12h.01M18.5 12h.01',
         expand: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
         shrink: 'M9 4v5H4M15 4v5h5M20 15h-5v5M4 15h5v5',
         plus: 'M12 5v14M5 12h14',
@@ -181,6 +183,34 @@
         s.appendChild(p);
 
         return s;
+    }
+
+    // The document head's icons (Bootstrap Icons names) drawn as the
+    // canvas's own; the kind's tile is the Design Canvas's icon.
+    var HEAD_ICONS = {
+        'bi-arrow-left': 'arrowleft',
+        'bi-arrow-counterclockwise': 'undo',
+        'bi-arrow-clockwise': 'redo',
+        'bi-three-dots': 'dots',
+        'bi-arrows-fullscreen': 'expand',
+        'bi-x-lg': 'close',
+        'bi-question-circle': 'help'
+    };
+
+    function headIcon(name) {
+        if (name === 'canvas') {
+            var brand = el('span', { class: 'pgie-brand', 'aria-hidden': 'true' });
+
+            if (config().brandIcon) {
+                brand.innerHTML = config().brandIcon;
+            }
+
+            return brand;
+        }
+
+        var own = HEAD_ICONS[name] || name;
+
+        return ICONS[own] ? icon(own) : null;
     }
 
     // A panel section: a label line (with an optional value on the right) and
@@ -422,47 +452,66 @@
     Editor.menuItems = [];
     Editor.footItems = [];
 
+    // The canvas's head of the document family (pgDocHead.build(),
+    // assets/js/pg_doc_head.js): the rose tile, the name, "W × H px", the
+    // save state, Undo and Redo, the parts' top items in the slot, the Save
+    // split button as the main button, Help, Full screen and Close at the
+    // right end. The icons are the canvas's own, as a site page may have no
+    // Bootstrap Icons; the words are the head's (config().docHead).
+    Editor.prototype.buildHead = function (name) {
+        var self = this, mini = this.tools.mini;
+        var items = mini ? [] : Editor.topItems.map(function (item) { return item.call(self); }).filter(Boolean);
+        var slot = null;
+
+        if (items.length) {
+            slot = el('div', { class: 'pg-doc-head-slot-items' }, items);
+        }
+
+        return window.pgDocHead.build({
+            kind: { icon: 'canvas', tone: 'rose', label: t('dialog') },
+            name: name,
+            undo: mini ? null : {
+                onUndo: function () { self.undo(); },
+                onRedo: function () { self.redo(); }
+            },
+            slot: slot,
+            main: { node: this.saveBox },
+            // The documentation page at the open tool's section; the server
+            // gives no address on a private-labelled site.
+            menu: config().help ? { help: { label: t('help'), icon: 'help', onClick: function () { self.openHelp(); } } } : null,
+            grow: { label: t('fullscreen'), icon: 'expand', onClick: function () { self.setFull(!self.full); } },
+            close: { label: mini ? t('cancel') : t('close'), onClick: function () { self.requestClose(); } },
+            icon: headIcon,
+            words: config().docHead || null
+        });
+    };
+
     Editor.prototype.build = function () {
         var self = this, mini = this.tools.mini;
         var theme = (this.opts.theme === 'dark' || this.opts.theme === 'light') ? this.opts.theme : panelTheme();
         var name = this.opts.fileName || (this.opts.blank ? t('newImage') : '');
 
-        this.undoBtn = button('pgie-ibtn', t('undo'), 'undo', function () { self.undo(); });
-        this.redoBtn = button('pgie-ibtn', t('redo'), 'redo', function () { self.redo(); });
-        this.fullBtn = button('pgie-ibtn pgie-fullbtn', t('fullscreen'), 'expand', function () { self.setFull(!self.full); });
-        // The documentation page at the open tool's section; the server
-        // gives no address on a private-labelled site.
-        this.helpBtn = config().help ? button('pgie-ibtn', t('help'), 'help', function () { self.openHelp(); }) : null;
-        this.meta = el('div', { class: 'pgie-fmeta' });
-
-        this.nameEl = el('div', { class: 'pgie-fname', text: name || t('dialog') });
         this.saveBox = el('div', { class: 'pgie-savebox' });
-        this.closeBtn = mini
-            ? button('pgie-btn', t('cancel'), null, function () { self.requestClose(); }, true)
-            : button('pgie-ibtn', t('close'), 'close', function () { self.requestClose(); });
+        this.head = this.buildHead(name || t('dialog'));
 
-        // The Design Canvas's icon (pg_design_canvas_icon()), server markup.
-        var brand = null;
-
-        if (config().brandIcon) {
-            brand = el('span', { class: 'pgie-brand', 'aria-hidden': 'true' });
-            brand.innerHTML = config().brandIcon;
+        // The mini bar keeps its own Undo and Redo; the head's otherwise.
+        if (mini) {
+            this.undoBtn = button('pgie-ibtn', t('undo'), 'undo', function () { self.undo(); });
+            this.redoBtn = button('pgie-ibtn', t('redo'), 'redo', function () { self.redo(); });
+        } else {
+            this.undoBtn = this.head.root.querySelector('.pg-doc-head-undo');
+            this.redoBtn = this.head.root.querySelector('.pg-doc-head-redo');
         }
 
-        var top = el('header', { class: 'pgie-top' }, [
-            mini ? null : this.closeBtn,
-            brand,
-            el('div', { class: 'pgie-file' }, [this.nameEl, this.meta]),
-            mini ? null : el('div', { class: 'pgie-sepv' }),
-            mini ? null : this.undoBtn,
-            mini ? null : this.redoBtn,
-            el('div', { class: 'pgie-grow' }),
-            mini ? this.closeBtn : null
-        ].concat(Editor.topItems.map(function (item) { return mini ? null : item.call(self); }), [
-            this.saveBox,
-            this.helpBtn,
-            this.fullBtn
-        ]));
+        this.fullBtn = this.head.root.querySelector('.pg-doc-head-grow');
+        this.fullBtn.classList.add('pgie-fullbtn');
+        this.closeBtn = this.head.root.querySelector('.pg-doc-head-close');
+        this.backBtn = this.head.root.querySelector('.pg-doc-head-back');
+        this.nameEl = this.head.root.querySelector('.pg-doc-head-name');
+
+        var top = this.head.root;
+
+        top.classList.add('pgie-top');
 
         this.renderSave();
 
@@ -634,7 +683,7 @@
                     self.renderSave();
                 }
 
-                self.nameEl.textContent = r.file.name;
+                self.head.setName(r.file.name);
                 self.dialog.setAttribute('aria-label', t('dialog') + ': ' + r.file.name);
 
                 if (r.file.notice) {
@@ -659,10 +708,10 @@
     };
 
     // A file that could not be opened: the message stays on the stage and
-    // only Close (Cancel in the mini bar) is left working; every tool, the
-    // panel and Save are switched off, as there is nothing to edit or save.
+    // only Close (Back on a phone) is left working; every tool, the panel
+    // and Save are switched off, as there is nothing to edit or save.
     Editor.prototype.fail = function (message) {
-        var keep = this.closeBtn;
+        var keep = this.closeBtn, back = this.backBtn;
 
         this.notice.textContent = message;
         this.notice.classList.add('pgie-error');
@@ -670,7 +719,7 @@
         this.root.classList.add('pgie-failed');
 
         Array.prototype.forEach.call(this.root.querySelectorAll('button, input, select, textarea'), function (c) {
-            if (c !== keep) {
+            if ((c !== keep) && (c !== back)) {
                 c.disabled = true;
             }
         });
@@ -721,8 +770,8 @@
     Editor.prototype.renderMeta = function () {
         var out = M.saveSize(this.doc);
 
-        this.meta.textContent = out.w + ' × ' + out.h + ' px';
-        this.sizeLabel.textContent = this.meta.textContent;
+        this.sizeLabel.textContent = out.w + ' × ' + out.h + ' px';
+        this.head.setMeta(this.sizeLabel.textContent);
     };
 
     // ---- geometry ----
@@ -1438,6 +1487,15 @@
     // quarter turns that bring it back leave nothing to save.
     Editor.prototype.settleDirty = function () {
         this.dirty = !M.sameDocument(this.doc, this.opening);
+        this.showState();
+    };
+
+    // The head's state: "Saving…" while a save or a send runs, "Unsaved
+    // changes" once the document differs from the one opened, else none.
+    Editor.prototype.showState = function () {
+        if (this.head) {
+            this.head.setState(this.saving ? 'saving' : (this.dirty ? 'unsaved' : null));
+        }
     };
 
     Editor.prototype.restore = function (snapshot) {
@@ -2130,6 +2188,7 @@
 
     Editor.prototype.setSaving = function (on) {
         this.saving = on;
+        this.showState();
         this.root.classList.toggle('pgie-busy', on);
         this.root.setAttribute('aria-busy', on ? 'true' : 'false');
         this.saveBtn.disabled = on;
@@ -2398,6 +2457,7 @@
 
         this.finished = true;
         this.hideMessage();
+        this.head.closeMenu();
 
         if (this.resizer) {
             this.resizer.disconnect();
