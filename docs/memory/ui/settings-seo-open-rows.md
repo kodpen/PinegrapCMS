@@ -19,6 +19,6 @@ module: seo_settings_open
 ## What stayed?
 - Every field name, id and value, the card ids, `pgsub-indexnow`, `pgsub-sitemap`, `pgsub-app`, `seo.save.php`. Help lines were cut to one line each; what "Allow AI training" does is unchanged.
 - `pgSettingsFoldReveal()` (`backend.src.js`) also opens a closed `details` around the element it reveals, so a search hit or a refused field inside a fold is seen.
-- The scan's SEO line (white colour box unseen, spacing) is fixed here and gone from `plans/settings-scan-findings.md`.
+- The scan's SEO line (white colour box unseen, spacing) is fixed here (SE2, #12339) and gone from `plans/settings-scan-findings.md`.
 
 Related: docs/memory/plans/settings-seo-tidy.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md
