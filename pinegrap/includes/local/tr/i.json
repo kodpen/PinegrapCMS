@@ -944,6 +944,7 @@
     "IndexNow": "IndexNow",
     "IndexNow Key": "IndexNow Anahtarı",
     "IndexNow configuration is successful.": "IndexNow yapılandırması başarılı.",
+    "IndexNow connected": "IndexNow bağlı",
     "IndexNow file ({var:1}) was synchronized": "IndexNow dosyası ({var:1}) senkronize edildi",
     "IndexNow is off": "IndexNow kapalı",
     "IndexNow is on": "IndexNow açık",

@@ -1,0 +1,19 @@
+---
+name: settings-seo
+description: Site Settings › SEO as folded rows: Search engines, Site icon, Social sharing, Structured data, AI crawlers, each row's line of state and pill
+module: seo_settings_fold
+---
+
+## How is the SEO pane drawn?
+- Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) since SE1 of `plans/settings-seo-tidy.md`: Search engines, Site icon, Social sharing, Structured data, AI crawlers. Order, names, icons and lines: `includes/fn/seo_settings_fold.php` (`pg_seo_fold_order()`, `pg_seo_fold_face()`, `pg_seo_fold_<part>()`, pure but for `lang()`); `includes/settings/seo.php` reads the facts at its end. Test: `tests/settings_seo_fold_test.php`.
+- Row keys are the card ids without `pgset-` (`seo`, `site-icon`, `social`, `structured`, `ai`); the cards inside keep their ids, fields, scripts and save. A card with nothing to show (no column behind it) has no row.
+
+## What does each row say closed?
+- Search engines: "Closed to every search engine" (pill Closed to search, attention) when the Additional robots.txt Content's catch-all group says `Disallow: /` (`pg_robots_catch_all_closed()`); else "No web browser title yet" (pill Title missing, attention); else "Title and description written" or "Title written, no description yet", then "IndexNow connected" when a key is set.
+- Site icon: "No site icon yet", or "Site icon chosen" then "no application icon" / "application icon chosen" where the Application Icon field is drawn.
+- Social sharing: "Share card on" / "off", then "default share image chosen"; without the share card switch (no `config_text`), whether the default share image is chosen.
+- Structured data: "Off", or "On" then "shipping and returns told to Google Merchant" when both the shipping rate and the return window are filled (`pg_seo_fold_merchant_filled()`).
+- AI crawlers: "Training allowed" / "not allowed", "assistants let in" / "kept out" where the firewall's AI switches are drawn, "llms.txt published" when on.
+- The pane arrives with the first row asking for attention open (a closed site or a missing title), else Search engines.
+
+Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md

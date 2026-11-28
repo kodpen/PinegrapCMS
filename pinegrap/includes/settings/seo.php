@@ -4,7 +4,9 @@
  *
  * Site Settings - the SEO cards: how the site reads from outside.
  *
- * Fills $pg_settings_cards, one grid column per card, in reading order. Which
+ * Each part is one folded row (includes/settings/fold.php) holding its card;
+ * the rows' order, names and lines are includes/fn/seo_settings_fold.php.
+ * Fills $pg_settings_cards with the one list of rows. Which
  * cards belong here is said once, in includes/settings/registry.php; this file
  * holds them, and <key>.save.php writes what they edit. The variables they read
  * are prepared by includes/settings/prep.php.
@@ -20,13 +22,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+
+// Each part's card by row key; drawn as rows at the end in
+// pg_seo_fold_order(), each with its line of state.
+$seo_parts = array();
 
 // ── Search Engine Optimization ──
 // The IndexNow key is typed on IndexNow's page of Connections; this card
 // shows its state and leads there.
 $indexnow_connected = (trim((string) $indexnow_key) !== '');
 
-$pg_settings_cards[] = '
+$seo_parts['seo'] = '
                         <div id="pgset-seo" class="pg-set-card">
                             <div class="card">
                                 <div class="card-header bg-reset border-0 pg-title-section">
@@ -120,7 +128,7 @@ foreach (array(
         $seo_card[1] .= pg_code_editor_attach(array('id' => 'custom_jsonld', 'code_type' => 'application/json'));
     }
 
-    $pg_settings_cards[] = '
+    $seo_parts[substr($seo_card_id, strlen('pgset-'))] = '
                         <div id="' . $seo_card_id . '" class="pg-set-card">
                             <div class="card">
                                 <div class="card-header bg-reset border-0 pg-title-section">
@@ -196,7 +204,7 @@ $pg_settings_scripts[] = '
 // well; seo.save.php writes nothing until the columns are there.
 $ai_crawlers_catalog = pg_ai_crawler_catalog();
 
-$pg_settings_cards[] = '
+$seo_parts['ai'] = '
                         <div id="pgset-ai" class="pg-set-card">
                             <div class="card">
                                 <div class="card-header bg-reset border-0 pg-title-section">
@@ -248,3 +256,26 @@ $pg_settings_cards[] = '
                                 </div>
                             </div>
                         </div>';
+
+// ── The rows ──
+// Each part's line of state, from the values prep.php read for its fields.
+// A part only reports what its card draws: the application icon, the share
+// card, the Google Merchant facts and the firewall's switches exist only
+// where their columns do.
+$seo_lines = array(
+    'seo'        => pg_seo_fold_search($title, $meta_description, $additional_robots_content, $indexnow_connected),
+    'site-icon'  => pg_seo_fold_site_icon(($output_site_icon_picker !== '') ? pg_site_icon_name() : '', $output_app_icon_picker !== '', $app_icon),
+    'social'     => pg_seo_fold_social(isset($share_card_on) ? (bool) $share_card_on : null, $og_default_image),
+    'structured' => pg_seo_fold_structured($strutured_data == 1, ($output_structured_data_dependent !== '') && pg_seo_fold_merchant_filled($merchant_shipping_rate, $merchant_return_days)),
+    'ai'         => pg_seo_fold_ai($ai_crawlers, $output_waf_ai_block !== ''),
+);
+
+$seo_rows = array();
+
+foreach (pg_seo_fold_order() as $seo_key) {
+    if (isset($seo_parts[$seo_key])) {
+        $seo_rows[] = array('key' => $seo_key, 'html' => $seo_parts[$seo_key]) + pg_seo_fold_face($seo_key) + $seo_lines[$seo_key];
+    }
+}
+
+$pg_settings_cards[] = pg_settings_fold($seo_rows);
