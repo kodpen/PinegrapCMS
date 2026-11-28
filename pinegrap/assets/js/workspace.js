@@ -1441,7 +1441,25 @@
             window.addEventListener('beforeunload', uploadLeaveGuard);
         }
 
+        var notes = null;
+
         return {
+            // A send of several files: the count and the file going now.
+            step: function (nextLabel, nextName) {
+                title.textContent = nextLabel;
+                file.textContent = nextName;
+                file.title = nextName;
+            },
+            // A file the server refused, named in one line; the others go on.
+            note: function (text) {
+                if (!notes) {
+                    notes = el('div', 'small mt-2');
+                    notes.setAttribute('role', 'alert');
+                    inner.insertBefore(notes, row);
+                }
+
+                notes.appendChild(el('div', 'text-truncate', text)).title = text;
+            },
             progress: function (loaded, total) {
                 // No figures (a browser that cannot tell the size): a moving
                 // bar.
@@ -22115,16 +22133,74 @@
             var done = 0;
             var ownBody = (typeof settings.body === 'string');
             var body = ownBody ? settings.body : (self.input ? self.tokens(self.inputText()) : '');
+            // Files sent together are one group (ws_file_groups.php): each
+            // next file names the message it joins, the first one posted. A
+            // recording is never grouped.
+            var grouped = (total > 1) && !settings.voice;
+            var head = 0;
+            // One card for the whole send: the count, the file going, one
+            // bar over all the bytes; Cancel stops what is not sent yet.
+            var card = null;
+            var request = null;
+            var stopped = false;
+            var allBytes = 0;
+            var sentBytes = 0;
 
             if (!total || !channel || !channel.can_post) {
                 return;
             }
 
+            queue.forEach(function (file) {
+                allBytes += (!file.library && file.size) ? file.size : 0;
+            });
+
+            function label() {
+                return (total > 1) ? t('uploading_count', total - queue.length, total) : t('uploading');
+            }
+
+            function cardFor(name) {
+                if (card) {
+                    card.step(label(), name);
+                    return;
+                }
+
+                card = uploadCard(label(), name, function () {
+                    stopped = true;
+
+                    if (request) {
+                        request.xhr.abort();
+                    }
+                });
+            }
+
+            // A refused file: on the card while others follow, else the
+            // notice it always was.
+            function refused(text) {
+                if (card && queue.length && !stopped) {
+                    card.note(text);
+                } else {
+                    toast(text, 'danger');
+                }
+            }
+
             function next() {
                 var file = queue.shift();
-                var card = null;
+
+                if (stopped) {
+                    queue.length = 0;
+                    file = null;
+                }
 
                 if (!file) {
+                    if (card) {
+                        card.remove();
+                        card = null;
+                    }
+
+                    if (stopped) {
+                        toast(t('upload_cancelled'), 'secondary');
+                    }
+
                     if (done > 0) {
                         if (settings.sent) {
                             settings.sent();
@@ -22136,12 +22212,19 @@
                     return;
                 }
 
-                function posted(result) {
-                    if (card) {
-                        card.remove();
-                    }
+                var size = (!file.library && file.size) ? file.size : 0;
 
+                function posted(result) {
+                    request = null;
+                    sentBytes += size;
                     done++;
+
+                    // The group the file joined, or a new one it heads (the
+                    // first file, or one the server posted alone: the
+                    // eleventh). A "/create" command's file heads none.
+                    if (grouped && result && result.message_id) {
+                        head = result.command ? 0 : ((result.file_group > 0) ? result.file_group : result.message_id);
+                    }
 
                     // "/create product" sent with a spreadsheet: the file
                     // is posted, its rows a card of drafts or refused.
@@ -22169,17 +22252,15 @@
                 }
 
                 function failed(error) {
-                    if (card) {
-                        card.remove();
-                    }
+                    request = null;
+                    sentBytes += size;
 
                     // Cancel stops this file and the ones after it; what
-                    // was posted stays.
-                    if (error && error.aborted) {
-                        queue.length = 0;
-                        toast(t('upload_cancelled'), 'secondary');
+                    // was posted stays, as the group it is.
+                    if ((error && error.aborted) || stopped) {
+                        stopped = true;
                     } else {
-                        fail(error);
+                        refused((error && error.message) ? error.message : t('error_generic'));
 
                         if (settings.back) {
                             settings.back(file);
@@ -22191,32 +22272,46 @@
 
                 // A copy of a file of the file manager (attachFromLibrary()).
                 if (file.library) {
-                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body }).then(posted).catch(failed);
+                    if (total > 1) {
+                        cardFor(file.wsName || file.name || '');
+                    }
+
+                    api('ws_library_attach', { channel_id: channel.id, file_id: file.library, body: body, group: head }).then(posted).catch(failed);
                     return;
                 }
 
                 if (file.size > BOOT.upload.max) {
-                    toast(t('file_too_large_named', file.wsName || file.name, Math.floor(BOOT.upload.max / 1048576)), 'warning');
+                    sentBytes += size;
+                    refused(t('file_too_large_named', file.wsName || file.name, Math.floor(BOOT.upload.max / 1048576)));
                     next();
                     return;
                 }
 
                 var name = file.wsName || file.name || ('image-' + Date.now() + '.png');
-                var request = null;
 
-                card = uploadCard((total > 1) ? t('uploading_count', total - queue.length, total) : t('uploading'), name, function () {
-                    request.xhr.abort();
-                });
+                cardFor(name);
                 request = apiUpload('ws_attach', {
                     channel_id: channel.id,
                     name: name,
                     body: body,
+                    group: head,
                     parent_id: settings.parent_id || 0,
                     voice_duration_ms: settings.voice ? Math.round(settings.voice.duration_ms || 0) : 0,
                     voice_peaks: settings.voice ? (settings.voice.peaks || '') : '',
                     voice_transcript: settings.transcript || ''
                 }, file, name, function (loaded, sent) {
-                    card.progress(loaded, sent);
+                    if (!card) {
+                        return;
+                    }
+
+                    // The request's own bytes (the form around the file)
+                    // stand for the file's share of the whole send.
+                    if (!sent || !allBytes) {
+                        card.progress(0, 0);
+                        return;
+                    }
+
+                    card.progress(Math.min(allBytes, sentBytes + Math.round(size * loaded / sent)), allBytes);
                 });
 
                 request.done.then(posted).catch(failed);
