@@ -285,6 +285,9 @@ if(defined('EDITION')){
 }
 require (dirname(__FILE__) . '/../functions.php');
 
+// The "Site name" field of the Administrator step.
+require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
+
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
 // screen, and without these pg_login_throttle_ready() is false and neither of them counts
@@ -2918,7 +2921,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		$install_error_step = 4;
 
-		if (($liveform->check_field_error('admin_username') == true) || ($liveform->check_field_error('admin_email_address') == true) || ($liveform->check_field_error('admin_confirm_email_address') == true) || ($liveform->check_field_error('admin_password') == true) || ($liveform->check_field_error('admin_confirm_password') == true)) {
+		if (($liveform->check_field_error('site_name') == true) || ($liveform->check_field_error('admin_username') == true) || ($liveform->check_field_error('admin_email_address') == true) || ($liveform->check_field_error('admin_confirm_email_address') == true) || ($liveform->check_field_error('admin_password') == true) || ($liveform->check_field_error('admin_confirm_password') == true)) {
 
 			$install_error_step = 5;
 
@@ -3496,6 +3499,21 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 									</div>
 									<div class="card-body">
 										<p class="fg-secondary">' . lang('The first account that manages the site. Password reset e-mails go to this address.') . '</p>
+										<div class="row" id="pg_site_name_row">
+											<div class="col-12 md:col-8 my-3">
+												<label for="site_name" class="form-label">' . lang('Site name') . '</label>
+												' . $liveform->output_field(array(
+												'type' => 'text',
+												'id' => 'site_name',
+												'name' => 'site_name',
+												'maxlength' => (string) pg_install_site_name_max_length(),
+												'class' => 'form-control',
+												'aria-describedby' => 'site_name_help',
+												'autocomplete' => 'organization'
+												)) . '
+												<div class="small fg-secondary mt-1" id="site_name_help">' . lang('Shown in the browser\'s title, in e-mails and in search results. It can be changed later.') . '</div>
+											</div>
+										</div>
 										<div class="row">
 											<div class="col-12 md:col-4 my-3">
 												<label for="admin_username" class="form-label">' . lang('Username') . '</label>
@@ -4319,6 +4337,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					admin_password: "' . escape_javascript(lang('Password is required.')) . '",
 					admin_confirm_password: "' . escape_javascript(lang('Confirm Password is required.')) . '"
 				};
+				// A restored backup keeps its own name, so the field is hidden and not asked.
+				if (!$("#pg_site_name_row").hasClass("d-none") && !$.trim($("#site_name").val())) {
+					$("#site_name").addClass("is-invalid").attr("aria-invalid", "true");
+					problems.push("' . escape_javascript(lang('Site name is required.')) . '");
+				}
 				$.each(administrator_fields, function(field, message) {
 					if (!$.trim($("#" + field).val())) {
 						$("#" + field).addClass("is-invalid").attr("aria-invalid", "true");
@@ -4658,6 +4681,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$(element).addClass("selected");
 			$(element).find(".pg-choice-input").prop("checked", true);
 			$("#pg_zip_area").toggleClass("d-none", source !== "upload");
+			$("#pg_site_name_row").toggleClass("d-none", source !== "starter");
 			if (source === "starter") {
 				$("#install_from_folder").val($(element).attr("data-folder"));
 			} else if (source === "backup") {
@@ -5298,6 +5322,21 @@ else {
 
 		if ($liveform->get_field_value('install_from_folder') != '') {
 			$install_directory_path = $liveform->get_field_value('install_from_folder');
+		}
+
+		// The site's name, asked only with a starter site (a restored backup keeps its own). A
+		// request without the field, such as an installation from the command line, keeps the
+		// starter's names.
+		if (get_starter_site_language($liveform->get_field_value('install_from_folder')) !== '') {
+
+			$install_site_name_refusal = pg_install_site_name_refusal(isset($_POST['site_name']) ? $_POST['site_name'] : null, isset($_POST['site_name']));
+
+			if ($install_site_name_refusal !== '') {
+
+				$liveform->mark_error('site_name', h($install_site_name_refusal));
+
+			}
+
 		}
 
 		// Only a starter site or a backup that the screen lists is installed: the name becomes a
@@ -6519,6 +6558,24 @@ else {
 			$install_expected_steps++;
 
 			add_install_step(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search Engine Optimization'));
+
+		}
+
+		// The name typed on the Administrator step replaces the starter's title and organization
+		// name. Only a starter site: a restored backup keeps its own.
+		if (get_starter_site_language($install_directory_path) !== '') {
+
+			$install_site_name_values = pg_install_site_name_values(isset($_POST['site_name']) ? $_POST['site_name'] : null);
+
+			if (count($install_site_name_values) > 0) {
+
+				db_q("UPDATE config SET title = ?, organization_name = ?", array($install_site_name_values['title'], $install_site_name_values['organization_name'])) or exit(mysqli_error(db::$con));
+
+				$install_expected_steps++;
+
+				add_install_step(lang('Named the site'), $install_site_name_values['title']);
+
+			}
 
 		}
 
