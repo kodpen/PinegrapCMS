@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Site Settings > Languages and Translation as folded rows: the rows' order
+ * and names, each part's line of state and pill, and the names that stay
+ * (card ids, field names, the one fold of the pane).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_SETTINGS_ENTRY')) {
+	define('PG_SETTINGS_ENTRY', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/languages_settings_fold.php');
+
+function test_settings_languages_fold_order_and_names()
+{
+	pg_assert_same(array('languages', 'language-redirect', 'translation-engines'), pg_languages_fold_order(), 'the rows in the plan\'s order');
+
+	$names = array();
+
+	foreach (pg_languages_fold_order() as $key) {
+		$face = pg_languages_fold_face($key);
+		$names[] = $face['name'];
+		pg_assert_true(strpos($face['icon'], 'bi-') === 0, $key . ': an icon');
+	}
+
+	pg_assert_same(array(lang('Site languages'), lang('Automatic language redirect'), lang('Translation engines')), $names, 'the rows\' names');
+}
+
+function test_settings_languages_fold_names()
+{
+	pg_assert_same('', pg_languages_fold_names(array()), 'no name');
+	pg_assert_same('English', pg_languages_fold_names(array('English', '')), 'one name, an empty one dropped');
+	pg_assert_same(lang(array('string' => '{var:1} and {var:2}', 'vars' => array('English', 'German'))), pg_languages_fold_names(array('English', 'German')), 'two names');
+	pg_assert_same(lang(array('string' => '{var:1} and {var:2}', 'vars' => array('English, German', 'French'))), pg_languages_fold_names(array('English', 'German', 'French')), 'three names');
+	pg_assert_same(lang(array('string' => '{var:1} and {var:2} more', 'vars' => array('English, German, French', 2))), pg_languages_fold_names(array('English', 'German', 'French', 'Arabic', 'Greek')), 'three names, then how many more');
+}
+
+function test_settings_languages_fold_languages()
+{
+	$none = pg_languages_fold_languages('Turkish', array());
+	pg_assert_same(lang(array('string' => 'Only {var:1}: no other language yet', 'vars' => array('Turkish'))), $none['line'], 'no target language');
+	pg_assert_same(null, $none['pill'], 'no pill without a target');
+	pg_assert_false($none['attention'], 'a single language asks for no attention');
+
+	$two = pg_languages_fold_languages('Turkish', array(array('name' => 'English', 'served' => true), array('name' => 'German', 'served' => false)));
+	pg_assert_same('Turkish · ' . lang(array('string' => 'also in {var:1}', 'vars' => array(pg_languages_fold_names(array('English', 'German'))))), $two['line'], 'the source, then the targets');
+	pg_assert_same(array(lang(array('string' => '{var:1} not served', 'vars' => array(1))), 'pg-tone-gray'), $two['pill'], 'the targets that are off counted');
+
+	$served = pg_languages_fold_languages('Turkish', array(array('name' => 'English', 'served' => true)));
+	pg_assert_same(null, $served['pill'], 'no pill when every target is served');
+}
+
+function test_settings_languages_fold_redirect()
+{
+	$off = pg_languages_fold_redirect(false, 'both', 'home', 2);
+	pg_assert_same(lang('Off'), $off['line'], 'off');
+	pg_assert_same(null, $off['pill'], 'off: the line says it');
+	pg_assert_false($off['attention'], 'off asks for no attention');
+
+	$on = pg_languages_fold_redirect(true, 'both', 'home', 1);
+	pg_assert_same(lang('By browser language, then location') . ' · ' . lang('the home page only'), $on['line'], 'both, home page');
+	pg_assert_same(array(lang('On'), 'pg-tone-teal'), $on['pill'], 'an On pill');
+	pg_assert_false($on['attention'], 'working');
+
+	pg_assert_same(lang('By browser language only') . ' · ' . lang('every page'), pg_languages_fold_redirect(true, 'language', 'all', 1)['line'], 'browser only, every page');
+	pg_assert_same(lang('By location only') . ' · ' . lang('the home page only'), pg_languages_fold_redirect(true, 'country', 'home', 3)['line'], 'location only');
+
+	$empty = pg_languages_fold_redirect(true, 'both', 'home', 0);
+	pg_assert_same(lang('On, but no language is served'), $empty['line'], 'on with nothing to send to');
+	pg_assert_true($empty['attention'], 'asks for attention');
+}
+
+function test_settings_languages_fold_engines()
+{
+	$off = pg_languages_fold_engines(array('Browser', 'Claude'), false);
+	pg_assert_same(lang(array('string' => '{var:1} ready', 'vars' => array(pg_languages_fold_names(array('Browser', 'Claude'))))) . ' · ' . lang('Google Cloud Translation not connected'), $off['line'], 'ready engines, Google not connected');
+	pg_assert_false($off['attention'], 'Google is one choice among several');
+
+	$on = pg_languages_fold_engines(array('Google Cloud Translation'), true);
+	pg_assert_same(lang(array('string' => '{var:1} ready', 'vars' => array('Google Cloud Translation'))), $on['line'], 'Google connected says nothing more');
+
+	pg_assert_same(lang('No engine is ready'), pg_languages_fold_engines(array(), true)['line'], 'nothing ready');
+	pg_assert_true(pg_languages_fold_not_ready()['attention'], 'a part waiting for the upgrade asks for attention');
+}
+
+function test_settings_languages_fold_pane_keeps_its_names()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.php');
+
+	foreach (array('pgset-languages', 'pgset-language-redirect', 'pgset-translation-engines', 'pgsub-google-translate') as $id) {
+		pg_assert_true(strpos($source, 'id="' . $id . '"') !== false, $id . ' kept');
+	}
+
+	foreach (array('translation_source_language', 'translation_add_language', 'language_redirect', 'language_redirect_mode', 'language_redirect_scope', 'language_redirect_fallback', 'translation_attribution', 'translation_style_note') as $field) {
+		pg_assert_true(strpos($source, 'name="' . $field . '"') !== false, $field . ' kept');
+	}
+
+	pg_assert_same(1, substr_count($source, '$pg_settings_cards[]'), 'the pane is one fold');
+	pg_assert_true(strpos($source, 'pg_settings_fold($languages_rows)') !== false, 'drawn as folded rows');
+}
