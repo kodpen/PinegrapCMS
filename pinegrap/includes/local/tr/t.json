@@ -7865,6 +7865,7 @@
     "The site lists the widget's calendars and keeps the visitor's choice.": "Site, bileşenin takvimlerini listeler ve ziyaretçinin seçimini korur.",
     "The site lists what the application asks for, and the person agrees or refuses.": "Site, uygulamanın neler istediğini listeler; kişi onaylar ya da reddeder.",
     "The site log picked up {var:1} entries today.": "Site günlüğüne bugün {var:1} kayıt düştü.",
+    "The site name can be at most {var:1} characters long.": "Site adı en fazla {var:1} karakter olabilir.",
     "The site offers more than one currency": "Site birden fazla para birimi sunuyor",
     "The site price with VAT, changed by these.": "Sitedeki KDV dahil fiyat, bunlarla değiştirilir.",
     "The site search reads the pages directly, so there is no search index to build. Choose the advanced search in Site Settings to use one.": "Site araması sayfaları doğrudan okuyor, bu yüzden oluşturulacak bir arama dizini yok. Dizin kullanmak için Site Ayarları'ndan gelişmiş aramayı seçin.",
