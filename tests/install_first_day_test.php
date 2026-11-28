@@ -57,3 +57,49 @@ function test_install_site_name_installer_calls()
 	pg_assert_contains("pg_install_site_name_values(", $source, 'its values');
 	pg_assert_true(strpos($source, 'pg_install_site_name_values(') > strpos($source, 'pg_schema_cache_clear();'), 'written after the starter is loaded');
 }
+
+function test_install_first_sign_in_grant()
+{
+	$key = str_repeat('ab', 16);
+	$grant = pg_install_first_sign_in_grant(7, $key, 1000);
+
+	pg_assert_same(7, $grant['user_id']);
+	pg_assert_same(hash('sha256', $key), $grant['key'], 'only the hash is kept');
+	pg_assert_same(1000 + pg_install_first_sign_in_seconds(), $grant['until']);
+	pg_assert_same(array(), pg_install_first_sign_in_grant(0, $key, 1000), 'no administrator');
+	pg_assert_same(array(), pg_install_first_sign_in_grant(7, 'short', 1000), 'no usable key');
+	pg_assert_same(array(), pg_install_first_sign_in_grant(7, null, 1000));
+}
+
+function test_install_first_sign_in_user()
+{
+	$key = str_repeat('cd', 16);
+	$grant = pg_install_first_sign_in_grant(7, $key, 1000);
+
+	pg_assert_same(7, pg_install_first_sign_in_user($grant, $key, 1001));
+	pg_assert_same(7, pg_install_first_sign_in_user($grant, $key, 1000 + pg_install_first_sign_in_seconds()), 'the last second');
+	pg_assert_same(0, pg_install_first_sign_in_user($grant, $key, 1001 + pg_install_first_sign_in_seconds()), 'lapsed');
+	pg_assert_same(0, pg_install_first_sign_in_user($grant, str_repeat('ef', 16), 1001), 'another key');
+	pg_assert_same(0, pg_install_first_sign_in_user($grant, '', 1001));
+	pg_assert_same(0, pg_install_first_sign_in_user($grant, array($key), 1001));
+	pg_assert_same(0, pg_install_first_sign_in_user(null, $key, 1001), 'another browser, or the grant already used');
+	pg_assert_same(0, pg_install_first_sign_in_user(array(), $key, 1001));
+}
+
+function test_install_last_screen_buttons()
+{
+	$key = str_repeat('0f', 16);
+	$buttons = pg_install_last_screen_buttons($key, '/pinegrap/install/?install_action=first_sign_in', '/pinegrap/', '/');
+
+	pg_assert_contains('method="post" action="/pinegrap/install/?install_action=first_sign_in"', $buttons);
+	pg_assert_contains('name="key" value="' . $key . '"', $buttons);
+	pg_assert_contains('btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>Set up your site</button>', $buttons, 'the filled button');
+	pg_assert_contains('btn btn-outline theme-secondary" href="/" target="_blank"><i class="bi bi-eye me-1"></i>View site</a>', $buttons, 'the quiet one');
+	pg_assert_true(strpos($buttons, 'Control Panel') === false);
+
+	$plain = pg_install_last_screen_buttons('', '/pinegrap/install/?install_action=first_sign_in', '/pinegrap/', '/');
+
+	pg_assert_contains('href="/pinegrap/"><i class="bi bi-arrow-right me-1"></i>Control Panel</a>', $plain, 'no administrator created');
+	pg_assert_true(strpos($plain, '<form') === false, 'nothing signs in');
+	pg_assert_true(strpos($plain, 'first_sign_in') === false);
+}
