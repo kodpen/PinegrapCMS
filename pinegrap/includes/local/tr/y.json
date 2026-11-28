@@ -491,6 +491,7 @@
     "You have no services to be booked for yet, so your link does not work. An administrator gives you services in Settings, Bookings.": "Henüz randevu alınabilecek bir hizmetiniz yok, bu yüzden bağlantınız çalışmıyor. Hizmetleri bir yönetici Ayarlar, Randevular'da verir.",
     "You have no services yet.": "Henüz hizmetiniz yok.",
     "You have no shift at {var:1} now.": "Şu an {var:1} yerinde vardiyanız yok.",
+    "You have no status set.": "Yazılmış bir durumun yok.",
     "You have no table you may change.": "Değiştirebileceğiniz bir tablonuz yok.",
     "You have not allowed this page to write in your name.": "Bu sayfanın sizin adınıza yazmasına izin vermediniz.",
     "You have not logged in, or your session has expired. Please login.": "Oturum açmadınız veya oturumunuzun süresi dolmuş. Lütfen giriş yapınız.",

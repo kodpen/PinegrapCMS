@@ -22118,6 +22118,12 @@
                     self.pane.appendChild(box);
                     self.scrollToEnd();
 
+                    // /mystatus set or cleared the writer's own status: the
+                    // marks and the account menu's row follow it.
+                    if (result.command.person_status_set && CFG.person_status) {
+                        personStatusKeep(result.command.person_status || null);
+                    }
+
                     // /topic changed what the channel is about: its header
                     // and info panel show the new one.
                     if (result.command.refresh) {

@@ -17,6 +17,8 @@ description: How an application agent learns its work from the site: GET /worksp
 - How a message is written (`ws_agent_instructions_writing_lines()`, the lines of `workspace-writing-rules.md`, then when to name an agent: `agent-brief-who-wakes.md`), where a plan or a long explanation goes (`ws_agent_instructions_note_lines()`, `agent-instructions-note-lines.md`), the never-list, reading again on another version, `pg_ai_prompt_rules('assistant')` last.
 - Never the key, the secret or the door's address: only the variables' names.
 
+- Before the never-list, the people lines (`ws_agent_instructions_people_lines()`, `person-status-agents.md`): read a person's line under "People" before naming them; someone out, sleeping, on leave or in quiet hours is asked once.
+
 ## What is the version rule?
 - `instructions_version` = first 8 of `sha1(text)` (`ws_agent_instructions_version()`); it changes with the agent's channels, door, role or a release's wording. No claim is refused by it.
 - Every brief (`ws_agent_brief()`) ends its tool lines with one line, `ws_agent_instructions_brief_line()`: the route and the version served now; an agent that follows another version reads the instructions again before it starts.

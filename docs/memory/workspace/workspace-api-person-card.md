@@ -5,7 +5,7 @@ description: GET /workspace/channels/{id}/members/{user_id}, the person card of 
 
 ## What does the route return?
 - `workspace.channels.members.card` (`workspace:read`, an MCP tool `workspace_channels_members_card`): `WorkspacePersonCard`, the panel's `ws_person_card()` (`person-card-facts.md`) through `ws_api_person_card_present()`.
-- Keys: user_id, name, username, role, role_label, title, avatar, presence, departments (id, name, color, lead, leads as {user_id, name}), workday (minutes, hours, days ISO), away (start, end, now, source plan or mail, title; no auto-reply text), clock (zone, time, other), seen.
+- Keys: user_id, name, username, role, role_label, title, avatar, presence, status (`WorkspacePersonStatusValue`, null with none or before the column: `person-status-agents.md`), departments (id, name, color, lead, leads as {user_id, name}), workday (minutes, hours, days ISO), away (start, end, now, source plan or mail, title; no auto-reply text), clock (zone, time, other), seen.
 - The person need not be in the channel, only on the team, as the panel's card.
 
 ## Who may call it?
