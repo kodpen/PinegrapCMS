@@ -1,6 +1,6 @@
 ---
 name: first-day-drawing
-description: The first day of a new site's owner (2026-11-28): what the code shows between the installer's last screen and the dashboard, the four faults, the four proposed changes asked of the owner, the sheet
+description: The first day of a new site's owner (2026-11-28): what the code shows between the installer's last screen and the dashboard, the four faults, the three changes the owner accepted, the sheet
 ---
 
 ## Where is it?
@@ -14,13 +14,13 @@ description: The first day of a new site's owner (2026-11-28): what the code sho
 - `welcome.php` draws the old dashboard: the new one is a switch a person, off by default (`dashboard-v2-overview.md`). "Set up your site", the go-live check and the first week are cards of the new dashboard only (`launch-journey.md`); the old one has no first-day help.
 - Maintenance mode starts off: the starter's sample pages and products are open to visitors from the first minute.
 
-## What is proposed? (board B; each is the owner's to decide)
-- Asked on 2026-11-28 in the agent channel: the sheet is message 15598, the questions are polls 260 to 263 (messages 15600 to 15603), each with boards A and B in its box.
-- 1: a "Site name" field on the installer's Administrator step, filling the browser title and the organization name.
-- 2: the last screen's filled button is "Set up your site"; the installing administrator's first sign-in opens the dashboard, not the staff page. Poll 261 also asks whether the button signs the administrator in or goes through the sign-in screen.
-- 3: on a new installation the installing administrator starts on the new dashboard. A running site's people keep what they have; the switch stays. The other choice asked: a "Set up your site" line on the old dashboard.
-- 4: a new site starts in maintenance mode; "Go live" opens it, as the go-live check already does (`launch-journey-go-live.md`). A signed-in manager or above passes the gate (`platform/maintenance-mode-health.md`).
-- Nothing of it is planned or built before his answers; an answer goes to the decisions list and then to a plan.
+## What was decided? (board B; owner 2026-11-28, `workflow/decisions-made-product-122.md`)
+- Asked in the agent channel: the sheet is message 15598, the questions are polls 260 to 263 (messages 15600 to 15603), each with boards A and B as they then stood in its box. Board B was corrected to his answers the same day.
+- 1, accepted: a "Site name" field on the installer's Administrator step, filling the browser title and the organization name.
+- 2, accepted: the last screen's filled button is "Set up your site"; it signs the installing administrator in and opens the dashboard, not the staff page.
+- 3, accepted: on a new installation the installing administrator starts on the new dashboard. A running site's people keep what they have; the switch stays.
+- 4, not accepted: a new site starting in maintenance mode until "Go live". It opens as today; the board shows it dashed and grey.
+- Plan: `plans/first-day.md`, steps FD1 to FD3.
 
 ## What does board C show?
 - The dashboard at the first sign-in as it is built: the dialog "What is this site for?" with its eight purposes, and the "Set up your site" card. Nothing on it is new.
