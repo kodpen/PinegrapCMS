@@ -4,7 +4,9 @@
 # starter site, taken at 2021.3, and runs every schema step after it up to the
 # last version of versions.php, so a statement that one server refuses fails
 # here instead of on a customer's host: MySQL 5.7 answered the DROP DEFAULT of
-# version 2022.2 with error 1101 while MySQL 8 and MariaDB took it.
+# version 2022.2 with error 1101 while MySQL 8 and MariaDB took it. On MySQL
+# 8.4 it then signs in and opens the dashboard and every screen of the main
+# menu once, and fails on a fatal error (the panel smoke).
 #
 # tools/ is tracked on the development branch only; on main and the release
 # branches the steps are skipped and the job still reports.
@@ -114,9 +116,12 @@ jobs:
           echo "The database server did not come up." >&2
           exit 1
 
+      # The panel smoke (sign in, open every screen of the main menu once) runs
+      # on one server only: the others would repeat the same PHP.
       - name: Install and upgrade to the last version (tools/check_install.sh)
         if: ${{ hashFiles('tools/check_install.sh') != '' }}
         env:
+          PANEL_SMOKE: ${{ matrix.db == 'mysql:8.4' && '1' || '' }}
           DB_HOST: 127.0.0.1
           DB_USERNAME: pinegrap
           DB_PASSWORD: pinegrap
