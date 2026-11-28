@@ -456,8 +456,8 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
         'has_list'    => !$deleted && ws_task_work_ready() && (strpos((string) $row['body'], '[') !== false) && !empty(ws_checklist_items($row['body'])),
         // Every agent the message woke, in the order they were asked; each
         // its newest request's state. null when none.
-        'claude'      => (!$deleted && !empty($extra['claude'][$id])) ? array_map(function ($row) use ($viewer) {
-            return ws_claude_request_state($viewer, $row);
+        'claude'      => (!$deleted && !empty($extra['claude'][$id])) ? array_map(function ($request) use ($viewer, $row) {
+            return ws_claude_request_state($viewer, $request, false, $row);
         }, $extra['claude'][$id]) : null,
         'drafts'      => $deleted ? array() : ($extra['drafts'][$id] ?? array()),
         // The mark on an agent's reply, null for a reader who may not mark it.
@@ -1083,6 +1083,9 @@ function ws_message_send($viewer, $channel, $body, $options = array())
             'kind'        => $kind,
             'text'        => ws_plain_text($viewer, $body),
             'task_id'     => (int) ($options['task_id'] ?? 0),
+            // The group of files it joins: the group's first message; 0 for
+            // a message alone or a group's first file (ws_file_groups.php).
+            'file_group'  => $group,
         ));
     }
 

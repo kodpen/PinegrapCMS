@@ -133,7 +133,7 @@ function test_workspace_edit_hold_every_picker()
 	pg_assert_true(strpos($queue, 'ws_edit_hold_expire()') !== false, 'a hold that ran out is ended with the queue\'s work');
 
 	pg_assert_true(strpos(file_get_contents($dir . 'messages.php'), 'ws_edit_hold_release((int) $message[\'id\'], true)') !== false, 'a save hands the requests on');
-	pg_assert_true(strpos(file_get_contents($dir . 'claude.php'), 'ws_edit_hold_state($state, $row, time())') !== false, 'every agent\'s line says it waits');
+	pg_assert_true(strpos(file_get_contents($dir . 'claude.php'), 'ws_edit_hold_state($state, $row, time(), $message)') !== false, 'every agent\'s line says it waits');
 }
 
 function test_workspace_edit_hold_action_and_step()

@@ -423,3 +423,280 @@ function ws_file_group_face($rows, $is_picture)
 
     return array('files' => $files, 'picture' => $picture);
 }
+
+/**
+ * How long the head's requests wait for the next file of a send, in
+ * seconds: each file that arrives starts it again, the last one ends it,
+ * and a send that dies lets it run out (ws_edit_hold_expire()).
+ */
+define('WS_FILE_GROUP_HOLD_SECONDS', 120);
+
+/**
+ * Whether a send with files still to follow is under way in this request:
+ * a push door is knocked once the head's requests are released, not when
+ * they are queued (ws_agent_knock()).
+ *
+ * @param bool|null $set true or false to change it, null to read it
+ * @return bool
+ */
+function ws_file_group_sending($set = null)
+{
+    static $sending = false;
+
+    // Without the hold's column nothing would knock them later.
+    if ($set !== null) {
+        $sending = (bool) $set && function_exists('ws_edit_hold_ready') && ws_edit_hold_ready();
+    }
+
+    return $sending;
+}
+
+/**
+ * The files a request's message carries, as its brief lists them: every
+ * file of its group, the head's first, for a group's head; its own file for
+ * a message alone. Pure.
+ *
+ * @param array   $message the asking ws_messages row: id, file_id, file_name, file_group
+ * @param array[] $group   the group's undeleted rows, oldest first (ws_file_group_rows())
+ * @return array[] message_id, file_id, name, kind
+ */
+function ws_file_group_files($message, $group)
+{
+    $id = (int) ($message['id'] ?? 0);
+    $rows = (((int) ($message['file_group'] ?? 0) === $id) && ($id > 0) && !empty($group)) ? (array) $group : array($message);
+    $files = array();
+
+    foreach ($rows as $row) {
+        if (((int) ($row['file_id'] ?? 0) <= 0) || ((int) ($row['deleted_at'] ?? 0) > 0)) {
+            continue;
+        }
+
+        $name = (string) ($row['file_name'] ?? '');
+        $files[] = array(
+            'message_id' => (int) $row['id'],
+            'file_id'    => (int) $row['file_id'],
+            'name'       => $name,
+            'kind'       => function_exists('ws_file_kind') ? ws_file_kind($name) : 'file',
+        );
+    }
+
+    return $files;
+}
+
+/**
+ * The undeleted messages of a group, oldest first: id, file_id, file_name,
+ * file_group, deleted_at. Empty for a message alone.
+ *
+ * @param array|null $message
+ * @return array[]
+ */
+function ws_file_group_rows($message)
+{
+    $id = (int) ($message['id'] ?? 0);
+
+    if (($id <= 0) || ((int) ($message['file_group'] ?? 0) !== $id) || !ws_file_group_ready()) {
+        return array();
+    }
+
+    return (array) db_items("SELECT id, file_id, file_name, file_group, deleted_at FROM ws_messages
+        WHERE file_group = '" . $id . "' AND deleted_at = 0
+        ORDER BY id ASC LIMIT " . (WS_FILE_GROUP_MAX * 2));
+}
+
+/**
+ * The lines of a brief that list the files the request's message carries,
+ * each with its message and the call that reads it; none without a file.
+ * Pure.
+ *
+ * @param array[] $files ws_file_group_files()
+ * @return string[]
+ */
+function ws_file_group_brief_lines($files)
+{
+    if (empty($files)) {
+        return array();
+    }
+
+    $lines = array((count($files) > 1)
+        ? 'The request carries ' . count($files) . ' files, sent together:'
+        : 'The request carries a file:');
+
+    foreach ($files as $file) {
+        $lines[] = '- ' . str_replace(array("\r", "\n"), ' ', (string) $file['name']) . ' (' . (string) $file['kind'] . ', message ' . (int) $file['message_id']
+            . '; GET /workspace/messages/' . (int) $file['message_id'] . '/file)';
+    }
+
+    return $lines;
+}
+
+/**
+ * Holds a head's open requests while more files of its send follow. A
+ * send's first file holds every open request; a later one renews only a
+ * hold still running, so a run that started after a hold ran out is not
+ * stopped.
+ *
+ * @param int  $head_id
+ * @param bool $start the head itself was just posted
+ * @return int the requests held
+ */
+function ws_file_group_hold($head_id, $start)
+{
+    if (((int) $head_id <= 0) || !function_exists('ws_edit_hold_ready') || !ws_edit_hold_ready()) {
+        return 0;
+    }
+
+    $now = time();
+    $where = "message_id = '" . (int) $head_id . "' AND status IN ('" . implode("', '", ws_edit_hold_statuses()) . "')"
+        . ($start ? '' : " AND held_until > '" . $now . "'");
+
+    db("UPDATE ws_ai_requests SET held_until = '" . ($now + WS_FILE_GROUP_HOLD_SECONDS) . "' WHERE " . $where);
+
+    return max(0, (int) mysqli_affected_rows(db::$con));
+}
+
+/**
+ * Hands a head's held requests on: its last file arrived, or no more come.
+ * Only a hold still running is ended; a message with none is left as it is,
+ * so its push doors are not knocked twice.
+ *
+ * @param int $head_id
+ */
+function ws_file_group_release($head_id)
+{
+    if (((int) $head_id <= 0) || !function_exists('ws_edit_hold_ready') || !ws_edit_hold_ready()) {
+        return;
+    }
+
+    $held = (int) db_value("SELECT COUNT(*) FROM ws_ai_requests
+        WHERE message_id = '" . (int) $head_id . "' AND held_until > '" . time() . "'
+        AND status IN ('" . implode("', '", ws_edit_hold_statuses()) . "')");
+
+    if ($held > 0) {
+        ws_edit_hold_release((int) $head_id, false);
+    }
+}
+
+/**
+ * What a file's send does to the hold of its group. Pure.
+ *
+ * @param int $message_id the message just posted
+ * @param int $joined     the head it joined, 0 when posted alone
+ * @param int $asked      the head the sender named (group), 0 for none
+ * @param int $follow     files of the same send still to come
+ * @return array hold (head to hold or renew, 0 none), start (bool: the
+ *               head is the message itself), release (heads to release)
+ */
+function ws_file_group_follow_plan($message_id, $joined, $asked, $follow)
+{
+    $message_id = (int) $message_id;
+    $joined = (int) $joined;
+    $asked = (int) $asked;
+    $head = ($joined > 0) ? $joined : $message_id;
+    $release = array();
+
+    // Refused by its named head (the eleventh file, ten minutes gone): that
+    // group takes no more files of this send.
+    if (($asked > 0) && ($joined !== $asked)) {
+        $release[] = $asked;
+    }
+
+    if ((int) $follow > 0) {
+        return array('hold' => $head, 'start' => ($joined === 0), 'release' => $release);
+    }
+
+    if ($joined > 0) {
+        $release[] = $joined;
+    }
+
+    return array('hold' => 0, 'start' => false, 'release' => array_values(array_unique($release)));
+}
+
+/**
+ * After a file of a send was posted: the head's requests are held while
+ * files follow and released by the last, as ws_file_group_follow_plan()
+ * says. A head named by another sender is never released.
+ *
+ * @param array $sender     channel_id, sender_kind (user | app), sender_id
+ * @param int   $message_id
+ * @param int   $joined
+ * @param int   $asked
+ * @param int   $follow
+ * @return bool whether a hold was released (a run may start now)
+ */
+function ws_file_group_follow_after($sender, $message_id, $joined, $asked, $follow)
+{
+    $plan = ws_file_group_follow_plan($message_id, $joined, $asked, $follow);
+    $released = false;
+
+    if ($plan['hold'] > 0) {
+        ws_file_group_hold($plan['hold'], $plan['start']);
+    }
+
+    foreach ($plan['release'] as $head_id) {
+        if (ws_file_group_sender_of($head_id, $sender)) {
+            ws_file_group_release($head_id);
+            $released = true;
+        }
+    }
+
+    return $released;
+}
+
+/**
+ * Whether a message was written by this sender: only they end its hold.
+ *
+ * @param int   $message_id
+ * @param array $sender sender_kind, sender_id
+ * @return bool
+ */
+function ws_file_group_sender_of($message_id, $sender)
+{
+    $row = db_item("SELECT sender_kind, sender_id FROM ws_messages WHERE id = '" . (int) $message_id . "'");
+
+    return is_array($row) && ((string) $row['sender_kind'] === (string) ($sender['sender_kind'] ?? ''))
+        && ((int) $row['sender_id'] === (int) ($sender['sender_id'] ?? 0)) && ((int) $row['sender_id'] > 0);
+}
+
+/**
+ * Whether a held request's line says the files are still arriving rather
+ * than that its message is being edited: a message carrying a file, never
+ * edited, under WS_FILE_GROUP_SECONDS old. Pure.
+ *
+ * @param array|null $message ws_messages: file_id, edited_at, created_at
+ * @param int        $now
+ * @return bool
+ */
+function ws_file_group_waits($message, $now)
+{
+    return is_array($message) && ((int) ($message['file_id'] ?? 0) > 0) && ((int) ($message['edited_at'] ?? 0) === 0)
+        && (((int) $now - (int) ($message['created_at'] ?? 0)) < WS_FILE_GROUP_SECONDS);
+}
+
+/**
+ * The files of a send still to come, as a request names them: 0 to 100.
+ * Pure.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function ws_file_group_follow_count($value)
+{
+    return max(0, min(100, (int) $value));
+}
+
+/**
+ * Who posts a file, as the group's checks name a sender. Pure.
+ *
+ * @param array $channel
+ * @param array $viewer
+ * @param int   $app_id the application writing it, 0 for the person
+ * @return array channel_id, sender_kind, sender_id
+ */
+function ws_file_group_sender_for($channel, $viewer, $app_id)
+{
+    return array(
+        'channel_id'  => (int) ($channel['id'] ?? 0),
+        'sender_kind' => ((int) $app_id > 0) ? 'app' : 'user',
+        'sender_id'   => ((int) $app_id > 0) ? (int) $app_id : (int) ($viewer['id'] ?? 0),
+    );
+}
