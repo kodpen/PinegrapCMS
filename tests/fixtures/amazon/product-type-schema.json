@@ -1,0 +1,17 @@
+{
+  "$schema": "https://schemas.amazon.com/selling-partners/definitions/product-types/meta-schema/v1",
+  "$id": "https://schemas.amazon.com/selling-partners/definitions/product-types/schema/v1/LUGGAGE",
+  "type": "object",
+  "required": ["item_name", "brand", "color", "target_gender", "number_of_wheels", "batteries_required", "department", "item_package_dimensions", "purchasable_offer", "brand", "not_described"],
+  "properties": {
+    "item_name": {"title": "Artikelname", "type": "array", "items": {"type": "object", "required": ["value"], "properties": {"value": {"type": "string", "maxLength": 200}, "language_tag": {"type": "string"}, "marketplace_id": {"type": "string"}}}},
+    "brand": {"title": "Marke", "type": "array", "items": {"type": "object", "required": ["value"], "properties": {"value": {"type": "string", "maxLength": 100}, "language_tag": {"type": "string"}, "marketplace_id": {"type": "string"}}}},
+    "color": {"title": "Farbe", "type": "array", "items": {"type": "object", "properties": {"value": {"anyOf": [{"type": "string"}, {"type": "string", "enum": ["black", "blue"], "enumNames": ["Schwarz", "Blau"]}]}, "language_tag": {"type": "string"}, "marketplace_id": {"type": "string"}}}},
+    "target_gender": {"title": "Zielgeschlecht", "type": "array", "items": {"type": "object", "properties": {"value": {"type": "string", "enum": ["female", "male", "unisex"], "enumNames": ["Weiblich", "Männlich"]}, "marketplace_id": {"type": "string"}}}},
+    "number_of_wheels": {"title": "Anzahl der Räder", "type": "array", "items": {"type": "object", "properties": {"value": {"type": "integer", "minimum": 0}, "marketplace_id": {"type": "string"}}}},
+    "batteries_required": {"title": "Batterien erforderlich", "type": "array", "items": {"type": "object", "properties": {"value": {"type": "boolean"}, "marketplace_id": {"type": "string"}}}},
+    "department": {"type": "array", "items": {"type": "object", "properties": {"value": {"type": "string", "enum": ["unisex-adult"]}, "language_tag": {"type": "string"}, "marketplace_id": {"type": "string"}}}},
+    "item_package_dimensions": {"title": "Verpackungsabmessungen", "type": "array", "items": {"type": "object", "properties": {"length": {"type": "object", "properties": {"value": {"type": "number"}, "unit": {"type": "string"}}}, "width": {"type": "object"}, "height": {"type": "object"}, "marketplace_id": {"type": "string"}}}},
+    "purchasable_offer": {"title": "Angebot", "type": "array", "items": {"type": "object", "properties": {"currency": {"type": "string"}, "our_price": {"type": "array"}, "marketplace_id": {"type": "string"}}}}
+  }
+}

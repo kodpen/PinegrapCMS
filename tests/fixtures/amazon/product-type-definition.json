@@ -1,0 +1,20 @@
+{
+  "metaSchema": {
+    "link": {"resource": "https://selling-partner-definitions-prod-iad.s3.amazonaws.com/meta-schema/v1/product-type-definition-meta-schema-v1.json", "verb": "GET"},
+    "checksum": "o4vqZ4Ld2tl8ZbMjHBNTUQ=="
+  },
+  "schema": {
+    "link": {"resource": "https://selling-partner-definitions-prod-iad.s3.amazonaws.com/schema/amzn1.ps.4b4f5cd2-2f49-4a5c-a1bb-2c0d6d5c3c3f/LUGGAGE.json", "verb": "GET"},
+    "checksum": "4K5JUWmQ5Q3MkS+o1d4z8w=="
+  },
+  "requirements": "LISTING",
+  "requirementsEnforced": "ENFORCED",
+  "propertyGroups": {
+    "offer": {"title": "Offer", "propertyNames": ["purchasable_offer", "condition_type"]}
+  },
+  "locale": "de_DE",
+  "marketplaceIds": ["A1PA6795UKMFR9"],
+  "productType": "LUGGAGE",
+  "displayName": "Gepäck",
+  "productTypeVersion": {"version": "UHqSqmb4FNUk=", "latest": true, "releaseCandidate": false}
+}

@@ -296,3 +296,120 @@ function test_amazon_registry_row_covers_its_parts()
 	pg_assert_same('marketplaces', $registry['amazon']['group']);
 	pg_assert_same(array('marketplace' => array('amazon'), 'connect' => array('amazon'), 'purpose' => array('amazon')), $registry['amazon']['covers']);
 }
+
+/* --------------------------------------------------------- product types */
+
+// An account of the German marketplace, the seller id of the fixtures.
+function amazon_test_de_account()
+{
+	return amazon_test_account(array('seller_id' => 'A2EXAMPLE1SELLER', 'marketplace' => 'A1PA6795UKMFR9'));
+}
+
+function test_amazon_category_key_is_one_a_marketplace()
+{
+	pg_assert_same('amazon:A33AVAJ2PDY3EV', mp_amazon_category_key(amazon_test_account(array('marketplace' => 'A33AVAJ2PDY3EV'))));
+	pg_assert_same('', pg_amazon_category_key(''), 'no marketplace: the provider\'s key');
+	pg_assert_same('', pg_amazon_category_key('XNOTAMARKETPLACE'));
+
+	foreach (array_keys(pg_amazon_marketplaces()) as $id) {
+		pg_assert_true(strlen(pg_amazon_category_key($id)) <= 30, 'the key fits the column: ' . $id);
+	}
+
+	pg_assert_same('mp_amazon_category_key', mp_amazon_connector()['category_key']);
+	pg_assert_same('mp_amazon_category_tree', mp_amazon_connector()['category_tree']);
+	pg_assert_same('mp_amazon_category_attributes', mp_amazon_connector()['category_attributes']);
+}
+
+function test_amazon_product_type_rows()
+{
+	$rows = pg_amazon_product_type_rows(amazon_test_fixture('product-types.json'));
+
+	pg_assert_same(array('LUGGAGE', 'SHIRT', 'PRODUCT'), array_column($rows, 'remote_id'), 'a repeated or malformed name is left out');
+	pg_assert_same(array('remote_id' => 'LUGGAGE', 'parent_id' => '', 'name' => 'Luggage', 'path' => 'Luggage (LUGGAGE)', 'is_leaf' => 1), $rows[0]);
+	pg_assert_same('PRODUCT', $rows[2]['path'], 'no display name: the type\'s name');
+	pg_assert_same(array(), pg_amazon_product_type_rows(null));
+}
+
+function test_amazon_category_tree_reads_the_marketplace()
+{
+	$calls = array();
+	$call = amazon_test_call(array(
+		'eu /definitions/2020-09-01/productTypes?marketplaceIds=A1PA6795UKMFR9' => array(200, 'product-types.json'),
+	), $calls);
+
+	$result = mp_amazon_category_tree(amazon_test_de_account(), $call);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(3, count($result['data']['categories']));
+
+	$calls = array();
+	$result = mp_amazon_category_tree(amazon_test_account(array('seller_id' => 'A2EXAMPLE1SELLER')), $call);
+
+	pg_assert_false($result['ok']);
+	pg_assert_contains('marketplace', $result['error']);
+	pg_assert_same(array(), $calls, 'no marketplace asks Amazon nothing');
+
+	$call = amazon_test_call(array(
+		'eu /definitions/2020-09-01/productTypes?marketplaceIds=A1PA6795UKMFR9' => array(403, 'unauthorized.json'),
+	), $calls);
+	$result = mp_amazon_category_tree(amazon_test_de_account(), $call);
+
+	pg_assert_false($result['ok']);
+	pg_assert_same('Amazon: Access to requested resource is denied.', $result['error']);
+}
+
+function test_amazon_attribute_rows_take_the_shapes_the_screen_holds()
+{
+	$rows = pg_amazon_attribute_rows(amazon_test_fixture('product-type-schema.json'));
+	$by_id = array_column($rows, null, 'attribute_id');
+
+	pg_assert_same(array('brand', 'color', 'target_gender', 'number_of_wheels', 'batteries_required', 'department'), array_keys($by_id),
+		'filled, repeated, unknown and many-part attributes are left out');
+
+	pg_assert_same(array('attribute_id' => 'brand', 'name' => 'Marke', 'mandatory' => 1, 'is_variant' => 0, 'custom_allowed' => 1, 'sort_order' => 0, 'values' => array()), $by_id['brand']);
+	pg_assert_same(1, $by_id['color']['custom_allowed'], 'a branch of any text keeps the suggestions open');
+	pg_assert_same(array(array('id' => 'black', 'value' => 'Schwarz'), array('id' => 'blue', 'value' => 'Blau')), $by_id['color']['values']);
+	pg_assert_same(0, $by_id['target_gender']['custom_allowed'], 'an enum is a closed choice');
+	pg_assert_same('unisex', $by_id['target_gender']['values'][2]['value'], 'a value with no name is its own name');
+	pg_assert_same(1, $by_id['number_of_wheels']['custom_allowed']);
+	pg_assert_same(array('true', 'false'), array_column($by_id['batteries_required']['values'], 'id'));
+	pg_assert_same(0, $by_id['batteries_required']['custom_allowed']);
+	pg_assert_same('department', $by_id['department']['name'], 'no title: the attribute\'s name');
+	pg_assert_same(array(), pg_amazon_attribute_rows('nonsense'));
+}
+
+function test_amazon_category_attributes_read_the_schema_link()
+{
+	$calls = array();
+	$call = amazon_test_call(array(
+		'eu /definitions/2020-09-01/productTypes/LUGGAGE?marketplaceIds=A1PA6795UKMFR9&requirements=LISTING&requirementsEnforced=ENFORCED&locale=DEFAULT' => array(200, 'product-type-definition.json'),
+	), $calls);
+	$fetched = array();
+	$fetch = function ($url) use (&$fetched) {
+		$fetched[] = $url;
+
+		return array('ok' => true, 'status' => 200, 'data' => amazon_test_fixture('product-type-schema.json'), 'error' => '');
+	};
+
+	$result = mp_amazon_category_attributes(amazon_test_de_account(), 'LUGGAGE', $call, $fetch);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(6, count($result['data']['attributes']));
+	pg_assert_same(array('https://selling-partner-definitions-prod-iad.s3.amazonaws.com/schema/amzn1.ps.4b4f5cd2-2f49-4a5c-a1bb-2c0d6d5c3c3f/LUGGAGE.json'), $fetched);
+
+	$calls = array();
+	$result = mp_amazon_category_attributes(amazon_test_de_account(), '../SHIRT', $call, $fetch);
+
+	pg_assert_false($result['ok']);
+	pg_assert_same(array(), $calls, 'a name that is not a product type\'s is never sent');
+
+	$failing = function ($url) {
+		return array('ok' => false, 'status' => 0, 'data' => array(), 'error' => 'timeout');
+	};
+	$result = mp_amazon_category_attributes(amazon_test_de_account(), 'LUGGAGE', $call, $failing);
+
+	pg_assert_false($result['ok']);
+	pg_assert_true($result['retry']);
+
+	pg_assert_same('', pg_amazon_schema_url(array('schema' => array('link' => array('resource' => 'http://example.com/a.json')))), 'only https is followed');
+}

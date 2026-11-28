@@ -6829,6 +6829,7 @@
     "The product stays in the groups it is already in.": "Ürün hâlihazırda bulunduğu gruplarda kalır.",
     "The product tax rate must be a number from 0 to 100.": "Ürün vergi oranı 0 ile 100 arasında bir sayı olmalıdır.",
     "The product that will be created": "Oluşturulacak ürün",
+    "The product type's schema could not be read from Amazon. Try again later.": "Ürün türünün şeması Amazon'dan okunamadı. Daha sonra yeniden deneyin.",
     "The product was added to the cart.": "Ürün sepete eklendi.",
     "The product's code field (HTML)": "Ürünün kod alanı (HTML)",
     "The product's keywords (searches on the catalog page)": "Ürünün anahtar kelimeleri (katalog sayfasında arama)",

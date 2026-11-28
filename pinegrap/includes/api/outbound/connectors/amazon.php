@@ -17,6 +17,12 @@
  * the seller's listings there, which says whether the seller id is the
  * token's.
  *
+ * Amazon has no category tree: its product types stand in for categories,
+ * read by category_tree() from the account's marketplace as a flat list of
+ * leaves and cached under one key a marketplace (category_key()). A type's
+ * required attributes come from its JSON Schema (category_attributes()),
+ * which Amazon answers as a link to download.
+ *
  * The Amazon functions of their own (regions, marketplaces, the provider,
  * the parsers of these answers) are in includes/fn/amazon.php.
  *
@@ -35,7 +41,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/amazon.php');
 function mp_amazon_connector() {
 
 	return array(
-		'test_credentials' => 'mp_amazon_test_credentials'
+		'test_credentials'    => 'mp_amazon_test_credentials',
+		'category_key'        => 'mp_amazon_category_key',
+		'category_tree'       => 'mp_amazon_category_tree',
+		'category_attributes' => 'mp_amazon_category_attributes'
 	);
 
 }
@@ -71,15 +80,15 @@ function mp_amazon_connections() {
 
 }
 
-// A call to SP-API: function ($region, $path) answering array(ok, status,
-// data, error), data always an array. The access token goes in
+// A call to SP-API: function ($region, $path, $max_body = 1048576)
+// answering array(ok, status, data, error), data always an array. The access token goes in
 // x-amz-access-token; SP-API refuses an expired one with 403, so a renewed
 // token is tried once. A region with no connection answers an error.
 function mp_amazon_api_call() {
 
 	$connections = mp_amazon_connections();
 
-	return function ($region, $path) use ($connections) {
+	return function ($region, $path, $max_body = 1048576) use ($connections) {
 
 		if (!isset($connections[$region])) {
 
@@ -99,7 +108,7 @@ function mp_amazon_api_call() {
 
 			}
 
-			$result = pg_amazon_get($token['token'], pg_amazon_endpoint($region) . $path);
+			$result = pg_amazon_get($token['token'], pg_amazon_endpoint($region) . $path, null, $max_body);
 
 			if (!pg_amazon_token_expired($result)) {
 
@@ -194,5 +203,157 @@ function mp_amazon_test_credentials($account, $call = null, $regions = null) {
 	}
 
 	return mp_amazon_read_choices((array)$regions, mp_amazon_credential($account, 'seller_id'), mp_amazon_credential($account, 'marketplace'), $call);
+
+}
+
+/* --------------------------------------------------------- product types */
+
+// The key the account's product types are cached under: one a marketplace
+// (pg_amazon_category_key()); '' without a marketplace, the provider's then.
+function mp_amazon_category_key($account) {
+
+	return pg_amazon_category_key(mp_amazon_credential($account, 'marketplace'));
+
+}
+
+// The account's marketplace id, or an error answer when none is chosen.
+function mp_amazon_account_marketplace($account) {
+
+	$marketplace = mp_amazon_credential($account, 'marketplace');
+
+	if (pg_amazon_marketplace_region($marketplace) === '') {
+
+		return mp_error(lang('Choose the account\'s marketplace and save it first.'));
+
+	}
+
+	return mp_ok(array('marketplace' => $marketplace));
+
+}
+
+// Every product type of the account's marketplace
+// (searchDefinitionsProductTypes with no keywords), as the leaves of the
+// category cache (pg_amazon_product_type_rows()). The display names are in
+// the marketplace's language. $call replaces the calls to Amazon in tests.
+function mp_amazon_category_tree($account, $call = null) {
+
+	$marketplace = mp_amazon_account_marketplace($account);
+
+	if (!$marketplace['ok']) {
+
+		return $marketplace;
+
+	}
+
+	$marketplace = $marketplace['data']['marketplace'];
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$answer = call_user_func($call, pg_amazon_marketplace_region($marketplace),
+		'/definitions/2020-09-01/productTypes?marketplaceIds=' . rawurlencode($marketplace), 16777216);
+
+	if (!$answer['ok']) {
+
+		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+
+	}
+
+	$rows = pg_amazon_product_type_rows($answer['data']);
+
+	if (!$rows) {
+
+		return mp_error(lang('Amazon returned no product types for this marketplace.'));
+
+	}
+
+	return mp_ok(array('categories' => $rows));
+
+}
+
+// The JSON Schema at a definition's link, a plain GET with no token: the
+// link is a signed address of its own. function ($url) answering array(ok,
+// status, data, error); a large type's schema runs to megabytes.
+function mp_amazon_schema_fetch() {
+
+	return function ($url) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
+
+		$result = api_http_request('GET', $url, array(
+			'headers'  => array('Accept: application/json'),
+			'decode'   => true,
+			'timeout'  => 60,
+			'max_body' => 33554432,
+			'agent'    => 'marketplace'
+		));
+
+		$data = json_decode((string) (isset($result['body']) ? $result['body'] : ''), true);
+
+		return array(
+			'ok'     => !empty($result['ok']),
+			'status' => (int) (isset($result['status']) ? $result['status'] : 0),
+			'data'   => is_array($data) ? $data : array(),
+			'error'  => isset($result['error']) ? (string) $result['error'] : ''
+		);
+
+	};
+
+}
+
+// The required attributes of one product type in the account's marketplace
+// (getDefinitionsProductType, requirements LISTING, then its schema), as
+// attribute rows (pg_amazon_attribute_rows()). A name that is not a product
+// type's is never sent. $call and $fetch replace the calls in tests.
+function mp_amazon_category_attributes($account, $category_id, $call = null, $fetch = null) {
+
+	$category_id = trim((string) $category_id);
+
+	if (!pg_amazon_product_type_valid($category_id)) {
+
+		return mp_error(lang('No category to ask about.'));
+
+	}
+
+	$marketplace = mp_amazon_account_marketplace($account);
+
+	if (!$marketplace['ok']) {
+
+		return $marketplace;
+
+	}
+
+	$marketplace = $marketplace['data']['marketplace'];
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$answer = call_user_func($call, pg_amazon_marketplace_region($marketplace),
+		'/definitions/2020-09-01/productTypes/' . $category_id . '?marketplaceIds=' . rawurlencode($marketplace)
+		. '&requirements=LISTING&requirementsEnforced=ENFORCED&locale=DEFAULT');
+
+	if (!$answer['ok']) {
+
+		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+
+	}
+
+	$url = pg_amazon_schema_url($answer['data']);
+
+	if ($url === '') {
+
+		return mp_error(lang('Amazon gave no schema for this product type.'));
+
+	}
+
+	$fetch = ($fetch === null) ? mp_amazon_schema_fetch() : $fetch;
+
+	$schema = call_user_func($fetch, $url);
+
+	if (!$schema['ok'] || !$schema['data']) {
+
+		return mp_error(lang('The product type\'s schema could not be read from Amazon. Try again later.'), true);
+
+	}
+
+	return mp_ok(array('attributes' => pg_amazon_attribute_rows($schema['data'])));
 
 }
