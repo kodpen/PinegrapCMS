@@ -143,6 +143,29 @@ function ws_api_person_status_refused($result)
     api_fail(403, 'forbidden', $result['error']);
 }
 
+/**
+ * A person's status as the API's person card and member objects give it
+ * (WorkspacePersonStatusValue), null with none. Pure.
+ *
+ * @param array|null $status pg_person_status_present()
+ * @return array|null
+ */
+function ws_api_person_status_value($status)
+{
+    if (!is_array($status) || !isset($status['kind'])) {
+        return null;
+    }
+
+    return array(
+        'kind'        => (string) $status['kind'],
+        'label'       => (string) ($status['label'] ?? ''),
+        'note'        => (string) ($status['note'] ?? ''),
+        'until'       => (int) ($status['until'] ?? 0),
+        'until_words' => (string) ($status['until_words'] ?? ''),
+        'at'          => (int) ($status['at'] ?? 0),
+    );
+}
+
 function ws_api_person_status_schema()
 {
     return array('status' => 'WorkspacePersonStatusValue?');

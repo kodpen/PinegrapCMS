@@ -1330,6 +1330,7 @@ function ws_agent_brief($agent, $row, $scopes)
     $name = trim((string) $agent['name']);
     $name = (($name !== '') ? $name : (string) $agent['handle']) . ' (@' . (string) $agent['handle'] . ')';
     $request = '';
+    $message = null;
     $by_app = $wake ? null : ws_agent_request_asker_app($row);
     $task_run = (!$wake && ((int) ($row['task_id'] ?? 0) > 0) && function_exists('ws_task_delegation_context')) ? ws_task_delegation_context($asker, $row) : null;
     $lines = ws_ai_briefing_head(array('name' => $wake ? 'your schedule' : ($by_app ? ws_agent_brief_asker_name($by_app) : ws_person_name($row['requested_by']))), 'agent', $name);
@@ -1418,6 +1419,12 @@ function ws_agent_brief($agent, $row, $scopes)
     }
 
     $lines[] = '';
+
+    // The asker and the people the message names: status, local time,
+    // quiet hours, leave and presence (person_status_brief.php). A wake
+    // and an application tell no asker.
+    $people_asker = ($wake || $by_app) ? array() : $asker;
+    $lines = array_merge($lines, ws_brief_people_parts($people_asker, ($message && ((int) $message['deleted_at'] === 0)) ? ws_tokens((string) $message['body']) : array(), time()));
 
     if ($channel) {
         $lines = array_merge($lines, ws_ai_memory_parts($asker, $channel));

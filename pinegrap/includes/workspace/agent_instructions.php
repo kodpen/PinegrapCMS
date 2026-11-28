@@ -400,6 +400,23 @@ function ws_agent_instructions_note_lines()
 }
 
 /**
+ * The part of the text that says how a person's own status is read: each
+ * brief's "People" block (person_status_brief.php). Pure.
+ *
+ * @return string[]
+ */
+function ws_agent_instructions_people_lines()
+{
+    $lines = array('How you ask people (each brief\'s "People" block gives the asker and the people the message names, with their own status):');
+
+    foreach (ws_brief_people_rules() as $line) {
+        $lines[] = '- ' . $line;
+    }
+
+    return $lines;
+}
+
+/**
  * The brief's line that points to the instructions and names their version,
  * so an agent that follows an older text reads them again. Pure.
  *
@@ -450,6 +467,8 @@ function ws_agent_instructions_text($agent, $channels, $base)
     $lines = array_merge($lines, ws_agent_instructions_writing_lines());
     $lines[] = '';
     $lines = array_merge($lines, ws_agent_instructions_note_lines());
+    $lines[] = '';
+    $lines = array_merge($lines, ws_agent_instructions_people_lines());
     $lines[] = '';
     $lines = array_merge($lines, ws_agent_instructions_never_lines());
     $lines[] = '';

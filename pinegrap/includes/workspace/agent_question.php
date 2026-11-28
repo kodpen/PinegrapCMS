@@ -514,11 +514,11 @@ function ws_agent_question_decision_messages($channel_id, $limit)
  *
  * @param array $poll   ws_polls row
  * @param array $viewer
- * @return array agent_question, asked, can_answer, answered_by, answered_at, answer
+ * @return array agent_question, asked, can_answer, answered_by, answered_at, answer, away_line
  */
 function ws_agent_question_map_fields($poll, $viewer)
 {
-    $out = array('agent_question' => false, 'asked' => array(), 'can_answer' => false, 'answered_by' => null, 'answered_at' => 0, 'answer' => '');
+    $out = array('agent_question' => false, 'asked' => array(), 'can_answer' => false, 'answered_by' => null, 'answered_at' => 0, 'answer' => '', 'away_line' => '');
 
     if (!ws_agent_question_is($poll)) {
         return $out;
@@ -535,6 +535,12 @@ function ws_agent_question_map_fields($poll, $viewer)
     $guest = (int) ($viewer['guest_id'] ?? 0) > 0;
     $out['can_answer'] = ((int) $poll['closed_at'] === 0) && !ws_poll_withdrawn($poll)
         && (ws_agent_question_answer_refusal((int) $viewer['id'], $guest, $asked) === '');
+
+    // Everyone asked is away or in quiet hours: when an answer can be
+    // expected, while the question is open (person_status_brief.php).
+    if (((int) $poll['closed_at'] === 0) && !ws_poll_withdrawn($poll) && function_exists('ws_agent_question_away_for')) {
+        $out['away_line'] = ws_agent_question_away_for($asked, $viewer, time());
+    }
 
     if ((int) $poll['closed_at'] > 0) {
         $answer = ws_agent_question_answer_of((int) $poll['id']);

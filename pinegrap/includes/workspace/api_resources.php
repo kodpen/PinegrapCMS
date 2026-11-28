@@ -871,6 +871,8 @@ function ws_api_channel_member_present($row, $people)
         'username'  => $person ? (string) $person['username'] : '',
         'role'      => ((string) $row['role'] === 'owner') ? 'owner' : 'member',
         'joined_at' => api_time($row['joined_at']),
+        // The person's own status (person_status.php), null with none.
+        'status'    => ws_api_person_status_value($person['status'] ?? null),
     );
 }
 
@@ -883,6 +885,7 @@ function ws_api_channel_member_schema()
         'username'  => 'string',
         'role'      => 'string',
         'joined_at' => 'datetime?',
+        'status'    => 'WorkspacePersonStatusValue?',
     );
 }
 

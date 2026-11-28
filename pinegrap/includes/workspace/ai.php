@@ -3965,6 +3965,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = 'People in the workspace:';
         $parts[] = pg_ai_data_block('people', ws_ai_team_text());
         $parts[] = '';
+        $parts = array_merge($parts, ws_ai_briefing_people_parts($asker, array()));
 
         if ($claude && $channel && ws_can_read_channel($asker, $channel)) {
             $parts = array_merge($parts, ws_ai_memory_parts($asker, $channel));
@@ -4038,6 +4039,7 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
         $parts[] = 'People in the workspace:';
         $parts[] = pg_ai_data_block('people', ws_ai_team_text());
         $parts[] = '';
+        $parts = array_merge($parts, ws_ai_briefing_people_parts($asker, ws_tokens((string) $message['body'])));
 
         // The channel's memory as an index (an agent reads the entries it
         // needs through the API) and its decision lines.
@@ -4102,6 +4104,28 @@ function ws_ai_briefing($row, $asker, $agent = 'ai')
     $text = array_merge(ws_ai_briefing_head($asker, $agent), array(''), $parts);
 
     return array('ok' => true, 'error' => '', 'parts' => $parts, 'request' => $request_text, 'message' => $message, 'text' => ws_ai_briefing_text($text, ws_ai_request_language($request_text)));
+}
+
+/**
+ * The "People" block of an assistant's briefing (person_status_brief.php)
+ * with the lines on how to use it: an assistant reads no instructions of
+ * its own.
+ *
+ * @param array   $asker  ws_ai_viewer() of the person who asked
+ * @param array[] $tokens ws_tokens() of the message, or none
+ * @return string[]
+ */
+function ws_ai_briefing_people_parts($asker, $tokens)
+{
+    $parts = function_exists('ws_brief_people_parts') ? ws_brief_people_parts($asker, $tokens, time()) : array();
+
+    if (!$parts) {
+        return array();
+    }
+
+    array_pop($parts);
+
+    return array_merge($parts, ws_brief_people_rules(), array(''));
 }
 
 /**
