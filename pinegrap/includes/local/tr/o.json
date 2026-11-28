@@ -127,6 +127,7 @@
     "Off: the Notify Me block shows nothing and no new subscription is taken.": "Kapalı: Bana Haber Ver bloğu hiçbir şey göstermez ve yeni abonelik alınmaz.",
     "Off: the Workspace leaves the panel; its channels and tasks are kept.": "Kapalı: Çalışma Alanı panelden kalkar; kanalları ve görevleri saklanır.",
     "Off: the price stays as you set it; stock still follows the feed.": "Kapalıyken fiyat sizin girdiğiniz gibi kalır; stok yine beslemeyi izler.",
+    "Off: the site has no Fediverse address": "Kapalı: sitenin Fediverse adresi yok",
     "Offcanvas": "Offcanvas",
     "Offcanvas Body": "Offcanvas Gövdesi",
     "Offcanvas Header": "Offcanvas Başlığı",

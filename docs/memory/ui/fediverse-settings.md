@@ -1,11 +1,16 @@
 ---
 name: fediverse-settings
-description: Settings › Fediverse: account card and handle check, Look me up, what is published, followers and blocks, delivery log with Try again, the rel=alternate link
-module: activitypub_settings
+description: Settings › Fediverse: folded rows and their lines, account card and handle check, Look me up, what is published, followers and blocks, delivery log with Try again, the rel=alternate link
+module: activitypub_settings, fediverse_settings_fold
 ---
 
 ## Where does it live?
 - Category `fediverse` under Running the site, after Integrations (`registry.php`): cards `pgset-fediverse`, `-publish`, `-followers`, `-deliveries` in `includes/settings/fediverse.php`, writes in `fediverse.save.php`, page path `settings_fediverse.php`, help row `settings_fediverse`. Helpers in `includes/fn/activitypub_settings.php`, pure ones tested in `tests/activitypub_settings_test.php`. Before the 2026.11.0 tables one card shows a note and the save writes nothing.
+
+## How is the pane drawn?
+- Four folded rows (`ui/settings-fold-rows.md`), keys = card ids without `pgset-`; names, icons and lines in `includes/fn/fediverse_settings_fold.php`, tested in `tests/settings_fediverse_fold_test.php` (SF1, plan `settings-fediverse-tidy`). Before the upgrade the note is drawn alone, no row.
+- Lines: account `@handle@host` with pill On, or "Off: the site has no Fediverse address"; published "Records of 2 forms · pages of 1 folder" (a chosen folder that is not public is not counted) or "Nothing is published yet" (attention while on); "128 followers · 2 blocked" or "No followers yet"; deliveries "3 waiting · 1 could not be delivered" with the rose pill "1 failed" (attention), "Everything was delivered", "Nothing has been sent yet" (`pg_ap_delivery_counts()`).
+- Account opened: `pg-switch` row with help, the group "Profile", Account type as a `pg-seg` (radios `ap_type`, ids `ap_type_organization` / `ap_type_person`, same values), "Look me up" quiet at the end. A delivery's pill: Waiting grey, Sent teal, Failed rose (`pg_fediverse_fold_state_pill()`).
 
 ## What does the save store?
 - The `config_text` row `ap_settings` (`platform/activitypub-actor.md`), built by `pg_ap_settings_build()`: `enabled`, `handle`, `type`, `name` (100 characters), `summary` (plain text, 500), `icon` (a public picture's file name, `pg_public_image_choice_ok()`), `publish.forms` / `publish.folders` (only ids the screen offered; lists declared in the registry). Keys it does not draw are kept from the stored row.

@@ -223,6 +223,29 @@ function pg_ap_delivery_log($limit = 50)
 }
 
 /**
+ * How many deliveries of the log are waiting, sent and failed (rows with an
+ * inbox, as pg_ap_delivery_log() lists them).
+ *
+ * @return array queued, sent, failed
+ */
+function pg_ap_delivery_counts()
+{
+    $counts = array('queued' => 0, 'sent' => 0, 'failed' => 0);
+
+    if (!pg_ap_outbox_ready()) {
+        return $counts;
+    }
+
+    foreach ((array) db_items("SELECT state, COUNT(*) AS total FROM ap_outbox WHERE inbox != '' GROUP BY state") as $row) {
+        if (isset($counts[$row['state']])) {
+            $counts[$row['state']] = (int) $row['total'];
+        }
+    }
+
+    return $counts;
+}
+
+/**
  * Queues a failed delivery again, from its first attempt, due now.
  *
  * @param int $id
