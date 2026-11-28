@@ -7,7 +7,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-122.md`.
 
 ## What was asked? (owner, 2026-11-28, agent channel polls 264 to 269, messages 15611 to 15616)
-- Asked with the daily-work sheet (message 15609, `ui/daily-work-drawing.md`): five everyday jobs and the screen where each stops, one small change a job, each question with its own picture. He chose the first option of all six.
+- Asked with the daily-work sheet (message 15609, `ui/daily-work-drawing.md`): five everyday jobs and the screen where each stops, one small change a job, each question with its own picture. He chose the first option of all six. Plans: `plans/daily-work.md`, `plans/form-reply.md`.
 
 ## How is one order marked shipped? (poll 264)
 - Owner: "Evet, eklensin". Not chosen: as today.
@@ -21,7 +21,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 ## Can a form submission be answered from the panel? (poll 266)
 - Owner: "Evet, panelden yanıt". Not chosen: only a link to the conversation on the site; as today.
 - "Reply" on a submission e-mails the person who wrote, and the reply stays under the submission. Where the submission has a conversation on the site, the button opens that conversation. The list shows "Answered"; the dashboard's "Reply" opens what is not answered.
-- Told to him under the poll: if keeping the reply needs a new column or table, that schema step is asked of him on its own, and the step does not start before his answer.
+- Told to him under the poll: if keeping the reply needs a new column or table, that schema step is asked of him on its own, and the step does not start before his answer. Asked with poll 270 (message 15631): a table `form_reply`.
 
 ## Where does "Add stock" lead? (poll 267)
 - Owner: "Evet". Not chosen: only the column; as today.
@@ -38,7 +38,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 
 ## What are the architect's readings, not his words?
 - "A new installation" is a site installed with the version that carries the step, not one upgraded to it.
-- Which form counts as a site's blog form, and how the reply is kept, are read from the code by the plans; neither was asked.
-- "Answered" and the unread count planned in `plans/main-menu-counts-active.md` are two states: opened by somebody, and replied to.
+- Which form counts as a site's blog form is read from the code by the plan (`plans/daily-work-steps.md`); it was not asked.
+- "Answered" and unread (`includes/fn/form_unread.php`) are two states: replied to, and not yet opened by somebody.
 
 Related: docs/memory/ui/daily-work-drawing.md, docs/memory/ui/first-day-drawing.md, docs/memory/commerce/shipping-today.md
