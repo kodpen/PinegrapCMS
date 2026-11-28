@@ -30,7 +30,7 @@ function test_explorer_details_sheet_wiring()
 	pg_assert_contains('#explorer_app.details-sheet-open #explorer_preview_pane { display: block !important; position: fixed;', $source);
 	pg_assert_contains('id="explorer_details_close"', $source);
 	pg_assert_contains('id="explorer_details_backdrop"', $source);
-	pg_assert_contains('id="quicklook_details"', $source);
+	pg_assert_contains("menu.own.push({ icon: 'bi-info-circle', label: L.details, onClick: function () { openDetailsSheet(item); } });", $source, 'Quick Look\'s menu offers Details under 1024 px');
 	pg_assert_contains("html += menuItem('bi-info-circle', L.details, 'details', multi);", $source);
 	pg_assert_contains("case 'details': if (item) { openDetailsSheet(item); } break;", $source);
 	pg_assert_contains("window.matchMedia('(max-width: 1023.98px)')", $source, 'the menu item follows the width that hides the panel');

@@ -1278,8 +1278,8 @@ function ws_screen_assets($viewer, $mode, $extra = array())
         $output .= pg_ai_write_assets();
     }
 
-    // The document head (assets/js/pg_doc_head.js): My Notes' note and a
-    // channel note's Edit window draw it.
+    // The document head (assets/js/pg_doc_head.js): My Notes' note, a
+    // channel note's Edit window and a file's preview window draw it.
     $output .= pg_doc_head_includes();
 
     // "Convert to text" under a voice message (pg_voice_text.js), which the

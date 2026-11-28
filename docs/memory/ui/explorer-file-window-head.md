@@ -26,7 +26,7 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 
 ## How do Undo and Redo reach the head?
 - The window passes `history(canUndo, canRedo)` to `pgOfficeView.render()`. A workbook or a document read for editing then draws no pair on its bar, calls `history` whenever the pair would be drawn, and offers `view.undo()` / `view.redo()`. The first call redraws the head with Undo and Redo. The keys (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) are unchanged.
-- A channel's Preview does not pass `history` yet and keeps the pair on the bar (DH6). A text file has the code editor's own keys and no pair.
+- A channel's Preview passes `history` too since DH6 (`view-windows-head.md`). A text file has the code editor's own keys and no pair.
 
 ## How is it tested?
 - `tests/explorer_file_window_head_test.php`: the markup (no dialog head or foot, the hidden name), the head's options in the source, the Office view's option. Not run in a browser here.

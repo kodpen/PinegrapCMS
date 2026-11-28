@@ -15,7 +15,7 @@ description: A channel file's name opens it on the screen (message file card, Fi
 
 ## What does "Save as data" do?
 - A quiet button in the preview window's head (`.ws-preview-table`, `previewTableButton()`), drawn when `ws_file_office` answers `table_import` (url, channel name, `tables`). The server sends it when `ws_wtable_import_file_offered()`: the file is a sheet (`ws_wtable_import_sheet_name()`: .xlsx, .xls, .ods, .csv, .tsv) and the person may post in the channel and make a table there (`ws_wtable_home_writable()`).
-- It opens a line in the window's footer: Into, "A new table in #channel" or a table the person may write (`ws_wtable_import_file_targets()`, at most 50), then Read the sheet.
+- It stands in the window's head slot (`ui/view-windows-head.md`) and opens a line in the window's footer, which holds only that form: Into, "A new table in #channel" or a table the person may write (`ws_wtable_import_file_targets()`, at most 50), then Read the sheet.
 - Read the sheet posts the Data tables' own `import_read` (`workspace_wtables.php`) with `message` and `sheet` (the tab shown, `previewSheetShown()`) instead of an upload: `ws_wtable_import_message_read()` checks the reader, poster and table rights again and reads the stored file. The import's confirmation and write follow unchanged (`workflow-table-import.md`).
 - A new table made this way belongs to the channel (`channel` kept with the read file, passed to `ws_wtable_import_create()`); the confirmation says so.
 - The file stays as it is; the table does not follow it. No schema.
