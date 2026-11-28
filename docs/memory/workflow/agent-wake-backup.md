@@ -14,7 +14,7 @@ description: Every agent of the agent channel but the architect backs its reques
 
 ## What does the routine's turn do?
 - It looks whether a waiter runs; if none does, it reads the queue once (`php tools/ws_wait.php --requests --timeout=1`), handles what is queued and starts the waiter. It reports the model.
-- A coordinator also counts its working workers against its 8 places and fills the free ones at once (`coordinator.md`); a ready PR and a draft without a worker hold no place.
+- A coordinator also counts its working workers against its 10 places and fills the free ones at once (`coordinator.md`); a ready PR and a draft without a worker hold no place.
 - Nothing to do: no message to the channel, the turn ends.
 - A coordinator's 30-minute check-in stays; each check-in makes the same look at the waiter.
 

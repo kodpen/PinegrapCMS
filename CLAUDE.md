@@ -133,14 +133,14 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    `merge-train/*` not counted) nobody starts a new task; finished work is
    still marked ready. A PR waiting on a decision goes back to draft.
    `gh api 'repos/kodpen/pinegrapcms/pulls?state=open&per_page=100' --jq '[.[]|select(.draft|not)|select(.head.ref|startswith("merge-train")|not)]|length'`
-9. **Coordinators.** One per account keeps 8 cloud workers working on plan
+9. **Coordinators.** One per account keeps 10 cloud workers working on plan
    steps (design templates paused); a ready PR is not a worker, its place is
    free; it writes no code, merges nothing, and gives
    out a bug hunt only in an area the architect named
    (`workflow/bug-hunt.md`), which fixes what it finds in its own PR. Open
    `bug` issues are work for every coordinator: one
    issue per worker and PR (`Fixes #n` in the body), inside the queue limit
-   and its 8 places. The test coordinator starts no workers: it opens `bug`
+   and its 10 places. The test coordinator starts no workers: it opens `bug`
    issues; the merging session closes one when its PR lands. No session reopens closed
    PRs or marks drafts ready in bulk: a draft goes ready only from the
    session that finished its work.

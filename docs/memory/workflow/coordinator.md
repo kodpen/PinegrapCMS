@@ -12,7 +12,7 @@ description: Coordinator session: one per account, keeps its worker sessions on 
 - Starts each worker as it chooses (a cloud or desktop session, or a background worker of its own window; `coordinator-worker-brief.md`), with a short brief: the step or task, the memory folder, "follow CLAUDE.md". The worker claims with its own draft PR and works as every session does; it ends at the `ready` label (Working mode 2 and 6).
 - The brief ends with the lifecycle: the `ready` label, then the session ends (`coordinator-worker-brief.md`).
 - Gives each step a new session once the step before it has landed, never one more step to a waiting or ended worker; work in one file or on one screen is one task (`coordinator-worker-steps.md`).
-- Keeps 8 workers working (`coordinator-workers.md`).
+- Keeps 10 workers working (`coordinator-workers.md`).
 - Design templates are paused (2026-11-09); a bug hunt only by `bug-hunt.md`; open `bug` issues are given out like plan steps (`coordinator-no-plans.md`).
 - Keeps a to-do list of its workers' PRs (`coordinator-todo-list.md`).
 - Chooses the work itself, never asking the owner or the architect: which free step, the order, how many workers, which steps run in parallel. Only a decision question goes to the architect, in the agent channel (`architect-asking.md`).
