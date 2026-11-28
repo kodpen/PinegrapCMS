@@ -229,6 +229,7 @@
 - notes-screen-drawing.md: The My Notes screen's redraw (2026-11-28): where its sheet is, what each board A to D shows, the measures, the row's states, and the drawn choices that bind the plan's steps [decision: decisions-made-workspace-53.md]
 - notes-screen-opening.md: Which note My Notes opens on (address, the note last open, else the first listed), the phone opening on the list, the next after a delete, the first note's card
 - person-card-facts.md: A person's card facts in a channel (person_card.php, PF6a): the ws_person_card action, who may read it, role, title, departments and leads, working day, away days, local time, last seen [decision: here]
+- person-status-agents.md: A person's own status told to agents (PS3): the briefs' "People" block, the instructions' lines, status on the API person card and members, the line under an agent question
 - person-status-rule.md: A person's own status (PS1): ws_profiles.status (11.0.290), the pure rule, ws_person_status_*(), GET/POST /workspace/status as MCP tools, status on the person brief
 - person-status-screens-ui.md: A person's own status on screen (PS2): the Status dialog, the account menu's row, the mark beside names, the card's line, the composer's lines, CFG.person_status
 - personal-calendar-census-mail.md: PC1 census (2026-11-14): pg_mail_parse() keeps a mail's calendar part as an attachment entry; the Workspace mail ingest drops it today; what PC7 can reuse [decision: here]
@@ -290,7 +291,7 @@
 - workflow-tables-relational.md: Workflow tables that behave like SQL tables: the owner's aim, the note of each part (keys, links, lookups, rollups, lists, type changes and more), the rules every new part keeps [decision: decisions-made-product-40.md]
 - workflow-tables-rollup.md: Rollup columns of workflow tables (type rollup, wtable_rollup.php, PR #8584): count, sum, average, smallest or largest over the rows of another table that link to the row, worked out on read [decision: here]
 - workflow-tables-row-links.md: Row links of workflow tables (type row, "Row link", wtable_links.php, PR #8557): a row id of another table, shown by key or first text, checked on write, cleared on delete [decision: here]
-- workflow-tables-screen-bar.md: A Data table's bar (workspace_wtables.php?id=N, #12057): New row, Table/Board, "Filter" box and tags, "⋯" menu; the side cards as drawers, opened from it or by the hash
+- workflow-tables-screen-bar.md: A Data table's head (workspace_wtables.php?id=N, #12057, document head DH3 #12300): Back, name, row count, state, Table/Board and Filter in the slot, Share, New row, ⋯; the side cards as drawers
 - workflow-tables-screen.md: The workflow tables screen workspace_wtables.php (T1e #2966, redrawn 2026-11): server-drawn over the store, one table, rows paged, the row drawer, column options, shares
 - workflow-tables.md: Workflow tables (11.0.110, #2746): the four ws_wtable* tables column by column, ws_wtable_access(), column changes; JSON person/link cells and the privacy reader
 - workspace-agent-preamble.md: The site preamble an MCP agent (switch ws_mcp_servers.agent_preamble, 11.0.111, off by default) and an outside app (GET /workspace/messages/{id}/preamble) get, and what stays out
