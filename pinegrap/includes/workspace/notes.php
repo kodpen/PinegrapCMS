@@ -3750,6 +3750,8 @@ function ws_notes_js_strings()
         // A note in a channel: its card and windows (workspace_channel_notes.js).
         'cn_write'              => lang('Write a note'),
         'cn_channel_edit'       => lang('People who may post here can edit'),
+        'cn_close_unsaved'      => lang('Close without saving? The changes to this note are lost.'),
+        'cn_close_discard'      => lang('Discard the changes'),
         'cn_channel_edit_on'    => lang('People who may post in this channel can edit the note now.'),
         'cn_channel_edit_off'   => lang('Only the people the note is shared with can edit it now.'),
         'cn_show_all'           => lang('Show all'),

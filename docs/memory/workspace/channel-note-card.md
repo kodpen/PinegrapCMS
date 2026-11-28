@@ -23,9 +23,9 @@ description: A note's card in a channel and its windows: look (plain card, full 
 
 ## What do the windows do?
 - Write a note: in the composer's attach (paperclip) menu for who may post, not in a thread or an archive era; title, the note's writing box (marks, lists, headings, table, code); Send calls `ws_note_channel_write`, then the channel syncs.
-- Edit: a dialog with the note read by `ws_note_get`; Save sends `revision` and `base`. A stale save shows the server's "<name> changed this note meanwhile." with "Load their version" and "Keep mine", as the notes screen does.
+- Edit: under the document head, no foot (`note-document-head.md`); Save sends `revision` and `base`. A stale save shows the server's "<name> changed this note meanwhile." with "Load their version" and "Keep mine", as the notes screen does.
 - Versions: a drawer (480 px from the end, a bottom sheet under 576 px) reading `ws_note_get` with `versions: 1` and `version: id`, the notes screen's own list, no second store. Show draws one; "Put this version back" (who may edit) saves its body with the card's revision; a stale one is refused with the same words.
 
 ## Who is named?
 - The foot and the Versions drawer's rows draw the server's `changed_by` words, an application by its name (PR #10904, `workspace-note-changed-by-app.md`).
-- Tests: `tests/workspace_channel_notes_js_test.php` (fold state, foot words and line, the Written up to line, the card's look, menu items, hooks). Introduced by PR #10863; redrawn by PR #10986.
+- Tests: `tests/workspace_channel_notes_js_test.php` (fold state, foot words and line, the Written up to line, the card's look, menu items, hooks). From PR #10863, redrawn by #10986.

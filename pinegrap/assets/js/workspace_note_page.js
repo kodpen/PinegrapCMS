@@ -10,8 +10,9 @@
  *
  * assets/js/workspace.js folds the notes' row through
  * window.PGWsNotePage.fold() (startNotes(), toolbar()) and opens its own
- * context menu for More. A channel's note and the other writing boxes keep
- * their wrapping rows. How many tools stand and a tool's icon are worked
+ * context menu for More; the note's head (drawHead()) gets its "⋯" from
+ * headMenu(). A channel's note and the other writing boxes keep their
+ * wrapping rows. How many tools stand and a tool's icon are worked
  * out by the pure helpers in window.PGWsNotePage.pure
  * (tests/workspace_note_page_test.php).
  *
@@ -72,6 +73,45 @@
             label: node.getAttribute('aria-label') || node.title || node.textContent.trim(),
             disabled: !!node.disabled
         };
+    }
+
+    // The note's menu (noteMenu() in workspace.js, a list for the context
+    // menu) as the document head's "⋯" (pgDocHead.build() `menu`): a line
+    // with a `key` the head knows (copyLink, export, print, delete) takes
+    // that row's place, keeping its own words and icon; the rest are the
+    // kind's own rows in their order. The menu's header, its lines and the
+    // line opening the note itself (key 'self') are left out; `versions`
+    // ({label, count, onClick}) is the Versions row, none when null.
+    function headMenu(items, versions) {
+        var menu = { own: [] };
+
+        (items || []).forEach(function (item) {
+            if (!item || item === '-' || item.header || item.key === 'self' || typeof item.action !== 'function') {
+                return;
+            }
+
+            var row = { icon: item.icon, label: item.label, onClick: item.action };
+
+            if (item.danger) {
+                row.danger = true;
+            }
+
+            if (item.key && !menu[item.key]) {
+                menu[item.key] = row;
+            } else {
+                menu.own.push(row);
+            }
+        });
+
+        if (versions) {
+            menu.versions = versions;
+        }
+
+        if (!menu.own.length) {
+            delete menu.own;
+        }
+
+        return menu;
     }
 
     /**
@@ -173,9 +213,11 @@
 
     window.PGWsNotePage = {
         fold: fold,
+        headMenu: headMenu,
         pure: {
             fit: fit,
-            iconOf: iconOf
+            iconOf: iconOf,
+            headMenu: headMenu
         }
     };
 }());
