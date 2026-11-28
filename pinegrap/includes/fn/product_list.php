@@ -1171,3 +1171,51 @@ function pg_product_modify_dialog($form_id, $warning = '')
 
     return (string) ob_get_clean();
 }
+
+/**
+ * The query behind the main menu's Products count: the products the list's
+ * "All Out of Stock Products" view shows (its own condition, never a copy),
+ * one row a product as the list counts them, variants included, none in the
+ * Recycle Bin.
+ *
+ * @param bool $catalog_bin whether products can be in the Recycle Bin
+ * @return string
+ */
+function pg_product_out_of_stock_menu_sql($catalog_bin)
+{
+    $filters = pg_product_list_filters();
+
+    return 'SELECT COUNT(products.id) FROM products WHERE ' . $filters['out_of_stock_products']['where']
+        . ($catalog_bin ? " AND (products.recycled = '0')" : '');
+}
+
+/**
+ * The main menu's Products count: the products out of stock, read once a
+ * page and kept in the session for a minute, as the Orders count is, since
+ * the menu is drawn on every panel page.
+ *
+ * @return int
+ */
+function pg_product_out_of_stock_menu_count()
+{
+    static $result = null;
+
+    if ($result !== null) {
+        return $result;
+    }
+
+    $kept = $_SESSION['software']['menu_counts']['out_of_stock'] ?? null;
+
+    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
+        $result = (int) ($kept['count'] ?? 0);
+        return $result;
+    }
+
+    $result = (int) db_value(pg_product_out_of_stock_menu_sql(pg_catalog_bin_ready()));
+
+    if (isset($_SESSION)) {
+        $_SESSION['software']['menu_counts']['out_of_stock'] = array('count' => $result, 'at' => time());
+    }
+
+    return $result;
+}

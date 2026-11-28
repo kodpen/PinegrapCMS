@@ -4594,9 +4594,16 @@ function output_menu($properties = false)
             // One All Products entry, on the full list: the bare address
             // reopens the filter last used (Out of Stock, say) under that name.
             $menu_items[11]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_products.php?filter=all_products\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Products')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-box-seam bi-me-2\'>' . lang('All Products') . '</a>';
+            // The row's quiet count is the products out of stock: it only
+            // informs, so the number and a dot in the warning tone, never the
+            // red pill. The "Out of stock" entry under All Products opens the
+            // list's view of them and carries the same count.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
+            $menu_items[11]['live'] = pg_product_out_of_stock_menu_count();
+            $menu_items[11]['live_title'] = lang(array('string' => '{var:1} product(s) out of stock', 'vars' => $menu_items[11]['live']));
+            $menu_items[11]['live_tone'] = 'warning';
+            $menu_items[11]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_products.php?filter=out_of_stock_products\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Out of stock')) . '\' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart-x bi-me-2' . (($menu_items[11]['live'] > 0) ? ' pg-menu-has-badge' : '') . '\'>' . lang('Out of stock') . pg_menu_live_count($menu_items[11]['live'], $menu_items[11]['live_title'], 'warning') . '</a>';
             $menu_items[11]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_product.php\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Create {var:1}', 'vars' => lang('Product'))) . '</a>';
-            $menu_items[11]['data-bs-content'] .= '<hr class=\'divider my-3\' />';
-            $menu_items[11]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_products.php?filter=out_of_stock_products\'' . $output_parent_target . ' class=\'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi bi-cart-x bi-me-2\'>' . lang('All Out of Stock Products') . '</a>';
 
             // ECOMMERCE > Products > barcode stock, attributes, featured and
             // new, supplier feeds: one loop over screen, icon and label, a
@@ -5616,7 +5623,7 @@ function output_menu($properties = false)
         // The panel's entry that the count is about carries the same pill, so
         // an opened row says where the number comes from.
         $output_menu_item_badge = pg_menu_count_badge($options['badge'] ?? 0, $options['badge_title'] ?? '')
-            . pg_menu_live_count($options['live'] ?? 0, $options['live_title'] ?? '');
+            . pg_menu_live_count($options['live'] ?? 0, $options['live_title'] ?? '', $options['live_tone'] ?? 'live');
 
         // A row with a panel keeps its address, so a middle click or "open in
         // a new tab" still reaches its screen; a plain click opens the panel
@@ -6059,13 +6066,18 @@ function pg_menu_count_badge($count, $title = '')
  * the red pill. On the rail only the dot shows, on the icon's corner
  * (backend.src.css); the words are there for a screen reader.
  *
+ * Tone 'warning' is the count of something that only informs and is not
+ * going on (the Products row's products out of stock): the dot in the
+ * warning tone and still, with no pulse.
+ *
  * Zero or less draws nothing, like pg_menu_count_badge().
  *
  * @param mixed  $count
  * @param string $title the words for the count, its hover text
+ * @param string $tone  'live' (the pulsing success dot) or 'warning'
  * @return string
  */
-function pg_menu_live_count($count, $title = '')
+function pg_menu_live_count($count, $title = '', $tone = 'live')
 {
     $count = is_numeric($count) ? (int) $count : 0;
 
@@ -6076,7 +6088,7 @@ function pg_menu_live_count($count, $title = '')
     $title = (string) $title;
     $shown = ($count > 99) ? '99+' : (string) $count;
 
-    return '<span class="pg-menu-live"' . (($title !== '') ? ' title="' . h($title) . '"' : '') . '>'
+    return '<span class="pg-menu-live' . (($tone === 'warning') ? ' pg-menu-live-warning' : '') . '"' . (($title !== '') ? ' title="' . h($title) . '"' : '') . '>'
         . '<span class="pg-menu-live-n"' . (($title !== '') ? ' aria-hidden="true"' : '') . '>' . $shown . '</span>'
         . (($title !== '') ? '<span class="visually-hidden">' . h($title) . '</span>' : '')
         . '</span>';
