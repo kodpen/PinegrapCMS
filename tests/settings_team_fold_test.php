@@ -1,0 +1,145 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Site Settings > Team and working hours as folded rows: the rows' order and
+ * names, each part's line of state and pill, the facts read from the
+ * departments, the candidates, the year's days off and the calendar
+ * addresses, and the pane drawn through pg_settings_fold() with every card
+ * id kept.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_fold.php');
+
+function test_settings_team_fold_order_and_faces()
+{
+	pg_assert_same(array('ws-departments', 'ws-people', 'ws-defaults', 'ws-calendar'), ws_team_fold_order(true), 'the rows in the plan\'s order');
+	pg_assert_same(array('ws-departments', 'ws-people', 'ws-defaults'), ws_team_fold_order(false), 'no calendar row while the calendar is not ready');
+
+	pg_assert_same(lang('Departments'), ws_team_fold_face('ws-departments')['name'], 'departments');
+	pg_assert_same(lang('Team members'), ws_team_fold_face('ws-people')['name'], 'team members');
+	pg_assert_same(lang('Working week'), ws_team_fold_face('ws-defaults')['name'], 'Defaults is named Working week');
+	pg_assert_same(lang('Working calendar'), ws_team_fold_face('ws-calendar')['name'], 'working calendar');
+
+	foreach (ws_team_fold_order(true) as $key) {
+		pg_assert_same(0, strpos(ws_team_fold_face($key)['icon'], 'bi-'), $key . ' has an icon');
+	}
+}
+
+function test_settings_team_fold_departments_line()
+{
+	$none = ws_team_fold_departments(array('active' => 0, 'archived' => 0));
+	pg_assert_same(lang('No department yet'), $none['line'], 'none');
+	pg_assert_same(null, $none['pill'], 'no pill');
+	pg_assert_false($none['attention'], 'nothing to look at');
+
+	pg_assert_same(lang('1 department'), ws_team_fold_departments(array('active' => 1, 'archived' => 0))['line'], 'one');
+	pg_assert_same(lang(array('string' => '{var:1} departments', 'vars' => 5)) . ' · ' . lang(array('string' => '{var:1} in the archive', 'vars' => 1)), ws_team_fold_departments(array('active' => 5, 'archived' => 1))['line'], 'five, one archived');
+	pg_assert_same(lang('No department yet') . ' · ' . lang(array('string' => '{var:1} in the archive', 'vars' => 2)), ws_team_fold_departments(array('active' => 0, 'archived' => 2))['line'], 'only archived ones');
+}
+
+function test_settings_team_fold_departments_facts()
+{
+	$facts = ws_team_fold_facts_departments(array(
+		3 => array('id' => 3, 'archived' => 0),
+		4 => array('id' => 4, 'archived' => 1),
+		7 => array('id' => 7, 'archived' => 0),
+	));
+
+	pg_assert_same(array('active' => 2, 'archived' => 1), $facts, 'counted by the archived flag');
+	pg_assert_same(array('active' => 0, 'archived' => 0), ws_team_fold_facts_departments(null), 'nothing read');
+}
+
+function test_settings_team_fold_people_line()
+{
+	pg_assert_same(lang(array('string' => '{var:1} in the team', 'vars' => 14)), ws_team_fold_people(array('in_team' => 14, 'taken_out' => 0))['line'], 'nobody taken out');
+	pg_assert_same(lang(array('string' => '{var:1} in the team', 'vars' => 14)) . ' · ' . lang(array('string' => '{var:1} taken out of it', 'vars' => 2)), ws_team_fold_people(array('in_team' => 14, 'taken_out' => 2))['line'], 'two taken out');
+	pg_assert_same(null, ws_team_fold_people(array('in_team' => 1, 'taken_out' => 3))['pill'], 'no pill');
+
+	$facts = ws_team_fold_facts_people(array(
+		1 => array('id' => 1, 'excluded' => false),
+		2 => array('id' => 2, 'excluded' => true),
+		5 => array('id' => 5, 'excluded' => false),
+	));
+	pg_assert_same(array('in_team' => 2, 'taken_out' => 1), $facts, 'counted by the excluded flag');
+}
+
+function test_settings_team_fold_days_text()
+{
+	pg_assert_same(lang(array('string' => '{var:1} to {var:2}', 'vars' => array(lang('Monday'), lang('Friday')))), ws_team_fold_days_text(31), 'Monday to Friday');
+	pg_assert_same(lang('Every day'), ws_team_fold_days_text(127), 'all seven');
+	pg_assert_same(lang('Monday') . ', ' . lang('Wednesday') . ', ' . lang('Friday'), ws_team_fold_days_text(1 | 4 | 16), 'days apart are named one by one');
+	pg_assert_same(lang('Saturday') . ', ' . lang('Sunday'), ws_team_fold_days_text(32 | 64), 'two days side by side are named, not spanned');
+	pg_assert_same(lang(array('string' => '{var:1} to {var:2}', 'vars' => array(lang('Monday'), lang('Thursday')))) . ', ' . lang('Saturday'), ws_team_fold_days_text(15 | 32), 'a span and a day');
+	pg_assert_same(lang('Tuesday'), ws_team_fold_days_text(2), 'one day');
+	pg_assert_same(ws_team_fold_days_text(31), ws_team_fold_days_text(0), 'no day reads as the default week');
+}
+
+function test_settings_team_fold_week_line()
+{
+	$week = ws_team_fold_week(array('day_minutes' => 480, 'workdays' => 31));
+	pg_assert_same(lang(array('string' => '{var:1} hours a day', 'vars' => '8')) . ' · ' . ws_team_fold_days_text(31), $week['line'], '8 hours a day, Monday to Friday');
+	pg_assert_same(null, $week['pill'], 'no pill');
+	pg_assert_false($week['attention'], 'nothing to look at');
+
+	pg_assert_contains(lang(array('string' => '{var:1} hours a day', 'vars' => '7,5')), ws_team_fold_week(array('day_minutes' => 450, 'workdays' => 31), ',')['line'], 'half hours with the panel\'s separator');
+	pg_assert_contains(lang('1 hour a day'), ws_team_fold_week(array('day_minutes' => 60, 'workdays' => 31))['line'], 'one hour');
+	pg_assert_same('8', ws_team_fold_hours(480), 'whole hours with no decimals');
+	pg_assert_same('7.25', ws_team_fold_hours(435), 'a quarter');
+}
+
+function test_settings_team_fold_calendar_line()
+{
+	$none = ws_team_fold_calendar(array('days_off' => 0, 'feeds_read' => 0, 'feeds_failed' => 0));
+	pg_assert_same(lang('No day off entered'), $none['line'], 'nothing entered');
+	pg_assert_same(null, $none['pill'], 'no pill');
+	pg_assert_false($none['attention'], 'nothing to look at');
+
+	pg_assert_same(lang(array('string' => '{var:1} days off this year', 'vars' => 11)) . ' · ' . lang('1 calendar address read'), ws_team_fold_calendar(array('days_off' => 11, 'feeds_read' => 1, 'feeds_failed' => 0))['line'], 'eleven days, one address');
+	pg_assert_same(lang('1 day off this year'), ws_team_fold_calendar(array('days_off' => 1, 'feeds_read' => 0, 'feeds_failed' => 0))['line'], 'one day, no address');
+	pg_assert_same(lang('No day off entered') . ' · ' . lang(array('string' => '{var:1} calendar addresses read', 'vars' => 2)), ws_team_fold_calendar(array('days_off' => 0, 'feeds_read' => 2, 'feeds_failed' => 0))['line'], 'addresses with no day this year');
+
+	$failed = ws_team_fold_calendar(array('days_off' => 4, 'feeds_read' => 0, 'feeds_failed' => 1));
+	pg_assert_same(array(lang('Cannot be read'), 'pg-tone-amber'), $failed['pill'], 'an address that cannot be read: an amber pill');
+	pg_assert_true($failed['attention'], 'and the row asks for attention');
+}
+
+function test_settings_team_fold_calendar_facts()
+{
+	$year = array(
+		'2026-01-01' => array(array('name' => 'New Year', 'department_id' => 0)),
+		'2026-04-23' => array(array('name' => 'A', 'department_id' => 0), array('name' => 'B', 'department_id' => 3)),
+		'2026-05-01' => array(array('name' => 'Labour Day', 'department_id' => 2)),
+	);
+	$feeds = array(
+		array('id' => 1, 'synced_at' => 1700000000, 'sync_error' => ''),
+		array('id' => 2, 'synced_at' => 0, 'sync_error' => ''),
+		array('id' => 3, 'synced_at' => 1700000000, 'sync_error' => 'The address answered 404.'),
+	);
+
+	pg_assert_same(array('days_off' => 3, 'feeds_read' => 1, 'feeds_failed' => 1), ws_team_fold_facts_calendar($year, $feeds), 'a date counted once; read means synced with no error');
+}
+
+function test_settings_team_fold_pane_drawn_through_the_fold()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_fold.php');", $pane, 'the module is loaded');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');", $pane, 'the fold is loaded');
+	pg_assert_contains('pg_settings_fold($ws_rows)', $pane, 'the pane is drawn as folded rows');
+
+	foreach (array('pgset-ws-departments', 'pgset-ws-people', 'pgset-ws-defaults', 'pgset-ws-calendar') as $id) {
+		pg_assert_contains('<div id="' . $id . '" class="pg-set-card">', $pane, $id . ' keeps its card id');
+	}
+
+	pg_assert_contains("h(lang('Defaults'))", $pane, 'the old name stays in the card as a search word');
+}
