@@ -5,9 +5,9 @@ module: doc_head
 ---
 
 ## What is the document head?
-- One row at the top of a note, a Data table, the Artifact Canvas, a file window and the view windows (`plans/document-head.md`, look in `plans/document-head-screens.md`). DH1 built the part; the Artifact Canvas uses it since DH4 (`image-editor-head.md`).
-- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are Pinegrap Artifacts files under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (`includes/fn/doc_head.php`, once per page): the words as `window.pgDocHeadWords`, then the script.
-- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, an outside press or a row). Styles: block "Look A: document head" at the end of `backend.src.css`, built from `pg-icon-button`, `pg-button-sm`, `pg-icon-tile`, `pg-initials`, `pg-seg`. The canvas repeats the look in its own stylesheet (`image-editor-head.md`).
+- One row at the top of a note, a Data table, the Artifact Canvas, a file window and the view windows (`plans/document-head.md`, look in `plans/document-head-screens.md`). DH1 built the part; a Data table's page uses it since DH3 (`workspace/workflow-tables-screen-bar.md`), the Artifact Canvas since DH4 (`image-editor-head.md`).
+- `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are Pinegrap Artifacts files under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once per page): the words as `window.pgDocHeadWords`, then the script.
+- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, an outside press or a row). Styles: block "Look A: document head" at the end of `backend.src.css`, built from `pg-icon-button`, `pg-button-sm`, `pg-icon-tile`, `pg-initials`, `pg-seg`. The canvas repeats the look in its own stylesheet.
 
 ## What does pgDocHead.build(options) take?
 - Each part is drawn only when given, left to right: `back`, `kind` {icon, tone, label} (the tile), `name` with `rename(name)` (renamable; a rejected promise or `false` puts the old name back), `meta`, `state` + `stateInfo` {time, ago, reason}, `undo` {onUndo, onRedo, canUndo, canRedo}, `slot` (an element), `faces`, `share`, `download`, `main`, `menu`, `grow` {icon, label}, `close`.

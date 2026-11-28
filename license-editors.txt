@@ -74,6 +74,7 @@ Covered files (paths from the repository root):
   Pinegrap Artifacts
   pinegrap/assets/js/pg_doc_head.js
   pinegrap/includes/fn/doc_head.php
+  pinegrap/assets/js/pg_wtable_head.js
 
 --------------------------------------------------------------------------
 

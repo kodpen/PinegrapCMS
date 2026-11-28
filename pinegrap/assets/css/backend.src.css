@@ -38860,11 +38860,11 @@ textarea.pg-campaign-text {
 }
 
 /* ==========================================================================
-   Look A: a Data table's bar and drawers (workspace_wtables.php?id=N,
-   includes/workspace/wtable_screen_bar.php). The bar is the screen bar
-   above drawn by the server; "Filter" opens its box under the button, the
-   query bar's conditions one under the other. The cards that stood beside
-   the rows open as drawers from "⋯".
+   Look A: a Data table's head and drawers (workspace_wtables.php?id=N,
+   includes/workspace/wtable_screen_bar.php). The head is the document head
+   (pg_wtable_head.js); "Filter" in its slot opens its box under the
+   button, the query bar's conditions one under the other. The cards that
+   stood beside the rows open as drawers from "⋯".
    ========================================================================== */
 @layer custom {
 
@@ -38910,21 +38910,22 @@ textarea.pg-campaign-text {
 .ws-wt-menu .menu-item {
   white-space: nowrap;
 }
-/* A phone: the box spans the bar's frame, under the bar, wherever
-   "Filter" stands on the line. */
-@media (max-width: 575.98px) {
-  .ws-wt-bar-frame {
-    position: relative;
-  }
-  .ws-wt-filter {
-    position: static;
-  }
-  .ws-wt-filter-box {
-    top: 52px;
-    left: 0;
-    width: auto;
-    max-width: none;
-  }
+/* The head (pg_wtable_head.js): "Filter" stands in its slot at the left,
+   so its box opens to the right of the button. On a phone the slot is in
+   the head's menu, and the box opens in the menu's flow. */
+.ws-wt-head .ws-wt-filter-box {
+  right: auto;
+  left: 0;
+}
+.pg-doc-head-menu .ws-wt-filter {
+  display: grid;
+}
+.pg-doc-head-menu .ws-wt-filter-box {
+  position: static;
+  width: auto;
+  max-width: none;
+  margin-top: 6px;
+  box-shadow: none;
 }
 
 }

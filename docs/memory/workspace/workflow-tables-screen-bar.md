@@ -1,24 +1,30 @@
 ---
 name: workflow-tables-screen-bar
-description: A Data table's bar (workspace_wtables.php?id=N, #12057): New row, Table/Board, "Filter" box and tags, "⋯" menu; the side cards as drawers, opened from it or by the hash
+description: A Data table's head (workspace_wtables.php?id=N, #12057, document head DH3 #12300): Back, name, row count, state, Table/Board and Filter in the slot, Share, New row, ⋯; the side cards as drawers
 ---
 
-## What does the table's bar hold?
-- The Workspace bar rule (`ui/workspace-screen-bar.md`) drawn by the server: `ws_wtable_screen_bar()` in `includes/workspace/wtable_screen_bar.php`, a `.ws-bar-frame.ws-wt-bar-frame` replacing `#button_bar`.
-- Order: New row (`pg-button-fill`, to `#ws-wt-row-form` of the table view, also from the board); Table and Board (`pg-seg` links plus the `select[data-ws-bar-go]` a narrow bar shows) while a status column groups a board; the grow slot; "Filter" (table view, once the table has columns); "⋯".
+## What does the top of a table's page hold?
+- The shared document head (`ui/document-head-part.md`), since DH3 (#12300) in place of the Workspace bar. `ws_wtable_screen_bar()` (`includes/workspace/wtable_screen_bar.php`) prints the host `.ws-wt-head[data-ws-wt-head]` (options from `ws_wtable_screen_head_options()` as JSON) holding the slot, the hidden rows of "⋯" and the New row link; `assets/js/pg_wtable_head.js` builds the head from it with `pgDocHead.build()`.
+- Order: Back to "All tables", the teal `bi-table` tile, the table's name, "N rows", the state; slot Table/Board (`pg-seg` links, while a status column groups a board) and "Filter" (table view, once the table has columns); "Share"; "New row" (filled main button); "⋯". The panel's top bar heading says "Data"; the browser title keeps the table's name.
+- `pg_wtable_head.js` is a Pinegrap Artifacts file (proprietary header, listed in `license-editors.txt`); `wtable_screen_bar.php` stays MIT (`core/artifacts-family-licence.md`).
+
+## How does each part act?
+- The name renames in place for whoever has the "Name and description" drawer (`#ws_wt_name`): the head writes the field and submits that form, so the save and its refusals are unchanged.
+- "New row" clicks the hidden `a.ws-wt-head-new` (`…#ws-wt-row-form`): the screen's handler opens the row drawer in place, or the link goes to the table view.
+- "Share" runs the "Shares" entry (drawer `ws-wt-shares`); it is not in "⋯".
+- State: a save's success toast without a link is shown as "Saved" instead (`ws_wtable_screen_head_toasts()` drops it); the first refusal makes "Could not save" with its words as tooltip, and its toast stays, as do warnings and a notice with a link. A POST form submitted on the page sets "Saving…".
 
 ## What does "Filter" hold?
-- The query bar (`ws_wtable_screen_query_bar()`, `workflow-tables-query.md`) in a server-drawn box `#ws-wt-filter-box` under the button: a line per condition (column and comparison as a pair, the value, its "×"), the join, Sort by and its direction; foot Clear, Close, Apply. Still a GET form: every address of a filtered view is unchanged.
-- The count is `ws_wtable_screen_query_count()`: a condition each, plus one when the order is not the table's own. The tags under the bar are `ws_wtable_screen_query_tags()` (a status by label, a checkbox Ticked/Not ticked, a person by name, a row link by its text; "Sorted by X, Ascending/Descending"), each "×" a link that keeps the rest and the totals switch.
-- A refused query is a warning line under the bar, not in the box; the rows show unfiltered.
-- The box: Enter or a click opens it and focuses the first field; Escape, Close or a click outside (a select2 or date picker excepted) closes it and gives the focus back to "Filter". Below 576 px it spans the bar's frame.
+- The query bar (`ws_wtable_screen_query_bar()`, `workflow-tables-query.md`) in a server-drawn box `#ws-wt-filter-box` under the button, opening to its right: a line per condition, the join, Sort by; foot Clear, Close, Apply. Still a GET form.
+- The count is `ws_wtable_screen_query_count()`; the tags under the head are `ws_wtable_screen_query_tags()`, each "×" a link that keeps the rest and the totals switch. A refused query is a warning line under the head.
+- Enter or a click opens it; Escape, Close or a click outside (a select2 or date picker excepted) closes it. On a phone the slot is in the head's menu and the box opens in its flow.
 
 ## What is in "⋯"?
-- `ws_wtable_screen_menu()`: Show on a canvas (header, As a chart, As a table: `pg_image_editor_data_show_items()`), Run from table (its dialog), Download as Excel, Import; Columns, Shares, Belongs to, Name and description, Deleted rows (N); Delete table (red, with its confirm, managers only). An entry appears only when the screen offered its card or button before.
+- `ws_wtable_screen_menu()` prints the entries hidden (`ul.ws-wt-head-rows`); the script reads them in order and runs one by clicking it (a drawer or dialog through `pgUI`), so `.ws-wt-action` posts, `[data-ws-wt-canvas]` and the downloads keep their handlers. An entry's `key` (`download`, `delete`, `share`) puts it in the head's place of that name; a header's words lead its rows ("Show on a canvas: As a chart").
+- Rows: Show on a canvas (As a chart, As a table), Run from table, Import, Columns, Belongs to, Name and description, Deleted rows (N); then Download as Excel; Delete table (red, managers only) last. An entry appears only when the screen offered its card or button before.
 
 ## Where did the side cards go?
-- Each is a drawer (`ws_wtable_screen_drawer()`, `dialog.drawer.drawer-end.ws-wt-drawer`, 32 rem) keeping the card's anchor as its id: `ws-wt-columns`, `ws-wt-shares`, `ws-wt-home` (`ws_wtable_home_drawer()`), `ws-wt-details`, `ws-wt-import-rows` (rows from a file and from a note), `ws-wt-deleted-rows`. The grid card takes the page's width; the row form is a drawer too (`workflow-tables-grid-drawer.md`).
-- The screen's script opens the drawer the address's hash names, or holds (a column's `ws-wt-retype-N`), so every post-redirect-get `$back` anchor lands in its drawer; the forms and `.ws-wt-action` posts inside are unchanged.
+- Each is a drawer (`ws_wtable_screen_drawer()`, `dialog.drawer.drawer-end.ws-wt-drawer`, 32 rem) keeping the card's anchor as its id: `ws-wt-columns`, `ws-wt-shares`, `ws-wt-home`, `ws-wt-details`, `ws-wt-import-rows`, `ws-wt-deleted-rows`. The screen's script opens the drawer the address's hash names, or holds.
 
 ## What pins it?
-- `tests/workspace_wtable_screen_bar_test.php`; tried on a sandbox at 1440 and 390 px, light and dark (#12057).
+- `tests/workspace_wtable_screen_bar_test.php`; the head script tried on a static page in Chromium (#12300), not on a sandbox.

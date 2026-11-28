@@ -84,15 +84,14 @@ function test_image_editor_data_show_binding()
 	pg_assert_false(pg_image_editor_data_doc_shows(null, 7), 'no document');
 }
 
-// The entries in the "⋯" menu of the table's bar: a header and two
+// The entries in the "⋯" menu of the table's head: a header and two
 // entries, the editor's loader and what it is handed.
 function test_image_editor_data_show_menu()
 {
 	$html = ws_wtable_screen_menu(pg_image_editor_data_show_items());
 	$assets = pg_image_editor_data_show_assets(array('table' => array('id' => 7, 'name' => 'Sa<les'), 'channel' => 4, 'save' => '/s', 'open' => '/o'));
 
-	pg_assert_same(1, substr_count($html, 'class="pg-menu-wrap"'));
-	pg_assert_same(1, substr_count($html, 'data-bs-toggle="menu"'));
+	pg_assert_same(1, substr_count($html, '<ul class="ws-wt-head-rows" hidden>'), 'the rows the head reads');
 	pg_assert_same(2, substr_count($html, 'class="menu-item"'), 'As a chart and As a table');
 	pg_assert_true(strpos($html, 'data-ws-wt-canvas="chart"') !== false);
 	pg_assert_true(strpos($html, 'data-ws-wt-canvas="table"') !== false);
