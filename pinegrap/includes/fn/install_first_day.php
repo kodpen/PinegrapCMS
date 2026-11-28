@@ -134,26 +134,3 @@ function pg_install_first_sign_in_user($grant, $key, $now)
     return max(0, (int) $grant['user_id']);
 }
 
-// The buttons of a new installation's last screen. With a key, the filled
-// "Set up your site" posts it to the sign-in ($sign_in_url) and the quiet
-// "View site" opens the site; without one (the backup already had the
-// administrator, so the installer created none) the filled button is the
-// plain "Control Panel" link. The URLs are printed as given: the caller
-// passes them escaped.
-function pg_install_last_screen_buttons($key, $sign_in_url, $panel_url, $site_url)
-{
-    $view_site = '<a class="btn btn-outline theme-secondary" href="' . $site_url . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View site') . '</a>';
-
-    if (!is_string($key) || ($key === '')) {
-        return '<div class="d-flex gap-3 flex-wrap mt-3">
-            <a class="btn btn-solid theme-primary" href="' . $panel_url . '"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
-            ' . $view_site . '
-        </div>';
-    }
-
-    return '<form class="d-flex gap-3 flex-wrap mt-3" method="post" action="' . $sign_in_url . '">
-            <input type="hidden" name="key" value="' . h($key) . '">
-            <button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
-            ' . $view_site . '
-        </form>';
-}

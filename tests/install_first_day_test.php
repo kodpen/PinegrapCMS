@@ -86,20 +86,26 @@ function test_install_first_sign_in_user()
 	pg_assert_same(0, pg_install_first_sign_in_user(array(), $key, 1001));
 }
 
-function test_install_last_screen_buttons()
+function test_install_first_sign_in_installer_calls()
 {
-	$key = str_repeat('0f', 16);
-	$buttons = pg_install_last_screen_buttons($key, '/pinegrap/install/?install_action=first_sign_in', '/pinegrap/', '/');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains('method="post" action="/pinegrap/install/?install_action=first_sign_in"', $buttons);
-	pg_assert_contains('name="key" value="' . $key . '"', $buttons);
-	pg_assert_contains('btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>Set up your site</button>', $buttons, 'the filled button');
-	pg_assert_contains('btn btn-outline theme-secondary" href="/" target="_blank"><i class="bi bi-eye me-1"></i>View site</a>', $buttons, 'the quiet one');
-	pg_assert_true(strpos($buttons, 'Control Panel') === false);
+	pg_assert_contains("VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())", $source, 'the created administrator has no home page');
+	pg_assert_true(strpos($source, "'294', UNIX_TIMESTAMP()") === false, 'no staff-home start page');
+	pg_assert_contains('pg_dashboard_v2_set_enabled($user_id, true);', $source, 'the new dashboard on');
+	pg_assert_true(strpos($source, 'pg_dashboard_v2_set_enabled($user_id, true);') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made the table');
+	pg_assert_contains("pg_install_first_sign_in_grant(\$user_id, \$install_first_sign_in_key, time())", $source);
+	pg_assert_true(strpos($source, 'pg_install_first_sign_in_grant(') > strpos($source, "install_cli_finish('ok'"), 'never on the command line');
+	pg_assert_same(2, substr_count($source, "' . \$output_install_buttons . '"), 'both last screens');
+	pg_assert_contains('name="key" value="\' . h($install_first_sign_in_key) . \'"', $source, 'the key in the form');
+	pg_assert_contains("lang('Set up your site')", $source, 'the filled button');
+	pg_assert_contains("lang('View site')", $source, 'the quiet one');
+	pg_assert_contains("\$_GET['install_action'] === 'first_sign_in'", $source);
 
-	$plain = pg_install_last_screen_buttons('', '/pinegrap/install/?install_action=first_sign_in', '/pinegrap/', '/');
+	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_first_sign_in.php');
 
-	pg_assert_contains('href="/pinegrap/"><i class="bi bi-arrow-right me-1"></i>Control Panel</a>', $plain, 'no administrator created');
-	pg_assert_true(strpos($plain, '<form') === false, 'nothing signs in');
-	pg_assert_true(strpos($plain, 'first_sign_in') === false);
+	pg_assert_true(strpos($endpoint, "unset(\$_SESSION['software']['install']['first_sign_in']);") < strpos($endpoint, 'pg_install_first_sign_in_user('), 'the grant is taken before it is checked');
+	pg_assert_true(strpos($endpoint, "!== 'POST'") < strpos($endpoint, 'unset($_SESSION'), 'a GET leaves the grant');
+	pg_assert_contains("((int) \$fsi_user['role'] !== 0)", $endpoint, 'administrators only');
+	pg_assert_true(strpos($endpoint, 'pg_mfa_gate(') < strpos($endpoint, 'pg_session_sign_in('), 'the second factor first');
 }
