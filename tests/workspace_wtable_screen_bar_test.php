@@ -98,9 +98,10 @@ function test_ws_wtable_screen_tags_html()
 	pg_assert_contains('>' . lang('Clear') . '</a>', $html);
 }
 
-// The bar: one line in its frame, New row filled first, the views as a
-// segmented control and a select, "Filter" with its count and its box,
-// "⋯" last; no #button_bar and no old buttons.
+// The head's host: the options as JSON, the slot with the views as a
+// segmented control and "Filter" with its count and its box, the hidden rows
+// of "⋯", the New row link the main button follows, the tags under it; no
+// #button_bar and no old buttons.
 function test_ws_wtable_screen_bar()
 {
 	$html = ws_wtable_screen_bar(array(
@@ -113,50 +114,97 @@ function test_ws_wtable_screen_bar()
 		'count'   => 2,
 		'menu'    => ws_wtable_screen_menu(array(array('label' => 'Columns', 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns'))),
 		'tags'    => '<div class="ws-bar-tags"></div>',
+		'head'    => array('name' => 'Le<ads', 'meta' => '3 rows'),
 	));
 
-	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><nav class="pg-toolbar ws-bar"') === 0, 'one bar line in its frame');
+	pg_assert_true(strpos($html, '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="') === 0, 'the head\'s host in its frame');
 	pg_assert_false(strpos($html, 'button_bar') !== false);
 	pg_assert_false((bool) preg_match('/btn btn-|nav-tabs|nav-pills/', $html));
-	pg_assert_same(1, substr_count($html, 'pg-button-fill'), 'New row is the one fill');
-	pg_assert_true(strpos($html, 'pg-button-fill') < strpos($html, 'ws-bar-views'), 'New row first');
+	pg_assert_false(strpos($html, 'pg-button-fill') !== false, 'New row is the head\'s main button');
+
+	preg_match('/data-ws-wt-head="([^"]*)"/', $html, $match);
+	$options = json_decode(html_entity_decode($match[1], ENT_QUOTES, 'UTF-8'), true);
+	pg_assert_same('Le<ads', $options['name']);
+	pg_assert_same(true, $options['newRow']);
+	pg_assert_false(strpos($match[1], '<') !== false, 'the JSON is escaped');
+
+	pg_assert_contains('<span class="pg-doc-head-slot-items ws-wt-head-slot"><div class="pg-seg ws-wt-head-views"', $html);
 	pg_assert_contains('<a class="pg-seg-item is-active" href="?id=7" aria-current="page">', $html);
-	pg_assert_contains('<select class="pg-input pg-input-sm ws-bar-views-select" data-ws-bar-go', $html);
-	pg_assert_contains('aria-controls="ws-wt-filter-box"', $html);
+	pg_assert_contains('class="pg-button pg-button-ghost pg-button-sm ws-bar-filter-button" id="ws-wt-filter-button"', $html);
 	pg_assert_contains('aria-label="' . h(lang(array('string' => 'Filter, {var:1} set', 'vars' => array(2)))) . '"', $html);
 	pg_assert_contains('<span class="ws-bar-count" aria-hidden="true">2</span>', $html);
 	pg_assert_contains('id="ws-wt-filter-box" role="dialog"', $html);
-	pg_assert_true(strpos($html, 'ws-bar-filter') < strpos($html, 'pg-menu-wrap'), '"⋯" last');
-	pg_assert_true(strpos($html, '</nav><div class="ws-bar-tags">') !== false, 'the tags under the bar');
+	pg_assert_true(strpos($html, 'ws-bar-filter') < strpos($html, 'ws-wt-head-rows'), 'the rows after the slot');
+	pg_assert_contains('<a class="ws-wt-head-new" href="workspace_wtables.php?id=7#ws-wt-row-form" hidden tabindex="-1">', $html);
+	pg_assert_true(strpos($html, '</div><div class="ws-bar-tags">') !== false, 'the tags under the head');
 
-	// No views, no filter, no row form: neither is drawn; the count is hidden at 0.
+	// No views, no filter, no row form: neither is drawn; the head has no main button.
 	$bare = ws_wtable_screen_bar(array('new_row' => '', 'views' => array(), 'filter' => '', 'count' => 0, 'menu' => '', 'tags' => ''));
-	pg_assert_false(strpos($bare, 'pg-button-fill') !== false || strpos($bare, 'ws-bar-views') !== false || strpos($bare, 'ws-bar-filter') !== false);
-	pg_assert_contains('<span class="pg-toolbar-grow"></span>', $bare);
+	pg_assert_false(strpos($bare, 'ws-wt-head-new') !== false || strpos($bare, 'pg-seg') !== false || strpos($bare, 'ws-bar-filter') !== false);
+	pg_assert_contains('&quot;newRow&quot;:false', $bare);
 }
 
-// The "⋯" menu: headers, dividers, a drawer, a file, an action with its
-// confirm and the red Delete last; nothing but headers, no menu.
+// The head's options: Back to the list, the teal table tile, the name, the
+// row count; a save's toast makes the state Saved, a refusal Could not save
+// with its words, a notice with a link changes nothing.
+function test_ws_wtable_screen_head_options()
+{
+	$options = ws_wtable_screen_head_options('Leads', 124, '/w.php', array());
+
+	pg_assert_same(array('url' => '/w.php', 'label' => lang('All tables')), $options['back']);
+	pg_assert_same(array('icon' => 'bi-table', 'tone' => 'teal', 'label' => lang('Table')), $options['kind']);
+	pg_assert_same('Leads', $options['name']);
+	pg_assert_same(lang(array('string' => '{var:1} rows', 'vars' => array(124))), $options['meta']);
+	pg_assert_same('', $options['state']);
+
+	$saved = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'The row was added.')));
+	pg_assert_same('saved', $saved['state']);
+
+	$link = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'Made.', 'link' => array('url' => '/x', 'label' => 'Open'))));
+	pg_assert_same('', $link['state']);
+
+	$failed = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'x'), array('variant' => 'danger', 'message' => 'Too long.')));
+	pg_assert_same('failed', $failed['state']);
+	pg_assert_same('Too long.', $failed['reason']);
+}
+
+// The toasts the page keeps: a save's success without a link goes to the
+// head's state; refusals, warnings and a notice with a link stay.
+function test_ws_wtable_screen_head_toasts()
+{
+	$kept = ws_wtable_screen_head_toasts(array(
+		array('variant' => 'success', 'message' => 'Saved.'),
+		array('variant' => 'danger', 'message' => 'No.'),
+		array('variant' => 'warning', 'message' => 'Mind.'),
+		array('variant' => 'success', 'message' => 'Made.', 'link' => array('url' => '/x', 'label' => 'Open')),
+	));
+
+	pg_assert_same(array('danger', 'warning', 'success'), array_column($kept, 'variant'));
+	pg_assert_same(array(), ws_wtable_screen_head_toasts(array(array('variant' => 'success', 'message' => 'Saved.'))));
+}
+
+// The "⋯" rows: headers, dividers, a drawer, a file, an action with its
+// confirm and the red Delete last, each keyed for its place in the head;
+// printed hidden; nothing but headers, no rows.
 function test_ws_wtable_screen_menu()
 {
 	$html = ws_wtable_screen_menu(array(
 		array('header' => 'Show on a canvas'),
 		array('label' => 'As a chart', 'icon' => 'bi-bar-chart', 'attrs' => 'data-ws-wt-canvas="chart"'),
 		array('divider' => true),
-		array('label' => 'Download as Excel', 'icon' => 'bi-file-earmark-spreadsheet', 'href' => '?id=7&download=xlsx', 'download' => true),
-		array('label' => 'Shares', 'icon' => 'bi-share', 'drawer' => 'ws-wt-shares'),
-		array('label' => 'Delete table', 'icon' => 'bi-trash', 'danger' => true, 'action' => 'table_delete', 'confirm' => 'Delete "A"?'),
+		array('label' => 'Download as Excel', 'icon' => 'bi-file-earmark-spreadsheet', 'href' => '?id=7&download=xlsx', 'download' => true, 'key' => 'download'),
+		array('label' => 'Shares', 'icon' => 'bi-share', 'drawer' => 'ws-wt-shares', 'key' => 'share'),
+		array('label' => 'Delete table', 'icon' => 'bi-trash', 'danger' => true, 'action' => 'table_delete', 'confirm' => 'Delete "A"?', 'key' => 'delete'),
 	));
 
-	pg_assert_contains('<span class="pg-menu-wrap"><button type="button" class="pg-icon-button ws-wt-more" data-bs-toggle="menu" aria-expanded="false"', $html);
-	pg_assert_contains('aria-label="' . h(lang('More actions')) . '"', $html, 'the icon button is named');
-	pg_assert_contains('<ul class="menu pg-menu-end ws-wt-menu">', $html);
+	pg_assert_true(strpos($html, '<ul class="ws-wt-head-rows" hidden>') === 0, 'hidden rows the head reads');
+	pg_assert_false(strpos($html, 'data-bs-toggle="menu"') !== false, 'the head draws its own menu');
 	pg_assert_contains('<h6 class="menu-header">Show on a canvas</h6>', $html);
 	pg_assert_contains('<button type="button" class="menu-item" data-ws-wt-canvas="chart">', $html);
 	pg_assert_contains('<hr class="menu-divider">', $html);
-	pg_assert_contains('href="?id=7&amp;download=xlsx" download>', $html);
-	pg_assert_contains('data-bs-toggle="drawer" data-bs-target="#ws-wt-shares" aria-controls="ws-wt-shares"', $html);
-	pg_assert_contains('class="menu-item fg-emphasis-danger ws-wt-action" data-action="table_delete" data-confirm="Delete &quot;A&quot;?"', $html);
+	pg_assert_contains('class="menu-item" data-ws-wt-key="download" href="?id=7&amp;download=xlsx" download>', $html);
+	pg_assert_contains('data-ws-wt-key="share" data-bs-toggle="drawer" data-bs-target="#ws-wt-shares" aria-controls="ws-wt-shares"', $html);
+	pg_assert_contains('class="menu-item fg-emphasis-danger ws-wt-action" data-ws-wt-key="delete" data-action="table_delete" data-confirm="Delete &quot;A&quot;?"', $html);
 
 	pg_assert_same('', ws_wtable_screen_menu(array(array('header' => 'x'), array('divider' => true))));
 }
@@ -181,6 +229,10 @@ function test_ws_wtable_screen_uses_the_bar()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
 
 	pg_assert_contains('$toolbar = ws_wtable_screen_bar(array(', $screen);
+	pg_assert_contains("'head'    => ws_wtable_screen_head_options(", $screen);
+	pg_assert_contains('pg_doc_head_includes()', $screen);
+	pg_assert_contains('/assets/js/pg_wtable_head.js', $screen);
+	pg_assert_contains('ws_wtable_screen_head_toasts(ws_screen_message_toasts($liveform))', $screen);
 	pg_assert_false(strpos($screen, '<nav id="button_bar"') !== false, 'no #button_bar left');
 	pg_assert_false(strpos($screen, 'xl:col-4') !== false, 'no column of cards beside the rows');
 

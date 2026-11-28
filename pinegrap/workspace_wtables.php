@@ -2064,7 +2064,7 @@ if (!$table) {
         $menu[] = $flow_item;
     }
 
-    $menu[] = array('label' => lang('Download as Excel'), 'icon' => 'bi-file-earmark-spreadsheet', 'href' => $table_url . '&download=xlsx', 'download' => true);
+    $menu[] = array('label' => lang('Download as Excel'), 'icon' => 'bi-file-earmark-spreadsheet', 'href' => $table_url . '&download=xlsx', 'download' => true, 'key' => 'download');
 
     if ($import_rows_card !== '') {
         $menu[] = array('label' => lang('Import'), 'icon' => 'bi-file-earmark-arrow-up', 'drawer' => 'ws-wt-import-rows');
@@ -2072,7 +2072,7 @@ if (!$table) {
 
     $menu[] = array('divider' => true);
     $menu[] = array('label' => lang('Columns'), 'icon' => 'bi-layout-three-columns', 'drawer' => 'ws-wt-columns');
-    $menu[] = array('label' => lang('Shares'), 'icon' => 'bi-share', 'drawer' => 'ws-wt-shares');
+    $menu[] = array('label' => lang('Shares'), 'icon' => 'bi-share', 'drawer' => 'ws-wt-shares', 'key' => 'share');
 
     if ($home_card !== '') {
         $menu[] = array('label' => lang('Belongs to'), 'icon' => 'bi-house', 'drawer' => 'ws-wt-home');
@@ -2088,7 +2088,7 @@ if (!$table) {
 
     if ($can_manage) {
         $menu[] = array('divider' => true);
-        $menu[] = array('label' => lang('Delete table'), 'icon' => 'bi-trash', 'danger' => true, 'action' => 'table_delete',
+        $menu[] = array('label' => lang('Delete table'), 'icon' => 'bi-trash', 'danger' => true, 'action' => 'table_delete', 'key' => 'delete',
             'confirm' => ws_wtable_screen_delete_confirm('table', (string) $table['name'], $bin_days));
     }
 
@@ -2100,11 +2100,13 @@ if (!$table) {
         'count'   => ws_wtable_screen_query_count($screen_query),
         'menu'    => ws_wtable_screen_menu($menu),
         'tags'    => $filter_on ? ws_wtable_screen_tags_html($filter_tags, $table_url . ($totals_all ? '&totals=all' : '') . '#ws-wt-rows') : '',
+        'head'    => ws_wtable_screen_head_options((string) $table['name'], (int) $table['row_count'], $self_url, ws_screen_message_toasts($liveform)),
     ))
         // A query that does not fit the table is told under the bar; the
         // rows show unfiltered.
         . ((!$on_board && ($query_refusal !== '')) ? '<div class="alert theme-warning small py-3 mb-5" role="alert">' . h($query_refusal) . ' ' . h(lang('The rows show unfiltered.')) . '</div>' : '')
-        . $flow_window . $show_assets;
+        . $flow_window . $show_assets . pg_doc_head_includes()
+        . '<script src="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_wtable_head.js?v=' . @filemtime(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js')) . '"></script>';
 
     $title = (string) $table['name'];
     $cancel = array('enable' => 'true', 'url' => $self_url, 'title' => lang('All tables'));
@@ -2125,14 +2127,18 @@ $shell = pg_page_shell(array(
     // The list takes the list page width; a table keeps the whole window.
     'extra classes'       => 'workspace workspace_wtables' . ($table ? '' : ' pg-measure-list'),
     'icon'                => 'workspace',
-    'heading'             => h($title),
+    // A table's page names the table in its head; the top bar says Data.
+    'heading'             => $table ? h(lang('Data')) : h($title),
     'heading_description' => $description,
     'cancel'              => $cancel,
     'breadcrumb'          => $breadcrumb,
 ));
 
-// The operation's result shows as corner toasts, not the panel's alert boxes.
-$liveform_messages = ws_screen_messages($liveform);
+// The operation's result shows as corner toasts, not the panel's alert boxes;
+// on a table's page the head's state tells a save instead.
+$liveform_messages = $table
+    ? ws_screen_toasts_script(ws_wtable_screen_head_toasts(ws_screen_message_toasts($liveform)))
+    : ws_screen_messages($liveform);
 
 $liveform->remove_form();
 

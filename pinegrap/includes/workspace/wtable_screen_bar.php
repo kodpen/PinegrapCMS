@@ -2,13 +2,14 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Workspace - the bar of one Data table's screen (workspace_wtables.php?id=N):
- * the Workspace's one-line bar drawn by the server with the classes of
- * workspace.js's barViews() and barFilter(). New row, the Table and Board
- * views, "Filter" holding the query bar (wtable_query.php) with the count of
- * what is set and a tag line under the bar, and a "⋯" menu whose entries
- * run an action or open the screen's drawers (columns, shares, the table's
- * channel, deleted rows). Nothing here reads the database.
+ * Workspace - the head of one Data table's screen (workspace_wtables.php?id=N):
+ * the shared document head (assets/js/pg_doc_head.js, built by
+ * assets/js/pg_wtable_head.js) with what the server draws for it: the Table
+ * and Board views and "Filter" holding the query bar (wtable_query.php) with
+ * the count of what is set in its slot, a tag line under the head, and the
+ * rows of its "⋯", which run an action or open the screen's drawers
+ * (columns, shares, the table's channel, deleted rows). Nothing here reads
+ * the database.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -141,63 +142,132 @@ function ws_wtable_screen_tags_html($tags, $clear_url)
 }
 
 /**
- * The table's one-line bar: New row (filled), the views as a segmented
- * control and the select a narrow bar shows, the grow slot, "Filter" with
- * its count and its box, and "⋯". A part left empty is not drawn.
+ * The table's head: the shared document head (assets/js/pg_doc_head.js),
+ * built in the page by assets/js/pg_wtable_head.js from the options this
+ * host holds. The server draws what the head takes as it stands: the slot
+ * (Table and Board as a segmented control, "Filter" with its count and its
+ * box), the rows of "⋯" (ws_wtable_screen_menu()) and the link New row
+ * follows. Until the script runs the slot shows alone. A part left empty is
+ * not drawn.
  *
  * @param array $bar new_row (address or ''), views (list of array('label',
  *                   'icon', 'url', 'here')), filter (the box's form or ''),
- *                   count, menu (ws_wtable_screen_menu() or ''), tags (HTML)
+ *                   count, menu (ws_wtable_screen_menu() or ''), tags (HTML),
+ *                   head (ws_wtable_screen_head_options())
  * @return string HTML
  */
 function ws_wtable_screen_bar($bar)
 {
-    $out = '';
-
-    if ((string) ($bar['new_row'] ?? '') !== '') {
-        $out .= '<a class="pg-button pg-button-fill" href="' . h((string) $bar['new_row']) . '"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="ws-bar-label">' . h(lang('New row')) . '</span></a>';
-    }
+    $slot = '';
 
     if (!empty($bar['views'])) {
         $seg = '';
-        $options = '';
 
         foreach ($bar['views'] as $view) {
             $here = !empty($view['here']);
             $seg .= '<a class="pg-seg-item' . ($here ? ' is-active' : '') . '" href="' . h((string) $view['url']) . '"' . ($here ? ' aria-current="page"' : '') . '>'
                 . '<i class="bi ' . h((string) $view['icon']) . '" aria-hidden="true"></i>' . h((string) $view['label']) . '</a>';
-            $options .= '<option value="' . h((string) $view['url']) . '"' . ($here ? ' selected' : '') . '>' . h((string) $view['label']) . '</option>';
         }
 
-        $out .= '<div class="ws-bar-views"><div class="pg-seg ws-bar-views-seg" role="group" aria-label="' . h(lang('View')) . '">' . $seg . '</div>'
-            . '<select class="pg-input pg-input-sm ws-bar-views-select" data-ws-bar-go aria-label="' . h(lang('View')) . '">' . $options . '</select></div>';
+        $slot .= '<div class="pg-seg ws-wt-head-views" role="group" aria-label="' . h(lang('View')) . '">' . $seg . '</div>';
     }
-
-    $out .= '<span class="pg-toolbar-grow"></span>';
 
     if ((string) ($bar['filter'] ?? '') !== '') {
         $count = (int) ($bar['count'] ?? 0);
         $named = ($count > 0) ? lang(array('string' => 'Filter, {var:1} set', 'vars' => array($count))) : lang('Filter');
-        $out .= '<span class="ws-bar-filter ws-wt-filter">'
-            . '<button type="button" class="pg-button pg-button-quiet ws-bar-filter-button" id="ws-wt-filter-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ws-wt-filter-box" aria-label="' . h($named) . '">'
+        $slot .= '<span class="ws-bar-filter ws-wt-filter">'
+            . '<button type="button" class="pg-button pg-button-ghost pg-button-sm ws-bar-filter-button" id="ws-wt-filter-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ws-wt-filter-box" aria-label="' . h($named) . '">'
             . '<i class="bi bi-funnel" aria-hidden="true"></i><span class="ws-bar-filter-label">' . h(lang('Filter')) . '</span>'
             . '<span class="ws-bar-count" aria-hidden="true"' . (($count > 0) ? '' : ' hidden') . '>' . $count . '</span></button>'
             . '<div class="pg-card ws-bar-box ws-wt-filter-box" id="ws-wt-filter-box" role="dialog" aria-label="' . h(lang('Filter')) . '" hidden>' . $bar['filter'] . '</div>'
             . '</span>';
     }
 
-    $out .= (string) ($bar['menu'] ?? '');
+    $new_row = ((string) ($bar['new_row'] ?? '') !== '')
+        ? '<a class="ws-wt-head-new" href="' . h((string) $bar['new_row']) . '" hidden tabindex="-1">' . h(lang('New row')) . '</a>'
+        : '';
+    $options = (array) ($bar['head'] ?? array());
+    $options['newRow'] = ($new_row !== '');
+    $json = json_encode($options, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
-    return '<div class="ws-bar-frame ws-wt-bar-frame"><nav class="pg-toolbar ws-bar" aria-label="' . h(lang('Button Bar')) . '">' . $out . '</nav>'
+    return '<div class="ws-bar-frame ws-wt-bar-frame"><div class="ws-wt-head" data-ws-wt-head="' . h((string) $json) . '">'
+        . '<span class="pg-doc-head-slot-items ws-wt-head-slot">' . $slot . '</span>'
+        . (string) ($bar['menu'] ?? '') . $new_row . '</div>'
         . (string) ($bar['tags'] ?? '') . '</div>';
 }
 
 /**
- * The "⋯" menu of the bar. An item is a header (array('header' => text)), a
- * divider (array('divider' => true)) or an entry: label, icon, and one of
- * drawer (the id it opens), href (with download when it is a file), attrs
- * (attributes as they stand, already escaped) or action (a .ws-wt-action
- * post with its data and confirm); danger marks the last, red entry.
+ * What the head of a table's page is given beside its slot and rows: Back
+ * to the list, the kind's tile, the name, the row count, and the state the
+ * page opens in (saved when a save's toast was taken in, failed with the
+ * first refusal). Pure but for lang().
+ *
+ * @param string $name      the table's name
+ * @param int    $rows      its row count
+ * @param string $list_url  the list of tables
+ * @param array  $toasts    ws_screen_toasts() of the page
+ * @return array
+ */
+function ws_wtable_screen_head_options($name, $rows, $list_url, $toasts)
+{
+    $state = '';
+    $reason = '';
+
+    foreach ((array) $toasts as $toast) {
+        if ((string) ($toast['variant'] ?? '') === 'danger') {
+            $state = 'failed';
+            $reason = (string) $toast['message'];
+            break;
+        }
+
+        if (((string) ($toast['variant'] ?? '') === 'success') && empty($toast['link'])) {
+            $state = 'saved';
+        }
+    }
+
+    return array(
+        'back'   => array('url' => (string) $list_url, 'label' => lang('All tables')),
+        'kind'   => array('icon' => 'bi-table', 'tone' => 'teal', 'label' => lang('Table')),
+        'name'   => (string) $name,
+        'meta'   => lang(array('string' => '{var:1} rows', 'vars' => array((int) $rows))),
+        'state'  => $state,
+        'reason' => $reason,
+    );
+}
+
+/**
+ * The toasts a table's page still shows: a save's success without a link
+ * is told by the head's state instead ("Saved"); refusals, warnings and a
+ * notice with a link stay. Pure.
+ *
+ * @param array $toasts ws_screen_toasts()
+ * @return array
+ */
+function ws_wtable_screen_head_toasts($toasts)
+{
+    $kept = array();
+
+    foreach ((array) $toasts as $toast) {
+        if (((string) ($toast['variant'] ?? '') === 'success') && empty($toast['link'])) {
+            continue;
+        }
+
+        $kept[] = $toast;
+    }
+
+    return $kept;
+}
+
+/**
+ * The rows of the head's "⋯", printed hidden for the head to read (the
+ * script runs each row by clicking its entry, so the screen's own handlers
+ * still do the work). An item is a header (array('header' => text): the
+ * rows under it carry it in their words), a divider (array('divider' =>
+ * true)) or an entry: label, icon, and one of drawer (the id it opens),
+ * href (with download when it is a file), attrs (attributes as they stand,
+ * already escaped) or action (a .ws-wt-action post with its data and
+ * confirm); danger marks the last, red entry; key (download, delete, share)
+ * puts the entry in the head's place of that name.
  * Empty when no entry is left.
  *
  * @param array $items
@@ -211,8 +281,7 @@ function ws_wtable_screen_menu($items)
         return '';
     }
 
-    return '<span class="pg-menu-wrap"><button type="button" class="pg-icon-button ws-wt-more" data-bs-toggle="menu" aria-expanded="false" title="' . h(lang('More actions')) . '" aria-label="' . h(lang('More actions')) . '">'
-        . '<i class="bi bi-three-dots" aria-hidden="true"></i></button><ul class="menu pg-menu-end ws-wt-menu">' . $out . '</ul></span>';
+    return '<ul class="ws-wt-head-rows" hidden>' . $out . '</ul>';
 }
 
 /**
@@ -240,13 +309,14 @@ function ws_wtable_screen_menu_entries($items)
         }
 
         $entries++;
+        $key_attr = isset($item['key']) ? ' data-ws-wt-key="' . h((string) $item['key']) . '"' : '';
         $class = 'menu-item' . (!empty($item['danger']) ? ' fg-emphasis-danger' : '') . (!empty($item['current']) ? ' active' : '');
         $inner = '<i class="bi ' . h((string) $item['icon']) . ' me-3" aria-hidden="true"></i>' . h((string) $item['label']);
 
         if (isset($item['href'])) {
-            $out .= '<li><a class="' . $class . '" href="' . h((string) $item['href']) . '"' . (!empty($item['download']) ? ' download' : '') . (!empty($item['current']) ? ' aria-current="true"' : '') . '>' . $inner . '</a></li>';
+            $out .= '<li><a class="' . $class . '"' . $key_attr . ' href="' . h((string) $item['href']) . '"' . (!empty($item['download']) ? ' download' : '') . (!empty($item['current']) ? ' aria-current="true"' : '') . '>' . $inner . '</a></li>';
         } elseif (isset($item['drawer'])) {
-            $out .= '<li><button type="button" class="' . $class . '" data-bs-toggle="drawer" data-bs-target="#' . h((string) $item['drawer']) . '" aria-controls="' . h((string) $item['drawer']) . '">' . $inner . '</button></li>';
+            $out .= '<li><button type="button" class="' . $class . '"' . $key_attr . ' data-bs-toggle="drawer" data-bs-target="#' . h((string) $item['drawer']) . '" aria-controls="' . h((string) $item['drawer']) . '">' . $inner . '</button></li>';
         } elseif (isset($item['action'])) {
             $data = '';
 
@@ -254,10 +324,10 @@ function ws_wtable_screen_menu_entries($items)
                 $data .= ' data-' . h((string) $key) . '="' . h((string) $value) . '"';
             }
 
-            $out .= '<li><button type="button" class="' . $class . ' ws-wt-action" data-action="' . h((string) $item['action']) . '"' . $data
+            $out .= '<li><button type="button" class="' . $class . ' ws-wt-action"' . $key_attr . ' data-action="' . h((string) $item['action']) . '"' . $data
                 . ((string) ($item['confirm'] ?? '') !== '' ? ' data-confirm="' . h((string) $item['confirm']) . '"' : '') . '>' . $inner . '</button></li>';
         } else {
-            $out .= '<li><button type="button" class="' . $class . '" ' . (string) ($item['attrs'] ?? '') . '>' . $inner . '</button></li>';
+            $out .= '<li><button type="button" class="' . $class . '"' . $key_attr . ' ' . (string) ($item['attrs'] ?? '') . '>' . $inner . '</button></li>';
         }
     }
 

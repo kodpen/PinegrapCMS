@@ -1621,13 +1621,25 @@ function ws_screen_toasts_script($toasts)
  */
 function ws_screen_messages($liveform)
 {
+    return ws_screen_toasts_script(ws_screen_message_toasts($liveform));
+}
+
+/**
+ * The operation's result as toasts (ws_screen_toasts()), for a screen that
+ * tells some of them another way before it prints the rest.
+ *
+ * @param liveform $liveform
+ * @return array
+ */
+function ws_screen_message_toasts($liveform)
+{
     $warnings = array();
 
     if (isset($_SESSION['software']['liveforms'][$liveform->form][$liveform->index]['warnings'])) {
         $warnings = (array) $_SESSION['software']['liveforms'][$liveform->form][$liveform->index]['warnings'];
     }
 
-    return ws_screen_toasts_script(ws_screen_toasts($liveform->get_errors(), $warnings, $liveform->get_notices()));
+    return ws_screen_toasts($liveform->get_errors(), $warnings, $liveform->get_notices());
 }
 
 /**
