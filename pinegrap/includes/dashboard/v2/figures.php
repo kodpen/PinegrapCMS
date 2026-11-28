@@ -22,15 +22,17 @@ if (!defined('PG_DASHBOARD_V2')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+
 /**
- * The gates a figure, chip or shortcut may name: every card gate and three of
- * the figures' own.
+ * The gates a figure, chip or shortcut may name: every card gate and the
+ * figures' and shortcuts' own.
  *
  * @return string[]
  */
 function pg_dashboard_v2_figure_gates()
 {
-    return array_merge(pg_dashboard_v2_gates(), array('forms', 'waf', 'flow_runs', 'manager_area'));
+    return array_merge(pg_dashboard_v2_gates(), array('forms', 'waf', 'flow_runs', 'manager_area', 'blog_form'));
 }
 
 /**
@@ -43,6 +45,8 @@ function pg_dashboard_v2_figure_gates()
  *               every run of the site); the card gate flows is that screen's
  *               own gate alone.
  * manager_area: the screens validate_area_access($user, 'manager') lets in.
+ * blog_form:    the site has a blog form and the person may open it on the
+ *               Add Submitted Form screen (pg_blog_form_allowed()).
  *
  * @param string $gate
  * @param array  $user
@@ -61,6 +65,8 @@ function pg_dashboard_v2_figure_gate($gate, $user)
             return ($role < 3) && pg_dashboard_v2_gate('flows', $user);
         case 'manager_area':
             return $role < 3;
+        case 'blog_form':
+            return pg_blog_form_allowed($user);
     }
 
     return pg_dashboard_v2_gate($gate, $user);
@@ -613,6 +619,10 @@ function pg_dashboard_v2_shortcuts()
         return array('label' => $label, 'icon' => $icon, 'url' => $url, 'gate' => $gate, 'count' => $count);
     };
 
+    // "Write a post" opens the blog's form already chosen; with no blog form
+    // its gate is shut and the shortcut is left out.
+    $blog_form_page_id = pg_blog_form_page_id();
+
     return array(
         'new_page'        => $s(lang('New page'), 'bi-file-earmark-plus', 'add_page.php', 'files'),
         'upload_file'     => $s(lang('Upload file'), 'bi-upload', 'add_file.php', 'files'),
@@ -626,7 +636,7 @@ function pg_dashboard_v2_shortcuts()
         'edit_page'       => $s(lang('Edit page'), 'bi-pencil-square', 'view_pages.php', 'files'),
         'team_task'       => $s(lang('Task for the team'), 'bi-person-check', 'workspace_tasks.php', 'workspace'),
         'announcement'    => $s(lang('Publish announcement'), 'bi-megaphone', 'workspace.php', 'workspace'),
-        'write_post'      => $s(lang('Write a post'), 'bi-pencil', 'add_page.php', 'files'),
+        'write_post'      => $s(lang('Write a post'), 'bi-pencil', 'add_submitted_form.php?page_id=' . $blog_form_page_id, 'blog_form'),
         'comments'        => $s(lang('Comments'), 'bi-chat-square-quote', 'view_comments.php', 'staff', 'comments'),
         'newsletter'      => $s(lang('Send newsletter'), 'bi-envelope-paper', 'add_email_campaign.php', 'staff'),
         'products'        => $s(lang('Products'), 'bi-box-seam', 'view_products.php', 'shop'),

@@ -182,7 +182,7 @@ function pg_blog_form_allowed($user)
  * @param string $form_name
  * @return string
  */
-function pg_blog_form_heading($form_name)
+function pg_add_submitted_form_heading($form_name)
 {
     return lang(array('string' => '{var:1}: New', 'vars' => array((string) $form_name)));
 }
