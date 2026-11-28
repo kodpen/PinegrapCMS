@@ -296,9 +296,10 @@ function pg_amazon_marketplace_choices($data)
  * @param string        $access_token
  * @param string        $url
  * @param callable|null $http
+ * @param int           $max_body bytes of the answer kept
  * @return array ok, status, data (always an array), error
  */
-function pg_amazon_get($access_token, $url, $http = null)
+function pg_amazon_get($access_token, $url, $http = null, $max_body = 1048576)
 {
     if ($http === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
@@ -306,10 +307,11 @@ function pg_amazon_get($access_token, $url, $http = null)
         $http = 'api_http_request';
     }
 
+    // A larger answer (the product types of a marketplace) is given more time.
     $result = call_user_func($http, 'GET', $url, array(
         'headers'  => array('x-amz-access-token: ' . $access_token, 'Accept: application/json'),
-        'timeout'  => 20,
-        'max_body' => 1048576,
+        'timeout'  => ($max_body > 1048576) ? 60 : 20,
+        'max_body' => (int) $max_body,
         'agent'    => 'marketplace',
     ));
 
@@ -355,4 +357,248 @@ function pg_amazon_paste_identity($access_token, $http = null)
     return array('ok' => false, 'id' => '', 'label' => '',
         'error' => lang('No region of Amazon\'s Selling Partner API accepted the token. Check that the application has the roles it asked for.')
             . ((pg_amazon_error_text($last) !== '') ? ' (' . pg_amazon_error_text($last) . ')' : ''));
+}
+
+
+/* ---------------------------------------------------------------------------
+   Product types (connectors/amazon.php): Amazon's categories
+   --------------------------------------------------------------------------- */
+
+/**
+ * The key a marketplace account's product types are cached under: the types
+ * and their attributes change by country, so one key a marketplace,
+ * "amazon:A33AVAJ2PDY3EV" (21 characters of the column's 30). An account
+ * with no marketplace chosen answers '', the provider's key then. Pure.
+ *
+ * @param string $marketplace_id
+ * @return string
+ */
+function pg_amazon_category_key($marketplace_id)
+{
+    $marketplace_id = trim((string) $marketplace_id);
+
+    return isset(pg_amazon_marketplaces()[$marketplace_id]) ? 'amazon:' . $marketplace_id : '';
+}
+
+/**
+ * Whether a text is an Amazon product type's name (SHIRT, HOME_BED_AND_BATH):
+ * capitals, digits and underscores, at most 64. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_amazon_product_type_valid($name)
+{
+    return preg_match('/^[A-Z0-9_]{1,64}$/', (string) $name) === 1;
+}
+
+/**
+ * A searchDefinitionsProductTypes answer as the rows of the category cache:
+ * each product type is a leaf with no parent, its display name the name and
+ * "display name (NAME)" the path, so either finds it on the Listings view's
+ * category search. Amazon's types have no tree. Pure.
+ *
+ * @param mixed $data
+ * @return array rows of remote_id, parent_id, name, path, is_leaf
+ */
+function pg_amazon_product_type_rows($data)
+{
+    $rows = array();
+    $seen = array();
+    $list = (is_array($data) && isset($data['productTypes']) && is_array($data['productTypes'])) ? $data['productTypes'] : array();
+
+    foreach ($list as $type) {
+        $name = (is_array($type) && isset($type['name']) && is_scalar($type['name'])) ? trim((string) $type['name']) : '';
+
+        if (!pg_amazon_product_type_valid($name) || isset($seen[$name])) {
+            continue;
+        }
+
+        $seen[$name] = true;
+        $display = (isset($type['displayName']) && is_scalar($type['displayName'])) ? trim((string) $type['displayName']) : '';
+        $display = ($display === '') ? $name : $display;
+
+        $rows[] = array(
+            'remote_id' => $name,
+            'parent_id' => '',
+            'name'      => $display,
+            'path'      => ($display === $name) ? $name : ($display . ' (' . $name . ')'),
+            'is_leaf'   => 1,
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * The address of a product type's JSON Schema in a getDefinitionsProductType
+ * answer (schema.link.resource), or '' when it is missing or not https.
+ * Pure.
+ *
+ * @param mixed $data
+ * @return string
+ */
+function pg_amazon_schema_url($data)
+{
+    $url = (is_array($data) && isset($data['schema']['link']['resource']) && is_string($data['schema']['link']['resource'])) ? trim($data['schema']['link']['resource']) : '';
+
+    return (stripos($url, 'https://') === 0) ? $url : '';
+}
+
+/**
+ * The required attributes the listing fills from the shop's own data and
+ * never asks the seller: the title, the barcode and the ASIN it matches,
+ * price, stock, condition, pictures and description. Pure.
+ *
+ * @return array attribute name => true
+ */
+function pg_amazon_filled_attributes()
+{
+    $names = array(
+        'item_name', 'externally_assigned_product_identifier', 'merchant_suggested_asin',
+        'supplier_declared_has_product_identifier_exemption', 'purchasable_offer', 'list_price',
+        'fulfillment_availability', 'condition_type', 'product_description', 'main_product_image_locator',
+        'skip_offer', 'parentage_level', 'child_parent_sku_relationship', 'variation_theme',
+    );
+
+    for ($i = 1; $i <= 8; $i++) {
+        $names[] = 'other_product_image_locator_' . $i;
+    }
+
+    return array_fill_keys($names, true);
+}
+
+/**
+ * One scalar shape of a schema node: 'text' (a string), 'number' (number or
+ * integer), 'boolean', or '' for any other; anyOf and oneOf branches count
+ * when every branch is a scalar. The enum values of the node and its
+ * branches are added to $values (value => name); $open is set when a branch
+ * takes any text. Pure.
+ *
+ * @param mixed $node
+ * @param array $values
+ * @param bool  $open
+ * @return string
+ */
+function pg_amazon_value_shape($node, &$values, &$open)
+{
+    if (!is_array($node)) {
+        return '';
+    }
+
+    foreach (array('anyOf', 'oneOf') as $key) {
+        if (isset($node[$key]) && is_array($node[$key]) && $node[$key]) {
+            $shape = '';
+
+            foreach ($node[$key] as $branch) {
+                $one = pg_amazon_value_shape($branch, $values, $open);
+
+                if ($one === '') {
+                    return '';
+                }
+
+                $shape = ($shape === '' || $shape === $one) ? $one : 'text';
+            }
+
+            return $shape;
+        }
+    }
+
+    $type = isset($node['type']) && is_string($node['type']) ? $node['type'] : '';
+
+    if ($type === 'boolean') {
+        return 'boolean';
+    }
+
+    if (!in_array($type, array('string', 'number', 'integer'), true)) {
+        return '';
+    }
+
+    if (isset($node['enum']) && is_array($node['enum']) && $node['enum']) {
+        $names = (isset($node['enumNames']) && is_array($node['enumNames'])) ? array_values($node['enumNames']) : array();
+
+        foreach (array_values($node['enum']) as $index => $value) {
+            if (!is_scalar($value) || ((string) $value === '')) {
+                continue;
+            }
+
+            $name = (isset($names[$index]) && is_scalar($names[$index]) && (trim((string) $names[$index]) !== '')) ? trim((string) $names[$index]) : (string) $value;
+            $values[(string) $value] = $name;
+        }
+    } else {
+        $open = true;
+    }
+
+    return ($type === 'string') ? 'text' : 'number';
+}
+
+/**
+ * A product type's JSON Schema (getDefinitionsProductType's schema link,
+ * requirements LISTING) as attribute rows of the category cache: its
+ * required attributes, minus those the listing fills itself
+ * (pg_amazon_filled_attributes()), of the shapes the pairing screen holds.
+ * Each attribute is an array of objects whose "value" is text, a number, a
+ * yes/no or a choice from a list; marketplace_id and language_tag beside it
+ * are filled by the listing. A required attribute of another shape (a
+ * value with its unit, several parts) is left out here and named by the
+ * listing. Pure.
+ *
+ * @param mixed $schema
+ * @return array rows of attribute_id, name, mandatory, is_variant, custom_allowed, sort_order, values
+ */
+function pg_amazon_attribute_rows($schema)
+{
+    $rows = array();
+    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? $schema['required'] : array();
+    $properties = (is_array($schema) && isset($schema['properties']) && is_array($schema['properties'])) ? $schema['properties'] : array();
+    $filled = pg_amazon_filled_attributes();
+    $seen = array();
+
+    foreach ($required as $name) {
+        if (!is_string($name) || (preg_match('/^[a-z0-9_]{1,64}$/', $name) !== 1) || isset($filled[$name]) || isset($seen[$name])
+            || !isset($properties[$name]) || !is_array($properties[$name])) {
+            continue;
+        }
+
+        $seen[$name] = true;
+        $property = $properties[$name];
+        $parts = (isset($property['items']['properties']) && is_array($property['items']['properties'])) ? $property['items']['properties'] : array();
+
+        if (!isset($parts['value']) || array_diff(array_keys($parts), array('value', 'marketplace_id', 'language_tag'))) {
+            continue;
+        }
+
+        $values = array();
+        $open = false;
+        $shape = pg_amazon_value_shape($parts['value'], $values, $open);
+
+        if ($shape === '') {
+            continue;
+        }
+
+        if ($shape === 'boolean') {
+            $values = array('true' => lang('Yes'), 'false' => lang('No'));
+            $open = false;
+        }
+
+        $list = array();
+
+        foreach ($values as $id => $text) {
+            $list[] = array('id' => (string) $id, 'value' => $text);
+        }
+
+        $title = (isset($property['title']) && is_scalar($property['title'])) ? trim((string) $property['title']) : '';
+
+        $rows[] = array(
+            'attribute_id'   => $name,
+            'name'           => ($title === '') ? $name : $title,
+            'mandatory'      => 1,
+            'is_variant'     => 0,
+            'custom_allowed' => ($open || !$list) ? 1 : 0,
+            'sort_order'     => count($rows),
+            'values'         => $list,
+        );
+    }
+
+    return $rows;
 }

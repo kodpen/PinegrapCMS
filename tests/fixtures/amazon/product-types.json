@@ -1,0 +1,10 @@
+{
+  "productTypes": [
+    {"name": "LUGGAGE", "displayName": "Luggage", "marketplaceIds": ["A1PA6795UKMFR9"]},
+    {"name": "SHIRT", "displayName": "Shirt", "marketplaceIds": ["A1PA6795UKMFR9"]},
+    {"name": "SHIRT", "displayName": "Shirt", "marketplaceIds": ["A1PA6795UKMFR9"]},
+    {"name": "PRODUCT", "marketplaceIds": ["A1PA6795UKMFR9"]},
+    {"name": "bad name", "displayName": "Broken", "marketplaceIds": ["A1PA6795UKMFR9"]}
+  ],
+  "productTypeVersion": "UHqSqmb4FNUk="
+}
