@@ -4,4 +4,29 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 ---
 
 ## What is the file window's head?
-- Since DH5 (plan `document-head`) the window has no dialog head and no foot: one document head (`document-head-part.md`) built by `drawFileEditHead()` in `view_folders.php`.
+- Since DH5 (plan `document-head`, PR #12306) the window has no dialog head and no foot: one document head (`document-head-part.md`) built by `drawFileEditHead()` in `view_folders.php`, for every kind of file the window opens. The page prints `pg_doc_head_includes()` beside the code editor's includes.
+- Left to right: the kind's tile (`FILETYPE_ICONS`; Word blue, workbook teal, presentation amber, picture, video and PDF rose, sound violet, the rest gray: `fileEditTone()`), the name, the size (`size_label`), the state; Undo and Redo of a Word or Excel file; the slot; Save; ⋯; Close.
+- The dialog's title "Edit File" stays for screen readers (`visually-hidden`), and the dialog is labelled with the file's name.
+
+## Where did the Name field go?
+- Into the head: the name is renamed in place (click, Enter or leaving keeps, Esc restores). It is not saved by itself: it fills the hidden `#file_edit_name` and goes with Save, as the field did. Folder, description and the design flag stay in the body.
+
+## What does the slot hold, and the menu?
+- Slot (`fileEditSlot()`): "Edit in Artifact Canvas" (a picture other than SVG, a video the canvas takes) and Rotate Right (icon). On a phone it moves into ⋯ with its listener.
+- ⋯: "Open in new tab" and "Download" (the window's words of today), and for an SVG the own rows "Save a copy as PNG/JPG/WEBP" (`rasterizeSvg()`, one at a time). All run through `runFileTool()`.
+- A .pptx keeps Present and Edit in Artifact Canvas on its slides' row in the body (`platform/office-pptx-present.md`).
+
+## How do Save and the state work?
+- Save is the head's main button, filled, at 45 % strength until something changed (`gate`); Ctrl+S in the code editor or an Office file still saves.
+- `refreshFileEditState()` compares the window's snapshot with the one taken when the folder list came in (`fileEditDirty()`): "Unsaved changes" while they differ, nothing otherwise. It runs on input and change in the window, the code editor's `onChange`, the Office view's `onChange` and a rename.
+- While saving: "Saving…" and Save disabled. A refusal: "Could not save", the reason as tooltip, the error line in the body as before, until the next change. Success closes the window with the toast as before.
+
+## What does Close do with unsaved changes?
+- Asks in the panel's confirm dialog (`pgConfirm`, amber): "You have unsaved changes." with "Close without saving" and "Cancel". Before DH5 the foot showed that line and a red "Close without saving" button. Escape and a click beside the window still do nothing.
+
+## How do Undo and Redo reach the head?
+- The window passes `history(canUndo, canRedo)` to `pgOfficeView.render()`. A workbook or a document read for editing then draws no pair on its bar, calls `history` whenever the pair would be drawn, and offers `view.undo()` / `view.redo()`. The first call redraws the head with Undo and Redo. The keys (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) are unchanged.
+- A channel's Preview does not pass `history` yet and keeps the pair on the bar (DH6). A text file has the code editor's own keys and no pair.
+
+## How is it tested?
+- `tests/explorer_file_window_head_test.php`: the markup (no dialog head or foot, the hidden name), the head's options in the source, the Office view's option. Not run in a browser here.

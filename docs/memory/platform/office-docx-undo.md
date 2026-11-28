@@ -4,7 +4,7 @@ description: Undo and Redo of a Word document typed on its sheet (OP3, PR #11963
 ---
 
 ## Where are Undo and Redo?
-- At the start of the document's format bar, before Bold: two `pg-icon-button pg-icon-button-sm` with `bi-arrow-counterclockwise` "Undo (Ctrl+Z)" and `bi-arrow-clockwise` "Redo (Ctrl+Y)" (strings `doc_undo`, `doc_redo` in `pg_office_strings()`). Greyed while there is nothing to undo or redo. A press keeps the caret on the sheet (mousedown prevented).
+- At the start of the document's format bar, before Bold: two `pg-icon-button pg-icon-button-sm` with `bi-arrow-counterclockwise` "Undo (Ctrl+Z)" and `bi-arrow-clockwise` "Redo (Ctrl+Y)" (strings `doc_undo`, `doc_redo` in `pg_office_strings()`). Greyed while there is nothing to undo or redo. A press keeps the caret on the sheet (mousedown prevented). In the File Manager's file window the pair stands in the window's head instead (option `history`, `ui/explorer-file-window-head.md`).
 - Keys on the sheet or a picked paragraph: Ctrl/Cmd+Z undo, Ctrl/Cmd+Y and Ctrl/Cmd+Shift+Z redo (`historyKey()`). The browser's own undo is never used: its menu's `historyUndo` / `historyRedo` input goes to the same list.
 
 ## What is one change?
