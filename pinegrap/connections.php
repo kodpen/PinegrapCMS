@@ -4324,6 +4324,12 @@ function connections_app_form($provider_key, $provider, $app, $provider_draft, $
 
 	}
 
+	// A provider connected from a pasted refresh token (Amazon) has no return
+	// address to register.
+	if (pg_connect_pasted($provider)) {
+		$redirect_html = '';
+	}
+
 	// Further values the provider's own console asks for (eBay: the address
 	// of its account deletion notices and their verification token).
 	foreach ((isset($provider['copy_values']) ? (array) $provider['copy_values'] : array()) as $copy_key => $copy) {
@@ -4480,6 +4486,30 @@ function connections_account_items($provider_key, $accounts, $connect_purpose, $
 
 }
 
+/* Connecting a provider's account from a refresh token its owner copied
+   from the provider's console (pg_connect_paste(), Amazon): a password
+   field and Connect, posted to connect.php, which tries the token at once.
+   Pasting a token again for an account already connected replaces it. */
+
+function connections_paste_form($provider_key, $provider, $connect_purpose, $enabled, $return, $id_suffix) {
+
+	$field = 'connections_paste_' . $provider_key . '_' . $id_suffix;
+
+	return '
+		<form method="post" action="connect.php" class="connections-paste-form">
+			' . pg_connect_start_fields($provider_key, $connect_purpose, $return) . '
+			<label class="pg-field-label" for="' . h($field) . '">' . h(lang('Refresh token')) . '</label>
+			<div class="d-flex flex-wrap align-items-center gap-2">
+				<input type="password" class="pg-input flex-grow-1 min-w-0" id="' . h($field) . '" name="refresh_token" value="" maxlength="2048"
+					autocomplete="new-password" spellcheck="false" required aria-describedby="' . h($field) . '-help"' . ($enabled ? '' : ' disabled') . '>
+				<button type="submit" class="pg-button pg-button-sm pg-button-quiet"' . ($enabled ? '' : ' disabled') . '>
+					<i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Connect a {var:1} account', 'vars' => $provider['label']))) . '</button>
+			</div>
+			<div class="pg-field-help" id="' . h($field) . '-help">' . h(lang('The refresh token the provider showed when you authorized the application. It is tried at once, stored encrypted and never shown again; paste a new one to connect the account again.')) . '</div>
+		</form>';
+
+}
+
 /* A provider's drawer: its application and its accounts, with the buttons
    that connect, check and end them. */
 
@@ -4493,6 +4523,7 @@ function connections_provider_drawer($provider_key, $provider, $app, $accounts, 
 	$connect_purpose = !empty($provider['connect_purpose']) ? (string) $provider['connect_purpose'] : 'account';
 
 	$account_rows = connections_account_items($provider_key, $accounts, $connect_purpose, $ready);
+	$pasted = pg_connect_pasted($provider);
 
 	$app_form = connections_app_form($provider_key, $provider, $app, $provider_draft, $can_seal, $redirect_uri);
 	$hint = connections_app_hint($app);
@@ -4528,12 +4559,13 @@ function connections_provider_drawer($provider_key, $provider, $app, $accounts, 
 					' . (($account_rows !== '')
 						? '<ul class="list-group list-group-flush mb-0">' . $account_rows . '</ul>'
 						: '<p class="pg-text-2 mb-0">' . h(lang(array('string' => 'No {var:1} account is connected.', 'vars' => $provider['label']))) . '</p>') . '
+					' . ($pasted ? '<div class="mt-4">' . connections_paste_form($provider_key, $provider, $connect_purpose, $ready && $can_seal, 'connections.php#connections-' . $provider_key, 'drawer') . '</div>' : '') . '
 				</section>
 			</div>
 			<div class="drawer-footer">
-				<button type="button" class="pg-button pg-button-fill connections-connect"
+				' . ($pasted ? '' : '<button type="button" class="pg-button pg-button-fill connections-connect"
 					data-provider="' . h($provider_key) . '" data-purpose="' . h($connect_purpose) . '" data-connection="0"' . (($ready && $can_seal) ? '' : ' disabled') . '>
-					<i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Connect a {var:1} account', 'vars' => $provider['label']))) . '</button>
+					<i class="bi bi-plus-lg me-1" aria-hidden="true"></i>' . h(lang(array('string' => 'Connect a {var:1} account', 'vars' => $provider['label']))) . '</button>') . '
 				<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Close')) . '</button>
 			</div>
 		</dialog>';

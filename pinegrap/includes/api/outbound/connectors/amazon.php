@@ -1,0 +1,198 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Amazon as a marketplace connector, through the Selling Partner API. The
+ * seller connects its private application's refresh token on Connections
+ * (the amazon provider of connected accounts, purpose amazon), one
+ * connection a region; a marketplace account holds no key of its own, only
+ * the seller id (Seller Central's Merchant Token) and one marketplace, a
+ * country. The region's endpoint and its connection follow from the
+ * marketplace.
+ *
+ * test_credentials() reads the marketplaces the seller takes part in from
+ * every region connected (getMarketplaceParticipations) and answers them as
+ * data['choices'] for the account's marketplace select
+ * (mp_account_choices_merge()). With a marketplace chosen it reads one of
+ * the seller's listings there, which says whether the seller id is the
+ * token's.
+ *
+ * The Amazon functions of their own (regions, marketplaces, the provider,
+ * the parsers of these answers) are in includes/fn/amazon.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_INIT_LOADED')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/amazon.php');
+
+function mp_amazon_connector() {
+
+	return array(
+		'test_credentials' => 'mp_amazon_test_credentials'
+	);
+
+}
+
+// The account's stored value of $field, trimmed.
+function mp_amazon_credential($account, $field) {
+
+	$credentials = (isset($account['credentials']) && is_array($account['credentials'])) ? $account['credentials'] : array();
+
+	return (isset($credentials[$field]) && is_scalar($credentials[$field])) ? trim((string)$credentials[$field]) : '';
+
+}
+
+// The site's Amazon connections by region: region => connection id, the
+// newest of a region first found.
+function mp_amazon_connections() {
+
+	$connections = array();
+
+	foreach (pg_connect_accounts(array('provider' => 'amazon', 'user_id' => 0, 'purpose' => 'amazon')) as $row) {
+
+		$region = pg_amazon_connection_region(isset($row['external_id']) ? $row['external_id'] : '');
+
+		if (($region !== '') && !isset($connections[$region])) {
+
+			$connections[$region] = (int)$row['id'];
+
+		}
+
+	}
+
+	return $connections;
+
+}
+
+// A call to SP-API: function ($region, $path) answering array(ok, status,
+// data, error), data always an array. The access token goes in
+// x-amz-access-token; SP-API refuses an expired one with 403, so a renewed
+// token is tried once. A region with no connection answers an error.
+function mp_amazon_api_call() {
+
+	$connections = mp_amazon_connections();
+
+	return function ($region, $path) use ($connections) {
+
+		if (!isset($connections[$region])) {
+
+			return array('ok' => false, 'status' => -1, 'data' => array(), 'error' => lang('Connect an Amazon account on Connections first.'));
+
+		}
+
+		$result = array('ok' => false, 'status' => 0, 'data' => array(), 'error' => '');
+
+		for ($attempt = 0; $attempt < 2; $attempt++) {
+
+			$token = pg_connect_access_token($connections[$region], array(), $attempt > 0);
+
+			if (!$token['ok']) {
+
+				return array('ok' => false, 'status' => -1, 'data' => array(), 'error' => $token['error']);
+
+			}
+
+			$result = pg_amazon_get($token['token'], pg_amazon_endpoint($region) . $path);
+
+			if (!pg_amazon_token_expired($result)) {
+
+				break;
+
+			}
+
+		}
+
+		return $result;
+
+	};
+
+}
+
+// The marketplaces the seller takes part in, read from each region in
+// $regions, and with a marketplace chosen, one listing of the seller there.
+// $call is mp_amazon_api_call()'s shape; tests pass recorded answers.
+function mp_amazon_read_choices($regions, $seller_id, $marketplace, $call) {
+
+	if (!pg_amazon_seller_id_valid($seller_id)) {
+
+		return mp_error(lang('Enter the seller id: the Merchant Token in Seller Central under Settings › Account Info › Your Merchant Token.'));
+
+	}
+
+	$choices = array();
+	$failed = null;
+
+	foreach ($regions as $region) {
+
+		$answer = call_user_func($call, $region, '/sellers/v1/marketplaceParticipations');
+
+		if (!$answer['ok']) {
+
+			$failed = ($failed === null) ? $answer : $failed;
+
+			continue;
+
+		}
+
+		$choices += pg_amazon_marketplace_choices($answer['data']);
+
+	}
+
+	if (!$choices) {
+
+		if ($failed !== null) {
+
+			return mp_error(pg_amazon_error_text($failed), pg_amazon_retry($failed));
+
+		}
+
+		return mp_error(lang('Amazon names no marketplace the seller sells in for the regions connected.'));
+
+	}
+
+	if (($marketplace !== '') && isset($choices[$marketplace])) {
+
+		$listing = call_user_func($call, pg_amazon_marketplace_region($marketplace),
+			'/listings/2021-08-01/items/' . rawurlencode($seller_id) . '?marketplaceIds=' . rawurlencode($marketplace) . '&pageSize=1');
+
+		if (!$listing['ok']) {
+
+			return mp_error(pg_amazon_error_text($listing), pg_amazon_retry($listing));
+
+		}
+
+	}
+
+	return mp_ok(array('choices' => array('marketplace' => $choices)));
+
+}
+
+// The connection to Amazon works, the seller's marketplaces are read and the
+// seller id answers. $call replaces the calls to Amazon in tests; $regions
+// then names the regions connected.
+function mp_amazon_test_credentials($account, $call = null, $regions = null) {
+
+	if ($call === null) {
+
+		$regions = array_keys(mp_amazon_connections());
+
+		if (!$regions) {
+
+			return mp_error(lang('Connect an Amazon account on Connections first.'));
+
+		}
+
+		$call = mp_amazon_api_call();
+
+	}
+
+	return mp_amazon_read_choices((array)$regions, mp_amazon_credential($account, 'seller_id'), mp_amazon_credential($account, 'marketplace'), $call);
+
+}

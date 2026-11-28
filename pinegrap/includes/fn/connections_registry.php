@@ -436,6 +436,7 @@ function pg_connections_transfer_fields()
         'trendyol' => array('TR', $order),
         'ebay' => array('US', $order),
         'etsy' => array('US', $order),
+        'amazon' => array('US', $order),
         'merchant_center' => array('US', $none),
         'openai_feed' => array('US', $none),
 
@@ -620,6 +621,9 @@ function pg_connections_registry()
         'etsy' => array('name' => 'Etsy', 'group' => 'marketplaces', 'place' => 'marketplace_settings.php', 'uses' => 'Listings, stock, prices and orders',
             'state' => array('kind' => 'marketplace', 'key' => 'etsy'),
             'covers' => array('marketplace' => array('etsy'), 'connect' => array('etsy'), 'purpose' => array('etsy'))),
+        'amazon' => array('name' => 'Amazon', 'group' => 'marketplaces', 'place' => 'marketplace_settings.php', 'uses' => 'Listings, stock, prices and orders',
+            'state' => array('kind' => 'marketplace', 'key' => 'amazon'),
+            'covers' => array('marketplace' => array('amazon'), 'connect' => array('amazon'), 'purpose' => array('amazon'))),
         // Merchant Center's account is chosen on its page; the Product Feeds
         // card shows the connection.
         'merchant_center' => array('name' => 'Google Merchant Center', 'group' => 'marketplaces', 'place' => 'connections.php', 'found_at' => '#settings/commerce/pgset-feeds', 'uses' => 'The product feed and each product\'s push',

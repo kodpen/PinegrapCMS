@@ -7109,6 +7109,7 @@
     "The referral source has been deleted.": "Yönlendirme kaynağı silindi.",
     "The referral source has been saved.": "Yönlendirme kaynağı kaydedildi.",
     "The refresh token is not valid. Sign in again.": "Yenileme jetonu geçerli değil. Yeniden oturum açın.",
+    "The refresh token the provider showed when you authorized the application. It is tried at once, stored encrypted and never shown again; paste a new one to connect the account again.": "Uygulamayı yetkilendirdiğinizde sağlayıcının gösterdiği yenileme belirteci. Hemen denenir, şifreli saklanır ve bir daha gösterilmez; hesabı yeniden bağlamak için yenisini yapıştırın.",
     "The refund amount exceeds the remaining refundable amount.": "İade tutarı kalan iade edilebilir tutarı aşıyor.",
     "The refund amount must be greater than 0.": "İade tutarı 0'dan büyük olmalıdır.",
     "The refund columns do not exist yet. Please run the software upgrade to create them.": "İade kolonları henüz yok. Oluşturmak için yazılım yükseltmesini çalıştırın.",

@@ -1162,6 +1162,7 @@
     "Enter the reason for voiding this store credit.": "Bu mağaza kredisini geçersiz kılma nedenini girin.",
     "Enter the redirect address below as the application's Redirect URL.": "Aşağıdaki yönlendirme adresini uygulamanın Redirect URL alanına girin.",
     "Enter the repository as owner/name.": "Depoyu sahip/ad biçiminde girin.",
+    "Enter the seller id: the Merchant Token in Seller Central under Settings › Account Info › Your Merchant Token.": "Satıcı kimliğini girin: Seller Central'da Ayarlar › Hesap Bilgileri › Satıcı Belirteciniz altındaki Merchant Token.",
     "Enter the sender e-mail address.": "Gönderen e-posta adresini girin.",
     "Enter the server's address starting with https://.": "Sunucunun adresini https:// ile başlayarak girin.",
     "Enter the site key and secret key of a {var:1} widget made for this site's domain. Saving checks them with the provider. To remove the keys from this site, choose another type and empty the site key.": "Bu sitenin alan adı için oluşturulmuş bir {var:1} bileşeninin site anahtarını ve gizli anahtarını girin. Kaydetme, anahtarları sağlayıcıyla denetler. Anahtarları bu siteden kaldırmak için başka bir tür seçin ve site anahtarını boşaltın.",

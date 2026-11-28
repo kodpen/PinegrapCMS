@@ -28,7 +28,13 @@ function test_connect_providers_load_with_their_endpoints()
 	foreach ($providers as $key => $provider) {
 		pg_assert_same($key, $provider['key'], $key . ': key is the file name');
 		pg_assert_true($provider['label'] !== '', $key . ': label');
-		pg_assert_same(0, strpos($provider['authorize_url'], 'https://'), $key . ': authorize over https');
+		// A provider connected from a pasted refresh token (Amazon) has no
+		// consent page to send the browser to.
+		if (pg_connect_pasted($provider)) {
+			pg_assert_same('', $provider['authorize_url'], $key . ': no consent page');
+		} else {
+			pg_assert_same(0, strpos($provider['authorize_url'], 'https://'), $key . ': authorize over https');
+		}
 		pg_assert_same(0, strpos($provider['token_url'], 'https://'), $key . ': token over https');
 		// A sign-in-only provider (Apple) is never connected, so it asks for
 		// what its sign-in needs instead (tests/signin_test.php).
