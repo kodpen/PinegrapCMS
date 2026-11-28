@@ -396,6 +396,16 @@ function test_list_table_html_quick_edit_button_and_fields()
 	pg_assert_same(false, strpos($plain, 'pg-list-table-quick') !== false, 'no button without quick edit');
 }
 
+function test_list_table_html_quick_edit_asked_on()
+{
+	$edit = array('url' => 'view_items.php', 'columns' => array('price' => array('type' => 'money', 'label' => 'Price')));
+	$page = array('rows' => array(), 'next' => null, 'total' => 0);
+
+	pg_assert_contains(' data-pg-edit-on="1"', pg_list_table_html(pg_test_list_table_source(array(), array('edit' => $edit, 'edit_on' => true)), $page, 'Items'), 'asked on');
+	pg_assert_same(false, strpos(pg_list_table_html(pg_test_list_table_source(array(), array('edit' => $edit)), $page, 'Items'), 'data-pg-edit-on') !== false, 'off unless asked');
+	pg_assert_same(false, strpos(pg_list_table_html(pg_test_list_table_source(array(), array('edit_on' => true)), $page, 'Items'), 'data-pg-edit-on') !== false, 'nothing to turn on without quick edit');
+}
+
 // The variables a list screen hands pg_list_table_html() (its source and its
 // first page) are not the value or key of a foreach that runs between their
 // assignment and that call: after such a loop the variable holds the last

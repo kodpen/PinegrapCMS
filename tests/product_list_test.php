@@ -75,7 +75,7 @@ function test_product_list_columns_follow_the_view()
 		'no tax and no product form on the actions view');
 
 	$codes = pg_product_list_column_codes('out_of_stock_products', false, false, $labels);
-	pg_assert_false(in_array('inventory_quantity', $codes, true), 'no stock column on the out of stock view');
+	pg_assert_same(array('id', 'short_description', 'enabled', 'price', 'inventory_quantity'), array_slice($codes, 0, 5), 'the stock after the price on the out of stock view');
 	pg_assert_false(in_array('taxable', $codes, true), 'no tax column without tax');
 	pg_assert_same('out_of_stock_date', end($codes));
 
@@ -84,6 +84,28 @@ function test_product_list_columns_follow_the_view()
 
 	$codes = pg_product_list_column_codes('donation_products', true, false, $labels);
 	pg_assert_same(array('recurring_payment', 'start', 'number_of_payments', 'payment_period', 'allow_to_schedule'), array_slice($codes, 7, 5));
+}
+
+function test_product_low_stock_condition()
+{
+	pg_assert_same('', pg_product_low_stock_where(0), 'no threshold, nothing runs low');
+	pg_assert_same('', pg_product_low_stock_where(-3));
+	pg_assert_same("(products.inventory = '1' AND products.backorder != '1' AND products.inventory_quantity BETWEEN 1 AND 5)", pg_product_low_stock_where('5'));
+}
+
+function test_product_list_low_stock_view()
+{
+	$labels = array(1 => 'Colour', 2 => '', 3 => '', 4 => '');
+	$codes = pg_product_list_column_codes('low_stock_products', true, false, $labels);
+
+	pg_assert_same(array('id', 'short_description', 'enabled', 'price', 'inventory_quantity'), array_slice($codes, 0, 5), 'the stock after the price');
+	pg_assert_true(in_array('selection_type', $codes, true) && in_array('custom_field_1', $codes, true), 'the columns of all products');
+	pg_assert_true(in_array('inventory_quantity', pg_product_list_sort_codes('low_stock_products', false), true), 'sorted by the stock');
+
+	if (pg_product_stock_threshold() === 0) {
+		pg_assert_false(array_key_exists('low_stock_products', pg_product_list_filters()), 'not offered without a threshold');
+		pg_assert_same('all_products', pg_product_list_filter_name('low_stock_products'), 'a kept name falls back');
+	}
 }
 
 function test_product_list_view_where_and_order()

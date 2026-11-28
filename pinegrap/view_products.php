@@ -152,7 +152,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Products') {
     // its list_table_rows action (includes/panel/lists.php) as the list
     // scrolls. A cell of an editable column changes in place in its quick
     // edit mode, on this screen's pg_list_edit_request() endpoint above.
-    $list_source = pg_product_list_source($user, array('filter' => $filter));
+    // An address with quick=1 (the dashboard's "Add stock") opens the list
+    // with quick edit on, for this visit only.
+    $list_source = pg_product_list_source($user, array('filter' => $filter, 'quick' => (($_GET['quick'] ?? '') === '1')));
 
     if ($list_source === null) {
         output_error(lang('Access denied'));

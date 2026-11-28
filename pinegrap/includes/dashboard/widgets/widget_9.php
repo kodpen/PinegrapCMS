@@ -499,14 +499,9 @@ function pg_dashboard_ops_low_stock_where()
 {
     // Running low, only where the shop has set a threshold of its own: a
     // made-up line would call a shop that keeps two of everything short of
-    // stock every day. Products on backorder never run out, and ones that do
-    // not track stock have no level to run low on.
-    if (!defined('ECOMMERCE_LOW_STOCK_THRESHOLD') || ((int) ECOMMERCE_LOW_STOCK_THRESHOLD <= 0)) {
-        return '';
-    }
-
-    return "inventory = '1' AND backorder != '1'
-            AND inventory_quantity BETWEEN 1 AND " . (int) ECOMMERCE_LOW_STOCK_THRESHOLD;
+    // stock every day. The products list's "Running low" view reads the
+    // same condition.
+    return pg_product_low_stock_where(pg_product_stock_threshold());
 }
 
 /**
