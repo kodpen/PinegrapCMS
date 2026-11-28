@@ -4324,6 +4324,16 @@ function output_menu($properties = false)
         $menu_items[5]['context'] = true;
         $forms_link_class = 'btn btn-link pg-link-body-emphasis text-start text-decoration-none text-truncate bi ';
         $menu_items[5]['data-bs-content'] = '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php\'' . $output_parent_target . ' class=\'' . $forms_link_class . 'bi-ui-checks bi-me-2\'>' . lang('All Forms') . '</a>';
+        // The row's count is the person's unread "A custom form was submitted"
+        // bell rows they may open; the entry under All Forms opens Submitted
+        // Forms narrowed to them.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_unread.php');
+        $forms_unread = pg_form_unread_menu_count($user);
+        $menu_items[5]['badge'] = $forms_unread['count'];
+        $menu_items[5]['badge_title'] = lang(array('string' => '{var:1} unread submission(s)', 'vars' => $menu_items[5]['badge']));
+        if ($menu_items[5]['badge'] > 0) {
+            $menu_items[5]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . h(pg_form_unread_menu_url($forms_unread['oldest'], time())) . '\'' . $output_parent_target . ' data-pg-menu-label=\'' . h(lang('Unread')) . '\' class=\'' . $forms_link_class . 'bi-envelope-exclamation bi-me-2 pg-menu-has-badge\'>' . lang('Unread') . pg_menu_count_badge($menu_items[5]['badge'], $menu_items[5]['badge_title']) . '</a>';
+        }
         // add_submitted_form.php opens to the same people (validate_forms_access()).
         $menu_items[5]['data-bs-content'] .= '<a href=\'' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_submitted_form.php\'' . $output_parent_target . ' class=\'' . $forms_link_class . 'bi-plus-lg bi-me-2\'>' . lang(array('string' => 'Add {var:1}', 'vars' => lang('Form'))) . '</a>';
         // view_application_programs.php opens to the same people.
