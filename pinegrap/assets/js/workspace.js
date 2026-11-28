@@ -14674,7 +14674,7 @@
         // list named by its count for a screen reader.
         fileGroupNode: function (head, files) {
             var self = this;
-            var box = el('div', 'ws-msg-file ws-file-group');
+            var box = el('div', 'ws-msg-file ws-file-set');
             var pictures = files.filter(function (item) {
                 return item.file.image || (item.file.kind === 'video');
             });
@@ -14686,7 +14686,7 @@
             box.setAttribute('aria-label', t('group_files', files.length));
 
             if (pictures.length === 1) {
-                var single = el('div', 'ws-file-group-row');
+                var single = el('div', 'ws-file-set-row');
 
                 single.setAttribute('role', 'listitem');
                 single.appendChild(self.filePreview(pictures[0]));
@@ -14705,7 +14705,7 @@
             }
 
             rest.forEach(function (item) {
-                var row = el('div', 'ws-file-group-row');
+                var row = el('div', 'ws-file-set-row');
 
                 row.setAttribute('role', 'listitem');
                 row.appendChild(self.filePreview(item));

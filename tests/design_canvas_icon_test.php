@@ -144,7 +144,7 @@ function test_design_canvas_icon_on_the_remaining_buttons()
 
 	// Channels: Edit in Artifact Canvas on a message's picture (channel and thread menus) and on a note's canvas.
 	$workspace = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
-	pg_assert_same(2, substr_count($workspace, "items.push({ icon: 'pg-design-canvas', label: t('file_edit_image')"), 'both message menus use it');
+	pg_assert_same(3, substr_count($workspace, "items.push({ icon: 'pg-design-canvas', label: t('file_edit_image')"), 'both message menus and a grouped file\'s menu use it');
 	pg_assert_contains("return doc ? { icon: icon('pg-design-canvas'), label: t('file_edit_image'), run: function () { editNoteCanvas(media); } } : null;", $workspace, 'a note\'s canvas picture uses it');
 	pg_assert_contains('go.appendChild(offered.icon);', file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_editor.js'), 'the note\'s media action takes a drawn icon');
 

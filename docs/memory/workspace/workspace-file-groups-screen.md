@@ -10,7 +10,7 @@ module: ws_file_groups
 - One upload card for the send: "Uploading 2 of 5…", the file going, one bar over the bytes of all the files (a file manager copy counts no bytes), Cancel. A refused file is a line on the card while others follow, else a notice. Cancel stops the files not sent; those sent stay as their group.
 
 ## How is a group drawn in a channel and a discussion?
-- A member whose head is loaded is never drawn as a message (`drawnInHead()`); the head draws `fileGroupNode()` under its words: pictures and videos as `.ws-file-grid` (2 side by side, 3 in a row, 4 in two rows, 5 and more as 4 with "+N" on the last), other files as `.ws-file-group-row` with today's file card. One picture alone draws as a single picture.
+- A member whose head is loaded is never drawn as a message (`drawnInHead()`); the head draws `fileGroupNode()` under its words: pictures and videos as `.ws-file-grid` (2 side by side, 3 in a row, 4 in two rows, 5 and more as 4 with "+N" on the last), other files as `.ws-file-set-row` with today's file card. One picture alone draws as a single picture.
 - A tile crops to a square (the picture's `thumb`), shows the skeleton until read and a play mark on a video. The veil is `--pg-media-mark-bg` at 66 % under `--pg-media-mark-fg`: 4.5:1 over a white picture.
 - A screen reader hears a list named "N files"; each tile is a button named by its file (the "+N" tile: "N more files").
 - A file arriving through sync redraws the head in place (no move, no motion); a head's changed `file_group` is taken from the sync too.

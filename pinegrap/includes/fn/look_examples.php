@@ -1082,11 +1082,11 @@ function pg_look_examples_file_group_pattern($p)
     return array(
         'id'      => 'pattern-file-group',
         'title'   => lang('Files sent together'),
-        'classes' => array('.ws-msg-file', '.ws-file-group', '.ws-file-grid', '.ws-file-tile', '.ws-file-tile-open', '.ws-file-tile-wait', '.ws-file-tile-veil', '.ws-file-tile-more', '.ws-file-group-row', '.ws-file-card', '.ws-file-ext', '.ws-file-name'),
+        'classes' => array('.ws-msg-file', '.ws-file-set', '.ws-file-grid', '.ws-file-tile', '.ws-file-tile-open', '.ws-file-tile-wait', '.ws-file-tile-veil', '.ws-file-tile-more', '.ws-file-set-row', '.ws-file-card', '.ws-file-ext', '.ws-file-name'),
         'html'    => '<div id="ws-look-files-' . $p . '">'
-            . '<div class="ws-msg-file ws-file-group" role="list" aria-label="' . h(lang(array('string' => '{var:1} files', 'vars' => 8))) . '">'
+            . '<div class="ws-msg-file ws-file-set" role="list" aria-label="' . h(lang(array('string' => '{var:1} files', 'vars' => 8))) . '">'
             . '<div class="ws-file-grid ws-file-grid-4">' . $tiles . '</div>'
-            . '<div class="ws-file-group-row" role="listitem"><div class="ws-file-card"><span class="ws-file-ext ws-ext-pdf">pdf</span>'
+            . '<div class="ws-file-set-row" role="listitem"><div class="ws-file-card"><span class="ws-file-ext ws-ext-pdf">pdf</span>'
             . '<a class="ws-file-name" href="#">offer.pdf</a></div>' . $more . '</div>'
             . '</div></div>'
             . '<p class="pg-text-meta">' . h(lang('From a Workspace channel: files sent together are one message. Its pictures are a grid as wide as a single picture, squares 4 px apart (two side by side, three in a row, four in two rows; the fourth under "+N" when there are more), a skeleton until read, a ⋯ on hover; the other files are rows under it.')) . '</p>',
