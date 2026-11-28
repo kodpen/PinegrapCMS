@@ -874,6 +874,7 @@ $(document).ready(function () {
             window.pgConfirm({
                 title: $.trim(el.text()) || lang('Confirm'),
                 message: confirm_content,
+                link: el.attr('data-confirm-link-href') ? { href: el.attr('data-confirm-link-href'), text: el.attr('data-confirm-link-text') || '' } : null,
                 confirmText: $.trim(el.text()) || lang('OK'),
                 variant: value == 'Delete Selected' ? 'danger' : 'primary'
             }).then(function (ok) {
@@ -10979,8 +10980,10 @@ function pg_poll_while_visible(poll, ms) {
     };
 
     /**
-     * pgConfirm({title, message, confirmText, cancelText, variant}): Promise<bool>
+     * pgConfirm({title, message, confirmText, cancelText, variant, link}): Promise<bool>
      * variant: danger (default) | primary | warning
+     * link: optional {href, text}, a link after the message (a bulk
+     * button's data-confirm-link-href and data-confirm-link-text)
      */
     window.pgConfirm = function (opts) {
         opts = opts || {};
@@ -10990,6 +10993,9 @@ function pg_poll_while_visible(poll, ms) {
         var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
+        var linkHtml = (opts.link && opts.link.href && opts.link.text)
+            ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
+            : '';
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
@@ -11003,7 +11009,7 @@ function pg_poll_while_visible(poll, ms) {
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
                             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
                         '</div>' +
-                        '<div class="dialog-body">' + escapeHtml(message) + '</div>' +
+                        '<div class="dialog-body">' + escapeHtml(message) + linkHtml + '</div>' +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="btn btn-solid theme-secondary" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +

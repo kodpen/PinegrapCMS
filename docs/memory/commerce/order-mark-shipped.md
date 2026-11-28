@@ -1,0 +1,24 @@
+---
+name: order-mark-shipped
+description: "Mark as shipped" on View Order's shipment card (DW1): what it writes, where it is drawn, the line about the shipping e-mail, the bulk confirmation's text, pg_order_shipped_mail_status()
+module: order_ship_mark
+---
+
+## What does "Mark as shipped" write?
+- Owner (2026-11-28): poll 264 (`workflow/decisions-made-product-123.md`). A quiet button under a shipment card's Tracking Numbers; help "Saves today as the ship date with the tracking numbers and stays on this order."
+- It posts `submit_mark_shipped` = the address id. `view_order.php` reads the address again (`pg_order_ship_mark_read()`) and sends `update_order()` one recipient: what "Mark Shipped Selected" sends (`pg_shipping_bulk_mark_recipient()`: today's ship date, every line shipped in full, `shipped` true) plus the numbers typed in that card (`pg_order_ship_mark_request()`). Nothing else typed on the screen is written; Save is unchanged.
+- The order opens again with "The shipment has been marked shipped." and the saved values (`remove_form()` before the notice).
+
+## Where is it drawn?
+- Only where the bulk action would not skip the order (not cancelled, not incomplete, no tracking number on the order) and the address still has a line to ship (`pg_order_ship_mark_offered()`).
+- While one is drawn, a hidden unnamed submit button opens the form: Return in a field presses the form's first submit button, which would otherwise be the first card's mark. Unnamed, it posts as Save and Ctrl+S still finds the real Save.
+
+## What says whether the customer is told?
+- `pg_order_shipped_mail_status()` (`includes/fn/order_ship_mark.php`): `ready` when an `order_shipped` profile is enabled, for every order (`action_item_id` 0), plain text or with its HTML page still there (the rule `create_auto_email_campaigns()` skips by); `flow` when none is but such a profile became a flow (`pg_profile_flow_converted()`); else `none`. `pg_order_shipped_mail_ready()` is `ready`.
+- Under the button (`pg_order_ship_mark_mail_line()`): ready: "The customer gets the shipping e-mail." with the contact's address, else the billing one; none: "No shipping e-mail is set up: the customer will not be told." and "Set it up" (`view_email_campaign_profiles.php`). Nothing for `flow`, a marketplace order (its buyer is told by the marketplace) or an order with no address.
+- "Mark Shipped Selected" (`view_orders.php`): ready keeps the question that promises the e-mail; none says the order(s) are marked and the warning, with the "Set it up" link (`data-confirm-link-href`/`-text`, `pgConfirm()`'s `link`); flow says neither.
+
+## Why `flow` says nothing?
+- A converted profile is disabled and its flow sends; whether that flow still mails the customer is the flow's, so the screen neither promises nor warns.
+
+Test: `tests/order_ship_mark_test.php`.

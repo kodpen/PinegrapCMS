@@ -531,6 +531,7 @@
     "Saves the shared component.": "Paylaşılan bileşeni kaydeder.",
     "Saves the survey, then sends its e-mail to {var:1}.": "Anketi kaydeder, ardından e-postasını {var:1} adresine gönderir.",
     "Saves this card and then asks the authority to stamp a throwaway digest, so the answer describes what was just entered. No counter is spent beyond that one stamp.": "Bu kartı kaydeder, sonra kuruluştan tek kullanımlık bir özeti damgalamasını ister; böylece cevap az önce yazdığınız ayarlara aittir. O tek damga dışında kontör harcanmaz.",
+    "Saves today as the ship date with the tracking numbers and stays on this order.": "Bugünü kargo tarihi olarak takip numaralarıyla kaydeder ve bu siparişte kalır.",
     "Saves, then asks the site's own WebFinger through its public address, as a Fediverse server would.": "Kaydeder, ardından bir Fediverse sunucusunun yapacağı gibi sitenin kendi WebFinger adresini herkese açık adresi üzerinden sorgular.",
     "Saving": "Kaydediliyor",
     "Saving 1 change to {var:1}": "{var:1} kaydına 1 değişiklik kaydediliyor",
