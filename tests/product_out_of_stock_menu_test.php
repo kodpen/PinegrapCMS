@@ -73,3 +73,57 @@ function test_product_out_of_stock_menu_is_wired()
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_contains('.pg-menu-live.pg-menu-live-warning::before', $css, 'the warning dot');
 }
+
+// The menu is drawn on every panel page, where only functions.php and this
+// module are loaded: its count must not lean on seo.php having been loaded by
+// some other screen. The runner shares one process across test files and an
+// earlier file loads seo.php, so the count is taken in a PHP of its own.
+function test_product_out_of_stock_menu_without_seo_loaded()
+{
+	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '') || !extension_loaded('pdo_sqlite')) {
+		pg_assert_true(true, 'PHP cannot be started again');
+		return;
+	}
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgoosmenu');
+
+	if ($file === false) {
+		pg_assert_true(true, 'no temporary file');
+		return;
+	}
+
+	$script = <<<'PHP'
+require $pg_dir . '/functions.php';
+require_once $pg_dir . '/includes/fn/product_list.php';
+
+$out = array('seo_before' => function_exists('pg_seo_schema_ready'));
+
+$db = new PDO('sqlite::memory:');
+$db->exec('CREATE TABLE products (id INTEGER PRIMARY KEY, out_of_stock TEXT, recycled TEXT)');
+$db->exec("INSERT INTO products (out_of_stock, recycled) VALUES ('1', '0'), ('1', '1'), ('0', '0')");
+$out['count'] = (int) $db->query(pg_product_out_of_stock_menu_sql(true))->fetchColumn();
+$out['seo_after'] = function_exists('pg_seo_schema_ready');
+
+echo json_encode($out);
+PHP;
+
+	file_put_contents($file, '<?php' . "\n"
+		. '$pg_dir = ' . var_export(PG_FUNCTIONS_DIR, true) . ";\n"
+		. $script . "\n");
+
+	$lines = array();
+	$code = 1;
+	@exec(escapeshellarg(PHP_BINARY) . ' -d display_errors=stderr -d error_reporting=-1 ' . escapeshellarg($file) . ' 2>&1', $lines, $code);
+	@unlink($file);
+
+	$result = json_decode(implode("\n", $lines), true);
+	pg_assert_true(($code === 0) && is_array($result), 'no fatal error: ' . implode("\n", $lines));
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_false($result['seo_before'], 'seo.php was not loaded before the count');
+	pg_assert_same(1, $result['count'], 'the count of the one product out of stock');
+	pg_assert_false($result['seo_after'], 'the count does not load seo.php');
+}

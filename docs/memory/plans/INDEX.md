@@ -24,8 +24,6 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
-- channel-file-groups-screens.md: Plan channel-file-groups, in words: how a group of files is sent and drawn: one upload card, the grid by count, file rows, a tile's menu, deleting, how it reads elsewhere
-- channel-file-groups.md: Plan (owner 2026-11-28, poll 255): files sent together in a channel are one group, drawn as one message with a grid, by ws_messages.file_group; steps FG1 to FG5
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
 - daily-work-steps.md: Plan daily-work, each step's detail (DW1 to DW4): the functions "Mark as shipped" reuses, the mail test, the product views, how the blog form is found, the new installation's marker and e-mail
@@ -69,6 +67,7 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
 - panel-language-packs.md: Plan (owner 2026-11-27, poll 247): the panel in further languages, first the mechanism (one list of languages, the column's type, the checks, the pack tool); German follows in its own plan
+- panel-smoke-check.md: Plan (owner 2026-11-29, after a fatal error on every panel page reached development): the install check signs in and opens the main menu's screens, so such a change stops at the merge train; step SM1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
@@ -82,7 +81,6 @@
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
 - settings-channels-tidy.md: Plan: Site Settings › Channels (Workspace) as folded rows (Channel templates, GitHub repositories, Link previews, Calls), steps SC1 to SC3
 - settings-fediverse-tidy.md: Plan: Site Settings › Fediverse as folded rows (account, what is published, followers and blocks, deliveries), the three tables as capped lists, steps SF1 to SF3
-- settings-integrations-tidy.md: Plan: Site Settings › Integrations as folded rows (Application API, Uploads and logs, Google reviews) with "Related screens" as a link group, steps SI1 and SI2
 - settings-languages-tidy.md: Plan: Site Settings › Languages and Translation as folded rows, a target language as one list row with its fields in a drawer, steps SL1 to SL4
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on SEO, Languages, Channels, Team and Maintenance; a step deletes its lines, the last one the file
 - settings-seo-tidy.md: Plan: Site Settings › SEO as folded rows (Search engines, Site icon, Social sharing, Structured data, AI crawlers), each with a line of state, steps SE1 to SE3

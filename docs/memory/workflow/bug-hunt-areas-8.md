@@ -15,7 +15,7 @@ description: The three bug-hunt areas of 2026-11-28 (k1, request 3610): help cen
 ## What is left alone?
 - `style_designer.src.js`, as in every hunt.
 - `assets/js/pg_office_view.js` while the slides preview's PR (#12272) is open.
-- In `includes/workspace/messages.php` and `assets/js/workspace.js` only the preview and translate parts are read: the file group steps (`plans/channel-file-groups.md`) work in the same files.
+- In `includes/workspace/messages.php` and `assets/js/workspace.js` only the preview and translate parts are read: the file group steps (`workspace/workspace-file-groups.md`) work in the same files.
 - A fault in a file an open PR holds is a `bug` issue.
 
 ## Why these three?
