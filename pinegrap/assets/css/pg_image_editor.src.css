@@ -60,6 +60,8 @@
   --pgie-danger: #c62828;
   /* A page of a design file not read whole, the report line after it. */
   --pgie-amber: #f9a825;
+  /* The document head's tile of the canvas kind. */
+  --pgie-rose: var(--pg-tone-rose, #e11d48);
   --pgie-shadow: 0 10px 30px rgba(16, 24, 40, 0.16);
   position: relative;
   display: flex;
@@ -192,7 +194,7 @@
   place-items: center;
   margin-right: 8px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--pg-tone-rose, #e11d48) 14%, transparent);
+  background: color-mix(in srgb, var(--pgie-rose) 14%, transparent);
 }
 
 .pgie .pg-doc-head-name {
@@ -203,7 +205,7 @@
   overflow: hidden;
   color: var(--pgie-tx);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -213,7 +215,7 @@
   flex: none;
   margin-left: 6px;
   color: var(--pgie-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -232,7 +234,7 @@
   gap: 6px;
   margin-left: 12px;
   color: var(--pgie-muted);
-  font-size: 12.5px;
+  font-size: 12px;
   white-space: nowrap;
 }
 
@@ -362,24 +364,24 @@
   flex-wrap: wrap;
 }
 
-.pgie .pg-doc-head-phone-only {
+.pgie .pg-doc-head .pg-doc-head-phone-only {
   display: none;
 }
 
 /* A phone: Back in place of Close, the name, the state's dot alone, Save
    and the menu; Undo, Redo and the slot move into the menu. */
 @media (max-width: 639.98px) {
-  .pgie .pg-doc-head-phone-only {
+  .pgie .pg-doc-head .pg-doc-head-phone-only {
     display: inline-grid;
   }
 
-  .pgie .pg-doc-head-tile,
-  .pgie .pg-doc-head-meta,
-  .pgie .pg-doc-head-state-text,
-  .pgie .pg-doc-head-history,
-  .pgie .pg-doc-head-single,
-  .pgie .pg-doc-head-grow,
-  .pgie .pg-doc-head-close {
+  .pgie .pg-doc-head .pg-doc-head-tile,
+  .pgie .pg-doc-head .pg-doc-head-meta,
+  .pgie .pg-doc-head .pg-doc-head-state-text,
+  .pgie .pg-doc-head .pg-doc-head-history,
+  .pgie .pg-doc-head .pg-doc-head-single,
+  .pgie .pg-doc-head .pg-doc-head-grow,
+  .pgie .pg-doc-head .pg-doc-head-close {
     display: none;
   }
 
@@ -1212,7 +1214,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--pgie-muted);
 }
@@ -1472,7 +1474,7 @@
   padding: 0 12px;
   background: var(--pgie-surface);
   border-top: 1px solid var(--pgie-line);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--pgie-muted);
 }
 
