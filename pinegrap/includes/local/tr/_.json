@@ -1234,6 +1234,7 @@
     "{var:1} folder(s), {var:2} file(s)": "{var:1} klasör, {var:2} dosya",
     "{var:1} folder(s), {var:2} page(s), {var:3} file(s)": "{var:1} klasör, {var:2} sayfa, {var:3} dosya",
     "{var:1} folders": "{var:1} klasör",
+    "{var:1} follower{suffix:1}": "{var:1} takipçi",
     "{var:1} follows this discussion": "{var:1} bu tartışmayı izliyor",
     "{var:1} for another reason": "{var:1} başka nedenle",
     "{var:1} for order #{var:2}, which is awaiting payment, but not for the order's total. The payment was not recorded: check it on {var:3}'s own screen.": "{var:1} - ödeme bekleyen #{var:2} numaralı sipariş için, ancak siparişin toplamı için değil. Ödeme kaydedilmedi: {var:3} ekranında kontrol edin.",

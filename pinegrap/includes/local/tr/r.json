@@ -705,6 +705,7 @@
     "Records of the last runs": "Son çalıştırmaların kayıtları",
     "Records of the page “{var:1}”: {var:2}.": "“{var:1}” sayfasının kayıtları: {var:2}.",
     "Records of these forms": "Bu formların kayıtları",
+    "Records of {var:1} form{suffix:1}": "{var:1} formun kayıtları",
     "Records older than {var:1} days are removed a little at a time by the general job.": "{var:1} günden eski kayıtlar genel görev tarafından azar azar silinir.",
     "Records per page": "Sayfa başına kayıt",
     "Records read": "Okunan kayıtlar",
