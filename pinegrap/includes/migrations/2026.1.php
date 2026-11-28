@@ -37,6 +37,11 @@ function upgrade_to_2026_1() {
 	// LONGTEXT rather than JSON: the JSON type needs MySQL 5.7.8 / MariaDB 10.2,
 	// and a failed ADD here stopped the whole upgrade chain on older servers.
 	// MariaDB itself stores JSON as LONGTEXT, nothing reads the column by JSON
-	// functions, and 2026.4.4 drops the table.
-	install_add_column('custom_apps', 'permissions', "LONGTEXT NOT NULL");
+	// functions, and 2026.4.4 drops the table. A database that has passed
+	// 2026.4.4 and runs this step again has no table to add the column to.
+	if (install_table_exists('custom_apps')) {
+		install_add_column('custom_apps', 'permissions', "LONGTEXT NOT NULL");
+	} else {
+		install_skipped(lang(array('string' => 'table {var:1} does not exist, skipped', 'vars' => 'custom_apps')));
+	}
 }

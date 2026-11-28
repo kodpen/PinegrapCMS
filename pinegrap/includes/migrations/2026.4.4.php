@@ -2464,7 +2464,14 @@ function upgrade_2026_4_4_erp_support() {
 
 	// Excerpts, not bodies, and masked before they are written: these payloads
 	// carry names, addresses and tax numbers, and a log is not a place to keep
-	// them. Cleared after thirty days.
+	// them. Cleared after thirty days. 4.62 renames this table to erp_edoc_log;
+	// a database that has passed it and runs this step again keeps the renamed
+	// table and gets no empty erp_parasut_log beside it.
+	if (install_table_exists('erp_edoc_log')) {
+		install_skipped(lang(array('string' => 'table {var:1} was already renamed to {var:2}', 'vars' => array('erp_parasut_log', 'erp_edoc_log'))));
+		return;
+	}
+
 	install_create_table('erp_parasut_log', "CREATE TABLE erp_parasut_log (
 		id               BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
 		doc_type         VARCHAR(20) NOT NULL DEFAULT '',
