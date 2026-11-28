@@ -1,6 +1,6 @@
 ---
 name: person-status
-description: Start file of a person's own status (Available, Busy, In a meeting, Out, Sleeping, On leave; note, end): what binds it, who sets it, where it is shown and told, which person-status-* file holds each part
+description: Start file of a person's own status (Busy, Out, Sleeping…; note, end): what binds it, who sets it, which person-status-* file holds each part
 module: person_status
 ---
 

@@ -14,4 +14,4 @@ description: Decisions made, schema part 57 (2026-11-28 on): a person's own stat
 - The architect put the column on the person's Workspace row (`ws_profiles`), not on `user`: quiet hours and "I am away" are kept there and every people query joins it already. Told to him in the answer (message 15456), with the offer to move it to `user` on his word.
 - His yes covers one column for the status and nothing else: no table, no history of statuses.
 - Running sites: nobody has a status until they set one; the online dot, quiet hours, "I am away" and leave days are unchanged.
-- The architect's, not the owner's words: the kinds, the note's 80 characters, the end time, that a status holds no notification, where it is shown and what an agent's brief says (`plans/person-status.md`).
+- The architect's, not the owner's words: the kinds, the note's 80 characters, the end time, that a status holds no notification, where it is shown and what an agent's brief says (`workspace/person-status.md`).
