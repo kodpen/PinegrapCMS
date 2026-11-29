@@ -22,6 +22,7 @@ description: The panel's main menu as a whole: rows in categories, panels and se
 - Row 26 Automation flows, its count of flows running and its moving icon: `main-menu-automation-flows-row.md`.
 - Row 27, Incoming e-mail where a person pinned it, with Communication's unread count: `main-menu-mail-row.md`.
 - Every row's count (red pill or quiet count), what it counts and the entry it opens: `main-menu-counts.md`; the open row's filled tile: `main-menu-open-row.md`.
+- What the menu and the header may load on every page (no whole module for a row, a count or a gate), how a function moves into a small frame file, how the load was measured: `main-menu-load.md`.
 
 ## How is a new part added?
 - A new screen: its entry goes into its row's `data-bs-content` under the screen's own gate, and its file name into `output_menu()`'s switch for the active row.
