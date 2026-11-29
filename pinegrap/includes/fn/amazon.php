@@ -580,51 +580,90 @@ function pg_amazon_attribute_rows($schema)
 
     foreach ($required as $name) {
         if (!is_string($name) || (preg_match('/^[a-z0-9_]{1,64}$/', $name) !== 1) || isset($filled[$name]) || isset($seen[$name])
-            || !isset($properties[$name]) || !is_array($properties[$name])) {
+            || !isset($properties[$name])) {
             continue;
         }
 
         $seen[$name] = true;
-        $property = $properties[$name];
-        $parts = (isset($property['items']['properties']) && is_array($property['items']['properties'])) ? $property['items']['properties'] : array();
+        $row = pg_amazon_attribute_row($name, $properties[$name]);
 
-        if (!isset($parts['value']) || array_diff(array_keys($parts), array('value', 'marketplace_id', 'language_tag'))) {
-            continue;
+        if ($row !== null) {
+            unset($row['shape']);
+            $row['sort_order'] = count($rows);
+            $rows[] = $row;
         }
-
-        $values = array();
-        $open = false;
-        $shape = pg_amazon_value_shape($parts['value'], $values, $open);
-
-        if ($shape === '') {
-            continue;
-        }
-
-        if ($shape === 'boolean') {
-            $values = array('true' => lang('Yes'), 'false' => lang('No'));
-            $open = false;
-        }
-
-        $list = array();
-
-        foreach ($values as $id => $text) {
-            $list[] = array('id' => (string) $id, 'value' => $text);
-        }
-
-        $title = (isset($property['title']) && is_scalar($property['title'])) ? trim((string) $property['title']) : '';
-
-        $rows[] = array(
-            'attribute_id'   => $name,
-            'name'           => ($title === '') ? $name : $title,
-            'mandatory'      => 1,
-            'is_variant'     => 0,
-            'custom_allowed' => ($open || !$list) ? 1 : 0,
-            'sort_order'     => count($rows),
-            'values'         => $list,
-        );
     }
 
     return $rows;
+}
+
+
+/**
+ * One schema property as an attribute row of the category cache, or null
+ * when its items are of a shape the pairing screen does not hold: anything
+ * beside "value", marketplace_id and language_tag, or a value that is not
+ * text, a number, a yes/no or a choice from a list. Pure.
+ *
+ * @param string $name
+ * @param mixed  $property
+ * @return array|null
+ */
+function pg_amazon_attribute_row($name, $property)
+{
+    if (!is_array($property)) {
+        return null;
+    }
+
+    $parts = (isset($property['items']['properties']) && is_array($property['items']['properties'])) ? $property['items']['properties'] : array();
+
+    if (!isset($parts['value']) || array_diff(array_keys($parts), array('value', 'marketplace_id', 'language_tag'))) {
+        return null;
+    }
+
+    $values = array();
+    $open = false;
+    $shape = pg_amazon_value_shape($parts['value'], $values, $open);
+
+    if ($shape === '') {
+        return null;
+    }
+
+    if ($shape === 'boolean') {
+        $values = array('true' => lang('Yes'), 'false' => lang('No'));
+        $open = false;
+    }
+
+    $list = array();
+
+    foreach ($values as $id => $text) {
+        $list[] = array('id' => (string) $id, 'value' => $text);
+    }
+
+    return array(
+        'attribute_id'   => (string) $name,
+        'name'           => pg_amazon_attribute_title($name, $property),
+        'mandatory'      => 1,
+        'is_variant'     => 0,
+        'custom_allowed' => ($open || !$list) ? 1 : 0,
+        'sort_order'     => 0,
+        'values'         => $list,
+        'shape'          => $shape,
+    );
+}
+
+/**
+ * A schema property's title in the marketplace's language, else its name.
+ * Pure.
+ *
+ * @param string $name
+ * @param mixed  $property
+ * @return string
+ */
+function pg_amazon_attribute_title($name, $property)
+{
+    $title = (is_array($property) && isset($property['title']) && is_scalar($property['title'])) ? trim((string) $property['title']) : '';
+
+    return ($title === '') ? (string) $name : $title;
 }
 
 
@@ -833,19 +872,37 @@ function pg_amazon_offer_body($item, $match, $marketplace_id, $currency, $price)
     return array(
         'productType'  => $type,
         'requirements' => 'LISTING_OFFER_ONLY',
-        'attributes'   => array(
-            'condition_type'           => array(array('value' => 'new_new', 'marketplace_id' => $marketplace_id)),
-            'merchant_suggested_asin'  => array(array('value' => (string) $match['asin'], 'marketplace_id' => $marketplace_id)),
-            'purchasable_offer'        => array(array(
-                'marketplace_id' => $marketplace_id,
-                'currency'       => $currency,
-                'our_price'      => array(array('schedule' => array(array('value_with_tax' => $price)))),
-            )),
-            'fulfillment_availability' => array(array(
-                'fulfillment_channel_code' => 'DEFAULT',
-                'quantity'                 => max(0, (int) (isset($item['quantity']) ? $item['quantity'] : 0)),
-            )),
+        'attributes'   => array_merge(
+            array('merchant_suggested_asin' => array(array('value' => (string) $match['asin'], 'marketplace_id' => $marketplace_id))),
+            pg_amazon_offer_attributes($item, $marketplace_id, $currency, $price)
         ),
+    );
+}
+
+/**
+ * The offer's part of a listing: condition new, the price in the
+ * marketplace's currency, tax included, and the quantity the seller ships.
+ * Pure.
+ *
+ * @param array     $item
+ * @param string    $marketplace_id
+ * @param string    $currency
+ * @param float|int $price
+ * @return array
+ */
+function pg_amazon_offer_attributes($item, $marketplace_id, $currency, $price)
+{
+    return array(
+        'condition_type'           => array(array('value' => 'new_new', 'marketplace_id' => $marketplace_id)),
+        'purchasable_offer'        => array(array(
+            'marketplace_id' => $marketplace_id,
+            'currency'       => $currency,
+            'our_price'      => array(array('schedule' => array(array('value_with_tax' => $price)))),
+        )),
+        'fulfillment_availability' => array(array(
+            'fulfillment_channel_code' => 'DEFAULT',
+            'quantity'                 => max(0, (int) (isset($item['quantity']) ? $item['quantity'] : 0)),
+        )),
     );
 }
 
@@ -926,4 +983,198 @@ function pg_amazon_listing_state($data, $marketplace_id)
     }
 
     return array('state' => 'pending');
+}
+
+
+/* ---------------------------------------------------------------------------
+   New products, absent from the catalogue (connectors/amazon.php):
+   putListingsItem with requirements LISTING
+   --------------------------------------------------------------------------- */
+
+/**
+ * The required attributes a new product's listing fills from the shop's own
+ * data: the title, the barcode, the description, the pictures and the offer.
+ * Pure.
+ *
+ * @return array attribute name => true
+ */
+function pg_amazon_new_product_filled()
+{
+    $names = array(
+        'item_name', 'externally_assigned_product_identifier', 'product_description', 'main_product_image_locator',
+        'condition_type', 'purchasable_offer', 'fulfillment_availability',
+    );
+
+    for ($i = 1; $i <= 8; $i++) {
+        $names[] = 'other_product_image_locator_' . $i;
+    }
+
+    return array_fill_keys($names, true);
+}
+
+/**
+ * The top-level required attributes of a product type's schema that a new
+ * product cannot be sent with: neither filled from the shop's data
+ * (pg_amazon_new_product_filled()) nor of a shape the pairing screen holds
+ * (pg_amazon_attribute_row()), e.g. a size with its unit. Each by its title,
+ * once, in the schema's order. Attributes the shop's data stands in for but
+ * a new product does not send (list_price, parentage) are left to Amazon's
+ * preview. Pure.
+ *
+ * @param mixed $schema
+ * @return array name => title
+ */
+function pg_amazon_unheld_required($schema)
+{
+    $required = (is_array($schema) && isset($schema['required']) && is_array($schema['required'])) ? $schema['required'] : array();
+    $properties = (is_array($schema) && isset($schema['properties']) && is_array($schema['properties'])) ? $schema['properties'] : array();
+    $sent = pg_amazon_new_product_filled();
+    $stood_in = pg_amazon_filled_attributes();
+    $unheld = array();
+
+    foreach ($required as $name) {
+        if (!is_string($name) || (preg_match('/^[a-z0-9_]{1,64}$/', $name) !== 1) || isset($sent[$name]) || isset($unheld[$name])) {
+            continue;
+        }
+
+        if (isset($stood_in[$name])) {
+            continue;
+        }
+
+        if (!isset($properties[$name])) {
+            $unheld[$name] = $name;
+            continue;
+        }
+
+        if (pg_amazon_attribute_row($name, $properties[$name]) === null) {
+            $unheld[$name] = pg_amazon_attribute_title($name, $properties[$name]);
+        }
+    }
+
+    return $unheld;
+}
+
+/**
+ * Plain text of a description for Amazon: tags taken out, entities read,
+ * spaces folded, at most 2,000 characters. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_amazon_plain_text($html)
+{
+    $text = preg_replace('/<(br|\/p|\/li|\/h[1-6]|\/div)\b[^>]*>/i', ' ', (string) $html);
+    $text = html_entity_decode(strip_tags((string) $text), ENT_QUOTES, 'UTF-8');
+    $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+
+    return mb_substr($text, 0, 2000);
+}
+
+/**
+ * One attribute's entry as the schema shapes it: the value as text, a
+ * number or a boolean, marketplace_id, and language_tag when the property
+ * carries one. Pure.
+ *
+ * @param mixed  $property schema property, or null when unknown
+ * @param mixed  $value
+ * @param string $marketplace_id
+ * @param string $locale the marketplace's language tag
+ * @return array
+ */
+function pg_amazon_attribute_entry($property, $value, $marketplace_id, $locale)
+{
+    $parts = (is_array($property) && isset($property['items']['properties']) && is_array($property['items']['properties'])) ? $property['items']['properties'] : array();
+    $values = array();
+    $open = false;
+    $shape = isset($parts['value']) ? pg_amazon_value_shape($parts['value'], $values, $open) : 'text';
+    $text = trim((string) $value);
+
+    if ($shape === 'boolean') {
+        $value = in_array(strtolower($text), array('true', '1', 'yes'), true);
+    } elseif (($shape === 'number') && is_numeric($text)) {
+        $value = $text + 0;
+    } else {
+        $value = $text;
+    }
+
+    $entry = array('value' => $value, 'marketplace_id' => $marketplace_id);
+
+    if (isset($parts['language_tag']) && ($locale !== '')) {
+        $entry['language_tag'] = $locale;
+    }
+
+    return array($entry);
+}
+
+/**
+ * A new product's listing (requirements LISTING) under the article's paired
+ * product type: its title, barcode, description and pictures from the shop,
+ * the attributes paired on the Listings view in the schema's shapes, and the
+ * offer. Pure.
+ *
+ * @param array     $item       mp_listing_items() row: title, description, images, attributes, category_id
+ * @param array     $identifier type, value (pg_amazon_identifier())
+ * @param mixed     $schema     the product type's JSON Schema
+ * @param string    $locale     the marketplace's language tag (the definition's locale)
+ * @param string    $marketplace_id
+ * @param string    $currency
+ * @param float|int $price
+ * @return array
+ */
+function pg_amazon_product_body($item, $identifier, $schema, $locale, $marketplace_id, $currency, $price)
+{
+    $properties = (is_array($schema) && isset($schema['properties']) && is_array($schema['properties'])) ? $schema['properties'] : array();
+    $sent = pg_amazon_new_product_filled();
+    $attributes = array();
+
+    foreach ((array) (isset($item['attributes']) ? $item['attributes'] : array()) as $attribute) {
+        $name = is_array($attribute) && isset($attribute['id']) ? (string) $attribute['id'] : '';
+
+        if ((preg_match('/^[a-z0-9_]{1,64}$/', $name) !== 1) || isset($sent[$name])) {
+            continue;
+        }
+
+        $value = ((string) $attribute['value_id'] !== '') ? (string) $attribute['value_id'] : (string) $attribute['custom_value'];
+
+        if (trim($value) !== '') {
+            $attributes[$name] = pg_amazon_attribute_entry(isset($properties[$name]) ? $properties[$name] : null, $value, $marketplace_id, $locale);
+        }
+    }
+
+    $text = function ($value) use ($marketplace_id, $locale) {
+        $entry = array('value' => $value, 'marketplace_id' => $marketplace_id);
+
+        if ($locale !== '') {
+            $entry['language_tag'] = $locale;
+        }
+
+        return array($entry);
+    };
+
+    $attributes['item_name'] = $text(mb_substr(trim((string) (isset($item['title']) ? $item['title'] : '')), 0, 200));
+    $attributes['externally_assigned_product_identifier'] = array(array(
+        'type'           => strtolower((string) $identifier['type']),
+        'value'          => (string) $identifier['value'],
+        'marketplace_id' => $marketplace_id,
+    ));
+
+    $description = pg_amazon_plain_text(isset($item['description']) ? $item['description'] : '');
+
+    if ($description !== '') {
+        $attributes['product_description'] = $text($description);
+    }
+
+    // One main picture and eight more, the site's own addresses.
+    foreach (array_slice(array_values((array) (isset($item['images']) ? $item['images'] : array())), 0, 9) as $index => $url) {
+        $attributes[($index === 0) ? 'main_product_image_locator' : 'other_product_image_locator_' . $index] = array(array(
+            'media_location' => (string) $url,
+            'marketplace_id' => $marketplace_id,
+        ));
+    }
+
+    return array(
+        'productType'  => (string) (isset($item['category_id']) ? $item['category_id'] : ''),
+        'requirements' => 'LISTING',
+        'attributes'   => array_merge($attributes, pg_amazon_offer_attributes($item, $marketplace_id, $currency, $price)),
+    );
 }

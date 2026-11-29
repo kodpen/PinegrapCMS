@@ -4,8 +4,9 @@
  *
  * Tests for Amazon offers on catalogue products (includes/fn/amazon.php and
  * the connector's create_listings and listing_status): the barcode searched
- * in the catalogue, the offer's body and price, the preview before the
- * submission, the refusals and the listing's state read back.
+ * in the catalogue, the offer's body and price, a new product the
+ * catalogue lacks, the preview before the submission, the refusals and the
+ * listing's state read back.
  *
  * Amazon is never called. The answers in tests/fixtures/amazon/ follow the
  * response shapes of the Selling Partner API's documentation (November
@@ -65,7 +66,31 @@ function amazon_listings_item($code, $barcode, $price = 99.9, $quantity = 4)
 }
 
 const AMAZON_LISTINGS_SEARCH_EAN = 'GET eu /catalog/2022-04-01/items?identifiers=4006381333931&identifiersType=EAN&marketplaceIds=A1PA6795UKMFR9&includedData=identifiers,productTypes,summaries&pageSize=20';
+// The schema download answering $schema (the fixture's when null), each
+// address written into $fetched.
+function amazon_listings_fetch(&$fetched, $schema = null)
+{
+	$schema = ($schema === null) ? amazon_listings_fixture('product-type-schema.json') : $schema;
+
+	return function ($url) use (&$fetched, $schema) {
+		$fetched[] = $url;
+
+		return array('ok' => true, 'status' => 200, 'data' => $schema, 'error' => '');
+	};
+}
+
+// The fixture's LUGGAGE schema with only attributes the Listings view holds
+// or the listing fills required.
+function amazon_listings_held_schema()
+{
+	$schema = amazon_listings_fixture('product-type-schema.json');
+	$schema['required'] = array('item_name', 'brand', 'color', 'number_of_wheels', 'batteries_required', 'purchasable_offer', 'list_price');
+
+	return $schema;
+}
+
 const AMAZON_LISTINGS_PREVIEW = 'PUT eu /listings/2021-08-01/items/A2EXAMPLE1SELLER/KOFFER-55-BLAU?marketplaceIds=A1PA6795UKMFR9&mode=VALIDATION_PREVIEW&includedData=issues';
+const AMAZON_LISTINGS_DEFINITION = 'GET eu /definitions/2020-09-01/productTypes/LUGGAGE?marketplaceIds=A1PA6795UKMFR9&requirements=LISTING&requirementsEnforced=ENFORCED&locale=DEFAULT';
 const AMAZON_LISTINGS_SUBMIT = 'PUT eu /listings/2021-08-01/items/A2EXAMPLE1SELLER/KOFFER-55-BLAU?marketplaceIds=A1PA6795UKMFR9&includedData=issues';
 
 /* ------------------------------------------------------------- barcodes */
@@ -189,22 +214,116 @@ function test_amazon_create_listings_refuses_items_without_barcode_or_match()
 		'GET eu /catalog/2022-04-01/items?identifiers=4006381333931%2C5901234123457&identifiersType=EAN&marketplaceIds=A1PA6795UKMFR9&includedData=identifiers,productTypes,summaries&pageSize=20' => array(200, 'catalog-search.json'),
 		AMAZON_LISTINGS_PREVIEW => array(200, 'listing-preview-valid.json'),
 		AMAZON_LISTINGS_SUBMIT  => array(200, 'listing-accepted.json'),
+		AMAZON_LISTINGS_DEFINITION => array(200, 'product-type-definition.json'),
 	), $calls);
+	$fetched = array();
 
 	$result = mp_amazon_create_listings(amazon_listings_account(), array(
 		amazon_listings_item('KOFFER-55-BLAU', '4006381333931'),
 		amazon_listings_item('KOFFER-55-ROT', ''),
 		amazon_listings_item('KOFFER-55-GRUEN', '4006381333932'),
 		amazon_listings_item('KOFFER-70-BLAU', '5901234123457'),
-	), $call, 1.0);
+	), $call, 1.0, amazon_listings_fetch($fetched));
 
 	pg_assert_true($result['ok']);
 	$results = $result['data']['results'];
 	pg_assert_true($results['KOFFER-55-BLAU']['ok'], 'the matched item is sent');
 	pg_assert_contains('has no barcode', $results['KOFFER-55-ROT']['error']);
 	pg_assert_contains('check digit', $results['KOFFER-55-GRUEN']['error']);
-	pg_assert_contains('has no product with the barcode 5901234123457', $results['KOFFER-70-BLAU']['error']);
-	pg_assert_contains('amazon.de', $results['KOFFER-70-BLAU']['error']);
+	pg_assert_false($results['KOFFER-70-BLAU']['ok'], 'a type with an attribute of another shape creates nothing');
+	pg_assert_contains('LUGGAGE requires Verpackungsabmessungen, not_described', $results['KOFFER-70-BLAU']['error']);
+	pg_assert_same(1, count($fetched), 'the schema is read once');
+	pg_assert_same(2, count(array_filter(array_column($calls, 'key'), function ($key) { return strpos($key, 'PUT ') === 0; })), 'only the matched item is previewed and sent');
+}
+
+/* ----------------------------------------------------------- new products */
+
+function test_amazon_unheld_required_names_other_shapes()
+{
+	$schema = amazon_listings_fixture('product-type-schema.json');
+
+	pg_assert_same(array('item_package_dimensions' => 'Verpackungsabmessungen', 'not_described' => 'not_described'), pg_amazon_unheld_required($schema));
+	pg_assert_same(array(), pg_amazon_unheld_required(amazon_listings_held_schema()), 'held shapes, filled and stood-in attributes are not named');
+	pg_assert_same(array(), pg_amazon_unheld_required(null));
+}
+
+function test_amazon_product_body_fills_the_shop_data_in_the_schema_shapes()
+{
+	$item = amazon_listings_item('KOFFER-70-BLAU', '5901234123457');
+	$item['description'] = '<p>Leicht &amp; robust</p><ul><li>70 cm</li></ul>';
+	$item['images'] = array();
+
+	for ($i = 1; $i <= 11; $i++) {
+		$item['images'][] = 'https://shop.example/' . $i . '.jpg';
+	}
+
+	$item['attributes'] = array(
+		array('id' => 'brand', 'value_id' => '', 'custom_value' => 'Example'),
+		array('id' => 'color', 'value_id' => 'blue', 'custom_value' => '', 'value' => 'Blau'),
+		array('id' => 'number_of_wheels', 'value_id' => '', 'custom_value' => '4'),
+		array('id' => 'batteries_required', 'value_id' => 'false', 'custom_value' => '', 'value' => 'Nein'),
+		array('id' => 'item_name', 'value_id' => '', 'custom_value' => 'not this'),
+	);
+
+	$body = pg_amazon_product_body($item, array('type' => 'EAN', 'value' => '5901234123457'), amazon_listings_held_schema(), 'de_DE', 'A1PA6795UKMFR9', 'EUR', 99.9);
+	$a = $body['attributes'];
+
+	pg_assert_same('LUGGAGE', $body['productType']);
+	pg_assert_same('LISTING', $body['requirements']);
+	pg_assert_same(array(array('value' => 'Koffer', 'marketplace_id' => 'A1PA6795UKMFR9', 'language_tag' => 'de_DE')), $a['item_name'], 'the title, never a paired value');
+	pg_assert_same(array(array('type' => 'ean', 'value' => '5901234123457', 'marketplace_id' => 'A1PA6795UKMFR9')), $a['externally_assigned_product_identifier']);
+	pg_assert_same('Leicht & robust 70 cm', $a['product_description'][0]['value']);
+	pg_assert_same(array(array('value' => 'Example', 'marketplace_id' => 'A1PA6795UKMFR9', 'language_tag' => 'de_DE')), $a['brand']);
+	pg_assert_same('blue', $a['color'][0]['value'], 'a choice is sent by its id');
+	pg_assert_same(array(array('value' => 4, 'marketplace_id' => 'A1PA6795UKMFR9')), $a['number_of_wheels'], 'a number as a number, no language');
+	pg_assert_same(false, $a['batteries_required'][0]['value']);
+	pg_assert_same('https://shop.example/1.jpg', $a['main_product_image_locator'][0]['media_location']);
+	pg_assert_same('https://shop.example/9.jpg', $a['other_product_image_locator_8'][0]['media_location']);
+	pg_assert_false(isset($a['other_product_image_locator_9']), 'one main picture and eight more');
+	pg_assert_same(99.9, $a['purchasable_offer'][0]['our_price'][0]['schedule'][0]['value_with_tax']);
+	pg_assert_same(4, $a['fulfillment_availability'][0]['quantity']);
+	pg_assert_false(isset($a['merchant_suggested_asin']));
+}
+
+function test_amazon_create_listings_creates_a_product_the_catalogue_lacks()
+{
+	$calls = array();
+	$sku = 'KOFFER-70-BLAU';
+	$call = amazon_listings_call(array(
+		'GET eu /catalog/2022-04-01/items?identifiers=5901234123457&identifiersType=EAN&marketplaceIds=A1PA6795UKMFR9&includedData=identifiers,productTypes,summaries&pageSize=20' => array(200, 'catalog-search.json'),
+		AMAZON_LISTINGS_DEFINITION => array(200, 'product-type-definition.json'),
+		str_replace('KOFFER-55-BLAU', $sku, AMAZON_LISTINGS_PREVIEW) => array(200, 'listing-preview-valid.json'),
+		str_replace('KOFFER-55-BLAU', $sku, AMAZON_LISTINGS_SUBMIT)  => array(200, 'listing-accepted.json'),
+	), $calls);
+	$fetched = array();
+	$item = amazon_listings_item($sku, '5901234123457');
+	$item['attributes'] = array(array('id' => 'brand', 'value_id' => '', 'custom_value' => 'Example'));
+
+	$result = mp_amazon_create_listings(amazon_listings_account(), array($item), $call, 1.0, amazon_listings_fetch($fetched, amazon_listings_held_schema()));
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(array($sku => array('ok' => true, 'error' => '')), $result['data']['results']);
+	pg_assert_same(4, count($calls), 'search, definition, preview, submission');
+	pg_assert_same('LISTING', $calls[2]['body']['requirements']);
+	pg_assert_same('de_DE', $calls[2]['body']['attributes']['item_name'][0]['language_tag'], 'the language the definition names');
+	pg_assert_same('https://shop.example/a.jpg', $calls[2]['body']['attributes']['main_product_image_locator'][0]['media_location']);
+	pg_assert_same($calls[2]['body'], $calls[3]['body']);
+
+	// A schema that cannot be downloaded gives the article back to the queue.
+	$calls = array();
+	$failing = function ($url) {
+		return array('ok' => false, 'status' => 503, 'data' => array(), 'error' => '');
+	};
+	$result = mp_amazon_create_listings(amazon_listings_account(), array($item), $call, 1.0, $failing);
+	pg_assert_false($result['ok']);
+	pg_assert_true($result['retry']);
+
+	// No paired product type: the item is refused, nothing asked.
+	$calls = array();
+	$item['category_id'] = '';
+	$result = mp_amazon_create_listings(amazon_listings_account(), array($item), $call, 1.0, $failing);
+	pg_assert_contains('no Amazon product type', $result['data']['results'][$sku]['error']);
+	pg_assert_same(1, count($calls));
 }
 
 function test_amazon_create_listings_refuses_the_article_before_any_call()
