@@ -847,7 +847,9 @@ function ws_wtable_import_note_choices($viewer)
     $ids = array();
 
     foreach ($notes as $note) {
-        $ids[] = (int) $note['id'];
+        if (empty($note['lock_closed'])) {
+            $ids[] = (int) $note['id'];
+        }
     }
 
     $bodies = array();
@@ -878,6 +880,12 @@ function ws_wtable_import_note_choices_from($notes, $bodies)
     $choices = array();
 
     foreach ($notes as $note) {
+        // Behind the reader's closed notes lock: not offered, as its tables'
+        // headers are its text (note_lock.php).
+        if (!empty($note['lock_closed'])) {
+            continue;
+        }
+
         $body = (string) ($bodies[(int) $note['id']] ?? '');
 
         if (strpos($body, '|') === false) {

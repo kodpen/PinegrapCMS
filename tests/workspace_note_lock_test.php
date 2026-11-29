@@ -158,6 +158,14 @@ function test_workspace_note_lock_present_closed_keeps_the_title_only()
 	pg_assert_true(!$reader['locked'] && !$reader['lock_closed'], 'the owner\'s mark is the owner\'s');
 }
 
+function test_workspace_note_lock_name_of()
+{
+	pg_assert_same(null, ws_note_lock_name_of('', false, false), 'not hidden: the usual name, first line included');
+	pg_assert_same('Bank', ws_note_lock_name_of('Bank', false, true), 'behind the reader\'s closed lock: the title');
+	pg_assert_same('Locked note', ws_note_lock_name_of('  ', false, true), 'untitled behind the closed lock: never the first line');
+	pg_assert_same('Locked note', ws_note_lock_name_of('Bank', true, false), 'behind its owner\'s lock, for anyone else: not even the title');
+}
+
 function test_workspace_note_lock_list_filter()
 {
 	$notes = array(

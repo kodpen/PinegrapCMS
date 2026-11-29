@@ -993,6 +993,57 @@ function ws_note_lock_present_closed($present)
 }
 
 /**
+ * What a reader may call a note behind a lock, where ws_note_title() would
+ * name an untitled note by its first line: null when the note is not
+ * hidden from them, so its usual name stands; "Locked note" for a note behind
+ * another person's lock (its owner locked it, which took this reader's share
+ * back); its title alone, else "Locked note", behind the reader's own closed
+ * lock. Pure.
+ *
+ * @param string $title         the note's title column
+ * @param bool   $others_lock   behind its owner's lock, read by someone else
+ * @param bool   $own_closed    behind the reader's lock, closed for it
+ * @return string|null
+ */
+function ws_note_lock_name_of($title, $others_lock, $own_closed)
+{
+    if ($others_lock) {
+        return lang('Locked note');
+    }
+
+    if (!$own_closed) {
+        return null;
+    }
+
+    $title = trim((string) $title);
+
+    return ($title !== '') ? $title : lang('Locked note');
+}
+
+/**
+ * What a note is called for a reader outside the notes list (inbox lines,
+ * scheduled actions): ws_note_title(), but never a word of the text of a note
+ * behind a lock (ws_note_lock_name_of()).
+ *
+ * @param array $viewer
+ * @param array $note   a ws_notes row
+ * @return string
+ */
+function ws_note_lock_name($viewer, $note)
+{
+    if (is_array($note) && ws_note_lock_ready()) {
+        $others = ((int) $note['user_id'] !== (int) $viewer['id']) && ws_note_locked_by_owner($note);
+        $name = ws_note_lock_name_of((string) ($note['title'] ?? ''), $others, !$others && ws_note_lock_closed($viewer, $note));
+
+        if ($name !== null) {
+            return $name;
+        }
+    }
+
+    return ws_note_title($viewer, $note);
+}
+
+/**
  * The shares a lock would take back from a note: its direct shares and the
  * ones its groups give it.
  *
