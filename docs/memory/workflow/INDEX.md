@@ -111,7 +111,7 @@
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
 - bug-hunt-areas-marketplace-repricer.md: The bug hunt in the marketplace repricer RP1 to RP5 (architect, 2026-11-26, request 3034): what was fixed, what was read clean, what is left [decision: here]
-- bug-hunt-areas-markets-price-lists.md: The bug hunt of markets and price lists (area 4 of 2026-11-29, MK1 to MK3): the express order's base note, the order preview's market, shipping costs converted twice; the issue opened; what read clean
+- bug-hunt-areas-markets-price-lists.md: The bug hunt of markets and price lists (area 4 of 2026-11-29, MK1 to MK3): the express order's base note, the order preview's market, shipping costs converted twice; the issue opened; what read clean [decision: decisions-made-product-125.md]
 - bug-hunt-areas-member-accounts.md: Bug hunt area 21, member accounts (2026-11-24): sign-up, sign-in, reset, e-mail change, blocked and deleted members; the four faults fixed, what read clean, what was left
 - bug-hunt-areas-menus-navigation.md: The bug hunt of site menus and navigation (2026-11-24, hunt 36): the faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-message-link-preview-translate.md: The bug hunt in a Workspace message's link preview and Translate (2026-11-28): what was fixed, what was read clean, what is left
@@ -258,6 +258,7 @@
 - decisions-made-product-122.md: Decisions made, product part 122 (2026-11-28 on): a new installation asks the site's name, its last button signs in and opens the new dashboard; a new site does not start in maintenance mode
 - decisions-made-product-123.md: Decisions made, product part 123 (2026-11-28 evening): daily work, six answers: mark an order shipped, the shipping e-mail, reply to a form, Add stock, Write a post, the new dashboard for all
 - decisions-made-product-124.md: Decisions made, product part 124 (2026-11-29): the Page Design Studio's Prototype view made modern and easy to use, Share in its bar, the researched features into its drawings and plans
+- decisions-made-product-125.md: Decisions made, product part 125 (2026-11-29 on): a market's currency is not changed while the market has fixed prices (the architect in the owner's stead, #12365)
 - decisions-made-product-13.md: Decisions list, product part 13 (2026-10-31 on): Site Settings group headings, no notes secret feed, no hint on forgot password, IIS preflight nudge
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
@@ -509,7 +510,7 @@
 - merge-train.md: Working rule (2026-10-25) for the merging session: one merger, one train at a time, 30-minute windows, rules-only PRs alone, the ready label, one merge commit per PR, one CI run
 - merger-wake.md: How the merging session wakes: its waiter merge_train.php --wait (#11186), restarted within the cache hour, and an hourly routine that starts it again; GitHub events are not relied on [decision: here]
 - owner-contact-channel.md: Where sessions reach the owner (2026-11-13): no coordinator writes to him in its chat window or waits there; problems to PR MERGE in the agent channel; visuals posted there, his answer there [decision: decisions-made-panel-8.md]
-- owner-night-stand-in.md: At night, when the owner sleeps, the architect answers the questions meant for him (owner, 2026-11-16, agent channel message 7054); how such an answer is marked and listed [decision: here]
+- owner-night-stand-in.md: At night, when the owner sleeps, the architect answers the questions meant for him (owner, 2026-11-16, agent channel message 7054); how such an answer is marked and listed [decision: decisions-made-product-125.md]
 - owner-question-picture.md: A question to the owner about a picture carries it in its own box (owner 2026-11-15, 2026-11-16): ws_poll.php ask --file with "Other"; looks compared by option pictures [decision: decisions-made-product-58.md, decisions-made-product-61.md]
 - owner-rules.md: Standing rules from the owner (Erdal) on docs, how changes are recorded, pages, plans, where area rules live (memory; vendor Bootstrap skills aside), language, the mobile app, who edits which notes [decision: here]
 - panel-smoke-check.md: Panel smoke at the end of tools/check_install.sh (#12342): signs in, opens every main menu screen once, fails only on a fatal error; mysql:8.4 only; run by hand [decision: here]

@@ -233,6 +233,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-124.md: Is the Prototype view rebuilt for clarity? (owner, 2026-11-29, channel message 15720)
 - decisions-made-product-124.md: Which earlier entries does this change?
 - decisions-made-product-124.md: What are the architect's readings, not his words?
+- decisions-made-product-125.md: Where are the rules and the earlier parts?
+- decisions-made-product-125.md: May a market's currency change while it has fixed prices? (architect in the owner's stead, 2026-11-29, agent channel message 15767, #12365)
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)

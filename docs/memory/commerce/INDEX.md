@@ -192,7 +192,7 @@
 - market-cart.md: The cart in its market's currency (MK6): the order row's market, currency and rate; lines, offers, shipping, donations converted; cart pages printed as they are; the rate sealed at submit
 - market-payment-gateways.md: How PayPal Checkout, PayTR and iyzico charge and refund a market's order in its own currency (MK8): the order settings, the webhook amount, iyzico's protected currency left out of such an order
 - market-payment-methods.md: A market's order at the checkout (MK7, MK8): Stripe, PayPal, PayTR, iyzico in its own currency; the methods it is offered (order_currency, each driver's list)
-- market-prices.md: A product's fixed price in a market (MK9, 11.0.292): the market_prices table, the "Prices by market" card, the cart charging it, the price:<market> columns of the product export and import
+- market-prices.md: A product's fixed price in a market (MK9, 11.0.292): the market_prices table, the "Prices by market" card, the cart charging it, the price:<market> columns of the product export and import [decision: decisions-made-product-125.md]
 - market-product-feed.md: The product feeds priced in a market (PR #12291): the "Prices in" field, config.product_feeds market_id, the fixed or converted price, the offer's saving, the no_market build error
 - market-site-prices.md: The visitor's market on the site (MK5): chosen by country or the country list, its currency and rounding in every printed price, the currency picker hidden, the page cache kept per country
 - marketplace-api-and-events.md: GET /products/{id}/marketplaces (manager role only, never credentials) and the marketplace.order.imported, .cancelled and .shipped webhook events: where each is announced and what it carries (#1667)
