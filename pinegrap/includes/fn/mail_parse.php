@@ -749,7 +749,12 @@ function pg_mail_charset_to_utf8($text, $charset)
     $text = (string) $text;
     $charset = strtolower(trim((string) $charset, " \t\"'"));
 
-    if (($text === '') || !preg_match('~[\x80-\xFF]~', $text)) {
+    // ISO-2022 (the usual Japanese mail charset), UTF-7, HZ and the UTF-16/32
+    // families write their characters in bytes below 0x80: 7-bit text in them
+    // still needs converting.
+    $seven_bit = (bool) preg_match('~^(?:cs)?(?:iso-?2022|utf-?7|unicode-1-1-utf-7|hz|utf-?16|utf-?32|ucs-?2|ucs-?4)~', $charset);
+
+    if (($text === '') || (!$seven_bit && !preg_match('~[\x80-\xFF]~', $text))) {
         return $text;
     }
 
