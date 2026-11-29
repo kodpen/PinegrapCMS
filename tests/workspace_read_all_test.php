@@ -73,3 +73,41 @@ function test_workspace_read_all_is_a_panel_action()
 	pg_assert_same('pg_panel_ws', $row['handler'], 'the workspace door, with its session and member checks');
 	pg_assert_true($row['token'], 'the form token is checked');
 }
+
+// A channel the reader holds an unread line in is read with it: joined with
+// nothing past the mark, or not joined; a mailbox room is left out.
+function test_workspace_read_all_marks_take_the_channels_with_a_notification()
+{
+	$marks = ws_read_all_marks(array(
+		array('channel_id' => 4, 'last_read_id' => 157, 'newest_id' => 157, 'notices' => 2),
+		array('channel_id' => 5, 'last_read_id' => null, 'newest_id' => 90, 'notices' => 1),
+		array('channel_id' => 6, 'last_read_id' => null, 'newest_id' => 30, 'notices' => 0),
+		array('channel_id' => 8, 'last_read_id' => null, 'newest_id' => null, 'notices' => 1),
+		array('channel_id' => 11, 'last_read_id' => null, 'newest_id' => 70, 'notices' => 3, 'kind' => 'mailbox'),
+		array('channel_id' => 12, 'last_read_id' => 50, 'newest_id' => 70, 'notices' => 0, 'kind' => 'mailbox'),
+	));
+
+	pg_assert_same(array(4 => 157, 5 => 90, 8 => 0), $marks);
+}
+
+// A channel met as a membership and again as a holder of a line is read once.
+function test_workspace_read_all_marks_merge_a_channel_met_twice()
+{
+	$marks = ws_read_all_marks(array(
+		array('channel_id' => 4, 'last_read_id' => 10, 'newest_id' => 157),
+		array('channel_id' => 4, 'last_read_id' => 10, 'newest_id' => 157, 'notices' => 1),
+	));
+
+	pg_assert_same(array(4 => 157), $marks);
+}
+
+// The query also takes the channels holding the reader's unread lines, not
+// archived ones.
+function test_workspace_read_all_asks_for_the_channels_with_a_notification()
+{
+	$source = pg_test_function_source('ws_read_all');
+
+	pg_assert_contains('FROM ws_inbox i', $source);
+	pg_assert_contains("i.read_at = 0 AND i.channel_id > 0", $source);
+	pg_assert_contains('LEFT JOIN ws_channel_members', $source, 'a channel not joined counts too');
+}

@@ -18,6 +18,9 @@ description: The bell as the one inbox (#3817): filters in bell-filters.md, a fl
 ## What does a workspace row keep from the old Workspace inbox?
 - Its icon before the title (`--workspace-color`), "Join" for a meeting about to start (a new tab, http(s) only), the address it opens (`ws_bell_describe()`), read in either place read in both (`ws_bell_sync_read()`, `pg_notification_mark_read()`); deleted in the bell, read in the inbox (`bell-delete-reads-inbox.md`, #12521).
 
+## What reads a Workspace line?
+- Opening its channel or discussion, member or not: `ws_channel_notices_read()` (`channels.php`, called by `ws_channel_mark_read()`) reads the reader's lines of that `channel_id` with `message_id` 0 or up to the message shown, any kind, reminders too; the bell follows (`tests/workspace_channel_read_test.php`). So a writer names a message of the same channel. A task, a note, an acknowledgement still read their own lines.
+
 ## What opens it on Workspace?
 - `window.pgBellOpen('workspace')` opens the drawer on Team for this opening (`'ask'` or `'unread'` choose the selector instead) (`pgUI.drawer.show()`, `notifications-menu.md`); the kept choice comes back when it closes. Its callers: the Workspace list's "Notifications" row (`workspace_side.js`) and `workspace.php?view=home&inbox=1`, that row's address; a page without the bell opens the workspace's drawer.
 
