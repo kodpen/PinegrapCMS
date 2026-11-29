@@ -25,6 +25,7 @@ description: Working rule (owner 2026-11-29): a step that changes a panel or Wor
 - A few minutes of sandbox setup a screen step. A step that changes no screen stays light (`session-checks.md`).
 
 ## What checks it?
-- The merging session reads a PR's body and file list (`merge-review.md`): a PR that changes a screen with an empty "Screen check" is sent back. The guard that refuses it in CI: `plans/screen-check-guard.md`.
+- CI: `screen-check.yml` (`tools/check_pr.php --screen-only`, `branch-guards.md`) refuses a PR to `development` that changes a file under `pinegrap/` with no or an empty "Screen check", or adds markup and writes "none" without a reason. It runs again on every body edit. Merge trains and Dependabot skip it; it is a guard against forgetting only.
+- The merging session reads what a filled section says, and the file list (`merge-review.md`): a PR that changes a screen and was not looked at is sent back.
 
 Related: docs/memory/workflow/screen-step-fixes-what-it-meets.md, docs/memory/workflow/session-checks.md, docs/memory/workflow/sandbox-and-environment.md, docs/memory/workflow/architect-looks-at-landed-screen.md, docs/memory/ui/panel-screenshots.md
