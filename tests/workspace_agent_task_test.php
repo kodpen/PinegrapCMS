@@ -172,3 +172,16 @@ function test_workspace_agent_task_stop()
 	pg_assert_contains("'closed'", agent_task_source_of('ws_api_agent_request_claim'));
 	pg_assert_same('', ws_task_delegation_stop_problem(true, false, false), 'the person who asked stops the run');
 }
+
+// The task bell draws an app agent's run with its robot, a model agent's
+// and Claude's with the stars, Pinegrap AI's with its chip.
+function test_workspace_agent_task_run_icon()
+{
+	pg_assert_same('bi-robot', ws_task_run_icon('agent:4'));
+	pg_assert_same('bi-stars', ws_task_run_icon('model:12'), 'a model agent keeps the stars, as on its settings card');
+	pg_assert_same('bi-stars', ws_task_run_icon('claude'));
+	pg_assert_same('bi-cpu', ws_task_run_icon('ai'));
+	pg_assert_same('bi-stars', ws_task_run_icon('agent:0'), 'not an agent key');
+
+	pg_assert_contains('ws_task_run_icon($agent)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'), 'the bell line takes the run\'s icon');
+}

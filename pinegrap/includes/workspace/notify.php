@@ -843,7 +843,7 @@ function ws_inbox_describe($viewer, $row)
             } elseif (($server_id > 0) && function_exists('ws_mcp_agent_identity_for_id')) {
                 $icon = ws_mcp_agent_identity_for_id($server_id)['icon'];
             } else {
-                $icon = ($agent === 'ai') ? 'bi-cpu' : 'bi-stars';
+                $icon = function_exists('ws_task_run_icon') ? ws_task_run_icon($agent) : (($agent === 'ai') ? 'bi-cpu' : 'bi-stars');
             }
 
             return array(
