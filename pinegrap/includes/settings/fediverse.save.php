@@ -98,8 +98,14 @@ if ($ap_stored_read['handle'] !== '' && $ap_row['handle'] !== $ap_stored_read['h
 
 // ── The pressed button's job, after the save ──
 if (post_value('ap_block_add')) {
-    pg_ap_block_add($ap_block_kind, $ap_block_value);
-    $liveform->add_notice(lang(array('string' => '{var:1} is blocked.', 'vars' => $ap_block_value)));
+    // The typed address is panel input: printed through h().
+    $ap_block = pg_ap_block_add($ap_block_kind, $ap_block_value);
+
+    if ($ap_block['ok']) {
+        $liveform->add_notice(lang(array('string' => '{var:1} is blocked.', 'vars' => h($ap_block['value']))));
+    } else {
+        $liveform->add_warning(h(lang('The block could not be saved. Try again.')));
+    }
 }
 
 if (post_value('ap_block_remove')) {
