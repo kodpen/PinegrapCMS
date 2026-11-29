@@ -1,0 +1,77 @@
+{
+  "orders": [
+    {
+      "orderId": "302-1234567-1234567",
+      "createdTime": "2026-11-27T08:10:00Z",
+      "lastUpdatedTime": "2026-11-27T09:30:00Z",
+      "salesChannel": {"channelName": "AMAZON", "marketplaceId": "A1PA6795UKMFR9", "marketplaceName": "Amazon.de"},
+      "buyer": {"buyerName": "Anna Maria Schmidt", "buyerEmail": "abc123xyz@marketplace.amazon.de"},
+      "recipient": {
+        "deliveryAddress": {
+          "name": "Anna Schmidt", "addressLine1": "Hauptstrasse 5", "addressLine2": "Hinterhaus",
+          "city": "Berlin", "stateOrRegion": "Berlin", "postalCode": "10115", "countryCode": "de",
+          "phone": "+49 30 1234567", "addressType": "RESIDENTIAL"
+        }
+      },
+      "proceeds": {
+        "grandTotal": {"amount": "57.49", "currencyCode": "EUR"},
+        "breakdowns": [
+          {"type": "ITEM", "status": "FINALIZED", "subtotal": {"amount": "54.98", "currencyCode": "EUR"}},
+          {"type": "SHIPPING", "status": "FINALIZED", "subtotal": {"amount": "4.99", "currencyCode": "EUR"}},
+          {"type": "DISCOUNT", "status": "FINALIZED", "subtotal": {"amount": "-2.48", "currencyCode": "EUR"}}
+        ]
+      },
+      "fulfillment": {"fulfillmentStatus": "UNSHIPPED", "fulfilledBy": "MERCHANT", "fulfillmentServiceLevel": "Standard"},
+      "orderItems": [
+        {
+          "orderItemId": "11122233344455",
+          "quantityOrdered": 2,
+          "product": {
+            "asin": "B000TEST01", "title": "Blue mug", "sellerSku": "MUG-BLUE",
+            "price": {"unitPrice": {"amount": "19.99", "currencyCode": "EUR"}}
+          },
+          "proceeds": {
+            "proceedsTotal": {"amount": "41.97", "currencyCode": "EUR"},
+            "breakdowns": [
+              {"type": "ITEM", "subtotal": {"amount": "39.98", "currencyCode": "EUR"}},
+              {"type": "SHIPPING", "subtotal": {"amount": "4.99", "currencyCode": "EUR"}},
+              {"type": "DISCOUNT", "subtotal": {"amount": "-2.48", "currencyCode": "EUR"},
+               "detailedBreakdowns": [
+                 {"subtype": "ITEM", "value": {"amount": "-1.48", "currencyCode": "EUR"}},
+                 {"subtype": "SHIPPING", "value": {"amount": "-1.00", "currencyCode": "EUR"}}
+               ]}
+            ]
+          },
+          "fulfillment": {"quantityFulfilled": 0, "quantityUnfulfilled": 2}
+        },
+        {
+          "orderItemId": "11122233344466",
+          "quantityOrdered": 1,
+          "product": {
+            "asin": "B000TEST02", "title": "Tea plate", "sellerSku": "PLATE-1",
+            "price": {"unitPrice": {"amount": "15.00", "currencyCode": "EUR"}}
+          },
+          "proceeds": {
+            "proceedsTotal": {"amount": "15.00", "currencyCode": "EUR"},
+            "breakdowns": [
+              {"type": "ITEM", "subtotal": {"amount": "15.00", "currencyCode": "EUR"}}
+            ]
+          },
+          "fulfillment": {"quantityFulfilled": 0, "quantityUnfulfilled": 1}
+        }
+      ]
+    },
+    {
+      "orderId": "302-7654321-7654321",
+      "createdTime": "2026-11-27T10:00:00Z",
+      "lastUpdatedTime": "2026-11-27T10:05:00Z",
+      "salesChannel": {"channelName": "AMAZON", "marketplaceId": "A1PA6795UKMFR9"},
+      "fulfillment": {"fulfillmentStatus": "PENDING", "fulfilledBy": "MERCHANT"},
+      "orderItems": [
+        {"orderItemId": "99988877766655", "quantityOrdered": 1, "product": {"sellerSku": "MUG-BLUE"}}
+      ]
+    }
+  ],
+  "pagination": {"nextToken": "NEXT-PAGE-TOKEN"},
+  "lastUpdatedBefore": "2026-11-28T09:57:00Z"
+}

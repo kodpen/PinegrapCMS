@@ -1,0 +1,35 @@
+{
+  "orders": [
+    {
+      "orderId": "302-5555555-5555555",
+      "createdTime": "2026-11-27T11:00:00Z",
+      "lastUpdatedTime": "2026-11-27T11:20:00Z",
+      "salesChannel": {"channelName": "AMAZON", "marketplaceId": "A1PA6795UKMFR9"},
+      "recipient": {
+        "deliveryAddress": {"city": "München", "stateOrRegion": "Bayern", "postalCode": "80331", "countryCode": "DE"}
+      },
+      "proceeds": {"grandTotal": {"amount": "12.00", "currencyCode": "EUR"}},
+      "fulfillment": {"fulfillmentStatus": "SHIPPED", "fulfilledBy": "MERCHANT"},
+      "orderItems": [
+        {
+          "orderItemId": "22233344455566",
+          "quantityOrdered": 1,
+          "product": {"title": "Tea plate", "sellerSku": "PLATE-1"},
+          "proceeds": {"breakdowns": [{"type": "ITEM", "subtotal": {"amount": "12.00", "currencyCode": "EUR"}}]},
+          "fulfillment": {"quantityFulfilled": 1, "quantityUnfulfilled": 0}
+        }
+      ]
+    },
+    {
+      "orderId": "302-6666666-6666666",
+      "createdTime": "2026-11-27T12:00:00Z",
+      "lastUpdatedTime": "2026-11-27T12:30:00Z",
+      "salesChannel": {"channelName": "AMAZON", "marketplaceId": "A1PA6795UKMFR9"},
+      "fulfillment": {"fulfillmentStatus": "CANCELLED", "fulfilledBy": "MERCHANT"},
+      "orderItems": [
+        {"orderItemId": "33344455566677", "quantityOrdered": 1, "product": {"sellerSku": "MUG-BLUE", "price": {"unitPrice": {"amount": "19.99", "currencyCode": "EUR"}}}}
+      ]
+    }
+  ],
+  "lastUpdatedBefore": "2026-11-28T09:57:00Z"
+}

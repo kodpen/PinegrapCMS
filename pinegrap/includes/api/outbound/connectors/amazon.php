@@ -33,6 +33,14 @@
  * call (patchListingsItem): the quantity the seller ships and the price in
  * the marketplace's currency, spaced by the rate limit each answer carries.
  *
+ * pull_orders() reads the orders the seller ships itself, updated since the
+ * last read (searchOrders), into packages in the order's currency, at most
+ * every ten minutes once caught up, as the Orders API refills a call every
+ * three minutes. An order without an address, as an application without
+ * Amazon's roles for buyer data gets them, is imported with a notice saying
+ * so. ship_package() confirms a parcel the shop recorded with its carrier
+ * and tracking number (confirmShipment).
+ *
  * The Amazon functions of their own (regions, marketplaces, the provider,
  * the parsers of these answers) are in includes/fn/amazon.php.
  *
@@ -63,7 +71,10 @@ function mp_amazon_connector() {
 		'category_attributes' => 'mp_amazon_category_attributes',
 		'create_listings'     => 'mp_amazon_create_listings',
 		'listing_status'      => 'mp_amazon_listing_status',
-		'push_stock_price'    => 'mp_amazon_push_stock_price'
+		'push_stock_price'    => 'mp_amazon_push_stock_price',
+		'pull_orders'         => 'mp_amazon_pull_orders',
+		'order_stage'         => 'mp_amazon_order_stage',
+		'ship_package'        => 'mp_amazon_ship_package'
 	);
 
 }
@@ -1045,5 +1056,169 @@ function mp_amazon_push_stock_price($account, $rows, $call = null, $rate = null,
 		'deferred'    => $deferred,
 		'retry_after' => $retry_after
 	));
+
+}
+
+/* ---------------------------------------------------------------- orders */
+
+// The orders the seller ships itself, updated since $since, as packages
+// (pg_amazon_order_package()).
+//
+// One window a pass (pg_amazon_order_window()): none while the account is
+// not due, so a caught-up account is read every ten minutes. The pages are
+// walked by their token, twenty at most, the Orders API's burst. The cursor
+// moves to the window's end only once the last page was read: data
+// ['read_to'] is that end, data['complete'] says the window was read
+// through. Amazon's rate limit (429) answers what was read with the cursor
+// kept and no error, as it is the pace and not a fault; another fault on a
+// page answers the packages read so far with its error.
+//
+// $call and $now replace Amazon and the clock in tests.
+function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
+
+	$marketplace = mp_amazon_account_marketplace($account);
+
+	if (!$marketplace['ok']) {
+
+		return $marketplace;
+
+	}
+
+	$marketplace = $marketplace['data']['marketplace'];
+
+	$now = ($now === null) ? time() : (int)$now;
+
+	$window = pg_amazon_order_window($since, $now);
+
+	if ($window === null) {
+
+		return mp_ok(array('packages' => array(), 'complete' => false));
+
+	}
+
+	list($start, $end) = $window;
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$region = pg_amazon_marketplace_region($marketplace);
+
+	$marketplaces = pg_amazon_marketplaces();
+
+	$currency = $marketplaces[$marketplace]['currency'];
+
+	$notice = lang('Amazon gives this application no buyer address. Ship this order and confirm it in Seller Central.');
+
+	$packages = array();
+
+	$token = '';
+
+	for ($page = 0; $page < 20; $page++) {
+
+		$answer = call_user_func($call, $region, pg_amazon_orders_path($marketplace, $start, $end, $token), 4194304);
+
+		if (!$answer['ok']) {
+
+			if ((int)$answer['status'] === 429) {
+
+				return mp_ok(array('packages' => $packages, 'complete' => false));
+
+			}
+
+			return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer),
+				array('packages' => $packages, 'complete' => false));
+
+		}
+
+		$orders = (isset($answer['data']['orders']) && is_array($answer['data']['orders'])) ? $answer['data']['orders'] : array();
+
+		foreach ($orders as $order) {
+
+			$package = is_array($order) ? pg_amazon_order_package($order, $currency, $notice) : null;
+
+			if ($package !== null) {
+
+				$packages[] = $package;
+
+			}
+
+		}
+
+		$token = isset($answer['data']['pagination']) ? pg_amazon_text($answer['data']['pagination'], 'nextToken') : '';
+
+		if ($token === '') {
+
+			return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => $end));
+
+		}
+
+	}
+
+	return mp_ok(array('packages' => $packages, 'complete' => false));
+
+}
+
+// Where an order stands, from its fulfilment status. A partly shipped or
+// unfulfillable order is still open: the rest is the shop's to send or to
+// settle in Seller Central.
+function mp_amazon_order_stage($remote_status) {
+
+	switch ((string)$remote_status) {
+
+		case 'CANCELLED':
+			return 'cancelled';
+
+		case 'SHIPPED':
+			return 'shipped';
+
+	}
+
+	return 'open';
+
+}
+
+// Confirm to Amazon that the order was shipped, with the parcel's carrier
+// and tracking number and every line in its quantity (confirmShipment), as
+// mp_sync_ship_pending() reports a parcel the shop recorded. The parcel is
+// $package['parcel'], mp_sync_shipment_link()'s answer; Amazon takes no
+// tracking page. Answers data['remote_status'] SHIPPED, the word the next
+// pull brings. $call and $now replace Amazon and the clock in tests.
+function mp_amazon_ship_package($account, $package, $tracking_url, $call = null, $now = null) {
+
+	$parcel = (isset($package['parcel']) && is_array($package['parcel'])) ? $package['parcel'] : array();
+
+	$marketplace = mp_amazon_account_marketplace($account);
+
+	if (!$marketplace['ok']) {
+
+		return $marketplace;
+
+	}
+
+	$marketplace = $marketplace['data']['marketplace'];
+
+	$body = pg_amazon_shipment_body($package, $marketplace, isset($parcel['number']) ? $parcel['number'] : '',
+		pg_amazon_carrier(isset($parcel['carrier']) ? $parcel['carrier'] : '', isset($parcel['carrier_name']) ? $parcel['carrier_name'] : ''),
+		($now === null) ? time() : (int)$now);
+
+	if ($body === null) {
+
+		return mp_error(lang('Amazon needs the parcel\'s carrier and tracking number. Choose the carrier on the order screen.'));
+
+	}
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$answer = call_user_func($call, pg_amazon_marketplace_region($marketplace), '/orders/v0/orders/'
+		. rawurlencode((string)$package['remote_package_id']) . '/shipmentConfirmation', 1048576, 'POST', $body);
+
+	if (!$answer['ok']) {
+
+		// No connection or no token (-1) waits as well: the shop connects
+		// again and the parcel goes on the next pass.
+		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer) || ((int)$answer['status'] === -1));
+
+	}
+
+	return mp_ok(array('shipped' => true, 'remote_status' => 'SHIPPED'));
 
 }
