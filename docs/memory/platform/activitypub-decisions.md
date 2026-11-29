@@ -6,7 +6,7 @@ module: activitypub
 
 ## What is it, and where is each part?
 - The site as one Fediverse actor (owner, 2026-11-02): found as `@<handle>@<host>`, followed from Mastodon and the like, its posts delivered to followers, their replies kept as comments. Ghost ships this in the core, WordPress needs a plugin.
-- Actor, WebFinger, NodeInfo, signatures: `activitypub-actor.md`. Inbox and followers: `activitypub-inbox.md`. Publishing and the queue: `activitypub-outbox.md`. Replies as comments: `activitypub-comments.md`. Blocks and erasure: `activitypub-moderation.md`. Settings › Fediverse: `ui/fediverse-settings.md`. API and personal data: `api/api-fediverse.md`.
+- Actor, WebFinger, NodeInfo, signatures: `activitypub-actor.md`. Inbox and followers: `activitypub-inbox.md`. Publishing and the queue: `activitypub-outbox.md`. Replies as comments: `activitypub-comments.md`. Blocks and erasure: `activitypub-moderation.md`. Settings › Fediverse: `ui/settings-fediverse.md`. API and personal data: `api/api-fediverse.md`.
 
 ## Which decisions bind it?
 - Off by default: a site that never turns it on answers 404 at every Fediverse address, as before.

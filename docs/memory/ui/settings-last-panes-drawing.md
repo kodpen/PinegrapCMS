@@ -8,7 +8,7 @@ description: The sheet of the last six Site Settings panes as folded rows (SEO, 
 - Nothing on it is a new part: the folded row (`settings-fold-rows.md`), the list row, the connect row, the switch row and the drawer are on the Design examples screen. The sheet shows how the six panes are put together from them.
 
 ## What does each board show, and which plan builds it?
-- A: the six panes as they open, every part one folded row with its line of state. Plans: `settings-languages-tidy.md`, `settings-fediverse-tidy.md`, `settings-team-tidy.md`.
+- A: the six panes as they open, every part one folded row with its line of state. Plans: `settings-languages-tidy.md`, `settings-team-tidy.md`. Fediverse is built (#12330, #12352): `settings-fediverse.md`.
 - B: Languages and Translation, "Site languages" opened: a target language as one list row, its fields in a drawer (step SL2).
 - C: SEO, "Search engines" opened in one column, and the row asking for attention. Built in #12321 and #12339: `settings-seo.md`, `settings-seo-open-rows.md`.
 - D: Team and working hours, "Team members" opened as list rows at desktop width and at 390 px, beside today's table on a phone (step ST2).

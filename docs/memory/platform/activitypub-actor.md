@@ -15,7 +15,8 @@ module: activitypub
 - WebFinger and NodeInfo live at the host's root, so a site installed under a sub-path (`PATH` not `/`) is not found by handle.
 
 ## What do the documents look like?
-- Actor id `<base>@<handle>`, key `#main-key`, inbox and shared inbox `<software dir>/ap_inbox.php` (AP2), `outbox` and `followers` under the actor. Name: `ap_settings.name`, else organization name, else title, else host; summary: `ap_settings.summary`, else the meta description; icon: `ap_settings.icon`, else the organization logo. Written by Settings › Fediverse (`ui/fediverse-settings.md`). Expected shapes are the fixtures `tests/fixtures/activitypub/blog_*.json`, checked against Mastodon's actor (`mastodon_actor.json`).
+- Actor id `<base>@<handle>`, key `#main-key`, inbox and shared inbox `<software dir>/ap_inbox.php` (AP2), `outbox` and `followers` under the actor. Name: `ap_settings.name`, else organization name, else title, else host; summary: `ap_settings.summary`, else the meta description; icon: `ap_settings.icon`, else the organization logo. Written by Settings › Fediverse (`ui/settings-fediverse.md`).
+- Expected shapes are the fixtures `tests/fixtures/activitypub/blog_*.json`, checked against Mastodon's actor (`mastodon_actor.json`).
 - Followers collection: the count only, no members. Outbox: empty until AP3 fills it.
 
 ## How are requests signed and checked?
