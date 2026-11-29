@@ -1784,6 +1784,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/owner-night-stand-in.md: At night, when the owner sleeps, the architect answers the questions meant for him (owner, 2026-11-16, agent channel message 7054); how such an answer is marked and listed
 - workflow/owner-question-picture.md: A question to the owner about a picture carries it in its own box (owner 2026-11-15, 2026-11-16): ws_poll.php ask --file with "Other"; looks compared by option pictures
 - workflow/owner-rules.md: Standing rules from the owner (Erdal) on docs, how changes are recorded, pages, plans, where area rules live (memory; vendor Bootstrap skills aside), language, the mobile app, who edits which notes
+- workflow/panel-smoke-check.md: Panel smoke at the end of tools/check_install.sh (#12342): signs in, opens every main menu screen once, fails only on a fatal error; mysql:8.4 only; run by hand
 - workflow/plan-order-begun-first.md: Order of work after the owner's message of 2026-11-16 (agent channel message 5821): begun plans are finished first, new plans start in freed places, look modernisation waits at priority 2
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks

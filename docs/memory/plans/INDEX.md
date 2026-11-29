@@ -66,7 +66,6 @@
 - panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
 - panel-language-packs.md: Plan (owner 2026-11-27, poll 247): the panel in further languages, first the mechanism (one list of languages, the column's type, the checks, the pack tool); German follows in its own plan
 - panel-page-load.md: Plan (owner 2026-11-29: some panel pages load slowly): the Workspace's schema probes use the cached probe, the panel's header and main menu stop loading the whole Workspace module; steps PL1 to PL3
-- panel-smoke-check.md: Plan (owner 2026-11-29, after a fatal error on every panel page reached development): the install check signs in and opens the main menu's screens, so such a change stops at the merge train; step SM1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
@@ -82,7 +81,7 @@
 - settings-channels-tidy.md: Plan: Site Settings › Channels (Workspace) as folded rows (Channel templates, GitHub repositories, Link previews, Calls), steps SC1 to SC3
 - settings-fediverse-tidy.md: Plan: Site Settings › Fediverse as folded rows (account, what is published, followers and blocks, deliveries), the three tables as capped lists, steps SF1 to SF3
 - settings-languages-tidy.md: Plan: Site Settings › Languages and Translation as folded rows, a target language as one list row with its fields in a drawer, steps SL1 to SL4
-- settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Languages, Channels, Team and Maintenance; a step deletes its lines, the last one the file
+- settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Languages, Team and Maintenance; a step deletes its lines, the last one the file
 - settings-seo-tidy.md: Plan: Site Settings › SEO as folded rows (Search engines, Site icon, Social sharing, Structured data, AI crawlers), each with a line of state, steps SE1 to SE3
 - settings-team-tidy.md: Plan: Site Settings › Team and working hours (Workspace) as folded rows, the member table as list rows with a member's drawer, steps ST1 to ST4
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
