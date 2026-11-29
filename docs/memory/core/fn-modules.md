@@ -627,7 +627,7 @@ description: Generated from the module field of the memory files: each includes/
 - `wishlist`: [[wishlist]]
 - `workspace_file_gate`: [[workspace-file-address-gate]]
 - `workspace_mail_gate`: [[mail-workspace-off]]
-- `ws_file_groups`: [[workspace-file-groups]], [[workspace-file-groups-agents]], [[workspace-file-groups-limits]], [[workspace-file-groups-screen]]
+- `ws_file_groups`: [[workspace-file-groups]], [[workspace-file-groups-agents]], [[workspace-file-groups-delete]], [[workspace-file-groups-limits]], [[workspace-file-groups-screen]]
 - `xero`: [[xero-connection]], [[xero-tax-rates]]
 - `xero_page`: [[xero-connection]], [[xero-tax-rates]]
 - `xlsx_write`: [[workflow-tables-export]]

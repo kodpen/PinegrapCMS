@@ -436,6 +436,7 @@
 - workspace-file-address-gate.md: Who get_file.php serves a Workspace channel's or note's file to by its address (#11476): readers of the channel or note; staff never by rank; users left to the folder's view right
 - workspace-file-card-preview.md: A channel file's name opens it on the screen (message file card, Files tab), Preview and Download in words, Save as data for a sheet into a Data table of the channel (#11028)
 - workspace-file-groups-agents.md: Files sent together in the API, MCP, webhook and agents (FG4 #12316): file_group, group and follow, message.files, brief lines, the head held while files follow
+- workspace-file-groups-delete.md: Files sent together: deleting a head or a member, Delete for me on a head, one file taken out (twice), forward and pin of a group
 - workspace-file-groups-limits.md: Files sent together: the bounds of a group (10 files, 10 minutes), what never joins one, what was left out, what the screens description asked and is not done, how the close-out was tried [decision: here]
 - workspace-file-groups-screen.md: The screen of file groups (FG3): one upload card and group sent, the grid and file rows, a tile's menu, Quick Look, the pin bar, the guest page
 - workspace-file-groups.md: Files sent together in a channel as one group: ws_messages.file_group (step 11.0.291), when a file may join, how a member is written (FG1 #12266) and read, counted, deleted, forwarded and pinned (FG2) [decision: decisions-made-schema-56.md]
