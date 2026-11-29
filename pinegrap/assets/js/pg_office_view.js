@@ -602,6 +602,313 @@
         return isFinite(number) ? number : text;
     }
 
+    // PHP's trim(): only these characters, not every Unicode space.
+    function phpTrim(text) {
+        return String(text).replace(/^[ \t\n\r\0\x0B]+|[ \t\n\r\0\x0B]+$/g, '');
+    }
+
+    // A typed number as the save stores it, or null when the text is not
+    // one: the twin of pg_office_xlsx_parse_number() (a lone comma is the
+    // decimal mark; a leading zero and more than 15 digits stay text).
+    function parseNumber(text) {
+        var match = /^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/.exec(phpTrim(text));
+
+        if (!match) {
+            return null;
+        }
+
+        var sign = (match[1] === '-') ? '-' : '';
+        var whole = match[2];
+        var fraction = match[3] || '';
+        var exponent = match[4] || '';
+
+        if (whole === '' && fraction === '') {
+            return null;
+        }
+
+        if (whole.length > 1 && whole.charAt(0) === '0') {
+            return null;
+        }
+
+        fraction = fraction.replace(/0+$/, '');
+
+        if ((whole + fraction).replace(/^0+/, '').length > 15) {
+            return null;
+        }
+
+        var number = (whole === '' ? '0' : whole) + (fraction !== '' ? '.' + fraction : '');
+
+        if (exponent !== '') {
+            if (!isFinite(parseFloat(number + 'E' + exponent))) {
+                return null;
+            }
+
+            number += 'E' + exponent;
+        }
+
+        if (number === '0' || /^0(\.0*)?(E[+-]?\d+)?$/.test(number)) {
+            return '0';
+        }
+
+        return sign + number;
+    }
+
+    // A day count with seconds into the day, as a cell stores it: the twin
+    // of pg_office_xlsx_day_fraction().
+    function dayFraction(days, seconds) {
+        if (seconds === 0) {
+            return String(days);
+        }
+
+        return (days + seconds / 86400).toFixed(10).replace(/0+$/, '').replace(/\.$/, '');
+    }
+
+    // A typed date or time as the day count the save stores, or null: the
+    // twin of pg_office_xlsx_parse_date() (2026-10-19, 19.10.2026, with a
+    // time; a time alone as a fraction of a day).
+    function parseDate(text, date1904) {
+        var year, month, day, match;
+
+        text = phpTrim(text);
+
+        if ((match = /^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+            year = parseInt(match[1], 10);
+            month = parseInt(match[2], 10);
+            day = parseInt(match[3], 10);
+        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+            year = parseInt(match[3], 10);
+            month = parseInt(match[2], 10);
+            day = parseInt(match[1], 10);
+        } else if ((match = /^(\d{1,4}):(\d{2})(?::(\d{2}))?$/.exec(text))) {
+            var minutes = parseInt(match[2], 10);
+            var secs = match[3] ? parseInt(match[3], 10) : 0;
+
+            if (minutes > 59 || secs > 59) {
+                return null;
+            }
+
+            return dayFraction(0, parseInt(match[1], 10) * 3600 + minutes * 60 + secs);
+        } else {
+            return null;
+        }
+
+        var hour = match[4] ? parseInt(match[4], 10) : 0;
+        var minute = match[5] ? parseInt(match[5], 10) : 0;
+        var second = match[6] ? parseInt(match[6], 10) : 0;
+
+        // checkdate(): a real day of a year from 1 to 32767.
+        if (year < 1 || month < 1 || month > 12 || day < 1 || day > new Date(Date.UTC(2000, month, 0)).getUTCDate()
+            || (month === 2 && day === 29 && !((year % 4 === 0 && year % 100 !== 0) || year % 400 === 0))
+            || hour > 23 || minute > 59 || second > 59) {
+            return null;
+        }
+
+        // gmmktime() reads a year up to 100 as two digits.
+        var full = (year < 70) ? year + 2000 : ((year <= 100) ? year + 1900 : year);
+        var stamp = new Date(0);
+
+        stamp.setUTCFullYear(full, month - 1, day);
+
+        var days = Math.floor(stamp.getTime() / 86400000) + (date1904 ? 24107 : 25569);
+
+        if (days < 0 || (!date1904 && days > 0 && days < 61)) {
+            return null;
+        }
+
+        return dayFraction(days, hour * 3600 + minute * 60 + second);
+    }
+
+    // A day count as the preview shows a date: the twin of
+    // pg_office_xlsx_date() (with the time when it has a fraction).
+    function dateText(serial, date1904) {
+        var value = parseFloat(serial);
+        var seconds = (value - (date1904 ? 24107 : 25569)) * 86400;
+        var stamp = new Date((seconds < 0 ? -Math.round(-seconds) : Math.round(seconds)) * 1000);
+
+        function two(number) {
+            return (number < 10 ? '0' : '') + number;
+        }
+
+        var year = String(stamp.getUTCFullYear());
+
+        while (year.length < 4) {
+            year = '0' + year;
+        }
+
+        var text = year + '-' + two(stamp.getUTCMonth() + 1) + '-' + two(stamp.getUTCDate());
+
+        return (value === Math.floor(value)) ? text : text + ' ' + two(stamp.getUTCHours()) + ':' + two(stamp.getUTCMinutes());
+    }
+
+    // PHP's number_format(): rounded half away from zero, the whole part
+    // grouped by threes.
+    function numberFormat(number, decimals, point, thousands) {
+        var negative = number < 0;
+        var rounded = Number(Math.round(Number(Math.abs(number) + 'e' + decimals)) + 'e-' + decimals);
+        var parts = rounded.toFixed(decimals).split('.');
+        var whole = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, thousands);
+
+        return ((negative && rounded !== 0) ? '-' : '') + whole + (decimals > 0 ? point + parts[1] : '');
+    }
+
+    // A stored number as its number, money or percent format shows it, with
+    // the site's separators ({decimal, thousands}); '' when the look has
+    // none of those formats or the value is not a number. The twin of
+    // pg_office_xlsx_shown_number().
+    function shownNumber(value, look, separators) {
+        var kind = (look && look.n) || '';
+
+        if (['number', 'money', 'percent'].indexOf(kind) === -1 || !/^\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(String(value))) {
+            return '';
+        }
+
+        var number = parseFloat(value) * (kind === 'percent' ? 100 : 1);
+        var decimals = Math.min(10, Math.max(0, parseInt(look.d || 0, 10) || 0));
+        var text = numberFormat(number, decimals, separators.decimal, look.g ? separators.thousands : '');
+
+        if (/^-0(?:\D0+)?$/.test(text)) {
+            text = text.substring(1);
+        }
+
+        if (kind === 'percent') {
+            return text + '%';
+        }
+
+        var symbol = (kind === 'money') ? String(look.y || '') : '';
+
+        if (symbol === '') {
+            return text;
+        }
+
+        return (look.p === 'before') ? symbol + text : text + ' ' + symbol;
+    }
+
+    // What a date shown by the preview (pg_office_xlsx_date()) looks like.
+    var SHOWN_DATE = /^\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?$/;
+
+    // The kind of value a cell of the file holds, as the save reads it
+    // (pg_office_xlsx_cell_kind()), from what the preview sent: its text
+    // (`value`), its look in the file and whether the text is marked as
+    // text that reads like a number (row.tx). A date the preview shows as
+    // a date holds its day count: {kind, number}.
+    function fileKind(value, look, text, date1904) {
+        value = String(value);
+
+        if (value === '') {
+            return { kind: 'empty' };
+        }
+
+        if (text) {
+            return { kind: 'string' };
+        }
+
+        if (look && look.n === 'date' && SHOWN_DATE.test(value)) {
+            var serial = parseDate(value, date1904);
+
+            return serial === null ? { kind: 'string' } : { kind: 'number', number: serial };
+        }
+
+        if (value === 'TRUE' || value === 'FALSE') {
+            return { kind: 'bool' };
+        }
+
+        if (/^#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!)$/.test(value)) {
+            return { kind: 'error' };
+        }
+
+        if (/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) {
+            return { kind: 'number', number: value };
+        }
+
+        return { kind: 'string' };
+    }
+
+    // The number a cell stores after the save under the look it has then
+    // (`look.n`: number, money, percent, date, or none for general), or
+    // null when it stores no number. `was` is fileKind() of the file's
+    // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
+    // else it is the file's and a format range may turn its text
+    // (pg_office_xlsx_format_value()).
+    function storedNumber(value, typed, was, look, date1904) {
+        var kind = (look && look.n) || '';
+        var numeric = ['number', 'money', 'percent'].indexOf(kind) !== -1;
+
+        value = String(value);
+
+        if (!typed) {
+            if (was.kind === 'number') {
+                return was.number;
+            }
+
+            if (was.kind !== 'string') {
+                return null;
+            }
+
+            return numeric ? parseNumber(value) : ((kind === 'date') ? parseDate(value, date1904) : null);
+        }
+
+        if (value === '' || value.charAt(0) === '=') {
+            return null;
+        }
+
+        if (was.kind === 'string' && !numeric && kind !== 'date') {
+            return null;
+        }
+
+        if (kind === 'date') {
+            var serial = parseDate(value, date1904);
+
+            if (serial !== null || was.kind === 'string') {
+                return serial;
+            }
+        }
+
+        return parseNumber(value);
+    }
+
+    // How many of the cells given ({value, typed, was}) hold text the look
+    // chosen does not show: under number, money or percent text that is
+    // not a number, under date text that is not a date; 0 for the others.
+    function formatTextCount(cells, look, date1904) {
+        var kind = (look && look.n) || '';
+
+        if (['number', 'money', 'percent', 'date'].indexOf(kind) === -1) {
+            return 0;
+        }
+
+        return cells.filter(function (cell) {
+            var value = String(cell.value);
+
+            if (value === '' || (cell.typed && value.charAt(0) === '=')) {
+                return false;
+            }
+
+            if (!cell.typed && cell.was.kind !== 'string') {
+                return false;
+            }
+
+            return storedNumber(value, cell.typed, cell.was, look, date1904) === null;
+        }).length;
+    }
+
+    // Whether the line under a sheet says its other formulas are worked
+    // out by a spreadsheet program: a waiting change reaches values (a
+    // typed cell, a row or column, a number format turning text) and a
+    // sheet's `edit` holds a formula the save does not work out.
+    function recalcNote(list, edit) {
+        var formulas = !!edit && Object.keys(edit.locked || {}).some(function (address) {
+            return edit.locked[address] === 'formula';
+        });
+
+        return formulas && list.some(function (step) {
+            if (step.range) {
+                return !!step.set && ['number', 'money', 'percent', 'date'].indexOf(step.set.number) !== -1;
+            }
+
+            return !sizeOps[step.op] && !/^sheet_/.test(step.op || '');
+        });
+    }
+
     // A time as the reader shows a day count in a time format
     // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
     var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
@@ -794,6 +1101,29 @@
 
             if (!own(keys, key)) {
                 return;
+            }
+
+            // A number format brings the decimals, grouping and symbol the
+            // save writes (pg_office_format_styles()): #,##0.00, 0.00%,
+            // money as #,##0.00 with its symbol after (`y` from the set's
+            // symbol, else the caller's).
+            if (key === 'number') {
+                ['d', 'g', 'y', 'p'].forEach(function (part) {
+                    delete out[part];
+                });
+
+                if (value === 'number' || value === 'money' || value === 'percent') {
+                    out.d = 2;
+                    out.g = (value === 'percent') ? 0 : 1;
+                }
+
+                if (value === 'money') {
+                    out.p = 'after';
+
+                    if (set.symbol) {
+                        out.y = String(set.symbol);
+                    }
+                }
             }
 
             if (value === false || value === '' || (key === 'number' && value === 'general')) {
@@ -1308,6 +1638,7 @@
                 copy.s = row.s ? shiftColumns(row.s, op, at) : row.s;
                 copy.show = row.show ? shiftColumns(row.show, op, at) : row.show;
                 copy.calc = row.calc ? row.calc.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.calc;
+                copy.tx = row.tx ? row.tx.map(function (column) { return shiftAt(column, op, at); }).filter(function (column) { return column !== null; }) : row.tx;
 
                 return copy;
             });
@@ -1689,8 +2020,9 @@
 
                 var edited = td.classList.contains('office-edited');
                 var live = !!drawn && drawn.text !== null;
+                var number = (state && state.number && !live) ? state.number(row.n, column) : null;
 
-                td.textContent = live ? drawn.text : ((!edited && row.show && own(row.show, column)) ? row.show[column] : value);
+                td.textContent = live ? drawn.text : ((number !== null) ? number : ((!edited && row.show && own(row.show, column)) ? row.show[column] : value));
 
                 var look = (looks && row.s && own(row.s, column)) ? looks[row.s[column]] : null;
 
@@ -1711,7 +2043,7 @@
                 }
 
                 // Numbers sit to the right, as the sheet shows them.
-                if (live ? drawn.num : isNumber(value)) {
+                if (live ? drawn.num : (isNumber(value) || (number !== null && number !== String(value)))) {
                     td.classList.add('office-num');
                 }
 
@@ -1778,6 +2110,11 @@
         var steps = [];
         var workbook = listBook(office.sheets, steps);
         var looks = office.looks || {};
+
+        // How a number is written in its format before the save, as the
+        // server writes it after (pg_office_xlsx_shown_number()).
+        var numberSeparators = { decimal: String(strings.number_decimal || '.'), thousands: (strings.number_thousands !== undefined) ? String(strings.number_thousands) : ',' };
+        var date1904 = !!office.date1904;
         var bar = editable ? el('div', 'office-format') : null;
         var controls = {};
         var headHistory = (editable && options && typeof options.history === 'function') ? options.history : null;
@@ -1922,7 +2259,7 @@
                         return;
                     }
 
-                    var found = fileValue(value, lookAt(index, row.n, column));
+                    var found = liveFileValue(index, row.n, column, value);
 
                     if (found === undefined) {
                         put(unknown, row.n, column, true);
@@ -1973,7 +2310,7 @@
                     formulas[address] = [row, column, tree];
                     out[address] = null;
                 } else if (value !== '') {
-                    put(values, row, column, sheetValue(value, true));
+                    put(values, row, column, liveTypedValue(index, row, column, value));
                 }
             });
 
@@ -2023,6 +2360,46 @@
             });
 
             return out;
+        }
+
+        // A cell of the file as a formula worked out here reads it, as the
+        // save leaves it: text stays text (row.tx too) unless a number
+        // format waiting on the cell turns it into a number; else
+        // fileValue().
+        function liveFileValue(index, row, column, value) {
+            var look = lookAt(index, row, column);
+            var was = fileCell(index, row, column);
+
+            if (was.kind !== 'string') {
+                return fileValue(value, look);
+            }
+
+            var waiting = (workbook.sets[index][columnName(column) + row] || []).some(function (set) {
+                return own(set, 'number');
+            });
+            var stored = waiting ? storedNumber(value, false, was, look, date1904) : null;
+
+            if (stored === null) {
+                return String(value);
+            }
+
+            return (look.n === 'date') ? undefined : parseFloat(stored);
+        }
+
+        // A typed value as a formula worked out here reads it, as the save
+        // stores it (pg_office_xlsx_typed()): a number in a text cell only
+        // under a number, money or percent format. A cell formatted as a
+        // date reads as before (sheetValue()).
+        function liveTypedValue(index, row, column, value) {
+            var look = lookAt(index, row, column);
+
+            if (look.n === 'date') {
+                return sheetValue(value, true);
+            }
+
+            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904);
+
+            return (stored === null) ? String(value) : parseFloat(stored);
         }
 
         // How the grid draws an open formula cell: {title, text} with
@@ -2263,7 +2640,7 @@
 
             // Formulas are worked out again after a cell or a line changes.
             if (list.length > 0) {
-                parts.push(fill(strings.unsaved, list.length) + ((strings.recalc && list.some(function (step) { return !step.range && !sizeOps[step.op] && !/^sheet_/.test(step.op || ''); })) ? ' ' + strings.recalc : ''));
+                parts.push(fill(strings.unsaved, list.length) + ((strings.recalc && recalcNote(list, sheetEdit)) ? ' ' + strings.recalc : ''));
             } else if (sheetsEditable) {
                 parts.push(strings.sheet_hint || '');
             }
@@ -2322,6 +2699,14 @@
                 shown.cell.classList.remove('office-selected');
                 shown.cell.setAttribute('aria-selected', 'false');
                 shown.cell.tabIndex = -1;
+            }
+
+            // The count of text cells a number format was chosen over
+            // belongs to that selection.
+            if (shown.formatNote && shown.cell !== td) {
+                shown.formatNote = false;
+                shown.note = '';
+                drawStatus();
             }
 
             shown.cell = td;
@@ -2411,13 +2796,105 @@
         // A cell's look as it stands: the file's, under the waiting ranges.
         function lookAt(index, row, column) {
             var entry = rowOf(workbook.sheets[index], row);
+            var look = listLook((entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null, workbook.sets[index][columnName(column) + row]);
 
-            return listLook((entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null, workbook.sets[index][columnName(column) + row]);
+            // Money chosen here takes the site's currency, as the save.
+            if (look.n === 'money' && look.y === undefined && strings.money_symbol) {
+                look = lookWith(look, {});
+                look.y = String(strings.money_symbol);
+            }
+
+            return look;
+        }
+
+        // The kind of value a cell of the file holds (fileKind()).
+        function fileCell(index, row, column) {
+            var entry = rowOf(workbook.sheets[index], row);
+            var value = (entry && column < entry.cells.length) ? entry.cells[column] : '';
+            var look = (entry && entry.s && own(entry.s, column)) ? looks[entry.s[column]] : null;
+
+            return fileKind(value, look, !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
+        }
+
+        // The text a cell shows while a number format waits on it or its
+        // value was typed: the number the save stores, written as its
+        // format writes it after the save (row.show), a date as the preview
+        // shows dates. null to draw the cell as before.
+        function numberDrawn(index, row, column) {
+            var address = columnName(column) + row;
+            var values = workbook.values[index] || {};
+            var typed = own(values, address);
+            var waiting = (workbook.sets[index][address] || []).some(function (set) {
+                return own(set, 'number');
+            });
+
+            if (!typed && !waiting) {
+                return null;
+            }
+
+            var sheet = workbook.sheets[index];
+            var entry = rowOf(sheet, row);
+            var value = typed ? String(values[address]) : ((entry && column < entry.cells.length) ? String(entry.cells[column]) : '');
+            var look = lookAt(index, row, column);
+            var was = fileCell(index, row, column);
+
+            // Text the save does not turn: a cell kept in step with
+            // something else (a merge, a table's header) keeps it.
+            if (!typed && was.kind === 'string' && lockOf(sheet, row, column, rangeIndex(sheet))) {
+                return value;
+            }
+
+            var stored = storedNumber(value, typed, was, look, date1904);
+
+            if (stored === null) {
+                return typed ? null : value;
+            }
+
+            if (look.n === 'date') {
+                return dateText(stored, date1904);
+            }
+
+            var text = shownNumber(stored, look, numberSeparators);
+
+            return (text !== '') ? text : (typed ? null : String(parseFloat(stored)));
+        }
+
+        // The line under the sheet when a number format is chosen over
+        // cells whose text it does not show; '' when there are none.
+        function formatTextNote(index, range, look) {
+            var cells = [];
+            var values = workbook.values[index] || {};
+            var sheet = workbook.sheets[index];
+            var ranges = rangeIndex(sheet);
+
+            rangeCells(range, function (td, row, column) {
+                var address = columnName(column) + row;
+                var entry = rowOf(sheet, row);
+                var typed = own(values, address);
+
+                if (isFormulaCell(index, address) || lockOf(sheet, row, column, ranges)) {
+                    return;
+                }
+
+                cells.push({
+                    value: typed ? values[address] : ((entry && column < entry.cells.length) ? entry.cells[column] : ''),
+                    typed: typed,
+                    was: fileCell(index, row, column)
+                });
+            });
+
+            var count = formatTextCount(cells, look, date1904);
+
+            if (!count) {
+                return '';
+            }
+
+            return fill((look.n === 'date') ? strings.format_text_date : strings.format_text_number, count);
         }
 
         function repaint(range) {
             rangeCells(range, function (td, row, column) {
-                paint(td, lookAt(shown.index, row, column));
+                drawCell(td);
             });
         }
 
@@ -2437,7 +2914,8 @@
             } else {
                 change(function () { listFormat(steps, shown.index, range, key, value); });
                 rebuild();
-                shown.note = '';
+                shown.note = (key === 'number') ? formatTextNote(shown.index, range, lookAt(shown.index, range[0], range[1])) : '';
+                shown.formatNote = shown.note !== '';
                 repaint(range);
                 drawBar();
                 notify();
@@ -2791,10 +3269,11 @@
             var drawn = formulaDraw(shown.index, position.row, position.column);
             var live = !!drawn && drawn.text !== null;
             var calc = live ? drawn.calc : (!typed && value === '' && !!entry && !!entry.calc && entry.calc.indexOf(position.column) !== -1);
+            var number = live ? null : numberDrawn(shown.index, position.row, position.column);
 
-            td.textContent = live ? drawn.text : ((!typed && entry && entry.show && own(entry.show, position.column)) ? entry.show[position.column] : value);
+            td.textContent = live ? drawn.text : ((number !== null) ? number : ((!typed && entry && entry.show && own(entry.show, position.column)) ? entry.show[position.column] : value));
             td.classList.toggle('office-edited', typed);
-            td.classList.toggle('office-num', live ? drawn.num : isNumber(value));
+            td.classList.toggle('office-num', live ? drawn.num : (isNumber(value) || (number !== null && number !== String(value))));
             td.classList.toggle('office-calc', calc);
 
             if (!td.classList.contains('office-locked')) {
@@ -4451,8 +4930,9 @@
                     changes: workbook.values[index],
                     heads: sheetShiftable(index),
                     added: sheet.added,
-                    look: function (row, column, look) { return listLook(look, workbook.sets[index][columnName(column) + row]); },
-                    formula: function (row, column) { return formulaDraw(index, row, column); }
+                    look: function (row, column) { return lookAt(index, row, column); },
+                    formula: function (row, column) { return formulaDraw(index, row, column); },
+                    number: function (row, column) { return numberDrawn(index, row, column); }
                 } : null, looks, { order: orderOf(index), sort: viewOf(index).sort, filters: viewOf(index).filters });
                 pane.appendChild(shown.table);
                 wireHeads(shown.table, !offered);
@@ -10501,6 +10981,21 @@
             size: listSize,
             values: listValues,
             fileValue: fileValue
+        },
+        // A number format in the grid before the save: the twins of the
+        // save's reading of a typed number and date, of the text a number
+        // shows in its format and of a date as the preview shows it; what a
+        // cell stores, how many selected cells hold text a format does not
+        // show, and whether the recalculation sentence is said.
+        sheetNumber: {
+            parseNumber: parseNumber,
+            parseDate: parseDate,
+            dateText: dateText,
+            shown: shownNumber,
+            fileKind: fileKind,
+            stored: storedNumber,
+            textCount: formatTextCount,
+            recalc: recalcNote
         },
         // The grid's clipboard: tab-separated text read and written, the
         // limits a paste, a fill and a clear are held to.

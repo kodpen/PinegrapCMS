@@ -1263,7 +1263,8 @@ function pg_office_xlsx_cell_parts($reader)
  *                            which of its cells have a look (s, column =>
  *                            style) and how a number is shown in its format
  *                            (show, column => text), the value staying what
- *                            the editor changes
+ *                            the editor changes; tx lists the columns that
+ *                            hold text reading like a number
  * @param array|null $sizes   set to the sheet's column widths, default
  *                            sizes and frozen rows (pg_office_size_note());
  *                            a row with its own height says it (h, points)
@@ -1331,6 +1332,7 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
         $waiting = array();
         $row_looks = array();
         $row_shown = array();
+        $row_text = array();
         $past_columns = false;
         $next_column = 0;
 
@@ -1405,6 +1407,12 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
                 $row_looks[$column] = $style;
             }
 
+            // Text that reads like a number is told apart from a number,
+            // which the grid sees written the same way.
+            if (in_array($type, array('s', 'inlineStr'), true) && is_string($value) && preg_match('/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/', $value)) {
+                $row_text[] = $column;
+            }
+
             while (count($row) < $column) {
                 $row[] = '';
             }
@@ -1436,6 +1444,10 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
 
         if (!empty($row_shown)) {
             $entry['show'] = $row_shown;
+        }
+
+        if (!empty($row_text)) {
+            $entry['tx'] = $row_text;
         }
 
         $rows[] = $entry;
@@ -1554,6 +1566,11 @@ function pg_office_xlsx_read($path, $edit = false)
     $zip->close();
 
     $book = array('ok' => true, 'error' => '', 'sheets' => $out, 'truncated' => $any_cut, 'looks' => array_intersect_key($looks, $used));
+
+    // A number given a date format in the grid is shown from this day 0.
+    if ($date1904) {
+        $book['date1904'] = true;
+    }
 
     if ($edit) {
         $book['version'] = $version;
@@ -3602,7 +3619,7 @@ function pg_office_view_strings()
         'calc'              => lang('Worked out by a formula when the file is opened in a spreadsheet program.'),
         'edit_hint'         => lang('Double-click a cell, or select it and type, to change it. Enter keeps the change, Esc undoes it.'),
         'unsaved'           => lang('{1} change(s) not saved.'),
-        'recalc'            => lang('Formulas are worked out again when the file is opened in a spreadsheet program.'),
+        'recalc'            => lang('This sheet\'s other formulas are worked out again when the file is opened in a spreadsheet program.'),
         'formula_text'      => lang('Kept as text: formulas are not worked out here.'),
         'shift_hint'        => lang('Click a row\'s number or a column\'s letter to insert or delete it.'),
         'shift_menu'        => lang('Rows and columns'),
