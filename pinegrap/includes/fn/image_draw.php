@@ -587,7 +587,11 @@ function pg_image_draw_font_advance($font, $letter)
             $offset = pg_image_draw_u16($bytes, $offsets + $i);
 
             if ($code >= $start) {
-                $glyph = $offset ? pg_image_draw_u16($bytes, $offsets + $i + $offset + 2 * ($code - $start)) : (($code + pg_image_draw_u16($bytes, $deltas + $i)) & 0xFFFF);
+                $delta = pg_image_draw_u16($bytes, $deltas + $i);
+                // A glyph read from the glyph array gets the segment's delta
+                // too, unless it is 0 (the missing glyph).
+                $glyph = $offset ? pg_image_draw_u16($bytes, $offsets + $i + $offset + 2 * ($code - $start)) : $code;
+                $glyph = ($glyph || !$offset) ? (($glyph + $delta) & 0xFFFF) : 0;
             }
 
             break;

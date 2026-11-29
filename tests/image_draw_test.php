@@ -190,6 +190,31 @@ function test_image_draw_font_read_and_fits()
 	pg_assert_same(null, pg_image_draw_font_read(__FILE__), 'not a font');
 }
 
+// A format 4 character map whose segment reads its glyph from the glyph
+// array adds the segment's delta to it (the OpenType cmap rules); a 0 read
+// there stays a missing glyph.
+function test_image_draw_font_advance_range_offset()
+{
+	$u16 = function () {
+		return implode('', array_map(function ($n) {
+			return pack('n', $n);
+		}, func_get_args()));
+	};
+	// Segments A-B (delta 5, glyph array 4 bytes on) and the closing 0xFFFF.
+	$map = $u16(4, 36, 0, 4, 4, 1, 0) . $u16(0x42, 0xFFFF) . $u16(0) . $u16(0x41, 0xFFFF) . $u16(5, 1) . $u16(4, 0) . $u16(2, 0) . $u16(0, 0);
+	$widths = '';
+
+	for ($glyph = 0; $glyph < 8; $glyph++) {
+		$widths .= $u16(100 + $glyph, 0);
+	}
+
+	$font = array('bytes' => $map . $widths, 'map' => 0, 'widths' => strlen($map), 'count' => 8);
+
+	pg_assert_same(107, pg_image_draw_font_advance($font, 'A'), 'glyph 2 of the array plus the delta 5');
+	pg_assert_same(null, pg_image_draw_font_advance($font, 'B'), 'a 0 in the array is no glyph');
+	pg_assert_same(null, pg_image_draw_font_advance($font, 'C'), 'outside every segment');
+}
+
 // The editor's textLayout(): line height, padding with a background, the
 // baseline between ascent and descent, spacing after all but the last letter.
 function test_image_draw_text_layout()
