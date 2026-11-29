@@ -21,6 +21,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `prototype-features-*`: 6 files; start at `prototype-features.md`.
 - `sales-channels-*`: 8 files.
 - `storefront-api-*`: 9 files.
+- `workspace-notification-*`: 8 files.
 
 ## Files
 
