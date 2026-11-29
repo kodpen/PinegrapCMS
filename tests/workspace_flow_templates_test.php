@@ -693,7 +693,7 @@ function test_workspace_flow_templates_saved_settings_extracted()
 
 	pg_assert_same(array('time', 'url', 'channel', 'person', 'address'), array_keys($settings), 'one setting per type, in box order');
 	pg_assert_same(array(array('start', 'time')), $settings['time']);
-	pg_assert_same(array(array('check', 'url')), $settings['url'], 'the hook keeps its own (empty) address');
+	pg_assert_same(array(array('hook', 'url')), $settings['url'], 'the hook\'s dropped address is asked, the check keeps its own');
 	pg_assert_same(array(array('say', 'channel_id')), $settings['channel']);
 	pg_assert_same(array(array('tell', 'user_ids')), $settings['person'], 'a box with other people keeps them');
 	pg_assert_same(array(array('mail', 'to')), $settings['address']);
@@ -708,7 +708,9 @@ function test_workspace_flow_templates_saved_settings_extracted()
 	), 'edges' => array(), 'notes' => array()));
 	pg_assert_same(array(), ws_flow_template_settings_of($empty), 'nothing to ask');
 
-	// A hook's dropped address is asked when it is the first address.
+	// A hook's dropped address is asked when it is the first address, and
+	// also after a web check's: unasked, the flow made from the template
+	// would keep an empty hook address that Publish refuses.
 	$hook = ws_flow_graph_normalize(array('v' => 1, 'nodes' => array(
 		array('id' => 'start', 'kind' => 'manual', 'config' => array()),
 		array('id' => 'hook', 'kind' => 'webhook', 'config' => array('url' => 'https://hooks.example.com/abc', 'text' => 'x')),
