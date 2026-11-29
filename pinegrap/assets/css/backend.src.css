@@ -23249,6 +23249,26 @@ button.ws-file-name {
 .office-menu-check {
   visibility: hidden;
 }
+/* The format bar's "Functions" list: a row a function, its name over one
+   line of what it does, the line wrapping in the menu's width. */
+.office-fx-mark {
+  margin-right: .25rem;
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 600;
+}
+.office-head-menu .menu-item > .office-menu-two {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: normal;
+}
+.office-menu-name {
+  font-weight: 600;
+}
+.office-menu-detail {
+  overflow-wrap: anywhere;
+}
 .office-head-menu [aria-checked="true"] > .office-menu-check {
   visibility: visible;
 }

@@ -162,6 +162,25 @@
         return String(text || '').replace('{1}', value);
     }
 
+    // A function's name put into a cell's text at the caret, a selection
+    // replaced, with "=" before it when the text is empty: the new text and
+    // the caret after the opening bracket.
+    function insertFunction(text, start, end, name) {
+        text = String(text || '');
+
+        var from = Math.max(0, Math.min(start, end, text.length));
+        var to = Math.max(from, Math.min(Math.max(start, end), text.length));
+        var before = text.slice(0, from);
+        var after = text.slice(to);
+        var put = String(name) + '(';
+
+        if (before === '' && after === '') {
+            before = '=';
+        }
+
+        return { text: before + put + after, caret: before.length + put.length };
+    }
+
     function isNumber(value) {
         return value !== '' && !isNaN(value) && !isNaN(parseFloat(value));
     }
@@ -2162,6 +2181,11 @@
         // English names or those of the panel's language, worked out here
         // when a change reaches them; the save works them out again.
         var formulaLanguage = String(strings.formula_language || 'en');
+        // The functions of includes/fn/office_formula.php's registry, in the
+        // order and groups of the "Functions" list; the twin takes their
+        // names in the panel's language from here.
+        var formulaList = Array.isArray(strings.formula_list) ? strings.formula_list : [];
+        var formulaNamed = false;
         var liveMemo = { book: null, index: -1, out: {} };
 
         // The most formulas of a sheet worked out here, as the save's
@@ -2169,7 +2193,95 @@
         var LIVE_FORMULAS = 5000;
 
         function formulaApi() {
-            return window.pgOfficeFormula || null;
+            var api = window.pgOfficeFormula || null;
+
+            if (api && !formulaNamed && api.define) {
+                api.define(formulaList, formulaLanguage);
+                formulaNamed = true;
+            }
+
+            return api;
+        }
+
+        // A registry example ("=SUM(B2:B9)") in the panel language's names.
+        function formulaExample(row) {
+            var api = formulaApi();
+            var tree = api ? api.parse(row.example, 'en') : null;
+
+            return tree ? '=' + api.text(tree, formulaLanguage) : String(row.example || '');
+        }
+
+        // The status line's hint while it has nothing else to say.
+        function formulaHint() {
+            if (!formulaList.length || !strings.formula_hint) {
+                return '';
+            }
+
+            return fill(strings.formula_hint, formulaExample(formulaList[0])).replace('{2}', '=B2*C2');
+        }
+
+        // The "Functions" list: a heading a group with functions, a row a
+        // function, the group's first row with its example.
+        function formulaItems() {
+            var items = [];
+
+            ['count', 'condition', 'number'].forEach(function (group) {
+                var rows = formulaList.filter(function (row) { return row.group === group; });
+
+                if (!rows.length) {
+                    return;
+                }
+
+                items.push({ heading: strings['formula_group_' + group] || group });
+                rows.forEach(function (row, at) {
+                    items.push({
+                        label: row.local,
+                        detail: String(row.help || '') + (at === 0 ? ' ' + formulaExample(row) : ''),
+                        run: function () { return putFunction(row.local); }
+                    });
+                });
+            });
+
+            return items;
+        }
+
+        // A function chosen in the list goes into the open editor at its
+        // caret, or opens the chosen cell's editor holding "=NAME(". A locked
+        // cell says why in the status line.
+        function putFunction(name) {
+            var editor = shown.editor;
+
+            if (editor) {
+                var put = insertFunction(editor.input.value, editor.input.selectionStart, editor.input.selectionEnd, name);
+
+                editor.input.value = put.text;
+                editor.input.focus();
+                editor.input.setSelectionRange(put.caret, put.caret);
+                notify();
+                return true;
+            }
+
+            var td = shown.cell;
+
+            if (!td || !sheetEditable(shown.index)) {
+                return false;
+            }
+
+            if (td.classList.contains('office-locked')) {
+                shown.note = td.title || '';
+                drawStatus();
+                return false;
+            }
+
+            var opened = insertFunction('', 0, 0, name);
+
+            openEditor(td, opened.text);
+
+            if (shown.editor) {
+                shown.editor.input.setSelectionRange(opened.caret, opened.caret);
+            }
+
+            return true;
         }
 
         // A typed text that starts with "=" but is not a simple formula.
@@ -2619,12 +2731,14 @@
             var parts = [];
             var sheetEdit = (shown.index >= 0) ? workbook.sheets[shown.index].edit : null;
             var note = sheetNote(sheetEdit, strings);
+            var typing = false;
 
             if (note) {
                 parts.push(note);
             } else if (arranged(shown.index) && sheetEdit && sheetEdit.ok) {
                 parts.push(strings.view_paused || '');
             } else if (sheetEditable(shown.index)) {
+                typing = true;
                 parts.push(strings.edit_hint || '');
 
                 if (sheetShiftable(shown.index)) {
@@ -2645,8 +2759,11 @@
                 parts.push(strings.sheet_hint || '');
             }
 
+            // A refusal or a message takes the formula hint's place.
             if (shown.note) {
                 parts.push(shown.note);
+            } else if (typing) {
+                parts.push(formulaHint());
             }
 
             status.textContent = parts.filter(Boolean).join(' · ');
@@ -3122,6 +3239,34 @@
             });
 
             bar.appendChild(number);
+
+            // "Functions" at the bar's end: the registry's list, a press
+            // writes the function into the cell.
+            if (formulaList.length) {
+                var functions = el('button', 'pg-button pg-button-quiet pg-button-sm office-functions');
+                var mark = el('span', 'office-fx-mark', '\u0192x');
+
+                functions.type = 'button';
+                functions.setAttribute('aria-haspopup', 'menu');
+                mark.setAttribute('aria-hidden', 'true');
+                functions.appendChild(mark);
+                functions.appendChild(el('span', 'pg-btn-label', strings.formula_functions || ''));
+
+                // The press leaves the focus in the cell being typed in.
+                functions.addEventListener('mousedown', function (event) {
+                    event.preventDefault();
+                });
+                functions.addEventListener('click', function () {
+                    // A cell being typed in stays open while the list is.
+                    if (shown.editor) {
+                        shown.editor.held = true;
+                    }
+
+                    openMenu(functions, formulaItems(), strings.formula_functions || '');
+                });
+                controls.functions = functions;
+                bar.appendChild(functions);
+            }
         }
 
         // The look of the first selected cell, as the bar shows it.
@@ -3530,7 +3675,7 @@
             });
 
             input.addEventListener('blur', function () {
-                if (shown.editor && shown.editor.input === input) {
+                if (shown.editor && shown.editor.input === input && !shown.editor.held) {
                     closeEditor(true);
                 }
             });
@@ -3619,6 +3764,14 @@
             menu.node.remove();
             document.removeEventListener('mousedown', menu.outside, true);
             menu = null;
+
+            // The "Functions" list opened over a cell being typed in gives
+            // the typing its focus back.
+            if (shown.editor && shown.editor.held) {
+                shown.editor.held = false;
+                shown.editor.input.focus({ preventScroll: true });
+                return;
+            }
 
             if (focus && opener && opener.isConnected) {
                 opener.focus({ preventScroll: true });
@@ -3742,6 +3895,14 @@
                     return;
                 }
 
+                if (item.heading) {
+                    var heading = el('h6', 'menu-header', item.heading);
+
+                    heading.setAttribute('role', 'presentation');
+                    node.appendChild(heading);
+                    return;
+                }
+
                 var button = el('button', 'menu-item pg-link-body-emphasis');
                 button.type = 'button';
                 button.setAttribute('role', 'menuitem');
@@ -3771,7 +3932,15 @@
                     button.appendChild(icon);
                 }
 
-                button.appendChild(el('span', '', item.label || ''));
+                if (item.detail) {
+                    var two = el('span', 'office-menu-two');
+
+                    two.appendChild(el('span', 'office-menu-name', item.label || ''));
+                    two.appendChild(el('span', 'pg-text-meta office-menu-detail', item.detail));
+                    button.appendChild(two);
+                } else {
+                    button.appendChild(el('span', '', item.label || ''));
+                }
 
                 if (!item.run) {
                     button.disabled = true;
@@ -10969,6 +11138,7 @@
         },
         // A workbook's waiting changes as one ordered list, and the workbook
         // it leaves.
+        insertFunction: insertFunction,
         sheetList: {
             cell: listCell,
             format: listFormat,

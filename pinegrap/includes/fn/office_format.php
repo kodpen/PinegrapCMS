@@ -205,6 +205,15 @@ function pg_office_format_view_strings()
         // starting with "=" is refused, {1} the function names.
         'formula_language'    => (string) lang(array('info' => true)),
         'formula_refused'     => lang('Not a formula worked out here. Allowed: numbers, cells of this sheet (A1, A1:B9), + - * /, brackets and {1}.'),
+        // The status line's hint ({1} and {2} two example formulas), the
+        // format bar's "Functions" list and its groups, and the functions of
+        // the registry (pg_office_formula_functions()) in the panel's language.
+        'formula_hint'            => lang('For a formula start with =: {1}, {2}. Cells are read by their addresses.'),
+        'formula_functions'       => lang('Functions'),
+        'formula_group_count'     => lang('Adding and counting'),
+        'formula_group_condition' => lang('Condition'),
+        'formula_group_number'    => lang('Rounding and arithmetic'),
+        'formula_list'            => pg_office_formula_view_functions((string) lang(array('info' => true))),
     );
 }
 
