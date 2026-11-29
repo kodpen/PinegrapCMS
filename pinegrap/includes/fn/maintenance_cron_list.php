@@ -298,7 +298,7 @@ function pg_maintenance_cron_list_html($rows, $master_on)
                         <div class="pg-text-meta">' . h($row['schedule']) . '</div>
                     </div>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($guide) . '" aria-controls="' . h($guide) . '">' . h(lang('How to schedule it')) . '</button>
-                    <div data-pg-cron-switch class="' . ($master_on ? '' : 'd-none ') . 'switch"><input value="1"' . (!empty($row['on']) ? ' checked="checked"' : '') . ' type="checkbox" id="' . h($id) . '" name="job_dispatch_job[' . h($name) . ']" aria-labelledby="' . h($id . '_name') . '"/></div>
+                    <div data-pg-cron-switch class="' . ($master_on ? '' : 'd-none ') . 'd-flex"><input type="checkbox" class="pg-switch" value="1"' . (!empty($row['on']) ? ' checked="checked"' : '') . ' id="' . h($id) . '" name="job_dispatch_job[' . h($name) . ']" aria-labelledby="' . h($id . '_name') . '"/></div>
                 </li>';
     }
 

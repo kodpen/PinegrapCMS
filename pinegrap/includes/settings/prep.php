@@ -1814,7 +1814,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // ── Firewall switches ────────────────────────────────────────────────
     $perf_monitor_checked           = ($perf_monitor_setting == 1) ? ' checked="checked"' : '';
 
-    $job_dispatch_enabled_checked   = ($job_dispatch_enabled == 1) ? ' checked="checked"' : '';
 
     // The job names saved in job_dispatch; the Scheduled jobs card draws a
     // row per catalogue job from them (includes/fn/maintenance_cron_list.php).

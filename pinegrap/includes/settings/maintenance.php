@@ -90,9 +90,7 @@ $maintenance_parts['cron'] = array('html' => '
                                     <h4 class="pg-group-label">' . lang('General job') . '</h4>
                                     <p class="d-flex align-items-center gap-2 mb-1"><code class="text-break" id="cron_job_general_command">' . h($maintenance_cron_general) . '</code><span class="pg-copy">' . pg_copy_button($maintenance_cron_general, lang('Copy the command'), 'cron_job_general_command') . '</span></p>
                                     <p class="pg-text-meta mb-5">' . lang('Every minute') . ' &middot; <span lang="en">' . h($output_os_family) . '</span> &middot; ' . lang('Every site needs this task: it keeps the alerts and the health address working.') . '</p>
-                                    <div class="form-field">
-                                        <div class="switch"><input value="1"' . $job_dispatch_enabled_checked . ' type="checkbox" id="job_dispatch_enabled" name="job_dispatch_enabled"/></div>
-                                        <label for="job_dispatch_enabled">' . lang('Run the jobs with the general job') . '</label><div class="form-text">' . lang('A job switched on below runs with the general job, one at a time, and needs no task of its own.') . '</div>
+                                    <div class="row">' . pg_maintenance_settings_switch('job_dispatch_enabled', ($job_dispatch_enabled == 1), lang('Run the jobs with the general job'), lang('A job switched on below runs with the general job, one at a time, and needs no task of its own.')) . '
                                     </div>
                                     <h4 class="pg-group-label mt-5">' . lang('Jobs') . '</h4>
                                     ' . pg_maintenance_cron_list_html(pg_maintenance_cron_rows($maintenance_cron_jobs, $job_dispatch_selection, $maintenance_cron_inactive), ($job_dispatch_enabled == 1)) . '
