@@ -1083,6 +1083,17 @@ function pg_signature_der_integer_bytes($bytes)
     return pg_signature_der_tlv(0x02, $bytes);
 }
 
+// Big-endian bytes of a non-negative number without leading zero bytes, at
+// least one byte. A random nonce starts with a zero byte one time in 256,
+// and a DER integer must be minimal: a zero byte before a byte without its
+// high bit is padding, which a strict decoder refuses (OpenSSL's does).
+function pg_signature_der_unsigned_bytes($bytes)
+{
+    $bytes = ltrim((string) $bytes, "\x00");
+
+    return ($bytes === '') ? "\x00" : $bytes;
+}
+
 // One TLV, or false when the data runs out. $offset moves past what was read.
 function pg_signature_der_read($data, &$offset)
 {
@@ -1197,7 +1208,7 @@ function pg_signature_stamp_request($digest, $nonce)
     return pg_signature_der_tlv(0x30,
         pg_signature_der_integer_bytes(chr(1))
         . $imprint
-        . pg_signature_der_integer_bytes($nonce)
+        . pg_signature_der_integer_bytes(pg_signature_der_unsigned_bytes($nonce))
         . pg_signature_der_tlv(0x01, chr(0xFF)));
 }
 
