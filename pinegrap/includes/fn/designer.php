@@ -10014,6 +10014,11 @@ function pg_design_template_install($template_id, $user, $opts = array())
     // next scheduled tick, not the next day's index run.
     if (function_exists('pg_search_index_refresh_soon')) pg_search_index_refresh_soon();
 
+    // The template's blog form, for the dashboard's "Write a post": nothing
+    // else keeps which page the key blog_new became.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
+    pg_blog_form_record_template($id_map);
+
     log_activity(lang(array('string' => 'style ({var:1}) was created', 'vars' => array($tp['style_name']))), isset($user['username']) ? (string)$user['username'] : '');
 
     return array(

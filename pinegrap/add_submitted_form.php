@@ -33,6 +33,7 @@ validate_forms_access($user);
 
 include_once('liveform.class.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/blog_form.php');
 
 // The custom form's page is one value; one sent as an array (page_id[]=x)
 // counts as not given: it ended in an error page.
@@ -198,7 +199,7 @@ if (!$_POST) {
                 'title'=> lang('Add Submitted Form'),
                 'extra classes'=>'form pg-measure-edit',
                 'icon'=>'form',
-                'heading'=>lang('Add Submitted Form'),
+                'heading'=>h(pg_add_submitted_form_heading($form_name)),
                 'heading_description' => lang('Manually create a submitted form for this custom form. Office use only fields are also visible.'),
                 'cancel'=>array('enable'=>'true','url'=>'view_submitted_forms.php'),
                 'breadcrumb' => array(
