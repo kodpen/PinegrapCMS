@@ -13193,6 +13193,16 @@ body.workspace *:focus-visible,
   outline-offset: 2px;
   box-shadow: none;
 }
+/* A bare input or select inside a .pg-input wrapper takes no ring of its own:
+   the wrapper's :focus-within glow already shows the focus, and a text input
+   matches :focus-visible even after a click, so the ring above drew a second
+   box inside the glow. Every other control keeps the keyboard ring. */
+body.workspace .pg-input > :is(input, select):focus-visible,
+[id^="ws-"] .pg-input > :is(input, select):focus-visible,
+.ws-ctx .pg-input > :is(input, select):focus-visible,
+.ws-ask-modal .pg-input > :is(input, select):focus-visible {
+  outline: 0;
+}
 
 /* Drawers and the overview's cards sit on the scale too: a drawer's inner
    corners rounded and the panel lifted on the soft shadow instead of a
