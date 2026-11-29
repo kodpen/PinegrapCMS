@@ -282,6 +282,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_person_status();        // 11.0.290
 	upgrade_2026_11_0_ws_file_group();           // 11.0.291
 	upgrade_2026_11_0_market_prices();           // 11.0.292
+	upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293
 
 }
 
@@ -6954,6 +6955,42 @@ function upgrade_2026_11_0_ai_connections_voice() {
 	}
 
 }
+
+// 11.0.293 - Workspace inbox lines whose bell row was deleted unread. Until
+// this version deleting a bell row (one, or Delete All Notifications) left
+// its ws_inbox line unread, so the Workspace counts went on counting it with
+// nothing left to read it by; pg_notification_delete() now marks the line
+// read. Every line still unread with no bell row of its own is marked read
+// once here. Only where the bell carries addressed rows (target_user_id):
+// without them no line ever had a bell row. A data step: a second run finds
+// nothing to change.
+function upgrade_2026_11_0_ws_inbox_bell_deleted() {
+
+	if (!install_table_exists('ws_inbox') || !install_column_exists('notifications', 'target_user_id')) {
+		install_skipped('Workspace: no inbox lines with bell rows, skipped');
+		return;
+	}
+
+	db(upgrade_2026_11_0_ws_inbox_bell_deleted_sql(time()));
+
+	install_note('Workspace: notifications deleted unread in the bell no longer stay in the Workspace count.');
+
+}
+
+// The statement of the step above, kept apart so a test can pin it: an
+// unread line is left alone while a workspace bell row addressed to its
+// person stands for it.
+function upgrade_2026_11_0_ws_inbox_bell_deleted_sql($now) {
+
+	return "UPDATE ws_inbox SET read_at = '" . (int) $now . "'
+		WHERE read_at = 0
+		AND NOT EXISTS (SELECT 1 FROM notifications
+			WHERE notifications.action = 'workspace'
+			AND notifications.reference_id = ws_inbox.id
+			AND notifications.target_user_id = ws_inbox.user_id)";
+
+}
+
 
 // A mailbox's block list (includes/workspace/mail_blocks.php): an address or
 // a whole domain, for one box or, with box_id 0, for every box. A mail from
