@@ -509,3 +509,132 @@ function test_api_forms_uploaded_picture_kept_in_rich_text()
 	pg_assert_contains('src="{path}harbour.jpg"', $checked['value'], 'kept, relative to the site');
 	pg_assert_contains('alt="Harbour"', $checked['value'], 'alt kept');
 }
+
+// An upload field is answered with the id of a file POST /files filed for
+// it; a value, a file for another kind of field and a signature are refused.
+function test_api_forms_upload_answer()
+{
+	$upload = array('id' => 4, 'name' => 'cv', 'type' => 'file upload', 'multiple' => 0);
+	$text = array('id' => 1, 'name' => 'email', 'type' => 'email address', 'multiple' => 0);
+	$sign = array('id' => 6, 'name' => 'sign', 'type' => 'signature', 'multiple' => 0);
+
+	pg_assert_same(array('file_id' => 12), api_form_upload_answer($upload, array('name' => 'cv', 'file_id' => 12)), 'an id');
+	pg_assert_same(array('file_id' => 12), api_form_upload_answer($upload, array('name' => 'cv', 'file_id' => '12')), 'an id as digits');
+	pg_assert_same(array('file_id' => null), api_form_upload_answer($upload, array('name' => 'cv', 'file_id' => null)), 'null empties');
+	pg_assert_same(array('file_id' => null), api_form_upload_answer($upload, array('name' => 'cv', 'value' => '')), 'an empty value is no file');
+
+	foreach (array(
+		'value on an upload' => array($upload, array('name' => 'cv', 'value' => 'x.pdf')),
+		'value beside the id' => array($upload, array('name' => 'cv', 'value' => 'x.pdf', 'file_id' => 12)),
+		'not an id' => array($upload, array('name' => 'cv', 'file_id' => 'abc')),
+		'zero' => array($upload, array('name' => 'cv', 'file_id' => 0)),
+		'a list' => array($upload, array('name' => 'cv', 'file_id' => array(12))),
+		'file on a text field' => array($text, array('name' => 'email', 'file_id' => 12)),
+		'signature' => array($sign, array('name' => 'sign', 'file_id' => 12)),
+	) as $label => $case) {
+		pg_assert_true(is_string(api_form_upload_answer($case[0], $case[1])), $label);
+	}
+
+	pg_assert_contains('signature', api_form_upload_answer($sign, array('name' => 'sign', 'value' => 'x')), 'the signature has its own sentence');
+}
+
+// The create's answers keep the uploads apart, one file a field.
+function test_api_forms_submission_answers_with_a_file()
+{
+	$uploads = array();
+	$answers = api_form_submission_answers(array(
+		array('name' => 'email', 'value' => 'ada@example.com'),
+		array('name' => 'cv', 'file_id' => 31),
+	), api_forms_test_fields(), array(), null, $uploads);
+
+	pg_assert_same(array(1 => 'ada@example.com'), $answers, 'the typed answers');
+	pg_assert_same(array(4 => 31), $uploads, 'the file by field id');
+
+	$uploads = array();
+	pg_assert_true(is_string(api_form_submission_answers(array(
+		array('name' => 'cv', 'file_id' => 31),
+		array('name' => 'cv', 'file_id' => 32),
+	), api_forms_test_fields(), array(), null, $uploads)), 'two files on one field');
+
+	pg_assert_true(is_string(api_form_submission_answers(array(
+		array('name' => 'email', 'file_id' => 31),
+	), api_forms_test_fields(), array(), null, $uploads)), 'a file on a text field');
+}
+
+// A file row as api_form_upload_file() reads it.
+function api_forms_test_file($changes = array())
+{
+	return array_merge(array('id' => 31, 'name' => 'cover.jpg', 'folder' => 8, 'attachment' => 1, 'user' => 9, 'records' => array()), $changes);
+}
+
+// The file must be one POST /files filed for that field: in its upload
+// folder, held by no other record, and the owner's own below the manager role.
+function test_api_forms_upload_file_refusal()
+{
+	$field = array('id' => 4, 'name' => 'cover', 'type' => 'file upload', 'upload_folder_id' => 8);
+	$editor = api_forms_test_owner(3, true);
+	$manager = api_forms_test_owner(2);
+
+	pg_assert_same('', api_form_upload_file_refusal(api_forms_test_file(), $field, $editor, 0), 'a fresh upload of the owner');
+	pg_assert_same('', api_form_upload_file_refusal(api_forms_test_file(array('user' => 5)), $field, $manager, 0), 'a manager reads any');
+	pg_assert_same('', api_form_upload_file_refusal(api_forms_test_file(array('records' => array(array('form_id' => 70, 'form_field_id' => 4)))), $field, $editor, 70), 'the record\'s own file again');
+
+	foreach (array(
+		'no such file' => array(null, $editor, 0),
+		'another folder' => array(api_forms_test_file(array('folder' => 9)), $editor, 0),
+		'a public file' => array(api_forms_test_file(array('attachment' => 0)), $editor, 0),
+		'another user\'s' => array(api_forms_test_file(array('user' => 5)), $editor, 0),
+		'another record\'s' => array(api_forms_test_file(array('records' => array(array('form_id' => 71, 'form_field_id' => 4)))), $editor, 70),
+		'another field of the record' => array(api_forms_test_file(array('records' => array(array('form_id' => 70, 'form_field_id' => 5)))), $editor, 70),
+		'a new record' => array(api_forms_test_file(array('records' => array(array('form_id' => 70, 'form_field_id' => 4)))), $editor, 0),
+	) as $label => $case) {
+		pg_assert_true(api_form_upload_file_refusal($case[0], $field, $case[1], $case[2]) !== '', $label);
+	}
+}
+
+// What a file for an upload field may be: an image field takes pictures,
+// any other upload field what POST /files takes.
+function test_api_forms_upload_field_types()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
+
+	pg_assert_same(api_files_picture_types(), api_files_form_field_types(true), 'an image field');
+	pg_assert_same(api_files_allowed_types(), api_files_form_field_types(false), 'any other');
+	pg_assert_false(in_array('pdf', api_files_form_field_types(true), true), 'no PDF for an image');
+}
+
+// The routes hand a file to the screens' own writes and checks.
+function test_api_forms_upload_goes_the_screen_path()
+{
+	$create = api_forms_test_function_source('api_form_submission_create');
+	pg_assert_contains('api_form_upload_files_check(', $create, 'the files are checked');
+	pg_assert_true(strpos($create, 'api_form_upload_files_check(') < strpos($create, 'api_dry_run_stop('), 'in a rehearsal too');
+	pg_assert_contains('$given', $create, 'the files go to the screen\'s write');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_contains('api_form_upload_answer(', $update, 'the update takes a file');
+	pg_assert_contains('pg_submitted_form_set_upload(', $update, 'and writes it by the screen\'s path');
+	pg_assert_true(strpos($update, 'api_form_upload_files_check(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stop');
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	pg_assert_same(31, pg_submitted_form_given_file_id(array(4 => array('name' => 'a.jpg', 'file_id' => 31)), array('id' => 4)), 'a given file');
+	pg_assert_same(0, pg_submitted_form_given_file_id(array(4 => array('name' => 'a.jpg', 'tmp_name' => '/tmp/x')), array('id' => 4)), 'an upload of the screen');
+	pg_assert_same(0, pg_submitted_form_given_file_id(array(), array('id' => 4)), 'nothing');
+
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
+	pg_assert_contains('pg_submitted_form_remove_upload(', $edit, 'the screen removes a replaced file the same way');
+
+	$files = api_forms_test_function_source('api_files_create');
+	pg_assert_contains('api_files_form_field_types(', $files, 'the field\'s types');
+}
+
+// A record's upload answer names the file and its address.
+function test_api_forms_submission_value_names_the_file()
+{
+	$schema = api_form_submission_schema();
+	pg_assert_same('integer?', $schema['values'][0]['file_id'], 'file_id');
+	pg_assert_same('string?', $schema['values'][0]['url'], 'url');
+
+	pg_assert_same(null, api_form_value_file_url(''), 'no file');
+	pg_assert_contains('cover%20one.jpg', (string) api_form_value_file_url('cover one.jpg'), 'the file\'s address');
+}
