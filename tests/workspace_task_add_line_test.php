@@ -64,7 +64,7 @@ function test_workspace_task_add_line_keys()
 
 	pg_assert_contains("event.key === 'Enter'", $body);
 	pg_assert_contains('event.isComposing', $body, 'Enter while composing a word is left to the input method');
-	pg_assert_contains("(event.key === 'Tab') && title && !event.shiftKey", $body, 'Tab opens the drawer only from a typed title; Shift+Tab moves on');
+	pg_assert_contains("(event.key === 'Tab') && title && !busy && !event.shiftKey", $body, 'Tab opens the drawer only from a typed title, not while Enter saves; Shift+Tab moves on');
 	pg_assert_contains('opts.openDrawer(title', $body);
 	pg_assert_contains('if (result.needs_confirm) {', $body, 'a clash the server asks about goes to the drawer, which asks');
 }

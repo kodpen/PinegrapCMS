@@ -13,7 +13,7 @@ description: My Tasks' "Add a task…" line above the groups of Mine: Enter save
 - `needs_confirm` (a clash with the reader's leave or load; `ws_assignment_check()` finds one only with dates or a department, so rare here) opens the New task drawer with the title, which asks as it does for New task.
 
 ## What does Tab do?
-- Tab (no Shift, Ctrl, Alt or Meta) from a typed title opens the New task drawer with the title filled in (`taskDrawer.open(0, { title }, …)`); its save clears the field and loads the list with the new id. An empty field or Shift+Tab moves the focus as usual.
+- Tab (no Shift, Ctrl, Alt or Meta) from a typed title opens the New task drawer with the title filled in (`taskDrawer.open(0, { title }, …)`); its save clears the field and loads the list with the new id. An empty field, Shift+Tab or a save of Enter still waiting for its answer moves the focus as usual (#12477: the drawer made the task twice).
 
 ## How is a refusal said?
 - The server's `message` (the store's words, e.g. "A task needs a title." or the rule on whom tasks may be given to) stands under the field as `.pg-field-help.pg-field-error`, with `aria-invalid="true"` on the input and a polite live region; no toast. Typing clears it. An answer with no message gives the Workspace's generic error text.

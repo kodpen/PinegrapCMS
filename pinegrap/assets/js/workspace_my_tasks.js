@@ -35,6 +35,11 @@
 
     var FOLD_KEY = 'ws-tasks-folded';
 
+    // The place of the row whose Mark done circle held the focus: the list
+    // drawn after the save puts the focus on the row now standing there, so
+    // a keyboard does not fall back to the page's start.
+    var refocus = null;
+
     // The groups in the order they stand, each with its label's text key.
     var GROUPS = [['overdue', 'mt_overdue'], ['today', 'today'], ['week', 'mt_week'], ['later', 'mt_later'], ['none', 'mt_no_date']];
 
@@ -72,9 +77,15 @@
 
             node.appendChild(h.icon('bi-check-circle', 'ws-mt-done-tick'));
             node.addEventListener('click', function (event) {
+                var focused = (document.activeElement === node);
+
                 event.stopPropagation();
                 node.disabled = true;
                 h.api('ws_task_status', { task_id: task.id, status: 'done' }).then(function () {
+                    if (focused) {
+                        refocus = { at: rowPlace(node), until: Date.now() + 10000 };
+                    }
+
                     h.toast(h.t('task_saved'), 'success');
                     onChange();
                 }).catch(function (error) {
@@ -92,6 +103,41 @@
         mark.title = task.status_label || '';
 
         return mark;
+    }
+
+    // The rows a keyboard reaches: those of an open group.
+    function shownRows(box) {
+        return Array.prototype.filter.call(box.querySelectorAll('.ws-mt-row'), function (item) {
+            var rows = item.closest('.ws-mt-rows');
+
+            return !rows || !rows.hidden;
+        });
+    }
+
+    function rowPlace(node) {
+        var box = node.closest('.ws-mt-list');
+
+        return box ? shownRows(box).indexOf(node.closest('.ws-mt-row')) : -1;
+    }
+
+    // After a Mark done: the focus, lost with the old rows, goes to the row
+    // that took the done one's place (the last one when it was the last).
+    // Only while nothing else has taken the focus meanwhile.
+    function restoreFocus(box) {
+        var wanted = refocus;
+        var active = document.activeElement;
+
+        refocus = null;
+
+        if (!wanted || (wanted.at < 0) || (Date.now() > wanted.until) || (active && (active !== document.body) && document.body.contains(active))) {
+            return;
+        }
+
+        var rows = shownRows(box);
+
+        if (rows.length) {
+            rows[Math.min(wanted.at, rows.length - 1)].focus();
+        }
     }
 
     // One task: the circle, the number, the title, when it is due, the
@@ -237,6 +283,7 @@
                 box.appendChild(row(task, h, parts, onChange));
             });
             container.appendChild(box);
+            restoreFocus(box);
 
             return;
         }
@@ -265,6 +312,7 @@
         });
 
         container.appendChild(box);
+        restoreFocus(box);
     }
 
     // The line above the groups that adds a task: a title and Enter make a
@@ -369,7 +417,9 @@
                 return;
             }
 
-            if ((event.key === 'Tab') && title && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+            // Not while an Enter is saving it: the drawer would make the
+            // same task a second time.
+            if ((event.key === 'Tab') && title && !busy && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
                 event.preventDefault();
                 opts.openDrawer(title, function () { done(title); });
             }

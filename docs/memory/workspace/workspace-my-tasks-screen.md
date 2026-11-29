@@ -12,7 +12,7 @@ description: My Tasks (TM1-TM4): open tasks under Overdue, Today, This week, Lat
 - The `ws_tasks` action adds `due_group` to each task: `ws_task_due_group($due, $today, $first_day)` in `includes/workspace/tasks.php`, a pure function (`tests/workspace_task_due_group_test.php`).
 - Values: `overdue` (due before today), `today`, `week` (after today up to the last day of this week), `later`, `none` (no date, `0000-00-00` or not a date). An unknown value stands under No date in the list.
 - Today is the reader's day: `ws_task_reader_today()`, the user's own time zone when `pg_time_uses_user_zone()` says so, else the site's. The week starts on the language's first day (`pg_list_period_week_first_day()`: Monday for Turkish, Sunday otherwise).
-- `ws_tasks` passes that day as the `today` filter of `ws_tasks_list()`, so the due text ("Today", "Tomorrow", the overdue form) and `overdue` read the same day as the group. Other callers (API, board, channel) leave `today` out and read the site's day.
+- `ws_tasks` passes that day as the `today` filter of `ws_tasks_list()`, so the due text, `overdue` and "Urgent, due within a week" (#12477) read the same day as the group. Other callers (API, board, channel) leave `today` out and read the site's day.
 
 ## What is kept per browser?
 - The folded groups: `localStorage` key `ws-tasks-folded`, an object of group keys set to 1. A label folds or opens on a click, Enter or Space (a real button with `aria-expanded`, `aria-controls` and a chevron); without storage the groups open again next time.
