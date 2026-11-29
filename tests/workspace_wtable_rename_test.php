@@ -298,6 +298,7 @@ require $pg_dir . '/includes/workspace/wtables.php';
 require $pg_dir . '/includes/workspace/wtable_rows.php';
 require $pg_dir . '/includes/workspace/wtable_lookup.php';
 require $pg_dir . '/includes/workspace/wtable_rollup.php';
+require $pg_dir . '/includes/workspace/wtable_retype.php';
 
 $viewer = array('id' => 3, 'member' => true);
 $table = array('id' => 7, 'user_id' => 3);

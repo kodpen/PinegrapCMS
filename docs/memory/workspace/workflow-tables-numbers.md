@@ -22,6 +22,6 @@ description: How workflow tables read and show amounts and numbers (#3391, PR #3
 - The API row writer takes machine form only and is right as it is.
 
 ## What happens to the amounts when a money column's decimals change?
-- They keep their value: the column form's Decimals (or `options.decimals` over the API) runs the type change first (`ws_wtable_money_decimals_changed()` in `ws_wtable_column_update()`, `ws_wtable_column_retype()`), rescaling each cell in whole numbers: 12,50 at 2 decimals is 1250 → 12500 at 3; at 0 it is refused `decimals_lost` and the cells are listed under the column.
+- They keep their value: the column form's Decimals (or `options.decimals` over the API) runs the type change first (`ws_wtable_options_convert_cells()` in `ws_wtable_column_update()`, `ws_wtable_column_retype()`; a date losing its time and a Number losing decimals go the same way, `workflow-tables-column-options-convert.md`), rescaling each cell in whole numbers: 12,50 at 2 decimals is 1250 → 12500 at 3; at 0 it is refused `decimals_lost` and the cells are listed under the column.
 - Options sent without decimals or currency keep the column's own (they reset to 2 and none before).
 - Symptom before PR #10370: the options alone changed, so 1.250,50 TRY read 125.050 TRY after decimals 2 became 0.

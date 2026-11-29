@@ -1894,20 +1894,30 @@ function ws_wtable_column($table_id, $column_id)
 }
 
 /**
- * Do a money column's new options keep its amounts at other decimals? Its
- * cells are minor units of the decimals, so they must be rescaled. Pure.
+ * Do a column's new options change what its cells may hold? A money
+ * column's cells are minor units of its decimals, so other decimals
+ * rescale them; a date column losing its time of day, or a number column
+ * keeping fewer decimals, would drop a time or a decimal at a row's next
+ * save. Each goes through the type change. Pure.
  *
  * @param array $column  the column as it is
  * @param array $options the options it is given, checked
  * @return bool
  */
-function ws_wtable_money_decimals_changed($column, $options)
+function ws_wtable_options_convert_cells($column, $options)
 {
-    if (!is_array($column) || ((string) ($column['type'] ?? '') !== 'money') || !is_array($options) || !isset($options['decimals'])) {
+    $type = is_array($column) ? (string) ($column['type'] ?? '') : '';
+
+    if (!in_array($type, array('money', 'date', 'number'), true) || !is_array($options)) {
         return false;
     }
 
-    return (int) $options['decimals'] !== (int) ($column['options']['decimals'] ?? 2);
+    // Money options sent without decimals keep the column's own.
+    if (($type === 'money') && !isset($options['decimals'])) {
+        return false;
+    }
+
+    return ws_wtable_retype_is_change($column, array('type' => $type, 'options' => $options));
 }
 
 /**
@@ -1986,10 +1996,12 @@ function ws_wtable_column_update($viewer, $table, $column, $input)
 
     // A money column's amounts are minor units of its decimals: other
     // decimals rescale every cell first, through the type change, so each
-    // amount keeps its value; one the new decimals would round refuses it
-    // (cells_not_converted, the cells in faults) and nothing changes.
-    if (isset($check['sets']['options']) && ws_wtable_money_decimals_changed($column, $check['sets']['options'])) {
-        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => 'money', 'options' => $check['sets']['options']));
+    // amount keeps its value. A date losing its time and a number losing
+    // decimals go the same way. A cell that would lose a decimal or a time
+    // refuses it (cells_not_converted, the cells in faults) and nothing
+    // changes.
+    if (isset($check['sets']['options']) && ws_wtable_options_convert_cells($column, $check['sets']['options'])) {
+        $rescaled = ws_wtable_column_retype($viewer, $table, $column, array('type' => (string) $column['type'], 'options' => $check['sets']['options']));
 
         if (!$rescaled['ok']) {
             return $rescaled;
