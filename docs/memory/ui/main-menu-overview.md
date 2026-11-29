@@ -21,6 +21,7 @@ description: The panel's main menu as a whole: rows in categories, panels and se
 - Row 21 Page Design Studio and its Other: `main-menu-design-studio-row.md`; the retired Site Settings row and where Translations went: `main-menu-settings-row.md`; System tools: `settings-system-tools.md`.
 - Row 26 Automation flows, its count of flows running and its moving icon: `main-menu-automation-flows-row.md`.
 - Row 27, Incoming e-mail where a person pinned it, with Communication's unread count: `main-menu-mail-row.md`.
+- Every row's count (red pill or quiet count), what it counts and the entry it opens: `main-menu-counts.md`; the open row's filled tile: `main-menu-open-row.md`.
 
 ## How is a new part added?
 - A new screen: its entry goes into its row's `data-bs-content` under the screen's own gate, and its file name into `output_menu()`'s switch for the active row.
