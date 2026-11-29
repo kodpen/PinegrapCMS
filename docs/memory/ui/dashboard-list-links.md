@@ -9,6 +9,7 @@ description: Dashboard greeting and card links open their list on the period and
 - Forms this week: the week, `advanced_filters=false`, `custom_form=[All]`, `query=` empty. The list's hidden date type stays (default "last modified"): a form submitted this week was also last modified this week, so every counted one is on it.
 - Refunds (greeting and Operations Desk "N more waiting"): `reset=true&status=refund_pending&type=any` from the oldest waiting order's `order_date`; the count is all time and all types, the list's own default is a month of online orders.
 - Pending shipments: `reset=true&advanced_filters=true&shipping_status=unshipped` over the same 30 days the greeting counted.
+- New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" / "N new forms" chips through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&type=any`, forms every filter reset; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
 - Left as they are: the baskets link (its list is only wider) and the welcome card.
 
 ## How are dashboard day windows stepped?

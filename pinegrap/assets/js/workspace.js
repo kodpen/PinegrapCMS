@@ -27358,7 +27358,9 @@
     function startTasks(root) {
         clear(root);
 
-        var state = { scope: 'mine', status: 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };
+        // ?status=closed or all opens the list on those (the dashboard's
+        // "N tasks done" chip); anything else on the open tasks.
+        var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };
         // One line (board S1 of plans/workspace-interface): New task, the
         // views; then the agents toggle, "Filter" (status, department,
         // priority, creator, "Pressing, coming up") and the search.
