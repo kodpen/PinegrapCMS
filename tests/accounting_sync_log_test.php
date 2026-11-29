@@ -121,6 +121,24 @@ function test_accounting_sync_failed_sentence()
 	pg_assert_same('No send to Xero passed on 2026-11-26: 3 failed. Last reason: Currency not in the books', $sentence);
 }
 
+// The failed-sends alert opens the page of the service the site books into.
+function test_accounting_sync_page_url()
+{
+	pg_assert_same('connections.php?service=xero', pg_accounting_sync_page_url(array('service' => 'xero', 'company' => 'a')));
+	pg_assert_same('connections.php?service=quickbooks', pg_accounting_sync_page_url(array('service' => 'quickbooks', 'company' => '9')));
+	pg_assert_same('connections.php', pg_accounting_sync_page_url(null), 'no service: the Connections list');
+	pg_assert_same('connections.php', pg_accounting_sync_page_url(array('service' => 'other')), 'an unknown service');
+}
+
+// A failed send's reason is shown whole on the Events card: the list row's
+// text is cut to two lines.
+function test_accounting_sync_log_reason_not_clamped()
+{
+	$source = accounting_sync_log_test_source('includes/fn/accounting_sync_log.php');
+
+	pg_assert_true(strpos($source, 'pg-list-row-text') === false, 'the reason is not in the two-line row text');
+}
+
 // A connection that must be connected again holds the queue.
 function test_accounting_sync_connection_held()
 {
@@ -135,6 +153,7 @@ function test_accounting_sync_log_wiring()
 	$alerts = accounting_sync_log_test_source('includes/fn/ops_alerts.php');
 	pg_assert_true(strpos($alerts, "'accounting_sync_failed' => array(") !== false, 'the alert code is in the catalogue');
 	pg_assert_same('pg_ops_alerts_check_accounting_sync', pg_ops_alert_sources()['accounting_sync']);
+	pg_assert_true(strpos($alerts, 'pg_accounting_sync_page_url(pg_accounting_sync_target())') !== false, 'the alert opens the booking service\'s page');
 
 	$connections = accounting_sync_log_test_source('connections.php');
 	pg_assert_true(strpos($connections, 'pg_accounting_sync_log_card(true, $page_id)') !== false, 'the Events card on Xero\'s and QuickBooks\' pages');

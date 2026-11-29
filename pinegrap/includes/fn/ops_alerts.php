@@ -138,7 +138,8 @@ function pg_ops_alert_codes()
         'accounting_sync_failed' => array(
             'label' => lang('Sales could not be sent to the accounting service'),
             'type'  => 'warning',
-            'url'   => 'connections.php?service=xero',
+            // The service's own page: pg_ops_alert_code_url().
+            'url'   => 'connections.php',
         ),
         'orders_stopped' => array(
             'label' => lang('Orders stopped coming in'),
@@ -430,7 +431,7 @@ function pg_ops_alert_reader_url($code, $role, $hosted = null)
         return 'welcome.php';
     }
 
-    return $codes[$code]['url'];
+    return pg_ops_alert_code_url($code, $codes);
 }
 
 /**
@@ -494,6 +495,26 @@ function pg_ops_alert_about_shop($code)
 }
 
 /**
+ * A code's screen. The accounting alert opens the page of the service the
+ * site books into, Xero's or QuickBooks'; every other code its catalogue
+ * address.
+ *
+ * @param string $code  a code of the catalogue
+ * @param array  $codes pg_ops_alert_codes()
+ * @return string
+ */
+function pg_ops_alert_code_url($code, array $codes)
+{
+    if ($code === 'accounting_sync_failed') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/accounting_sync_log.php');
+
+        return pg_accounting_sync_page_url(pg_accounting_sync_target());
+    }
+
+    return $codes[$code]['url'];
+}
+
+/**
  * The panel address an alert points at.
  *
  * @param string $code
@@ -504,7 +525,7 @@ function pg_ops_alert_url($code, $absolute = false)
 {
     $codes = pg_ops_alert_codes();
 
-    $url = isset($codes[$code]) ? $codes[$code]['url'] : 'welcome.php';
+    $url = isset($codes[$code]) ? pg_ops_alert_code_url($code, $codes) : 'welcome.php';
 
     if (!$absolute) {
         return $url;
@@ -872,7 +893,7 @@ function pg_ops_alert_recent($days = 7)
             'timestamp' => (int) $row['timestamp'],
             'detail'    => ((string) $row['title'] !== $code) ? (string) $row['title'] : '',
             'label'     => $codes[$code]['label'],
-            'url'       => $codes[$code]['url'],
+            'url'       => pg_ops_alert_code_url($code, $codes),
         );
     }
 
