@@ -1792,3 +1792,84 @@ JS
 	), array('click'), array('show')), $result['action'], 'a heading\'s action: a button after its label, run on a click');
 	pg_assert_same(array('true', 2), $result['plain'], 'without an action the heading draws as before');
 }
+
+// tree() and arrangeTree(): the breadth-first tree from the start through a
+// loop, a box two boxes lead to hung under the first of them, an
+// unreached box; its rows by depth with a heading each, every box centred
+// over its branch and joined to its parent; a folded branch stands as one
+// stack; no start puts every box in the last band.
+function test_graph_canvas_tree_and_its_levels()
+{
+	$result = graph_canvas_test_node(<<<'JS'
+var out = {};
+var ids = ['s', 'a', 'b', 'c', 'd', 'e', 'f', 'u', 'a'];
+var edges = [{ from: 's', to: 'a' }, { from: 's', to: 'b' }, { from: 'b', to: 'c' }, { from: 'a', to: 'c' }, { from: 'c', to: 'd' }, { from: 'd', to: 's' }, { from: 'c', to: 'e' }, { from: 'b', to: 'f' }, { from: 'u', to: 'a' }, { from: 'e', to: 'e' }, { from: 'x', to: 'f' }];
+var t = G.tree(ids, edges, 's');
+out.tree = t;
+var opts = { w: 100, h: 50, gapX: 20, gapY: 10, head: 30, cols: 4, label: function (d) { return d === null ? 'None' : 'L' + d; } };
+out.laid = G.arrangeTree(t, opts);
+opts.folded = ['c', 'f', 'zz'];
+opts.stack = { w: 100, h: 20 };
+out.folded = G.arrangeTree(t, opts);
+opts.folded = ['s', 'c'];
+out.root = G.arrangeTree(t, opts);
+out.noStart = G.arrangeTree(G.tree(['p', 'q', 'r'], [{ from: 'p', to: 'q' }], 'zz'), { w: 100, h: 50, gapX: 20, gapY: 10, head: 30, cols: 2, label: function (d) { return d === null ? 'None' : ''; } });
+out.empty = G.arrangeTree(G.tree([], [], 's'), {});
+out.again = JSON.stringify(G.arrangeTree(G.tree(ids, edges, 's'), { folded: ['c'] })) === JSON.stringify(G.arrangeTree(G.tree(ids, edges, 's'), { folded: ['c'] }));
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	$t = $result['tree'];
+	pg_assert_same(array('s', 'a', 'b', 'c', 'd', 'e', 'f', 'u'), $t['ids'], 'each box once, in the given order');
+	pg_assert_same('s', $t['start'], 'the start');
+	pg_assert_same(array('s' => null, 'a' => 's', 'b' => 's', 'c' => 'a', 'd' => 'c', 'e' => 'c', 'f' => 'b', 'u' => null), $t['parent'], 'a box two boxes lead to hangs under the first in the given order; the loop back to the start changes nothing');
+	pg_assert_same(array('s' => array('a', 'b'), 'a' => array('c'), 'b' => array('f'), 'c' => array('d', 'e'), 'd' => array(), 'e' => array(), 'f' => array(), 'u' => array()), $t['children'], 'children in the given order');
+	pg_assert_same(array('s' => 0, 'a' => 1, 'b' => 1, 'c' => 2, 'd' => 3, 'e' => 3, 'f' => 2, 'u' => null), $t['depth'], 'depth by clicks, none for the unreached box');
+	pg_assert_same(array('s' => 6, 'a' => 3, 'b' => 1, 'c' => 2, 'd' => 0, 'e' => 0, 'f' => 0, 'u' => 0), $t['under'], 'how many hang below');
+
+	$p = function ($x, $y) {
+		return array('x' => $x, 'y' => $y);
+	};
+	$laid = $result['laid'];
+	pg_assert_same(array(
+		's' => $p(120, 30),
+		'a' => $p(60, 120), 'b' => $p(240, 120),
+		'c' => $p(60, 210), 'f' => $p(240, 210),
+		'd' => $p(0, 300), 'e' => $p(120, 300),
+		'u' => $p(0, 390),
+	), $laid['places'], 'rows by depth, each box over its branch, the unreached last');
+	pg_assert_same(array(
+		array('id' => 'depth:0', 'label' => 'L0', 'x' => 0, 'y' => 0, 'w' => 340, 'kind' => 'group'),
+		array('id' => 'depth:1', 'label' => 'L1', 'x' => 0, 'y' => 90, 'w' => 340, 'kind' => 'group'),
+		array('id' => 'depth:2', 'label' => 'L2', 'x' => 0, 'y' => 180, 'w' => 340, 'kind' => 'group'),
+		array('id' => 'depth:3', 'label' => 'L3', 'x' => 0, 'y' => 270, 'w' => 340, 'kind' => 'group'),
+		array('id' => 'depth:none', 'label' => 'None', 'x' => 0, 'y' => 360, 'w' => 340, 'kind' => 'group'),
+	), $laid['headings'], 'a heading over each row, across the whole width');
+	pg_assert_same(array('from' => 's', 'to' => 'a', 'points' => array($p(170, 80), $p(170, 85), $p(110, 85), $p(110, 120))), $laid['lines'][0], 'a line from the parent\'s foot, turning in the gap, into the child\'s top');
+	pg_assert_same(array('s>a', 's>b', 'a>c', 'c>d', 'c>e', 'b>f'), array_map(function ($l) {
+		return $l['from'] . '>' . $l['to'];
+	}, $laid['lines']), 'one line a parent and child, none to the unreached box');
+	pg_assert_same(array(), $laid['stacks'], 'nothing folded, no stack');
+	pg_assert_same(array('x' => 0, 'y' => 0, 'w' => 340, 'h' => 440), $laid['bounds'], 'the bounds hold everything');
+
+	$folded = $result['folded'];
+	pg_assert_same(array('s' => $p(60, 30), 'a' => $p(0, 120), 'b' => $p(120, 120), 'c' => $p(0, 210), 'f' => $p(120, 210), 'u' => $p(0, 360)), $folded['places'], 'a folded branch takes one place; its boxes are not placed');
+	pg_assert_same(array(array('of' => 'c', 'count' => 2, 'x' => 0, 'y' => 300, 'w' => 100, 'h' => 20)), $folded['stacks'], 'one stack under the folded box, counting its branch');
+	pg_assert_same(array('c'), $folded['folded'], 'a leaf or an unknown id folds nothing');
+	pg_assert_same(array('d', 'e'), $folded['hidden'], 'the boxes under the fold');
+	pg_assert_same(array('from' => 'c', 'to' => '', 'points' => array($p(50, 260), $p(50, 265), $p(50, 265), $p(50, 300))), array_values(array_filter($folded['lines'], function ($l) {
+		return $l['to'] === '';
+	}))[0], 'the stack joined to its box');
+
+	pg_assert_same(array('s' => $p(0, 30), 'u' => $p(0, 180)), $result['root']['places'], 'the start folded: one stack under it; a fold inside it is hidden too');
+	pg_assert_same(array('s'), $result['root']['folded'], 'only the outer fold counts');
+	pg_assert_same(array('p' => $p(0, 30), 'q' => $p(120, 30), 'r' => $p(0, 90)), $result['noStart']['places'], 'no start: every box in the last band, wrapped');
+	pg_assert_same(array('None'), array_column($result['noStart']['headings'], 'label'), 'under its heading alone');
+	pg_assert_same(array('places' => array(), 'headings' => array(), 'lines' => array(), 'stacks' => array(), 'folded' => array(), 'hidden' => array(), 'bounds' => array('x' => 0, 'y' => 0, 'w' => 0, 'h' => 0)), $result['empty'], 'nothing to place');
+	pg_assert_true($result['again'], 'the same answer for the same input');
+}
