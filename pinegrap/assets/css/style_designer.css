@@ -933,13 +933,18 @@
 .sd-bp-bar .sd-bp-zone { display:flex; align-items:center; gap:6px; flex:0 0 auto; white-space:nowrap; }
 .sd-bp-bar .sd-bp-zsep { width:1px; height:20px; margin:0 12px; background:var(--sd-panel-border); flex:0 0 auto; }
 /* Prototype mode (D59, _sdCanvasBarMode()): the mode switch stays; the
-   canvas's zones give way to the map's (the count, "N broken", "N to
-   check", its zoom and Fit) and its tools (_sdProtoBuild()). */
+   canvas's zones give way to the map's (the count, "Problems", its zoom
+   and Fit), View, Sketch and New page, Search and More, then Play and Share
+   at the right end (_sdProtoBuild()). One row: too narrow, it scrolls
+   sideways; the spacer before Play and Share takes what is left. */
 .sd-bp-bar .sd-bp-pv,
 .sd-bp-bar.sd-bp-proto .sd-bp-canvas,
 .sd-bp-bar.sd-bp-proto .sd-bp-tools,
 .sd-bp-bar.sd-bp-proto .sd-bp-zsep-tools { display:none; }
 .sd-bp-bar.sd-bp-proto .sd-bp-pv { display:flex; }
+.sd-bp-bar.sd-bp-proto { flex-wrap:nowrap; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+.sd-bp-bar .sd-bp-grow { flex:1 1 0; min-width:0; }
+.sd-bp-bar.sd-bp-proto .sd-bp-pshow { margin-left:12px; }
 /* Wrapped onto two rows, a zone line would end a row: the zones keep their
    12px apart without it. */
 .sd-bp-bar[data-fold="3"] { column-gap:12px; }
@@ -985,16 +990,43 @@
 }
 .sd-bp-bar .sd-bp-label { min-width:5.6rem; font-size:.72rem; font-weight:500; color:var(--sd-text-muted); font-variant-numeric:tabular-nums; }
 /* Prototype mode: the map's count ("N pages · N links", folded first, its
-   full text on the zone's title) and the 28px "N broken" / "N to check". */
+   full text on the zone's title) and the "Problems" button in three states:
+   quiet "No problems" with a tick, amber "Problems · N", red when a link is
+   broken. Its words never fold: they are its state. */
 .sd-bp-bar .sd-bp-pcount { font-size:.72rem; font-weight:500; color:var(--sd-text-muted); font-variant-numeric:tabular-nums; white-space:nowrap; }
-.sd-bp-bar .sd-proto-broken,
-.sd-bp-bar .sd-proto-check { height:28px; padding:0 10px; border-radius:14px; font-size:.72rem; }
-.sd-bp-bar .sd-proto-check { border-color:var(--sd-warning); color:var(--sd-warning); }
-.sd-bp-bar .sd-proto-check:hover,
-.sd-bp-bar .sd-proto-check:focus-visible { background:var(--sd-warning-soft); }
-.sd-bp-bar .sd-proto-broken { border-color:var(--sd-danger); color:var(--sd-danger); }
-.sd-bp-bar .sd-proto-broken:hover,
-.sd-bp-bar .sd-proto-broken:focus-visible { background:color-mix(in srgb, var(--sd-danger) 16%, transparent); }
+.sd-bp-bar .sd-proto-problems-btn {
+    gap:.4rem; padding:0 .6rem; border:1px solid var(--sd-input-border); border-radius:14px;
+    color:var(--sd-text-muted); font-size:.72rem; font-weight:600; font-variant-numeric:tabular-nums;
+}
+.sd-bp-bar .sd-proto-problems-btn:disabled { opacity:1; cursor:default; background:none; }
+.sd-bp-bar .sd-proto-problems-btn .bi { font-size:.8rem; }
+.sd-bp-bar .sd-proto-problems-btn:not(.sd-proto-problems-warn):not(.sd-proto-problems-broken) .bi { color:var(--sd-success); }
+.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-warn {
+    border-color:color-mix(in srgb, var(--sd-warning) 55%, transparent); background:var(--sd-warning-soft); color:var(--sd-warning);
+}
+.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-broken {
+    border-color:color-mix(in srgb, var(--sd-danger) 55%, transparent); background:color-mix(in srgb, var(--sd-danger) 14%, transparent); color:var(--sd-danger);
+}
+.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-warn:hover { background:color-mix(in srgb, var(--sd-warning) 24%, transparent); }
+.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-broken:hover { background:color-mix(in srgb, var(--sd-danger) 24%, transparent); }
+/* View and More: the menu button with its word and caret; Play and Share
+   outlined with their words, kept down to the narrow screen. */
+.sd-bp-bar.sd-bp-proto .sd-vb-btn[aria-haspopup="menu"] { gap:.35rem; padding:0 .5rem; }
+.sd-bp-bar.sd-bp-proto .sd-vb-btn[aria-expanded="true"] { background:color-mix(in srgb, var(--sd-text) 10%, transparent); color:var(--sd-text); }
+.sd-bp-bar .sd-vb-btn .sd-vb-txt { font-size:.75rem; }
+.sd-bp-bar .sd-bp-outline {
+    gap:.4rem; padding:0 .65rem; border:1px solid var(--sd-border-strong); color:var(--sd-text);
+    font-size:.75rem; font-weight:600;
+}
+.sd-bp-bar .sd-bp-outline:hover { background:color-mix(in srgb, var(--sd-text) 8%, transparent); }
+.sd-bp-bar .sd-vb-btn:disabled { opacity:.45; cursor:default; }
+/* Links opens the side panel's drawer, only where the panel is one. */
+.sd-bp-bar .sd-vb-btn.sd-proto-links-btn { display:none; }
+@media (max-width: 767.98px) {
+    .sd-bp-bar .sd-vb-btn.sd-proto-links-btn { display:inline-flex; border:1px solid var(--sd-input-border); }
+    .sd-bp-bar .sd-bp-ptxt { display:none; }
+    .sd-bp-bar .sd-bp-outline { padding:0; }
+}
 .sd-bp-bar .sd-vb-btn[hidden] { display:none; }
 /* "All arrows" is a switch (role="switch"): its knob, never a filled button. */
 .sd-bp-bar .sd-bp-switch { gap:.4rem; padding:0 .5rem; }
@@ -4744,6 +4776,35 @@ body.sd-resizing * { cursor: col-resize !important; }
     transition: color .12s;
 }
 .sd-sm-del-meta:hover { color: var(--sd-danger); }
+
+/* A dialog of the studio drawn dark on the chrome's tokens (the Share
+   prototype dialog): data-bs-theme="dark" gives Bootstrap's dark controls,
+   these grounds, lines and texts are the chrome's own. Bootstrap's
+   derived tokens (input ground, translucent line) are set again here, as
+   they are worked out where :root declares them. */
+.dialog.sd-chrome-dialog {
+    --bs-bg-body: var(--sd-panel-bg);
+    --bs-bg-1: var(--sd-raised-bg);
+    --bs-bg-2: var(--sd-raised-bg-2);
+    --bs-bg-3: var(--sd-border-strong);
+    --bs-fg-body: var(--sd-text);
+    --bs-fg-1: var(--sd-text);
+    --bs-fg-2: var(--sd-label);
+    --bs-fg-3: var(--sd-text-muted);
+    --bs-secondary-fg: var(--sd-text-muted);
+    --bs-heading-color: var(--sd-text);
+    --bs-border-color: var(--sd-panel-border);
+    --bs-border-color-translucent: var(--sd-panel-border);
+    --bs-btn-input-bg: var(--sd-input-bg);
+    --bs-dialog-bg: var(--sd-panel-bg);
+    --bs-dialog-color: var(--sd-text);
+    --bs-dialog-border-color: var(--sd-border-strong);
+    --bs-dialog-header-border-color: var(--sd-panel-border);
+    --bs-dialog-footer-border-color: var(--sd-panel-border);
+}
+.dialog.sd-chrome-dialog .list-group { --bs-list-group-bg: var(--sd-raised-bg); --bs-list-group-border-color: var(--sd-panel-border); }
+.dialog.sd-chrome-dialog .form-control { --bs-control-bg: var(--sd-input-bg); --bs-control-border-color: var(--sd-input-border); }
+.dialog.sd-chrome-dialog hr { border-color: var(--sd-panel-border); opacity: 1; }
 
 /* Settings modal — dark theme for Bootstrap form controls (and the "Turn
    this design into a template" dialog it opens). The modal also carries
@@ -8958,16 +9019,10 @@ body.design:has(#pg-chat-root) .sd-toast-container { bottom: 106px; }
 .sd-proto-pathbar.sd-proto-pathbar-none { border-color: var(--pgc-in); }
 .sd-proto-pathbar-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-proto-arrowhead-broken { fill: #ff6b6b; }
-/* What to check (F26 to F29), in amber: "N to check" in the bar, its
-   groups in the list, a frame's count of links without a target, the
-   "No link leads here" of a page nothing reaches (readable when dimmed),
-   a link without a target on the picture and in the list. */
-.sd-proto-check {
-    flex: none; padding: 1px 8px; border: 1px solid var(--pgc-in); border-radius: 10px;
-    background: none; color: var(--pgc-in); font-size: .75rem; font-weight: 600; cursor: pointer;
-}
-.sd-proto-check[hidden] { display: none; }
-.sd-proto-check:hover, .sd-proto-check:focus-visible { background: color-mix(in srgb, var(--pgc-in) 16%, transparent); outline: none; }
+/* What to check (F26 to F29), in amber: its groups in the Problems list,
+   a frame's count of links without a target, the "No link leads here" of
+   a page nothing reaches (readable when dimmed), a link without a target
+   on the picture and in the list. */
 .sd-proto-problem.sd-proto-problem-empty .sd-proto-li-to { color: var(--pgc-in); }
 .sd-proto-menu-head.sd-proto-problem-broken { color: #ff6b6b; }
 .sd-proto-menu-head.sd-proto-problem-unreached, .sd-proto-menu-head.sd-proto-problem-empty { color: var(--pgc-in); }
@@ -8989,7 +9044,6 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 /* A long label or page name wraps by words inside its button. */
 .sd-proto-suggest-label, .sd-proto-suggest-ask .pg-button { max-width: 100%; height: auto; min-height: 28px; padding-block: 6px; line-height: 1.3; text-align: left; white-space: normal; overflow-wrap: break-word; }
 .sd-proto-suggest-label { flex: 1000 1 auto; justify-content: flex-start; min-width: 0; }
-.sd-proto-suggest-count { margin-left: 4px; font-variant-numeric: tabular-nums; }
 /* Beside a label that fits, under a long one across the row; a page name
    longer than it ends with an ellipsis. */
 .sd-proto-suggest-pick select { flex: 1 1 150px; min-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -9078,7 +9132,15 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
     padding: 4px 0; border: 1px solid var(--sd-panel-border); border-radius: 6px;
     background: #2a2f36; box-shadow: 0 6px 18px rgba(0,0,0,.45);
 }
-.sd-proto-menu-head { padding: 4px 10px; font-size: .7rem; color: var(--sd-text-muted); }
+.sd-proto-menu-head { display: flex; align-items: center; gap: 8px; padding: 4px 10px; font-size: .7rem; color: var(--sd-text-muted); }
+.sd-proto-menu-head-txt { flex: 1; min-width: 0; }
+/* A group head's action ("Suggest targets"): a quiet text button. */
+.sd-proto-problems-act {
+    flex: none; padding: 2px 8px; border: 1px solid var(--sd-border-strong); border-radius: 6px;
+    background: none; color: var(--sd-text); font-size: .7rem; cursor: pointer;
+}
+.sd-proto-problems-act:hover { background: color-mix(in srgb, var(--sd-text) 8%, transparent); }
+.sd-proto-problems-act:focus-visible { outline: none; box-shadow: var(--sd-focus-ring); }
 .sd-proto-menu-item {
     display: flex; align-items: center; gap: 6px; width: 100%;
     padding: 5px 10px; border: 0; background: none; color: var(--sd-text);
@@ -9424,6 +9486,8 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-proto-side-head { flex: none; padding: 0; }
 .sd-proto-tab-count { padding: 0 .35rem; border-radius: 999px; background: var(--sd-raised-bg-2); font-size: .68rem; font-weight: 600; }
 .sd-proto-tab-count[hidden] { display: none; }
+.sd-proto-tab-count.sd-bp-pc-new { background: var(--sd-warning); color: var(--sd-panel-bg); }
+.sd-proto-tab-count.sd-bp-pc-new:empty { min-width: 8px; width: 8px; height: 8px; padding: 0; }
 .sd-proto-links { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 .sd-proto-comments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font-size: .8rem; }
 .sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }
@@ -9479,13 +9543,7 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
     background: var(--sd-accent-strong); color: var(--sd-on-accent); font-size: .75rem; line-height: 1.4;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 2px 8px rgba(0,0,0,.35);
 }
-/* "N broken" in the bar (F19) and its list; a frame's count (F20). */
-.sd-proto-broken {
-    flex: none; padding: 1px 8px; border: 1px solid #ff6b6b; border-radius: 10px;
-    background: none; color: #ff6b6b; font-size: .75rem; font-weight: 600; cursor: pointer;
-}
-.sd-proto-broken[hidden] { display: none; }
-.sd-proto-broken:hover, .sd-proto-broken:focus-visible { background: color-mix(in srgb, #ff6b6b 16%, transparent); outline: none; }
+/* The Problems list (F19) under the bar's button; a frame's count (F20). */
 .sd-proto-problems {
     position: absolute; z-index: 3; width: 340px; max-width: calc(100% - 8px); max-height: 60%; overflow-y: auto;
     padding: 4px 0; border: 1px solid var(--sd-panel-border); border-radius: 6px;

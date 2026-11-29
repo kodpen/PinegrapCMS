@@ -571,13 +571,13 @@ function test_proto_hotspots_view_list_and_problems()
 	pg_assert_contains('if (other) canvas.view.reveal(other);', $source, 'a picked link\'s other end comes into view');
 	pg_assert_contains('_sdProto.issues = H.problemsOf(l);', $source, 'the broken links and what to check from the marked layout');
 	pg_assert_contains("var badge = _sdProtoEl('span', 'sd-proto-badge', String(brokenHere));", $source, 'a frame\'s badge');
-	pg_assert_contains("ui.broken.textContent = broken ? _sdT('{var:1} broken', broken) : '';", $source, '"N broken" in the bar');
+	pg_assert_contains("if (broken) parts.push(_sdT('{var:1} broken', broken));", $source, '"N broken" on the bar\'s Problems button');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_list')", $source, 'the panel\'s state per browser');
 	pg_assert_contains("window.matchMedia('(min-width: 768px)').matches", $source, 'closed by default under 768 px, where it is a drawer');
 	pg_assert_contains('if (page && _pgPrototypeUrl(page)) return page;', $source, 'Play opens the viewer at the selected page');
 	pg_assert_contains('ui.play.hidden = !_sdProtoPlayUrl();', $source, 'and is not shown without an address');
-	pg_assert_contains("tools.appendChild(ui.play);", $source, 'Play sits in the canvas bar\'s Prototype mode, which folds and wraps by its width, so every tool stays in reach');
-	foreach (array('.sd-proto-list-open .sd-proto-list', '.sd-proto-broken', '.sd-proto-problems', '.sd-proto-badge', '.sd-proto-hot.sd-proto-hot-picked', '.sd-proto-edge-picked') as $selector) {
+	pg_assert_contains("show.appendChild(ui.play);", $source, 'Play sits at the right end of the canvas bar\'s Prototype mode, which folds and scrolls by its width, so every tool stays in reach');
+	foreach (array('.sd-proto-list-open .sd-proto-list', '.sd-proto-problems-btn', '.sd-proto-problems', '.sd-proto-badge', '.sd-proto-hot.sd-proto-hot-picked', '.sd-proto-edge-picked') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
 }
@@ -761,7 +761,7 @@ function test_proto_hotspots_view_arrangement_and_tidy_up()
 	pg_assert_contains("byGroup[gid] = { id: gid, label: _pgTabGroupLabel(gid), keys: [] };", $source, 'a section per tab group, named as the strip names it');
 	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH };", $source, 'the headings are translated');
 	pg_assert_contains("if (item.start) head.appendChild(_sdProtoEl('span', 'sd-proto-start', _sdT('Start')));", $source, 'the start frame says so');
-	pg_assert_contains("var tidy = _sdProtoButton('bi-grid-3x3-gap', _sdT('Tidy up'), function () { _sdProtoTidy(); });\n        tidy.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Tidy up')));", $source, 'Tidy up sits in the bar with its name');
+	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $source, 'Tidy up sits in the bar\'s More menu with its name');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
 	pg_assert_contains('.sd-bp-bar[data-fold="3"] .sd-vb-txt { display:none; }', $css, 'the name goes only when the canvas bar is too narrow for it');
 	pg_assert_contains('var shared = _pgTabLayoutEditable() && !!(_design && _design.styleId) && _collab.mayEdit !== false;', $tidy, 'the shared places only for an operator who may arrange the tabs, never in view mode');
@@ -882,7 +882,7 @@ function test_proto_hotspots_view_shortest_path()
 	pg_assert_contains("if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);", $source, 'let go without a move, it asks for the path');
 	pg_assert_contains("if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));", $source, 'Shift+Enter on a frame does the same');
 	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first');
-	pg_assert_contains("tools.appendChild(ui.pathBtn);", $source, 'the button sits in the canvas bar\'s Prototype tools');
+	pg_assert_contains("[tidy, reload, ui.pathBtn]", $source, 'the row sits in the canvas bar\'s More menu');
 	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProto.layout, p.from, p.to);", $source, 'the path comes from pathOf()');
 	pg_assert_contains("_sdProto.canvas.trail(found ? found.edges : null);", $source, 'its arrows are the core\'s trail');
 	pg_assert_contains("_sdT('No path from {var:1} to {var:2}: no link leads there.'", $source, '"No path" said plainly');
@@ -911,7 +911,7 @@ function test_proto_hotspots_view_focus_and_all_arrows()
 	pg_assert_contains("canvas.groups();", $source, 'and are drawn with each draw');
 	pg_assert_contains("var focusOn = (first || _sdProto.focusOpen) ? 'p:' + _activeKey : canvas.focused();", $source, 'opening selects the open tab\'s frame');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_all_edges') === '1'", $source, '"All arrows" is kept in this browser');
-	pg_assert_contains("_sdProtoButton('bi-diagram-3', _sdT('All arrows')", $source, '"All arrows" sits in the bar');
+	pg_assert_contains("_sdProtoMenuRow('bi-diagram-3', _sdT('All arrows')", $source, '"All arrows" sits in the bar\'s View menu');
 	pg_assert_contains("if (_sdProto.byId[e.from].kind === 'shared') drawn.group.classList.add('sd-proto-from-shared');", $source, 'a shared part\'s arrows are told apart');
 	pg_assert_contains('var f = window.PGProtoHotspots.focusOf(_sdProto.layout, id);', $source, 'the marks come from focusOf()');
 	pg_assert_contains('.sd-proto .pgc-edge.pgc-edge-in.sd-proto-from-shared { display: none; }', $css, 'a shared part\'s arrow into the selected page is not drawn');
@@ -1387,8 +1387,8 @@ function test_proto_hotspots_view_what_to_check()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
 
-	pg_assert_contains("ui.check.textContent = toCheck ? _sdT('{var:1} to check', toCheck) : '';", $source, '"N to check" in the bar');
-	pg_assert_contains("map.appendChild(ui.broken);\n        map.appendChild(ui.check);", $source, 'after "N broken" in the canvas bar\'s Prototype mode');
+	pg_assert_contains("if (issues.check) parts.push(_sdT('{var:1} to check', issues.check));", $source, '"N to check" on the bar\'s Problems button');
+	pg_assert_contains("map.appendChild(ui.status);\n        map.appendChild(ui.problemsBtn);", $source, 'after the count in the canvas bar\'s Prototype mode');
 	foreach (array("group(_sdT('Broken links'), 'sd-proto-problem-broken'", "group(_sdT('Pages no link leads to'), 'sd-proto-problem-unreached'", "group(_sdT('Links without a target'), 'sd-proto-problem-empty'") as $group) {
 		pg_assert_contains($group, $source, 'a group of the problems list');
 	}
@@ -1400,7 +1400,7 @@ function test_proto_hotspots_view_what_to_check()
 	pg_assert_contains('ui.status.parentNode.title = ui.status.textContent;', $source, 'its words stay in its zone\'s title');
 	pg_assert_contains('.sd-bp-bar .sd-bp-pcount {', $css, 'never cut with an ellipsis');
 	pg_assert_contains('.sd-proto-menu-head.sd-proto-problem-broken { color: #ff6b6b; }', $css, '"Broken links" in its button\'s red');
-	foreach (array('.sd-proto-check {', '.sd-proto-badge.sd-proto-badge-empty', '.sd-proto-unreached {', '.sd-proto-hot.sd-proto-mark-empty', '.sd-proto-li-empty .sd-proto-li-to') as $selector) {
+	foreach (array('.sd-proto-problems-btn.sd-proto-problems-warn {', '.sd-proto-badge.sd-proto-badge-empty', '.sd-proto-unreached {', '.sd-proto-hot.sd-proto-mark-empty', '.sd-proto-li-empty .sd-proto-li-to') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
 }
@@ -2223,7 +2223,7 @@ function test_proto_hotspots_view_suggest_targets()
 	pg_assert_true($at !== false && $end !== false, 'the dialog\'s functions sit before the target menu');
 	$block = substr($source, (int) $at, (int) $end - (int) $at);
 
-	pg_assert_contains("_sdT('Suggest targets · {var}', toSuggest)", $source, 'the bar says "Suggest targets · n"');
+	pg_assert_contains("{ text: _sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } }", $source, '"Suggest targets" heads the Problems list\'s links without a target');
 	pg_assert_contains('H.suggestRows(_sdProto.layout, pages, _sdProtoSuggestHeadings())', $block, 'the rows come from the pure match');
 	pg_assert_contains("el.setAttribute('data-bs-modal', 'false');", $block, 'a dialog without a backdrop: the map stays in sight');
 	pg_assert_contains('canvas.dashed(', $block, 'the proposed arrows go through the core');
@@ -2701,7 +2701,7 @@ function test_proto_hotspots_view_search()
 	pg_assert_contains("var zones = [ui.root].concat(Array.prototype.slice.call(document.querySelectorAll('#sd-bp-bar .sd-bp-pv')));", $source, 'the view and its zones of the canvas bar');
 	pg_assert_contains("if (typing || (!inside && !over)) return;", $source, 'the pointer or the focus in the view');
 	pg_assert_contains("ui.searchBtn = _sdProtoButton('bi-search', _sdT('Search pages and links')", $source, 'a button in the bar');
-	pg_assert_contains("tools.appendChild(ui.searchBtn);", $source, 'in the canvas bar\'s Prototype tools');
+	pg_assert_contains("find.appendChild(ui.searchBtn);", $source, 'in the canvas bar\'s Prototype mode');
 	pg_assert_contains("ui.root.appendChild(_sdProtoSearchBuild(ui));", $source, 'the row over the map');
 	pg_assert_contains('s.found = window.PGProtoHotspots.searchOf(_sdProto.layout, s.typed, function (item) {', $source, 'the pure matcher with the names the view shows');
 	pg_assert_contains('var dir = window.PGProtoHotspots.searchKey(event);', $source, 'the box\'s keys');

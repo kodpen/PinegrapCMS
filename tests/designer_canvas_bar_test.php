@@ -327,7 +327,7 @@ function test_designer_canvas_bar_prototype_screen()
 	pg_assert_contains("_sdT('Hide the panel')", $build, 'the panel\'s head hides it');
 	pg_assert_contains("_sdT('Show the panel')", $build, 'the rail shows it again');
 	pg_assert_contains("ui.rail = _sdProtoEl('div', 'sd-rail sd-proto-rail');", $build, 'the rail is the editor\'s rail');
-	pg_assert_contains('ui.railBadge.textContent = ui.pcBadge.textContent;', designer_canvas_bar_fn($js, '_sdProtoCommentsDraw'), 'the rail carries the Comments badge');
+	pg_assert_contains('ui.railBadge.textContent = count;', designer_canvas_bar_fn($js, '_sdProtoCommentsDraw'), 'the rail carries the Comments badge');
 	pg_assert_contains("window.matchMedia('(min-width: 768px)').matches", designer_canvas_bar_fn($js, '_sdProtoListStored'), 'the panel opens by default from 768 px, where it stands beside the map');
 }
 
