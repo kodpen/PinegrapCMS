@@ -153,7 +153,30 @@ function pg_product_feed_gtin($value)
 
     $check = (10 - ($sum % 10)) % 10;
 
-    return ($check === (int) substr($digits, -1)) ? $digits : '';
+    if ($check !== (int) substr($digits, -1)) {
+        return '';
+    }
+
+    // A placeholder of zeros passes the check digit but names no product.
+    if (trim($digits, '0') === '') {
+        return '';
+    }
+
+    // Numbers no product is listed under: GS1's restricted circulation
+    // ranges (in-store and variable-weight labels, 02, 04 and 2) and its
+    // coupon ranges (05, 98, 99), read on the 13-digit form (a UPC-A with a
+    // leading zero, a GTIN-14 without its indicator digit). Merchant Center
+    // flags these as "Restricted GTIN" and the OpenAI feed takes only
+    // assigned numbers. GTIN-8 has its own ranges and is kept.
+    if (strlen($digits) > 8) {
+        $gtin13 = (strlen($digits) === 12) ? '0' . $digits : substr($digits, -13);
+
+        if (preg_match('/^(02|04|05|2|98|99)/', $gtin13)) {
+            return '';
+        }
+    }
+
+    return $digits;
 }
 
 // A one-line text field (title, meta description) as feed text: invalid

@@ -101,6 +101,28 @@ function test_product_feeds_gtin()
 	pg_assert_same('', pg_product_feed_gtin(''), 'empty');
 }
 
+// Numbers with a valid check digit that name no listed product: zeros typed
+// as a placeholder, GS1 restricted circulation (in-store, variable weight)
+// and coupon ranges.
+function test_product_feeds_gtin_restricted_ranges()
+{
+	pg_assert_same('', pg_product_feed_gtin('0000000000000'), 'zeros, 13');
+	pg_assert_same('', pg_product_feed_gtin('000000000000'), 'zeros, 12');
+	pg_assert_same('', pg_product_feed_gtin('00000000'), 'zeros, 8');
+	pg_assert_same('', pg_product_feed_gtin('2001234567893'), 'in-store prefix 2');
+	pg_assert_same('', pg_product_feed_gtin('0200123456788'), 'restricted prefix 02');
+	pg_assert_same('', pg_product_feed_gtin('0400123456782'), 'restricted prefix 04');
+	pg_assert_same('', pg_product_feed_gtin('0500123456789'), 'coupon prefix 05');
+	pg_assert_same('', pg_product_feed_gtin('9800123456781'), 'coupon prefix 98');
+	pg_assert_same('', pg_product_feed_gtin('9900123456788'), 'coupon prefix 99');
+	pg_assert_same('', pg_product_feed_gtin('200123456788'), 'UPC-A number system 2');
+	pg_assert_same('', pg_product_feed_gtin('490123456783'), 'UPC-A number system 4');
+	pg_assert_same('', pg_product_feed_gtin('500123456789'), 'UPC-A coupon');
+	pg_assert_same('', pg_product_feed_gtin('12001234567890'), 'GTIN-14 of an in-store number');
+	pg_assert_same('9780306406157', pg_product_feed_gtin('9780306406157'), 'ISBN-13 is kept');
+	pg_assert_same('8690000000005', pg_product_feed_gtin('8690000000005'), 'Turkish prefix 869 is kept');
+}
+
 // Rich text becomes one line of plain text with entities decoded.
 function test_product_feeds_plain_text()
 {
