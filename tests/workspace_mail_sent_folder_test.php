@@ -240,8 +240,8 @@ function test_workspace_mail_sent_folder_external_reads_as_sent()
 	pg_assert_same(ws_mail_send_badge_html(array('direction' => 'out', 'send_state' => 'sent', 'user_id' => 1)), ws_mail_send_badge_html($external), 'the badge of a sent mail');
 	pg_assert_true(ws_mail_send_state($external) !== 'failed', 'Send again is offered only for failed');
 
-	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php');
-	pg_assert_contains("('', 'sent', 'external')", $list, 'the Sent view counts it');
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	pg_assert_contains("('', 'sent', 'external')", $list, 'the Sent view counts it (ws_mail_list_where())');
 }
 
 function test_workspace_mail_sent_folder_wiring()
