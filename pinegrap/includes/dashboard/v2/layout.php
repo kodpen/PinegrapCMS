@@ -51,16 +51,26 @@ function pg_dashboard_v2_row($user_id)
 }
 
 /**
- * Whether the person turned the new dashboard on.
+ * Whether the new dashboard is the person's: their own switch, or with no
+ * row yet the site's default, on for a new installation's people
+ * (pg_session_new_installation()) and off elsewhere.
  *
  * @param int $user_id
  * @return bool
  */
 function pg_dashboard_v2_enabled($user_id)
 {
+    if ((int) $user_id <= 0) {
+        return false;
+    }
+
     $row = pg_dashboard_v2_row($user_id);
 
-    return ($row !== null) && ((int) $row['enabled'] === 1);
+    if ($row === null) {
+        return pg_session_new_installation();
+    }
+
+    return (int) $row['enabled'] === 1;
 }
 
 /**
@@ -336,11 +346,15 @@ function pg_dashboard_v2_layout_write($user_id, $layout, $look = null)
 
     $look_sql = ($look === null) ? '' : ", look = VALUES(look)";
 
+    // A row made here carries the site's default switch, as the sign-in's
+    // does; a row that is there keeps the person's own.
+    $enabled = pg_session_new_installation() ? 1 : 0;
+
     return (bool) db_q(
-        "INSERT INTO dashboard_layout (user_id, role, layout, look, updated_at, updated_by)
-        VALUES (?, 0, ?, ?, ?, ?)
+        "INSERT INTO dashboard_layout (user_id, role, enabled, layout, look, updated_at, updated_by)
+        VALUES (?, 0, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE layout = VALUES(layout)" . $look_sql . ", updated_at = VALUES(updated_at), updated_by = VALUES(updated_by)",
-        array((string) $user_id, (string) $layout, (string) $look, (string) $now, (string) $user_id));
+        array((string) $user_id, (string) $enabled, (string) $layout, (string) $look, (string) $now, (string) $user_id));
 }
 
 /**

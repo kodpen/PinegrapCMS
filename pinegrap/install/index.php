@@ -3942,6 +3942,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok", 100);
 					pg_install_stream_step("design_2", pg_install_seconds(), "' . escape_javascript(lang('Removed the pages and page styles of the starter site')) . '",
 						"' . escape_javascript(lang('{var:1} pages, {var:2} page styles')) . '".replace("{var:1}", answer.removed.pages).replace("{var:2}", answer.removed.styles), "ok", 100);
+					if (answer.mail) {
+						pg_install_stream_step("design_3", pg_install_seconds(), "' . escape_javascript(lang('Switched on the shipping e-mail')) . '", "' . escape_javascript(lang('My Campaign Profiles')) . '", "ok", 100);
+					}
 					holder.addClass("d-none").empty();
 					done.removeClass("d-none");
 					document.getElementById("pg_run_now").textContent = "' . escape_javascript(lang('The installation is complete')) . '";
@@ -6664,6 +6667,18 @@ else {
 
 		}
 
+		// Everyone added to a new site starts on the new dashboard too: the marker makes it the
+		// switch of a person without a row of their own (pg_dashboard_v2_enabled()) and of the
+		// row first written for them. Only a starter site: a restored backup and an upgraded
+		// site keep everyone's dashboard as it was.
+		if ((get_starter_site_language($install_directory_path) !== '') && (pg_install_mark_new_site(time()) == true)) {
+
+			$install_expected_steps++;
+
+			add_install_step(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'));
+
+		}
+
 		// The design template is written by the site itself, in a request of its own that the
 		// screen sends as soon as this one has finished (includes/install_design_template.php).
 		$install_design_key = '';
@@ -6679,6 +6694,20 @@ else {
 			} else {
 
 				add_install_step(lang('Prepared the design template'), $install_design_template_row['name']);
+
+			}
+
+		}
+
+		// A new site sends the customer the "Order Shipped" e-mail from its first day. With a
+		// design template the template's request does this once the starter's pages are gone.
+		if ((get_starter_site_language($install_directory_path) !== '') && ($install_design_key == '')) {
+
+			if (in_array(pg_install_order_shipped_mail(get_starter_site_language($install_directory_path), $user_id), array('enable', 'add'), true)) {
+
+				$install_expected_steps++;
+
+				add_install_step(lang('Switched on the shipping e-mail'), lang('My Campaign Profiles'));
 
 			}
 

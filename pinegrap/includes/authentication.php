@@ -629,10 +629,42 @@ function pg_session_sign_in_stamp($user_id)
         return;
     }
 
+    // The row this writes first carries the new dashboard's switch as the
+    // site's default; a row that is there keeps the person's own switch.
     @mysqli_query(db::$con,
-        "INSERT INTO dashboard_layout (user_id, role, signed_in_at)
-        VALUES ('" . $user_id . "', 0, '" . time() . "')
+        "INSERT INTO dashboard_layout (user_id, role, signed_in_at, enabled)
+        VALUES ('" . $user_id . "', 0, '" . time() . "', '" . (pg_session_new_installation() ? 1 : 0) . "')
         ON DUPLICATE KEY UPDATE signed_in_before = signed_in_at, signed_in_at = VALUES(signed_in_at)");
+}
+
+// The config_text row the installer writes on a new installation (not on a
+// restored backup): its people start on the new dashboard.
+function pg_session_new_installation_name()
+{
+    return 'new_installation';
+}
+
+// Whether this site was made by a new installation. Read once a request,
+// through mysqli directly for the same reason as the stamp above; a site
+// without the table (the previous release) or without the row answers false,
+// so an upgraded site switches nobody's dashboard.
+function pg_session_new_installation()
+{
+    static $on = null;
+
+    if ($on !== null) {
+        return $on;
+    }
+
+    if (!class_exists('db') || !(db::$con instanceof mysqli)) {
+        return false;
+    }
+
+    $result = @mysqli_query(db::$con, "SELECT 1 FROM config_text WHERE name = '" . pg_session_new_installation_name() . "' LIMIT 1");
+
+    $on = ($result instanceof mysqli_result) && (mysqli_num_rows($result) > 0);
+
+    return $on;
 }
 
 // Bind the session to the auth_tokens row that identifies this device.

@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The installer's "Site name" field (includes/fn/install_first_day.php):
- * the cleaned value, its refusal, the two config values it writes, and the
- * installer's calls to them.
+ * What a new installation writes (includes/fn/install_first_day.php): the
+ * "Site name" field, the first sign-in grant, the new-dashboard marker and
+ * the "Order Shipped" e-mail, and the installer's calls to them.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
 function test_install_site_name_clean()
 {
@@ -108,4 +109,78 @@ function test_install_first_sign_in_installer_calls()
 	pg_assert_true(strpos($endpoint, "!== 'POST'") < strpos($endpoint, 'unset($_SESSION'), 'a GET leaves the grant');
 	pg_assert_contains("((int) \$fsi_user['role'] !== 0)", $endpoint, 'administrators only');
 	pg_assert_true(strpos($endpoint, 'pg_mfa_gate(') < strpos($endpoint, 'pg_session_sign_in('), 'the second factor first');
+}
+
+function test_install_order_shipped_choice()
+{
+	$tr_starter = array('id' => '9', 'enabled' => '0', 'action_item_id' => '0', 'format' => 'html', 'page_name' => 'order-shipped');
+
+	pg_assert_same(array('do' => 'enable', 'id' => 9), pg_install_order_shipped_choice(array($tr_starter)), 'the Turkish starter\'s own row, its page still there');
+	pg_assert_same(array('do' => 'add', 'id' => 0), pg_install_order_shipped_choice(array(array('page_name' => null) + $tr_starter)), 'its page gone with a design template');
+	pg_assert_same(array('do' => 'add', 'id' => 0), pg_install_order_shipped_choice(array()), 'the English starter has none');
+	pg_assert_same(array('do' => 'add', 'id' => 0), pg_install_order_shipped_choice(array(array('action_item_id' => '12') + $tr_starter)), 'one product only is not every order');
+	pg_assert_same(array('do' => 'keep', 'id' => 4), pg_install_order_shipped_choice(array($tr_starter, array('id' => '4', 'enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null))), 'one sends already');
+	pg_assert_same(array('do' => 'enable', 'id' => 3), pg_install_order_shipped_choice(array(array('id' => '3', 'enabled' => '0', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null), $tr_starter)), 'the first that would send');
+}
+
+function test_install_order_shipped_profile()
+{
+	$profile = pg_install_order_shipped_profile('en', ' Corner Bakery ', ' shop@example.com ');
+
+	pg_assert_same(pg_email_campaign_profile_columns(), array_keys($profile), 'every column the save writes, in order');
+	pg_assert_true(pg_order_shipped_mail_profile_sends(array('id' => 0, 'page_name' => null) + $profile), 'the shipment card reads it as sending');
+	pg_assert_same('Order Shipped', $profile['name']);
+	pg_assert_same('order_shipped', $profile['action']);
+	pg_assert_same('plain_text', $profile['format']);
+	pg_assert_same('transactional', $profile['purpose']);
+	pg_assert_same('Corner Bakery', $profile['from_name']);
+	pg_assert_same('shop@example.com', $profile['from_email_address']);
+	pg_assert_same('shop@example.com', $profile['reply_email_address']);
+	pg_assert_same('', $profile['bcc_email_address'], 'no copy of every shipment');
+	pg_assert_contains('^^order_number^^', $profile['subject']);
+
+	foreach (array('^^order_number^^', '[[', '^^tracking_numbers^^', '^^tracking_url^^') as $field) {
+		pg_assert_contains($field, $profile['body'], $field);
+	}
+
+	pg_assert_same(1, preg_match_all('/\[\[[^\]]*\^\^tracking_numbers\^\^[^\]]*\|\|\]\]/', $profile['body']), 'the tracking line drops out without numbers');
+
+	$tr = pg_install_order_shipped_profile('tr', 'Köşe Fırın', 'a@b.c');
+
+	pg_assert_same('Sipariş Kargoya Verildi', $tr['name'], 'in the installation\'s language');
+	pg_assert_contains('kargoya verildi', $tr['body']);
+	pg_assert_same('Order Shipped', pg_install_order_shipped_profile('xx', '', '')['name'], 'an unknown language is English');
+	pg_assert_same(100, mb_strlen(pg_install_order_shipped_profile('en', str_repeat('ş', 120), '')['from_name'], 'UTF-8'));
+}
+
+function test_install_new_site_installer_calls()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	pg_assert_contains("(get_starter_site_language(\$install_directory_path) !== '') && (pg_install_mark_new_site(time()) == true)", $source, 'the marker on a starter site only');
+	pg_assert_true(strpos($source, 'pg_install_mark_new_site(') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made config_text');
+	pg_assert_contains("(get_starter_site_language(\$install_directory_path) !== '') && (\$install_design_key == '')", $source, 'the e-mail here without a design template');
+	pg_assert_true(strpos($source, 'pg_install_order_shipped_mail(') > strpos($source, 'write_install_design_template_note($install_design_template'), 'after the note decides');
+	pg_assert_true(strpos($source, 'pg_install_order_shipped_mail(') > strpos($source, 'pg_install_site_name_values('), 'from the site\'s name');
+
+	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
+
+	pg_assert_true(strpos($template, 'pg_install_order_shipped_mail(') > strpos($template, '$idt_removed = pg_idt_remove_starter('), 'once the starter\'s pages are gone');
+}
+
+function test_install_new_site_dashboard_default()
+{
+	pg_assert_same('new_installation', pg_session_new_installation_name());
+
+	$auth = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/authentication.php');
+
+	pg_assert_contains("INSERT INTO dashboard_layout (user_id, role, signed_in_at, enabled)", $auth, 'the first sign-in row carries the default');
+	pg_assert_contains("ON DUPLICATE KEY UPDATE signed_in_before = signed_in_at, signed_in_at = VALUES(signed_in_at)\");", $auth, 'a row that is there keeps its switch');
+
+	$layout = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+
+	pg_assert_contains("INSERT INTO dashboard_layout (user_id, role, enabled, layout, look, updated_at, updated_by)", $layout);
+	pg_assert_true(strpos($layout, 'enabled = VALUES(enabled), updated_at') !== false, 'only the switch itself writes enabled on a row that is there');
+	pg_assert_same(1, substr_count($layout, 'enabled = VALUES(enabled)'), 'the layout save leaves the switch');
+	pg_assert_contains("return pg_session_new_installation();", $layout, 'no row reads the site\'s default');
 }
