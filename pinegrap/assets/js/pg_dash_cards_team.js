@@ -77,6 +77,10 @@
         return row;
     }
 
+    // Shared with the other card files (the Users part of Online Engagement).
+    pgDash.avatar = avatar;
+    pgDash.item = item;
+
     function dateBox(date) {
         var el = pgDash.el;
         var box = el("span", "pg-dash-date");

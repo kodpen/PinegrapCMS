@@ -133,7 +133,159 @@ function pg_dashboard_v2_last_visits()
     });
 }
 
-function pg_dashboard_v2_card_engagement($user, $period, $compare)
+// How many users the Users part reads, newest sign-in first, and how many
+// rows it shows: the old widget's read of thirty.
+define('PG_DASHBOARD_V2_PEOPLE_READ', 30);
+define('PG_DASHBOARD_V2_PEOPLE_ROWS', 6);
+
+/**
+ * The Users part's rows and count from the users read, newest sign-in
+ * first: at most $most rows, a user who never signed in left out. The count
+ * is of those seen in the last twenty minutes (online or away, as
+ * pg_chat_presence() puts them), "30+" when every user read was. Pure.
+ *
+ * @param array    $rows rows of id, seen, person (pg_dashboard_v2_person()),
+ *                       title (the full date), chat_ok (may the two talk)
+ * @param int      $most
+ * @param callable $ago  timestamp => "2 hours ago"
+ * @return array rows (person, note, title, chat), online, count
+ */
+function pg_dashboard_v2_people_pick($rows, $most, $ago)
+{
+    $seen = array();
+
+    foreach ((array) $rows as $row) {
+        if ((int) ($row['seen'] ?? 0) > 0) {
+            $seen[] = $row;
+        }
+    }
+
+    usort($seen, function ($a, $b) {
+        if ((int) $a['seen'] !== (int) $b['seen']) {
+            return ((int) $a['seen'] < (int) $b['seen']) ? 1 : -1;
+        }
+
+        return ((int) $a['id'] < (int) $b['id']) ? -1 : (((int) $a['id'] > (int) $b['id']) ? 1 : 0);
+    });
+
+    $online = 0;
+    foreach ($seen as $row) {
+        if (in_array($row['person']['presence'] ?? '', array('online', 'away'), true)) {
+            $online++;
+        }
+    }
+
+    $out = array();
+
+    foreach (array_slice($seen, 0, max(0, (int) $most)) as $row) {
+        $presence = $row['person']['presence'] ?? 'offline';
+
+        if ($presence === 'online') {
+            $note = lang('Online');
+        } elseif ($presence === 'away') {
+            $note = lang('Away') . ' · ' . (string) $ago((int) $row['seen']);
+        } else {
+            $note = (string) $ago((int) $row['seen']);
+        }
+
+        $out[] = array(
+            'person' => $row['person'],
+            'note'   => $note,
+            'title'  => (string) ($row['title'] ?? ''),
+            'chat'   => empty($row['chat_ok']) ? 0 : (int) $row['id'],
+        );
+    }
+
+    $count = '';
+    if ($online > 0) {
+        $count = lang(array('string' => '{var:1} online', 'vars' => ($online >= PG_DASHBOARD_V2_PEOPLE_READ) ? PG_DASHBOARD_V2_PEOPLE_READ . '+' : pg_format_number($online, 0)));
+    }
+
+    return array('rows' => $out, 'online' => $online, 'count' => $count);
+}
+
+/**
+ * The Users part: the users who signed in at least once, the old widget's
+ * rule (the reader's role and the ranks below, site members too), the
+ * reader left out. One read of thirty rows; user_online_timestamp has no
+ * index, so the read sorts the table and the part asks for it at most once
+ * a minute (pg_dashboard_v2_card_parts()). No e-mail address is read.
+ *
+ * @param array $user
+ * @return array title, count, rows, none, presence, chat
+ */
+function pg_dashboard_v2_people($user)
+{
+    require_once(PG_FUNCTIONS_DIR . '/chat.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/team.php');
+
+    $read = db_items(
+        "SELECT
+            user.user_id AS id,
+            user.user_role AS user_role,
+            user.user_username AS username,
+            user.user_online_timestamp AS user_online_timestamp,
+            contacts.image AS image,
+            contacts.file_id AS image_file_id,
+            contacts.first_name AS first_name,
+            contacts.last_name AS last_name,
+            files.name AS image_file_name,
+            files.timestamp AS image_file_timestamp
+         FROM user
+         LEFT JOIN contacts ON contacts.id = user.user_contact
+         LEFT JOIN files ON files.id = contacts.file_id
+         WHERE user.user_role >= '" . e((int) $user['role']) . "'
+            AND user.user_online_timestamp > 0
+            AND user.user_id != '" . e((int) $user['id']) . "'
+         ORDER BY user.user_online_timestamp DESC LIMIT " . PG_DASHBOARD_V2_PEOPLE_READ);
+
+    $chat = pg_chat_enabled();
+    $rows = array();
+
+    foreach ((array) $read as $person) {
+        $first = (string) ($person['first_name'] ?? '');
+        $last = (string) ($person['last_name'] ?? '');
+        $image = (string) ($person['image'] ?? '');
+        $file_id = (int) ($person['image_file_id'] ?? 0);
+        $file_name = (string) ($person['image_file_name'] ?? '');
+        $seen = (int) $person['user_online_timestamp'];
+        $letters = pg_avatar_letters(pg_initials($first, $last, (string) $person['username']), $person['id']);
+
+        $rows[] = array(
+            'id'      => (int) $person['id'],
+            'seen'    => $seen,
+            'person'  => pg_dashboard_v2_person(array(
+                'name'        => pg_chat_display_name($first, $last, (string) $person['username']),
+                'initials'    => $letters['initials'] ?? '',
+                'tone'        => $letters['tone'] ?? null,
+                'avatar'      => pg_chat_avatar_src($image, $file_id, $file_name, $first, $last, (string) $person['username'], $person['id'], $person['image_file_timestamp'] ?? 0),
+                'avatar_kind' => pg_chat_avatar_kind($image, $file_id, $file_name, $first, $last),
+                'presence'    => pg_chat_presence($seen),
+            )),
+            'title'   => function_exists('get_absolute_time')
+                ? get_absolute_time(array('timestamp' => $seen, 'timezone_type' => 'site', 'format' => 'plain_text'))
+                : '',
+            'chat_ok' => $chat && pg_chat_can_pair($user['role'], $person['user_role'], (int) $user['id'], (int) $person['id']),
+        );
+    }
+
+    $picked = pg_dashboard_v2_people_pick($rows, PG_DASHBOARD_V2_PEOPLE_ROWS, function ($timestamp) {
+        return function_exists('get_relative_time')
+            ? get_relative_time(array('timestamp' => (int) $timestamp, 'format' => 'plain_text'))
+            : '';
+    });
+
+    return array(
+        'title'    => lang('Users'),
+        'count'    => $picked['count'],
+        'rows'     => $picked['rows'],
+        'none'     => lang('No other user has signed in yet.'),
+        'presence' => array('online' => lang('Online'), 'away' => lang('Away'), 'offline' => lang('Offline')),
+        'chat'     => lang('Start Chat'),
+    );
+}
+
+function pg_dashboard_v2_card_engagement($user, $period, $compare, $parts = array())
 {
     if ((int) $user['role'] >= 3) {
         return array('status' => 'denied');
@@ -166,6 +318,12 @@ function pg_dashboard_v2_card_engagement($user, $period, $compare)
     // last online, so it is not one bare line.
     $last = ($active === 0) ? pg_dashboard_v2_last_visits() : array();
 
+    // The Users part, read only while it is on.
+    $people = null;
+    if (!empty($parts['people'])) {
+        $people = pg_dashboard_v2_people($user);
+    }
+
     // Bar 0 is the oldest minute.
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/tips.php');
     $ago = array();
@@ -176,7 +334,7 @@ function pg_dashboard_v2_card_engagement($user, $period, $compare)
         return lang(array('string' => '{var:1} visit{suffix:1}', 'vars' => pg_format_number($n, 0), 'suffix' => pg_dashboard_v2_plural_suffix($n)));
     });
 
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'figure'     => $active,
         'label'      => lang('On the site now'),
         'headline'   => ($active === 1)
@@ -188,14 +346,20 @@ function pg_dashboard_v2_card_engagement($user, $period, $compare)
         'tips'       => $tips,
         'rows_title' => lang('Pages they came in on'),
         'rows'       => $rows,
-        // Only when there is nothing at all to draw: with last visits the
-        // line is the renderer's heading (nobody), above the list.
-        'empty'      => (($active === 0) && ($recent === 0) && !$last) ? lang('Nobody is on the site right now.') : '',
+        // Only when there is nothing at all to draw: with last visits or
+        // the Users part the line is the renderer's heading (nobody).
+        'empty'      => (($active === 0) && ($recent === 0) && !$last && ($people === null)) ? lang('Nobody is on the site right now.') : '',
         'nobody'     => ($active === 0) ? lang('Nobody is on the site right now.') : '',
         'last_title' => lang('Last visits'),
         'last'       => $last,
         // The pages people came in on, today's (the visitor report's
         // ready report by landing page).
         'url'        => pg_ready_report_url('visitors_by_page', 1),
-    ));
+    );
+
+    if ($people !== null) {
+        $data['people'] = $people;
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }

@@ -6,7 +6,10 @@
  * the data of the listed cards in one answer. Each card lives in
  * cards/<id>.php and defines
  *
- *     function pg_dashboard_v2_card_<id>($user, $period, $compare)
+ *     function pg_dashboard_v2_card_<id>($user, $period, $compare, $parts)
+ *
+ * ($parts, key => bool, only for a card with parts: pg_dashboard_v2_card_parts();
+ * a card function with three arguments runs as before)
  *
  * returning array('status' => 'success'|'denied'|'error', 'data' => array(...)):
  * figures, rows, points and labels, never HTML, texts already through
@@ -35,10 +38,11 @@ if (!defined('PG_DASHBOARD_V2_MAX_BATCH')) {
 
 /**
  * The requested cards, cleaned: known ids only, each once, period and
- * compare held to 0-2 (a card without a period takes 0).
+ * compare held to 0-2 (a card without a period takes 0), each part of the
+ * card on or off (what was sent, else its default).
  *
  * @param mixed $asked the request's cards list
- * @return array id => array(per, cmp)
+ * @return array id => array(per, cmp, parts)
  */
 function pg_dashboard_v2_cards_asked($asked)
 {
@@ -66,6 +70,7 @@ function pg_dashboard_v2_cards_asked($asked)
         $out[$id] = array(
             'per' => ($cards[$id]['period'] === null) ? 0 : min(2, max(0, $per)),
             'cmp' => min(2, max(0, $cmp)),
+            'parts' => pg_dashboard_v2_parts_on($id, $entry['parts'] ?? null),
         );
 
         if (count($out) >= PG_DASHBOARD_V2_MAX_BATCH) {
@@ -83,9 +88,10 @@ function pg_dashboard_v2_cards_asked($asked)
  * @param array  $user
  * @param int    $per
  * @param int    $cmp
+ * @param array  $parts key => bool, pg_dashboard_v2_parts_on()
  * @return array status, data
  */
-function pg_dashboard_v2_card_run($id, $user, $per, $cmp)
+function pg_dashboard_v2_card_run($id, $user, $per, $cmp, $parts = array())
 {
     $cards = pg_dashboard_v2_cards();
 
@@ -108,7 +114,7 @@ function pg_dashboard_v2_card_run($id, $user, $per, $cmp)
 
     // A card that fails must not take the others in the answer with it.
     try {
-        $answer = $function($user, (int) $per, (int) $cmp);
+        $answer = $function($user, (int) $per, (int) $cmp, $parts);
     } catch (Throwable $e) {
         return array('status' => 'error', 'data' => array());
     }
@@ -132,7 +138,7 @@ function pg_dashboard_v2_cards_run($request, $user)
     $out = array();
 
     foreach (pg_dashboard_v2_cards_asked($request['cards'] ?? null) as $id => $asked) {
-        $out[$id] = pg_dashboard_v2_card_run($id, $user, $asked['per'], $asked['cmp']);
+        $out[$id] = pg_dashboard_v2_card_run($id, $user, $asked['per'], $asked['cmp'], $asked['parts']);
     }
 
     return array('status' => 'success', 'cards' => $out);

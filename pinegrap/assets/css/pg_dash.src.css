@@ -3484,6 +3484,25 @@
     color: var(--pg-fg-2);
   }
 
+  /* The Users part of Online Engagement: the kicker with its count at the
+     end, in the good tone. */
+  .pg-dash-users-title {
+    display: flex;
+    justify-content: space-between;
+    gap: .5rem;
+  }
+
+  .pg-dash-users-count {
+    color: var(--pgd-good);
+  }
+
+  @media (max-width: 639.98px) {
+    .pg-dash-users-chat {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+
   .pg-dash-date {
     display: flex;
     flex: none;

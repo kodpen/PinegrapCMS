@@ -44,9 +44,9 @@ function test_dashboard_v2_cards_asked_cleans_the_request()
 	));
 
 	pg_assert_same(array(
-		'visitors'   => array('per' => 2, 'cmp' => 0),
-		'engagement' => array('per' => 0, 'cmp' => 1),
-		'gsearch'    => array('per' => 1, 'cmp' => 0),
+		'visitors'   => array('per' => 2, 'cmp' => 0, 'parts' => array()),
+		'engagement' => array('per' => 0, 'cmp' => 1, 'parts' => array('people' => true)),
+		'gsearch'    => array('per' => 1, 'cmp' => 0, 'parts' => array()),
 	), $asked);
 }
 

@@ -89,7 +89,12 @@
             v: 1,
             preset: state.preset,
             cards: pgDash.layout().map(function (entry) {
-                return {id: entry.id, w: entry.w, per: entry.per === null ? 0 : entry.per, cmp: entry.cmp, badge: entry.badge ? 1 : 0};
+                var out = {id: entry.id, w: entry.w, per: entry.per === null ? 0 : entry.per, cmp: entry.cmp, badge: entry.badge ? 1 : 0};
+                // Only the parts the person switched (pg_dashboard_v2_layout_clean()).
+                if (entry.parts && Object.keys(entry.parts).length) {
+                    out.parts = copy(entry.parts);
+                }
+                return out;
             }),
             top: state.top,
             actions: state.actions,
@@ -627,6 +632,10 @@
             }));
         }
 
+        if ((config.cards[item.entry.id].parts || []).length) {
+            panel.appendChild(partsGroup(item));
+        }
+
         var check = el("div", "pg-dash-check pg-dash-settings-badge");
         var box = el("input");
         box.type = "checkbox";
@@ -657,6 +666,39 @@
 
         item.box.querySelector(".pg-dash-tools").after(panel);
         panel.querySelector("button, input").focus();
+    }
+
+    // The card's parts under the kicker "Parts", one check a part. A change
+    // is written into the entry's parts and the card is drawn again at once.
+    function partsGroup(item) {
+        var row = el("div", "pg-dash-settings-row pg-dash-settings-parts");
+        var kicker = el("span", "pg-dash-settings-label", S.parts);
+        kicker.id = "pg_dash_parts_" + item.entry.id;
+        row.appendChild(kicker);
+        row.setAttribute("role", "group");
+        row.setAttribute("aria-labelledby", kicker.id);
+
+        var now = pgDash.partsNow(item.entry);
+
+        config.cards[item.entry.id].parts.forEach(function (part) {
+            var check = el("div", "pg-dash-check");
+            var input = el("input");
+            input.type = "checkbox";
+            input.id = "pg_dash_part_" + item.entry.id + "_" + part.key;
+            input.checked = !!now[part.key];
+            input.addEventListener("change", function () {
+                item.entry.parts = item.entry.parts || {};
+                item.entry.parts[part.key] = input.checked ? 1 : 0;
+                pgDash.reload(item.entry);
+            });
+            check.appendChild(input);
+            var label = el("label", "", part.label);
+            label.setAttribute("for", input.id);
+            check.appendChild(label);
+            row.appendChild(check);
+        });
+
+        return row;
     }
 
     // A labelled row of pressed buttons; values are the list's indexes.

@@ -560,7 +560,8 @@
             delete parked[entry.id];
             frames[entry.id] = item;
 
-            if ((item.entry.per !== entry.per) || (item.entry.cmp !== entry.cmp)) {
+            if ((item.entry.per !== entry.per) || (item.entry.cmp !== entry.cmp)
+                || (JSON.stringify(partsNow(item.entry)) !== JSON.stringify(partsNow(entry)))) {
                 fresh.push(entry);
             }
 
@@ -613,14 +614,80 @@
 
     // ── Data ───────────────────────────────────────────────────────────────
 
-    function load(entries) {
+    // Each part of a card on (1) or off (0): the entry's value, else the
+    // part's default (config.cards[id].parts).
+    function partsNow(entry) {
+        var meta = config.cards[entry.id];
+        var out = {};
+        ((meta && meta.parts) || []).forEach(function (part) {
+            var stored = entry.parts ? entry.parts[part.key] : undefined;
+            out[part.key] = ((stored === 0) || (stored === 1)) ? stored : (part["default"] ? 1 : 0);
+        });
+        return out;
+    }
+
+    pgDash.partsNow = partsNow;
+
+    // The last answer of each part read: card id => key => {at, data}.
+    var partsRead = {};
+
+    // timed: a timed refresh, where a part read less than its "every"
+    // seconds ago is sent as off and drawn from its last answer.
+    function load(entries, timed) {
         if (!entries.length) {
             return;
         }
 
+        var kept = {};
         var asked = entries.map(function (entry) {
-            return {id: entry.id, per: entry.per === null ? 0 : entry.per, cmp: entry.cmp};
+            var parts = partsNow(entry);
+            var meta = config.cards[entry.id] || {};
+            kept[entry.id] = [];
+
+            if (timed) {
+                (meta.parts || []).forEach(function (part) {
+                    var last = (partsRead[entry.id] || {})[part.key];
+                    if (parts[part.key] && last && ((Date.now() - last.at) < part.every * 1000)) {
+                        parts[part.key] = 0;
+                        kept[entry.id].push(part.key);
+                    }
+                });
+            }
+
+            return {id: entry.id, per: entry.per === null ? 0 : entry.per, cmp: entry.cmp, parts: parts};
         });
+
+        // A part's data is the answer's key of its name: remembered while
+        // the part is on, put back where the timed refresh skipped it.
+        function withParts(entry, answer) {
+            var meta = config.cards[entry.id] || {};
+            var data = answer.data;
+            var read = partsRead[entry.id] = partsRead[entry.id] || {};
+            var on = partsNow(entry);
+
+            if ((answer.status !== "success") || !data) {
+                return answer;
+            }
+
+            (meta.parts || []).forEach(function (part) {
+                if (!on[part.key]) {
+                    delete read[part.key];
+                } else if (kept[entry.id].indexOf(part.key) !== -1) {
+                    if (read[part.key]) {
+                        data[part.key] = read[part.key].data;
+                    }
+                } else if (data[part.key] !== undefined) {
+                    read[part.key] = {at: Date.now(), data: data[part.key]};
+                }
+
+                // A card carrying a part is drawn by its renderer.
+                if (data[part.key] !== undefined) {
+                    data.empty = "";
+                }
+            });
+
+            return answer;
+        }
 
         $.ajax({
             contentType: "application/json",
@@ -631,7 +698,7 @@
         }).done(function (answer) {
             var cards = (answer && answer.cards) || {};
             entries.forEach(function (entry) {
-                draw(entry.id, cards[entry.id] || {status: "error"});
+                draw(entry.id, withParts(entry, cards[entry.id] || {status: "error"}));
             });
         }).fail(function () {
             entries.forEach(function (entry) {
@@ -641,19 +708,19 @@
     }
 
     // One batch for the ordinary cards, and each slow card on its own.
-    function loadAll(entries) {
+    function loadAll(entries, timed) {
         var solo = config.timing.solo || [];
         var batch = [];
 
         entries.forEach(function (entry) {
             if (solo.indexOf(entry.id) !== -1) {
-                load([entry]);
+                load([entry], timed);
             } else {
                 batch.push(entry);
             }
         });
 
-        load(batch);
+        load(batch, timed);
     }
 
     function refresh() {
@@ -666,7 +733,7 @@
             return list.indexOf(id) !== -1;
         }).map(function (id) {
             return frames[id].entry;
-        }));
+        }), true);
     }
 
     function start() {

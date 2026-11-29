@@ -221,6 +221,7 @@
             }
 
             more(body, data.url, config);
+            people(body, data.people);
             return;
         }
 
@@ -253,7 +254,60 @@
             body.appendChild(list);
         }
         more(body, data.url, config);
+        people(body, data.people);
     };
+
+    // The Users part, the card's last block while it is on: the kicker with
+    // the count of those seen lately, then the person rows as Team Pulse
+    // draws them, each with "Start Chat" where the two may talk.
+    function people(body, part) {
+        if (!part) {
+            return;
+        }
+
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-users");
+        var title = el("h3", "pg-dash-rows-title pg-dash-users-title");
+        title.appendChild(el("span", "", part.title));
+        if (part.count) {
+            title.appendChild(el("span", "pg-dash-users-count", part.count));
+        }
+        box.appendChild(title);
+
+        if (!(part.rows || []).length) {
+            box.appendChild(el("p", "pg-dash-item-none", part.none));
+            body.appendChild(box);
+            return;
+        }
+
+        var list = el("ul", "pg-dash-items");
+        part.rows.forEach(function (row) {
+            var presence = (part.presence || {})[row.person.presence] || "";
+            var line = pgDash.item(pgDash.avatar(row.person, presence), row.person.name, row.note, "", "");
+            var note = line.querySelector(".pg-dash-item-note");
+            if (note && row.title) {
+                note.title = row.title;
+            }
+
+            if ((row.chat > 0) && (typeof window.pgChatOpenWith === "function")) {
+                var chat = el("button", "pg-icon-button pg-icon-button-sm pg-dash-item-action pg-dash-users-chat");
+                chat.type = "button";
+                chat.setAttribute("aria-label", part.chat + ": " + row.person.name);
+                chat.title = part.chat;
+                var glyph = el("i", "bi bi-chat-dots");
+                glyph.setAttribute("aria-hidden", "true");
+                chat.appendChild(glyph);
+                chat.addEventListener("click", function () {
+                    window.pgChatOpenWith(row.chat);
+                });
+                line.appendChild(chat);
+            }
+
+            list.appendChild(line);
+        });
+        box.appendChild(list);
+        body.appendChild(box);
+    }
 
     pgDash.renderers.gsearch = function (body, data, card, config) {
         var el = pgDash.el;

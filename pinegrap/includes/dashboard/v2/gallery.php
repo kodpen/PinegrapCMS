@@ -59,7 +59,7 @@ function pg_dashboard_v2_gallery_cards()
         'files'      => $g(lang('Storage ring and the files uploaded lately'), 0, 'rings'),
         'visitors'   => $g(lang('Visit chart, most read pages, sources'), 0, 'line'),
         'visitmap'   => $g(lang('Visitors city by city on a map'), 1, 'map'),
-        'engagement' => $g(lang('Who is on the site now, the last 30 minutes'), 0, 'live'),
+        'engagement' => $g(lang('Who is on the site now, the last 30 minutes, and when users were last online'), 0, 'live'),
         'gsearch'    => $g(lang('Search Console clicks, impressions and queries'), 0, 'boxes'),
         'ga'         => $g(lang('GA4 figures and traffic sources'), 0, 'bars'),
         'firewall'   => $g(lang('Blocked requests, bots, failed sign-ins'), 0, 'bars'),
