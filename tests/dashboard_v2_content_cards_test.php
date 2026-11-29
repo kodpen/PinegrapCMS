@@ -31,6 +31,28 @@ function test_dashboard_v2_gsearch_days()
 	pg_assert_same(7, pg_dashboard_v2_gsearch_days(9), 'unknown');
 }
 
+// The card's link opens Search Console's screen on the same span: 7 or 28
+// days as the card shows, and 7 days, which holds it, for the latest day.
+function test_dashboard_v2_gsearch_url_keeps_the_period()
+{
+	pg_assert_same('search_console.php?days=7', pg_dashboard_v2_gsearch_url(0));
+	pg_assert_same('search_console.php?days=7', pg_dashboard_v2_gsearch_url(1));
+	pg_assert_same('search_console.php?days=28', pg_dashboard_v2_gsearch_url(2));
+	pg_assert_same('search_console.php?days=7', pg_dashboard_v2_gsearch_url(9), 'unknown');
+}
+
+// The engagement rate's note: each wording is its own literal key, so the
+// translation check sees both and the Turkish panel shows them translated.
+function test_dashboard_v2_ga_rate_note()
+{
+	pg_assert_same(array('tone' => 'good', 'text' => 'up 3.0 points'), pg_dashboard_v2_ga_rate_note(3.0));
+	pg_assert_same(array('tone' => 'bad', 'text' => 'down 1.5 points'), pg_dashboard_v2_ga_rate_note(-1.46));
+	pg_assert_same(array('tone' => '', 'text' => 'no change'), pg_dashboard_v2_ga_rate_note(0.04));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ga.php');
+	pg_assert_same(0, preg_match("/'string'\s*=>\s*\(/", $source), 'a lang() string chosen by a ternary hides its keys');
+}
+
 // A smaller position is the better one.
 function test_dashboard_v2_position_change_tone()
 {

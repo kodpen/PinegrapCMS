@@ -82,7 +82,8 @@ function pg_dashboard_v2_card_perf($user, $period, $compare)
     $hits = (int) ($summary['totals']['hits'] ?? 0);
 
     if ($hits <= 0) {
-        return array('status' => 'success', 'data' => array('empty' => lang('No data yet for the selected period.')));
+        // The card always reads the last 24 hours; it has no period to choose.
+        return array('status' => 'success', 'data' => array('empty' => lang('No requests were recorded in the last 24 hours.')));
     }
 
     $slow = (int) ($summary['totals']['slow_hits'] ?? 0);

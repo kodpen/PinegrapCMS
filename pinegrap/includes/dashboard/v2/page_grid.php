@@ -99,6 +99,7 @@ function pg_dashboard_v2_config($user, $row = null, $look = null)
             'icon'     => $card['icon'],
             'category' => $card['category'],
             'period'   => $card['period'],
+            'compare'  => $card['compare'],
             'width'    => $card['width'],
             'desc'     => isset($gallery[$id]) ? $gallery[$id]['desc'] : '',
             'new'      => isset($gallery[$id]) ? $gallery[$id]['new'] : 0,

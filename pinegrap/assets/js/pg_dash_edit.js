@@ -619,12 +619,15 @@
                 item.entry.per = value;
                 pgDash.reload(item.entry);
             }));
-            panel.appendChild(segment(S.cmp_title, S.cmp, function () {
-                return item.entry.cmp;
-            }, function (value) {
-                item.entry.cmp = value;
-                pgDash.reload(item.entry);
-            }));
+            // Only a card that reads the compare offers it.
+            if (config.cards[item.entry.id].compare) {
+                panel.appendChild(segment(S.cmp_title, S.cmp, function () {
+                    return item.entry.cmp;
+                }, function (value) {
+                    item.entry.cmp = value;
+                    pgDash.reload(item.entry);
+                }));
+            }
         }
 
         var check = el("div", "pg-dash-check pg-dash-settings-badge");

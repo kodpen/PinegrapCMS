@@ -34,6 +34,19 @@ function pg_dashboard_v2_gsearch_days($period)
 }
 
 /**
+ * The card's link to the Search Console screen on the card's span: the
+ * screen offers 7, 28 and 90 days, so the latest day alone opens the 7 days
+ * that end on it.
+ *
+ * @param int $period
+ * @return string
+ */
+function pg_dashboard_v2_gsearch_url($period)
+{
+    return 'search_console.php?days=' . ((pg_dashboard_v2_gsearch_days($period) === 28) ? 28 : 7);
+}
+
+/**
  * The change of an average position. A smaller position is better, so the
  * tone is the other way round from a count; null without one to compare.
  *
@@ -116,7 +129,7 @@ function pg_dashboard_v2_card_gsearch($user, $period, $compare)
         'rows_title' => lang('Top searches'),
         'rows'       => $rows,
         'none'       => lang('No search brought a click in this period.'),
-        'url'        => 'search_console.php',
+        'url'        => pg_dashboard_v2_gsearch_url($period),
         'link'       => lang('Google Search Console'),
     ));
 }

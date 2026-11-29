@@ -57,11 +57,14 @@ function pg_dashboard_v2_periods()
  *
  * width:  S narrow (one track), M medium (two), L full (every track).
  * period: index into pg_dashboard_v2_periods(), null for a card without one.
+ * compare: the card reads the compare it is asked for (the period before,
+ *         last year or off), so its settings offer the Compare row.
  * gate:   a key of pg_dashboard_v2_gate().
  * built:  its card function exists; a card not built yet is neither drawn
  *         nor offered.
  *
- * @return array id => array(title, icon, category, width, period, gate, built)
+ * @return array id => array(title, icon, category, width, period, compare,
+ *               gate, built)
  */
 function pg_dashboard_v2_cards()
 {
@@ -83,6 +86,7 @@ function pg_dashboard_v2_cards()
             'category' => $category,
             'width'    => $width,
             'period'   => $period,
+            'compare'  => false,
             'gate'     => $gate,
             'built'    => false,
         );
@@ -137,6 +141,13 @@ function pg_dashboard_v2_cards()
 
     foreach ($built as $id) {
         $cards[$id]['built'] = true;
+    }
+
+    // Firewall, Google Search and the visitor map have a period but no
+    // comparison to switch: Google Search always sets its figures against
+    // the period before.
+    foreach (array('pipeline', 'visitors', 'shop', 'recovery') as $id) {
+        $cards[$id]['compare'] = true;
     }
 
     return $cards;

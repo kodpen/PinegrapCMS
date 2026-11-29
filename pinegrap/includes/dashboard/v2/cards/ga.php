@@ -77,6 +77,28 @@ function pg_dashboard_v2_source_shares($sources, $keep, $other)
     return $rows;
 }
 
+/**
+ * The engagement rate's change in points, rounded to one decimal, with its
+ * tone. Each wording is its own lang() key.
+ *
+ * @param float $change points, the reading minus the one before
+ * @return array tone (good, bad or ''), text
+ */
+function pg_dashboard_v2_ga_rate_note($change)
+{
+    $moved = round((float) $change, 1);
+
+    if ($moved > 0) {
+        return array('tone' => 'good', 'text' => lang(array('string' => 'up {var:1} points', 'vars' => pg_format_number($moved, 1))));
+    }
+
+    if ($moved < 0) {
+        return array('tone' => 'bad', 'text' => lang(array('string' => 'down {var:1} points', 'vars' => pg_format_number(abs($moved), 1))));
+    }
+
+    return array('tone' => '', 'text' => lang('no change'));
+}
+
 function pg_dashboard_v2_card_ga($user, $period, $compare)
 {
     if (((int) $user['role'] >= 3) && empty($user['manage_visitors'])) {
@@ -124,12 +146,9 @@ function pg_dashboard_v2_card_ga($user, $period, $compare)
             $text = lang(array('string' => '{var:1}%', 'vars' => pg_format_number($figure['value'], 1)));
 
             if ($figure['change'] !== null) {
-                $moved = round((float) $figure['change'], 1);
-                $tone = ($moved > 0) ? 'good' : (($moved < 0) ? 'bad' : '');
-                $note = ($moved == 0) ? lang('no change') : lang(array(
-                    'string' => ($moved > 0) ? 'up {var:1} points' : 'down {var:1} points',
-                    'vars'   => pg_format_number(abs($moved), 1),
-                ));
+                $rate = pg_dashboard_v2_ga_rate_note($figure['change']);
+                $note = $rate['text'];
+                $tone = $rate['tone'];
             }
         } else {
             $text = pg_format_number($figure['value'], 0);
@@ -137,10 +156,10 @@ function pg_dashboard_v2_card_ga($user, $period, $compare)
             if ($figure['change'] !== null) {
                 $pct = (int) round((float) $figure['change'] * 100);
                 $tone = ($pct > 0) ? 'good' : (($pct < 0) ? 'bad' : '');
-                $note = ($pct === 0) ? lang('no change') : lang(array(
-                    'string' => ($pct > 0) ? 'up {var:1}%' : 'down {var:1}%',
-                    'vars'   => pg_format_number(abs($pct), 0),
-                ));
+                $shown = pg_format_number(abs($pct), 0);
+                $note = ($pct === 0) ? lang('no change') : (($pct > 0)
+                    ? lang(array('string' => 'up {var:1}%', 'vars' => $shown))
+                    : lang(array('string' => 'down {var:1}%', 'vars' => $shown)));
             }
         }
 
