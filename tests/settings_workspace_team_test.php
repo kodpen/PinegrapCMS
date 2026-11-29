@@ -167,3 +167,24 @@ function test_settings_workspace_team_people_check_rules()
 	pg_assert_true(isset($refused['refused'][3]), 'an unreadable day is refused');
 	pg_assert_same(array('writes' => array(), 'refused' => array()), ws_settings_people_check($viewer, $candidates, 'x'), 'no rows posted');
 }
+
+function test_settings_workspace_team_person_drawer_says_why_it_is_locked()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php');
+
+	$person = array('id' => 7, 'name' => 'Ada Admin', 'role' => 0, 'title' => '', 'day_minutes' => 0, 'workdays' => 0, 'excluded' => false);
+	$name = function ($field) {
+		return 'ws_people[7][' . $field . ']';
+	};
+
+	$locked = ws_settings_person_drawer($person, array('id' => 9, 'role' => 2), $name, 'f', false);
+	pg_assert_contains(h(lang('This person\'s role is above yours, so their fields can only be read here.')), $locked, 'a higher role\'s drawer says why nothing can be changed');
+
+	$own = ws_settings_person_drawer($person, array('id' => 7, 'role' => 0), $name, 'f', false);
+	pg_assert_false(strpos($own, h(lang('This person\'s role is above yours, so their fields can only be read here.'))), 'one\'s own drawer is not locked');
+	pg_assert_contains(h(lang('Nobody takes themselves out of the team.')), $own, 'one\'s own switch says why it is off');
+
+	$other = ws_settings_person_drawer(array('id' => 8, 'role' => 2) + $person, array('id' => 7, 'role' => 0), $name, 'f', false);
+	pg_assert_false(strpos($other, h(lang('Nobody takes themselves out of the team.'))), 'another person\'s switch has no such line');
+}

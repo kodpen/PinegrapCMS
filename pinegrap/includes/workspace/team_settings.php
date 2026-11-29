@@ -195,13 +195,18 @@ function ws_settings_person_drawer($person, $viewer, $name, $form, $in_dialog)
                             . (!empty($person['excluded']) ? ' checked' : '')
                             . ((($person_id === (int) $viewer['id']) || $locked) ? ' disabled' : '') . '></div>
                         <label class="" for="' . $prefix . '_out">' . h(lang('Not in the team')) . '</label>
-                    </div>
+                    </div>'
+                    . ((($person_id === (int) $viewer['id']) && !$locked) ? '<div class="pg-field-help">' . h(lang('Nobody takes themselves out of the team.')) . '</div>' : '') . '
                 </div>
             </div>';
 
     $foot = '<button type="button" class="pg-button pg-button-fill pg-button-sm ms-auto"' . ($in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Done')) . '</button>';
 
-    return pg_settings_drawer('pgset-ws-person-' . $person_id, h($person['name']), $body, $in_dialog, $foot);
+    // A locked drawer says why under its title: its fields look as usual
+    // but take no typing.
+    $line = $locked ? h(lang('This person\'s role is above yours, so their fields can only be read here.')) : '';
+
+    return pg_settings_drawer('pgset-ws-person-' . $person_id, h($person['name']), $body, $in_dialog, $foot, $line);
 }
 
 /**
