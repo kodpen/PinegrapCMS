@@ -164,11 +164,22 @@ function test_settings_languages_target_list_shows_five()
 	pg_assert_true(strpos($source, 'ws_assistants_list_cut(') !== false, 'the target languages use the settings lists\' one cut');
 	pg_assert_true(strpos($source, "ws_assistants_show_all_html('languages', count(\$translation_rows))") !== false, '"Show all N" under the list');
 	pg_assert_true(strpos($source, "pg_settings_drawer('pgset-languages-all'") !== false, 'the drawer "Show all N" opens');
-	pg_assert_true(strpos($source, 'pg-set-lang-row d-none') !== false, 'a row past the fifth stays in the form, hidden');
+	pg_assert_true(strpos($source, 'pg-set-lang-row d-none" data-pg-lang-past') !== false, 'a row past the fifth stays in the form, hidden');
+	pg_assert_true(strpos($source, 'row.hasAttribute("data-pg-lang-past")') !== false, 'a hidden row marked for removal comes into view');
 	pg_assert_same(1, substr_count($source, 'data-pg-lang-remove-box data-pg-confirm-ticked'), 'one Remove box a language: the drawer\'s copies carry none');
 	pg_assert_true(strpos($source, 'function rowsOf(code)') !== false, 'Remove and Undo mark the row and its copy alike');
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 	pg_assert_same('', ws_assistants_show_all_html('languages', 5), 'five languages: no button');
 	pg_assert_true(strpos(ws_assistants_show_all_html('languages', 6), 'data-bs-target="#pgset-languages-all"') !== false, 'six languages: the button opens the drawer');
+}
+
+function test_settings_languages_undo_keeps_its_word_on_a_phone()
+{
+	// Under 576 px a language row's .pg-btn-label is hidden, so Edit keeps
+	// only its pencil; Undo has no icon, so its word must not be that label.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/languages.php');
+
+	pg_assert_true(strpos($source, "data-pg-lang-undo data-pg-lang-removed>' . h(lang('Undo')) . '</button>") !== false, 'Undo is a plain word');
+	pg_assert_true(strpos($source, "data-pg-lang-undo data-pg-lang-removed><span class=\"pg-btn-label\">") === false, 'Undo has no label the phone width hides');
 }

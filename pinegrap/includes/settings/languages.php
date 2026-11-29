@@ -142,7 +142,7 @@ foreach ($translation_languages as $translation_code => $translation_row) {
                                 <div class="d-flex align-items-center gap-1">
                                     <span class="pg-pill ' . ($translation_served ? 'pg-tone-teal' : 'pg-tone-gray') . '" data-pg-lang-line>' . h($translation_served ? lang('Served') : lang('Not served')) . '</span>
                                     <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($translation_drawer) . '" aria-controls="' . h($translation_drawer) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $translation_label)))) . '" data-pg-lang-line><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
-                                    <button type="button" class="pg-button pg-button-quiet pg-button-sm d-none" data-pg-lang-undo data-pg-lang-removed><span class="pg-btn-label">' . h(lang('Undo')) . '</span></button>
+                                    <button type="button" class="pg-button pg-button-quiet pg-button-sm d-none" data-pg-lang-undo data-pg-lang-removed>' . h(lang('Undo')) . '</button>
                                 </div>';
 
     $translation_rows[$translation_code] = '
@@ -234,7 +234,8 @@ foreach ($translation_languages as $translation_code => $translation_row) {
 // The target languages stand in one edged list, a divider between rows: five
 // in view, then "Show all N" opens a drawer with every one, where a row's
 // Edit opens the language's drawer over it. The rows past the fifth stay in
-// the form, hidden, so their Remove boxes post and are asked about.
+// the form, hidden, so their Remove boxes post and are asked about; one
+// marked for removal comes into view with its Undo.
 if ($translation_rows) {
     $translation_shown = array_flip(ws_assistants_list_cut(array_fill_keys(array_keys($translation_rows), false)));
     $output_translation_rows = '';
@@ -242,7 +243,7 @@ if ($translation_rows) {
     foreach ($translation_rows as $translation_code => $translation_row_html) {
         $output_translation_rows .= isset($translation_shown[$translation_code])
             ? $translation_row_html
-            : str_replace('class="pg-card-inner-row pg-set-lang-row"', 'class="pg-card-inner-row pg-set-lang-row d-none"', $translation_row_html);
+            : str_replace('class="pg-card-inner-row pg-set-lang-row"', 'class="pg-card-inner-row pg-set-lang-row d-none" data-pg-lang-past', $translation_row_html);
     }
 
     $output_translation_rows = '
@@ -325,6 +326,10 @@ $pg_settings_scripts[] = '
             function mark(code, removed) {
                 rowsOf(code).forEach(function (row) {
                     var box = row.querySelector("[data-pg-lang-remove-box]");
+
+                    if (row.hasAttribute("data-pg-lang-past")) {
+                        row.classList.toggle("d-none", !removed);
+                    }
 
                     row.querySelectorAll("[data-pg-lang-line]").forEach(function (el) {
                         el.classList.toggle("d-none", removed);
