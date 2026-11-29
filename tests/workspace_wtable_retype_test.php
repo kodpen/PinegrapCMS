@@ -172,9 +172,54 @@ function test_workspace_wtable_retype_money_decimals()
 	$check = ws_wtable_retype_input_check(array('id' => 4) + $money(2), array('type' => 'money', 'options' => array('decimals' => 0, 'currency' => 'TRY')));
 	pg_assert_true($check['ok'], 'a decimals change goes through the type change');
 	pg_assert_same('type_same', ws_wtable_retype_input_check(array('id' => 4) + $money(2), array('type' => 'money', 'options' => array('decimals' => 2, 'currency' => 'EUR')))['error'], 'a currency alone changes no cell');
-	pg_assert_true(ws_wtable_money_decimals_changed(array('id' => 4) + $money(2), array('decimals' => 0)), 'the column form asks for a rescale');
-	pg_assert_false(ws_wtable_money_decimals_changed(array('id' => 4) + $money(2), array('decimals' => 2, 'currency' => 'EUR')));
-	pg_assert_false(ws_wtable_money_decimals_changed(array('id' => 4, 'type' => 'number', 'options' => array('decimals' => 2)), array('decimals' => 0)), 'a number keeps its figure');
+	pg_assert_true(ws_wtable_options_convert_cells(array('id' => 4) + $money(2), array('decimals' => 0)), 'the column form asks for a rescale');
+	pg_assert_false(ws_wtable_options_convert_cells(array('id' => 4) + $money(2), array('decimals' => 2, 'currency' => 'EUR')));
+}
+
+// The column form unticks "With the time of day" or lowers a number's
+// decimals: the cells go through the type change, so a time or a decimal
+// they hold is listed, never dropped at the row's next save.
+function test_workspace_wtable_retype_time_and_decimals_dropped()
+{
+	$date = function ($time) {
+		return array('id' => 4, 'type' => 'date', 'options' => array('time' => $time));
+	};
+	$number = function ($decimals, $key = false) {
+		return array('id' => 4, 'type' => 'number', 'options' => array('decimals' => $decimals) + ($key ? array('key' => true) : array()));
+	};
+
+	pg_assert_true(ws_wtable_retype_is_change($date(true), $date(false)), 'losing the time is a change');
+	pg_assert_false(ws_wtable_retype_is_change($date(false), $date(true)), 'gaining a time loses nothing');
+	pg_assert_true(ws_wtable_retype_is_change($number(3), $number(0)), 'fewer decimals are a change');
+	pg_assert_false(ws_wtable_retype_is_change($number(0), $number(3)), 'more decimals lose nothing');
+	pg_assert_true(ws_wtable_options_convert_cells($date(true), array('time' => false)), 'the untick runs the type change');
+	pg_assert_false(ws_wtable_options_convert_cells($date(false), array('time' => true)));
+	pg_assert_true(ws_wtable_options_convert_cells($number(3), array('decimals' => 0)), 'lowered decimals run the type change');
+	pg_assert_false(ws_wtable_options_convert_cells($number(2), array('decimals' => 4)));
+	pg_assert_false(ws_wtable_options_convert_cells(array('id' => 4, 'type' => 'text', 'options' => array()), array()), 'a text has no such options');
+
+	pg_assert_same('error:time_lost', ws_wtable_retype_test('date', 'date', '2026-11-20 14:30', array('time' => true), array('time' => false)), 'a time is never dropped');
+	pg_assert_same('2026-11-20', ws_wtable_retype_test('date', 'date', '2026-11-20 00:00', array('time' => true), array('time' => false)), 'midnight is no time');
+	pg_assert_same('2026-11-20', ws_wtable_retype_test('date', 'date', '2026-11-20', array('time' => true), array('time' => false)));
+	pg_assert_same('error:decimals_lost', ws_wtable_retype_test('number', 'number', 12.345, array('decimals' => 3), array('decimals' => 0)), 'a decimal is never rounded away');
+	pg_assert_same(12, ws_wtable_retype_test('number', 'number', 12.0, array('decimals' => 3), array('decimals' => 0)));
+
+	$rows = array(array('id' => 1, 'label' => 1, 'cells' => array('4' => '2026-11-20 14:30')), array('id' => 2, 'label' => 2, 'cells' => array('4' => '2026-11-21 00:00')));
+	$plan = ws_wtable_retype_rows($date(true), $date(false), $rows);
+	pg_assert_same(array('row:2' => '2026-11-21'), $plan['changed']);
+	pg_assert_same(array('time_lost'), array_column($plan['faults'], 'error'), 'the cell with a time is listed');
+
+	$check = ws_wtable_retype_input_check($date(true), array('type' => 'date', 'options' => array('time' => false)));
+	pg_assert_true($check['ok'], 'not type_same');
+
+	// The key column keeps its type: lowering its decimals goes through,
+	// and the key stays.
+	$check = ws_wtable_retype_input_check($number(3, true), array('type' => 'number', 'options' => array('decimals' => 0, 'key' => true)));
+	pg_assert_true($check['ok'], 'a key column lowers its decimals');
+	pg_assert_true(!empty($check['to']['options']['key']), 'the key stays');
+	pg_assert_true(!empty(ws_wtable_retype_input_check($number(3, true), array('type' => 'number', 'options' => array('decimals' => 0)))['to']['options']['key']), 'options without the key keep it');
+	pg_assert_same('key_column', ws_wtable_retype_input_check($number(3, true), array('type' => 'text'))['error'], 'its type still does not change');
+	pg_assert_same('key_on_retype', ws_wtable_retype_input_check($number(3), array('type' => 'number', 'options' => array('decimals' => 0, 'key' => true)))['error'], 'nor does a type change make a key');
 }
 
 // Options sent without decimals or currency keep the column's own: a

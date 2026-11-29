@@ -37,7 +37,9 @@ function ws_wtable_retype_types()
 
 /**
  * Is it a change of type? Both types change, and they differ, a list
- * turns from texts to numbers or back, or money takes other decimals. Pure.
+ * turns from texts to numbers or back, money takes other decimals, a date
+ * loses its time of day or a number keeps fewer decimals: each converts
+ * the cells, so what they would lose is listed. Pure.
  *
  * @param array $from column: type, options
  * @param array $to   column: type, options
@@ -54,7 +56,9 @@ function ws_wtable_retype_is_change($from, $to)
     }
 
     return ($a !== $b) || (($a === 'list') && (ws_wtable_list_of($from) !== ws_wtable_list_of($to)))
-        || (($a === 'money') && (ws_wtable_retype_unit($from) !== ws_wtable_retype_unit($to)));
+        || (($a === 'money') && (ws_wtable_retype_unit($from) !== ws_wtable_retype_unit($to)))
+        || (($a === 'date') && ($b === 'date') && !empty($from['options']['time']) && empty($to['options']['time']))
+        || (($a === 'number') && ($b === 'number') && ((int) ($to['options']['decimals'] ?? 0) < (int) ($from['options']['decimals'] ?? 0)));
 }
 
 /**
@@ -178,8 +182,19 @@ function ws_wtable_retype_candidate($from, $to, $value)
         return ws_wtable_retype_candidate($item_from, $to, $items[0]);
     }
 
-    // An item of a list into the type it already is; money at other
-    // decimals is rescaled below.
+    // A date into a date without time: midnight is no time, any other time
+    // would be lost, so the cell is listed.
+    if (($a === 'date') && ($b === 'date') && empty($to['options']['time'])) {
+        if (!is_string($value) || !preg_match('/^(\d{4}-\d{2}-\d{2})(?: (\d{2}:\d{2}))?$/', trim($value), $parts)) {
+            return array('value' => null, 'error' => 'not_date');
+        }
+
+        return (!isset($parts[2]) || ($parts[2] === '00:00')) ? $give($parts[1]) : array('value' => null, 'error' => 'time_lost');
+    }
+
+    // An item of a list into the type it already is; a number keeps its
+    // figure and its check lists one fewer decimals would round; money at
+    // other decimals is rescaled below.
     if (($a === $b) && ($a !== 'money')) {
         return $give($value);
     }
@@ -454,19 +469,28 @@ function ws_wtable_retype_input_check($column, $input)
         return ws_wtable_refusal('type_unknown', 'type');
     }
 
+    $is_key = !empty($column['options']['key']);
+    $given = is_array($input['options'] ?? null) ? $input['options'] : array();
+
     // The key column stays filled and unique in a type a key takes: its
-    // type changes only once it is no longer the key.
-    if (!empty($column['options']['key'])) {
+    // type changes only once it is no longer the key. Fewer decimals keep
+    // its type, and convert only cells that keep their figure, so the key
+    // stays as it is.
+    if ($is_key && ($type !== (string) $column['type'])) {
         return ws_wtable_refusal('key_column', 'type');
     }
 
     // Nor does a type change make a key: that goes through the column form,
     // whose key check reads every cell and the table's other key.
-    if (is_array($input['options'] ?? null) && !empty($input['options']['key'])) {
+    if (!$is_key && !empty($given['key'])) {
         return ws_wtable_refusal('key_on_retype', 'options');
     }
 
-    $options = ws_wtable_column_options_check($type, $input['options'] ?? array());
+    if ($is_key) {
+        $given['key'] = true;
+    }
+
+    $options = ws_wtable_column_options_check($type, $given);
 
     if (!$options['ok']) {
         return ws_wtable_refusal($options['error'], 'options');
