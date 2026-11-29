@@ -9,10 +9,15 @@ module: site_plan
 
 ## What does it take and send?
 - `brief` as an array or JSON, checked by `pg_site_plan_input()` with `pg_site_brief_check()`: a brief with a mistake is refused with its first field's words.
-- System rules: one page per page of the brief, in its order, none added; name, address, purpose, 3 to 8 sections in words, menu; the theme as the five questions' keys (looks, type feels, rooms listed); the shared writer rules; the JSON shape last. User: the brief as JSON. Temperature 0.5, `max_tokens` 4000.
+- System rules: one page per page of the brief, in its order, none added; name, address, purpose, 3 to 8 sections in words, menu; the theme as the five questions' keys (looks, type feels, rooms listed); the shared writer rules; the JSON shape last. User: the brief as JSON. Temperature 0.5.
+
+## How much room does the answer get?
+- `max_tokens` is `pg_site_plan_room()` of the brief's pages: `PG_SITE_PLAN_ROOM_PAGE` (600) a page plus `PG_SITE_PLAN_ROOM_BASE` (1,500), never under `PG_SITE_PLAN_ROOM_LEAST` (4,000), at most `PG_SITE_PLAN_PAGES` counted: 1 page 4,000, 6 pages 5,100, 12 pages 8,700.
+- Before (#12546) it was 4,000 for any brief: 12 pages of 3 to 8 sentences could be cut at the limit and fail as "could not be made" on every try.
 
 ## What comes back?
-- `plan.pages`: `pg_site_plan_pages()`: name (40), address (`pg_site_plan_address()`: a-z, 0-9, hyphens, Turkish letters folded, 60, `page` when empty; a repeat gets `-2`, `-3`), purpose (200), sections (160 each, at most 10), menu `main` / `footer` / `none` (unknown is `main`). A page without a name or a section is dropped; at most 12 pages. No page left: refused, "The plan of pages could not be made. Please try again."
+- `plan.pages`: `pg_site_plan_pages()`: name (40), address (`pg_site_plan_address()`: a-z, 0-9, hyphens, Turkish letters folded, 60, `page` when empty; a repeat gets `-2`, `-3`), purpose (200), sections (160 each, at most 10), menu `main` / `footer` / `none` (unknown is `main`). A page without a name or a section is dropped; at most 12 pages.
+- No page left: refused by `pg_site_plan_unread()`: "The plan of pages could not be made. Please try again.", or, when `pg_ai_chat()` says the answer was cut, "The answer was cut short: the plan came out too long for this many pages." with `hint` "Try again with fewer pages." drawn under it (`ai-answer-cut.md`).
 - `plan.theme`: `pg_site_plan_theme()` through `pg_design_variables_answers()`; the brief's brand colour wins over the model's; unknown answers are `''` (skipped).
 - `drafts`: `cap`, `left` after this request, `run` = `pg_site_plan_cost()`: one draft a page (its describe) plus one a section (its texts); a page with no sections (added on the plan screen) counts `PG_SITE_PLAN_GUESS` = 6. The plan screen counts again as rows change and refuses a run larger than `left` (`site-plan-screen.md`).
 
@@ -20,4 +25,4 @@ module: site_plan
 - Those of "Write with AI" and the Sketch tool (`sketch-ai.md`): `pg_ai_write_problem()` (answer `off: true`), `pg_ai_state()`, the request takes one daily draft, and the Sketch tool's pace of 20 a minute a person (same `waf_rate` bucket `sketch_ai`, as the run that follows uses those requests).
 
 ## What was not checked?
-- Not run with a live Pinegrap AI; the pure parts and the wiring in `tests/site_plan_test.php`.
+- Not run with a live Pinegrap AI; the pure parts (the room and the cut sentence too) and the wiring in `tests/site_plan_test.php`.
