@@ -2749,3 +2749,97 @@ function test_proto_hotspots_filled_address_in_each_source()
 	pg_assert_same(array('d text /about 1', 'f href /contact 0'), $out['spots'], 'only the plain addresses; a text link keeps its index');
 	pg_assert_same(array('__field_file_url', 'id', 'url', 'slug'), $out['urls'], 'each filled field once');
 }
+
+// The widgets' next pages (PM3): a checkout's next step, the cart a
+// product goes to, the terms a checkout links are read as the pages a
+// widget leads to. A page outside the design is no frame; one that is
+// gone, 0, '' and a key ending in '_email_page_id' give nothing; two keys
+// naming one page give it once.
+function test_proto_hotspots_widget_next_pages()
+{
+	$keys = array('next_page_id' => 21, 'next_page_id_with_shipping' => 22, 'next_page_id_without_shipping' => 23, 'add_to_cart_next_page_id' => 24,
+		'add_button_next_page_id' => 25, 'skip_button_next_page_id' => 26, 'cart_page_id' => 27, 'shop_page_id' => 28, 'catalog_listing_page_id' => 29,
+		'catalog_detail_page_id' => 30, 'group_nav_page_id' => 31, 'terms_page_id' => 32, 'card_verification_number_page_id' => 33, 'address_type_page_id' => 34);
+	$cart = array('regionType' => 'shopping_cart', 'next_page_id_with_shipping' => 41, 'next_page_id_without_shipping' => '41', 'order_receipt_email_page_id' => 43, 'cart_page_id' => 0, 'terms_page_id' => '', 'shop_page_id' => 99, 'detail_page_id' => 'tab:t44');
+	$pages = array();
+	foreach (array(40 => 'sepet', 41 => 'odeme', 42 => 'ozet', 43 => 'fis', 44 => 'urun') as $id => $name) {
+		$pages[] = array('key' => ($id === 44 ? 't' : 'p') . $id, 'page_id' => ($id === 44 ? 0 : $id), 'page_name' => $name, 'tree' => array('_id' => 'r' . $id, 'type' => 'root', 'children' => $id === 40 ? array(array('_id' => 'w', 'type' => 'shared_ref', 'props' => array('sharedId' => 1), 'children' => array())) : array()));
+	}
+	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', { 1: { name: "Cart", tree: null, system_region_config: ' . proto_hotspots_test_js(json_encode($cart)) . ' } });'
+		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
+		. ' out = { each: H.widgetPages(' . proto_hotspots_test_js($keys) . '), mail: H.widgetPages({ order_receipt_email_page_id: 5, welcome_email_page_id: 6 }),'
+		. ' reaches: d.shared[0].reaches, unreached: H.problemsOf(l).unreached };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array_values($keys), $out['each'], 'every next-page setting is read, in its order');
+	pg_assert_same(array(), $out['mail'], 'an e-mail page is no link');
+	pg_assert_same(array('tab:t44', 41, 99), $out['reaches'], 'both shipping settings name odeme once; an unsaved tab by its reference; 0 and \'\' give nothing; a page outside the design stays a page id');
+	pg_assert_same(array('p:p42', 'p:p43'), $out['unreached'], 'odeme by the cart\'s setting, the unsaved urun by its tab reference; ozet is not; the receipt e-mail is no link');
+}
+
+// What counts as a problem (PM3): a system widget's own buttons without an
+// address are no links without a target; an e-mail page and the Page not
+// found page are no pages no link leads to. A button with an address, a
+// button outside a widget and an ordinary page nothing reaches stay.
+function test_proto_hotspots_problems_only_fixable()
+{
+	$btn = function ($id, $href) { return array('_id' => $id, 'type' => 'component', 'props' => array('componentType' => 'btn', 'text' => $id, 'href' => $href), 'children' => array()); };
+	$ref = function ($sid) { return array('_id' => 'r' . $sid, 'type' => 'shared_ref', 'props' => array('sharedId' => $sid), 'children' => array()); };
+	$pages = array(
+		array('key' => 'p1', 'page_id' => 1, 'page_name' => 'home', 'tree' => array('_id' => 'a', 'type' => 'root', 'children' => array($ref(5), $btn('own', '')))),
+		array('key' => 'p2', 'page_id' => 2, 'page_name' => 'hos-geldiniz', 'email' => true, 'tree' => array('_id' => 'b', 'type' => 'root', 'children' => array())),
+		array('key' => 'p3', 'page_id' => 3, 'page_name' => 'bulunamadi', 'tree' => array('_id' => 'c', 'type' => 'root', 'children' => array($ref(6)))),
+		array('key' => 'p4', 'page_id' => 4, 'page_name' => 'hakkimizda', 'tree' => array('_id' => 'd', 'type' => 'root', 'children' => array())),
+	);
+	$shared = array(
+		5 => array('name' => 'Catalog', 'system_region_config' => '{"regionType":"catalog"}', 'tree' => array('_id' => 'w', 'type' => 'root', 'children' => array($btn('add', ''), $btn('apply', '#'), $btn('more', '/about'),
+			array('_id' => 'reply', 'type' => 'content', 'props' => array('contentType' => 'link', 'text' => 'Reply', 'href' => '#'), 'children' => array()),
+			array('_id' => 'remove', 'type' => 'semantic', 'props' => array('tag' => 'a', 'text' => 'Remove', 'href' => '#'), 'children' => array()),
+			array('_id' => 'note', 'type' => 'content', 'props' => array('contentType' => 'text', 'text' => '<a href="#">see</a>'), 'children' => array())))),
+		6 => array('name' => '404', 'system_region_config' => '{"regionType":"error_page"}', 'tree' => array('_id' => 'e', 'type' => 'root', 'children' => array())),
+		7 => array('name' => 'Footer', 'tree' => array('_id' => 'f', 'type' => 'root', 'children' => array($btn('insta', '#')))),
+	);
+	$pages[0]['tree']['children'][] = $ref(7);
+	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', ' . proto_hotspots_test_js($shared) . ');'
+		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
+		. ' var p = H.problemsOf(l);'
+		. ' out = { widget: d.shared.filter(function (s) { return s.id === 5; })[0].hotspots.map(function (s) { return s.nodeId; }),'
+		. ' flags: d.pages.map(function (x) { return x.key + (x.email ? " email" : "") + (x.notFound ? " notFound" : ""); }),'
+		. ' empty: p.empty.list.map(function (e) { return e.frame + " " + e.label; }), unreached: p.unreached, check: p.check };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('more', 'note'), $out['widget'], 'the widget keeps its button with an address and a link written in its text; its own buttons and links without one go');
+	pg_assert_same(array('p1', 'p2 email', 'p3 notFound', 'p4'), $out['flags'], 'the e-mail page as the view marks it; the Page not found page by its widget');
+	pg_assert_same(array('p:p1 own', 's:5 see', 's:7 insta'), $out['empty'], 'a page\'s and a shared part\'s button without an address stay');
+	pg_assert_same(array('p:p4'), $out['unreached'], 'hakkimizda stays; the e-mail page and the Page not found page are left out');
+	pg_assert_same(4, $out['check'], 'three links and one page to check');
+}
+
+// The Problems list (PM3, board S5): one list, its groups in the order
+// broken, without a target, unreached, each with its count; a link without
+// a target has "Set a target"; with none the button still opens and the
+// list says so; a long name is cut with an ellipsis.
+function test_proto_hotspots_view_problems_one_list()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$broken = strpos($source, "group(_sdT('Broken links')");
+	$empty = strpos($source, "if (!only) group(_sdT('Links without a target')");
+	$unreached = strpos($source, "if (!only) group(_sdT('Pages no link leads to')");
+
+	pg_assert_true($broken !== false && $empty !== false && $unreached !== false && $broken < $empty && $empty < $unreached, 'broken, without a target, unreached');
+	pg_assert_contains("head.appendChild(_sdProtoEl('span', 'sd-proto-menu-head-n', '· ' + rows.length));", $source, 'each group\'s count');
+	pg_assert_contains("set: { text: _sdT('Set a target'), go: function () { _sdProtoSetTarget(one.frame, one.port); } } };", $source, 'a link without a target: Set a target');
+	pg_assert_contains("_sdT('Every link leads to a page, and every page can be reached.')", $source, 'the list with no problem');
+	pg_assert_contains("btn.disabled = false;", $source, 'the button opens with none too');
+	pg_assert_contains("var email = _sdPageIsEmail(p, tree, _pages, configs) || mailed['tab:' + p.key] === true", $source, 'the view marks the e-mail pages');
+	foreach (array('.sd-proto-problem-row {', '.sd-proto-problem-set {', '.sd-proto-problems-ok {', '.sd-proto-problem .sd-proto-li-to { max-width: 100%; overflow: hidden; text-overflow: ellipsis;') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
+}

@@ -81122,13 +81122,33 @@ const StyleDesigner = (function () {
         });
     }
 
-    // The tabs as the collector reads them: the open tab's live tree and
-    // the name typed in its page settings (an arrow to it writes that name).
+    // The tabs as the collector reads them: the open tab's live tree, the
+    // name typed in its page settings (an arrow to it writes that name) and
+    // whether it goes out as an e-mail (no link is meant to lead there): a
+    // widget's e-mail page (_sdPageIsEmail()) or the notification or reply
+    // a page's form sends.
     function _sdProtoTabs() {
         var nameEl = document.getElementById('sd-page-name');
+        var configs = [];
+        Object.keys(_sharedCache).forEach(function (k) {
+            var raw = _sharedCache[k] ? _sharedCache[k].system_region_config : null;
+            var cfg = raw;
+            if (typeof raw === 'string') { try { cfg = JSON.parse(raw); } catch (e) { cfg = null; } }
+            if (cfg && typeof cfg === 'object') configs.push(cfg);
+        });
+        var mailed = {};
+        _pages.forEach(function (p) {
+            var fs = (p && p.formSettings && typeof p.formSettings === 'object') ? p.formSettings : {};
+            ['notify_page_id', 'confirm_page_id'].forEach(function (k) {
+                var v = String(fs[k] === undefined || fs[k] === null ? '' : fs[k]);
+                if (v !== '' && v !== '0') mailed[v] = true;
+            });
+        });
         return _pages.map(function (p) {
             var name = (p.key === _activeKey && nameEl) ? String(nameEl.value || '').trim() : p.page_name;
-            return { key: p.key, page_id: p.page_id, page_name: name, tree: _pgTreeOf(p) };
+            var tree = _pgTreeOf(p);
+            var email = _sdPageIsEmail(p, tree, _pages, configs) || mailed['tab:' + p.key] === true || ((parseInt(p.page_id, 10) || 0) > 0 && mailed[String(parseInt(p.page_id, 10))] === true);
+            return { key: p.key, page_id: p.page_id, page_name: name, tree: tree, email: email };
         });
     }
 
@@ -81146,6 +81166,10 @@ const StyleDesigner = (function () {
 
         var ask = function () {
             if (seq !== _sdProto.seq) return;
+            // The widget settings fetched since name the e-mail pages too.
+            var mailed = {};
+            _sdProtoTabs().forEach(function (t) { mailed[t.key] = t.email; });
+            tabs.forEach(function (t) { t.email = mailed[t.key] === true; });
             designed = H.design(tabs, _sharedCache);
             _pgApiPost('prototype_map', designed.request).then(function (read) {
                 if (seq !== _sdProto.seq) return;
@@ -83751,13 +83775,17 @@ const StyleDesigner = (function () {
         if (broken) parts.push(_sdT('{var:1} broken', broken));
         if (issues.check) parts.push(_sdT('{var:1} to check', issues.check));
         btn.title = parts.length ? parts.join(' · ') : _sdT('No problems');
-        btn.disabled = !n;
+        // With none it still opens: the list says so.
+        btn.disabled = false;
     }
 
-    // The design's problems (F19, F28), under the bar's "Problems" button
-    // (anchor): broken links, pages no link leads to, links without a
-    // target headed by "Suggest targets", a group with none left out. A link's row picks it; a page's
-    // row selects its frame and brings it into view. With frameId, under
+    // The design's problems (F19, F28), one list under the bar's "Problems"
+    // button (anchor): broken links, links without a target headed by
+    // "Suggest targets", pages no link leads to, each group headed by its
+    // count and left out with none; with no problem at all it says so. A
+    // row is "frame · label" with why under it: a link's row picks it, a
+    // page's row selects its frame and brings it into view; a link without
+    // a target has "Set a target", its target menu. With frameId, under
     // that frame's amber count: only its links without a target, each
     // opened in the links panel at its target box (_sdProtoEmptyGo()).
     function _sdProtoProblemsOpen(anchor, frameId) {
@@ -83765,17 +83793,19 @@ const StyleDesigner = (function () {
         var issues = _sdProto.issues;
         _sdProtoProblemsClose(false);
         var only = (frameId && issues) ? window.PGProtoHotspots.emptyOf(issues, frameId) : null;
-        if (!ui || !issues || !(only ? only.length : (issues.broken.list.length || issues.check))) return;
+        if (!ui || !issues || (only && !only.length)) return;
         anchor = anchor || ui.problemsBtn;
         var el = _sdProtoEl('div', 'sd-proto-problems');
         el.setAttribute('role', 'dialog');
         if (only) el.setAttribute('aria-label', _sdT('Links without a target on {var:1}', _sdProtoFrameName(_sdProto.byId[frameId])));
         else el.setAttribute('aria-label', _sdT('Problems'));
-        // A group's head may carry an action (act: { text, go }).
+        // A group's head may carry an action (act: { text, go }); a row its
+        // own (set: { text, go }).
         var group = function (title, cls, rows, act) {
             if (!rows.length) return;
             var head = _sdProtoEl('div', 'sd-proto-menu-head ' + cls);
             head.appendChild(_sdProtoEl('span', 'sd-proto-menu-head-txt', title));
+            head.appendChild(_sdProtoEl('span', 'sd-proto-menu-head-n', '· ' + rows.length));
             if (act) {
                 var a = _sdProtoEl('button', 'sd-proto-problems-act', act.text);
                 a.type = 'button';
@@ -83787,15 +83817,29 @@ const StyleDesigner = (function () {
             }
             el.appendChild(head);
             rows.forEach(function (one) {
+                var line = _sdProtoEl('div', 'sd-proto-problem-row');
                 var b = _sdProtoEl('button', 'sd-proto-problem ' + cls);
                 b.type = 'button';
+                b.title = one.label;
                 b.appendChild(_sdProtoEl('span', 'sd-proto-li-label', one.label));
                 if (one.to) b.appendChild(_sdProtoEl('span', 'sd-proto-li-to', one.to));
                 b.addEventListener('click', function () {
                     _sdProtoProblemsClose(false);
                     one.go();
                 });
-                el.appendChild(b);
+                line.appendChild(b);
+                if (one.set) {
+                    var set = _sdProtoEl('button', 'sd-proto-problem-set', one.set.text);
+                    set.type = 'button';
+                    set.setAttribute('aria-haspopup', 'menu');
+                    set.setAttribute('aria-label', one.set.text + ': ' + one.label);
+                    set.addEventListener('click', function () {
+                        _sdProtoProblemsClose(false);
+                        one.set.go();
+                    });
+                    line.appendChild(set);
+                }
+                el.appendChild(line);
             });
         };
         if (only) {
@@ -83806,24 +83850,35 @@ const StyleDesigner = (function () {
         if (!only) group(_sdT('Broken links'), 'sd-proto-problem-broken', issues.broken.list.map(function (one) {
             return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdProtoWhy(one.why) + (one.href ? ' (' + one.href + ')' : ''), go: function () { _sdProtoPick(one.frame, one.port, true); } };
         }));
+        // "Suggest targets" (F30) heads the links without a target.
+        if (!only) group(_sdT('Links without a target'), 'sd-proto-problem-empty', issues.empty.list.map(function (one) {
+            return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdT('No target'), go: function () { _sdProtoPick(one.frame, one.port, true); },
+                set: { text: _sdT('Set a target'), go: function () { _sdProtoSetTarget(one.frame, one.port); } } };
+        }), { text: _sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } });
         if (!only) group(_sdT('Pages no link leads to'), 'sd-proto-problem-unreached', issues.unreached.map(function (id) {
-            return { label: _sdProtoFrameName(_sdProto.byId[id]), to: '', go: function () {
+            return { label: _sdProtoFrameName(_sdProto.byId[id]), to: _sdT('No link leads here'), go: function () {
                 _sdProto.canvas.focus(id);
                 _sdProto.canvas.view.reveal(_sdProto.byId[id]);
             } };
         }));
-        // "Suggest targets" (F30) heads the links without a target.
-        if (!only) group(_sdT('Links without a target'), 'sd-proto-problem-empty', issues.empty.list.map(function (one) {
-            return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdT('No target'), go: function () { _sdProtoPick(one.frame, one.port, true); } };
-        }), { text: _sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } });
+        if (!el.childNodes.length) {
+            el.classList.add('sd-proto-problems-none');
+            var ok = _sdProtoEl('div', 'sd-proto-problems-ok');
+            ok.appendChild(_sdProtoEl('span', 'bi bi-check2-circle sd-proto-problems-ok-icon'));
+            ok.firstChild.setAttribute('aria-hidden', 'true');
+            ok.appendChild(_sdProtoEl('strong', 'sd-proto-problems-ok-head', _sdT('No problems')));
+            ok.appendChild(_sdProtoEl('span', 'sd-proto-problems-ok-txt', _sdT('Every link leads to a page, and every page can be reached.')));
+            el.appendChild(ok);
+            el.tabIndex = -1;
+        }
         el.addEventListener('keydown', function (event) {
-            var items = Array.prototype.slice.call(el.querySelectorAll('.sd-proto-problem, .sd-proto-problems-act'));
+            var items = Array.prototype.slice.call(el.querySelectorAll('.sd-proto-problem, .sd-proto-problems-act, .sd-proto-problem-set'));
             var at = items.indexOf(document.activeElement);
             if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
                 _sdProtoProblemsClose(true);
-            } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
                 event.preventDefault();
                 items[(at + (event.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length].focus();
             }
@@ -83844,7 +83899,7 @@ const StyleDesigner = (function () {
         if (top + el.offsetHeight > o.height - 4 && above >= 4) top = above;
         el.style.top = top + 'px';
         el.style.left = Math.max(4, Math.min(r.left - o.left, o.width - el.offsetWidth - 4)) + 'px';
-        el.querySelector('.sd-proto-problem').focus({ preventScroll: true });
+        (el.querySelector('.sd-proto-problem') || el).focus({ preventScroll: true });
     }
 
     function _sdProtoProblemsClose(refocus) {
@@ -83875,6 +83930,15 @@ const StyleDesigner = (function () {
         if (!to) return;
         li.scrollIntoView({ block: 'nearest' });
         to.focus({ preventScroll: true });
+    }
+
+    // "Set a target" of the problems list: the link picked, opened in the
+    // links panel and its target menu open; a link that may not be drawn
+    // keeps the focus on its row.
+    function _sdProtoSetTarget(frameId, port) {
+        _sdProtoEmptyGo(frameId, port);
+        var at = document.activeElement;
+        if (at && at.classList && at.classList.contains('sd-proto-li-target')) at.click();
     }
 
     // Where Play opens the viewer: the selected page, else the first page

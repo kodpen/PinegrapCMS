@@ -603,8 +603,12 @@
     // their tree (the open tab's live tree handed in by the caller).
     // The settings of a system widget that lead a visitor to a page (the
     // login widget's "Giriş Yap", a list's detail page, where a form goes
-    // after it is sent). Not links: a form's data page, an e-mail's page.
-    var WIDGET_LINKS = ['login_page_id', 'register_page_id', 'account_page_id', 'my_account_page_id', 'staff_page_id', 'forgot_password_page_id', 'detail_page_id', 'redirect_page_id'];
+    // after it is sent, the checkout's next step, the cart a product goes
+    // to, the terms a checkout links). Not links: a form's data page, an
+    // e-mail's page (a key ending in '_email_page_id').
+    var WIDGET_LINKS = ['login_page_id', 'register_page_id', 'account_page_id', 'my_account_page_id', 'staff_page_id', 'forgot_password_page_id', 'detail_page_id', 'redirect_page_id',
+        'next_page_id', 'next_page_id_with_shipping', 'next_page_id_without_shipping', 'add_to_cart_next_page_id', 'add_button_next_page_id', 'skip_button_next_page_id',
+        'cart_page_id', 'shop_page_id', 'catalog_listing_page_id', 'catalog_detail_page_id', 'group_nav_page_id', 'terms_page_id', 'card_verification_number_page_id', 'address_type_page_id'];
 
     // The fields the server fills with the address of the page that places a
     // system widget of a kind (pg_sw_page_type_widget_url()): a link bound to
@@ -634,8 +638,10 @@
     }
 
     // The page ids a system widget's settings (JSON text or an object) lead
-    // to, each once, in WIDGET_LINKS order; a register link that is not
-    // shown leads nowhere. [] for none or settings that do not parse.
+    // to, each once, in WIDGET_LINKS order; a page of an unsaved tab is its
+    // reference 'tab:<key>', as the widget panels write it. A register link
+    // that is not shown leads nowhere. [] for none or settings that do not
+    // parse.
     function widgetPages(config) {
         var c = settingsOf(config);
 
@@ -646,9 +652,10 @@
         var out = [];
 
         WIDGET_LINKS.forEach(function (key) {
-            var id = parseInt(c[key], 10) || 0;
+            var raw = c[key];
+            var id = (typeof raw === 'string' && /^tab:./.test(raw)) ? raw : (parseInt(raw, 10) || 0);
 
-            if (id > 0 && !(key === 'register_page_id' && c.show_register_link === false) && out.indexOf(id) < 0) {
+            if (id !== 0 && !(key === 'register_page_id' && c.show_register_link === false) && out.indexOf(id) < 0) {
                 out.push(id);
             }
         });
@@ -685,9 +692,20 @@
                 var entry = shared[sid] || shared[String(sid)] || null;
                 var tree = (entry && entry.tree) ? entry.tree : null;
                 var found = tree ? collect(tree) : { hotspots: [], shared: [], menus: [], regions: [], urls: [] };
+                var kind = widgetKind(entry && entry.system_region_config);
+
+                // A system widget's own buttons and links without an
+                // address (Add to cart, Reply, Remove) work by its script or
+                // its form: the widget sends the visitor on by its settings,
+                // no target is missing. A link written in its text stays.
+                if (kind !== '') {
+                    found.hotspots = found.hotspots.filter(function (spot) {
+                        return !((spot.source === 'btn' || spot.source === 'href' || spot.source === 'attrs') && emptyHref(spot.href));
+                    });
+                }
 
                 byId[sid] = { id: sid, name: entry ? str(entry.name) : '', loaded: !!tree, pages: 0, hotspots: found.hotspots, sharedIn: found.shared, sketch: tree ? sketch(tree) : null, reaches: widgetPages(entry && entry.system_region_config),
-                    urls: found.urls, widget: widgetKind(entry && entry.system_region_config) };
+                    urls: found.urls, widget: kind };
                 reach[sid] = [];
                 out.shared.push(byId[sid]);
                 take(found);
@@ -711,9 +729,16 @@
             var found = collect(page.tree);
             var key = String(page.key !== undefined ? page.key : '');
 
-            out.pages.push({ key: key, pageId: parseInt(page.page_id, 10) || 0, name: str(page.page_name), hotspots: found.hotspots, shared: found.shared, sketch: sketch(page.tree), urls: found.urls });
+            var row = { key: key, pageId: parseInt(page.page_id, 10) || 0, name: str(page.page_name), hotspots: found.hotspots, shared: found.shared, sketch: sketch(page.tree), urls: found.urls,
+                email: page.email === true, notFound: page.notFound === true };
+
+            out.pages.push(row);
             take(found);
             found.shared.forEach(function (sid) { frame(sid, key, []); });
+            // The Page not found page: it places the error page widget.
+            row.notFound = row.notFound || found.shared.some(function (sid) {
+                return has(byId, sid) && byId[sid].widget === 'error_page';
+            });
         });
 
         out.shared.forEach(function (one) {
@@ -1078,6 +1103,10 @@
                     // widget's kind (problemsOf()).
                     urls: Array.isArray(frame.urls) ? frame.urls.slice() : [],
                     widget: (group[0] === 'shared') ? str(frame.widget) : '',
+                    // A page sent as an e-mail, and the Page not found page:
+                    // no link is meant to lead there (problemsOf()).
+                    email: (group[0] === 'page') && frame.email === true,
+                    notFound: (group[0] === 'page') && frame.notFound === true,
                     pic: pic,
                     thumb: thumb,
                     x: 0,
@@ -2144,6 +2173,10 @@
                 if (frame.kind === 'page' && frame.pageId) {
                     byPage[frame.pageId] = frame.id;
                 }
+
+                if (frame.kind === 'page' && str(frame.key) !== '') {
+                    byPage['tab:' + frame.key] = frame.id;
+                }
             });
             frames.forEach(function (frame) {
                 (frame.kind === 'shared' && Array.isArray(frame.reaches) ? frame.reaches : []).forEach(function (id) {
@@ -2183,8 +2216,18 @@
                 });
             });
 
+            // An e-mail page and the Page not found page are reached by no
+            // link on purpose: they count as reached, never as a problem.
+            var quiet = {};
+
+            frames.forEach(function (frame) {
+                if (frame.kind === 'page' && (frame.email === true || frame.notFound === true)) {
+                    quiet[frame.id] = true;
+                }
+            });
+
             out.unreached = window.PGGraphCanvas.check(pages.concat([SHARED]), edges, str(laid.start)).unreached.filter(function (id) {
-                return id !== SHARED;
+                return id !== SHARED && !quiet[id];
             });
         }
 

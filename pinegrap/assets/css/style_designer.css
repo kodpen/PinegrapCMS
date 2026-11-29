@@ -9560,6 +9560,26 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 }
 .sd-proto-problem .sd-proto-li-to { color: #ff6b6b; }
 .sd-proto-problem:hover, .sd-proto-problem:focus-visible { background: rgba(255,255,255,.08); outline: none; }
+/* A row: "frame · label" and why under it, cut with an ellipsis (the
+   whole in its title); its action ("Set a target") at the right. */
+.sd-proto-problem-row { display: flex; align-items: center; gap: 6px; padding-right: 10px; }
+.sd-proto-problem-row .sd-proto-problem { flex: 1; min-width: 0; }
+.sd-proto-problem .sd-proto-li-label,
+.sd-proto-problem .sd-proto-li-to { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-proto-problem.sd-proto-problem-unreached .sd-proto-li-to { color: var(--pgc-in); }
+.sd-proto-problems .sd-proto-menu-head-txt { flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sd-proto-menu-head-n { flex: 1; white-space: nowrap; }
+.sd-proto-problem-set {
+    flex: none; padding: 2px 8px; border: 1px solid var(--sd-border-strong); border-radius: 6px;
+    background: none; color: var(--sd-text); font-size: .7rem; white-space: nowrap; cursor: pointer;
+}
+.sd-proto-problem-set:hover { background: color-mix(in srgb, var(--sd-text) 8%, transparent); }
+.sd-proto-problem-set:focus-visible { outline: none; box-shadow: var(--sd-focus-ring); }
+/* None: a tick, "No problems" and what that means. */
+.sd-proto-problems.sd-proto-problems-none:focus { outline: none; }
+.sd-proto-problems-ok { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; padding: 8px 12px; font-size: .75rem; }
+.sd-proto-problems-ok-icon { grid-row: span 2; color: var(--sd-success); font-size: 1rem; }
+.sd-proto-problems-ok-txt { color: var(--sd-text-muted); }
 .sd-proto-badge {
     flex: none; min-width: 18px; padding: 0 5px; border-radius: 9px;
     background: #ff6b6b; color: #1b1e22; font-size: .65rem; font-weight: 700; line-height: 18px; text-align: center;
