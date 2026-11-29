@@ -14,7 +14,7 @@ Paths are relative to pinegrap/.
 - `install/index.php`: install screen; delegates upgrades to `includes/migrations/runner.php`. `includes/migrations/`: version history (`versions.php`), one schema file per version, `legacy.php`, `runner.php`.
 
 ## Which scripts have twins, and why does editing only `.src.js` change nothing?
-- `ENVIRONMENT_SUFFIX` (`init.php`: `src` when `ENVIRONMENT` is `development`, else `min`; `min` on most installs) picks the file wherever a `<script src>` names it: `frontend.<suffix>.js`, `chat_site.<suffix>.js`, `assets/js/chat_backend.<suffix>.js`, `assets/lib/dropzone/dropzone.<suffix>.js` (and `.css`), `jquery-ui.theme.<suffix>.css`.
+- `ENVIRONMENT_SUFFIX` (`init.php`: `src` when `ENVIRONMENT` is `development`, else `min`; `min` on most installs) picks the file wherever a `<script src>` names it: `frontend.<suffix>.js`, `chat_site.<suffix>.js`, `assets/js/chat_backend.<suffix>.js` (its `.min.js` is a bundle: edit the source only, `js-bundles.md`), `assets/lib/dropzone/dropzone.<suffix>.js` (and `.css`), `jquery-ui.theme.<suffix>.css`.
 - Edit both twins. Editing only `.src.js` is silent: the code is right, the file is never read. Symptom: "I changed the code, the page still behaves the old way".
 - `add_to_cart.src.js` / `add_to_cart.min.js` are a twin pair that no `<script>` in the code prints today; keep the two in step if you touch them.
 - The criterion is not the file name: it is whether the `<script src>` line that prints the file contains `ENVIRONMENT_SUFFIX`. Served as written, with no twin: `erp_invoice_editor.js`, `offer_editor.js`.

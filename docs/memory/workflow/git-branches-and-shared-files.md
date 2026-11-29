@@ -25,7 +25,7 @@ description: Branch policy (development vs main), who does git, commit author, t
 
 ## Which generated files does a PR leave out?
 - The memory lists (`docs/memory/README.md`, folder READMEs, `INDEX.md` files, `workflow/DECISIONS.md`, `core/fn-modules.md`) and every `.min.js` / `.min.css` of `pg_js_bundles()` / `pg_css_bundles()`.
-- A PR commits sources and its own memory files; `tools/check_pr.php` refuses a changed list or bundle, naming the commit to restore it from. A README's key-rules block is hand-written and may change (`memory-index-key-rules.md`); hand-made `.min.js` files (`lazy.min.js`, `chat_backend.min.js`) are no bundles.
+- A PR commits sources and its own memory files; `tools/check_pr.php` refuses a changed list or bundle, naming the commit to restore it from. A README's key-rules block is hand-written and may change (`memory-index-key-rules.md`); a hand-made `.min.js` file (`lazy.min.js`) is no bundle.
 - The landing writes them, in its own commits inside the fast-forward push (`merge-train-tool.md`).
 - CI on a PR: `memory_index.php --files`, and the bundles built from its sources before the unit tests. On a train and on `development`/`main`: `--check` of the lists and both bundle builds. `git push` does the same (`pre-push-checks.md`).
 - To try a bundle in a sandbox or a local run: `php tools/build_js.php` (Node, npx) or `build_css.php`, then `git checkout` the bundles before committing.

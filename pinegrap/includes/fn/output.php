@@ -8296,8 +8296,11 @@ function pg_js_bundles()
         // Clicks and scroll depth of public pages (includes/fn/page_clicks.php).
         'assets/js/pg_clicks.min.js'               => array('assets/js/pg_clicks.src.js'),
         // "Convert to text" under a voice message, loaded before
-        // workspace.min.js and beside the chat window's script.
+        // workspace.min.js and beside the chat page's script.
         'assets/js/pg_voice_text.min.js'           => array('assets/js/pg_voice_text.js'),
+        // The panel's chat page (conversations.php, pg_chat_render_page()),
+        // which names chat_backend.<ENVIRONMENT_SUFFIX>.js itself.
+        'assets/js/chat_backend.min.js'            => array('assets/js/chat_backend.src.js'),
         // The panel's own script, on every panel screen. Loaded without
         // defer: the inline scripts of the screens call it as they run.
         'assets/js/backend.min.js'                 => array('assets/js/backend.src.js'),

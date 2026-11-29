@@ -27,6 +27,6 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 
 ## What is left for later?
 - `view_folders.php` still adds `has-chat-launcher` when `#pg-chat-root` exists (now never on that screen); left while #12485 held the file.
-- `chat_backend.min.js` is a hand-made twin: rebuilt with terser (`chat-window-keyboard.md`).
+- `chat_backend.min.js` is a `pg_js_bundles()` bundle of the source since this PR; the landing builds it (`core/js-bundles.md`).
 
 Tests: `tests/chat_page_test.php`. Related: docs/memory/ui/chat-entry-drawing.md, docs/memory/plans/chat-direct-messages.md
