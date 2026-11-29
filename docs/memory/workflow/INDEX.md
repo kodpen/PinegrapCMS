@@ -30,6 +30,8 @@
 - branch-guards.md: tools/check_pr.php (#1878): CI and pre-push fail a commit trailer, an author or committer other than Erdal Güral, a changelog.txt or data/config.php change; warn above 1,000 product lines
 - bug-hunt-accessibility-view.md: Bug hunt of the designer's Accessibility view (style_designer_accessview.js, PGA11yReader, includes/fn/a11y.php), 2026-11-26: the seven faults fixed in #12005, no issue opened, what read clean
 - bug-hunt-application-access.md: Bug hunt of Application Access (api_settings.php and its includes/api files), architect 2026-11-26 after #11805: the six faults fixed in #11826, no issue opened, what read clean [decision: here]
+- bug-hunt-areas-10.md: The owner's order of 2026-11-29 for the end of the work: hunts beside the plan steps, one round of 30 once no step is left, then the sessions end; the code areas named [decision: here]
+- bug-hunt-areas-11.md: The screen areas of the owner's order of 2026-11-29 (bug-hunt-areas-10): what a hunt of a screen does on a sandbox, and the twenty screens named with the drawing each is held against
 - bug-hunt-areas-2.md: The areas given to a bug hunt from 2026-11-17 on (wholesale prices, publish approval, visitor push, gift cards and store credit), the issues each ended with and what it read clean [decision: here]
 - bug-hunt-areas-3.md: The areas given to a bug hunt from 2026-11-20 on (the own sheet reader and its importers; Incoming e-mail and Mailboxes at phone width), what each fixed, the issues it opened and what it read clean
 - bug-hunt-areas-4.md: Bug hunt areas beside bug-hunt-areas-3: the fifteen panel screens hunted on 2026-11-19 and the two areas given on 2026-11-20 (prototype comments' guest side, picture text translation's server side)
