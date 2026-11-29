@@ -1,6 +1,6 @@
 ---
 name: architect-looks-at-landed-screen
-description: The architect opens each landed step of a screen the owner asked for on a sandbox, in the states nobody drew, and writes what differs into the plan; no step waits for the look
+description: The architect opens each landed step of a screen the owner asked for on a sandbox, in the states nobody drew, and writes what differs into one bug issue a screen; no step waits for the look
 ---
 
 ## Why?
@@ -10,7 +10,8 @@ description: The architect opens each landed step of a screen the owner asked fo
 ## What does the architect do?
 - For a plan of priority 6 (the owner's own request) the architect opens every landed step on a sandbox at 1440 and 390 px and compares it with the drawing or the plan's words.
 - It looks first at the states the drawing does not show: nothing unread, nothing at all, the longest name, a row of every kind, the narrowest width, Windows scrollbars.
-- What differs goes into `plans/<plan>-fixes.md` (the fault, its cause in the code, the step that takes it) by a docs-only PR, and to the coordinator in the agent channel. The plan's close-out deletes the file.
+- What differs goes into one `bug` issue a screen: what is seen, what is drawn (the board), where in the code, what stays, what was not looked at, when it is done. The architect names the issue to the coordinators in the agent channel; one worker takes it as any `bug` issue (`Fixes #n`).
+- Two screens that lack the same part of the look say so in both issues, so that the part is added once.
 - The owner is told in the channel what is a fault and what is only not built yet.
 
 ## What does it not do?
@@ -24,6 +25,9 @@ description: The architect opens each landed step of a screen the owner asked fo
 ## What does the step itself check?
 - Its own look, before the `ready` label: `screen-step-opens-screen.md`. The architect's look comes after it and replaces none of it.
 
-- The first such file was the bell's (`bell-redraw-fixes.md`, five faults of BR1 and BR2), fixed in BR3 #11154 and deleted with its plan (`ui/bell-head.md`, `ui/bell-row.md`, `ui/notifications-menu.md`).
+## Why an issue and not a file in `plans/`?
+- An issue can be given out the moment it is written, by any coordinator, and closes with its PR.
+- The rule first asked for `plans/<plan>-fixes.md` (the bell's five faults, fixed in BR3 #11154). That needed a docs PR to land and a step added to the plan before anyone could start, and on 2026-11-29 the plan such a file would have named was already being deleted by its close-out (SE3 #12384).
+- First issues: #12397 (Site Settings, SEO), #12398 (Languages and Translation).
 
 Related: docs/memory/workflow/screen-described-in-plan.md, docs/memory/workflow/architect.md
