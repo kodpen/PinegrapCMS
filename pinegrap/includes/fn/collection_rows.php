@@ -318,7 +318,8 @@ function pg_coll_rows_value_ok($value, $child_page_id)
  * choice of the field's options or of a reference's records, a number of a
  * number field. $values are field id => value as posted; only the fields
  * the table takes are read. A field a row already existing was not sent is
- * left as stored ($new false); a new row's missing field is empty.
+ * left as stored ($new false); a new row's missing field is empty. The
+ * messages are plain text: the editor's script draws them as text.
  *
  * @param array $fields   pg_coll_rows_spec()'s 'fields'
  * @param mixed $values
@@ -338,7 +339,9 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new)
         if (!$sent && !$new) continue;
         $value = $sent ? $values[$id] : '';
         $type = (string)$field['type'];
-        $label = h(function_exists('pg_tr_label') ? pg_tr_label((string)$field['label']) : (string)$field['label']);
+        // Plain text: the rows editor's script draws a row's refusal with
+        // textContent (assets/js/pg_collection_rows.js).
+        $label = function_exists('pg_tr_label') ? pg_tr_label((string)$field['label']) : (string)$field['label'];
         $listed = ($type === 'check box') || ($type === 'pick list' && !empty($field['multiple']));
 
         if (is_array($value)) {
@@ -910,23 +913,48 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id)
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field['id']));
         $ids = array();
         foreach (pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']) as $r) $ids[$r['reference_code']] = $r['id'];
-        $rows = array();
-        foreach ($posted as $row) {
-            $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '';
-            $rows[] = array(
-                'id' => (in_array($code, $stored, true) && isset($ids[$code])) ? $ids[$code] : 0,
-                'reference_code' => $code,
-                'values' => (is_array($row) && isset($row['values']) && is_array($row['values'])) ? $row['values'] : array(),
-            );
-        }
-        $check = pg_coll_rows_check($spec, implode(',', $stored), $posted, true);
-        $errors = $check['errors'];
+        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name));
+        $rows = $back['rows'];
+        $errors = $back['errors'];
     } else {
         $rows = pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']));
         $posted_json = '';
     }
 
     return pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+}
+
+/**
+ * The rows a record screen draws again when its save came back refused
+ * (pure): the list as posted, a row the record lists keeping its id, and
+ * the refusals marked only when the rows field itself was refused
+ * ($refused). A save refused for another field, or saved for later with an
+ * empty required cell, marks no row.
+ *
+ * @param array $spec    pg_coll_rows_spec(), ok
+ * @param array $posted  pg_coll_rows_posted()
+ * @param array $stored  the codes the record lists
+ * @param array $ids     code => the row's record id
+ * @param bool  $refused the screen marked the rows field
+ * @return array array('rows' => as pg_coll_rows_editor_config() takes them, 'errors')
+ */
+function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
+{
+    $rows = array();
+    foreach ((array)$posted as $row) {
+        $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '';
+        $rows[] = array(
+            'id' => (in_array($code, (array)$stored, true) && isset($ids[$code])) ? (int)$ids[$code] : 0,
+            'reference_code' => $code,
+            'values' => (is_array($row) && isset($row['values']) && is_array($row['values'])) ? $row['values'] : array(),
+        );
+    }
+    $errors = array();
+    if ($refused) {
+        $check = pg_coll_rows_check($spec, implode(',', (array)$stored), $posted, true);
+        $errors = $check['errors'];
+    }
+    return array('rows' => $rows, 'errors' => $errors);
 }
 
 /**
