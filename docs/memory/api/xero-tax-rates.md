@@ -9,7 +9,8 @@ module: xero, xero_page, accounting_sync
 - Shown once an organisation is chosen and the 11.0.284 step has run (`pg_accounting_sync_target()` not null); otherwise a line says why.
 
 ## Which site rates are listed?
-- `pg_accounting_sync_site_tax_rates()`: every `tax_zones.tax_rate`, every non-NULL `products.tax_rate`, 0% always (an untaxed or exempt line still carries a rate), and with "Rates by the buyer's country" on each EU state's standard rate today. Ids from `pg_accounting_sync_tax_local_ids()` (thousandths, unique, smallest first); label `pg_accounting_sync_tax_label()` ("8.875%").
+- `pg_accounting_sync_site_tax_rates()`: every `tax_zones.tax_rate`, every non-NULL `products.tax_rate`, 0% always (an untaxed or exempt line still carries a rate), and with "Rates by the buyer's country" on each EU state's standard and reduced rate today (`pg_accounting_sync_eu_tax_rates()`; the Zero class's 0% is the always-listed 0).
+- Before #12363 the reduced rate was missing, so a Reduced-class line (DE 7%) was held "Not matched to a Xero tax rate" with no way to pair it. Ids from `pg_accounting_sync_tax_local_ids()` (thousandths, unique, smallest first); label `pg_accounting_sync_tax_label()` ("8.875%").
 - Not listed: rates on old order lines or ERP invoice lines that no zone or product carries any more. A sale with such a rate waits unmatched; adding the rate to a zone or product lists it.
 
 ## Which Xero rates are offered?

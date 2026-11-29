@@ -233,6 +233,33 @@ function test_accounting_sync_tax_local_ids()
 	pg_assert_same(array(0), pg_accounting_sync_tax_local_ids(array()), 'no rate: 0 alone');
 }
 
+function test_accounting_sync_eu_tax_rates()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/tax_eu_rates.php');
+
+	$rows = array(
+		array('DE', 'standard', 19.0, '2016-01-01'),
+		array('DE', 'reduced', 7.0, '2016-01-01'),
+		array('FR', 'standard', 20.0, '2016-01-01'),
+		array('FR', 'reduced', 5.5, '2016-01-01'),
+		array('FR', 'reduced', 6.0, '2030-01-01'),
+		array('IT', 'standard', 22.0, '2016-01-01'),
+	);
+	$rates = pg_accounting_sync_eu_tax_rates($rows, '2026-11-29');
+
+	sort($rates);
+	pg_assert_same(array(5.5, 7.0, 19.0, 20.0, 22.0), $rates, 'each state\'s standard and reduced rate on the day; a later row not yet');
+	pg_assert_same(array(), pg_accounting_sync_eu_tax_rates($rows, '2015-01-01'), 'nothing before the first rows');
+
+	$ids = pg_accounting_sync_tax_local_ids(pg_accounting_sync_eu_tax_rates(pg_eu_vat_rates(), '2026-11-29'));
+
+	pg_assert_true(in_array(7000, $ids, true), 'the shipped list gives DE reduced 7%');
+	pg_assert_true(in_array(19000, $ids, true), 'and DE standard 19%');
+	pg_assert_true(in_array(0, $ids, true), 'the zero class\'s 0% is always listed');
+	pg_assert_contains('pg_accounting_sync_eu_tax_rates(pg_eu_vat_rates(), $today)', accounting_sync_test_source('includes/fn/accounting_sync.php'),
+		'the site\'s list takes the EU rates from it');
+}
+
 function test_accounting_sync_tax_label()
 {
 	pg_assert_same('20%', pg_accounting_sync_tax_label(20000), 'a whole rate');
