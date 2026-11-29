@@ -950,6 +950,10 @@ define('ERP_STOCK_PLAN_SEASON_MAX', 2.0);
 define('ERP_STOCK_PLAN_LEAD_ORDERS', 5);
 // An order-by day within this many days is Soon.
 define('ERP_STOCK_PLAN_SOON_DAYS', 14);
+// Days left are capped here (about 100 years): a large stock over a slow
+// speed would otherwise give millions of days, a run-out year past 9999 that
+// no DATE column holds, and the batch's INSERT would fail every night.
+define('ERP_STOCK_PLAN_MAX_DAYS_LEFT', 36500);
 // Products rebuilt per batch.
 define('ERP_STOCK_PLAN_BATCH', 500);
 // Purchase orders read for the supplier of a product never invoiced.
@@ -1219,6 +1223,7 @@ function erp_stock_plan_open_quantities(array $progress_lists)
  * is unknown. The quantity covers lead time, safety and cover days, less the
  * stock and the open quantity on purchase orders, rounded up, never below 0;
  * an unknown lead time counts as 0 days for the quantity and the state.
+ * Days left stop at ERP_STOCK_PLAN_MAX_DAYS_LEFT so the days stay dates.
  * Pure.
  *
  * @param array $in speed (float|null), season, stock, open, lead (int|null), today
@@ -1239,7 +1244,7 @@ function erp_stock_plan_forecast(array $in, array $settings)
     $lead = ($in['lead'] === null) ? null : max(0, (int) $in['lead']);
     $lead_days = ($lead === null) ? 0 : $lead;
 
-    $days_left = (int) floor(round($stock / $daily, 6));
+    $days_left = (int) min(ERP_STOCK_PLAN_MAX_DAYS_LEFT, floor(round($stock / $daily, 6)));
     $runout = erp_stock_plan_shift_day($today, $days_left);
     $order_by = erp_stock_plan_shift_day($runout, -($lead_days + (int) $settings['safety']));
 
