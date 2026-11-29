@@ -119,10 +119,19 @@ function pg_pptx_design_read($path, $limits = array())
         }
     }
 
-    unset($presentation);
+    $defaults = null;
+
+    if ($presentation !== null) {
+        foreach ($presentation->getElementsByTagNameNS('*', 'defaultTextStyle') as $element) {
+            $defaults = $element;
+            break;
+        }
+    }
 
     $state = array(
         'zip'        => $zip,
+        // The presentation's default text style, under a text box's own.
+        'defaults'   => $defaults,
         'refused'    => '',
         'parts'      => array(),
         'max'        => max(1, (int) ($limits['elements'] ?? PG_PPTX_DESIGN_MAX_ELEMENTS)),
@@ -308,6 +317,7 @@ function pg_pptx_design_slide(&$state, $part, $n)
     $context = array(
         'entry'   => $entry,
         'chain'   => array_values(array_filter(array($layout, $master))),
+        'master'    => $master,
         'theme'     => pg_pptx_design_theme($state, $master),
         'groups'    => array(),
         'state_zip' => $state['zip'],
@@ -329,6 +339,28 @@ function pg_pptx_design_slide(&$state, $part, $n)
         }
     }
 
+    // The master's and the layout's own shapes (not their placeholders) are
+    // drawn under the slide's, unless the slide, or the layout for the
+    // master's, hides them (showMasterSp="0").
+    $sources = array();
+
+    if (pg_pptx_design_shows_master($entry)) {
+        if (($master !== null) && pg_pptx_design_shows_master($layout)) {
+            $sources[] = $master;
+        }
+
+        if ($layout !== null) {
+            $sources[] = $layout;
+        }
+    }
+
+    foreach ($sources as $source) {
+        foreach ($source['dom']->getElementsByTagNameNS('*', 'spTree') as $tree) {
+            pg_pptx_design_tree($state, array('entry' => $source, 'inherited' => true) + $context, $tree, $slide, 0);
+            break;
+        }
+    }
+
     foreach ($entry['dom']->getElementsByTagNameNS('*', 'spTree') as $tree) {
         pg_pptx_design_tree($state, $context, $tree, $slide, 0);
         break;
@@ -337,6 +369,23 @@ function pg_pptx_design_slide(&$state, $part, $n)
     ksort($slide['left']);
 
     return $slide;
+}
+
+/**
+ * Whether a slide or layout shows the shapes of the parts above it.
+ *
+ * @param array|null $entry
+ * @return bool
+ */
+function pg_pptx_design_shows_master($entry)
+{
+    if ($entry === null) {
+        return true;
+    }
+
+    $show = strtolower((string) $entry['dom']->documentElement->getAttribute('showMasterSp'));
+
+    return !in_array($show, array('0', 'false'), true);
 }
 
 /**
@@ -951,6 +1000,12 @@ function pg_pptx_design_tree(&$state, $context, $tree, &$slide, $depth)
             case 'sp':
             case 'cxnSp':
             case 'pic':
+                // A master's or layout's placeholder is a prompt the slide
+                // fills, never drawn itself.
+                if (!empty($context['inherited']) && $shape->getElementsByTagNameNS('*', 'ph')->length) {
+                    break;
+                }
+
                 pg_pptx_design_shape($state, $context, $shape, $slide);
                 break;
 
@@ -1284,19 +1339,21 @@ function pg_pptx_design_ends($base)
 }
 
 /**
- * A run's style: its own properties over the box's list style for its
- * level.
+ * A run's style: its own properties over its level's default run
+ * properties, the nearest of those last.
  *
  * @param array           $theme
- * @param DOMElement|null $run      a:rPr
- * @param DOMElement|null $fallback the level's a:defRPr
+ * @param DOMElement|null $run       a:rPr
+ * @param DOMElement[]    $fallbacks the level's a:defRPr, the farthest first
  * @return array font, size, bold, italic, underline, color, spacing
  */
-function pg_pptx_design_run_style($theme, $run, $fallback)
+function pg_pptx_design_run_style($theme, $run, $fallbacks)
 {
     $style = array('font' => null, 'size' => null, 'bold' => false, 'italic' => false, 'underline' => false, 'color' => null, 'spacing' => 0);
+    $sources = $fallbacks;
+    $sources[] = $run;
 
-    foreach (array($fallback, $run) as $source) {
+    foreach ($sources as $source) {
         if ($source === null) {
             continue;
         }
@@ -1383,27 +1440,17 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
         return;
     }
 
-    $levels = array();
-
-    foreach (pg_office_pptx_children($body, 'lstStyle') as $list) {
-        foreach ($list->childNodes as $level) {
-            if (($level instanceof DOMElement) && preg_match('/^lvl(\d)pPr$/', $level->localName, $match)) {
-                foreach (pg_office_pptx_children($level, 'defRPr') as $default) {
-                    $levels[(int) $match[1] - 1] = $default;
-                }
-            }
-        }
-    }
+    $lists = pg_pptx_design_text_lists($state, $context, $shape, $body);
 
     $paragraphs = array();
     $styles = array();
     $all = '';
 
     foreach (pg_office_pptx_children($body, 'p') as $paragraph) {
-        $entry = array('text' => pg_office_pptx_text($paragraph), 'align' => 'l', 'level' => 0, 'line' => null, 'before' => null, 'after' => null);
+        $entry = array('text' => pg_office_pptx_text($paragraph), 'align' => '', 'level' => 0, 'line' => null, 'before' => null, 'after' => null);
 
         foreach (pg_office_pptx_children($paragraph, 'pPr') as $properties) {
-            $entry['align'] = (pg_office_attr($properties, 'algn') !== '') ? pg_office_attr($properties, 'algn') : 'l';
+            $entry['align'] = pg_office_attr($properties, 'algn');
             $entry['level'] = min(8, max(0, (int) pg_office_attr($properties, 'lvl')));
 
             foreach (array('lnSpc' => 'line', 'spcBef' => 'before', 'spcAft' => 'after') as $local => $key) {
@@ -1411,6 +1458,12 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
                     $entry[$key] = pg_pptx_design_spacing($spacing);
                 }
             }
+        }
+
+        $level = pg_pptx_design_text_level($lists, $entry['level']);
+
+        if ($entry['align'] === '') {
+            $entry['align'] = ($level['align'] !== '') ? $level['align'] : 'l';
         }
 
         foreach ($paragraph->childNodes as $run) {
@@ -1424,7 +1477,7 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
                 $properties = $element;
             }
 
-            $styles[] = pg_pptx_design_run_style($context['theme'], $properties, $levels[$entry['level']] ?? null);
+            $styles[] = pg_pptx_design_run_style($context['theme'], $properties, $level['runs']);
         }
 
         $all .= $entry['text'];
@@ -1454,6 +1507,8 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
     $anchor = 't';
     $wrap = true;
     $autofit = 'none';
+    $scale = 1.0;
+    $line_reduce = 0.0;
 
     if ($body_pr !== null) {
         foreach (array('l' => 'lIns', 't' => 'tIns', 'r' => 'rIns', 'b' => 'bIns') as $side => $local) {
@@ -1467,19 +1522,30 @@ function pg_pptx_design_text(&$state, $context, $shape, $base, &$slide)
 
         if (pg_office_pptx_children($body_pr, 'spAutoFit')) {
             $autofit = 'shape';
-        } elseif (pg_office_pptx_children($body_pr, 'normAutofit')) {
-            $autofit = 'text';
+        } else {
+            foreach (pg_office_pptx_children($body_pr, 'normAutofit') as $fit) {
+                // PowerPoint keeps the share it shrank the text to.
+                $autofit = 'text';
+
+                if (pg_office_attr($fit, 'fontScale') !== '') {
+                    $scale = round(min(1.0, max(0.01, (int) pg_office_attr($fit, 'fontScale') / 100000)), 4);
+                }
+
+                $line_reduce = round(min(0.9, max(0.0, (int) pg_office_attr($fit, 'lnSpcReduction') / 100000)), 4);
+            }
         }
     }
 
     $element = array('type' => 'text') + $base + array(
         'paragraphs' => $paragraphs,
-        'style'      => $styles ? $styles[0] : pg_pptx_design_run_style($context['theme'], null, $levels[0] ?? null),
+        'style'      => $styles ? $styles[0] : pg_pptx_design_run_style($context['theme'], null, pg_pptx_design_text_level($lists, 0)['runs']),
         'simplified' => $simplified,
         'inset'      => $inset,
         'anchor'     => $anchor,
         'wrap'       => $wrap,
         'autofit'    => $autofit,
+        'scale'      => $scale,
+        'line_reduce' => $line_reduce,
     );
 
     if (pg_pptx_design_add($state, $slide, $element) && $simplified) {
@@ -1502,4 +1568,113 @@ function pg_pptx_design_run_text($run)
     }
 
     return $text;
+}
+
+/**
+ * The list styles a text body's paragraphs fall back on, the nearest first:
+ * its own a:lstStyle; for a placeholder the matching layout's and master's
+ * placeholder's, then the master's title, body or other text style; for any
+ * other shape the presentation's default text style.
+ *
+ * @param array      $state
+ * @param array      $context
+ * @param DOMElement $shape
+ * @param DOMElement $body a:txBody / p:txBody
+ * @return DOMElement[] elements holding a:lvl1pPr to a:lvl9pPr
+ */
+function pg_pptx_design_text_lists($state, $context, $shape, $body)
+{
+    $lists = pg_office_pptx_children($body, 'lstStyle');
+    $placeholder = null;
+
+    foreach ($shape->getElementsByTagNameNS('*', 'ph') as $element) {
+        $placeholder = $element;
+        break;
+    }
+
+    if ($placeholder === null) {
+        if (!empty($state['defaults'])) {
+            $lists[] = $state['defaults'];
+        }
+
+        return $lists;
+    }
+
+    $raw = pg_office_attr($placeholder, 'type');
+    $type = pg_pptx_design_placeholder_type($raw);
+    $idx = pg_office_attr($placeholder, 'idx');
+
+    foreach ($context['chain'] as $source) {
+        $by_idx = null;
+        $by_type = null;
+
+        foreach ($source['dom']->getElementsByTagNameNS('*', 'ph') as $other) {
+            $holder = $other->parentNode ? $other->parentNode->parentNode : null;
+            $holder = $holder ? $holder->parentNode : null;
+
+            if (!($holder instanceof DOMElement)) {
+                continue;
+            }
+
+            $same_type = pg_pptx_design_placeholder_type(pg_office_attr($other, 'type')) === $type;
+
+            if (($by_idx === null) && ($idx !== '') && (pg_office_attr($other, 'idx') === $idx) && ($same_type || ($type === 'body'))) {
+                $by_idx = $holder;
+            }
+
+            if ($same_type && ($by_type === null)) {
+                $by_type = $holder;
+            }
+        }
+
+        $holder = ($by_idx !== null) ? $by_idx : $by_type;
+
+        foreach (($holder === null) ? array() : pg_office_pptx_children($holder, 'txBody') as $text) {
+            foreach (pg_office_pptx_children($text, 'lstStyle') as $list) {
+                $lists[] = $list;
+            }
+        }
+    }
+
+    if (!empty($context['master'])) {
+        $style = ($type === 'title') ? 'titleStyle' : (($type === 'body') ? 'bodyStyle' : 'otherStyle');
+
+        foreach ($context['master']['dom']->getElementsByTagNameNS('*', 'txStyles') as $styles) {
+            foreach (pg_office_pptx_children($styles, $style) as $list) {
+                $lists[] = $list;
+            }
+            break;
+        }
+    }
+
+    return $lists;
+}
+
+/**
+ * A paragraph level as its list styles give it: the alignment of the
+ * nearest that writes one ('' when none), and their default run properties
+ * the farthest first, for pg_pptx_design_run_style().
+ *
+ * @param DOMElement[] $lists pg_pptx_design_text_lists()
+ * @param int          $level 0-8
+ * @return array align, runs
+ */
+function pg_pptx_design_text_level($lists, $level)
+{
+    $out = array('align' => '', 'runs' => array());
+    $local = 'lvl' . ($level + 1) . 'pPr';
+
+    foreach ($lists as $list) {
+        foreach (pg_office_pptx_children($list, $local) as $properties) {
+            if (($out['align'] === '') && (pg_office_attr($properties, 'algn') !== '')) {
+                $out['align'] = pg_office_attr($properties, 'algn');
+            }
+
+            foreach (pg_office_pptx_children($properties, 'defRPr') as $default) {
+                array_unshift($out['runs'], $default);
+            }
+        }
+    }
+
+    return $out;
 }
