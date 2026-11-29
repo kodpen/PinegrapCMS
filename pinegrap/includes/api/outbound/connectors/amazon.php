@@ -29,6 +29,10 @@
  * listing_status() reads each listing back (getListingsItem): its ASIN once
  * Amazon has it, or the issues it was refused for.
  *
+ * push_stock_price() sends stock and price from the queue, one listing a
+ * call (patchListingsItem): the quantity the seller ships and the price in
+ * the marketplace's currency, spaced by the rate limit each answer carries.
+ *
  * The Amazon functions of their own (regions, marketplaces, the provider,
  * the parsers of these answers) are in includes/fn/amazon.php.
  *
@@ -44,6 +48,12 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/amazon.php');
 
+// Seconds one push_stock_price() call may spend on Amazon before the rest of
+// its batch waits for the next pass.
+if (!defined('PG_AMAZON_PUSH_BUDGET')) {
+	define('PG_AMAZON_PUSH_BUDGET', 20);
+}
+
 function mp_amazon_connector() {
 
 	return array(
@@ -52,7 +62,8 @@ function mp_amazon_connector() {
 		'category_tree'       => 'mp_amazon_category_tree',
 		'category_attributes' => 'mp_amazon_category_attributes',
 		'create_listings'     => 'mp_amazon_create_listings',
-		'listing_status'      => 'mp_amazon_listing_status'
+		'listing_status'      => 'mp_amazon_listing_status',
+		'push_stock_price'    => 'mp_amazon_push_stock_price'
 	);
 
 }
@@ -817,5 +828,222 @@ function mp_amazon_listing_status($account, $codes, $call = null) {
 	}
 
 	return mp_ok(array('listings' => $listings));
+
+}
+
+/* --------------------------------------------------------- stock, price */
+
+// Stock and price of the queue's rows, one patchListingsItem a SKU: the
+// quantity of the seller's own fulfilment (DEFAULT) when the account sends
+// stock and the product tracks it, the row's channel price converted to the
+// marketplace's currency when it sends prices. Each call waits as long as
+// the previous answer's rate limit asks; a 429, no answer or a fault on
+// Amazon's side, or the time budget defers the rest of the batch.
+//
+// $call, $rate (a number), $sleep and $budget (seconds) replace Amazon, the
+// rate table, usleep() and PG_AMAZON_PUSH_BUDGET in tests.
+function mp_amazon_push_stock_price($account, $rows, $call = null, $rate = null, $sleep = null, $budget = null) {
+
+	$rows = array_values((array)$rows);
+
+	$with_price = !empty($account['push_price']);
+
+	$with_stock = !empty($account['push_stock']);
+
+	if (!$rows || (!$with_price && !$with_stock)) {
+
+		return mp_ok(array('task_id' => ''));
+
+	}
+
+	$target = mp_amazon_listing_target($account);
+
+	if (!$target['ok']) {
+
+		return $target;
+
+	}
+
+	$target = $target['data'];
+
+	$marketplaces = pg_amazon_marketplaces();
+
+	$currency = $marketplaces[$target['marketplace']]['currency'];
+
+	$refused = array();
+
+	$bodies = array();
+
+	if ($with_price) {
+
+		$rate = ($rate === null) ? mp_amazon_rate($currency) : $rate;
+
+		if (!is_numeric($rate) || ((float)$rate <= 0)) {
+
+			return mp_error(lang(array(
+				'string' => 'There is no exchange rate from {var:1} to {var:2} yet, so the price on Amazon cannot be worked out.',
+				'vars'   => array(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $currency)
+			)));
+
+		}
+
+	}
+
+	foreach ($rows as $row) {
+
+		$product_id = (int)$row['product_id'];
+
+		$sku = trim((string)$row['remote_code']);
+
+		$quantity = ($with_stock && !empty($row['tracked'])) ? max(0, (int)$row['quantity']) : null;
+
+		$price = null;
+
+		// Untracked stock on an account sending no prices: nothing to say.
+		if (!$with_price && ($quantity === null)) {
+
+			continue;
+
+		}
+
+		if (($sku === '') || (mb_strlen($sku) > 40)) {
+
+			$refused[$product_id] = lang(array('string' => '{var:1} is not listed on Amazon yet.', 'vars' => array(($sku !== '') ? $sku : (string)$product_id)));
+
+			continue;
+
+		}
+
+		if ($with_price) {
+
+			$price = pg_amazon_offer_price(isset($row['price_major']) ? $row['price_major'] : 0, $rate, $currency);
+
+			if ($price === null) {
+
+				$refused[$product_id] = lang(array('string' => '{var:1} has no price.', 'vars' => array($sku)));
+
+				continue;
+
+			}
+
+		}
+
+		$bodies[] = array('product_id' => $product_id, 'sku' => $sku,
+			'body' => pg_amazon_stock_price_patch($target['marketplace'], $currency, $price, $quantity));
+
+	}
+
+	if (!$bodies) {
+
+		return mp_ok(array('task_id' => '', 'sent' => 0, 'pushed' => array(), 'refused' => $refused, 'deferred' => array()));
+
+	}
+
+	$call = ($call === null) ? mp_amazon_api_call() : $call;
+
+	$sleep = ($sleep === null) ? 'usleep' : $sleep;
+
+	$deadline = microtime(true) + (($budget === null) ? PG_AMAZON_PUSH_BUDGET : (float)$budget);
+
+	$region = pg_amazon_marketplace_region($target['marketplace']);
+
+	$pushed = array();
+
+	$deferred = array();
+
+	$failure = null;
+
+	$stop = 0;
+
+	$wait = 0;
+
+	foreach ($bodies as $one) {
+
+		if (($stop > 0) || ($failure !== null) || (microtime(true) >= $deadline)) {
+
+			$deferred[] = $one['product_id'];
+
+			continue;
+
+		}
+
+		if ($wait > 0) {
+
+			call_user_func($sleep, $wait);
+
+		}
+
+		$answer = call_user_func($call, $region,
+			mp_amazon_listing_path($target['seller_id'], $one['sku'], $target['marketplace'], '&includedData=issues'),
+			1048576, 'PATCH', $one['body']);
+
+		$pace = pg_amazon_pace($answer);
+
+		$wait = (int)$pace['wait'];
+
+		$stop = max($stop, (int)$pace['stop']);
+
+		if (!$answer['ok'] && pg_amazon_retry($answer)) {
+
+			$failure = $answer;
+
+			$deferred[] = $one['product_id'];
+
+			continue;
+
+		}
+
+		if (!$answer['ok'] && ((int)$answer['status'] === 404)) {
+
+			$refused[$one['product_id']] = lang(array('string' => '{var:1} is not listed on Amazon yet.', 'vars' => array($one['sku'])));
+
+			continue;
+
+		}
+
+		// Amazon answers 400 with the submission's issues as well as a plain
+		// error; the issues are its verdict.
+		if (!$answer['ok'] && !isset($answer['data']['issues'])) {
+
+			$refused[$one['product_id']] = pg_amazon_error_text($answer);
+
+			continue;
+
+		}
+
+		$verdict = pg_amazon_submission_verdict($answer['data']);
+
+		if ($verdict['ok']) {
+
+			$pushed[] = $one['product_id'];
+
+		} else {
+
+			$refused[$one['product_id']] = $verdict['error'];
+
+		}
+
+	}
+
+	// A limit Amazon named waits as long as it said; another fault on its
+	// side half a minute; the time budget the next pass.
+	$retry_after = ($stop > 0) ? $stop : (($failure !== null) ? 30 : 0);
+
+	// Nothing went through and nothing was refused: the batch failed as a
+	// whole, so its rows count an attempt and back off.
+	if (($failure !== null) && !$pushed && !$refused) {
+
+		return mp_error(pg_amazon_error_text($failure), true, array('retry_after' => $retry_after));
+
+	}
+
+	return mp_ok(array(
+		'task_id'     => '',
+		'sent'        => count($pushed),
+		'pushed'      => $pushed,
+		'refused'     => $refused,
+		'deferred'    => $deferred,
+		'retry_after' => $retry_after
+	));
 
 }

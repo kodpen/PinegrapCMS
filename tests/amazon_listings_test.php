@@ -188,7 +188,7 @@ function test_amazon_create_listings_previews_then_sends()
 	pg_assert_same(array(AMAZON_LISTINGS_SEARCH_EAN, AMAZON_LISTINGS_PREVIEW, AMAZON_LISTINGS_SUBMIT), array_column($calls, 'key'));
 	pg_assert_same('B07N4M94X4', $calls[1]['body']['attributes']['merchant_suggested_asin'][0]['value']);
 	pg_assert_same($calls[1]['body'], $calls[2]['body'], 'the body previewed is the body sent');
-	pg_assert_same(array('test_credentials', 'category_key', 'category_tree', 'category_attributes', 'create_listings', 'listing_status'), array_keys(mp_amazon_connector()));
+	pg_assert_same(array('test_credentials', 'category_key', 'category_tree', 'category_attributes', 'create_listings', 'listing_status', 'push_stock_price'), array_keys(mp_amazon_connector()));
 }
 
 function test_amazon_create_listings_refused_preview_sends_nothing()
