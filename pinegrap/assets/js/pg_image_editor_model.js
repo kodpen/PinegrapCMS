@@ -14338,7 +14338,8 @@
 
     // Layer l of a unit whose box goes to place: its middle carried, its
     // box scaled on each axis; a text's letters, a stroke, a rectangle's
-    // corners by the smaller scale; motion keys' moves by the axes' scales.
+    // corners by the smaller scale; motion keys' moves (its own and its
+    // groups') by the axes' scales.
     function resizeLayer(l, box, place) {
         var c = clone(l), s = Math.min(place.sx, place.sy);
         var mx = place.x + (l.x + l.w / 2 - box.x) * place.sx, my = place.y + (l.y + l.h / 2 - box.y) * place.sy;
@@ -14360,9 +14361,25 @@
             c.radius = textRound(Number(l.radius) * s);
         }
 
-        if (c.anim && Array.isArray(c.anim.keys)) {
-            c.anim.keys = c.anim.keys.map(function (key) {
+        var moves = function (keys) {
+            return keys.map(function (key) {
                 return (key && (typeof key === 'object')) ? Object.assign({}, key, { x: keyNumber(key.x, 0) * place.sx, y: keyNumber(key.y, 0) * place.sy }) : key;
+            });
+        };
+
+        if (c.anim && Array.isArray(c.anim.keys)) {
+            c.anim.keys = moves(c.anim.keys);
+        }
+
+        // A group's own motion, kept on each of its layers (fxOf()), moves
+        // in document units too.
+        if (c.gfx && (typeof c.gfx === 'object')) {
+            Object.keys(c.gfx).forEach(function (gid) {
+                var fx = c.gfx[gid];
+
+                if (fx && (typeof fx === 'object') && Array.isArray(fx.keys)) {
+                    fx.keys = moves(fx.keys);
+                }
             });
         }
 
