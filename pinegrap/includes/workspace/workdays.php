@@ -647,7 +647,7 @@ function ws_holiday_feed_sync($feed_id)
     $to = date('Y-m-d', strtotime('+' . WS_HOLIDAY_FEED_AHEAD_DAYS . ' days'));
     $events = array();
 
-    foreach (ws_ical_events($body, (int) $feed['public_only'] === 1) as $event) {
+    foreach (ws_ical_events($body, (int) $feed['public_only'] === 1, $to) as $event) {
         if ($event['yearly'] || (($event['end'] >= $from) && ($event['start'] <= $to))) {
             $events[$event['uid']] = $event;
         }
@@ -898,10 +898,20 @@ function ws_ical_text($value)
 /**
  * The all-day events of an iCalendar text: uid, name, start, end (Y-m-d, the
  * last day itself), yearly. Only what a holiday calendar needs is read: a
- * DTEND on a date is the day after the last one (RFC 5545), a yearly RRULE
- * marks the day as coming back every year, timed and cancelled events are
+ * DTEND on a date is the day after the last one (RFC 5545), without one a
+ * DURATION of whole days gives the length, timed and cancelled events are
  * left out, and a moved occurrence (RECURRENCE-ID) gets the uid
  * '<UID>|<RECURRENCE-ID>' so it never replaces its repeating day.
+ *
+ * A plain yearly RRULE (the same date every year, no end, no year left out)
+ * marks the day as coming back every year. Any other yearly rule is given as
+ * its occurrences up to $until, each with the uid '<UID>|<Ymd>': a day on the
+ * nth weekday of a month (BYMONTH with BYDAY=4TH), one that ends (UNTIL,
+ * COUNT), one every few years (INTERVAL), and one with a year left out
+ * (EXDATE) or moved (a RECURRENCE-ID): a yearly row would put those on the
+ * wrong date, or on a date the calendar no longer has. A yearly rule this
+ * reader does not follow (BYSETPOS, BYYEARDAY, BYWEEKNO) gives its first day
+ * only.
  *
  * Google's public holiday calendars list observances (Mother's Day and the
  * like) beside the days off. An observance's DESCRIPTION says, in the
@@ -916,7 +926,7 @@ function ws_ical_text($value)
  * @param bool   $public_only
  * @return array[]
  */
-function ws_ical_events($text, $public_only = true)
+function ws_ical_events($text, $public_only = true, $until = '')
 {
     $day = function ($value) {
         return preg_match('/^([0-9]{4})([0-9]{2})([0-9]{2})/', (string) $value, $match) && checkdate((int) $match[2], (int) $match[3], (int) $match[1])
@@ -924,8 +934,24 @@ function ws_ical_events($text, $public_only = true)
             : null;
     };
 
+    $until = ($day(str_replace('-', '', (string) $until)) !== null)
+        ? (string) $until
+        : date('Y-m-d', strtotime('+' . WS_HOLIDAY_FEED_AHEAD_DAYS . ' days'));
+
     $events = ws_ical_vevents($text);
     $out = array();
+
+    // The years a repeating day was moved from, by UID: its own date is then
+    // no day off that year.
+    $moved = array();
+
+    foreach ($events as $event) {
+        $original = isset($event['RECURRENCE-ID']) ? $day($event['RECURRENCE-ID']['value'] ?? '') : null;
+
+        if ($original !== null) {
+            $moved[trim((string) ($event['UID']['value'] ?? ''))][$original] = true;
+        }
+    }
 
     foreach ($events as $event) {
         $start = $day($event['DTSTART']['value'] ?? '');
@@ -952,9 +978,18 @@ function ws_ical_events($text, $public_only = true)
 
         if (($next !== null) && ($next > $start)) {
             $end = date('Y-m-d', strtotime($next . ' 12:00:00 -1 day'));
+        } elseif (!isset($event['DTEND']) && isset($event['DURATION'])) {
+            // RFC 5545 3.6.1: without a DTEND the event lasts its DURATION
+            // (P3D, P1W): a run of days off is not one day.
+            $length = (int) round(ws_ical_duration($event['DURATION']['value']) / 86400);
+
+            if ($length > 1) {
+                $end = date('Y-m-d', strtotime($start . ' 12:00:00 +' . min($length - 1, 366) . ' days'));
+            }
         }
 
         $uid = trim((string) ($event['UID']['value'] ?? ''));
+        $own_uid = $uid;
 
         if ($uid === '') {
             $uid = md5($start . '|' . $name);
@@ -973,16 +1008,212 @@ function ws_ical_events($text, $public_only = true)
             $uid = mb_substr($uid, 0, 191);
         }
 
-        $out[] = array(
-            'uid'    => $uid,
-            'name'   => ($name !== '') ? $name : lang('Holiday'),
-            'start'  => $start,
-            'end'    => $end,
-            'yearly' => (bool) preg_match('/FREQ=YEARLY/i', (string) ($event['RRULE']['value'] ?? '')),
-        );
+        $name = ($name !== '') ? $name : lang('Holiday');
+        $rule = ($occurrence === '') ? ws_ical_rule($event['RRULE']['value'] ?? '') : array();
+
+        if (($rule['FREQ'] ?? '') !== 'YEARLY') {
+            $out[] = array('uid' => $uid, 'name' => $name, 'start' => $start, 'end' => $end, 'yearly' => false);
+            continue;
+        }
+
+        // The years left out (EXDATE) or moved (RECURRENCE-ID).
+        $skip = ($own_uid !== '') ? ($moved[$own_uid] ?? array()) : array();
+
+        foreach ((array) ($event['EXDATE*'] ?? array()) as $property) {
+            foreach (explode(',', (string) $property['value']) as $value) {
+                if (($date = $day(trim($value))) !== null) {
+                    $skip[$date] = true;
+                }
+            }
+        }
+
+        if (!$skip && ws_ical_rule_same_day($rule, $start)) {
+            $out[] = array('uid' => $uid, 'name' => $name, 'start' => $start, 'end' => $end, 'yearly' => true);
+            continue;
+        }
+
+        $dates = ws_ical_yearly_dates($start, $rule, $until);
+
+        if ($dates === null) {
+            $out[] = array('uid' => $uid, 'name' => $name, 'start' => $start, 'end' => $end, 'yearly' => false);
+            continue;
+        }
+
+        $span = (int) round((strtotime($end . ' 12:00:00') - strtotime($start . ' 12:00:00')) / 86400);
+
+        foreach ($dates as $date) {
+            if (isset($skip[$date])) {
+                continue;
+            }
+
+            $suffix = '|' . str_replace('-', '', $date);
+            $out[] = array(
+                'uid'    => mb_substr($uid, 0, 191 - strlen($suffix)) . $suffix,
+                'name'   => $name,
+                'start'  => $date,
+                'end'    => ($span > 0) ? date('Y-m-d', strtotime($date . ' 12:00:00 +' . $span . ' days')) : $date,
+                'yearly' => false,
+            );
+        }
     }
 
     return $out;
+}
+
+/**
+ * An RRULE value as part => value, the names and values in capitals.
+ *
+ * @param string $value
+ * @return array
+ */
+function ws_ical_rule($value)
+{
+    $rule = array();
+
+    foreach (explode(';', strtoupper(trim((string) $value))) as $pair) {
+        if (strpos($pair, '=') !== false) {
+            list($key, $part) = explode('=', $pair, 2);
+            $rule[trim($key)] = trim($part);
+        }
+    }
+
+    return $rule;
+}
+
+/**
+ * Whether a yearly rule comes back on its first day's date every year, for
+ * ever: no INTERVAL over 1, no end and no part but the first day's own month
+ * and day of the month.
+ *
+ * @param array  $rule  ws_ical_rule()
+ * @param string $start Y-m-d
+ * @return bool
+ */
+function ws_ical_rule_same_day($rule, $start)
+{
+    foreach (array_keys($rule) as $key) {
+        if (!in_array($key, array('FREQ', 'INTERVAL', 'BYMONTH', 'BYMONTHDAY', 'WKST'), true)) {
+            return false;
+        }
+    }
+
+    return ((int) ($rule['INTERVAL'] ?? 1) <= 1)
+        && (!isset($rule['BYMONTH']) || ((int) $rule['BYMONTH'] === (int) substr($start, 5, 2)))
+        && (!isset($rule['BYMONTHDAY']) || ((int) $rule['BYMONTHDAY'] === (int) substr($start, 8, 2)));
+}
+
+/**
+ * The days a yearly rule gives from its first day up to a last one, or null
+ * for a rule this reader does not follow. Read: INTERVAL, COUNT, UNTIL,
+ * BYMONTH, BYMONTHDAY and BYDAY with a week number (4TH, -1MO: the fourth
+ * Thursday, the last Monday); a date a year does not have (30 February) is
+ * no day (RFC 5545). The first day always counts as the first occurrence.
+ *
+ * @param string $start Y-m-d
+ * @param array  $rule  ws_ical_rule()
+ * @param string $until Y-m-d
+ * @return string[]|null Y-m-d, in order
+ */
+function ws_ical_yearly_dates($start, $rule, $until)
+{
+    if (isset($rule['BYSETPOS']) || isset($rule['BYYEARDAY']) || isset($rule['BYWEEKNO'])) {
+        return null;
+    }
+
+    $weekdays = array('MO' => 1, 'TU' => 2, 'WE' => 3, 'TH' => 4, 'FR' => 5, 'SA' => 6, 'SU' => 7);
+    $months = array();
+
+    foreach (isset($rule['BYMONTH']) ? explode(',', $rule['BYMONTH']) : array(substr($start, 5, 2)) as $month) {
+        if (((int) $month < 1) || ((int) $month > 12)) {
+            return null;
+        }
+
+        $months[] = (int) $month;
+    }
+
+    $by_day = array();
+
+    if (isset($rule['BYDAY'])) {
+        if (isset($rule['BYMONTHDAY'])) {
+            return null;
+        }
+
+        foreach (explode(',', $rule['BYDAY']) as $part) {
+            if (!preg_match('/^([+-]?)([1-5])(MO|TU|WE|TH|FR|SA|SU)$/', trim($part), $match)) {
+                return null;
+            }
+
+            $by_day[] = array((($match[1] === '-') ? -1 : 1) * (int) $match[2], $weekdays[$match[3]]);
+        }
+    }
+
+    $month_days = array();
+
+    foreach (isset($rule['BYMONTHDAY']) ? explode(',', $rule['BYMONTHDAY']) : array(substr($start, 8, 2)) as $month_day) {
+        if (((int) $month_day < 1) || ((int) $month_day > 31)) {
+            return null;
+        }
+
+        $month_days[] = (int) $month_day;
+    }
+
+    $last = $until;
+
+    if (isset($rule['UNTIL']) && preg_match('/^([0-9]{4})([0-9]{2})([0-9]{2})/', $rule['UNTIL'], $match)) {
+        $last = min($last, $match[1] . '-' . $match[2] . '-' . $match[3]);
+    }
+
+    $interval = max(1, (int) ($rule['INTERVAL'] ?? 1));
+    $count = isset($rule['COUNT']) ? max(1, (int) $rule['COUNT']) : 0;
+    $dates = array($start);
+
+    for ($year = (int) substr($start, 0, 4), $guard = 0; ($year <= (int) substr($last, 0, 4)) && ($guard < 400); $year += $interval, $guard++) {
+        $in_year = array();
+
+        foreach ($months as $month) {
+            $length = (int) date('t', mktime(12, 0, 0, $month, 1, $year));
+
+            if ($by_day) {
+                foreach ($by_day as $entry) {
+                    list($nth, $weekday) = $entry;
+
+                    if ($nth > 0) {
+                        $first = (int) date('N', mktime(12, 0, 0, $month, 1, $year));
+                        $date_day = 1 + (($weekday - $first + 7) % 7) + (($nth - 1) * 7);
+                    } else {
+                        $final = (int) date('N', mktime(12, 0, 0, $month, $length, $year));
+                        $date_day = $length - (($final - $weekday + 7) % 7) - ((-$nth - 1) * 7);
+                    }
+
+                    if (($date_day >= 1) && ($date_day <= $length)) {
+                        $in_year[] = sprintf('%04d-%02d-%02d', $year, $month, $date_day);
+                    }
+                }
+            } else {
+                foreach ($month_days as $month_day) {
+                    if ($month_day <= $length) {
+                        $in_year[] = sprintf('%04d-%02d-%02d', $year, $month, $month_day);
+                    }
+                }
+            }
+        }
+
+        sort($in_year);
+
+        foreach ($in_year as $date) {
+            if (($date <= $start) || in_array($date, $dates, true)) {
+                continue;
+            }
+
+            if (($date > $last) || ($count && (count($dates) >= $count))) {
+                return $dates;
+            }
+
+            $dates[] = $date;
+        }
+    }
+
+    return $dates;
 }
 
 // ── The settings card ──────────────────────────────────────────────────
