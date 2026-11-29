@@ -255,3 +255,24 @@ function test_notes_onenote_import_throttled_and_refused()
 
 	pg_assert_false(ws_note_onenote_get(5, 'https://evil.test/me', 1048576, $denied, $sleep)['ok'], 'an address off Graph is never called');
 }
+
+function test_notes_onenote_import_pictures_do_not_count_as_page_size()
+{
+	// Pictures each under one file's limit, together past WS_NOTE_HTML_MAX
+	// once written inside the page as base64; the page itself is short.
+	$each = min(4194304, (function_exists('ws_upload_max_bytes') ? ws_upload_max_bytes() : 20971520) - 64);
+	$count = (int) ceil((WS_NOTE_HTML_MAX * 0.8) / $each);
+	$html = '<html><head><title>Site visit</title></head><body><p>Photos of the site.</p>';
+	$images = array();
+
+	for ($number = 1; $number <= $count; $number++) {
+		$picture = 'https://graph.microsoft.com/v1.0/users(\'x\')/onenote/resources/0-big!' . $number . '/$value';
+		$html .= '<img src="' . $picture . '" />';
+		$images[$picture] = "\x89PNG\r\n\x1A\n" . pack('N', $number) . str_repeat("\0", $each - 12);
+	}
+
+	$note = ws_note_onenote_note(array('id' => '1-p3', 'title' => 'Site visit'), $html . '</body></html>', $images, 1);
+
+	pg_assert_true($note['ok'], 'a short page with large pictures is read: ' . $note['error']);
+	pg_assert_same($count, count($note['files']), 'every picture is kept');
+}

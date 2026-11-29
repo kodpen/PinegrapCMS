@@ -454,7 +454,11 @@ function ws_note_onenote_inline_images($html, $images)
  */
 function ws_note_onenote_note($meta, $html, $images, $number)
 {
-    $read = ws_note_html_read(ws_note_onenote_inline_images($html, $images));
+    // The page was held to WS_NOTE_HTML_MAX when fetched; the pictures
+    // written into it as base64 are held to their own limits in
+    // ws_note_html_read(), so they do not count against the page's size.
+    $inlined = ws_note_onenote_inline_images($html, $images);
+    $read = ws_note_html_read($inlined, null, null, WS_NOTE_HTML_MAX + max(0, strlen($inlined) - strlen((string) $html)));
 
     if (!$read['ok']) {
         return $read;
