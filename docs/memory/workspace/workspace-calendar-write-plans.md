@@ -27,7 +27,7 @@ description: A person's own plans written one way to their Google or Outlook cal
 - Owner (2026-11-14): the plans switch runs alone when tasks are off.
 
 ## How is a run shared?
-- `ws_calsync_sync()`: the tasks part as before (read back, moves, writes), then `ws_calsync_sync_plans()` with the calls the tasks left of `WS_CALSYNC_WRITES_MAX`; `left` adds both. A 404 on a plans create says the plans calendar was deleted: switch off and on to make a new one.
+- `ws_calsync_sync()`: the tasks part as before (read back, moves, writes), then `ws_calsync_sync_plans()` with the calls the tasks left of `WS_CALSYNC_WRITES_MAX`; `left` adds both. A deleted plans calendar: `workspace-calendar-write-job.md`.
 
 ## Where do repeating plans fit?
 - `ws_calsync_plan_times()` writes a repeating plan (PC11a, #9565) one event per time in the writer's window, skipped days left out, uid `ws-plan-<id>-<Ymd>` (its `key`); the writer reads plan rows (`ws_personal_plans_between(..., false)`).
