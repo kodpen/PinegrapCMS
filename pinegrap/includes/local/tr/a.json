@@ -3723,6 +3723,7 @@
     "A template name holds only lower-case letters (a-z), digits and _.": "Şablon adında yalnızca küçük harfler (a-z), rakamlar ve _ bulunabilir.",
     "A template needs a name.": "Şablonun bir adı olmalı.",
     "A template of the same name is written over.": "Aynı adlı şablonun üzerine yazılır.",
+    "A template sets a channel up with its tasks, notes, summary and pinned message.": "Şablon, bir kanalı görevleri, notları, özeti ve sabitlenmiş mesajıyla kurar.",
     "A template sets a channel up with its tasks, notes, summary and pinned message: when a channel is made from it, or later from the channel's menu.": "Şablon bir kanalı görevleri, notları, özeti ve sabitlenmiş mesajıyla kurar: kanal ondan açılırken ya da sonradan kanalın menüsünden.",
     "A template with a button that takes a value cannot be sent as a test yet.": "Değer alan bir düğmesi olan şablon henüz deneme olarak gönderilemez.",
     "A template with a picture, video or document at its top cannot be sent as a test yet.": "Başında görsel, video ya da belge olan bir şablon henüz deneme olarak gönderilemez.",
