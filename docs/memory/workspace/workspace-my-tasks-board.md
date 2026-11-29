@@ -13,6 +13,10 @@ description: My Tasks' Board layout (TM4): List/Board icons kept in ws-tasks-lay
 - A card is built by `ws_channel_board_task_card()`, shared with a channel's board; the due chip reads the reader's day. My Tasks' cards carry no reminder or series mark (not read here). No New task in a column, no figures, no Automations.
 - The add line and the date groups belong to the List layout only; the count line and the view's count follow each board reading.
 
+## Which board answer writes the count line?
+- Only the answer to the latest `load()`. `load()` hands its `serial` to `drawTaskBoard(mine)`; the board's `read()` writes the count line, `views.count()`, `sideDue()` and `agents.shown()` only when `mine === serial`, as the List layout does, and hands the board every answer (the channel board keeps its own serial). A re-read after a move keeps the same `mine`.
+- Symptom fixed (#12493): a filter or search changed twice quickly, or Board switched to List, let an earlier, slower `ws_tasks` answer write the old filter's count beside the new cards. Pinned by `tests/workspace_my_tasks_board_serial_test.php`.
+
 ## How is a card moved?
 - Dragged to another column, by the keyboard (Space, arrows, Enter), or by its menu's "Move to…" (a dialog with the other columns; only on a task the reader may change). All write `ws_task_status`, as the drawer's status control does; a refusal toasts the store's sentence and the board is read again, so the card goes back. Its other menu entries are `taskMenu()`'s.
 - Click or Enter opens the task drawer; its save reloads the board.
