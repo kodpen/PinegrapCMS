@@ -4,9 +4,9 @@ description: Survey of the Site Settings categories, its second part: which cate
 ---
 
 ## Which categories still look old?
-- Planned on 2026-11-28, not built: Languages and Translation, Fediverse, Channels, Team and working hours (`settings-languages-tidy.md`, `settings-fediverse-tidy.md`, `settings-channels-tidy.md`, `settings-team-tidy.md`); the scan's faults are in `settings-scan-findings.md`, the sheet in `ui/settings-last-panes-drawing.md`.
+- Planned on 2026-11-28, not built: Languages and Translation, Fediverse, Team and working hours (`settings-languages-tidy.md`, `settings-fediverse-tidy.md`, `settings-team-tidy.md`); the scan's faults are in `settings-scan-findings.md`, the sheet in `ui/settings-last-panes-drawing.md`.
 - Old buttons in helpers drawn into settings: `includes/fn/geo.php`.
-- Done: General, Appearance, Features, E-mail, Mailboxes, Visitors and privacy, Bookings, Communication, Ecommerce, Firewall and HTTPS, Accounts and sign-in, Assistants and agents, Accounting, Updates and maintenance, Integrations (#12324), SEO (#12321, #12339) (their `ui/settings-*.md`); the hand-over to Connections (`ui/settings-crossings-rule.md`).
+- Done: General, Appearance, Features, E-mail, Mailboxes, Visitors and privacy, Bookings, Communication, Ecommerce, Firewall and HTTPS, Accounts and sign-in, Assistants and agents, Accounting, Updates and maintenance, Integrations (#12324), SEO (#12321, #12339), Channels (#12344) (their `ui/settings-*.md`); the hand-over to Connections (`ui/settings-crossings-rule.md`).
 
 ## What is decided and stays?
 - One place per setting, the five groups, anchors and keys kept, one Save a pane: `decisions-made-product-14.md`. A drawer, never a second dialog: `decisions-made-panel-3.md`. An "Advanced" fold: `decisions-made-workspace-15.md`.
