@@ -435,12 +435,22 @@ function ws_note_import_yaml_value($value)
     }
 
     if (($value[0] === '"') && preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/su', $value, $match)) {
-        return preg_replace_callback('/\\\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|.)/su', function ($escape) {
+        // \U and a pair of \u surrogates (as PyYAML writes an emoji) are
+        // one character; a lone surrogate is none.
+        return preg_replace_callback('/\\\\(x[0-9A-Fa-f]{2}|u[dD][89abAB][0-9A-Fa-f]{2}\\\\u[dD][c-fC-F][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)/su', function ($escape) {
             $map = array('n' => "\n", 'r' => "\r", 't' => "\t", '0' => '', '"' => '"', '\\' => '\\', '/' => '/', ' ' => ' ');
             $code = $escape[1];
 
-            if ((strlen($code) > 1) && (($code[0] === 'x') || ($code[0] === 'u'))) {
-                return html_entity_decode('&#' . hexdec(substr($code, 1)) . ';', ENT_QUOTES, 'UTF-8');
+            if ((strlen($code) > 1) && in_array($code[0], array('x', 'u', 'U'), true)) {
+                $point = (strlen($code) === 11)
+                    ? 0x10000 + ((hexdec(substr($code, 1, 4)) - 0xD800) << 10) + (hexdec(substr($code, 7, 4)) - 0xDC00)
+                    : hexdec(substr($code, 1));
+
+                if ((($point >= 0xD800) && ($point <= 0xDFFF)) || ($point > 0x10FFFF)) {
+                    return '?';
+                }
+
+                return html_entity_decode('&#' . $point . ';', ENT_QUOTES, 'UTF-8');
             }
 
             return $map[$code] ?? $code;

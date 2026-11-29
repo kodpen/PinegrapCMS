@@ -352,3 +352,11 @@ function test_workspace_notes_io_relink_forms_no_tag_from_words()
 
 	pg_assert_same('Ask <@user:12> about plan', $kept, 'a tag the text already had is left alone');
 }
+
+function test_workspace_notes_io_yaml_escapes_beyond_the_basic_plane()
+{
+	pg_assert_same('😀 Plan', ws_note_import_yaml_value('"\\U0001F600 Plan"'), 'an eight-digit escape is the character');
+	pg_assert_same('😀 Plan', ws_note_import_yaml_value('"\\uD83D\\uDE00 Plan"'), 'a surrogate pair is one character');
+	pg_assert_same('şç', ws_note_import_yaml_value('"\\u015F\\xE7"'), 'four- and two-digit escapes still read');
+	pg_assert_same('a?b', ws_note_import_yaml_value('"a\\uD83Db"'), 'a lone surrogate is no character');
+}
