@@ -527,6 +527,49 @@ function pg_dashboard_ops_stock_counts()
 }
 
 /**
+ * The shop's stock now: products tracked with the pieces under them, their
+ * value at the current price and the products out of stock. One aggregate,
+ * read by dashboard widget 3 and the new dashboard's Stock part, so both
+ * show the same figures.
+ *
+ * @return array products, pieces, value (minor units), out
+ */
+function pg_dashboard_stock_summary()
+{
+    // The out of stock count is not filtered on inventory, so it agrees with
+    // the lane above and the products list's own filter. Products in the
+    // Recycle Bin are left out, as the products list leaves them out.
+    return pg_dashboard_stock_summary_from_row(db_item(
+        "SELECT
+            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN 1 ELSE 0 END), 0) AS product_count,
+            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
+            COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
+            COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
+        FROM products
+        WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
+    ));
+}
+
+/**
+ * The stock summary's row as integers; a failed query reads as zero. The
+ * value is in minor units, rounded rather than cut. Pure.
+ *
+ * @param array|false|null $row
+ * @return array products, pieces, value, out
+ */
+function pg_dashboard_stock_summary_from_row($row)
+{
+    $row = is_array($row) ? $row : array();
+
+    return array(
+        'products' => (int) ($row['product_count'] ?? 0),
+        'pieces'   => (int) ($row['quantity_total'] ?? 0),
+        'value'    => (int) round((float) ($row['stock_value'] ?? 0)),
+        'out'      => (int) ($row['out_of_stock_count'] ?? 0),
+    );
+}
+
+/**
  * Products out of stock, the latest first: the lane's rows and the
  * Operations Desk card's.
  *

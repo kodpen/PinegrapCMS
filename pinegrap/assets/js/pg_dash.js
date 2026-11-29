@@ -55,13 +55,25 @@
 
     pgDash.el = el;
 
-    // Figure tiles: label, value and a toned note.
+    // Figure tiles: label, value and a toned note. A tile with a url is a
+    // link with an arrow after its label; tone_value tones the value too.
     pgDash.tiles = function (tiles) {
         var box = el("div", "pg-dash-figs");
         (tiles || []).forEach(function (tile) {
-            var item = el("div", "pg-dash-fig");
-            item.appendChild(el("span", "pg-dash-fig-label", tile.label));
-            item.appendChild(el("span", "pg-dash-fig-value", tile.text));
+            var item = el(tile.url ? "a" : "div", "pg-dash-fig");
+            var label = el("span", "pg-dash-fig-label", tile.label);
+            if (tile.url) {
+                item.href = tile.url;
+                var arrow = el("i", "bi bi-arrow-right");
+                arrow.setAttribute("aria-hidden", "true");
+                label.appendChild(arrow);
+            }
+            item.appendChild(label);
+            var value = el("span", "pg-dash-fig-value", tile.text);
+            if (tile.tone && tile.tone_value) {
+                value.setAttribute("data-tone", tile.tone);
+            }
+            item.appendChild(value);
             if (tile.note) {
                 var note = el("span", "pg-dash-fig-note", tile.note);
                 if (tile.tone) {

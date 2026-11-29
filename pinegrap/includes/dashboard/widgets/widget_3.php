@@ -61,33 +61,18 @@ function pg_dashboard_widget_3($request, $user)
 
         // ── Stock ────────────────────────────────────────────────
         //
-        // Same treatment: the old body read every inventory-tracked
-        // product in order to add up three numbers.
-        //
-        // The out-of-stock count deliberately does not filter on
-        // inventory, so that it agrees with the Out of Stock
-        // Products card, which does not filter on it either. A
-        // product can be marked out of stock without inventory
-        // tracking, and the operator who reads both cards should
-        // not have to know that. Products in the Recycle Bin are left
-        // out, as the products list leaves them out.
-        $stock_summary = db_item(
-            "SELECT
-                COALESCE(SUM(CASE WHEN products.inventory = 1 THEN 1 ELSE 0 END), 0) AS product_count,
-                COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.inventory_quantity ELSE 0 END), 0) AS quantity_total,
-                COALESCE(SUM(CASE WHEN products.inventory = 1 THEN products.price * products.inventory_quantity ELSE 0 END), 0) AS stock_value,
-                COALESCE(SUM(CASE WHEN products.out_of_stock = '1' THEN 1 ELSE 0 END), 0) AS out_of_stock_count
-            FROM products
-            WHERE (1 = 1)" . pg_catalog_bin_live_sql('products')
-        );
+        // One aggregate shared with the new dashboard's Stock part
+        // (widget_9.php), so both dashboards show the same figures.
+        require_once(__DIR__ . '/widget_9.php');
+        $stock_summary = pg_dashboard_stock_summary();
 
         $all_count          = (int) ($order_summary['all_count'] ?? 0);
         $all_total          = (float) ($order_summary['all_total'] ?? 0);
         $last_order_date    = (int) ($order_summary['last_order_date'] ?? 0);
-        $product_count      = (int) ($stock_summary['product_count'] ?? 0);
-        $quantity_total     = (int) ($stock_summary['quantity_total'] ?? 0);
-        $stock_value        = (float) ($stock_summary['stock_value'] ?? 0);
-        $out_of_stock_count = (int) ($stock_summary['out_of_stock_count'] ?? 0);
+        $product_count      = $stock_summary['products'];
+        $quantity_total     = $stock_summary['pieces'];
+        $stock_value        = $stock_summary['value'];
+        $out_of_stock_count = $stock_summary['out'];
 
         // Separators are given explicitly. number_format() with
         // only a precision falls back to English ones, which is how

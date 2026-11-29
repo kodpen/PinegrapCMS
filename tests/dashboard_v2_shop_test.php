@@ -368,3 +368,70 @@ function test_dashboard_v2_shop_days_match_the_ready_report()
 		pg_assert_same($windows['now'][0], mktime(0, 0, 0, (int) $range['start_month'], (int) $range['start_day'], (int) $range['start_year']), 'period ' . $period);
 	}
 }
+
+// The stock figures one query sums (widget 3's and the Stock part's), cleaned
+// into integers: the stock value is in minor units, rounded half away from
+// zero, never cut.
+function test_dashboard_stock_summary_from_row()
+{
+	dashboard_v2_shop_test_widgets();
+
+	pg_assert_same(
+		array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7),
+		pg_dashboard_stock_summary_from_row(array('product_count' => '248', 'quantity_total' => '9986', 'stock_value' => '128450000', 'out_of_stock_count' => '7'))
+	);
+	pg_assert_same(12346, pg_dashboard_stock_summary_from_row(array('stock_value' => '12345.5'))['value'], 'rounded, not cut');
+	pg_assert_same(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0), pg_dashboard_stock_summary_from_row(false), 'a failed query reads as zero');
+}
+
+// The Stock part: three tiles from a fixed summary, the out of stock one a
+// link in the rose tone for a reader the Operations Desk gives that link.
+function test_dashboard_v2_shop_stock_tiles()
+{
+	$stock = pg_dashboard_v2_shop_stock(array('products' => 248, 'pieces' => 9986, 'value' => 128450000, 'out' => 7), true);
+
+	pg_assert_same(lang('Stock'), $stock['title']);
+	pg_assert_same(3, count($stock['tiles']));
+	pg_assert_same(pg_format_number(248, 0), $stock['tiles'][0]['text']);
+	pg_assert_same(lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number(9986, 0), 'suffix' => 's')), $stock['tiles'][0]['note']);
+	pg_assert_same(pg_dashboard_v2_money(128450000), $stock['tiles'][1]['text'], 'the value in money, as text');
+	pg_assert_same('7', $stock['tiles'][2]['text']);
+	pg_assert_same('bad', $stock['tiles'][2]['tone'], 'rose above zero');
+	pg_assert_same('view_products.php?filter=out_of_stock_products', $stock['tiles'][2]['url']);
+	pg_assert_same('', $stock['tiles'][0]['url'] . $stock['tiles'][1]['url'], 'only the out of stock tile links');
+}
+
+// Nothing in stock and nothing out: the tiles read zero, the out of stock one
+// quiet; a reader without the products list gets no link.
+function test_dashboard_v2_shop_stock_zero_and_no_link()
+{
+	$stock = pg_dashboard_v2_shop_stock(array('products' => 0, 'pieces' => 0, 'value' => 0, 'out' => 0), false);
+
+	pg_assert_same('0', $stock['tiles'][0]['text']);
+	pg_assert_same(lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => '0', 'suffix' => 's')), $stock['tiles'][0]['note']);
+	pg_assert_same(pg_dashboard_v2_money(0), $stock['tiles'][1]['text']);
+	pg_assert_same('', $stock['tiles'][2]['tone'], 'quiet at zero');
+	pg_assert_same(lang('All in stock'), $stock['tiles'][2]['note']);
+	pg_assert_same('', $stock['tiles'][2]['url'], 'no link without the products list');
+
+	$one = pg_dashboard_v2_shop_stock(array('products' => 1, 'pieces' => 1, 'value' => 0, 'out' => 1), false);
+	pg_assert_same(lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => '1', 'suffix' => '')), $one['tiles'][0]['note'], 'one piece');
+}
+
+// Ecommerce Summary holds the Stock part, on from the start.
+function test_dashboard_v2_shop_holds_the_stock_part()
+{
+	$parts = pg_dashboard_v2_card_parts();
+
+	pg_assert_same(1, $parts['shop']['stock']['default'] ?? null);
+	pg_assert_same(0, $parts['shop']['stock']['every'] ?? null, 'read with the card');
+}
+
+function dashboard_v2_shop_test_widgets()
+{
+	if (!defined('PG_DASHBOARD_WIDGETS')) {
+		define('PG_DASHBOARD_WIDGETS', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+}

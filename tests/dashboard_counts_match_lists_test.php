@@ -37,13 +37,13 @@ function test_dashboard_counts_orders_headline_matches_list()
 	pg_assert_false(stripos($source, 'JOIN ship_tos') !== false, 'orders list joins ship_tos');
 }
 
-// Every FROM products in the stock lane, the summary card and the greeting's
-// stock lines carries the live filter.
+// Every FROM products in the stock lane, the stock summary (widget 3 calls
+// widget 9's) and the greeting's stock lines carries the live filter.
 function test_dashboard_counts_products_leave_the_bin_out()
 {
 	$expected = array(
-		'includes/dashboard/widgets/widget_9.php' => 4,
-		'includes/dashboard/widgets/widget_3.php' => 1,
+		'includes/dashboard/widgets/widget_9.php' => 5,
+		'includes/dashboard/widgets/widget_3.php' => 0,
 		'includes/dashboard/brief.php' => 2,
 	);
 
