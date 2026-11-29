@@ -135,10 +135,23 @@ function test_market_cart_wiring()
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_typed_minor('), $file . ': a typed donation');
 	}
 
-	foreach (array('get_shopping_cart.php', 'get_express_order.php', 'get_shipping_method.php') as $file) {
+	foreach (array('get_shopping_cart.php', 'get_express_order.php', 'get_shipping_method.php', 'get_order_preview.php') as $file) {
 		pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . $file), $file . ' prints in the cart currency');
 	}
 
-	pg_assert_same(2, substr_count(file_get_contents($root . 'includes/fn/designer.php'), 'pg_market_cart_drawn(function ()'), 'both cart widgets');
+	pg_assert_same(3, substr_count(file_get_contents($root . 'includes/fn/designer.php'), 'pg_market_cart_drawn(function ()'), 'the cart, express order and shipping method widgets');
+	pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . 'includes/panel/commerce.php'), 'the express order\'s method list prints in the cart currency');
 	pg_assert_contains('pg_market_cart_seal(', file_get_contents($root . 'submit_order.php'), 'the order is placed at its rate');
+}
+
+// The express order adds the "(base total) *" note and its disclaimer only
+// while its amounts are converted from base: a market cart in its own
+// currency is charged as printed, so the note would name the cart's figure
+// as a base amount.
+function test_market_cart_express_order_base_note()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/get_express_order.php');
+
+	pg_assert_same(0, substr_count($source, 'if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {'), 'no note from the visitor currency alone');
+	pg_assert_same(4, substr_count($source, 'if (pg_order_display_converts()) {'), 'each total asks whether it converts');
 }

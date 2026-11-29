@@ -1249,7 +1249,10 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
             // posting to shipping_method.php (widgets_shipping_method.php).
             if ($region_type === 'shipping_method') {
                 if (!$tree_json) return '<!-- pg-system-widget:' . $sid . ' has no tree_json (designer never saved) -->';
-                return _render_system_widget_shipping_method($tree_json, $sid, $cfg, $mode);
+                // A cart in a market prints as it is, in its currency.
+                return pg_market_cart_drawn(function () use ($tree_json, $sid, $cfg, $mode) {
+                    return _render_system_widget_shipping_method($tree_json, $sid, $cfg, $mode);
+                });
             }
 
             // 'order_form' — the classic order form: a product group's

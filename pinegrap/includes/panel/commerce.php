@@ -815,7 +815,11 @@ function pg_panel_get_shipping_methods($request, $action)
     // that customer selected on express order
     require_once(PG_FUNCTIONS_DIR . '/shipping.php');
 
+    // A cart in a market prints its costs as they are, in its currency:
+    // they are converted already.
+    $display = pg_market_cart_display_begin();
     $response = get_shipping_methods($request);
+    pg_order_display_end($display);
 
     echo encode_json($response);
     exit();

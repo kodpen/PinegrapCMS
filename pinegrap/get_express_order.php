@@ -2489,9 +2489,10 @@ function get_express_order_content($properties) {
             $output_unconverted_total = '';
             $output_multicurrency_disclaimer = '';
             
-            // If the visitor's currency is different from the base currency,
-            // then show actual base currency amount and disclaimer because the base currency will be charged.
-            if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+            // While the amounts are converted from base into the visitor's
+            // currency, show the base amount that will be charged; a cart kept in
+            // its own currency is charged as printed.
+            if (pg_order_display_converts()) {
                 $base_currency_name = db_value("SELECT name FROM currencies WHERE id = '" . BASE_CURRENCY_ID . "'");
 
                 // If a base currency name was not found (e.g. no currencies),
@@ -3273,9 +3274,10 @@ function get_express_order_content($properties) {
 
                         $output_surcharge_unconverted_total = '';
 
-                        // If the visitor's currency is different from the base currency,
-                        // then show actual base currency amount because the base currency will be charged.
-                        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+                        // While the amounts are converted from base into the visitor's
+                        // currency, show the base amount that will be charged; a cart kept in
+                        // its own currency is charged as printed.
+                        if (pg_order_display_converts()) {
                             $output_surcharge_unconverted_total = '* <span style="white-space: nowrap">(' . prepare_amount($grand_total_with_surcharge) . ' ' . h(BASE_CURRENCY_CODE) . ')</span>';
                         }
 
@@ -5306,10 +5308,10 @@ function get_express_order_content($properties) {
 
             $total_info = prepare_price_for_output($total * 100, false, $discounted_price = '', 'html');
             
-            // If the visitor's currency is different from the base currency,
-            // then show actual base currency amount and disclaimer
-            // because the base currency will be charged.
-            if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+            // While the amounts are converted from base into the visitor's
+            // currency, show the base amount that will be charged; a cart kept in
+            // its own currency is charged as printed.
+            if (pg_order_display_converts()) {
                 $base_currency_total_info = '<span style="white-space: nowrap">' . prepare_amount($total) . ' ' . h(BASE_CURRENCY_CODE) . '</span>';
 
                 $base_currency_name = db_value("SELECT name FROM currencies WHERE id = '" . BASE_CURRENCY_ID . "'");
@@ -5926,10 +5928,10 @@ function get_express_order_content($properties) {
 
                         $total_with_surcharge_info = prepare_price_for_output($total_with_surcharge * 100, false, $discounted_price = '', 'html');
 
-                        // If the visitor's currency is different from the base currency,
-                        // then show actual base currency amount and disclaimer
-                        // because the base currency will be charged.
-                        if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
+                        // While the amounts are converted from base into the visitor's
+                        // currency, show the base amount that will be charged; a cart kept in
+                        // its own currency is charged as printed.
+                        if (pg_order_display_converts()) {
                             $base_currency_total_with_surcharge_info = '<span style="white-space: nowrap">' . prepare_amount($total_with_surcharge) . ' ' . h(BASE_CURRENCY_CODE) . '</span>';
                         }
 
