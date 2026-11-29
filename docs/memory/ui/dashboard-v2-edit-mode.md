@@ -17,6 +17,7 @@ description: New dashboard edit mode (#4856): presets.php, dashboard_layout_save
 - Grip: arrows move one place and announce "Moved to place n of m" (`pgAnnounce`); drag uses pointer events with pointer capture: a mouse after 5 px, touch after a 200 ms hold (`touch-action: none` on the grip). Bodies are `inert` in edit mode.
 - System Status: `top.status` 0 draws the card `hidden` with `data-off`; edit mode shows it dimmed with Show/Hide.
 - Outside edit mode the period pill saves the layout at once (`pgDash.periodChanged`).
+- A card's settings offer Period for a card with a period, and Compare only where the card's `compare` is true (pipeline, visitors, shop, recovery; `pg_dashboard_v2_cards()`, #12538): on Firewall, Google Search and Visitor map it changed nothing.
 
 ## What was checked?
 - `tests/dashboard_v2_layout_test.php` (presets, clean-up, look, the script's texts and bundle order). The script ran headless on a static page with a stubbed `$.ajax`, not on a running panel.
