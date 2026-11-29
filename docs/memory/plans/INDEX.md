@@ -78,6 +78,7 @@
 - sales-channels-global-census-unread.md: Census (2026-11-27): the Amazon and TikTok Shop developer pages that could not be read (missing, refused, behind a sign-in) and the points the pages leave unclear or contradict
 - sales-channels-global-census.md: Census (2026-11-27) for selling on Amazon, eBay, Etsy and TikTok Shop: what the marketplace connector base gives a new marketplace, what n11 and Trendyol each added, where the census's other files are
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
+- screen-check-guard.md: Plan (owner 2026-11-29): CI refuses a pull request that changes a panel screen and leaves the body's "Screen check" empty; one step SG1, which also closes the plan
 - settings-channels-tidy.md: Plan: Site Settings › Channels (Workspace) as folded rows (Channel templates, GitHub repositories, Link previews, Calls), steps SC1 to SC3
 - settings-fediverse-tidy.md: Plan: Site Settings › Fediverse as folded rows (account, what is published, followers and blocks, deliveries), the three tables as capped lists, steps SF1 to SF3
 - settings-languages-tidy.md: Plan: Site Settings › Languages and Translation as folded rows, a target language as one list row with its fields in a drawer, steps SL1 to SL4
