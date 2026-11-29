@@ -1,6 +1,6 @@
 ---
 name: workspace-notification-places-steps-4
-description: Plan workspace-notification-places, NP3 and NP4: what NP3 removes and keeps, where it breaks, its tests and screen check, the memory it corrects; the close-out's files
+description: Plan workspace-notification-places, NP3 and NP6: what NP3 removes and keeps, where it breaks, its tests and screen check, the memory it corrects; the close-out's files
 ---
 
 ## Where is the plan?
@@ -18,9 +18,9 @@ description: Plan workspace-notification-places, NP3 and NP4: what NP3 removes a
 - Screen check on a sandbox with the Workspace on, 1,440 and 390 px, light and dark: a mention, a question and an approval request seeded in a joined channel, in a folded group, in a channel not joined and in a discussion; each count goes when its place is opened and the menu's count with it.
 - Memory in the same PR: `workspace/workspace-menu-list.md`, `workspace-menu-rows.md`, `workspace-menu-unread.md`, `ui/notifications-one-inbox.md` (the count's places, what opens the bell).
 
-## NP4: what does the close-out do?
-- New `workspace/workspace-notice-places.md`: the rule, the four functions, what reads a line, what is not counted; named in the cluster's overview file.
+## NP6: what does the close-out do?
+- After NP5 has landed. New `workspace/workspace-notice-places.md`: the rule, which line counts on which row or cell, the functions, what reads a line, what is not counted; named in the cluster's overview file.
 - `workspace/workspace-notification-places-drawing.md` says the sheet is built. The decision stays in `workflow/decisions-made-workspace-53.md`.
-- Deleted: this file, `workspace-notification-places.md` and the three other steps files.
+- Deleted: this file, `workspace-notification-places.md` and the six other steps files.
 
 Related: docs/memory/plans/workspace-notification-places.md, docs/memory/workspace/workspace-menu-unread.md, docs/memory/ui/notifications-one-inbox.md
