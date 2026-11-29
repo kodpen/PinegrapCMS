@@ -14,6 +14,10 @@ description: Working rule (2026-11-21): a part with no model on the Design examp
 - The architect looks at its own rendering before the job goes out: a sheet nobody looked at is not a drawing. A picture the owner asks to see is posted in the agent channel, not shown in the architect's window (`architect.md`).
 - The plan says the same in words (`<plan>-screens.md`); where the two differ the drawing wins, and what neither says the worker asks of the architect.
 
+## When is a drawing posted in the agent channel?
+- Owner (2026-11-29, channel message 16010): "bunları onaylamam gerekiyorsa bana ajan sorusu olarak sor görselli. gerekmiyorsa ek olarak benim için atmanaa gerek yok kanala".
+- A drawing that carries a decision of his is asked as an agent question, its picture in the question (`tools/ws_poll.php ask --file=`). A drawing that needs no decision of his is not posted for him: it stands in the repo beside its plan. A picture he asked to see is still posted.
+
 ## What does it not bring back?
 - No approval round: the job does not wait for the owner's yes, and no worker sends a screenshot to be approved (`screen-described-in-plan.md`). His word on the picture, when it comes, corrects the drawing and the plan.
 - A screen put together from parts the Design examples screen has is still described in words only.
