@@ -29,6 +29,18 @@ if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'design_tem
 
 }
 
+// "Set up your site" on a new installation's last screen. It signs in as the site does
+// (init.php), so it is handed over the same way. See includes/install_first_sign_in.php.
+if ((isset($_GET['install_action'])) && ($_GET['install_action'] === 'first_sign_in')) {
+
+	define('PG_INSTALL_FIRST_SIGN_IN', true);
+
+	require(dirname(__FILE__) . '/../includes/install_first_sign_in.php');
+
+	exit();
+
+}
+
 // If an admin has not specifically requested that error reporting not be set by PineGrap, then
 // set error_reporting to what is generally best for PineGrap. Don't show PHP notices, strict,
 // and deprecated messages. E_DEPRECATED is only available in newer PHP versions.  We allow
@@ -6036,6 +6048,10 @@ else {
 
 		$install_admin_message = '';
 
+		// Whether the installer created the administrator (a restored backup may already have it):
+		// only that administrator starts on the new dashboard and is signed in by the last screen.
+		$install_admin_created = false;
+
 		if ((is_array($install_admin)) && (isset($install_admin['user_id']))) {
 
 			$user_id = (int) $install_admin['user_id'];
@@ -6065,8 +6081,8 @@ else {
 
 		} else {
 
-			// add administrator user
-			// We are setting the user's start page to the 294 page which is "staff-home".
+			// Add the administrator. No home page: the first sign-in opens the dashboard, not a
+			// page of the site.
 			$result = db_q(
 
 			"INSERT INTO user (
@@ -6083,7 +6099,7 @@ else {
 
 					user_timestamp)
 
-				VALUES (?, ?, ?, '0', '294', UNIX_TIMESTAMP())",
+				VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())",
 
 			array(
 				(string) $liveform->get_field_value('admin_username'),
@@ -6091,6 +6107,8 @@ else {
 				md5($liveform->get_field_value('admin_password')))) or exit(mysqli_error(db::$con));
 
 			$user_id = mysqli_insert_id(db::$con);
+
+			$install_admin_created = true;
 
 			add_install_step(lang('Created the administrator account'), $liveform->get_field_value('admin_username') . ' · ' . $liveform->get_field_value('admin_email_address'));
 
@@ -6636,6 +6654,16 @@ else {
 			pg_password_store($user_id, $liveform->get_field_value('admin_password'));
 		}
 
+		// The administrator the installer created starts on the new dashboard, where "Set up your
+		// site" stands; the switch stays theirs. Written once the upgrades have made the table.
+		if (($install_admin_created == true) && (install_column_exists('dashboard_layout', 'enabled'))) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+
+			pg_dashboard_v2_set_enabled($user_id, true);
+
+		}
+
 		// The design template is written by the site itself, in a request of its own that the
 		// screen sends as soon as this one has finished (includes/install_design_template.php).
 		$install_design_key = '';
@@ -6724,6 +6752,44 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
+		// The last screen's "Set up your site" signs the administrator the installer created in,
+		// in this browser and once. The output may be streamed, so this request cannot sign in
+		// itself: it leaves a grant in the session for the button's own request
+		// (includes/install_first_sign_in.php).
+		$install_first_sign_in_key = '';
+
+		if ($install_admin_created == true) {
+
+			$install_first_sign_in_key = bin2hex(random_bytes(16));
+
+			$_SESSION['software']['install']['first_sign_in'] = pg_install_first_sign_in_grant($user_id, $install_first_sign_in_key, time());
+
+		}
+
+		// The filled "Set up your site" posts the key to that request; the quiet "View site" opens
+		// the site. When the backup already had the administrator, nobody is signed in and the
+		// filled button is the plain "Control Panel" link.
+		$output_install_view_site = '<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View site') . '</a>';
+
+		if ($install_first_sign_in_key != '') {
+
+			$output_install_buttons = '
+				<form class="d-flex gap-3 flex-wrap mt-3" method="post" action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in">
+					<input type="hidden" name="key" value="' . h($install_first_sign_in_key) . '">
+					<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
+					' . $output_install_view_site . '
+				</form>';
+
+		} else {
+
+			$output_install_buttons = '
+				<div class="d-flex gap-3 flex-wrap mt-3">
+					<a class="btn btn-solid theme-primary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
+					' . $output_install_view_site . '
+				</div>';
+
+		}
+
 		// turn the steps that we recorded during the installation into a small console output, so
 		// the person who installed can see what actually happened and how long it took
 		$output_install_log = '';
@@ -6791,10 +6857,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 					<div class="flex-grow-1">
 						<b>' . lang('The installation is complete') . '</b> <span class="fg-secondary">' . h($install_result_details) . '</span>
 						' . (($install_admin_message != '') ? '<div class="small mt-1"><i class="bi bi-person-check me-1"></i>' . h($install_admin_message) . '</div>' : '') . '
-						<div class="d-flex gap-3 flex-wrap mt-3">
-							<a class="btn btn-solid theme-primary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
-							<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View Site') . '</a>
-						</div>
+						' . $output_install_buttons . '
 						<div class="small fg-secondary mt-3">' . $install_result_email . '</div>
 						<div class="small fg-secondary mt-1">' . lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.') . '</div>
 					</div>
@@ -6891,9 +6954,8 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 						<p class="fg-secondary mb-0">' . lang(array('string' => 'Pinegrap {var:1} is installed and your administrator account is ready.', 'vars' => $software_version)) . '</p>
 					</div>
 
-					<div class="d-flex gap-3 justify-content-center flex-wrap mb-7">
-						<a class="btn btn-solid theme-primary" href="../">' . lang('Control Panel') . '<span class="ms-1 material-icons">arrow_forward</span></a>
-						<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><span class="me-1 material-icons">visibility</span>' . lang('View Site') . '</a>
+					<div class="d-flex justify-content-center mb-7">
+						' . $output_install_buttons . '
 					</div>
 
 					' . $output_install_log_card . '

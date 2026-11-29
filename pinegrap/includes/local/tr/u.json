@@ -786,6 +786,7 @@
     "user renamed a passkey ({var:1})": "kullanıcı bir geçiş anahtarını yeniden adlandırdı ({var:1})",
     "user role": "kullanıcı rolü",
     "user signed in after clearing older devices": "kullanıcı eski cihazları kapatıp giriş yaptı",
+    "user signed in from the last screen of the installation": "kullanıcı kurulumun son ekranından oturum açtı",
     "user signed in with Google": "kullanıcı Google ile giriş yaptı",
     "user signed in with a code sent by SMS": "kullanıcı SMS ile gönderilen kodla giriş yaptı",
     "user signed in with a passkey ({var:1})": "kullanıcı geçiş anahtarıyla oturum açtı ({var:1})",
