@@ -248,3 +248,23 @@ function test_workspace_calendar_sync_pick()
 	pg_assert_same(5, ws_calsync_pick(array(3 => $recent, 5 => $plans_off), $now), 'a plans switch just turned off is picked at the next run');
 	pg_assert_same(6, ws_calsync_pick(array(3 => $recent, 6 => array('calendar_id' => ''), 7 => $hour_ago), $now), 'an entry no state is read from is picked, to be deleted');
 }
+
+function test_workspace_calendar_sync_forget_plans_calendar()
+{
+	$state = ws_calsync_state_clean(array(
+		'provider'          => 'microsoft',
+		'calendar_id'       => 'tasks',
+		'written'           => array('pgtask' => 'h1'),
+		'remote'            => array('pgtask' => 'AAMk1', 'pgplan' => 'AAMk2'),
+		'plans'             => true,
+		'plans_calendar_id' => 'plans',
+		'plans_written'     => array('pgplan' => 'h2'),
+	));
+	$forgot = ws_calsync_forget_plans_calendar($state);
+
+	pg_assert_same('', $forgot['plans_calendar_id'], 'the deleted plans calendar is forgotten, so the next write makes a new one');
+	pg_assert_same(array(), $forgot['plans_written'], 'nothing is written in the new one yet');
+	pg_assert_same(array('pgtask' => 'AAMk1'), $forgot['remote'], 'the plans\' Outlook ids go, the tasks\' stay');
+	pg_assert_same(array('pgtask' => 'h1'), $forgot['written'], 'the tasks part is untouched');
+	pg_assert_same(true, $forgot['plans'], 'the switch is untouched');
+}
