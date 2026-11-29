@@ -10,11 +10,12 @@ module: form_reply
 ## What are its states?
 - No address (`get_submitter_email_address()` gives nothing valid): "This submission has no e-mail address.", no box.
 - A conversation on the site (`pg_form_reply_conversation_url()`): the custom form's Confirmation Type is a page that exists, is not in the Recycle Bin, has comments on and shows the record (page type `form item view` or a Form Item View widget). The card says so and offers "Open conversation" (that page with `?r=<reference code>`, a new tab) instead of the box. A post there is refused too.
-- Otherwise "To" with the address, the box "Message" (10,000 characters at most, `pg_form_reply_max_length()`) and "Send reply". Under every state the sent replies, newest first: who, when, the text escaped with its line breaks.
+- Otherwise "To" with the address, the box "Message" (10,000 characters at most, `pg_form_reply_max_length()`) and "Send reply". Under every state the sent replies, newest first: who (the account's username, else the name stored on the row when the account was deleted, else "Unknown"; #12439), when, the text escaped with its line breaks.
 
 ## What does "Send reply" do?
 - `pg_form_reply_send()`: `email()` at once, never the queue; plain text, subject `Re: <form name>` (the reference code without a name, `pg_form_reply_subject()`), From `EMAIL_ADDRESS` with the organization name, Reply-To the account e-mail of the person who answers. Only when the mailer took it is the comments row written (`pg_form_reply_write()`).
 - A refusal (empty or too long text, no address, a conversation, the mailer's error) comes back with the text still in the box and the reason under it and at the top. A row that cannot be written after a sent mail says so.
+- The screen's fields keep the record's values after the reply comes back, sent or refused: `$prefill` is `liveform::prefill()`, false only after the screen's own Save (`add_fields_to_session()`). Before #12439 any notice or error in the session (a reply, an offline payment, an application note) emptied every field, and a Save after it wrote or refused the empty values.
 - A demonstration site sends nothing but `email()` answers true, so the reply is kept.
 
 Related: docs/memory/data/form-reply-rules.md, docs/memory/data/form-reply-helpers.md, docs/memory/ui/submitted-forms-answered-filter.md

@@ -323,4 +323,12 @@ function test_form_reply_card_error_and_rows()
 	pg_assert_contains('Line &lt;1&gt;<br />', $rows['card'], 'the text escaped, lines kept');
 	pg_assert_contains('ayse&lt;', $rows['card'], 'who, escaped');
 	pg_assert_true(strpos($rows['card'], 'Line &lt;1&gt;') < strpos($rows['card'], 'Older'), 'in the order given, newest first');
+
+	// The account is gone (LEFT JOIN gives no username): the name stored on
+	// the row when the reply was written still says who answered.
+	$gone = form_reply_test_card(array('rows' => array(
+		array('message' => 'Hello', 'created_timestamp' => time() - 60, 'created_username' => null, 'name' => 'mehmet<'),
+	)));
+	pg_assert_contains('mehmet&lt;', $gone['card'], 'the stored name of a deleted account');
+	pg_assert_false(strpos($gone['card'], 'Unknown') !== false, 'not Unknown while a name is stored');
 }

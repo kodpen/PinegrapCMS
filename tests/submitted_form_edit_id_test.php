@@ -27,3 +27,15 @@ function test_edit_submitted_form_uses_the_checked_id_only()
 	pg_assert_same(false, strpos($source, "\$_GET['id']") !== false, 'no query-string id read after the check');
 	pg_assert_contains('$deleted_files = pg_submitted_form_delete($id);', $source, 'the delete removes the checked record');
 }
+
+// The screen fills its fields from the record unless its own save came back
+// (liveform::prefill()). Testing for any session entry emptied every field
+// after a reply, an offline payment or an application note returned with a
+// notice or an error, so a Save after it wrote the empty values.
+function test_edit_submitted_form_prefills_after_a_side_action()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/edit_submitted_form.php');
+
+	pg_assert_contains('$prefill = $liveform->prefill();', $source, 'prefill follows the posted save only');
+	pg_assert_false(strpos($source, "isset(\$_SESSION['software']['liveforms']['edit_submitted_form'][\$id])") !== false, 'no test for any session entry');
+}
