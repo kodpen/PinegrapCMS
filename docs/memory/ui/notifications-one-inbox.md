@@ -16,7 +16,7 @@ description: The bell as the one inbox (#3817): filters in bell-filters.md, a fl
 - The toggle stays above the open lines (the sheet draws "Hide" under them).
 
 ## What does a workspace row keep from the old Workspace inbox?
-- Its icon before the title (`--workspace-color`), "Join" for a meeting about to start (a new tab, http(s) only), the address it opens (`ws_bell_describe()`), read in either place read in both (`ws_bell_sync_read()`, `pg_notification_mark_read()`).
+- Its icon before the title (`--workspace-color`), "Join" for a meeting about to start (a new tab, http(s) only), the address it opens (`ws_bell_describe()`), read in either place read in both (`ws_bell_sync_read()`, `pg_notification_mark_read()`); deleted in the bell, read in the inbox (`bell-delete-reads-inbox.md`, #12521).
 
 ## What opens it on Workspace?
 - `window.pgBellOpen('workspace')` opens the drawer on Team for this opening (`'ask'` or `'unread'` choose the selector instead) (`pgUI.drawer.show()`, `notifications-menu.md`); the kept choice comes back when it closes. Its callers: the Workspace list's "Notifications" row (`workspace_side.js`) and `workspace.php?view=home&inbox=1`, that row's address; a page without the bell opens the workspace's drawer.

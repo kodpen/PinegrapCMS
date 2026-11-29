@@ -1297,20 +1297,99 @@ function pg_notification_mark_unread($notification_id, $user_id)
 // Deleting a notification takes its read rows with it. There is no foreign key
 // on the table - the software still runs on installations where notifications
 // is MyISAM - so the cleanup is explicit and belongs everywhere a notification
-// is removed.
-function pg_notification_delete($notification_id)
+// is removed. One id or a list: Delete All Notifications passes every row at
+// once, so thousands of rows cost a few queries, not three each.
+//
+// A workspace row deleted unread would leave its Workspace inbox line unread
+// for good: the line is the store of the API, sync and push, it stays, and
+// the Workspace counts (ws_inbox_unread_count()) would go on counting it with
+// no bell row left to read it by. So the line is marked read for the person
+// the row was addressed to, behind the ladder pg_notification_mark_read()
+// uses.
+function pg_notification_delete($notification_ids)
 {
-	$notification_id = (int) $notification_id;
+	if (!is_array($notification_ids)) {
+		$notification_ids = array($notification_ids);
+	}
 
-	if ($notification_id < 1) {
+	$ids = array();
+
+	foreach ($notification_ids as $notification_id) {
+		$notification_id = (int) $notification_id;
+
+		if ($notification_id > 0) {
+			$ids[$notification_id] = $notification_id;
+		}
+	}
+
+	if (!$ids) {
 		return;
 	}
 
-	db("DELETE FROM notifications WHERE id = '" . $notification_id . "'");
+	$sync = ((defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) || pg_notification_off_lines_on())
+		&& pg_notification_targets_available();
 
-	if (pg_notification_reads_available()) {
-		db("DELETE FROM notification_reads WHERE notification_id = '" . $notification_id . "'");
+	foreach (array_chunk(array_values($ids), 500) as $chunk) {
+		$in = implode(',', $chunk);
+
+		if ($sync) {
+			$lines = pg_notification_inbox_lines(db_items("SELECT action, target_user_id, reference_id FROM notifications
+				WHERE action = 'workspace' AND id IN (" . $in . ")"));
+
+			foreach ($lines as $user_id => $inbox_ids) {
+				db("UPDATE ws_inbox SET read_at = '" . time() . "'
+					WHERE read_at = 0 AND user_id = '" . (int) $user_id . "'
+					AND id IN (" . implode(',', $inbox_ids) . ")");
+			}
+		}
+
+		db("DELETE FROM notifications WHERE id IN (" . $in . ")");
+
+		if (pg_notification_reads_available()) {
+			db("DELETE FROM notification_reads WHERE notification_id IN (" . $in . ")");
+		}
 	}
+}
+
+// The Workspace inbox lines a set of bell rows to delete stands for, by the
+// person each row is addressed to: only workspace rows with a person and a
+// line, each line once. [user id => [inbox id, ...]]
+function pg_notification_inbox_lines($rows)
+{
+	$lines = array();
+
+	foreach ((is_array($rows) ? $rows : array()) as $row) {
+		if (!is_array($row) || ((string) ($row['action'] ?? '') !== 'workspace')) {
+			continue;
+		}
+
+		$user_id = (int) ($row['target_user_id'] ?? 0);
+		$inbox_id = (int) ($row['reference_id'] ?? 0);
+
+		if (($user_id > 0) && ($inbox_id > 0)) {
+			$lines[$user_id][$inbox_id] = $inbox_id;
+		}
+	}
+
+	foreach ($lines as $user_id => $inbox_ids) {
+		$lines[$user_id] = array_values($inbox_ids);
+	}
+
+	return $lines;
+}
+
+// The person's Workspace count after a bell change, for the bell's answer, so
+// the menu's Workspace row and the Workspace list's Notifications row follow
+// without a reload. Null where the Workspace keeps no count.
+function pg_notification_inbox_count($user_id)
+{
+	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
+		return null;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
+	return ws_ready() ? ws_inbox_unread_count((int) $user_id) : null;
 }
 
 // A new account starts with the history already read. Without this the first

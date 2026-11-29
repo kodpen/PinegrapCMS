@@ -1838,6 +1838,22 @@
             draw();
         },
 
+        // The person's unread count, as the bell's answer to a read or a
+        // delete gives it (pg_notification_inbox_count()): the menu row and
+        // the Notifications row follow without a reload. Anything but a
+        // number (the Workspace off) changes nothing.
+        inbox: function (count) {
+            if ((typeof count !== 'number') || (count < 0)) {
+                return;
+            }
+
+            if (state.data) {
+                state.data.inbox = count;
+            }
+
+            paintRowBadge(count);
+        },
+
         // The count of tasks due today or before, read again by a screen
         // that changes tasks without the channel screen's sync (My Tasks);
         // drawn again only when it changed.
