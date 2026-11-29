@@ -41,11 +41,11 @@ function pg_seo_fold_face($key)
         case 'seo':
             return array('name' => lang('Search engines'), 'icon' => 'bi-search', 'tone' => 'pg-tone-blue');
         case 'site-icon':
-            return array('name' => lang('Site icon'), 'icon' => 'bi-app', 'tone' => 'pg-tone-violet');
+            return array('name' => lang('Site icon'), 'icon' => 'bi-app-indicator', 'tone' => 'pg-tone-violet');
         case 'social':
             return array('name' => lang('Social sharing'), 'icon' => 'bi-share', 'tone' => 'pg-tone-teal');
         case 'structured':
-            return array('name' => lang('Structured data'), 'icon' => 'bi-diagram-3', 'tone' => 'pg-tone-amber');
+            return array('name' => lang('Structured data'), 'icon' => 'bi-braces', 'tone' => 'pg-tone-amber');
         default:
             return array('name' => lang('AI crawlers'), 'icon' => 'bi-robot', 'tone' => 'pg-tone-gray');
     }
