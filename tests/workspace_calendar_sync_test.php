@@ -232,3 +232,19 @@ function test_workspace_calendar_sync_move_fields()
 		'a task with only a start date gets the day as its due date, as on the board; no due time field, no time'
 	);
 }
+
+function test_workspace_calendar_sync_pick()
+{
+	$now = 1800000000;
+	$recent = array('calendar_id' => 'c', 'synced_at' => $now - 600, 'left' => 0);
+	$hour_ago = array('calendar_id' => 'c', 'synced_at' => $now - 2 * WS_CALSYNC_JOB_EVERY, 'left' => 0);
+	$calls_left = array('calendar_id' => 'c', 'synced_at' => $now - 60, 'left' => 12);
+	$plans_off = array('calendar_id' => '', 'plans' => false, 'plans_calendar_id' => 'p', 'synced_at' => $now - 60, 'left' => 1);
+
+	pg_assert_same(null, ws_calsync_pick(array(), $now), 'no entry, nobody');
+	pg_assert_same(null, ws_calsync_pick(array(3 => $recent, 4 => $recent), $now), 'everyone written within the hour waits');
+	pg_assert_same(7, ws_calsync_pick(array(3 => $recent, 7 => $hour_ago), $now), 'the first one due in the order given');
+	pg_assert_same(9, ws_calsync_pick(array(3 => $recent, 4 => $recent, 9 => $calls_left), $now), 'calls left for later are picked though older entries are not due');
+	pg_assert_same(5, ws_calsync_pick(array(3 => $recent, 5 => $plans_off), $now), 'a plans switch just turned off is picked at the next run');
+	pg_assert_same(6, ws_calsync_pick(array(3 => $recent, 6 => array('calendar_id' => ''), 7 => $hour_ago), $now), 'an entry no state is read from is picked, to be deleted');
+}
