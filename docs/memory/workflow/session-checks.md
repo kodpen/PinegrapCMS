@@ -1,6 +1,6 @@
 ---
 name: session-checks
-description: Working rule (2026-10-25): how much a session checks before its PR: the tests of its area and what the change touches, a private analysis cache, a sandbox only with a reason (a screen step always), no review chains
+description: Working rule (2026-10-25): how much a session checks before its PR: the tests of its area and what the change touches, its own analysis cache, a sandbox with a reason (a screen step always), no review chains
 ---
 
 ## How much checking is enough?
