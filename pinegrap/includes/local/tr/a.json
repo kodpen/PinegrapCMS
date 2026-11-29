@@ -5210,6 +5210,7 @@
     "Added to the widget's filters here: a record is listed only when it matches every filter of both.": "Burada widget'ın filtrelerine eklenir: bir kayıt yalnızca ikisinin de her filtresine uyduğunda listelenir.",
     "Added to {var:1} on Claude's proposal. {var:2}": "Claude'un önerisiyle {var:1} grubuna eklendi. {var:2}",
     "Added to “{var:1}”.": "“{var:1}” grubuna eklendi.",
+    "Added when the settings are saved; it starts with the browser engine, which needs no key.": "Ayarlar kaydedildiğinde eklenir; anahtar gerektirmeyen tarayıcı motoruyla başlar.",
     "Added when you save.": "Kaydettiğinizde eklenir.",
     "Added with no group.": "Grupsuz eklendi.",
     "Added: {var:1}": "Eklendi: {var:1}",

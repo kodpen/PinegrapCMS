@@ -97,7 +97,7 @@ function pg_look_examples($prefix = 'light')
     $sections[] = array(
         'id'      => 'choice',
         'title'   => lang('Segmented control and status'),
-        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray'),
+        'classes' => array('.pg-seg', '.pg-seg-item', '.pg-seg-count', 'aria-pressed', '.pg-pill', '.pg-tone-teal', '.pg-tone-amber', '.pg-tone-blue', '.pg-tone-rose', '.pg-tone-gray', '.pg-code-chip'),
         'html'    => '<div class="pg-look-line"><span class="pg-seg" role="group" aria-label="' . h(lang('Filter')) . '">'
             . '<button type="button" class="pg-seg-item" aria-pressed="true">' . h(lang('All')) . '</button>'
             . '<button type="button" class="pg-seg-item" aria-pressed="false">' . h(lang('Waiting')) . ' <span class="pg-seg-count">6</span></button>'
@@ -108,6 +108,7 @@ function pg_look_examples($prefix = 'light')
             . '<span class="pg-pill pg-tone-blue">' . h(lang('On the way')) . '</span>'
             . '<span class="pg-pill pg-tone-rose">' . h(lang('Cancelled')) . '</span>'
             . '<span class="pg-pill pg-tone-gray">' . h(lang('Draft')) . '</span>'
+            . '<span class="pg-code-chip">en</span>'
             . '</div>',
     );
 
