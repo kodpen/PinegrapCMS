@@ -17,4 +17,4 @@ module: install_first_day
 
 ## What does the created administrator start with?
 - `user_home` 0, not 294 "staff-home", so `send_user_to_login_home()` opens the dashboard. The design-template request repoints only home pages that named a starter page, so 0 stays.
-- The new dashboard on: `pg_dashboard_v2_set_enabled($user_id, true)` after the upgrades have made `dashboard_layout`. The switch stays theirs; nobody else is touched (`workflow/decisions-made-product-122.md`).
+- The new dashboard on: `pg_dashboard_v2_set_enabled($user_id, true)` after the upgrades have made `dashboard_layout`. The switch stays theirs. Everyone added later starts on it too (`dashboard-v2-new-site-default.md`).

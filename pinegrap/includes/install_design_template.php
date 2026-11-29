@@ -323,6 +323,11 @@ if (function_exists('pg_launch_journey_template_noted')) {
 $idt_start_page = isset($idt_result['pages']['staff']) ? (int)$idt_result['pages']['staff'] : 0;
 $idt_removed = pg_idt_remove_starter($idt_page_ids, $idt_style_ids, (int)$idt_result['style_id'], $idt_start_page);
 
+// The "Order Shipped" e-mail of a new site, now that the starter's pages
+// (and the page of its own shipping e-mail) are gone.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
+$idt_mail = pg_install_order_shipped_mail($idt_language, (int)$idt_user['id']);
+
 @unlink($idt_path . '.running');
 
 $idt_home_name = ($idt_result['home_page_id'] > 0)
@@ -342,5 +347,6 @@ pg_idt_answer(array(
     'pages'    => count($idt_result['pages']),
     'home'     => $idt_home_name,
     'removed'  => $idt_removed,
+    'mail'     => in_array($idt_mail, array('enable', 'add'), true),
     'warnings' => array_values(array_unique($idt_result['warnings'])),
 ));

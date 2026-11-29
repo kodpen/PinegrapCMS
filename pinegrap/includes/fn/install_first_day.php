@@ -2,10 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The installer's "Site name" field on the Administrator step: how the
- * posted value is cleaned, when it is refused, and the two config values
- * a new installation writes from it (the site's title and the
- * organization name). Loaded by install/index.php only.
+ * What a new installation writes for its first day: the installer's "Site
+ * name" field (how the posted value is cleaned, when it is refused, and the
+ * site's title and organization name written from it), the last screen's
+ * sign-in grant, the marker that starts the site's people on the new
+ * dashboard, and the enabled "Order Shipped" e-mail. Loaded by
+ * install/index.php and includes/install_design_template.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -134,3 +136,127 @@ function pg_install_first_sign_in_user($grant, $key, $now)
     return max(0, (int) $grant['user_id']);
 }
 
+
+// Mark the site as made by a new installation (the config_text row
+// pg_session_new_installation() reads): its people start on the new
+// dashboard. Written once; a restored backup is never marked. The value is
+// the time of the installation.
+function pg_install_mark_new_site($now)
+{
+    return pg_config_text_claim(pg_session_new_installation_name(), '', (string) (int) $now);
+}
+
+// What a new installation does for the "Order Shipped" e-mail, from the
+// site's order_shipped profiles (id, enabled, action_item_id, format,
+// page_name: null when the page row is gone): 'keep' when one already sends,
+// 'enable' with the id of the first that would send once enabled (sent for
+// every order, plain text or a page still there), else 'add'. Pure.
+function pg_install_order_shipped_choice($profiles)
+{
+    $enable = 0;
+
+    foreach ((array) $profiles as $profile) {
+        $profile = (array) $profile;
+
+        if (pg_order_shipped_mail_profile_sends($profile)) {
+            return array('do' => 'keep', 'id' => (int) ($profile['id'] ?? 0));
+        }
+
+        if (($enable === 0) && pg_order_shipped_mail_profile_sends(array('enabled' => '1') + $profile)) {
+            $enable = (int) ($profile['id'] ?? 0);
+        }
+    }
+
+    return ($enable > 0) ? array('do' => 'enable', 'id' => $enable) : array('do' => 'add', 'id' => 0);
+}
+
+// The plain-text "Order Shipped" profile a new installation adds, in the
+// installation's language: column => value for
+// pg_email_campaign_profile_save(). Sent as soon as an order is marked
+// shipped, for every order, from the site's name and e-mail address (as the
+// installer addresses the starter's profiles), with no blind copy. The
+// tracking lines drop out when the shipment has none. Pure but for lang().
+function pg_install_order_shipped_profile($language, $from_name, $email_address)
+{
+    $language = in_array($language, array('en', 'tr'), true) ? $language : 'en';
+
+    $t = function ($string, $vars = array()) use ($language) {
+        return lang(array('string' => $string, 'vars' => $vars, 'language' => $language));
+    };
+
+    $body = $t('Hello,') . "\n\n"
+        . $t('Your order {var:1} has been shipped.', array('^^order_number^^'))
+        . '[[' . "\n\n" . $t('Tracking number: {var:1}', array('^^tracking_numbers^^')) . '||]]'
+        . '[[' . "\n" . $t('Track your parcel: {var:1}', array('^^tracking_url^^')) . '||]]'
+        . "\n\n" . $t('Thank you for shopping with us.');
+
+    $email_address = trim((string) $email_address);
+
+    return array(
+        'name' => $t('Order Shipped'),
+        'enabled' => '1',
+        'action' => 'order_shipped',
+        'action_item_id' => '0',
+        'subject' => $t('Your order {var:1} has been shipped', array('^^order_number^^')),
+        'format' => 'plain_text',
+        'body' => $body,
+        'page_id' => '0',
+        'from_name' => mb_substr(trim((string) $from_name), 0, 100, 'UTF-8'),
+        'from_email_address' => $email_address,
+        'reply_email_address' => $email_address,
+        'bcc_email_address' => '',
+        'schedule_time' => '00:00:00',
+        'schedule_length' => '0',
+        'schedule_unit' => 'hours',
+        'schedule_period' => 'after',
+        'schedule_base' => 'action',
+        'purpose' => 'transactional',
+    );
+}
+
+// Give a new installation one enabled "Order Shipped" e-mail, once the
+// starter site and any design template chosen at setup are in place (the
+// template takes away the starter's pages, and with them the page of its
+// own shipping e-mail). Returns what was done: 'keep', 'enable', 'add', or
+// '' when a query failed.
+function pg_install_order_shipped_mail($language, $user_id)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+    $profiles = db_items(
+        "SELECT
+            email_campaign_profiles.id,
+            email_campaign_profiles.enabled,
+            email_campaign_profiles.action_item_id,
+            email_campaign_profiles.format,
+            page.page_name
+        FROM email_campaign_profiles
+        LEFT JOIN page ON email_campaign_profiles.page_id = page.page_id
+        WHERE email_campaign_profiles.action = 'order_shipped'
+        ORDER BY email_campaign_profiles.id");
+
+    if (!is_array($profiles)) {
+        return '';
+    }
+
+    $choice = pg_install_order_shipped_choice($profiles);
+
+    if ($choice['do'] === 'enable') {
+        $done = db_q(
+            "UPDATE email_campaign_profiles SET enabled = 1, last_modified_user_id = ?, last_modified_timestamp = UNIX_TIMESTAMP() WHERE id = ?",
+            array((string) (int) $user_id, (string) $choice['id']));
+
+        return $done ? 'enable' : '';
+    }
+
+    if ($choice['do'] === 'add') {
+        $config = db_item("SELECT organization_name, email_address FROM config LIMIT 1");
+        $config = is_array($config) ? $config : array();
+
+        $values = pg_install_order_shipped_profile($language, $config['organization_name'] ?? '', $config['email_address'] ?? '');
+
+        return (pg_email_campaign_profile_save(0, $values, $user_id) > 0) ? 'add' : '';
+    }
+
+    return 'keep';
+}
