@@ -5,7 +5,7 @@ module: seo_settings_fold
 ---
 
 ## How is the SEO pane drawn?
-- Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) since SE1 of `plans/settings-seo-tidy.md`: Search engines, Site icon, Social sharing, Structured data, AI crawlers. Order, names, icons and lines: `includes/fn/seo_settings_fold.php` (`pg_seo_fold_order()`, `pg_seo_fold_face()`, `pg_seo_fold_<part>()`, pure but for `lang()`); `includes/settings/seo.php` reads the facts at its end. Test: `tests/settings_seo_fold_test.php`.
+- Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) (#12321), opened in one column in #12339 (`settings-seo-open-rows.md`): Search engines, Site icon, Social sharing, Structured data, AI crawlers. Order, names, icons and lines: `includes/fn/seo_settings_fold.php` (`pg_seo_fold_order()`, `pg_seo_fold_face()`, `pg_seo_fold_<part>()`, pure but for `lang()`); `includes/settings/seo.php` reads the facts at its end. Test: `tests/settings_seo_fold_test.php`.
 - Row keys are the card ids without `pgset-` (`seo`, `site-icon`, `social`, `structured`, `ai`); the cards inside keep their ids, fields, scripts and save. A card with nothing to show (no column behind it) has no row.
 
 ## What does each row say closed?
@@ -16,4 +16,10 @@ module: seo_settings_fold
 - AI crawlers: "Training allowed" / "not allowed", "assistants let in" / "kept out" where the firewall's AI switches are drawn, "llms.txt published" when on.
 - The pane arrives with the first row asking for attention open (a closed site or a missing title), else Search engines.
 
-Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md
+## What must a change to the pane never do?
+- Change a field's name, id or value, a settings key, `seo.save.php` or what a save writes; the pane keeps one Save, and the card ids, anchors and search words stay.
+- Move AI crawlers out of SEO (#3908) or change what "Allow AI training" does in the firewall (`waf/waf-ai-training-crawlers.md`).
+- Take the IndexNow key here: it is typed in Connections (`connections-indexnow-page.md`); the row only shows the state and the link.
+- The board it was drawn from: `settings-last-panes-drawing.md`, boards A and C.
+
+Related: docs/memory/ui/settings-seo-open-rows.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md
