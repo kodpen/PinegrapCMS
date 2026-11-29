@@ -5414,6 +5414,17 @@ a.link-top-row {
   white-space: nowrap;
 }
 
+/* The value's own span (pg_fields.js dressChips()): a flex item that can
+   shrink below its text, so a long value ends in an ellipsis inside the chip
+   while the remove button keeps its place. */
+.pg-chips > .chip > .pg-chip-text {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tagin.is-valid + .pg-chips,
 .was-validated .tagin:valid + .pg-chips {
   border-color: var(--pg-success);

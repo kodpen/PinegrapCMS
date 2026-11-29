@@ -7,6 +7,10 @@ description: Chips fields (data-pg-chips) on Bootstrap 6 Chips since B9a (#2208)
 - `drawChips()` in `assets/js/pg_fields.js` puts a `.chip-input.pg-chips` box after the posted input (class `tagin` keeps that input `display: none`): a `.chip` per stored value and a `.form-ghost` input (placeholder from `data-placeholder`, disabled with the input). Then `pgUI.chips.get(box, {separator})` creates Chips.
 - The box takes the input's classes except `tagin` and `form-control(-sm/-lg)`; `form-control-sm` adds `pg-chips-sm` (designer keyword box). Panel look in `backend.src.css` (`.pg-chips`), dark editor dialog in `style_designer.css`.
 
+## How does a long value end in an ellipsis?
+- Bootstrap's `.chip` is a flex box, so a bare text value is an anonymous flex item that `text-overflow` never reaches: a long value (a 63-character tracking number on View Order) was cut off mid-character (#12419).
+- `dressChips()` moves each chip's text into `<span class="pg-chip-text">` (`min-width: 0`, ellipsis, rule beside `.pg-chips > .chip` in `backend.src.css`) and sets the chip's `title` to the whole value. It runs after drawing and after every change, because Chips writes a typed chip as bare text too. The value is still read from `data-bs-chip-value`, never from the text.
+
 ## Why are the chips in the markup before Chips is created?
 - Chips posts nothing and announces only through `change.bs.chips`. Filling it with `add()` would fire change for a stored value and mark the settings dialog dirty. Chips reads markup chips silently.
 - Every add or remove writes the joined list into the input and fires its native bubbling `change`. `pgChips.set()` writes the input, fires one change, disposes the box and draws it again.
