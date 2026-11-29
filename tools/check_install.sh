@@ -12,10 +12,15 @@
 # installation is run twice: the second run is a reinstallation into the same
 # database, over the tables of the first.
 #
-# CI runs it once per database server (.github/workflows/install-check.yml).
+# With PANEL_SMOKE=1 it then signs in to the panel and opens the dashboard and
+# every screen of the main menu once, and fails on a fatal error
+# (panel_smoke() below, tools/panel_smoke.php).
+#
+# CI runs it once per database server (.github/workflows/install-check.yml),
+# the panel smoke on one of them.
 # Locally: start a server, create an empty database and a user for it, then
 #
-#   DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
+#   PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap \
 #   DB_DATABASE=pinegrap bash tools/check_install.sh [starter] [port]
 #
 # starter defaults to english_default, port to 8000. It overwrites
@@ -170,5 +175,88 @@ install_once() {
 	echo "OK ($label): $(wc -l < "$WORK/steps_$label.txt") steps, the database is at $version."
 }
 
+# The size of a file in bytes, 0 when it is not there.
+size_of() {
+	if [ -f "$1" ]; then
+		wc -c < "$1" | tr -d ' '
+	else
+		echo 0
+	fi
+}
+
+# The panel smoke: signs in as the administrator the installation made, opens
+# the dashboard and requests each address of the main menu's own links once
+# with GET (tools/panel_smoke.php picks them and judges each answer). Only a
+# fatal error fails: a status of 500 or above, "Fatal error" or "Uncaught" in
+# the body, a new "PHP Fatal" line in the server's log or a new fatal entry in
+# the panel's own error log, which says why the panel answered a 500. It posts
+# no form but the sign-in and follows no link that acts.
+panel_smoke() {
+	local cookies="$WORK/cookies_smoke.txt"
+	local page="$WORK/smoke_page.html"
+	local error_log="$WEB_ROOT/data/temp/php_errors.log"
+	local token status offset error_offset reason url
+	local failures=0 count=0
+
+	curl -fsS -c "$cookies" "$BASE_URL/pinegrap/" > "$page"
+	token="$(token_from "$page")"
+
+	if [ -z "$token" ]; then
+		echo "FAIL (panel smoke): the sign-in screen has no CSRF token; it may have changed." >&2
+		return 1
+	fi
+
+	curl -sS -o /dev/null -b "$cookies" -c "$cookies" \
+		-d "token=$token" \
+		-d "email=admin" \
+		-d "password=Check-install-1" \
+		-d "send_to=" \
+		-d "require_cookies=true" \
+		"$BASE_URL/pinegrap/index.php"
+
+	# The dashboard is the first page checked, and its menu gives the rest.
+	offset="$(size_of "$WORK/server.log")"
+	error_offset="$(size_of "$error_log")"
+	status="$(curl -sS -m 120 -o "$page" -w '%{http_code}' -b "$cookies" -c "$cookies" "$BASE_URL/pinegrap/welcome.php" || echo 0)"
+
+	if ! reason="$(php "$ROOT/tools/panel_smoke.php" check "$status" "$page" "$WORK/server.log" "$offset" "$error_log" "$error_offset")"; then
+		echo "FAIL (panel smoke): /pinegrap/welcome.php: $reason" >&2
+		return 1
+	fi
+
+	php "$ROOT/tools/panel_smoke.php" urls "$page" /pinegrap/ > "$WORK/smoke_urls.txt"
+
+	if [ ! -s "$WORK/smoke_urls.txt" ]; then
+		echo "FAIL (panel smoke): the dashboard has no main menu; the sign-in may have been refused." >&2
+		grep -oE '<title>[^<]*' "$page" >&2 || true
+		return 1
+	fi
+
+	while IFS= read -r url; do
+		count=$((count + 1))
+		offset="$(size_of "$WORK/server.log")"
+		error_offset="$(size_of "$error_log")"
+		status="$(curl -sS -m 120 -o "$page" -w '%{http_code}' -b "$cookies" -c "$cookies" "$BASE_URL$url" || echo 0)"
+
+		if ! reason="$(php "$ROOT/tools/panel_smoke.php" check "$status" "$page" "$WORK/server.log" "$offset" "$error_log" "$error_offset")"; then
+			echo "FAIL (panel smoke): $url: $reason" >&2
+			failures=$((failures + 1))
+		fi
+	done < "$WORK/smoke_urls.txt"
+
+	if [ "$failures" -gt 0 ]; then
+		echo "FAIL (panel smoke): $failures of $count menu addresses stopped with a fatal error." >&2
+		return 1
+	fi
+
+	echo "OK (panel smoke): the dashboard and $count menu addresses opened without a fatal error."
+}
+
 install_once install
 install_once reinstall
+
+# One database server of the CI matrix runs it (PANEL_SMOKE=1): the others
+# would repeat the same PHP.
+if [ "${PANEL_SMOKE:-}" = "1" ]; then
+	panel_smoke
+fi
