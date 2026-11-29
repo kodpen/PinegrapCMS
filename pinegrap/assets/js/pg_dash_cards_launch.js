@@ -166,10 +166,17 @@
         choose.type = "button";
         choose.addEventListener("click", function () {
             var picked = grid.querySelector("input:checked");
+            // Nothing picked: the radios are drawn by their marks, so a
+            // focus alone shows nothing after a click; the note says why.
             if (!picked) {
+                note.textContent = labels.pick;
+                note.hidden = false;
                 grid.querySelector("input").focus();
+                // On a phone the note sits below the scrolled cards.
+                note.scrollIntoView({block: "nearest"});
                 return;
             }
+            note.hidden = true;
             choose.disabled = true;
             save({purpose: picked.value}, function () {
                 // The card is drawn anew once the dialog has closed.
@@ -178,6 +185,7 @@
                 choose.disabled = false;
                 note.textContent = text || labels.failed;
                 note.hidden = false;
+                note.scrollIntoView({block: "nearest"});
             });
         });
 

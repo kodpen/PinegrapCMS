@@ -49,6 +49,7 @@ function pg_dashboard_v2_launch_labels()
         'ask_line' => lang('The set-up steps follow what the site is for. You can change it later in Site Settings › General.'),
         'choose'   => lang('Choose'),
         'later'    => lang('Later'),
+        'pick'     => lang('Pick what the site is for first.'),
         'close'    => lang('Close'),
         'failed'   => lang('The change could not be saved.'),
         'blocker'  => lang('Must be fixed'),
