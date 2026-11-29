@@ -44,8 +44,7 @@ function ws_mail_room_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ws_mail_ready() && (strpos((string) db_value("SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_channels' AND COLUMN_NAME = 'kind'"), "'mailbox'") !== false);
+        $ready = ws_mail_ready() && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'mailbox'") !== false);
     }
 
     return $ready;

@@ -50,11 +50,21 @@ function ws_ready($recheck = false)
         return $ready;
     }
 
-    $count = (int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-        WHERE TABLE_SCHEMA = DATABASE()
-        AND TABLE_NAME IN ('ws_channels', 'ws_messages', 'ws_tasks', 'ws_inbox', 'ws_event_people')");
+    $tables = array('ws_channels', 'ws_messages', 'ws_tasks', 'ws_inbox', 'ws_event_people');
 
-    $ready = ($count === 5) && function_exists('pg_user_has_ws_columns') && pg_user_has_ws_columns();
+    $ready = true;
+
+    foreach ($tables as $table) {
+        // pg_schema_has() keeps a "no" for the request as well: a recheck
+        // after the installer has created the tables must ask again.
+        if ($recheck) {
+            pg_schema_forget($table);
+        }
+
+        $ready = $ready && pg_schema_has($table);
+    }
+
+    $ready = $ready && function_exists('pg_user_has_ws_columns') && pg_user_has_ws_columns();
 
     return $ready;
 }

@@ -685,8 +685,7 @@ function ws_ref_sources_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = (strtolower((string) db_value("SELECT DATA_TYPE FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_refs' AND COLUMN_NAME = 'source_type'")) === 'varchar');
+        $ready = (strpos(pg_schema_column_type('ws_refs', 'source_type'), 'varchar(') === 0);
     }
 
     return $ready;

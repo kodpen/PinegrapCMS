@@ -69,10 +69,8 @@ function ws_threads_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_threads', 'ws_thread_copies')") === 2)
-            && (strpos((string) db_value("SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_channels' AND COLUMN_NAME = 'kind'"), "'thread'") !== false);
+        $ready = pg_schema_has('ws_threads') && pg_schema_has('ws_thread_copies')
+            && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'thread'") !== false);
     }
 
     return $ready;

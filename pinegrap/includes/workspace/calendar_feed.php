@@ -62,8 +62,7 @@ function ws_calendar_feed_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_calendar_feeds' AND COLUMN_NAME = 'token_hash'") === 1);
+        $ready = pg_schema_has('ws_calendar_feeds', 'token_hash');
     }
 
     return $ready;

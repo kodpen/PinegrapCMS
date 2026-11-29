@@ -33,10 +33,9 @@ function ws_interact_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_reactions', 'ws_checks', 'ws_polls', 'ws_poll_options', 'ws_poll_votes')") === 5)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_messages' AND COLUMN_NAME = 'touched_at'") > 0);
+        $ready = pg_schema_has('ws_reactions') && pg_schema_has('ws_checks') && pg_schema_has('ws_polls')
+            && pg_schema_has('ws_poll_options') && pg_schema_has('ws_poll_votes')
+            && pg_schema_has('ws_messages', 'touched_at');
     }
 
     return $ready;
@@ -473,8 +472,7 @@ function ws_checks_app_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ws_interact_ready() && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_checks' AND COLUMN_NAME = 'app_id'") > 0);
+        $ready = ws_interact_ready() && pg_schema_has('ws_checks', 'app_id');
     }
 
     return $ready;

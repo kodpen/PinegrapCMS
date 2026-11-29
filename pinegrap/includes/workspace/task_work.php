@@ -42,10 +42,8 @@ function ws_task_work_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_task_checks', 'ws_task_notes')") === 2)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_tasks' AND COLUMN_NAME = 'notes_count'") > 0);
+        $ready = pg_schema_has('ws_task_checks') && pg_schema_has('ws_task_notes')
+            && pg_schema_has('ws_tasks', 'notes_count');
     }
 
     return $ready;

@@ -43,8 +43,7 @@ function ws_acks_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_ack_requests', 'ws_acks')") === 2);
+        $ready = pg_schema_has('ws_ack_requests') && pg_schema_has('ws_acks');
     }
 
     return $ready;

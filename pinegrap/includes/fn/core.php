@@ -572,6 +572,9 @@ function pg_schema_cache_store($cache, $table, $columns)
 
     $cache['missing'] = array_values(array_diff($cache['missing'], array($table)));
 
+    // Types read of the table belong to the answer being replaced.
+    unset($cache['types'][$table]);
+
     if ($columns === false) {
         unset($cache['tables'][$table]);
         $cache['missing'][] = $table;
@@ -610,9 +613,67 @@ function pg_schema_cache_forget($cache, $table)
         $cache['missing'] = array();
     }
 
-    unset($cache['tables'][$table]);
+    unset($cache['tables'][$table], $cache['types'][$table]);
 
     $cache['missing'] = array_values(array_diff($cache['missing'], array($table)));
+
+    return $cache;
+}
+
+/**
+ * What a schema cache says about a column's type (information_schema's
+ * COLUMN_TYPE, in lower case: "enum('team','guest')", "varchar(32)").
+ *
+ * No database access.
+ *
+ * @param array  $cache
+ * @param string $table
+ * @param string $column
+ * @return string|false|null the type; false when the table or the column is not there; null when not known
+ */
+function pg_schema_cache_type_lookup($cache, $table, $column)
+{
+    $has = pg_schema_cache_lookup($cache, $table, $column);
+
+    if ($has !== true) {
+        return $has;
+    }
+
+    $column = strtolower((string) $column);
+
+    if (isset($cache['types'][$table][$column]) && is_string($cache['types'][$table][$column])) {
+        return $cache['types'][$table][$column];
+    }
+
+    return null;
+}
+
+/**
+ * The cache with a column's type, as read from information_schema.
+ *
+ * No database access.
+ *
+ * @param array  $cache
+ * @param string $table
+ * @param string $column
+ * @param string $type
+ * @return array
+ */
+function pg_schema_cache_type_store($cache, $table, $column, $type)
+{
+    if (!is_array($cache)) {
+        $cache = array();
+    }
+
+    if (!isset($cache['types']) || !is_array($cache['types'])) {
+        $cache['types'] = array();
+    }
+
+    if (!isset($cache['types'][$table]) || !is_array($cache['types'][$table])) {
+        $cache['types'][$table] = array();
+    }
+
+    $cache['types'][$table][strtolower((string) $column)] = strtolower((string) $type);
 
     return $cache;
 }
@@ -641,6 +702,10 @@ function pg_schema_cache_merge($ours, $stored, $forgotten = array())
     $missing = (isset($ours['missing']) && is_array($ours['missing'])) ? array_values($ours['missing']) : array();
     $merged = array('tables' => $tables, 'missing' => $missing);
 
+    if (isset($ours['types']) && is_array($ours['types'])) {
+        $merged['types'] = $ours['types'];
+    }
+
     if (!is_array($stored)) {
         return $merged;
     }
@@ -662,6 +727,25 @@ function pg_schema_cache_merge($ours, $stored, $forgotten = array())
             if (is_string($table) && !$known($table) && !isset($merged['tables'][$table])
                 && !in_array($table, $merged['missing'], true)) {
                 $merged['missing'][] = $table;
+            }
+        }
+    }
+
+    // A stored type is kept for a table this request did not forget, whose
+    // columns the merged cache still lists, and whose type this request
+    // has not read itself.
+    if (isset($stored['types']) && is_array($stored['types'])) {
+        foreach ($stored['types'] as $table => $types) {
+            if (!is_string($table) || !is_array($types) || in_array($table, (array) $forgotten, true)
+                || !isset($merged['tables'][$table])) {
+                continue;
+            }
+
+            foreach ($types as $column => $type) {
+                if (is_string($column) && is_string($type) && !isset($merged['types'][$table][$column])
+                    && in_array($column, $merged['tables'][$table], true)) {
+                    $merged['types'][$table][$column] = $type;
+                }
             }
         }
     }
@@ -691,7 +775,11 @@ function pg_schema_cache_file_write($file, $cache, $forgotten = array())
     $cache = pg_schema_cache_merge($cache, @json_decode((string) @file_get_contents($file), true), $forgotten);
 
     $temporary = $file . '.' . (function_exists('getmypid') ? getmypid() : mt_rand()) . '.tmp';
-    $encoded = json_encode(array('tables' => (object) $cache['tables'], 'missing' => array_values($cache['missing'])));
+    $encoded = json_encode(array(
+        'tables' => (object) $cache['tables'],
+        'missing' => array_values($cache['missing']),
+        'types' => (object) (isset($cache['types']) ? $cache['types'] : array()),
+    ));
 
     if (!is_string($encoded) || (@file_put_contents($temporary, $encoded, LOCK_EX) === false)) {
         @unlink($temporary);
@@ -744,6 +832,7 @@ function pg_schema_cache_load()
             $state['cache'] = array(
                 'tables' => (isset($stored['tables']) && is_array($stored['tables'])) ? $stored['tables'] : array(),
                 'missing' => (isset($stored['missing']) && is_array($stored['missing'])) ? array_values($stored['missing']) : array(),
+                'types' => (isset($stored['types']) && is_array($stored['types'])) ? $stored['types'] : array(),
             );
         }
     }
@@ -859,6 +948,59 @@ function pg_schema_has($table, $column = null)
     }
 
     return pg_schema_cache_lookup($state['cache'], $table, $column) === true;
+}
+
+/**
+ * A column's type as information_schema gives it (COLUMN_TYPE, in lower
+ * case: "enum('team','guest')", "varchar(32)"), for code that must know
+ * whether a migration has widened an ENUM or changed a type. Kept like the
+ * answers of pg_schema_has(), and forgotten with its table by
+ * pg_schema_forget().
+ *
+ * @param string $table
+ * @param string $column
+ * @return string '' when the column is not there or the type cannot be read
+ */
+function pg_schema_column_type($table, $column)
+{
+    $table = (string) $table;
+    $column = strtolower((string) $column);
+
+    if (!pg_schema_has($table, $column)) {
+        return '';
+    }
+
+    $state = &pg_schema_cache_state();
+
+    $type = pg_schema_cache_type_lookup($state['cache'], $table, $column);
+
+    if (is_string($type)) {
+        return $type;
+    }
+
+    $read = db_value(
+        "SELECT COLUMN_TYPE
+        FROM information_schema.COLUMNS
+        WHERE
+            (TABLE_SCHEMA = DATABASE())
+            AND (TABLE_NAME = '" . e($table) . "')
+            AND (COLUMN_NAME = '" . e($column) . "')");
+
+    if (!is_string($read) || ($read === '')) {
+        return '';
+    }
+
+    $state['cache'] = pg_schema_cache_type_store($state['cache'], $table, $column, $read);
+
+    if ($state['file'] !== '') {
+        $written = pg_schema_cache_file_write($state['file'], $state['cache'], isset($state['forgotten']) ? $state['forgotten'] : array());
+
+        if ($written !== null) {
+            $state['cache'] = $written;
+        }
+    }
+
+    return strtolower($read);
 }
 
 function h($content)

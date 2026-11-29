@@ -65,8 +65,7 @@ function ws_approval_guests_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ws_approvals_ready() && ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_approval_guests'") === 1);
+        $ready = ws_approvals_ready() && pg_schema_has('ws_approval_guests');
     }
 
     return $ready;
