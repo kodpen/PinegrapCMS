@@ -157,6 +157,7 @@
 - bug-hunt-areas-screen-document-head-files.md: Hunt of screen-document-head-files (bug-hunt-areas-11, 2026-11-29): Artifact Canvas, file window, Quick Look, a channel's Preview under the document head; what it fixed, what read clean
 - bug-hunt-areas-screen-help-centre.md: Bug hunt of the help centre's panel screens (screen-help-centre, 2026-11-29): faults fixed, what was read clean, what was left
 - bug-hunt-areas-screen-installer.md: Bug hunt screen-installer (2026-11-29, #12421): the installer's Administrator step and a new installation's last screen on a second database; the fault fixed, what read clean
+- bug-hunt-areas-screen-main-menu.md: Hunt of screen-main-menu (2026-11-29, PR #12484): five screens that marked no row, the ERP count against its Overdue list, what read clean
 - bug-hunt-areas-screen-order-shipment.md: The screen hunt of View Order's shipment card and the "Mark Shipped Selected" confirmation (2026-11-29, bug-hunt-areas-11): what was opened, the issue opened, what was read clean
 - bug-hunt-areas-screen-product-stock.md: The screen hunt of "All Out of Stock Products", "Running low" and the quick edit the dashboard's "Add stock" opens (2026-11-29, bug-hunt-areas-11): what was opened, found and read clean
 - bug-hunt-areas-screen-workspace-tasks.md: Hunt of the screen area screen-workspace-tasks (bug-hunt-areas-11, 2026-11-29, PR #12430): My Tasks on a sandbox at 1,440 and 390 px, light and dark; what it fixed, what read clean, issue #12436
