@@ -2461,7 +2461,13 @@
                         peer: conversations[index].peer,
                         operator: conversations[index].operator || null,
                         status: conversations[index].status,
-                        can_manage: conversations[index].can_manage
+                        can_manage: conversations[index].can_manage,
+                        // The visitor's context, as a list row passes it:
+                        // without the address the header has no subtitle
+                        // and no "Make a support request" button.
+                        ip_address: conversations[index].ip_address || '',
+                        party_email: conversations[index].party_email || '',
+                        page_url: conversations[index].page_url || ''
                     });
 
                     return;
