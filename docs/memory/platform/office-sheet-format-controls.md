@@ -10,12 +10,12 @@ module: office
 - also `w` (wrap text), `bd` (sides with a line, `l`, `r`, `t`, `b` in that order; diagonals left out), `n` (number, money, percent, date, other; general left out), with `d` decimals, `g` grouping, money's `y` symbol and `p` place.
 - Only RGB colours are drawn; a theme or palette colour needs the theme part, which is not read, so the cell keeps the page's look.
 - A coloured cell is drawn on paper: a text colour with no fill on white, a fill with no text colour under black (dark theme). A changed cell keeps its warning colour.
-- `pg_office_xlsx_shown_number()` writes number, money and percent with the site's separators (`pg_number_separators()`). Dates were already shown as dates.
+- `pg_office_xlsx_shown_number()` writes number, money and percent with the site's separators (`pg_number_separators()`).
 
 ## How are the cells formatted?
 - The bar above an editable grid (`.office-format`, look A), after the Undo and Redo pair (`office-sheet-undo.md`): Bold, Italic, Underline, Strikethrough, Size, the colours, Borders, three alignments (`pg-seg`), Wrap text, General / Number / Money / Percent / Date (`pg-seg`). Ctrl+B, I, U in the grid. The newer five: `office-sheet-bar-text-borders.md`.
 - It changes the selected cells: one, or the rectangle Shift+click or Shift+arrows make from the first selected cell. Choosing the alignment already on gives back general.
-- Each range waits in the workbook's one list beside the typed cells, in the order they were made (`{op: format, sheet, name, range, set}` in `view.edits()`, `office-sheet-change-list.md`), drawn on the cells at once (but the number text, shown after the save). Any number of ranges; at most 5000 cells a range. Each press of Undo takes back one part chosen, even where it joined a range already waiting.
+- Each range waits in the workbook's one list beside the typed cells, in the order they were made (`{op: format, sheet, name, range, set}` in `view.edits()`, `office-sheet-change-list.md`), drawn on the cells at once, the number text too (`office-sheet-number-text.md`). Any number of ranges; at most 5000 cells a range. Each press of Undo takes back one part chosen, even where it joined a range already waiting.
 - The bar shows over every sheet of an editable workbook; its format controls only on a sheet whose cells take a format (not protected, not sorted or filtered), the Undo and Redo pair always.
 - Not offered on a protected sheet, even one whose protection allows formatting (`sheetFormattable()`). Money takes the site's base currency.
 

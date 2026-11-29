@@ -15,11 +15,11 @@ module: office_format
 - Font parts go in Excel's order (b, i, strike, u, sz, color, name); what a font has already stays as written (a double underline, `11.0`). Wrap sets or takes off `wrapText`.
 - `apply…="1"` is set only on what changed. Counts are updated; nothing else in the styles part changes.
 - Number formats: general 0, number 4 (`#,##0.00`), percent 10 (`0.00%`), date 14 (the reader's built-in date), money a custom `#,##0.00\ "₺"` from 164 up (symbol from the entry, else the site's base currency; quotes and backslashes taken out), reused when the part has it already.
-- The styles part is the one the relationships name (`pg_sheet_xlsx_part()`, as the reader since #10765).
+- The styles part is the one the relationships name (`pg_sheet_xlsx_part()`, #10765).
 
 ## What happens to the cells?
 - `pg_office_xlsx_format_sheet()` rewrites only the rows of the range; a cell gets `s` of its new style (`s` dropped for 0). A cell or row the range covers and the sheet lacks is made, with no value, from the row's, the column's or the default style, and only when its new style is not 0. `spans` is widened.
-- Values and formula results stay: no `fullCalcOnLoad`, no other worksheet written. Only the sheet and the styles part change.
+- Number, Money, Percent and Date turn the range's text that reads as one (`office-sheet-number-text.md`). Only then are simple formulas worked out again, other results stripped, `fullCalcOnLoad` set; else only the sheet and the styles part change.
 
 ## What is refused?
 - A signed file, a password to change it (as cell saves), a chart sheet, a sheet renamed since (`changed`).
