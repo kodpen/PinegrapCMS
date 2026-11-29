@@ -91,7 +91,14 @@ function api_order_present($row, $items = null, $shipments = null) {
 		'payment' => array(
 			'method'         => $row['payment_method'],
 			'transaction_id' => $row['transaction_id'],
-			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : ''
+			'paid_with'      => (isset($row['card_type']) && ($row['payment_method'] === 'Credit/Debit Card')) ? (string)$row['card_type'] : '',
+			// When the payment was recorded (null while it waits, and on an
+			// order paid before orders.paid_at was kept), and whether the
+			// order still waits for it: a bank transfer or a pending payment
+			// service, as View Order's "Awaiting bank transfer" tells it.
+			// Both null on a site without the column (2026.4.4).
+			'paid_at'          => array_key_exists('paid_at', $row) ? api_time($row['paid_at']) : null,
+			'awaiting_payment' => array_key_exists('paid_at', $row) ? pg_order_awaiting_payment($row) : null
 		),
 		'offer_code' => $row['special_offer_code'],
 		// The number of instalments the card was charged in: 1 (or 0 on an
@@ -281,7 +288,7 @@ function api_order_shipments($order_id) {
 // with that field null.
 function api_order_state_columns() {
 
-	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id');
+	return array('type', 'cancelled_at', 'cancellation_reason', 'refund_status', 'vat_id', 'vat_checked_at', 'vat_request_id', 'paid_at');
 
 }
 
@@ -958,7 +965,9 @@ function api_orders_ship($params) {
 
 	$id = (int)$params['id'];
 
-	$order = api_row("SELECT id, order_number, status FROM orders WHERE id = '" . $id . "' LIMIT 1");
+	$order = api_row("SELECT id, order_number, status, "
+		. (pg_schema_has('orders', 'type') ? 'type' : "'' AS type")
+		. " FROM orders WHERE id = '" . $id . "' LIMIT 1");
 
 	if ($order === null) {
 
@@ -966,10 +975,11 @@ function api_orders_ship($params) {
 
 	}
 
-	if ($order['status'] === 'cancelled') {
+	$refusal = api_orders_ship_refusal($order['status']);
 
-		api_fail(409, 'order_cancelled',
-			lang('This order was cancelled, so a shipment cannot be recorded against it.'));
+	if ($refusal !== null) {
+
+		api_fail($refusal['status'], $refusal['code'], $refusal['message']);
 
 	}
 
@@ -1099,6 +1109,18 @@ function api_orders_ship($params) {
 
 	$detail += $carrier_answer;
 
+	// What the customer hears of this call, the line View Order draws under
+	// "Mark as shipped" (pg_order_ship_mark_mail_line()), so a client can say
+	// whether the customer was told before and after it writes.
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+	$notice = array('customer_notice' => api_orders_ship_notice(
+		isset($params['notify']) && $params['notify'],
+		pg_order_cancellation_mails_customer($order),
+		pg_order_shipped_mail_status()));
+
+	$detail += $notice;
+
 	api_dry_run_stop('updated', 'shipment', $detail);
 
 	// The carrier is written only into an empty slot. The code beside it is the
@@ -1143,7 +1165,63 @@ function api_orders_ship($params) {
 
 	$row = api_row(api_order_select() . " WHERE orders.id = '" . $id . "' LIMIT 1");
 
-	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer);
+	api_ok(api_order_present($row, null, api_order_shipments($id)) + $carrier_answer + $notice);
+
+}
+
+// Why POST /orders/{id}/shipment refuses an order of this status, or null.
+// A cancelled order takes no shipment (update_order() refuses it as well); a
+// basket (incomplete) was never placed, so View Order draws no shipping
+// fields for it and "Mark Shipped Selected" skips it: recording a shipment
+// there would mail its owner that an order they never placed has shipped.
+// Pure.
+function api_orders_ship_refusal($status) {
+
+	if ($status === 'cancelled') {
+
+		return array('status' => 409, 'code' => 'order_cancelled',
+			'message' => lang('This order was cancelled, so a shipment cannot be recorded against it.'));
+
+	}
+
+	if ($status === 'incomplete') {
+
+		return array('status' => 409, 'code' => 'order_incomplete',
+			'message' => lang('This order was never placed, so a shipment cannot be recorded against it.'));
+
+	}
+
+	return null;
+
+}
+
+// What POST /orders/{id}/shipment tells the customer: not_requested unless
+// notify was true; marketplace for an order a marketplace sold (its buyer is
+// told by the marketplace, update_order() holds the shop's mail back); else
+// by pg_order_shipped_mail_status(): email (the shipping e-mail goes out),
+// flow (a flow took the e-mail over; whether it writes to the customer is the
+// flow's) or none (no shipping e-mail is set up: nobody is told). Pure.
+function api_orders_ship_notice($notify, $mails_customer, $mail_status) {
+
+	if (!$notify) {
+
+		return 'not_requested';
+
+	}
+
+	if (!$mails_customer) {
+
+		return 'marketplace';
+
+	}
+
+	if ($mail_status === 'ready') {
+
+		return 'email';
+
+	}
+
+	return ($mail_status === 'flow') ? 'flow' : 'none';
 
 }
 
@@ -1844,7 +1922,8 @@ function api_order_shipment_schema() {
 	return api_order_schema() + array(
 		'carrier'      => 'string?',
 		'carrier_name' => 'string?',
-		'warning'      => 'string?'
+		'warning'      => 'string?',
+		'customer_notice' => 'string'
 	);
 
 }
@@ -1892,7 +1971,9 @@ function api_order_schema() {
 		'payment' => array(
 			'method'         => 'string',
 			'transaction_id' => 'string?',
-			'paid_with'      => 'string'
+			'paid_with'      => 'string',
+			'paid_at'          => 'datetime?',
+			'awaiting_payment' => 'boolean?'
 		),
 		'offer_code' => 'string',
 		'payment_installment' => 'integer',

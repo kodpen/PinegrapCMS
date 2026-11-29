@@ -198,3 +198,41 @@ function test_api_order_present_paid_with()
 	pg_assert_same('string', api_order_schema()['payment']['paid_with']);
 	pg_assert_true(strpos(api_order_select(array()), 'orders.card_type') !== false);
 }
+
+// payment.paid_at and payment.awaiting_payment: whether a placed order has
+// been paid, as View Order's "Paid on" row and its "Awaiting bank transfer" /
+// "Payment pending" state tell it (pg_order_awaiting_payment()). Without them
+// a client asked for the paid orders cannot tell a bank transfer still to come
+// from a card already charged.
+function test_api_order_present_the_payment_state()
+{
+	$row = api_order_present_test_row();
+	$row['status'] = 'complete';
+	$row['payment_method'] = 'Offline Payment';
+	$row['paid_at'] = '0';
+
+	$payment = api_order_present($row)['payment'];
+	pg_assert_same(null, $payment['paid_at'], 'not paid yet: no time');
+	pg_assert_same(true, $payment['awaiting_payment'], 'a bank transfer still to come');
+
+	$row['paid_at'] = '1793023380';
+	$payment = api_order_present($row)['payment'];
+	pg_assert_same(gmdate('Y-m-d\TH:i:s\Z', 1793023380), $payment['paid_at'], 'the payment as an ISO moment');
+	pg_assert_same(false, $payment['awaiting_payment'], 'the transfer arrived');
+
+	// A card order written before paid_at was kept has 0 there and was paid.
+	$row['payment_method'] = 'Credit/Debit Card';
+	$row['transaction_id'] = 'ch_1';
+	$row['paid_at'] = '0';
+	pg_assert_same(false, api_order_present($row)['payment']['awaiting_payment'], 'an older card order is paid');
+
+	$payment = api_order_present(api_order_present_test_row())['payment'];
+	pg_assert_true(array_key_exists('paid_at', $payment) && array_key_exists('awaiting_payment', $payment), 'always in the answer');
+	pg_assert_same(null, $payment['paid_at'], 'null on a site without the column');
+	pg_assert_same(null, $payment['awaiting_payment'], 'unknown on a site without the column');
+
+	pg_assert_contains('orders.paid_at,', api_order_select(array('paid_at')), 'read when the site has it');
+	pg_assert_false(strpos(api_order_select(array()), 'paid_at') !== false, 'left out when it does not');
+	pg_assert_same('datetime?', api_order_schema()['payment']['paid_at']);
+	pg_assert_same('boolean?', api_order_schema()['payment']['awaiting_payment']);
+}
