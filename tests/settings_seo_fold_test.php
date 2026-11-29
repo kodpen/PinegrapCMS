@@ -36,6 +36,16 @@ function test_settings_seo_fold_order_and_names()
 	}
 
 	pg_assert_same(array(lang('Search engines'), lang('Site icon'), lang('Social sharing'), lang('Structured data'), lang('AI crawlers')), $names, 'the rows\' names');
+
+	// The icons of boards A and C (ui/settings-last-panes-drawing.md).
+	$icons = array();
+
+	foreach (pg_seo_fold_order() as $key) {
+		$face = pg_seo_fold_face($key);
+		$icons[] = $face['icon'];
+	}
+
+	pg_assert_same(array('bi-search', 'bi-app-indicator', 'bi-share', 'bi-braces', 'bi-robot'), $icons, 'the rows\' icons as drawn');
 }
 
 function test_settings_seo_fold_search_engines()
