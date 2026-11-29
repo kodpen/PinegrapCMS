@@ -23723,6 +23723,10 @@ button.ws-file-name {
   .office-slides-thumb {
     width: auto;
   }
+  .office-slides-hidden {
+    flex: 0 0 auto;
+    contain: none;
+  }
 }
 /* A document offered for editing (pg_office_view.js): a paragraph that
    may change is typed where it stands (contenteditable, .office-typing),
