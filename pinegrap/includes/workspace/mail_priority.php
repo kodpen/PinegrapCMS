@@ -306,9 +306,11 @@ function ws_mail_source_set($conversation_id, $source, $source_id = 0)
  * @param array  $conversation ws_mail_conversations row
  * @param string $base         the panel's address, ending in /
  * @param bool   $link         lead back to the form record or the chat
+ * @param bool   $chat_on      the panel's chat window is there (live chat
+ *                             on); off, a chat's label leads nowhere
  * @return string HTML
  */
-function ws_mail_source_html($conversation, $base = '', $link = false)
+function ws_mail_source_html($conversation, $base = '', $link = false, $chat_on = true)
 {
     $source = (string) ($conversation['source'] ?? 'mail');
     $id = (int) ($conversation['source_id'] ?? 0);
@@ -324,7 +326,7 @@ function ws_mail_source_html($conversation, $base = '', $link = false)
         return '<a class="badge theme-info ms-1" href="' . h($base . 'edit_submitted_form.php?id=' . $id) . '">' . $inner . '</a>';
     }
 
-    if ($link && ($source === 'chat') && ($id > 0)) {
+    if ($link && $chat_on && ($source === 'chat') && ($id > 0)) {
         return '<a class="badge theme-info ms-1" href="#" data-ws-mail-source-chat="' . $id . '">' . $inner . '</a>';
     }
 

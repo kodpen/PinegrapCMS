@@ -103,6 +103,16 @@ function test_chat_requests_wiring()
 	pg_assert_contains("api('chat_request_boxes'", $js);
 	pg_assert_contains("api('chat_request',", $js);
 
+	// Opened by id (the Incoming e-mail pane's "Live chat", a dashboard
+	// row), the chat keeps the visitor's address, or the header has no
+	// "Make a support request" button: both twins.
+	$open = substr($js, strpos($js, 'window.pgChatOpenConversation = function'), 2000);
+	pg_assert_contains("party_email: conversations[index].party_email || ''", $open);
+	pg_assert_contains("ip_address: conversations[index].ip_address || ''", $open);
+	$min = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/chat_backend.min.js');
+	$open = substr($min, strpos($min, 'pgChatOpenConversation=function'), 600);
+	pg_assert_contains('party_email:a[n].party_email||""', $open);
+
 	$module = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/chat_requests.php');
 	pg_assert_contains('ws_mail_ingest($raw, $box, array(\'tie\' => $tie, \'source\' => \'chat\', \'source_id\' => (int) $chat[\'id\']))', $module);
 	pg_assert_contains('pg_support_form_box_offered($box)', $module);
