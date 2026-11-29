@@ -252,6 +252,7 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns)
             'saved'   => lang('The cell was saved.'),
             'error'   => lang('Something went wrong. Please try again.'),
             'keys'    => lang('Enter saves, Escape gives it up, Tab goes to the next cell.'),
+            'date'    => ws_wtable_screen_error_text('not_date'),
         ),
     );
 }

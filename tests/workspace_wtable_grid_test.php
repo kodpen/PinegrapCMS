@@ -179,7 +179,8 @@ function test_ws_wtable_grid_script_config()
 		'1' => array('name' => 'Price', 'currency' => 'EUR'),
 		'2' => array('name' => 'Stage', 'choices' => array(array('key' => 's1', 'label' => 'Open'))),
 	), $config['columns']);
-	pg_assert_same(array('none', 'saving', 'saved', 'error', 'keys'), array_keys($config['texts']));
+	pg_assert_same(array('none', 'saving', 'saved', 'error', 'keys', 'date'), array_keys($config['texts']));
+	pg_assert_same('Write a date.', $config['texts']['date']);
 }
 
 // A column's head menu: the sorts and Filter for every reader, the
