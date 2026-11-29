@@ -16,7 +16,7 @@ description: Plan prototype-modern, PM5 and PM6: the e-mail band folded to chips
 - `GC` writes its zoom as `--pgc-zoom` on the stage and sets the class `pgc-far` below the adapter's `far` (the view passes 0.35; none given, never set).
 - Under `.sd-proto .pgc-far` a frame's head is not drawn; its name stands above the picture, scaled by `calc(1 / var(--pgc-zoom))`: 12 px on the screen at any zoom, cut with an ellipsis to its column's width on the screen. The red and amber counts stay as dots of a fixed size.
 - Below 15% only the start, the selected and the hovered frame carry a name: forty names would lie on each other.
-- The map stays dark under the light theme, as decided on 2026-11-16 (`designer/prototype-focus.md`).
+- The chrome has no light set (`designer/designer-chrome-tokens.md`); the map stays dark under the light panel theme.
 
 ## PM5: the legend and the states?
 - The legend is a card over the stage's bottom left corner, outside the zoom, six rows drawn with the map's own marks; its × and View › "Legend" (`pg_proto_legend`, this browser; shown until first closed).

@@ -27,7 +27,7 @@ description: Plan prototype-modern, the detail of PM1 and PM2: the body class th
 - "View" is built like the Design mode's View menu (`designer/designer-canvas-bar.md`, switches `.sd-vb-switch`) with "All arrows" (`pg_proto_all_edges`). PM4 adds "Shared parts", PM5 "E-mail pages" and "Legend".
 - "More" holds "Tidy up", "Read the links again" and "Shortest path…" (`designer/prototype-shortest-path.md`).
 - "Share" calls `_pgPrototypeShareDialog()` (SD 91222) with the selected frame's page when it is a saved tab, shown by the rule of the Preview menu's row (`_sdPreviewMenuBuild()`, SD 91645): roles 0 and 1.
-- The dialog reads the studio's theme as the Suggest targets dialog does; no label of it changes.
+- The dialog is drawn on the chrome's `--sd-*` tokens as the Suggest targets dialog is; no label of it changes.
 
 ## PM2: where does it break?
 - Escape with a menu or the Problems list open closes that, not the view.

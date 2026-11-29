@@ -25,7 +25,7 @@ priority: 6
 
 ## Which steps? (tests red first; each waits for the one before it)
 - PM1 (M) the screen: in Prototype mode the map runs from the window's left edge to the side panel; board S1.
-- PM2 (M) the bar: zones with words, "Problems", "View", "More", "Play" and "Share"; the Share prototype dialog in the studio's theme; boards S2, S6, S8, S9.
+- PM2 (M) the bar: zones with words, "Problems", "View", "More", "Play" and "Share"; the Share prototype dialog dark as the chrome; boards S2, S6, S8, S9.
 - PM3 (M) the problems: what counts, the widgets' next pages read, one list; board S5.
 - PM4 (M) the boxes: a system widget placed on one page is part of that page; boards S3, S4.
 - PM5 (M) far away and states: names readable at Fit, the e-mail band, the legend, the four states; boards S3, S7.

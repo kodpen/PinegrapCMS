@@ -35,7 +35,7 @@ description: Plan prototype-modern, the screens in words: Prototype mode's compo
 - A legend card at the bottom left: "Page", "Shared part", "Link", "Broken link", "Link without a target", "Start"; its × closes it, View › "Legend" brings it back.
 
 ## How does Share open? (PM2)
-- "Share" opens today's "Share prototype" dialog with today's labels, drawn in the studio's theme. The Preview menu's row stays.
+- "Share" opens today's "Share prototype" dialog with today's labels, drawn dark on the chrome's `--sd-*` tokens. The Preview menu's row stays.
 
 ## Which states? (PM5)
 - Reading: skeleton frames and "Reading the links…". Failed: an inline alert "The links could not be read." with "Read again".

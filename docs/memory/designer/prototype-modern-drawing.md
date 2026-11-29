@@ -6,8 +6,8 @@ description: The drawing of the Prototype view made clear (owner 2026-11-29): wh
 ## Where is the drawing?
 - `designer/prototype-modern-drawing/`: `screen.html` on the folder's `drawing.css`, with `screen-dark.jpg` and `screen-light.jpg`: the plan `plans/prototype-modern.md`, boards S1 to S9 below.
 - In the same folder `features.html` (with `features.css`), `features-dark.jpg` and `features-light.jpg`: the plan `plans/prototype-features.md`, boards F1 to F9 in `prototype-modern-drawing-features.md`.
-- The site drawn is the sandbox's design of 37 pages and 83 links. The map is dark in both pictures: it stays dark under the light theme (`prototype-focus.md`).
-- The words of each screen are in `plans/prototype-modern-screen.md`. Where a board and the plan's words differ, the plan's words hold, and the step says so in its PR.
+- The site drawn is the sandbox's design of 37 pages and 83 links. The designer's chrome is always dark (`designer-chrome-tokens.md`): both pictures show the same studio, only the sheet around it follows the theme.
+- The words of each screen are in `plans/prototype-modern-screen.md`. Where a board and the words differ the drawing wins; what neither says is asked of the architect (`workflow/architect-draws-new-part.md`).
 
 ## Which board belongs to which step?
 - S1 Prototype mode at 1440 × 900, today beside now: the left column, the Options column, the context band and the bottom strip gone, the map from the left edge to one side panel of 320 px. PM1.
@@ -15,7 +15,7 @@ description: The drawing of the Prototype view made clear (owner 2026-11-29): wh
 - S3 the whole site at Fit: 47 boxes in place of 91, the bands, the folded band "E-mail pages · 7" with "Show", the "Shared parts" column saying "on N pages", the outside chips, names at 12 px, the legend card. PM4 (the boxes) and PM5 (far away, the e-mail band, the legend).
 - S4 a page selected at about 60%: the frame's head, the link marks and arrows, and the Links tab with "Outgoing", the group "From this page's widgets" with "Change in the widget's settings", "Incoming" and "Shared parts on this page". PM4.
 - S5 Problems: the list open under the button (here only "Links without a target · 4" with "Suggest targets" and a row's "Set a target"), the empty state, and what is no longer counted. PM3.
-- S6 Share from the bar: the "Share prototype" dialog in the studio's theme, filled (links as rows) and empty (the form open), every label today's. PM2.
+- S6 Share from the bar: the "Share prototype" dialog dark as the chrome, filled (links as rows) and empty (the form open), every label today's. PM2.
 - S7 the states: "Reading the links…", "The links could not be read." with "Read again", a design with one page ("Add the next page"), and viewing only with its strip and the disabled controls. PM5.
 - S8 narrow: 1024 px (the count folded, then the words of Sketch, New page, View and More; the panel 280 px), the panel hidden, and under 768 px the panel as a drawer opened by "Links". PM2.
 - S9 where each control stands: a table, today against now; no control leaves the view. PM2, PM3; PM6 writes it into `designer-canvas-bar-prototype.md`.
