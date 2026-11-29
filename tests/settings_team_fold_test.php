@@ -154,8 +154,9 @@ function test_settings_team_fold_people_rows_and_drawers()
 
 	pg_assert_false(strpos($pane, 'ws-people-table'), 'no table of fields in the pane');
 	pg_assert_contains('ws_team_fold_people_cut(', $pane, 'the list is cut');
-	pg_assert_contains("ws_assistants_show_all_html('ws-people'", $pane, '"Show all N" opens pgset-ws-people-all');
-	pg_assert_contains("'pgset-ws-people-all'", $pane, 'the drawer of every member');
+	pg_assert_contains("\$ws_list('ws-people'", $pane, '"Show all N" opens pgset-ws-people-all');
+	pg_assert_contains("pg_settings_drawer('pgset-' . \$key . '-all'", $pane, 'the drawer of every row');
+	pg_assert_contains("ws_assistants_show_all_html(\$key, count(\$rows))", $pane, 'the button of the long lists of Assistants and agents');
 	pg_assert_contains("'pgset-ws-person-' . \$person_id", $markup, "the member's drawer id");
 
 	foreach (array('title', 'day_hours', 'workdays', 'excluded') as $field) {
@@ -176,4 +177,54 @@ function test_settings_team_fold_pane_drawn_through_the_fold()
 	}
 
 	pg_assert_contains("h(lang('Defaults'))", $pane, 'the old name stays in the card as a search word');
+}
+
+function test_settings_team_fold_holiday_when()
+{
+	$may1 = mktime(0, 0, 0, 5, 1, 2026);
+	$may3 = mktime(0, 0, 0, 5, 3, 2026);
+
+	pg_assert_same('01.05.2026', ws_team_fold_holiday_when($may1, $may1, 0), 'one day');
+	pg_assert_same('01.05.2026–03.05.2026', ws_team_fold_holiday_when($may1, $may3, 0), 'a run of days');
+	pg_assert_same('01.05', ws_team_fold_holiday_when($may1, $may1, 1), 'one day every year');
+	pg_assert_same('01.05–03.05', ws_team_fold_holiday_when($may1, $may3, 1), 'a run of days every year');
+	pg_assert_same('01.05', ws_team_fold_holiday_when($may1, $may1 + 3600, 1), 'hours inside one day are one day');
+}
+
+function test_settings_team_fold_feed_line()
+{
+	$feed = array('url' => 'https://calendar.example.com/h.ics', 'sync_error' => '', 'events' => 12, 'synced_at' => mktime(9, 5, 0, 11, 2, 2026));
+
+	pg_assert_same('calendar.example.com · ' . lang(array('string' => '{var:1} days off', 'vars' => 12)) . ' · ' . lang(array('string' => 'read {var:1}', 'vars' => '02.11.2026 09:05')), ws_team_fold_feed_line($feed, 0), 'read, nothing left out');
+	pg_assert_contains(' · ' . lang(array('string' => '{var:1} not counted', 'vars' => 2)), ws_team_fold_feed_line($feed, 2), 'days left out are counted');
+	pg_assert_same('calendar.example.com · ' . lang(array('string' => '{var:1} days off', 'vars' => 0)), ws_team_fold_feed_line(array('synced_at' => 0, 'events' => 0) + $feed, 0), 'never read');
+	pg_assert_same('calendar.example.com · Not found', ws_team_fold_feed_line(array('sync_error' => 'Not found') + $feed, 0), 'a reading error stands in place of the days');
+}
+
+function test_settings_team_fold_other_rows_opened()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');
+	$team = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+	$days = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/workdays.php');
+
+	// Departments, days off and calendar addresses are list rows.
+	pg_assert_contains('<div class="pg-list-row ws-settings-row">', $team, 'a department is a list row');
+	pg_assert_false(strpos($team, 'ws-dept-swatch'), 'no swatch of its own');
+	pg_assert_contains('<div class="pg-list-row ws-settings-row">', $days, 'a day off and a calendar address are list rows');
+	pg_assert_false(strpos($days, '<table class="table'), 'no table of days off');
+	pg_assert_false(strpos($days, 'function ws_holidays_settings_card('), 'the old screen\'s card is gone');
+
+	// Five rows, then "Show all N" in a drawer.
+	pg_assert_contains("\$ws_list('ws-holidays'", $pane, 'days off are cut, pgset-ws-holidays-all');
+	pg_assert_contains("\$ws_list('ws-feeds'", $pane, 'calendar addresses are cut, pgset-ws-feeds-all');
+
+	// The Working week: one label weight, look A fields, a way to the calendar row.
+	$from = (int) strpos($pane, '// ── Working week ──');
+	$week = substr($pane, $from, (int) strpos($pane, '// ── Working calendar ──') - $from);
+
+	pg_assert_true($from > 0, 'the Working week part is there');
+	pg_assert_false(strpos($week, 'form-label'), 'no Bootstrap label in the Working week');
+	pg_assert_false(strpos($week, 'form-control'), 'no Bootstrap field in the Working week');
+	pg_assert_contains('data-pg-set-goto="pgset-ws-calendar"', $week, 'the link opens the Working calendar row');
+	pg_assert_contains("h(lang('Defaults'))", $week, 'Defaults stays a search word');
 }

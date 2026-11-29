@@ -21,7 +21,7 @@ description: The Working calendar card in Site Settings (Team and working hours)
 
 ## Where are the checks?
 - `ws_holiday_input()` (name, first and last day; pure, refused field named) and `ws_holiday_feed_address()` (https or webcal, at most 2,000 characters) are what `ws_holiday_add()` and `ws_holiday_feed_add()` ask. `ws_holidays_settings_refused()` asks them before the dialog writes anything; a refusal is marked on the drawer's field and nothing is stored.
-- The card's parts are drawn by both screens: `ws_holidays_rows_html()`, `ws_holidays_next_html()`, `ws_holiday_feed_row_html()`, `ws_holiday_feed_days_html()`, `ws_holidays_add_fields_html()`; a row action's button comes from the caller's callback (a form of its own on the old screen, a named button in the dialog).
+- The card's parts: `ws_holidays_list_rows()` (list rows by id), `ws_holidays_next_html()`, `ws_holiday_feed_row_html()`, `ws_holiday_feed_days_html()`, `ws_holidays_add_fields_html()`; a row action's button comes from the caller's callback (a named button of the settings form). How the opened row looks: `ui/settings-team.md`.
 - The card lists the site-wide calendar addresses only (`ws_holiday_feeds()`, `user_id` 0); a person's own stay on Calendar subscription (`workspace-personal-ical.md`).
 
 Tests: `tests/settings_workspace_calendar_test.php`.

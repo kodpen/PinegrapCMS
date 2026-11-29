@@ -44,7 +44,7 @@ function test_other_date_fields_native_inputs_are_hooked()
 
 function test_other_date_fields_screens_print_the_date_order_with_the_script()
 {
-	foreach (array('cloudflare.php', 'api_settings.php', 'view_parasut_inbox.php', 'includes/workspace/workdays.php', 'includes/settings/maintenance.php', 'view_folders.php', 'includes/settings/privacy.php', 'product_builder.php', 'includes/fn/store_credit_staff.php', 'includes/fn/shipment_labels.php') as $file) {
+	foreach (array('cloudflare.php', 'api_settings.php', 'view_parasut_inbox.php', 'includes/settings/workspace_team.php', 'includes/settings/maintenance.php', 'view_folders.php', 'includes/settings/privacy.php', 'product_builder.php', 'includes/fn/store_credit_staff.php', 'includes/fn/shipment_labels.php') as $file) {
 		pg_assert_true(strpos(other_date_fields_test_source($file), 'get_date_picker_format() . pg_fields_script()') !== false, $file . ' prints the date order with the field script');
 	}
 }

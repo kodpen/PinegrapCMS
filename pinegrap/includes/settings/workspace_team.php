@@ -44,6 +44,30 @@ $ws_candidates = ws_settings_candidates();
 // Each part is one folded row: key => its card and its line of state.
 $ws_parts = array();
 
+// A list shows five rows, then "Show all N" opens a drawer with every
+// row; inside the dialog a drawer opens another over it by the dialog's
+// own trigger.
+$ws_in_dialog = !empty($pg_settings_in_dialog);
+$ws_list = function ($key, $rows, $title) use (&$pg_settings_modals, $ws_in_dialog) {
+    $shown = '';
+
+    foreach (ws_team_fold_people_cut(array_keys($rows)) as $ws_row_id) {
+        $shown .= $rows[$ws_row_id];
+    }
+
+    if (count($rows) > 5) {
+        $all = implode('', $rows);
+
+        if ($ws_in_dialog) {
+            $all = str_replace('data-bs-toggle="drawer"', 'data-pgdrawer="open"', $all);
+        }
+
+        $pg_settings_modals[] = pg_settings_drawer('pgset-' . $key . '-all', h($title), $all, $ws_in_dialog);
+    }
+
+    return $shown . ws_assistants_show_all_html($key, count($rows));
+};
+
 // ── Departments ──
 $ws_department_rows = '';
 
@@ -53,7 +77,7 @@ foreach ($ws_departments as $ws_department) {
     $ws_archive_label = $ws_department['archived'] ? lang('Bring it back') : lang('Move to the archive');
 
     $ws_department_rows .= ws_settings_department_row_html($ws_department, $ws_people_by_id, $ws_channel, '
-                    <button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-dept-' . $ws_id . '" aria-controls="pgset-ws-dept-' . $ws_id . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $ws_department['name'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i>' . h(lang('Edit')) . '</button>
+                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#pgset-ws-dept-' . $ws_id . '" aria-controls="pgset-ws-dept-' . $ws_id . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $ws_department['name'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
                     <button type="submit" name="ws_department_archive" value="' . $ws_id . '" class="pg-icon-button pg-icon-button-sm" title="' . h($ws_archive_label) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($ws_archive_label, $ws_department['name'])))) . '"><i class="bi ' . ($ws_department['archived'] ? 'bi-arrow-counterclockwise' : 'bi-archive') . '" aria-hidden="true"></i></button>');
 
     $pg_settings_modals[] = ws_settings_department_drawer($ws_department, ws_settings_department_primary_ids($ws_id), $ws_channel, $ws_form, !empty($pg_settings_in_dialog));
@@ -62,7 +86,7 @@ foreach ($ws_departments as $ws_department) {
 $pg_settings_modals[] = ws_settings_department_drawer(null, array(), null, $ws_form, !empty($pg_settings_in_dialog));
 
 if ($ws_department_rows === '') {
-    $ws_department_rows = '<div class="ws-empty pg-text-meta py-5"><i class="bi bi-diagram-3" aria-hidden="true"></i>' . h(lang('No departments yet. A department groups people so work can be handed to it and its lead sees its board.')) . '</div>';
+    $ws_department_rows = '<p class="pg-text-meta mb-0">' . h(lang('No departments yet. A department groups people so work can be handed to it and its lead sees its board.')) . '</p>';
 }
 
 $ws_parts['ws-departments'] = array('html' => '
@@ -95,24 +119,6 @@ foreach ($ws_candidates as $ws_person) {
     }, $ws_form, !empty($pg_settings_in_dialog));
 }
 
-$ws_people_shown = '';
-
-foreach (ws_team_fold_people_cut(array_keys($ws_person_rows)) as $ws_person_id) {
-    $ws_people_shown .= $ws_person_rows[$ws_person_id];
-}
-
-if (count($ws_person_rows) > 5) {
-    $ws_people_all = implode('', $ws_person_rows);
-
-    // Inside the dialog a drawer opens another over it by the dialog's own
-    // trigger, as the long lists of Assistants and agents do.
-    if (!empty($pg_settings_in_dialog)) {
-        $ws_people_all = str_replace('data-bs-toggle="drawer"', 'data-pgdrawer="open"', $ws_people_all);
-    }
-
-    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-people-all', h(lang('Team members')), $ws_people_all, !empty($pg_settings_in_dialog));
-}
-
 $ws_parts['ws-people'] = array('html' => '
     <div id="pgset-ws-people" class="pg-set-card">
         <div class="card">
@@ -120,14 +126,15 @@ $ws_parts['ws-people'] = array('html' => '
                 ' . h(lang('Team members')) . '
             </div>
             <div class="card-body">
-                <div class="ws-people-list">' . $ws_people_shown . '</div>
-                ' . ws_assistants_show_all_html('ws-people', count($ws_person_rows)) . '
-                <div class="form-text">' . h(lang('Every administrator, designer and manager is in the team, unless taken out of it on this screen.')) . ' ' . h(lang('A basic user joins the team when the Workspace right is switched on in their user settings. The same place gives them the right to hand work to others, to see the whole team\'s board and to change these settings.')) . ' <a href="view_users.php">' . h(lang('Users')) . '</a></div>
+                <div class="ws-people-list">' . $ws_list('ws-people', $ws_person_rows, lang('Team members')) . '</div>
+                <div class="pg-field-help">' . h(lang('Every administrator, designer and manager is in the team, unless taken out of it on this screen.')) . ' ' . h(lang('A basic user joins the team when the Workspace right is switched on in their user settings. The same place gives them the right to hand work to others, to see the whole team\'s board and to change these settings.')) . ' <a href="view_users.php">' . h(lang('Users')) . '</a></div>
             </div>
         </div>
     </div>') + ws_team_fold_people(ws_team_fold_facts_people($ws_candidates));
 
-// ── Defaults ──
+// ── Working week ──
+// The card keeps its id and its old heading "Defaults", a search word; the
+// row is named Working week (ws_team_fold_face()).
 $ws_parts['ws-defaults'] = array('html' => '
     <div id="pgset-ws-defaults" class="pg-set-card">
         <div class="card">
@@ -137,18 +144,18 @@ $ws_parts['ws-defaults'] = array('html' => '
             <div class="card-body">
                 <div class="row gy-5">
                     <div class="col-12">
-                        <label class="form-label" for="ws_day_hours">' . h(lang('Hours in a working day')) . '</label>
-                        <input class="form-control" type="text" inputmode="decimal" name="ws_day_hours" id="ws_day_hours" value="' . h(ws_settings_hours(WS_DAY_MINUTES)) . '">
+                        <label class="pg-field-label" for="ws_day_hours">' . h(lang('Hours in a working day')) . '</label>
+                        <input class="pg-input" type="text" inputmode="decimal" name="ws_day_hours" id="ws_day_hours" value="' . h(ws_settings_hours(WS_DAY_MINUTES)) . '">
                     </div>
                     <div class="col-12">
-                        <div class="form-label">' . h(lang('Working days')) . '</div>
+                        <div class="pg-field-label">' . h(lang('Working days')) . '</div>
                         ' . ws_settings_days_html('ws_workdays', (int) WS_WORKDAYS, 'ws_default_day') . '
-                        <div class="form-text"><a href="#pgset-ws-calendar">' . h(lang('The days off are kept in the Working calendar card.')) . '</a></div>
+                        ' . (ws_workdays_ready() ? '<div class="mt-3"><button type="button" class="pg-button pg-button-quiet pg-button-sm" data-pg-set-goto="pgset-ws-calendar"><i class="bi bi-calendar-week" aria-hidden="true"></i>' . h(lang('Open the Working calendar')) . '</button></div>' : '') . '
                     </div>
                     <div class="col-12">
-                        <label class="form-label" for="ws_default_task_hours">' . h(lang('A task with no estimate counts as (hours)')) . '</label>
-                        <input class="form-control" type="text" inputmode="decimal" name="ws_default_task_hours" id="ws_default_task_hours" value="' . h(ws_settings_hours(WS_DEFAULT_TASK_MINUTES)) . '">
-                        <div class="form-text">' . h(lang('The board spreads a task\'s estimate over the working days between its start and its due date, and warns when a day goes over.')) . '</div>
+                        <label class="pg-field-label" for="ws_default_task_hours">' . h(lang('A task with no estimate counts as (hours)')) . '</label>
+                        <input class="pg-input" type="text" inputmode="decimal" name="ws_default_task_hours" id="ws_default_task_hours" value="' . h(ws_settings_hours(WS_DEFAULT_TASK_MINUTES)) . '" aria-describedby="ws_default_task_hours_help">
+                        <div class="pg-field-help" id="ws_default_task_hours_help">' . h(lang('The board spreads a task\'s estimate over the working days between its start and its due date, and warns when a day goes over.')) . '</div>
                     </div>
                 </div>
             </div>
@@ -172,13 +179,13 @@ if (ws_workdays_ready()) {
     };
     $ws_calendar_departments = ws_departments();
     $ws_feed_rows = ws_holiday_feeds();
-    $ws_feeds = '';
+    $ws_feeds = array();
 
     foreach ($ws_feed_rows as $ws_feed) {
         $ws_id = (int) $ws_feed['id'];
         $ws_days = ws_holiday_feed_days_html($ws_feed, $ws_button);
-        $ws_feeds .= ws_holiday_feed_row_html($ws_feed, $ws_calendar_departments, $ws_days['left_out'], $ws_button, ($ws_days['count'] > 0)
-            ? $ws_drawer_button('pgset-ws-feed-' . $ws_id, 'pg-button pg-button-ghost pg-button-sm', '<i class="bi bi-list-ul" aria-hidden="true"></i>' . h(lang(array('string' => 'Days ({var:1})', 'vars' => $ws_days['count']))), lang(array('string' => 'Days from this calendar ({var:1})', 'vars' => $ws_days['count'])))
+        $ws_feeds[$ws_id] = ws_holiday_feed_row_html($ws_feed, $ws_calendar_departments, $ws_days['left_out'], $ws_button, ($ws_days['count'] > 0)
+            ? $ws_drawer_button('pgset-ws-feed-' . $ws_id, 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-list-ul" aria-hidden="true"></i>' . h(lang(array('string' => 'Days ({var:1})', 'vars' => $ws_days['count']))), lang(array('string' => 'Days from this calendar ({var:1})', 'vars' => $ws_days['count'])))
             : '');
 
         if ($ws_days['count'] > 0) {
@@ -187,6 +194,14 @@ if (ws_workdays_ready()) {
             <ul class="list-unstyled pg-text-meta mb-0">' . $ws_days['html'] . '</ul>', !empty($pg_settings_in_dialog));
         }
     }
+
+    $ws_holiday_rows = ws_holidays_list_rows($ws_calendar_departments, $ws_button);
+    $ws_holidays_html = $ws_holiday_rows
+        ? $ws_list('ws-holidays', $ws_holiday_rows, lang('Days off'))
+        : '<p class="pg-text-meta mb-0">' . h(lang('No holidays kept by hand yet.')) . '</p>';
+    $ws_feeds_html = $ws_feeds
+        ? $ws_list('ws-feeds', $ws_feeds, lang('Calendar addresses'))
+        : '<p class="pg-text-meta mb-0">' . h(lang('No calendar address yet. A public holiday calendar adds the country\'s days off by itself.')) . '</p>';
 
     $ws_name = function ($action) {
         return function ($field) use ($action) {
@@ -198,7 +213,7 @@ if (ws_workdays_ready()) {
                             </div>
             <button type="submit" name="ws_holiday_add" value="1" form="' . h($ws_form) . '" class="pg-button pg-button-fill mt-5">' . h(lang('Add')) . '</button>', !empty($pg_settings_in_dialog));
 
-    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-feed-new', h(lang('Add a calendar address')), ws_holidays_add_fields_html('feed_add', $ws_calendar_departments, $ws_name('feed_add'), 'pgset_ws_feed_', $ws_form) . '
+    $pg_settings_modals[] = pg_settings_drawer('pgset-ws-feed-new', h(lang('Add a calendar address')), ws_holiday_feeds_intro_html() . ws_holidays_add_fields_html('feed_add', $ws_calendar_departments, $ws_name('feed_add'), 'pgset_ws_feed_', $ws_form) . '
                     </div>
             <button type="submit" name="ws_feed_add" value="1" form="' . h($ws_form) . '" class="pg-button pg-button-fill mt-5">' . h(lang('Add and read')) . '</button>', !empty($pg_settings_in_dialog));
 
@@ -210,18 +225,17 @@ if (ws_workdays_ready()) {
             </div>
             <div class="card-body">
                 ' . ws_holidays_settings_intro_html() . '
-                <div class="d-flex align-items-center gap-3 mb-2">
-                    <h3 class="pg-group-label mb-0 ws-grow">' . h(lang('Holidays')) . '</h3>
+                <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+                    <h3 class="pg-group-label mb-0 ws-grow">' . h(lang('Days off')) . '</h3>
                     ' . $ws_drawer_button('pgset-ws-holiday-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a holiday'))) . '
                 </div>
-                ' . ws_holidays_rows_html($ws_calendar_departments, $ws_button) . '
-                ' . ws_holidays_next_html($ws_calendar_departments) . '
-                <hr>
-                ' . ws_holiday_feeds_intro_html() . '
-                ' . $ws_feeds . '
-                <div class="mt-3">
+                ' . $ws_holidays_html . '
+                <div class="mt-5">' . ws_holidays_next_html($ws_calendar_departments) . '</div>
+                <div class="d-flex flex-wrap align-items-center gap-3 mt-7 mb-2">
+                    <h3 class="pg-group-label mb-0 ws-grow">' . h(lang('Calendar addresses')) . '</h3>
                     ' . $ws_drawer_button('pgset-ws-feed-new', 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a calendar address'))) . '
                 </div>
+                ' . $ws_feeds_html . '
             </div>
         </div>
     </div>' . get_date_picker_format() . pg_fields_script()) + ws_team_fold_calendar(ws_team_fold_facts_calendar(ws_holiday_year((int) date('Y')), $ws_feed_rows));
