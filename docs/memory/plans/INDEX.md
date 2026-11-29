@@ -26,6 +26,10 @@
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
+- dashboard-card-parts-steps-2.md: Plan dashboard-card-parts, DP1 part two: the Users part of the Online Engagement card: who is listed, the one read, the rows, the chat button, where it breaks, tests, screen check
+- dashboard-card-parts-steps-3.md: Plan dashboard-card-parts, DP2 to DP5: the parts Stock (Ecommerce Summary), Needs optimizing (File Management), Top pages (Google Analytics), Overloaded (Team Pulse), the Firewall link, close-out
+- dashboard-card-parts-steps.md: Plan dashboard-card-parts, DP1 part one, the parts mechanism: the registry, parts in a layout entry and a card request, a card function's fourth argument, the "Parts" group of the settings
+- dashboard-card-parts.md: Plan (owner 2026-11-29): a new dashboard card holds parts switched in its settings; the old dashboard's missing parts come back as parts (users, stock, more); DP1 to DP5
 - design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
