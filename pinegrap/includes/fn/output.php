@@ -5198,6 +5198,10 @@ function output_menu($properties = false)
         case 'view_visitor_reports.php':
         case 'view_visitor_report.php':
         case 'lead_sources.php':
+        // The order reports' Customers and Referrals screens are entries of
+        // the Visitors panel only.
+        case 'view_customer_report.php':
+        case 'view_referral_report.php':
         case 'view_visitor.php':
         case 'search_console.php':
         case 'visitor_search.php':
@@ -5311,6 +5315,8 @@ function output_menu($properties = false)
         case 'workspace_tasks.php':
         case 'workspace_board.php':
         case 'workspace_calendar.php':
+        case 'workspace_my_calendar.php':
+        case 'workspace_meeting_link.php':
         case 'workspace_timeline.php':
         case 'workspace_mcp.php':
         case 'workspace_settings.php':
@@ -5338,6 +5344,7 @@ function output_menu($properties = false)
         case 'view_parasut_inbox.php':
         case 'view_returns.php':
         case 'view_return.php':
+        case 'view_delivery_problems.php':
         case 'add_return.php':
         case 'view_cart_quotes.php':
         case 'add_cart_quote.php':
