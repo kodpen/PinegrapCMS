@@ -820,6 +820,34 @@
         }
     }
 
+    // Bootstrap's .chip is a flex box, so its bare text is an anonymous flex
+    // item that text-overflow never reaches: a long value was cut off
+    // mid-character. The value goes into its own span (.pg-chip-text) that
+    // can shrink and end in an ellipsis, and the chip's title shows it whole.
+    // Chips writes a typed chip's value as a bare text node too, so this runs
+    // after every change; the value itself stays in data-bs-chip-value.
+    function dressChips(box) {
+        var chips = box.querySelectorAll('.chip');
+        for (var i = 0; i < chips.length; i++) {
+            var chip = chips[i], value = chip.getAttribute('data-bs-chip-value') || '';
+            var nodes = Array.prototype.slice.call(chip.childNodes), wrapped = false;
+            for (var j = 0; j < nodes.length; j++) {
+                if (nodes[j].nodeType === 3) {
+                    chip.removeChild(nodes[j]);
+                } else if (nodes[j].className === 'pg-chip-text') {
+                    wrapped = true;
+                }
+            }
+            if (!wrapped) {
+                var text = document.createElement('span');
+                text.className = 'pg-chip-text';
+                text.textContent = value;
+                chip.insertBefore(text, chip.childNodes[0] || null);
+            }
+            chip.setAttribute('title', value);
+        }
+    }
+
     // Chips gives every chip a Tab stop but deletes only the selected ones:
     // a chip reached from the keyboard becomes the selection, so Delete
     // removes the chip that has the focus. A press is left to Chips' own
@@ -867,9 +895,9 @@
             var chip = document.createElement('span');
             chip.className = 'chip';
             chip.setAttribute('data-bs-chip-value', list[j].trim());
-            chip.appendChild(document.createTextNode(list[j].trim()));
             box.appendChild(chip);
         }
+        dressChips(box);
         ghost.type = 'text';
         ghost.className = 'form-ghost';
         ghost.setAttribute('autocomplete', 'off');
@@ -898,6 +926,7 @@
         labelDismissButtons(box);
         var offFocus = selectFocusedChip(box, chips);
         var offChange = window.pgUI.chips.on(box, 'change', function () {
+            dressChips(box);
             labelDismissButtons(box);
             el.value = chips.getValues().join(sep);
             fireChange(el);

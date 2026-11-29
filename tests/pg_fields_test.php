@@ -226,6 +226,8 @@ function makePgUI(calls, late) {
                     getValues: function () { return chipsOf(box).map(function (c) { return c.getAttribute('data-bs-chip-value'); }); },
                     add: function (v) {
                         var c = new FakeElement(box.ownerDocument, 'span', {}); c.className = 'chip'; c.setAttribute('data-bs-chip-value', v);
+                        // Bootstrap writes a typed chip's value as a bare text node.
+                        c.appendChild(box.ownerDocument.createTextNode(v));
                         box.insertBefore(c, box.children[box.children.length - 1]); dismiss(c);
                         (box.listeners['change.bs.chips'] || []).forEach(function (f) { f({}); });
                     },
@@ -424,7 +426,14 @@ function main() {
     a.win.pgDateTimeField.set('#cutoff', '13:45');
     var tags = get('tags'), box = tags.nextSibling;
     var shape = function (b) { return b.children.map(function (c) { return c.className + (c.className === 'chip' ? ':' + c.getAttribute('data-bs-chip-value') + ':' + c.querySelectorAll('.chip-dismiss').map(function (d) { return d.getAttribute('aria-label'); }).join('') : ':' + (c.getAttribute('placeholder') || '')); }); };
+    // What a chip holds: its value's span (text), the title, and any bare
+    // text node left beside it (flex text that never takes an ellipsis).
+    var inside = function (b) { return b.children.filter(function (c) { return c.className === 'chip'; }).map(function (c) {
+        var bare = c.childNodes.filter(function (n) { return n.nodeType === 3; }).length;
+        return c.childNodes.map(function (n) { return n.nodeType === 3 ? 'text' : n.className; }).join('+') + ':' + c.querySelectorAll('.pg-chip-text').map(function (t) { return t.textContent; }).join('') + ':' + c.getAttribute('title') + ':' + bare;
+    }); };
     out.chips_markup = { box: box.className, children: shape(box), classes: get('classes').nextSibling.className };
+    out.chips_drawn_text = inside(box);
     var ghostOf = function (b) { var g = b.querySelectorAll('.form-ghost')[0]; return g ? g.getAttribute('aria-describedby') : 'no ghost'; };
     out.chips_described = [ghostOf(box), ghostOf(get('classes').nextSibling)];
 
@@ -435,6 +444,7 @@ function main() {
     box.instance.add('d');
     box.instance.remove('a');
     out.chips_typed = { heard: chipsHeard, children: shape(box) };
+    out.chips_text = inside(box);
 
     // A chip reached with Tab is selected, so Delete removes it; a chip
     // focused by a press is left to Chips' own click; an already selected
@@ -1269,6 +1279,16 @@ function test_pg_fields_chips_on_bootstrap_6()
 		array('heard' => array('a,b,c,d:true', 'b,c,d:true', 'x,y:true'), 'children' => array('chip:b:Remove: b', 'chip:c:Remove: c', 'chip:d:Remove: d', 'form-ghost:Add tags')),
 		$r['chips_typed'],
 		'an added or removed chip writes the posted input and fires one bubbling change; drawing fires none; each remove button names its chip'
+	);
+	pg_assert_same(
+		array('pg-chip-text+chip-dismiss:a:a:0', 'pg-chip-text+chip-dismiss:b:b:0', 'pg-chip-text+chip-dismiss:c:c:0'),
+		$r['chips_drawn_text'],
+		'a drawn chip holds its value in its own span (the flex text that takes the ellipsis) and shows it whole in its title'
+	);
+	pg_assert_same(
+		array('pg-chip-text+chip-dismiss:b:b:0', 'pg-chip-text+chip-dismiss:c:c:0', 'pg-chip-text+chip-dismiss:d:d:0'),
+		$r['chips_text'],
+		'a typed chip\'s bare text node is moved into the span after the change, with its title'
 	);
 	pg_assert_same(
 		array('c', 'd'),
