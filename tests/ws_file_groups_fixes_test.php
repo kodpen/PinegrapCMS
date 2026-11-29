@@ -91,3 +91,19 @@ function test_ws_file_group_gaps_span_the_cut_group()
 
 	pg_assert_true(strpos(ws_file_groups_fixes_test_source('includes/fn/ws_file_groups.php'), 'foreach (ws_file_group_gaps($rows, $extra, $after) as $gap) {') !== false, 'ws_file_group_whole() reads the gaps');
 }
+
+// A pinned head that gave up its file, with no words and one file left,
+// read as an empty line in the pin bar: it names that file.
+function test_ws_file_group_face_names_the_first_file()
+{
+	$face = ws_file_group_face(array(
+		array('file_id' => 0, 'file_name' => ''),
+		array('file_id' => 11, 'file_name' => 'offer.pdf'),
+	), function ($name) {
+		return false;
+	});
+
+	pg_assert_same(1, $face['files'], 'one file left');
+	pg_assert_same('offer.pdf', $face['name'] ?? null, 'its name');
+	pg_assert_true(strpos(ws_file_groups_fixes_test_source('includes/workspace/pins.php'), "\$text = (string) \$face['name'];") !== false, 'the pin bar reads it');
+}

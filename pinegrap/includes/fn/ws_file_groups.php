@@ -509,12 +509,14 @@ function ws_file_group_take_out($viewer, $message)
  * @param array[]  $rows       the group's undeleted messages, oldest first
  *                             (file_id, file_name)
  * @param callable $is_picture file name => whether it is a picture
- * @return array files (count), picture (file id of the first picture, 0 none)
+ * @return array files (count), picture (file id of the first picture, 0
+ *               none), name (the first file's name, '' none)
  */
 function ws_file_group_face($rows, $is_picture)
 {
     $files = 0;
     $picture = 0;
+    $name = '';
 
     foreach ((array) $rows as $row) {
         if ((int) ($row['file_id'] ?? 0) <= 0) {
@@ -523,12 +525,16 @@ function ws_file_group_face($rows, $is_picture)
 
         $files++;
 
+        if ($name === '') {
+            $name = (string) ($row['file_name'] ?? '');
+        }
+
         if (($picture === 0) && $is_picture((string) ($row['file_name'] ?? ''))) {
             $picture = (int) $row['file_id'];
         }
     }
 
-    return array('files' => $files, 'picture' => $picture);
+    return array('files' => $files, 'picture' => $picture, 'name' => $name);
 }
 
 /**

@@ -193,6 +193,9 @@ function ws_channel_pin_present($viewer, $channel, $membership)
 
         if (($face['files'] > 1) && (trim($words) === '')) {
             $text = lang(array('string' => '{var:1} files', 'vars' => $face['files']));
+        } elseif ($text === '') {
+            // The head gave up its file: the one left names the line.
+            $text = (string) $face['name'];
         }
 
         $stored = ($face['picture'] > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $face['picture'] . "'") : '';
