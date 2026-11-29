@@ -17,13 +17,17 @@ description: A Data table's cells changed in the grid (workspace_wtables.php?id=
 ## What does a refusal show?
 - The typed value stays in its field, marked invalid, the reason under it in the store's words (`ws_wtable_grid_cell_refusal_text()`: the cell's own code, else the refusal as a whole). The same value left again is not sent again; Escape puts the cell back.
 - `changed_meanwhile`: the row is drawn as it is now and the store's sentence stands under the cell.
+- A date or date-and-time field the browser cannot read (typed in part; its value is then '') is not sent: "Write a date." stands under it as a refusal (`incomplete()`, PR #12362). Before, leaving it emptied the cell.
 - Saves and refusals are read aloud from a polite live region under the grid.
 
 ## How do the pointer and the keyboard reach a row?
 - A single click on a changeable cell waits 400 ms for a second click before it opens the row drawer; any other cell opens it at once, as does the row's number. A row with a refused field open does not navigate away.
 - The arrow keys move between cells; ArrowDown or ArrowRight from the grid's box or a row's number enters the cells.
 
+## Where does a post from the grid go back to?
+- Save and Delete of the row drawer, Delete of a row's "⋯" menu, and a column's Move left/right and Delete from its head post `wt_back`, the page's query (conditions, sort, totals switch, `from` or `after`/`after_id`); `ws_wtable_grid_back_qs()` reads it again and the screen goes back to that page (PR #12362). Before, they went to the first page with no filter. A row move carried its page already.
+
 ## Where is it?
 - `assets/js/workspace_wtable_grid.js`, its own bundle `workspace_wtable_grid.min.js`, printed with its settings (`ws_wtable_grid_script_config()`, `#ws-wt-grid-config`) on a writer's table view only; the row click left the screen's inline script for it.
 - The totals rows are not worked out again after a cell is saved: they follow on the next page load.
-- Tests: `tests/workspace_wtable_grid_test.php` (the PHP parts) and `tests/workspace_wtable_grid_js_test.php` (sameValue, step in Node).
+- Tests: `tests/workspace_wtable_grid_test.php` (the PHP parts) and `tests/workspace_wtable_grid_js_test.php` (sameValue, step, incomplete in Node).
