@@ -769,6 +769,7 @@
 - settings-email-tabs.md: Site Settings › E-mail (EM1): one category, tabs E-mail sending and Mailboxes under their old gates, the tab kept in the address, old keys, pages and anchors opening their tab, the save per tab [decision: here]
 - settings-features-rows.md: Site Settings › Features below the Modules board: the folded rows Site search, Sharing buttons, Speed, Badge and the rest, their card ids, state lines and what moved into them
 - settings-features.md: Site Settings › Features: the Modules board of switch rows, what each row says and posts, Commerce and Accounting with Open, the old card ids, why it was redrawn and what stayed [decision: here]
+- settings-fediverse-lists.md: Settings › Fediverse, the buttons beside the save (Look me up, Block, Lift the block, Try again) and the followers, blocks and deliveries lists: rows, caps, pills, words
 - settings-fediverse.md: Settings › Fediverse: folded rows and lines, handle check, Look me up, what is published, followers, blocks and deliveries as capped lists, the rel=alternate link
 - settings-filter-autofill.md: Settings category screens: a password manager wrote the saved username ("admin") into the toolbar filter and every section card vanished; the token and the focus guard that stop it (PR #1700)
 - settings-firewall-https-logs.md: Site Settings › Firewall and HTTPS, the HTTPS row (Secure Mode first, the headers, the policy) and the Logs row (both logs, fail2ban files under a details): lines, fields, anchors

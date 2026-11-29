@@ -195,7 +195,7 @@ description: Generated from the module field of the memory files: each includes/
 - `explorer_side`: [[explorer-menu-tree]]
 - `features_fold`: [[settings-features-rows]]
 - `features_modules`: [[settings-features]]
-- `fediverse_settings_fold`: [[settings-fediverse]]
+- `fediverse_settings_fold`: [[settings-fediverse]], [[settings-fediverse-lists]]
 - `feedback`: [[feedback-rules]]
 - `feedback_answer`: [[feedback-answer]]
 - `feedback_followup`: [[feedback-followup]]
