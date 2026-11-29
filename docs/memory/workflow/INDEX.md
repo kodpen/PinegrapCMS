@@ -25,6 +25,7 @@
 - architect-open-prs.md: The architect's docs-only PRs are not held to one open PR at a time (2026-11-19), and the architect follows no PR to its merge (2026-11-29) [decision: here]
 - architect-push-door.md: The architect and the merging session wake by the push door on the machine that serves dev (2026-11-25): a signed receiver in the ignored /dev/ folder, a flag file, a local listener
 - architect-wake.md: What wakes the architect session (owner, 2026-11-16): only a mention in the agent channel, by the push door since 2026-11-25; no hourly check; a pause he names; economy mode (2026-11-17) [decision: here]
+- architect-weighs-owner-proposal.md: Working rule (2026-11-29): the architect weighs a way the owner proposes before drawing it and says plainly where it is unsound or will cost later; no automatic yes [decision: here]
 - architect.md: Decision questions: asked in the agent channel, no architect issue (2026-11-13); the architect decides technical ones, asks the owner schema and product-behaviour ones, records the answer [decision: decisions-made-schema.md, decisions-made.md]
 - auto-memory-off.md: Claude Code's auto memory (MEMORY.md) is off for this repository (2026-11-23, #11186): memory lives in docs/memory; what it cost
 - branch-guards.md: tools/check_pr.php (#1878): fails a trailer, a wrong author or committer, a changelog.txt or config.php change; warns above 1,000 product lines; asks a Screen check where markup is added
