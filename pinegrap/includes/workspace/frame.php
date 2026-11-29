@@ -762,12 +762,26 @@ function ws_thread($channel_id)
         return null;
     }
 
-    if (!array_key_exists($channel_id, $cache)) {
+    // The generation moves whenever the request writes ws_threads
+    // (ws_thread_forget()), so a discussion concluded, followed or purged a
+    // moment ago is never answered as it was before.
+    $key = (int) ($GLOBALS['ws_thread_generation'] ?? 0) . ':' . $channel_id;
+
+    if (!array_key_exists($key, $cache)) {
         $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
-        $cache[$channel_id] = is_array($row) ? $row : null;
+        $cache[$key] = is_array($row) ? $row : null;
     }
 
-    return $cache[$channel_id];
+    return $cache[$key];
+}
+
+/**
+ * Makes ws_thread() read the discussions again: called after every write to
+ * ws_threads.
+ */
+function ws_thread_forget()
+{
+    $GLOBALS['ws_thread_generation'] = ($GLOBALS['ws_thread_generation'] ?? 0) + 1;
 }
 
 /**
