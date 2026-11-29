@@ -756,6 +756,43 @@ function test_prototype_shell_without_drafts_says_so_and_draws_no_frame()
 
 	pg_assert_false(strpos($html, '<iframe') !== false);
 	pg_assert_contains('pg-proto-empty', $html);
+	// No page to size: no device switch.
+	pg_assert_false(strpos($html, 'id="pg-proto-sizes"') !== false);
+}
+
+function test_prototype_shell_draws_the_device_switch_before_close()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_view());
+
+	pg_assert_contains('id="pg-proto-sizes"', $html);
+	foreach (array('desktop' => 'Desktop', 'tablet' => 'Tablet', 'phone' => 'Phone') as $size => $word) {
+		pg_assert_contains('data-size="' . $size . '"', $html, $size);
+		pg_assert_contains('title="' . $word . '"', $html, $word);
+	}
+	pg_assert_contains('data-size="desktop" aria-pressed="true"', $html);
+	pg_assert_true(strpos($html, 'id="pg-proto-sizes"') < strpos($html, 'id="pg-proto-close"'));
+	// The choice is kept in this browser, read inside try and catch.
+	pg_assert_contains('"pg_proto_size"', $html);
+	pg_assert_contains('document.body.setAttribute("data-size"', $html);
+}
+
+function test_prototype_shell_with_an_error_draws_no_device_switch()
+{
+	$view = prototype_viewer_test_view();
+	$view['error'] = 'The prototype could not be opened.';
+	$html = pg_proto_shell_html($view);
+
+	pg_assert_false(strpos($html, 'id="pg-proto-sizes"') !== false);
+}
+
+function test_prototype_shell_buttons_use_the_page_own_class()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_view());
+
+	pg_assert_false(strpos($html, 'btn btn-') !== false);
+	pg_assert_contains('class="pg-proto-btn" id="pg-proto-hotspots"', $html);
+	pg_assert_contains('class="pg-proto-btn pg-proto-icon" id="pg-proto-close"', $html);
+	pg_assert_contains('.pg-proto-btn {', $html);
 }
 
 function test_prototype_frame_inject_adds_head_tags_and_helper()

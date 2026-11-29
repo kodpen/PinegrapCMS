@@ -648,10 +648,6 @@
         "button": 2,
         "tabs": 0
     },
-    "includes/fn/prototype.php": {
-        "button": 4,
-        "tabs": 0
-    },
     "includes/fn/prototype_links.php": {
         "button": 1,
         "tabs": 0

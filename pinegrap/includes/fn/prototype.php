@@ -1420,8 +1420,9 @@ function pg_proto_shell_html($view)
     $version = function ($path) {
         return (string) @filemtime(PG_FUNCTIONS_DIR . $path);
     };
-    // The bar's tool buttons share one look.
-    $tool = 'btn btn-sm btn-outline theme-primary';
+    // The bar's buttons share one look, the page's own outlined button
+    // (.pg-proto-btn below); the comment script copies the class.
+    $tool = 'pg-proto-btn';
     // The comment mode only with a frame to comment on.
     $comments = (isset($view['comments']) && is_array($view['comments']) && ($frame_url !== '') && ($error === '') && $pages) ? $view['comments'] : null;
 
@@ -1464,10 +1465,10 @@ function pg_proto_shell_html($view)
 
     $step = function ($position, $icon, $label) use ($pages, $viewer) {
         if (($position < 0) || !isset($pages[$position])) {
-            return '<span class="btn btn-sm btn-outline theme-secondary disabled" aria-disabled="true" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></span>';
+            return '<span class="pg-proto-btn pg-proto-icon disabled" aria-disabled="true" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></span>';
         }
 
-        return '<a class="btn btn-sm btn-outline theme-secondary" href="' . h(pg_proto_viewer_url($viewer, $pages[$position]['id'])) . '" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></a>';
+        return '<a class="pg-proto-btn pg-proto-icon" href="' . h(pg_proto_viewer_url($viewer, $pages[$position]['id'])) . '" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></a>';
     };
 
     $nav = '';
@@ -1500,6 +1501,20 @@ function pg_proto_shell_html($view)
             . ' referrerpolicy="no-referrer"></iframe>';
     }
 
+    // The device switch only with a page to size: Desktop fills the window,
+    // Tablet and Phone draw the frame at their width (the script and the
+    // body's data-size).
+    $sizes = '';
+
+    if (($error === '') && ($frame_url !== '') && $pages) {
+        foreach (array('desktop' => array('bi-display', lang('Desktop')), 'tablet' => array('bi-tablet', lang('Tablet')), 'phone' => array('bi-phone', lang('Phone'))) as $size => $part) {
+            $sizes .= '<button type="button" class="' . $tool . '" data-size="' . $size . '" aria-pressed="' . (($size === 'desktop') ? 'true' : 'false') . '" title="' . h($part[1]) . '">'
+                . '<span class="bi ' . $part[0] . '" aria-hidden="true"></span><span class="pg-proto-size-label">' . h($part[1]) . '</span></button>';
+        }
+
+        $sizes = '<div class="pg-proto-sizes" id="pg-proto-sizes" role="group" aria-label="' . h(lang('Device size')) . '">' . $sizes . '</div>';
+    }
+
     $title = lang('Prototype') . (($design !== '') ? ' · ' . $design : '');
 
     return '<!DOCTYPE html>
@@ -1522,6 +1537,9 @@ function pg_proto_shell_html($view)
   --pg-border-color: var(--bs-border-color);
   --pg-fg-body: var(--bs-fg-body);
   --pg-fg-2: var(--bs-fg-2);
+  --pg-accent: var(--bs-primary-base);
+  --pg-accent-fg: var(--bs-primary-fg);
+  --pg-accent-ring: var(--bs-primary-focus-ring);
 }
 html, body { height: 100%; }
 body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidden; background: var(--pg-bg-1); }
@@ -1539,6 +1557,35 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 .pg-proto-count { white-space: nowrap; }
 .pg-proto-tools { display: flex; align-items: center; gap: .375rem; margin-left: auto; }
 .pg-proto-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }
+/* The look\'s outlined button, drawn from the tokens above. The review
+   box\'s choices copy the class and toggle Bootstrap\'s btn-solid and
+   btn-outline on it: the rules here outweigh both. */
+.pg-proto-btn, .pg-proto-btn.btn-outline, .pg-proto-btn.btn-solid { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; height: 30px; padding: 0 10px; border: 1px solid var(--pg-border-color); border-radius: 8px; background: var(--pg-bg-body); color: var(--pg-fg-body); box-shadow: none; font: inherit; font-size: .875rem; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.pg-proto-btn:hover, .pg-proto-btn.btn-outline:hover { background: var(--pg-bg-1); border-color: var(--pg-border-color); color: var(--pg-fg-body); }
+.pg-proto-btn.active, .pg-proto-btn[aria-pressed="true"], .pg-proto-btn[aria-checked="true"], .pg-proto-btn.btn-solid, .pg-proto-btn.btn-solid:hover { position: relative; z-index: 1; background: color-mix(in srgb, var(--pg-accent) 14%, var(--pg-bg-body)); border-color: color-mix(in srgb, var(--pg-accent) 55%, var(--pg-border-color)); color: var(--pg-accent-fg); }
+.pg-proto-btn:focus-visible { position: relative; z-index: 2; outline: 0; box-shadow: 0 0 0 3px var(--pg-accent-ring); }
+.pg-proto-btn:disabled, .pg-proto-btn.disabled { opacity: .5; pointer-events: none; }
+.pg-proto-btn .badge { font-size: .75rem; }
+.pg-proto-icon { width: 30px; padding: 0; }
+.pg-proto-sizes { display: inline-flex; }
+.pg-proto-sizes > .pg-proto-btn { border-radius: 0; }
+.pg-proto-sizes > .pg-proto-btn + .pg-proto-btn { margin-left: -1px; }
+.pg-proto-sizes > .pg-proto-btn:first-child { border-radius: 8px 0 0 8px; }
+.pg-proto-sizes > .pg-proto-btn:last-child { border-radius: 0 8px 8px 0; }
+/* Under 1,100 px the switch is its icons, named by their tips. */
+@media (max-width: 1099.98px) {
+  .pg-proto-sizes > .pg-proto-btn { width: 32px; padding: 0; }
+  .pg-proto-size-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+}
+/* Under 768 px a window is a phone\'s already: no switch, the page fills it. */
+@media (max-width: 767.98px) {
+  .pg-proto-sizes { display: none; }
+}
+@media (min-width: 768px) {
+  body[data-size="tablet"] .pg-proto-frame, body[data-size="phone"] .pg-proto-frame { align-self: center; max-width: calc(100% - 2rem); margin: 1rem 0; border: 1px solid var(--pg-border-color); }
+  body[data-size="tablet"] .pg-proto-frame { width: 768px; }
+  body[data-size="phone"] .pg-proto-frame { width: 390px; }
+}
 .pg-proto-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; text-align: center; }
 ' . (($comments !== null) ? pg_proto_shell_comment_css() : '') . '
 @media (max-width: 575.98px) {
@@ -1557,7 +1604,8 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 ' . (($comments !== null) && !empty($comments['review']) ? '<span class="pg-proto-review-state small" id="pg-proto-review-state" role="status"></span><button type="button" class="' . $tool . '" id="pg-proto-review" title="' . h(lang('Review this page')) . '"><span class="bi bi-patch-check" aria-hidden="true"></span> <span class="pg-proto-label">' . h(lang('Review this page')) . '</span></button>' : '') . '
 ' . (($comments !== null) ? '<button type="button" class="' . $tool . '" id="pg-proto-comment" aria-pressed="false" title="' . h(lang('Click a spot on the page to leave a comment')) . '"><span class="bi bi-chat-left-text" aria-hidden="true"></span> <span class="pg-proto-label">' . h(lang('Comment')) . '</span> <span class="badge theme-primary d-none" data-pc-count></span></button>' : '') . '
 <button type="button" class="' . $tool . '" id="pg-proto-hotspots" aria-pressed="false" title="' . h(lang('Outline the links you can click')) . '"' . (($frame_url === '' || $error !== '') ? ' disabled' : '') . '><span class="bi bi-hand-index" aria-hidden="true"></span> <span class="pg-proto-label">' . h(lang('Hotspots')) . '</span></button>
-' . (($close_url !== '') ? '<a class="btn btn-sm btn-outline theme-secondary" id="pg-proto-close" href="' . h($close_url) . '" title="' . h(lang('Close')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Close')) . '</span></a>' : '') . '
+' . $sizes . '
+' . (($close_url !== '') ? '<a class="pg-proto-btn pg-proto-icon" id="pg-proto-close" href="' . h($close_url) . '" title="' . h(lang('Close')) . '"><span class="bi bi-x-lg" aria-hidden="true"></span><span class="visually-hidden">' . h(lang('Close')) . '</span></a>' : '') . '
 </div>
 </nav>
 ' . (($comments !== null) ? '<div class="pg-proto-cbar d-none" id="pg-proto-cbar" role="region" aria-label="' . h(lang('Comments')) . '"></div>' : '') . '
@@ -1570,6 +1618,28 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
     var button = document.getElementById("pg-proto-hotspots");
     var pages = document.getElementById("pg-proto-pages");
     var close = document.getElementById("pg-proto-close");
+    var sizes = document.getElementById("pg-proto-sizes");
+    var SIZE_KEY = "pg_proto_size";
+    var size = "desktop";
+    try {
+        var kept = window.localStorage.getItem(SIZE_KEY);
+        if (kept === "tablet" || kept === "phone") size = kept;
+    } catch (e) {}
+    function paintSize() {
+        if (!sizes) return;
+        document.body.setAttribute("data-size", size);
+        Array.prototype.forEach.call(sizes.querySelectorAll("[data-size]"), function (b) {
+            b.setAttribute("aria-pressed", b.getAttribute("data-size") === size ? "true" : "false");
+        });
+    }
+    if (sizes) sizes.addEventListener("click", function (e) {
+        var b = e.target.closest ? e.target.closest("[data-size]") : null;
+        if (!b) return;
+        size = b.getAttribute("data-size");
+        try { window.localStorage.setItem(SIZE_KEY, size); } catch (err) {}
+        paintSize();
+    });
+    paintSize();
     var viewer = ' . json_encode($viewer, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) . ';
     var KEY = "pg-proto-hotspots";
     var on = false;
