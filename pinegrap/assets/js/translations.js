@@ -1584,11 +1584,16 @@
         return cell;
     }
 
-    function textAddress(hash) {
+    // The search for a failed text, in the group the update covered: the
+    // whole-site list leaves the cookie window out.
+    function textAddress(hash, group) {
         var address = new URL(config.tab_url || window.location.href, window.location.href);
         ['page_id', 'group', 'filter', 'p', 'tab', 'af', 'ap'].forEach(function (key) {
             address.searchParams.delete(key);
         });
+        if (group) {
+            address.searchParams.set('group', group);
+        }
         address.searchParams.set('q', String(hash).slice(0, 8));
         return address.toString();
     }
@@ -1656,7 +1661,7 @@
                 reason.appendChild(icon('bi-exclamation-circle'));
                 reason.appendChild(el('span', '', item.error || text('no_reason')));
                 var open = el('a', 'ms-auto', text('open_text'));
-                open.href = textAddress(item.hash);
+                open.href = textAddress(item.hash, data.text_group);
                 reason.appendChild(open);
                 row.appendChild(reason);
                 body.appendChild(row);

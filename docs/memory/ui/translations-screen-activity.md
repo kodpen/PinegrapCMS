@@ -17,6 +17,7 @@ module: translate
 ## What does the drawer show?
 - A row (or its name button) opens `#pg_tr_job_drawer` (34rem): 'Update of "<scope>"' and the status pill; Translated, Failed, Skipped figures; a bar while open; Engine, Started (date · person), Finished or "Not yet"; the update's own `error` as text (before PR #3087 it was a hover title only); "Failed texts".
 - The `activity_job` action reads it (`pg_tr_activity_job_detail()`): up to 200 failed texts, each with its source (HTML as words, two lines) and `translation_job_items.error` ("The engine gave no reason." when empty), and "Open the text", which searches the Texts tab for the hash's first 8 characters (the search also matches a hash prefix of 8 or more hex characters).
+- An update of a group searches in that group (`text_group`, `pg_tr_activity_text_group()`), as the whole-site list leaves the cookie window out. "HTML as words" is `pg_tr_activity_failed_source()` on the `inline` format.
 
 ## What does the foot do?
 - Open update: "Stop" (the screen's own loop when it follows that update, else `cancel` and a reload).
