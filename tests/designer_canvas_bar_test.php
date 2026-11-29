@@ -187,10 +187,12 @@ function test_designer_canvas_bar_width_text()
 	pg_assert_same(array('375 px · XS', '576 px · SM', '768 px · MD', '992 px · LG', '1200 px · XL', '1400 px · XXL', '1919 px · XXL', '600 px', '375 px'), $res, 'a page names its breakpoint, an e-mail its width alone');
 }
 
-// Prototype mode in the same bar (D59, D60): the Prototype view has no bar
-// of its own; its controls sit in two zones of the canvas bar after the mode
-// switch, shown while the mode is on, the canvas's zones hidden. No Close
-// button: the switch's Design side leads back. Each mode keeps its zoom.
+// Prototype mode in the same bar (D59, D60, PM2): the Prototype view has no
+// bar of its own; its controls sit in zones of the canvas bar after the mode
+// switch, each with its word: the map (count, Problems, zoom, Fit), View,
+// Sketch and New page, Search and More, then Play and Share at the right
+// end. One row: too narrow, it scrolls sideways. No Close button: the
+// switch's Design side leads back. Each mode keeps its zoom.
 function test_designer_canvas_bar_prototype_mode()
 {
 	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
@@ -200,43 +202,70 @@ function test_designer_canvas_bar_prototype_mode()
 	pg_assert_true(strpos($build, 'sd-proto-bar') === false, 'the view has no bar of its own');
 	pg_assert_true(strpos($build, "_sdT('Close the prototype view')") === false, 'no Close button: the switch leads back');
 	pg_assert_contains("var cbar = document.getElementById('sd-bp-bar');", $build, 'the controls go into the canvas bar');
-	pg_assert_contains("var map = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pmap');", $build, 'the map\'s zone');
-	pg_assert_contains("var tools = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-ptools');", $build, 'the tools\' zone');
+	foreach (array('sd-bp-pmap', 'sd-bp-pview', 'sd-bp-pmake', 'sd-bp-pfind', 'sd-bp-pshow') as $zone) {
+		pg_assert_contains("_sdProtoEl('div', 'sd-bp-zone sd-bp-pv " . $zone . "')", $build, 'a zone: ' . $zone);
+	}
 
-	// D59: the count, − zoom + and Fit for the map; All arrows, Tidy up,
-	// Read again. D60: "N broken", "N to check", Suggest targets, Links and
-	// Play, which the view's own bar held, have their place too.
-	foreach (array('ui.status', 'ui.broken', 'ui.check', 'zoomOut', 'zoomBtn', 'zoomIn', 'fit') as $part) {
+	foreach (array('ui.status', 'ui.problemsBtn', 'zoomOut', 'zoomBtn', 'zoomIn', 'fit') as $part) {
 		pg_assert_contains('map.appendChild(' . $part . ');', $build, 'in the map\'s zone: ' . $part);
 	}
-
-	foreach (array('ui.allEdges', 'tidy', 'ui.suggest', 'ui.listToggle', 'ui.play', 'reload') as $part) {
-		pg_assert_contains('tools.appendChild(' . $part . ');', $build, 'in the tools\' zone: ' . $part);
+	pg_assert_contains('view.appendChild(ui.viewBtn);', $build, 'View has a zone of its own');
+	pg_assert_contains("make.appendChild(ui.sketchBtn);\n        make.appendChild(ui.sketchNew);", $build, 'Sketch, then New page');
+	pg_assert_contains("find.appendChild(ui.searchBtn);\n        find.appendChild(ui.moreBtn);", $build, 'Search, then More');
+	pg_assert_contains("show.appendChild(ui.play);\n        show.appendChild(ui.share);\n        show.appendChild(ui.listToggle);", $build, 'Play and Share at the end, the narrow screen\'s Links after them');
+	$order = array();
+	foreach (array('cbar.appendChild(map);', 'cbar.appendChild(view);', 'cbar.appendChild(make);', 'cbar.appendChild(find);', 'cbar.appendChild(grow);', 'cbar.appendChild(show);') as $one) {
+		$order[] = strpos($build, $one);
 	}
+	$sorted = $order;
+	sort($sorted);
+	pg_assert_true(!in_array(false, $order, true) && $order === $sorted, 'the zones join the bar left to right, a spacer before Play and Share');
 
-	foreach (array("_sdT('Zoom Out')", "_sdT('Zoom In')", "_sdT('Reset zoom to 100%')", "_sdT('Fit to screen')", "_sdT('All arrows')", "_sdT('Tidy up')", "_sdT('Read the links again')", "_sdT('Suggest targets')", "_sdT('Links')", "_sdT('Play')") as $text) {
+	// Gone from the bar, each with its new place (S9).
+	foreach (array('ui.broken', 'ui.check', 'ui.suggest', 'ui.pcBtn', 'tools.appendChild(') as $gone) {
+		pg_assert_true(strpos($build, $gone) === false, 'no longer built in the bar: ' . $gone);
+	}
+	pg_assert_true(strpos($js, 'ui.broken') === false && strpos($js, 'ui.check.') === false && strpos($js, 'ui.suggest.') === false && strpos($js, 'ui.pcBtn') === false, 'and nothing reaches for them');
+
+	foreach (array("_sdT('Zoom Out')", "_sdT('Zoom In')", "_sdT('Reset zoom to 100%')", "_sdT('Fit to screen')", "_sdT('View')", "_sdT('More')", "_sdT('Sketch')", "_sdT('New page')", "_sdT('Play')", "_sdT('Share')") as $text) {
 		pg_assert_contains($text, $build, 'the bar names ' . $text);
 	}
 
-	pg_assert_contains("ui.allEdges.setAttribute('role', 'switch');", $build, '"All arrows" is a switch, not an action');
-	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
+	// Play and Share: outlined, icon and word; their words stay when the
+	// others fold (sd-bp-ptxt, not sd-vb-txt).
+	pg_assert_contains("ui.play.appendChild(_sdProtoEl('span', 'sd-bp-ptxt', _sdT('Play')));", $build, 'Play says its word');
+	pg_assert_contains("ui.share.appendChild(_sdProtoEl('span', 'sd-bp-ptxt', _sdT('Share')));", $build, 'Share says its word');
+	pg_assert_contains("[ui.play, ui.share].forEach(function (b) { b.classList.add('sd-bp-outline'); });", $build, 'both outlined');
+	pg_assert_contains("ui.listToggle.classList.add('sd-proto-links-btn');", $build, 'Links is the narrow screen\'s button');
+
 	pg_assert_contains("set textContent(text) { zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0); }", $build, 'the map\'s zoom is written as the canvas\'s');
 	pg_assert_contains('_sdProto.canvas.view.zoomBy(1 / _sdProto.view.k);', $build, 'a click on it goes back to 100%, as on the canvas');
 	pg_assert_true(strpos($build, "_sdProtoEl('span', 'sd-proto-btn-label'") === false, 'a label folds with the bar (sd-vb-txt), not by the window');
-	pg_assert_contains("cbar.appendChild(map);", $build, 'the zones join the bar');
 
 	pg_assert_contains('_sdCanvasBarMode(true);', designer_canvas_bar_fn($js, '_sdProtoOpen'), 'opening the view turns the bar to Prototype mode');
 	$close = designer_canvas_bar_fn($js, '_sdProtoClose');
 	pg_assert_contains('_sdCanvasBarMode(false);', $close, 'closing it turns the bar back');
+	pg_assert_contains('_sdProtoBarMenuClose(false);', $close, 'an open View or More menu closes with it');
 	pg_assert_contains("var btn = document.getElementById('sd-vb-design');", $close, 'the focus goes to the switch\'s Design side');
 	$mode = designer_canvas_bar_fn($js, '_sdCanvasBarMode');
 	pg_assert_contains("bar.classList.toggle('sd-bp-proto', !!proto);", $mode, 'the mode is a class, so the bar is measured again');
 	pg_assert_contains('_sdViewMenuOpen(false);', $mode, 'the View menu closes with its mode');
+	pg_assert_contains("if (ch.classList.contains('sd-bp-grow')) return;", designer_canvas_bar_fn($js, '_sdCanvasBarMeasure'), 'the spacer is not measured: it takes what is left');
 
+	// Problems: one button for broken links and the ones to check (S2).
 	$draw = designer_canvas_bar_fn($js, '_sdProtoDraw');
 	pg_assert_contains("_sdProtoStatus(_sdT('{var:1} pages', pages) + ' · ' + _sdT('{var:1} links', count));", $draw, 'the count says the pages and the links');
+	pg_assert_contains('_sdProtoProblemsMark();', $draw, 'the Problems button is drawn with the map');
+	$mark = designer_canvas_bar_fn($js, '_sdProtoProblemsMark');
+	pg_assert_contains('var n = broken + issues.check;', $mark, 'its number is the broken links and the ones to check');
+	pg_assert_contains("_sdT('Problems · {var}', n)", $mark, '"Problems · N"');
+	pg_assert_contains("_sdT('No problems')", $mark, '"No problems" when there are none');
+	pg_assert_contains("btn.classList.toggle('sd-proto-problems-broken', broken > 0);", $mark, 'red when a link is broken');
+	pg_assert_contains("btn.classList.toggle('sd-proto-problems-warn', n > 0 && !broken);", $mark, 'amber when only something to check');
 	pg_assert_contains('ui.status.parentNode.title = ui.status.textContent;', designer_canvas_bar_fn($js, '_sdProtoStatusFit'), 'a count folded away keeps its words in its zone\'s title');
-	pg_assert_contains("var top = Math.max(4, r.bottom - o.top + 2);",designer_canvas_bar_fn($js, '_sdProtoProblemsOpen'), 'the problems list opens on the map, under the bar');
+	$problems = designer_canvas_bar_fn($js, '_sdProtoProblemsOpen');
+	pg_assert_contains("var top = Math.max(4, r.bottom - o.top + 2);", $problems, 'the problems list opens on the map, under the bar');
+	pg_assert_contains("_sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } }", $problems, '"Suggest targets" is the head action of "Links without a target"');
 	pg_assert_contains("if (e.target.closest && e.target.closest('#sd-proto, .sd-bp-bar.sd-bp-proto')) return;", designer_canvas_bar_fn($js, 'initKeyboard'), 'the editor\'s shortcuts keep off the bar\'s Prototype controls');
 
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
@@ -246,11 +275,18 @@ function test_designer_canvas_bar_prototype_mode()
 		'.sd-bp-bar.sd-bp-proto .sd-bp-tools,',
 		'.sd-bp-bar.sd-bp-proto .sd-bp-zsep-tools { display:none; }',
 		'.sd-bp-bar.sd-bp-proto .sd-bp-pv { display:flex; }',
+		'.sd-bp-bar.sd-bp-proto { flex-wrap:nowrap; overflow-x:auto;',
+		'.sd-bp-bar .sd-bp-grow { flex:1 1 0; min-width:0; }',
 		'.sd-bp-bar[data-fold="1"] .sd-bp-pcount,',
+		'.sd-bp-bar .sd-bp-outline {',
+		'.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-warn {',
+		'.sd-bp-bar .sd-proto-problems-btn.sd-proto-problems-broken {',
+		'.sd-bp-bar .sd-vb-btn.sd-proto-links-btn { display:none; }',
 		'.sd-bp-bar .sd-bp-switch.active .sd-vb-switch',
 	) as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
+	pg_assert_true(strpos($css, '.sd-proto-broken') === false && strpos($css, '.sd-bp-bar .sd-proto-check') === false, 'the two counters are not styled any more');
 
 	pg_assert_true(strpos($css, '.sd-proto-bar') === false, 'the view\'s own bar is not styled any more');
 	pg_assert_contains('<span class="sd-bp-zsep sd-bp-zsep-tools" aria-hidden="true"></span>', designer_canvas_bar_fn($js, 'createCanvasIframe'), 'the line before the canvas\'s tools hides with them');
@@ -291,33 +327,28 @@ function test_designer_canvas_bar_prototype_screen()
 	pg_assert_contains("_sdT('Hide the panel')", $build, 'the panel\'s head hides it');
 	pg_assert_contains("_sdT('Show the panel')", $build, 'the rail shows it again');
 	pg_assert_contains("ui.rail = _sdProtoEl('div', 'sd-rail sd-proto-rail');", $build, 'the rail is the editor\'s rail');
-	pg_assert_contains('ui.railBadge.textContent = ui.pcBadge.textContent;', designer_canvas_bar_fn($js, '_sdProtoCommentsDraw'), 'the rail carries the Comments badge');
+	pg_assert_contains('ui.railBadge.textContent = count;', designer_canvas_bar_fn($js, '_sdProtoCommentsDraw'), 'the rail carries the Comments badge');
 	pg_assert_contains("window.matchMedia('(min-width: 768px)').matches", designer_canvas_bar_fn($js, '_sdProtoListStored'), 'the panel opens by default from 768 px, where it stands beside the map');
 }
 
-// The Prototype comments button sits in the tools zone of Prototype mode
-// after Links, with the open count and the unread mark as its badge; it
-// left the top bar. The list is the side panel's Comments tab beside Links,
-// in the right column's tab pattern; the View menu's one item opens it from
-// Design mode.
+// The Prototype comments' place is the side panel's Comments tab, beside
+// Links, in the right column's tab pattern: its badge on the tab and, with
+// the panel hidden, on the rail; the bar has no Comments button (PM2). The
+// View menu's one item opens it from Design mode.
 function test_designer_canvas_bar_prototype_comments()
 {
 	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
 	$build = designer_canvas_bar_fn($js, '_sdProtoBuild');
 
-	pg_assert_contains("ui.pcBtn = _sdProtoButton('bi-chat-square-text', _sdT('Prototype comments'), function () { _sdProtoSideToggle('comments'); });", $build, 'the button opens the side panel at its Comments tab');
-	$links = strpos($build, 'tools.appendChild(ui.listToggle);');
-	$here = strpos($build, 'tools.appendChild(ui.pcBtn);');
-	$play = strpos($build, 'tools.appendChild(ui.play);');
-	pg_assert_true($links !== false && $here !== false && $play !== false && $links < $here && $here < $play, 'in the tools zone, after Links and before Play');
-	pg_assert_contains("ui.pcBadge = _sdProtoEl('span', 'sd-bp-pc-badge');", $build, 'it carries a badge');
-	pg_assert_contains('ui.pcBtn.hidden = true;', $build, 'hidden until the comments part runs');
-	pg_assert_contains("ui.listToggle = _sdProtoButton('bi-layout-sidebar-inset-reverse', _sdT('Show or hide the links of the selected page'), function () { _sdProtoSideToggle('links'); });", $build, 'Links opens the same panel at its Links tab');
+	pg_assert_true(strpos($build, "_sdT('Prototype comments'), function () { _sdProtoSideToggle('comments'); }") === false, 'no Comments button in the bar');
+	pg_assert_contains("ui.listToggle = _sdProtoButton('bi-layout-sidebar-inset-reverse', _sdT('Show or hide the links of the selected page'), function () { _sdProtoSideToggle('links'); });", $build, 'Links opens the panel at its Links tab (the narrow screen\'s drawer)');
 
 	$draw = designer_canvas_bar_fn($js, '_sdProtoCommentsDraw');
-	pg_assert_contains('ui.pcBtn.hidden = !pc.on;', $draw, 'the button shows once the part runs');
-	pg_assert_contains("ui.pcBadge.textContent = pc.open > 0 ? String(pc.open) : '';", $draw, 'the badge is the open count');
-	pg_assert_contains("ui.pcBadge.classList.toggle('sd-bp-pc-new', pc.unread);", $draw, 'and turns amber while a comment is unread');
+	pg_assert_contains('ui.tabComments.hidden = !pc.on;', $draw, 'the tab shows once the part runs');
+	pg_assert_contains("var count = pc.open > 0 ? String(pc.open) : '';", $draw, 'the badge is the open count');
+	pg_assert_contains("ui.tabCount.classList.toggle('sd-bp-pc-new', pc.unread);", $draw, 'the tab\'s badge turns amber while a comment is unread');
+	pg_assert_contains("ui.railBadge.classList.toggle('sd-bp-pc-new', pc.unread);", $draw, 'and so does the rail\'s');
+	pg_assert_contains('ui.tabCount.hidden = !(pc.open > 0 || pc.unread);', $draw, 'an unread comment shows the badge with no open one');
 
 	// The tab, in the right column's pattern.
 	pg_assert_contains("var sideHead = _sdProtoEl('div', 'sd-panel-header sd-rcol-head sd-proto-side-head');", $build, 'the panel\'s head is the right column\'s');
@@ -329,7 +360,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains("if (tab !== 'comments' || !_sdProto.pc.on) tab = 'links';", $side, 'Comments only while the part runs');
 	pg_assert_contains('one[1].hidden = !on;', $side, 'one pane shown at a time');
 	$show = designer_canvas_bar_fn($js, '_sdProtoListShow');
-	pg_assert_contains("ui.pcBtn.setAttribute('aria-pressed', comments ? 'true' : 'false');", $show, 'the button is pressed while its tab is shown');
+	pg_assert_contains("ui.listToggle.setAttribute('aria-expanded', open ? 'true' : 'false');", $show, 'the narrow screen\'s Links says whether the panel is open');
 	pg_assert_contains('_sdProtoCommentsTell();', $show, 'the part hears whether its tab is in sight');
 
 	// From Design mode: one item in the View menu, no second button.
@@ -350,10 +381,71 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains('K._sdProtoClose();', $part, '"Open in the editor" closes the view first');
 
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
-	foreach (array('.sd-bp-pc-badge {', '.sd-bp-pc-badge.sd-bp-pc-new {', '.sd-proto-side-head {', '.sd-proto-comments {', '.sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }') as $rule) {
+	foreach (array('.sd-bp-pc-badge {', '.sd-bp-pc-badge.sd-bp-pc-new {', '.sd-proto-tab-count.sd-bp-pc-new {', '.sd-proto-side-head {', '.sd-proto-comments {', '.sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
 	pg_assert_true(strpos($css, '.sd-pc-panel') === false && strpos($css, '.sd-pc-btn') === false, 'the floating box and the top bar button are not styled any more');
+}
+
+// The bar's two menus (PM2): "View" with the switch "All arrows", "More"
+// with "Tidy up", "Read the links again" and "Shortest path…", built as the
+// Design mode's View menu (.sd-vb-menu rows) on the overlay host; Escape
+// closes the menu, not the view; the rows take the arrow keys. "Share" opens
+// the Share prototype dialog drawn dark on the chrome's tokens.
+function test_designer_canvas_bar_prototype_menus()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	$build = designer_canvas_bar_fn($js, '_sdProtoBuild');
+
+	pg_assert_contains("ui.viewBtn = _sdProtoMenuButton('bi-eye', _sdT('View'));", $build, 'the View menu button');
+	pg_assert_contains("ui.moreBtn = _sdProtoMenuButton('bi-three-dots', _sdT('More'));", $build, 'the More menu button');
+	pg_assert_contains("ui.allEdges = _sdProtoMenuRow('bi-diagram-3', _sdT('All arrows'), true, function () { _sdProtoAllEdges(!_sdProtoAllEdgesOn()); });", $build, '"All arrows" is a switch row of View');
+	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $build, 'Tidy up in More');
+	pg_assert_contains("var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });", $build, 'Read the links again in More');
+	pg_assert_contains("ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {", $build, 'the shortest path in More');
+	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges]);", $build, 'View holds its switch');
+	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);", $build, 'More holds its three rows');
+	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
+
+	$menu = designer_canvas_bar_fn($js, '_sdProtoBarMenu');
+	pg_assert_contains("el.className = 'sd-vb-menu sd-proto-bar-menu';", $menu, 'the Design mode\'s menu look');
+	pg_assert_contains("el.setAttribute('role', 'menu');", $menu, 'a menu');
+	pg_assert_contains("btn.setAttribute('aria-haspopup', 'menu');", $menu, 'its button says so');
+	pg_assert_contains('pgUI.overlayHost(btn)', $menu, 'on the overlay host, where the bar cannot cut it');
+	$row = designer_canvas_bar_fn($js, '_sdProtoMenuRow');
+	pg_assert_contains("b.setAttribute('role', toggle ? 'menuitemcheckbox' : 'menuitem');", $row, 'a switch row is a checkbox item');
+	pg_assert_contains("_sdProtoEl('span', 'sd-vb-row-lbl', text)", $row, 'a row says its word');
+	pg_assert_contains("if (!toggle) _sdProtoBarMenuClose(false);", $row, 'an action closes the menu, a switch keeps it open');
+
+	$key = designer_canvas_bar_fn($js, '_sdProtoBarMenuKey');
+	pg_assert_contains("if (event.key === 'Escape') {", $key, 'Escape');
+	pg_assert_contains('event.stopImmediatePropagation();', $key, 'closes the menu, not the view');
+	pg_assert_contains("event.key === 'ArrowDown'", $key, 'the rows take the arrow keys');
+	pg_assert_contains("window.addEventListener('keydown', _sdProtoBarMenuKey, true);", $build, 'before any other key handler');
+
+	foreach (array("aria-pressed', _sdProto.pathPick", "ui.pathBtn.setAttribute('aria-pressed'", "_sdProto.ui.pathBtn.setAttribute('aria-pressed'") as $gone) {
+		pg_assert_true(strpos($js, $gone) === false, 'the path row is checked, not pressed: ' . $gone);
+	}
+
+	// Share from the bar: the selected frame's page when it is a saved tab,
+	// shown by the Preview menu row's rule.
+	pg_assert_contains("ui.share = _sdProtoButton('bi-share', _sdT('Share prototype'), function () { _pgPrototypeShareDialog(_sdProtoShareStart()); });", $build, 'Share opens the dialog');
+	$start = designer_canvas_bar_fn($js, '_sdProtoShareStart');
+	pg_assert_contains('return (page && page.page_id > 0 && page.page_draft && !page.pickedPending) ? page.page_id : 0;', $start, 'at the selected saved draft, else the first');
+	pg_assert_contains('_sdProto.ui.share.hidden = !_pgPrototypeShareReady();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'shown as the Preview menu\'s row is');
+	$bar = designer_canvas_bar_fn($js, '_sdProtoPlayState');
+	pg_assert_contains('var viewOnly = _collab.mayEdit === false;', $bar, 'view mode');
+	pg_assert_contains('_sdProto.ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
+	pg_assert_contains('_sdProto.ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
+	pg_assert_contains('_sdProto.ui.tidy.disabled = viewOnly;', $bar, 'Tidy up disabled in view mode');
+
+	$share = designer_canvas_bar_fn($js, '_pgPrototypeShareDialog');
+	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-chrome-dialog';", $share, 'the dialog wears the chrome');
+	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array('.dialog.sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
+		pg_assert_contains($rule, $css, 'styled: ' . $rule);
+	}
 }
 
 // While fitted the percentage is the frame's real scale, rounded.

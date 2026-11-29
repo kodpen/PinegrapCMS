@@ -7886,6 +7886,7 @@ const StyleDesigner = (function () {
             var gap = parseFloat(getComputedStyle(bar).columnGap) || 0;
             var w = pad, n = 0;
             Array.prototype.forEach.call(bar.children, function (ch) {
+                if (ch.classList.contains('sd-bp-grow')) return;
                 var st = getComputedStyle(ch);
                 if (st.display === 'none') return;
                 w += ch.getBoundingClientRect().width + (parseFloat(st.marginLeft) || 0) + (parseFloat(st.marginRight) || 0);
@@ -80379,6 +80380,108 @@ const StyleDesigner = (function () {
         return b;
     }
 
+    // A menu button of the bar ("View", "More"): its icon, its word (folds
+    // with the bar) and the caret.
+    function _sdProtoMenuButton(icon, label) {
+        var b = _sdProtoButton(icon, label, function () { _sdProtoBarMenuOpen(b); });
+        b.appendChild(_sdProtoEl('span', 'sd-vb-txt', label));
+        var caret = _sdProtoEl('span', 'bi bi-chevron-down sd-vb-caret');
+        caret.setAttribute('aria-hidden', 'true');
+        b.appendChild(caret);
+        return b;
+    }
+
+    // A row of a bar menu, as the Design mode's View menu draws one: a
+    // switch (toggle) keeps the menu open and shows its knob; an action
+    // closes the menu first.
+    function _sdProtoMenuRow(icon, text, toggle, onClick) {
+        var b = _sdProtoEl('button', 'sd-vb-row');
+        b.type = 'button';
+        b.setAttribute('role', toggle ? 'menuitemcheckbox' : 'menuitem');
+        if (toggle) b.setAttribute('aria-checked', 'false');
+        var i = _sdProtoEl('span', 'bi ' + icon);
+        i.setAttribute('aria-hidden', 'true');
+        b.appendChild(i);
+        b.appendChild(_sdProtoEl('span', 'sd-vb-row-lbl', text));
+        if (toggle) {
+            var knob = _sdProtoEl('span', 'sd-vb-switch');
+            knob.setAttribute('aria-hidden', 'true');
+            b.appendChild(knob);
+        }
+        b.addEventListener('click', function () {
+            if (b.disabled) return;
+            if (!toggle) _sdProtoBarMenuClose(false);
+            onClick();
+        });
+        return b;
+    }
+
+    // A bar menu on the overlay host (the bar's overflow would cut it),
+    // under its button `btn`; rows are _sdProtoMenuRow()s.
+    function _sdProtoBarMenu(btn, id, label, rows) {
+        var el = _sdProtoEl('div');
+        el.id = id;
+        el.className = 'sd-vb-menu sd-proto-bar-menu';
+        el.setAttribute('role', 'menu');
+        el.setAttribute('aria-label', label);
+        el.hidden = true;
+        rows.forEach(function (r) { el.appendChild(r); });
+        btn.setAttribute('aria-haspopup', 'menu');
+        btn.setAttribute('aria-expanded', 'false');
+        btn.setAttribute('aria-controls', id);
+        btn._sdMenu = el;
+        ((window.pgUI && typeof pgUI.overlayHost === 'function') ? pgUI.overlayHost(btn) : document.body).appendChild(el);
+        return el;
+    }
+
+    // Opens the menu of `btn`, or closes it when it is the open one. The
+    // first row that can be used takes the focus.
+    function _sdProtoBarMenuOpen(btn) {
+        var open = _sdProto.barMenu;
+        _sdProtoBarMenuClose(false);
+        if (open && open.btn === btn) return;
+        var el = btn._sdMenu;
+        if (!el) return;
+        _sdProtoProblemsClose(false);
+        el.hidden = false;
+        btn.setAttribute('aria-expanded', 'true');
+        _sdProto.barMenu = { btn: btn, el: el };
+        var r = btn.getBoundingClientRect();
+        el.style.top = Math.round(r.bottom + 6) + 'px';
+        el.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - el.offsetWidth - 8))) + 'px';
+        var first = el.querySelector('.sd-vb-row:not([disabled])');
+        if (first) first.focus();
+    }
+
+    function _sdProtoBarMenuClose(refocus) {
+        var open = _sdProto.barMenu;
+        if (!open) return;
+        _sdProto.barMenu = null;
+        open.el.hidden = true;
+        open.btn.setAttribute('aria-expanded', 'false');
+        if (refocus) open.btn.focus();
+    }
+
+    // Keys while a bar menu is open, before any other handler: Escape
+    // closes the menu (never the view), the arrows move between its rows.
+    function _sdProtoBarMenuKey(event) {
+        var open = _sdProto.barMenu;
+        if (!open) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            _sdProtoBarMenuClose(true);
+            return;
+        }
+        if ((event.key !== 'ArrowDown' && event.key !== 'ArrowUp') || !open.el.contains(document.activeElement)) return;
+        var rows = Array.prototype.filter.call(open.el.querySelectorAll('.sd-vb-row'), function (r) { return !r.disabled && r.offsetParent !== null; });
+        var at = rows.indexOf(document.activeElement);
+        if (at === -1 || !rows.length) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        rows[(at + (event.key === 'ArrowDown' ? 1 : rows.length - 1)) % rows.length].focus();
+    }
+
     // The overlay over the canvas (the graph canvas stage), and its
     // controls in the canvas bar.
     function _sdProtoBuild() {
@@ -80394,34 +80497,34 @@ const StyleDesigner = (function () {
         ui.root.setAttribute('aria-label', _sdT('Prototype'));
 
         // Prototype mode in the canvas bar (D59, D60): after the mode switch
-        // the map's zone (the count, "N broken", "N to check", the map's own
-        // zoom and Fit) and the tools' zone; the canvas's zones give way to
-        // them while the mode is on (_sdCanvasBarMode()). No Close button:
-        // the switch's Design side leads back. A label is sd-vb-txt, so it
-        // folds with the bar (_sdCanvasBarFold()).
+        // its zones, each control with its word: the map (the count,
+        // "Problems", the map's own zoom and Fit), "View", "Sketch" and
+        // "New page", Search and "More", then "Play" and "Share" at the
+        // right end. The canvas's zones give way to them while the mode is
+        // on (_sdCanvasBarMode()). No Close button: the switch's Design side
+        // leads back. A word that may fold is sd-vb-txt (_sdCanvasBarFold());
+        // Play and Share keep theirs (sd-bp-ptxt) down to the narrow screen.
         var map = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pmap');
         map.setAttribute('role', 'group');
         map.setAttribute('aria-label', _sdT('Prototype map'));
         ui.status = _sdProtoEl('span', 'sd-bp-pcount');
         ui.status.setAttribute('role', 'status');
-        // "N broken" (F19): every broken link of the design, in a list.
-        ui.broken = _sdProtoEl('button', 'sd-proto-broken');
-        ui.broken.type = 'button';
-        ui.broken.hidden = true;
-        ui.broken.setAttribute('aria-haspopup', 'dialog');
-        ui.broken.addEventListener('click', function () {
+        // "Problems · N" (F19, F28): the broken links and the ones to check
+        // in one list under it; its state is drawn with the map
+        // (_sdProtoProblemsMark()).
+        ui.problemsBtn = _sdProtoEl('button', 'sd-vb-btn sd-proto-problems-btn');
+        ui.problemsBtn.type = 'button';
+        ui.problemsBtn.setAttribute('aria-haspopup', 'dialog');
+        ui.problemsBtn.setAttribute('aria-expanded', 'false');
+        ui.problemsIcon = _sdProtoEl('span', 'bi bi-check2');
+        ui.problemsIcon.setAttribute('aria-hidden', 'true');
+        ui.problemsTxt = _sdProtoEl('span', 'sd-proto-problems-txt', _sdT('No problems'));
+        ui.problemsBtn.appendChild(ui.problemsIcon);
+        ui.problemsBtn.appendChild(ui.problemsTxt);
+        ui.problemsBtn.disabled = true;
+        ui.problemsBtn.addEventListener('click', function () {
             if (_sdProto.problems) _sdProtoProblemsClose(true);
-            else _sdProtoProblemsOpen(ui.broken);
-        });
-        // "N to check" (F28), amber: links without a target and pages no
-        // link leads to, in the same list.
-        ui.check = _sdProtoEl('button', 'sd-proto-check');
-        ui.check.type = 'button';
-        ui.check.hidden = true;
-        ui.check.setAttribute('aria-haspopup', 'dialog');
-        ui.check.addEventListener('click', function () {
-            if (_sdProto.problems) _sdProtoProblemsClose(true);
-            else _sdProtoProblemsOpen(ui.check);
+            else _sdProtoProblemsOpen(ui.problemsBtn);
         });
         // The map's zoom, apart from the canvas's: each mode keeps its own.
         // The core writes "60%" into ui.zoomLabel; the bar shows it as the
@@ -80445,84 +80548,25 @@ const StyleDesigner = (function () {
         var line = _sdProtoEl('span', 'sd-vb-sep');
         line.setAttribute('aria-hidden', 'true');
         map.appendChild(ui.status);
-        map.appendChild(ui.broken);
-        map.appendChild(ui.check);
+        map.appendChild(ui.problemsBtn);
         map.appendChild(line);
         map.appendChild(zoomOut);
         map.appendChild(zoomBtn);
         map.appendChild(zoomIn);
         map.appendChild(fit);
 
-        var tools = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-ptools');
-        // All arrows, a switch: the other frames' arrows drawn faintly too;
-        // the choice is kept in this browser.
-        ui.allEdges = _sdProtoButton('bi-diagram-3', _sdT('All arrows'), function () { _sdProtoAllEdges(!_sdProtoAllEdgesOn()); });
-        ui.allEdges.classList.add('sd-bp-switch');
-        ui.allEdges.setAttribute('role', 'switch');
-        ui.allEdges.setAttribute('aria-checked', 'false');
-        ui.allEdges.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('All arrows')));
-        var knob = _sdProtoEl('span', 'sd-vb-switch');
-        knob.setAttribute('aria-hidden', 'true');
-        ui.allEdges.appendChild(knob);
-        // Tidy up changes every editor's arrangement, so it carries its name
-        // beside the icon (gone only when the bar is too narrow, where the
-        // title and the label still name it).
-        var tidy = _sdProtoButton('bi-grid-3x3-gap', _sdT('Tidy up'), function () { _sdProtoTidy(); });
-        tidy.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Tidy up')));
-        // "Suggest targets · n" (F30) while links have no target, its count
-        // kept when the label folds.
-        ui.suggest = _sdProtoButton('bi-magic', _sdT('Suggest targets'), function () {
-            if (_sdProto.suggest) _sdProtoSuggestClose(true);
-            else _sdProtoSuggestOpen();
-        });
-        ui.suggest.classList.add('sd-proto-suggest-btn');
-        ui.suggest.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Suggest targets')));
-        ui.suggestCount = _sdProtoEl('span', 'sd-proto-suggest-count');
-        ui.suggest.appendChild(ui.suggestCount);
-        ui.suggest.hidden = true;
-        ui.suggest.setAttribute('aria-haspopup', 'dialog');
-        // The links panel (F18): open or closed kept in this browser.
-        // Links opens the side panel at its Links tab, or closes it when
-        // that tab is the one shown; Comments does the same for its tab.
-        ui.listToggle = _sdProtoButton('bi-layout-sidebar-inset-reverse', _sdT('Show or hide the links of the selected page'), function () { _sdProtoSideToggle('links'); });
-        ui.listToggle.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Links')));
-        // Prototype comments (style_designer_comments.js): shown once the
-        // part runs, with the open count and the unread mark as its badge
-        // (_sdProtoCommentsDraw()).
-        ui.pcBtn = _sdProtoButton('bi-chat-square-text', _sdT('Prototype comments'), function () { _sdProtoSideToggle('comments'); });
-        ui.pcBtn.id = 'sd-bp-pcomments';
-        ui.pcBtn.classList.add('sd-bp-pc');
-        ui.pcBtn.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Comments')));
-        ui.pcBadge = _sdProtoEl('span', 'sd-bp-pc-badge');
-        ui.pcBadge.hidden = true;
-        ui.pcBtn.appendChild(ui.pcBadge);
-        ui.pcBtn.hidden = true;
-        // Play (F24): the prototype viewer at the selected page, else at
-        // the first page it has; hidden when it has none.
-        ui.play = _sdProtoButton('bi-play-fill', _sdT('Play the prototype from the selected page'), function () {
-            var url = _sdProtoPlayUrl();
-            if (url) window.open(url, '_blank', 'noopener');
-        });
-        ui.play.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('Play')));
-        ui.play.hidden = true;
-        var reload = _sdProtoButton('bi-arrow-clockwise', _sdT('Read the links again'), function () { _sdProtoLoad(); });
-        // Search (Ctrl+F in the view): page names and link texts; the row
-        // opens over the map (_sdProtoSearchBuild()).
-        var mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
-        ui.searchBtn = _sdProtoButton('bi-search', _sdT('Search pages and links') + ' (' + (mac ? '⌘F' : 'Ctrl+F') + ')', function () {
-            if (_sdProto.search) _sdProtoSearchClose(true);
-            else _sdProtoSearchOpen();
-        });
-        ui.searchBtn.setAttribute('aria-expanded', 'false');
-        // The shortest click path from the selected page: the next page
-        // clicked is the one to go to (Shift+click or Shift+Enter on a
-        // frame does it at once).
-        ui.pathBtn = _sdProtoButton('bi-signpost-split', _sdT('Shortest path to another page (Shift+click it)'), function () {
-            _sdProtoPathPick(!_sdProto.pathPick);
-        });
-        ui.pathBtn.setAttribute('aria-pressed', 'false');
+        // "View": what the map shows, as switches. All arrows draws the
+        // other frames' arrows faintly too; the choice is kept in this
+        // browser.
+        var view = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pview');
+        ui.viewBtn = _sdProtoMenuButton('bi-eye', _sdT('View'));
+        ui.allEdges = _sdProtoMenuRow('bi-diagram-3', _sdT('All arrows'), true, function () { _sdProtoAllEdges(!_sdProtoAllEdgesOn()); });
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges]);
+        view.appendChild(ui.viewBtn);
+
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
         // puts an empty one on the map (_sdSketchNewPage()).
+        var make = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pmake');
         ui.sketchBtn = _sdProtoButton('bi-pencil-square', _sdT('Sketch'), function () { _sdSketchSwitch(!_sdProto.sketchOn); });
         ui.sketchBtn.title = _sdT('Sketch: draw a page as boxes');
         ui.sketchBtn.classList.add('sd-bp-switch');
@@ -80534,26 +80578,84 @@ const StyleDesigner = (function () {
         ui.sketchBtn.appendChild(sketchKnob);
         ui.sketchNew = _sdProtoButton('bi-file-earmark-plus', _sdT('New sketch page'), function () { _sdSketchNewPage(); });
         ui.sketchNew.appendChild(_sdProtoEl('span', 'sd-vb-txt', _sdT('New page')));
-        [ui.searchBtn, ui.pathBtn, tidy, ui.suggest, ui.listToggle, ui.pcBtn, ui.play, reload, ui.sketchNew].forEach(function (b) { b.classList.add('sd-vb-tool'); });
-        tools.appendChild(ui.sketchBtn);
-        tools.appendChild(ui.sketchNew);
-        var sketchLine = _sdProtoEl('span', 'sd-vb-sep');
-        sketchLine.setAttribute('aria-hidden', 'true');
-        tools.appendChild(sketchLine);
-        tools.appendChild(ui.searchBtn);
-        tools.appendChild(ui.allEdges);
-        tools.appendChild(tidy);
-        tools.appendChild(ui.suggest);
-        tools.appendChild(ui.pathBtn);
-        tools.appendChild(ui.listToggle);
-        tools.appendChild(ui.pcBtn);
-        tools.appendChild(ui.play);
-        tools.appendChild(reload);
-        var zsep = _sdProtoEl('span', 'sd-bp-zsep sd-bp-pv');
-        zsep.setAttribute('aria-hidden', 'true');
+        make.appendChild(ui.sketchBtn);
+        make.appendChild(ui.sketchNew);
+
+        // Search (Ctrl+F in the view): page names and link texts; the row
+        // opens over the map (_sdProtoSearchBuild()). "More" holds Tidy up
+        // (it changes every editor's arrangement and asks first), Read the
+        // links again, and the shortest click path from the selected page:
+        // the next page clicked is the one to go to (Shift+click or
+        // Shift+Enter on a frame does it at once).
+        var find = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pfind');
+        var mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || '');
+        ui.searchBtn = _sdProtoButton('bi-search', _sdT('Search pages and links') + ' (' + (mac ? '⌘F' : 'Ctrl+F') + ')', function () {
+            if (_sdProto.search) _sdProtoSearchClose(true);
+            else _sdProtoSearchOpen();
+        });
+        ui.searchBtn.setAttribute('aria-expanded', 'false');
+        ui.moreBtn = _sdProtoMenuButton('bi-three-dots', _sdT('More'));
+        var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });
+        ui.tidy = tidy;
+        var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });
+        ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {
+            _sdProtoBarMenuClose(false);
+            _sdProtoPathPick(!_sdProto.pathPick);
+        });
+        ui.pathBtn.title = _sdT('Shortest path to another page (Shift+click it)');
+        ui.moreMenu = _sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);
+        [ui.searchBtn, ui.sketchNew].forEach(function (b) { b.classList.add('sd-vb-tool'); });
+        find.appendChild(ui.searchBtn);
+        find.appendChild(ui.moreBtn);
+
+        // Play (F24): the prototype viewer at the selected page, else at
+        // the first page it has; hidden when it has none. Share: the Share
+        // prototype dialog at the selected saved draft, for an operator who
+        // may share (_pgPrototypeShareReady(), as the Preview menu's row).
+        // Outlined with their words: Publish stays the screen's one filled
+        // button. Under 768 px the side panel is a drawer, opened by Links.
+        var show = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pshow');
+        ui.play = _sdProtoButton('bi-play-fill', _sdT('Play the prototype from the selected page'), function () {
+            var url = _sdProtoPlayUrl();
+            if (url) window.open(url, '_blank', 'noopener');
+        });
+        ui.play.appendChild(_sdProtoEl('span', 'sd-bp-ptxt', _sdT('Play')));
+        ui.play.hidden = true;
+        ui.share = _sdProtoButton('bi-share', _sdT('Share prototype'), function () { _pgPrototypeShareDialog(_sdProtoShareStart()); });
+        ui.share.appendChild(_sdProtoEl('span', 'sd-bp-ptxt', _sdT('Share')));
+        ui.share.setAttribute('aria-haspopup', 'dialog');
+        ui.share.hidden = true;
+        [ui.play, ui.share].forEach(function (b) { b.classList.add('sd-bp-outline'); });
+        ui.listToggle = _sdProtoButton('bi-layout-sidebar-inset-reverse', _sdT('Show or hide the links of the selected page'), function () { _sdProtoSideToggle('links'); });
+        ui.listToggle.classList.add('sd-proto-links-btn');
+        show.appendChild(ui.play);
+        show.appendChild(ui.share);
+        show.appendChild(ui.listToggle);
+
+        var zsep = function () {
+            var s = _sdProtoEl('span', 'sd-bp-zsep sd-bp-pv');
+            s.setAttribute('aria-hidden', 'true');
+            return s;
+        };
+        // The spacer takes what is left, so Play and Share stand at the
+        // right end; the fold does not measure it.
+        var grow = _sdProtoEl('span', 'sd-bp-grow sd-bp-pv');
+        grow.setAttribute('aria-hidden', 'true');
         cbar.appendChild(map);
-        cbar.appendChild(zsep);
-        cbar.appendChild(tools);
+        cbar.appendChild(zsep());
+        cbar.appendChild(view);
+        cbar.appendChild(zsep());
+        cbar.appendChild(make);
+        cbar.appendChild(zsep());
+        cbar.appendChild(find);
+        cbar.appendChild(grow);
+        cbar.appendChild(show);
+        window.addEventListener('keydown', _sdProtoBarMenuKey, true);
+        document.addEventListener('mousedown', function (event) {
+            var m = _sdProto.barMenu;
+            if (m && !m.el.contains(event.target) && !m.btn.contains(event.target)) _sdProtoBarMenuClose(false);
+        }, true);
+        window.addEventListener('resize', function () { _sdProtoBarMenuClose(false); });
 
         ui.live = _sdProtoEl('div', 'sd-proto-sr');
         ui.live.setAttribute('aria-live', 'polite');
@@ -80679,7 +80781,6 @@ const StyleDesigner = (function () {
         ui.comments.hidden = true;
         ui.side.appendChild(ui.comments);
         ui.listToggle.setAttribute('aria-controls', ui.side.id);
-        ui.pcBtn.setAttribute('aria-controls', ui.side.id);
         ui.body.appendChild(ui.side);
         // The hidden panel's rail (32 px): "Show the panel" at the tab last
         // shown, and Comments with its badge once the comments part runs.
@@ -80915,7 +81016,7 @@ const StyleDesigner = (function () {
             if (!_sdProto.open) return;
             // A sketch chip's own press toggles its menu (_sdSketchChipMenu()).
             if (_sdProto.menu && !_sdProto.menu.el.contains(event.target) && !(_sdProto.menu.chip && _sdProto.menu.rowEl.contains(event.target))) _sdProtoMenuClose(false);
-            if (_sdProto.problems && !_sdProto.problems.contains(event.target) && !ui.broken.contains(event.target) && !ui.check.contains(event.target) && !(_sdProto.problemsAnchor && _sdProto.problemsAnchor.contains(event.target))) _sdProtoProblemsClose(false);
+            if (_sdProto.problems && !_sdProto.problems.contains(event.target) && !ui.problemsBtn.contains(event.target) && !(_sdProto.problemsAnchor && _sdProto.problemsAnchor.contains(event.target))) _sdProtoProblemsClose(false);
         }, true);
         // A frame's list stands by its badge: a zoom of the canvas closes it.
         ui.root.addEventListener('wheel', function (event) {
@@ -80981,6 +81082,7 @@ const StyleDesigner = (function () {
     function _sdProtoClose() {
         if (!_sdProto.open) return;
         _sdProtoMenuClose(false);
+        _sdProtoBarMenuClose(false);
         _sdProtoProblemsClose(false);
         _sdProtoSearchClose(false);
         _sdProtoPathClear(true);
@@ -82952,7 +83054,7 @@ const StyleDesigner = (function () {
         var page = from !== null && _sdProto.byId[from] && _sdProto.byId[from].kind === 'page';
         if (on) _sdProtoPathClear(true);
         _sdProto.pathPick = !!on && page;
-        ui.pathBtn.setAttribute('aria-pressed', _sdProto.pathPick ? 'true' : 'false');
+        ui.pathBtn.setAttribute('aria-checked', _sdProto.pathPick ? 'true' : 'false');
         ui.pathBtn.classList.toggle('active', _sdProto.pathPick);
         if (on) {
             _sdProtoPathBar(page ? _sdT('Click the page to go to. Esc cancels.') : _sdT('Select a page first, then the page to go to.'), !page);
@@ -82974,7 +83076,7 @@ const StyleDesigner = (function () {
             return true;
         }
         _sdProto.pathPick = false;
-        _sdProto.ui.pathBtn.setAttribute('aria-pressed', 'false');
+        _sdProto.ui.pathBtn.setAttribute('aria-checked', 'false');
         _sdProto.ui.pathBtn.classList.remove('active');
         _sdProto.path = { from: String(_sdProto.canvas.focused()), to: String(id) };
         _sdProtoPathShow(true);
@@ -83045,7 +83147,7 @@ const StyleDesigner = (function () {
         _sdProto.pathPick = false;
         if (!ui) return had;
         if (ui.pathBtn) {
-            ui.pathBtn.setAttribute('aria-pressed', 'false');
+            ui.pathBtn.setAttribute('aria-checked', 'false');
             ui.pathBtn.classList.remove('active');
         }
         _sdProtoPathMarks([], '');
@@ -83311,13 +83413,8 @@ const StyleDesigner = (function () {
         var ui = _sdProto.ui;
         if (!ui) return;
         ui.root.classList.toggle('sd-proto-list-open', !!open);
-        // Each bar button is pressed while the panel shows its own tab.
-        var links = !!open && _sdProto.side === 'links';
-        var comments = !!open && _sdProto.side === 'comments';
-        ui.listToggle.setAttribute('aria-pressed', links ? 'true' : 'false');
-        ui.listToggle.setAttribute('aria-expanded', links ? 'true' : 'false');
-        ui.pcBtn.setAttribute('aria-pressed', comments ? 'true' : 'false');
-        ui.pcBtn.setAttribute('aria-expanded', comments ? 'true' : 'false');
+        // The narrow screen's Links button opens and closes the drawer.
+        ui.listToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         ui.sideHide.setAttribute('aria-expanded', open ? 'true' : 'false');
         ui.railShow.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (keep) {
@@ -83366,26 +83463,23 @@ const StyleDesigner = (function () {
         _sdProtoCommentsDraw();
     }
 
-    // The tools zone's button and the Comments tab: the open count as the
+    // The Comments tab and the hidden panel's rail: the open count as the
     // badge, amber while a comment is unread.
     function _sdProtoCommentsDraw() {
         var ui = _sdProto.ui;
         var pc = _sdProto.pc;
         if (!ui) return;
-        ui.pcBtn.hidden = !pc.on;
         ui.tabComments.hidden = !pc.on;
-        ui.pcBadge.textContent = pc.open > 0 ? String(pc.open) : '';
-        ui.pcBadge.hidden = !(pc.open > 0 || pc.unread);
-        ui.pcBadge.classList.toggle('sd-bp-pc-new', pc.unread);
-        ui.tabCount.textContent = ui.pcBadge.textContent;
-        ui.tabCount.hidden = !(pc.open > 0);
+        var count = pc.open > 0 ? String(pc.open) : '';
+        ui.tabCount.textContent = count;
+        ui.tabCount.hidden = !(pc.open > 0 || pc.unread);
+        ui.tabCount.classList.toggle('sd-bp-pc-new', pc.unread);
         ui.railPc.hidden = !pc.on;
-        ui.railBadge.textContent = ui.pcBadge.textContent;
-        ui.railBadge.hidden = ui.pcBadge.hidden;
+        ui.railBadge.textContent = count;
+        ui.railBadge.hidden = ui.tabCount.hidden;
         ui.railBadge.classList.toggle('sd-bp-pc-new', pc.unread);
         var label = _sdT('Prototype comments') + (pc.open > 0 ? ' (' + pc.open + ')' : '') + (pc.unread ? ' · ' + _sdT('New comments') : '');
-        ui.pcBtn.title = label;
-        ui.pcBtn.setAttribute('aria-label', label);
+        ui.tabComments.title = label;
         ui.railPc.title = label;
         ui.railPc.setAttribute('aria-label', label);
     }
@@ -83638,9 +83732,31 @@ const StyleDesigner = (function () {
         }
     }
 
-    // The design's problems (F19, F28), under the bar's "N broken" or "N to
-    // check" (anchor): broken links, pages no link leads to, links without
-    // a target, a group with none left out. A link's row picks it; a page's
+    // The bar's "Problems" button in its three states: quiet "No problems"
+    // with a tick; amber "Problems · N" with something to check; red when
+    // at least one link is broken. N is the broken links and the ones to
+    // check (links without a target, pages no link leads to).
+    function _sdProtoProblemsMark() {
+        var ui = _sdProto.ui;
+        var issues = _sdProto.issues;
+        if (!ui || !issues) return;
+        var btn = ui.problemsBtn;
+        var broken = issues.broken.list.length;
+        var n = broken + issues.check;
+        btn.classList.toggle('sd-proto-problems-broken', broken > 0);
+        btn.classList.toggle('sd-proto-problems-warn', n > 0 && !broken);
+        ui.problemsIcon.className = 'bi ' + (n ? 'bi-exclamation-triangle' : 'bi-check2');
+        ui.problemsTxt.textContent = n ? _sdT('Problems · {var}', n) : _sdT('No problems');
+        var parts = [];
+        if (broken) parts.push(_sdT('{var:1} broken', broken));
+        if (issues.check) parts.push(_sdT('{var:1} to check', issues.check));
+        btn.title = parts.length ? parts.join(' · ') : _sdT('No problems');
+        btn.disabled = !n;
+    }
+
+    // The design's problems (F19, F28), under the bar's "Problems" button
+    // (anchor): broken links, pages no link leads to, links without a
+    // target headed by "Suggest targets", a group with none left out. A link's row picks it; a page's
     // row selects its frame and brings it into view. With frameId, under
     // that frame's amber count: only its links without a target, each
     // opened in the links panel at its target box (_sdProtoEmptyGo()).
@@ -83650,14 +83766,26 @@ const StyleDesigner = (function () {
         _sdProtoProblemsClose(false);
         var only = (frameId && issues) ? window.PGProtoHotspots.emptyOf(issues, frameId) : null;
         if (!ui || !issues || !(only ? only.length : (issues.broken.list.length || issues.check))) return;
-        anchor = anchor || ui.broken;
+        anchor = anchor || ui.problemsBtn;
         var el = _sdProtoEl('div', 'sd-proto-problems');
         el.setAttribute('role', 'dialog');
         if (only) el.setAttribute('aria-label', _sdT('Links without a target on {var:1}', _sdProtoFrameName(_sdProto.byId[frameId])));
-        else el.setAttribute('aria-label', anchor === ui.check ? _sdT('{var:1} to check', issues.check) : _sdT('Broken links'));
-        var group = function (title, cls, rows) {
+        else el.setAttribute('aria-label', _sdT('Problems'));
+        // A group's head may carry an action (act: { text, go }).
+        var group = function (title, cls, rows, act) {
             if (!rows.length) return;
-            el.appendChild(_sdProtoEl('div', 'sd-proto-menu-head ' + cls, title));
+            var head = _sdProtoEl('div', 'sd-proto-menu-head ' + cls);
+            head.appendChild(_sdProtoEl('span', 'sd-proto-menu-head-txt', title));
+            if (act) {
+                var a = _sdProtoEl('button', 'sd-proto-problems-act', act.text);
+                a.type = 'button';
+                a.addEventListener('click', function () {
+                    _sdProtoProblemsClose(false);
+                    act.go();
+                });
+                head.appendChild(a);
+            }
+            el.appendChild(head);
             rows.forEach(function (one) {
                 var b = _sdProtoEl('button', 'sd-proto-problem ' + cls);
                 b.type = 'button';
@@ -83684,11 +83812,12 @@ const StyleDesigner = (function () {
                 _sdProto.canvas.view.reveal(_sdProto.byId[id]);
             } };
         }));
+        // "Suggest targets" (F30) heads the links without a target.
         if (!only) group(_sdT('Links without a target'), 'sd-proto-problem-empty', issues.empty.list.map(function (one) {
             return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdT('No target'), go: function () { _sdProtoPick(one.frame, one.port, true); } };
-        }));
+        }), { text: _sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } });
         el.addEventListener('keydown', function (event) {
-            var items = Array.prototype.slice.call(el.querySelectorAll('.sd-proto-problem'));
+            var items = Array.prototype.slice.call(el.querySelectorAll('.sd-proto-problem, .sd-proto-problems-act'));
             var at = items.indexOf(document.activeElement);
             if (event.key === 'Escape') {
                 event.preventDefault();
@@ -83724,7 +83853,7 @@ const StyleDesigner = (function () {
         _sdProto.problems = null;
         _sdProto.problemsFrame = null;
         if (el.parentNode) el.parentNode.removeChild(el);
-        var anchor = _sdProto.problemsAnchor || (_sdProto.ui ? _sdProto.ui.broken : null);
+        var anchor = _sdProto.problemsAnchor || (_sdProto.ui ? _sdProto.ui.problemsBtn : null);
         _sdProto.problemsAnchor = null;
         if (anchor) {
             anchor.setAttribute('aria-expanded', 'false');
@@ -83972,7 +84101,9 @@ const StyleDesigner = (function () {
 
     // Play names the page it starts from, so a selected page that has no
     // address yet (unsaved, or not a draft) does not hide that it starts
-    // elsewhere.
+    // elsewhere. Share shows by the Preview menu row's rule. In view mode
+    // (the page locked by another editor) Sketch, New page and Tidy up are
+    // disabled; Play and Share stay.
     function _sdProtoPlayState() {
         if (!_sdProto.ui) return;
         var start = _sdProtoPlayStart();
@@ -83980,6 +84111,20 @@ const StyleDesigner = (function () {
         var label = start ? _sdT('Play the prototype from {var}', start.page_name || _sdT('New Page')) : _sdT('Play the prototype from the selected page');
         _sdProto.ui.play.title = label;
         _sdProto.ui.play.setAttribute('aria-label', label);
+        _sdProto.ui.share.hidden = !_pgPrototypeShareReady();
+        var viewOnly = _collab.mayEdit === false;
+        _sdProto.ui.sketchBtn.disabled = viewOnly;
+        _sdProto.ui.sketchNew.disabled = viewOnly;
+        _sdProto.ui.tidy.disabled = viewOnly;
+    }
+
+    // The page Share offers as the link's start: the selected frame's page
+    // when it is a saved draft, else 0 (the first draft).
+    function _sdProtoShareStart() {
+        var id = _sdProto.canvas ? _sdProto.canvas.focused() : null;
+        var item = id ? _sdProto.byId[id] : null;
+        var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
+        return (page && page.page_id > 0 && page.page_draft && !page.pickedPending) ? page.page_id : 0;
     }
 
     function _sdProtoDraw(marked) {
@@ -84049,20 +84194,10 @@ const StyleDesigner = (function () {
         var count = l.edges.length;
         var pages = l.frames.filter(function (f) { return f.kind === 'page'; }).length;
         var broken = _sdProto.broken.list.length;
-        // "N pages · N links" (D59), and "N broken" in red when there are
-        // any (F19).
+        // "N pages · N links" (D59), and "Problems · N" after it.
         _sdProtoStatus(_sdT('{var:1} pages', pages) + ' · ' + _sdT('{var:1} links', count));
         var toCheck = _sdProto.issues.check;
-        ui.broken.hidden = !broken;
-        ui.broken.textContent = broken ? _sdT('{var:1} broken', broken) : '';
-        // "N to check" in amber after it (F28).
-        ui.check.hidden = !toCheck;
-        ui.check.textContent = toCheck ? _sdT('{var:1} to check', toCheck) : '';
-        var toSuggest = _sdProto.issues.empty.list.length;
-        ui.suggest.hidden = !toSuggest;
-        ui.suggestCount.textContent = toSuggest ? String(toSuggest) : '';
-        ui.suggest.title = toSuggest ? _sdT('Suggest targets · {var}', toSuggest) : '';
-        ui.suggest.setAttribute('aria-label', ui.suggest.title || _sdT('Suggest targets'));
+        _sdProtoProblemsMark();
         _sdProtoStatusFit();
         canvas.announce(_sdT('{var:1} links', count) + (broken ? ' · ' + _sdT('{var:1} broken', broken) : '') + (toCheck ? ' · ' + _sdT('{var:1} to check', toCheck) : ''));
         // A picked link of a frame no longer there, or no longer a link, goes.
@@ -84987,7 +85122,7 @@ const StyleDesigner = (function () {
         } else {
             s.el.remove();
         }
-        var back = (_sdProto.ui && !_sdProto.ui.suggest.hidden) ? _sdProto.ui.suggest : (_sdProto.ui ? _sdProto.ui.viewport : null);
+        var back = (_sdProto.ui && !_sdProto.ui.problemsBtn.disabled) ? _sdProto.ui.problemsBtn : (_sdProto.ui ? _sdProto.ui.viewport : null);
         if (refocus && back) back.focus({ preventScroll: true });
     }
 
@@ -91273,8 +91408,11 @@ const StyleDesigner = (function () {
             try { return new Date(unix * 1000).toLocaleString(_sdLocale(), { dateStyle: 'medium', timeStyle: 'short' }); }
             catch (e) { return new Date(unix * 1000).toLocaleString(); }
         };
+        // Drawn dark on the chrome's tokens, as the studio around it
+        // (style_designer.css, .sd-chrome-dialog).
         var el = document.createElement('dialog');
-        el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable';
+        el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-chrome-dialog';
+        el.setAttribute('data-bs-theme', 'dark');
         el.tabIndex = -1;
         el.setAttribute('aria-labelledby', 'ps-title');
         el.innerHTML =
@@ -91285,6 +91423,10 @@ const StyleDesigner = (function () {
                     '<div class="alert theme-success d-none" data-ps-made role="status"></div>' +
                     '<div data-ps-list><div class="fg-secondary py-3">' + esc(_sdT('Loading…')) + '</div></div>' +
                     '<hr class="my-5">' +
+                    // With links listed, "New link" opens the form; with
+                    // none it stands open.
+                    '<button type="button" class="btn btn-sm btn-outline theme-secondary d-none" data-ps-new aria-expanded="false" aria-controls="ps-new-form"><span class="bi bi-plus-lg me-1" aria-hidden="true"></span>' + esc(_sdT('New link')) + '</button>' +
+                    '<div id="ps-new-form" data-ps-new-form>' +
                     '<h6 class="mb-3">' + esc(_sdT('New link')) + '</h6>' +
                     '<form data-ps-form novalidate>' +
                         '<div class="mb-3" role="radiogroup" aria-labelledby="ps-audience-label">' +
@@ -91328,6 +91470,7 @@ const StyleDesigner = (function () {
                         '<div class="fg-danger mb-3 d-none" data-ps-error role="alert"></div>' +
                         '<button type="submit" class="btn btn-sm btn-solid theme-primary" data-ps-create><span class="bi bi-link-45deg me-1" aria-hidden="true"></span>' + esc(_sdT('Create link')) + '</button>' +
                     '</form>' +
+                    '</div>' +
                 '</div>' +
                 '<div class="dialog-footer py-3"><button type="button" class="btn btn-sm btn-outline theme-secondary" data-bs-dismiss="dialog">' + esc(_sdT('Close')) + '</button></div>';
         document.body.appendChild(el);
@@ -91339,6 +91482,23 @@ const StyleDesigner = (function () {
         var durationEl = el.querySelector('[data-ps-duration]');
         var errorEl = el.querySelector('[data-ps-error]');
         var createBtn = el.querySelector('[data-ps-create]');
+        var newBtn = el.querySelector('[data-ps-new]');
+        var newForm = el.querySelector('[data-ps-new-form]');
+        // The form folded behind "New link" while links are listed and it
+        // was not opened; open once, it stays open.
+        var formOpen = false;
+        var showForm = function (links) {
+            var fold = links > 0 && !formOpen;
+            newBtn.classList.toggle('d-none', !fold);
+            newForm.classList.toggle('d-none', fold);
+        };
+        newBtn.addEventListener('click', function () {
+            formOpen = true;
+            showForm(0);
+            newBtn.setAttribute('aria-expanded', 'true');
+            var first = newForm.querySelector('input[name="ps-audience"]:checked');
+            if (first) first.focus();
+        });
 
         var audience = function () {
             var r = el.querySelector('input[name="ps-audience"]:checked');
@@ -91434,6 +91594,7 @@ const StyleDesigner = (function () {
                    '</li>';
         };
         var render = function (links) {
+            showForm(links.length);
             if (!links.length) {
                 listEl.innerHTML = '<div class="fg-secondary py-3">' + esc(_sdT('No links yet. Make one below.')) + '</div>';
                 return;

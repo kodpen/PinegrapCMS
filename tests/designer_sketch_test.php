@@ -81,7 +81,7 @@ function test_designer_sketch_bar_controls()
 	pg_assert_contains("ui.sketchBtn = _sdProtoButton('bi-pencil-square', _sdT('Sketch'), function () { _sdSketchSwitch(!_sdProto.sketchOn); });", $build, 'the Sketch switch');
 	pg_assert_contains("ui.sketchBtn.setAttribute('role', 'switch');", $build, 'a switch');
 	pg_assert_contains("ui.sketchNew = _sdProtoButton('bi-file-earmark-plus', _sdT('New sketch page'), function () { _sdSketchNewPage(); });", $build, 'New page');
-	pg_assert_true(strpos($build, 'tools.appendChild(ui.sketchBtn);') < strpos($build, 'tools.appendChild(ui.searchBtn);'), 'first in the tools zone');
+	pg_assert_contains("make.appendChild(ui.sketchBtn);\n        make.appendChild(ui.sketchNew);", $build, 'a zone of their own, the switch first');
 }
 
 // Inside a sketch frame the adapter hands the press, its move, release and
