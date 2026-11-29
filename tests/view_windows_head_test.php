@@ -105,3 +105,42 @@ function test_preview_kind_tiles()
 	pg_assert_contains("return { icon: 'bi-file-earmark-ppt', tone: 'amber' };", $kind, 'a presentation is amber');
 	pg_assert_contains("return { icon: 'bi-file-earmark-pdf', tone: 'rose' };", $kind, 'a PDF is rose');
 }
+
+// The arrows step Quick Look to the next file, but not while the head's
+// menu is open: the menu is closed by Escape, an outside press or a row.
+function test_quick_look_arrows_do_not_step_under_the_open_menu()
+{
+	$source = view_windows_head_test_source('view_folders.php');
+	$start = strpos($source, "if (key === 'ArrowRight') { event.preventDefault(); stepQuickLook(1); return; }");
+
+	pg_assert_true($start !== false, 'the arrows step Quick Look');
+
+	$before = substr($source, $start - 600, 600);
+
+	pg_assert_contains("#explorer_quicklook .pg-doc-head-menu:not([hidden])", $before, 'the open menu keeps the arrows');
+}
+
+// The grow button says what it does: "Exit full screen" while the Preview
+// fills the screen, "Full screen" otherwise.
+function test_preview_grow_names_its_way_back()
+{
+	$source = view_windows_head_test_source('assets/js/workspace.js');
+	$head = view_windows_head_test_function($source, 'drawPreviewHead');
+
+	pg_assert_contains("label: now.grown ? window.pgDocHead.word('Exit full screen') : null,", $head);
+
+	$words = view_windows_head_test_source('includes/fn/doc_head.php');
+
+	pg_assert_contains("'Exit full screen'  => lang('Exit full screen'),", $words, 'the page prints the word');
+}
+
+// A Preview that fills the screen (grown, or under 1,024 px) has its sheet,
+// document or page fill the window under the head, with no black band of the
+// body's background beneath it.
+function test_preview_fills_a_full_screen_window()
+{
+	$css = view_windows_head_test_source('assets/css/backend.src.css');
+
+	pg_assert_contains('.ws-preview-modal.dialog-fullscreen > .dialog-body', $css);
+	pg_assert_contains('.ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body', $css);
+}

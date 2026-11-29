@@ -22766,6 +22766,29 @@ button.ws-file-name {
   height: 78vh;
   background: var(--pg-bg-body);
 }
+/* A Preview that fills the screen (grown, or under 1,024 px): the sheet,
+   the document or the page fills the window under the head instead of
+   stopping at 78vh over a black band of the body's background. */
+.ws-preview-modal.dialog-fullscreen > .dialog-body {
+  display: flex;
+  flex-direction: column;
+}
+.ws-preview-modal.dialog-fullscreen > .dialog-body > :is(.ws-preview-office, .ws-preview-frame) {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+}
+@media (max-width: 1023.98px) {
+  .ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body {
+    display: flex;
+    flex-direction: column;
+  }
+  .ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body > :is(.ws-preview-office, .ws-preview-frame) {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+  }
+}
 /* "Save as data" (previewTableButton()): where the sheet goes, over the
    footer's own line. */
 .ws-preview-table-form {

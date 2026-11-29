@@ -41,6 +41,7 @@ function pg_doc_head_words()
         'Save'              => lang('Save'),
         'More actions'      => lang('More actions'),
         'Full screen'       => lang('Full screen'),
+        'Exit full screen'  => lang('Exit full screen'),
         'Close'             => lang('Close'),
         'Open in a new tab' => lang('Open in a new tab'),
         'Copy link'         => lang('Copy link'),
