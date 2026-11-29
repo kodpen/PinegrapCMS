@@ -24,7 +24,7 @@ module: office_pptx_slides
 
 ## What does the left-out line say?
 - `pg_office_pptx_left_line()` from the mapper's summed report: "Shown approximately. Not drawn: Charts (2), Tables (1). 3 font(s) replaced. 1 element(s) simplified." Kinds outside the canvas's labels (such as `shape`) are summed as "Other elements". No line when nothing is counted.
-- Not counted (measure's leftovers, a later step's): master and layout text styles, a shape style's text colour, a theme font replaced without being named.
+- Not counted: a shape style's text colour (fontRef), a theme font replaced without being named. Master and layout styles and shapes: `office-pptx-design-inheritance.md`.
 
 ## What stays?
 - The preview's limits and refusals (`office-pptx-preview.md`, `office-files.md`); past the slide limit "Only the beginning is shown." under the slides too. View only; Present and Edit in Artifact Canvas: `office-pptx-present.md`.
