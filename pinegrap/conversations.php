@@ -1,0 +1,39 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Chat: the panel's own page for conversations. The list of conversations
+ * (direct messages with other panel accounts, the site's visitors) on one
+ * side and the open conversation on the other, drawn by
+ * assets/js/chat_backend.src.js from pg_chat_render_page() in chat.php.
+ * The main menu's "Chat" row opens it; ?with=N starts or opens the talk
+ * with account N, ?chat=N opens conversation N.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+include('init.php');
+$user = validate_user();
+
+require_once(dirname(__FILE__) . '/chat.php');
+
+if (!pg_chat_enabled()) {
+    output_error(lang('Chat is not available right now.'));
+}
+
+echo
+pg_page_shell([
+        'title' => lang('Chat'),
+        'extra classes' => 'pg-chat-screen',
+        'icon' => 'chat',
+        'heading' => lang('Chat'),
+        'cancel' => false,
+    ]) . '
+<main id="content" class="container-fluid p-0">
+    ' . pg_chat_render_page() . '
+</main>
+' .
+output_footer();

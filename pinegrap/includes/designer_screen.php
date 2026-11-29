@@ -827,15 +827,7 @@ function pg_designer_screen_render($ctx)
                     });
                 }
             });
-        </script>' .
-
-        // Two people can be in one design at the same time (presence, page
-        // locks, notes) — and until this line they had no way to say anything
-        // to each other. The launcher is printed here rather than inherited
-        // from output_footer(), which this screen deliberately does not call:
-        // it is a full-height application and the footer bar would sit under
-        // a viewport-sized flex column.
-        pg_chat_launcher_html();
+        </script>';
 }
 
 /**

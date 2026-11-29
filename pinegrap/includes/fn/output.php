@@ -435,28 +435,36 @@ function pg_old_browser_notice()
 }
 
 /**
- * The chat launcher, for any screen that wants it.
+ * The main menu's "Chat" row (slot 30): the chat's own page,
+ * conversations.php, with the conversations not yet read as its count.
  *
- * Lives in a function rather than inline in output_footer() because not every
- * screen ends with that footer: the visual editor is a full-height application
- * that draws its own tail, and it was therefore the one screen where two people
- * working on the same design could not talk to each other.
+ * For any signed-in panel account while "Chat" is on. Chat must never break
+ * a page: a missing module file, the master switch off or a database that
+ * has not been upgraded give no row.
  *
- * Chat must never break a page: a missing module file, the master switch off or
- * a database that has not been upgraded all produce an empty string.
+ * @return array|null the row's options for output_menu() but its id, or null
  */
-function pg_chat_launcher_html()
+function pg_chat_menu_row()
 {
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) return '';
-    if (!defined('CHAT_ENABLED') || !CHAT_ENABLED)     return '';
-    if (!file_exists(PG_FUNCTIONS_DIR . '/chat.php'))  return '';
+    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) return null;
+    if (!defined('CHAT_ENABLED') || !CHAT_ENABLED)     return null;
+    if (!file_exists(PG_FUNCTIONS_DIR . '/chat.php'))  return null;
 
     require_once(PG_FUNCTIONS_DIR . '/chat.php');
-    if (!function_exists('pg_chat_render_backend_launcher')) return '';
 
-    return pg_chat_render_backend_launcher();
+    if (!function_exists('pg_chat_enabled') || !pg_chat_enabled()) return null;
+
+    $unread = pg_chat_unread_total();
+
+    return array(
+        'href' => 'conversations.php',
+        'menu_icon' => 'chat',
+        'color_class' => 'workspace-color',
+        'title' => 'Chat',
+        'badge' => $unread,
+        'badge_title' => lang(array('string' => '{var:1} unread conversation(s)', 'vars' => $unread)),
+    );
 }
-
 
 /**
  * The Pinegrap wordmark, as inline SVG.
@@ -3998,20 +4006,12 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
-    // ── Live chat launcher ───────────────────────────────────────────────
-    // The experimental <chat-bubble-snippet> (Cloudflare AutoRAG) was
-    // replaced by the native chat launcher. Chat must never break a page:
-    // when the module file is missing, the master switch is off or the
-    // schema is not ready, the output stays empty.
-    $output_chat_launcher = pg_chat_launcher_html();
-
     $output = '
         <div id="footer" class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
             ' . $output_software_labeling . '
         </div>
         </div>
         </div>
-        ' . $output_chat_launcher . '
         ' . pg_picture_tr_auto_tag() . '
         ' . pg_output_email_off_close() . '
         </body>
@@ -4074,6 +4074,7 @@ function pg_menu_icon($name, $color_class = '', $space = 'me-3')
         'erp' => '<rect x="4" y="3.5" width="16" height="17" rx="2.2"/><path d="M4 8.5h16M12 8.5v12"/><path data-m="write" d="M6.5 12h3"/><path d="M6.5 15.8h3"/><path data-m="write2" d="M14.5 12h3"/>',
         'statistics' => '<path data-m="draw" pathLength="30" d="M2.5 12.5h4l2.5-6.5 4 12.5 2.5-6h6"/>',
         'contacts' => '<rect x="4" y="3" width="14" height="18" rx="2.2"/><circle cx="11" cy="9.7" r="2.2"/><path d="M7.3 16.5a3.8 3.8 0 0 1 7.4 0"/><path data-m="tab" d="M18 7h2.5"/><path data-m="tab" style="animation-delay:.08s" d="M18 12h2.5"/><path data-m="tab" style="animation-delay:.16s" d="M18 17h2.5"/>',
+        'chat' => '<path d="M12 4c4.7 0 8.5 3.1 8.5 7s-3.8 7-8.5 7c-1 0-2-.1-2.9-.4L4.5 19.5l1.2-3.6C4.3 14.6 3.5 12.9 3.5 11c0-3.9 3.8-7 8.5-7z"/><circle data-m="pop" cx="8.5" cy="11" r=".6"/><circle data-m="pop" style="animation-delay:.08s" cx="12" cy="11" r=".6"/><circle data-m="pop" style="animation-delay:.16s" cx="15.5" cy="11" r=".6"/>',
         'communication' => '<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-7.5l-4 3.5V17H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><g data-m="send"><path d="M8 8.3h8M13.8 6.3l2.2 2-2.2 2"/></g><g data-m="recv"><path d="M16 12.8H8M10.2 10.8l-2.2 2 2.2 2"/></g>',
         'users' => '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0"/><g data-m="join"><circle cx="16.8" cy="9.5" r="2.3"/><path d="M16.5 14.2a4.5 4.5 0 0 1 4.3 5.3"/></g>',
         'tools' => '<rect x="3" y="10" width="18" height="10" rx="2"/><rect x="10.5" y="12.5" width="3" height="3" rx=".7"/><g data-m="lid"><path d="M3 10V9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1"/><path d="M9.5 7V5.5A1.5 1.5 0 0 1 11 4h2a1.5 1.5 0 0 1 1.5 1.5V7"/></g>',
@@ -5063,6 +5064,17 @@ function output_menu($properties = false)
         }
     }
 
+    // CHAT. Slot 30, never reused: the chat's own page (conversations.php)
+    // for any signed-in panel account while "Chat" is on, drawn right under
+    // the Workspace's row, with the conversations not yet read as its count.
+    // backend.src.js asks chat_unread_check again every 60 seconds.
+    $menu_chat = pg_chat_menu_row();
+
+    if ($menu_chat !== null) {
+        $menu_items[30] = $menu_chat;
+        $menu_items[30]['id'] = 30;
+    }
+
     // Slot 20, the Site Settings row, is retired: the settings open from the
     // gear in the header (the modal), and their pages from links inside
     // screens.
@@ -5310,6 +5322,9 @@ function output_menu($properties = false)
         case 'erp_audit.php':
         case 'erp_settings.php':
             $active_menu = 22;
+            break;
+        case 'conversations.php':
+            $active_menu = 30;
             break;
         case 'workspace.php':
         case 'workspace_tasks.php':
@@ -5763,7 +5778,8 @@ function pg_menu_categories()
         // reach every part of the site, so they sit under no heading. A
         // person's pinned Incoming e-mail (27) comes after the Workspace and
         // My Notes, then a reviewer's My reviews (28).
-        ''           => array('label' => '', 'slots' => array(0, 26, 23, 24, 27, 28)),
+        // Chat (30) right under the Workspace.
+        ''           => array('label' => '', 'slots' => array(0, 26, 23, 30, 24, 27, 28)),
         'content'    => array('label' => 'Content', 'slots' => array(2, 1, 4, 5)),
         'design'     => array('label' => 'Design', 'slots' => array(21)),
         // Pick waves (29) is the row of a user with the "Packing only" right
@@ -8280,8 +8296,11 @@ function pg_js_bundles()
         // Clicks and scroll depth of public pages (includes/fn/page_clicks.php).
         'assets/js/pg_clicks.min.js'               => array('assets/js/pg_clicks.src.js'),
         // "Convert to text" under a voice message, loaded before
-        // workspace.min.js and beside the chat window's script.
+        // workspace.min.js and beside the chat page's script.
         'assets/js/pg_voice_text.min.js'           => array('assets/js/pg_voice_text.js'),
+        // The panel's chat page (conversations.php, pg_chat_render_page()),
+        // which names chat_backend.<ENVIRONMENT_SUFFIX>.js itself.
+        'assets/js/chat_backend.min.js'            => array('assets/js/chat_backend.src.js'),
         // The panel's own script, on every panel screen. Loaded without
         // defer: the inline scripts of the screens call it as they run.
         'assets/js/backend.min.js'                 => array('assets/js/backend.src.js'),

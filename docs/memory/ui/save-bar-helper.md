@@ -34,4 +34,4 @@ module: save_bar
 
 - The phone bar: `save-bar-phone.md`.
 
-Related: docs/memory/ui/look-edit-screens.md, docs/memory/ui/save-bar-phone.md, docs/memory/ui/save-bar-chat-launcher.md
+Related: docs/memory/ui/look-edit-screens.md, docs/memory/ui/save-bar-phone.md

@@ -3415,6 +3415,25 @@ body:not(.toolbar) .software-content > #footer {
     display: inline-flex;
   }
 }
+/* Conversations not yet read (backend.src.js, pgChatUnread()): on a phone,
+   where the menu and its "Chat" row are out of sight in the drawer, a dot on
+   the menu button. */
+@media (max-width: 575.98px) {
+  #header #menu_mode_toggle.pg-chat-unread {
+    position: relative;
+  }
+  #header #menu_mode_toggle.pg-chat-unread::after {
+    content: "";
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--pg-danger);
+    box-shadow: 0 0 0 2px var(--pg-bg-body);
+  }
+}
 /* A screen's own drawer opener (data-pg-menu-drawer-toggle, on a
    drawer-only screen): the same two drawer pictures at every width. */
 [data-pg-menu-drawer-toggle] > .pg-mt-shut,
@@ -4418,13 +4437,9 @@ body.workspace #header .pg-searchbar-kbd {
   #header .pg-um-close {
     display: inline-flex;
   }
-  /* The page underneath holds still, and the chat bubble, which sits above
-     every layer of the panel, steps out of the way of the bottom rows. */
+  /* The page underneath holds still. */
   html:has(#user_menu.show) {
     overflow: hidden;
-  }
-  body:has(#user_menu.show) #pg-chat-root {
-    display: none;
   }
 }
 
@@ -5654,12 +5669,6 @@ body.toolbar {
    It is also sticky with a z-index and no surface, so the buttons floated over
    table rows and the text of both fought for the same pixels. */
 nav.buttons.navigation {
-  /* The chat launcher is fixed in the bottom-right corner at 58px plus a 24px
-     inset, and it sits at z-index 1080 against this bar's 99 - so wherever the
-     two meet, the bubble wins and the last action vanishes under it. Raising
-     the bar over the bubble would bury the chat button instead, so the bar
-     keeps out of that corner rather than fighting for it. */
-  --pg-chat-clearance: 5.125rem;
   display: flex;
   justify-content: center;
   margin-top: 1rem;
@@ -5674,11 +5683,6 @@ nav.buttons.navigation > .container {
   gap: 0.5rem;
   width: auto;
   padding: 0;
-}
-/* Centred and short, the bar clears the corner on its own; the cap is for the
-   case where enough actions are enabled to grow it that far. */
-body:has(#pg-chat-root) nav.buttons.navigation > .container {
-  max-width: calc(100% - 2 * var(--pg-chat-clearance));
 }
 nav.buttons.navigation .btn-group {
   display: contents;
@@ -5794,17 +5798,6 @@ nav.buttons.navigation .btn-solid.theme-secondary {
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
     border: 0;
-  }
-
-  /* A full-width bar leaves no side gutter to keep clear, so it sits above the
-     bubble instead of beside it. The inline bottom:.5rem on 140 pages is what
-     the !important is for. */
-  body:has(#pg-chat-root) nav.buttons.navigation {
-    bottom: calc(0.5rem + var(--pg-chat-clearance)) !important;
-  }
-
-  body:has(#pg-chat-root) nav.buttons.navigation > .container {
-    max-width: 100%;
   }
 }
 
@@ -10016,10 +10009,8 @@ button.no-popover:focus-visible {
 
    At the bottom, the sticky save bar and the marketplace
    bulk bar cover the control Tab brings in, so the bottom line clears them;
-   on a phone the save bar wraps two actions per row and, beside the chat
-   bubble, sits --pg-chat-clearance higher (that token lives on the bar, so
-   the root reads its fallback). Each predicate is its own :has(): a :has()
-   inside a :has() is invalid and drops the whole rule. */
+   on a phone the save bar wraps two actions per row. Each predicate is its
+   own :has(): a :has() inside a :has() is invalid and drops the whole rule. */
 html {
   scroll-padding-top: calc(var(--pg-navbar-h) + 0.5rem);
 }
@@ -10034,10 +10025,6 @@ html:has(.mpp-bulk:not(.d-none)) {
   html:has(nav.buttons.navigation.position-sticky),
   html:has(.position-sticky > nav.buttons.navigation) {
     scroll-padding-bottom: 7rem;
-  }
-  html:has(#pg-chat-root):has(nav.buttons.navigation.position-sticky),
-  html:has(#pg-chat-root):has(.position-sticky > nav.buttons.navigation) {
-    scroll-padding-bottom: calc(7rem + var(--pg-chat-clearance, 5.125rem));
   }
   html:has(.mpp-bulk:not(.d-none)) {
     scroll-padding-bottom: 7.5rem;
@@ -10896,12 +10883,6 @@ html.pg-is-leaving * { cursor: progress !important; }
 .btn-check:disabled + .pg-role-card {
   opacity: 0.6;
   cursor: default;
-}
-
-/* While a side panel is open the chat launcher would cover its footer: it is
-   fixed at a higher z-index than Bootstrap's offcanvas. */
-body.pg-side-panel-open .pg-chat-launcher {
-  display: none;
 }
 
 /* Rows inside a permission list. Flex rather than Bootstrap's float, so a row
@@ -13044,7 +13025,7 @@ body.pg-side-panel-open .pg-chat-launcher {
 .pg-sale-next .btn kbd { background: transparent; border-color: rgba(0, 0, 0, .2); color: inherit; }
 
 /* Below lg the column drops under the cart; the total and the button come
-   back in a bar at the foot of the screen, clear of the chat launcher. */
+   back in a bar at the foot of the screen. */
 .pg-sale-savebar {
   bottom: 0;
   z-index: 3;
@@ -13061,7 +13042,6 @@ body.pg-side-panel-open .pg-chat-launcher {
   background: var(--pg-bg-body);
   box-shadow: var(--pg-shadow);
 }
-body:has(#pg-chat-root) .pg-sale-savebar-in { margin-right: 4.75rem; }
 .pg-sale-savebar-text { min-width: 0; line-height: 1.2; }
 .pg-sale-savebar-text b { display: block; font-size: 1.15rem; font-variant-numeric: tabular-nums; }
 .pg-sale-savebar-text small {
@@ -25089,11 +25069,6 @@ button.ws-cal-more {
   font-size: .85rem;
 }
 
-/* A drawer of ours is open: the chat launcher sits over its footer. */
-body.ws-drawer-open #pg-chat-root .pg-chat-launcher {
-  display: none;
-}
-
 @media (max-width: 767.98px) {
   /* The channel screen fills what can be seen of the window, under the
      panel's top bar; the script keeps --ws-fit-* on the visual viewport so
@@ -25197,16 +25172,6 @@ body.ws-drawer-open #pg-chat-root .pg-chat-launcher {
      together, so the name keeps room to be read. */
   .ws-voice {
     gap: var(--ws-space-1);
-  }
-  body.workspace_channels #pg-chat-root .pg-chat-launcher {
-    right: 12px;
-    bottom: calc(var(--ws-composer-h, 6rem) + 12px);
-    width: 46px;
-    height: 46px;
-    font-size: 18px;
-  }
-  body.workspace_channels.ws-keyboard #pg-chat-root .pg-chat-launcher {
-    display: none;
   }
   /* Filter pills stay on one line and scroll sideways. */
   body.workspace .pg-toolbar .btn-group {
@@ -35853,12 +35818,6 @@ body.pg-measure-edit .order-1 .card-body .row {
     margin: 0;
     padding-block: 11px;
   }
-  /* The chat launcher floats over the window's bottom right corner, where
-     the bar puts its buttons: they end before it. */
-  body:has(#pg-chat-root) .pg-savebar > nav.buttons.navigation > .container,
-  body.pg-measure-edit:has(#pg-chat-root) .row > .order-3 > nav.buttons.navigation > .container {
-    margin-inline-end: var(--pg-chat-clearance);
-  }
   .pg-savebar > nav.buttons.navigation .btn,
   body.pg-measure-edit .row > .order-3 > nav.buttons.navigation .btn {
     --bs-btn-min-height: 34px;
@@ -36042,10 +36001,6 @@ body.pg-measure-edit main .card .form-control:is(:focus, .form-adorn:focus-withi
     max-width: none;
     margin: 0;
     padding-block: 11px;
-  }
-  /* Its buttons end before the chat launcher, as on an edit screen. */
-  body:has(#pg-chat-root) #pg_settings_page_form > nav.buttons.navigation > .container {
-    margin-inline-end: var(--pg-chat-clearance);
   }
 }
 }

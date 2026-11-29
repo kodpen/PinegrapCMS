@@ -57,13 +57,10 @@ function test_save_bar_phone_actions_two_per_row()
 	pg_assert_true(strpos($button, 'width: 100%') === false, 'actions are not full width');
 }
 
-function test_save_bar_phone_keeps_chat_clearance()
+// No chat launcher floats over the panel any more, so nothing keeps clear of it.
+function test_save_bar_phone_keeps_no_chat_clearance()
 {
-	$block = save_bar_phone_test_block();
-
-	$bar = save_bar_phone_test_rule($block, 'body:has(#pg-chat-root) nav.buttons.navigation');
-
-	pg_assert_true(strpos($bar, 'bottom: calc(0.5rem + var(--pg-chat-clearance)) !important') !== false, 'bar stays above the chat bubble');
+	pg_assert_true(strpos(save_bar_phone_test_block(), 'pg-chat-clearance') === false, 'the bar keeps clear of no chat launcher');
 }
 
 function test_save_bar_phone_three_actions_share_one_row()

@@ -17,8 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// The wide-screen rules of the #pg-chat-root style block, up to the phone
-// layout's media query.
+// The rules of the #pg-chat-root style block of the chat page.
 function chat_window_text_size_block()
 {
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/chat.php');
@@ -26,7 +25,7 @@ function chat_window_text_size_block()
 	if ($start === false) {
 		return '';
 	}
-	$end = strpos($source, '@media (max-width: 575.98px)', $start);
+	$end = strpos($source, '</style>', $start);
 
 	return $end === false ? '' : substr($source, $start, $end - $start);
 }
@@ -52,10 +51,7 @@ function test_chat_window_font_sizes_are_rem()
 		// The capture may start with the comment or markup before the rule.
 		$lines = explode("\n", trim($selector));
 		$selector = trim(end($lines));
-		// The round launcher button keeps its fixed 58px size and icon.
-		if ($selector !== '#pg-chat-root .pg-chat-launcher') {
-			$px[] = $selector;
-		}
+		$px[] = $selector;
 	}
 	pg_assert_same(array(), $px, 'no chat window text is sized in px');
 
@@ -76,11 +72,7 @@ function test_chat_window_boxes_grow_with_text()
 {
 	$block = chat_window_text_size_block();
 
-	$panel = chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-panel');
-	pg_assert_contains('width: 23.25rem', $panel, 'the window width is in rem');
-	pg_assert_contains('height: 34rem', $panel, 'the window height is in rem');
-	pg_assert_contains('max-width: calc(100vw - 32px)', $panel, 'the window still fits the screen width');
-	pg_assert_contains('max-height: calc(100vh - 128px)', $panel, 'the window still fits the screen height');
+	pg_assert_contains('grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr)', chat_window_text_size_rule($block, '#pg-chat-root.pg-chat-page'), 'the list column is in rem');
 
 	$chip = chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-chip');
 	pg_assert_true(preg_match('/line-height:\s*[\d.]+\s*;/', $chip) === 1, 'the chip line height is unitless');
@@ -90,7 +82,6 @@ function test_chat_window_boxes_grow_with_text()
 	pg_assert_contains('max-height: 6rem', $textarea, 'the composer maximum height is in rem');
 
 	pg_assert_contains('height: 8.625rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-emoji-grid'), 'the emoji grid height is in rem');
-	pg_assert_contains('height: 1.375rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-badge'), 'the unread badge height is in rem');
 	pg_assert_contains('height: 1.375rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-file-ext'), 'the file tag height is in rem');
 	pg_assert_contains('--bs-avatar-size: 2.125rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-face'), 'the avatar is in rem');
 	pg_assert_contains('width: 2.125rem', chat_window_text_size_rule($block, '#pg-chat-root .pg-chat-ai-avatar'), 'the AI avatar is in rem');

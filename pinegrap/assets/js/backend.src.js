@@ -2425,7 +2425,7 @@ $(document).ready(function () {
         }
     });
 
-    pg_push_open_requested();
+    pg_chat_doors_init();
 
     pg_sw_register();
 
@@ -3614,30 +3614,118 @@ function pg_push_watch() {
     });
 }
 
-// A chat banner opens the panel at the conversation it came from. The id is
-// read from the address the notification carried, and the chat widget is asked
-// to open it once it exists - the widget builds itself from its own config
-// block and may not have run yet when this does.
-function pg_push_open_requested() {
+// ── Chat: the menu row's count and the doors ─────────────────────────────
+// The chat lives on its own page, conversations.php (the main menu's "Chat"
+// row). Every other panel page keeps the row's count fresh, shows it in the
+// title and, on a phone, as a dot on the menu button, and leads the chat's
+// doors to the page. On the page itself chat_backend.src.js redefines the
+// doors to open the talk in place and feeds the count from its list.
 
-    var requested = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
+var pg_chat_title = document.title.replace(/^\(\d+\+?\) /, '');
 
-    if (!requested) {
+// The page's address, from the menu row where there is one (the front-end
+// toolbar's menu carries absolute addresses), else beside this page.
+function pg_chat_page_url(query) {
+    var row = document.getElementById('menu_item_30');
+    var url = row ? row.getAttribute('href') : 'conversations.php';
+
+    return url + (query ? '?' + query : '');
+}
+
+// The count on the row, in the title and on a phone's menu button.
+window.pgChatUnread = function (count) {
+    var row = document.getElementById('menu_item_30');
+    var toggle = document.getElementById('menu_mode_toggle');
+    var badge;
+
+    count = parseInt(count, 10) || 0;
+
+    if (row) {
+        badge = row.querySelector('.pg-menu-badge');
+
+        if ((count > 0) && !badge) {
+            badge = document.createElement('span');
+            badge.className = 'pg-menu-badge badge rounded-pill theme-danger';
+            row.querySelector('.list-group-text').insertAdjacentElement('afterend', badge);
+        }
+
+        if (count > 0) {
+            badge.textContent = (count > 99) ? '99+' : String(count);
+        } else if (badge) {
+            badge.remove();
+        }
+    }
+
+    if (toggle) {
+        toggle.classList.toggle('pg-chat-unread', count > 0);
+    }
+
+    document.title = ((count > 0) ? '(' + ((count > 99) ? '99+' : count) + ') ' : '') + pg_chat_title;
+};
+
+// Leaves for the chat page; from the visual designer or an open Artifact
+// Canvas, where leaving would drop the work on screen, in a new tab.
+function pg_chat_go(query) {
+    var url = pg_chat_page_url(query);
+
+    if ((typeof window.StyleDesigner !== 'undefined') || document.querySelector('.pgie')) {
+        window.open(url, '_blank', 'noopener');
+    } else {
+        window.location.href = url;
+    }
+}
+
+function pg_chat_doors_init() {
+
+    // The chat page defines its own doors and count.
+    if (document.getElementById('pg-chat-root')) {
         return;
     }
 
-    var waited = 0;
-    var timer = setInterval(function () {
+    window.pgChatOpenWith = function (userId) {
+        userId = parseInt(userId, 10);
 
-        waited++;
-
-        if (typeof window.pgChatOpenConversation === 'function') {
-            clearInterval(timer);
-            window.pgChatOpenConversation(requested);
-        } else if (waited > 40) {
-            clearInterval(timer);
+        if (userId) {
+            pg_chat_go('with=' + userId);
         }
-    }, 250);
+    };
+
+    window.pgChatOpenConversation = function (conversationId) {
+        conversationId = parseInt(conversationId, 10);
+
+        if (conversationId) {
+            pg_chat_go('chat=' + conversationId);
+        }
+    };
+
+    // A chat banner's old address (?chat=N on another page) goes to the
+    // conversation on the chat page.
+    var requested = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
+
+    if (requested && document.getElementById('menu_item_30')) {
+        window.location.replace(pg_chat_page_url('chat=' + requested));
+        return;
+    }
+
+    if (!document.getElementById('menu_item_30')) {
+        return;
+    }
+
+    if (document.getElementById('menu_item_30').querySelector('.pg-menu-badge')) {
+        window.pgChatUnread(parseInt(document.getElementById('menu_item_30').querySelector('.pg-menu-badge').textContent, 10) || 0);
+    }
+
+    setInterval(function () {
+        if (document.hidden) {
+            return;
+        }
+
+        pg_push_send('chat_unread_check', {}).done(function (response) {
+            if (response && (response.status === 'success') && response.data) {
+                window.pgChatUnread(response.data.unread || 0);
+            }
+        });
+    }, 60000);
 }
 
 // The account menu (pg_account_menu(), includes/fn/output.php). Bootstrap

@@ -102,7 +102,7 @@ function test_chat_window_contrast_inks()
 {
 	$source = chat_window_contrast_source();
 
-	foreach (array('.pg-chat-tabs .nav-link.active', '.pg-chat-tool.pg-chat-tool-on') as $selector) {
+	foreach (array('.pg-chat-tool.pg-chat-tool-on') as $selector) {
 		pg_assert_true(strpos(chat_window_contrast_rule($source, $selector), 'color: var(--pg-primary-fg-emphasis)') !== false,
 			$selector . ' reads the primary emphasis ink');
 	}

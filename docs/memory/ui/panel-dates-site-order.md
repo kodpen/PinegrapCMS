@@ -12,7 +12,7 @@ description: Application Access, Connected applications, Connections, the chat w
 - Left as they are: `api_settings.php`'s log `'time'` (H:i) and `'expires'` (Y-m-d, an input value).
 
 ## How does the chat window know the site's clock?
-- `chat.php` puts `'clock' => array('date_order', 'twelve_hours', 'zone')` in the window's config. `formatTime()` in `chat_backend.src.js` draws "2:05 PM" or "14:05" today, and "10/29 2:05 PM" or "29.10 14:05" on another day. The `.min.js` twin is rebuilt by hand (`chat-window-keyboard.md`).
+- `chat.php` puts `'clock' => array('date_order', 'twelve_hours', 'zone')` in the window's config. `formatTime()` in `chat_backend.src.js` draws "2:05 PM" or "14:05" today, and "10/29 2:05 PM" or "29.10 14:05" on another day. Its `.min.js` is a bundle the landing builds (`core/js-bundles.md`).
 
 ## Which zone does the chat window draw its times in?
 - The panel's rule (`panel-times-user-time-zone.md`): `clock.zone` is `pg_timezone_canonical(USER_TIMEZONE)` when `pg_time_uses_user_zone(array())`, else `date_default_timezone_get()` (the site's). `zoneParts()` reads the message's and "now"'s date and time in it through `Intl.DateTimeFormat(…).formatToParts`, so "same day" is that zone's midnight; an unknown name falls back to the browser's getters.

@@ -28,6 +28,6 @@ description: Drawing (2026-11-29) of the panel chat opened from a main menu row 
 - Not chosen: all in the chat tables; all in the Workspace.
 
 ## What waits?
-- The chat plan, the architect's next: its census first (what `chat_*` holds of team talks, what the Workspace's messages need for a talk of two). No step until it is written. Issue #12515 (the launcher over Save buttons) is held: the step that takes the launcher out closes it.
+- Plan `plans/chat-direct-messages.md` carries the drawing out in steps CD1 to CD7. CD1 took the launcher out and gave the chat its own page (`chat-page.md`), closing issue #12515 (the launcher over Save buttons).
 
-Related: docs/memory/ui/save-bar-chat-launcher.md, docs/memory/workspace/workspace-module-decisions.md, docs/memory/workflow/architect-weighs-owner-proposal.md
+Related: docs/memory/ui/chat-page.md, docs/memory/workspace/workspace-module-decisions.md, docs/memory/workflow/architect-weighs-owner-proposal.md

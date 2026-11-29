@@ -2359,6 +2359,7 @@
     "{var:1} unit{suffix:1}": "{var:1} adet",
     "{var:1} unit{suffix}": "{var:1} birim",
     "{var:1} unread": "{var:1} okunmamış",
+    "{var:1} unread conversation(s)": "{var:1} okunmamış konuşma",
     "{var:1} unread e-mail conversation(s)": "{var:1} okunmamış e-posta konuşması",
     "{var:1} unread notification(s)": "{var:1} okunmamış bildirim",
     "{var:1} unread submission(s)": "Okunmamış {var:1} gönderim",

@@ -2,7 +2,7 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Source checks for the panel chat window (pg_chat_render_backend_launcher()
+ * Source checks for the panel's chat page (pg_chat_render_page()
  * in chat.php). It is printed only on panel screens, which load the --pg-*
  * token layer of backend.src.css; Bootstrap 6 drops or renames most v5
  * variables, so a var(--bs-*) read there falls back to its light default
@@ -33,10 +33,10 @@ function chat_window_theme_function_source($path, $name)
 
 function test_chat_window_reads_only_panel_tokens()
 {
-	$source = chat_window_theme_function_source('chat.php', 'pg_chat_render_backend_launcher');
+	$source = chat_window_theme_function_source('chat.php', 'pg_chat_render_page');
 
-	pg_assert_true($source !== '', 'pg_chat_render_backend_launcher() is found in chat.php');
-	pg_assert_true(strpos($source, '#pg-chat-root') !== false, 'the launcher styles are in pg_chat_render_backend_launcher()');
+	pg_assert_true($source !== '', 'pg_chat_render_page() is found in chat.php');
+	pg_assert_true(strpos($source, '#pg-chat-root') !== false, 'the page styles are in pg_chat_render_page()');
 	pg_assert_true(
 		preg_match_all('/var\(\s*--bs-[a-z0-9-]+/', $source, $matches) === 0,
 		'the chat window reads Bootstrap variables: ' . implode(', ', array_unique($matches[0])));
