@@ -386,3 +386,37 @@ function test_layout_form_convert_switch_closes_once()
 		pg_assert_contains('"wrap"', json_encode($res['tree']));
 	}
 }
+
+// A value printed with an echo statement reads like the printing tag: the
+// label and the button words are drawn; two statements in one part stay code.
+function test_layout_form_convert_echo_statement()
+{
+	$code = '<label for="7"><?php echo $field[\'7\'][\'label\']; ?></label><input type="text" name="7" id="7">'
+		. '<button type="submit"><?php echo h($submit_button_label) ?></button><?php echo $a; echo $b; ?>';
+	$res = pg_layout_form_convert($code, array(_test_lfc_field(7, 'city', 'City', 'text box')), array('page_id' => 3, 'submit_label' => 'Send'));
+	pg_assert_same(array('php'), $res['dropped'], 'only the two-statement part');
+	pg_assert_same('City', _test_lfc_tag($res['tree'], 'label')[0]['props']['text']);
+	pg_assert_same('Send', _test_lfc_tag($res['tree'], 'button')[0]['props']['text']);
+}
+
+// A check box field with one option, drawn as the generator draws it (the
+// box inside its label inside div.checkbox) or as Bootstrap 5 does
+// (div.form-check with a label for the box): the fieldset takes the box's
+// wrapper, so the option's words are drawn once and no label holds the
+// fieldset; the line before becomes the legend.
+function test_layout_form_convert_single_box_takes_its_wrapper()
+{
+	$f = array(_test_lfc_field(9, 'agree', 'Terms', 'check box', array('options' => array(_test_lfc_option('yes', 'I agree')))));
+	foreach (array(
+		"<div><?=\$field['9']['label']?></div>\n<div class=\"checkbox\">\n<label>\n<input type=\"checkbox\" name=\"9\" value=\"yes\">\nI agree\n</label>\n</div>",
+		"<div><?=\$field['9']['label']?></div>\n<div class=\"form-check\"><input class=\"form-check-input\" type=\"checkbox\" name=\"9\" id=\"c9\" value=\"yes\"><label class=\"form-check-label\" for=\"c9\">I agree</label></div>",
+	) as $code) {
+		$res = pg_layout_form_convert($code . '<button type="submit">Go</button>', $f, array('page_id' => 3));
+		pg_assert_same(array(), $res['missing']);
+		$json = json_encode($res['tree']);
+		pg_assert_same(1, substr_count($json, 'I agree'), 'the option words once');
+		pg_assert_same('fieldset', $res['tree']['children'][0]['props']['tag'], 'the wrapper and the label line replaced');
+		pg_assert_same('form-label fs-6', _test_lfc_tag($res['tree'], 'legend')[0]['props']['cssClass']);
+		pg_assert_same(1, count(_test_lfc_tag($res['tree'], 'label')), 'no label around the fieldset');
+	}
+}

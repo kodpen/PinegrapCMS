@@ -748,6 +748,17 @@ function test_lc_switch_break_and_default_in_one_part()
 	pg_assert_true(_pg_lc_opens_block('$x = 1; while ($y) {'));
 }
 
+// An echo or print statement reads like the printing tag: a known value
+// is bound, interface words kept, nothing reported.
+function test_lc_echo_statement_reads_like_printing_tag()
+{
+	$r = pg_layout_convert('shopping cart', '<span><?php echo h($item[\'name\']); ?></span><p><?php print lang(\'Hello\') ?></p>', array());
+	pg_assert_same(array(), $r['dropped']);
+	pg_assert_contains('__item_name', _test_lc_bound($r['tree'], 'text'));
+	pg_assert_contains('Hello', json_encode($r['tree']));
+	pg_assert_same(null, _pg_lc_echo_statement(array('kind' => 'php', 'echo' => false, 'tokens' => array_slice(token_get_all('<?php echo $a; echo $b;'), 1))));
+}
+
 function _test_lc_express_order_texts()
 {
 	return array(
