@@ -417,15 +417,21 @@ function pg_carrier_api_fingerprint($app)
  * @param array  $cache       what pg_connect_service_get() returned
  * @param string $fingerprint
  * @param int    $now
+ * @param string $refused     a token the API has just refused, never offered
+ *                            back
  * @return string
  */
-function pg_carrier_api_cached_token($cache, $fingerprint, $now)
+function pg_carrier_api_cached_token($cache, $fingerprint, $now, $refused = '')
 {
     if (!is_array($cache) || empty($cache['token']) || !isset($cache['fingerprint'], $cache['expires'])) {
         return '';
     }
 
     if (!hash_equals((string) $cache['fingerprint'], $fingerprint) || ((int) $cache['expires'] <= $now + 120)) {
+        return '';
+    }
+
+    if (($refused !== '') && hash_equals($refused, (string) $cache['token'])) {
         return '';
     }
 
@@ -437,10 +443,13 @@ function pg_carrier_api_cached_token($cache, $fingerprint, $now)
  *
  * @param string $carrier
  * @param bool   $force   fetch a new one even if a cached one looks valid
- *                        (the API has just refused it)
+ *                        (the API has just refused it, or the operator tests
+ *                        the credentials)
+ * @param string $refused the token the API refused: a different one another
+ *                        request has cached since is taken instead
  * @return array token ('' on failure), error
  */
-function pg_carrier_api_token($carrier, $force = false)
+function pg_carrier_api_token($carrier, $force = false, $refused = '')
 {
     $definition = pg_carrier_api_definition($carrier);
 
@@ -470,8 +479,10 @@ function pg_carrier_api_token($carrier, $force = false)
     $lock = 'pinegrap_carrier_token_' . $carrier;
     $have_lock = (db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") == '1');
 
-    if ($have_lock && !$force) {
-        $token = pg_carrier_api_cached_token(pg_connect_service_get($key), $fingerprint, time());
+    // A request refused at the same moment as this one may have fetched the
+    // new token while this one waited for the lock.
+    if ($have_lock && (!$force || ($refused !== ''))) {
+        $token = pg_carrier_api_cached_token(pg_connect_service_get($key), $fingerprint, time(), $refused);
 
         if ($token !== '') {
             db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -634,9 +645,10 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
     $json = ($payload === null) ? '' : json_encode($payload);
 
     $result = array('status' => 0, 'body' => '', 'data' => null, 'error' => '');
+    $refused = '';
 
     foreach (array(false, true) as $force) {
-        $token = pg_carrier_api_token($carrier, $force);
+        $token = pg_carrier_api_token($carrier, $force, $refused);
 
         if ($token['token'] === '') {
             $result['error'] = $token['error'];
@@ -652,6 +664,8 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
         if ($result['status'] !== 401) {
             break;
         }
+
+        $refused = $token['token'];
     }
 
     if (($result['error'] === '') && (($result['status'] < 200) || ($result['status'] > 299))) {

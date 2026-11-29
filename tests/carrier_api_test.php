@@ -635,3 +635,15 @@ function test_carrier_api_package_dimensions_longest_side_first()
 	$dimensions = $ups['RateRequest']['Shipment']['Package'][0]['Dimensions'];
 	pg_assert_same(array('10', '4', '2'), array($dimensions['Length'], $dimensions['Width'], $dimensions['Height']));
 }
+
+// Two requests refused at once: the second finds the token the first has
+// just fetched and takes it instead of fetching (and revoking) again. The
+// token that was refused is never offered back.
+function test_carrier_api_cached_token_skips_the_refused_one()
+{
+	$fingerprint = pg_carrier_api_fingerprint(carrier_api_test_app());
+	$cache = array('token' => 'fresh', 'expires' => 5000, 'fingerprint' => $fingerprint);
+
+	pg_assert_same('fresh', pg_carrier_api_cached_token($cache, $fingerprint, 1000, 'refused'));
+	pg_assert_same('', pg_carrier_api_cached_token($cache, $fingerprint, 1000, 'fresh'));
+}
