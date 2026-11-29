@@ -73,3 +73,20 @@ function test_passkey_sessions_forget_ends_row()
 	pg_assert_false(pg_passkeys_forget_ends_session(array('passkey_id' => '42', 'pinned' => '1')), 'pinned stays');
 	pg_assert_false(pg_passkeys_forget_ends_session('broken'), 'not a row');
 }
+
+// A passkey sign-in refused after its answer was checked (a disabled account,
+// a blocked address) opens no session, so it leaves no mark: a password
+// sign-in of that account in the same browser soon after would be named
+// after the passkey, and removing the passkey would end it.
+function test_passkey_sessions_refused_signin_leaves_no_mark()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/passkeys.php');
+	$start = strpos($source, 'function pg_passkey_passwordless_signin()');
+	pg_assert_true($start !== false, 'pg_passkey_passwordless_signin() found');
+
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$refusal = substr($body, strpos($body, "if (\$error !== '') {"));
+	$refusal = substr($refusal, 0, strpos($refusal, 'exit();'));
+
+	pg_assert_contains("unset(\$_SESSION['software']['signin_passkey']);", $refusal, 'the refusal drops the mark');
+}

@@ -1341,6 +1341,11 @@ function pg_passkey_passwordless_signin()
     }
 
     if ($error !== '') {
+        // pg_passkey_signin_check() marked the passkey for the session it
+        // expected to open; none is opened, so the mark must not name the
+        // next sign-in of this account in this browser.
+        unset($_SESSION['software']['signin_passkey']);
+
         log_activity(pg_log_lang(array(
             'string' => 'access denied (passkey not accepted: {var:1})',
             'vars'   => array($error))), is_array($account) ? (string) $account['user_username'] : 'UNKNOWN');
