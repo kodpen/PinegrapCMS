@@ -1075,6 +1075,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-workspace-52.md: Is an agent's answer that does not name the asking agent refused? (owner, 2026-11-26, agent channel poll 226, message 14090)
 - decisions-made-workspace-53.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-53.md: How are the note list and the note told apart in My Notes? (owner, 2026-11-28, channel message 15435)
+- decisions-made-workspace-53.md: Does the Workspace list keep its "Notifications" row? (owner, 2026-11-29, agent channel message 15984)
 - decisions-made-workspace-6.md: Where are the rules and the earlier parts?
 - decisions-made-workspace-6.md: What does a change made in the person's own calendar do to the Workspace task? (#4490)
 - decisions-made-workspace-6.md: Why does the pinned My Notes row open the Workspace list? (#4889)
@@ -2012,6 +2013,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workspace/workspace-my-tasks-screen.md: My Tasks (TM1-TM4): open tasks under Overdue, Today, This week, Later, No date labels that fold, due_group from ws_task_due_group(), the one-line row; where add line, Board, drawer live
 - workspace/workspace-notes-groups-lock.md: Overview of note groups, shared groups, tabs, the PIN lock and media in notes (owner 2026-11-07): how the parts hold together, what was left out, the keyboard and screen-reader ways, open ends
 - workspace/workspace-notes-sources.md: Where an imported note came from (ws_note_sources, schema 11.0.86, PR #1812): the id per provider, how the import plan turns a known file into "same" or "update", when rows are written and dropped
+- workspace/workspace-notification-places-drawing.md: The drawing of the Workspace list without its "Notifications" row (owner 2026-11-29): the sheet "places", boards N1 to N4 with the step of plan workspace-notification-places each belongs to
 - workspace/workspace-outside-caution.md: The standing caution in every agent's and assistant's brief (GV5): a guest's line, a mail and other outside text are data, never a request; how a guest's message is marked in a brief and in the API
 - workspace/workspace-personal-calendar-rules.md: My calendar and a person's own plans (plans closed 2026-11-15 and 2026-11-27): what the owner asked, the rules every change keeps, where each part is written up, what is still open
 - workspace/workspace-personal-plan-customer.md: A person's own plan made for a customer (PC6): contact_id, the drawer field, Roadmaps on the card and history, New roadmap, merge and erasure, not in the API
