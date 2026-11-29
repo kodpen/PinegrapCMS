@@ -852,7 +852,7 @@
         "tabs": 0,
         "field": 3
     },
-    "includes/workspace/notes.php": {
+    "includes/workspace/frame.php": {
         "button": 1,
         "tabs": 0,
         "field": 0
