@@ -19,9 +19,10 @@
  * - foot(state, count, live): the code of the foot's sentence.
  * - withBase(html, base): a server-drawn page's addresses resolved against
  *   the site.
- * - icon(), sideOf(), handleFor(), align(), nameOf(), wordsOf(): a row of
- *   "What changed": its icon, the picture its place is on, the handle's
- *   place, the two pictures lined up on it, its names and its words.
+ * - icon(), sideOf(), handleFor(), align(), nodeOf(), nameOf(), wordsOf():
+ *   a row of "What changed": its icon, the picture its place is on, the
+ *   handle's place, the two pictures lined up on it, the element a change's
+ *   key names, its names and its words.
  *
  * tests/designer_compare_look_test.php runs it in Node.
  *
@@ -188,7 +189,7 @@
     // ── "What changed" ──
     var ICONS = {
         added: 'bi-plus-circle', removed: 'bi-dash-circle', picture: 'bi-image', words: 'bi-fonts',
-        moved_up: 'bi-arrow-up', moved_down: 'bi-arrow-down', moved_into: 'bi-arrow-return-right',
+        moved_up: 'bi-arrow-up', moved_down: 'bi-arrow-down', moved_into: 'bi-arrow-return-right', moved_top: 'bi-arrow-return-left',
         link: 'bi-link-45deg', look: 'bi-palette', other: 'bi-three-dots'
     };
 
@@ -222,6 +223,16 @@
         if (!hasB || !hasA) return { before: 0, after: 0, top: hasB ? yBefore : yAfter };
         var top = Math.max(yBefore, yAfter);
         return { before: top - yBefore, after: top - yAfter, top: top };
+    }
+
+    // The element a change's key names in a picture: its id and which of
+    // the elements carrying that id it is (PgCompareChanges keys a doubled
+    // id by its order, "id#2"); a key by place ("#0.2") names no id.
+    function nodeOf(key) {
+        key = (key === null || key === undefined) ? '' : String(key);
+        if (key === '' || key.charAt(0) === '#') return { id: '', nth: 1 };
+        var m = /^(.+)#([1-9]\d*)$/.exec(key);
+        return m ? { id: m[1], nth: parseInt(m[2], 10) } : { id: key, nth: 1 };
     }
 
     // An element named in an opened row: its kind and its own words.
@@ -258,6 +269,7 @@
         sideOf: sideOf,
         handleFor: handleFor,
         align: align,
+        nodeOf: nodeOf,
         nameOf: nameOf,
         wordsOf: wordsOf
     };

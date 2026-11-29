@@ -47,6 +47,7 @@
         moved_up: '{what} moved up',
         moved_down: '{what} moved down',
         moved_into: '{what} moved into {where}',
+        moved_top: '{what} moved to the top level of the page',
         words: '{what} text changed',
         alt: 'Picture description changed',
         picture: 'Picture replaced',
@@ -308,10 +309,16 @@
             var o = old.map[e.key];
             if (!o) return;
             if (o.parent !== e.parent) {
+                // Into the tree's top node (the root) or among a list's top
+                // nodes: the page's top level, which has no words of its own.
                 var to = now.map[e.parent];
-                var where = to ? fill(texts, props(to.node)._label ? 'place_named' : 'kind_' + kindOf(to.node), {
+                if (!to || (to.parent === '' && to.node.type === 'root')) {
+                    add('moved', 'moved_top', e, 'both', {}, {});
+                    return;
+                }
+                var where = fill(texts, props(to.node)._label ? 'place_named' : 'kind_' + kindOf(to.node), {
                     what: what(to.node, texts), name: str(props(to.node)._label)
-                }) : '';
+                });
                 add('moved', 'moved_into', e, 'both', { where: where }, {});
             }
         });
