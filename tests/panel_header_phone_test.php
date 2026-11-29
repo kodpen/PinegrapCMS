@@ -95,7 +95,7 @@ function test_panel_header_nothing_over_the_logo()
 function test_panel_header_phone_quick_note_gives_way()
 {
 	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
-	$notes = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/notes.php');
+	$notes = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/frame.php');
 	$hidden = false;
 
 	foreach (panel_header_phone_test_media_bodies($css, '(max-width: 575.98px)') as $body) {
