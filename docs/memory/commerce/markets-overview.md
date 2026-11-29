@@ -23,7 +23,7 @@ module: markets, markets_site, market_cart, order_currency
 - The `markets` and `market_countries` tables, `orders.market_id`, the rounding codes and the Markets screen: `markets.md`.
 - The visitor's market, the country list, the printed price and the page cache: `market-site-prices.md`.
 - The cart in the market's currency, its conversions and the sealed rate: `market-cart.md`.
-- Fixed prices (`market_prices`), the "Prices by market" card, the import and export: `market-prices.md`.
+- Fixed prices (`market_prices`), the "Prices by market" card, the import and export: `market-prices.md`; no currency change over them: `market-currency-change.md`.
 - Stripe and the methods a market's order is offered: `market-payment-methods.md`; PayPal, PayTR and iyzico: `market-payment-gateways.md`.
 - The ERP invoice at the order's rate: `erp/erp-order-invoice-currency.md`; a product feed priced in a market: `market-product-feed.md`.
 - The census of the code before markets: git history of `plans/markets-price-lists-census*.md`.

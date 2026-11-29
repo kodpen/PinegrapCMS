@@ -91,6 +91,38 @@ function test_markets_country_summary()
 	pg_assert_true(strpos(pg_market_country_summary(array(1, 2, 4, 5, 9), $names), '2') !== false, 'the rest counted');
 }
 
+// A changed currency is refused while the market holds fixed prices; the
+// message names the count, the currency they were typed in and both ways out.
+function test_markets_currency_change_error()
+{
+	pg_assert_same('', pg_market_currency_change_error('EUR', 'EUR', 4, 'Europe'), 'same currency');
+	pg_assert_same('', pg_market_currency_change_error('EUR', 'eur', 4, 'Europe'), 'case aside');
+	pg_assert_same('', pg_market_currency_change_error('EUR', 'USD', 0, 'Europe'), 'no fixed price');
+	pg_assert_same('', pg_market_currency_change_error('', 'USD', 3, 'Europe'), 'a new market');
+
+	$error = pg_market_currency_change_error('EUR', 'USD', 3, 'Europe');
+
+	pg_assert_true($error !== '');
+	pg_assert_true(strpos($error, '3') !== false, 'the count');
+	pg_assert_true(strpos($error, 'EUR') !== false, 'the typed currency');
+	pg_assert_true(strpos($error, 'USD') !== false, 'the new currency');
+	pg_assert_true(strpos($error, 'Prices by market') !== false, 'the product card');
+	pg_assert_true(strpos($error, 'price:Europe') !== false, 'the import column');
+}
+
+// The save asks the check before it writes, with the stored currency and
+// the market's count of fixed prices.
+function test_markets_save_checks_currency_change()
+{
+	$code = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/markets.php');
+	$save = substr($code, strpos($code, 'function pg_market_save('));
+	$save = substr($save, 0, strpos($save, "\n}\n"));
+
+	pg_assert_true(strpos($save, 'pg_market_currency_change_error(') !== false);
+	pg_assert_true(strpos($save, 'pg_market_prices_count_market(') !== false);
+	pg_assert_true(strpos($save, 'pg_market_currency_change_error(') < strpos($save, 'UPDATE markets'), 'refused before the write');
+}
+
 // The step creates both tables and the order column, and a reinstall knows
 // the tables.
 function test_markets_schema_step()

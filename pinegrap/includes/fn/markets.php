@@ -245,9 +245,38 @@ function pg_market_country_options()
 }
 
 /**
+ * The refusal of a market's new currency while products carry a fixed price
+ * in it: a typed figure belongs to the currency it was typed in and is never
+ * turned into another one, so the prices are cleared or the countries move
+ * to a market in the new currency. '' when the currency stays, the market is
+ * new or it has no fixed price. Pure.
+ *
+ * @param string $stored_code The market's saved currency ('' for a new market)
+ * @param string $asked_code  The currency the form asks for
+ * @param int    $fixed_count Rows of the market in market_prices
+ * @param string $market_name The market's saved name (its import column)
+ * @return string
+ */
+function pg_market_currency_change_error($stored_code, $asked_code, $fixed_count, $market_name)
+{
+    $stored_code = strtoupper(trim((string) $stored_code));
+    $asked_code = strtoupper(trim((string) $asked_code));
+
+    if (($stored_code === '') || ($stored_code === $asked_code) || ((int) $fixed_count < 1)) {
+        return '';
+    }
+
+    return lang(array(
+        'string' => 'Products with a fixed price in this market: {var:1}, typed in {var:2}. To charge in {var:3}, clear those prices first (Edit Product, "Prices by market", or the import\'s price:{var:4} column with 0), or add a market in {var:3} and move the countries to it.',
+        'vars' => array((int) $fixed_count, $stored_code, $asked_code, (string) $market_name),
+    ));
+}
+
+/**
  * Saves a market and its countries. The values come from
- * pg_market_form_values() without errors; a country another market holds
- * is refused before anything is written.
+ * pg_market_form_values() without errors; a changed currency while the
+ * market holds fixed prices (pg_market_currency_change_error()) and a
+ * country another market holds are refused before anything is written.
  *
  * @param array $values
  * @param int   $market_id 0 adds a market
@@ -259,6 +288,15 @@ function pg_market_save(array $values, $market_id = 0)
 
     if (($market_id > 0) && !db_value("SELECT id FROM markets WHERE id = '" . e($market_id) . "'")) {
         return array('ok' => false, 'id' => 0, 'error' => lang('This market no longer exists.'));
+    }
+
+    if ($market_id > 0) {
+        $stored = db_item("SELECT name, currency_code FROM markets WHERE id = '" . e($market_id) . "'");
+        $refused = pg_market_currency_change_error($stored['currency_code'] ?? '', $values['currency_code'], pg_market_prices_count_market($market_id), $stored['name'] ?? '');
+
+        if ($refused !== '') {
+            return array('ok' => false, 'id' => $market_id, 'error' => $refused);
+        }
     }
 
     $conflicts = pg_market_country_conflicts($values['countries'], pg_market_country_map(), $market_id);
