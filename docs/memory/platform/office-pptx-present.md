@@ -5,7 +5,7 @@ module: office
 ---
 
 ## What are the preview's two buttons?
-- Since DF3 (plan `document-family`): beside the tabs Slides and Text, in the head row `.office-slides-head` of `renderSlides()` (`pg_office_view.js`), "Present" and, where the window offers it, "Edit in Artifact Canvas". Both are in Design examples' "Slides" piece.
+- Beside the tabs Slides and Text, in the head row `.office-slides-head` of `renderSlides()` (`pg_office_view.js`), "Present" and, where the window offers it, "Edit in Artifact Canvas". Both are in Design examples' "Slides" piece.
 - Only the Slides view has them: a file the design reader refuses, or a window without the painter, shows the text list alone and no button.
 
 ## What does Present do?
