@@ -244,6 +244,8 @@ function ws_thread_start($viewer, $message, $title = '')
     db("INSERT INTO ws_threads (channel_id, parent_channel_id, message_id, created_by, created_at)
         VALUES ('" . $thread_id . "', '" . (int) $channel['id'] . "', '" . (int) $message['id'] . "', '" . (int) $viewer['id'] . "', '" . $now . "')");
 
+    ws_thread_forget();
+
     db("INSERT IGNORE INTO ws_channel_members (channel_id, user_id, role, joined_at)
         VALUES ('" . $thread_id . "', '" . (int) $viewer['id'] . "', 'owner', '" . $now . "')");
 
@@ -344,6 +346,7 @@ function ws_thread_leave($viewer, $channel)
                 purge_at = '" . strtotime('+' . WS_THREAD_KEEP_DAYS . ' days') . "'
             WHERE channel_id = '" . (int) $channel['id'] . "'");
         db("UPDATE ws_channels SET archived_at = '" . time() . "' WHERE id = '" . (int) $channel['id'] . "'");
+        ws_thread_forget();
     }
 
     if ($result['ok'] && $thread) {
@@ -418,7 +421,11 @@ function ws_thread_conclude($channel, $thread, $closed_by, $line)
     db("UPDATE ws_threads SET closed_at = '" . $now . "', closed_by = '" . (int) $closed_by . "', purge_at = '" . $purge . "'
         WHERE channel_id = '" . (int) $channel['id'] . "' AND closed_at = 0");
 
-    if (mysqli_affected_rows(db::$con) < 1) {
+    $concluded = (mysqli_affected_rows(db::$con) >= 1);
+
+    ws_thread_forget();
+
+    if (!$concluded) {
         return false;
     }
 
@@ -699,6 +706,7 @@ function ws_thread_assistant_asked($channel, $agent)
     $agents[] = ($agent === 'claude') ? 'claude' : 'ai';
 
     db("UPDATE ws_threads SET assistants = '" . e(implode(',', array_unique($agents))) . "' WHERE channel_id = '" . (int) $channel['id'] . "'");
+    ws_thread_forget();
 
     ws_message_touch((int) $thread['message_id']);
 }
@@ -842,6 +850,7 @@ function ws_thread_follow_set($channel_id, $agent)
     }
 
     db("UPDATE ws_threads SET follow_agent = '" . e(ws_thread_follow_clean($agent)) . "' WHERE channel_id = '" . (int) $channel_id . "'");
+    ws_thread_forget();
 }
 
 /**
@@ -1651,6 +1660,13 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
             db("DELETE FROM ws_channel_memory WHERE channel_id = '" . $thread_id . "'");
         }
 
+        // The agents added to it (channel_agents_panel.php): a scheduled
+        // agent whose only channel it was would wake into a channel that is
+        // gone.
+        if (function_exists('ws_agents_ready') && ws_agents_ready()) {
+            db("DELETE FROM ws_channel_agents WHERE channel_id = '" . $thread_id . "'");
+        }
+
         // Applications' answers to commands typed in it (app_answers.php).
         if (function_exists('ws_app_answers_delete_for')) {
             ws_app_answers_delete_for('channel_id', $thread_id);
@@ -1665,6 +1681,8 @@ function ws_threads_purge($limit = WS_THREAD_PURGE_BATCH)
         db("DELETE FROM ws_threads WHERE channel_id = '" . $thread_id . "'");
         db("DELETE FROM ws_channels WHERE id = '" . $thread_id . "' AND kind = 'thread'");
     }
+
+    ws_thread_forget();
 
     return count($due);
 }
