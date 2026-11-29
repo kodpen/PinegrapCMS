@@ -320,9 +320,32 @@ function test_dashboard_v2_shop_url_opens_a_screen_the_person_may_open()
 	pg_assert_same('view_order_report.php?ready=sales_over_time&days=7', pg_dashboard_v2_shop_url(true, true, 7));
 	pg_assert_same('view_order_report.php?ready=sales_over_time&days=1', pg_dashboard_v2_shop_url(false, true, 1));
 	pg_assert_same('view_order_report.php?ready=sales_over_time&days=30', pg_dashboard_v2_shop_url(false, true));
-	// The orders list for one who may open only that, as before.
-	pg_assert_same('view_orders.php', pg_dashboard_v2_shop_url(true, false, 7));
-	pg_assert_same('', pg_dashboard_v2_shop_url(false, false, 7));
+	// The orders list for one who may open only that: a fresh view (the
+	// list keeps its last filters in the session) of every type of order
+	// over the card's days, as the card counts them.
+	$now = strtotime('2026-11-11 15:00:00');
+	pg_assert_same('view_orders.php?reset=true&type=any&start_month=11&start_day=05&start_year=2026&stop_month=11&stop_day=11&stop_year=2026', pg_dashboard_v2_shop_url(true, false, 7, $now));
+	pg_assert_same('view_orders.php?reset=true&type=any&start_month=11&start_day=11&start_year=2026&stop_month=11&stop_day=11&stop_year=2026', pg_dashboard_v2_shop_url(true, false, 1, $now));
+	pg_assert_same('', pg_dashboard_v2_shop_url(false, false, 7, $now));
+}
+
+// The Orders card's "See all" starts a fresh view of every type of order:
+// without reset the list kept the last filters a link left in the session
+// (the Operations Desk's unshipped filter, a sales map region).
+function test_dashboard_v2_orders_card_opens_a_fresh_list()
+{
+	pg_assert_same('view_orders.php?reset=true&type=any', pg_dashboard_v2_orders_url());
+}
+
+// A sales map region opens a fresh view of the list: its own filters only,
+// none a link before it left in the session.
+function test_dashboard_v2_sales_map_region_opens_a_fresh_list()
+{
+	$url = pg_sales_map_orders_url('Turkey', 'İzmir', strtotime('2026-10-31'), 0);
+	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+	pg_assert_same('true', $query['reset'] ?? null, 'the list starts fresh');
+	pg_assert_same(array('complete_or_exported', 'any', 'Turkey', 'İzmir'), array($query['status'], $query['type'], $query['billing_country'], $query['billing_state']));
 }
 
 // The days the card counts, and the report counting the same first day:

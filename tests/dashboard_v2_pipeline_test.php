@@ -121,3 +121,19 @@ function test_dashboard_v2_pipeline_box_and_flag()
 	pg_assert_same('2 refund requests', pg_dashboard_v2_pipeline_flag(2, '{var:1} refund request{suffix:1}', 'bad')['text'], 'plural');
 	pg_assert_same('12', pg_dashboard_v2_pipeline_box('x', 'X', array(1), '', '', null, 12)['value'], 'a figure of its own');
 }
+
+// The Orders box counts what the Ecommerce Summary card and the orders list
+// count, complete or exported orders of every type, and its link opens that
+// list on the period: a cancelled or counter order no longer made the box
+// say 20 where the list it opened showed 17 and the summary 18.
+function test_dashboard_v2_pipeline_orders_box_counts_what_its_list_shows()
+{
+	pg_assert_same("AND status IN ('complete', 'exported')", pg_dashboard_v2_pipeline_orders_sql());
+
+	$url = pg_dashboard_v2_pipeline_orders_url(strtotime('2026-10-31 00:00:00'), strtotime('2026-11-29 15:00:00'));
+	parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+	pg_assert_same('view_orders.php', strtok($url, '?'));
+	pg_assert_same(array('true', 'complete_or_exported', 'any'), array($query['reset'], $query['status'], $query['type']));
+	pg_assert_same(array('10', '31', '2026', '11', '29', '2026'), array($query['start_month'], $query['start_day'], $query['start_year'], $query['stop_month'], $query['stop_day'], $query['stop_year']));
+}
