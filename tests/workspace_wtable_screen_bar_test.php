@@ -148,26 +148,26 @@ function test_ws_wtable_screen_bar()
 	pg_assert_contains('&quot;newRow&quot;:false', $bare);
 }
 
-// The head's options: Back to the list, the teal table tile, the name, the
-// row count; a save's toast makes the state Saved, a refusal Could not save
+// The head's options: no Back (the shell's arrow and breadcrumb lead to the
+// list), the teal table tile, the name, the row count; a save's toast makes the state Saved, a refusal Could not save
 // with its words, a notice with a link changes nothing.
 function test_ws_wtable_screen_head_options()
 {
-	$options = ws_wtable_screen_head_options('Leads', 124, '/w.php', array());
+	$options = ws_wtable_screen_head_options('Leads', 124, array());
 
-	pg_assert_same(array('url' => '/w.php', 'label' => lang('All tables')), $options['back']);
+	pg_assert_false(array_key_exists('back', $options));
 	pg_assert_same(array('icon' => 'bi-table', 'tone' => 'teal', 'label' => lang('Table')), $options['kind']);
 	pg_assert_same('Leads', $options['name']);
 	pg_assert_same(lang(array('string' => '{var:1} rows', 'vars' => array(124))), $options['meta']);
 	pg_assert_same('', $options['state']);
 
-	$saved = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'The row was added.')));
+	$saved = ws_wtable_screen_head_options('A', 1, array(array('variant' => 'success', 'message' => 'The row was added.')));
 	pg_assert_same('saved', $saved['state']);
 
-	$link = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'Made.', 'link' => array('url' => '/x', 'label' => 'Open'))));
+	$link = ws_wtable_screen_head_options('A', 1, array(array('variant' => 'success', 'message' => 'Made.', 'link' => array('url' => '/x', 'label' => 'Open'))));
 	pg_assert_same('', $link['state']);
 
-	$failed = ws_wtable_screen_head_options('A', 1, '/w', array(array('variant' => 'success', 'message' => 'x'), array('variant' => 'danger', 'message' => 'Too long.')));
+	$failed = ws_wtable_screen_head_options('A', 1, array(array('variant' => 'success', 'message' => 'x'), array('variant' => 'danger', 'message' => 'Too long.')));
 	pg_assert_same('failed', $failed['state']);
 	pg_assert_same('Too long.', $failed['reason']);
 }

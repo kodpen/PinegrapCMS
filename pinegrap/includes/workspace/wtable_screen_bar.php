@@ -197,18 +197,18 @@ function ws_wtable_screen_bar($bar)
 }
 
 /**
- * What the head of a table's page is given beside its slot and rows: Back
- * to the list, the kind's tile, the name, the row count, and the state the
- * page opens in (saved when a save's toast was taken in, failed with the
- * first refusal). Pure but for lang().
+ * What the head of a table's page is given beside its slot and rows: the
+ * kind's tile, the name, the row count, and the state the page opens in
+ * (saved when a save's toast was taken in, failed with the first refusal).
+ * No Back: the page shell's arrow and breadcrumb already lead to the list.
+ * Pure but for lang().
  *
- * @param string $name      the table's name
- * @param int    $rows      its row count
- * @param string $list_url  the list of tables
- * @param array  $toasts    ws_screen_toasts() of the page
+ * @param string $name    the table's name
+ * @param int    $rows    its row count
+ * @param array  $toasts  ws_screen_toasts() of the page
  * @return array
  */
-function ws_wtable_screen_head_options($name, $rows, $list_url, $toasts)
+function ws_wtable_screen_head_options($name, $rows, $toasts)
 {
     $state = '';
     $reason = '';
@@ -226,7 +226,6 @@ function ws_wtable_screen_head_options($name, $rows, $list_url, $toasts)
     }
 
     return array(
-        'back'   => array('url' => (string) $list_url, 'label' => lang('All tables')),
         'kind'   => array('icon' => 'bi-table', 'tone' => 'teal', 'label' => lang('Table')),
         'name'   => (string) $name,
         'meta'   => lang(array('string' => '{var:1} rows', 'vars' => array((int) $rows))),
