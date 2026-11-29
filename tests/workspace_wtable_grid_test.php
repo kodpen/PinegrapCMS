@@ -240,3 +240,18 @@ function test_ws_wtable_grid_menu()
 	pg_assert_true(strpos($html, 'Rename</button></li></ul>') !== false);
 	pg_assert_same('', ws_wtable_grid_menu('x', 'Name', 'Name', array(array('divider' => true))));
 }
+
+// What a row's save or delete, or a column's move or delete from its head,
+// comes back to: the page of rows and the query it was posted from, read
+// again from what the page sent, anything else dropped.
+function test_ws_wtable_grid_back_qs()
+{
+	pg_assert_same('', ws_wtable_grid_back_qs(''));
+	pg_assert_same('', ws_wtable_grid_back_qs(array('after' => '5')));
+	pg_assert_same('&after=100&after_id=230', ws_wtable_grid_back_qs('after=100&after_id=230&evil=1'));
+	pg_assert_same('&after=100', ws_wtable_grid_back_qs('after=100&from=200'));
+	pg_assert_same('&sort=3&dir=desc&from=100', ws_wtable_grid_back_qs('sort=3&dir=desc&from=100&after=50'));
+	pg_assert_same('&' . http_build_query(array('q' => array(array('c' => '2', 'o' => 'eq', 'v' => 'Open')), 'totals' => 'all')),
+		ws_wtable_grid_back_qs(http_build_query(array('q' => array(array('c' => '2', 'o' => 'eq', 'v' => 'Open')), 'totals' => 'all', 'id' => '9'))));
+	pg_assert_same('&sort=3', ws_wtable_grid_back_qs('sort=3&from=-4'));
+}
