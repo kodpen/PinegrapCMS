@@ -288,10 +288,13 @@ function ws_file_group_expand_ids($ids, $groups, $heads, $max)
  * read by its key, so the screen and the API always get every file of a
  * group they get any of.
  *
- * @param array[] $rows ws_messages rows of one channel, oldest first
+ * @param array[] $rows  ws_messages rows of one channel, oldest first
+ * @param int     $after the id the read started after (the conversation's
+ *                       floor, the sync's last id): rows between are not
+ *                       read again
  * @return array[]
  */
-function ws_file_group_whole($rows)
+function ws_file_group_whole($rows, $after = 0)
 {
     $heads = ws_file_group_heads_of($rows);
 
@@ -303,7 +306,57 @@ function ws_file_group_whole($rows)
         WHERE file_group IN (" . implode(',', array_map('intval', $heads)) . ")
         ORDER BY id ASC");
 
+    // The messages written between a cut group's files come too: the next
+    // page is read before the oldest row and the sync after the newest, so
+    // a row left between them would never be read.
+    $channel_id = (int) ($rows[0]['channel_id'] ?? 0);
+
+    foreach (ws_file_group_gaps($rows, $extra, $after) as $gap) {
+        $extra = array_merge($extra, (array) db_items("SELECT * FROM ws_messages
+            WHERE channel_id = '" . $channel_id . "' AND id > '" . (int) $gap[0] . "' AND id < '" . (int) $gap[1] . "'
+            ORDER BY id ASC LIMIT 1000"));
+    }
+
     return ws_file_group_merge($rows, $extra);
+}
+
+/**
+ * The spans of ids a page leaves between itself and the rows of its groups
+ * that lie outside it, each as [after, before] (both left out). Pure.
+ *
+ * @param array[] $rows  the page's rows
+ * @param array[] $extra the rows of the page's groups
+ * @param int     $after no span reaches below this id
+ * @return array[] at most an older and a newer span, none empty
+ */
+function ws_file_group_gaps($rows, $extra, $after = 0)
+{
+    $page = array_filter(array_map(function ($row) {
+        return (int) ($row['id'] ?? 0);
+    }, (array) $rows));
+    $more = array_filter(array_map(function ($row) {
+        return (int) ($row['id'] ?? 0);
+    }, (array) $extra));
+
+    if (empty($page) || empty($more)) {
+        return array();
+    }
+
+    $gaps = array();
+    $low = min($page);
+    $high = max($page);
+
+    $from = max(min($more), (int) $after);
+
+    if ($low - $from > 1) {
+        $gaps[] = array($from, $low);
+    }
+
+    if (max($more) - $high > 1) {
+        $gaps[] = array($high, max($more));
+    }
+
+    return $gaps;
 }
 
 /**
@@ -323,6 +376,31 @@ function ws_file_group_ids($head_id)
     return array_map('intval', (array) db_values("SELECT id FROM ws_messages
         WHERE file_group = '" . $head_id . "' AND deleted_at = 0
         ORDER BY id ASC"));
+}
+
+/**
+ * The messages a reader's "Delete for me" hides: a group's head hides its
+ * files with it, which are drawn in the head and would stand alone in the
+ * conversation without it; any other message hides itself alone. Pure.
+ *
+ * @param array $message   the ws_messages row hidden: id, file_group
+ * @param int[] $group_ids its group's undeleted ids (ws_file_group_ids())
+ * @return int[] the message first, each id once
+ */
+function ws_file_group_hide_ids($message, $group_ids)
+{
+    $id = (int) ($message['id'] ?? 0);
+    $ids = array($id);
+
+    if (($id > 0) && ((int) ($message['file_group'] ?? 0) === $id)) {
+        foreach ((array) $group_ids as $one) {
+            if (((int) $one > 0) && !in_array((int) $one, $ids, true)) {
+                $ids[] = (int) $one;
+            }
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -362,6 +440,31 @@ function ws_file_group_message_deleted($message)
 }
 
 /**
+ * What taking one file out of a message does. Pure.
+ *
+ * @param array $message the ws_messages row: id, file_group, file_id, body, deleted_at
+ * @param int   $group   the head's group's undeleted messages, the head
+ *                       included (0 for any other message)
+ * @return string none (no file left to take: nothing changes), delete (the
+ *                message goes as a message does), file (the head gives up
+ *                its file and keeps the rest)
+ */
+function ws_file_group_take_out_plan($message, $group)
+{
+    $id = (int) ($message['id'] ?? 0);
+
+    if (((int) ($message['file_id'] ?? 0) <= 0) || ((int) ($message['deleted_at'] ?? 0) > 0)) {
+        return 'none';
+    }
+
+    if (((int) ($message['file_group'] ?? 0) !== $id) || ($id <= 0)) {
+        return 'delete';
+    }
+
+    return ((trim((string) ($message['body'] ?? '')) === '') && ((int) $group <= 1)) ? 'delete' : 'file';
+}
+
+/**
  * Takes one file out of its message. A file of a group other than the head,
  * or a message alone, is deleted as a message is; the head gives up its
  * file and keeps its words, reactions and replies, and is deleted only when
@@ -374,8 +477,16 @@ function ws_file_group_message_deleted($message)
 function ws_file_group_take_out($viewer, $message)
 {
     $head_id = (int) ($message['file_group'] ?? 0);
+    $is_head = ($head_id > 0) && ($head_id === (int) $message['id']);
+    $plan = ws_file_group_take_out_plan($message, $is_head ? count(ws_file_group_ids($head_id)) : 0);
 
-    if (($head_id <= 0) || ($head_id !== (int) $message['id']) || ((int) $message['file_id'] <= 0)) {
+    // Its file is gone already (a second click, another screen): nothing
+    // is taken, its words and the group's other files above all.
+    if ($plan === 'none') {
+        return array('ok' => true, 'error' => '');
+    }
+
+    if ($plan === 'delete') {
         return ws_message_delete($viewer, $message);
     }
 
@@ -383,10 +494,6 @@ function ws_file_group_take_out($viewer, $message)
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => $checked['error']);
-    }
-
-    if ((trim((string) $message['body']) === '') && (count(ws_file_group_ids($head_id)) <= 1)) {
-        return ws_message_delete($viewer, $message);
     }
 
     db_q("UPDATE ws_messages SET file_id = 0, file_name = '' WHERE id = ?", array($head_id));
@@ -402,12 +509,14 @@ function ws_file_group_take_out($viewer, $message)
  * @param array[]  $rows       the group's undeleted messages, oldest first
  *                             (file_id, file_name)
  * @param callable $is_picture file name => whether it is a picture
- * @return array files (count), picture (file id of the first picture, 0 none)
+ * @return array files (count), picture (file id of the first picture, 0
+ *               none), name (the first file's name, '' none)
  */
 function ws_file_group_face($rows, $is_picture)
 {
     $files = 0;
     $picture = 0;
+    $name = '';
 
     foreach ((array) $rows as $row) {
         if ((int) ($row['file_id'] ?? 0) <= 0) {
@@ -416,12 +525,16 @@ function ws_file_group_face($rows, $is_picture)
 
         $files++;
 
+        if ($name === '') {
+            $name = (string) ($row['file_name'] ?? '');
+        }
+
         if (($picture === 0) && $is_picture((string) ($row['file_name'] ?? ''))) {
             $picture = (int) $row['file_id'];
         }
     }
 
-    return array('files' => $files, 'picture' => $picture);
+    return array('files' => $files, 'picture' => $picture, 'name' => $name);
 }
 
 /**

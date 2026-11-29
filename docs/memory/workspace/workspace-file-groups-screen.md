@@ -23,7 +23,7 @@ module: ws_file_groups
 - A picture opens the lightbox over the group's pictures in their order; "+N" opens the first hidden one. A video, a PDF or a text file opens its own preview: the lightbox draws pictures only.
 
 ## How does it read elsewhere?
-- Pin bar: `ws_channel_pin_present()` gives "N files" when the head has no words and `thumb`, the first picture's (`ws_file_group_face()`, pure).
+- Pin bar: `ws_channel_pin_present()` gives "N files" when the head has no words and `thumb`, the first picture's (`ws_file_group_face()`, pure). A head that gave up its file, with no words and one file left, reads that file's name (`face['name']`); it read empty before #12370.
 - Guest page (`workspace_guest.js`): the same grid without a menu; a tile opens the file in a new tab. Its payload carries `file_group`.
 - Design examples: pattern "Files sent together" (`pg_look_examples_file_group_pattern()`).
 - Not done in FG3: a reply's quote naming "N files" and its thumb.
