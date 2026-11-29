@@ -17,6 +17,7 @@ module: designer
 
 ## Which checks run at Save?
 - In the window (`PGSketchDetails.check()`): a name; an address without ?, % or +, at most 100, not used by a tab of the design or another sketch page (case ignored); title and description at most 255.
+- A built page's own draft holds its address: `check()` skips that one page as `own`, in the tabs and the server's `used`; before, Save always said it was used (bug hunt designer-sketch).
 - Then the server, `designer/sketch_details` with the address (`pg_designer_sketch_details()`, `includes/fn/designer.php`): `used` (the page with that page_name), `taken` (`pg_designer_page_name_taken_elsewhere()`), `error` (`pg_designer_page_name_error()`). Without an address it answers the menus (`pg_designer_sketch_menus()`, pure). Designers only; it writes nothing.
 - A wrong row gets the rose edge and line, the first is focused; while the server answers the foot says "Saving…" and its buttons are off.
 
