@@ -608,3 +608,12 @@ function test_picker_visible_path()
 	pg_assert_contains('pg_picker_visible_path(pg_picker_folder_path($item[\'folder\'], $map), $granted)', $module, 'a page item\'s line is filtered');
 }
 
+// A binned item a User picked is told as binned when they may use the
+// folder it came from; the Recycle Bin itself is no folder of theirs.
+function test_picker_value_folder()
+{
+	pg_assert_same(7, pg_picker_value_folder(7, false, 3), 'an item outside the bin is checked in its folder');
+	pg_assert_same(3, pg_picker_value_folder(40, true, 3), 'a binned item is checked in the folder it came from');
+	pg_assert_same(40, pg_picker_value_folder(40, true, null), 'without a record (inside a binned folder) the bin folder stays');
+	pg_assert_same(40, pg_picker_value_folder(40, true, '0'), 'a record without a folder changes nothing');
+}

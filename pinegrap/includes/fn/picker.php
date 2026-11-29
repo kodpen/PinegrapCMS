@@ -957,6 +957,26 @@ function pg_picker_visible_path($path, $granted)
 }
 
 /**
+ * The folder a role 3 user's right to a stored value is checked in: the
+ * folder a binned item came from (recycle_bin.original_parent_id), as the
+ * search lists binned pages, since the Recycle Bin is no folder of theirs;
+ * otherwise its own. Pure.
+ *
+ * @param int      $folder          the folder the item is in
+ * @param bool     $binned          it is in the Recycle Bin
+ * @param mixed    $original_parent recycle_bin.original_parent_id, null without a record
+ * @return int
+ */
+function pg_picker_value_folder($folder, $binned, $original_parent)
+{
+    if ($binned && ((int) $original_parent > 0)) {
+        return (int) $original_parent;
+    }
+
+    return (int) $folder;
+}
+
+/**
  * Whether the dialog draws an item's own picture: a picture kind's raster
  * or vector file. Pure.
  *
@@ -1438,7 +1458,11 @@ function pg_picker_resolve_answer($request, $user)
             ? implode(', ', pg_picker_ids($request['values']))
             : "'" . implode("', '", array_map('e', $request['values'])) . "'";
 
-        $rows = db_items("SELECT id, name, type, folder, size, image_width, image_height, timestamp FROM files WHERE (" . $column . " IN (" . $list . ")) AND (attachment = 0) AND (name != '')");
+        $rows = db_items(
+            "SELECT files.id, files.name, files.type, files.folder, files.size, files.image_width, files.image_height, files.timestamp, recycle_bin.original_parent_id
+            FROM files
+            LEFT JOIN recycle_bin ON (recycle_bin.item_type = 'file') AND (recycle_bin.item_id = files.id)
+            WHERE (files." . $column . " IN (" . $list . ")) AND (files.attachment = 0) AND (files.name != '')");
         $public = !empty($kind['public']) ? pg_public_folder_ids() : array();
 
         foreach ((is_array($rows) ? $rows : array()) as $row) {
@@ -1455,7 +1479,7 @@ function pg_picker_resolve_answer($request, $user)
         $row = $found[$value] ?? null;
         $folder = ($row === null) ? 0 : (int) (($kind['source'] === 'pages') ? $row['page_folder'] : $row['folder']);
         $binned = ($row !== null) && in_array($folder, array_map('intval', $bin_ids), true);
-        $visible = ($row !== null) && (($granted === null) || in_array($folder, $granted, true));
+        $visible = ($row !== null) && (($granted === null) || in_array(pg_picker_value_folder($folder, $binned, $row['original_parent_id'] ?? null), $granted, true));
         $offline = ($row !== null) && (($kind['source'] === 'pages') ? ((string) ($row['folder_archived'] ?? '0') !== '0') : !empty($row['offline']));
         $state = pg_picker_value_state($row !== null, $visible, $binned, $offline);
 
