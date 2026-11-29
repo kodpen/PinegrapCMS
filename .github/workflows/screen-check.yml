@@ -7,7 +7,8 @@
 # without running the other checks: php-checks.yml does not start on
 # "edited", and a job of it skipped on an edit would replace its last result
 # with a green "skipped". Every event here runs the same job, so its latest
-# result is always the body as it stands.
+# result is always the body as it stands. Runs are never cancelled for a
+# newer one: a cancelled run would stay on the head beside the green one.
 #
 # The body is text anyone with a pull request can write: it reaches the tool
 # only through env: and is never put into a run: line or printed.
@@ -19,10 +20,6 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: screen-check-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   screen:
