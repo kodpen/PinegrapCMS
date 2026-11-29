@@ -221,7 +221,7 @@ function test_workspace_mail_later_wiring()
 	pg_assert_contains("SET send_state = 'queued', send_at = 0", $release, 'claimed before it is handed on');
 	pg_assert_contains("AND send_state = '\" . WS_MAIL_LATER_STATE . \"'\");\n\n    if (mysqli_affected_rows(db::\$con) !== 1)", $release, 'only by one runner');
 
-	pg_assert_contains("\$where[] = \$out . \"('queued', 'failed', 'later'))\";", workspace_mail_later_test_source('includes/workspace/mail_list.php'), 'Not sent lists the waiting mails');
+	pg_assert_contains("\$where[] = \$out . \"('queued', 'failed', 'later'))\";", workspace_mail_later_test_source('includes/workspace/frame.php'), 'Not sent lists the waiting mails');
 	pg_assert_contains('ws_mail_later_run(time());', workspace_mail_later_test_source('job.php'), 'the general job hands them on');
 
 	$actions = workspace_mail_later_test_source('includes/workspace/actions.php');

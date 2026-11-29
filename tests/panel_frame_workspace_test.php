@@ -231,9 +231,9 @@ function panel_frame_workspace_test_ws_names($code)
 		$quoted = isset($match[2]) && ($match[2][1] >= 0);
 		$name = $quoted ? $match[2][0] : $match[1][0];
 
-		// A quoted name is a callback only when it names a function of the
-		// module; 'ws_notes' is a table.
-		if ($quoted && !isset(panel_frame_workspace_test_module_functions()[$name])) {
+		// A name is a call or a callback only when it names a function of
+		// the module: 'ws_notes' and "INSERT INTO ws_mail_reads (" are tables.
+		if (!isset(panel_frame_workspace_test_module_functions()[$name])) {
 			continue;
 		}
 
@@ -253,19 +253,25 @@ function panel_frame_workspace_test_gates()
 		'pg_settings_workspace_settings_allowed' => panel_frame_workspace_test_file_code('includes/settings/registry.php', 'pg_settings_workspace_settings_allowed'),
 		'pg_settings_mail_settings_allowed'      => panel_frame_workspace_test_file_code('includes/settings/registry.php', 'pg_settings_mail_settings_allowed'),
 		'pg_messages_mail_visible'               => panel_frame_workspace_test_file_code('includes/fn/messages_area.php', 'pg_messages_mail_visible'),
+		'pg_messages_mail_unread'                => panel_frame_workspace_test_file_code('includes/fn/messages_area.php', 'pg_messages_mail_unread'),
+		'the Incoming e-mail card\'s gate'       => panel_frame_workspace_test_mail_gate(),
 	);
 }
 
-function panel_frame_workspace_test_callers()
+// The mail case of the dashboard's card gate, up to the next case or the end.
+function panel_frame_workspace_test_mail_gate()
 {
 	$gate = panel_frame_workspace_test_file_code('includes/dashboard/v2/cards.php', 'pg_dashboard_v2_gate');
 	$case = strpos($gate, "case 'mail':");
 
+	return ($case === false) ? '' : substr($gate, $case);
+}
+
+function panel_frame_workspace_test_callers()
+{
 	return array(
-		'the Incoming e-mail card'      => panel_frame_workspace_test_file_code('includes/dashboard/v2/cards/mail.php', 'pg_dashboard_v2_card_mail'),
-		'the card\'s gate'              => ($case === false) ? '' : substr($gate, $case),
-		'Site Settings › E-mail'        => panel_frame_workspace_test_file_code('includes/settings/email.php'),
-		'the Communication row\'s count' => panel_frame_workspace_test_file_code('includes/fn/messages_area.php', 'pg_messages_mail_unread'),
+		'the Incoming e-mail card' => panel_frame_workspace_test_file_code('includes/dashboard/v2/cards/mail.php', 'pg_dashboard_v2_card_mail'),
+		'Site Settings › E-mail'   => panel_frame_workspace_test_file_code('includes/settings/email.php'),
 	);
 }
 
@@ -323,8 +329,9 @@ function test_panel_frame_workspace_what_the_frame_calls_is_there()
 	}
 }
 
-// The Settings button's two gates and the Communication row's mail check load
-// the frame file, not the module, and find what they call there.
+// The Settings button's two gates, the Communication row's mail check and
+// unread count, and the Incoming e-mail card's gate load the frame file, not
+// the module, and find what they call there.
 function test_panel_frame_workspace_gates_load_the_frame_file()
 {
 	$frame = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
@@ -383,7 +390,7 @@ function test_panel_frame_workspace_mail_homes_load_it()
 {
 	$line = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
 
-	foreach (array('mail_list.php', 'mail_route.php', 'mail_settings.php', 'refs.php', 'threads.php') as $file) {
+	foreach (array('mail_list.php', 'mail_route.php', 'mail_settings.php', 'refs.php', 'threads.php', 'mail_reads.php', 'mail_remind.php', 'mail_drafts.php', 'mail_status.php', 'mail_send.php', 'commands.php') as $file) {
 		pg_assert_contains($line, (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
 	}
 }

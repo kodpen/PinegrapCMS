@@ -21,21 +21,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * Whether the read marks' table is there (step 11.0.185).
- *
- * @return bool
- */
-function ws_mail_reads_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = ws_mail_ready() && pg_schema_has('ws_mail_reads');
-    }
-
-    return $ready;
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /**
  * Whether a conversation is unread. Pure.
@@ -48,49 +34,6 @@ function ws_mail_reads_ready()
 function ws_mail_unread($last_in_id, $mark, $floor)
 {
     return (int) $last_in_id > max((int) $mark, (int) $floor);
-}
-
-/**
- * The condition on ws_mail_conversations rows that keeps the unread ones,
- * for a query that names the table without an alias. Pure.
- *
- * @param int $user_id
- * @param int $floor
- * @return string
- */
-function ws_mail_unread_sql($user_id, $floor)
-{
-    // Back from Remind me later and not read since (mail_remind.php).
-    $woken = function_exists('ws_mail_remind_woken_sql') ? ws_mail_remind_woken_sql($user_id, ws_mail_remind_ready()) : '';
-
-    // The floor stays an unquoted integer: MySQL 8 compares GREATEST() over
-    // a string and an integer as strings, so '950' would beat 1200.
-
-    return (($woken !== '') ? '(' . $woken . ' OR ' : '')
-        . "(SELECT MAX(i.id) FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND i.direction = 'in')"
-        . " > GREATEST(" . (int) $floor . ", COALESCE((SELECT r.item_id FROM ws_mail_reads r"
-        . " WHERE r.conversation_id = ws_mail_conversations.id AND r.user_id = '" . (int) $user_id . "'), 0))"
-        . (($woken !== '') ? ')' : '');
-}
-
-/**
- * The person's floor, written at the newest mail when they have none.
- *
- * @param int $user_id
- * @return int
- */
-function ws_mail_read_floor($user_id)
-{
-    $floor = db_value("SELECT item_id FROM ws_mail_reads WHERE conversation_id = 0 AND user_id = '" . (int) $user_id . "'");
-
-    if ($floor !== null && $floor !== false) {
-        return (int) $floor;
-    }
-
-    $newest = (int) db_value("SELECT MAX(id) FROM ws_mail_items");
-    ws_mail_read_mark($user_id, 0, $newest);
-
-    return $newest;
 }
 
 /**
@@ -115,31 +58,6 @@ function ws_mail_read_marks($user_id, $conversation_ids)
     }
 
     return $out;
-}
-
-/**
- * Marks a conversation read up to a mail; a mark never moves back.
- * Conversation 0 is the floor.
- *
- * @param int $user_id
- * @param int $conversation_id
- * @param int $item_id
- * @return void
- */
-function ws_mail_read_mark($user_id, $conversation_id, $item_id)
-{
-    if ((int) $user_id <= 0) {
-        return;
-    }
-
-    db("INSERT INTO ws_mail_reads (conversation_id, user_id, item_id)
-        VALUES ('" . (int) $conversation_id . "', '" . (int) $user_id . "', '" . max(0, (int) $item_id) . "')
-        ON DUPLICATE KEY UPDATE item_id = GREATEST(item_id, VALUES(item_id))");
-
-    // Read now: a reminder that brought it back is done (mail_remind.php).
-    if (((int) $conversation_id > 0) && function_exists('ws_mail_remind_read')) {
-        ws_mail_remind_read($user_id, $conversation_id);
-    }
 }
 
 /**
@@ -204,26 +122,3 @@ function ws_mail_read_all($viewer)
     }
 }
 
-/**
- * How many open conversations of the channels a person reads are unread
- * for them: the number on the E-mails tile of the menu. Every conversation
- * of a plain box counts as open.
- *
- * @param array $viewer
- * @return int
- */
-function ws_mail_unread_count($viewer)
-{
-    if (!ws_mail_reads_ready() || empty($viewer['member'])) {
-        return 0;
-    }
-
-    $where = ws_mail_list_where(array('view' => 'all', 'status' => 'open', 'holder' => 'all', 'overdue' => false), (int) $viewer['id'], ws_mail_list_channels($viewer), '', ws_mail_plain_box_ids());
-
-    if ($where === '') {
-        return 0;
-    }
-
-    return (int) db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where
-        . " AND " . ws_mail_unread_sql((int) $viewer['id'], ws_mail_read_floor((int) $viewer['id'])));
-}

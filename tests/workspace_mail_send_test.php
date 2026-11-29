@@ -227,7 +227,7 @@ function test_workspace_mail_send_update_window()
 	pg_assert_same(null, ws_mail_send_outcome(41, 'failed', '9:0', 'x', ''), 'the handler returns quietly');
 	pg_assert_same('The database has not been upgraded yet.', ws_mail_send_error_text('not_ready'));
 
-	pg_assert_contains("pg_schema_has('ws_mail_items', 'send_state')", workspace_mail_send_test_source('includes/workspace/mail_send.php'), 'the column is asked for');
+	pg_assert_contains("pg_schema_has('ws_mail_items', 'send_state')", workspace_mail_send_test_source('includes/workspace/frame.php'), 'the column is asked for (ws_mail_send_ready())');
 	pg_assert_contains("if (!function_exists('ws_mail_resend') || !ws_mail_send_ready()) {", workspace_mail_send_test_source('includes/workspace/actions.php'), 'the action asks too');
 }
 

@@ -301,7 +301,7 @@ function test_workspace_mail_list_wiring()
 	pg_assert_contains('$pane = ws_mail_pane_open($viewer, (int) ($request[\'conversation_id\'] ?? 0));', $actions, 'the script opens it the same way');
 	pg_assert_contains("if (pane.querySelector('h2')) {\n                current = start;", str_replace("\r\n", "\n", $script), 'the script takes over the drawn pane without a loading line');
 	pg_assert_contains("target.hasAttribute('data-ws-mail-close')", $script, 'the server\'s Close closes in place');
-	pg_assert_contains('if ($channel && ws_can_read_channel($viewer, $channel)) {', $list, 'a channel decides, not a box');
+	pg_assert_contains('if ($channel && ws_can_read_channel($viewer, $channel)) {', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php'), 'a channel decides, not a box (ws_mail_list_channels())');
 	pg_assert_same('', ws_side_screen('/pinegrap/workspace_mail.php'), 'E-mail is read in Communication, not a Workspace screen');
 
 	pg_assert_contains("case 'ws_mail_pane':", $actions);

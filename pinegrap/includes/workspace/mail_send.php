@@ -20,6 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /** The most mails a person sends from the Workspace in an hour. */
 define('WS_MAIL_SEND_HOURLY', 30);
 
@@ -43,17 +45,6 @@ define('WS_MAIL_SEND_ORPHAN_DAYS', 6);
 
 /** The most recipient domains looked up in DNS before one mail leaves. */
 define('WS_MAIL_DOMAIN_LOOKUPS', 5);
-
-/**
- * Whether the send state is kept: the columns of 11.0.185. Before that
- * step has run nothing is sent or changed from here.
- *
- * @return bool
- */
-function ws_mail_send_ready()
-{
-    return function_exists('ws_mail_ready') && ws_mail_ready() && pg_schema_has('ws_mail_items', 'send_state');
-}
 
 /**
  * The addresses of a To, Cc or Bcc field: a list, or text with commas,

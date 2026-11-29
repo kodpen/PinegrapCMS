@@ -55,6 +55,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/command_registry.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/person_status_command.php');
 
@@ -795,35 +796,6 @@ function ws_fold($text)
     $text = str_replace(array('İ', 'I', 'ı'), 'i', (string) $text);
 
     return mb_strtolower($text, 'UTF-8');
-}
-
-/**
- * A search phrase as an SQL condition over some columns, with the fold of
- * ws_fold(): one of the columns holds the phrase as typed, or under Turkish
- * case rules, or with İ, I, ı and i as one letter (pg_list_search_where()'s
- * three alternatives, so "plani" and "PLANI" find "Planı"). The values are
- * escaped into the text, % and _ stand for themselves. '' for an empty
- * phrase. Pure but for the escaping.
- *
- * @param string   $search
- * @param string[] $columns SQL expressions
- * @param string   $charset the connection charset CONVERT() names
- *                          (pg_list_search_connection_charset()), '' for the
- *                          plain match only
- * @return string "(… OR …)" or ''
- */
-function ws_search_like_sql($search, $columns, $charset)
-{
-    $search = trim((string) $search);
-
-    if ($search === '') {
-        return '';
-    }
-
-    $where = pg_list_search_where(array($search), $columns, array(), (string) $charset);
-    $sql = pg_db_bind($where['sql'], $where['params'], 'escape');
-
-    return ($sql === null) ? '(1 = 0)' : $sql;
 }
 
 /**

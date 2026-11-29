@@ -360,12 +360,10 @@ function pg_dashboard_v2_gate($gate, $user)
             return pg_dashboard_v2_starthere_gate($role, ($role < 1) || pg_tour_seen(PG_LAUNCH_JOURNEY_PATH_KEY, $user), ($role >= 1) && pg_launch_journey_newcomer($user));
         case 'mail':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
+            // The mail check and the unread marks' check are both in the
+            // Workspace's frame file; the card itself loads the module.
+            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
             $visible = pg_messages_mail_visible($user);
-            // The mail check loads only the Workspace's frame file; the
-            // unread marks' check is the module's.
-            if ($visible) {
-                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-            }
             return pg_dashboard_v2_mail_gate($visible, $visible && ws_mail_reads_ready());
     }
 
