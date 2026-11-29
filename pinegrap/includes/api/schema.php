@@ -190,7 +190,7 @@ function api_schema() {
 				array('name' => 'inventory',         'in' => 'body', 'type' => 'bool',   'description' => 'Track stock.'),
 				array('name' => 'inventory_quantity','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'description' => 'Opening stock, with inventory on.'),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'The variant\'s option pairs (GET /product-attributes).'),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'Option pairs (GET /product-attributes); a variant picker needs POST /product-groups/variant-sets.'),
 				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first; upload with POST /files.'),
 				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'EAN or UPC, with barcodes on; one another product has is refused.')
 			)
@@ -675,7 +675,7 @@ function api_schema() {
 				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Images from the Files library, by file name or by the url the API gives for it. The first is the main photo.'),
 				array('name' => 'price',             'in' => 'body', 'type' => 'money', 'min' => 0, 'max' => 2147483647, 'description' => 'The base the price rules start from, in minor units.'),
 				array('name' => 'price_rules',       'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'mode' => 'string', 'options' => array(array('option_id' => 'integer', 'amount' => 'integer', 'factor' => 'number', 'percent' => 'number'))), 'max_items' => 20, 'description' => 'One object per attribute that moves the price: mode set (the option\'s amount is the price), multiply (by factor) or adjust (add amount, or percent). Amounts are whole numbers of minor units; a decimal is refused. At most one attribute sets the price; every option has to belong to its attribute.'),
-				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'gtin' => 'string', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the SKU (100 characters at most, each one unused), short_description at most 100, gtin at most 50, inventory_quantity 0 to 1000000, price in minor units (left out: priced by price_rules), attributes the option pairs that make it this variant.')
+				array('name' => 'variants',          'in' => 'body', 'type' => 'list', 'of' => array('name' => 'string', 'short_description' => 'string', 'price' => 'integer', 'inventory' => 'boolean', 'inventory_quantity' => 'integer', 'gtin' => 'string', 'attributes' => array(array('attribute_id' => 'integer', 'option_id' => 'integer'))), 'max_items' => 250, 'required' => true, 'description' => 'At least two. name is the SKU (100 characters at most, each one unused), short_description at most 100, gtin at most 50, inventory_quantity 0 to 1000000, price in minor units (left out: priced by price_rules), attributes the option pairs that make it this variant: one option of every attribute the set varies on, no two variants with the same options.')
 			)
 		),
 
@@ -772,7 +772,7 @@ function api_schema() {
 			'returns' => 'ProductAttribute',
 			'status'  => 201,
 			'summary' => 'Create a product attribute',
-			'description' => 'An attribute with its options, as the attribute screen makes it. The name has to be free (409 name_taken names the attribute that has it), and at least one option is needed. Then give products their option with POST /products or POST /products/{id}, attributes.',
+			'description' => 'An attribute with its options, as the attribute screen makes it. The name has to be free (409 name_taken names the attribute that has it), and at least one option is needed. Then make one article with a variant picker from them with POST /product-groups/variant-sets, or give a single product its option with POST /products or POST /products/{id}, attributes.',
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),

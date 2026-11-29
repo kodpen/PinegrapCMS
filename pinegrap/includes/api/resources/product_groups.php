@@ -897,7 +897,89 @@ function api_product_group_variant_rows($raw) {
 
 	}
 
+	$problem = api_product_group_variant_rows_problem($rows);
+
+	if ($problem !== null && $problem['kind'] === 'missing') {
+
+		api_fail_validation(lang(array(
+			'string' => 'The variant {var:1} leaves out attribute {var:2}: every variant names one option of each attribute the set varies on.',
+			'vars'   => array($problem['sku'], $problem['attribute_id'])
+		)), 'variants');
+
+	}
+
+	if ($problem !== null) {
+
+		api_fail_validation(lang(array(
+			'string' => 'The variants {var:1} and {var:2} have the same options: the shop could not tell them apart.',
+			'vars'   => array($problem['other'], $problem['sku'])
+		)), 'variants');
+
+	}
+
 	return $rows;
+
+}
+
+// The variant rows held against each other, as the product screen's matrix
+// gives them and its member check (pg_pb_variant_set_clash()) keeps them:
+// every row names one option of each attribute any row names, and no two rows
+// hold the same combination. The storefront picker asks for one option of
+// every attribute, so a row short of one can never be picked, and of two rows
+// with one combination only the first is ever bought. Answers null, or the
+// first problem: array('kind' => missing|clash, 'sku' => the row, 'other' =>
+// the earlier row of the same combination, 'attribute_id' => the one left out).
+function api_product_group_variant_rows_problem($rows) {
+
+	$axes = array();
+
+	foreach ($rows as $row) {
+
+		foreach ($row['attributes'] as $pair) {
+
+			$axes[(int)$pair['attribute_id']] = true;
+
+		}
+
+	}
+
+	$seen = array();
+
+	foreach ($rows as $row) {
+
+		$combination = array();
+
+		foreach ($row['attributes'] as $pair) {
+
+			$combination[(int)$pair['attribute_id']] = (int)$pair['option_id'];
+
+		}
+
+		foreach (array_keys($axes) as $attribute_id) {
+
+			if (!isset($combination[$attribute_id])) {
+
+				return array('kind' => 'missing', 'sku' => (string)$row['name'], 'other' => '', 'attribute_id' => $attribute_id);
+
+			}
+
+		}
+
+		ksort($combination);
+
+		$key = json_encode($combination);
+
+		if (isset($seen[$key])) {
+
+			return array('kind' => 'clash', 'sku' => (string)$row['name'], 'other' => $seen[$key], 'attribute_id' => 0);
+
+		}
+
+		$seen[$key] = (string)$row['name'];
+
+	}
+
+	return null;
 
 }
 
