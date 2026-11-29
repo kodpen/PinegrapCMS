@@ -14,7 +14,7 @@ description: The document head rule: one head for a note, a Data table, the Arti
 - A new head of such a window is built with the part, never drawn by hand.
 
 ## In which order does it hold its parts?
-- One row 52 px high, line under it (46 px on My Notes). Identity: Back (a page with a list behind it, and the phone), the kind's tile in its tone, the name, the meta, the state. History: Undo and Redo, only where the body has them. Slot: at most five of the kind's own controls.
+- One row 52 px high, line under it (46 px on My Notes). Identity: Back (only where nothing else leads back, `document-head-back.md`), the kind's tile in its tone, the name, the meta, the state. History: Undo and Redo, only where the body has them. Slot: at most five of the kind's own controls.
 - Acts at the right end: faces, "Share", Download (view windows), the main button, ⋯, grow or Full screen, Close. Drawn dark and light in `ui/document-head-drawing/head.html`.
 
 ## What are the name and the state?
