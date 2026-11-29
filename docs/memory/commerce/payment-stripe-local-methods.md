@@ -21,6 +21,9 @@ module: payments
 - BLIK, drawn by the site beside the deferred Payment Element, with its code field and waiting page: `payment-stripe-blik-deferred.md`.
 - The method named on View Order, the order mail and the API's `payment.paid_with`: `payment-stripe-method-named.md`.
 
+## What does the visitor read when a method is refused?
+- A listed method the service refused or the visitor did not finish (back from the bank's page: `requires_payment_method`, or still `requires_action`): "The payment with {method} was not completed. Please try again or choose another payment method." (`pg_payment_stripe_method_refused()`, type by `pg_payment_stripe_intent_method_type()`). Before PR #12364 it got the card sentences. A card, Link and BLIK keep their own.
+
 ## How is a method added?
 - A row in `pg_payment_stripe_methods()` (`includes/payments/stripe.php`): label, currencies, `immediate`, `hold`, `step` (`redirect`, `element` or `page`). The switch, the help line and the types sent follow from it.
 - A method whose result is not known on return needs `immediate` false (the later-result path). A `page` step needs its own drawing, as BLIK; check first that the deferred Payment Element supports the method.
