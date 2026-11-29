@@ -26,8 +26,8 @@ priority: 6
 - DW1 (M) orders: "Mark as shipped", the line under it, the bulk confirmation.
 - DW2 (M) products: the column, the view "Running low", quick edit on from the dashboard.
 - DW3 (S) blog: which form is the blog's, the shortcut, the heading.
-- DW4 (M) new installation: the dashboard on for everyone, the "Order Shipped" e-mail. After `first-day.md` FD2: the same file, `install/index.php`.
+- DW4 (M) new installation: the dashboard on for everyone, the "Order Shipped" e-mail. After the first day (landed, `ui/first-day.md`): the same file, `install/index.php`.
 - DW5 (S) close-out after DW1 to DW4: the lasting facts to `commerce/` and `ui/`, `ui/daily-work-drawing.md` and the hand-over's line corrected, this file and `daily-work-steps.md` deleted.
 - DW1, DW2 and DW3 touch different files and may run side by side.
 
-Related: docs/memory/plans/daily-work-steps.md, docs/memory/plans/form-reply.md, docs/memory/plans/first-day.md, docs/memory/ui/daily-work-drawing.md
+Related: docs/memory/plans/daily-work-steps.md, docs/memory/plans/form-reply.md, docs/memory/ui/first-day.md, docs/memory/ui/daily-work-drawing.md
