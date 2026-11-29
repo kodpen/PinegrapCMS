@@ -55178,7 +55178,7 @@ const StyleDesigner = (function () {
             // one click turned the label into a section — the form silently
             // lost the label, and the panel had told the designer it was a
             // section all along.
-            formish:      [['label',_sdT('Label')],['fieldset',_sdT('Fieldset')],['legend',_sdT('Legend')],['output',_sdT('Output')]],
+            formish:      [['label',_sdT('Label')],['fieldset',_sdT('Fieldset')],['legend',_sdT('Map legend')],['output',_sdT('Output')]],
             optionish:    [['option',_sdT('Option')],['optgroup',_sdT('OptGroup')]],
             // Table parts only trade places with their own kind: a cell with
             // a cell, a row group with a row group. Anything wider would
@@ -80571,7 +80571,7 @@ const StyleDesigner = (function () {
         // E-mail pages: their band folded to one row of names, or their
         // frames; Legend: the card at the map's bottom left.
         ui.emailsRow = _sdProtoMenuRow('bi-envelope', _sdT('E-mail pages'), true, function () { _sdProtoEmails(!_sdProtoEmailsOn()); });
-        ui.legendRow = _sdProtoMenuRow('bi-info-square', _sdT('Legend'), true, function () { _sdProtoLegend(!_sdProtoLegendOn()); });
+        ui.legendRow = _sdProtoMenuRow('bi-info-square', _sdT('Map legend'), true, function () { _sdProtoLegend(!_sdProtoLegendOn()); });
         ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
         view.appendChild(ui.viewBtn);
 
@@ -81686,9 +81686,9 @@ const StyleDesigner = (function () {
     function _sdProtoLegendBuild(ui) {
         ui.legend = _sdProtoEl('div', 'sd-proto-legend');
         ui.legend.setAttribute('role', 'group');
-        ui.legend.setAttribute('aria-label', _sdT('Legend'));
+        ui.legend.setAttribute('aria-label', _sdT('Map legend'));
         var head = _sdProtoEl('div', 'sd-proto-legend-head');
-        head.appendChild(_sdProtoEl('span', 'sd-proto-legend-title', _sdT('Legend')));
+        head.appendChild(_sdProtoEl('span', 'sd-proto-legend-title', _sdT('Map legend')));
         var close = _sdProtoButton('bi-x-lg', _sdT('Close the legend'), function () {
             _sdProtoLegend(false);
             ui.viewport.focus({ preventScroll: true });
@@ -94826,7 +94826,7 @@ const StyleDesigner = (function () {
             kit.p(_sdT('Four colours, one design: choose the one that suits you.'), 'lead text-body-secondary mb-4'),
             kit.div('mx-auto mb-4 col-12 col-md-8 col-lg-6', _sdT('Picture Stage'), shots),
             kit.tag('fieldset', 'd-flex justify-content-center flex-wrap gap-3 border-0 p-0 m-0', _sdT('Choices'), [
-                kit.tag('legend', 'visually-hidden', _sdT('Legend'), [ kit.h('span', _sdT('Colour')) ])
+                kit.tag('legend', 'visually-hidden', _sdT('Map legend'), [ kit.h('span', _sdT('Colour')) ])
             ].concat(choices))
         ]);
     }

@@ -9149,6 +9149,18 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 }
 .sd-proto-email-chip .bi { color: var(--sd-text-muted); }
 .sd-proto-email-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Far away the headings, their Show and the e-mail names keep a size on
+   the screen, as the frames' names do. */
+.sd-proto .pgc-far .pgc-group-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: calc(13px / var(--pgc-zoom, 1)); }
+.sd-proto .pgc-far .pgc-group-action {
+    padding: 0 calc(8px / var(--pgc-zoom, 1)); border-radius: calc(12px / var(--pgc-zoom, 1));
+    font-size: calc(12px / var(--pgc-zoom, 1)); line-height: 1.5;
+}
+.sd-proto .pgc-far .sd-proto-email-row { height: auto; gap: calc(6px / var(--pgc-zoom, 1)); }
+.sd-proto .pgc-far .sd-proto-email-chip {
+    height: auto; max-width: none; gap: calc(4px / var(--pgc-zoom, 1)); padding: calc(2px / var(--pgc-zoom, 1)) calc(8px / var(--pgc-zoom, 1));
+    border-radius: calc(12px / var(--pgc-zoom, 1)); font-size: calc(12px / var(--pgc-zoom, 1));
+}
 /* Far away (the core's pgc-far, below 35%): a frame is its picture and its
    name under it, 12 px on the screen at any zoom, cut to the frame's width;
    the red and amber counts are dots. Below 15% (sd-proto-farthest) only the

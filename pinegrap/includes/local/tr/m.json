@@ -384,6 +384,7 @@
     "Map Wrap": "Harita Sarmalayıcı",
     "Map a column to Name to continue.": "Devam etmek için bir sütunu Adı alanına eşleyin.",
     "Map and preview": "Eşle ve önizle",
+    "Map legend": "Harita açıklaması",
     "Map of Places": "Yerler Haritası",
     "Map of places": "Yerlerin haritası",
     "Map of places: the list has more than {var:1} records, so only the first {var:1} are shown and \"Near me\" is not offered. Narrow the list with its filters.": "Yerler haritası: listede {var:1} kayıttan fazlası var; yalnızca ilk {var:1} kayıt gösterilir ve “Yakınımda” sunulmaz. Listeyi filtreleriyle daraltın.",
