@@ -62,6 +62,10 @@ function markdown_test_samples()
 		"Para\n# Heading after para\n- item after heading\nlazy line",
 		"\x01\x02\x03 control \x0B characters",
 		"Ünïcödé **çok güzel** _şey_ — “quotes”",
+		"Use \\`ticks\\` here and `a\\` b",
+		"[x](https://a.com/foo\\_bar) [y](https://a.com/\\(1\\)) [z](javascript\\:alert(1)) [t](/a \"say \\\"hi\\\"\")",
+		"- a\n  ```\n  x\n\n\n  y\n  ```\n- b",
+		"a\\\\\nb\\\nc",
 	);
 }
 
@@ -136,6 +140,25 @@ function test_markdown_lets_no_html_through()
 	pg_assert_false(pg_markdown_safe_url('javascript:alert(1)', false), 'a script address is refused');
 	pg_assert_same('https://a.b/c', pg_markdown_safe_url(" https://a.b/c\n", false), 'spaces around an address go');
 	pg_assert_false(pg_markdown_safe_url('mailto:a@b.c', true), 'a picture takes only a web address');
+}
+
+// Faults found by reading the reader: an escaped tick, an escape in an
+// address, blank lines of a code block in a list, an escaped backslash at a
+// line's end.
+function test_markdown_escapes_and_list_code()
+{
+	if (!markdown_test_loaded()) {
+		return;
+	}
+
+	pg_assert_same('<p>Use `ticks` here and <code>a\\</code> b</p>',
+		pg_markdown_html(markdown_test_samples()[27]), 'an escaped tick opens no code; a backslash inside code stays');
+	pg_assert_same('<p><a href="https://a.com/foo_bar">x</a> <a href="https://a.com/(1)">y</a> z <a href="/a" title="say &quot;hi&quot;">t</a></p>',
+		pg_markdown_html(markdown_test_samples()[28]), 'an escape inside an address keeps the link; a script address is still refused');
+	pg_assert_same("<ul>\n<li>a\n<pre><code>x\n\n\ny</code></pre></li>\n<li>b</li>\n</ul>",
+		pg_markdown_html(markdown_test_samples()[29]), 'a code block in a list item keeps its blank lines');
+	pg_assert_same("<p>a\\\nb<br>\nc</p>",
+		pg_markdown_html(markdown_test_samples()[30]), 'an escaped backslash at the end of a line breaks nothing');
 }
 
 // The browser twin answers the same markup for every sample.
