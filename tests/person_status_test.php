@@ -218,3 +218,43 @@ function test_person_status_people_query_waits_for_the_column()
 	pg_assert_true(strpos($source, '(ws_person_status_ready() ? ",' . "\n" . '            p.status AS status" : "")') !== false, 'p.status is selected only once the column exists');
 	pg_assert_true(strpos($source, "'status'   => ws_person_status_brief(\$row)") !== false, 'the brief carries status');
 }
+
+function test_person_status_input_refuses_a_kind_that_is_no_word()
+{
+	$input = pg_person_status_input(array('kind' => array('busy')), 1764331200, 'UTC');
+
+	pg_assert_false($input['ok'], 'a list as the kind does not clear the status');
+	pg_assert_same('kind', $input['field']);
+}
+
+function test_person_status_input_reads_until_without_an_end_as_a_chosen_time()
+{
+	$zone = 'Europe/Istanbul';
+	$now = person_status_test_at('2026-11-28 10:00', $zone);
+	$input = pg_person_status_input(array('kind' => 'busy', 'until' => '2026-11-28 18:00'), $now, $zone);
+
+	pg_assert_true($input['ok']);
+	pg_assert_same(person_status_test_at('2026-11-28 18:00', $zone), $input['value']['until'], 'the time sent, not the kind\'s hour');
+	pg_assert_same($now + 3600, pg_person_status_input(array('kind' => 'busy', 'until' => ''), $now, $zone)['value']['until'], 'an empty until keeps the default');
+	pg_assert_same($now + 1800, pg_person_status_input(array('kind' => 'busy', 'end' => '30m', 'until' => '2026-11-28 18:00'), $now, $zone)['value']['until'], 'an end given wins');
+}
+
+function test_person_status_until_read_refuses_a_date_that_does_not_exist()
+{
+	pg_assert_same(0, pg_person_status_until_read('2026-02-30T10:00', 'UTC'), 'not 2 March');
+	pg_assert_same(0, pg_person_status_until_read('2026-12-24T24:00', 'UTC'), 'not the next midnight');
+	pg_assert_same(person_status_test_at('2026-02-28 10:00', 'UTC'), pg_person_status_until_read('2026-02-28T10:00', 'UTC'));
+}
+
+function test_person_status_api_set_without_a_kind_is_no_clear()
+{
+	if (!defined('PG_API_ENTRY')) {
+		define('PG_API_ENTRY', true);
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_person_status.php');
+
+	pg_assert_same(null, ws_api_person_status_request(array('note' => 'At the dentist')), 'a note alone is refused, not a clear');
+	pg_assert_same(array('kind' => ''), ws_api_person_status_request(array('kind' => '')), 'kind empty clears');
+	pg_assert_same(array('kind' => 'out', 'until' => '1767225600', 'user_id' => 4), ws_api_person_status_request(array('kind' => 'out', 'until' => '1767225600', 'user_id' => '4', 'other' => 'x')));
+}
