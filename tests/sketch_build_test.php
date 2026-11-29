@@ -228,6 +228,27 @@ JS
 	pg_assert_same(array(false, false, true, true, false), $out, 'box moved and page type change the sketch; place not the section; ids not the node; text does');
 }
 
+// The arrow keys of a row in the unsure list: round the options; a kind
+// chosen under "Something else" goes to the first option on the right and
+// the last on the left.
+function test_sketch_build_arrow_keys_step_the_kinds()
+{
+	$out = sketch_build_test_node(<<<'JS'
+var k = ['cards', 'features', 'text'];
+out = [
+	P.stepKind(k, 'cards', 1), P.stepKind(k, 'text', 1), P.stepKind(k, 'cards', -1), P.stepKind(k, 'features', -1),
+	P.stepKind(k, 'form', 1), P.stepKind(k, 'form', -1), P.stepKind([], 'form', 1)
+];
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('features', 'cards', 'text', 'cards', 'cards', 'text', ''), $out, 'next and previous round the end; from another kind right is the first, left the last');
+}
+
 // The part is handed to every editor, loads the reader and the builder
 // first, and the core loads it when the switch goes on, draws through it
 // and keeps a built sketch.
