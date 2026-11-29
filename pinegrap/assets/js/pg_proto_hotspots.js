@@ -746,6 +746,62 @@
             delete one.sharedIn;
         });
 
+        // A system widget one frame places (one page, or one shared part)
+        // is part of that frame: no box of its own, its links and the pages
+        // its settings lead to go to the frame as `widgets`. Placed by two
+        // frames or more, or inside another such widget, it stays a box.
+        var placers = {};
+        var place = function (sid, by) {
+            var list = placers[sid] = placers[sid] || [];
+
+            if (list.indexOf(by) < 0) {
+                list.push(by);
+            }
+        };
+
+        out.pages.forEach(function (page) {
+            page.shared.forEach(function (sid) { place(sid, 'p:' + page.key); });
+        });
+        out.shared.forEach(function (one) {
+            one.shared.forEach(function (sid) { place(sid, 's:' + one.id); });
+        });
+
+        var once = {};
+
+        out.shared.forEach(function (one) {
+            if (one.widget !== '' && placers[one.id] && placers[one.id].length === 1) {
+                once[one.id] = placers[one.id][0];
+            }
+        });
+
+        var holder = {};
+
+        out.pages.forEach(function (page) { holder['p:' + page.key] = page; });
+        out.shared.forEach(function (one) {
+            if (!has(once, one.id)) {
+                holder['s:' + one.id] = one;
+            }
+        });
+        out.shared = out.shared.filter(function (one) {
+            var into = has(once, one.id) ? holder[once[one.id]] : null;
+
+            if (!into) {
+                return true;
+            }
+
+            (into.widgets = into.widgets || []).push({ id: one.id, name: one.name, kind: one.widget, loaded: one.loaded, hotspots: one.hotspots, reaches: one.reaches, urls: one.urls, shared: one.shared });
+            one.reaches.forEach(function (id) {
+                if (typeof id === 'number') {
+                    addOnce(out.request.page_ids, id);
+                }
+            });
+
+            return false;
+        });
+        out.pages.concat(out.shared).forEach(function (frame) {
+            frame.widgets = frame.widgets || [];
+        });
+
         out.request.hrefs = out.request.hrefs.slice(0, LIMITS.hrefs);
         out.request.menus = out.request.menus.slice(0, LIMITS.menus);
         out.request.regions = out.request.regions.slice(0, LIMITS.regions);
@@ -957,12 +1013,46 @@
             return copy;
         }
 
+        // A page a widget's setting leads to, marked as a link kept by
+        // that page's id; its label is the page's name (the tab's, else the
+        // map read's), else the id.
+        function reachOf(id) {
+            var bound = String(id);
+            var marked = markBound({ bound: bound, href: '' }, read, tabs, resolver);
+            var list = Array.isArray(tabs) ? tabs : [];
+            var label = '';
+
+            for (var i = 0; i < list.length; i++) {
+                if (marked.mark === 'tab' && String(list[i].key) === marked.tab) {
+                    label = str(list[i].page_name);
+                }
+            }
+
+            if (label === '' && typeof id === 'number') {
+                label = nameById((read && read.maps) || {}, id);
+            }
+
+            marked.label = label || bound;
+            marked.bound = bound;
+
+            return marked;
+        }
+
         function frames(list) {
             return list.map(function (frame) {
                 var copy = {};
 
                 Object.keys(frame).forEach(function (key) { copy[key] = frame[key]; });
                 copy.hotspots = frame.hotspots.map(one);
+                copy.widgets = (Array.isArray(frame.widgets) ? frame.widgets : []).map(function (widget) {
+                    var w = {};
+
+                    Object.keys(widget).forEach(function (key) { w[key] = widget[key]; });
+                    w.hotspots = (widget.hotspots || []).map(one);
+                    w.links = (widget.reaches || []).map(function (id) { return reachOf(id); });
+
+                    return w;
+                });
 
                 return copy;
             });
@@ -991,12 +1081,17 @@
     // The rows of one frame: one per link hotspot; a menu or region gives
     // one row per link it holds, or one row marked broken when the read
     // knows no such name. Each row: port, nodeId, source, label, href,
-    // mark, draft, tab, from (the menu or region name, '' for none).
+    // mark, draft, tab, from (the menu or region name, '' for none). Then
+    // the rows of the system widgets that are part of the frame (design()'s
+    // `widgets`), each with `part` (the widget's shared id) and `widget`
+    // (its name): its own links, then one row per page its settings lead
+    // to (source 'widget', read-only).
     function rowsOf(frame) {
         var rows = [];
+        var widget = null;
 
         function add(spot, link, from) {
-            rows.push({
+            var row = {
                 port: 'h' + rows.length,
                 nodeId: spot.nodeId,
                 source: spot.source,
@@ -1008,21 +1103,39 @@
                 tab: str(link.tab),
                 bound: str(link.bound),
                 from: from
-            });
+            };
+
+            if (widget) {
+                row.part = widget.id;
+                row.widget = str(widget.name);
+            }
+
+            rows.push(row);
         }
 
-        (frame.hotspots || []).forEach(function (spot) {
-            if (spot.source === 'menu' || spot.source === 'region') {
-                if (!Array.isArray(spot.links)) {
-                    add(spot, { label: spot.name, href: '', mark: 'broken' }, spot.name);
+        function spots(list) {
+            (list || []).forEach(function (spot) {
+                if (spot.source === 'menu' || spot.source === 'region') {
+                    if (!Array.isArray(spot.links)) {
+                        add(spot, { label: spot.name, href: '', mark: 'broken' }, spot.name);
+                        return;
+                    }
+
+                    spot.links.forEach(function (link) { add(spot, link, spot.name); });
                     return;
                 }
 
-                spot.links.forEach(function (link) { add(spot, link, spot.name); });
-                return;
-            }
+                add(spot, spot, '');
+            });
+        }
 
-            add(spot, spot, '');
+        spots(frame.hotspots);
+        (Array.isArray(frame.widgets) ? frame.widgets : []).forEach(function (one) {
+            widget = one;
+            spots(one.hotspots);
+            (Array.isArray(one.links) ? one.links : []).forEach(function (link) {
+                add({ nodeId: '', source: 'widget', index: 0 }, link, '');
+            });
         });
 
         return rows;
@@ -1096,13 +1209,20 @@
                     // The shared parts placed on the page (ids, nested ones
                     // added below).
                     parts: (group[0] === 'page' && Array.isArray(frame.shared)) ? frame.shared.slice() : [],
-                    sketch: bands,
+                    sketch: frame.sketch,
                     // A system widget's pages, reached as by a link (problemsOf()).
                     reaches: (group[0] === 'shared' && Array.isArray(frame.reaches)) ? frame.reaches.slice() : [],
                     // The fields its links are bound to, and a system
                     // widget's kind (problemsOf()).
-                    urls: Array.isArray(frame.urls) ? frame.urls.slice() : [],
+                    urls: Array.prototype.concat.apply(Array.isArray(frame.urls) ? frame.urls.slice() : [], (Array.isArray(frame.widgets) ? frame.widgets : []).map(function (one) {
+                        return Array.isArray(one.urls) ? one.urls : [];
+                    })).filter(function (field, i, all) { return all.indexOf(field) === i; }),
                     widget: (group[0] === 'shared') ? str(frame.widget) : '',
+                    // The system widgets that are part of it (design()):
+                    // { id, name, kind }; their links are its rows.
+                    widgets: (Array.isArray(frame.widgets) ? frame.widgets : []).map(function (one) {
+                        return { id: one.id, name: str(one.name), kind: str(one.kind) };
+                    }),
                     // A page sent as an e-mail, and the Page not found page:
                     // no link is meant to lead there (problemsOf()).
                     email: (group[0] === 'page') && frame.email === true,
@@ -1119,13 +1239,42 @@
             });
         });
 
+        // A page a widget's setting leads to is a tab's frame by its page id
+        // or its reference 'tab:<key>', whatever the tabs mark() was handed.
+        var byPage = {};
+        var pageName = {};
+
+        frames.forEach(function (frame) {
+            if (frame.kind === 'page') {
+                if (frame.pageId) {
+                    byPage[String(frame.pageId)] = frame.key;
+                }
+
+                byPage['tab:' + frame.key] = frame.key;
+                pageName[frame.key] = str(frame.name);
+            }
+        });
+        frames.forEach(function (frame) {
+            frame.rows.forEach(function (row) {
+                if (row.source === 'widget' && row.mark !== 'tab' && has(byPage, row.bound)) {
+                    row.mark = 'tab';
+                    row.tab = byPage[row.bound];
+                    row.draft = false;
+                }
+
+                if (row.source === 'widget' && row.mark === 'tab' && row.label === row.bound && pageName[row.tab]) {
+                    row.label = pageName[row.tab];
+                }
+            });
+        });
+
         frames.forEach(function (frame) {
             frame.rows.forEach(function (row) {
                 var to = '';
 
                 if (row.mark === 'tab' && has(tabs, row.tab)) {
                     to = tabs[row.tab];
-                } else if (CHIP_MARKS.indexOf(row.mark) >= 0 && !(row.from && row.href === '')) {
+                } else if (CHIP_MARKS.indexOf(row.mark) >= 0 && !((row.from || row.source === 'widget') && row.href === '')) {
                     var key = row.mark + '\n' + row.href;
 
                     if (!has(chipByKey, key)) {
@@ -1151,9 +1300,20 @@
         // as frames ('s:<id>').
         var innerOf = {};
 
-        (marked.shared || []).forEach(function (one) {
-            innerOf[String(one.id)] = Array.isArray(one.shared) ? one.shared : [];
+        (marked.shared || []).concat(marked.pages || []).forEach(function (one) {
+            if (one.key === undefined) {
+                innerOf[String(one.id)] = Array.isArray(one.shared) ? one.shared : [];
+            }
+
+            (Array.isArray(one.widgets) ? one.widgets : []).forEach(function (widget) {
+                innerOf[String(widget.id)] = Array.isArray(widget.shared) ? widget.shared : [];
+            });
         });
+        // A widget that is part of a frame has no frame of its own: left
+        // out of `parts`, the parts placed inside it kept.
+        var framed = {};
+
+        frames.forEach(function (frame) { framed[frame.id] = true; });
         frames.forEach(function (frame) {
             var seen = {};
             var queue = frame.parts.slice();
@@ -1168,7 +1328,11 @@
                 }
 
                 seen[sid] = true;
-                frame.parts.push('s:' + sid);
+
+                if (framed['s:' + sid]) {
+                    frame.parts.push('s:' + sid);
+                }
+
                 queue = queue.concat(innerOf[sid] || []);
             }
         });
@@ -1232,7 +1396,9 @@
             size: function (id) { return has(byId, id) ? { w: byId[id].w, h: byId[id].h } : null; },
             // A long column of shared frames goes on beside itself rather
             // than far below the grid (F4).
-            before: { id: 'shared', label: str(opts.shared), w: FRAME.w, maxH: 'grid', items: sharedIds },
+            // View › "Shared parts" off (opts.sharedOff): no column; the
+            // frames stay for their rows, drawn by withoutShared().
+            before: { id: 'shared', label: str(opts.shared), w: FRAME.w, maxH: 'grid', items: opts.sharedOff ? [] : sharedIds },
             after: {
                 id: 'outside',
                 label: str(opts.outside),
@@ -1374,7 +1540,7 @@
             return '';
         }
 
-        return picMark(row.nodeId, row.source === 'text' ? row.index : null, sharedId);
+        return picMark(row.nodeId, row.source === 'text' ? row.index : null, row.part || sharedId);
     }
 
     // Where each link sits on a frame's picture: port => { x, y, w, h } in
@@ -1384,7 +1550,8 @@
     // link is not seen when its elements have no size, start at or under
     // the cut or lie outside the page's width, or when it has none (a menu
     // or region, a link not written). A page frame reads no shared
-    // component's marker; a shared frame (sharedId) only its own. `cut`:
+    // component's marker; a shared frame (sharedId) only its own; a row of
+    // a widget that is part of the frame (`part`) the widget's. `cut`:
     // the page pixels shown, FRAME.pic.cut when not given (the page opened
     // whole: picOpenCut()).
     function picRects(rows, marks, sharedId, cut) {
@@ -1429,7 +1596,7 @@
     // element count once; `cut` as picRects(). Answers { links, below }.
     function picFoot(rows, marks, sharedId, cut) {
         var list = (Array.isArray(rows) ? rows : []).filter(isObject).map(function (row, i) {
-            return { port: 'f' + i, nodeId: row.nodeId, source: row.source, index: row.index };
+            return { port: 'f' + i, nodeId: row.nodeId, source: row.source, index: row.index, part: row.part };
         });
         var seen = picRects(list, marks, sharedId, cut);
         var counted = {};
@@ -2017,8 +2184,12 @@
         return (str(row.href) === '') ? 'address' : 'page';
     }
 
+    // A row as the lists name it: a menu's or region's item after its
+    // name, a widget's link after the widget's name.
     function rowLabel(row) {
-        return (row.from && row.from !== row.label) ? row.from + ' › ' + row.label : row.label;
+        var label = (row.from && row.from !== row.label) ? row.from + ' › ' + row.label : row.label;
+
+        return str(row.widget) !== '' ? row.widget + ' › ' + label : label;
     }
 
     function itemsById(laid) {
@@ -2070,7 +2241,12 @@
                     target: to ? (to.kind === 'chip' ? to.href : str(to.name)) : '',
                     targetKind: to ? to.kind : '',
                     why: (row.mark === 'broken') ? brokenWhy(row) : '',
-                    drawable: drawable(row)
+                    drawable: drawable(row),
+                    // A row of a widget that is part of the frame: its
+                    // shared id, and whether it is a page its settings lead
+                    // to (changed in the widget's settings, not here).
+                    part: row.part || 0,
+                    setting: row.source === 'widget'
                 };
             }),
             incoming: links['in'].filter(function (e) { return e.from !== frame.id && byId[e.from]; }).map(function (e) {
@@ -2187,12 +2363,17 @@
             });
             // A link bound to a field the server fills (BOUND_WIDGET_URLS)
             // leads to the pages placing a widget of that kind.
-            var kindOf = {};
             var placing = {};
 
+            // A widget that is part of a frame places its kind there, and on
+            // the pages placing that frame.
+            var partKinds = {};
+
             frames.forEach(function (frame) {
+                partKinds[frame.id] = (Array.isArray(frame.widgets) ? frame.widgets : []).map(function (one) { return str(one.kind); });
+
                 if (frame.kind === 'shared' && frame.widget) {
-                    kindOf[frame.id] = frame.widget;
+                    partKinds[frame.id].push(frame.widget);
                 }
             });
             frames.forEach(function (frame) {
@@ -2200,10 +2381,14 @@
                     return;
                 }
 
-                (frame.parts || []).forEach(function (part) {
-                    if (kindOf[part]) {
-                        (placing[kindOf[part]] = placing[kindOf[part]] || []).push(frame.id);
-                    }
+                [frame.id].concat(frame.parts || []).forEach(function (part) {
+                    (partKinds[part] || []).forEach(function (kindName) {
+                        var list = placing[kindName] = placing[kindName] || [];
+
+                        if (kindName !== '' && list.indexOf(frame.id) < 0) {
+                            list.push(frame.id);
+                        }
+                    });
                 });
             });
             frames.forEach(function (frame) {
@@ -2256,7 +2441,7 @@
                     return;
                 }
 
-                out.push({ nodeId: row.nodeId, sharedId: sharedId, source: row.source, index: row.index, mark: row.mark, label: row.label, href: row.href, why: broken ? brokenWhy(row) : '' });
+                out.push({ nodeId: row.nodeId, sharedId: row.part || sharedId, source: row.source, index: row.index, mark: row.mark, label: row.label, href: row.href, why: broken ? brokenWhy(row) : '' });
             });
         }
 
@@ -2361,7 +2546,9 @@
     // The spot of a row of the view, kept while the editor is open: { frame,
     // nodeId, index (a text's link by its place in the text, -1 for any
     // other source), nth (the row's place among its node's rows, which
-    // tells a menu's items apart) }; null when the frame or row is gone.
+    // tells a menu's items apart), part (the shared id of the widget the
+    // row is of, 0 for the frame's own) }; null when the frame or row is
+    // gone.
     function linkSpot(laid, frameId, port) {
         var frame = (laid && Array.isArray(laid.frames)) ? laid.frames.filter(function (f) { return f.id === frameId; })[0] : null;
         var row = frame ? frame.rows.filter(function (r) { return r.port === port; })[0] : null;
@@ -2370,9 +2557,10 @@
             return null;
         }
 
-        var same = frame.rows.filter(function (r) { return r.nodeId === row.nodeId; });
+        var part = row.part || 0;
+        var same = frame.rows.filter(function (r) { return r.nodeId === row.nodeId && (r.part || 0) === part; });
 
-        return { frame: frame.id, nodeId: row.nodeId, index: row.source === 'text' ? row.index : -1, nth: same.indexOf(row) };
+        return { frame: frame.id, nodeId: row.nodeId, index: row.source === 'text' ? row.index : -1, nth: same.indexOf(row), part: part };
     }
 
     // Where the key back takes the view for a spot (linkSpot() or the
@@ -2386,12 +2574,21 @@
         }
 
         var frame = laid.frames.filter(function (f) { return f.id === spot.frame; })[0];
+        var part = parseInt(spot.part, 10) || 0;
+
+        // A widget that is part of a frame stands in that frame.
+        if (!frame && /^s:[1-9][0-9]*$/.test(str(spot.frame))) {
+            part = parseInt(spot.frame.substr(2), 10);
+            frame = laid.frames.filter(function (f) {
+                return (f.widgets || []).some(function (w) { return (parseInt(w.id, 10) || 0) === part; });
+            })[0];
+        }
 
         if (!frame) {
             return null;
         }
 
-        var rows = frame.rows.filter(function (r) { return r.nodeId === spot.nodeId; });
+        var rows = frame.rows.filter(function (r) { return (r.part || 0) === part && (spot.nodeId === '' ? r.source === 'widget' : r.nodeId === spot.nodeId); });
         var index = isFinite(spot.index) ? Number(spot.index) : -1;
         var nth = isFinite(spot.nth) ? Number(spot.nth) : -1;
         var row = (index >= 0 ? rows.filter(function (r) { return r.source === 'text' && r.index === index; })[0] : null)
@@ -2399,6 +2596,39 @@
             || rows[0];
 
         return { frame: frame.id, port: row ? row.port : null };
+    }
+
+    // A layout as drawn with View › "Shared parts" off: the shared frames,
+    // their arrows, the chips only they lead to and the column's heading
+    // left out; the page frames, their rows and the problems counted on
+    // the whole layout are untouched (a copy).
+    function withoutShared(laid) {
+        if (!isObject(laid)) {
+            return laid;
+        }
+
+        var shared = {};
+
+        (laid.frames || []).forEach(function (frame) {
+            if (frame.kind === 'shared') {
+                shared[frame.id] = true;
+            }
+        });
+
+        var edges = (laid.edges || []).filter(function (edge) { return !shared[edge.from] && !shared[edge.to]; });
+        var used = {};
+
+        edges.forEach(function (edge) { used[edge.to] = true; });
+
+        var out = {};
+
+        Object.keys(laid).forEach(function (key) { out[key] = laid[key]; });
+        out.frames = (laid.frames || []).filter(function (frame) { return !shared[frame.id]; });
+        out.chips = (laid.chips || []).filter(function (chip) { return used[chip.id]; });
+        out.edges = edges;
+        out.headings = (laid.headings || []).filter(function (h) { return !isObject(h) || h.id !== 'shared'; });
+
+        return out;
     }
 
     // Where Fit starts when a design does not fit at the smallest zoom: the
@@ -2520,7 +2750,7 @@
             if (from && from.kind === 'shared') {
                 var row = (from.rows || []).filter(function (r) { return r.port === edge.port; })[0] || {};
 
-                out.shared.push({ frame: edge.from, port: edge.port, edge: edge.id, label: row.from ? row.from + ' › ' + row.label : str(row.label), to: str(byId[id].name) });
+                out.shared.push({ frame: edge.from, port: edge.port, edge: edge.id, label: str(rowLabel(row)), to: str(byId[id].name) });
                 return;
             }
 
@@ -2966,6 +3196,7 @@
         ZOOM_TAP: ZOOM_TAP,
         zoomTap: zoomTap,
         listOf: listOf,
+        rowLabel: rowLabel,
         rowTarget: rowTarget,
         brokenOf: brokenOf,
         problemsOf: problemsOf,
@@ -2976,6 +3207,7 @@
         BACK_KEY: BACK_KEY,
         backKey: backKey,
         linkSpot: linkSpot,
+        withoutShared: withoutShared,
         backTo: backTo,
         widgetPages: widgetPages,
         widgetKind: widgetKind,

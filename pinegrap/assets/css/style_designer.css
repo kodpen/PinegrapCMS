@@ -9533,6 +9533,15 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-proto-li-target:focus-visible { border-color: var(--sd-accent); box-shadow: 0 0 0 1px var(--sd-accent); outline: none; }
 .sd-proto-li-target-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-proto-li-caret { flex: none; font-size: .65rem; color: var(--sd-text-muted); }
+/* A page a widget's setting leads to: read-only, with a quiet link to the
+   widget's settings on its own line under the label (PM4). */
+.sd-proto-li-setting-link {
+    flex: 1 1 100%; min-width: 0; margin: -3px 0 6px 32px; padding: 0; border: 0; background: none;
+    color: var(--sd-accent); font: inherit; font-size: .8em; text-align: left; text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sd-proto-li-setting-link:hover { color: var(--sd-text); }
+.sd-proto-li-setting-link:focus-visible { outline: 1px solid var(--sd-accent); outline-offset: 1px; }
 .sd-proto-li-target-empty .sd-proto-li-target-name { color: var(--pgc-in); }
 .sd-proto-li-target-broken { border-color: color-mix(in srgb, #ff6b6b 60%, transparent); }
 .sd-proto-li-target-broken .sd-proto-li-target-name { color: #ff6b6b; }

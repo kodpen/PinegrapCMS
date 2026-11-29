@@ -5,7 +5,7 @@ description: The Prototype view's Links tab: the selected frame's links out and 
 
 ## What does the panel show?
 - The **Links** tab (`div.sd-proto-links`, `ui.list`) of the side panel `aside.sd-proto-list` right of the stage (Comments tab: `prototype-comments-place.md`). Drawn by `_sdProtoListDraw()` from `PGProtoHotspots.listOf(layout, id)`, never from the canvas, on each change of the selected frame or picked link.
-- The frame's name; "Outgoing · n": the row's label (a menu's link as "Menu › item") and where it goes (a frame's name or a chip's text, a broken one in red with why); "Incoming · n": "source · label", a shared part's link saying "shared part"; a page's "Shared parts on this page" (nested too, `layout()` `parts`), each a button selecting that frame. None selected: "Select a page to see its links."
+- The frame's name; "Outgoing · n": the row's label (a menu's link as "Menu › item") and where it goes (a frame's name or a chip's text, broken: red, why); then "From this page's widgets" (prototype-widget-in-page.md); "Incoming · n": "source · label", a shared part's link saying "shared part"; a page's "Shared parts on this page" (nested too, `layout()` `parts`), each a button selecting that frame. None selected: "Select a page to see its links."
 - Why a link is broken, `brokenWhy(row)`: `menu` (a menu or region the read does not know), `kept` (kept by a page id whose page is gone), `address` (no address), `page` (no page at its address). The definition of broken stays `pg_link_resolve()` and its twin (K5).
 
 ## What does a click pick?

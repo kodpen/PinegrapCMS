@@ -569,7 +569,7 @@ function test_proto_hotspots_view_list_and_problems()
 	pg_assert_contains('var change = function (anchor) { return _sdProtoMenuOpen(data.id, row.port, anchor); };', $source, 'the row\'s target control opens today\'s target menu at the list row, whether or not the picture shows the link');
 	pg_assert_contains('_sdProtoOpenRow(data.id, row.port);', $source, '"Open in the editor" opens the element by its frame and port');
 	pg_assert_contains('if (other) canvas.view.reveal(other);', $source, 'a picked link\'s other end comes into view');
-	pg_assert_contains('_sdProto.issues = H.problemsOf(l);', $source, 'the broken links and what to check from the marked layout');
+	pg_assert_contains('_sdProto.issues = H.problemsOf(whole);', $source, 'the broken links and what to check from the marked layout');
 	pg_assert_contains("var badge = _sdProtoEl('span', 'sd-proto-badge', String(brokenHere));", $source, 'a frame\'s badge');
 	pg_assert_contains("if (broken) parts.push(_sdT('{var:1} broken', broken));", $source, '"N broken" on the bar\'s Problems button');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_list')", $source, 'the panel\'s state per browser');
@@ -599,7 +599,7 @@ function test_proto_hotspots_view_fits_to_the_start_corner()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_contains('start: function () { return _sdProto.layout ? window.PGProtoHotspots.fitStart(_sdProto.layout) : null; },', $source, 'the view passes the start frame\'s corner');
-	pg_assert_contains("before: { id: 'shared', label: str(opts.shared), w: FRAME.w, maxH: 'grid', items: sharedIds },", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_hotspots.js'), 'the shared column wraps at the grid\'s height');
+	pg_assert_contains("before: { id: 'shared', label: str(opts.shared), w: FRAME.w, maxH: 'grid', items: opts.sharedOff ? [] : sharedIds },", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_proto_hotspots.js'), 'the shared column wraps at the grid\'s height');
 }
 
 // Which rows an arrow may be drawn from and where it may end: a link of
@@ -757,9 +757,9 @@ function test_proto_hotspots_view_arrangement_and_tidy_up()
 	$start = strpos($source, '    function _sdProtoTidy() {');
 	$tidy = ($start !== false) ? substr($source, $start, strpos($source, "\n    }\n", $start) - $start) : '';
 
-	pg_assert_contains('var l = H.layout(marked, _sdProtoSaved(), _sdProtoSections());', $source, 'the view hands the sections');
+	pg_assert_contains('var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());', $source, 'the view hands the sections');
 	pg_assert_contains("byGroup[gid] = { id: gid, label: _pgTabGroupLabel(gid), keys: [] };", $source, 'a section per tab group, named as the strip names it');
-	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH };", $source, 'the headings are translated');
+	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the headings are translated');
 	pg_assert_contains("if (item.start) head.appendChild(_sdProtoEl('span', 'sd-proto-start', _sdT('Start')));", $source, 'the start frame says so');
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $source, 'Tidy up sits in the bar\'s More menu with its name');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
@@ -1601,9 +1601,9 @@ function test_proto_hotspots_back_to_the_link()
 	pg_assert_same(array(array('frame' => 'p:p1', 'port' => null), array('frame' => 'p:p2', 'port' => null), array('frame' => 'p:p1', 'port' => null)), $out['frameOnly'], 'an element that is no link: its frame alone');
 	pg_assert_same(array(null, null, null, null), $out['none'], 'a frame the view does not draw, or nothing asked: nothing');
 	pg_assert_same(array(
-		array('frame' => 'p:p1', 'nodeId' => 't', 'index' => 2, 'nth' => 1),
-		array('frame' => 'p:p1', 'nodeId' => 'm', 'index' => -1, 'nth' => 1),
-		array('frame' => 's:5', 'nodeId' => 'h', 'index' => -1, 'nth' => 0),
+		array('frame' => 'p:p1', 'nodeId' => 't', 'index' => 2, 'nth' => 1, 'part' => 0),
+		array('frame' => 'p:p1', 'nodeId' => 'm', 'index' => -1, 'nth' => 1, 'part' => 0),
+		array('frame' => 's:5', 'nodeId' => 'h', 'index' => -1, 'nth' => 0, 'part' => 0),
 		null, null, null,
 	), $out['spots'], 'a row\'s spot: its node, a text link\'s index, its place among the node\'s rows');
 	pg_assert_same(array('p:p1 h0 ok', 'p:p1 h1 ok', 'p:p1 h2 ok', 'p:p1 h3 ok', 'p:p1 h4 ok', 's:5 h0 ok'), $out['trip'], 'every row is found again from its spot');
@@ -1684,7 +1684,7 @@ function test_proto_hotspots_widget_settings_reach_pages()
 	}
 	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', { 1: { name: "login", tree: null, system_region_config: ' . proto_hotspots_test_js($config) . ' } });'
 		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
-		. ' out = { reaches: d.shared[0].reaches, frame: l.frames.filter(function (f) { return f.id === "s:1"; })[0].reaches, unreached: H.problemsOf(l).unreached,'
+		. ' out = { reaches: d.pages[0].widgets[0].reaches, frame: l.frames.filter(function (f) { return f.id === "p:p10"; })[0].rows.map(function (r) { return r.source + " " + r.label + " " + r.mark; }), unreached: H.problemsOf(l).unreached,'
 		. ' none: H.widgetPages(null), object: H.widgetPages({ login_page_id: 7, staff_page_id: 7, my_account_page_id: 8 }), bad: H.widgetPages("{bad") };');
 
 	if ($out === null) {
@@ -1692,7 +1692,7 @@ function test_proto_hotspots_widget_settings_reach_pages()
 	}
 
 	pg_assert_same(array(12, 16), $out['reaches'], 'the login page and the detail page; no hidden register link, no e-mail, no data page, no zero');
-	pg_assert_same(array(12, 16), $out['frame'], 'the widget\'s frame keeps them');
+	pg_assert_same(array('widget giris tab', 'widget detay tab'), $out['frame'], 'placed on one page, the widget\'s pages are rows of that page');
 	pg_assert_same(array('p:p13', 'p:p14'), $out['unreached'], 'giris and detay are reached by the widget; the hidden register page and the e-mail page are not');
 	pg_assert_same(array(), $out['none'], 'no settings');
 	pg_assert_same(array(7, 8), $out['object'], 'settings as an object, each page once');
@@ -1723,7 +1723,7 @@ function test_proto_hotspots_bound_fields_reach_widget_pages()
 	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', ' . proto_hotspots_test_js($shared) . ');'
 		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
 		. ' var f = {}; l.frames.forEach(function (x) { f[x.id] = x; });'
-		. ' out = { urls: f["s:3"].urls, widget: [f["s:3"].widget, f["s:4"].widget, f["s:2"].widget], spots: d.shared.filter(function (s) { return s.id === 3; })[0].hotspots.length, unreached: H.problemsOf(l).unreached };');
+		. ' out = { urls: f["p:p11"].urls, widget: [f["p:p11"].widgets[0].kind, f["p:p12"].widgets[0].kind, f["s:2"].widget], spots: d.pages[1].widgets[0].hotspots.length, unreached: H.problemsOf(l).unreached };');
 
 	if ($out === null) {
 		return;
@@ -2357,7 +2357,7 @@ function test_proto_hotspots_view_opens_the_page_whole()
 	pg_assert_contains("if (pic.frame.getAttribute('height') !== H.PIC_FRAME.height) pic.frame.setAttribute('height', H.PIC_FRAME.height);", $source, 'measured at the cut');
 	pg_assert_contains("_sdProtoPicPinVh(doc);\n            pic.frame.setAttribute('height', String(pic.cut));", $source, 'viewport heights pinned before the frame grows');
 	pg_assert_contains("var rects = H.picRects(item.rows, pic.marks, item.sharedId, pic.cut);", $source, 'the marks down to what is shown');
-	pg_assert_contains("partH: P.partH, openH: openH };", $source, 'the layout gets the open page\'s height');
+	pg_assert_contains("partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the layout gets the open page\'s height');
 	pg_assert_contains("_sdProtoPicSettle();\n    }", $source, 'the frames are placed again');
 	pg_assert_contains("if (id === P.full) return;", $source, 'the cap keeps the open picture');
 	pg_assert_contains("_sdT('Show the whole page')", $source, 'the open button\'s words');
@@ -2768,7 +2768,7 @@ function test_proto_hotspots_widget_next_pages()
 	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', { 1: { name: "Cart", tree: null, system_region_config: ' . proto_hotspots_test_js(json_encode($cart)) . ' } });'
 		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
 		. ' out = { each: H.widgetPages(' . proto_hotspots_test_js($keys) . '), mail: H.widgetPages({ order_receipt_email_page_id: 5, welcome_email_page_id: 6 }),'
-		. ' reaches: d.shared[0].reaches, unreached: H.problemsOf(l).unreached };');
+		. ' reaches: d.pages[0].widgets[0].reaches, unreached: H.problemsOf(l).unreached };');
 
 	if ($out === null) {
 		return;
@@ -2806,7 +2806,7 @@ function test_proto_hotspots_problems_only_fixable()
 	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', ' . proto_hotspots_test_js($shared) . ');'
 		. ' var l = H.layout(H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', []), {});'
 		. ' var p = H.problemsOf(l);'
-		. ' out = { widget: d.shared.filter(function (s) { return s.id === 5; })[0].hotspots.map(function (s) { return s.nodeId; }),'
+		. ' out = { widget: d.pages[0].widgets[0].hotspots.map(function (s) { return s.nodeId; }),'
 		. ' flags: d.pages.map(function (x) { return x.key + (x.email ? " email" : "") + (x.notFound ? " notFound" : ""); }),'
 		. ' empty: p.empty.list.map(function (e) { return e.frame + " " + e.label; }), unreached: p.unreached, check: p.check };');
 
@@ -2816,7 +2816,7 @@ function test_proto_hotspots_problems_only_fixable()
 
 	pg_assert_same(array('more', 'note'), $out['widget'], 'the widget keeps its button with an address and a link written in its text; its own buttons and links without one go');
 	pg_assert_same(array('p1', 'p2 email', 'p3 notFound', 'p4'), $out['flags'], 'the e-mail page as the view marks it; the Page not found page by its widget');
-	pg_assert_same(array('p:p1 own', 's:5 see', 's:7 insta'), $out['empty'], 'a page\'s and a shared part\'s button without an address stay');
+	pg_assert_same(array('p:p1 own', 'p:p1 Catalog › see', 's:7 insta'), $out['empty'], 'a page\'s and a shared part\'s button without an address stay; the widget placed once counts on its page');
 	pg_assert_same(array('p:p4'), $out['unreached'], 'hakkimizda stays; the e-mail page and the Page not found page are left out');
 	pg_assert_same(4, $out['check'], 'three links and one page to check');
 }
@@ -2835,11 +2835,89 @@ function test_proto_hotspots_view_problems_one_list()
 
 	pg_assert_true($broken !== false && $empty !== false && $unreached !== false && $broken < $empty && $empty < $unreached, 'broken, without a target, unreached');
 	pg_assert_contains("head.appendChild(_sdProtoEl('span', 'sd-proto-menu-head-n', '· ' + rows.length));", $source, 'each group\'s count');
-	pg_assert_contains("set: { text: _sdT('Set a target'), go: function () { _sdProtoSetTarget(one.frame, one.port); } } };", $source, 'a link without a target: Set a target');
+	pg_assert_contains("set: { text: _sdT('Set a target'), go: function () { _sdProtoShowFrame(one.frame); _sdProtoSetTarget(one.frame, one.port); } } };", $source, 'a link without a target: Set a target');
 	pg_assert_contains("_sdT('Every link leads to a page, and every page can be reached.')", $source, 'the list with no problem');
 	pg_assert_contains("btn.disabled = false;", $source, 'the button opens with none too');
 	pg_assert_contains("var email = _sdPageIsEmail(p, tree, _pages, configs) || mailed['tab:' + p.key] === true", $source, 'the view marks the e-mail pages');
 	foreach (array('.sd-proto-problem-row {', '.sd-proto-problem-set {', '.sd-proto-problems-ok {', '.sd-proto-problem .sd-proto-li-to { max-width: 100%; overflow: hidden; text-overflow: ellipsis;') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
+}
+
+// A system widget placed by one frame is part of it (PM4, boards S3, S4):
+// no box of its own, its links are rows of that frame after the widget's
+// name, the pages its settings lead to read-only rows with arrows; placed
+// on two pages it stays a box; placed once inside a shared part it is part
+// of that part. Everything reading rows counts them for the frame.
+function test_proto_hotspots_widget_part_of_its_frame()
+{
+	$ref = function ($id, $sid) { return array('_id' => $id, 'type' => 'shared_ref', 'props' => array('sharedId' => $sid), 'children' => array()); };
+	$btn = function ($id, $text, $href) { return array('_id' => $id, 'type' => 'component', 'props' => array('componentType' => 'btn', 'text' => $text, 'href' => $href), 'children' => array()); };
+	$pages = array(
+		array('key' => 'p1', 'page_id' => 1, 'page_name' => 'home', 'tree' => array('_id' => 'a', 'type' => 'root', 'children' => array($ref('r1', 9), $ref('r2', 9), $ref('r3', 7), $ref('r4', 8)))),
+		array('key' => 'p2', 'page_id' => 2, 'page_name' => 'about', 'tree' => array('_id' => 'b', 'type' => 'root', 'children' => array($ref('r5', 7), $ref('r6', 8)))),
+		array('key' => 'p3', 'page_id' => 3, 'page_name' => 'login', 'tree' => array('_id' => 'c', 'type' => 'root', 'children' => array())),
+		array('key' => 'p4', 'page_id' => 4, 'page_name' => 'cart', 'tree' => array('_id' => 'd', 'type' => 'root', 'children' => array())),
+	);
+	$shared = array(
+		9 => array('name' => 'Login', 'system_region_config' => '{"regionType":"login_region","login_page_id":3,"redirect_page_id":77}',
+			'tree' => array('_id' => 'w', 'type' => 'root', 'children' => array($btn('a', 'About us', '/about'), array('_id' => 't', 'type' => 'content', 'props' => array('contentType' => 'text', 'text' => '<a href="#">Help</a>'), 'children' => array())))),
+		8 => array('name' => 'Search', 'system_region_config' => '{"regionType":"search_results"}', 'tree' => array('_id' => 's', 'type' => 'root', 'children' => array($btn('go', 'Go', '/about')))),
+		7 => array('name' => 'Header', 'tree' => array('_id' => 'h', 'type' => 'root', 'children' => array($ref('r7', 6), $btn('logo', 'Logo', '/home')))),
+		6 => array('name' => 'Mini cart', 'system_region_config' => '{"regionType":"shopping_cart","cart_page_id":4}', 'tree' => array('_id' => 'm', 'type' => 'root', 'children' => array($btn('a', 'Cart', '/cart')))),
+	);
+	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', ' . proto_hotspots_test_js($shared) . ');'
+		. ' var m = H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', ' . proto_hotspots_test_js($pages) . ');'
+		. ' var l = H.layout(m, { "s:9": { x: 5000, y: 5000 } });'
+		. ' var f = {}; l.frames.forEach(function (x) { f[x.id] = x; });'
+		. ' var list = H.listOf(l, "p:p1");'
+		. ' var bare = H.withoutShared(H.layout(m, {}, { sharedOff: true }));'
+		. ' out = { boxes: d.shared.map(function (s) { return s.id; }), frames: l.frames.map(function (x) { return x.id; }),'
+		. ' widgets: [d.pages[0].widgets.map(function (w) { return w.id + " " + w.kind; }), d.shared.filter(function (s) { return s.id === 7; })[0].widgets.map(function (w) { return w.id; })],'
+		. ' rows: f["p:p1"].rows.map(function (r) { return r.port + " " + r.source + " " + (r.part || 0) + " " + r.label + " " + r.mark + " " + H.drawable(r); }),'
+		. ' header: f["s:7"].rows.map(function (r) { return (r.part || 0) + " " + r.label + " " + r.mark; }),'
+		. ' edges: l.edges.filter(function (e) { return e.from === "p:p1"; }).map(function (e) { return e.port + ">" + e.to; }),'
+		. ' out: list.outgoing.map(function (r) { return r.label + " " + r.part + " " + r.setting + " " + r.drawable; }),'
+		. ' parts: [f["p:p1"].parts, f["p:p2"].parts], pageIds: d.request.page_ids,'
+		. ' counts: H.tabCounts(m), marks: H.canvasMarks(m, true).map(function (x) { return x.sharedId + " " + x.nodeId + " " + x.mark; }),'
+		. ' empty: H.problemsOf(l).empty.list.map(function (e) { return e.frame + " " + e.label; }), unreached: H.problemsOf(l).unreached,'
+		. ' back: [H.backTo(l, { frame: "s:9", nodeId: "a", index: -1, nth: -1 }), H.backTo(l, { frame: "s:9", nodeId: "", index: -1, nth: -1 }), H.backTo(l, H.linkSpot(l, "p:p1", "h1"))],'
+		. ' rects: Object.keys(H.picRects(f["p:p1"].rows, [{ pic: "s9:a", left: 0, top: 10, w: 100, h: 20 }, { pic: "a", left: 0, top: 500, w: 100, h: 20 }], 0)),'
+		. ' bare: [bare.frames.map(function (x) { return x.id; }), bare.edges.filter(function (e) { return e.from.charAt(0) === "s"; }).length, bare.headings.filter(function (h) { return h.id === "shared"; }).length] };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(7, 8), $out['boxes'], 'the login widget (one page, twice) and the mini cart (inside one part) are no boxes; the search on two pages stays one');
+	pg_assert_same(array('p:p1', 'p:p2', 'p:p3', 'p:p4', 's:7', 's:8'), $out['frames'], 'a saved place of a widget without a box is ignored');
+	pg_assert_same(array(array('9 login_region'), array(6)), $out['widgets'], 'two placements on one page are one; the part holds its widget');
+	pg_assert_same(array('h0 btn 9 About us tab true', 'h1 text 9 Help empty true', 'h2 widget 9 login tab false', 'h3 widget 9 77 broken false'), $out['rows'], 'its links after the frame\'s own, then the pages its settings lead to, read-only; a gone page stays broken');
+	pg_assert_same(array('0 Logo tab', '6 Cart tab', '6 cart tab'), $out['header'], 'inside a shared part it is part of that part');
+	pg_assert_same(array('h0>p:p2', 'h2>p:p3'), $out['edges'], 'arrows from the page to the pages it leads to; no chip for a gone page');
+	pg_assert_same(array('Login › About us 9 false true', 'Login › Help 9 false true', 'Login › login 9 true false', 'Login › 77 9 true false'), $out['out'], 'the Links tab names them after the widget, a setting row marked');
+	pg_assert_same(array(array('s:7', 's:8'), array('s:7', 's:8')), $out['parts'], 'a widget without a box is no part; the part inside it is');
+	pg_assert_same(array(3, 77, 4), $out['pageIds'], 'the pages its settings lead to are asked of the map read');
+	pg_assert_same(array('out' => 4, 'in' => 1, 'broken' => 1), $out['counts']['p1'], 'the page counts its widget\'s links; the header\'s logo leads in');
+	pg_assert_same(array('9 t empty'), $out['marks'], 'the canvas mark names the widget it is in');
+	pg_assert_same(array('p:p1 Login › Help'), $out['empty'], 'a link without a target counts on its page');
+	pg_assert_same(array(), $out['unreached'], 'about, login and cart are reached by the widgets and the part');
+	pg_assert_same(array(array('frame' => 'p:p1', 'port' => 'h0'), array('frame' => 'p:p1', 'port' => 'h2'), array('frame' => 'p:p1', 'port' => 'h1')), $out['back'], 'the key back finds a widget\'s link on its page');
+	pg_assert_same(array('h0'), $out['rects'], 'its mark stands on the page\'s picture by the widget\'s marker');
+	pg_assert_same(array(array('p:p1', 'p:p2', 'p:p3', 'p:p4'), 0, 0), $out['bare'], 'Shared parts off: no shared frame, arrow or heading');
+}
+
+// The view's side of PM4: a widget's link drawn into the widget's entry, its
+// setting rows opening the widget, the Links tab's group, and View ›
+// "Shared parts" kept in this browser, the problems counted on every frame.
+function test_proto_hotspots_view_widget_part_of_its_frame()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("var sid = row.part || ((from.kind === 'shared') ? from.sharedId : 0);", $source, 'drawing writes into the widget\'s entry');
+	pg_assert_contains("var node = (row.source === 'widget') ? _sdProtoWidgetRef(row.part, item) : (root ? findNodeById(row.nodeId, root) : null);", $source, 'a setting row selects the widget');
+	pg_assert_contains("_sdT('From this page\\'s widgets · {var:1}', fromWidgets.length)", $source, 'the Links tab\'s group');
+	pg_assert_contains("_sdT('Change in the widget\\'s settings')", $source, 'the quiet link of a setting row');
+	pg_assert_contains("window.localStorage.getItem('pg_proto_shared') !== '0'", $source, 'Shared parts on unless turned off in this browser');
+	pg_assert_contains("var l = _sdProtoSharedOn() ? whole : H.withoutShared(whole);", $source, 'off, the column is not drawn');
+	pg_assert_contains("_sdProto.issues = H.problemsOf(whole);", $source, 'its links still count');
 }
