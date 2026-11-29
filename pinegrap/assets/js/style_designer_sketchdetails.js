@@ -250,11 +250,22 @@ StyleDesigner.definePart('sketchdetails', function (K) {
         state.win.setAttribute('aria-busy', on ? 'true' : 'false');
     }
 
+    // The address the page's built draft was made with (its kept address,
+    // else the one made from its name): the draft is in the design's pages
+    // (and, once saved, on the site) under it, and is the page itself, not
+    // another one having it.
+    function _skdOwn() {
+        var page = state.host.page;
+        if (!page || !page.built) return '';
+        if (page.details && page.details.address) return String(page.details.address);
+        return D.address(page.name || state.host.fallback);
+    }
+
     function _skdSave() {
         var h = state.host;
         if (state.busy || !h.mayEdit) return;
         var v = state.v;
-        var errors = D.check(v, { used: h.others() });
+        var errors = D.check(v, { used: h.others(), own: _skdOwn() });
         if (errors.length) { _skdShowErrors(errors); return; }
         _skdBusy(true);
         h.post('sketch_details', { address: v.address }).then(function (res) {
@@ -265,7 +276,7 @@ StyleDesigner.definePart('sketchdetails', function (K) {
                 return;
             }
             var server = { used: String(res.used || ''), taken: !!res.taken };
-            errors = D.check(v, { used: h.others(), server: server });
+            errors = D.check(v, { used: h.others(), server: server, own: _skdOwn() });
             if (!errors.length && res.error) errors = [{ field: 'address', code: 'server', page: String(res.error) }];
             if (errors.length) { _skdShowErrors(errors); return; }
             h.save(D.stored(v));

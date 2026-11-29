@@ -117,7 +117,9 @@
     // file or an address the site answers itself); title and description
     // 'long'. ctx: {used: [{name, address}] the other pages of the design
     // and the other sketch pages, server: {used: page name, taken: bool}
-    // the server's answer for this address, or null}.
+    // the server's answer for this address, or null, own: the address the
+    // page's own built draft took, '' for none: that one page is not
+    // another page having it}.
     function check(v, ctx) {
         ctx = ctx || {};
         var out = [];
@@ -129,10 +131,12 @@
         else if (addr.length > LIMITS.address) out.push({ field: 'address', code: 'long', page: '' });
         else {
             var low = addr.toLowerCase();
-            var mine = (Array.isArray(ctx.used) ? ctx.used : []).filter(function (p) { return String(p.address || '').toLowerCase() === low; })[0];
+            var own = String(ctx.own || '').trim().toLowerCase() === low;
+            var same = (Array.isArray(ctx.used) ? ctx.used : []).filter(function (p) { return String(p.address || '').toLowerCase() === low; });
+            var mine = same[own ? 1 : 0];
             var server = ctx.server || null;
             if (mine) out.push({ field: 'address', code: 'used', page: String(mine.name || mine.address) });
-            else if (server && server.used) out.push({ field: 'address', code: 'used', page: String(server.used) });
+            else if (server && server.used && !(own && String(server.used).toLowerCase() === low)) out.push({ field: 'address', code: 'used', page: String(server.used) });
             else if (server && server.taken) out.push({ field: 'address', code: 'taken', page: '' });
         }
         if (String(v.title || '').length > LIMITS.title) out.push({ field: 'title', code: 'long', page: '' });

@@ -134,6 +134,34 @@ JS
 	pg_assert_same(array('title', 'description'), array($out['long'][0]['field'], $out['long'][1]['field']), 'title and description at most 255 characters');
 }
 
+// A built sketch page's own draft holds its address: that one page is not
+// another page having it, in the design or on the site.
+function test_sketch_details_check_own_draft()
+{
+	$out = sketch_details_test_node(<<<'JS'
+var v = { name: 'Classes', address: 'classes', title: 'New title', description: '' };
+var drafts = [{ name: 'home', address: 'home' }, { name: 'classes', address: 'classes' }];
+out = {
+    own: D.check(v, { used: drafts, own: 'Classes' }),
+    server: D.check(v, { used: drafts, own: 'classes', server: { used: 'classes', taken: false } }),
+    twice: D.check(v, { used: drafts.concat([{ name: 'Page 4', address: 'classes' }]), own: 'classes' }),
+    moved: D.check({ name: 'Classes', address: 'home' }, { used: drafts, own: 'classes' }),
+    none: D.check(v, { used: drafts })
+};
+JS
+	);
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(), $out['own'], 'the page\'s own draft does not use its address');
+	pg_assert_same(array(), $out['server'], 'nor does the saved draft the server finds');
+	pg_assert_same('Page 4', $out['twice'][0]['page'], 'another page with the same address still does');
+	pg_assert_same('home', $out['moved'][0]['page'], 'another address is checked as before');
+	pg_assert_same('used', $out['none'][0]['code'], 'a page not built has no draft of its own');
+}
+
 // What the sketch keeps after a save: a menu's item only with the menu, an
 // address not typed made from the name.
 function test_sketch_details_stored()
