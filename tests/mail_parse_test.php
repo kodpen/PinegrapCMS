@@ -398,3 +398,19 @@ function test_mail_parse_base64_padding_inside()
 	pg_assert_same('hello world', pg_mail_decode_body(chunk_split(base64_encode('hello world'), 4, "\n"), 'base64', $state));
 	pg_assert_same(array(), $state['errors']);
 }
+
+// RFC 3464's own examples put a comment after the status code; a 4.x code
+// with a comment is still a soft failure.
+function test_mail_parse_dsn_status_with_comment()
+{
+	$block = pg_mail_dsn_failed_block("Reporting-MTA: dns; mx.example.org\n\nFinal-Recipient: rfc822; a@example.org\nAction: failed\nStatus: 4.0.0 (temporary failure)\nDiagnostic-Code: X-Notes; mailbox busy");
+	pg_assert_same('4.0.0', $block['status']);
+	pg_assert_same('soft', pg_mail_dsn_kind($block['status'], $block['diagnostic']));
+
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.0.0 (permanent failure)");
+	pg_assert_same('5.0.0', $block['status']);
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1");
+	pg_assert_same('5.1.1', $block['status']);
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1x");
+	pg_assert_same('', $block['status']);
+}
