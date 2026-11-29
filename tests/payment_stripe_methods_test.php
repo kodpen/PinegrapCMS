@@ -319,6 +319,35 @@ function test_payment_stripe_methods_bank_page_is_a_redirect()
 	pg_assert_same(array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714), $answer['state']);
 }
 
+// A visitor who gave up at their bank's or the service's page comes back to
+// a refusal that names the method, never a card sentence.
+function test_payment_stripe_methods_bank_page_refusal_names_the_method()
+{
+	$state = array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714);
+	$complete = function ($intent) use ($state) {
+		return pg_payment_answer('complete', pg_payment_stripe_complete_with(payment_stripe_methods_test_order(), 4714, array(), $state, payment_stripe_methods_test_settings(array('methods' => array('ideal' => true, 'klarna' => true))), payment_stripe_methods_test_http(array(
+			'GET /v1/payment_intents/pi_3Abc'         => array(200, payment_stripe_methods_test_intent($intent)),
+			'POST /v1/payment_intents/pi_3Abc/cancel' => array(200, payment_stripe_methods_test_intent(array('status' => 'canceled'))),
+		))));
+	};
+	$expected = function ($label) {
+		return lang(array('string' => 'The payment with {var:1} was not completed. Please try again or choose another payment method.', 'vars' => array($label)));
+	};
+
+	$ideal = $complete(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'payment_intent_authentication_failure', 'message' => 'The provided PaymentMethod has failed authentication.', 'payment_method' => array('type' => 'ideal'))));
+	pg_assert_false($ideal['success']);
+	pg_assert_same($expected('iDEAL'), $ideal['error'], 'iDEAL, not a card');
+
+	$klarna = $complete(array('status' => 'requires_payment_method', 'payment_method' => array('id' => 'pm_1', 'object' => 'payment_method', 'type' => 'klarna'), 'last_payment_error' => array('code' => 'payment_intent_payment_attempt_failed', 'message' => 'The payment failed.')));
+	pg_assert_same($expected('Klarna'), $klarna['error']);
+
+	$left = $complete(array('status' => 'requires_action', 'payment_method' => array('id' => 'pm_1', 'object' => 'payment_method', 'type' => 'ideal'), 'next_action' => array('type' => 'redirect_to_url', 'redirect_to_url' => array('url' => 'https://pm-redirects.stripe.com/x'))));
+	pg_assert_same($expected('iDEAL'), $left['error'], 'back without finishing');
+
+	$card = $complete(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'payment_intent_authentication_failure', 'payment_method' => array('type' => 'card'))));
+	pg_assert_same(lang('Your card could not be verified. Please try again or use another card.'), $card['error'], 'a card keeps its sentence');
+}
+
 /* ---------------------------------------------------------------------------
    Renewals and the card update keep cards
    --------------------------------------------------------------------------- */
