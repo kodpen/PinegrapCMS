@@ -43,6 +43,20 @@ function pg_accounting_sync_service_name($service)
 }
 
 /**
+ * The Connections page of the service the site books into; the Connections
+ * list while it books into none. Pure.
+ *
+ * @param array|null $target pg_accounting_sync_target()
+ * @return string
+ */
+function pg_accounting_sync_page_url($target)
+{
+    $service = is_array($target) ? (string) ($target['service'] ?? '') : '';
+
+    return in_array($service, array('xero', 'quickbooks'), true) ? 'connections.php?service=' . $service : 'connections.php';
+}
+
+/**
  * A row's state: its words and its pill's tone. Waiting is neutral (gray):
  * nobody has to act; sent is teal, failed rose. Pure but for lang().
  *
@@ -481,7 +495,7 @@ function pg_accounting_sync_log_card($may_manage, $service = '')
 							<span class="pg-list-row-title">' . h($item['kind_label']) . '</span>
 							<span class="pg-list-row-time">' . h(get_relative_time(array('timestamp' => $item['at'], 'format' => 'plain_text'))) . '</span>
 						</div>' . (($item['reason'] !== '') ? '
-						<div class="pg-list-row-text text-break">' . h(mb_substr($item['reason'], 0, 300)) . '</div>' : '') . '
+						<div class="pg-text-2 text-break mt-1">' . h(mb_substr($item['reason'], 0, 300)) . '</div>' : '') . '
 						<div class="pg-list-row-actions"><span class="pg-pill pg-tone-' . h($item['tone']) . '">' . h($item['label']) . '</span>'
                 . (($item['link'] !== '') ? '
 							<span class="pg-list-row-place"><a href="' . h($item['link']) . '">' . h($item['link_label']) . '</a></span>' : '') . $retry . '</div>
