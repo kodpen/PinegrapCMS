@@ -537,6 +537,9 @@
         // A note whose group the list does not hold is drawn in no group.
         var loose = ctx.mine.filter(function (note) { return !known[Number(note.group_id || 0)]; });
 
+        // The notes a search found in the folders.
+        var foundInFolders = 0;
+
         groups.forEach(function (group) {
             var notes = groupNotes(ctx.notes, group.id);
 
@@ -545,10 +548,13 @@
                 return;
             }
 
+            foundInFolders += notes.length;
             parts.body.appendChild(folder(ctx, group, notes));
         });
 
-        if (!loose.length && (ctx.search || !groups.length)) {
+        // "No note matches." only when the search found nothing here, in a
+        // folder or out of one.
+        if (!loose.length && (ctx.search ? !foundInFolders : !groups.length)) {
             parts.body.appendChild(kit.el('div', 'ws-nb-section-empty', ctx.emptyText));
         }
 
