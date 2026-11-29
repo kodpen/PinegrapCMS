@@ -23,6 +23,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The functions the panel's frame calls live in frame.php, loaded on every
+// panel page without the rest of the module.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /**
  * Tells one person about one thing.
  *
@@ -372,27 +376,6 @@ function ws_push_due_run()
     if ((int) db_value("SELECT COUNT(*) FROM push_queue WHERE send_after <= UNIX_TIMESTAMP()") > 0) {
         pg_push_queue_run(3);
     }
-}
-
-/**
- * How many things wait for a person, for the menu badge.
- *
- * @param int $user_id
- * @return int
- */
-function ws_inbox_unread_count($user_id)
-{
-    static $cache = array();
-
-    $user_id = (int) $user_id;
-
-    if (!isset($cache[$user_id])) {
-        $cache[$user_id] = ws_ready()
-            ? (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . $user_id . "' AND read_at = 0")
-            : 0;
-    }
-
-    return $cache[$user_id];
 }
 
 /**

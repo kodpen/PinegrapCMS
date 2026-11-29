@@ -268,7 +268,7 @@ function test_workspace_side_data_is_read_only_where_it_is_drawn()
 	}
 
 	pg_assert_same(1, substr_count($slot, 'ws_side_payload('), 'one read of the list');
-	pg_assert_contains("if (\$ws_side_screen !== '') {\n                \$menu_tail .= ws_side_inline(ws_side_payload(", $slot, 'and only on a workspace screen');
+	pg_assert_contains("if (\$ws_side_screen !== '') {\n                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');\n                \$menu_tail .= ws_side_inline(ws_side_payload(", $slot, 'and only on a workspace screen, with the module loaded');
 
 	$actions = pg_test_function_source('ws_handle_action');
 	$case = substr($actions, strpos($actions, "case 'ws_side':"));

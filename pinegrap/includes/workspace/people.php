@@ -15,6 +15,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The functions the panel's frame calls live in frame.php, loaded on every
+// panel page without the rest of the module.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /**
  * The SQL condition that picks the team out of the user table: staff, and the
  * basic users holding the gate, minus anyone whose profile excludes them.
@@ -168,72 +172,6 @@ function ws_person_brief($row)
         'presence' => ws_presence($row['online_timestamp'] ?? 0),
         'status'   => ws_person_status_brief($row),
     ) + ws_avatar_letters($row);
-}
-
-/**
- * Whether the site has the status column (step 11.0.290); before it no
- * status is read, drawn or told.
- *
- * @return bool
- */
-function ws_person_status_ready()
-{
-    return function_exists('pg_person_status_decode') && pg_schema_has('ws_profiles', 'status');
-}
-
-/**
- * A person's time zone by its stored name: their own, else the site's.
- *
- * @param string $name user.timezone
- * @return string
- */
-function ws_person_status_zone_name($name)
-{
-    $name = (string) $name;
-    $name = (($name !== '') && function_exists('pg_timezone_canonical')) ? (string) pg_timezone_canonical($name) : $name;
-
-    return in_array($name, DateTimeZone::listIdentifiers(), true) ? $name : (string) date_default_timezone_get();
-}
-
-/**
- * The status on a person's brief: null with none, an ended one, or before
- * the column exists.
- *
- * @param array $row a ws_people_select() row
- * @return array|null pg_person_status_present()
- */
-function ws_person_status_brief($row)
-{
-    if (!isset($row['status']) || ((string) $row['status'] === '') || !function_exists('pg_person_status_decode')) {
-        return null;
-    }
-
-    $now = time();
-
-    return pg_person_status_present(pg_person_status_decode($row['status'], $now), $now, ws_person_status_zone_name($row['timezone'] ?? ''));
-}
-
-/**
- * A person's own status as the screens and the API give it: null with none
- * set, an ended one, or before the column exists.
- *
- * @param int $user_id
- * @return array|null pg_person_status_present()
- */
-function ws_person_status_get($user_id)
-{
-    $user_id = (int) $user_id;
-
-    if (($user_id <= 0) || !ws_person_status_ready()) {
-        return null;
-    }
-
-    $row = db_item("SELECT p.status AS status, u.timezone AS timezone
-        FROM user u
-        LEFT JOIN ws_profiles p ON p.user_id = u.user_id
-        WHERE u.user_id = '" . $user_id . "'");
-
-    return is_array($row) ? ws_person_status_brief($row) : null;
 }
 
 /**

@@ -11,8 +11,8 @@
  * else; it pulls in the rest of the module.
  *
  * Every file here holds functions only, so loading the module costs a parse
- * and nothing more. The panel menu loads it on every page while the module is
- * switched on, to draw the unread badge.
+ * and nothing more. The panel's header and main menu load only frame.php,
+ * which holds the functions they call; this file loads it too.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -25,6 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/people.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/groups.php');

@@ -20,30 +20,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * Has the database the column of the pin (2026.11.0, 11.0.239)?
- *
- * @return bool
- */
-function ws_mail_menu_ready()
-{
-    return pg_schema_has('ws_profiles', 'mail_pinned');
-}
-
-/**
- * Has the person pinned Incoming e-mail to their main menu?
- *
- * @param int $user_id
- * @return bool
- */
-function ws_mail_menu_pinned($user_id)
-{
-    if (((int) $user_id <= 0) || !ws_mail_menu_ready()) {
-        return false;
-    }
-
-    return ((int) db_value("SELECT mail_pinned FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'") === 1);
-}
+// The functions the panel's frame calls live in frame.php, loaded on every
+// panel page without the rest of the module.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /**
  * Pins Incoming e-mail to the person's main menu, or takes it off. A person

@@ -20,6 +20,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The functions the panel's frame calls live in frame.php, loaded on every
+// panel page without the rest of the module.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /**
  * The places of the workspace, in the groups the list shows them in, each
  * under the gate of the screen it opens.
@@ -152,42 +156,6 @@ function ws_nav_group_titles()
         'tools' => lang('Tools'),
         'more'  => lang('More'),
     );
-}
-
-/**
- * Which place of the workspace a screen is, by its file: the list marks it,
- * carries its data in the page and opens by itself there.
- *
- * @param string $script the screen's path or file name ($_SERVER['SCRIPT_NAME'])
- * @return string the key of ws_nav_groups(), 'channels' for the channel
- *                screen, '' for any other file
- */
-function ws_side_screen($script)
-{
-    $screens = array(
-        'workspace.php'               => 'channels',
-        'workspace_tasks.php'         => 'tasks',
-        'workspace_notes.php'         => 'notes',
-        'workspace_wtables.php'       => 'wtables',
-        'workspace_board.php'         => 'board',
-        'workspace_calendar.php'      => 'calendar',
-        'workspace_my_calendar.php'   => 'my_calendar',
-        'workspace_calendar_feed.php' => 'calendar_feed',
-        'workspace_meeting_link.php'  => 'meeting_link',
-        'workspace_timeline.php'      => 'timeline',
-        'workspace_flows.php'         => 'flows',
-        'workspace_mcp.php'           => 'mcp',
-        'workspace_settings.php'      => 'settings',
-        'settings_workspace_team.php'       => 'settings',
-        'settings_workspace_assistants.php' => 'settings',
-        'settings_workspace_channels.php'   => 'settings',
-        // A template is written from the settings (templates.php).
-        'workspace_template.php'      => 'settings',
-    );
-
-    $file = basename(str_replace('\\', '/', (string) $script));
-
-    return $screens[$file] ?? '';
 }
 
 /**
@@ -343,38 +311,6 @@ function ws_side_payload($viewer, $screen)
         'threads'  => ws_threads_for($viewer),
         'strings'  => ws_side_js_strings(),
     );
-}
-
-/**
- * The list's place in the Workspace panel of the main menu: an empty box
- * with grey rows standing for the list, which the script fills.
- *
- * @param array $args api (the panel's api.php), target ('_parent' in the
- *                    page toolbar's frame), auto (open the panel by itself),
- *                    loading, error, retry (the words shown before the words
- *                    of the list have arrived)
- * @return string
- */
-function ws_side_markup($args)
-{
-    $attributes = ' data-ws-side-api="' . h((string) ($args['api'] ?? '')) . '"'
-        . ' data-ws-side-loading="' . h((string) ($args['loading'] ?? '')) . '"'
-        . ' data-ws-side-error="' . h((string) ($args['error'] ?? '')) . '"'
-        . ' data-ws-side-retry="' . h((string) ($args['retry'] ?? '')) . '"';
-
-    if (($args['target'] ?? '') !== '') {
-        $attributes .= ' data-ws-side-target="' . h((string) $args['target']) . '"';
-    }
-
-    if (!empty($args['auto'])) {
-        $attributes .= ' data-pg-menu-auto';
-    }
-
-    $rows = str_repeat('<div class="ws-skeleton-row" aria-hidden="true"><span class="ws-skeleton-dot"></span><span class="ws-skeleton-bar"></span></div>', 6);
-
-    return '<div id="ws-menu-side" class="ws-menu-side" data-ws-side' . $attributes . '>'
-        . '<div class="ws-skeleton ws-side-loading" role="status" aria-busy="true"><span class="visually-hidden">' . h((string) ($args['loading'] ?? '')) . '</span>' . $rows . '</div>'
-        . '</div>';
 }
 
 /**

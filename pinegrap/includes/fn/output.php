@@ -2797,11 +2797,13 @@ function output_header($properties = false)
 
 
     // The workspace rights of the person signed in, for the quick note beside
-    // the bell and the calendar subscription in the account menu. The module
-    // is loaded the way the main menu loads it, and only then.
+    // the bell and the calendar subscription in the account menu. Only the
+    // Workspace's frame file is loaded (the functions the header and the menu
+    // call, includes/workspace/frame.php), and only then: a Workspace screen
+    // has loaded the whole module itself.
     $output_workspace_rights = null;
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
         $output_workspace_rights = ws_ready() ? ws_rights($user) : null;
     }
 
@@ -4975,12 +4977,15 @@ function output_menu($properties = false)
     $menu_flows = pg_flows_menu_row($user);
 
     // WORKSPACE. Slot 23, under the same never-reused rule as the ERP's 22. The
-    // module file is loaded only here and only when the module is on, so a
-    // site that never switches it on pays nothing on every panel page (but
-    // for the flows row's gate, pg_flows_menu_row()).
+    // Workspace's frame file (includes/workspace/frame.php: the row, its
+    // count, the list's shell, the pinned My Notes row) is loaded only here
+    // and only when the module is on, so a site that never switches it on
+    // pays nothing on every panel page (but for the flows row's gate,
+    // pg_flows_menu_row()). The list's data comes only on a Workspace screen,
+    // which has loaded the whole module before the menu is drawn.
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
 
-        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
         $ws_menu_rights = ws_ready() ? ws_rights($user) : null;
 
@@ -5027,8 +5032,11 @@ function output_menu($properties = false)
             // own screens, which open it at once and have passed
             // ws_screen_gate(); anywhere else it is asked for (ws_side) the
             // first time the panel opens, so a page that never opens it
-            // pays nothing for it.
+            // pays nothing for it. Those screens have loaded the module; the
+            // require_once only costs a lookup there and keeps the payload's
+            // functions certain on any screen ws_side_screen() names.
             if ($ws_side_screen !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
                 $menu_tail .= ws_side_inline(ws_side_payload(ws_viewer($user), $ws_side_screen));
             }
 
