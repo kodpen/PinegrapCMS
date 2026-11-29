@@ -177,7 +177,7 @@ function ws_wtable_screen_bar($bar)
         $named = ($count > 0) ? lang(array('string' => 'Filter, {var:1} set', 'vars' => array($count))) : lang('Filter');
         $slot .= '<span class="ws-bar-filter ws-wt-filter">'
             . '<button type="button" class="pg-button pg-button-ghost pg-button-sm ws-bar-filter-button" id="ws-wt-filter-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="ws-wt-filter-box" aria-label="' . h($named) . '">'
-            . '<i class="bi bi-funnel" aria-hidden="true"></i><span class="ws-bar-filter-label">' . h(lang('Filter')) . '</span>'
+            . '<i class="bi bi-funnel" aria-hidden="true"></i><span>' . h(lang('Filter')) . '</span>'
             . '<span class="ws-bar-count" aria-hidden="true"' . (($count > 0) ? '' : ' hidden') . '>' . $count . '</span></button>'
             . '<div class="pg-card ws-bar-box ws-wt-filter-box" id="ws-wt-filter-box" role="dialog" aria-label="' . h(lang('Filter')) . '" hidden>' . $bar['filter'] . '</div>'
             . '</span>';
@@ -357,4 +357,39 @@ function ws_wtable_screen_drawer($id, $icon, $tone, $title, $body)
         </div>
         <div class="drawer-body">' . $body . '</div>
     </dialog>';
+}
+
+/**
+ * The rows card with nothing to show, as the Workspace's empty screen (the
+ * markup of ws_empty_screen_html() inside the card it already stands in):
+ * no column yet ("columns"; a writer gets the sentence and New column,
+ * which opens the Columns drawer at the new column's name), no row meeting
+ * the query ("query"), or no row yet ("rows"; New row is the head's main
+ * button). Pure.
+ *
+ * @param string $kind      'columns', 'query' or 'rows'
+ * @param bool   $can_write whether the viewer may change the table
+ * @return string HTML
+ */
+function ws_wtable_screen_rows_empty($kind, $can_write)
+{
+    $states = array(
+        'columns' => array('bi-layout-three-columns', lang('No column yet')),
+        'query'   => array('bi-funnel', lang('No row meets the conditions')),
+        'rows'    => array('bi-table', lang('No row yet')),
+    );
+    $state = $states[(string) $kind] ?? $states['rows'];
+    $text = '';
+    $action = '';
+
+    if (((string) $kind === 'columns') && $can_write) {
+        $text = '<p class="pg-text-2 ws-empty-screen-text">' . h(lang('Add the table\'s columns first: their names and what each holds.')) . '</p>';
+        $action = '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-wt-goto="ws-wt-new-column" data-ws-wt-focus="ws_wt_new_column_name">'
+            . '<i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('New column')) . '</button>';
+    }
+
+    return '<div class="ws-empty-screen">'
+        . '<span class="pg-icon-tile ws-empty-screen-tile pg-tone-teal" aria-hidden="true"><i class="bi ' . h($state[0]) . '"></i></span>'
+        . '<div class="pg-title-section ws-empty-screen-title">' . h($state[1]) . '</div>'
+        . $text . $action . '</div>';
 }

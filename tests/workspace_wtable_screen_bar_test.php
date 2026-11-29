@@ -133,6 +133,10 @@ function test_ws_wtable_screen_bar()
 	pg_assert_contains('class="pg-button pg-button-ghost pg-button-sm ws-bar-filter-button" id="ws-wt-filter-button"', $html);
 	pg_assert_contains('aria-label="' . h(lang(array('string' => 'Filter, {var:1} set', 'vars' => array(2)))) . '"', $html);
 	pg_assert_contains('<span class="ws-bar-count" aria-hidden="true">2</span>', $html);
+	// The word stays seen in the head's menu on a phone: not the Workspace
+	// bar's label, which a phone keeps for screen readers only.
+	pg_assert_contains('<i class="bi bi-funnel" aria-hidden="true"></i><span>' . h(lang('Filter')) . '</span>', $html);
+	pg_assert_false(strpos($html, 'ws-bar-filter-label') !== false, 'no bar label hidden on a phone');
 	pg_assert_contains('id="ws-wt-filter-box" role="dialog"', $html);
 	pg_assert_true(strpos($html, 'ws-bar-filter') < strpos($html, 'ws-wt-head-rows'), 'the rows after the slot');
 	pg_assert_contains('<a class="ws-wt-head-new" href="workspace_wtables.php?id=7#ws-wt-row-form" hidden tabindex="-1">', $html);
@@ -242,4 +246,34 @@ function test_ws_wtable_screen_uses_the_bar()
 	}
 
 	pg_assert_contains("'drawer' => 'ws-wt-home'", $screen);
+}
+
+// The rows card with nothing to show: the Workspace's empty screen (tile,
+// title, sentence), never the old 3rem icon and h4; with no column a
+// writer gets New column, which opens the Columns drawer at its field.
+function test_ws_wtable_screen_rows_empty()
+{
+	$columns = ws_wtable_screen_rows_empty('columns', true);
+
+	pg_assert_contains('<div class="ws-empty-screen">', $columns);
+	pg_assert_contains('<span class="pg-icon-tile ws-empty-screen-tile pg-tone-teal" aria-hidden="true"><i class="bi bi-layout-three-columns"></i></span>', $columns);
+	pg_assert_contains('No column yet', $columns);
+	pg_assert_contains('Add the table&#039;s columns first: their names and what each holds.', $columns);
+	pg_assert_contains('data-ws-wt-goto="ws-wt-new-column" data-ws-wt-focus="ws_wt_new_column_name"', $columns);
+	pg_assert_contains('New column', $columns);
+	pg_assert_false(strpos($columns, 'pg-empty-state') !== false, 'not the old empty state');
+
+	$reader = ws_wtable_screen_rows_empty('columns', false);
+
+	pg_assert_false(strpos($reader, 'data-ws-wt-goto') !== false, 'a reader gets no New column');
+	pg_assert_false(strpos($reader, 'ws-empty-screen-text') !== false, 'a reader gets no sentence');
+
+	pg_assert_contains('bi-funnel', ws_wtable_screen_rows_empty('query', true));
+	pg_assert_contains('No row meets the conditions', ws_wtable_screen_rows_empty('query', true));
+	pg_assert_contains('No row yet', ws_wtable_screen_rows_empty('rows', true));
+	pg_assert_false(strpos(ws_wtable_screen_rows_empty('rows', true), '<button') !== false, 'New row stays the head\'s main button');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
+
+	pg_assert_false(strpos($screen, 'pg_empty_state(') !== false, 'the table screen draws no old empty state');
 }

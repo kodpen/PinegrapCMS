@@ -1283,11 +1283,11 @@ if (!$table) {
     }
 
     if (empty($columns)) {
-        $rows_body = pg_empty_state('bi-layout-three-columns', lang('No column yet'), $can_write ? lang('Add the table\'s columns first: their names and what each holds.') : '');
+        $rows_body = ws_wtable_screen_rows_empty('columns', $can_write);
     } elseif (($lines === '') && $query_on) {
-        $rows_body = pg_empty_state('bi-funnel', lang('No row meets the conditions'));
+        $rows_body = ws_wtable_screen_rows_empty('query', $can_write);
     } elseif ($lines === '') {
-        $rows_body = pg_empty_state('bi-table', lang('No row yet'));
+        $rows_body = ws_wtable_screen_rows_empty('rows', $can_write);
     } else {
         $rows_body = ws_wtable_grid_style() . '<div class="ws-wt-grid" role="region" tabindex="0" aria-label="' . h(lang('Rows')) . '"><table class="table table-sm table-hover align-middle mb-0">
             <thead><tr><th scope="col" class="text-end">#</th>' . $head . $add_head . ($can_write ? '<th scope="col" aria-label="' . h(lang('Actions')) . '"></th>' : '') . '</tr></thead>
