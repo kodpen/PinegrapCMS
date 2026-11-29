@@ -272,3 +272,12 @@ function test_doc_head_rename_keeps_the_length_limit()
 	pg_assert_contains('head.nameMax = nameField.maxLength;', $table, 'a Data table gives its name field\'s limit');
 	pg_assert_contains('nameMax: 200,', $notes, 'a channel note gives its title\'s limit');
 }
+
+// Tab out of the open menu left it open over the window, its rows no longer
+// where the focus was: once the focus has left the menu, it closes.
+function test_doc_head_menu_closes_when_tab_leaves_it()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('if (!menuNode.contains(window.document.activeElement)) {', $script, 'Tab that leaves the menu closes it');
+}

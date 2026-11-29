@@ -598,6 +598,14 @@
                 event.stopPropagation();
                 api.closeMenu();
                 moreButton.focus();
+            } else if (event.key === 'Tab') {
+                // Tab moves on as everywhere; a menu the focus has left
+                // closes (the phone's slot inside it keeps it open).
+                window.setTimeout(function () {
+                    if (!menuNode.contains(window.document.activeElement)) {
+                        api.closeMenu();
+                    }
+                }, 0);
             } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
                 event.preventDefault();
                 at = event.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
