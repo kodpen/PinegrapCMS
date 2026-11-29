@@ -22,15 +22,16 @@ module: office_formula
 
 ## How is the value worked out?
 - Cells are `[row => [column => value]]`: float/int, string, bool, null or `''` for empty, an error `['error' => '#N/A']`. A formula cell is given with its worked-out value.
-- Arithmetic as Excel: empty is 0, TRUE 1, a text reading as a number (`" 2.5 "`, `"50%"`, `"-3e2"`) that number, other text `#VALUE!`; `x/0` `#DIV/0!`; a result beyond a double `#NUM!`; the first error met, left to right, is the value.
-- `=A1` alone (also `=(A1)`) gives the cell as it is: text stays text (`"5"` too), TRUE stays TRUE, empty is 0.
+- Arithmetic as Excel: empty is 0, TRUE 1, a text reading as a number (`" 2.5 "`, `"50%"`, `"-3e2"`; not a no-break space) that number, other text `#VALUE!`; `x/0` `#DIV/0!`; a result beyond a double `#NUM!`; the first error met, left to right, is the value.
+- `=A1` alone (also `=(A1)`, `=+A1`: Excel's leading plus does nothing) gives the cell as it is: text stays text (`"5"` too), TRUE stays TRUE, empty is 0.
 - Functions: a cell or range argument gives its numbers only (text, logical values, empty left out; an error is the result); any other argument is worked out as one number. COUNT counts past errors. No number: SUM, MIN, MAX, COUNT 0, AVERAGE `#DIV/0!`.
 - A range visits only the cells given, row by row. Numbers come back as float.
 - Circles, order and `<v>`: `office-sheet-formula-save.md`.
 
 ## What is not followed?
 - Excel's thousands separator, dates and currency signs in a text read as a number (`"1,000"`, `"$5"`) give `#VALUE!` here.
-- Excel's 15-digit cancellation of a final subtraction near zero: `=0.3-0.2-0.1` is -2.8E-17 here, 0 in Excel.
+- Excel's 15-digit cancellation near zero: `=0.3-0.2-0.1` is -2.8E-17 here, 0 in Excel.
 
 ## What do the tests compare with?
-- Expected values are Excel's results for the same formula on the same cells. The fixtures saved by LibreOffice (`tests/fixtures/erp_bank/statement.xlsx` `SUM(D6:D9)`, `sheet_read/book.xlsx` `B2*2`, `1/0`) are worked out again and match the stored result to 15 digits. No Excel-saved fixture has a formula yet.
+- Excel's results for the same formula on the same cells. The LibreOffice fixtures (`erp_bank/statement.xlsx` `SUM(D6:D9)`, `sheet_read/book.xlsx` `B2*2`, `1/0`) match the stored result to 15 digits; no Excel-saved fixture has a formula.
+- Twin traps: `office-formula-twin-traps.md`.
