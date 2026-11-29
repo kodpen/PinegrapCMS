@@ -14,6 +14,7 @@
 - ad-region-widget.md: Ad Region widget (ad_region, #1836): the classic <ad> region in the designer; which ads show and in which order, the carousel and its rotation, raw ad markup, edit chips, what is left out.
 - address-labels-in-editor.md: City and state labels in the visual editor follow the store's default country (İlçe and İl for Turkey): the starters write its words, the canvas swaps default words; twin of the site render stamp
 - affiliate-sign-up-widget.md: The Affiliate Sign Up Form widget (classic "affiliate sign up form" page type): handler and page row, controls by name, prefill, terms, confirmation, what is left out.
+- ai-answer-cut.md: An AI answer cut at its length: pg_ai_chat()'s cut key; what "Describe it", the Sketch tool, "Sort it for me" and a flow say instead of "could not be made"
 - attrs-panel-undo.md: Undo steps of the designer's Attributes panel text fields (id, prop-bound attributes, custom attribute name and value) and when its style row is written
 - audience-conditions.md: Audience conditions on page elements: the __audience_* tokens, the pg_ret cookie, personal or per country/device copies in the page cache, the editor list [decision: decisions-made-product-23.md]
 - billing-information-widget.md: The Billing Information widget (third classic checkout step): handler and page row, prefill from order and contact, parts the page turns off, helpers shared with step 1.
@@ -913,6 +914,7 @@
 - prototype-screen.md: The Prototype view's screen (#12402, #12425): body.sd-proto-on hides the editor's columns; the side panel's Links and Comments tabs, 320/280 px or a drawer, its rail; what must stay [decision: decisions-made-product-124.md]
 - prototype-search.md: The Prototype view's search (PX4, #10561): Ctrl+F or the bar's magnifier finds frames by name and links by text, Enter and the arrows zoom to each match, Esc goes back [decision: here]
 - prototype-shortest-path.md: The Prototype view's shortest click path (PX5, #10644): Shift+click, Shift+Enter or the bar's path button picks the page to go to; pathOf(), the core's trail(), "No path", Esc [decision: here]
+- prototype-site-map.md: The Prototype view's site map arrangement (PF2): View › Arrange by, rows by clicks from the start page, folded branches, frames that keep their place, the Links tab's "N clicks from Start"
 - prototype-sketch-keys.md: The Sketch tool's keys and Add a box (B, More, command palette), Alt+arrows sizing a box, the undo, the links panel's sentence on a sketch page (SX1, #11907)
 - prototype-sketch-picture.md: The Sketch tool's reference picture (SK7): "More" in the selected sketch page's head, the picture's rows, how it lies under the boxes and is kept
 - prototype-sketch-tool.md: The Prototype view's Sketch tool (SK2): Sketch and New page, frames k:<n>, boxes with snapping (snapRect) and guides, chips and kinds, typed headings, where it is kept; keys in prototype-sketch-keys

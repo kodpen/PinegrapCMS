@@ -214,6 +214,7 @@
 - office-sheet-formula-view.md: Simple formulas in the workbook grid (SF3): typed with "=", the editor shows the formula, values a change reaches drawn by the twin pg_office_formula.js, refusals
 - office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, AVERAGE, MIN, MAX, COUNT, + - * /, TOPLA): the decision, what is simple, which file holds the reader, save and grid [decision: decisions-made-product-115.md, decisions-made-product-120.md]
 - office-sheet-head-menu.md: The sheet grid's row and column head menu (pg_office_view.js): insert, delete, Column width…, Row height…, Freeze top row; where it opens, what it puts in the list of changes
+- office-sheet-number-text.md: Sheet number formats (#12542): drawn before the save, typed values and format entries turning number-like text into numbers, the text-count line, the recalculation sentence
 - office-sheet-rows-columns.md: Insert and delete a row or column of an .xlsx (office_shift.php): the save entry, what moves, what is refused and why, one entry of a save's list
 - office-sheet-sizes-grid.md: The sheet grid's column widths, row heights and frozen top rows (pg_office_view.js, SA4): how they are drawn, the drag on a head's edge, the menu items, the list entry [decision: decisions-made-product-115.md]
 - office-sheet-sizes.md: Column width, row height and Freeze top row of an .xlsx (office_size.php, SA3): the save entries, how each is written, what the reader gives the grid (widths, heights, frozen row), refusals [decision: decisions-made-product-115.md]

@@ -34,7 +34,7 @@ Server config, router, redirects, updates and TLS, system status, images and upl
 - `object-storage-*`: 6 files.
 - `office-docx-*`: 15 files; start at `office-docx-overview.md`.
 - `office-pptx-*`: 7 files.
-- `office-sheet-*`: 17 files; start at `office-sheets.md`.
+- `office-sheet-*`: 18 files; start at `office-sheets.md`.
 - `visitor-push-*`: 8 files; start at `visitor-push.md`.
 
 ## Files
