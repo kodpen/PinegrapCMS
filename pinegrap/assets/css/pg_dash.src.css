@@ -1655,6 +1655,20 @@
   .pg-dash-fig-note[data-tone="bad"],
   .pg-dash-fig-value[data-tone="bad"] { color: var(--pgd-bad); }
 
+  /* A linked tile: the arrow after its label, the accent line on hover. */
+  a.pg-dash-fig {
+    color: var(--pgd-fg);
+    text-decoration: none;
+  }
+
+  a.pg-dash-fig:hover {
+    border-color: var(--pgd-accent-line);
+  }
+
+  .pg-dash-fig-label > .bi {
+    margin-inline-start: .25rem;
+  }
+
   /* A section's kicker: 11 px capitals, spaced, 6 px over what it heads
      (in a card body that undoes most of the body's gap). */
   .pg-dash-rows-title {
@@ -4649,6 +4663,48 @@
     font-size: .625rem;
     text-align: center;
     color: var(--pgd-muted);
+  }
+
+  /* The Stock part: three tiles in a row; on a narrow card (S, or every
+     card of a one-column dashboard) three rows, label left, figure right. */
+  .pg-dash-shop-stock {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pg-dash-grid > [data-width="S"] .pg-dash-shop-stock {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pg-dash-grid > [data-width="S"] .pg-dash-shop-stock .pg-dash-fig {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: .75rem;
+    align-items: center;
+  }
+
+  .pg-dash-grid > [data-width="S"] .pg-dash-shop-stock .pg-dash-fig-value {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    text-align: end;
+  }
+
+  @container pgdash (max-width: 37.99rem) {
+    .pg-dash-shop-stock {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pg-dash-shop-stock .pg-dash-fig {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: .75rem;
+      align-items: center;
+    }
+
+    .pg-dash-shop-stock .pg-dash-fig-value {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      text-align: end;
+    }
   }
 
   .pg-dash-shop-list {
