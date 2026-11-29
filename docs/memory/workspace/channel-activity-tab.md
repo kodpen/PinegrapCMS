@@ -12,6 +12,7 @@ description: The Activity tab of Channel info (#10751, #10813, #10810, #10803, #
 - First the agents block, the same as under Info (`channel-info-agents-block.md`, #11617): it holds each agent's state, request, model, context, branch and report. Its head carries the summary words, which name only working, waiting and not seen.
 - Then the project: the newest one an agent reported, else the linked repository's `owner/name`.
 - Requests (waiting with the oldest's age, in work, answered and failed today); polls, agent questions and approvals waiting for a person, oldest first, five then "n more"; today's decisions, count and newest three, "All decisions" opens the Decisions tab.
+- An agent question answered today counts among today's decisions, as the Decisions tab and an agent's brief count it (`ws_channel_activity_decisions_join()`); before, the tab said No decision today while the Decisions tab listed the answered question.
 - Repository: today's pull requests opened, merged, closed, checks green and red, the last five lines. Plan usage: each window once with the agents that reported it, under "As the agent reported it; the site cannot check it."
 
 ## Which read is behind it?

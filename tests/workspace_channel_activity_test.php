@@ -145,6 +145,37 @@ function test_workspace_channel_activity_waiting_people()
 	pg_assert_same(0, $none['more']);
 }
 
+function test_workspace_channel_activity_decisions_join()
+{
+	$decisions = array(
+		array('message_id' => 11, 'text' => 'Decision A', 'marked_at' => 1000),
+		array('message_id' => 12, 'text' => 'Decision B', 'marked_at' => 3000),
+	);
+	$answered = array(
+		array('message_id' => 21, 'text' => 'Question C', 'marked_at' => 2000),
+		array('message_id' => 22, 'text' => 'Question D', 'marked_at' => 4000),
+	);
+
+	$out = ws_channel_activity_decisions_join($decisions, $answered, 2, 2);
+
+	pg_assert_same(4, $out['count'], 'an agent question answered today counts as a decision, as on the Decisions tab');
+	pg_assert_same(array(22, 12, 21), array_column($out['items'], 'message_id'), 'newest first, three at most');
+	pg_assert_same(array('message_id', 'text'), array_keys($out['items'][0]));
+
+	$none = ws_channel_activity_decisions_join(array(), array(), 0, 0);
+
+	pg_assert_same(0, $none['count']);
+	pg_assert_same(array(), $none['items']);
+}
+
+function test_workspace_channel_activity_decisions_read_answered_questions()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channel_activity.php');
+
+	pg_assert_true(strpos($source, 'p.agent_question = 1 AND p.closed_at >= ') !== false, 'the answered agent questions of the day are read');
+	pg_assert_true(strpos($source, 'ws_channel_activity_decisions_join(') !== false, 'and joined with the decisions');
+}
+
 function test_workspace_channel_activity_windows()
 {
 	$now = 1700000000;

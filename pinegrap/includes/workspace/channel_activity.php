@@ -414,7 +414,31 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
 }
 
 /**
- * Today's decisions of a channel: how many, and the newest three.
+ * Today's decisions and today's answered agent questions in one list, as the
+ * Decisions tab lists them together: the count of both, and the newest
+ * three, newest first (ws_agent_question_decisions_merge()). Pure.
+ *
+ * @param array[] $decisions message_id, text, marked_at
+ * @param array[] $answered  message_id, text, marked_at (the answer's time)
+ * @param int     $decision_count today's decisions in all
+ * @param int     $answered_count today's answered agent questions in all
+ * @return array count, items (message_id, text)
+ */
+function ws_channel_activity_decisions_join($decisions, $answered, $decision_count, $answered_count)
+{
+    $items = array();
+
+    foreach (ws_agent_question_decisions_merge($decisions, $answered, WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $item) {
+        $items[] = array('message_id' => (int) $item['message_id'], 'text' => (string) $item['text']);
+    }
+
+    return array('count' => max(0, (int) $decision_count) + max(0, (int) $answered_count), 'items' => $items);
+}
+
+/**
+ * Today's decisions of a channel: how many, and the newest three. An agent
+ * question answered today counts as a decision, as the Decisions tab and an
+ * agent's brief count it (agent_question.php).
  *
  * @param array $viewer
  * @param array $channel
@@ -423,15 +447,33 @@ function ws_channel_activity_waiting_rows($viewer, $channel, $now)
  */
 function ws_channel_activity_decisions($viewer, $channel, $day_start)
 {
-    $where = "channel_id = '" . (int) $channel['id'] . "' AND kind = 'decision' AND deleted_at = 0 AND marked_at >= '" . (int) $day_start . "'";
-    $items = array();
+    $channel_id = (int) $channel['id'];
+    $where = "channel_id = '" . $channel_id . "' AND kind = 'decision' AND deleted_at = 0 AND marked_at >= '" . (int) $day_start . "'";
+    $decisions = array();
 
-    foreach ((array) db_items("SELECT id, body FROM ws_messages WHERE " . $where . "
+    foreach ((array) db_items("SELECT id, body, marked_at FROM ws_messages WHERE " . $where . "
         ORDER BY marked_at DESC, id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $row) {
-        $items[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])));
+        $decisions[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])), 'marked_at' => (int) $row['marked_at']);
     }
 
-    return array('count' => (int) db_value("SELECT COUNT(*) FROM ws_messages WHERE " . $where), 'items' => $items);
+    $answered = array();
+    $answered_count = 0;
+
+    if (ws_interact_ready() && function_exists('ws_agent_question_ready') && ws_agent_question_ready()) {
+        $question_where = "p.channel_id = '" . $channel_id . "' AND p.agent_question = 1 AND p.closed_at >= '" . (int) $day_start . "'"
+            . (ws_poll_again_ready() ? ' AND p.withdrawn_at = 0' : '') . ' AND m.deleted_at = 0';
+
+        foreach ((array) db_items("SELECT m.id, m.body, p.closed_at FROM ws_polls p
+            INNER JOIN ws_messages m ON m.id = p.message_id
+            WHERE " . $question_where . "
+            ORDER BY p.closed_at DESC, p.id DESC LIMIT " . WS_CHANNEL_ACTIVITY_DECISIONS_SHOWN) as $row) {
+            $answered[] = array('message_id' => (int) $row['id'], 'text' => ws_open_items_short(ws_plain_text($viewer, (string) $row['body'])), 'marked_at' => (int) $row['closed_at']);
+        }
+
+        $answered_count = $answered ? (int) db_value("SELECT COUNT(*) FROM ws_polls p INNER JOIN ws_messages m ON m.id = p.message_id WHERE " . $question_where) : 0;
+    }
+
+    return ws_channel_activity_decisions_join($decisions, $answered, $decisions ? (int) db_value("SELECT COUNT(*) FROM ws_messages WHERE " . $where) : 0, $answered_count);
 }
 
 /**
