@@ -3257,6 +3257,11 @@
                     event.preventDefault();
                 });
                 functions.addEventListener('click', function () {
+                    // A cell being typed in stays open while the list is.
+                    if (shown.editor) {
+                        shown.editor.held = true;
+                    }
+
                     openMenu(functions, formulaItems(), strings.formula_functions || '');
                 });
                 controls.functions = functions;
@@ -3670,7 +3675,7 @@
             });
 
             input.addEventListener('blur', function () {
-                if (shown.editor && shown.editor.input === input) {
+                if (shown.editor && shown.editor.input === input && !shown.editor.held) {
                     closeEditor(true);
                 }
             });
@@ -3759,6 +3764,14 @@
             menu.node.remove();
             document.removeEventListener('mousedown', menu.outside, true);
             menu = null;
+
+            // The "Functions" list opened over a cell being typed in gives
+            // the typing its focus back.
+            if (shown.editor && shown.editor.held) {
+                shown.editor.held = false;
+                shown.editor.input.focus({ preventScroll: true });
+                return;
+            }
 
             if (focus && opener && opener.isConnected) {
                 opener.focus({ preventScroll: true });
