@@ -108,6 +108,34 @@ function test_product_list_low_stock_view()
 	}
 }
 
+function test_product_list_stock_view_opens_on_its_own_sort()
+{
+	// All Products seen first keeps its sort in the session for the screen.
+	product_list_test_view('all_products');
+	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), $_SESSION['software']['list_state']['view_products']);
+
+	// The dashboard's "Add stock" switches to a view with a sort of its own.
+	pg_product_list_view_switched('all_products', 'out_of_stock_products');
+	$view = pg_product_list_view('out_of_stock_products', true, false, true, array(1 => 'Colour', 2 => '', 3 => '', 4 => ''), true);
+	pg_assert_same('products.out_of_stock_timestamp desc, products.id asc', $view['order_by'], 'latest to run out first');
+
+	pg_product_list_view_switched('out_of_stock_products', 'low_stock_products');
+	pg_assert_same(array(), $_SESSION['software']['list_state']['view_products'] ?? array(), 'running low starts on its own sort too');
+
+	// Views sharing a default keep what the user chose.
+	product_list_test_view('all_products', array('sort' => 'price', 'order' => 'asc'));
+	pg_product_list_view_switched('all_products', 'shippable_products');
+	pg_assert_same('price', $_SESSION['software']['list_state']['view_products']['sort'], 'kept between views of one default');
+
+	// The same view again keeps a sort chosen inside it.
+	$_SESSION['software']['list_state']['view_products'] = array('sort' => 'price', 'order' => 'asc');
+	pg_product_list_view_switched('out_of_stock_products', 'out_of_stock_products');
+	pg_assert_same('price', $_SESSION['software']['list_state']['view_products']['sort'], 'kept within one view');
+
+	pg_assert_same(array('sort' => 'inventory_quantity', 'order' => 'asc'), pg_product_list_sort_default('low_stock_products'));
+	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), pg_product_list_sort_default('seo_weak_products'));
+}
+
 function test_product_list_view_where_and_order()
 {
 	$view = product_list_test_view('shippable_products');

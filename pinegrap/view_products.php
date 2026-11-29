@@ -68,12 +68,18 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
 // The view is kept in the session; a name that is not a view on this site
 // (an SEO view before its upgrade, a stale value) falls back to all products.
+$filter_was = pg_product_list_filter_name($_SESSION['software']['view_products']['filter'] ?? '');
+
 if (isset($_GET['filter']) && $_GET['filter']) {
     $_SESSION['software']['view_products']['filter'] = $_GET['filter'];
 }
 
 $filter = pg_product_list_filter_name($_SESSION['software']['view_products']['filter'] ?? '');
 $_SESSION['software']['view_products']['filter'] = $filter;
+
+// A view with a sort of its own (out of stock, running low) opens on it,
+// not on the sort kept from the view before.
+pg_product_list_view_switched($filter_was, $filter);
 
 // The view, its columns and its sort (includes/fn/product_list.php).
 $view = pg_product_list_site_view($filter);
