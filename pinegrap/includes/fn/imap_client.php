@@ -218,6 +218,12 @@ function pg_imap_greeting(&$session)
 function pg_imap_fail(&$session, $error, $detail = '')
 {
     if ($session['error'] === '') {
+        // After a BYE the stream ends without words of its own: the BYE's
+        // text is the reason.
+        if (((string) $detail === '') && isset($session['bye'])) {
+            $detail = $session['bye'];
+        }
+
         $session['error'] = $error;
         $session['detail'] = pg_imap_clean_text($detail);
     }

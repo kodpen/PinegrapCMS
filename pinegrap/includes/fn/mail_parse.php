@@ -475,6 +475,19 @@ function pg_mail_decode_body($body, $encoding, &$state = null)
     if ($encoding === 'base64') {
         $clean = preg_replace('~[^A-Za-z0-9+/]~', '', $body);
 
+        // Padding followed by more data: a mailer encoded each line on its
+        // own. Each padded piece is decoded by itself; joined, the dropped
+        // padding would shift every later byte.
+        if (preg_match('~=[^A-Za-z0-9+/=]*[A-Za-z0-9+/]~', $body)) {
+            $decoded = '';
+
+            foreach (preg_split('~=+~', preg_replace('~[^A-Za-z0-9+/=]~', '', $body)) as $piece) {
+                $decoded .= pg_mail_decode_body($piece, 'base64');
+            }
+
+            return $decoded;
+        }
+
         // A lone sixth bit cannot form a byte; missing padding is fine.
         if (strlen($clean) % 4 === 1) {
             $clean = substr($clean, 0, -1);
@@ -749,7 +762,12 @@ function pg_mail_charset_to_utf8($text, $charset)
     $text = (string) $text;
     $charset = strtolower(trim((string) $charset, " \t\"'"));
 
-    if (($text === '') || !preg_match('~[\x80-\xFF]~', $text)) {
+    // ISO-2022 (the usual Japanese mail charset), UTF-7, HZ and the UTF-16/32
+    // families write their characters in bytes below 0x80: 7-bit text in them
+    // still needs converting.
+    $seven_bit = (bool) preg_match('~^(?:cs)?(?:iso-?2022|utf-?7|unicode-1-1-utf-7|hz|utf-?16|utf-?32|ucs-?2|ucs-?4)~', $charset);
+
+    if (($text === '') || (!$seven_bit && !preg_match('~[\x80-\xFF]~', $text))) {
         return $text;
     }
 
@@ -1358,7 +1376,8 @@ function pg_mail_dsn_failed_block($text)
             continue;
         }
 
-        $status = (string) ($fields['status'] ?? '');
+        // A comment may follow the code: "5.0.0 (permanent failure)".
+        $status = trim(preg_replace('/\([^)]*\)/', '', (string) ($fields['status'] ?? '')));
 
         return array(
             'recipient'  => mb_substr(pg_mail_dsn_after_type($fields['final-recipient'] ?? ($fields['original-recipient'] ?? '')), 0, 255),

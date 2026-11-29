@@ -362,3 +362,55 @@ function test_mail_parse_safe_filename()
 	pg_assert_true(pg_mail_is_utf8($long), 'cut on a whole character');
 	pg_assert_same('.pdf', substr($long, -4), 'extension kept');
 }
+
+// ISO-2022-JP (the usual Japanese mail charset) and UTF-7 are written in
+// 7-bit bytes: they still need converting, or escape sequences show.
+function test_mail_parse_seven_bit_charsets()
+{
+	if (!function_exists('mb_convert_encoding')) {
+		return;
+	}
+
+	$japanese = "\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF";
+	$jis = mb_convert_encoding($japanese, 'ISO-2022-JP', 'UTF-8');
+	pg_assert_true(!preg_match('~[\x80-\xFF]~', $jis), 'the fixture is 7-bit');
+
+	$parsed = pg_mail_parse(mail_parse_test_crlf(array(
+		'Subject: =?ISO-2022-JP?B?' . base64_encode($jis) . '?=',
+		'Content-Type: text/plain; charset=ISO-2022-JP',
+		'',
+		$jis,
+	)));
+
+	pg_assert_same($japanese, $parsed['subject']);
+	pg_assert_same($japanese, $parsed['text']);
+	pg_assert_same("\xC3\xA7ay", pg_mail_charset_to_utf8('+AOc-ay', 'utf-7'));
+	pg_assert_same('plain ascii', pg_mail_charset_to_utf8('plain ascii', 'us-ascii'));
+}
+
+// Some mailers encode each line on its own, so padding stands mid-body:
+// each padded piece is decoded by itself.
+function test_mail_parse_base64_padding_inside()
+{
+	$state = array('errors' => array());
+	pg_assert_same('abcd', pg_mail_decode_body(base64_encode('ab') . "\n" . base64_encode('cd') . "\n", 'base64', $state));
+	pg_assert_same('abcdef', pg_mail_decode_body(base64_encode('a') . "\r\n" . base64_encode('bcd') . "\r\n" . base64_encode('ef'), 'base64', $state));
+	pg_assert_same('hello world', pg_mail_decode_body(chunk_split(base64_encode('hello world'), 4, "\n"), 'base64', $state));
+	pg_assert_same(array(), $state['errors']);
+}
+
+// RFC 3464's own examples put a comment after the status code; a 4.x code
+// with a comment is still a soft failure.
+function test_mail_parse_dsn_status_with_comment()
+{
+	$block = pg_mail_dsn_failed_block("Reporting-MTA: dns; mx.example.org\n\nFinal-Recipient: rfc822; a@example.org\nAction: failed\nStatus: 4.0.0 (temporary failure)\nDiagnostic-Code: X-Notes; mailbox busy");
+	pg_assert_same('4.0.0', $block['status']);
+	pg_assert_same('soft', pg_mail_dsn_kind($block['status'], $block['diagnostic']));
+
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.0.0 (permanent failure)");
+	pg_assert_same('5.0.0', $block['status']);
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1");
+	pg_assert_same('5.1.1', $block['status']);
+	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1x");
+	pg_assert_same('', $block['status']);
+}

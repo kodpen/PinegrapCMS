@@ -25,6 +25,7 @@ module: imap_client
 
 ## Which errors and limits?
 - `$session['error']`: `connect`, `tls`, `timeout`, `closed`, `refused`, `auth`, `auth_disabled`, `folder`, `protocol`, `too_large`; the first one stays, and a broken session answers every later command at once. `pg_imap_connect_error()` sorts a refused socket (the warning names `ssl://`, so TLS is read from the handshake's own words).
+- A `* BYE` and then a closed stream: `closed` with the BYE's words as `detail` (Gmail's "Temporary System Error", Dovecot's inactivity notice); before #12522 the detail was empty.
 - A literal over `PG_IMAP_MAX_LITERAL` (26 MB) is `too_large` before it is read; a line over 1 MB is `protocol`. Broken data never raises.
 
 ## How is it tested?
