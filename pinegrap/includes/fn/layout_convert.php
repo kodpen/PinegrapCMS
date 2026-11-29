@@ -232,6 +232,8 @@ function _pg_lfc_walk($code, $st, $depth)
             if ($keep) $st->html .= $p['text'];
             continue;
         }
+        $said = _pg_lc_echo_statement($p);
+        if ($said !== null) $p = $said;
         $src = _pg_lfc_source($p['tokens']);
         if ($src === '') continue;
 
@@ -275,9 +277,11 @@ function _pg_lfc_walk($code, $st, $depth)
             if (!empty($fr['open'])) $st->html .= '</pg-captcha>';
             continue;
         }
-        // Any other code: a loop or block it opens is skipped whole.
+        // Any other code: a loop or block it opens is skipped whole. A
+        // switch's later "case …:" or "default:" opens none, so the switch's
+        // end closes it once and the markup after it is read.
         if ($keep) _pg_lfc_drop($st, 'php');
-        if (preg_match('/(:|\{)$/', $src)) $stack[] = array('kind' => 'php', 'keep' => false);
+        if (_pg_lc_opens_block($src)) $stack[] = array('kind' => 'php', 'keep' => false);
     }
 }
 
@@ -520,10 +524,29 @@ function _pg_lfc_choice(&$root, $f, $page_id)
         }
     }
 
-    // The range of siblings holding every box.
+    // The range of siblings holding every box. A lone box is taken with
+    // the wrappers that hold only it and its own words (its <label>, a
+    // div.checkbox or div.form-check), as each box of several is with its
+    // wrapper: else the fieldset lands inside the old label, beside the
+    // option's words.
     if (count($paths) === 1) {
-        $parent = array_slice($paths[0], 0, -1);
-        $a = $b = end($paths[0]);
+        $p = $paths[0];
+        $box = _pg_lfc_at($root, $p);
+        $box_id = (string)($box['props']['id'] ?? '');
+        while (count($p) > 1) {
+            $holder = _pg_lfc_at($root, array_slice($p, 0, -1));
+            $own = true;
+            foreach ($holder['children'] as $i => $c) {
+                if ($i === end($p) || ($c['type'] ?? '') !== 'semantic') continue;
+                if (_pg_lfc_tag($c) === 'label' && $box_id !== '' && _pg_lfc_attr($c, 'for') === $box_id && !_pg_lfc_has_control($c)) continue;
+                $own = false;
+                break;
+            }
+            if (!$own) break;
+            array_pop($p);
+        }
+        $parent = array_slice($p, 0, -1);
+        $a = $b = end($p);
     } else {
         $parent = $paths[0];
         foreach ($paths as $p) {
@@ -2342,6 +2365,8 @@ function pg_layout_convert($type, $code, $ctx = array())
             if (is_array($t) && $t[0] !== T_WHITESPACE && $t[0] !== T_COMMENT && $t[0] !== T_DOC_COMMENT) { $at = (int)$t[2]; break; }
         }
         foreach ($p['tokens'] as $t) $line = max($line, is_array($t) ? (int)$t[2] + substr_count($t[1], "\n") : $line);
+        $said = _pg_lc_echo_statement($p);
+        if ($said !== null) $p = $said;
         $src = _pg_lc_source($p['tokens']);
         if ($src === '') continue;
         $open_kept = $kept();
@@ -2431,7 +2456,7 @@ function pg_layout_convert($type, $code, $ctx = array())
         // Any other code: a block it opens is skipped whole. A switch's
         // later "case …:" opens none: endswitch closes the switch once.
         if ($open_kept) $drop($src, $at, 'code');
-        if (preg_match('/(:|\{)$/', $src) && !preg_match('/^(case\b.*|default\s*):$/s', $src)) $stack[] = array('mode' => 'skip');
+        if (_pg_lc_opens_block($src)) $stack[] = array('mode' => 'skip');
     }
     // A flagged branch the layout never closed: what it holds, flagged.
     while ($stack) {
@@ -2530,6 +2555,47 @@ function pg_layout_dropped_rows($dropped)
         $rows[] = array('line' => $line, 'text' => lang(array('string' => 'line {var:1} · {var:2} · dropped', 'vars' => array($line, $what))));
     }
     return $rows;
+}
+
+// A PHP part that is one echo or print statement (an open tag, then
+// "echo $x;") as the printing tag ("<?=" and "$x") it stands for, or null:
+// the converters read both the same. A part with a second statement stays
+// code.
+function _pg_lc_echo_statement($p)
+{
+    if (!empty($p['echo']) || empty($p['tokens'])) return null;
+    $rest = array();
+    $first = null;
+    foreach ($p['tokens'] as $t) {
+        if ($first === null) {
+            if (is_array($t) && in_array($t[0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true)) continue;
+            $first = $t;
+            if (!is_array($t) || ($t[0] !== T_ECHO && $t[0] !== T_PRINT)) return null;
+            continue;
+        }
+        $rest[] = $t;
+    }
+    // One statement: a semicolon only at its end.
+    $end = count($rest);
+    while ($end > 0 && (is_array($rest[$end - 1]) ? in_array($rest[$end - 1][0], array(T_WHITESPACE, T_COMMENT, T_DOC_COMMENT), true) : $rest[$end - 1] === ';')) $end--;
+    $rest = array_slice($rest, 0, $end);
+    foreach ($rest as $t) if ($t === ';') return null;
+    if (!$rest) return null;
+    return array('kind' => 'php', 'echo' => true, 'tokens' => $rest);
+}
+
+// Whether a PHP part of code the converters do not know opens a block
+// (it ends in ":" or "{") that a later "}" or "end…" closes. A switch's
+// "case …:" or "default:" label opens none, also after the statement
+// before it in the same part ("break; default:"): the switch's end closes
+// the switch once. The part that opens the switch itself does.
+function _pg_lc_opens_block($src)
+{
+    $src = trim((string)$src);
+    if (!preg_match('/(:|\{)$/', $src)) return false;
+    if (preg_match('/^switch\s*\(/i', $src)) return true;
+    $last = preg_replace('/^.*[;}]/s', '', $src);
+    return !preg_match('/^\s*(case\b.*|case[^A-Za-z_].*|default\s*):$/is', $last);
 }
 
 // One PHP part's code, comments out and white space kept to one space; a
