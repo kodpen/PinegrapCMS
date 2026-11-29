@@ -229,6 +229,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-123.md: Where does "Write a post" lead? (poll 268)
 - decisions-made-product-123.md: Who starts on the new dashboard? (poll 269)
 - decisions-made-product-123.md: What are the architect's readings, not his words?
+- decisions-made-product-124.md: Where are the rules and the earlier parts?
+- decisions-made-product-124.md: Is the Prototype view rebuilt for clarity? (owner, 2026-11-29, channel message 15720)
+- decisions-made-product-124.md: Which earlier entries does this change?
+- decisions-made-product-124.md: What are the architect's readings, not his words?
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
@@ -1411,6 +1415,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-focus.md: The Prototype view draws only the selected frame's arrows: the core's focus, opening on the open tab, All arrows, row marks, a shared part's link as an amber note, arrow colours and heads
 - designer/prototype-grip.md: The Prototype view's "+" handle beside a drawable mark (PL4, #10444): when it shows, where it goes, 20 px at any zoom, a press on it is the mark's; a small mark's 4 px reach
 - designer/prototype-marks.md: The Prototype view's link marks on a page picture (PV9, #10040): rectangles read from the picture, which show, arrows leaving from a mark or the foot, a shared part's own picture and height
+- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to, and the board that waits
+- designer/prototype-modern-drawing.md: The drawing of the Prototype view made clear (owner 2026-11-29): where the two sheets are, and the sheet "screen", boards S1 to S9 with the step of plan prototype-modern each belongs to
+- designer/prototype-modern-research.md: What other tools ship for a prototype or site map screen and how they keep it simple (web research, 2026-11-29): twelve features with their evidence, which were taken, which left out
 - designer/prototype-page-picture.md: The Prototype view's page picture in a frame (PV8): how it is built, the sandboxed frame, the link marker, the queue and the cap, the foot's count, what a redraw reuses
 - designer/prototype-page-whole.md: The Prototype view's selected page opened whole (PL3): the foot as a button, Show the whole page and Show less, the 6400 px limit, pinned viewport heights, the frames below moved, one open at a time
 - designer/prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures
