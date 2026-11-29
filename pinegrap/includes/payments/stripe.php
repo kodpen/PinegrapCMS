@@ -1110,8 +1110,12 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
     $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units));
 
     if (!$call['ok']) {
-        $error = in_array($call['code'], array('code_invalid', 'code_expired'), true)
-            ? pg_payment_stripe_blik_error($call['code'], '')
+        // A refusal of the payment itself (402) is BLIK's: the code is a
+        // decline code or an error code, and BLIK's sentences take either.
+        // Anything else (Stripe not reached, a request it would not take)
+        // keeps the general sentence.
+        $error = (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
+            ? pg_payment_stripe_blik_error($call['code'], $call['code'])
             : pg_payment_stripe_visitor_error($call['code'], $call['message']);
 
         return pg_payment_stripe_refused($order, $error, $call['message'], $call['code']);
