@@ -36,11 +36,13 @@
  *   pinegrap/, minified bundles and language files not counted) prints a
  *   warning, never a failure;
  * - when the environment carries the pull request's body (PG_PR_BODY, set
- *   by .github/workflows/screen-check.yml only), a branch that changes files
+ *   by .github/workflows/screen-check.yml only), a branch that adds markup
  *   under pinegrap/ (language files, built bundles and assets/lib/ not
- *   counted) has a filled "## Screen check" section, and one that adds markup
- *   does not answer it with a bare "none". Without the variable (a push,
- *   tools/pre_push.sh) the check is silent. The body is never printed.
+ *   counted) has a "## Screen check" section that is neither empty nor a
+ *   bare "none"; a branch that adds no markup is not asked. Without the
+ *   variable (a push, tools/pre_push.sh, php-checks.yml) a branch that adds
+ *   markup gets one note naming the need, never a failure. The body is never
+ *   printed.
  * A merge train (merge-train/*), development and main skip the author,
  * changelog, memory list, bundle, retired file, size and screen checks: they carry the commits of other branches,
  * Dependabot's among them; --identity-exempt does the same for a pull
@@ -433,19 +435,21 @@ function check_pr_markup_lines($diff)
 
 // What is wrong with a pull request's "Screen check" section (from
 // check_pr_screen_section(), null when the body has none) for a change whose
-// counted paths and markup lines are given, or '' when nothing is. The
-// section's text is never part of the message.
+// counted paths and markup lines are given, or '' when nothing is. Only a
+// change that adds markup is asked for the section: one without can draw no
+// new screen. The section's text is never part of the message.
 function check_pr_screen_problem($section, array $paths, array $markup)
 {
-	if ($paths === array()) {
+	if (($paths === array()) || ($markup === array())) {
 		return '';
 	}
 
 	$rule = ' (docs/memory/workflow/screen-step-opens-screen.md)';
+	$adds = 'the branch adds markup under pinegrap/ (' . count($markup) . ' line(s), first in ' . $markup[0][0] . ')';
+	$write = 'write one line a screen opened on a sandbox, or "none: <why no screen changes>", then the check runs again on the edit' . $rule;
 
 	if ($section === null) {
-		return 'the branch changes ' . count($paths) . ' file(s) under pinegrap/ (first: ' . $paths[0] . ') and the PR body has no "## Screen check" section; '
-			. 'write one line a screen opened on a sandbox, or "none: <why no screen changes>", then the check runs again on the edit' . $rule;
+		return $adds . ' and the PR body has no "## Screen check" section; ' . $write;
 	}
 
 	$text = array();
@@ -459,16 +463,28 @@ function check_pr_screen_problem($section, array $paths, array $markup)
 	}
 
 	if ($text === array()) {
-		return 'the branch changes ' . count($paths) . ' file(s) under pinegrap/ (first: ' . $paths[0] . ') and the PR body\'s "## Screen check" section is empty; '
-			. 'write one line a screen opened on a sandbox, or "none: <why no screen changes>", then the check runs again on the edit' . $rule;
+		return $adds . ' and the PR body\'s "## Screen check" section is empty; ' . $write;
 	}
 
-	if (($markup !== array()) && preg_match('/^(none|yok)[\s.:;,\-–—]*$/iu', implode(' ', $text))) {
-		return 'the branch adds markup under pinegrap/ (' . count($markup) . ' line(s), first in ' . $markup[0][0] . ') and "## Screen check" says "none" without a reason; '
+	if (preg_match('/^(none|yok)[\s.:;,\-–—]*$/iu', implode(' ', $text))) {
+		return $adds . ' and "## Screen check" says "none" without a reason; '
 			. 'open the screens it changes on a sandbox and name them, or write "none: <why no screen changes>"' . $rule;
 	}
 
 	return '';
+}
+
+// The note a run without the pull request's body (a push, CI's branch
+// guards) prints for a branch whose markup lines are given, so the section is
+// written before the pull request is ready; '' when it adds none.
+function check_pr_screen_note(array $markup)
+{
+	if ($markup === array()) {
+		return '';
+	}
+
+	return 'Screen check: this branch adds markup (' . count($markup) . ' line(s), first in ' . $markup[0][0] . '): '
+		. 'the PR body needs a filled "## Screen check" before the PR is ready (docs/memory/workflow/screen-step-opens-screen.md).';
 }
 
 // One argument quoted for a Windows command line that starts a program
@@ -591,7 +607,8 @@ if (($body !== false) && !$exempt && !$identity_exempt) {
 	}
 
 	$paths = check_pr_screen_paths(check_pr_parse_numstat($numstat));
-	$problem = check_pr_screen_problem(check_pr_screen_section($body), $paths, ($paths === array()) ? array() : check_pr_markup_lines($diff));
+	$markup = ($paths === array()) ? array() : check_pr_markup_lines($diff);
+	$problem = check_pr_screen_problem(check_pr_screen_section($body), $paths, $markup);
 
 	if ($problem !== '') {
 		$fail($problem);
@@ -599,12 +616,34 @@ if (($body !== false) && !$exempt && !$identity_exempt) {
 	}
 
 	if ($screen_only) {
-		fwrite(STDOUT, $failed ? '' : (($paths === array()) ? "Screen check: no file under pinegrap/ that asks for one.\n" : "Screen check: the section is filled.\n"));
+		if (!$failed) {
+			if ($paths === array()) {
+				fwrite(STDOUT, "Screen check: no file under pinegrap/ that asks for one.\n");
+			} elseif ($markup === array()) {
+				fwrite(STDOUT, "Screen check: the change adds no markup, no section is asked.\n");
+			} else {
+				fwrite(STDOUT, "Screen check: the section is filled.\n");
+			}
+		}
+
 		exit($failed ? 1 : 0);
 	}
 } elseif ($screen_only) {
 	fwrite(STDOUT, ($body === false) ? "Screen check: no PR body in the environment, skipped.\n" : "Screen check: skipped on this branch.\n");
 	exit(0);
+} elseif (!$exempt && !$identity_exempt) {
+	// Without the body nothing is judged: a branch that adds markup is told
+	// the section will be asked, so it is written before the PR is ready.
+	$numstat = check_pr_git(array('-c', 'core.quotePath=false', 'diff', '--numstat', '-z', '--no-renames', $merge_base, $head, '--'));
+	$diff = check_pr_git(array('-c', 'core.quotePath=false', 'diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', $merge_base, $head, '--', 'pinegrap'));
+
+	if (($numstat !== false) && ($diff !== false) && (check_pr_screen_paths(check_pr_parse_numstat($numstat)) !== array())) {
+		$note = check_pr_screen_note(check_pr_markup_lines($diff));
+
+		if ($note !== '') {
+			fwrite(STDOUT, $note . "\n");
+		}
+	}
 }
 
 $log = check_pr_git(array('log', '--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e', $base . '..' . $head));

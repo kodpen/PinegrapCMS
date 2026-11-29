@@ -343,42 +343,67 @@ function test_check_pr_markup_lines()
 	pg_assert_same(array(), check_pr_markup_lines(''));
 }
 
-function test_check_pr_screen_problem_missing_or_empty()
+function test_check_pr_screen_problem_no_markup()
 {
 	$paths = array('pinegrap/api.php');
 
-	pg_assert_contains('has no "## Screen check" section', check_pr_screen_problem(null, $paths, array()));
-	pg_assert_contains('screen-step-opens-screen.md', check_pr_screen_problem(null, $paths, array()));
-
-	// Only the template's comment and an empty list mark.
-	pg_assert_contains('empty', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- ')), $paths, array()));
-	pg_assert_contains('empty', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('')), $paths, array()));
-
-	// The comment is left and one real line follows.
-	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- /backend/x.php at 1440 and 390, empty and full: fine')), $paths, array()));
+	// Counted paths without a markup line: nothing is asked, whatever the section is.
+	pg_assert_same('', check_pr_screen_problem(null, $paths, array()));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('')), $paths, array()));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- ')), $paths, array()));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('none')), $paths, array()));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- none: no screen changes')), $paths, array()));
 
 	// No file under pinegrap/ that counts: nothing is asked.
 	pg_assert_same('', check_pr_screen_problem(null, array(), array()));
 }
 
-function test_check_pr_screen_problem_none()
+function test_check_pr_screen_problem_markup()
 {
-	$paths = array('pinegrap/api.php');
-	$markup = array(array('pinegrap/assets/css/backend.src.css', '.pg-x { gap: 0; }'));
+	$paths = array('pinegrap/api.php', 'pinegrap/assets/css/backend.src.css');
+	$markup = array(
+		array('pinegrap/assets/css/backend.src.css', '.pg-x { gap: 0; }'),
+		array('pinegrap/assets/css/backend.src.css', '.pg-y { gap: 1px; }'),
+	);
 
-	// A PHP change without markup with "none:" and its reason passes, and so does "none" alone.
-	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- none: no screen changes')), $paths, array()));
-	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('none')), $paths, array()));
+	// No section: refused, naming the markup's count and first file.
+	$problem = check_pr_screen_problem(null, $paths, $markup);
+	pg_assert_contains('has no "## Screen check" section', $problem);
+	pg_assert_contains('adds markup under pinegrap/ (2 line(s), first in pinegrap/assets/css/backend.src.css)', $problem);
+	pg_assert_contains('screen-step-opens-screen.md', $problem);
+	pg_assert_false(strpos($problem, 'file(s) under pinegrap/') !== false, 'the message names the markup, not the counted files');
 
-	// A stylesheet line with "none" alone fails, whatever the punctuation.
-	foreach (array('none', '- none', 'None.', '- none:', 'none -', 'yok') as $screen) {
-		pg_assert_contains('without a reason', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body($screen)), $paths, $markup), $screen);
+	// Only the template's comment and an empty list mark: refused as empty.
+	foreach (array('', '- ') as $screen) {
+		$problem = check_pr_screen_problem(check_pr_screen_section(check_pr_test_body($screen)), $paths, $markup);
+		pg_assert_contains('is empty', $problem, $screen);
+		pg_assert_contains('2 line(s), first in pinegrap/assets/css/backend.src.css', $problem, $screen);
 	}
 
-	pg_assert_contains('pinegrap/assets/css/backend.src.css', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('none')), $paths, $markup));
+	// "none" alone fails, whatever the punctuation, and the section's text is never in the message.
+	foreach (array('none', '- none', 'None.', '- none:', 'none -', 'yok') as $screen) {
+		$problem = check_pr_screen_problem(check_pr_screen_section(check_pr_test_body($screen)), $paths, $markup);
+		pg_assert_contains('without a reason', $problem, $screen);
+		pg_assert_contains('first in pinegrap/assets/css/backend.src.css', $problem, $screen);
+	}
 
-	// With a reason it passes; what the reason says is the merging session's to read.
+	$secret = 'zq-section-text-zq';
+	pg_assert_false(strpos(check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('<!-- ' . $secret . ' -->')), $paths, $markup), $secret) !== false, 'the section is not quoted');
+
+	// With a reason or a named screen it passes; what the reason says is the merging session's to read.
 	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- none: the rule is used by the designer canvas only')), $paths, $markup));
 	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body("none\n- the class names are for the e-mail template")), $paths, $markup));
-	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- /backend/x.php at 1440 and 390: fine')), $paths, $markup));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- /backend/x.php at 1440 and 390, empty and full: fine')), $paths, $markup));
+}
+
+function test_check_pr_screen_note()
+{
+	pg_assert_same('', check_pr_screen_note(array()));
+
+	$note = check_pr_screen_note(array(
+		array('pinegrap/backend/x.php', "echo '<div>';"),
+		array('pinegrap/backend/y.php', "echo '<span>';"),
+		array('pinegrap/backend/y.php', "echo '<b>';"),
+	));
+	pg_assert_same('Screen check: this branch adds markup (3 line(s), first in pinegrap/backend/x.php): the PR body needs a filled "## Screen check" before the PR is ready (docs/memory/workflow/screen-step-opens-screen.md).', $note);
 }
