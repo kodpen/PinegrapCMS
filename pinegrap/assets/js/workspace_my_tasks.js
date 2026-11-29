@@ -417,7 +417,9 @@
                 return;
             }
 
-            if ((event.key === 'Tab') && title && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+            // Not while an Enter is saving it: the drawer would make the
+            // same task a second time.
+            if ((event.key === 'Tab') && title && !busy && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
                 event.preventDefault();
                 opts.openDrawer(title, function () { done(title); });
             }

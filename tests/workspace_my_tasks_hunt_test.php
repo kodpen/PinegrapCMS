@@ -83,3 +83,13 @@ function test_workspace_my_tasks_hunt_mark_done_keeps_the_focus_in_the_list()
 	pg_assert_contains('(active !== document.body) && document.body.contains(active)', $restore, 'never taken from where the reader went meanwhile');
 	pg_assert_contains('rows[Math.min(wanted.at, rows.length - 1)].focus();', $restore);
 }
+
+// Enter, then Tab before the save answered, opened New task with the same
+// title: saving it made the task twice.
+function test_workspace_my_tasks_hunt_tab_waits_for_the_enter_save()
+{
+	$line = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'addLine(h, opts)');
+
+	pg_assert_true($line !== '', 'addLine() is found');
+	pg_assert_contains("if ((event.key === 'Tab') && title && !busy && !event.shiftKey", $line);
+}
