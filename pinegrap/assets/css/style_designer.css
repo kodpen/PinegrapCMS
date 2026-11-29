@@ -4801,6 +4801,11 @@ body.sd-resizing * { cursor: col-resize !important; }
     --bs-dialog-border-color: var(--sd-border-strong);
     --bs-dialog-header-border-color: var(--sd-panel-border);
     --bs-dialog-footer-border-color: var(--sd-panel-border);
+    /* The one filled button carries a white label: on the strong accent. */
+    --pg-primary: var(--sd-accent-strong);
+    --pg-primary-hover: color-mix(in srgb, var(--sd-accent-strong) 88%, var(--sd-shadow));
+    --pg-primary-active: color-mix(in srgb, var(--sd-accent-strong) 80%, var(--sd-shadow));
+    --pg-on-accent: var(--sd-on-accent);
 }
 .dialog.sd-chrome-dialog .list-group { --bs-list-group-bg: var(--sd-raised-bg); --bs-list-group-border-color: var(--sd-panel-border); }
 .dialog.sd-chrome-dialog .form-control { --bs-control-bg: var(--sd-input-bg); --bs-control-border-color: var(--sd-input-border); }
