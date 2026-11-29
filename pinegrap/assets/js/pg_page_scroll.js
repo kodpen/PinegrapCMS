@@ -59,9 +59,13 @@
         el.classList.toggle('opacity-0', off);
     }
 
-    // Two classes of one kind fight over one property.
+    // Two classes of one kind fight over one property. navbar-dark and
+    // navbar-light set the link colours for the background they were
+    // drawn on, so they go with it (the panel's own grouping,
+    // _sdNavScrolledKind()): a light background chosen for the scrolled
+    // menu must not keep a drawn navbar-dark's white links.
     function kind(c) {
-        if (/^bg-(?!opacity|gradient)/.test(c)) {
+        if (/^bg-(?!opacity|gradient)/.test(c) || /^navbar-(?:dark|light)$/.test(c)) {
             return 'bg';
         }
         if (/^shadow(?:-|$)/.test(c)) {
@@ -69,9 +73,6 @@
         }
         if (/^p[ytb]-/.test(c)) {
             return 'py';
-        }
-        if (/^navbar-(?:dark|light)$/.test(c)) {
-            return 'theme';
         }
         return '';
     }
@@ -173,6 +174,33 @@
         }
     }
 
+    // The keyboard's place goes to the top with the page, as it does when
+    // the #top address is followed: otherwise the next Tab goes on from
+    // the button at the foot of the page, hidden by then. The body takes
+    // focus for a moment (tabindex -1, no outline) without a scroll of its
+    // own, which would cut the smooth one short; a body the design gave a
+    // tabindex keeps it.
+    function focusTop(body) {
+        if (!body || !body.focus) {
+            return;
+        }
+        if (!body.hasAttribute('tabindex')) {
+            body.setAttribute('tabindex', '-1');
+            body.style.outline = 'none';
+            var off = function () {
+                body.removeAttribute('tabindex');
+                body.style.outline = '';
+                body.removeEventListener('blur', off);
+            };
+            body.addEventListener('blur', off);
+        }
+        try {
+            body.focus({ preventScroll: true });
+        } catch (err) {
+            body.focus();
+        }
+    }
+
     document.addEventListener('click', function (e) {
         var button = (e.target && e.target.closest) ? e.target.closest('[data-pg-to-top]') : null;
         if (!button) {
@@ -184,6 +212,7 @@
         } catch (err) {
             window.scrollTo(0, 0);
         }
+        focusTop(document.body);
     });
 
     var passive = false;
