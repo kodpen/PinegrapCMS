@@ -26,6 +26,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
 // The starting-point sheet takes its cards from Application Access' own
@@ -302,6 +303,19 @@ function pg_look_examples_patterns($prefix = 'light')
             . '<div class="pg-sm-heading"><div class="pg-title-section">' . h(lang('Assistants and agents')) . '</div><p class="pg-sm-desc pg-text-2">' . h(lang('Claude, the agents, Pinegrap AI, voice transcripts, the MCP servers and bulk changes.')) . '</p></div>'
             . pg_settings_fold($rows)
             . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › Assistants and agents: pg_settings_fold() draws the rows, and the row that needs attention arrives open.')) . '</p>',
+    );
+
+    // A part inside an opened row folded under its name and its state
+    // (pg_sub_fold()): Site Settings › SEO › Search engines' two code fields.
+    $patterns[] = array(
+        'id'      => 'pattern-sub-fold',
+        'title'   => lang('Folded sub-row'),
+        'classes' => array('.pg-sub-fold', '.pg-sub-fold-head', '.pg-sub-fold-name', '.pg-sub-fold-state', '.pg-sub-fold-chevron', '.pg-sub-fold-body'),
+        'html'    => '<div class="pg-look-stack">'
+            . pg_sub_fold(lang('Additional sitemap.xml Content'), lang('Empty'), '<pre class="pg-text-2 mb-0"></pre>')
+            . pg_sub_fold(lang('Additional robots.txt Content'), lang(array('string' => '{var:1} line{suffix:1}', 'vars' => 2, 'suffix' => 's')),
+                '<pre class="pg-text-2 mb-0">User-agent: *' . "\n" . 'Disallow: /cart/</pre>', '', true)
+            . '</div><p class="pg-text-meta">' . h(lang('From Site Settings › SEO › Search engines: what is rarely changed inside an opened row stays folded, its state said beside its name.')) . '</p>',
     );
 
     // The Connections screen's rows (connections.php): the state pill in its

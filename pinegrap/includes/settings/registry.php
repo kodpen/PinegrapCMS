@@ -168,11 +168,11 @@ function pg_settings_categories()
             'icon'  => 'bi-search',
             'description' => lang('Search engines, the site icon, social sharing, structured data and AI crawlers.'),
             'sections' => array(
-                'pgset-seo'       => lang('Search Engine Optimization'),
-                'pgset-site-icon' => lang('Site Icon'),
-                'pgset-social'    => lang('Social Sharing'),
-                'pgset-structured' => lang('Structured Data'),
-                'pgset-ai'        => lang('AI Crawlers'),
+                'pgset-seo'       => lang('Search engines'),
+                'pgset-site-icon' => lang('Site icon'),
+                'pgset-social'    => lang('Social sharing'),
+                'pgset-structured' => lang('Structured data'),
+                'pgset-ai'        => lang('AI crawlers'),
             ),
             'keywords' => array(
                 'pgset-seo'       => pg_settings_keywords(lang('seo, meta, robots, sitemap, title, description, canonical, indexnow')),
