@@ -1448,6 +1448,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #file_edit_preview iframe { width: 100%; height: 46vh; border: 0; background: #fff; }
 #file_edit_preview .file-edit-glyph { font-size: 4rem; line-height: 1; color: var(--pg-fg-2); padding: 1.5rem 0; }
 #file_edit_preview .office-view { width: 100%; height: 46vh; align-self: stretch; }
+/* A workbook's or a document's bars take about 15rem on a phone: the window,
+   full screen there, gives the editor most of its height so the grid or the
+   page keeps room under them. */
+#file_edit_preview:has(> .office-view) { max-height: none; }
+@media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }
+#file_edit_office:focus { outline: 0; }
 #explorer_quicklook .ql-stage .office-view { width: 100%; height: 100%; border-radius: .5rem; }
 #file_edit_editor_wrap .pg-code-editor { height: 52vh; border: 1px solid var(--pg-border-color-translucent); border-radius: .5rem; overflow: hidden; }
 #file_edit_editor_wrap .cm-editor { font-size: .85rem; }
@@ -15712,7 +15718,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             fileEditModal = pgUI.dialog.get(modalElement, { backdrop: 'static', keyboard: false });
 
             pgUI.dialog.on(modalElement, 'shown', function () {
-                if (fileEdit && fileEdit.editor && fileEdit.file.editable) { fileEdit.editor.focus(); }
+                if (fileEdit && fileEdit.editor && fileEdit.file.editable) { fileEdit.editor.focus(); return; }
+
+                // A workbook or a document takes focus itself: left to the
+                // dialog, it went to the bar's first field (the find box, the
+                // Size select), and the first key typed changed the size.
+                var office = (fileEdit && (fileEdit.kind === 'office')) ? document.getElementById('file_edit_office') : null;
+
+                if (office) {
+                    office.tabIndex = -1;
+                    office.focus({ preventScroll: true });
+                }
             });
 
             pgUI.dialog.on(modalElement, 'hide', function () { fileEditHiding = true; });

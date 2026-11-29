@@ -1,0 +1,49 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Source test for the room the sheet editor and the document editor keep in
+ * the File Manager's file window (assets/css/backend.src.css,
+ * view_folders.php): on a phone the bars once filled the whole box and the
+ * grid was drawn 0 px high, a workbook of many sheets stacked one tab a line
+ * over it, a table of many columns broke its words into single letters, and
+ * the first key typed after opening went to the bar's Size select.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The declarations of the first rule whose selector is exactly $selector.
+function office_window_room_rule($css, $selector)
+{
+	$at = strpos($css, "\n" . $selector . " {\n");
+	if ($at === false) {
+		return '';
+	}
+	$open = strpos($css, '{', $at);
+	return substr($css, $open + 1, strpos($css, '}', $open) - $open - 1);
+}
+
+function test_office_window_room_grid_and_page_keep_height()
+{
+	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-pane'), 'the grid keeps rows under the bars');
+	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-doc'), 'the page keeps lines under the bars');
+	pg_assert_contains('flex: 0 0 auto;', office_window_room_rule($css, '.office-tabs'), 'the sheet tabs, a scroll box, are not squeezed');
+	pg_assert_contains('flex-wrap: nowrap;', office_window_room_rule($css, '  .office-tabs'), 'on a phone the tabs are one strip');
+	pg_assert_contains('overflow-wrap: break-word;', office_window_room_rule($css, '.office-doc-edit .office-table .office-typing'), 'a word in a table cell stays whole');
+}
+
+function test_office_window_room_file_window()
+{
+	$php = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/view_folders.php');
+	pg_assert_contains('#file_edit_preview:has(> .office-view) { max-height: none; }', $php, 'the preview box does not cut the editor');
+	pg_assert_contains('@media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }', $php, 'a phone gives the editor most of the window');
+	pg_assert_contains("document.getElementById('file_edit_office') : null;", $php, 'the editor takes focus when the window opens');
+}
