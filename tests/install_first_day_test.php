@@ -98,8 +98,8 @@ function test_install_first_sign_in_installer_calls()
 	pg_assert_contains("pg_install_first_sign_in_grant(\$user_id, \$install_first_sign_in_key, time())", $source);
 	pg_assert_true(strpos($source, 'pg_install_first_sign_in_grant(') > strpos($source, "install_cli_finish('ok'"), 'never on the command line');
 	pg_assert_same(2, substr_count($source, "' . \$output_install_buttons . '"), 'both last screens');
-	pg_assert_contains('name="key" value="\' . h($install_first_sign_in_key) . \'"', $source, 'the key in the form');
-	pg_assert_contains("lang('Set up your site')", $source, 'the filled button');
+	pg_assert_contains('name="key" value="\' . h($install_first_sign_in_key) . \'" form="\' . pg_install_first_sign_in_form_id() . \'"', $source, 'the key in the sign-in form');
+	pg_assert_same(3, substr_count($source, "pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in')"), 'the form outside the wizard form, in the streamed result and on the plain page');
 	pg_assert_contains("lang('View site')", $source, 'the quiet one');
 	pg_assert_contains("\$_GET['install_action'] === 'first_sign_in'", $source);
 
@@ -183,4 +183,21 @@ function test_install_new_site_dashboard_default()
 	pg_assert_true(strpos($layout, 'enabled = VALUES(enabled), updated_at') !== false, 'only the switch itself writes enabled on a row that is there');
 	pg_assert_same(1, substr_count($layout, 'enabled = VALUES(enabled)'), 'the layout save leaves the switch');
 	pg_assert_contains("return pg_session_new_installation();", $layout, 'no row reads the site\'s default');
+}
+
+// The wizard copies the streamed result into #pg_run_result, which sits inside
+// the installer's own <form>: an HTML parser drops a <form> opened there, and
+// the button then submitted the installer again instead of signing in.
+function test_install_first_sign_in_buttons_open_no_form()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$start = strpos($source, '$output_install_buttons = \'');
+	$buttons = substr($source, $start, strpos($source, '} else {', $start) - $start);
+
+	pg_assert_same(false, stripos($buttons, '<form'), 'no form nested in the installer form');
+	pg_assert_contains('type="submit" form="\' . pg_install_first_sign_in_form_id() . \'"', $buttons, 'the button submits the sign-in form');
+	pg_assert_contains("lang('Set up your site')", $buttons, 'the filled button');
+
+	$form = pg_install_first_sign_in_form('/pg/install/?install_action=first_sign_in');
+	pg_assert_same('<form id="' . pg_install_first_sign_in_form_id() . '" method="post" action="/pg/install/?install_action=first_sign_in" class="d-none"></form>', $form);
 }

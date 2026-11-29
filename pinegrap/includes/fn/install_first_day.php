@@ -136,6 +136,22 @@ function pg_install_first_sign_in_user($grant, $key, $now)
     return max(0, (int) $grant['user_id']);
 }
 
+// The id of the form "Set up your site" posts. The streamed result is copied
+// into the wizard inside the installer's own <form>, where an HTML parser drops
+// a nested <form>: the form is printed outside it and the key and the button
+// name it with their form attribute.
+function pg_install_first_sign_in_form_id()
+{
+    return 'pg_install_first_sign_in';
+}
+
+// The empty form the buttons post. $action is the escaped address of the
+// first sign-in request.
+function pg_install_first_sign_in_form($action)
+{
+    return '<form id="' . pg_install_first_sign_in_form_id() . '" method="post" action="' . $action . '" class="d-none"></form>';
+}
+
 
 // Mark the site as made by a new installation (the config_text row
 // pg_session_new_installation() reads): its people start on the new
