@@ -930,6 +930,7 @@
     "Device identifier (the Sign out button carries it)": "Cihaz kimliği (Çıkış yap düğmesi taşır)",
     "Device notification": "Cihaz bildirimi",
     "Device notifications": "Cihaz bildirimleri",
+    "Device size": "Cihaz boyutu",
     "Devices": "Cihazlar",
     "Devices Form": "Cihazlar Formu",
     "Devices where a manager turned notifications on; sent by the Device notifications job.": "Bir yöneticinin bildirimleri açtığı cihazlar; Cihaz bildirimleri görevi gönderir.",
