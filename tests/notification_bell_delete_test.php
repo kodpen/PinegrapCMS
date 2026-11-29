@@ -215,7 +215,7 @@ if (class_exists('PDO') && in_array('sqlite', PDO::getAvailableDrivers(), true))
 		$out['runs'][] = $pdo->exec(upgrade_2026_11_0_ws_inbox_bell_deleted_sql($now));
 	}
 
-	$out['rows'] = $pdo->query('SELECT id, read_at FROM ws_inbox ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR);
+	$out['rows'] = array_map('intval', $pdo->query('SELECT id, read_at FROM ws_inbox ORDER BY id')->fetchAll(PDO::FETCH_KEY_PAIR));
 }
 
 echo json_encode($out);
