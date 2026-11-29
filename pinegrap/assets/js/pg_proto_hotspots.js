@@ -3320,7 +3320,43 @@
         return out;
     }
 
+    // The Status lens (board F3). A page's publish state from its tab:
+    // a tab never saved and a draft are "draft", a draft with a time to go
+    // on the site ahead is "scheduled", a live page with a newer draft (a
+    // new version) is "changed", the rest "live". page = { saved, draft,
+    // scheduled, changed }.
+    function statusOf(page) {
+        if (!page || !page.saved) return 'draft';
+        if (page.draft) return page.scheduled ? 'scheduled' : 'draft';
+        return page.changed ? 'changed' : 'live';
+    }
+
+    // The filter chips over the map: "All", then only those with pages, in
+    // the board's order. rows = [{ status, review }], review one of the
+    // marks prototype_status gives or none.
+    var STATUS_CHIPS = ['draft', 'changed', 'waiting', 'changes_requested', 'approved'];
+
+    function statusChips(rows) {
+        var list = Array.isArray(rows) ? rows : [];
+        var out = [{ key: 'all', count: list.length }];
+        STATUS_CHIPS.forEach(function (key) {
+            var n = list.filter(function (row) { return statusMatch(row, key); }).length;
+            if (n > 0) out.push({ key: key, count: n });
+        });
+        return out;
+    }
+
+    // Whether a chip keeps a page lit: no chip and "All" keep every page.
+    function statusMatch(row, key) {
+        if (!key || key === 'all') return true;
+        if (!row) return false;
+        return row.status === key || row.review === key;
+    }
+
     window.PGProtoHotspots = {
+        statusOf: statusOf,
+        statusChips: statusChips,
+        statusMatch: statusMatch,
         FRAME: FRAME,
         layout: layout,
         sketch: sketch,

@@ -3101,3 +3101,34 @@ function test_proto_hotspots_view_site_map()
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
 }
+
+// The Status lens's pure parts: a page's publish state from its tab
+// (statusOf), the filter chips with their counts, only those with pages
+// (statusChips), and which frames a chip keeps lit (statusMatch).
+function test_proto_hotspots_status_of()
+{
+	$out = proto_hotspots_test_node('out = {'
+		. ' of: [H.statusOf({ saved: false, draft: false }), H.statusOf({ saved: true, draft: true }), H.statusOf({ saved: true, draft: true, scheduled: true }),'
+		. ' H.statusOf({ saved: true, draft: false, changed: true }), H.statusOf({ saved: true, draft: false }), H.statusOf({ saved: true, draft: false, scheduled: true }),'
+		. ' H.statusOf({ saved: false, draft: true, scheduled: true }), H.statusOf(null)],'
+		. ' chips: H.statusChips([{ status: "draft", review: "waiting" }, { status: "draft" }, { status: "changed", review: "approved" }, { status: "live", review: "approved" }, { status: "scheduled", review: "changes_requested" }]),'
+		. ' none: H.statusChips([]),'
+		. ' match: [H.statusMatch({ status: "draft", review: "waiting" }, "all"), H.statusMatch({ status: "draft", review: "waiting" }, "draft"), H.statusMatch({ status: "draft", review: "waiting" }, "waiting"),'
+		. ' H.statusMatch({ status: "live", review: "approved" }, "draft"), H.statusMatch({ status: "live" }, ""), H.statusMatch({ status: "live", review: "approved" }, "approved")] };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('draft', 'draft', 'scheduled', 'changed', 'live', 'live', 'draft', 'draft'), $out['of'], 'an unsaved tab is a draft; a draft with a time ahead is scheduled; a live page with a newer draft is changed');
+	pg_assert_same(array(
+		array('key' => 'all', 'count' => 5),
+		array('key' => 'draft', 'count' => 2),
+		array('key' => 'changed', 'count' => 1),
+		array('key' => 'waiting', 'count' => 1),
+		array('key' => 'changes_requested', 'count' => 1),
+		array('key' => 'approved', 'count' => 2),
+	), $out['chips'], 'All first, then only the chips with pages, in the board\'s order');
+	pg_assert_same(array(array('key' => 'all', 'count' => 0)), $out['none'], 'no pages: All alone');
+	pg_assert_same(array(true, true, true, false, true, true), $out['match'], 'a chip keeps its pages lit; no chip or All keeps every page');
+}
