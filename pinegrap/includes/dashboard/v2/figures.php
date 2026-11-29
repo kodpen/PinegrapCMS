@@ -141,6 +141,7 @@ function pg_dashboard_v2_figure($key, $user)
 
     $shape = pg_dashboard_v2_figure_shape($key, pg_dashboard_v2_figure_raw($key, $user));
     $figures = pg_dashboard_v2_figures();
+    $now = time();
 
     return array(
         'key'   => $key,
@@ -148,8 +149,68 @@ function pg_dashboard_v2_figure($key, $user)
         'value' => $shape['value'],
         'note'  => $shape['note'],
         'tone'  => $shape['tone'],
-        'url'   => $figures[$key]['url'],
+        'url'   => pg_dashboard_v2_figure_url($key, $figures[$key]['url'], strtotime(date('Y-m-d', $now)), $now),
     );
+}
+
+/**
+ * A figure's list address: the Orders today tile opens the orders of today
+ * (pg_dashboard_v2_counted_list_url()); the other figures keep the address
+ * of their list. Pure.
+ *
+ * @param string $key
+ * @param string $url      the figure's list from pg_dashboard_v2_figures()
+ * @param int    $midnight today's midnight
+ * @param int    $now
+ * @return string
+ */
+function pg_dashboard_v2_figure_url($key, $url, $midnight, $now)
+{
+    if ((string) $key === 'orders') {
+        return pg_dashboard_v2_counted_list_url($url, $midnight, $now);
+    }
+
+    return (string) $url;
+}
+
+/**
+ * A list opened on the rows a count read from a time on: the period as the
+ * list's date range and every other filter of the list reset, since the
+ * orders and forms lists keep their filters in the session and one left by
+ * an earlier visit (the Next up card's Ship or Reply row, a form or type
+ * chosen by hand) would hide counted rows. Orders: every type and the
+ * list's default statuses. Forms: every form, dates by submission, no
+ * search, Unread, Not answered, payment or last-24-hours filter. Other
+ * lists are returned as they are. Pure.
+ *
+ * @param string $url   view_orders.php, view_submitted_forms.php or another
+ * @param int    $start unix time the count starts at
+ * @param int    $now
+ * @return string
+ */
+function pg_dashboard_v2_counted_list_url($url, $start, $now)
+{
+    $filters = array(
+        'view_orders.php' => array('reset' => 'true', 'type' => 'any'),
+        'view_submitted_forms.php' => array(
+            'advanced_filters' => 'false',
+            'custom_form'      => '[All]',
+            'query'            => '',
+            'date_type'        => 'submitted',
+            'unread'           => '0',
+            'payment'          => 'any',
+            'answered'         => 'any',
+            'recent'           => '0',
+        ),
+    );
+
+    if (!isset($filters[$url])) {
+        return (string) $url;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    return pg_dashboard_list_url($url, $filters[$url], (int) $start, (int) $now);
 }
 
 /**
@@ -415,7 +476,7 @@ function pg_dashboard_v2_chip_list()
         'subscribers' => array('gate' => 'staff', 'tone' => 'good', 'url' => 'view_contacts.php?filter=my_subscribers'),
         'files'       => array('gate' => 'files', 'tone' => 'plain', 'url' => 'view_folders.php?view=files'),
         'blocks'      => array('gate' => 'waf', 'tone' => 'plain', 'url' => 'view_waf_log.php'),
-        'tasks_done'  => array('gate' => 'workspace', 'tone' => 'good', 'url' => 'workspace_tasks.php'),
+        'tasks_done'  => array('gate' => 'workspace', 'tone' => 'good', 'url' => 'workspace_tasks.php?status=closed'),
     );
 }
 

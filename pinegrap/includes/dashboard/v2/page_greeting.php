@@ -203,7 +203,10 @@ function pg_dashboard_v2_greeting($user)
             foreach ($actions as $i => $key) {
                 $shortcut = $pool[$key];
                 $count = ($shortcut['count'] !== '') ? pg_dashboard_v2_shortcut_count($shortcut['count'], $user) : 0;
-                $output .= '<a class="pg-dash-btn' . (($i === 0) ? ' pg-dash-btn-main' : '') . ' pg-dash-action" data-shortcut="' . h($key) . '" href="' . h($shortcut['url']) . '">'
+                // A shortcut showing a figure's number opens what it counted,
+                // as the figure's tile does ("Orders · 3": today's orders).
+                $href = ($count > 0) ? pg_dashboard_v2_figure_url($shortcut['count'], $shortcut['url'], strtotime(date('Y-m-d', $now)), $now) : $shortcut['url'];
+                $output .= '<a class="pg-dash-btn' . (($i === 0) ? ' pg-dash-btn-main' : '') . ' pg-dash-action" data-shortcut="' . h($key) . '" href="' . h($href) . '">'
                     . h($shortcut['label']) . (($count > 0) ? ' · ' . h(pg_format_number($count, 0)) : '') . '</a>';
             }
 
@@ -310,8 +313,8 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
 }
 
 /**
- * A chip's list opened on the time since the sign-in: the list screens that
- * take a date range get it; the others open as they are.
+ * A chip's list opened on the time since the sign-in
+ * (pg_dashboard_v2_counted_list_url()); the others open as they are.
  *
  * @param string $url
  * @param int    $since
@@ -320,10 +323,5 @@ function pg_dashboard_v2_brief_next_markup($brief, $inside = false)
  */
 function pg_dashboard_v2_chip_url($url, $since, $now)
 {
-    if (in_array($url, array('view_orders.php', 'view_submitted_forms.php'), true)) {
-        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
-        return pg_dashboard_list_url($url, array(), $since, $now);
-    }
-
-    return $url;
+    return pg_dashboard_v2_counted_list_url($url, $since, $now);
 }

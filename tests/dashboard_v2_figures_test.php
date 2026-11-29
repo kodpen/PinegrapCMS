@@ -256,3 +256,64 @@ function test_dashboard_v2_files_count_reads_the_persons_files()
 	pg_assert_contains('pg_dashboard_v2_files_count_sql(pg_dashboard_files_where($user), $since)', $source);
 	pg_assert_false(strpos($source, 'FROM files WHERE timestamp') !== false, 'files counted site-wide');
 }
+
+// A since-sign-in chip opens its list on what it counted: the period, and
+// every other filter of the list reset, so a filter an earlier visit left in
+// the session (the Next up card's Reply or Ship row) never hides a counted row.
+function test_dashboard_v2_chip_url_resets_the_kept_filters()
+{
+	$since = mktime(17, 54, 0, 11, 27, 2026);
+	$now = mktime(14, 0, 0, 11, 29, 2026);
+
+	parse_str((string) parse_url(pg_dashboard_v2_chip_url('view_orders.php', $since, $now), PHP_URL_QUERY), $orders);
+	pg_assert_same('true', $orders['reset'] ?? null, 'orders reset');
+	pg_assert_same('any', $orders['type'] ?? null, 'orders of every type');
+	pg_assert_same(array('11', '27', '2026'), array($orders['start_month'], $orders['start_day'], $orders['start_year']), 'orders from');
+	pg_assert_same(array('11', '29', '2026'), array($orders['stop_month'], $orders['stop_day'], $orders['stop_year']), 'orders to');
+
+	parse_str((string) parse_url(pg_dashboard_v2_chip_url('view_submitted_forms.php', $since, $now), PHP_URL_QUERY), $forms);
+	foreach (array(
+		'advanced_filters' => 'false',
+		'custom_form'      => '[All]',
+		'query'            => '',
+		'date_type'        => 'submitted',
+		'unread'           => '0',
+		'payment'          => 'any',
+		'answered'         => 'any',
+		'recent'           => '0',
+	) as $name => $value) {
+		pg_assert_same($value, $forms[$name] ?? null, 'forms ' . $name);
+	}
+	pg_assert_same('27', $forms['start_day'] ?? null, 'forms from');
+
+	pg_assert_same('view_comments.php', pg_dashboard_v2_chip_url('view_comments.php', $since, $now));
+}
+
+// The Orders today tile, and the Orders shortcut that shows its number, open
+// the orders of today; a figure with no counted list keeps its address.
+function test_dashboard_v2_figure_url_opens_the_counted_day()
+{
+	$midnight = mktime(0, 0, 0, 11, 29, 2026);
+	$now = mktime(14, 0, 0, 11, 29, 2026);
+
+	parse_str((string) parse_url(pg_dashboard_v2_figure_url('orders', 'view_orders.php', $midnight, $now), PHP_URL_QUERY), $orders);
+	pg_assert_same('true', $orders['reset'] ?? null, 'reset');
+	pg_assert_same('any', $orders['type'] ?? null, 'type');
+	pg_assert_same(array('11', '29', '2026', '11', '29', '2026'),
+		array($orders['start_month'] ?? '', $orders['start_day'] ?? '', $orders['start_year'] ?? '', $orders['stop_month'] ?? '', $orders['stop_day'] ?? '', $orders['stop_year'] ?? ''), 'today');
+
+	pg_assert_same('view_visitor_reports.php', pg_dashboard_v2_figure_url('visits', 'view_visitor_reports.php', $midnight, $now));
+	pg_assert_same('view_pages.php', pg_dashboard_v2_figure_url('seo', 'view_pages.php', $midnight, $now));
+}
+
+// "N tasks done" opens My Tasks on the closed tasks, where the done ones
+// are: on its default, the open tasks, none of them is shown. The screen
+// takes the status from its address.
+function test_dashboard_v2_tasks_done_chip_opens_the_closed_tasks()
+{
+	$list = pg_dashboard_v2_chip_list();
+	pg_assert_same('workspace_tasks.php?status=closed', $list['tasks_done']['url']);
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_true(strpos($source, "status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open'") !== false, 'My Tasks reads ?status=');
+}
