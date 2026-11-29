@@ -27,6 +27,7 @@ module: layout_convert
 - A classic control is named by its row id (`name="314"`, `118[]`). It gets the row's `name`, a new id from it (labels follow), the input type of the row type (date, time, datetime-local, email, file), `required`, `maxlength`, `pattern`, the default, select options when the layout's list is empty, and `_cf` (`ids {page_id: id}`, office, rss, contact, validation message, upload folder, quiz, wysiwyg, translate).
 - No label element names it: `_cf.label` = row label, so the save does not read the placeholder as the label.
 - Radio and check box rows become `fieldset > legend + div.form-check` per row option (the layout's boxes only when the row has none): `_pg_cf_controls()` groups only inside a fieldset and reads option words only from `label[for]`. The fieldset replaces the boxes' range; the line printing the label just before (or before a wrapper the range fills, up to four levels) becomes the legend, else the legend is `visually-hidden`.
+- A lone box's range is its wrappers holding only it and its own label (#12482).
 
 ## Where is a row the layout does not draw? (W22b)
 - Built as classic markup (`_pg_lfc_missing_html()`, named by its id) and run through the same passes, inserted before the CAPTCHA element or the first submit button (above their single-child wrappers), in row order. Owner (via the coordinator, [[widget-designability-decisions-2]]): no field lost.
