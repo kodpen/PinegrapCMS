@@ -197,7 +197,13 @@
 
     // A note's place in a group's own order (group_sort, pinned or not)
     // when it goes before or after another note of the group; -1 the last.
+    // During a search the list holds only the notes found, while the server
+    // counts the place among all the group's notes: the note goes last.
     function positionBy(ctx, groupId, movingId, targetId, after) {
+        if (ctx.search) {
+            return -1;
+        }
+
         var ids = ctx.notes.filter(function (note) {
             return (Number(note.group_id || 0) === Number(groupId)) && (Number(note.id) !== Number(movingId));
         }).sort(function (a, b) {
@@ -629,8 +635,9 @@
         var items = [{ icon: 'bi-folder-symlink', label: ctx.kit.t('notes_group_move'), action: function () { moveNote(ctx, note); } }];
         var groupId = Number(note.group_id || 0);
 
-        // The keyboard's way of ordering a folder's notes.
-        if (groupById(ctx, groupId) && (groupNotes(ctx.notes, groupId).length > 1)) {
+        // The keyboard's way of ordering a folder's notes; not during a
+        // search, which lists only part of the folder (positionBy()).
+        if (!ctx.search && groupById(ctx, groupId) && (groupNotes(ctx.notes, groupId).length > 1)) {
             items.push({ icon: 'bi-arrow-up', label: ctx.kit.t('notes_group_up'), action: function () { stepNote(ctx, note, -1); } });
             items.push({ icon: 'bi-arrow-down', label: ctx.kit.t('notes_group_down'), action: function () { stepNote(ctx, note, 1); } });
         }
