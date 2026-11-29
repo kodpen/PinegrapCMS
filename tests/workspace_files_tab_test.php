@@ -52,6 +52,10 @@ function test_workspace_files_tab_row_meta_stays_on_one_line()
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*white-space: nowrap;[^}]*\}/', $css), 'the class keeps one line');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'and cuts it short');
+	// The sender and time take only what the name leaves: a long sender
+	// name squeezed the file name to one letter at phone width.
+	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*flex: 1 1 0;[^}]*\}/', $css), 'the meta shrinks before the name');
+	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-link \{[^}]*flex: 0 1 auto;[^}]*\}/', $css), 'the name keeps its width up to its cap');
 }
 
 function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()

@@ -13948,7 +13948,10 @@
                 // label and end in words under it.
                 var held = personStatusShown(personStatusOf(member), Date.now()) ? personStatusOf(member) : null;
                 var role = [(member.id === channel.owner_id) ? t('owner') : '', member.title || '', held ? held.label + (held.until_words ? ' ' + held.until_words : '') : ''].filter(Boolean).join(' · ');
-                var name = el('div', 'ws-info-person-name', member.name);
+                // The name is its own cut span, so a long one never cuts
+                // the status mark beside it.
+                var name = el('div', 'ws-info-person-name');
+                name.appendChild(el('span', 'ws-info-person-label', member.name));
                 var row = personRow(personCardHook(avatar(member, null, true), channel, member, false), name, role);
                 var mark = personStatusMark(member);
 
@@ -26286,7 +26289,9 @@
             (channel.members || []).forEach(function (member) {
                 var row = people.appendChild(el('div', 'ws-info-person'));
                 var text = el('div', 'ws-info-person-text');
-                var name = text.appendChild(el('div', 'ws-info-person-name', member.name));
+                var name = text.appendChild(el('div', 'ws-info-person-name'));
+
+                name.appendChild(el('span', 'ws-info-person-label', member.name));
 
                 row.appendChild(personCardHook(avatar(member, null, true), channel, member, false));
                 personCardHook(name, channel, member, true);

@@ -15,6 +15,7 @@ description: An application agent's context window size typed on its form (ws_ag
 ## What does the reader give?
 - `ws_agent_report_context($agent)`: used, size, percent, words. The size is the form's, else a size the agent reported, else none. A reported size counts only while the form's field is empty.
 - No size: words "Context 412k tokens", size and percent null; no ring, bar, percent or 90% mark (card, Channel info's agents block).
+- Tokens in short words are rounded to a thousand first, on the server (`ws_agent_report_tokens()`) and in the block (`activityTokens()`): 999,600 reads "1M", never "1000k" (#12453).
 - Used above the size: percent 100, drawn full; the report is never refused for it.
 
 ## What does the agent send?

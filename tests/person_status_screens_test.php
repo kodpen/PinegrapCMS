@@ -183,3 +183,16 @@ console.log(JSON.stringify([
 		array(),
 	), json_decode($printed, true));
 }
+
+// A long name in Channel info's People and a discussion's people panel kept
+// the mark inside its ellipsis, so the mark was cut off with the name's end:
+// the name is its own cut span, the mark beside it is never cut.
+function test_person_status_screens_mark_outside_the_cut_name()
+{
+	$source = person_status_screens_test_source();
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_same(2, substr_count($source, "el('span', 'ws-info-person-label', member.name)"), 'both people lists put the name in its own span');
+	pg_assert_true((bool) preg_match('/\.ws-info-person-label \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'the span is the part cut');
+	pg_assert_true((bool) preg_match('/\.ws-info-person-name > \.ws-person-status-mark \{[^}]*flex: none;[^}]*\}/', $css), 'the mark keeps its width');
+}

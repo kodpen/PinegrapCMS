@@ -24,7 +24,7 @@ description: A channel's Files tab (drawFiles() in workspace.js): its groups, th
 - The API's `WorkspaceSyncTabCounts` (`ws_api_sync_tab_counts_present()`) names its fields and does not carry `files`.
 
 ## How is a file row laid out?
-- Extension badge and name (`.ws-file-link`, at most 55 %), then the sender and time in `small.ws-file-meta`: one line, cut with an ellipsis, full text in its title. Then Play (a sound), Preview and Download in words, and Show in conversation.
+- Extension badge and name (`.ws-file-link`, `flex: 0 1 auto`, at most 55 %), then the sender and time in `small.ws-file-meta` (`flex: 1 1 0`): one line, cut with an ellipsis, full text in its title. The meta takes what the name leaves; before #12453 a long sender name cut the name to one letter at 390 px. Then Play (a sound), Preview and Download in words, and Show in conversation.
 - A file the channel shows opens from its name or its row: `workspace-file-card-preview.md`.
 - With the channel info open the meta used to wrap word by word, so rows had different heights (#5192).
 

@@ -13461,6 +13461,22 @@ body.workspace_channels .software-content:not(:has(.ws-home)) > #footer {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A member's name (drawInfo(), a discussion's people panel): the name is
+   the part cut, the status mark after it keeps its width. */
+.ws-info-person-name:has(> .ws-info-person-label) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.ws-info-person-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ws-info-person-name > .ws-person-status-mark {
+  flex: none;
+}
 .ws-info-person-role {
   overflow: hidden;
   font-size: .75rem;
@@ -22659,12 +22675,16 @@ button.ws-file-name {
   border-bottom: 0;
 }
 .ws-file-row .ws-file-link {
+  flex: 0 1 auto;
   border: 0;
   padding: 0;
   min-width: 0;
   max-width: 55%;
 }
+/* The sender and time take what the name leaves (basis 0), so a long
+   sender name never squeezes the file name at phone width. */
 .ws-file-row .ws-file-meta {
+  flex: 1 1 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

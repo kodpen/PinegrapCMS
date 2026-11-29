@@ -4987,12 +4987,12 @@ function ws_handle_action($action, $request)
 
             // The Board tab's List view narrows it as the board does: the
             // search, the urgency, a person or the reader alone, and a
-            // figure chosen above it (which looks past open or closed).
+            // figure chosen above it (which looks past open or closed, and
+            // reads as many tasks as the board counts it from).
             $figure = (string) ($request['figure'] ?? '');
-            $tasks = ws_tasks_list($viewer, array(
+            $tasks = ws_tasks_list($viewer, ws_channel_board_list_read($figure, (string) ($request['status'] ?? 'all'), time()) + array(
                 'scope'      => 'channel',
                 'channel_id' => $channel['id'],
-                'status'     => ($figure !== '') ? 'all' : (string) ($request['status'] ?? 'all'),
                 'search'     => trim((string) ($request['q'] ?? '')),
                 'priority'   => (string) ($request['priority'] ?? ''),
             ));

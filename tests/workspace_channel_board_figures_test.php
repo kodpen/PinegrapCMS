@@ -145,3 +145,17 @@ function test_workspace_channel_board_zero_due_date_is_not_overdue()
 	pg_assert_false(ws_task_is_overdue('2026-11-26', 'todo', '2026-11-26'), 'due today is not late');
 	pg_assert_false(ws_task_is_overdue('2026-11-20', 'done', '2026-11-26'), 'a closed task is never late');
 }
+
+// The List view's read for a figure (ws_channel_board_list_read()): the
+// statuses that figure can hold and the board's limit, so a long channel's
+// list holds every task its figure counts.
+function test_workspace_channel_board_list_read()
+{
+	$now = ws_board_figures_test_now();
+
+	pg_assert_same(array('status' => 'open'), ws_channel_board_list_read('', 'open', $now), 'no figure: the status chosen, the list\'s own limit');
+	pg_assert_same(array('status' => 'all'), ws_channel_board_list_read('nope', 'all', $now), 'an unknown figure is none');
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('overdue', 'closed', $now), 'an open figure reads the open tasks, past the closed chosen');
+	pg_assert_same(array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT), ws_channel_board_list_read('week', 'open', $now));
+	pg_assert_same(array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400)), ws_channel_board_list_read('done', 'open', $now), 'done reads the tasks done and changed within the seven days, not the 200 the list ends at');
+}
