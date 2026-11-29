@@ -1640,6 +1640,16 @@ function pg_panel_designer($request, $action)
             respond(pg_proto_map($request, $user));
             break;
 
+        // The Status lens's review marks (includes/fn/prototype_status.php):
+        // read-only, designers only like the share links it reads; the
+        // list above does not open it to a content-level operator.
+        case 'prototype_status':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_status.php');
+            respond(pg_proto_status($request, $user));
+            break;
+
         case 'prototype_links':
         case 'prototype_link_create':
         case 'prototype_link_address':

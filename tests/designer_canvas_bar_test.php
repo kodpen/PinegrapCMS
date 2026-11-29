@@ -373,7 +373,7 @@ function test_designer_canvas_bar_prototype_comments()
 	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
 	pg_assert_true(strpos($part, 'sd-main-undo') === false, 'the button left the top bar');
 	pg_assert_true(strpos($part, 'document.body.appendChild(S.panel)') === false, 'the floating box is gone');
-	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen);', $part, 'the part hands the core the count and the unread mark');
+	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());', $part, 'the part hands the core the count, the unread mark and the counts a page');
 	pg_assert_contains('var pane = K._sdProtoCommentsPane();', $part, 'the list is drawn into the Comments tab');
 	pg_assert_contains("show(parseInt(pin.getAttribute('data-pin'), 10) || 0, pin.classList.contains('is-resolved'));", $part, 'a pin opens the tab at its thread');
 	pg_assert_contains('if (askOpen) show(0);', $part, 'the bell line\'s address opens the tab');
@@ -403,7 +403,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $build, 'Tidy up in More');
 	pg_assert_contains("var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });", $build, 'Read the links again in More');
 	pg_assert_contains("ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {", $build, 'the shortest path in More');
-	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds Arrange by (Flow, Site map), then its switches: All arrows, Shared parts, E-mail pages, Legend');
+	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, lensTitle, ui.lensNone, ui.lensStatus, lensLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds Arrange by (Flow, Site map), Show on pages (Nothing, Status), then its switches: All arrows, Shared parts, E-mail pages, Legend');
 	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);", $build, 'More holds its three rows');
 	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
 

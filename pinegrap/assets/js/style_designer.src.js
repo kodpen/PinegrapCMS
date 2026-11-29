@@ -80289,7 +80289,11 @@ const StyleDesigner = (function () {
         // The side panel's tab (links | comments) and the comments part's
         // state: running, its open count, whether a comment is unread.
         side: 'links',
-        pc: { on: false, open: 0, unread: false },
+        pc: { on: false, open: 0, unread: false, pages: {} },
+        // The Status lens (_sdProtoLens()): the review marks prototype_status
+        // read (page id => mark, null until read), the read's sequence, the
+        // filter chip pressed ('' none; not kept), the frames drawn by id.
+        review: null, reviewSeq: 0, statusFilter: '', frameNodes: {},
         pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0 } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
@@ -80586,7 +80590,21 @@ const StyleDesigner = (function () {
         });
         var arrangeLine = _sdProtoEl('div', 'sd-vb-menu-line');
         arrangeLine.setAttribute('role', 'separator');
-        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
+        // "Show on pages": a lens over the frames, one of its rows, kept in
+        // this browser (pg_proto_lens).
+        var lensTitle = _sdProtoEl('div', 'sd-vb-menu-title', _sdT('Show on pages'));
+        lensTitle.setAttribute('aria-hidden', 'true');
+        ui.lensNone = _sdProtoMenuRow('bi-slash-circle', _sdT('Nothing'), false, function () { _sdProtoLens(''); });
+        ui.lensStatus = _sdProtoMenuRow('bi-flag', _sdT('Status'), false, function () { _sdProtoLens('status'); });
+        [ui.lensNone, ui.lensStatus].forEach(function (row) {
+            row.setAttribute('role', 'menuitemradio');
+            var tick = _sdProtoEl('span', 'bi bi-check2 sd-vb-row-tick');
+            tick.setAttribute('aria-hidden', 'true');
+            row.appendChild(tick);
+        });
+        var lensLine = _sdProtoEl('div', 'sd-vb-menu-line');
+        lensLine.setAttribute('role', 'separator');
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, lensTitle, ui.lensNone, ui.lensStatus, lensLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
         view.appendChild(ui.viewBtn);
 
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
@@ -80727,6 +80745,13 @@ const StyleDesigner = (function () {
         ui.zoomedName = _sdProtoEl('span', 'sd-proto-zoomed-name');
         ui.zoomed.appendChild(ui.zoomedName);
         ui.stage.appendChild(ui.zoomed);
+        // The Status lens's filter chips over the map's top left corner
+        // (_sdProtoStatusChips()).
+        ui.filter = _sdProtoEl('div', 'sd-proto-filter');
+        ui.filter.setAttribute('role', 'toolbar');
+        ui.filter.setAttribute('aria-label', _sdT('Filter by status'));
+        ui.filter.hidden = true;
+        ui.stage.appendChild(ui.filter);
         // "Unfold all" in the map's top left corner while a branch of the
         // site map is folded (_sdProtoTreeDraw()).
         ui.unfold = _sdProtoEl('button', 'sd-proto-unfold');
@@ -81274,6 +81299,7 @@ const StyleDesigner = (function () {
                     return;
                 }
                 _sdProto.env = read.env || {};
+                _sdProtoReviewLoad();
                 _sdProtoDraw(H.mark(designed, read, tabs));
             }, function () {
                 if (seq !== _sdProto.seq) return;
@@ -81689,6 +81715,7 @@ const StyleDesigner = (function () {
             row.title = tree ? _sdT('The site map shows the pages only.') : '';
         });
         _sdProtoTidyMark();
+        _sdProtoLensMark();
     }
 
     // Tidy up: off while viewing only, and in the site map, which keeps no
@@ -81865,6 +81892,184 @@ const StyleDesigner = (function () {
         }
     }
 
+    // ── The Status lens (board F3) ──
+    // View › "Show on pages" › "Status": each page frame's top edge and a
+    // pill in its head say Live, Draft, Changed or Scheduled; where a share
+    // link asks for approval a second mark says Approved, Changes requested
+    // or Waiting (prototype_status, includes/fn/prototype_status.php), and
+    // a bubble the open comments. Chips over the map filter the frames. The
+    // lens is kept in this browser (pg_proto_lens); the filter is not.
+    function _sdProtoLensOn() {
+        if (_sdProto.lens === undefined) {
+            try { _sdProto.lens = window.localStorage.getItem('pg_proto_lens') === 'status' ? 'status' : ''; } catch (e) { _sdProto.lens = ''; }
+        }
+        return _sdProto.lens;
+    }
+
+    function _sdProtoLens(name) {
+        if (name === _sdProtoLensOn()) return;
+        _sdProto.lens = name;
+        _sdProto.statusFilter = '';
+        try {
+            if (name) window.localStorage.setItem('pg_proto_lens', name);
+            else window.localStorage.removeItem('pg_proto_lens');
+        } catch (e) {}
+        _sdProtoLensMark();
+        if (name === 'status' && _sdProto.review === null) _sdProtoReviewLoad();
+        _sdProtoStatusPaint();
+    }
+
+    // The View menu's lens rows and the button's words: "View · Status"
+    // while a lens is on.
+    function _sdProtoLensMark() {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.lensNone) return;
+        var lens = _sdProtoLensOn();
+        ui.lensNone.setAttribute('aria-checked', lens ? 'false' : 'true');
+        ui.lensNone.classList.toggle('active', !lens);
+        ui.lensStatus.setAttribute('aria-checked', lens === 'status' ? 'true' : 'false');
+        ui.lensStatus.classList.toggle('active', lens === 'status');
+        var words = lens === 'status' ? _sdT('View · {var:1}', _sdT('Status')) : _sdT('View');
+        var txt = ui.viewBtn.querySelector('.sd-vb-txt');
+        if (txt) txt.textContent = words;
+        ui.viewBtn.title = words;
+        ui.viewBtn.setAttribute('aria-label', words);
+        ui.viewBtn.classList.toggle('sd-proto-lens-on', !!lens);
+    }
+
+    // The review marks of the design's drafts, for an operator who may
+    // share the prototype; a content-level operator sees the publish state
+    // only. A later read drops an earlier answer.
+    function _sdProtoReviewLoad() {
+        if (_sdProtoLensOn() !== 'status' || !_pgPrototypeShareReady()) return;
+        var seq = ++_sdProto.reviewSeq;
+        _pgApiPost('prototype_status', { style_id: _design.styleId }).then(function (res) {
+            if (seq !== _sdProto.reviewSeq) return;
+            _sdProto.review = (res && res.status === 'success' && res.pages && typeof res.pages === 'object') ? res.pages : {};
+            _sdProtoStatusPaint();
+        }, function () {
+            if (seq !== _sdProto.reviewSeq) return;
+            _sdProto.review = {};
+        });
+    }
+
+    function _sdProtoStatusWord(key) {
+        var words = {
+            live: _sdT('Live'), draft: _sdT('Draft'), changed: _sdT('Changed'), scheduled: _sdT('Scheduled'),
+            waiting: _sdT('Waiting'), changes_requested: _sdT('Changes requested'), approved: _sdT('Approved'), all: _sdT('All')
+        };
+        return words[key] || '';
+    }
+
+    // A page frame's status: its tab's publish state, the review mark of
+    // the draft a link shows (a live page's new version speaks for it) and
+    // its open comments. Null for a shared part, a sketch or a tab gone.
+    function _sdProtoStatusRow(item) {
+        if (!item || item.kind !== 'page') return null;
+        var p = _pgPageByKey(item.key);
+        if (!p) return null;
+        var id = parseInt(p.page_id, 10) || 0;
+        var saved = id > 0 && !p.pickedPending;
+        var version = saved ? _pgVersionOf(p) : null;
+        var drafts = _pgDraftsReady();
+        var status = window.PGProtoHotspots.statusOf({
+            saved: saved,
+            draft: drafts && !!p.page_draft,
+            scheduled: drafts && !!p.page_draft && _pgScheduleAhead(p.page_publish_at),
+            changed: !!(version && version.role === 'live')
+        });
+        var draftId = (version && version.role === 'live') ? (parseInt(version.draft_page_id, 10) || 0) : id;
+        var review = (saved && _sdProto.review) ? (_sdProto.review[String(draftId)] || '') : '';
+        var comments = (saved && _sdProto.pc.pages) ? (parseInt(_sdProto.pc.pages[String(draftId)], 10) || 0) : 0;
+        return { status: status, review: review, comments: comments };
+    }
+
+    // Every drawn page frame painted for the lens (or cleared), the
+    // filter's dimming, the chips and the legend's colours.
+    function _sdProtoStatusPaint() {
+        var ui = _sdProto.ui;
+        if (!ui || !_sdProto.layout) return;
+        var on = _sdProtoLensOn() === 'status';
+        var H = window.PGProtoHotspots;
+        var rows = [];
+        (_sdProto.whole ? _sdProto.whole.frames : []).forEach(function (item) {
+            var row = on ? _sdProtoStatusRow(item) : null;
+            if (row) rows.push(row);
+            var node = _sdProto.frameNodes[item.id];
+            if (node) _sdProtoStatusFrame(node, row);
+        });
+        var chips = on ? H.statusChips(rows) : [];
+        if (!chips.some(function (c) { return c.key === _sdProto.statusFilter; })) _sdProto.statusFilter = '';
+        Object.keys(_sdProto.frameNodes).forEach(function (id) {
+            var item = _sdProto.byId[id];
+            var row = (on && item) ? _sdProtoStatusRow(item) : null;
+            _sdProto.frameNodes[id].classList.toggle('sd-proto-dim', !!(on && _sdProto.statusFilter && !(row && H.statusMatch(row, _sdProto.statusFilter))));
+        });
+        _sdProtoStatusChips(chips);
+        if (ui.legendStatus) ui.legendStatus.hidden = !on;
+    }
+
+    // One frame: its colour, the head's second row (pill, review mark,
+    // bubble) and far away a dot of its colour.
+    function _sdProtoStatusFrame(node, row) {
+        ['live', 'draft', 'changed', 'scheduled'].forEach(function (key) {
+            node.classList.toggle('sd-proto-st-' + key, !!(row && row.status === key));
+        });
+        var head = node.querySelector('.sd-proto-head');
+        var far = node.querySelector('.sd-proto-farname');
+        var old = node.querySelector('.sd-proto-head2');
+        if (old) old.parentNode.removeChild(old);
+        var dot = far ? far.querySelector('.sd-proto-fardot-status') : null;
+        if (dot) dot.parentNode.removeChild(dot);
+        if (head) head.classList.toggle('sd-proto-head-two', !!row);
+        if (!row || !head) return;
+        var two = _sdProtoEl('div', 'sd-proto-head2');
+        two.appendChild(_sdProtoEl('span', 'sd-proto-pill', _sdProtoStatusWord(row.status)));
+        if (row.review) {
+            var icons = { approved: 'bi-check-circle-fill', changes_requested: 'bi-arrow-repeat', waiting: 'bi-hourglass-split' };
+            var mark = _sdProtoEl('span', 'sd-proto-rv sd-proto-rv-' + row.review);
+            var icon = _sdProtoEl('span', 'bi ' + (icons[row.review] || 'bi-hourglass-split'));
+            icon.setAttribute('aria-hidden', 'true');
+            mark.appendChild(icon);
+            mark.appendChild(_sdProtoEl('span', '', _sdProtoStatusWord(row.review)));
+            two.appendChild(mark);
+        }
+        if (row.comments > 0) {
+            var bubble = _sdProtoEl('span', 'sd-proto-cmb');
+            bubble.title = _sdT('{var:1} open comments', row.comments);
+            var bi = _sdProtoEl('span', 'bi bi-chat-left-text');
+            bi.setAttribute('aria-hidden', 'true');
+            bubble.appendChild(bi);
+            bubble.appendChild(_sdProtoEl('span', '', String(row.comments)));
+            two.appendChild(bubble);
+        }
+        head.appendChild(two);
+        if (far) far.insertBefore(_sdProtoEl('span', 'sd-proto-fardot sd-proto-fardot-status'), far.firstChild);
+    }
+
+    // The filter chips, only those with pages; a press dims the other
+    // frames, a second clears it.
+    function _sdProtoStatusChips(chips) {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.filter) return;
+        ui.filter.innerHTML = '';
+        ui.filter.hidden = !chips.length;
+        chips.forEach(function (chip) {
+            var b = _sdProtoEl('button', 'sd-proto-filter-btn sd-proto-st-' + chip.key);
+            b.type = 'button';
+            var on = chip.key === 'all' ? !_sdProto.statusFilter : chip.key === _sdProto.statusFilter;
+            b.setAttribute('aria-pressed', on ? 'true' : 'false');
+            b.textContent = _sdProtoStatusWord(chip.key) + ' · ' + chip.count;
+            b.addEventListener('click', function () {
+                _sdProto.statusFilter = (chip.key === 'all' || chip.key === _sdProto.statusFilter) ? '' : chip.key;
+                _sdProtoStatusPaint();
+                var again = ui.filter.querySelector('.sd-proto-st-' + chip.key);
+                if (again) again.focus();
+            });
+            ui.filter.appendChild(b);
+        });
+    }
+
     // View › "Legend": shown until first closed in this browser
     // (pg_proto_legend).
     function _sdProtoLegendOn() {
@@ -81916,6 +82121,19 @@ const StyleDesigner = (function () {
             row.appendChild(_sdProtoEl('span', 'sd-proto-legend-text', one[1]));
             ui.legend.appendChild(row);
         });
+        // The status colours, while the Status lens is on.
+        ui.legendStatus = _sdProtoEl('div', 'sd-proto-legend-status');
+        ui.legendStatus.hidden = true;
+        ['live', 'draft', 'changed', 'scheduled'].forEach(function (key) {
+            var row = _sdProtoEl('div', 'sd-proto-legend-row');
+            var mark = _sdProtoEl('span', 'sd-proto-legend-mark');
+            mark.setAttribute('aria-hidden', 'true');
+            mark.appendChild(_sdProtoEl('span', 'sd-proto-st-dot sd-proto-st-' + key));
+            row.appendChild(mark);
+            row.appendChild(_sdProtoEl('span', 'sd-proto-legend-text', _sdProtoStatusWord(key)));
+            ui.legendStatus.appendChild(row);
+        });
+        ui.legend.appendChild(ui.legendStatus);
         ui.legend.hidden = !_sdProtoLegendOn();
         return ui.legend;
     }
@@ -83920,11 +84138,12 @@ const StyleDesigner = (function () {
     // the side panel's Comments tab (_sdProtoCommentsPane()) and hands its
     // count here; the view tells it when that tab is seen or not.
 
-    function _sdProtoCommentsMark(open, unread) {
-        _sdProto.pc = { on: true, open: parseInt(open, 10) || 0, unread: !!unread };
+    function _sdProtoCommentsMark(open, unread, pages) {
+        _sdProto.pc = { on: true, open: parseInt(open, 10) || 0, unread: !!unread, pages: (pages && typeof pages === 'object') ? pages : {} };
         var row = document.getElementById('sd-vb-pcomments');
         if (row) row.hidden = false;
         _sdProtoCommentsDraw();
+        if (_sdProtoLensOn() === 'status') _sdProtoStatusPaint();
     }
 
     // The Comments tab and the hidden panel's rail: the open count as the
@@ -84759,12 +84978,14 @@ const StyleDesigner = (function () {
         ui.boxes.classList.remove('sd-proto-lifting');
         _sdProtoPicReset(false);
         ui.boxes.innerHTML = '';
+        _sdProto.frameNodes = {};
 
         l.frames.forEach(function (item) {
             ui.boxes.appendChild(canvas.box(item, {
                 className: 'sd-proto-frame sd-proto-' + item.kind + (item.key && item.key === _activeKey ? ' sd-proto-active' : '') + (item.start ? ' sd-proto-is-start' : ''),
                 into: true,
                 fill: function (node) {
+                    _sdProto.frameNodes[item.id] = node;
                     _sdProtoFill(item, node);
                     if (whole.tree) _sdProtoFoldButton(item, node, whole.tree);
                 }
@@ -84785,6 +85006,7 @@ const StyleDesigner = (function () {
 
         _sdProtoEmailRow(whole);
         _sdProtoTreeDraw(whole);
+        _sdProtoStatusPaint();
 
         // The sketch pages after the design's own.
         _sdSketchMount(false);
