@@ -170,6 +170,18 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         return out;
     }
 
+    // The option an arrow key moves to in a row of the unsure list: the
+    // next (dir 1) or previous (-1) one, round the end. A kind chosen under
+    // "Something else" is in none of them: right goes to the first, left
+    // to the last.
+    function stepKind(kinds, kind, dir) {
+        var n = kinds.length;
+        if (!n) return '';
+        var i = kinds.indexOf(kind);
+        if (i === -1) return dir > 0 ? kinds[0] : kinds[n - 1];
+        return kinds[(i + (dir > 0 ? 1 : n - 1)) % n];
+    }
+
     // ── Reading ──
 
     // The reader's answer for a sketch page, kept while its boxes are the
@@ -482,8 +494,7 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
             event.preventDefault();
             var kinds = Array.prototype.map.call(row.el.querySelectorAll('.sd-skb-opt'), function (o) { return o.getAttribute('data-kind'); });
-            var i = kinds.indexOf(row.kind);
-            var to = kinds[(i + (event.key === 'ArrowRight' ? 1 : kinds.length - 1) + (i === -1 ? 1 : 0)) % kinds.length];
+            var to = stepKind(kinds, row.kind, event.key === 'ArrowRight' ? 1 : -1);
             if (to) pick(row, to);
         }
     }
@@ -811,6 +822,6 @@ StyleDesigner.definePart('sketchbuild', function (K) {
         fill: function (h, frameId, node, head, body) { host = pinned || h; fill(frameId, node, head, body); },
         reading: function (h, frameId, boxId) { host = pinned || h; return reading(frameId, boxId); },
         escape: escape,
-        pure: { hash: hash, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
+        pure: { hash: hash, stepKind: stepKind, boxSig: boxSig, secSig: secSig, nodeFp: nodeFp, plan: plan, arrange: arrange, keptFp: keptFp, keptSig: keptSig }
     };
 });
