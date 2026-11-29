@@ -9,7 +9,7 @@ description: The Prototype view's shortest click path (PX5, #10644): Shift+click
 - None: "No path from {page} to {page}: no link leads there.", the bar's edge and the page's ring amber (`-pathbar-none`, `.sd-proto-path-none`); the selection's own arrows stay.
 
 ## How is the second page chosen?
-- Shift+click on a page frame, Shift+Enter on a frame in focus, or the path button (`bi-signpost-split`, "Shortest path to another page (Shift+click it)", last of the bar's Prototype tools; `aria-pressed`) and then a click on a page: the way on a phone. The selection never moves.
+- Shift+click on a page frame, Shift+Enter on a frame in focus, or More › "Shortest path…" (a switch row, `bi-signpost-split`, tip "Shortest path to another page (Shift+click it)") and then a click on a page: the way on a phone. The selection never moves.
 - Only pages: a shared frame or a chip is no end. With no page selected the bar says "Select a page first, then the page to go to."
 - The press is the adapter's own kind `path` (no move, no selection); any other release ends the button's wait.
 

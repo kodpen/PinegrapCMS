@@ -5,7 +5,7 @@ description: The drawing of the Prototype view's features (owner 2026-11-29): th
 
 ## Where is the drawing?
 - `designer/prototype-modern-drawing/features.html` on the folder's `drawing.css` and `features.css`, with `features-dark.jpg` and `features-light.jpg`. The folder and the sheet `screen`: `prototype-modern-drawing.md`.
-- It is drawn on the screen of the sheet `screen`: the bar, the side panel and the map are as `plans/prototype-modern.md` leaves them.
+- It is drawn on the screen of the sheet `screen`: the bar, the side panel and the map are as `designer/prototype-screen.md` and `designer-canvas-bar-prototype.md` say.
 - Each feature's words: `plans/prototype-features-steps.md` (PF1, PF2), `plans/prototype-features-steps-2.md` (PF3, PF4), `plans/prototype-features-steps-3.md` (PF5, PF6), `plans/prototype-features-steps-4.md` (PF7, the menus), `plans/prototype-features-steps-5.md` (PF9). Where a board and those words differ the drawing wins; what neither says is asked of the architect.
 
 ## Which board belongs to which step?

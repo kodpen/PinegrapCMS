@@ -1,6 +1,6 @@
 ---
 name: prototype-problems
-description: The Prototype view's problems (PV11a): links without a target, pages no link leads to, "N to check", the three groups, the amber count and badge
+description: The Prototype view's problems (PV11a, PM3): links without a target, pages no link leads to, the bar's "Problems · N" and its one list of three groups, the amber count and badge
 ---
 
 ## What is a link without a target?
@@ -16,8 +16,8 @@ description: The Prototype view's problems (PV11a): links without a target, page
 
 ## What does the bar say, and what does the list show?
 - `problemsOf(layout)` answers `broken` (`brokenOf()`), `empty` (`list`, `count` per frame), `unreached` and `check` (empty links plus unreached pages). The bar's "Problems" button counts broken plus check (`_sdProtoProblemsMark()`); with none it says "No problems" and still opens.
-- (PM3) One list under it, `.sd-proto-problems`, groups in this order, each head with "· N", an empty one left out: "Broken links" (red), "Links without a target" (amber, head action "Suggest targets"), "Pages no link leads to" (amber).
-- A row is "frame · label" with why under it, both cut with an ellipsis; a link's row picks it (`_sdProtoPick()`), a page's row selects its frame. A link without a target also has "Set a target" (`_sdProtoSetTarget()`: picked, links panel open, its target menu open).
+- (PM3) One list under it, `.sd-proto-problems`, groups in order, each head with "· N", none if empty: "Broken links" (red), "Links without a target" (amber, head action "Suggest targets"), "Pages no link leads to" (amber).
+- A row is "frame · label" with why under it, cut with an ellipsis; a link's row picks it (`_sdProtoPick()`), a page's row selects its frame. A link without a target also has "Set a target" (`_sdProtoSetTarget()`: picked, links panel open, its target menu open).
 - None: a tick, "No problems" and "Every link leads to a page, and every page can be reached." Escape closes the list and refocuses the button.
 - The head's red count stays broken links only; its amber count (`.sd-proto-badge-empty`) lists that frame's links without a target (designer/prototype-badge-list.md). What stops counting: designer/prototype-problems-what-counts.md.
 

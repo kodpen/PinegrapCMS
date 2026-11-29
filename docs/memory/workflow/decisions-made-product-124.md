@@ -10,7 +10,7 @@ description: Decisions made, product part 124 (2026-11-29): the Page Design Stud
 - Asked: the architect opened the view on a sandbox with a design of 37 pages and told him what it found. The map gets about half the screen, the bar folds to icons without words, 91 boxes stand for 37 pages, 25 of 29 warnings are not the designer's to fix, cart to checkout is not drawn. It proposed six steps and three choices.
 - Owner: "önerilerine ek prototip ekranı modernize edilsin ve kullanıcı dostu olsun. eşim dün kullandı ve prototip ekranını kullanışlı ama karışık buldu, evet çok özelliği yönetmek zor ancak kaliteli bir kurgu ile o kadar da karışık değil. paylaş gibi düğmeler gerekli. planlara geçmeden bir de prototip ekranı için siteye en çok değer katacak 5-10 önemli özellik araştır ve çizimlere ve planlara onları da katalım"
 - Decided: the view is made modern and easy to use; a button like Share stands in the view itself; the features the research names go into the drawings and the plans.
-- The plans: `plans/prototype-modern.md` (the screen) and `plans/prototype-features.md` (the features). Drawn: `designer/prototype-modern-drawing.md`. The research: `designer/prototype-modern-research.md`.
+- The plans: the screen (plan prototype-modern, closed; now `designer/prototype-screen.md` and `designer/prototype-overview.md`) and `plans/prototype-features.md` (the features). Drawn: `designer/prototype-modern-drawing.md`. The research: `designer/prototype-modern-research.md`.
 - Running sites: nothing a site shows changes. A design's links, its saved frame places and its share links stay as they are.
 
 ## Which earlier entries does this change?

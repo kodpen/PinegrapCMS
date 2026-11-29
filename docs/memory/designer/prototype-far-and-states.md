@@ -26,4 +26,4 @@ description: The Prototype view far away (names at 12 px, pgc-far), the folded e
 ## Which tests?
 - `test_proto_hotspots_email_band`, `test_proto_hotspots_view_far_away_and_states`, `test_graph_canvas_far_and_heading_action`.
 
-Related: docs/memory/designer/prototype-arrangement.md, docs/memory/designer/prototype-view-rules.md, docs/memory/plans/prototype-modern.md
+Related: docs/memory/designer/prototype-arrangement.md, docs/memory/designer/prototype-view-rules.md, docs/memory/designer/prototype-screen.md
