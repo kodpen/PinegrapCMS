@@ -13470,11 +13470,32 @@ function pg_erp_overdue_badge_count()
         return $count;
     }
 
-    $count = (int) db_value("SELECT COUNT(*) FROM erp_invoices
-        WHERE doc_type = 'invoice' AND direction = 'sales' AND status IN ('issued', 'partially_paid')
-          AND IF(due_date = '0000-00-00', issue_date, due_date) < '" . escape(date('Y-m-d')) . "'");
+    $count = (int) db_value(pg_erp_overdue_badge_sql(date('Y-m-d')));
 
     return $count;
+}
+
+/**
+ * The query behind pg_erp_overdue_badge_count(): the rows the Overdue list
+ * of Invoices shows (erp_aging_invoices() with overdue on), so the count and
+ * the list it opens agree. An invoice returned in full stays issued
+ * (erp_invoice_refresh_paid()), so what is still owed is its total less what
+ * was paid and what live returns credited back. Pure.
+ *
+ * @param string $today Y-m-d
+ * @return string
+ */
+function pg_erp_overdue_badge_sql($today)
+{
+    // Only a Y-m-d goes into the query.
+    $today = (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $today) === 1) ? (string) $today : date('Y-m-d');
+
+    return "SELECT COUNT(*) FROM erp_invoices i
+        WHERE i.doc_type = 'invoice' AND i.direction = 'sales' AND i.status IN ('issued', 'partially_paid')
+          AND i.issue_date <= '" . $today . "'
+          AND IF(i.due_date = '0000-00-00', i.issue_date, i.due_date) < '" . $today . "'
+          AND i.grand_total - i.paid_total - (SELECT COALESCE(SUM(r.grand_total), 0) FROM erp_invoices r
+                WHERE r.parent_invoice_id = i.id AND r.doc_type = 'return' AND r.status <> 'cancelled') > 0";
 }
 
 /**
