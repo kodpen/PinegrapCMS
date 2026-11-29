@@ -240,8 +240,11 @@ $booking_service_fields = function ($key, $service) use ($booking_separators, $b
                             </div>';
 };
 
-// A drawer's foot: the pane's Save, joined to the form.
-$booking_drawer_foot = '<button type="submit"' . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
+// A drawer's foot: Cancel, which only closes it, then the pane's Save,
+// joined to the form, both at the end as every settings drawer's foot.
+$booking_drawer_foot = '<span class="flex-grow-1"></span>'
+    . '<button type="button" class="pg-button pg-button-quiet"' . ($booking_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Cancel')) . '</button>'
+    . '<button type="submit"' . $booking_joins . ' class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>';
 
 $output_booking_services = '';
 $booking_next_order = 0;

@@ -12,7 +12,8 @@ module: booking_settings
 
 ## How is a service shown and edited?
 - One list row each (icon tile, name, `pg_booking_settings_service_line()`: "30 min · 250,00 TRY · Can be booked" or "Switched off", Edit, a menu with Move up and Move down).
-- Edit opens the service's drawer `pgset-booking-service-<id>` (`pg_settings_drawer()`, `ui/settings-drawer-card-form.md`): Name, Duration, the two breaks, Price, Deposit and its product, Description, Can be booked; its boxes carry `form=` and post as `booking_service[<id>][…]`; its foot Save is the pane's Save.
+- Edit opens the service's drawer `pgset-booking-service-<id>` (`pg_settings_drawer()`, `ui/settings-drawer-card-form.md`): Name, Duration, the two breaks, Price, Deposit and its product, Description, Can be booked; its boxes carry `form=` and post as `booking_service[<id>][…]`;
+- The drawer's foot is a quiet Cancel, which only closes the drawer, and Save, the pane's Save, both at the end (#12547; before, Save stood alone at the start, against `ui/screen-composition-rules.md`). The staff drawers share the foot.
 - "Add a service" in the row's head opens `pgset-booking-service-new` (`booking_service[new]`); a typed name adds it, an empty one is passed over. No empty block is drawn (#11008).
 
 ## How is the order changed?
