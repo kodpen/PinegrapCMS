@@ -12,6 +12,7 @@
 - affiliate-sign-up-email-change.md: The affiliate sign-up form also changes the member's account e-mail; which accounts the new address is checked against and what a changed address clears.
 - affiliate-welcome-mail-link.md: The affiliate welcome mail's link is built on the configured address (pg_affiliate_link()), never the request's Host header; what it fixed
 - amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test [decision: here]
+- amazon-new-products.md: Amazon products the catalogue lacks, created under the paired type with the shop's data, site picture URLs and paired attributes; other shapes named in the error
 - amazon-offers.md: Amazon offers on catalogue products: the barcode searched in the catalogue (GTIN-14 match), LISTING_OFFER_ONLY validated in preview then sent, refusals per item, the ASIN or the issues read back
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - api-bulk-inventory-quantity.md: How POST /products/inventory (batch) reads each item's quantity: the same whole-number rule and ±1000000 bound as the single-product endpoint, refused per item instead of rounded or clamped
@@ -190,6 +191,7 @@
 - key-code-import.md: Key code CSV import and export (import_key_codes.php, view_key_codes.php): a code already there is updated, not re-added; BOM, separator, dates, yes/no cells, formula guard, offer's own code
 - kvkk-notice-switch.md: The KVKK notice's own switch (Show the KVKK notice, config_text ecommerce_kvkk_enabled, step 11.0.271): checkout and sign-up follow it, apart from Legal documents [decision: here]
 - market-cart.md: The cart in its market's currency (MK6): the order row's market, currency and rate; lines, offers, shipping, donations converted; cart pages printed as they are; the rate sealed at submit
+- market-currency-change.md: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped [decision: decisions-made-product-125.md]
 - market-payment-gateways.md: How PayPal Checkout, PayTR and iyzico charge and refund a market's order in its own currency (MK8): the order settings, the webhook amount, iyzico's protected currency left out of such an order
 - market-payment-methods.md: A market's order at the checkout (MK7, MK8): Stripe, PayPal, PayTR, iyzico in its own currency; the methods it is offered (order_currency, each driver's list)
 - market-prices.md: A product's fixed price in a market (MK9, 11.0.292): the market_prices table, the "Prices by market" card, the cart charging it, the price:<market> columns of the product export and import [decision: decisions-made-product-125.md]

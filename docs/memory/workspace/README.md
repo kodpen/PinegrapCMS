@@ -33,14 +33,14 @@ Workspace module: channels, tasks, plan board, rights, Claude in channels.
 - `channel-memory-*`: 6 files; start at `channel-memory.md`.
 - `mail-phone-*`: 6 files.
 - `share-links-*`: 6 files; start at `share-links.md`.
-- `workflow-tables-*`: 34 files; start at `workflow-tables.md`.
+- `workflow-tables-*`: 35 files; start at `workflow-tables.md`.
 - `workspace-api-*`: 19 files; start at `workspace-api-overview.md`.
 - `workspace-app-*`: 7 files.
 - `workspace-calendar-*`: 6 files.
 - `workspace-channel-*`: 30 files; start at `workspace-channel-overview.md`.
 - `workspace-command-*`: 15 files; start at `workspace-command-overview.md`.
 - `workspace-editor-*`: 7 files.
-- `workspace-file-*`: 9 files.
+- `workspace-file-*`: 11 files; start at `workspace-file-overview.md`.
 - `workspace-flows-*`: 151 files; start at `workspace-flows-overview.md`.
 - `workspace-message-*`: 6 files.
 - `workspace-my-*`: 7 files.
