@@ -27563,7 +27563,7 @@
             }
 
             if (onBoard) {
-                drawTaskBoard();
+                drawTaskBoard(mine);
                 return;
             }
 
@@ -27619,20 +27619,26 @@
         };
 
         // The Board layout reads the same tasks with their columns, again
-        // after every move; the counts follow each reading.
-        function drawTaskBoard() {
+        // after every move; the counts follow each reading. mine is load()'s
+        // serial: an answer to a question asked before the latest load()
+        // (a filter changed again, or Board switched to List) leaves the
+        // count line, the view's count and the side count alone, as the
+        // List layout does.
+        function drawTaskBoard(mine) {
             var helpers = partHelpers();
 
             helpers.form = formParts;
             window.PGWsMyTasksBoard.mount(boardPane, helpers, {
                 read: function () {
                     return api('ws_tasks', Object.assign({}, state, { layout: 'board' })).then(function (data) {
-                        agents.shown(data.agent_channels || 0);
-                        madeByField.off = !data.made_by_ready;
-                        filter.refresh();
-                        sideDue(data);
-                        views.count(data.tasks.length);
-                        countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                        if (mine === serial) {
+                            agents.shown(data.agent_channels || 0);
+                            madeByField.off = !data.made_by_ready;
+                            filter.refresh();
+                            sideDue(data);
+                            views.count(data.tasks.length);
+                            countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
+                        }
 
                         return data.board;
                     });
