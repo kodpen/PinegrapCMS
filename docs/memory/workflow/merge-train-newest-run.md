@@ -1,0 +1,17 @@
+---
+name: merge-train-newest-run
+description: The merge train judges a commit's checks by the newest run of each check name; --list ends with "Ready but left out" naming each ready PR not taken and why (#12566)
+---
+# Merge train: the newest run of each check
+
+## Which check runs decide whether a head is green?
+- The newest run of each check name, the highest run id, completed as success, neutral or skipped; the channel report jobs of [[merge-train]] left out. An older run of the same name, failed or cancelled, decides nothing. A run without a name always counts.
+- `merge_train_gating_runs()` in `tools/merge_train.php` does the picking, so the same reading holds in `merge_train_checks_green()`, `merge_train_checks_state()`, a train's state for `--wait` and the eligible time ([[merge-train-order]]).
+
+## Why?
+- `screen-check.yml` runs again when a PR body is edited and keeps every run on the same head. Before #12566 one failed `screen check (PR body)` on the first body kept the corrected PR out of every train: on 2026-11-29 seventeen ready PRs waited seven to eleven hours while newer PRs rode.
+
+## How does the merging session see a ready PR passed over?
+- `--list` ends with "Ready but left out:", one line per open PR to `development` that carries the `ready` label and is not taken (number order): `#<n>  <reason>  <title>`, or `none`.
+- Reasons: `draft`, `from a fork`, `check not green: <name> <conclusion>`, `checks running: <names>`, `no checks yet`, `waits on the owner's approval (<where>)`. A PR an open train carries, or one in "A later train", is taken, not left out.
+- A conflict is not a reason here: `--list` does not test merges; `--build` reports a conflict when it meets one.

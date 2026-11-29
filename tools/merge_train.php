@@ -17,7 +17,9 @@
  *             green on its head, and the ready label or no push for an
  *             hour), with their product lines, in train order: the docs-only
  *             PRs that land alone, the train, and the PRs left for a later
- *             train. A PR from a fork is never listed.
+ *             train. A PR from a fork is never listed. Green reads the
+ *             newest run of each check name. A last section names each
+ *             ready-labelled PR left out, with the reason.
  *         php tools/merge_train.php --build [<n> ...] [--no-push]
  *             On the current merge-train/* branch: fetches refs/pull/<n>/head
  *             of each PR (the --list train when none is named; a PR from a
@@ -144,21 +146,113 @@ function merge_train_report_jobs()
 	);
 }
 
-// The check runs that decide whether a commit is green: all but the agent
-// channel's report jobs, matched by name. A run without a name counts.
+// The check runs that decide whether a commit is green: the newest run (the
+// highest id) of each check name but the agent channel's report jobs. An
+// older run of the same name decides nothing: screen-check.yml runs again
+// when a PR body is edited and every run stays on the same head, so a
+// failure on the first body would keep a corrected PR out for good. Of two
+// runs with the same id, or with none, the later one in the list counts. A
+// run without a name always counts.
 function merge_train_gating_runs(array $runs)
 {
 	$gating = array();
+	$newest = array();
 
 	foreach ($runs as $run) {
-		if (isset($run['name']) && in_array($run['name'], merge_train_report_jobs(), true)) {
+		if (!isset($run['name'])) {
+			$gating[] = $run;
 			continue;
 		}
 
-		$gating[] = $run;
+		if (in_array($run['name'], merge_train_report_jobs(), true)) {
+			continue;
+		}
+
+		$id = isset($run['id']) ? (int) $run['id'] : 0;
+		$name = (string) $run['name'];
+
+		if (isset($newest[$name]) && ($newest[$name][0] > $id)) {
+			continue;
+		}
+
+		if (!isset($newest[$name])) {
+			// Keeps the first run of a name at its place in the list.
+			$gating[] = $name;
+		}
+
+		$newest[$name] = array($id, $run);
+	}
+
+	foreach ($gating as $key => $run) {
+		if (is_string($run)) {
+			$gating[$key] = $newest[$run][1];
+		}
 	}
 
 	return $gating;
+}
+
+// Why a commit's checks keep it out of a train, in a few words, or '' when
+// they are green: the gating checks that finished without passing, then the
+// ones still running.
+function merge_train_checks_reason(array $runs)
+{
+	if (merge_train_checks_green($runs)) {
+		return '';
+	}
+
+	$runs = merge_train_gating_runs($runs);
+
+	if (!$runs) {
+		return 'no checks yet';
+	}
+
+	$failed = array();
+	$running = array();
+
+	foreach ($runs as $run) {
+		$name = isset($run['name']) ? (string) $run['name'] : 'unnamed check';
+
+		if (!isset($run['status']) || ($run['status'] !== 'completed')) {
+			$running[] = $name;
+		} elseif (!in_array(isset($run['conclusion']) ? $run['conclusion'] : '', array('success', 'neutral', 'skipped'), true)) {
+			$failed[] = $name . ' ' . (isset($run['conclusion']) ? (string) $run['conclusion'] : 'no conclusion');
+		}
+	}
+
+	$parts = array();
+
+	if ($failed) {
+		$parts[] = 'check not green: ' . implode(', ', $failed);
+	}
+
+	if ($running) {
+		$parts[] = 'checks running: ' . implode(', ', $running);
+	}
+
+	return implode('; ', $parts);
+}
+
+// The last section of --list: each ready-labelled PR no train takes, array(
+// 'number', 'reason', 'title'), in number order, so a PR passed over for
+// hours shows on the merging session's next look.
+function merge_train_left_out_lines(array $left)
+{
+	usort($left, function ($a, $b) {
+		return $a['number'] - $b['number'];
+	});
+
+	$lines = array('Ready but left out:');
+
+	foreach ($left as $pr) {
+		$lines[] = sprintf('  #%d  %s  %s', $pr['number'], $pr['reason'], $pr['title']);
+	}
+
+	if (!$left) {
+		$lines[] = '  none';
+	}
+
+	return $lines;
 }
 
 // Whether the check runs of a commit, as the check-runs endpoint lists them,
@@ -864,6 +958,31 @@ function merge_train_waiting_approval($add = null)
 	return $waiting;
 }
 
+// The ready-labelled PRs merge_train_candidates() did not take, each
+// array('number', 'reason', 'title'): with $add one more, without the list.
+function merge_train_left_out($add = null)
+{
+	static $left = array();
+
+	if ($add !== null) {
+		$left[] = $add;
+	}
+
+	return $left;
+}
+
+// Whether a PR, as the pulls endpoint lists it, carries the ready label.
+function merge_train_has_ready_label(array $pr)
+{
+	foreach (isset($pr['labels']) ? $pr['labels'] : array() as $label) {
+		if (isset($label['name']) && ($label['name'] === 'ready')) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
 // The eligible PRs with their product lines and eligible time, as
 // merge_train_order() takes them, plus 'title' and 'why' for the list.
 function merge_train_candidates()
@@ -888,7 +1007,17 @@ function merge_train_candidates()
 	$now = time();
 
 	foreach ($open as $pr) {
-		if (!empty($pr['draft']) || !merge_train_same_repo($pr) || (strpos($pr['head']['ref'], 'merge-train/') === 0) || in_array((int) $pr['number'], $in_trains, true)) {
+		if ((strpos($pr['head']['ref'], 'merge-train/') === 0) || in_array((int) $pr['number'], $in_trains, true)) {
+			continue;
+		}
+
+		$ready = merge_train_has_ready_label($pr);
+
+		if (!empty($pr['draft']) || !merge_train_same_repo($pr)) {
+			if ($ready) {
+				merge_train_left_out(array('number' => (int) $pr['number'], 'reason' => !empty($pr['draft']) ? 'draft' : 'from a fork', 'title' => $pr['title']));
+			}
+
 			continue;
 		}
 
@@ -914,6 +1043,10 @@ function merge_train_candidates()
 		}
 
 		if (!merge_train_eligible($labels, merge_train_checks_green($runs), $pushed_at, $now)) {
+			if ($ready) {
+				merge_train_left_out(array('number' => (int) $pr['number'], 'reason' => merge_train_checks_reason($runs), 'title' => $pr['title']));
+			}
+
 			continue;
 		}
 
@@ -922,6 +1055,11 @@ function merge_train_candidates()
 
 		if ($approval !== '') {
 			merge_train_waiting_approval(array('number' => (int) $pr['number'], 'where' => $approval, 'title' => $pr['title']));
+
+			if ($ready) {
+				merge_train_left_out(array('number' => (int) $pr['number'], 'reason' => "waits on the owner's approval (" . $approval . ')', 'title' => $pr['title']));
+			}
+
 			continue;
 		}
 
@@ -1015,6 +1153,8 @@ function merge_train_list()
 	foreach (merge_train_waiting_approval() as $pr) {
 		fwrite(STDOUT, sprintf("Waits on the owner's approval (%s): #%d %s\n", $pr['where'], $pr['number'], $pr['title']));
 	}
+
+	fwrite(STDOUT, implode("\n", merge_train_left_out_lines(merge_train_left_out())) . "\n");
 }
 
 // The conflicted paths of the merge in progress.

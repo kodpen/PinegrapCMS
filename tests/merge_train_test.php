@@ -132,6 +132,64 @@ function test_merge_train_gating_runs()
 	pg_assert_same(strtotime('2026-11-11T10:10:00Z'), merge_train_eligible_since($runs, true), 'a late report does not move the ready time');
 }
 
+// A commit's checks are read by the newest run of each check name, the
+// highest run id: screen-check.yml runs again on a body edit and keeps every
+// run on the same head, so an older failed run decides nothing.
+function test_merge_train_newest_run_of_each_name()
+{
+	$checks = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	$old_fail = array('id' => 60, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'failure');
+	$old_cancel = array('id' => 61, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'cancelled');
+	$new_pass = array('id' => 70, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'success');
+	$new_running = array('id' => 80, 'name' => 'screen check (PR body)', 'status' => 'in_progress', 'conclusion' => null);
+	$new_fail = array('id' => 90, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'failure');
+
+	pg_assert_true(merge_train_checks_green(array($checks, $old_fail, $new_pass)), 'an older failed run of the same name');
+	pg_assert_true(merge_train_checks_green(array($new_pass, $old_cancel, $old_fail, $checks)), 'older failed and cancelled runs, any list order');
+	pg_assert_same('green', merge_train_checks_state(array($checks, $old_fail, $old_cancel, $new_pass)));
+	pg_assert_same('green', merge_train_train_state(array($checks, $old_fail, $new_pass), 1, 100000));
+	pg_assert_false(merge_train_checks_green(array($checks, $new_pass, $new_fail)), 'the failed run is the newer one');
+	pg_assert_same('red', merge_train_checks_state(array($checks, $new_pass, $new_fail)));
+	pg_assert_same('red', merge_train_checks_state(array($checks, $old_fail)), 'the only run of a name failed');
+	pg_assert_same('running', merge_train_checks_state(array($checks, $old_fail, $new_pass, $new_running)), 'the newest run is unfinished after a pass');
+	pg_assert_same('running', merge_train_checks_state(array($checks, $old_fail, $new_running)), 'the newest run is unfinished after a failure');
+	pg_assert_same(2, count(merge_train_gating_runs(array($checks, $old_fail, $new_pass))));
+
+	// The eligible time reads the newest runs too: the passing run's end.
+	$old_fail['completed_at'] = '2026-11-29T01:00:00Z';
+	$new_pass['completed_at'] = '2026-11-29T03:00:00Z';
+	$checks['completed_at'] = '2026-11-29T00:30:00Z';
+	pg_assert_same(strtotime('2026-11-29T03:00:00Z'), merge_train_eligible_since(merge_train_gating_runs(array($checks, $new_pass, $old_fail)), true));
+}
+
+// Why a gating run set keeps a ready PR out, in a few words.
+function test_merge_train_checks_reason()
+{
+	$checks = array('id' => 50, 'name' => 'checks', 'status' => 'completed', 'conclusion' => 'success');
+	$fail = array('id' => 60, 'name' => 'screen check (PR body)', 'status' => 'completed', 'conclusion' => 'failure');
+	$running = array('id' => 61, 'name' => 'guards', 'status' => 'queued', 'conclusion' => null);
+
+	pg_assert_same('', merge_train_checks_reason(array($checks)));
+	pg_assert_same('check not green: screen check (PR body) failure', merge_train_checks_reason(array($checks, $fail)));
+	pg_assert_same('checks running: guards', merge_train_checks_reason(array($checks, $running)));
+	pg_assert_same('check not green: screen check (PR body) failure; checks running: guards', merge_train_checks_reason(array($fail, $running, $checks)));
+	pg_assert_same('no checks yet', merge_train_checks_reason(array(array('name' => 'report to the agent channel', 'status' => 'queued'))));
+}
+
+// The last section of --list names every ready PR that is not taken.
+function test_merge_train_left_out_lines()
+{
+	pg_assert_same(array("Ready but left out:", "  none"), merge_train_left_out_lines(array()));
+	pg_assert_same(array(
+		"Ready but left out:",
+		"  #12448  check not green: screen check (PR body) failure  Fix the cart",
+		"  #12455  from a fork  Add a widget",
+	), merge_train_left_out_lines(array(
+		array('number' => 12455, 'reason' => 'from a fork', 'title' => 'Add a widget'),
+		array('number' => 12448, 'reason' => 'check not green: screen check (PR body) failure', 'title' => 'Fix the cart'),
+	)));
+}
+
 // Green and either labelled ready or quiet for an hour since the last push.
 function test_merge_train_eligible()
 {
