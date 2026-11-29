@@ -8,6 +8,8 @@ module: payments
 - In `orders.card_type` (varchar 50), the place a card's brand is kept. `orders.payment_method` stays `Credit/Debit Card`: no column, no new value of the method list (plan rule, `payment-driver-layer-decisions.md`).
 - `pg_payment_stripe_card_details($intent)` reads the intent's expanded `payment_method.type`: a listed method gives `card_brand` = its label from `pg_payment_stripe_methods()` (untranslated service name), `link` gives `Link`, and the card fields stay empty. A card keeps brand, last four digits and expiry as before.
 - `submit_order.php` writes `card_brand` into `card_type` for every hosted card driver, so authorize, the redirect return and BLIK's waiting page all store it. SEPA's IBAN digits are not stored as a card number.
+- An order completed from the webhook (`payment_intent.succeeded`, the visitor never came back) gets the name too: the notify answer's `card_brand` is `pg_payment_stripe_event_method_name($intent)` (expanded `payment_method`, else the single type of `payment_method_types`, as BLIK's intent has; '' for a card or several types, no Stripe call).
+- The callback hands it to `pg_order_complete_from_payment()` in `$paid['card_brand']`, and `pg_order_payment_card_type()` writes it only for a Credit/Debit Card order whose `card_type` is empty, so a kept brand stays (issue #12361).
 - Pure helpers: `pg_payment_stripe_paid_method_name($payment_method)` and `pg_payment_stripe_paid_method_names()` (the list of names it can answer).
 
 ## How do the screens tell a method from a brand?
@@ -20,7 +22,7 @@ module: payments
 - The order receipt page, the account's order page, Print Order, the orders list filter and the order report still label the value "Card Type"; the value itself is the method's name.
 
 ## How is it verified?
-- `tests/payment_stripe_methods_test.php` (names, card details, the return's answer, `pg_order_paid_with_method()`), `tests/api_order_present_test.php` (`paid_with`).
+- `tests/payment_stripe_webhook_test.php` (the webhook's name), `tests/order_completion_test.php` (`pg_order_payment_card_type()`), `tests/payment_stripe_methods_test.php` (names, card details, the return's answer, `pg_order_paid_with_method()`), `tests/api_order_present_test.php` (`paid_with`).
 - No Stripe call: there were no test keys; the first live try is the owner's.
 
 Related: commerce/payment-stripe-method-list.md, commerce/payment-stripe-later-result.md, commerce/payment-stripe-blik-deferred.md

@@ -473,7 +473,7 @@ function test_payment_stripe_webhook_receiver_completes_once()
 	$receive = substr($receive, strpos($receive, 'function pg_payment_callback_receive('));
 
 	pg_assert_contains("pg_payment_notify_outcome(\$key, \$answer, \$order, pg_order_amount_currency(is_array(\$order) ? \$order : array(), defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : ''))", $receive, 'the order\'s currency');
-	pg_assert_contains("pg_order_complete_from_payment((int) \$order['id'], (string) \$answer['status'], array('amount' => \$answer['amount'], 'installments' => \$answer['installments']))", $receive, 'completes through the order completion');
+	pg_assert_contains("pg_order_complete_from_payment((int) \$order['id'], (string) \$answer['status'], array('amount' => \$answer['amount'], 'installments' => \$answer['installments'], 'card_brand' => \$answer['card_brand']))", $receive, 'completes through the order completion');
 	pg_assert_true(strpos($receive, 'pg_order_complete_from_payment(') < strpos($receive, "log_activity(\$line, 'SYSTEM')"), 'before the log line names its result');
 
 	// Another request completed it first (the lock in pg_order_complete()):
@@ -679,4 +679,47 @@ function test_payment_stripe_webhook_completion_makes_the_subscriptions()
 	// The order the message completed gets the subscriptions of its paid
 	// recurring lines, as the visitor's own return would have made them.
 	pg_assert_contains('pg_subscription_checkout_record((int) $order[\'id\'], $key, $answer);', $completed);
+}
+
+/* ---------------------------------------------------------------------------
+   The method a completion from the message names
+   --------------------------------------------------------------------------- */
+
+function test_payment_stripe_webhook_succeeded_names_a_single_listed_method()
+{
+	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', payment_stripe_webhook_test_intent(array('currency' => 'pln', 'payment_method' => 'pm_1', 'payment_method_types' => array('blik')))));
+
+	pg_assert_true($answer['success']);
+	pg_assert_same('BLIK', $answer['card_brand'], 'BLIK\'s intent lists one type: no call needed');
+}
+
+function test_payment_stripe_webhook_succeeded_names_no_method_it_cannot_see()
+{
+	// A card, several types (the method is an id, not expanded) or none.
+	foreach (array(array('card'), array('card', 'ideal'), array(), null) as $types) {
+		$intent = payment_stripe_webhook_test_intent(array('payment_method' => 'pm_1'));
+
+		if ($types !== null) {
+			$intent['payment_method_types'] = $types;
+		}
+
+		$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', $intent));
+		pg_assert_same('', $answer['card_brand'], json_encode($types));
+	}
+}
+
+function test_payment_stripe_webhook_succeeded_names_an_expanded_method()
+{
+	$intent = payment_stripe_webhook_test_intent(array('payment_method' => array('id' => 'pm_1', 'type' => 'ideal'), 'payment_method_types' => array('card', 'ideal')));
+	$answer = payment_stripe_webhook_test_notify(payment_stripe_webhook_test_event('payment_intent.succeeded', $intent));
+
+	pg_assert_same('iDEAL', $answer['card_brand']);
+}
+
+function test_payment_stripe_webhook_receiver_hands_the_method_to_the_completion()
+{
+	$receive = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/payments/callback.php');
+	$receive = substr($receive, strpos($receive, 'function pg_payment_callback_receive('));
+
+	pg_assert_contains("'card_brand' => \$answer['card_brand']", $receive);
 }

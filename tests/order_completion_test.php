@@ -937,7 +937,7 @@ function test_order_completion_payment_records_the_installment_difference()
 	pg_assert_contains("\$paid_totals = pg_payment_paid_totals(\$paid['amount'] ?? null, \$paid['installments'] ?? 0, \$order['total']);", $completion, 'against the total read under this request');
 	pg_assert_contains("'reason' => pg_log_lang(array('string' => 'the amount paid is not the order\\'s total'))", $completion);
 	pg_assert_contains("array_merge(pg_order_payment_completion_values(", $completion);
-	pg_assert_contains(", \$paid_totals),", $completion, 'the paid figures win over the kept ones');
+	pg_assert_contains(", \$paid_totals, pg_order_payment_card_type(", $completion, 'the paid figures win over the kept ones');
 	pg_assert_contains("(int) \$order['total'] - (int) \$order['surcharge']", $completion, 'the commission base is the kept total');
 	pg_assert_true(strpos($completion, '$paid_totals = pg_payment_paid_totals(') < strpos($completion, 'pg_order_commission('), 'checked before anything is worked out');
 
@@ -1035,4 +1035,21 @@ function test_order_preview_gift_card_door_skips_saved_lines()
 	$door = substr($source, strpos($source, "if (\$liveform->get_field_value('gift_card_code') != '')"), 900);
 
 	pg_assert_contains('pg_order_item_active_sql()', $door, 'the saved-for-later lines are left out');
+}
+
+function test_order_completion_card_type_from_payment()
+{
+	pg_assert_same(array('card_type' => 'BLIK'), pg_order_payment_card_type('Credit/Debit Card', '', 'BLIK'), 'an empty card order gets the method');
+	pg_assert_same(array(), pg_order_payment_card_type('Credit/Debit Card', 'Visa', 'BLIK'), 'a kept brand stays');
+	pg_assert_same(array(), pg_order_payment_card_type('Credit/Debit Card', '', ''), 'nothing named: nothing written');
+	pg_assert_same(array(), pg_order_payment_card_type('Offline Payment', '', 'BLIK'), 'not a card order');
+	pg_assert_same(array('card_type' => str_repeat('x', 50)), pg_order_payment_card_type('Credit/Debit Card', null, str_repeat('x', 60)), 'kept to the column');
+}
+
+function test_order_completion_from_payment_writes_the_card_type()
+{
+	$text = order_completion_test_function_text(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php', 'pg_order_complete_from_payment');
+
+	pg_assert_contains('payment_method, card_type,', $text, 'reads the kept card type');
+	pg_assert_contains("pg_order_payment_card_type(\$order['payment_method'], \$order['card_type'], \$paid['card_brand'] ?? '')", $text);
 }
