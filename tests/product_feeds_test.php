@@ -1030,3 +1030,36 @@ function test_product_feeds_xml_format()
 	pg_assert_same(array('google_xml'), pg_product_feed_formats_to_build($settings, array('google_xml')));
 }
 
+
+// A work file a stopped build left behind is deleted once it is older than
+// any build runs; a fresh one (a build still writing), the feeds themselves
+// and other names stay.
+function test_product_feeds_sweep_work()
+{
+	$folder = product_feeds_test_folder();
+	$now = time();
+	$old = $now - PG_PRODUCT_FEED_WORK_MAX_AGE - 60;
+
+	$files = array(
+		'openai_jsonl.jsonl.tmp-0123456789ab' => $old,
+		'google_tsv.tsv.tmp-ba9876543210'     => $old,
+		'google_xml.xml.tmp-aaaaaaaaaaaa'     => $now - 60,
+		'google_tsv.tsv'                      => $old,
+		'notes.tmp-keep'                      => $old,
+	);
+
+	foreach ($files as $name => $time) {
+		file_put_contents($folder . '/' . $name, 'x');
+		touch($folder . '/' . $name, $time);
+	}
+
+	pg_assert_same(2, pg_product_feed_sweep_work($folder, $now));
+	pg_assert_false(is_file($folder . '/openai_jsonl.jsonl.tmp-0123456789ab'), 'old JSONL work file');
+	pg_assert_false(is_file($folder . '/google_tsv.tsv.tmp-ba9876543210'), 'old TSV work file');
+	pg_assert_true(is_file($folder . '/google_xml.xml.tmp-aaaaaaaaaaaa'), 'a build still writing');
+	pg_assert_true(is_file($folder . '/google_tsv.tsv'), 'the feed');
+	pg_assert_true(is_file($folder . '/notes.tmp-keep'), 'another name');
+	pg_assert_same(0, pg_product_feed_sweep_work($folder . '/missing', $now), 'no folder');
+
+	product_feeds_test_remove($folder);
+}

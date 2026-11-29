@@ -11,6 +11,9 @@ description: How the daily product feed build streams a large catalog to data/fe
 - Refresh opens a writer per format that is on (`pg_product_feed_writer_open()`), feeds every chunk to all writers (`pg_product_feed_writer_add()`), then `pg_product_feed_writer_close()` moves the finished file over the old one in one rename. A catalog error passed to close outweighs the writer's own; on any error the work file is deleted and the old feed stays served.
 - The same catalog: 32 MB peak, byte-identical files (md5 of all three formats compared).
 
+## What happens to a build that is stopped?
+- `pg_product_feed_refresh()` raises the time limit to 600 s (a web build, "Save and build now", had the request's 30 s) and first deletes work files (`<feed>.tmp-<12 hex>`) older than 6 hours (`pg_product_feed_sweep_work()`, `PG_PRODUCT_FEED_WORK_MAX_AGE`): a build killed by a time or memory limit left one as large as its feed in `data/feeds/` for good. A younger one may be a build still writing and stays.
+
 ## Why a work file for CSV and TSV?
 - Their header names only the columns some row fills (`pg_product_feed_used_columns()`), known after the last row. The work file keeps every column of a row on one line (`pg_product_feed_spool_line()`: tab-joined, `\`, tab, CR, LF escaped; `pg_product_feed_spool_cells()` gives every byte back); close writes the header, then each line with the used columns. JSON Lines needs none: its work file is the feed.
 

@@ -2012,6 +2012,15 @@ function pg_product_feed_refresh($only = null)
         return $report;
     }
 
+    // A large catalog takes longer than a web request's default 30 seconds
+    // ("Save and build now", the job opened from the panel); a build cut off
+    // there writes no status and keeps the old file.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(600);
+    }
+
+    pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());
+
     $settings = pg_product_feed_settings();
     $options = pg_product_feed_settings_options($settings);
     $writers = array();
@@ -2071,6 +2080,37 @@ function pg_product_feed_refresh($only = null)
     }
 
     return $report;
+}
+
+// How old a work file beside the feeds must be before a build deletes it:
+// older than any build can run, so a build still writing keeps its own.
+if (!defined('PG_PRODUCT_FEED_WORK_MAX_AGE')) {
+    define('PG_PRODUCT_FEED_WORK_MAX_AGE', 21600);
+}
+
+// Deletes the work files (<feed>.tmp-<hex>) a build left in $directory when
+// it was stopped before it could clean up - a time limit, a memory limit, a
+// killed process - once they are older than PG_PRODUCT_FEED_WORK_MAX_AGE.
+// Each is as large as its feed and none is read again. Returns how many
+// were deleted.
+function pg_product_feed_sweep_work($directory, $now)
+{
+    $deleted = 0;
+    $files = is_dir((string) $directory) ? @glob(rtrim((string) $directory, '/\\') . '/*.tmp-*') : array();
+
+    foreach ((array) $files as $file) {
+        if (!preg_match('/\.tmp-[0-9a-f]{12}$/', $file) || !is_file($file)) {
+            continue;
+        }
+
+        $modified = (int) @filemtime($file);
+
+        if (($modified > 0) && (((int) $now - $modified) > PG_PRODUCT_FEED_WORK_MAX_AGE) && @unlink($file)) {
+            $deleted++;
+        }
+    }
+
+    return $deleted;
 }
 
 // The formats a build writes: those switched on, limited to $only when
