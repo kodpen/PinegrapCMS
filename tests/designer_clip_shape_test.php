@@ -255,3 +255,57 @@ function test_designer_clip_shape_core_test_as_the_model()
 
 	pg_assert_contains('return !!cls && _sdShapeHeldIn(_userStylesGet(), cls);', $src, '"More" and the outline ask the element\'s own rules');
 }
+
+// A hand-written `mask` or `-webkit-mask` shorthand reads as Custom. A mask
+// chosen from the list kept it beside the new properties: the rule still
+// read as Custom, and None could not take the mask away.
+function test_designer_clip_shape_mask_shorthand_replaced()
+{
+	$r = designer_clip_shape_run(
+		'var t = ".pgs-abc123 {\n  -webkit-mask: url(a.png) no-repeat;\n  mask: url(a.png) no-repeat;\n}\n";'
+		. 'var fade = C.writeMask(t, "pgs-abc123", "", { kind: "fade", edge: "bottom", length: 30 });'
+		. 'var none = C.writeMask(t, "pgs-abc123", "", null);'
+		. 'console.log(JSON.stringify([C.read(fade, "pgs-abc123", "").mask, /(^|[\s;{])(-webkit-)?mask\s*:/.test(fade),'
+		. ' C.read(none, "pgs-abc123", "").mask, C.has(none, "pgs-abc123")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('kind' => 'fade', 'edge' => 'bottom', 'length' => 30), $r[0], 'the chosen fade reads back');
+	pg_assert_same(false, $r[1], 'the shorthand goes with the new mask');
+	pg_assert_same(null, $r[2], 'None takes the hand-written mask away');
+	pg_assert_same(false, $r[3], 'nothing cuts the element after None');
+}
+
+// A number row emptied or given no number writes nothing: the model took
+// an emptied Size for its default (50 %) and an emptied Inset or Corner
+// for 0. Driven through the part 'shape' with a stub
+// editor and panel.
+function test_designer_clip_shape_empty_number_field_kept()
+{
+	$r = designer_clip_shape_run(
+		'var factory = null; global.StyleDesigner = { definePart: function (n, f) { factory = f; } };'
+		. 'require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/style_designer_shape.js') . ');'
+		. 'var text = ".pgs-abc123 {\n  clip-path: circle(40% at 50% 50%);\n}\n", on = {}, drawn = 0;'
+		. 'var box = { set innerHTML(v) { drawn++; }, querySelector: function () { return null; }, querySelectorAll: function () { return []; },'
+		. ' addEventListener: function (t, f) { on[t] = f; } };'
+		. 'var host = { panel: { querySelector: function () { return box; } }, node: { _id: "n1" }, state: "", cls: function () { return "pgs-abc123"; },'
+		. ' text: function () { return text; }, locked: function () { return false; }, resetButtons: function () {},'
+		. ' write: function (f) { text = f(text, "pgs-abc123"); } };'
+		. 'var P = factory({ esc: function (s) { return String(s); }, _sdT: function (s) { return s; }, _sdTfOrigins: function () { return ["", "", "", "", "", "", "", "", ""]; } });'
+		. 'P.draw(host);'
+		. 'var field = function (v) { return { target: { value: v, getAttribute: function (n) { return n === "data-sd-shp" ? "clip.size" : null; } } }; };'
+		. 'var out = [];'
+		. '["", "  ", "abc"].forEach(function (v) { var d = drawn; on.change(field(v)); out.push([C.read(text, "pgs-abc123", "").clip.size, drawn > d]); });'
+		. 'on.change(field("30")); out.push(C.read(text, "pgs-abc123", "").clip.size);'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(40, true), array(40, true), array(40, true), 30), $r, 'the size kept and the row drawn again until a number is given');
+}

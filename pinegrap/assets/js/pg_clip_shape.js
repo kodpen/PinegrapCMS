@@ -311,6 +311,10 @@
             var same = MASK_PROPS.every(function (p) { return flat(base[p] || '') === flat(vals[p] || ''); });
             if (same || (vals['mask-image'] === 'none' && !base['mask-image'])) vals = {};
         }
+        // A hand-written shorthand would keep reading as Custom, and set
+        // the size and the place the new mask does not: it goes too.
+        text = put(text, cls, st, 'mask', '');
+        text = put(text, cls, st, '-webkit-mask', '');
         MASK_PROPS.forEach(function (p) {
             text = put(text, cls, st, p, vals[p] || '');
             text = put(text, cls, st, '-webkit-' + p, vals[p] || '');
