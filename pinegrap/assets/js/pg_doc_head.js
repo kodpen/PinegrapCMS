@@ -81,7 +81,8 @@
 
     /**
      * How long ago a save was, in words: "Just now" under a minute, minutes
-     * under an hour, then the clock time (hh:mm, the browser's own zone).
+     * under an hour, then the clock time (hh:mm, the browser's own zone),
+     * with the date before it on an earlier day.
      */
     DH.ago = function (time, now, words) {
         var seconds = Math.max(0, Math.round((now - time) / 1000));
@@ -95,8 +96,23 @@
         }
 
         var date = new Date(time);
+        var today = new Date(now);
+        var clock = ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
 
-        return ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+        if (date.toDateString() === today.toDateString()) {
+            return clock;
+        }
+
+        // An earlier day (a note opened days after its last save) names its
+        // date, and its year when that is not this one: the clock alone
+        // read as today.
+        var day = { day: 'numeric', month: 'short' };
+
+        if (date.getFullYear() !== today.getFullYear()) {
+            day.year = 'numeric';
+        }
+
+        return date.toLocaleDateString(undefined, day) + ' ' + clock;
     };
 
     /**

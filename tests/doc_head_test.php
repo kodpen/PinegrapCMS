@@ -216,3 +216,26 @@ function test_doc_head_rename_blur_leaves_the_focus_where_it_went()
 	pg_assert_contains('finish(true, false);', $script, 'blur ends the rename without taking the focus back');
 	pg_assert_contains('if (refocus) {', $script, 'only a key hands the focus back to the name');
 }
+
+// "Saved · 09:12" read as today for a note last saved days ago (My Notes
+// times an opened note by its last change): the clock alone stands only for
+// the same day, another day carries its date.
+function test_doc_head_ago_names_another_day()
+{
+	$out = doc_head_test_node('
+		var now = new Date(2026, 10, 29, 12, 0).getTime();
+		out = {
+			today: D.ago(new Date(2026, 10, 29, 9, 12).getTime(), now),
+			before: D.ago(new Date(2026, 10, 26, 9, 12).getTime(), now),
+			lastYear: D.ago(new Date(2025, 10, 26, 9, 12).getTime(), now)
+		};
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('09:12', $out['today'], 'the same day: the clock time');
+	pg_assert_true($out['before'] !== '09:12' && substr($out['before'], -5) === '09:12', 'another day: its date before the clock time');
+	pg_assert_true(strpos($out['lastYear'], '2025') !== false, 'another year: the year too');
+}
