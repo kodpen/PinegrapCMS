@@ -6,7 +6,8 @@ module: link_resolve, prototype
 
 ## What does the viewer show?
 - A design's drafts (`pg_proto_page_set()`: Drafts folder, scheduled until live, not binned) in tab order. Opened from a draft tab's menu ("Preview as prototype", `_pgPrototypeUrl()`: saved tabs of this design; '' for role 3) or `prototype.php?page=<id>` / `?style=<id>`; another page starts at the first draft with a notice.
-- The bar: name, pages, previous/next, hotspots, close, comment. Its buttons stay `btn btn-sm btn-outline`, counted in `tools/check_look_baseline.json` (prototype.php, pg_proto_comments.js): standalone viewer page, not on the panel stylesheet. Moving it to `pg-button` is separate work.
+- The bar: name, pages, previous/next, review, comment, hotspots, the device switch, close. Its buttons are the page's own `pg-proto-btn` (`pg-proto-icon` square), the look's outlined button drawn from the page's `--pg-*` token layer, since the page loads no panel stylesheet (PF1). The review box's choices copy it; it outweighs the `btn-solid` / `btn-outline` they toggle.
+- The device switch "Desktop", "Tablet", "Phone" (before Close; words from 1,100 px, icons with tips below, hidden under 768 px) sets `body[data-size]`: Tablet draws the frame 768 px wide, Phone 390, centred with a hairline. Kept in `localStorage` `pg_proto_size`. Drawn only with a frame (no error, a page). Comment pins and the boxes place themselves by the frame's rectangle, so they follow it.
 
 - A click on nothing clickable flashes the page's links for a moment (designer/prototype-viewer-missed-click.md).
 
@@ -23,7 +24,7 @@ module: link_resolve, prototype
 - No. A background render prints no Analytics tag (get_page_content.php, the SEO pass too). The frame answers the cookie notice with no (`pg_proto_consent_refused()`, also in the shim's jar) and hides it: held tags stay held. The design's scripts run as for a visitor.
 
 ## What do links do?
-- Each link is rewritten for the viewer: designer/designer-prototype-viewer-links.md.
+- Rewritten for the viewer: designer/designer-prototype-viewer-links.md.
 
 ## How are forms, cart and sign-in inert?
 - Sandbox: scripts, escaping popups, top navigation on a click; no allow-forms or allow-same-origin: nothing sends, no site cookie reaches the page. Costs: same-host fonts sans CORS fall back; cookies, Web Storage in memory (shim), no IndexedDB; URL filters off; feeds see Drafts; script-drawn links open a new tab.

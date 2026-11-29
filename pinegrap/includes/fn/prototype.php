@@ -1541,7 +1541,9 @@ function pg_proto_shell_html($view)
   --pg-accent-fg: var(--bs-primary-fg);
   --pg-accent-ring: var(--bs-primary-focus-ring);
 }
+/* The page never scrolls: no gutter kept for a scroll bar. */
 html, body { height: 100%; }
+:root { scrollbar-gutter: auto; }
 body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidden; background: var(--pg-bg-1); }
 .pg-proto-bar { display: flex; align-items: center; gap: .5rem 1rem; flex-wrap: wrap; padding: .375rem 1rem; background: var(--pg-bg-body); border-bottom: 1px solid var(--pg-border-color); }
 .pg-proto-title { display: flex; align-items: center; gap: .5rem; min-width: 0; flex: 1 1 12rem; }
@@ -1560,7 +1562,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 /* The look\'s outlined button, drawn from the tokens above. The review
    box\'s choices copy the class and toggle Bootstrap\'s btn-solid and
    btn-outline on it: the rules here outweigh both. */
-.pg-proto-btn, .pg-proto-btn.btn-outline, .pg-proto-btn.btn-solid { display: inline-flex; align-items: center; justify-content: center; gap: .375rem; height: 30px; padding: 0 10px; border: 1px solid var(--pg-border-color); border-radius: 8px; background: var(--pg-bg-body); color: var(--pg-fg-body); box-shadow: none; font: inherit; font-size: .875rem; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.pg-proto-btn, .pg-proto-btn.btn-outline, .pg-proto-btn.btn-solid { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: .375rem; height: 30px; padding: 0 10px; border: 1px solid var(--pg-border-color); border-radius: 8px; background: var(--pg-bg-body); color: var(--pg-fg-body); box-shadow: none; font: inherit; font-size: .875rem; font-weight: 500; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer; }
 .pg-proto-btn:hover, .pg-proto-btn.btn-outline:hover { background: var(--pg-bg-1); border-color: var(--pg-border-color); color: var(--pg-fg-body); }
 .pg-proto-btn.active, .pg-proto-btn[aria-pressed="true"], .pg-proto-btn[aria-checked="true"], .pg-proto-btn.btn-solid, .pg-proto-btn.btn-solid:hover { position: relative; z-index: 1; background: color-mix(in srgb, var(--pg-accent) 14%, var(--pg-bg-body)); border-color: color-mix(in srgb, var(--pg-accent) 55%, var(--pg-border-color)); color: var(--pg-accent-fg); }
 .pg-proto-btn:focus-visible { position: relative; z-index: 2; outline: 0; box-shadow: 0 0 0 3px var(--pg-accent-ring); }
@@ -1651,8 +1653,10 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
     }
     function paint() {
         if (!button) return;
-        button.setAttribute("aria-pressed", on ? "true" : "false");
-        button.classList.toggle("active", on);
+        // A disabled button (no page to outline) never reads as pressed.
+        var shown = on && !button.disabled;
+        button.setAttribute("aria-pressed", shown ? "true" : "false");
+        button.classList.toggle("active", shown);
     }
     if (button) button.addEventListener("click", function () {
         on = !on;
