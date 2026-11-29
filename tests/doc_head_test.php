@@ -258,3 +258,17 @@ function test_doc_head_rename_waits_for_the_input_method()
 
 	pg_assert_contains('event.isComposing || event.keyCode === 229', $script, 'a key inside a composition does not end the rename');
 }
+
+// The head's name field keeps the window's length limit: a Data table
+// renamed there past its 120 characters was refused after the page came
+// back, where its "Name and description" field stops at them.
+function test_doc_head_rename_keeps_the_length_limit()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+	$table = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js');
+	$notes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_channel_notes.js');
+
+	pg_assert_contains('nameInput.maxLength = o.nameMax;', $script, 'the field takes nameMax');
+	pg_assert_contains('head.nameMax = nameField.maxLength;', $table, 'a Data table gives its name field\'s limit');
+	pg_assert_contains('nameMax: 200,', $notes, 'a channel note gives its title\'s limit');
+}

@@ -303,7 +303,8 @@
      *   back     {onClick, label}       Back, at the left
      *   name     string; rename: function (name) saves a new name (a
      *            returned promise that rejects puts the old name back);
-     *            without it the name is text only
+     *            without it the name is text only; nameMax: the most
+     *            characters the field takes
      *   meta     string                 size, row count, "W × H px"
      *   state    'saving'|'saved'|'unsaved'|'failed'; stateInfo {time, ago, reason}
      *   undo     {onUndo, onRedo, canUndo, canRedo}
@@ -677,6 +678,12 @@
             nameInput = el('input', 'pg-doc-head-name pg-doc-head-name-input');
             nameInput.type = 'text';
             nameInput.value = before;
+
+            // The window's own limit (a Data table's 120 characters): a
+            // longer name was refused only once it was sent.
+            if (o.nameMax > 0) {
+                nameInput.maxLength = o.nameMax;
+            }
             nameInput.setAttribute('aria-label', DH.word('Rename', words));
             nameNode.hidden = true;
             nameNode.parentNode.insertBefore(nameInput, nameNode);

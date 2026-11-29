@@ -381,6 +381,8 @@
             var head = window.pgDocHead.build({
                 kind: { icon: 'bi-journal-text', tone: 'amber', label: kit.t('notes_card_edit') },
                 name: note.title || kit.t('notes_untitled'),
+                // The Title field's limit (writingBox()).
+                nameMax: 200,
                 rename: function (name) {
                     if (box) {
                         box.title.value = name;
