@@ -1393,6 +1393,8 @@ function ws_holiday_feed_row_html($feed, $departments, $left_out, $button, $extr
 {
     $failed = ((string) $feed['sync_error'] !== '');
 
+    // A reading error tells the person what to fix, so its line is not clamped
+    // to two lines: d-block replaces the -webkit-box display the clamp needs.
     return '
             <div class="pg-list-row ws-settings-row">
                 <span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-calendar2-week"></i></span>
@@ -1400,7 +1402,7 @@ function ws_holiday_feed_row_html($feed, $departments, $left_out, $button, $extr
                     <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($feed['name']) . '</span>'
                         . ($failed ? '<span class="pg-pill pg-tone-amber">' . h(lang('Cannot be read')) . '</span>' : '')
                         . '<span class="pg-pill pg-tone-gray"><span class="text-truncate">' . ws_holidays_whom($departments, $feed['department_id']) . '</span></span></div>
-                    <div class="pg-list-row-text text-break">' . h(ws_team_fold_feed_line($feed, $left_out)) . '</div>
+                    <div class="pg-list-row-text text-break' . ($failed ? ' d-block' : '') . '">' . h(ws_team_fold_feed_line($feed, $left_out)) . '</div>
                 </div>
                 <div class="d-flex flex-wrap align-items-center justify-content-end gap-1 align-self-center">
                     ' . $extra . '

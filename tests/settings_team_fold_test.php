@@ -202,6 +202,19 @@ function test_settings_team_fold_feed_line()
 	pg_assert_same('calendar.example.com · ' . lang('1 day off'), ws_team_fold_feed_line(array('synced_at' => 0, 'events' => 1) + $feed, 0), 'one day off is singular');
 }
 
+// A reading error is the line that tells the person what to fix: not cut
+// after two lines (d-block lifts the clamp); a read address's line stays clamped.
+function test_settings_team_fold_feed_row_error_not_clamped()
+{
+	$button = function () {
+		return '';
+	};
+	$feed = array('id' => 4, 'name' => 'Holidays', 'department_id' => 0, 'url' => 'https://calendar.example.com/h.ics', 'sync_error' => '', 'events' => 3, 'synced_at' => 0);
+
+	pg_assert_contains('<div class="pg-list-row-text text-break">', ws_holiday_feed_row_html($feed, array(), 0, $button), 'a read address keeps its two lines');
+	pg_assert_contains('<div class="pg-list-row-text text-break d-block">', ws_holiday_feed_row_html(array('sync_error' => 'The address answered 404 Not Found') + $feed, array(), 0, $button), 'a reading error is shown whole');
+}
+
 function test_settings_team_fold_department_people()
 {
 	pg_assert_same(lang('1 person'), ws_team_fold_department_people(1), 'one member is singular');
