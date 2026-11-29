@@ -475,6 +475,19 @@ function pg_mail_decode_body($body, $encoding, &$state = null)
     if ($encoding === 'base64') {
         $clean = preg_replace('~[^A-Za-z0-9+/]~', '', $body);
 
+        // Padding followed by more data: a mailer encoded each line on its
+        // own. Each padded piece is decoded by itself; joined, the dropped
+        // padding would shift every later byte.
+        if (preg_match('~=[^A-Za-z0-9+/=]*[A-Za-z0-9+/]~', $body)) {
+            $decoded = '';
+
+            foreach (preg_split('~=+~', preg_replace('~[^A-Za-z0-9+/=]~', '', $body)) as $piece) {
+                $decoded .= pg_mail_decode_body($piece, 'base64');
+            }
+
+            return $decoded;
+        }
+
         // A lone sixth bit cannot form a byte; missing padding is fine.
         if (strlen($clean) % 4 === 1) {
             $clean = substr($clean, 0, -1);
