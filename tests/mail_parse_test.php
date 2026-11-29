@@ -362,3 +362,28 @@ function test_mail_parse_safe_filename()
 	pg_assert_true(pg_mail_is_utf8($long), 'cut on a whole character');
 	pg_assert_same('.pdf', substr($long, -4), 'extension kept');
 }
+
+// ISO-2022-JP (the usual Japanese mail charset) and UTF-7 are written in
+// 7-bit bytes: they still need converting, or escape sequences show.
+function test_mail_parse_seven_bit_charsets()
+{
+	if (!function_exists('mb_convert_encoding')) {
+		return;
+	}
+
+	$japanese = "\xE3\x81\x93\xE3\x82\x93\xE3\x81\xAB\xE3\x81\xA1\xE3\x81\xAF";
+	$jis = mb_convert_encoding($japanese, 'ISO-2022-JP', 'UTF-8');
+	pg_assert_true(!preg_match('~[\x80-\xFF]~', $jis), 'the fixture is 7-bit');
+
+	$parsed = pg_mail_parse(mail_parse_test_crlf(array(
+		'Subject: =?ISO-2022-JP?B?' . base64_encode($jis) . '?=',
+		'Content-Type: text/plain; charset=ISO-2022-JP',
+		'',
+		$jis,
+	)));
+
+	pg_assert_same($japanese, $parsed['subject']);
+	pg_assert_same($japanese, $parsed['text']);
+	pg_assert_same("\xC3\xA7ay", pg_mail_charset_to_utf8('+AOc-ay', 'utf-7'));
+	pg_assert_same('plain ascii', pg_mail_charset_to_utf8('plain ascii', 'us-ascii'));
+}
