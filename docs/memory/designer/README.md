@@ -47,6 +47,7 @@ Visual designer, system widgets, data binding, designer forms, member widgets, c
 - `designer-first-*`: 6 files.
 - `designer-home-*`: 8 files.
 - `designer-interactions-*`: 7 files; start at `designer-interactions.md`.
+- `designer-new-*`: 6 files.
 - `designer-options-*`: 40 files; start at `designer-options-overview.md`.
 - `designer-panels-*`: 7 files; start at `designer-panels-overview.md`.
 - `designer-phone-*`: 8 files.
