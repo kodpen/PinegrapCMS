@@ -328,3 +328,27 @@ function test_workspace_notes_io_vault_refuses_an_empty_export()
 
 	pg_assert_contains('!is_file($path)', $endpoint, 'the endpoint does not stream a missing file');
 }
+
+function test_workspace_notes_io_untag_leaves_no_tag_behind()
+{
+	pg_assert_same('Ask @user:12 about #order:5.', ws_note_import_untag('Ask <@user:12> about <#order:5>.'), 'brackets dropped');
+	pg_assert_same(array(), ws_tokens(ws_note_import_untag('Ask <<@user:12>> and <<<#order:5>>>.')), 'brackets around a tag do not make another tag once the inner ones go');
+
+	$parsed = ws_note_import_parse("Hi <<@user:12>>\n", 'a.md');
+
+	pg_assert_same(array(), ws_tokens($parsed['body']), 'a file read as a note tags nobody');
+}
+
+function test_workspace_notes_io_relink_forms_no_tag_from_words()
+{
+	$words = function ($link) {
+		return $link['label'];
+	};
+
+	pg_assert_same(array(), ws_tokens(ws_note_import_relink('See <[@user:12](missing.pdf)> now', $words)), 'a link that turns back into its words completes no tag');
+	pg_assert_same(array(), ws_tokens(ws_note_import_relink('<[@user](a.pdf):12> and [<](b.pdf)#order:5>', $words)), 'nor one made of a label and the text beside it');
+
+	$kept = ws_note_import_relink('Ask <@user:12> about [plan](missing.pdf)', $words);
+
+	pg_assert_same('Ask <@user:12> about plan', $kept, 'a tag the text already had is left alone');
+}
