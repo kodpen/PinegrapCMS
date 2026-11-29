@@ -4,8 +4,9 @@
  *
  * Tests for the days off read from a holiday calendar address
  * (ws_ical_events() in includes/workspace/workdays.php): a moved occurrence
- * of a yearly day shares the day's UID and must not replace it, and a
- * cancelled day is no day off.
+ * of a yearly day shares the day's UID and must not replace it, a yearly rule
+ * that is not the same date for ever is read as its days, and a cancelled
+ * day is no day off.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -56,21 +57,94 @@ function ws_holiday_feed_test_sample()
 	));
 }
 
-// The sync keys the rows by uid: every event must have its own, and the yearly day must stay yearly.
-function test_workspace_holiday_feed_moved_occurrence_keeps_the_yearly_day()
+// The sync keys the rows by uid: every event must have its own. The year
+// moved away leaves its own date: a yearly row would keep 12 May 2027 a day
+// off beside the 14th, so the day is given year by year without it.
+function test_workspace_holiday_feed_moved_occurrence_leaves_its_own_date()
 {
 	$by_uid = array();
 
-	foreach (ws_ical_events(ws_holiday_feed_test_sample(), false) as $event) {
+	foreach (ws_ical_events(ws_holiday_feed_test_sample(), false, '2029-12-31') as $event) {
 		$by_uid[$event['uid']] = $event;
 	}
 
-	pg_assert_true(isset($by_uid['founding@example.com']), 'the yearly day is read');
-	pg_assert_true($by_uid['founding@example.com']['yearly'], 'the moved year does not replace the yearly day');
-	pg_assert_same('2026-05-12', $by_uid['founding@example.com']['start'], 'the yearly day keeps its own date');
+	pg_assert_true(isset($by_uid['founding@example.com|20260512']), 'the first year is read');
+	pg_assert_same('2026-05-12', $by_uid['founding@example.com|20260512']['start'], 'the first year keeps its own date');
+	pg_assert_false(isset($by_uid['founding@example.com|20270512']) && ($by_uid['founding@example.com|20270512']['start'] === '2027-05-12'), 'the moved year is not a day off on its old date');
+	pg_assert_true(isset($by_uid['founding@example.com|20280512']), 'the years after it come back');
+	pg_assert_true(isset($by_uid['founding@example.com|20290512']), 'up to the last day asked');
+	pg_assert_false(isset($by_uid['founding@example.com|20300512']), 'not past it');
 	pg_assert_true(isset($by_uid['founding@example.com|20270512']), 'the moved year has a uid of its own');
 	pg_assert_same('2027-05-14', $by_uid['founding@example.com|20270512']['start'], 'the moved year is on its new day');
 	pg_assert_false($by_uid['founding@example.com|20270512']['yearly'], 'the moved year is a one-off');
+	pg_assert_false(isset($by_uid['founding@example.com']), 'no yearly row is left to bring the old date back');
+}
+
+// A calendar of one event, for the cases below.
+function ws_holiday_feed_test_one($lines)
+{
+	return implode("\r\n", array_merge(array('BEGIN:VCALENDAR', 'VERSION:2.0', 'BEGIN:VEVENT', 'UID:day@example.com', 'SUMMARY:Day'), $lines, array('END:VEVENT', 'END:VCALENDAR')));
+}
+
+// The starts of the days read, in order.
+function ws_holiday_feed_test_starts($text)
+{
+	$starts = array();
+
+	foreach (ws_ical_events($text, false, '2028-12-31') as $event) {
+		$starts[] = $event['start'] . ($event['yearly'] ? ' yearly' : '');
+	}
+
+	return $starts;
+}
+
+// A plain yearly day stays one row that comes back every year.
+function test_workspace_holiday_feed_plain_yearly_day_stays_one_row()
+{
+	pg_assert_same(array('2026-04-23 yearly'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260423', 'DTEND;VALUE=DATE:20260424', 'RRULE:FREQ=YEARLY;BYMONTH=4;BYMONTHDAY=23'))), 'the same date every year');
+}
+
+// Thanksgiving falls on the fourth Thursday of November: 26 Nov 2026, not 27.
+function test_workspace_holiday_feed_nth_weekday_rule_is_not_a_fixed_date()
+{
+	pg_assert_same(
+		array('2025-11-27', '2026-11-26', '2027-11-25', '2028-11-23'),
+		ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20251127', 'DTEND;VALUE=DATE:20251128', 'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=4TH'))),
+		'each year on its own Thursday'
+	);
+	pg_assert_same(
+		array('2026-05-25', '2027-05-31', '2028-05-29'),
+		ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260525', 'RRULE:FREQ=YEARLY;BYMONTH=5;BYDAY=-1MO'))),
+		'the last Monday of May'
+	);
+}
+
+// A rule that ends is no day off after it.
+function test_workspace_holiday_feed_ending_rule_stops()
+{
+	pg_assert_same(array('2025-03-10', '2026-03-10'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20250310', 'RRULE:FREQ=YEARLY;UNTIL=20260310'))), 'UNTIL');
+	pg_assert_same(array('2025-03-10', '2026-03-10'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20250310', 'RRULE:FREQ=YEARLY;COUNT=2'))), 'COUNT');
+	pg_assert_same(array('2024-03-10', '2026-03-10', '2028-03-10'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20240310', 'RRULE:FREQ=YEARLY;INTERVAL=2'))), 'every second year');
+}
+
+// A year left out with EXDATE is a working day that year.
+function test_workspace_holiday_feed_exdate_leaves_the_year_out()
+{
+	pg_assert_same(array('2026-06-01', '2028-06-01'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260601', 'RRULE:FREQ=YEARLY', 'EXDATE;VALUE=DATE:20270601'))), 'the year left out');
+}
+
+// A rule the reader does not follow gives its first day only, never a fixed date for ever.
+function test_workspace_holiday_feed_unread_rule_gives_its_first_day()
+{
+	pg_assert_same(array('2026-01-05'), ws_holiday_feed_test_starts(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260105', 'RRULE:FREQ=YEARLY;BYDAY=MO;BYSETPOS=1'))), 'BYSETPOS');
+}
+
+// Without DTEND a DURATION of days gives the last day.
+function test_workspace_holiday_feed_duration_gives_the_last_day()
+{
+	$events = ws_ical_events(ws_holiday_feed_test_one(array('DTSTART;VALUE=DATE:20260330', 'DURATION:P3D')), false);
+
+	pg_assert_same('2026-04-01', $events[0]['end'], 'three days off');
 }
 
 function test_workspace_holiday_feed_cancelled_day_is_no_day_off()
