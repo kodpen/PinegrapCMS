@@ -160,3 +160,36 @@ function test_designer_curve_keys_survive_a_reopen()
 	pg_assert_contains('old.timer && old.host.at === host.at', $part, 'the same row reopened keeps the keys\' curve');
 	pg_assert_contains('clearTimeout(old.timer);', $part, 'a replaced editor\'s timer is stopped');
 }
+
+// Esc (or the button) shuts the editor and the curve stays. An arrow key
+// pressed less than 500 ms before was lost: the timer that writes the keys'
+// curve was stopped with the editor. Driven through the part with a stub
+// page: "ease" moved by one step of the first handle, then Esc.
+function test_designer_curve_keys_written_when_shut()
+{
+	$script = 'var window = {};' . (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_easing_curve.js')
+		// A stub element: each selector gives one stub, a list two handles.
+		. 'var mk = function (attrs) { var one = {}, all = {}; var e = { attrs: attrs || {}, style: {}, on: {}, value: "", hidden: false,'
+		. ' classList: { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } },'
+		. ' setAttribute: function (n, v) { e.attrs[n] = String(v); }, getAttribute: function (n) { return e.attrs[n] === undefined ? null : e.attrs[n]; },'
+		. ' addEventListener: function (t, f) { (e.on[t] = e.on[t] || []).push(f); }, focus: function () {},'
+		. ' parentNode: { removeChild: function () {}, insertBefore: function () {} },'
+		. ' querySelector: function (s) { return one[s] || (one[s] = mk()); },'
+		. ' querySelectorAll: function (s) { return all[s] || (all[s] = [mk({ "data-handle": "0" }), mk({ "data-handle": "1" })]); } }; return e; };'
+		. 'var made = null; global.document = { createElement: function () { return (made = mk()); } };'
+		. 'global.window = window; var factory = null; global.StyleDesigner = { definePart: function (n, f) { factory = f; } };'
+		. 'require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/style_designer_curve.js') . ');'
+		. 'var P = factory({ esc: function (s) { return String(s); }, _sdT: function (s) { return s; } });'
+		. 'var written = [], shut = 0;'
+		. 'P.open({ at: "trans:1", row: mk(), value: "ease", look: "ease", custom: false, stored: null, reduced: true, mayStore: false,'
+		. ' write: function (v) { written.push(v); }, closed: function () { shut++; } });'
+		. 'made.querySelectorAll(".sd-curve-handle")[0].on.keydown[0]({ key: "ArrowRight", shiftKey: false, preventDefault: function () {} });'
+		. 'P.close();'
+		. 'setTimeout(function () { console.log(JSON.stringify({ written: written, shut: shut })); }, 600);';
+	$got = _test_curve_node($script);
+	if ($got === null) {
+		return;
+	}
+	pg_assert_same(array('cubic-bezier(0.26, 0.1, 0.25, 1)'), $got['written'], 'the keys\' curve written once, when shut');
+	pg_assert_same(1, $got['shut'], 'the editor shut');
+}
