@@ -189,7 +189,12 @@ StyleDesigner.definePart('shape', function (K) {
         var cur = values(host, key).shown;
         if (!cur || cur.kind === 'own' || cur.kind === 'none') return null;
         var next = JSON.parse(JSON.stringify(cur));
-        next[prop] = (prop === 'edge' || prop === 'dir' || prop === 'points' || prop === 'size' || prop === 'url') ? v : Number(v);
+        // A mask's Size is a word; a circle's is a number.
+        var word = prop === 'edge' || prop === 'dir' || prop === 'points' || prop === 'url' || (key === 'mask' && prop === 'size');
+        // A number field emptied or given no number changes nothing: the
+        // model took '' for its default and 0 for the row's least.
+        if (!word && (String(v).trim() === '' || !isFinite(Number(v)))) return null;
+        next[prop] = word ? v : Number(v);
         return next;
     }
 
@@ -272,6 +277,7 @@ StyleDesigner.definePart('shape', function (K) {
             if (s.prop === 'kind') { choose(host, s.key, e.target.value); return; }
             var next = changed(host, s.key, s.prop, e.target.value.trim());
             if (next) put(host, s.key, next);
+            else draw(host);
         });
         box.addEventListener('focusout', function (e) {
             if (e.target && e.target.hasAttribute && e.target.hasAttribute('data-sd-shr')) drop();
