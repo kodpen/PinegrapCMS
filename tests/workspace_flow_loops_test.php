@@ -399,7 +399,17 @@ function test_workspace_flow_loops_items()
 	pg_assert_same(array(), ws_flow_loop_items('[]')['items']);
 	pg_assert_same('The value has nothing at data.rows.', ws_flow_loop_items('{"data":{}}', 'data.rows')['error']);
 	pg_assert_same('The value the box reads is not a list.', ws_flow_loop_items('{"a":1}')['error']);
-	pg_assert_same('The value the box reads is not a list.', ws_flow_loop_items(null)['error']);
+	pg_assert_same('The value the box reads is not a list.', ws_flow_loop_items(null)['error'], 'no value at all is no list');
+
+	// An empty value is a list of no items: a table's list cell with no
+	// item is empty, and a loop over it goes on to its End box.
+	foreach (array('', '  ') as $empty) {
+		$none = ws_flow_loop_items($empty);
+		pg_assert_true($none['ok'], 'an empty value goes through no items');
+		pg_assert_same(array(), $none['items']);
+		pg_assert_same('[]', $none['json']);
+	}
+	pg_assert_same('The value has nothing at data.items.', ws_flow_loop_items('', 'data.items')['error'], 'a path in an empty value is not there');
 	pg_assert_same('The value the box reads is not a list.', ws_flow_loop_items('nope')['error']);
 
 	pg_assert_same(50, WS_FLOW_LOOP_ITEMS_MAX);
