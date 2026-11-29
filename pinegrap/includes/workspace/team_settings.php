@@ -399,11 +399,11 @@ function ws_settings_department_fields($department, $primary_ids, $channel, $nam
                 </div>
                 <div class="col-auto">
                     <label class="pg-field-label" for="' . $prefix . '_color">' . h(lang('Colour')) . '</label>
-                    <input class="form-control form-control-sm form-control-color" type="color" name="' . h($name('color')) . '" id="' . $prefix . '_color"' . $form_attr . ' value="' . h($department ? $department['color'] : '#6c757d') . '">
+                    <input class="form-control form-control-color" style="--bs-control-min-height: 36px" type="color" name="' . h($name('color')) . '" id="' . $prefix . '_color"' . $form_attr . ' value="' . h($department ? $department['color'] : '#6c757d') . '">
                 </div>
             </div>
             <div class="table-responsive ws-dept-people">
-                <table class="table table-sm align-middle small mb-3">
+                <table class="table table-sm align-middle small mt-0 mb-3">
                     <thead>
                         <tr>
                             <th>' . h(lang('In the department')) . '</th>
