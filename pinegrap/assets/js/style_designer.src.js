@@ -80263,7 +80263,7 @@ const StyleDesigner = (function () {
     // target from a list, _sdProtoMenuOpen()): on the row's tab, opened first, so its lock,
     // undo history and content rights answer; the normal Save writes it.
     // Classic menus and regions stay read-only.
-    var _sdProto = { open: false, ui: null, canvas: null, items: [], byId: {}, layout: null, view: { x: 40, y: 40, k: 1 }, seq: 0, selected: null, env: {}, warned: {}, menu: null,
+    var _sdProto = { open: false, ui: null, canvas: null, items: [], byId: {}, hidden: {}, layout: null, view: { x: 40, y: 40, k: 1 }, seq: 0, selected: null, env: {}, warned: {}, menu: null,
         link: null, lifted: '', drawing: false, broken: { list: [], count: {} }, issues: null, problems: null, problemsFrame: null, suggest: null,
         edgeTo: {},
         // The "+" handle (_sdProtoGrip()): the mark it stands beside, the
@@ -80556,12 +80556,14 @@ const StyleDesigner = (function () {
         map.appendChild(fit);
 
         // "View": what the map shows, as switches. All arrows draws the
-        // other frames' arrows faintly too; the choice is kept in this
-        // browser.
+        // other frames' arrows faintly too; Shared parts off leaves the
+        // shared parts' column out (their links still count). Each choice
+        // is kept in this browser.
         var view = _sdProtoEl('div', 'sd-bp-zone sd-bp-pv sd-bp-pview');
         ui.viewBtn = _sdProtoMenuButton('bi-eye', _sdT('View'));
         ui.allEdges = _sdProtoMenuRow('bi-diagram-3', _sdT('All arrows'), true, function () { _sdProtoAllEdges(!_sdProtoAllEdgesOn()); });
-        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges]);
+        ui.sharedParts = _sdProtoMenuRow('bi-puzzle', _sdT('Shared parts'), true, function () { _sdProtoSharedParts(!_sdProtoSharedOn()); });
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts]);
         view.appendChild(ui.viewBtn);
 
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
@@ -81422,7 +81424,7 @@ const StyleDesigner = (function () {
             hot.style.top = r.y + 'px';
             hot.style.width = Math.max(H.MARK.min, r.w) + 'px';
             hot.style.height = Math.max(H.MARK.min, r.h) + 'px';
-            var name = row.from ? row.from + ' › ' + row.label : row.label;
+            var name = H.rowLabel(row);
             hot.title = name + (row.href ? ' · ' + row.href : '');
             hot.setAttribute('role', 'button');
             hot.setAttribute('aria-label', name);
@@ -81505,7 +81507,7 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         var openH = {};
         if (P.full && P.pageH[P.full]) openH[P.full] = P.pageH[P.full];
-        return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH };
+        return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };
     }
 
     // Tidy up: every frame and chip back in the arrangement, after a
@@ -81525,6 +81527,32 @@ const StyleDesigner = (function () {
         }
         _sdProtoLocalWrite({});
         if (!shared) sdToast(esc(_sdT('Only the places in this browser were cleared.')), 'info', 4000);
+        if (_sdProto.marked) {
+            _sdProto.layout = null;
+            _sdProtoDraw(_sdProto.marked);
+        }
+    }
+
+    // View › "Shared parts": on unless turned off in this browser
+    // (pg_proto_shared).
+    function _sdProtoSharedOn() {
+        try { return window.localStorage.getItem('pg_proto_shared') !== '0'; } catch (e) { return true; }
+    }
+
+    function _sdProtoSharedMark() {
+        var on = _sdProtoSharedOn();
+        if (!_sdProto.ui || !_sdProto.ui.sharedParts) return;
+        _sdProto.ui.sharedParts.classList.toggle('active', on);
+        _sdProto.ui.sharedParts.setAttribute('aria-checked', on ? 'true' : 'false');
+    }
+
+    // The switch turned: the map arranged again with or without the column.
+    function _sdProtoSharedParts(on) {
+        try {
+            if (on) window.localStorage.removeItem('pg_proto_shared');
+            else window.localStorage.setItem('pg_proto_shared', '0');
+        } catch (e) {}
+        _sdProtoSharedMark();
         if (_sdProto.marked) {
             _sdProto.layout = null;
             _sdProtoDraw(_sdProto.marked);
@@ -83675,9 +83703,14 @@ const StyleDesigner = (function () {
             return li;
         };
 
-        var outBox = section(_sdT('Outgoing · {var:1}', data.outgoing.length));
-        if (!data.outgoing.length) outBox.appendChild(_sdProtoEl('p', 'sd-proto-list-none', _sdT('No links')));
-        data.outgoing.forEach(function (row) {
+        // The frame's own links under "Outgoing"; those of the system
+        // widgets that are part of it under "From this page's widgets",
+        // the pages a widget's settings lead to read-only there.
+        var own = data.outgoing.filter(function (row) { return !row.part; });
+        var fromWidgets = data.outgoing.filter(function (row) { return !!row.part; });
+        var outBox = section(_sdT('Outgoing · {var:1}', own.length));
+        if (!own.length) outBox.appendChild(_sdProtoEl('p', 'sd-proto-list-none', _sdT('No links')));
+        var outRow = function (box, row) {
             var main = _sdProtoEl('button', 'sd-proto-li-main');
             main.type = 'button';
             main.appendChild(_sdProtoMarkIcon(row.mark));
@@ -83695,11 +83728,19 @@ const StyleDesigner = (function () {
                 var menuKey = (name === 'l' && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) || event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey);
                 if (menuKey && row.drawable && change(main)) event.preventDefault();
             });
-            var li = line(outBox, data.id + '|' + row.port, main);
+            var li = line(box, data.id + '|' + row.port, main);
             _sdProtoRowDraggable(li, main, data.id, row.port);
             li.classList.add('sd-proto-li-out');
             if (row.why) li.classList.add('sd-proto-li-broken');
             if (row.mark === 'empty') li.classList.add('sd-proto-li-empty');
+            if (row.setting) {
+                li.classList.add('sd-proto-li-setting');
+                var settings = _sdProtoEl('button', 'sd-proto-li-setting-link', _sdT('Change in the widget\'s settings'));
+                settings.type = 'button';
+                settings.addEventListener('click', function () { _sdProtoOpenRow(data.id, row.port); });
+                li.appendChild(settings);
+                return;
+            }
             var acts = _sdProtoEl('span', 'sd-proto-li-acts');
             acts.appendChild(_sdProtoListButton('sd-proto-li-act', 'bi-box-arrow-in-up-left', _sdT('Open in the editor'), function () {
                 _sdProtoOpenRow(data.id, row.port);
@@ -83721,7 +83762,12 @@ const StyleDesigner = (function () {
                 pick.addEventListener('click', function () { change(pick); });
                 li.appendChild(pick);
             }
-        });
+        };
+        own.forEach(function (row) { outRow(outBox, row); });
+        if (fromWidgets.length) {
+            var widgetBox = section(data.kind === 'shared' ? _sdT('From this part\'s widgets · {var:1}', fromWidgets.length) : _sdT('From this page\'s widgets · {var:1}', fromWidgets.length));
+            fromWidgets.forEach(function (row) { outRow(widgetBox, row); });
+        }
 
         var inBox = section(_sdT('Incoming · {var:1}', data.incoming.length));
         if (!data.incoming.length) inBox.appendChild(_sdProtoEl('p', 'sd-proto-list-none', _sdT('No page leads here')));
@@ -83847,13 +83893,15 @@ const StyleDesigner = (function () {
                 return { label: one.label, to: _sdT('No target'), go: function () { _sdProtoEmptyGo(one.frame, one.port); } };
             }));
         }
+        // A link of a shared part while View › "Shared parts" is off is
+        // listed too; choosing it turns the column back on.
         if (!only) group(_sdT('Broken links'), 'sd-proto-problem-broken', issues.broken.list.map(function (one) {
-            return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdProtoWhy(one.why) + (one.href ? ' (' + one.href + ')' : ''), go: function () { _sdProtoPick(one.frame, one.port, true); } };
+            return { label: _sdProtoFrameName(_sdProtoAnyFrame(one.frame)) + ' · ' + one.label, to: _sdProtoWhy(one.why) + (one.href ? ' (' + one.href + ')' : ''), go: function () { _sdProtoShowFrame(one.frame); _sdProtoPick(one.frame, one.port, true); } };
         }));
         // "Suggest targets" (F30) heads the links without a target.
         if (!only) group(_sdT('Links without a target'), 'sd-proto-problem-empty', issues.empty.list.map(function (one) {
-            return { label: _sdProtoFrameName(_sdProto.byId[one.frame]) + ' · ' + one.label, to: _sdT('No target'), go: function () { _sdProtoPick(one.frame, one.port, true); },
-                set: { text: _sdT('Set a target'), go: function () { _sdProtoSetTarget(one.frame, one.port); } } };
+            return { label: _sdProtoFrameName(_sdProtoAnyFrame(one.frame)) + ' · ' + one.label, to: _sdT('No target'), go: function () { _sdProtoShowFrame(one.frame); _sdProtoPick(one.frame, one.port, true); },
+                set: { text: _sdT('Set a target'), go: function () { _sdProtoShowFrame(one.frame); _sdProtoSetTarget(one.frame, one.port); } } };
         }), { text: _sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } });
         if (!only) group(_sdT('Pages no link leads to'), 'sd-proto-problem-unreached', issues.unreached.map(function (id) {
             return { label: _sdProtoFrameName(_sdProto.byId[id]), to: _sdT('No link leads here'), go: function () {
@@ -83900,6 +83948,17 @@ const StyleDesigner = (function () {
         el.style.top = top + 'px';
         el.style.left = Math.max(4, Math.min(r.left - o.left, o.width - el.offsetWidth - 4)) + 'px';
         (el.querySelector('.sd-proto-problem') || el).focus({ preventScroll: true });
+    }
+
+    // A frame of the whole layout, drawn or left out by View › "Shared
+    // parts" (_sdProtoDraw()).
+    function _sdProtoAnyFrame(id) {
+        return _sdProto.byId[id] || (_sdProto.hidden && _sdProto.hidden[id]) || { kind: 'shared', name: '', sharedId: 0 };
+    }
+
+    // A frame left out by View › "Shared parts" drawn again: the switch on.
+    function _sdProtoShowFrame(id) {
+        if (!_sdProto.byId[id] && _sdProto.hidden && _sdProto.hidden[id]) _sdProtoSharedParts(true);
     }
 
     function _sdProtoProblemsClose(refocus) {
@@ -84197,18 +84256,23 @@ const StyleDesigner = (function () {
         var canvas = _sdProto.canvas;
         var ui = _sdProto.ui;
         var first = !_sdProto.layout;
-        var l = H.layout(marked, _sdProtoSaved(), _sdProtoSections());
+        // `whole` holds every frame; with View › "Shared parts" off the
+        // map draws it without the shared frames, whose links still count.
+        var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());
+        var l = _sdProtoSharedOn() ? whole : H.withoutShared(whole);
 
         _sdProtoMenuClose(false);
         _sdProtoProblemsClose(false);
         _sdProto.marked = marked;
         _sdProto.layout = l;
         // The broken links before the frames are drawn: their badges (F20).
-        _sdProto.issues = H.problemsOf(l);
+        _sdProto.issues = H.problemsOf(whole);
         _sdProto.broken = _sdProto.issues.broken;
         _sdProto.items = l.frames.concat(l.chips);
         _sdProto.byId = {};
         _sdProto.items.forEach(function (item) { _sdProto.byId[item.id] = item; });
+        _sdProto.hidden = {};
+        whole.frames.forEach(function (item) { if (!_sdProto.byId[item.id]) _sdProto.hidden[item.id] = item; });
         _sdProto.edgeTo = {};
         l.edges.forEach(function (e) { _sdProto.edgeTo[e.id] = e.to; });
 
@@ -84255,7 +84319,7 @@ const StyleDesigner = (function () {
         });
         canvas.groups();
 
-        var count = l.edges.length;
+        var count = whole.edges.length;
         var pages = l.frames.filter(function (f) { return f.kind === 'page'; }).length;
         var broken = _sdProto.broken.list.length;
         // "N pages · N links" (D59), and "Problems · N" after it.
@@ -84277,6 +84341,7 @@ const StyleDesigner = (function () {
             _sdProtoFocused(focusOn);
         }
         _sdProtoAllEdges(_sdProtoAllEdgesOn());
+        _sdProtoSharedMark();
         // A new arrangement starts from Fit, so a zoom to a frame is
         // forgotten; a redraw keeps it and names its frame again.
         if (first) {
@@ -84751,7 +84816,9 @@ const StyleDesigner = (function () {
         var apply = function () {
             if (seq !== _sdProto.seq || _activeKey !== key) return;
             var H = window.PGProtoHotspots;
-            var sid = (from.kind === 'shared') ? from.sharedId : 0;
+            // A link of a widget that is part of the frame is written into
+            // the widget's entry.
+            var sid = row.part || ((from.kind === 'shared') ? from.sharedId : 0);
             var root = sid ? (_sharedCache[sid] && _sharedCache[sid].tree) : tree;
             var node = root ? findNodeById(row.nodeId, root) : null;
             var patch = node ? H.hrefPatch(node, row, href, to) : null;
@@ -84783,7 +84850,8 @@ const StyleDesigner = (function () {
 
     // Where a changed link goes live, said once per opening of the view: a
     // shared component's on Save, on every page and design that shows it;
-    // a live page's when Publish is clicked.
+    // a live page's when Publish is clicked. A widget placed on one page is
+    // part of that page's frame: only the page's warning applies.
     function _sdProtoWarn(from, key) {
         var page = _pgPageByKey(key);
         var live = !!(page && page.page_id > 0 && _design && _design.styleId && !(_pgDraftsReady() && page.page_draft));
@@ -85407,6 +85475,23 @@ const StyleDesigner = (function () {
 
     // A row's element selected on the canvas: its tab opened first (a
     // shared component's on a tab placing it), the prototype view closed.
+    // The element placing widget `sid` on the open tab (its shared_ref),
+    // else, for a widget that is part of a shared part's frame, the
+    // element placing that part; null for none.
+    function _sdProtoWidgetRef(sid, item) {
+        var want = parseInt(sid, 10) || 0;
+        var find = function (node, id) {
+            if (!node) return null;
+            if (node.type === 'shared_ref') return (parseInt(node.props && node.props.sharedId, 10) || 0) === id ? node : null;
+            for (var i = 0; node.children && i < node.children.length; i++) {
+                var hit = find(node.children[i], id);
+                if (hit) return hit;
+            }
+            return null;
+        };
+        return find(tree, want) || ((item && item.kind === 'shared') ? find(tree, item.sharedId) : null);
+    }
+
     function _sdProtoOpenRow(frameId, port) {
         var item = _sdProto.byId[frameId] || null;
         var row = _sdProtoRow(item, port);
@@ -85426,8 +85511,11 @@ const StyleDesigner = (function () {
         if (key && key !== _activeKey) _pgTabsSwitch(key);
 
         setTimeout(function () {
-            var root = (item.kind === 'shared') ? (_sharedCache[item.sharedId] && _sharedCache[item.sharedId].tree) : tree;
-            var node = root ? findNodeById(row.nodeId, root) : null;
+            var sid = row.part || ((item.kind === 'shared') ? item.sharedId : 0);
+            var root = sid ? (_sharedCache[sid] && _sharedCache[sid].tree) : tree;
+            // A page a widget's setting leads to: the widget itself
+            // selected, its settings in the Options column.
+            var node = (row.source === 'widget') ? _sdProtoWidgetRef(row.part, item) : (root ? findNodeById(row.nodeId, root) : null);
             if (!node) return;
             selectedNodes = [];
             selectedNode = node;

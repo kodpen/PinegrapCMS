@@ -14,7 +14,7 @@ description: The Prototype view's pure module (PGProtoHotspots): which nodes are
 - Entities in `htmlLinks()`: numeric references and amp, lt, gt, quot, apos, nbsp; PHP decodes every HTML5 name.
 
 ## What does design() answer?
-- `design(pages, shared)`: `pages` `_pages`-shaped (the open tab's live tree from `_pgTreeOf()`), `shared` `_sharedCache`. Every tab one frame, every shared component one, with `pages` (how many tabs place it, through another component too; a loop is cut), `loaded: false` until fetched, and a system widget's `reaches`.
+- `design(pages, shared)`: `pages` `_pages`-shaped (the open tab's live tree from `_pgTreeOf()`), `shared` `_sharedCache`. Every tab one frame, every shared component one, with `pages` (tabs placing it, a loop cut), `loaded: false` until fetched, a widget's `reaches`. A widget one frame places is its `widgets` (prototype-widget-in-page.md).
 - `request`: hrefs, menus and regions of all frames, each once, cut to `pg_proto_map_limits()` (`LIMITS`); an href over 2,048 bytes is not asked.
 
 ## How is a hotspot marked?
