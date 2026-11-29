@@ -4939,6 +4939,11 @@ button.pgie-sndfile:hover {
     gap: 10px;
     padding: 6px 12px 8px;
   }
+
+  /* The phone's sheet rises 12 px over the stage's foot. */
+  .pgie-stage > .pgie-mdock > .pgie-sdock:only-child {
+    padding-bottom: 12px;
+  }
 }
 
 /* -- Present (pg_image_editor_present.js) -- */
