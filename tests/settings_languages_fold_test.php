@@ -103,9 +103,16 @@ function test_settings_languages_fold_pane_keeps_its_names()
 		pg_assert_true(strpos($source, 'id="' . $id . '"') !== false, $id . ' kept');
 	}
 
-	foreach (array('translation_source_language', 'translation_add_language', 'language_redirect', 'language_redirect_mode', 'language_redirect_scope', 'language_redirect_fallback', 'translation_attribution', 'translation_style_note') as $field) {
+	foreach (array('translation_source_language', 'translation_add_language', 'language_redirect', 'language_redirect_fallback', 'translation_attribution', 'translation_style_note') as $field) {
 		pg_assert_true(strpos($source, 'name="' . $field . '"') !== false, $field . ' kept');
 	}
+
+	// The redirect's two choices are segmented controls named by their helper.
+	foreach (array('language_redirect_mode', 'language_redirect_scope') as $field) {
+		pg_assert_true(strpos($source, "\$language_redirect_seg('" . $field . "', array(") !== false, $field . ' kept');
+	}
+
+	pg_assert_true(strpos($source, 'name="\' . $name . \'"') !== false, 'the helper names the radios');
 
 	pg_assert_same(1, substr_count($source, '$pg_settings_cards[]'), 'the pane is one fold');
 	pg_assert_true(strpos($source, 'pg_settings_fold($languages_rows)') !== false, 'drawn as folded rows');
@@ -117,4 +124,32 @@ function test_settings_languages_target_line()
 	pg_assert_same('/pt-br/ · ' . lang(array('string' => '{var:1}, then {var:2}', 'vars' => array('Claude', 'Browser engine'))) . ' · ' . lang('translated on save'), pg_languages_target_line('/pt-br/', 'Claude', 'Browser engine', true, 'reviewed'), 'the fallback after the engine, translated on save');
 	pg_assert_same('/de/ · Google · ' . lang('machine translations too in search engines'), pg_languages_target_line('de', 'Google', 'Google', false, 'all'), 'a fallback equal to the engine is not repeated; machine translations indexed');
 	pg_assert_same('/ar/ · By hand · ' . lang('not in search engines'), pg_languages_target_line('ar', 'By hand', '', false, 'none'), 'not indexed');
+}
+
+function test_settings_languages_engine_rows()
+{
+	$engines = array(
+		'manual'    => array('label' => 'By hand', 'ready' => true, 'reason' => ''),
+		'google'    => array('label' => 'Google Cloud Translation', 'ready' => false, 'reason' => 'No key'),
+		'chrome'    => array('label' => 'Browser', 'ready' => true, 'reason' => ''),
+		'chrome_ai' => array('label' => 'Browser AI', 'ready' => true, 'reason' => ''),
+		'ai'        => array('label' => 'Pinegrap AI', 'ready' => false, 'reason' => 'No model connection.'),
+		'claude'    => array('label' => 'Claude', 'ready' => true, 'reason' => ''),
+		'import'    => array('label' => 'CSV import', 'ready' => true, 'reason' => ''),
+	);
+
+	$rows = pg_languages_engine_rows($engines);
+
+	pg_assert_same(array('chrome', 'chrome_ai', 'ai', 'claude'), array_column($rows, 'key'), 'Google has its connect row; By hand and CSV import are no engines to wait for');
+	pg_assert_same('Browser', $rows[0]['name']);
+	pg_assert_true($rows[0]['ready'], 'the browser engine needs nothing on the server');
+	pg_assert_false($rows[2]['ready'], 'Pinegrap AI without its connection');
+	pg_assert_same('No model connection.', $rows[2]['line'], 'a waiting engine says what it waits for');
+	pg_assert_same(lang('Uses the routine under Site Settings › Assistants and agents, with the style note and the glossary.'), $rows[3]['line'], 'a ready engine says how it runs');
+
+	foreach ($rows as $row) {
+		pg_assert_true(($row['icon'] !== '') && ($row['tone'] !== ''), $row['key'] . ' has a tile');
+	}
+
+	pg_assert_same(array(), pg_languages_engine_rows(array()), 'no engines, no rows');
 }

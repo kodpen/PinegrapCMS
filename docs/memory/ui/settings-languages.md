@@ -6,7 +6,7 @@ module: languages_settings_fold
 
 ## How is the pane drawn?
 - Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) in this order: Site languages (`pgset-languages`), Automatic language redirect (`pgset-language-redirect`), Translation engines (`pgset-translation-engines`). Ids, field names, `languages.save.php` and the search words stay.
-- Order, names, icons and lines: `includes/fn/languages_settings_fold.php` (`pg_languages_fold_order()`, `pg_languages_fold_face()`, `pg_languages_fold_<part>()`, pure but for `lang()`). Test: `tests/settings_languages_fold_test.php`.
+- Order, names, icons and lines: `includes/fn/languages_settings_fold.php` (`pg_languages_fold_order()`, `pg_languages_fold_face()`, `pg_languages_fold_<part>()`, `pg_languages_engine_rows()`, pure but for `lang()`). Test: `tests/settings_languages_fold_test.php`.
 - The registry's section labels ("Site Languages" and the rest) are unchanged; the rows' names are in sentence case.
 
 ## What does each closed row say?
@@ -20,6 +20,8 @@ module: languages_settings_fold
 - "Edit" opens the drawer `pgset-lang-<code>` (`pg_settings_drawer()` into `$pg_settings_modals`): the switches Served and Translate on save with their help, "Name and address", "Translation", then number, date and og:locale under one `<details>` "Number and date format". Its boxes carry `form=` and post with the pane's Save (`settings-drawer-card-form.md`); "Done" closes it.
 - "Remove language" in the drawer's foot ticks the row's hidden `languages[<code>][remove]` box, which stays in the row so `pgConfirmTicked()` (it reads the form's descendants only) still asks before the save. The row then says "Removed when the settings are saved" with "Undo".
 - "Add a language" is the select with a quiet plus button that submits the pane's Save.
-- A refused prefix or og:locale is marked, but `languages.save.php` names no drawer (`pg_settings_drawer_refused()`), so in the dialog the drawer is not reopened on its own; the page path reopens it (`pgSettingsRestore()`).
+- A refused prefix or og:locale opens its language's drawer with the field marked and focused, on the page and in the dialog, though `languages.save.php` names no drawer: the drawer is found from the field (`settings-drawer-card-form.md`).
+
+- The redirect and engines rows opened: `settings-languages-redirect-engines.md`.
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md, docs/memory/ui/settings-drawer-card-form.md

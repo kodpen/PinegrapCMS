@@ -293,6 +293,18 @@ window.pgSettingsFoldPick = function (keys, asks) {
         return true;
     };
 
+    // Opens the shut <details> el sits in, up to and inside holder (a card's
+    // drawer); none when el is in no holder.
+    window.pgSettingsUnfold = function (el, holder) {
+        if (!el || !holder || !el.closest) {
+            return;
+        }
+
+        for (var fold = el.closest('details:not([open])'); fold && holder.contains(fold); fold = fold.parentElement ? fold.parentElement.closest('details:not([open])') : null) {
+            fold.open = true;
+        }
+    };
+
     // The key of the open row inside scope, '' for none.
     window.pgSettingsFoldKey = function (scope) {
         var open = scope ? scope.querySelector('.pg-set-fold-item.is-open') : null;
@@ -12774,12 +12786,13 @@ var pgSettingsModal = (function () {
             review();
         });
 
-        // Something in the pane changed. Whether that counts is review()'s
-        // question; a code field raises input on its textarea the same way.
-        $('#pg_settings_modal_pane').on('change input', review);
+        // Something in the pane or in a card's drawer changed. Whether that
+        // counts is review()'s question; a code field raises input on its
+        // textarea the same way.
+        $('#pg_settings_modal_pane, #pg_settings_modal_drawers').on('change input', review);
 
         // A field a refused save marked loses the mark once it is edited.
-        $('#pg_settings_modal_pane').on('change input', '[data-pg-sm-marked]', function () {
+        $('#pg_settings_modal_pane, #pg_settings_modal_drawers').on('change input', '[data-pg-sm-marked]', function () {
             this.removeAttribute('data-pg-sm-marked');
             window.pgFieldInvalid(this, false);
         });
@@ -13215,9 +13228,18 @@ var pgSettingsModal = (function () {
             return;
         }
 
-        $(form).find(':input').each(function () {
-            keep(this);
-        });
+        controls().forEach(keep);
+    }
+
+
+    /**
+     * The form's controls: form.elements, not the form's descendants, as a
+     * card's drawer (a target language, a department) sits outside the form
+     * and joins its fields to it by their form attribute.
+     */
+    function controls() {
+
+        return form ? Array.prototype.slice.call(form.elements) : [];
     }
 
 
@@ -13441,9 +13463,7 @@ var pgSettingsModal = (function () {
                 notice(say('filled'), true);
             }
 
-            $(form).find(':input').each(function () {
-                keep(this);
-            });
+            controls().forEach(keep);
 
             setDirty(touched && (snapshot() !== baseline));
 
@@ -13578,6 +13598,29 @@ var pgSettingsModal = (function () {
 
 
     /**
+     * The id of the card's drawer holding the first field a refused save
+     * named; null when that field is in the pane or is not found.
+     */
+    function refusedDrawer(fields) {
+
+        var names = Object.keys(fields || {});
+
+        for (var i = 0; i < names.length; i++) {
+
+            var control = markable(names[i]);
+
+            if (control) {
+                var holder = control.closest('#pg_settings_modal_drawers > .pg-sm-drawer');
+
+                return (holder && holder.id) ? holder.id : null;
+            }
+        }
+
+        return null;
+    }
+
+
+    /**
      * Takes back the marks of the last refused save.
      */
     function unmark() {
@@ -13603,6 +13646,11 @@ var pgSettingsModal = (function () {
     function refused(fields, drawer) {
 
         var first = null;
+
+        // A save module that names no drawer still has its first refused
+        // field shown where it was typed: the drawer holding it opens.
+        drawer = drawer || refusedDrawer(fields);
+
         var holder = drawer ? byId(drawer) : null;
 
         unmark();
@@ -13636,6 +13684,12 @@ var pgSettingsModal = (function () {
         form.scrollTop = 0;
 
         var inside = holder ? holder.querySelector('[data-pg-sm-marked]:not(:disabled)') : null;
+
+        // A field folded under a heading in the drawer (a language's number
+        // and date format) is unfolded first.
+        if (inside) {
+            window.pgSettingsUnfold(inside, holder);
+        }
 
         // In the drawer, which may still be sliding in: a plain focus would
         // scroll the dialog sideways to reach it, so the drawer's own body is
@@ -15194,8 +15248,18 @@ window.pgSettingsRestore = function (form, data) {
                 window.pgFieldInvalid(controls[i], true, fields[name]);
             }
 
-            if (!first && !controls[i].disabled && (controls[i].getClientRects().length || shutDrawer(controls[i]))) {
-                first = controls[i];
+            if (!first && !controls[i].disabled) {
+                // A field in the pane opens its folded row; one in a drawer
+                // has its fold in the drawer opened, the drawer itself below.
+                if (!shutDrawer(controls[i])) {
+                    window.pgSettingsFoldReveal(controls[i]);
+                }
+
+                window.pgSettingsUnfold(controls[i], controls[i].closest('dialog.drawer'));
+
+                if (controls[i].getClientRects().length || shutDrawer(controls[i])) {
+                    first = controls[i];
+                }
             }
 
             break;
@@ -15223,6 +15287,50 @@ window.pgSettingsRestore = function (form, data) {
         first.focus();
     }
 };
+
+
+// A settings page's own check before it posts (a pattern, a number's range):
+// the browser cannot point at a field in a shut drawer or a folded row, so
+// Save did nothing at all. The first such field of a submit has its drawer or
+// row opened and the browser's sentence shown on it.
+(function () {
+
+    var pointed = false;
+
+    document.addEventListener('invalid', function (event) {
+
+        var control = event.target;
+        var form = control ? control.form : null;
+
+        if (pointed || !form || (form.id !== 'pg_settings_page_form')) {
+            return;
+        }
+
+        // A shut drawer keeps its box off screen, so a box says nothing there.
+        var drawer = control.closest('dialog.drawer');
+
+        if (drawer ? drawer.open : control.getClientRects().length) {
+            return;
+        }
+
+        pointed = true;
+        window.setTimeout(function () { pointed = false; }, 0);
+        var show = function () {
+            window.pgSettingsUnfold(control, drawer);
+            control.focus();
+            control.reportValidity();
+        };
+
+        if (!drawer) {
+            window.pgSettingsFoldReveal(control);
+            show();
+        } else if (!window.pgUI || !window.pgUI.drawer) {
+            show();
+        } else {
+            window.pgUI.drawer.show(drawer).then(show);
+        }
+    }, true);
+})();
 
 
 // A settings page posts its form natively; a ticked box that asks first, or a
