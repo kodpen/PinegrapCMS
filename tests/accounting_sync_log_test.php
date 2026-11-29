@@ -35,8 +35,8 @@ function test_accounting_sync_log_states()
 	pg_assert_same('rose', pg_accounting_sync_log_state('failed', 5)['tone'], 'failed is rose');
 }
 
-// A row: its kind, the record it links to, the reason only for a failure or
-// a retry, and Try again only on a failed one.
+// A row: its kind, the record it links to, the reason for a failure, a retry
+// or a row held as not ready, and Try again only on a failed one.
 function test_accounting_sync_log_item()
 {
 	$failed = pg_accounting_sync_log_item(array(
@@ -64,8 +64,14 @@ function test_accounting_sync_log_item()
 	$due = pg_accounting_sync_log_item(array('kind' => 'payment', 'local_table' => 'erp_cash_transactions', 'local_id' => 5,
 		'status' => 'waiting', 'attempts' => 0, 'last_error' => 'Tax rate 20% is not matched'));
 
-	pg_assert_same('', $due['reason'], 'a row that only waits tells no reason');
+	pg_assert_same('Tax rate 20% is not matched', $due['reason'], 'a row held as not ready tells what it waits on');
+	pg_assert_same('due', $due['state'], 'it still only waits');
 	pg_assert_same('', $due['link'], 'a receipt has no screen to link');
+
+	$fresh = pg_accounting_sync_log_item(array('kind' => 'sale', 'local_table' => 'orders', 'local_id' => 5, 'order_id' => 5,
+		'status' => 'waiting', 'attempts' => 0, 'last_error' => ''));
+
+	pg_assert_same('', $fresh['reason'], 'a row not tried yet tells no reason');
 }
 
 // Every day of the window, newest first; sent and failed counted apart.
