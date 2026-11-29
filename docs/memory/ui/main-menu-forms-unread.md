@@ -10,7 +10,8 @@ module: form_unread
 - Who may open one is Submitted Forms' folder rule (`pg_submitted_form_list_access()`), the rule the bell's ladder asks too (`pg_notification_form_visible()`), so the count is exactly what the filtered list shows.
 
 ## Where is it read and how often?
-- `pg_form_unread_menu_count()` in `includes/fn/form_unread.php` (loaded with `require_once`, not by functions.php): one `COUNT` and `MIN(submitted_timestamp)` over `forms` with `pg_form_unread_condition()`, once a page, kept in the session for 60 seconds as `menu_counts.forms_unread`, as the Orders count is (`commerce/orders-list-quick-filters.md`).
+- `pg_form_unread_menu_count()` in `includes/fn/form_unread.php` (loaded with `require_once`, not by functions.php): one `COUNT` and `MIN(submitted_timestamp)` over `forms` with `pg_form_unread_condition()`, once a page, kept in the session for 60 seconds as `menu_counts.forms_unread` with the person's id, as the Orders count is (`commerce/orders-list-quick-filters.md`).
+- The kept count is the person's own: `pg_form_unread_kept()` counts afresh for anyone else, since Log in as user keeps the operator's session, and before the 2026-11-29 hunt the user saw the operator's count for up to a minute.
 - The condition is a subquery on `notifications`, never a list of ids: a site whose bell nobody reads holds thousands.
 
 ## What does the "Unread" entry open?
