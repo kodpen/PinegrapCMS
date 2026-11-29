@@ -267,3 +267,28 @@ function test_liveform_form_info_groups_print_one_message()
 	pg_assert_contains("\$output_feedback = \$liveform->field_feedback(\$html_field_name, \$feedback_id);", $source, 'check boxes read it before the name takes []');
 	pg_assert_contains("\$output_options .= \$output_feedback;", $source, 'and print it after the options');
 }
+
+// A screen fills its fields from the stored record unless a save of its own
+// came back: a notice, a form error or a side action's refused field (a
+// reply refused on Edit Submitted Form) keeps the record's values; only
+// add_fields_to_session() (the posted save) stops the prefill.
+function test_liveform_prefill_only_stops_after_a_posted_save()
+{
+	_test_liveform_with_session(function ($form) {
+		pg_assert_true($form->prefill(), 'an empty session prefills');
+
+		$form->add_notice('The reply was sent.');
+		pg_assert_true($form->prefill(), 'a notice still prefills');
+
+		$form->assign_field_value('reply_message', 'Hello');
+		$form->mark_error('reply_message', 'The reply could not be sent.');
+		$form->add_error('Refused');
+		pg_assert_true($form->prefill(), 'a side field and its error still prefill');
+
+		$saved_request = $_REQUEST;
+		$_REQUEST = array('id' => '5', 'save_button' => '1');
+		$form->add_fields_to_session();
+		$_REQUEST = $saved_request;
+		pg_assert_false($form->prefill(), 'a posted save keeps the posted values');
+	});
+}

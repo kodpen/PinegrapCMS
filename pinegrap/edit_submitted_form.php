@@ -272,8 +272,11 @@ if (!$_POST) {
 
     
     // Whether the form is filled from the stored item (no posted values
-    // waiting from a save that came back with errors).
-    $prefill = (isset($_SESSION['software']['liveforms']['edit_submitted_form'][$id]) == false);
+    // waiting from a save that came back with errors). Only the screen's own
+    // save stores posted values (add_fields_to_session()); a notice or a
+    // refused side action (reply, offline payment, application note) leaves
+    // the record's values in the fields.
+    $prefill = $liveform->prefill();
 
     // if edit submitted form screen has not been submitted already, pre-populate fields with form data
     if ($prefill) {
