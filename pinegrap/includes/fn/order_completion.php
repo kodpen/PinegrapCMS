@@ -315,6 +315,28 @@ function pg_order_payment_completion_values(array $order, $status, $now, $user_i
 }
 
 /**
+ * The card_type a completion from a payment message writes: the brand or
+ * method the message names (BLIK, iDEAL, ...), for a Credit/Debit Card order
+ * that keeps none yet; nothing otherwise, so a brand kept at checkout stays.
+ * Pure.
+ *
+ * @param string      $payment_method orders.payment_method
+ * @param string|null $card_type      orders.card_type
+ * @param string      $card_brand     the message's card_brand
+ * @return array card_type, or empty
+ */
+function pg_order_payment_card_type($payment_method, $card_type, $card_brand)
+{
+    $card_brand = trim((string) $card_brand);
+
+    if (((string) $payment_method !== 'Credit/Debit Card') || (trim((string) $card_type) !== '') || ($card_brand === '')) {
+        return array();
+    }
+
+    return array('card_type' => mb_substr($card_brand, 0, 50));
+}
+
+/**
  * What auto-registration did for an order: nothing.
  *
  * @return array see pg_order_auto_register()
@@ -435,8 +457,10 @@ function pg_order_auto_register($email_address, $contact_id)
  *
  * @param int    $order_id
  * @param string $status the service's answer: paid or authorized
- * @param array  $paid   amount (hundredths taken) and installments (0 when
- *                       not known); array() keeps the order's total
+ * @param array  $paid   amount (hundredths taken), installments (0 when
+ *                       not known) and card_brand (optional: the card's
+ *                       brand or the method that paid, kept by a card order
+ *                       that holds none); array() keeps the order's total
  * @return array status: completed (order_number), nothing (another request
  *               completed it, or it is no longer incomplete) or refused
  *               (reason, for the log)
@@ -454,7 +478,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
             billing_address_1, billing_address_2, billing_city, billing_state,
             billing_zip_code, billing_country, billing_phone_number, billing_fax_number,
             billing_email_address, custom_field_1, custom_field_2, po_number,
-            reference_code, special_offer_code, affiliate_code, payment_method,
+            reference_code, special_offer_code, affiliate_code, payment_method, card_type,
             subtotal, discount, tax, shipping, gift_card_discount, surcharge, total,
             transaction_id, IFNULL(INET_NTOA(NULLIF(ip_address, 0)), '') AS ip_text"
             . ($page_column ? ', checkout_page_id' : '')
@@ -552,7 +576,7 @@ function pg_order_complete_from_payment($order_id, $status, array $paid = array(
 
     $order_number = pg_order_complete(
         $order_id,
-        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals),
+        array_merge(pg_order_payment_completion_values($order, $status, $now, ($user_id > 0) ? $user_id : '', $commission, $key_code, $page_column), $paid_totals, pg_order_payment_card_type($order['payment_method'], $order['card_type'], $paid['card_brand'] ?? '')),
         $legal['types'],
         array(
             'lines' => $lines,

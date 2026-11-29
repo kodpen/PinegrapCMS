@@ -862,6 +862,30 @@ function pg_payment_stripe_paid_method_names()
 }
 
 /**
+ * The name of the method that paid, as far as a webhook's PaymentIntent
+ * shows it without a call: its expanded payment_method, else the one type
+ * of an intent that lists a single type (BLIK's always does). '' for a card
+ * or when the event does not tell (several types, the method left as an
+ * id). Pure.
+ *
+ * @param array $intent the event's PaymentIntent
+ * @return string
+ */
+function pg_payment_stripe_event_method_name($intent)
+{
+    $method = isset($intent['payment_method']) ? $intent['payment_method'] : '';
+    $name = pg_payment_stripe_paid_method_name($method);
+
+    if (($name !== '') || is_array($method)) {
+        return $name;
+    }
+
+    $types = (isset($intent['payment_method_types']) && is_array($intent['payment_method_types'])) ? array_values($intent['payment_method_types']) : array();
+
+    return ((count($types) === 1) && is_string($types[0])) ? pg_payment_stripe_paid_method_name(array('type' => $types[0])) : '';
+}
+
+/**
  * The card details an order keeps, from a PaymentIntent whose payment_method
  * was expanded. When a method other than a card paid, card_brand is that
  * method's name (the order keeps it where it keeps a card's brand) and the
@@ -2144,6 +2168,9 @@ function pg_payment_stripe_notify_with($headers, $body, $settings, $now)
                 // The card a subscription line kept: the order completed
                 // from this message gets its subscriptions.
                 'card_ref'        => pg_payment_stripe_intent_card_ref($object),
+                // A local method (BLIK, ...) the order keeps in card_type
+                // when the visitor never came back to the store.
+                'card_brand'      => pg_payment_stripe_event_method_name($object),
                 'log'             => array(pg_log_lang(array('string' => 'Stripe reports that payment {var:1} of {var:2} succeeded', 'vars' => array($text('id'), pg_payment_stripe_log_amount($amount, $currency))))),
                 'raw'             => $raw,
             );
