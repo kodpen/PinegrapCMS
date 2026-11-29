@@ -651,6 +651,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // ── SEO card: share-image pickers ────────────────────────────────────────
     // Only built where the columns behind them exist: a control that saves
     // nothing is worse than no control at all.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_open.php');
+
     $output_share_image_pickers = '';
     $output_organization_logo_picker = '';
     $output_app_icon_picker = '';
@@ -690,7 +692,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // picture whole rather than cropping it.
         if (waf_table_has_column('config', 'app_icon')) {
             $output_app_icon_picker = '
-                                        <div id="pgsub-app" class="col-12  mb-0"><h6 class="pg-group-label">' . lang('Installed Application') . '</h6></div>
+                                        ' . pg_seo_settings_group(lang('Installed Application'), 'pgsub-app') . '
                                         <div class="pg-f-md">
                                             <label for="app_icon" class="form-label">' . lang('Application Icon') . '</label>
                                             ' . pg_picker_field('public_image', 'app_icon', $app_icon, array('title' => $picture_title, 'placeholder' => $picture_title, 'describedby' => 'app_icon_help')) . '
@@ -743,23 +745,19 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             // Only this server's own cause; with none, the note on letters.
             $share_card_reason = pg_share_card_reason_text(($share_card_server !== '') ? $share_card_server : 'letters');
 
-            $share_card_part = '
+            // The switch's own line, then this server's cause or the note on
+            // letters as a second line (amber when the server cannot draw).
+            $share_card_part = pg_seo_settings_switch('share_card', (bool) $share_card_on, lang('Share card'), lang('A page without a share picture of its own shares a picture of its title, the Organization Logo and the site name instead of the Default Share Image.')) . '
                                         <div class="col-12">
-                                            <div class="form-field">
-                                                <div class="switch"><input value="1"' . ($share_card_on ? ' checked="checked"' : '') . ' class="" type="checkbox" id="share_card" name="share_card"/></div>
-                                                <label class="" for="share_card">' . lang('Share card') . '</label>
-                                                <div class="form-text">' . lang('A page without a share picture of its own shares a picture of its title, the Organization Logo and the site name instead of the Default Share Image.') . '
-                                                    <span class="d-block mt-2' . (($share_card_server !== '') ? ' fg-warning' : '') . '">' . (($share_card_server !== '') ? '<span class="bi bi-exclamation-triangle-fill me-1"></span>' : '') . h($share_card_reason) . '</span>
-                                                </div>
+                                            <p class="pg-text-meta mb-0' . (($share_card_server !== '') ? ' fg-warning' : ' fg-secondary') . '">' . (($share_card_server !== '') ? '<span class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></span>' : '') . h($share_card_reason) . '</p>
+                                        </div>'
+                . pg_seo_settings_group(lang('Card colours'))
+                . '
+                                        <div class="col-12">
+                                            <div class="row gy-5">'
+                . pg_seo_settings_swatch('share_card_background', lang('Card Background'), $share_card_colors['background'])
+                . pg_seo_settings_swatch('share_card_color', lang('Card Text Color'), $share_card_colors['color']) . '
                                             </div>
-                                        </div>
-                                        <div class="pg-f-xs">
-                                            <label for="share_card_background" class="form-label">' . lang('Card Background') . '</label>
-                                            <input type="color" name="share_card_background" id="share_card_background" class="form-control form-control-color w-100" value="' . h($share_card_colors['background']) . '" />
-                                        </div>
-                                        <div class="pg-f-xs">
-                                            <label for="share_card_color" class="form-label">' . lang('Card Text Color') . '</label>
-                                            <input type="color" name="share_card_color" id="share_card_color" class="form-control form-control-color w-100" value="' . h($share_card_colors['color']) . '" />
                                         </div>' . (($share_card_sample !== '') ? '
                                         <div class="col-12">' . $share_card_sample . '</div>' : '');
         }
@@ -799,50 +797,50 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         // the first code field of a request carries the editor's translated
         // texts (pg_code_editor_includes()), and every category reads this
         // file, so an attach here would leave the others without them.
+        // Drawn under the switch whatever its state, in one column; the
+        // Google Merchant fields two a row from 768 px, each in an inner div
+        // so the settings card's one-setting-a-line rule leaves them in pairs.
         $output_structured_data_dependent = '
-                                        <div class="collapse popover fade bs-popover-bottom p-0  w-100" id="strutured_data_dependent_row">
-                                            <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(30px, 0px);"></div>
-                                            <div class="popover-body">
-                                               <div class="row gy-5">
-                                                    <div class="col-12 ">
-                                                        <label for="custom_jsonld" class="form-label">' . lang('Site-Wide JSON-LD') . '</label>
-                                                        <textarea name="custom_jsonld" id="custom_jsonld" class="form-control" >' . h($site_custom_jsonld) . '</textarea>
-                                                        <div class="form-text">' . lang('Added to every page as structured data. Must be valid JSON. Use this for blocks you would otherwise paste into a template by hand, such as an Organization or SoftwareApplication description.') . '</div>
-                                                    </div>
-                                                    <div class="col-12 ">
-                                                        <h6 class="pg-group-label">' . lang('Structured Data (Google Merchant)') . '</h6>
-                                                        <div class="form-text">' . lang('These facts appear on every physical product as Google Merchant shipping and return details. Digital products are left out automatically.') . '</div>
-                                                    </div>
-                                                    <div class="pg-f-xs">
-                                                        <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
-                                                        <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
-                                                    </div>
-                                                    <div class="pg-f-sm">
-                                                        <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
-                                                        <input type="text" inputmode="decimal" name="merchant_shipping_rate" id="merchant_shipping_rate" class="form-control" value="' . (($merchant_shipping_rate >= 0) ? h(sprintf('%01.2f', $merchant_shipping_rate / 100)) : '') . '"/>
-                                                        <div class="form-text">' . lang('Leave blank to leave shipping out of the markup. Enter 0 for free shipping.') . '</div>
-                                                    </div>
-                                                    <div class="pg-f-xs">
-                                                        <label for="merchant_transit_days_min" class="form-label">' . lang('Transit Time Min (days)') . '</label>
-                                                        <input type="number" name="merchant_transit_days_min" id="merchant_transit_days_min" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_min . '"/>
-                                                    </div>
-                                                    <div class="pg-f-xs">
-                                                        <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
-                                                        <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
-                                                    </div>
-                                                    <div class="pg-f-xs">
-                                                        <label for="merchant_return_days" class="form-label">' . lang('Return Window (days)') . '</label>
-                                                        <input type="text" inputmode="numeric" maxlength="4" name="merchant_return_days" id="merchant_return_days" class="form-control" value="' . (($merchant_return_days >= 0) ? (int) $merchant_return_days : '') . '"/>
-                                                        <div class="form-text">' . lang('Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.') . '</div>
-                                                    </div>
-                                                    <div class="pg-f-md">
-                                                        <label for="merchant_return_fees" class="form-label">' . lang('Return Shipping') . '</label>
-                                                        <select name="merchant_return_fees" id="merchant_return_fees" class="form-control">
-                                                            <option value="0"' . (($merchant_return_fees == 0) ? ' selected="selected"' : '') . '>' . lang('Free for the customer') . '</option>
-                                                            <option value="1"' . (($merchant_return_fees == 1) ? ' selected="selected"' : '') . '>' . lang('Customer pays') . '</option>
-                                                        </select>
-                                                    </div>
-                                                </div>
+                                        <div class="col-12">
+                                            <label for="custom_jsonld" class="form-label">' . lang('Site-Wide JSON-LD') . '</label>
+                                            <textarea name="custom_jsonld" id="custom_jsonld" class="form-control" aria-describedby="custom_jsonld_help">' . h($site_custom_jsonld) . '</textarea>
+                                            <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="custom_jsonld_help">' . lang('Added to every page. Must be valid JSON.') . '</p>
+                                        </div>
+                                        ' . pg_seo_settings_group(lang('Google Merchant')) . '
+                                        <div class="col-12">
+                                            <p class="pg-text-meta fg-secondary mb-0">' . lang('Shipping and returns told on every physical product.') . '</p>
+                                        </div>
+                                        <div class="col-12">
+                                            <div class="row gy-5">
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_country" class="form-label">' . lang('Merchant Country (2-letter code)') . '</label>
+                                                    <input type="text" name="merchant_country" id="merchant_country" maxlength="2" class="form-control text-uppercase" value="' . h($merchant_country) . '" placeholder="TR"/>
+                                                </div></div>
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_shipping_rate" class="form-label">' . lang('Standard Shipping Rate') . '</label>
+                                                    <input type="text" inputmode="decimal" name="merchant_shipping_rate" id="merchant_shipping_rate" class="form-control" value="' . (($merchant_shipping_rate >= 0) ? h(sprintf('%01.2f', $merchant_shipping_rate / 100)) : '') . '" aria-describedby="merchant_shipping_rate_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_shipping_rate_help">' . lang('Leave blank to leave shipping out of the markup. Enter 0 for free shipping.') . '</p>
+                                                </div></div>
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_transit_days_min" class="form-label">' . lang('Transit Time Min (days)') . '</label>
+                                                    <input type="number" name="merchant_transit_days_min" id="merchant_transit_days_min" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_min . '"/>
+                                                </div></div>
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_transit_days_max" class="form-label">' . lang('Transit Time Max (days)') . '</label>
+                                                    <input type="number" name="merchant_transit_days_max" id="merchant_transit_days_max" min="0" max="60" class="form-control" value="' . (int) $merchant_transit_days_max . '"/>
+                                                </div></div>
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_return_days" class="form-label">' . lang('Return Window (days)') . '</label>
+                                                    <input type="text" inputmode="numeric" maxlength="4" name="merchant_return_days" id="merchant_return_days" class="form-control" value="' . (($merchant_return_days >= 0) ? (int) $merchant_return_days : '') . '" aria-describedby="merchant_return_days_help"/>
+                                                    <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="merchant_return_days_help">' . lang('Leave blank to leave the return policy out of the markup. Enter 0 if returns are not accepted.') . '</p>
+                                                </div></div>
+                                                <div class="col-12 md:col-6"><div>
+                                                    <label for="merchant_return_fees" class="form-label">' . lang('Return Shipping') . '</label>
+                                                    <select name="merchant_return_fees" id="merchant_return_fees" class="form-control">
+                                                        <option value="0"' . (($merchant_return_fees == 0) ? ' selected="selected"' : '') . '>' . lang('Free for the customer') . '</option>
+                                                        <option value="1"' . (($merchant_return_fees == 1) ? ' selected="selected"' : '') . '>' . lang('Customer pays') . '</option>
+                                                    </select>
+                                                </div></div>
                                             </div>
                                         </div>';
     }
@@ -853,19 +851,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // invisible (and its blocks uncontrollable) the moment e-commerce was
     // off, while the blocks it gates now - blog posts, breadcrumbs, the
     // organization - have nothing to do with e-commerce.
-    $strutured_data_switch_checked = ($strutured_data == 1) ? ' checked="checked"' : '';
-
-    $output_structured_data_section = '
-                                        <div class="col-12 ">
-                                            <div class="form-field">
-                                                <div class="switch">
-                                                    <input value="1"' . $strutured_data_switch_checked . ' class="' . (($output_structured_data_dependent != '') ? 'collapse-switcher' : '') . '" switch type="checkbox" id="strutured_data" name="strutured_data"' . (($output_structured_data_dependent != '') ? ' data-bs-target="#strutured_data_dependent_row"' : '') . '/>
-                                                </div>
-                                                <label class="" for="strutured_data">' . lang('Describe pages to search engines with structured data') . '</label>
-                                                <div class="form-text">' . lang('Products, product lists, blog posts, breadcrumbs and your organization are described in machine-readable form. The fields below only apply while this is on.') . '</div>
-                                            </div>
-                                        </div>
-                                        ' . $output_structured_data_dependent;
+    $output_structured_data_section = pg_seo_settings_switch('strutured_data', $strutured_data == 1, lang('Describe pages to search engines with structured data'), lang('Products, blog posts, breadcrumbs and your organization, in machine-readable form. The fields below apply while this is on.'))
+        . $output_structured_data_dependent;
 
 
 
@@ -1856,8 +1843,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 
     if ($waf_ai_ready) {
 
-        $waf_allow_ai_fetchers_checked = ($waf_allow_ai_fetchers == 1) ? ' checked="checked"' : '';
-        $waf_allow_ai_search_checked   = ($waf_allow_ai_search == 1) ? ' checked="checked"' : '';
 
         // Freshness per stored list. The verifier stops treating a miss as
         // forgery 30 days after the last refresh, so the operator should be
@@ -1893,25 +1878,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             }
         }
 
-        $output_waf_ai_block = '
-                                                        <div class="col-12 ">
-                                                            <div class="form-field">
-                                                                <div class="switch"><input value="1"' . $waf_allow_ai_fetchers_checked . ' class="" type="checkbox" id="waf_allow_ai_fetchers" name="waf_allow_ai_fetchers"/></div>
-                                                                <label class="" for="waf_allow_ai_fetchers">' . lang('Allow AI Assistant Fetchers (IP Verified)') . '</label>
-                                                                <div class="form-text">' . lang('ChatGPT-User, Claude-User and Perplexity-User fetch a single page at the moment a person asks the assistant about your site. Allowing them lets your pages appear as sources in AI answers. Each request is verified against the operator\'s published IP list, so a scraper merely claiming the name is still blocked. AI training crawlers such as GPTBot and ClaudeBot stay blocked regardless of this switch.') . '</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-12 ">
-                                                            <div class="form-field">
-                                                                <div class="switch"><input value="1"' . $waf_allow_ai_search_checked . ' class="" type="checkbox" id="waf_allow_ai_search" name="waf_allow_ai_search"/></div>
-                                                                <label class="" for="waf_allow_ai_search">' . lang('Allow AI Search Indexers (IP Verified)') . '</label>
-                                                                <div class="form-text">' . lang('OAI-SearchBot and Claude-SearchBot index pages for AI search results, the way a search engine crawler does. Allowing them lets your site rank in ChatGPT and Claude search. Verified against published IP lists as well.') . '</div>
-                                                            </div>
-                                                        </div>
-                                                        <div class="col-12 ">
-                                                            <button type="submit" name="waf_refresh_ranges" value="1" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Update Bot IP Lists') . '</button>
-                                                            <div class="form-text">' . h(implode(' · ', $waf_ai_freshness_parts)) . '</div>
-                                                            <div class="form-text">' . lang('The lists refresh on their own: with panel visits, and daily when the Bot IP lists job is enabled under Cron jobs. This button fetches them right now and also saves the settings above.') . '</div>
+        // Drawn on SEO › AI crawlers under its Firewall group.
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/seo_settings_open.php');
+
+        $output_waf_ai_block = pg_seo_settings_switch('waf_allow_ai_fetchers', $waf_allow_ai_fetchers == 1, lang('Allow AI Assistant Fetchers (IP Verified)'), lang('Lets your pages appear as sources when a person asks ChatGPT, Claude or Perplexity about the site. Training crawlers stay blocked.'))
+            . pg_seo_settings_switch('waf_allow_ai_search', $waf_allow_ai_search == 1, lang('Allow AI Search Indexers (IP Verified)'), lang('Lets the site rank in ChatGPT and Claude search.')) . '
+                                                        <div class="col-12">
+                                                            <button type="submit" name="waf_refresh_ranges" value="1" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="waf_refresh_ranges_help"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . lang('Update Bot IP Lists') . '</button>
+                                                            <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="waf_refresh_ranges_help">' . lang('Fetches the lists now and saves the settings; they also refresh on their own.') . ' ' . h(implode(' · ', $waf_ai_freshness_parts)) . '</p>
                                                         </div>';
     }
 

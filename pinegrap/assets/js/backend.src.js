@@ -285,6 +285,11 @@ window.pgSettingsFoldPick = function (keys, asks) {
             window.pgSettingsFoldOpen(item);
         }
 
+        // A field folded under its name inside the row (SEO's code fields).
+        for (var fold = el.closest('details:not([open])'); fold && item.contains(fold); fold = fold.parentElement ? fold.parentElement.closest('details:not([open])') : null) {
+            fold.open = true;
+        }
+
         return true;
     };
 

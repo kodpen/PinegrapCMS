@@ -1570,6 +1570,7 @@
     "{var:1} lines added, {var:2} removed against the revision.": "Sürüme göre {var:1} satır eklendi, {var:2} satır silindi.",
     "{var:1} lines added, {var:2} removed.": "{var:1} satır eklendi, {var:2} satır silindi.",
     "{var:1} lines · {var:2} units": "{var:1} kalem · {var:2} adet",
+    "{var:1} line{suffix:1}": "{var:1} satır",
     "{var:1} line{suffix:1} · {var:2} unit{suffix:2}": "{var:1} kalem · {var:2} adet",
     "{var:1} linked file(s) are not in the upload or cannot be kept here.": "Bağlantı verilen {var:1} dosya yüklenenler arasında yok ya da burada tutulamaz.",
     "{var:1} links": "{var:1} bağlantı",

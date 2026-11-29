@@ -1,0 +1,24 @@
+---
+name: settings-seo-open-rows
+description: Site Settings › SEO, the five rows opened (SE2): pg-switch rows, the two code fields folded with Empty or a line count, IndexNow as a connect row, colour swatches, Merchant fields two a row
+module: seo_settings_open
+---
+
+## How are the opened rows drawn?
+- One column, group labels (`h3.pg-group-label`), every switch a `pg-switch` with one `p.pg-field-help` line tied by `aria-describedby`; no `div.switch`, no popover, no `collapse-switcher`.
+- Helpers in `includes/fn/seo_settings_open.php`: `pg_seo_settings_switch()`, `pg_seo_settings_group($label, $id)`, `pg_seo_settings_code_fold()`, `pg_seo_settings_code_lines()` / `_code_state()` ("Empty", "2 lines"; blank end lines not counted), `pg_seo_settings_swatch()`. Test: `tests/settings_seo_open_test.php`.
+- `includes/settings/prep.php` requires the file for the Site icon, Social sharing, Structured data blocks and the firewall's AI switches (`$output_waf_ai_block`).
+
+## What does each row hold?
+- Search engines: title and description with their counters; group "Site map and crawling" with the sitemap.xml and robots.txt fields each folded in a `details` (`<id>_fold`) whose summary says Empty or its line count; "Block All Search Engines" a quiet button under them (it opens the robots fold); the two switches; group IndexNow with a connect row (pill, Manage/Connect in Connections); "Search and audits" a ghost link with an arrow at the end.
+- Site icon: the site icon picker, the group Installed Application (`pgsub-app`) with the application icon.
+- Social sharing: the default share image, the Share card switch, its cause or note line (amber when the server cannot draw), the group Card colours with the two colours as swatches with their hex value, two a row from 768 px. The swatch's edge is the shared rule (`settings-card-shared-style.md`).
+- Structured data: the switch, then the Site-Wide JSON-LD and the group Google Merchant drawn whatever its state; the six Merchant fields `col-12 md:col-6`, each in an inner `div`.
+- AI crawlers: the two robots switches, group Firewall (the two AI switches, Update Bot IP Lists with one line holding the lists' ages), group llms.txt (the switch, the field), the robots.txt and llms.txt links at the end.
+
+## What stayed?
+- Every field name, id and value, the card ids, `pgsub-indexnow`, `pgsub-sitemap`, `pgsub-app`, `seo.save.php`. Help lines were cut to one line each; what "Allow AI training" does is unchanged.
+- `pgSettingsFoldReveal()` (`backend.src.js`) also opens a closed `details` around the element it reveals, so a search hit or a refused field inside a fold is seen.
+- The scan's SEO line (white colour box unseen, spacing) is fixed here (SE2, #12339) and gone from `plans/settings-scan-findings.md`.
+
+Related: docs/memory/plans/settings-seo-tidy.md, docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md
