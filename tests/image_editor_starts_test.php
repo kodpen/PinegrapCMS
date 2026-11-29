@@ -344,3 +344,83 @@ function test_image_editor_starts_each_opened_and_saved()
 		pg_assert_same(count(array_filter($d['doc']['layers'], function ($l) { return !empty($l['slot']); })), $o['slots'], $d['id'] . ': the "Your picture" boxes kept');
 	}
 }
+
+// A picture filling a "Your picture" box is kept as a JPEG only when it came
+// as one: a GIF or WebP (a logo, a sticker) keeps its see-through parts as a
+// PNG instead of turning black.
+function test_image_editor_starts_picture_type()
+{
+	$r = image_editor_starts_node(
+		'console.log(JSON.stringify([M.startPictureType("photo.JPG", "/photo.JPG"), M.startPictureType("a.jpeg", ""), M.startPictureType("", "data:image/jpeg;base64,AA"),'
+		. ' M.startPictureType("logo.webp", "/logo.webp"), M.startPictureType("spin.gif", "data:image/gif;base64,AA"), M.startPictureType("a.png", ""), M.startPictureType("", "")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('image/jpeg', 'image/jpeg', 'image/jpeg', 'image/png', 'image/png', 'image/png', 'image/png'), $r, 'JPEG only for a JPEG');
+}
+
+// A purpose chip that hides the picked design drops the pick: Create never
+// opens a design the dialog no longer shows.
+function test_image_editor_starts_pick_after_chip()
+{
+	$r = image_editor_starts_node(
+		'var list = [{ id: "a", purpose: "sale" }, { id: "b", purpose: "quote" }];'
+		. 'console.log(JSON.stringify([M.startPickAfter(list, "sale", "a"), M.startPickAfter(list, "quote", "a"), M.startPickAfter(list, "all", "b"), M.startPickAfter(list, "sale", null), M.startPickAfter(null, "all", "a")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('a', null, 'b', null, null), $r, 'the pick stays only while its tile shows');
+}
+
+// A filled box keeps what the box had beside its drawing: its own motion,
+// its groups' look and motion, a hidden state.
+function test_image_editor_starts_slot_keeps_motion()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_sticker', '_artboard', '_svg', '_starts') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_starts_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor, none = function () {};' . "\n"
+		. 'X.t = function (k) { return "[" + k + "]"; };' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select", "image"] };' . "\n"
+		. 'Editor.inits.forEach(function (fn) { try { fn.call(e); } catch (err) {} });' . "\n"
+		. 'var slot = M.startSlotLayer({ x: 10, y: 20, w: 300, h: 200, opacity: 0.8 }, "[startPicture]"); slot.id = "s"; slot.grp = ["g1"];' . "\n"
+		. 'slot.gfx = { g1: { opacity: 0.5, keys: [{ t: 0, x: 0, y: 0 }, { t: 1000, x: 100, y: 0 }] } }; slot.anim = { in: "fade" }; slot.hidden = true;' . "\n"
+		. 'e.doc = M.newDocument({ blank: { width: 1080, height: 1080 } }); e.doc.layers = [slot];' . "\n"
+		. 'e.sel = []; e.change = function (fn) { fn(this.doc); }; e.select = function (s) { this.sel = s; }; e.render = e.renderPanel = none;' . "\n"
+		. 'e.slotPut("s", "data:image/png;base64,AAAA", "photo.png"); var p = e.doc.layers[0];' . "\n"
+		. 'console.log(JSON.stringify({ type: p.type, grp: p.grp, gfx: p.gfx, anim: p.anim, hidden: p.hidden, opacity: p.opacity, box: [p.x, p.y, p.w, p.h],'
+		. ' svg: [p.hasOwnProperty("markup"), p.hasOwnProperty("slot"), p.hasOwnProperty("vb"), p.hasOwnProperty("kind"), p.hasOwnProperty("name")] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same('image', $r['type'], 'a picture layer');
+	pg_assert_same(array('g1'), $r['grp'], 'its group');
+	pg_assert_same(array('g1' => array('opacity' => 0.5, 'keys' => array(array('t' => 0, 'x' => 0, 'y' => 0), array('t' => 1000, 'x' => 100, 'y' => 0)))), $r['gfx'], 'its group\'s look and motion');
+	pg_assert_same(array('in' => 'fade'), $r['anim'], 'its own motion');
+	pg_assert_same(true, $r['hidden'], 'hidden stays hidden');
+	pg_assert_same(0.8, $r['opacity'], 'its opacity');
+	pg_assert_same(array(10, 20, 300, 200), $r['box'], 'its place and size');
+	pg_assert_same(array(false, false, false, false, false), $r['svg'], 'nothing of the box\'s drawing');
+}

@@ -14210,8 +14210,22 @@
             w: Math.max(1, Math.round(sw * k)), h: Math.max(1, Math.round(sh * k)) };
     }
 
+    // The type a picture filling a box is kept as: a JPEG only when it came
+    // as one (its name, or its data address), else a PNG, so a GIF's or a
+    // WebP's see-through parts stay see-through instead of turning black.
+    function startPictureType(name, src) {
+        return (/\.jpe?g$/i.test(String(name || '')) || /^data:image\/jpeg[;,]/i.test(String(src || ''))) ? 'image/jpeg' : 'image/png';
+    }
+
+    // The design that stays picked once the purpose chip changes: the one
+    // picked while its tile is still shown, else none (Blank).
+    function startPickAfter(designs, purpose, picked) {
+        return (picked && startPurposeList(designs, purpose).some(function (d) { return d.id === picked; })) ? picked : null;
+    }
+
     var STARTS = { START_PURPOSES: START_PURPOSES, START_MAX: START_MAX, START_PICTURE_SIDE: START_PICTURE_SIDE, startIndex: startIndex, startDesign: startDesign,
-        startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover };
+        startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover,
+        startPictureType: startPictureType, startPickAfter: startPickAfter };
 
     // -- resize to other sizes (pg_image_editor_resize.js) --
 
