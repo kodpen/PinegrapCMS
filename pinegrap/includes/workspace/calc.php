@@ -130,12 +130,12 @@ function ws_calc_decimal_comma($set = null)
  * it, as ws_calc_number() reads a lone figure: in Turkish 15.000 is fifteen
  * thousand and 1.250,50 has decimals (one comma per figure, so the one after
  * is an argument separator); elsewhere a dot is the decimal and a comma
- * groups thousands only outside a function's brackets, where it cannot
- * separate arguments.
+ * groups thousands only where it cannot separate arguments: outside every
+ * bracket, or inside a plain bracket nearer than any function's.
  *
  * @param string $formula
  * @param int    $at
- * @param bool   $top    outside every bracket
+ * @param bool   $top    not directly inside a function's brackets
  * @return array|null value (float) and length, or null when it cannot be read
  */
 function ws_calc_figure_at($formula, $at, $top)
@@ -178,6 +178,15 @@ function ws_calc_number($text)
 
     $text = trim($text, '*_~`');
 
+    // A sign may stand before a currency mark or a leading % (-$12.50 as
+    // ws_calc_format() writes it, -%20 as Turkish writes a negative share).
+    $sign = '';
+
+    if (preg_match('/^[+-](?=[^0-9+-])/', $text)) {
+        $sign = substr($text, 0, 1);
+        $text = substr($text, 1);
+    }
+
     $percent = false;
 
     if (substr($text, -1) === '%') {
@@ -190,6 +199,7 @@ function ws_calc_number($text)
 
     $text = preg_replace('/^(₺|TL|TRY|\$|USD|€|EUR|£|GBP)/iu', '', $text);
     $text = preg_replace('/(₺|TL|TRY|\$|USD|€|EUR|£|GBP)$/iu', '', $text);
+    $text = $sign . $text;
 
     if (!preg_match('/^[+-]?[0-9][0-9.,]*$/', $text)) {
         return null;
@@ -318,7 +328,12 @@ function ws_calc_format_percent($value)
 
     $text = rtrim(rtrim(number_format($value, 4, ws_calc_decimal_comma() ? ',' : '.', ws_calc_decimal_comma() ? '.' : ','), '0'), '.,');
 
-    return ws_calc_decimal_comma() ? '%' . $text : $text . '%';
+    if (!ws_calc_decimal_comma()) {
+        return $text . '%';
+    }
+
+    // Turkish writes the sign before the % (-%20).
+    return (substr($text, 0, 1) === '-') ? '-%' . substr($text, 1) : '%' . $text;
 }
 
 /**
@@ -501,7 +516,10 @@ function ws_calc_tokens($formula)
     // and the comparison signs of a keyboard that has them.
     $formula = str_replace(array('×', '÷', '−', '–', '≤', '≥', '≠'), array('*', '/', '-', '-', '<=', '>=', '<>'), $formula);
     $length = strlen($formula);
-    $depth = 0;
+
+    // The open brackets, innermost last: true for a function's own, whose
+    // comma separates arguments; a plain bracket holds one value.
+    $brackets = array();
 
     while ($i < $length) {
         $char = $formula[$i];
@@ -526,7 +544,7 @@ function ws_calc_tokens($formula)
         $at = $percent ? $i + 1 : $i;
 
         if ($percent || ctype_digit($char) || (($char === '.') && ($i + 1 < $length) && ctype_digit($formula[$i + 1]))) {
-            $figure = ws_calc_figure_at($formula, $at, ($depth === 0));
+            $figure = ws_calc_figure_at($formula, $at, (empty($brackets) || !end($brackets)));
 
             if ($figure === null) {
                 return 'syntax';
@@ -554,7 +572,7 @@ function ws_calc_tokens($formula)
             $tokens[] = array('func', ws_calc_fold($match[1]));
             $tokens[] = array('(');
             $i += strlen($match[0]);
-            $depth++;
+            $brackets[] = true;
             continue;
         }
 
@@ -563,9 +581,9 @@ function ws_calc_tokens($formula)
             $i++;
 
             if ($char === '(') {
-                $depth++;
+                $brackets[] = false;
             } elseif ($char === ')') {
-                $depth = max(0, $depth - 1);
+                array_pop($brackets);
             }
 
             continue;
@@ -2005,7 +2023,24 @@ function ws_calc_plain($body)
             continue;
         }
 
-        $is_row = preg_match('/^\s*\|.*\|\s*$/', $lines[$i]);
+        // Any other block of code stays as written, as the screen draws it
+        // (ws_code_block_html()): its tables and "=" lines are no sums.
+        if ($language !== null) {
+            $j = $i + 1;
+
+            while (($j < $count) && !ws_code_fence_close($lines[$j])) {
+                $j++;
+            }
+
+            foreach (range($i, min($j, $count - 1)) as $index) {
+                $out[] = $lines[$index];
+            }
+
+            $i = $j;
+            continue;
+        }
+
+        $is_row =preg_match('/^\s*\|.*\|\s*$/', $lines[$i]);
         $alignments = (($i + 1) < $count) ? ws_table_alignments($lines[$i + 1]) : null;
 
         if ($is_row && ($alignments !== null)) {

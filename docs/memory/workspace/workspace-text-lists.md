@@ -19,6 +19,7 @@ description: Lists and quotes in Workspace texts drawn by the server (#1725): wh
 - `ws_plain_line()` folds it all to one line: for a stored body (the poll result decision in interact.php), banners, `ws_plain_excerpt()`.
 - The approval mail (`ws_approval_guest_details_text()`) turns the blocks back into lines (`ws_html_blocks_text()`) and keeps one line break per break (nl2br's newline used to double them).
 - `ws_calc_plain()` works out an item's words (`ws_text_block_items()`): in "- 10 - 4 =" the bullet is no minus sign, as on screen.
+- `ws_calc_plain()` leaves a code block other than hesap as written, up to its closing fence or the text's end, as the screen draws it: its table formulas and "=" lines are not worked out (#12501; they were, in mails and what Claude reads).
 
 ## Where does the writing box follow these rules?
 - workspace-editor-lists.md (#1897): its twins `listLine()` / `textBlocks()` make the same shapes lists; change both sides together.

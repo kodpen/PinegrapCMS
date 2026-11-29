@@ -170,3 +170,48 @@ function test_workspace_calc_numbers_formula_column()
 		pg_assert_same(1180.0, round($result['value'], 10), 'English');
 	});
 }
+
+// English: a comma between digits inside a plain bracket groups thousands,
+// as outside every bracket; only a function's own bracket takes it as an
+// argument separator.
+function test_workspace_calc_numbers_thousands_inside_plain_brackets()
+{
+	ws_calc_numbers_test_in(false, function () {
+		pg_assert_same(2701.0, ws_calc_numbers_test_formula('(1,250.50 + 100) * 2'), 'a plain bracket');
+		pg_assert_same(1002.0, ws_calc_numbers_test_formula('SUM((1,000), 2)'), 'a plain bracket inside a function');
+		pg_assert_same(2000.0, ws_calc_numbers_test_formula('ROUND((1,000 * 2),0)'), 'the function separates after the plain bracket closes');
+		pg_assert_same(20.0, ws_calc_numbers_test_formula('MAX(10,20)'), 'a function still separates arguments');
+	});
+}
+
+// A sign written before a currency mark or a leading % is the figure's sign:
+// ws_calc_format() writes -$12.50, and Turkish writes a negative share -%20.
+function test_workspace_calc_numbers_sign_before_currency_or_percent()
+{
+	ws_calc_numbers_test_in(false, function () {
+		pg_assert_same(-12.5, ws_calc_number('-$12.50'), 'a sign before a dollar');
+		pg_assert_same(-12.5, ws_calc_number(ws_calc_format(-12.5, null, '$')), 'what the formatter writes reads back');
+		pg_assert_same(12.5, ws_calc_number('+$12.50'), 'a plus before a dollar');
+		pg_assert_same(-12.5, ws_calc_number('$-12.50'), 'a sign after a dollar as before');
+		pg_assert_same(null, ws_calc_number('--$12'), 'two signs are text');
+	});
+
+	ws_calc_numbers_test_in(true, function () {
+		pg_assert_same(-0.2, ws_calc_number('-%20'), 'a negative Turkish share');
+		pg_assert_same('-%20', ws_calc_format_percent(-0.2), 'a negative Turkish share is written with its sign first');
+		pg_assert_same(-1250.5, ws_calc_number('-₺1.250,50'), 'a sign before a lira');
+	});
+
+	ws_calc_numbers_test_in(false, function () {
+		pg_assert_same('-20%', ws_calc_format_percent(-0.2), 'English');
+	});
+}
+
+// A table worked out over a column of negative dollar amounts counts them all.
+function test_workspace_calc_numbers_negative_dollars_in_a_sum()
+{
+	ws_calc_numbers_test_in(false, function () {
+		$grid = ws_calc_grid(array(array('Amount'), array('$100.00'), array('-$40.00'), array('=SUM(A2:A3)')));
+		pg_assert_same('60', $grid[3][0]['display']);
+	});
+}
