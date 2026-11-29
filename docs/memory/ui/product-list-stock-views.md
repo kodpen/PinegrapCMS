@@ -9,6 +9,14 @@ module: product_list
 - "Running low" (`low_stock_products`, `pg_product_list_filters()`) is offered only while `pg_product_stock_threshold()` gives a line (`ECOMMERCE_LOW_STOCK_THRESHOLD`, set by hand in `data/config.php`). A name kept in the session without a threshold falls back to All Products.
 - It opens sorted by Inventory Quantity, fewest first, with the columns of All Products.
 
+## How do they keep their own sort?
+- The sort is kept per screen (`pg_list_state('view_products')`), for every view at once. Moving to a view whose default differs (`pg_product_list_sort_default()`) drops the kept sort first (`pg_product_list_view_switched()`, called by `view_products.php`), so the two stock views open on their own sort; views sharing a default keep the user's choice.
+- Symptom fixed (#12422): once All Products had been seen, "Add stock" opened out of stock by Last Modified, not by Out of Stock Date.
+- Out of stock sorts by SEO and Impact like every other view (#12422); before, their headings there did not sort.
+
+## What colour is a stock cell?
+- `pg_pb_stock_cell_tone()` (`product_builder.php`, pure): rose at 0 or under, amber at or under the low-stock line, green above it; without a line amber is under ten. A row "Running low" lists is always amber (#12422; before, 6 to 9 were amber over a line of 5 and 10 up to a line of 20 green).
+
 ## What runs low?
 - One condition, `pg_product_low_stock_where($threshold)` (`includes/fn/ecommerce.php`, pure): tracked stock, not on backorder, 1 up to the line; 0 is out of stock, not low. The view and the dashboard's "Running low" (`pg_dashboard_ops_low_stock_where()`, widget 9 and the "Next up" count) read it, so their counts agree.
 

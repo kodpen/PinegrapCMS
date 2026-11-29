@@ -216,8 +216,8 @@ function test_product_list_driver_sort_columns_match_the_old_codes()
 	pg_assert_false(isset($sorts['allowed_zones']), 'the zones do not sort');
 
 	$columns = pg_product_list_columns(product_list_driver_test_view('out_of_stock_products'), array());
-	pg_assert_true(isset($columns['seo']), 'the score bar shows where the view does not sort by it');
-	pg_assert_same('', pg_list_table_columns($columns)['seo']['sort'], 'that column does not sort');
+	pg_assert_true(isset($columns['seo']), 'the score bar shows on the out of stock view');
+	pg_assert_same('products.seo_score', pg_list_table_columns($columns)['seo']['sort'], 'and sorts as on every other view');
 	pg_assert_same('out_of_stock_date', array_keys($columns)[count($columns) - 2]);
 }
 

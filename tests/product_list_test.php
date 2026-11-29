@@ -108,6 +108,66 @@ function test_product_list_low_stock_view()
 	}
 }
 
+function test_product_list_stock_view_opens_on_its_own_sort()
+{
+	// All Products seen first keeps its sort in the session for the screen.
+	product_list_test_view('all_products');
+	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), $_SESSION['software']['list_state']['view_products']);
+
+	// The dashboard's "Add stock" switches to a view with a sort of its own.
+	pg_product_list_view_switched('all_products', 'out_of_stock_products');
+	$view = pg_product_list_view('out_of_stock_products', true, false, true, array(1 => 'Colour', 2 => '', 3 => '', 4 => ''), true);
+	pg_assert_same('products.out_of_stock_timestamp desc, products.id asc', $view['order_by'], 'latest to run out first');
+
+	pg_product_list_view_switched('out_of_stock_products', 'low_stock_products');
+	pg_assert_same(array(), $_SESSION['software']['list_state']['view_products'] ?? array(), 'running low starts on its own sort too');
+
+	// Views sharing a default keep what the user chose.
+	product_list_test_view('all_products', array('sort' => 'price', 'order' => 'asc'));
+	pg_product_list_view_switched('all_products', 'shippable_products');
+	pg_assert_same('price', $_SESSION['software']['list_state']['view_products']['sort'], 'kept between views of one default');
+
+	// The same view again keeps a sort chosen inside it.
+	$_SESSION['software']['list_state']['view_products'] = array('sort' => 'price', 'order' => 'asc');
+	pg_product_list_view_switched('out_of_stock_products', 'out_of_stock_products');
+	pg_assert_same('price', $_SESSION['software']['list_state']['view_products']['sort'], 'kept within one view');
+
+	pg_assert_same(array('sort' => 'inventory_quantity', 'order' => 'asc'), pg_product_list_sort_default('low_stock_products'));
+	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), pg_product_list_sort_default('seo_weak_products'));
+}
+
+function test_product_list_stock_views_sort_every_shown_column()
+{
+	$labels = array(1 => 'Colour', 2 => '', 3 => '', 4 => '');
+	$sortable = pg_product_list_sort_codes('all_products', false);
+
+	foreach (array('out_of_stock_products', 'low_stock_products') as $filter) {
+		$codes = pg_product_list_sort_codes($filter, false);
+
+		foreach (array_merge(array('seo'), pg_product_list_column_codes($filter, true, false, $labels)) as $code) {
+			if (in_array($code, $sortable, true)) {
+				pg_assert_true(in_array($code, $codes, true), $filter . ' sorts by ' . $code . ' as All Products does');
+			}
+		}
+	}
+}
+
+function test_product_list_stock_cell_tone_follows_the_low_line()
+{
+	// With a low-stock line, the cell is amber exactly where "Running low"
+	// lists the product (pg_product_low_stock_where()).
+	pg_assert_same('fg-danger', pg_pb_stock_cell_tone(0, 20));
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(15, 20), 'listed as running low, not green');
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(20, 20));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(21, 20));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(6, 5), 'above the line is not low');
+
+	// Without one, under ten is amber as before.
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(9, 0));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(10, 0));
+	pg_assert_same('fg-danger', pg_pb_stock_cell_tone(-2, 0));
+}
+
 function test_product_list_view_where_and_order()
 {
 	$view = product_list_test_view('shippable_products');

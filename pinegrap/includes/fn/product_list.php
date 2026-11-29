@@ -274,7 +274,7 @@ function pg_product_list_sort_codes($filter, $compare_at)
             break;
 
         case 'out_of_stock_products':
-            $codes = array('id', 'short_description', 'enabled', 'price', 'inventory_quantity', 'taxable', 'product_form', 'selection_type', 'default_quantity', 'shippable', 'last_modified', 'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4', 'out_of_stock_date');
+            $codes = array('id', 'short_description', 'enabled', 'price', 'inventory_quantity', 'taxable', 'product_form', 'selection_type', 'default_quantity', 'shippable', 'seo', 'impact', 'last_modified', 'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4', 'out_of_stock_date');
             break;
 
         default:
@@ -434,15 +434,7 @@ function pg_product_list_view($filter, $tax, $compare_at, $show_image, $custom_l
         }
     }
 
-    // Out of stock opens on the latest to run out, running low on the
-    // fewest left, as the dashboard lists them.
-    if ($filter == 'out_of_stock_products') {
-        $sort_default = array('sort' => 'out_of_stock_date', 'order' => 'desc');
-    } elseif ($filter == 'low_stock_products') {
-        $sort_default = array('sort' => 'inventory_quantity', 'order' => 'asc');
-    } else {
-        $sort_default = array('sort' => 'last_modified', 'order' => 'desc');
-    }
+    $sort_default = pg_product_list_sort_default($filter);
     $state = pg_list_state('view_products', $sort_columns, $sort_default);
 
     return array(
@@ -462,6 +454,45 @@ function pg_product_list_view($filter, $tax, $compare_at, $show_image, $custom_l
         'compare_at' => (bool) $compare_at,
         'show_image' => (bool) $show_image,
     );
+}
+
+/**
+ * The sort a view opens on: out of stock on the latest to run out, running
+ * low on the fewest left, as the dashboard lists them; every other view on
+ * the last change. Pure.
+ *
+ * @param string $filter pg_product_list_filter_name()'s answer
+ * @return array array('sort' => code, 'order' => 'asc'|'desc')
+ */
+function pg_product_list_sort_default($filter)
+{
+    if ($filter === 'out_of_stock_products') {
+        return array('sort' => 'out_of_stock_date', 'order' => 'desc');
+    }
+
+    if ($filter === 'low_stock_products') {
+        return array('sort' => 'inventory_quantity', 'order' => 'asc');
+    }
+
+    return array('sort' => 'last_modified', 'order' => 'desc');
+}
+
+/**
+ * Called when the list moves from one view to another. The sort is kept
+ * per screen (pg_list_state()), so a view with a sort of its own would
+ * otherwise open on the one kept from the view before it: "Add stock" on
+ * the dashboard opened out of stock by the last change once All Products
+ * had been seen. Moving between views that open on different sorts starts
+ * the new one on its own; views sharing a default keep the user's choice.
+ *
+ * @param string $was the view shown before
+ * @param string $now the view shown now
+ */
+function pg_product_list_view_switched($was, $now)
+{
+    if (($was !== $now) && (pg_product_list_sort_default($was) !== pg_product_list_sort_default($now))) {
+        unset($_SESSION['software']['list_state']['view_products']);
+    }
 }
 
 /**
