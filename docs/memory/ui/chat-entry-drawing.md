@@ -1,6 +1,6 @@
 ---
 name: chat-entry-drawing
-description: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, the three ways to store talks asked of him, what waits
+description: Drawing (2026-11-29) of the panel chat opened from a main menu row in the Workspace's frame with no floating launcher; the owner's words, where talks are stored (poll 274), what waits
 ---
 
 ## Where is it?
@@ -23,8 +23,11 @@ description: Drawing (2026-11-29) of the panel chat opened from a main menu row 
 - Architect (2026-11-29): the card's button shows only to a person who may change the Workspace switch; the card is closed per person; a message that comes on another page shows through the menu's count and the bell, since nothing floats.
 - The row "Pinegrap AI" under Direct messages is an assistant asked as in a channel, not the chat window's "AI Chat" tab, a search of the help pages for staff (`chat-window-close-delete-ai.md`).
 
+## Where are the talks stored?
+- Owner (2026-11-29, poll 274, message 16022): "Ekip Çalışma Alanı'nda, dış konuşma sohbette". Talks with a team member, an agent or an assistant are Workspace messages; a visitor's and a customer's talk stay in the chat tables (`workflow/decisions-made-schema-59.md`).
+- Not chosen: all in the chat tables; all in the Workspace.
+
 ## What waits?
-- Where the talks are stored is asked of the owner (poll 274): team talks as Workspace messages and outside talks in the chat tables (recommended), all in the chat tables, or all in the Workspace. The first turns "no DM type in the Workspace, no migration of `chat_*`" (`workspace/workspace-module-decisions.md`) and adds a schema step.
-- No plan and no step until he answers. Issue #12515 (the launcher over Save buttons) is held: the step that takes the launcher out closes it.
+- The chat plan, the architect's next: its census first (what `chat_*` holds of team talks, what the Workspace's messages need for a talk of two). No step until it is written. Issue #12515 (the launcher over Save buttons) is held: the step that takes the launcher out closes it.
 
 Related: docs/memory/ui/save-bar-chat-launcher.md, docs/memory/workspace/workspace-module-decisions.md, docs/memory/workflow/architect-weighs-owner-proposal.md
