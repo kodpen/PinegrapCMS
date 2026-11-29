@@ -1390,15 +1390,36 @@ function pg_sms_queue_run($limit = 10, $seconds = 15)
     // leaves its row in 'sending'. Unlike an e-mail it is not queued again:
     // the provider may have taken the message. Fifteen minutes is far longer
     // than a send takes.
+    $stuck_before = time() - 900;
+    $stuck_error = pg_mail_clip(lang('The run that was sending this message stopped before the provider\'s answer was recorded, so it may have been sent.'), 500);
+
+    // A Workspace answer among them learns it too, below: otherwise its item
+    // reads as waiting in the queue for good.
+    $stuck_replies = db_items(
+        "SELECT id, reference
+        FROM sms_outbox
+        WHERE
+            (status = 'sending')
+            AND (kind = 'reply')
+            AND (claimed_at < " . $stuck_before . ")");
+
     db(
         "UPDATE sms_outbox
         SET
             status = 'uncertain',
             claimed_at = 0,
-            last_error = '" . e(pg_mail_clip(lang('The run that was sending this message stopped before the provider\'s answer was recorded, so it may have been sent.'), 500)) . "'
+            last_error = '" . e($stuck_error) . "'
         WHERE
             (status = 'sending')
-            AND (claimed_at < " . (time() - 900) . ")");
+            AND (claimed_at < " . $stuck_before . ")");
+
+    if (is_array($stuck_replies) && $stuck_replies) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_reply.php');
+
+        foreach ($stuck_replies as $stuck) {
+            pg_sms_reply_outcome((int) $stuck['id'], (string) $stuck['reference'], 'uncertain', $stuck_error);
+        }
+    }
 
     $provider = pg_sms_provider();
 
