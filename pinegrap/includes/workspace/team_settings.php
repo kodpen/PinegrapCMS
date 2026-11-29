@@ -195,13 +195,18 @@ function ws_settings_person_drawer($person, $viewer, $name, $form, $in_dialog)
                             . (!empty($person['excluded']) ? ' checked' : '')
                             . ((($person_id === (int) $viewer['id']) || $locked) ? ' disabled' : '') . '></div>
                         <label class="" for="' . $prefix . '_out">' . h(lang('Not in the team')) . '</label>
-                    </div>
+                    </div>'
+                    . ((($person_id === (int) $viewer['id']) && !$locked) ? '<div class="pg-field-help">' . h(lang('Nobody takes themselves out of the team.')) . '</div>' : '') . '
                 </div>
             </div>';
 
     $foot = '<button type="button" class="pg-button pg-button-fill pg-button-sm ms-auto"' . ($in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Done')) . '</button>';
 
-    return pg_settings_drawer('pgset-ws-person-' . $person_id, h($person['name']), $body, $in_dialog, $foot);
+    // A locked drawer says why under its title: its fields look as usual
+    // but take no typing.
+    $line = $locked ? h(lang('This person\'s role is above yours, so their fields can only be read here.')) : '';
+
+    return pg_settings_drawer('pgset-ws-person-' . $person_id, h($person['name']), $body, $in_dialog, $foot, $line);
 }
 
 /**
@@ -399,11 +404,11 @@ function ws_settings_department_fields($department, $primary_ids, $channel, $nam
                 </div>
                 <div class="col-auto">
                     <label class="pg-field-label" for="' . $prefix . '_color">' . h(lang('Colour')) . '</label>
-                    <input class="form-control form-control-sm form-control-color" type="color" name="' . h($name('color')) . '" id="' . $prefix . '_color"' . $form_attr . ' value="' . h($department ? $department['color'] : '#6c757d') . '">
+                    <input class="form-control form-control-color" style="--bs-control-min-height: 36px" type="color" name="' . h($name('color')) . '" id="' . $prefix . '_color"' . $form_attr . ' value="' . h($department ? $department['color'] : '#6c757d') . '">
                 </div>
             </div>
             <div class="table-responsive ws-dept-people">
-                <table class="table table-sm align-middle small mb-3">
+                <table class="table table-sm align-middle small mt-0 mb-3">
                     <thead>
                         <tr>
                             <th>' . h(lang('In the department')) . '</th>
@@ -448,7 +453,7 @@ function ws_settings_department_row_html($department, $people_by_id, $channel, $
                 <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($department['name']) . '</span>'
                     . ($department['archived'] ? '<span class="pg-pill pg-tone-gray">' . h(lang('In the archive')) . '</span>' : '') . '</div>
                 <div class="pg-list-row-text">'
-                    . h(lang(array('string' => '{var:1} people', 'vars' => count($department['members']))))
+                    . h(ws_team_fold_department_people(count($department['members'])))
                     . (!empty($lead_names) ? ' · ' . h(lang(array('string' => 'Lead: {var:1}', 'vars' => implode(', ', $lead_names)))) : '')
                     . ($channel ? ' · <a href="workspace.php?channel=' . (int) $channel['id'] . '">#' . h($channel['name']) . '</a>' : '') . '
                 </div>
