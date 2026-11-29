@@ -311,3 +311,38 @@ answerAll().then(answerAll).then(function () {
 	pg_assert_same(array(), $result['otherTask'], 'a save answered after another task was opened draws nothing');
 	pg_assert_same(array(5), $result['twoSaves'], 'of two saves of the same task only the later one draws the page');
 }
+
+// A tagged record the store refused says why in its part, opened, and the
+// focus goes back to the part's search.
+function test_workspace_task_read_refused_record_says_why()
+{
+	$parts = '';
+
+	foreach (array('why', 'fold', 'folds') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var opened = { task: 5, keys: {} };
+var wrap = new El("div"); var chips = new El("div"); var search = new El("input");
+wrap.appendChild(chips); wrap.appendChild(search);
+wrap.querySelector = function (selector) { return (selector === "input") ? search : null; };
+var form = new El("div");
+var ctx = { h: h, task: { id: 5, notes: [] }, editable: true, state: { why: { key: "refs", text: "Not allowed" } },
+	drawer: { fields: { refs: chips }, refs: [], notesBox: null, delegatePart: null } };
+folds(ctx, form);
+var lines = all(wrap, function (node) { return node.className === "ws-tr-why"; });
+console.log(JSON.stringify({ lines: lines.length, open: !!opened.keys.refs, key: search.getAttribute("data-ws-tr-key"), described: !!search.getAttribute("aria-describedby") }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(1, $result['lines'], 'the refusal is said in the Tagged records part');
+	pg_assert_true($result['open'], 'the part is open to show it');
+	pg_assert_same('refs', $result['key'], 'the search is where the focus comes back to');
+	pg_assert_true($result['described'], 'the search is described by the sentence');
+}

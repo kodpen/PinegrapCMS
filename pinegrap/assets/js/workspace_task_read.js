@@ -1134,6 +1134,19 @@
         var feedback = form.querySelector('.ws-task-feedback');
 
         if (refs) {
+            // A record refused says why under the search it was added from,
+            // with the part open; the focus comes back to that search.
+            var refSearch = refs.querySelector('input');
+
+            if (refSearch) {
+                refSearch.setAttribute('data-ws-tr-key', 'refs');
+            }
+
+            if (ctx.state.why && (ctx.state.why.key === 'refs')) {
+                opened.keys.refs = true;
+            }
+
+            why(ctx, refs, 'refs', refSearch);
             box.appendChild(fold(ctx, 'refs', 'bi-tag', t('about_records'), String(drawer.refs.length), refs));
 
             // A record tagged or taken off is saved at once.
