@@ -559,11 +559,17 @@ function pg_visitor_rows_from()
  * The day of the oldest visitor row, Y-m-d by the site's clock, '' when the
  * table is empty.
  *
+ * A row without a start time (0) belongs to no day and is left out, as the
+ * partition plan and the removal preview leave it out: counted here it read
+ * as an empty table, so the summary wrote no day while the removal went on
+ * up to the retention boundary. Such a row is still removed, since 0 lies
+ * before any boundary.
+ *
  * @return string
  */
 function pg_visitor_oldest_day()
 {
-    $oldest = db_value("SELECT MIN(start_timestamp) FROM visitors");
+    $oldest = db_value("SELECT MIN(start_timestamp) FROM visitors WHERE start_timestamp > 0");
 
     return (($oldest === null) || ($oldest === '') || ((int) $oldest <= 0)) ? '' : date('Y-m-d', (int) $oldest);
 }

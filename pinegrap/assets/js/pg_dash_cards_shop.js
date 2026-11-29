@@ -118,6 +118,18 @@
                 note: function () { return ""; }
             }));
         }
+
+        // The Stock part: the stock now, whatever the period; the out of
+        // stock tile is rose above zero, its value too.
+        if (data.stock) {
+            body.appendChild(el("h3", "pg-dash-rows-title", data.stock.title));
+            data.stock.tiles.forEach(function (tile) {
+                tile.tone_value = true;
+            });
+            var stock = pgDash.tiles(data.stock.tiles);
+            stock.classList.add("pg-dash-shop-stock");
+            body.appendChild(stock);
+        }
         more(body, data.url, config);
     };
 

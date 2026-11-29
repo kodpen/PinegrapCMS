@@ -1273,7 +1273,7 @@
   border-radius: 12px;
   background: var(--pgie-surface);
   color: var(--pgie-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -4666,19 +4666,63 @@ button.pgie-sndfile:hover {
 
 /* -- Scenes (pg_image_editor_scenes.js) -- */
 
-/* The strip under the play bar: a card per scene in the canvas's shape
-   (--pgie-sratio), its number and duration, the transition between two,
-   then add; it scrolls sideways past the stage's width. */
+/* The strip at the stage's foot in every tool (under the play bar in the
+   Animate tool): its head with the count and the fold, then a card per
+   scene in the canvas's shape (--pgie-sratio) with its number, name and
+   menu button (and in the Animate tool its duration and the transition
+   between two), then add; it scrolls sideways past the stage's width.
+   Folded, the head alone is one slim row. */
 .pgie-sdock {
   background: var(--pgie-surface);
   border-top: 1px solid var(--pgie-line);
 }
 
+.pgie-shead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 0 14px;
+  color: var(--pgie-muted);
+  font-size: 12px;
+}
+
+.pgie-shead > .pgie-ic {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.pgie-sfolded .pgie-shead {
+  padding: 6px 8px 6px 14px;
+}
+
+/* Folded: Add a scene beside the count, a quiet button of the row's height. */
+.pgie .pgie-shead .pgie-saddrow {
+  height: 28px;
+  gap: 6px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.pgie-saddrow .pgie-ic {
+  width: 14px;
+  height: 14px;
+}
+
+.pgie .pgie-shead .pgie-sfold {
+  margin-left: auto;
+}
+
+.pgie-sfolded .pgie-sfold .pgie-ic {
+  transform: rotate(180deg);
+}
+
 .pgie-scenes {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
-  padding: 10px 12px 8px;
+  gap: 12px;
+  padding: 8px 14px 10px;
   overflow-x: auto;
   overscroll-behavior: contain;
 }
@@ -4690,10 +4734,36 @@ button.pgie-sndfile:hover {
   gap: 4px;
 }
 
+/* The foot takes the card's width and never widens it. */
+.pgie-sfoot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 0;
+  min-width: 100%;
+  color: var(--pgie-muted);
+  font-size: 12px;
+}
+
+.pgie-stitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pgie .pgie-sfoot .pgie-smore {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
 .pgie .pgie-scard {
   position: relative;
   display: block;
   height: 64px;
+  min-width: 72px;
   aspect-ratio: var(--pgie-sratio, 1.5);
   max-width: 150px;
   padding: 0;
@@ -4720,18 +4790,9 @@ button.pgie-sndfile:hover {
 }
 
 .pgie-snum {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  z-index: 1;
-  min-width: 18px;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--pgie-tx) 75%, transparent);
-  color: var(--pgie-surface);
-  font-size: 11px;
-  line-height: 16px;
-  text-align: center;
+  flex: none;
+  color: var(--pgie-tx);
+  font-weight: 650;
 }
 
 .pgie-sdur {
@@ -4761,13 +4822,19 @@ button.pgie-sndfile:hover {
 .pgie .pgie-sadd {
   display: grid;
   place-items: center;
+  align-content: center;
+  gap: 2px;
   height: 64px;
+  min-width: 72px;
   aspect-ratio: var(--pgie-sratio, 1.5);
   max-width: 150px;
   border: 2px dashed var(--pgie-line);
   border-radius: 8px;
   background: none;
   color: var(--pgie-muted);
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
   cursor: pointer;
 }
 
@@ -4846,16 +4913,37 @@ button.pgie-sndfile:hover {
   pointer-events: none;
 }
 
-/* In the sheet on a phone the strip comes first, smaller. */
-.pgie-pb > .pgie-scenes {
+/* In the sheet on a phone the strip comes first, smaller; on a phone's
+   stage the cards are smaller too. */
+.pgie-pb > .pgie-sstrip {
   margin: -4px -4px 12px;
+}
+
+.pgie-pb > .pgie-sstrip .pgie-scenes {
   padding: 0 0 6px;
 }
 
-.pgie-pb > .pgie-scenes .pgie-scard,
-.pgie-pb > .pgie-scenes .pgie-sadd,
-.pgie-pb > .pgie-scenes .pgie-strans {
+.pgie-pb > .pgie-sstrip .pgie-scard,
+.pgie-pb > .pgie-sstrip .pgie-sadd,
+.pgie-pb > .pgie-sstrip .pgie-strans {
   height: 48px;
+}
+
+@media (max-width: 599.98px) {
+  .pgie-sdock .pgie-scard,
+  .pgie-sdock .pgie-sadd {
+    height: 52px;
+  }
+
+  .pgie-sdock .pgie-scenes {
+    gap: 10px;
+    padding: 6px 12px 8px;
+  }
+
+  /* The phone's sheet rises 12 px over the stage's foot. */
+  .pgie-stage > .pgie-mdock > .pgie-sdock:only-child {
+    padding-bottom: 12px;
+  }
 }
 
 /* -- Present (pg_image_editor_present.js) -- */

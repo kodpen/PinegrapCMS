@@ -258,3 +258,89 @@ function test_designer_bg_layers_other_units_are_the_hands()
 	pg_assert_same(array(null, null, null, null, null, null, null), $r['out'], 'each kept as written');
 	pg_assert_same('linear-gradient(-45deg, red 0%, blue 80%)', $r['ok'], 'a deg angle and per cent places still read');
 }
+
+// The JavaScript that loads the part 'bglayers' with a stub editor (K) and
+// panel (host) for an element whose style attribute holds $image, opens its
+// first layer, and leaves the panel's handlers in `on`, the written style
+// in `style`, and `field(key, value, range)` an event of one of its rows.
+function designer_bg_layers_part($image)
+{
+	return 'global.window = { PGBgLayers: L };'
+		. 'var factory = null; global.StyleDesigner = { definePart: function (n, f) { factory = f; } };'
+		. 'require(' . json_encode(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bglayers.js') . ');'
+		. 'var style = { "background-image": ' . json_encode($image) . ' };'
+		. 'var css = function () { return Object.keys(style).filter(function (k) { return style[k]; }).map(function (k) { return k + ": " + style[k]; }).join("; "); };'
+		. 'var node = { _id: "n1", props: { _attrs: [{ name: "style", value: css() }] } };'
+		. 'var K = { esc: function (s) { return String(s); }, _sdT: function (s) { return s; }, canvasDoc: null, optState: "", selectedNode: node,'
+		. ' _parseInlineStyle: function (v) { return String(v).split(";").filter(function (d) { return d.indexOf(":") > 0; }).map(function (d) { var i = d.indexOf(":"); return { name: d.slice(0, i).trim(), value: d.slice(i + 1).trim() }; }); },'
+		. ' setAttrStyleProp: function (n, k, v) { style[k] = v; n.props._attrs[0].value = css(); },'
+		. ' saveState: function () {}, _sdRenderNode: function () {}, renderAttrsPanel: function () {}, renderHtmlTree: function () {},'
+		. ' _sdCanvasInnerOf: function () { return null; }, _sdTfOrigins: function () { return []; }, _sdFocusTakes: function () { return false; } };'
+		. 'var on = {}; var host = { isConnected: true, addEventListener: function (t, f) { on[t] = f; },'
+		. ' querySelector: function () { return null; }, querySelectorAll: function () { return []; } };'
+		. 'var P = factory(K); P.draw(host, node);'
+		. 'var line = { getAttribute: function (n) { return n === "data-bgl-line" ? "0" : null; }, hasAttribute: function (n) { return n === "data-bgl-line"; } };'
+		. 'on.click({ target: { closest: function (s) { return s === ".sd-bgl-bin" ? null : line; } } });'
+		. 'var field = function (key, v, range) { return { target: { value: String(v), parentNode: { querySelector: function () { return null; } },'
+		. ' getAttribute: function (n) { return n === (range ? "data-bgl-range" : "data-bgl") ? key : null; } } }; };';
+}
+
+// A gradient stop's Position slider: each step of a drag starts again from
+// the written stops. A step that took the chosen stop past another sorted
+// the stops and moved the chosen index, so the next steps and the write
+// when let go moved the other stop. Three stops at 0, 50 and 100, the first
+// dragged to 60.
+function test_designer_bg_layers_stop_slider_moves_its_stop()
+{
+	$r = designer_bg_layers_run(
+		designer_bg_layers_part('linear-gradient(180deg, #ff0000 0%, #00ff00 50%, #0000ff 100%)')
+		. '[10, 40, 51, 55, 60].forEach(function (v) { on.input(field("sp", v, true)); }); on.change(field("sp", 60, true));'
+		. 'console.log(JSON.stringify(style["background-image"]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same('linear-gradient(180deg, #00ff00 50%, #ff0000 60%, #0000ff 100%)', $r, 'the red stop moved, the green one stayed');
+}
+
+// A number field emptied or given no number writes nothing: the Angle
+// field emptied wrote 0deg (the gradient turned to the top), an emptied
+// Opacity 100 %.
+function test_designer_bg_layers_empty_number_field_kept()
+{
+	$r = designer_bg_layers_run(
+		designer_bg_layers_part('linear-gradient(135deg, rgba(255, 0, 0, 0.4) 0%, #0000ff 100%)')
+		. 'var before = style["background-image"]; var out = [];'
+		. '[["angle", ""], ["angle", "abc"], ["sa", ""], ["sp", " "]].forEach(function (f) { on.change(field(f[0], f[1])); out.push(style["background-image"] === before); });'
+		. 'on.change(field("angle", "90")); out.push(style["background-image"]);'
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, true, true, 'linear-gradient(90deg, rgba(255, 0, 0, 0.4) 0%, #0000ff 100%)'), $r, 'kept until a number is given');
+}
+
+// Eight layers and an old custom colour make nine, one more than the list
+// takes: the colour was left out of the list and the next write removed
+// it. Such a background is the hand's, kept as it is.
+function test_designer_bg_layers_ninth_colour_kept()
+{
+	$r = designer_bg_layers_run(
+		'var eight = []; for (var i = 0; i < 8; i++) eight.push("url(\"/files/p" + i + ".png\")");'
+		. 'var seven = eight.slice(1);'
+		. 'console.log(JSON.stringify([L.read({ "background-image": eight.join(", "), "background-color": "#123456" }),'
+		. ' L.read({ "background-image": seven.join(", "), "background-color": "#123456" }).layers.length]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(null, $r[0], 'eight layers and a colour are kept as written');
+	pg_assert_same(8, $r[1], 'seven layers and a colour read as eight');
+}

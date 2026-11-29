@@ -14,6 +14,7 @@
 - amazon-connection.md: Amazon marketplace accounts: the amazon connect provider connected from a pasted refresh token, one connection a region, the seller id and the marketplace remote select, the connector test [decision: here]
 - amazon-new-products.md: Amazon products the catalogue lacks, created under the paired type with the shop's data, site picture URLs and paired attributes; other shapes named in the error
 - amazon-offers.md: Amazon offers on catalogue products: the barcode searched in the catalogue (GTIN-14 match), LISTING_OFFER_ONLY validated in preview then sent, refusals per item, the ASIN or the issues read back
+- amazon-orders.md: Amazon orders by the scheduled pull (searchOrders, seller-shipped, paced) into mp_import_order() in the order's currency; a parcel confirmed with carrier and tracking number
 - amazon-product-types.md: Amazon product types as Listings view categories: a marketplace's whole list under amazon:<marketplace id>, required attributes from the JSON Schema, shapes kept, fields the listing fills
 - amazon-stock-price.md: Amazon stock and price through the queue: one patchListingsItem a SKU, DEFAULT quantity and the price with tax in the marketplace's currency, paced by x-amzn-RateLimit-Limit
 - api-bulk-inventory-quantity.md: How POST /products/inventory (batch) reads each item's quantity: the same whole-number rule and ±1000000 bound as the single-product endpoint, refused per item instead of rounded or clamped
@@ -540,6 +541,7 @@
 - trendyol-stock-price.md: Trendyol stock and price push: price-and-inventory batch by barcode, what is left out before the call, the 15-minute repeat refusal, status-less batch result; webhooks carry no stock.
 - user-delete-store-credit.md: Deleting a user account voids its open store credit (note "Account deleted", audit revoke) and releases the closed cards; a card that lost the void race stays bound (#9016) [decision: decisions-made-product-27.md, decisions-made-product-52.md]
 - variant-price-rules.md: How variant prices are computed from attribute price rules (base, multiplier, delta), the fixed order and rounding, the top a rule price may reach, the single compute function and its JS preview twin.
+- variant-set-api-rows.md: POST /product-groups/variant-sets holds its variant rows against each other (#12556): every row names each attribute, no two rows share options
 - variant-set-form-template.md: Variant-set product form model: template rows on the product group, copies on each product, form_fields row shapes, pg_pb_apply_form_template rules (2026.4).
 - verified-shipping-address-screens.md: Verified shipping address screens: state labels via pg_geo_state_option_labels(), country sort by shown name, required state picker, state filter fit to the bar (#9080), Turkish name
 - visitor-currency-zero-rate.md: init.php uses a visitor's chosen currency only while its exchange rate is above zero (pg_visitor_currency_row()); a 0 rate falls back to the base currency

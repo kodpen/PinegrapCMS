@@ -6202,9 +6202,10 @@
 
         if (s.at === 'scene') {
             item('sceneDuplicate', s.count >= s.max);
-            item('sceneDelete', s.count < 2);
             item('sceneEarlier', s.index <= 0);
             item('sceneLater', s.index >= s.count - 1);
+            sep();
+            item('sceneDelete', s.count < 2);
 
             return out;
         }
@@ -8143,7 +8144,30 @@
         return { from: from, to: to };
     }
 
+    // Where the scene strip is drawn for a tool: 'motion' a row under the
+    // Animate tool's play bar, 'sheet' first in its sheet on a phone,
+    // 'stage' a dock at the stage's foot in every other tool; null for a
+    // picture, whose base is one server render.
+    function sceneStripPlace(doc, tool, phone) {
+        if (!doc || !doc.artboard) {
+            return null;
+        }
+
+        if (tool === 'motion') {
+            return phone ? 'sheet' : 'motion';
+        }
+
+        return 'stage';
+    }
+
+    // Whether the strip is folded to its slim row: the person's kept choice
+    // (true or false) wins, else one scene folds it and two or more open it.
+    function sceneStripFolded(count, kept) {
+        return (typeof kept === 'boolean') ? kept : (count < 2);
+    }
+
     var SCENES = {
+        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
@@ -14210,8 +14234,22 @@
             w: Math.max(1, Math.round(sw * k)), h: Math.max(1, Math.round(sh * k)) };
     }
 
+    // The type a picture filling a box is kept as: a JPEG only when it came
+    // as one (its name, or its data address), else a PNG, so a GIF's or a
+    // WebP's see-through parts stay see-through instead of turning black.
+    function startPictureType(name, src) {
+        return (/\.jpe?g$/i.test(String(name || '')) || /^data:image\/jpeg[;,]/i.test(String(src || ''))) ? 'image/jpeg' : 'image/png';
+    }
+
+    // The design that stays picked once the purpose chip changes: the one
+    // picked while its tile is still shown, else none (Blank).
+    function startPickAfter(designs, purpose, picked) {
+        return (picked && startPurposeList(designs, purpose).some(function (d) { return d.id === picked; })) ? picked : null;
+    }
+
     var STARTS = { START_PURPOSES: START_PURPOSES, START_MAX: START_MAX, START_PICTURE_SIDE: START_PICTURE_SIDE, startIndex: startIndex, startDesign: startDesign,
-        startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover };
+        startPurposeList: startPurposeList, startText: startText, startTextFit: startTextFit, startTextPlace: startTextPlace, startSlotLayer: startSlotLayer, startCover: startCover,
+        startPictureType: startPictureType, startPickAfter: startPickAfter };
 
     // -- resize to other sizes (pg_image_editor_resize.js) --
 

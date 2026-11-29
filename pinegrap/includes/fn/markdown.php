@@ -167,6 +167,31 @@ function pg_markdown_fence($line)
 }
 
 /**
+ * Whether the lines end inside a fenced code block that is not closed.
+ *
+ * @param array $lines
+ * @return bool
+ */
+function pg_markdown_fence_open($lines)
+{
+    $close = null;
+
+    foreach ($lines as $line) {
+        if ($close === null) {
+            $fence = pg_markdown_fence($line);
+
+            if ($fence !== null) {
+                $close = '/^ {0,3}' . preg_quote(substr($fence[0], 0, 1), '/') . '{' . strlen($fence[0]) . ',}[ \t]*$/';
+            }
+        } elseif (preg_match($close, $line)) {
+            $close = null;
+        }
+    }
+
+    return $close !== null;
+}
+
+/**
  * Whether the line is a rule.
  *
  * @param string $line
@@ -298,13 +323,18 @@ function pg_markdown_inline($text)
 
         return preg_replace('/(^|[^A-Za-z0-9_])_([^ \t\n_](?:[^\n]*?[^ \t\n_])?)_(?![A-Za-z0-9_])/u', '$1<em>$2</em>', $s);
     };
-    $url = '((?:[^()\x00-\x20]|\([^()\x00-\x20]*\))*)(?:[ \t]+"([^"\n]*)")?';
+    // \x01 and \x02 are allowed in an address: an escape put aside there
+    // ("foo\_bar", "\(") is part of it.
+    $url = '((?:[^()\x00\x03-\x20]|\([^()\x00\x03-\x20]*\))*)(?:[ \t]+"([^"\n]*)")?';
 
-    $text = preg_replace_callback('/`([^`\n]+)`/', function ($m) use ($put) {
+    // Code and escapes in one pass from the left: an escaped tick opens no
+    // code, and a backslash inside code stays.
+    $text = preg_replace_callback('/`([^`\n]+)`|\\\\([!-\/:-@\[-`{-~])/', function ($m) use ($put) {
+        if (isset($m[2])) {
+            return $put(pg_markdown_esc($m[2]), $m[2]);
+        }
+
         return $put('<code>' . pg_markdown_esc($m[1]) . '</code>', $m[1]);
-    }, $text);
-    $text = preg_replace_callback('/\\\\([!-\/:-@\[-`{-~])/', function ($m) use ($put) {
-        return $put(pg_markdown_esc($m[1]), $m[1]);
     }, $text);
     $text = preg_replace_callback('/!\[([^\]\n]*)\]\(' . $url . '\)/', function ($m) use ($put, $back_plain) {
         $alt = $back_plain($m[1]);
@@ -359,8 +389,12 @@ function pg_markdown_paragraph($lines)
 
         if ($k === $count - 1) {
             $out[] = rtrim($line, " \t");
-        } elseif (preg_match('/(?: {2,}|\\\\)$/', $line)) {
-            $out[] = rtrim(preg_replace('/(?: {2,}|\\\\)$/', '', $line), " \t") . "\x03";
+        } elseif (preg_match('/ {2,}$/', $line)) {
+            $out[] = rtrim($line, " \t") . "\x03";
+        } elseif (preg_match('/(?:^|[^\\\\])(?:\\\\\\\\)*\\\\$/', $line)) {
+            // An odd run of backslashes: the last one breaks, an escaped
+            // backslash (two of them) does not.
+            $out[] = rtrim(substr($line, 0, -1), " \t") . "\x03";
         } else {
             $out[] = rtrim($line, " \t");
         }
@@ -498,6 +532,16 @@ function pg_markdown_blocks($lines, $depth)
 
                     if (($j < $n) && ((pg_markdown_indent($lines[$j]) > $base + 1)
                         || (($next !== null) && ($next['ordered'] === $first['ordered'])))) {
+                        $last = count($items) - 1;
+
+                        // Inside an item's code block the blank lines are
+                        // the code's own.
+                        if (pg_markdown_fence_open($items[$last]['rest'])) {
+                            for ($k = $i; $k < $j; $k++) {
+                                $items[$last]['rest'][] = '';
+                            }
+                        }
+
                         $i = $j;
                         continue;
                     }

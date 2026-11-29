@@ -214,6 +214,13 @@ function test_office_formula_arithmetic_as_excel()
 	foreach ($cases as $text => $expected) {
 		pg_assert_same($expected, office_formula_test_value($text, $cells), $text);
 	}
+
+	// Only the ASCII white space is passed over around a number in a text,
+	// as Excel does: a no-break space (pasted from a web page) is #VALUE!.
+	$spaces = array(1 => array(0 => "5\xC2\xA0", 1 => "\t5\n", 2 => "\xE2\x80\x835"));
+	pg_assert_same(array('error' => '#VALUE!'), office_formula_test_value('=A1+1', $spaces), 'a no-break space');
+	pg_assert_same(6.0, office_formula_test_value('=B1+1', $spaces), 'a tab and a line break');
+	pg_assert_same(array('error' => '#VALUE!'), office_formula_test_value('=C1+1', $spaces), 'an em space');
 }
 
 function test_office_formula_one_reference_gives_the_cell_as_it_is()
@@ -228,6 +235,13 @@ function test_office_formula_one_reference_gives_the_cell_as_it_is()
 	pg_assert_same(0.0, office_formula_test_value('=Z9', $cells), 'an empty cell is 0');
 	pg_assert_same('abc', office_formula_test_value('=(A1)', $cells), 'in brackets');
 	pg_assert_same(-1.0, office_formula_test_value('=-B1', $cells), 'with a minus it is arithmetic');
+
+	// Excel's leading plus does nothing: =+A1 is still the cell as it is.
+	pg_assert_same('abc', office_formula_test_value('=+A1', $cells), 'a leading plus keeps the text');
+	pg_assert_same(true, office_formula_test_value('=+(B1)', $cells), 'a leading plus before brackets keeps the logical value');
+	pg_assert_same('5', office_formula_test_value('=(+E1)', $cells), 'a leading plus inside brackets keeps the text');
+	pg_assert_same(0.0, office_formula_test_value('=++Z9', $cells), 'two pluses and an empty cell give 0');
+	pg_assert_same(array('error' => '#VALUE!'), office_formula_test_value('=+A1+0', $cells), 'with an operator it is arithmetic');
 }
 
 function test_office_formula_functions_as_excel()

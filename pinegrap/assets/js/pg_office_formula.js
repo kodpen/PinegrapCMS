@@ -556,6 +556,18 @@
         return node;
     }
 
+    // Without brackets and leading pluses: Excel's leading plus does
+    // nothing, so =+A1 is still one reference.
+    function reference(node) {
+        node = ungroup(node);
+
+        while (node.type === 'unary' && node.op === '+') {
+            node = ungroup(node.operand);
+        }
+
+        return node;
+    }
+
     function cellValue(sheet, row, column) {
         if (!sheet || !own(sheet, row) || !sheet[row] || typeof sheet[row] !== 'object' || !own(sheet[row], column)) {
             return null;
@@ -593,7 +605,9 @@
             return value;
         }
 
-        var match = /^\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*(%?)\s*$/.exec(String(value));
+        // Only ASCII white space, as PHP's pattern: JavaScript's \s would also
+        // pass over a no-break space, which Excel does not.
+        var match = /^[ \t\n\v\f\r]*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[ \t\n\v\f\r]*(%?)[ \t\n\v\f\r]*$/.exec(String(value));
 
         if (match) {
             var found = parseFloat(match[1]);
@@ -677,9 +691,12 @@
             case 'AVERAGE':
                 return numbers.length ? finite(total / numbers.length) : error('#DIV/0!');
             case 'MIN':
-                return numbers.length ? Math.min.apply(null, numbers) : 0;
             case 'MAX':
-                return numbers.length ? Math.max.apply(null, numbers) : 0;
+                // A loop, not Math.min.apply(): a large range holds more
+                // numbers than one call takes as arguments.
+                return numbers.reduce(function (found, one) {
+                    return (node.name === 'MIN') ? Math.min(found, one) : Math.max(found, one);
+                }, numbers.length ? numbers[0] : 0);
         }
 
         return error('#VALUE!');
@@ -730,12 +747,13 @@
         return error('#VALUE!');
     }
 
-    // A formula's value; =A1 alone gives the cell as it is (empty is 0).
+    // A formula's value; =A1 alone (=(A1), =+A1) gives the cell as it is
+    // (empty is 0).
     function value(tree, sheet) {
-        var reference = ungroup(tree);
+        var one = reference(tree);
 
-        if (reference.type === 'cell') {
-            var found = cellValue(sheet, reference.row, reference.column);
+        if (one.type === 'cell') {
+            var found = cellValue(sheet, one.row, one.column);
 
             if (found === null) {
                 return 0;

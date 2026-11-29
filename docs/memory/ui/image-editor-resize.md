@@ -7,7 +7,7 @@ module: image_editor
 ## What does a person see?
 - In the Canvas tool on a canvas (not a photo's canvas), under Canvas size, the button "Resize to other sizes". Opened: the five presets as tick rows ("Square · 1080 × 1080"), "Custom size" with width × height (typing a side ticks it), a note, then "Make {n} sizes" (or "Make 1 size").
 - Make waits with a sentence when nothing is ticked, and where Files cannot be reached (a channel's or a caller's canvas): "Save this canvas in Files to make other sizes.".
-- After Make a line under the button: "{n} sizes made in Files." (or "{done} of {n} sizes were made." when one failed), then "Text smaller than 12 px: ..." naming the texts, with Show switching to Select and selecting those on the open scene.
+- After Make a line under the button: "{n} sizes made in Files." (or "{done} of {n} sizes were made." when one failed), then "Text smaller than 12 px: ..." naming the texts, with Show switching to Select and selecting those on the open scene. Each text is named from its own scene's layers (`resizeTextOf()`); before the 2026-11-29 hunt an id alone named it, and a duplicated scene, which keeps its layers' ids, could put the other scene's words in the line.
 
 ## Where do the sizes go?
 - Each size is drawn from a copy (`M.resizeDoc()`) and saved one after the other: a canvas opened from Files as a copy beside its file (mode copy, `copy_name` "<name> <w>x<h>"), a new canvas made in a folder into that folder (mode new, `name`). Export settings never go with them. A failure stops the rest.

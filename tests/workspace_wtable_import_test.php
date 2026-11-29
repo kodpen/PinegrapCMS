@@ -369,6 +369,9 @@ function test_workspace_wtable_import_note_choices_from()
 
 	pg_assert_same(array(array('note' => 7, 'block' => 0, 'label' => 'Fruit — Ürün, Adet, Fiyat')), $choices, 'a table from the body; a note without one or without a body is left out');
 	pg_assert_same(array(), ws_wtable_import_note_choices_from($notes, array()), 'the excerpt is never read');
+
+	$locked = array(array('id' => 8, 'title' => 'Salaries', 'lock_closed' => true));
+	pg_assert_same(array(), ws_wtable_import_note_choices_from($locked, array(8 => "| Name | Salary |\n|---|---|\n| Ada | 100 |")), 'a note behind the closed lock is not offered, nor its table\'s header');
 }
 
 function test_workspace_wtable_import_temp_name()

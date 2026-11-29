@@ -435,12 +435,22 @@ function ws_note_import_yaml_value($value)
     }
 
     if (($value[0] === '"') && preg_match('/^"((?:[^"\\\\]|\\\\.)*)"/su', $value, $match)) {
-        return preg_replace_callback('/\\\\(x[0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|.)/su', function ($escape) {
+        // \U and a pair of \u surrogates (as PyYAML writes an emoji) are
+        // one character; a lone surrogate is none.
+        return preg_replace_callback('/\\\\(x[0-9A-Fa-f]{2}|u[dD][89abAB][0-9A-Fa-f]{2}\\\\u[dD][c-fC-F][0-9A-Fa-f]{2}|u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|.)/su', function ($escape) {
             $map = array('n' => "\n", 'r' => "\r", 't' => "\t", '0' => '', '"' => '"', '\\' => '\\', '/' => '/', ' ' => ' ');
             $code = $escape[1];
 
-            if ((strlen($code) > 1) && (($code[0] === 'x') || ($code[0] === 'u'))) {
-                return html_entity_decode('&#' . hexdec(substr($code, 1)) . ';', ENT_QUOTES, 'UTF-8');
+            if ((strlen($code) > 1) && in_array($code[0], array('x', 'u', 'U'), true)) {
+                $point = (strlen($code) === 11)
+                    ? 0x10000 + ((hexdec(substr($code, 1, 4)) - 0xD800) << 10) + (hexdec(substr($code, 7, 4)) - 0xDC00)
+                    : hexdec(substr($code, 1));
+
+                if ((($point >= 0xD800) && ($point <= 0xDFFF)) || ($point > 0x10FFFF)) {
+                    return '?';
+                }
+
+                return html_entity_decode('&#' . $point . ';', ENT_QUOTES, 'UTF-8');
             }
 
             return $map[$code] ?? $code;
@@ -718,7 +728,67 @@ function ws_note_import_convert($body)
  */
 function ws_note_import_untag($body)
 {
-    return preg_replace('/<([@#](?:' . ws_token_types_pattern() . '):[0-9]{1,10})>/', '$1', (string) $body);
+    $pattern = '/<([@#](?:' . ws_token_types_pattern() . '):[0-9]{1,10})>/';
+    $body = (string) $body;
+
+    // Until none is left: "<<@user:12>>" loses one pair a pass, and the
+    // brackets around it would make a tag again. Each pass shortens the
+    // text, so this ends.
+    do {
+        $before = $body;
+        $body = (string) preg_replace($pattern, '$1', $body);
+    } while ($body !== $before);
+
+    return $body;
+}
+
+/**
+ * A text a link was taken out of, with every tag the text did not hold
+ * before turned back into words: a link that becomes its label sits between
+ * the words around it, and "<[@user:12](gone.pdf)>" would read as a tag.
+ *
+ * @param string $before the text as it was
+ * @param string $after  the text with links replaced
+ * @return string
+ */
+function ws_note_import_untag_new($before, $after)
+{
+    $after = (string) $after;
+    $pattern = '/<([@#](?:' . ws_token_types_pattern() . '):[0-9]{1,10})>/';
+
+    if (!preg_match($pattern, $after)) {
+        return $after;
+    }
+
+    $held = array();
+
+    foreach (ws_tokens((string) $before) as $token) {
+        $key = $token['sigil'] . $token['type'] . ':' . $token['id'];
+        $held[$key] = ($held[$key] ?? 0) + 1;
+    }
+
+    // Taken out one at a time, as a tag gone may leave brackets that make
+    // another (ws_note_import_untag()).
+    do {
+        $changed = false;
+        $left = $held;
+
+        $after = (string) preg_replace_callback($pattern, function ($match) use (&$left, &$changed) {
+            $key = $match[1];
+
+            if (($left[$key] ?? 0) > 0) {
+                $left[$key]--;
+
+                return $match[0];
+            }
+
+            $changed = true;
+
+            return $match[1];
+        }, $after);
+    } while ($changed);
+
+    return $after;
 }
 
 /**
@@ -926,9 +996,11 @@ function ws_note_import_relink($body, $resolve)
             return ($out === null) ? $match[0] : $out;
         }, $line);
 
-        $lines[$index] = preg_replace_callback("/\x01([0-9]+)\x01/", function ($match) use ($kept) {
+        $relinked = preg_replace_callback("/\x01([0-9]+)\x01/", function ($match) use ($kept) {
             return $kept[(int) $match[1]] ?? '';
         }, $line);
+
+        $lines[$index] = ($relinked === $lines[$index]) ? $relinked : ws_note_import_untag_new($lines[$index], $relinked);
     }
 
     return implode("\n", $lines);

@@ -208,6 +208,9 @@ function pg_dashboard_v2_card_parts()
             // read sorts it, so it runs at most once a minute.
             'people' => array('label' => lang('Users'), 'default' => 1, 'every' => 60),
         ),
+        'shop' => array(
+            'stock' => array('label' => lang('Stock'), 'default' => 1, 'every' => 0),
+        ),
     );
 }
 

@@ -9,7 +9,7 @@ module: designer_fx
 - "Page transition" (DO20, `designer-options-page-transition.md`) uses the same `_sdEaseHtml()` / `_sdEaseWire()` pair.
 
 ## What is the editor?
-- The part `curve` (`includes/designer_parts/curve.php`, when `always`): `assets/js/pg_easing_curve.js` (`window.PGCurve`, pure) and `assets/js/style_designer_curve.js`. Opened under the row by the button or "Custom curve…" (`_sdEaseOpen()`); Esc or the button shuts it. No window, no bar button.
+- The part `curve` (`includes/designer_parts/curve.php`, when `always`): `assets/js/pg_easing_curve.js` (`window.PGCurve`, pure) and `assets/js/style_designer_curve.js`. Opened under the row by the button or "Custom curve…" (`_sdEaseOpen()`); Esc or the button shuts it, writing arrow keys not yet rested (#12494). No window, no bar button.
 - A square SVG graph (at most 220 px), handles held to x 0..1 and y -0.5..1.5, the bead's track with ten marks, the four numbers in one field, "Play", "Save as…", "Update “name”" after a stored curve was changed. Lines: overshoot, refused numbers, "Changed from …", reduced motion.
 - Written when a handle is let go, the arrow keys rest 500 ms, or the numbers are entered: one undo step each. A drag redraws only the editor (no canvas work).
 - A write redraws the panel; `_sdEaseOpenAt` reopens the editor and the part keeps per row ('trans:<id>', 'fx:<id>') the curve it came from and the focus.

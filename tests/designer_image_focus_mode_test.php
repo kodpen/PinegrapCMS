@@ -114,3 +114,113 @@ function test_image_focus_mode_wiring()
 	pg_assert_contains("_sdT('This screen shows the whole picture.')", $part, 'an uncut screen');
 	pg_assert_same(1, substr_count($core, 'sd-tb-focus-btn'), 'one button, in the element toolbar only');
 }
+
+// Runs the part in Node over a small fake document: `$code` gets `part`
+// (the part's draw and mode), `doc`, `top` and a host maker `hostOf()`;
+// pictures load on the next turn. Its `out` comes back decoded; null when
+// Node cannot run.
+function image_focus_mode_test_part($code)
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$status = 1;
+	@exec('node --version 2>&1', $out, $status);
+
+	if ($status !== 0) {
+		return null;
+	}
+
+	$fake = <<<'JS'
+function Listeners() { this.on = {}; }
+Listeners.prototype.addEventListener = function (t, f) { (this.on[t] = this.on[t] || []).push(f); };
+Listeners.prototype.removeEventListener = function (t, f) { var l = this.on[t] || []; var i = l.indexOf(f); if (i >= 0) l.splice(i, 1); };
+Listeners.prototype.count = function () { var n = 0, o = this.on; Object.keys(o).forEach(function (k) { n += o[k].length; }); return n; };
+function El(tag) {
+	Listeners.call(this);
+	this.tagName = tag.toUpperCase(); this.children = []; this.parentNode = null; this.isConnected = true; this.attrs = {};
+	var st = {}; this.style = { setProperty: function (k, v) { st[k] = v; }, getPropertyValue: function (k) { return st[k] || ''; }, getPropertyPriority: function () { return ''; } };
+}
+El.prototype = Object.create(Listeners.prototype);
+El.prototype.setAttribute = function (k, v) { this.attrs[k] = v; };
+El.prototype.appendChild = function (c) { c.parentNode = this; this.children.push(c); return c; };
+El.prototype.removeChild = function (c) { this.children.splice(this.children.indexOf(c), 1); c.parentNode = null; return c; };
+El.prototype.focus = function () {};
+El.prototype.getBoundingClientRect = function () { return { left: 10, top: 10, width: 200, height: 100 }; };
+var frameWin = new Listeners();
+frameWin.requestAnimationFrame = function () { return 1; }; frameWin.cancelAnimationFrame = function () {};
+frameWin.setTimeout = setTimeout; frameWin.innerWidth = 800; frameWin.innerHeight = 600;
+var doc = new Listeners();
+doc.defaultView = frameWin; doc.body = new El('body'); doc.documentElement = { clientWidth: 800, clientHeight: 600 };
+doc.createElement = function (t) { return new El(t); };
+var top = new Listeners();
+top.document = new Listeners();
+var window = top, document = top.document;
+function Image() { var me = this; setTimeout(function () { me.naturalWidth = 400; me.naturalHeight = 400; me.onload && me.onload(); }, 5); }
+var part = null;
+var StyleDesigner = { definePart: function (n, f) { part = f({ _sdT: function (s) { return s; }, esc: String }); } };
+JS;
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($source, '    function _sdFocusParse(');
+	$to = strpos($source, '    function _sdNoImageUrl(', (int) $from);
+	pg_assert_true(($from !== false) && ($to !== false), 'the designer has the twins');
+
+	$script = $fake . "\n"
+		. substr($source, $from, $to - $from) . "\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_focus.js') . "\n"
+		. file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js') . "\n"
+		. "var commits = [];\n"
+		. "function hostOf() { var pic = new El('div'); return { kind: 'background', src: 'a.jpg', pic: pic, doc: doc, id: 1, values: { desktop: '', tablet: '', phone: '' }, screen: 'desktop',"
+		. " drawnAs: function () { return { fit: 'cover', position: '50% 50%' }; }, F: { parse: _sdFocusParse, format: _sdFocusFormat, forScreen: _sdFocusForScreen, set: _sdFocusSet, same: _sdFocusSameEverywhere },"
+		. " live: function () {}, commit: function (v) { commits.push(v); } }; }\n"
+		. "var out = null;\n"
+		. $code;
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgfm');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $status);
+	@unlink($file);
+	$res = json_decode(implode("\n", $out), true);
+	pg_assert_true(($status === 0) && is_array($res), 'the part runs in Node: ' . implode("\n", $out));
+
+	return is_array($res) ? $res : null;
+}
+
+// "Set focus" started twice before the first picture's size is known (a
+// background picture always loads again) drew two layers; the first was no
+// longer the mode on, so no end() removed it, and its key listeners on the
+// designer kept every key. Only the latest start opens now.
+function test_image_focus_mode_second_start_opens_once()
+{
+	$res = image_focus_mode_test_part('var h = hostOf();'
+		. 'part.mode(h); part.mode(h).then(function () {'
+		. ' var layers = doc.body.children.length;'
+		. ' frameWin.on.keydown[0]({ key: "Escape", preventDefault: function () {}, stopImmediatePropagation: function () {} });'
+		. ' out = [layers, doc.body.children.length, frameWin.count(), top.count(), top.document.count(), doc.count()];'
+		. ' console.log(JSON.stringify(out)); });');
+	if ($res === null) {
+		return;
+	}
+	pg_assert_same(array(1, 0, 0, 0, 0, 0), $res, 'one layer, and Escape leaves no layer and no listener');
+}
+
+// The canvas scrolled under the fixed layer (Page Down, Space, its scroll
+// bar) left the frame where the picture was: the mode measures again on a
+// scroll of the canvas document. A press on the Focus control drops the
+// keys' write still waiting, which landed after it and put their point back.
+function test_image_focus_mode_scroll_and_press_wiring()
+{
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_focus.js');
+	pg_assert_contains("doc.addEventListener('scroll', onScroll, true);", $part, 'the mode follows a scroll');
+	pg_assert_contains("doc.removeEventListener('scroll', onScroll, true);", $part, 'and lets it go when it ends');
+	pg_assert_contains("clearTimeout(keyTimer);\n            keyed = null;\n            var rect = pic.getBoundingClientRect();", $part, 'a press drops the keys\' pending write');
+}

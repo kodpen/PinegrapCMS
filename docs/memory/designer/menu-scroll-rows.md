@@ -15,7 +15,8 @@ description: A menu's "Mark the section in view" (Bootstrap scrollspy) and "Afte
 
 ## What does the site do with them?
 - Both markers are in `pg_page_scroll_pattern()` (and the Preview's `_SD_PAGE_SCRIPTS` row), so `assets/js/pg_page_scroll.js` (DO21, `page-scroll-components.md`) comes only to a page that holds one.
-- After scrolling: once the page is scrolled the distance, the menu takes the listed classes plus `pg-scrolled`; its drawn classes of the same kind (background colour, `shadow*`, `py/pt/pb-*`, `navbar-dark/light`) step aside until the page is back above it (`scrolledClasses()`, pure, tested). `bg-opacity-*` and `bg-gradient` stay.
+- After scrolling: once the page is scrolled the distance, the menu takes the listed classes plus `pg-scrolled`; its drawn classes of the same kind (background colour, `shadow*`, `py/pt/pb-*`) step aside until the page is back above it (`scrolledClasses()`, pure, tested). `bg-opacity-*` and `bg-gradient` stay.
+- `navbar-dark/light` count as background, as in the panel's lists: any scrolled background takes the drawn theme class out with the drawn colour. Before PR #12488 they were a kind of their own, so a menu drawn `navbar-dark bg-dark` with Background "Light" or "Page colour" kept its white links on the light bar.
 - Mark the section in view: the first `[data-pg-spy]` menu gets an id (`pg-spy-menu`) if it has none, and the body gets `data-bs-spy="scroll"` and `data-bs-target`, before Bootstrap's data API starts its scrollspy on load. A body that already has `data-bs-spy` is left alone; a second marked menu is not spied.
 - The canvas does not load the script: the menu shows as drawn.
 

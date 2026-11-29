@@ -227,6 +227,13 @@
             chips.appendChild(el('button', { type: 'button', 'data-purpose': key, class: (key === purpose) ? 'on' : '', 'aria-pressed': (key === purpose) ? 'true' : 'false',
                 text: t('startPurpose_' + key), onclick: function () {
                     purpose = key;
+
+                    // A design the new chip hides is not kept picked: Create
+                    // would open what the dialog no longer shows.
+                    if (designs && picked && !M.startPickAfter(designs, purpose, picked)) {
+                        pick(null);
+                    }
+
                     Array.prototype.forEach.call(chips.children, function (n) {
                         var on = n.getAttribute('data-purpose') === key;
 
@@ -290,6 +297,11 @@
         this.render();
     };
 
+    // What a filled box keeps beside its place, size, turn and opacity: its
+    // groups and their look and motion (gfx, kept on each layer), its own
+    // motion, a hidden state.
+    var SLOT_KEEP = ['grp', 'gfx', 'anim', 'hidden'];
+
     // The box replaced by a picture layer in its place, its size and turn;
     // one undo step, the picture selected.
     Editor.prototype.slotPut = function (id, src, name) {
@@ -303,9 +315,11 @@
 
                 n = { id: l.id, type: 'image', src: src, fileName: name || '', x: l.x, y: l.y, w: l.w, h: l.h, rot: l.rot || 0, opacity: (l.opacity === undefined) ? 1 : l.opacity };
 
-                if (l.grp) {
-                    n.grp = l.grp;
-                }
+                SLOT_KEEP.forEach(function (k) {
+                    if (l[k] !== undefined) {
+                        n[k] = M.clone(l[k]);
+                    }
+                });
 
                 return n;
             });
@@ -315,13 +329,13 @@
     };
 
     // A picture cut to cover the box (M.startCover()), kept as a new
-    // picture: a PNG when it came as one, else a JPEG.
+    // picture: a JPEG when it came as one, else a PNG (M.startPictureType()).
     Editor.prototype.slotFill = function (box, src, name) {
         var self = this;
 
         this.picture(src).then(function (img) {
             var c = M.startCover(img.naturalWidth || 1, img.naturalHeight || 1, box.w, box.h), canvas = document.createElement('canvas');
-            var png = /\.png$/i.test(name || '') || /^data:image\/png/.test(src);
+            var png = M.startPictureType(name, src) === 'image/png';
 
             canvas.width = c.w;
             canvas.height = c.h;

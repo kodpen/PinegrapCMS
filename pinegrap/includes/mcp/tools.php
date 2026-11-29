@@ -133,7 +133,7 @@ function pg_mcp_tool_guidance_own($route_id) {
 		case 'forms.submission_create':
 		case 'forms.submission_update':
 
-			return $fields . ' Try dry_run true first.';
+			return $fields . ' Upload: files_create (form_id, field), then {name, file_id}. Try dry_run true first.';
 
 		case 'forms.get':
 

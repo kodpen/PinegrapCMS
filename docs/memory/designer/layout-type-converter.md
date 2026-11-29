@@ -14,9 +14,9 @@ module: layout_convert
 - `else` (the flag of an "otherwise", or `keep`), `loop` (`list`, or `list:<row flag>` for one kind of records of the widget's one list: [[layout-type-converter-photo-gallery]]; `section:<name>` for a list the widget draws itself).
 - Options `forms`, `flag_list`, `controls`, `submits`, `media`: [[layout-type-converter-order-form]]; `text:`, `form:`, `cfg_bound`, `opposite`: [[layout-type-converter-catalog]]; `record`, `cross_sell`, loop `token:`, else `widget`: [[layout-type-converter-catalog-detail]]. `token`, `unless`, `keep`, `lists`, `scripts`, `action:`: [[layout-type-converter-cart]].
 - Echo `section:`/`state:`, section `wrap`/`flag`, loop `source:`, `replace`, controls `eo:`/`#id`/array: [[layout-type-converter-express-order]]. Types: `pg_layout_convert_types()`.
-- A condition whose settings are off is left out unreported; a skipped `switch`'s `case …:` opens no block. Anything unnamed is dropped with what it holds.
+- A condition whose settings are off is left out unreported; a `switch`'s `case`/`default` opens no block; `echo $x;` reads as `<?=$x?>`. Anything unnamed drops.
 - A flag never goes on a node holding the list (the widget's empty message is there), unless the map says `flag_list`.
-- An address, text or image source that is one widget value alone is bound (`_bindings.*`), never typed.
+- An address, text or image source that is one widget value alone is bound (`_bindings.*`).
 
 ## What do the form list pieces become?
 - Messages, `<form>` attributes and hidden fields, the pagination: nothing, the widget draws them. The browse and search form: the widget's search box; with browse on it is dropped (`browse`).

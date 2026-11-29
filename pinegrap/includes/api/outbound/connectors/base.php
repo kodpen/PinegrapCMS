@@ -220,6 +220,11 @@ function mp_providers() {
 		'amazon' => array(
 			'name'   => 'Amazon',
 			'file'   => 'amazon.php',
+			// Only orders the seller ships itself are brought in, each with a
+			// carrier of the shop's own; the status of an order not yet
+			// shipped, which mp_sync_ship_pending() confirms a parcel for.
+			'ships_itself'  => true,
+			'open_statuses' => array('UNSHIPPED'),
 			'help'   => 'Connect your Amazon seller account on Connections first, once for each region you sell in. One account sells in one Amazon marketplace: add an account for each further country. Enter the seller id, save, then test the connection to read the marketplaces you sell in.',
 			'fields' => array(
 				'seller_id'   => array('label' => 'Seller ID (Merchant Token)', 'secret' => false),

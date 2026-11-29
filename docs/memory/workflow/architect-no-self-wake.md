@@ -1,6 +1,6 @@
 ---
 name: architect-no-self-wake
-description: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that stays quiet while the queue is empty, no wait on a PR's merge, one wait a PR for its checks
+description: The architect session does not wake itself (owner, 2026-11-29): no routine on a clock, a waiter that ends only when the agent is named, no wait on a PR's merge, one wait a PR for its checks
 ---
 
 ## What was said?
@@ -13,12 +13,14 @@ description: The architect session does not wake itself (owner, 2026-11-29): no 
 - Background waits on its PRs' merge and on the merge of a worker's fix: each end was a wake.
 
 ## How does a cloud architect wait now?
-- The waiter runs in a shell loop as one background command with the two-hour limit: `ws_wait.php --requests --timeout=3300` is started again on exit 3 and, after two minutes, on an error; only exit 0 (a request waits) ends the loop.
-- So the session wakes on a request, on a message of the person at its window, and once at the two-hour limit to start the loop again. One loop at a time (`agent-channel-wake.md`).
-- Not covered: a container restart ends the loop and nothing wakes the session; whoever sees no answer in the channel writes to its window.
+- Owner (2026-11-29, later that day): "artık daha tasarruflu moda geç kanaldan anılmayınca uyanma, kanal yoklama aralıklarını da aç."
+- The waiter asks the request queue every 300 seconds and ends only for a queued request whose message names the agent as the site's own rule reads it (`ws_agent_wake_matches()`: `@mimar`, `<@app:ID>`, `@herkes` / `@everyone`). An answer under its message, a poll's answer and a scheduled wake stay queued and are served at the next naming; the site cancels a request nobody took within a day.
+- It ends by itself after 3300 seconds and the session starts it again in a turn that does nothing else: `architect-waiter-economy.md` has the figures behind the 55 minutes and the exit codes.
+- So the session wakes when it is named, on a message of the person at its window, and for that restart. One waiter at a time (`agent-channel-wake.md`).
+- Not covered: a container restart ends the waiter and nothing wakes the session; whoever sees no answer in the channel writes to its window.
 
 ## How does its own PR get the `ready` label?
 - One background command a PR: it reads the commit's check runs every 45 seconds, sets the label when all are green and ends. That end is the one wake a PR costs, and the turn it starts does nothing else. On a red check no label is set.
 - No wait on a merge, its own or another's (`architect-open-prs.md`).
 
-Related: docs/memory/workflow/architect-wake.md, docs/memory/workflow/architect-open-prs.md, docs/memory/workflow/agent-wake-backup.md
+Related: docs/memory/workflow/architect-waiter-economy.md, docs/memory/workflow/architect-wake.md, docs/memory/workflow/architect-open-prs.md, docs/memory/workflow/agent-wake-backup.md

@@ -548,7 +548,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} shared a note with you', 'vars' => $actor)),
-                'body'  => $note ? ws_note_title($viewer, $note) : '',
+                'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-journal-arrow-down',
             );
@@ -560,7 +560,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} added a note to a shared group', 'vars' => $actor)),
-                'body'  => $note ? ws_note_title($viewer, $note) : '',
+                'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-folder-plus',
             );
@@ -583,7 +583,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang(array('string' => '{var:1} changed a note', 'vars' => $actor)),
-                'body'  => $note ? ws_note_title($viewer, $note) : '',
+                'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-journal-text',
             );
@@ -682,7 +682,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang('Claude answered in your note'),
-                'body'  => $note ? ws_note_title($viewer, $note) : '',
+                'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-stars',
             );
@@ -799,7 +799,7 @@ function ws_inbox_describe($viewer, $row)
 
             return array(
                 'title' => lang('Pinegrap AI answered in your note'),
-                'body'  => $note ? ws_note_title($viewer, $note) : '',
+                'body'  => $note ? ws_note_lock_name($viewer, $note) : '',
                 'url'   => $base . 'workspace_notes.php' . ($note ? '?note=' . (int) $note['id'] : ''),
                 'icon'  => 'bi-cpu',
             );

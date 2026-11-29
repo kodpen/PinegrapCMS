@@ -211,6 +211,20 @@ function test_image_focus_control_frame_sizes()
 	pg_assert_same(array('s' => 'every', 'w' => 248, 'h' => 140), $res[7]['rows'][0][0], 'a wide one frame keeps the 140 px cap');
 }
 
+// A screen's own value at the same point as the wider screens' is still its
+// own: the head shows its chip and the foot says so, so the three frames
+// stay instead of one "Every screen" frame.
+function test_image_focus_control_own_at_same_point_keeps_frames()
+{
+	$res = image_focus_control_test_node('var sq = { phone: 1, tablet: 1, desktop: 1 };'
+		. 'var own = M.view({ desktop: "70% 32%", tablet: "", phone: "70% 32%" }, "phone");'
+		. 'out = [own.own, M.sizes(288, sq, own.frames).one];');
+	if ($res === null) {
+		return;
+	}
+	pg_assert_same(array(true, false), $res, 'the phone\'s own value keeps the three frames');
+}
+
 // The whole picture takes the control's width, at most 200 px tall.
 function test_image_focus_control_whole_size()
 {

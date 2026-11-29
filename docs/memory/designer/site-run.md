@@ -24,6 +24,7 @@ module: output
 - Fixed at the foot of the screen (`.sd-sr`, `style_designer.css`, under the windows): "Making your site: page 3 of 6", the step ("Drawing the sketch of About", "Building About as a draft", "Writing the texts of About"), a bar, Stop.
 - Done: "Your site is made: 6 pages, as drafts." / "Save keeps them; Publish puts them on the site.", "Got it". Nothing is saved by the run, as after "Build the page".
 - Stop (or Escape, which stops the drawing or the writing): the drawing drops its answer, the writing keeps what it wrote; "Stopped." with "n pages are made; the others wait as sketches.", "Go on" and "Close".
+- Stop during a build: the build still lands and counts; "Go on" waits for it (`run.building`).
 - A refused or failed request ends the run with its reason (the server's message, e.g. the day's drafts used) and the same kept line, "Try again" and "Close". "Go on" / "Try again" start again on that page where it stopped (`pure.stepOf()`: no box draws, drawn builds, built writes). Pinegrap AI off ends it with "Pinegrap AI is off." and no way on.
 
 ## Tests and what was not checked?

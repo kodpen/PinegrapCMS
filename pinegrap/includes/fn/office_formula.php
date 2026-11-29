@@ -755,7 +755,7 @@ function pg_office_formula_is_error($value)
  * with the value it was worked out to.
  *
  * The value is a number (float), or, for a formula that is one reference
- * (=A1), that cell's text or logical value as it is (an empty cell is 0), or
+ * (=A1, also in brackets or after a leading plus), that cell's text or logical value as it is (an empty cell is 0), or
  * an error value: #VALUE! for a text that does not read as a number in
  * arithmetic, #DIV/0! for a division by zero or an AVERAGE of no numbers,
  * #NUM! for a result too large for a number, or the first error met in a
@@ -767,7 +767,7 @@ function pg_office_formula_is_error($value)
  */
 function pg_office_formula_value($tree, $cells)
 {
-    $reference = pg_office_formula_ungroup($tree);
+    $reference = pg_office_formula_reference($tree);
 
     if ($reference['type'] === 'cell') {
         $value = pg_office_formula_cell_value($cells, $reference['row'], $reference['column']);
@@ -792,6 +792,24 @@ function pg_office_formula_ungroup($node)
 {
     while ($node['type'] === 'group') {
         $node = $node['inner'];
+    }
+
+    return $node;
+}
+
+/**
+ * A node without the brackets and the leading pluses around it: Excel's
+ * leading plus does nothing, so =+A1 and =(+A1) are still one reference.
+ *
+ * @param array $node
+ * @return array
+ */
+function pg_office_formula_reference($node)
+{
+    $node = pg_office_formula_ungroup($node);
+
+    while (($node['type'] === 'unary') && ($node['op'] === '+')) {
+        $node = pg_office_formula_ungroup($node['operand']);
     }
 
     return $node;
@@ -835,7 +853,9 @@ function pg_office_formula_finite($value)
 /**
  * A value as a number for arithmetic, the way Excel converts it: empty is 0,
  * TRUE 1 and FALSE 0, a text that reads as a number ("12", " 1.5 ", "-3e2",
- * "50%") that number, any other text #VALUE!; an error stays the error.
+ * "50%") that number, any other text #VALUE!; an error stays the error. Only
+ * ASCII white space is passed over: a no-break space is not a space here,
+ * as in Excel.
  *
  * @param mixed $value
  * @return float|array
@@ -858,7 +878,7 @@ function pg_office_formula_number($value)
         return (float) $value;
     }
 
-    if (is_string($value) && preg_match('/^\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*(%?)\s*$/', $value, $match)) {
+    if (is_string($value) && preg_match('/^[ \t\n\x0B\f\r]*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)[ \t\n\x0B\f\r]*(%?)[ \t\n\x0B\f\r]*$/', $value, $match)) {
         $number = (float) $match[1];
 
         return pg_office_formula_finite(($match[2] === '%') ? $number / 100 : $number);

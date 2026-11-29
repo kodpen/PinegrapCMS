@@ -285,13 +285,21 @@ StyleDesigner.definePart('curve', function (K) {
         });
     }
 
+    // Esc or the button shuts the editor and the curve stays: arrow keys
+    // not yet rested are written once it is shut, so the panel drawing
+    // the write brings does not open it again.
     function close() {
         if (!E) return;
-        var host = E.host;
+        var host = E.host, keys = E.timer ? E.p.slice() : null;
         clearTimeout(E.timer);
         if (E.el.parentNode) E.el.parentNode.removeChild(E.el);
         E = null;
         if (host.closed) host.closed();
+        if (keys) {
+            var m = memo[host.at] || (memo[host.at] = {});
+            if (host.stored && !m.from) m.from = host.stored;
+            if (host.stored || C.css(keys) !== C.css(C.points(host.value) || [])) host.write(C.css(keys));
+        }
     }
 
     // Opens the editor under host.row; a second open replaces the first.

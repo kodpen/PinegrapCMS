@@ -232,7 +232,12 @@
                 layers.push(l);
             }
         }
-        if (legacyColor && layers.length < MAX_LAYERS) layers.push({ kind: 'color', c: parseColor(legacyColor), legacy: true });
+        if (legacyColor) {
+            // A ninth layer the list cannot take: kept as written, or the
+            // next write would drop the colour.
+            if (layers.length >= MAX_LAYERS) return null;
+            layers.push({ kind: 'color', c: parseColor(legacyColor), legacy: true });
+        }
         return { layers: layers, legacy: !!(legacyColor || style.background) };
     }
 

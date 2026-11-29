@@ -216,3 +216,68 @@ function test_doc_head_rename_blur_leaves_the_focus_where_it_went()
 	pg_assert_contains('finish(true, false);', $script, 'blur ends the rename without taking the focus back');
 	pg_assert_contains('if (refocus) {', $script, 'only a key hands the focus back to the name');
 }
+
+// "Saved · 09:12" read as today for a note last saved days ago (My Notes
+// times an opened note by its last change): the clock alone stands only for
+// the same day, another day carries its date.
+function test_doc_head_ago_names_another_day()
+{
+	$out = doc_head_test_node('
+		var now = new Date(2026, 10, 29, 12, 0).getTime();
+		out = {
+			today: D.ago(new Date(2026, 10, 29, 9, 12).getTime(), now),
+			before: D.ago(new Date(2026, 10, 26, 9, 12).getTime(), now),
+			lastYear: D.ago(new Date(2025, 10, 26, 9, 12).getTime(), now)
+		};
+	');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('09:12', $out['today'], 'the same day: the clock time');
+	pg_assert_true($out['before'] !== '09:12' && substr($out['before'], -5) === '09:12', 'another day: its date before the clock time');
+	pg_assert_true(strpos($out['lastYear'], '2025') !== false, 'another year: the year too');
+}
+
+// A key pressed on a row of the open menu is the menu's: the Artifact
+// Canvas took Delete as "remove the selected layer" and the arrows as a
+// nudge while the phone's "⋯" was open.
+function test_doc_head_menu_keys_stay_in_the_menu()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains("onRow && event.key !== 'Tab'", $script, 'a row\'s key does not reach the window behind');
+}
+
+// Enter that picks a word in an input method (Japanese, Chinese) is the
+// method's: it saved the half-typed name and closed the field.
+function test_doc_head_rename_waits_for_the_input_method()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('event.isComposing || event.keyCode === 229', $script, 'a key inside a composition does not end the rename');
+}
+
+// The head's name field keeps the window's length limit: a Data table
+// renamed there past its 120 characters was refused after the page came
+// back, where its "Name and description" field stops at them.
+function test_doc_head_rename_keeps_the_length_limit()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+	$table = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_wtable_head.js');
+	$notes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_channel_notes.js');
+
+	pg_assert_contains('nameInput.maxLength = o.nameMax;', $script, 'the field takes nameMax');
+	pg_assert_contains('head.nameMax = nameField.maxLength;', $table, 'a Data table gives its name field\'s limit');
+	pg_assert_contains('nameMax: 200,', $notes, 'a channel note gives its title\'s limit');
+}
+
+// Tab out of the open menu left it open over the window, its rows no longer
+// where the focus was: once the focus has left the menu, it closes.
+function test_doc_head_menu_closes_when_tab_leaves_it()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('if (!menuNode.contains(window.document.activeElement)) {', $script, 'Tab that leaves the menu closes it');
+}

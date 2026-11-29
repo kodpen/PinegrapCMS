@@ -2845,7 +2845,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
         'then_text'   => '',
         'starters'    => $starters,
         'channel'     => $channel ? array('id' => (int) $channel['id'], 'name' => (string) $channel['name']) : null,
-        'note'        => $note ? array('id' => (int) $note['id'], 'name' => ws_note_title($viewer, $note)) : null,
+        'note'        => $note ? array('id' => (int) $note['id'], 'name' => ws_note_lock_name($viewer, $note)) : null,
         'message_id'  => (int) $row['message_id'],
         'creator'     => current(ws_people(array((int) $row['created_by']))) ?: null,
         'created'     => ws_time_label($row['created_at']),

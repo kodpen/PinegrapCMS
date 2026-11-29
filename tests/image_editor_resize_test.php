@@ -285,3 +285,37 @@ function test_image_editor_resize_corrections()
 	pg_assert_same('x', $r['t']['corrections']['bad'], 'a malformed entry is left as it is');
 	pg_assert_same(250, $r['same'], 'the open document is not changed');
 }
+
+// The line after Make names a small text by the scene it is in: a duplicated
+// scene keeps its layers' ids, so an id alone could name the other scene's
+// words.
+function test_image_editor_resize_text_of_scene()
+{
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+	$head = 'global.window = global; global.document = { activeElement: null, addEventListener: function () {} }; global.navigator = { platform: "Linux" };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n";
+
+	foreach (array('', '_layers', '_artboard', '_resize') as $part) {
+		$head .= 'require(' . json_encode($js . 'pg_image_editor' . $part . '.js') . ');' . "\n";
+	}
+
+	$r = image_editor_resize_node($head
+		. 'var X = window.PgImageEditor.parts, Editor = X.Editor;' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = {}; e.tools = { list: ["select"] };' . "\n"
+		. 'e.doc = { artboard: { width: 1000, height: 1000 }, scene: "s2", scenes: [{ id: "s1", layers: [{ id: "t", type: "text", text: "Old words" }] }, { id: "s2" }],'
+		. ' layers: [{ id: "t", type: "text", text: "New words" }] };' . "\n"
+		. 'var name = function (s) { var l = e.resizeTextOf(s); return l ? l.text : null; };' . "\n"
+		. 'console.log(JSON.stringify([name({ id: "t", scene: "" }), name({ id: "t", scene: "s1" }), name({ id: "x", scene: "" }), name({ id: "t", scene: "s9" })]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('New words', 'Old words', null, null), $r, 'each text from its own scene');
+}

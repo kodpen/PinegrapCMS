@@ -15,5 +15,9 @@ description: Notes lock beyond the notes screen: API and MCP (locked, 423 note_l
 - Export: one note or its print page needs the lock open (403 otherwise, `workspace_notes_export.php`); Export all leaves every note behind the person's lock out, open or not (`ws_note_lock_leave_out()`), and the zip carries `Locked notes.txt` with the count.
 - Block pull and block search (`blocks.php`), a note's table into a workflow table (`wtable_import.php`), record history of a note (`ws_ref_notes_open()` in `refs.php`: body emptied, `lock_closed`), a canvas saved into a note (`workspace_file_save.php`) and `ws_meeting_transfer` close behind a closed lock.
 
+## How is a locked note named outside the list?
+- `ws_note_lock_name()` (pure part `ws_note_lock_name_of()`): inbox lines and the scheduled actions list. Behind the reader's closed lock the title alone, else "Locked note"; behind its owner's lock for anyone else "Locked note". `ws_note_title()` would give an untitled note's first line (PR #12492).
+- The table import's note choices leave closed notes out (their labels are table headers); the notes import refuses a file matching a closed note with the note_locked sentence.
+
 ## How is a new reader kept from leaking?
 - `tests/workspace_note_lock_readers_test.php` lists every product file matching `ws_notes`, `ws_note(` or `ws_note_for(` with the gate string it must contain, or `none:` and the reason. A new reader fails the test until it is listed.

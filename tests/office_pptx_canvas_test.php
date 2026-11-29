@@ -417,3 +417,14 @@ function test_office_pptx_canvas_end_to_end()
 	pg_assert_same(array('texts' => 1, 'pictures' => 1, 'shapes' => 1, 'fonts' => array(), 'left' => array(), 'simplified' => 0), $out['report'], 'the report');
 	pg_assert_true(pg_image_edit_validate($out['doc'])['error'] === '', 'the editor\'s validator takes the document');
 }
+
+// A text the box shrinks to fit is drawn at the file's shrunk size and
+// line spacing.
+function test_office_pptx_canvas_text_autofit_scale()
+{
+	$element = office_pptx_canvas_test_text(array('Hello' => 'l'), array('size' => 4800), array('autofit' => 'text', 'scale' => 0.5, 'line_reduce' => 0.2, 'line' => array('type' => 'pct', 'value' => 1.0)));
+	$layer = pg_pptx_canvas_text($element, array('Inter'), 'office_pptx_canvas_test_measure')['layer'];
+	pg_assert_same(32.0, $layer['size'], '48 pt at 50 % is 24 pt, 32 px');
+	pg_assert_same(0.96, $layer['lineHeight'], 'single spacing 20 % closer: 1.2 x 0.8');
+	pg_assert_same(30.72, $layer['h'], 'one line of 32 px at 0.96');
+}

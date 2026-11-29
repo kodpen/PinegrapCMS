@@ -5273,6 +5273,11 @@ function pg_image_editor_strings_scenes()
 {
     return array(
         'scenesRegion'        => lang('Scenes'),
+        'scenesHead'          => lang('Scenes · {n}'),
+        'scenesOne'           => lang('1 scene'),
+        'scenesFold'          => lang('Fold the scenes'),
+        'scenesUnfold'        => lang('Show the scenes'),
+        'sceneMenu'           => lang('More for scene {n}'),
         'sceneName'           => lang('Scene {n}'),
         'sceneAdd'            => lang('Add a scene'),
         'sceneMax'            => lang('A canvas holds at most {n} scenes.'),

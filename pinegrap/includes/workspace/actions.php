@@ -2298,8 +2298,12 @@ function ws_handle_action($action, $request)
             $membership_before = ws_channel_membership($channel['id'], $viewer['id']);
             $briefing = ws_channel_briefing($viewer, $channel, $membership_before);
 
+            // A reader who is no member keeps no read mark, but the
+            // notifications of the place are done once it is opened.
             if ($membership_before) {
                 ws_channel_mark_read($channel['id'], $viewer['id'], $last_id);
+            } else {
+                ws_channel_notices_read($channel['id'], $viewer['id'], $last_id);
             }
 
             // A mailbox's card or mails shown here are read (mail_reads.php).
@@ -2424,8 +2428,12 @@ function ws_handle_action($action, $request)
                         $out['open_items'] = ws_channel_open_items($viewer, $channel);
                     }
 
-                    if (!empty($rows) && !empty($request['read']) && ws_channel_membership($channel_id, $viewer['id'])) {
-                        ws_channel_mark_read($channel_id, $viewer['id'], (int) $rows[count($rows) - 1]['id']);
+                    if (!empty($rows) && !empty($request['read'])) {
+                        if (ws_channel_membership($channel_id, $viewer['id'])) {
+                            ws_channel_mark_read($channel_id, $viewer['id'], (int) $rows[count($rows) - 1]['id']);
+                        } else {
+                            ws_channel_notices_read($channel_id, $viewer['id'], (int) $rows[count($rows) - 1]['id']);
+                        }
                     }
 
                     if (!empty($rows) && !empty($request['read']) && function_exists('ws_mail_read_rows')) {

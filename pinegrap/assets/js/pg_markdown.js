@@ -75,6 +75,18 @@
         return m ? [m[1], trimTabs(m[2])] : null;
     }
 
+    // Twin of pg_markdown_fence_open().
+    function fenceOpen(lines) {
+        var close = null;
+        lines.forEach(function (line) {
+            if (close === null) {
+                var fence = fenceOf(line);
+                if (fence !== null) close = new RegExp('^ {0,3}' + (fence[0].charAt(0) === '`' ? '`' : '~') + '{' + fence[0].length + ',}[ \\t]*$');
+            } else if (close.test(line)) close = null;
+        });
+        return close !== null;
+    }
+
     function rule(line) { return /^ {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$/.test(line); }
 
     function headingOf(line) {
@@ -103,7 +115,8 @@
             /^ {0,3}>/.test(line) || itemOf(line) !== null || tableAt(lines, i);
     }
 
-    var URL = '((?:[^()\\x00-\\x20]|\\([^()\\x00-\\x20]*\\))*)(?:[ \\t]+"([^"\\n]*)")?';
+    // \x01 and \x02 are allowed in an address: an escape put aside there is part of it.
+    var URL = '((?:[^()\\x00\\x03-\\x20]|\\([^()\\x00\\x03-\\x20]*\\))*)(?:[ \\t]+"([^"\\n]*)")?';
     var RX_IMAGE = new RegExp('!\\[([^\\]\\n]*)\\]\\(' + URL + '\\)', 'g');
     var RX_LINK = new RegExp('\\[([^\\]\\n]+)\\]\\(' + URL + '\\)', 'g');
 
@@ -122,8 +135,10 @@
         function backPlain(s) { return s.replace(/\x01([0-9]+)\x02/g, function (m, n) { return plain[+n]; }); }
         function backHtml(s) { return s.replace(/\x01([0-9]+)\x02/g, function (m, n) { return html[+n]; }); }
 
-        text = text.replace(/`([^`\n]+)`/g, function (m, code) { return put('<code>' + esc(code) + '</code>', code); });
-        text = text.replace(/\\([!-\/:-@\[-`{-~])/g, function (m, c) { return put(esc(c), c); });
+        // Code and escapes in one pass from the left: an escaped tick opens no code.
+        text = text.replace(/`([^`\n]+)`|\\([!-\/:-@\[-`{-~])/g, function (m, code, c) {
+            return c !== undefined ? put(esc(c), c) : put('<code>' + esc(code) + '</code>', code);
+        });
         text = text.replace(RX_IMAGE, function (m, alt, src, title) {
             alt = backPlain(alt);
             src = safeUrl(backPlain(src), true);
@@ -151,7 +166,9 @@
         return inline(lines.map(function (line, k) {
             line = line.replace(/^[ \t]+/, '');
             if (k === lines.length - 1) return line.replace(/[ \t]+$/, '');
-            if (/(?: {2,}|\\)$/.test(line)) return line.replace(/(?: {2,}|\\)$/, '').replace(/[ \t]+$/, '') + '\x03';
+            if (/ {2,}$/.test(line)) return line.replace(/[ \t]+$/, '') + '\x03';
+            // An odd run of backslashes breaks; an escaped backslash does not.
+            if (/(?:^|[^\\])(?:\\\\)*\\$/.test(line)) return line.slice(0, -1).replace(/[ \t]+$/, '') + '\x03';
             return line.replace(/[ \t]+$/, '');
         }).join('\n'));
     }
@@ -227,7 +244,13 @@
                         var j = i + 1;
                         while (j < n && blank(lines[j])) j++;
                         var next = j < n ? itemOf(lines[j]) : null;
-                        if (j < n && (indentOf(lines[j]) > base + 1 || (next !== null && next.ordered === first.ordered))) { i = j; continue; }
+                        if (j < n && (indentOf(lines[j]) > base + 1 || (next !== null && next.ordered === first.ordered))) {
+                            // Inside an item's code block the blank lines are the code's own.
+                            var open = items[items.length - 1];
+                            if (fenceOpen(open.rest)) for (var k = i; k < j; k++) open.rest.push('');
+                            i = j;
+                            continue;
+                        }
                         break;
                     }
                     var item = itemOf(current);

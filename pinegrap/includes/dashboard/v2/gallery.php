@@ -68,7 +68,7 @@ function pg_dashboard_v2_gallery_cards()
         'waiting'    => $g(lang('Work your teammates are waiting on you for'), 0, 'rows'),
         'week'       => $g(lang('This week day by day'), 0, 'cells'),
         'calendars'  => $g(lang('The next five weeks at a glance'), 0, 'cells'),
-        'shop'       => $g(lang('Revenue, daily sales, best sellers'), 0, 'bars'),
+        'shop'       => $g(lang('Revenue, daily sales, best sellers, stock'), 0, 'bars'),
         'salesmap'   => $g(lang('Sales region by region on a map'), 0, 'map'),
         'ops'        => $g(lang('Shipping, returns and products that do not sell'), 0, 'boxes'),
         'orders'     => $g(lang('The latest orders and their status'), 0, 'rows'),

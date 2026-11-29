@@ -740,9 +740,10 @@ function api_form_submission_values($ids) {
 
 	foreach (api_rows("SELECT form_data.form_id, form_data.form_field_id, form_data.name,
 			form_data.data, form_data.file_id,
-			form_fields.label, form_fields.type
+			form_fields.label, form_fields.type, files.name AS file_name
 		FROM form_data
 		LEFT JOIN form_fields ON form_fields.id = form_data.form_field_id
+		LEFT JOIN files ON files.id = form_data.file_id AND form_data.file_id > 0
 		WHERE form_data.form_id IN (" . implode(',', $ids) . ")
 		ORDER BY form_data.form_id ASC, form_fields.sort_order ASC, form_data.id ASC") as $value) {
 
@@ -757,7 +758,8 @@ function api_form_submission_values($ids) {
 			'type'     => ($value['type'] === null) ? null : (string)$value['type'],
 			'value'    => api_form_value_out($value['data']),
 			// The file itself is fetched from /files/{id} with files:read.
-			'file_id'  => ((int)$value['file_id'] > 0) ? (int)$value['file_id'] : null
+			'file_id'  => ((int)$value['file_id'] > 0) ? (int)$value['file_id'] : null,
+			'url'      => (((int)$value['file_id'] > 0) && ($value['file_name'] !== null)) ? api_form_value_file_url($value['file_name']) : null
 		);
 
 	}
@@ -1140,12 +1142,13 @@ function api_form_text_field_types() {
 
 }
 
-// Whether an update may write a field: a text box, a text area (a rich one
-// takes HTML), an e-mail address, or a choice field that takes one answer
-// (a pick list without multiple picks, a radio button group) - a collection's
-// Status field is one, written as sent among its choices. A check box group,
-// a multiple pick list, an upload, a signature and the date and time fields
-// are not.
+// Whether an update may write a field's value: a text box, a text area (a
+// rich one takes HTML), an e-mail address, or a choice field that takes one
+// answer (a pick list without multiple picks, a radio button group) - a
+// collection's Status field is one, written as sent among its choices. A
+// check box group, a multiple pick list, a signature and the date and time
+// fields are not; an upload field takes a file_id instead
+// (api_form_upload_answer()).
 function api_form_field_updatable($field) {
 
 	if (in_array($field['type'], api_form_text_field_types(), true)) {
@@ -1176,11 +1179,14 @@ function api_form_submission_update($params) {
 
 	$writes = array();
 
+	// Upload fields answered: field id => file id, null to empty the field.
+	$uploads = array();
+
+	$fields = array();
+
 	if (array_key_exists('values', $params)) {
 
-		$fields = array();
-
-		foreach (api_rows("SELECT id, name, type, multiple, wysiwyg FROM form_fields
+		foreach (api_rows("SELECT id, name, type, multiple, wysiwyg, required, upload_folder_id FROM form_fields
 			WHERE page_id = '" . (int)$row['page_id'] . "' AND name <> ''
 			ORDER BY sort_order ASC, id ASC") as $field) {
 
@@ -1202,10 +1208,9 @@ function api_form_submission_update($params) {
 
 		foreach ($params['values'] as $item) {
 
-			if (!is_array($item) || !isset($item['name']) || !is_scalar($item['name'])
-				|| (array_key_exists('value', $item) && !is_scalar($item['value']) && ($item['value'] !== null))) {
+			if (!api_form_value_item_ok($item)) {
 
-				api_fail_validation(lang('Each value must be an object of {name, value}.'), 'values');
+				api_fail_validation(lang('Each value must be an object of {name, value}, or {name, file_id} for a file upload field.'), 'values');
 
 			}
 
@@ -1217,9 +1222,41 @@ function api_form_submission_update($params) {
 
 			}
 
+			// A file, by the id POST /files gave for this field; null empties
+			// the field, which the screen allows only on an optional one.
+			if (api_form_item_is_upload($fields[$name], $item)) {
+
+				$upload = api_form_upload_answer($fields[$name], $item);
+
+				if (is_string($upload)) {
+
+					api_fail_validation($upload, 'values');
+
+				}
+
+				$field_id = (int)$fields[$name]['id'];
+
+				if (array_key_exists($field_id, $uploads)) {
+
+					api_fail_validation(lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => $name)), 'values');
+
+				}
+
+				if (($upload['file_id'] === null) && !empty($fields[$name]['required'])) {
+
+					api_fail_validation(lang(array('string' => 'The field {var:1} is required, so its file can be replaced but not removed.', 'vars' => $name)), 'values');
+
+				}
+
+				$uploads[$field_id] = $upload['file_id'];
+
+				continue;
+
+			}
+
 			if (!api_form_field_updatable($fields[$name])) {
 
-				api_fail_validation(lang(array('string' => 'The field {var:1} cannot be changed through the API: only text, e-mail address and single-choice fields can.', 'vars' => $name)), 'values');
+				api_fail_validation(lang(array('string' => 'The field {var:1} cannot be changed through the API: only text, e-mail address, single-choice and file upload fields can.', 'vars' => $name)), 'values');
 
 			}
 
@@ -1247,7 +1284,7 @@ function api_form_submission_update($params) {
 
 	}
 
-	if (empty($writes) && !array_key_exists('complete', $params)) {
+	if (empty($writes) && empty($uploads) && !array_key_exists('complete', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -1275,7 +1312,9 @@ function api_form_submission_update($params) {
 
 	}
 
-	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($writes)));
+	$given = api_form_upload_files_check($uploads, array_values($fields), $app['owner'], $id);
+
+	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($writes) + count($uploads)));
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
@@ -1295,6 +1334,37 @@ function api_form_submission_update($params) {
 
 			api_exec("INSERT INTO form_data (form_id, form_field_id, data, name, type)
 				VALUES ('" . $id . "', '" . $field_id . "', '" . escape($write['value']) . "', '" . escape($write['name']) . "', '" . $write['type'] . "')");
+
+		}
+
+	}
+
+	// A replaced or emptied file goes as the Edit Submitted Form screen lets
+	// it go: its files row and the file on the disk are deleted.
+	if ($uploads) {
+
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+		foreach ($fields as $field) {
+
+			$field_id = (int)$field['id'];
+
+			if (!array_key_exists($field_id, $uploads)) {
+
+				continue;
+
+			}
+
+			$removed = pg_submitted_form_set_upload($id, $field, isset($given[$field_id]) ? $given[$field_id]['file_id'] : 0);
+
+			if ($removed !== '') {
+
+				log_activity(lang(array(
+					'string' => 'The file {var:1} of the submitted form ({var:2}) was deleted through the API by the application {var:3} (key {var:4}).',
+					'vars'   => array($removed, (string)$row['reference_code'], $app['name'], $app['api_key'])
+				)), $app['owner']['username']);
+
+			}
 
 		}
 
@@ -1333,7 +1403,7 @@ function api_form_submission_update($params) {
 
 	// A key with forms:write over this form: the record's texts go to the
 	// languages that translate on save.
-	if (($writes || array_key_exists('complete', $params)) && !empty($row['complete'])) {
+	if (($writes || $uploads || array_key_exists('complete', $params)) && !empty($row['complete'])) {
 
 		pg_tr_records_saved($row['page_id'], (int)$app['owner']['id']);
 
@@ -1858,7 +1928,13 @@ function api_form_answer_check($field, $value, $choices, $site = null) {
 // $choices  field id => the option values the field offers
 // $site     the site's addresses for a rich text answer (api_form_site());
 //           read from the site when not given
-function api_form_submission_answers($items, $fields, $choices, $site = null) {
+//
+// $uploads  filled with field id => file id for each upload field answered
+//           with file_id (api_form_upload_answer()); the typed answers leave
+//           them out
+function api_form_submission_answers($items, $fields, $choices, $site = null, &$uploads = null) {
+
+	$uploads = array();
 
 	$by_name = array();
 
@@ -1878,10 +1954,9 @@ function api_form_submission_answers($items, $fields, $choices, $site = null) {
 
 	foreach ((array)$items as $item) {
 
-		if (!is_array($item) || !isset($item['name']) || !is_scalar($item['name'])
-			|| (array_key_exists('value', $item) && !is_scalar($item['value']) && ($item['value'] !== null))) {
+		if (!api_form_value_item_ok($item)) {
 
-			return lang('Each value must be an object of {name, value}.');
+			return lang('Each value must be an object of {name, value}, or {name, file_id} for a file upload field.');
 
 		}
 
@@ -1895,13 +1970,29 @@ function api_form_submission_answers($items, $fields, $choices, $site = null) {
 
 		$field = $by_name[$name];
 
-		if (in_array($field['type'], api_form_unsendable_field_types(), true)) {
+		$key = (int)$field['id'];
 
-			return lang(array('string' => 'The field {var:1} takes a file or a drawn signature and cannot be sent through the API.', 'vars' => $name));
+		if (api_form_item_is_upload($field, $item)) {
+
+			$upload = api_form_upload_answer($field, $item);
+
+			if (is_string($upload)) {
+
+				return $upload;
+
+			}
+
+			if (array_key_exists($key, $uploads)) {
+
+				return lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => $name));
+
+			}
+
+			$uploads[$key] = $upload['file_id'];
+
+			continue;
 
 		}
-
-		$key = (int)$field['id'];
 
 		$value = api_form_answer_check($field, isset($item['value']) ? (string)$item['value'] : '', isset($choices[$key]) ? $choices[$key] : array(), $site);
 
@@ -1934,6 +2025,205 @@ function api_form_submission_answers($items, $fields, $choices, $site = null) {
 	}
 
 	return $answers;
+
+}
+
+// Whether one sent value is an object of {name, value} or {name, file_id}:
+// a name, a value that is one value or null, a file_id that is one value or
+// null. Pure.
+function api_form_value_item_ok($item) {
+
+	if (!is_array($item) || !isset($item['name']) || !is_scalar($item['name'])) {
+
+		return false;
+
+	}
+
+	foreach (array('value', 'file_id') as $key) {
+
+		if (array_key_exists($key, $item) && !is_scalar($item[$key]) && ($item[$key] !== null)) {
+
+			return false;
+
+		}
+
+	}
+
+	return true;
+
+}
+
+// Whether a sent value goes through api_form_upload_answer(): any value of
+// an upload or signature field, and a file_id sent to any field. Pure.
+function api_form_item_is_upload($field, $item) {
+
+	return in_array($field['type'], api_form_unsendable_field_types(), true)
+		|| (array_key_exists('file_id', $item) && ($item['file_id'] !== null));
+
+}
+
+// One answer to a file upload field (pure): array('file_id' => the id of a
+// file POST /files filed for the field, or null for no file), or the
+// refusal: a value in place of the id, an id that is none, a file sent to a
+// field that takes no file, and any answer to a signature field, which is
+// drawn by a person.
+function api_form_upload_answer($field, $item) {
+
+	$name = (string)$field['name'];
+
+	if ($field['type'] === 'signature') {
+
+		return lang(array('string' => 'The field {var:1} takes a signature drawn by a person, which cannot be sent through the API.', 'vars' => $name));
+
+	}
+
+	if ($field['type'] !== 'file upload') {
+
+		return lang(array('string' => 'The field {var:1} takes no file: send its answer as value.', 'vars' => $name));
+
+	}
+
+	if (isset($item['value']) && (trim((string)$item['value']) !== '')) {
+
+		return lang(array('string' => 'The field {var:1} takes a file: send file_id, the id POST /files gave with form_id and field, in place of value.', 'vars' => $name));
+
+	}
+
+	if (!array_key_exists('file_id', $item) || ($item['file_id'] === null)) {
+
+		return array('file_id' => null);
+
+	}
+
+	$file_id = $item['file_id'];
+
+	if ((!is_int($file_id) && !(is_string($file_id) && ctype_digit($file_id))) || ((int)$file_id <= 0)) {
+
+		return lang(array('string' => 'The file_id of {var:1} must be the id of a file.', 'vars' => $name));
+
+	}
+
+	return array('file_id' => (int)$file_id);
+
+}
+
+// The file a file_id names, with the records that name it: id, name,
+// folder, attachment, user, records (form_id, form_field_id); null when
+// there is no such file.
+function api_form_upload_file($file_id) {
+
+	$file = api_row("SELECT id, name, folder, attachment, user FROM files WHERE id = '" . (int)$file_id . "' LIMIT 1");
+
+	if ($file === null) {
+
+		return null;
+
+	}
+
+	$file['records'] = api_rows("SELECT form_id, form_field_id FROM form_data WHERE file_id = '" . (int)$file_id . "'");
+
+	return $file;
+
+}
+
+// Why a file cannot answer an upload field, '' when it can (pure): it must
+// be one POST /files filed for that field (in the field's upload folder,
+// kept as an attachment as the screen's uploads are), named by no other
+// record or field, and below the manager role the owner's own upload.
+//
+// $file     api_form_upload_file(), null when there is none
+// $field    the upload field: id, name, upload_folder_id
+// $owner    the key's owner (id, role)
+// $form_id  the record written, 0 for a new one
+function api_form_upload_file_refusal($file, $field, $owner, $form_id) {
+
+	$name = (string)$field['name'];
+
+	if (!is_array($file) || ((int)$file['folder'] !== (int)$field['upload_folder_id']) || ((int)$file['attachment'] !== 1)) {
+
+		return lang(array('string' => 'The file sent for {var:1} is not one uploaded for that field: upload it with POST /files with form_id and field first.', 'vars' => $name));
+
+	}
+
+	if (((int)$owner['role'] > 2) && ((int)$file['user'] !== (int)$owner['id'])) {
+
+		return lang(array('string' => 'The file sent for {var:1} was uploaded by someone else.', 'vars' => $name));
+
+	}
+
+	foreach ((array)$file['records'] as $record) {
+
+		if (((int)$form_id <= 0) || ((int)$record['form_id'] !== (int)$form_id) || ((int)$record['form_field_id'] !== (int)$field['id'])) {
+
+			return lang(array('string' => 'The file sent for {var:1} already belongs to another answer.', 'vars' => $name));
+
+		}
+
+	}
+
+	return '';
+
+}
+
+// Checks every file sent (field id => file id) against its field and hands
+// back what the screen's write takes in place of $_FILES: field id =>
+// array(name, file_id). The first refusal is a 422 on values.
+//
+// $fields   the form's field rows (id, name, type, upload_folder_id)
+function api_form_upload_files_check($uploads, $fields, $owner, $form_id) {
+
+	$given = array();
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (!isset($uploads[$key]) || ($uploads[$key] === null)) {
+
+			continue;
+
+		}
+
+		$file = api_form_upload_file($uploads[$key]);
+
+		$refusal = api_form_upload_file_refusal($file, $field, $owner, $form_id);
+
+		if ($refusal !== '') {
+
+			api_fail_validation($refusal, 'values');
+
+		}
+
+		foreach ($given as $other) {
+
+			if ($other['file_id'] === (int)$file['id']) {
+
+				api_fail_validation(lang(array('string' => 'The file sent for {var:1} already belongs to another answer.', 'vars' => (string)$field['name'])), 'values');
+
+			}
+
+		}
+
+		$given[$key] = array('name' => (string)$file['name'], 'file_id' => (int)$file['id']);
+
+	}
+
+	return $given;
+
+}
+
+// The address of a record's uploaded file, null for none: the site serves
+// it by name, to the people who may see the record (get_file.php). $base is
+// the site's address, read from the site when not given.
+function api_form_value_file_url($file_name, $base = null) {
+
+	if ((string)$file_name === '') {
+
+		return null;
+
+	}
+
+	return (($base === null) ? URL_SCHEME . HOSTNAME_SETTING . PATH : (string)$base) . encode_url_path((string)$file_name);
 
 }
 
@@ -1994,13 +2284,21 @@ function api_form_submission_create($params) {
 
 	}
 
-	$answers = api_form_submission_answers(isset($params['values']) ? $params['values'] : array(), $fields, $choices);
+	$uploads = array();
+
+	$answers = api_form_submission_answers(isset($params['values']) ? $params['values'] : array(), $fields, $choices, null, $uploads);
 
 	if (!is_array($answers)) {
 
 		api_fail_validation($answers, 'values');
 
 	}
+
+	// A file answer is a file POST /files filed for that field; it reaches
+	// the screen's write where the screen hands over $_FILES, by its id.
+	$uploads = array_filter($uploads);
+
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], 0);
 
 	// A rows field takes only codes of its child collection's records that
 	// stand in no record's list: a new record takes over no record's rows.
@@ -2059,7 +2357,7 @@ function api_form_submission_create($params) {
 
 	}
 
-	pg_submitted_form_create_check($liveform, $fields, $id, $complete, $office_use_only_access, $pretty_urls, array());
+	pg_submitted_form_create_check($liveform, $fields, $id, $complete, $office_use_only_access, $pretty_urls, $given);
 
 	$errors = $liveform->field_error_texts();
 
@@ -2085,9 +2383,9 @@ function api_form_submission_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers), 'complete' => $complete));
+	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete));
 
-	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, array(), !empty($params['send_notifications']));
+	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']));
 
 	$liveform->remove_form();
 
@@ -2259,6 +2557,7 @@ function api_form_submission_schema() {
 			'type'     => 'string?',
 			'value'    => 'string',
 			'file_id'  => 'integer?',
+			'url'      => 'string?',
 			'codes'    => 'string[]?',
 			'rows'     => array(array(
 				'id'             => 'integer',

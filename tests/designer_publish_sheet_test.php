@@ -336,6 +336,34 @@ function test_designer_publish_sheet_version_outcome()
 	pg_assert_same(array('live' => array('Team', 'New', 'About'), 'draft' => array('team-copy'), 'kept' => array()), $got, 'a replaced page is listed once, by its version');
 }
 
+// A version whose draft the save did not write (held by another editor,
+// written by somebody else since it was opened, refused) is not published:
+// its bundle would put the stored draft on the site and close the tab with
+// the changes the save left out. It is listed as kept.
+function test_designer_publish_sheet_version_not_saved()
+{
+	$got = designer_publish_sheet_test_eval('(function () {'
+		. 'var v = [{ key: "v", name: "about-copy", state: "version", replaces: "About", replacesKey: "p12" },'
+		. '{ key: "w", name: "team-copy", state: "version", replaces: "Team", replacesKey: "p13" },'
+		. '{ key: "x", name: "faq-copy", state: "version", replaces: "FAQ", replacesKey: "p14" }];'
+		. 'var pages = [{ key: "v", page_id: 21, draft: 1 }, { key: "w", page_id: 22 }];'
+		. 'var s = PgDesignerPublish.saved(["v", "w", "x"], pages);'
+		. 'return [s, PgDesignerPublish.outcome(v, pages, [], s.done)];'
+		. '})()');
+
+	if ($got === null) {
+		return;
+	}
+
+	pg_assert_same(array('todo' => array('v'), 'done' => array('w' => 'kept', 'x' => 'kept')), $got[0]);
+	pg_assert_same(array('team-copy', 'faq-copy'), $got[1]['kept']);
+	pg_assert_same(array(), $got[1]['live']);
+
+	$sheet = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_designer_publish.js');
+	pg_assert_contains('var vs = saved(p.versions, reply.pages);', $sheet);
+	pg_assert_contains('todo: vs.todo', $sheet);
+}
+
 // After the save the checked versions are handed to the editor one by one;
 // a changed live page is asked in the row's place.
 function test_designer_publish_sheet_version_wiring()

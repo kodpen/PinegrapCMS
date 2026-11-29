@@ -156,3 +156,51 @@ function test_page_scroll_builders_print_their_markers()
 	$page = '<html><body>' . $html . '</body></html>';
 	pg_assert_contains('pg_page_scroll.js', pg_page_scroll_inject($page, _test_page_scroll_src()), 'the printed markup brings the script');
 }
+
+// "Back to top" moves the keyboard's place to the top with the page:
+// focusTop() of assets/js/pg_page_scroll.js run under Node on a stand-in
+// body.
+function test_page_scroll_back_to_top_moves_focus()
+{
+	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
+	if ($node === '') {
+		pg_assert_true(true, 'Node is not installed: the run is skipped');
+		return;
+	}
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_page_scroll.js');
+	$start = strpos($js, 'function focusTop(');
+	$end = ($start === false) ? false : strpos($js, "document.addEventListener('click'", $start);
+	pg_assert_true($start !== false && $end !== false, 'focusTop() is found in the script');
+	if ($start === false || $end === false) {
+		return;
+	}
+	$script = substr($js, $start, $end - $start)
+		. "function body(attrs) {\n"
+		. "  var b = { attrs: attrs || {}, style: { outline: '' }, on: {}, focused: null,\n"
+		. "    hasAttribute: function (n) { return n in this.attrs; },\n"
+		. "    setAttribute: function (n, v) { this.attrs[n] = v; },\n"
+		. "    removeAttribute: function (n) { delete this.attrs[n]; },\n"
+		. "    addEventListener: function (t, f) { this.on[t] = f; },\n"
+		. "    removeEventListener: function (t) { delete this.on[t]; },\n"
+		. "    focus: function (o) { this.focused = o || {}; } };\n"
+		. "  return b;\n"
+		. "}\n"
+		. "var a = body(); focusTop(a);\n"
+		. "var during = { tab: a.attrs.tabindex, outline: a.style.outline, still: !!a.focused.preventScroll };\n"
+		. "a.on.blur(); var after = { tab: 'tabindex' in a.attrs, outline: a.style.outline, blur: 'blur' in a.on };\n"
+		. "var own = body({ tabindex: '0' }); focusTop(own);\n"
+		. "process.stdout.write(JSON.stringify({ during: during, after: after, own: own.attrs.tabindex, ownFocus: !!own.focused, ownBlur: 'blur' in own.on }));\n";
+	$file = tempnam(sys_get_temp_dir(), 'pgft') . '.js';
+	file_put_contents($file, $script);
+	$out = (string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1');
+	@unlink($file);
+	$r = json_decode($out, true);
+	pg_assert_true(is_array($r), 'focusTop() runs: ' . substr($out, 0, 200));
+	if (!is_array($r)) {
+		return;
+	}
+	pg_assert_same(array('tab' => '-1', 'outline' => 'none', 'still' => true), $r['during'], 'the body takes focus for a moment, without a scroll of its own');
+	pg_assert_same(array('tab' => false, 'outline' => '', 'blur' => false), $r['after'], 'leaving it puts the body back');
+	pg_assert_same('0', $r['own'], 'a tabindex the design gave the body stays');
+	pg_assert_true($r['ownFocus'] && !$r['ownBlur'], 'that body is focused and left alone afterwards');
+}

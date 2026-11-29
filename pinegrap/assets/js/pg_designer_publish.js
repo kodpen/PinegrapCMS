@@ -140,8 +140,9 @@ var PgDesignerPublish = (function () {
     // back by the sheet, or held by another user (no state in the reply).
     // Names in the rows' order; a page the reply does not name is left out.
     // `versions`: key => 'live' for a new version its bundle published (the
-    // page it replaced is listed once, as on the site, under its name) or
-    // 'draft' for one that stays a draft.
+    // page it replaced is listed once, as on the site, under its name),
+    // 'draft' for one that stays a draft or 'kept' for one the save did not
+    // write (saved()).
     function outcome(rows, pages, hold, versions) {
         var got = {};
         (Array.isArray(pages) ? pages : []).forEach(function (m) { if (m && m.key) got[m.key] = m; });
@@ -156,6 +157,7 @@ var PgDesignerPublish = (function () {
             if (replaced[r.key]) return;
             if (has(versions, r.key)) {
                 if (versions[r.key] === 'live') out.live.push(r.replaces || r.name);
+                else if (versions[r.key] === 'kept') out.kept.push(r.name);
                 else out.draft.push(r.name);
                 return;
             }
@@ -163,6 +165,25 @@ var PgDesignerPublish = (function () {
             if (!m) return;
             if (held[r.key] || typeof m.draft === 'undefined') out.kept.push(r.name);
             else out[m.draft ? 'draft' : 'live'].push(r.name);
+        });
+        return out;
+    }
+
+    // The checked versions the save wrote (`todo`, published by their
+    // bundles next) and the ones it did not (`done`: key => 'kept'): a
+    // draft held by another editor, changed by somebody else since it was
+    // opened or refused has no state in the reply ({ key, draft }), and its
+    // bundle would publish the stored draft and close the tab with the
+    // changes the save left out.
+    function saved(versions, pages) {
+        var got = {};
+        (Array.isArray(pages) ? pages : []).forEach(function (m) {
+            if (m && m.key && typeof m.draft !== 'undefined') got[m.key] = true;
+        });
+        var out = { todo: [], done: {} };
+        (versions || []).forEach(function (k) {
+            if (got[k]) out.todo.push(k);
+            else out.done[k] = 'kept';
         });
         return out;
     }
@@ -641,7 +662,8 @@ var PgDesignerPublish = (function () {
                     if (reply && p.versions.length && bridge.version && typeof bridge.version.publish === 'function') {
                         // The versions go after the save is over: the
                         // editor takes the reply in first (baselines).
-                        vrun = { todo: p.versions.slice(), replace: {}, done: {}, ask: {}, reply: reply, hold: p.hold, rows: rows };
+                        var vs = saved(p.versions, reply.pages);
+                        vrun = { todo: vs.todo, replace: {}, done: vs.done, ask: {}, reply: reply, hold: p.hold, rows: rows };
                         setTimeout(versionsNext, 0);
                         return !!(root && root.open);
                     }
@@ -712,5 +734,5 @@ var PgDesignerPublish = (function () {
         return Promise.resolve();
     }
 
-    return { defaults: defaults, plan: plan, outcome: outcome, result: result, open: open, close: close, update: update };
+    return { defaults: defaults, plan: plan, saved: saved, outcome: outcome, result: result, open: open, close: close, update: update };
 })();

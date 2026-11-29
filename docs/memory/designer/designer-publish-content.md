@@ -17,7 +17,7 @@ description: The Publish check's Content group (pg_publish_content.js): starters
 
 ## What is a link to the page itself?
 - A marked row with `mark: 'tab'` and the page's tab key, or `tab` / `page` with the saved page's id. An address with `#` goes to a place on the page and is kept.
-- Not reported: a link inside `nav`, `header`, `footer` or a navbar component (a site's links to every page), classic menus and regions.
+- Not reported: a link inside `nav`, `header`, `footer` or a navbar component (a site's links to every page), the node's own text links included (a `footer` semantic node whose `text` holds `<a>`; reported before #12490), classic menus and regions.
 
 ## What about an empty heading?
 - The canvas audit has it (`heading_empty`, `validateTree()`); it is not found a second time. `regroup(found)` gives a copy of the findings with that audit rule's group set to `content`; no other finding changes.

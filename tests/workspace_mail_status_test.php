@@ -188,7 +188,7 @@ function test_workspace_mail_status_wiring()
 	pg_assert_true(strpos(substr($ingest, strpos($ingest, "ws_event('workspace.mail.received'"), 700), 'body') === false, 'no mail text in the event');
 	pg_assert_contains("change({ assign: hold.value === '' ? 'none' : hold.value }, hold);", $script);
 	pg_assert_contains("case 'mail_customer':", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notify.php'));
-	pg_assert_contains("'mail_customer') AND message_id <=", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/channels.php'), 'read with the channel');
+	pg_assert_false(strpos(ws_channel_notices_condition(5, 2, 9), 'kind') !== false, 'read with the channel, whatever its kind');
 	pg_assert_same(array('channel', 5), ws_events_record_of('workspace.mail.received', array('channel_id' => 5)));
 	pg_assert_true(isset(ws_flow_event_outputs()['workspace.mail.received']));
 }

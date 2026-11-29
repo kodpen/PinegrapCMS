@@ -104,10 +104,11 @@ function office_formula_twin_test_sheets()
 	return array(
 		array(
 			'cells' => array(
-				1 => array(0 => 10.0, 1 => 4, 2 => 'abc', 3 => '5', 4 => true, 5 => false),
-				2 => array(0 => ' 2.5 ', 1 => '50%', 2 => '', 3 => array('error' => '#N/A')),
+				1 => array(0 => 10.0, 1 => 4, 2 => 'abc', 3 => '5', 4 => true, 5 => false, 6 => "5\xC2\xA0", 7 => "\xE2\x80\x835"),
+				2 => array(0 => ' 2.5 ', 1 => '50%', 2 => '', 3 => array('error' => '#N/A'), 6 => "\t5\n"),
 			),
 			'texts' => array(
+				'=G1+1', '=H1+1', '=G2+1', '=SUM(G1+1)', '=COUNT(G1+1,A1)', '=+C1', '=+(C1)', '=(+E1)', '=++Z9', '=+D1', '=+C1+0',
 				'=1+2*3', '=(1+2)*3', '=10/4', '=10-4-3', '=24/4/3', '=-A1*2', '=2*-3', '=1--1', '=A1+B1', '=A1+Z99', '=A1*Z99', '=D1+1',
 				'=A2*2', '=B2*10', '=E1+1', '=F1+1', '=C2+1', '=C1+1', '=-C1', '=A1/0', '=A1/Z99', '=0/0', '=1/0+C1', '=C1+1/0', '=D2+1',
 				'=1E300*1E300', '=-0', '=A1', '=C1', '=E1', '=D2', '=D1', '=0.1+0.2', '=2/3', '=1E-7*1.5',
@@ -205,6 +206,46 @@ function test_office_formula_twin_number_text_as_php()
 	foreach ($numbers as $place => $number) {
 		pg_assert_same(pg_office_formula_number_text($number), $result[$place], 'number text of ' . var_export($number, true));
 	}
+}
+
+function test_office_formula_twin_min_max_of_a_large_range()
+{
+	// 150000 numbers in A1:C50000: more than a browser takes as the
+	// arguments of one call, so MIN and MAX may not spread them into one.
+	$cells = array();
+
+	for ($row = 1; $row <= 50000; $row++) {
+		$cells[$row] = array(0 => (float) $row, 1 => (float) -$row, 2 => $row / 2);
+	}
+
+	$texts = array('=MIN(A1:C50000)', '=MAX(A1:C50000)', '=SUM(A1:C50000)', '=COUNT(A1:C50000)', '=AVERAGE(A1:C50000)');
+	$result = office_formula_twin_test_node($texts, <<<'JS'
+var cells = {};
+for (var row = 1; row <= 50000; row++) {
+    cells[row] = { 0: row, 1: -row, 2: row / 2 };
+}
+console.log(JSON.stringify(CASES.map(function (text) {
+    try {
+        return F.value(F.parse(text, 'en'), cells);
+    } catch (e) {
+        return 'thrown: ' + e.message;
+    }
+})));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	foreach ($texts as $place => $text) {
+		$php = pg_office_formula_value(pg_office_formula_parse($text), $cells);
+
+		pg_assert_same(office_formula_twin_test_plain($php), office_formula_twin_test_plain($result[$place]), $text);
+	}
+
+	pg_assert_same(-50000.0, (float) $result[0], 'MIN of the large range');
+	pg_assert_same(50000.0, (float) $result[1], 'MAX of the large range');
 }
 
 function test_office_formula_twin_sheet_as_the_save()
