@@ -120,15 +120,6 @@
             menu: rows.menu
         };
 
-        if (options.back && options.back.url) {
-            head.back = {
-                label: options.back.label,
-                onClick: function () {
-                    window.location.href = options.back.url;
-                }
-            };
-        }
-
         if (slot && slot.firstChild) {
             head.slot = slot;
         }
