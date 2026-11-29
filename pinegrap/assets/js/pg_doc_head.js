@@ -81,7 +81,8 @@
 
     /**
      * How long ago a save was, in words: "Just now" under a minute, minutes
-     * under an hour, then the clock time (hh:mm, the browser's own zone).
+     * under an hour, then the clock time (hh:mm, the browser's own zone),
+     * with the date before it on an earlier day.
      */
     DH.ago = function (time, now, words) {
         var seconds = Math.max(0, Math.round((now - time) / 1000));
@@ -95,8 +96,30 @@
         }
 
         var date = new Date(time);
+        var today = new Date(now);
+        var clock = ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
 
-        return ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+        if (date.toDateString() === today.toDateString()) {
+            return clock;
+        }
+
+        // An earlier day (a note opened days after its last save) names its
+        // date, and its year when that is not this one: the clock alone
+        // read as today.
+        var day = { day: 'numeric', month: 'short' };
+
+        if (date.getFullYear() !== today.getFullYear()) {
+            day.year = 'numeric';
+        }
+
+        // In the page's language (the panel's), not the browser's.
+        var lang = window.document && window.document.documentElement ? window.document.documentElement.lang : '';
+
+        try {
+            return date.toLocaleDateString(lang || undefined, day) + ' ' + clock;
+        } catch (e) {
+            return date.toLocaleDateString(undefined, day) + ' ' + clock;
+        }
     };
 
     /**
@@ -287,7 +310,8 @@
      *   back     {onClick, label}       Back, at the left
      *   name     string; rename: function (name) saves a new name (a
      *            returned promise that rejects puts the old name back);
-     *            without it the name is text only
+     *            without it the name is text only; nameMax: the most
+     *            characters the field takes
      *   meta     string                 size, row count, "W × H px"
      *   state    'saving'|'saved'|'unsaved'|'failed'; stateInfo {time, ago, reason}
      *   undo     {onUndo, onRedo, canUndo, canRedo}
@@ -567,12 +591,28 @@
         function onKey(event) {
             var items = Array.prototype.slice.call(menuNode.querySelectorAll('.pg-doc-head-menu-item:not(:disabled)'));
             var at = items.indexOf(window.document.activeElement);
+            var onRow = !!(event.target && event.target.closest && event.target.closest('.pg-doc-head-menu-item'));
+
+            // A key on a row is the menu's alone: the window behind would
+            // take Delete or an arrow as its own (the canvas removed or
+            // moved the selected layer). The slot's controls keep theirs.
+            if (onRow && event.key !== 'Tab') {
+                event.stopPropagation();
+            }
 
             if (event.key === 'Escape') {
                 event.preventDefault();
                 event.stopPropagation();
                 api.closeMenu();
                 moreButton.focus();
+            } else if (event.key === 'Tab') {
+                // Tab moves on as everywhere; a menu the focus has left
+                // closes (the phone's slot inside it keeps it open).
+                window.setTimeout(function () {
+                    if (!menuNode.contains(window.document.activeElement)) {
+                        api.closeMenu();
+                    }
+                }, 0);
             } else if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && items.length) {
                 event.preventDefault();
                 at = event.key === 'ArrowDown' ? (at + 1) % items.length : (at <= 0 ? items.length - 1 : at - 1);
@@ -653,6 +693,12 @@
             nameInput = el('input', 'pg-doc-head-name pg-doc-head-name-input');
             nameInput.type = 'text';
             nameInput.value = before;
+
+            // The window's own limit (a Data table's 120 characters): a
+            // longer name was refused only once it was sent.
+            if (o.nameMax > 0) {
+                nameInput.maxLength = o.nameMax;
+            }
             nameInput.setAttribute('aria-label', DH.word('Rename', words));
             nameNode.hidden = true;
             nameNode.parentNode.insertBefore(nameInput, nameNode);
@@ -695,6 +741,12 @@
             }
 
             nameInput.addEventListener('keydown', function (event) {
+                // Enter or Escape inside an input method's composition picks
+                // or drops a word: the name is not finished yet.
+                if (event.isComposing || event.keyCode === 229) {
+                    return;
+                }
+
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     finish(true, true);

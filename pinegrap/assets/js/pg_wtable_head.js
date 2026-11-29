@@ -142,6 +142,10 @@
 
         // A new name is saved through the "Name and description" form.
         if (nameField && nameField.form) {
+            if (nameField.maxLength > 0) {
+                head.nameMax = nameField.maxLength;
+            }
+
             head.rename = function (name) {
                 nameField.value = name;
                 api.setState('saving');
