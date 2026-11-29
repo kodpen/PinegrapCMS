@@ -24,7 +24,7 @@ description: Stock Planning (Accounting › Stock Planning): what it is, the own
 
 ## Which file holds what?
 - Daily record, sources, night pass, recount, 420-day fill, marks: `erp-stock-days.md`.
-- Speed, season, supplier, lead time, quantity, states, dead stock, the nightly rebuild, `lead_days` saving: `erp-stock-plan-forecast.md`.
+- Speed, season, supplier, lead time, quantity, states, dead stock, the nightly rebuild: `erp-stock-plan-forecast.md`; `lead_days` saving: `erp-account-lead-days.md`.
 - The screen, its filters and columns, the settings card, New purchase order per supplier, the account card's Lead time: `erp-stock-plan-screen.md`.
 - The low stock bell for a planned product and the API and MCP tool: `erp-stock-plan-bell-api.md`; the bell in general: `erp-alerts.md`.
 - Code: `includes/erp/stock_plan.php`, `erp_stock_plan_job.php`, `erp_stock_plan.php`, `includes/erp/alerts.php`, `includes/erp/api_stock_plan.php`.

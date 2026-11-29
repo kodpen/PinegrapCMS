@@ -950,6 +950,10 @@ define('ERP_STOCK_PLAN_SEASON_MAX', 2.0);
 define('ERP_STOCK_PLAN_LEAD_ORDERS', 5);
 // An order-by day within this many days is Soon.
 define('ERP_STOCK_PLAN_SOON_DAYS', 14);
+// Days left are capped here (about 100 years): a large stock over a slow
+// speed would otherwise give millions of days, a run-out year past 9999 that
+// no DATE column holds, and the batch's INSERT would fail every night.
+define('ERP_STOCK_PLAN_MAX_DAYS_LEFT', 36500);
 // Products rebuilt per batch.
 define('ERP_STOCK_PLAN_BATCH', 500);
 // Purchase orders read for the supplier of a product never invoiced.
@@ -1219,6 +1223,7 @@ function erp_stock_plan_open_quantities(array $progress_lists)
  * is unknown. The quantity covers lead time, safety and cover days, less the
  * stock and the open quantity on purchase orders, rounded up, never below 0;
  * an unknown lead time counts as 0 days for the quantity and the state.
+ * Days left stop at ERP_STOCK_PLAN_MAX_DAYS_LEFT so the days stay dates.
  * Pure.
  *
  * @param array $in speed (float|null), season, stock, open, lead (int|null), today
@@ -1239,7 +1244,7 @@ function erp_stock_plan_forecast(array $in, array $settings)
     $lead = ($in['lead'] === null) ? null : max(0, (int) $in['lead']);
     $lead_days = ($lead === null) ? 0 : $lead;
 
-    $days_left = (int) floor(round($stock / $daily, 6));
+    $days_left = (int) min(ERP_STOCK_PLAN_MAX_DAYS_LEFT, floor(round($stock / $daily, 6)));
     $runout = erp_stock_plan_shift_day($today, $days_left);
     $order_by = erp_stock_plan_shift_day($runout, -($lead_days + (int) $settings['safety']));
 
@@ -1452,6 +1457,19 @@ function erp_stock_plan_feed_accounts(array $product_ids)
 }
 
 /**
+ * The purchase orders still waiting for goods (open, sent, partly
+ * received), every one of them. Pure.
+ *
+ * @return string
+ */
+function erp_stock_plan_open_orders_sql()
+{
+    return "SELECT id, account_id, issue_date, status, line_data FROM erp_purchase_orders
+        WHERE status IN ('open', 'sent', 'partial')
+        ORDER BY id ASC";
+}
+
+/**
  * What every batch of the rebuild shares: suppliers' lead times, the typed
  * lead days, the open quantities and the purchase orders scanned for a
  * supplier.
@@ -1492,7 +1510,7 @@ function erp_stock_plan_shared()
         }
     }
 
-    $rows = erp_stock_plan_select("SELECT id, account_id, issue_date, status, line_data FROM erp_purchase_orders
+    $rows = erp_stock_plan_select("SELECT id, account_id, issue_date, line_data FROM erp_purchase_orders
         WHERE status <> 'cancelled'
         ORDER BY issue_date DESC, id DESC
         LIMIT " . ERP_STOCK_PLAN_ORDER_SCAN);
@@ -1501,17 +1519,23 @@ function erp_stock_plan_shared()
         return false;
     }
 
+    foreach ($rows as $row) {
+        $shared['orders'][] = array('id' => (int) $row['id'], 'account_id' => (int) $row['account_id'], 'issue_date' => (string) $row['issue_date'], 'lines' => erp_purchase_order_lines($row));
+    }
+
+    // Every order still waiting for goods, however old: the supplier scan
+    // above stops at the newest orders, the open quantity must not.
+    $rows = erp_stock_plan_select(erp_stock_plan_open_orders_sql());
+
+    if ($rows === false) {
+        return false;
+    }
+
     $progress = array();
 
     foreach ($rows as $row) {
-
-        $lines = erp_purchase_order_lines($row);
-        $shared['orders'][] = array('id' => (int) $row['id'], 'account_id' => (int) $row['account_id'], 'issue_date' => (string) $row['issue_date'], 'lines' => $lines);
-
-        if (in_array((string) $row['status'], array('open', 'sent', 'partial'), true)) {
-            $quantities = erp_purchase_order_quantities((int) $row['id']);
-            $progress[] = erp_purchase_order_progress($lines, $quantities['received'], $quantities['drafted']);
-        }
+        $quantities = erp_purchase_order_quantities((int) $row['id']);
+        $progress[] = erp_purchase_order_progress(erp_purchase_order_lines($row), $quantities['received'], $quantities['drafted']);
     }
 
     $shared['open'] = erp_stock_plan_open_quantities($progress);

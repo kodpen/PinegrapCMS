@@ -221,3 +221,32 @@ function test_erp_stock_plan_rebuild_due_and_cache_sql()
 
 	pg_assert_same(array('safety' => 7, 'cover' => 30, 'dead' => 90), erp_stock_plan_settings(), 'the default settings');
 }
+
+function test_erp_stock_plan_far_run_out_stays_a_date()
+{
+	$today = '2026-11-20';
+
+	// A placeholder stock of 99999 that sold one unit in 56 days, in a slow
+	// season: days left run to millions, past the last day a DATE column holds.
+	$plan = erp_stock_plan_forecast(array('speed' => 1 / 56, 'season' => 0.5, 'stock' => 99999, 'open' => 0, 'lead' => 10, 'today' => $today), erp_stock_plan_forecast_test_settings());
+
+	pg_assert_same(ERP_STOCK_PLAN_MAX_DAYS_LEFT, $plan['days_left'], 'days left are capped');
+	pg_assert_same(1, preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', (string) $plan['runout_day']), 'the run-out day keeps a four-digit year');
+	pg_assert_same(1, preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', (string) $plan['order_by_day']), 'the order-by day keeps a four-digit year');
+	pg_assert_same('fine', $plan['state'], 'still fine');
+	pg_assert_same(0, $plan['quantity'], 'nothing to order');
+
+	// Stock near the column's top over the slowest speed stays in INT UNSIGNED.
+	$plan = erp_stock_plan_forecast(array('speed' => 1 / 56, 'season' => 0.5, 'stock' => 2147483647, 'open' => 0, 'lead' => null, 'today' => $today), erp_stock_plan_forecast_test_settings());
+	pg_assert_same(ERP_STOCK_PLAN_MAX_DAYS_LEFT, $plan['days_left'], 'capped at any stock');
+}
+
+function test_erp_stock_plan_open_orders_read_has_no_scan_limit()
+{
+	// The open quantity counts every open, sent and partly received purchase
+	// order, not only those among the newest orders scanned for a supplier.
+	$sql = erp_stock_plan_open_orders_sql();
+
+	pg_assert_same(1, preg_match("/status IN \\('open', 'sent', 'partial'\\)/", $sql), 'open, sent and partial orders');
+	pg_assert_same(0, preg_match('/\\bLIMIT\\b/i', $sql), 'no limit');
+}
