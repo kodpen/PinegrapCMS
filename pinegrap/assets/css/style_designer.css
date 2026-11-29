@@ -9402,7 +9402,9 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
    right side under 768 px. Hidden, a 32 px rail stays with "Show the panel"
    and the Comments badge. */
 .sd-proto-body { position: relative; flex: 1; display: flex; min-height: 0; }
-.sd-proto-body .sd-proto-stage { min-width: 0; }
+/* The stage fills the row at every width: the panel's narrow-screen rule
+   for graph stages (.pgc-stage at 60vh) left an empty band under the map. */
+.sd-proto-body .sd-proto-stage { min-width: 0; height: auto; }
 .sd-proto-list {
     display: none; flex: 0 0 320px; flex-direction: column; width: 320px; min-height: 0;
     border-left: 1px solid var(--sd-panel-border);
