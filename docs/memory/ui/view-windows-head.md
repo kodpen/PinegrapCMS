@@ -1,10 +1,10 @@
 ---
 name: view-windows-head
-description: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since DH6: what each holds, Save and Undo there, Close asking
+description: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPreviewHead()) under the document head since #12338: what each holds, Save and Undo there, Close asking
 ---
 
 ## Which view windows draw the document head?
-- Since DH6 (plan `document-head`): Quick Look in `view_folders.php` (`drawQuickLookHead()`, called by `renderQuickLook()` for each item) and a channel's Preview in `assets/js/workspace.js` (`drawPreviewHead()`, from `previewFile()`). Both build `pgDocHead.build()` (`document-head-part.md`).
+- Since #12338: Quick Look in `view_folders.php` (`drawQuickLookHead()`, called by `renderQuickLook()` for each item) and a channel's Preview in `assets/js/workspace.js` (`drawPreviewHead()`, from `previewFile()`). Both build `pgDocHead.build()` (rule `document-head.md`, code `document-head-part.md`).
 
 ## What does Quick Look's head hold?
 - In `.ql-bar#quicklook_head`: the tile (`quickLookKind()`: a file the file window's icon and tone, a page blue, a product or group teal, an ERP document rose), the name, the meta of today (`quickLookMeta()`); no state (view only).
@@ -21,6 +21,6 @@ description: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPrevi
 - Close, Escape or a press outside with changes ask through `ask()` (`file_cells_unsaved` / `file_paragraphs_unsaved`, "Close"), no longer `window.confirm`.
 - A record's screen does not print `pg_doc_head_includes()`: there the Preview draws a plain head with the name and Close.
 
-## What did DH6 leave?
-- The Office view's sheet tabs and a presentation's "Present" stay inside the view's body; the screens file put them in the slot. Moving them needs `pg_office_view.js` to hand them over.
+## What is left?
+- The Office view's sheet tabs and a presentation's "Present" stay inside the view's body; the head's rule puts them in the slot. Moving them needs `pg_office_view.js` to hand them over.
 - Tests: `tests/view_windows_head_test.php`. Not run in a browser.

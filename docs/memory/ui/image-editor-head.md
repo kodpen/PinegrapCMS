@@ -1,11 +1,11 @@
 ---
 name: image-editor-head
-description: The Artifact Canvas's top bar is the shared document head (DH4): what it puts in each place, its state, the slot, the icon hook, the words, the head's styles in the canvas's own stylesheet
+description: The Artifact Canvas's top bar is the shared document head (#12304): what it puts in each place, its state, the slot, the icon hook, the words, the head's styles in the canvas's own stylesheet
 module: image_editor
 ---
 
 ## What draws the canvas's top bar?
-- Since DH4 of `plans/document-head.md`, `pgDocHead.build()` (`ui/document-head-part.md`), called by `Editor.prototype.buildHead()` in `pg_image_editor.js` `build()`. The root keeps the class `pgie-top`, so the bar's phone rules (`image-editor-send.md`) still hold.
+- Since #12304, `pgDocHead.build()` (rule `document-head.md`, code `document-head-part.md`), called by `Editor.prototype.buildHead()` in `pg_image_editor.js` `build()`. The root keeps the class `pgie-top`, so the bar's phone rules (`image-editor-send.md`) still hold.
 - Left to right: the rose tile with the Design Canvas's icon, the file's name (not renamable: the head gives no new ability), "W × H px" (`renderMeta()` calls `head.setMeta()`), the state; Undo and Redo; the slot; then the Save split button as the main node (`renderSave()` unchanged), Help, Full screen, Close. Close moved from the left end to the right; on a phone it is Back at the left.
 - The mini bar (a call with `tools`) has no Undo or slot in the head: its own Undo and Redo stay in the mini bar; Close is labelled "Cancel".
 
@@ -25,3 +25,4 @@ module: image_editor
 
 ## What is left?
 - Import's own menu opened from the ⋯ menu on a phone sits inside that menu's scroll box; not checked in a browser.
+- Tests: `tests/image_editor_head_test.php`.

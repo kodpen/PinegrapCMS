@@ -1,10 +1,10 @@
 ---
 name: explorer-file-window-head
-description: The File Manager file window (#file_edit_modal) under the shared document head since DH5: name renamed in place, state, Undo and Redo, slot, Save, more menu, Close asking
+description: The File Manager file window (#file_edit_modal) under the shared document head since #12306: name renamed in place, state, Undo and Redo, slot, Save, more menu, Close asking
 ---
 
 ## What is the file window's head?
-- Since DH5 (plan `document-head`, PR #12306) the window has no dialog head and no foot: one document head (`document-head-part.md`) built by `drawFileEditHead()` in `view_folders.php`, for every kind of file the window opens. The page prints `pg_doc_head_includes()` beside the code editor's includes.
+- Since #12306 the window has no dialog head and no foot: one document head (`document-head.md`, code in `document-head-part.md`) built by `drawFileEditHead()` in `view_folders.php`, for every kind of file the window opens. The page prints `pg_doc_head_includes()` beside the code editor's includes.
 - Left to right: the kind's tile (`FILETYPE_ICONS`; Word blue, workbook teal, presentation amber, picture, video and PDF rose, sound violet, the rest gray: `fileEditTone()`), the name, the size (`size_label`), the state; Undo and Redo of a Word or Excel file; the slot; Save; ⋯; Close.
 - The dialog's title "Edit File" stays as the dialog's label for screen readers (`visually-hidden`).
 
@@ -26,7 +26,7 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 
 ## How do Undo and Redo reach the head?
 - The window passes `history(canUndo, canRedo)` to `pgOfficeView.render()`. A workbook or a document read for editing then draws no pair on its bar, calls `history` whenever the pair would be drawn, and offers `view.undo()` / `view.redo()`. The first call redraws the head with Undo and Redo. The keys (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) are unchanged.
-- A channel's Preview passes `history` too since DH6 (`view-windows-head.md`). A text file has the code editor's own keys and no pair.
+- A channel's Preview passes `history` too since #12338 (`view-windows-head.md`). A text file has the code editor's own keys and no pair.
 
 ## How is it tested?
 - `tests/explorer_file_window_head_test.php`: the markup (no dialog head or foot, the hidden name), the head's options in the source, the Office view's option. Not run in a browser here.
