@@ -39,8 +39,8 @@ function test_settings_seo_open_code_fold()
 {
 	$fold = pg_seo_settings_code_fold('additional_robots_content', 'Additional robots.txt Content', "User-agent: *\nDisallow: /", '<i>editor</i>');
 
-	pg_assert_contains('<details class="pg-seo-code" id="additional_robots_content_fold">', $fold, 'a fold the robots button opens');
-	pg_assert_contains('<span class="pg-field-label">Additional robots.txt Content</span>', $fold, 'its name');
+	pg_assert_contains('<details class="pg-sub-fold" id="additional_robots_content_fold">', $fold, 'a folded sub-row the robots button opens');
+	pg_assert_contains('<span class="pg-sub-fold-name">Additional robots.txt Content</span><span class="pg-sub-fold-state">2 lines</span>', $fold, 'its name and state');
 	pg_assert_contains('<label for="additional_robots_content" class="visually-hidden">Additional robots.txt Content</label>', $fold, 'the field keeps its label');
 	pg_assert_contains('<textarea name="additional_robots_content" id="additional_robots_content" class="form-control">User-agent: *' . "\n" . 'Disallow: /</textarea><i>editor</i>', $fold, 'the field, then its editor');
 	pg_assert_false(strpos($fold, ' open') !== false, 'folded');

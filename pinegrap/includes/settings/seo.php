@@ -32,7 +32,9 @@ $seo_parts = array();
 
 // ── Search Engine Optimization ──
 // The IndexNow key is typed on IndexNow's page of Connections; this card
-// shows its state and leads there.
+// shows its state and leads there. The title sits in an inner div so the
+// settings card's one-setting-a-line rule (label left, field right) leaves
+// it under its label at the column's width, as the description is.
 $indexnow_connected = (trim((string) $indexnow_key) !== '');
 
 $seo_parts['seo'] = '
@@ -43,15 +45,17 @@ $seo_parts['seo'] = '
                                 </div>
                                 <div class="card-body">
                                    <div class="row gy-5">
-                                        <div class="pg-f-lg">
-                                            <label for="setting_title" class="form-label">' . lang('Web Browser Title') . '</label>
-                                            <input type="text" name="title" id="setting_title" class="form-control" maxlength="255" value="' . h($title) . '"/>
-                                            <div id="setting_seo_c_title"></div>
+                                        <div class="col-12">
+                                            <div>
+                                                <label for="setting_title" class="form-label">' . lang('Web Browser Title') . '</label>
+                                                <input type="text" name="title" id="setting_title" class="form-control" maxlength="255" value="' . h($title) . '"/>
+                                                <div id="setting_seo_c_title" class="mt-1"></div>
+                                            </div>
                                         </div>
                                         <div class="col-12">
                                             <label for="setting_meta_description" class="form-label">' . lang('Web Browser Description') . '</label>
                                             <textarea name="meta_description" id="setting_meta_description" class="form-control" maxlength="255" >' . h($meta_description) . '</textarea>
-                                            <div id="setting_seo_c_meta_description"></div>
+                                            <div id="setting_seo_c_meta_description" class="mt-1"></div>
                                         </div>'
                                         . pg_seo_settings_group(lang('Site map and crawling'), 'pgsub-sitemap')
                                         . pg_seo_settings_code_fold('additional_sitemap_content', lang('Additional sitemap.xml Content'), $additional_sitemap_content, pg_code_editor_attach(array('id' => 'additional_sitemap_content', 'code_type' => 'xml.text')))
@@ -78,7 +82,7 @@ $seo_parts['seo'] = '
                                             </div>
                                         </div>
                                         <div class="col-12">
-                                            <a class="pg-button pg-button-ghost pg-button-sm" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/search_audits.php">' . lang('Search and audits') . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
+                                            <a class="d-inline-flex align-items-center gap-2 pg-text-2 fw-medium fg-primary text-decoration-none" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/search_audits.php">' . lang('Search and audits') . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>
                                         </div>
                                     </div>
                                 </div>
@@ -132,8 +136,8 @@ $pg_settings_scripts[] = '
     <script>
         // SEO character counters — logic in assets/js/backend.src.js
         initSeoCounters([
-            { sel: "#setting_title",            counterId: "setting_seo_c_title",            min: 50,  max: 60  },
-            { sel: "#setting_meta_description", counterId: "setting_seo_c_meta_description", min: 150, max: 160 }
+            { sel: "#setting_title",            counterId: "setting_seo_c_title",            min: 50,  max: 60,  words: true },
+            { sel: "#setting_meta_description", counterId: "setting_seo_c_meta_description", min: 150, max: 160, words: true }
         ]);
 
         // Fills the additional robots.txt field with the rule that blocks every crawler.

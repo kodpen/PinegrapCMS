@@ -6,11 +6,13 @@ module: seo_settings_open
 
 ## How are the opened rows drawn?
 - One column, group labels (`h3.pg-group-label`), every switch a `pg-switch` with one `p.pg-field-help` line tied by `aria-describedby`; no `div.switch`, no popover, no `collapse-switcher`.
-- Helpers in `includes/fn/seo_settings_open.php`: `pg_seo_settings_switch()`, `pg_seo_settings_group($label, $id)`, `pg_seo_settings_code_fold()`, `pg_seo_settings_code_lines()` / `_code_state()` ("Empty", "2 lines"; blank end lines not counted), `pg_seo_settings_swatch()`. Test: `tests/settings_seo_open_test.php`.
+- Helpers in `includes/fn/seo_settings_open.php`: `pg_seo_settings_switch()`, `pg_seo_settings_group($label, $id)`, `pg_seo_settings_code_fold()` (built on `pg_sub_fold()`), `pg_seo_settings_code_lines()` / `_code_state()` ("Empty", "2 lines"; blank end lines not counted), `pg_seo_settings_swatch()`. Test: `tests/settings_seo_open_test.php`.
 - `includes/settings/prep.php` requires the file for the Site icon, Social sharing, Structured data blocks and the firewall's AI switches (`$output_waf_ai_block`).
 
 ## What does each row hold?
-- Search engines: title and description with their counters; group "Site map and crawling" with the sitemap.xml and robots.txt fields each folded in a `details` (`<id>_fold`) whose summary says Empty or its line count; "Block All Search Engines" a quiet button under them (it opens the robots fold); the two switches; group IndexNow with a connect row (pill, Manage/Connect in Connections); "Search and audits" a ghost link with an arrow at the end.
+- Search engines (after board C, #12397): title and description each under its label at the column's width, the counter line under the field in words ("52 characters · 50 to 60 reads best", `initSeoCounters()` with `words: true`, this pane only).
+- Search engines, then: group "Site map and crawling" with the sitemap.xml and robots.txt fields as folded sub-rows (`pg_sub_fold()`, `sub-fold-row.md`; ids `<id>_fold`) saying Empty or their line count; "Block All Search Engines" a quiet button under them (it opens the robots fold); the two switches; group IndexNow with a connect row (pill, Manage/Connect in Connections); "Search and audits →" a plain link at the end, flush with the column.
+- The pane's section bar names the five parts as their rows do (Search engines, Site icon, Social sharing, Structured data, AI crawlers; `registry.php`); the cards' own headings stay, so their old names still find them in search (#12397).
 - Site icon: the site icon picker, the group Installed Application (`pgsub-app`) with the application icon.
 - Social sharing: the default share image, the Share card switch, its cause or note line (amber when the server cannot draw), the group Card colours with the two colours as swatches with their hex value, two a row from 768 px. The swatch's edge is the shared rule (`settings-card-shared-style.md`).
 - Structured data: the switch, then the Site-Wide JSON-LD and the group Google Merchant drawn whatever its state; the six Merchant fields `col-12 md:col-6`, each in an inner `div`.

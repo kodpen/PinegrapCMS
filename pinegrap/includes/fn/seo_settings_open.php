@@ -17,6 +17,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
 /**
  * A pg-switch with its label and at most one line of help, posting 1 under
  * its name as the old switch did.
@@ -83,9 +85,10 @@ function pg_seo_settings_code_state($text)
 }
 
 /**
- * A code field folded under its name, the fold saying "Empty" or its line
- * count. The field keeps its label (read by a screen reader, hidden on
- * screen: the fold's name is the one shown) and its name and id.
+ * A code field folded under its name, the fold (a folded sub-row,
+ * pg_sub_fold()) saying "Empty" or its line count. The field keeps its
+ * label (read by a screen reader, hidden on screen: the fold's name is the
+ * one shown) and its name and id.
  *
  * @param string $id    the textarea's name and id
  * @param string $label plain text
@@ -96,14 +99,11 @@ function pg_seo_settings_code_state($text)
 function pg_seo_settings_code_fold($id, $label, $text, $more = '')
 {
     return '
-                    <div class="col-12">
-                        <details class="pg-seo-code" id="' . h($id) . '_fold">
-                            <summary class="d-flex flex-wrap align-items-baseline gap-3"><span class="pg-field-label">' . h($label) . '</span><span class="pg-text-meta fg-secondary">' . h(pg_seo_settings_code_state($text)) . '</span></summary>
-                            <div class="mt-3">
-                                <label for="' . h($id) . '" class="visually-hidden">' . h($label) . '</label>
-                                <textarea name="' . h($id) . '" id="' . h($id) . '" class="form-control">' . h($text) . '</textarea>' . $more . '
-                            </div>
-                        </details>
+                    <div class="col-12">'
+        . pg_sub_fold($label, pg_seo_settings_code_state($text),
+            '<label for="' . h($id) . '" class="visually-hidden">' . h($label) . '</label>'
+            . '<textarea name="' . h($id) . '" id="' . h($id) . '" class="form-control">' . h($text) . '</textarea>' . $more,
+            $id . '_fold') . '
                     </div>';
 }
 

@@ -9440,7 +9440,7 @@ function pgSeoMeasuredLength(value) {
 }
 
 function initSeoCounters(rules) {
-    function renderSeoCounter(input, counterId, min, max) {
+    function renderSeoCounter(input, counterId, min, max, words) {
         var $input = $(input);
         var $counter = $("#" + counterId);
         if (!$counter.length) {
@@ -9468,6 +9468,18 @@ function initSeoCounters(rules) {
         else if (len <= max) { cls = "success"; icon = " \u2713"; said = range(pgLang('{var:1} characters, good length. Aim for {var:2} to {var:3}.')); }
         else if (len <= max + 10) { cls = "warning"; icon = " \u2193"; said = range(pgLang('{var:1} characters, too long. Aim for {var:2} to {var:3}.')); }
         else { cls = "danger"; icon = " \u2717"; said = range(pgLang('{var:1} characters, too long. Aim for {var:2} to {var:3}.')); }
+        if (words) {
+            // In words, as Site Settings > SEO draws it: "52 characters ·
+            // 50 to 60 reads best", the count in the state's colour.
+            $counter.html(
+                "<span class='pg-text-meta fg-secondary' aria-hidden='true'>" +
+                "<b class='fg-" + cls + " fw-medium'>" + h(pgLang('{var:1} characters').replace("{var:1}", len)) + "</b> \u00b7 " +
+                h(pgLang('{var:1} to {var:2} reads best').replace("{var:1}", min).replace("{var:2}", max)) +
+                "</span>" +
+                "<span class='visually-hidden'>" + h(said) + "</span>"
+            );
+            return;
+        }
         var pct = Math.min(100, Math.round(len / (max * 1.25) * 100));
         $counter.html(
             "<small class='fg-" + cls + " fw-semibold' style='min-width:60px' aria-hidden='true'>" +
@@ -9485,8 +9497,8 @@ function initSeoCounters(rules) {
             // Static mode (edit_page.php): single input, pre-existing counter div
             var $el = $(r.sel);
             if (!$el.length) return;
-            renderSeoCounter($el[0], r.counterId, r.min, r.max);
-            $el.on("input", function () { renderSeoCounter(this, r.counterId, r.min, r.max); });
+            renderSeoCounter($el[0], r.counterId, r.min, r.max, !!r.words);
+            $el.on("input", function () { renderSeoCounter(this, r.counterId, r.min, r.max, !!r.words); });
         } else {
             // Dynamic mode (mass_edit.php): multiple inputs, counter div created on-the-fly
             $(document).on("input", r.sel, function () {

@@ -2326,6 +2326,7 @@
     "{var:1} to pay back": "Geri ödenecek: {var:1}",
     "{var:1} to take back": "İndirilecek {var:1}",
     "{var:1} to {var:2}": "{var:1} – {var:2}",
+    "{var:1} to {var:2} reads best": "{var:1}–{var:2} arası en iyi okunur",
     "{var:1} today": "Bugün {var:1}",
     "{var:1} tokens, no daily limit": "{var:1} token, günlük sınır yok",
     "{var:1} told": "{var:1} kişisine haber verildi",
