@@ -178,7 +178,8 @@ var PgPublishContent = (function () {
     }
 
     // Every node of a tree, a shared component's reference left closed;
-    // `fn(node, inNav)`.
+    // `fn(node, inNav)`: inNav is true for a nav, header, footer or navbar
+    // node itself (links written in its own text) and for every node in it.
     function each(tree, fn) {
         function walk(node, inNav) {
             if (!isObject(node)) {
@@ -189,7 +190,7 @@ var PgPublishContent = (function () {
             var nav = inNav || (node.type === 'semantic' && NAV_TAGS[str(p.tag).toLowerCase()] === true)
                 || (node.type === 'component' && p.componentType === 'navbar');
 
-            fn(node, inNav);
+            fn(node, nav);
 
             if (node.type !== 'shared_ref') {
                 list(node.children).forEach(function (child) { walk(child, nav); });
