@@ -1,0 +1,395 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace - what the panel's frame calls on every page.
+ *
+ * The header (output_header(): the quick note beside the bell, the person's
+ * status in the account menu) and the main menu (output_menu(): the
+ * Workspace row, its unread count, the empty shell of its list, the pinned
+ * My Notes and Incoming e-mail rows) need a handful of the module's
+ * functions. They live here, with the access file they ask, so a panel page
+ * that is not the Workspace's loads these two files and not the whole module
+ * (bootstrap.php, about 250 files). Every file that held one of them loads
+ * this file, and bootstrap.php loads it too, so a caller that loads either
+ * finds them all.
+ *
+ * Only the functions the frame calls, and what those call, belong here; the
+ * list's data (ws_side_payload()) is asked for on the Workspace's own screens,
+ * which have loaded the module themselves.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+
+// ── From notify.php ──────────────────────────────────────────────────
+
+/**
+ * How many things wait for a person, for the menu badge.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function ws_inbox_unread_count($user_id)
+{
+    static $cache = array();
+
+    $user_id = (int) $user_id;
+
+    if (!isset($cache[$user_id])) {
+        $cache[$user_id] = ws_ready()
+            ? (int) db_value("SELECT COUNT(*) FROM ws_inbox WHERE user_id = '" . $user_id . "' AND read_at = 0")
+            : 0;
+    }
+
+    return $cache[$user_id];
+}
+
+// ── From nav.php ─────────────────────────────────────────────────────
+
+/**
+ * Which place of the workspace a screen is, by its file: the list marks it,
+ * carries its data in the page and opens by itself there.
+ *
+ * @param string $script the screen's path or file name ($_SERVER['SCRIPT_NAME'])
+ * @return string the key of ws_nav_groups(), 'channels' for the channel
+ *                screen, '' for any other file
+ */
+function ws_side_screen($script)
+{
+    $screens = array(
+        'workspace.php'               => 'channels',
+        'workspace_tasks.php'         => 'tasks',
+        'workspace_notes.php'         => 'notes',
+        'workspace_wtables.php'       => 'wtables',
+        'workspace_board.php'         => 'board',
+        'workspace_calendar.php'      => 'calendar',
+        'workspace_my_calendar.php'   => 'my_calendar',
+        'workspace_calendar_feed.php' => 'calendar_feed',
+        'workspace_meeting_link.php'  => 'meeting_link',
+        'workspace_timeline.php'      => 'timeline',
+        'workspace_flows.php'         => 'flows',
+        'workspace_mcp.php'           => 'mcp',
+        'workspace_settings.php'      => 'settings',
+        'settings_workspace_team.php'       => 'settings',
+        'settings_workspace_assistants.php' => 'settings',
+        'settings_workspace_channels.php'   => 'settings',
+        // A template is written from the settings (templates.php).
+        'workspace_template.php'      => 'settings',
+    );
+
+    $file = basename(str_replace('\\', '/', (string) $script));
+
+    return $screens[$file] ?? '';
+}
+
+/**
+ * The list's place in the Workspace panel of the main menu: an empty box
+ * with grey rows standing for the list, which the script fills.
+ *
+ * @param array $args api (the panel's api.php), target ('_parent' in the
+ *                    page toolbar's frame), auto (open the panel by itself),
+ *                    loading, error, retry (the words shown before the words
+ *                    of the list have arrived)
+ * @return string
+ */
+function ws_side_markup($args)
+{
+    $attributes = ' data-ws-side-api="' . h((string) ($args['api'] ?? '')) . '"'
+        . ' data-ws-side-loading="' . h((string) ($args['loading'] ?? '')) . '"'
+        . ' data-ws-side-error="' . h((string) ($args['error'] ?? '')) . '"'
+        . ' data-ws-side-retry="' . h((string) ($args['retry'] ?? '')) . '"';
+
+    if (($args['target'] ?? '') !== '') {
+        $attributes .= ' data-ws-side-target="' . h((string) $args['target']) . '"';
+    }
+
+    if (!empty($args['auto'])) {
+        $attributes .= ' data-pg-menu-auto';
+    }
+
+    $rows = str_repeat('<div class="ws-skeleton-row" aria-hidden="true"><span class="ws-skeleton-dot"></span><span class="ws-skeleton-bar"></span></div>', 6);
+
+    return '<div id="ws-menu-side" class="ws-menu-side" data-ws-side' . $attributes . '>'
+        . '<div class="ws-skeleton ws-side-loading" role="status" aria-busy="true"><span class="visually-hidden">' . h((string) ($args['loading'] ?? '')) . '</span>' . $rows . '</div>'
+        . '</div>';
+}
+
+// ── From notes.php ───────────────────────────────────────────────────
+
+/**
+ * Are notes installed (4.110)?
+ *
+ * @return bool
+ */
+function ws_notes_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_notes') && pg_schema_has('ws_note_shares')
+            && pg_schema_has('ws_notes', 'updated_by');
+    }
+
+    return $ready;
+}
+
+/**
+ * Can a person pin My Notes to the panel menu (2026.4.8, 8.112)?
+ *
+ * @return bool
+ */
+function ws_notes_menu_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_notes_ready() && pg_schema_has('ws_profiles', 'notes_pinned');
+    }
+
+    return $ready;
+}
+
+/**
+ * Has the person pinned My Notes to the panel menu? The menu then draws it as
+ * a row of its own right under the workspace (includes/fn/output.php).
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_notes_menu_pinned($user_id)
+{
+    if (((int) $user_id <= 0) || !ws_notes_menu_ready()) {
+        return false;
+    }
+
+    return ((int) db_value("SELECT notes_pinned FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'") === 1);
+}
+
+/**
+ * The quick note in the panel's header: a button beside the bell that opens a
+ * box, and what is written there becomes one of the person's notes through
+ * the same save the notes screen uses (ws_note_save, the ws_note_save action).
+ * The box also leads to My Notes. Drawn by output_header() for the members of
+ * the team while the workspace is on; the script is backend.src.js's.
+ *
+ * @param array  $rights        ws_rights() of the person
+ * @param string $parent_target the target attribute the header's links carry
+ * @return string '' when the person keeps no notes here
+ */
+function ws_notes_quick_markup($rights, $parent_target = '')
+{
+    if (empty($rights['member']) || !ws_notes_ready()) {
+        return '';
+    }
+
+    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
+
+    // The button and the box's links stand for the My Notes row, so they
+    // draw its icon (pg_menu_icon_cite()).
+    $notes_icon = function_exists('pg_menu_icon_cite') ? pg_menu_icon_cite('notes') : '';
+    $notes_icon_me = function_exists('pg_menu_icon_cite') ? pg_menu_icon_cite('notes', 'me-1') : '';
+
+    if ($notes_icon === '') {
+        $notes_icon = '<span class="bi bi-journal-plus" aria-hidden="true"></span>';
+        $notes_icon_me = '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>';
+    }
+
+    return '
+                <ul class="navbar-nav pg-quick-note-nav">
+                    <li class="nav-item pg-menu-wrap no-arrow no-popover" title="' . h(lang('Quick note')) . '">
+                        <button type="button" id="pg_quick_note_toggle" class="nav-link nav-link-sm no-popover pg-menu-caret" data-bs-toggle="menu" data-bs-auto-close="outside" aria-expanded="false" aria-label="' . h(lang('Quick note')) . '">
+                            ' . $notes_icon . '
+                        </button>
+                        <div id="pg_quick_note" class="menu shadow p-5 bg-body backdrop mt-nav-link-sm border-dropdown-menu position-fixed end-0 top-0" aria-labelledby="pg_quick_note_toggle">
+                            <form data-pg-quick-note class="disable_shortcut" novalidate
+                                data-api="' . h($base . 'api.php') . '"
+                                data-note-url="' . h($base . 'workspace_notes.php?note=') . '"
+                                data-saved="' . h(lang('Saved to your notes.')) . '"
+                                data-open="' . h(lang('Open the note')) . '"
+                                data-failed="' . h(lang('The note could not be saved.')) . '">
+                                <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+                                    <label for="pg_quick_note_text" class="fw-semibold small mb-0">' . $notes_icon_me . h(lang('Quick note')) . '</label>
+                                    <a class="small pg-link-body-emphasis" href="' . h($base . 'workspace_notes.php') . '"' . $parent_target . '>' . $notes_icon_me . h(lang('My Notes')) . '</a>
+                                </div>
+                                <textarea id="pg_quick_note_text" name="body" class="pg-input pg-input-sm" rows="4" maxlength="' . WS_NOTE_MAX . '" placeholder="' . h(lang('Write a note. Its first line becomes its title.')) . '"></textarea>
+                                <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
+                                    <button type="submit" class="btn btn-sm btn-solid theme-primary rounded-pill px-5">' . h(lang('Save')) . '</button>
+                                    <span class="small fg-secondary d-none sm:d-inline">Ctrl+Enter</span>
+                                    <span class="small ms-auto" data-pg-quick-note-status role="status"></span>
+                                </div>
+                            </form>
+                        </div>
+                    </li>
+                </ul>';
+}
+
+// ── From people.php ──────────────────────────────────────────────────
+
+/**
+ * Whether the site has the status column (step 11.0.290); before it no
+ * status is read, drawn or told.
+ *
+ * @return bool
+ */
+function ws_person_status_ready()
+{
+    return function_exists('pg_person_status_decode') && pg_schema_has('ws_profiles', 'status');
+}
+
+/**
+ * A person's time zone by its stored name: their own, else the site's.
+ *
+ * @param string $name user.timezone
+ * @return string
+ */
+function ws_person_status_zone_name($name)
+{
+    $name = (string) $name;
+    $name = (($name !== '') && function_exists('pg_timezone_canonical')) ? (string) pg_timezone_canonical($name) : $name;
+
+    return in_array($name, DateTimeZone::listIdentifiers(), true) ? $name : (string) date_default_timezone_get();
+}
+
+/**
+ * The status on a person's brief: null with none, an ended one, or before
+ * the column exists.
+ *
+ * @param array $row a ws_people_select() row
+ * @return array|null pg_person_status_present()
+ */
+function ws_person_status_brief($row)
+{
+    if (!isset($row['status']) || ((string) $row['status'] === '') || !function_exists('pg_person_status_decode')) {
+        return null;
+    }
+
+    $now = time();
+
+    return pg_person_status_present(pg_person_status_decode($row['status'], $now), $now, ws_person_status_zone_name($row['timezone'] ?? ''));
+}
+
+/**
+ * A person's own status as the screens and the API give it: null with none
+ * set, an ended one, or before the column exists.
+ *
+ * @param int $user_id
+ * @return array|null pg_person_status_present()
+ */
+function ws_person_status_get($user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || !ws_person_status_ready()) {
+        return null;
+    }
+
+    $row = db_item("SELECT p.status AS status, u.timezone AS timezone
+        FROM user u
+        LEFT JOIN ws_profiles p ON p.user_id = u.user_id
+        WHERE u.user_id = '" . $user_id . "'");
+
+    return is_array($row) ? ws_person_status_brief($row) : null;
+}
+
+// ── From person_status_screen.php ────────────────────────────────────
+
+/**
+ * The icon and tone of each kind, in the order the kinds are offered. Pure.
+ *
+ * @return array kind => array(icon, tone)
+ */
+function ws_person_status_looks()
+{
+    return array(
+        'available' => array('bi-check-circle', 'teal'),
+        'busy'      => array('bi-dash-circle', 'rose'),
+        'meeting'   => array('bi-people', 'blue'),
+        'out'       => array('bi-door-open', 'amber'),
+        'sleeping'  => array('bi-moon', 'violet'),
+        'leave'     => array('bi-airplane', 'gray'),
+    );
+}
+
+/**
+ * The account menu's row of the status, above My Account: "Set a status",
+ * or the status itself (icon, label, its end) once one is set. It is a link
+ * to the channel screen, which opens the dialog (?panel=status); on a screen
+ * that runs workspace.js the dialog opens in place. '' for anyone who is not
+ * a team member, with the Workspace off, or before the column exists.
+ *
+ * @param array  $workspace ws_rights() of the signed-in user, or null
+ * @param int    $user_id
+ * @param string $software_url
+ * @param string $extra      the row's attributes beyond the address
+ * @return string
+ */
+function ws_person_status_menu_row($workspace, $user_id, $software_url, $extra = '')
+{
+    if (empty($workspace['member']) || !function_exists('ws_person_status_ready') || !function_exists('ws_enabled') || !ws_enabled() || !ws_person_status_ready()) {
+        return '';
+    }
+
+    return ws_person_status_menu_markup(ws_person_status_get((int) $user_id), $software_url . '/workspace.php?panel=status', $extra);
+}
+
+/**
+ * The markup of the account menu's status row. Pure.
+ *
+ * @param array|null $status pg_person_status_present()
+ * @param string     $href
+ * @param string     $extra
+ * @return string
+ */
+function ws_person_status_menu_markup($status, $href, $extra = '')
+{
+    $looks = ws_person_status_looks();
+
+    if (is_array($status) && isset($looks[$status['kind'] ?? ''])) {
+        $look = $looks[$status['kind']];
+        $words = trim((string) $status['label'] . ' ' . (string) ($status['until_words'] ?? ''));
+        $icon = '<i class="bi ' . $look[0] . ' ws-person-status-ink pg-tone-' . $look[1] . '" aria-hidden="true"></i>';
+        $text = h($words);
+    } else {
+        $icon = '<i class="bi bi-emoji-smile" aria-hidden="true"></i>';
+        $text = h(lang('Set a status'));
+    }
+
+    return '
+                            <li><a class="menu-item" href="' . h($href) . '" data-pg-person-status' . $extra . '>' . $icon . '<span class="pg-um-text">' . $text . '</span></a></li>';
+}
+
+// ── From mail_menu.php ───────────────────────────────────────────────
+
+/**
+ * Has the database the column of the pin (2026.11.0, 11.0.239)?
+ *
+ * @return bool
+ */
+function ws_mail_menu_ready()
+{
+    return pg_schema_has('ws_profiles', 'mail_pinned');
+}
+
+/**
+ * Has the person pinned Incoming e-mail to their main menu?
+ *
+ * @param int $user_id
+ * @return bool
+ */
+function ws_mail_menu_pinned($user_id)
+{
+    if (((int) $user_id <= 0) || !ws_mail_menu_ready()) {
+        return false;
+    }
+
+    return ((int) db_value("SELECT mail_pinned FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'") === 1);
+}

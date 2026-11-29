@@ -36,6 +36,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The functions the panel's frame calls live in frame.php, loaded on every
+// panel page without the rest of the module.
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /**
  * The longest note, in characters.
  */
@@ -79,23 +83,6 @@ define('WS_NOTES_PAGE_MAX', 200);
  */
 define('WS_NOTE_DELETIONS_KEEP', 30 * 86400);
 define('WS_NOTE_DELETIONS_MAX', 1000);
-
-/**
- * Are notes installed (4.110)?
- *
- * @return bool
- */
-function ws_notes_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = pg_schema_has('ws_notes') && pg_schema_has('ws_note_shares')
-            && pg_schema_has('ws_notes', 'updated_by');
-    }
-
-    return $ready;
-}
 
 /**
  * Does a note carry its revision (2026.11.0, 11.0.84)? The files of an update
@@ -403,38 +390,6 @@ function ws_note_versions_ready()
 }
 
 /**
- * Can a person pin My Notes to the panel menu (2026.4.8, 8.112)?
- *
- * @return bool
- */
-function ws_notes_menu_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = ws_notes_ready() && pg_schema_has('ws_profiles', 'notes_pinned');
-    }
-
-    return $ready;
-}
-
-/**
- * Has the person pinned My Notes to the panel menu? The menu then draws it as
- * a row of its own right under the workspace (includes/fn/output.php).
- *
- * @param int $user_id
- * @return bool
- */
-function ws_notes_menu_pinned($user_id)
-{
-    if (((int) $user_id <= 0) || !ws_notes_menu_ready()) {
-        return false;
-    }
-
-    return ((int) db_value("SELECT notes_pinned FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'") === 1);
-}
-
-/**
  * Pins My Notes to the person's menu, or takes it off. A person with no
  * workspace profile yet gets one, its other fields at their defaults (0 is
  * "the site's default" for each of them).
@@ -454,64 +409,6 @@ function ws_notes_menu_pin($viewer, $pinned)
         ON DUPLICATE KEY UPDATE notes_pinned = VALUES(notes_pinned)");
 
     return true;
-}
-
-/**
- * The quick note in the panel's header: a button beside the bell that opens a
- * box, and what is written there becomes one of the person's notes through
- * the same save the notes screen uses (ws_note_save, the ws_note_save action).
- * The box also leads to My Notes. Drawn by output_header() for the members of
- * the team while the workspace is on; the script is backend.src.js's.
- *
- * @param array  $rights        ws_rights() of the person
- * @param string $parent_target the target attribute the header's links carry
- * @return string '' when the person keeps no notes here
- */
-function ws_notes_quick_markup($rights, $parent_target = '')
-{
-    if (empty($rights['member']) || !ws_notes_ready()) {
-        return '';
-    }
-
-    $base = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/';
-
-    // The button and the box's links stand for the My Notes row, so they
-    // draw its icon (pg_menu_icon_cite()).
-    $notes_icon = function_exists('pg_menu_icon_cite') ? pg_menu_icon_cite('notes') : '';
-    $notes_icon_me = function_exists('pg_menu_icon_cite') ? pg_menu_icon_cite('notes', 'me-1') : '';
-
-    if ($notes_icon === '') {
-        $notes_icon = '<span class="bi bi-journal-plus" aria-hidden="true"></span>';
-        $notes_icon_me = '<i class="bi bi-journal-text me-1" aria-hidden="true"></i>';
-    }
-
-    return '
-                <ul class="navbar-nav pg-quick-note-nav">
-                    <li class="nav-item pg-menu-wrap no-arrow no-popover" title="' . h(lang('Quick note')) . '">
-                        <button type="button" id="pg_quick_note_toggle" class="nav-link nav-link-sm no-popover pg-menu-caret" data-bs-toggle="menu" data-bs-auto-close="outside" aria-expanded="false" aria-label="' . h(lang('Quick note')) . '">
-                            ' . $notes_icon . '
-                        </button>
-                        <div id="pg_quick_note" class="menu shadow p-5 bg-body backdrop mt-nav-link-sm border-dropdown-menu position-fixed end-0 top-0" aria-labelledby="pg_quick_note_toggle">
-                            <form data-pg-quick-note class="disable_shortcut" novalidate
-                                data-api="' . h($base . 'api.php') . '"
-                                data-note-url="' . h($base . 'workspace_notes.php?note=') . '"
-                                data-saved="' . h(lang('Saved to your notes.')) . '"
-                                data-open="' . h(lang('Open the note')) . '"
-                                data-failed="' . h(lang('The note could not be saved.')) . '">
-                                <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
-                                    <label for="pg_quick_note_text" class="fw-semibold small mb-0">' . $notes_icon_me . h(lang('Quick note')) . '</label>
-                                    <a class="small pg-link-body-emphasis" href="' . h($base . 'workspace_notes.php') . '"' . $parent_target . '>' . $notes_icon_me . h(lang('My Notes')) . '</a>
-                                </div>
-                                <textarea id="pg_quick_note_text" name="body" class="pg-input pg-input-sm" rows="4" maxlength="' . WS_NOTE_MAX . '" placeholder="' . h(lang('Write a note. Its first line becomes its title.')) . '"></textarea>
-                                <div class="d-flex align-items-center flex-wrap gap-3 mt-3">
-                                    <button type="submit" class="btn btn-sm btn-solid theme-primary rounded-pill px-5">' . h(lang('Save')) . '</button>
-                                    <span class="small fg-secondary d-none sm:d-inline">Ctrl+Enter</span>
-                                    <span class="small ms-auto" data-pg-quick-note-status role="status"></span>
-                                </div>
-                            </form>
-                        </div>
-                    </li>
-                </ul>';
 }
 
 /**

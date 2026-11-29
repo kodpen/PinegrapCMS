@@ -8,7 +8,7 @@ description: Incoming e-mail pinned to a person's own main menu (IM1, #10408): t
 
 ## Where is the pin kept?
 - `ws_profiles.mail_pinned` TINYINT(1) NOT NULL DEFAULT 0, as `notes_pinned`; step 11.0.239 of 2026.11.0 (`upgrade_2026_11_0_ws_mail_menu_pin()`, `install_add_column()`, skipped without `ws_profiles`). 0 is not pinned, so no menu changes until a person pins it.
-- `includes/workspace/mail_menu.php`: `ws_mail_menu_ready()` probes the column (`pg_schema_has()`), `ws_mail_menu_pinned($user_id)` reads it, `ws_mail_menu_pin($viewer, $pinned)` writes it insert-or-update (a person with no profile row gets one).
+- `ws_mail_menu_ready()` probes the column (`pg_schema_has()`) and `ws_mail_menu_pinned($user_id)` reads it, both in `includes/workspace/frame.php` (the file the panel's frame loads instead of the whole module); `ws_mail_menu_pin($viewer, $pinned)` in `includes/workspace/mail_menu.php` writes it insert-or-update (a person with no profile row gets one).
 
 ## Where is the button?
 - "Pin to main menu" on the Incoming e-mail toolbar (`messages_mail.php`), after My e-mail settings: `ws_mail_menu_pin_html($pinned)`, look A's `pg-button pg-button-quiet pg-button-sm`, `bi-pin-angle`. Pinned it reads "Remove from main menu" with the filled pin. The label says what a click does, so no `aria-pressed`; `data-ws-mail-menu-pin` holds the state. Not drawn before the column is there (null).

@@ -5,6 +5,7 @@ module: person_status
 ---
 
 ## Where are the screens built?
+- `ws_person_status_looks()` and the account menu's row (`ws_person_status_menu_row()`) live in `includes/workspace/frame.php`, which the panel's frame loads.
 - `includes/workspace/person_status_screen.php`: each kind's icon and tone (`ws_person_status_looks()`: available teal check-circle, busy rose dash-circle, meeting blue people, out amber door-open, sleeping violet moon, leave gray airplane), the "Clear after" options, `CFG.person_status` (`kinds`, `ends`, `max`, `mine`; null for a non-member and before the column) and the `ps_*` texts.
 - The script parts are in `workspace.js` beside the person card: `personStatusDialog()`, `personStatusMark()`, `personStatusCardLine()`, and the pure `personStatusActive()`, `personStatusShown()`, `personStatusWords()`, `personStatusComposerLines()` (`tests/person_status_screens_test.php`).
 

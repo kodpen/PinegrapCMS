@@ -5,7 +5,7 @@ description: The Workspace list in the main menu (#2545, #6281, redrawn #11079-#
 
 ## Where is the list, and who sees it?
 - In the main menu's Workspace panel (slot 23 of `output_menu()`), the only list of channels, discussions, groups and screens; no other column or rail (`workflow/decisions-made-workspace.md`).
-- `assets/js/workspace_side.js` draws into `#ws-menu-side` (`ws_side_markup()`, `includes/workspace/nav.php`); the `ws-` id brings the `--ws-*` tokens to any page.
+- `assets/js/workspace_side.js` draws into `#ws-menu-side` (`ws_side_markup()` in `frame.php`, the data in `nav.php`); the `ws-` id brings the `--ws-*` tokens to any page.
 - Printed only inside slot 23's gate (`ws_rights()['member']`). The data comes only from `ws_channels_for()`, `ws_groups_for()`, `ws_threads_for()`, `ws_inbox_unread_count()`, `ws_tasks_due_counts()` and `ws_nav_groups()` (each under its gate); the script hides nothing. `ws_side_payload()` is `array()` for a non-member.
 
 ## What is its order, top to bottom?
