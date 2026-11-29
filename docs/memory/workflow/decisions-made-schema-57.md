@@ -1,6 +1,6 @@
 ---
 name: decisions-made-schema-57
-description: Decisions made, schema part 57 (2026-11-28 on): a person's own status (available, busy, out, sleeping) that agents read, kept in the column ws_profiles.status
+description: Decisions made, schema part 57 (2026-11-28 on): a person's own status in ws_profiles.status; the pages opened on a prototype share link in prototype_links.pages_opened
 ---
 
 ## Where are the rules and the earlier parts?
@@ -15,3 +15,10 @@ description: Decisions made, schema part 57 (2026-11-28 on): a person's own stat
 - His yes covers one column for the status and nothing else: no table, no history of statuses.
 - Running sites: nobody has a status until they set one; the online dot, quiet hours, "I am away" and leave days are unchanged.
 - The architect's, not the owner's words: the kinds, the note's 80 characters, the end time, that a status holds no notification, where it is shown and what an agent's brief says (`workspace/person-status.md`).
+
+## Does a share link keep which pages were opened? (owner, 2026-11-29, agent channel poll 271, message 15743)
+- Asked: "Prototip paylaşım bağlantısında hangi sayfaların açıldığı gösterilsin mi? Bunun için prototype_links tablosuna tek bir sütun gerekir: açılan sayfaların numaraları ve ilk açılış zamanları; kişi, oturum veya IP tutulmaz." His answer: "Evet, sütun eklensin".
+- One column: `prototype_links.pages_opened` TEXT NULL, added by a step of the open version with the idempotent helpers. NULL is nothing opened; no index, no backfill.
+- His yes covers that column and what the question named: page ids, each with the time it was first opened. No person, session or address; no table, no history of openings.
+- Running sites: a link made before the step shows no count until a page is opened through it.
+- The architect's, not his words: the text's shape, the limit of 200 pages, when a page counts, and that a phone preview's and a release bundle's link record nothing (`plans/prototype-features-steps-5.md`).

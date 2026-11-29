@@ -1,12 +1,12 @@
 ---
 name: prototype-modern-drawing-features
-description: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to, and the board that waits
+description: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to
 ---
 
 ## Where is the drawing?
 - `designer/prototype-modern-drawing/features.html` on the folder's `drawing.css` and `features.css`, with `features-dark.jpg` and `features-light.jpg`. The folder and the sheet `screen`: `prototype-modern-drawing.md`.
 - It is drawn on the screen of the sheet `screen`: the bar, the side panel and the map are as `plans/prototype-modern.md` leaves them.
-- Each feature's words: `plans/prototype-features-steps.md` (PF1, PF2), `plans/prototype-features-steps-2.md` (PF3, PF4), `plans/prototype-features-steps-3.md` (PF5, PF6), `plans/prototype-features-steps-4.md` (PF7, the menus). Where a board and those words differ the drawing wins; what neither says is asked of the architect.
+- Each feature's words: `plans/prototype-features-steps.md` (PF1, PF2), `plans/prototype-features-steps-2.md` (PF3, PF4), `plans/prototype-features-steps-3.md` (PF5, PF6), `plans/prototype-features-steps-4.md` (PF7, the menus), `plans/prototype-features-steps-5.md` (PF9). Where a board and those words differ the drawing wins; what neither says is asked of the architect.
 
 ## Which board belongs to which step?
 - F1 device sizes while playing: the viewer's bar with the switch "Desktop", "Tablet", "Phone" before "Close", the page at Desktop and at Phone (390 px, centred). PF1.
@@ -16,9 +16,7 @@ description: The drawing of the Prototype view's features (owner 2026-11-29): th
 - F5 a flow played and shared: the viewer's bar with the flow's name and "Page 2 of 5", the strip "Note", "Leave the flow", the state "Off the path" with "Back to page 2", the list's group "Flows", and the "Share prototype" dialog's select "Links open". PF5.
 - F6 visitors on the map: the button "View · Visitors", "1,240 views" with its bar, "Not live yet", clicks on the selected page's arrows, the legend's "Last 30 days", and the states with "Clicks and scrolling" off and with no visits. PF6.
 - F7 export: "More" with "Export site map…", the dialog ("Print or save as PDF", "Download CSV", "Close"), the printed sheet and the CSV's eight columns. PF7.
+- F8 pages opened on a share link: a link's row with "12 of 37 pages opened", "Show pages" and the design's pages, each with a tick and when it was first opened, or a dash. PF9.
 - F9 where each feature lives: a table (feature, where, step) and the "View" menu whole as it reads once every step has landed. Each step adds its own row only.
-
-## Which board waits?
-- F8 pages opened on a share link: a link's row with "12 of 37 pages opened", "Show pages" and the list of pages with when each was first opened. It needs one column on `prototype_links`, asked of the owner on 2026-11-29; no step exists until he answers (`plans/prototype-features.md`, "What waits for the owner?").
 
 Related: docs/memory/plans/prototype-features.md, docs/memory/designer/prototype-modern-drawing.md, docs/memory/designer/prototype-modern-research.md
