@@ -144,3 +144,13 @@ function test_preview_fills_a_full_screen_window()
 	pg_assert_contains('.ws-preview-modal.dialog-fullscreen > .dialog-body', $css);
 	pg_assert_contains('.ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body', $css);
 }
+
+// Under 640 px the head hides Close and draws Back in its place: Quick Look
+// gave the focus to the hidden Close, so it stayed on the listing behind.
+function test_quick_look_focus_goes_to_the_drawn_close_or_back()
+{
+	$focus = view_windows_head_test_function(view_windows_head_test_source('view_folders.php'), 'focusQuickLookClose');
+
+	pg_assert_contains('.pg-doc-head-back', $focus, 'on a phone the head\'s Back takes the focus');
+	pg_assert_contains('getClientRects().length', $focus, 'only a drawn button is focused');
+}

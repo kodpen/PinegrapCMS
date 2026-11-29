@@ -7163,10 +7163,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     // Close takes the focus when the overlay opens and when stepping left
-    // the focused control disabled.
+    // the focused control disabled. Under 640 px the head hides Close and
+    // draws Back in its place, which takes it then.
     function focusQuickLookClose() {
 
         var close = document.getElementById('quicklook_close');
+
+        if (close && !close.getClientRects().length) {
+            close = document.querySelector('#explorer_quicklook .pg-doc-head-back');
+        }
 
         if (close) { close.focus({ preventScroll: true }); }
     }
