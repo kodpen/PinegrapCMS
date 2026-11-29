@@ -160,9 +160,37 @@
         return null;
     }
 
+    // Where the outermost at-rule holding offset `pos` starts, -1 when pos
+    // stands in none. Strings and comments are skipped and only an `@` at
+    // the top level counts, so an `@` in a url() (`hero@2x.jpg`), a string
+    // or a comment is never taken for the at-rule's start.
+    function atRuleStart(text, pos) {
+        var depth = 0, start = -1;
+        for (var i = 0; i < pos && i < text.length; i++) {
+            var c = text.charAt(i);
+            if (c === '/' && text.charAt(i + 1) === '*') {
+                var e = text.indexOf('*/', i + 2);
+                if (e === -1) return -1;
+                i = e + 1;
+            } else if (c === '"' || c === "'") {
+                for (i++; i < text.length && text.charAt(i) !== c; i++) if (text.charAt(i) === '\\') i++;
+            } else if (c === '@' && depth === 0) {
+                start = i;
+            } else if (c === '{') {
+                depth++;
+            } else if (c === '}') {
+                if (depth > 0) depth--;
+                if (depth === 0) start = -1;
+            } else if (c === ';' && depth === 0) {
+                start = -1;
+            }
+        }
+        return depth > 0 ? start : -1;
+    }
+
     // Where a size's at-rule starts, its whole range [from, to).
     function mediaRange(text, rule) {
-        var at = text.lastIndexOf('@', rule.from);
+        var at = atRuleStart(text, rule.from);
         var b = at === -1 ? null : block(text, at);
         if (!b || b[1] < rule.to) return null;
         return { from: at, to: b[1] + 1, open: b[0], close: b[1] };

@@ -242,3 +242,30 @@ function test_designer_size_style_aspect_ratio()
 	pg_assert_same("@media (min-width: 768px) {\n  .pgs-abc123 {\n    aspect-ratio: 9 / 16;\n  }\n}\n", $r['md'], 'a ratio at a size');
 	pg_assert_same('9 / 16', $r['read'], 'read back');
 }
+
+// A size's at-rule is found from its true start: an `@` in a url() of a
+// rule before the class's in the same @media (a retina `hero@2x.jpg`) was
+// taken for it, the larger size's block was missed, and a new Large value
+// went before the Medium block, where Medium's won at every Large width.
+// The block also goes as a whole when its last value is cleared.
+function test_designer_size_style_at_in_a_url()
+{
+	$r = designer_size_style_run(
+		'var c = "pgs-abc123";'
+		. 'var md = "@media (min-width: 768px) {\n  .hero { background-image: url(hero@2x.jpg); }\n  .pgs-abc123 { width: 50%; }\n}\n";'
+		. 'var t = ".pgs-abc123 {\n  width: 100%;\n}\n\n" + md;'
+		. 'var alone = ".pgs-abc123 {\n  width: 100%;\n}\n\n@media (min-width: 768px) {\n  /* hero@2x */\n  .pgs-abc123 { width: 50%; }\n}\n";'
+		. 'console.log(JSON.stringify({ lg: S.write(t, c, "width", "lg", "30%"), sm: S.write(t, c, "width", "sm", "80%"),'
+		. ' clear: S.write(alone, c, "width", "md", "") }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$base = ".pgs-abc123 {\n  width: 100%;\n}\n\n";
+	$md = "@media (min-width: 768px) {\n  .hero { background-image: url(hero@2x.jpg); }\n  .pgs-abc123 { width: 50%; }\n}\n";
+	pg_assert_same($base . $md . "\n@media (min-width: 992px) {\n  .pgs-abc123 {\n    width: 30%;\n  }\n}\n", $r['lg'], 'Large after Medium');
+	pg_assert_same($base . "@media (min-width: 576px) {\n  .pgs-abc123 {\n    width: 80%;\n  }\n}\n\n" . $md, $r['sm'], 'Small before Medium');
+	pg_assert_same(".pgs-abc123 {\n  width: 100%;\n}\n\n@media (min-width: 768px) {\n  /* hero@2x */\n}\n", $r['clear'], 'a comment keeps the block');
+}
