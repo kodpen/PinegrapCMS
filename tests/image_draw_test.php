@@ -190,6 +190,31 @@ function test_image_draw_font_read_and_fits()
 	pg_assert_same(null, pg_image_draw_font_read(__FILE__), 'not a font');
 }
 
+// A format 4 character map whose segment reads its glyph from the glyph
+// array adds the segment's delta to it (the OpenType cmap rules); a 0 read
+// there stays a missing glyph.
+function test_image_draw_font_advance_range_offset()
+{
+	$u16 = function () {
+		return implode('', array_map(function ($n) {
+			return pack('n', $n);
+		}, func_get_args()));
+	};
+	// Segments A-B (delta 5, glyph array 4 bytes on) and the closing 0xFFFF.
+	$map = $u16(4, 36, 0, 4, 4, 1, 0) . $u16(0x42, 0xFFFF) . $u16(0) . $u16(0x41, 0xFFFF) . $u16(5, 1) . $u16(4, 0) . $u16(2, 0) . $u16(0, 0);
+	$widths = '';
+
+	for ($glyph = 0; $glyph < 8; $glyph++) {
+		$widths .= $u16(100 + $glyph, 0);
+	}
+
+	$font = array('bytes' => $map . $widths, 'map' => 0, 'widths' => strlen($map), 'count' => 8);
+
+	pg_assert_same(107, pg_image_draw_font_advance($font, 'A'), 'glyph 2 of the array plus the delta 5');
+	pg_assert_same(null, pg_image_draw_font_advance($font, 'B'), 'a 0 in the array is no glyph');
+	pg_assert_same(null, pg_image_draw_font_advance($font, 'C'), 'outside every segment');
+}
+
 // The editor's textLayout(): line height, padding with a background, the
 // baseline between ascent and descent, spacing after all but the last letter.
 function test_image_draw_text_layout()
@@ -298,6 +323,8 @@ function test_image_draw_plan_refusals()
 
 	pg_assert_same('font', $error(image_draw_test_doc(array('font' => 'sans') + $text)), 'a system font');
 	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 500) + $text)), 'a weight with no face');
+	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => '700') + $text)), 'a weight that is no number is not drawn as 400');
+	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => 950) + $text)), 'a weight past 900 is not drawn as 400');
 	pg_assert_same('font', $error(image_draw_test_doc(array('text' => 'a → b') + $text)), 'a letter the font lacks');
 	pg_assert_same('text', $error(image_draw_test_doc(array('text' => 'سلام') + $text)), 'a shaped script');
 	pg_assert_same('text', $error(image_draw_test_doc(array('warp' => array('arc' => 30)) + $text)), 'a warp');
@@ -350,6 +377,16 @@ function test_image_draw_plan_items()
 	pg_assert_same('png', $plan['items'][3]['format'], 'its format from its bytes');
 	pg_assert_contains('Roboto-Bold.ttf', $plan['items'][1]['file'], 'the face of its weight');
 	pg_assert_same('Şekil', implode('', array_column($plan['items'][1]['layout']['lines'][0]['chars'], 0)), 'laid out letter by letter');
+
+	// A blank text with a background is the editor's empty box; without
+	// one it draws nothing.
+	$blank = array('type' => 'text', 'text' => "  \n ", 'font' => 'g:Roboto', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$boxed = pg_image_draw_plan(image_draw_test_doc(array('bg' => '#ffcc00', 'pad' => 0.5) + $blank), image_draw_test_can());
+
+	pg_assert_same('', $boxed['error'], 'a blank text with a background is drawn');
+	pg_assert_same(array('text'), array_column($boxed['items'], 'kind'), 'its box is kept');
+	pg_assert_same(70.0, $boxed['items'][0]['layout']['h'], 'two lines of 25 and the padding of 10');
+	pg_assert_same(array(), pg_image_draw_plan(image_draw_test_doc($blank), image_draw_test_can())['items'], 'a blank text without one is left out');
 
 	$clear = pg_image_draw_plan(array('artboard' => array('width' => 10, 'height' => 10, 'background' => 'transparent'), 'layers' => array()), image_draw_test_can());
 
