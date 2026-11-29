@@ -336,6 +336,13 @@ console.log(JSON.stringify({
 console.log(JSON.stringify([activityTokens(950), activityTokens(412000), activityTokens(1000000), activityTokens(1500000), activityTokens(12345)]));');
 
 	pg_assert_same(array('950', '412k', '1M', '1.5M', '12k'), $tokens, 'tokens in short words');
+
+	// Rounded to a thousand first, as ws_agent_report_tokens() does: just
+	// under a million reads 1M, never 1000k.
+	$edge = workspace_channel_activity_js_test_node(workspace_channel_activity_js_test_block_parts() . '
+console.log(JSON.stringify([activityTokens(999600), activityTokens(999499), activityTokens(999)]));');
+
+	pg_assert_same(array('1M', '999k', '999'), $edge, 'just under a million is 1M, as the server says it');
 }
 
 // The context with no size (none typed on the agent's form, none

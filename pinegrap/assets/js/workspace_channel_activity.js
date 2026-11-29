@@ -91,15 +91,17 @@
     function activityTokens(count) {
         var value = Math.max(0, Math.round(Number(count) || 0));
 
-        if (value >= 1000000) {
-            return (Math.round(value / 100000) / 10) + 'M';
+        if (value < 1000) {
+            return String(value);
         }
 
-        if (value >= 1000) {
+        // Rounded to a thousand first, as ws_agent_report_tokens() does, so
+        // 999,600 reads 1M and never 1000k.
+        if (Math.round(value / 1000) < 1000) {
             return Math.round(value / 1000) + 'k';
         }
 
-        return String(value);
+        return (Math.round(value / 100000) / 10) + 'M';
     }
 
     // The reported context, "412k of 1M tokens", its share of the window and
