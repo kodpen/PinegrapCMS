@@ -1655,9 +1655,11 @@ html[data-bs-theme="dark"] .accordion {
   --bs-range-thumb-active-bg: var(--pg-primary-line);
   --bs-range-track-fill-bg: var(--pg-primary);
 }
-/* Room above a Range for its value bubble, which sits over the thumb */
+/* Room above a Range for its value bubble, which sits over the thumb: the
+   bubble and its arrow stand about 2.4rem tall, so less lays it over the
+   label above the Range. */
 .pg-range-bubble {
-  margin-top: 1.75rem;
+  margin-top: 2.5rem;
 }
 
 /***********/
