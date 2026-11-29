@@ -314,6 +314,7 @@ function pg_sketch_ai_request($request, $user)
     }
 
     $reply = pg_ai_chat(pg_sketch_ai_messages($in, pg_ai_write_site_language()['name']), array(
+        'feature'     => 'build',
         'temperature' => ($in['mode'] === 'describe') ? 0.3 : 0.7,
         'max_tokens'  => ($in['mode'] === 'describe') ? 3000 : 2000,
     ));

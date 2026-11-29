@@ -311,6 +311,7 @@ function pg_site_plan_request($request, $user)
     }
 
     $reply = pg_ai_chat(pg_site_plan_messages($in['brief'], pg_ai_write_site_language()['name']), array(
+        'feature'     => 'build',
         'temperature' => 0.5,
         'max_tokens'  => 4000,
     ));

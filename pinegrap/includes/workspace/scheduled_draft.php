@@ -138,7 +138,7 @@ function ws_scheduled_draft($viewer, $text, $channel_id = 0)
     }
 
     $lists = ws_scheduled_draft_lists($viewer, $channel_id);
-    $reply = pg_ai_chat(ws_scheduled_draft_messages($text, $lists, ws_ai_request_language($text)), array('temperature' => 0.1, 'max_tokens' => 2000));
+    $reply = pg_ai_chat(ws_scheduled_draft_messages($text, $lists, ws_ai_request_language($text)), array('feature' => 'workspace', 'temperature' => 0.1, 'max_tokens' => 2000));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);

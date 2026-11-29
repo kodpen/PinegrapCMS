@@ -963,7 +963,7 @@ function ws_recap_ask($prompt, $length, $timeout = 0)
     $reply = pg_ai_chat(array(
         array('role' => 'system', 'content' => $system),
         array('role' => 'user', 'content' => $prompt),
-    ), $options);
+    ), array('feature' => 'workspace') + $options);
 
     if (!$reply['ok']) {
         return array('ok' => false, 'text' => '', 'error' => $reply['error']);

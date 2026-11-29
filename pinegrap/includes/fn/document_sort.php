@@ -299,7 +299,7 @@ function pg_document_sort_request($posted, $user)
         @set_time_limit(ws_ai_call_timeout() + 30);
     }
 
-    $reply = pg_ai_chat(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('temperature' => 0.2, 'max_tokens' => 6000));
+    $reply = pg_ai_chat(pg_document_sort_messages($in['sections'], pg_ai_write_site_language()['name']), array('feature' => 'build', 'temperature' => 0.2, 'max_tokens' => 6000));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);

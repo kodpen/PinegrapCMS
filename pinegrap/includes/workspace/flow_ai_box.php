@@ -597,6 +597,7 @@ function ws_step_ai_call($step_id)
     $text = (string) ($kept['text'] ?? '');
 
     $reply = pg_ai_chat(ws_step_ai_messages($config, $prompt, $text, function_exists('ws_ai_language_name') ? ws_ai_language_name() : 'English'), array(
+        'feature'     => 'flows',
         'temperature' => ($config['mode'] === 'write') ? 0.5 : 0.1,
         'max_tokens'  => 2000,
     ));

@@ -110,11 +110,39 @@ function pg_ai_state()
  * none. A failed call puts the connection on hold for a minute the way the
  * Workspace does, so a queue of jobs does not knock on a door that is shut.
  *
+ * The call runs with the assistant the site gave the feature's group
+ * (includes/fn/ai_features.php): $options['feature'] names the group; a call
+ * without one runs with Pinegrap AI. Inside a model assistant's own request
+ * the call stays that assistant's.
+ *
  * @param array $messages OpenAI-style messages (role, content)
- * @param array $options  temperature, max_tokens, timeout
+ * @param array $options  feature (a pg_ai_feature_groups() key), temperature, max_tokens, timeout
  * @return array('ok' => bool, 'text' => string, 'error' => string)
  */
 function pg_ai_chat($messages, $options = array())
+{
+    $feature = isset($options['feature']) ? (string) $options['feature'] : '';
+
+    if (($feature === '') || !function_exists('pg_ai_feature_run')) {
+        return pg_ai_chat_call($messages, $options);
+    }
+
+    pg_ai_boot();
+
+    return pg_ai_feature_run($feature, function () use ($messages, $options) {
+        return pg_ai_chat_call($messages, $options);
+    });
+}
+
+/**
+ * pg_ai_chat()'s call itself, with whoever ws_model_running() holds now:
+ * a model assistant, or Pinegrap AI when none.
+ *
+ * @param array $messages
+ * @param array $options temperature, max_tokens, timeout
+ * @return array('ok' => bool, 'text' => string, 'error' => string)
+ */
+function pg_ai_chat_call($messages, $options = array())
 {
     $state = pg_ai_state();
 
@@ -277,7 +305,7 @@ function pg_tr_ai_batch($instructions, $items)
         array('role' => 'user', 'content' => json_encode($payload, $flags)),
     );
 
-    $reply = pg_ai_chat($messages, array('max_tokens' => PG_TR_AI_MAX_TOKENS));
+    $reply = pg_ai_chat($messages, array('feature' => 'translate', 'max_tokens' => PG_TR_AI_MAX_TOKENS));
 
     if (!$reply['ok']) {
         return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);
@@ -297,7 +325,7 @@ function pg_tr_ai_batch($instructions, $items)
         $messages[1]['content'] = json_encode($bare, $flags);
         $messages[] = array('role' => 'user', 'content' => 'Answer with the JSON object only.');
 
-        $reply = pg_ai_chat($messages, array('max_tokens' => PG_TR_AI_MAX_TOKENS, 'temperature' => 0.1));
+        $reply = pg_ai_chat($messages, array('feature' => 'translate', 'max_tokens' => PG_TR_AI_MAX_TOKENS, 'temperature' => 0.1));
 
         if (!$reply['ok']) {
             return array('ok' => false, 'answers' => array(), 'error' => $reply['error']);

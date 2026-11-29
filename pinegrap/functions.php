@@ -282,6 +282,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_feeds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/merchant_center.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/merchant_center_push.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_write.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_features.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/voice_text.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/ai_prompts.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');

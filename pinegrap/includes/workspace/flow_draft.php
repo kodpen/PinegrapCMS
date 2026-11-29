@@ -2770,7 +2770,7 @@ function ws_flow_ai_sketch($viewer, $sentence, $channel_id = 0, $ask = null)
 
     if ($ask === null) {
         $ask = function ($messages) {
-            return pg_ai_chat($messages, array('temperature' => 0.1, 'max_tokens' => 4000));
+            return pg_ai_chat($messages, array('feature' => 'flows', 'temperature' => 0.1, 'max_tokens' => 4000));
         };
     }
 

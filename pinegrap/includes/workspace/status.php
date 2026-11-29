@@ -294,6 +294,7 @@ function ws_status_ai_draft($viewer, $channel, $facts)
     }
 
     $reply = pg_ai_chat(ws_status_ai_messages($data, ws_ai_language_name()), array(
+        'feature'     => 'workspace',
         'max_tokens'  => 600,
         'temperature' => 0.3,
     ));

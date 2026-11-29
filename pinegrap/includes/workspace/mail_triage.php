@@ -388,6 +388,7 @@ function ws_mail_triage_run($conversation_id)
     // model, is refused there; a failed answer sets the hold and stores a
     // licence verdict.
     $reply = pg_ai_chat(ws_mail_triage_prompt($item, $members, ws_ai_language_name()), array(
+        'feature'     => 'mail',
         'max_tokens'  => 1200,
         'temperature' => 0.2,
     ));

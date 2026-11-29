@@ -2654,7 +2654,7 @@ function pg_ai_write($user, $args)
         @set_time_limit(ws_ai_call_timeout() + 30);
     }
 
-    $reply = pg_ai_chat($prepared['messages'], array('temperature' => 0.7, 'max_tokens' => $field['tokens']));
+    $reply = pg_ai_chat($prepared['messages'], array('feature' => 'write', 'temperature' => 0.7, 'max_tokens' => $field['tokens']));
 
     if (!$reply['ok']) {
         return $fail($reply['error']);
