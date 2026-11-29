@@ -262,6 +262,26 @@ function pg_form_payment_settle_query($order_id, $method, $transaction_id, $tota
 }
 
 /**
+ * Whether a submission is the same drawn form this session already saved and
+ * charged (a second click on Send, a click while the card is being checked,
+ * the page reloaded on its answer): the drawn time it posts
+ * (pg_cf_issued_field()) is the one kept for the form's last fee
+ * submission. Pure.
+ *
+ * @param array|null $sent   $_SESSION['software']['form_payment_sent'][page]
+ * @param mixed      $issued the posted pg_form_issued
+ * @return bool
+ */
+function pg_form_payment_resent($sent, $issued)
+{
+    if (!is_array($sent) || !is_string($issued) || ($issued === '')) {
+        return false;
+    }
+
+    return isset($sent['issued']) && is_string($sent['issued']) && hash_equals($sent['issued'], $issued);
+}
+
+/**
  * What a driver's answer to authorize() or complete() does to a fee order.
  * Pure.
  *
@@ -537,6 +557,23 @@ function pg_form_payment_check($liveform, $page_id, $fields, $hidden)
         return null;
     }
 
+    // The same form sent again stores no second record and charges nothing:
+    // the visitor goes where the first submission went. PHP's session lock
+    // runs a double click's two requests one after the other.
+    $sent = $_SESSION['software']['form_payment_sent'][(int) $page_id] ?? null;
+
+    if (pg_form_payment_resent($sent, $_POST['pg_form_issued'] ?? '')) {
+        $liveform->remove_form();
+
+        if (pg_form_payment_pending($page_id) !== null) {
+            header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path((string) $sent['send_to'], PATH . get_page_name($page_id)));
+        } else {
+            header('Location: ' . pg_form_payment_confirmation_url($page_id, (string) $sent['send_to'], (string) $sent['reference_code']));
+        }
+
+        exit();
+    }
+
     $values = array();
     $ids = array();
 
@@ -596,6 +633,11 @@ function pg_form_payment_start($page_id, $record_id, $reference_code, $check, $c
     $pending = array('record_id' => (int) $record_id, 'order_id' => $order_id, 'reference_code' => (string) $reference_code,
         'send_to' => (string) $send_to, 'driver' => '', 'state' => array(), 'error' => '');
     pg_form_payment_pending_set($page_id, $pending);
+    $_SESSION['software']['form_payment_sent'][(int) $page_id] = array(
+        'issued'         => (isset($_POST['pg_form_issued']) && is_string($_POST['pg_form_issued'])) ? $_POST['pg_form_issued'] : '',
+        'reference_code' => (string) $reference_code,
+        'send_to'        => (string) $send_to,
+    );
 
     pg_form_payment_respond($page_id, pg_form_payment_charge($page_id, $check['method'], isset($_POST['payment_token']) && is_string($_POST['payment_token']) ? $_POST['payment_token'] : ''), false);
 }
@@ -641,6 +683,14 @@ function pg_form_payment_charge($page_id, $method, $token)
 
     while ($row = mysqli_fetch_assoc($result)) {
         $lines[] = $row;
+    }
+
+    // A service that posts the visitor back (Pay With iyzico, a 3-D Secure
+    // page) sends a cross-site POST, which a Lax session cookie does not
+    // follow: the return would find no open payment, and the new session's
+    // cookie would replace the visitor's. As the checkout does.
+    if ($return_mode !== '') {
+        pg_session_cookie_allow_cross_site();
     }
 
     $answer = pg_payment_call($key, 'authorize', array($order, $total, array(
@@ -708,6 +758,10 @@ function pg_form_payment_retry($page_id)
     if (($pending === null) || isset($_POST['pg_form_pay_discard'])) {
         $send_to = ($pending !== null) ? $pending['send_to'] : '';
         pg_form_payment_pending_forget($page_id);
+
+        // The form sent before is left unpaid: drawn again, or sent again
+        // from the browser's history, it is a new submission.
+        unset($_SESSION['software']['form_payment_sent'][(int) $page_id]);
         header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($send_to, PATH . get_page_name($page_id)));
         exit();
     }
