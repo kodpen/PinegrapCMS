@@ -18,7 +18,7 @@ description: Hand-over note of the architect session of 2026-11-24 to 26, writte
 - Poll 234 (message 14331): "Evet, tek çubuk". The panel's top bar is not drawn in the editor; its tools stand in the main menu's drawer. Step FR5 no longer waits (#11901).
 
 ## What is owed to the owner?
-- The ease-of-use study before the launch, in four areas, for a site owner and for an agency. The designer: the designer plans; Site Settings: the `settings-*` plans; the first day `ui/first-day.md` and the daily jobs `ui/daily-work-drawing.md` (built) but `plans/form-reply.md`.
+- The ease-of-use study before the launch, in four areas, for a site owner and for an agency. The designer: the designer plans; Site Settings: the `settings-*` plans; the first day `ui/first-day.md` and the daily jobs `ui/daily-work-drawing.md` (built).
 - After DF4 has landed: a poll whether the Page Design Studio's Canva start reads the same .pptx file.
 - EC5's open point: where the seller's identity stands, General › Organization or Product feeds.
 - Three plans have no coordinator (the Paraşüt DevHub connection, the security scan, the Claude plugin bundle): whose they are is his call. The last six Site Settings panes have their tidy plans since 2026-11-28 (`plans/settings-tidy-census-order.md`).

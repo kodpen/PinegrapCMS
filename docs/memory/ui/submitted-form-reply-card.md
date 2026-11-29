@@ -1,6 +1,6 @@
 ---
 name: submitted-form-reply-card
-description: Edit Submitted Form's "Reply" card (form-reply FR2): who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box
+description: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box
 module: form_reply
 ---
 
@@ -17,4 +17,4 @@ module: form_reply
 - A refusal (empty or too long text, no address, a conversation, the mailer's error) comes back with the text still in the box and the reason under it and at the top. A row that cannot be written after a sent mail says so.
 - A demonstration site sends nothing but `email()` answers true, so the reply is kept.
 
-Related: docs/memory/plans/form-reply.md, docs/memory/plans/form-reply-rules.md
+Related: docs/memory/data/form-reply-rules.md, docs/memory/data/form-reply-helpers.md, docs/memory/ui/submitted-forms-answered-filter.md

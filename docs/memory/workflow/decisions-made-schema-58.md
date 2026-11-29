@@ -14,7 +14,7 @@ description: Decisions made, schema part 58 (2026-11-29): no table for the panel
 - Running sites: no row changes and no step runs; a site has no reply until somebody writes one.
 
 ## What are the architect's readings, not his words?
-- The rules: a reply is the row without a page (`page_id` 0), one function writes it, and each reader of `comments` is sorted into "never meets it", "leaves it out" or "meets it on purpose", with a test that fails on a reader not yet sorted. Written in `plans/form-reply-rules.md`; the plan: `plans/form-reply.md`.
+- The rules: a reply is the row without a page (`page_id` 0), one function writes it, and each reader of `comments` is sorted into "never meets it", "leaves it out" or "meets it on purpose", with a test that fails on a reader not yet sorted. Written in `data/form-reply-rules.md`.
 - The address a reply went to is not kept: `comments` has no column for it, and the screen shows the submission's address.
 
-Related: docs/memory/workflow/decisions-made-product-123.md, docs/memory/plans/form-reply.md, docs/memory/data/comments-table.md
+Related: docs/memory/workflow/decisions-made-product-123.md, docs/memory/data/form-reply-rules.md, docs/memory/data/comments-table.md

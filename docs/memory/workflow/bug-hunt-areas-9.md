@@ -27,7 +27,7 @@ description: The ten bug-hunt areas of the night of 2026-11-29 (k1, request 3678
 
 ## What is left alone?
 - `style_designer.src.js`, and the files open PRs held: `view_order.php`, `view_orders.php` (#12335); `includes/fn/ecommerce.php`, `includes/fn/product_list.php` (#12337); `assets/js/workspace.js`, `includes/workspace/screen.php` (#12338); `assets/css/backend.src.css` (#12350).
-- `edit_submitted_form.php`, `view_submitted_forms.php`, `includes/fn/submitted_form_list.php`: plan form-reply's next steps change them. A fault in one of these is a `bug` issue.
+- `edit_submitted_form.php`, `view_submitted_forms.php`, `includes/fn/submitted_form_list.php`: the form reply is built. A fault in one of these is a `bug` issue.
 
 ## Why these ten?
 - Of the fifteen areas of `bug-hunt-areas-7.md` only the five designer parts and the imports ran. The money paths, the Artifact Canvas and the Workspace's modern screens were named there and read by no hunt.
