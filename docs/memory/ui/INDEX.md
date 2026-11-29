@@ -145,7 +145,7 @@
 - currency-shared-form.md: The currency create and edit screens share includes/forms/currency_form.php: what it holds, what stays in the screens
 - current-and-pressed-state.md: The current link or menu item carries aria-current beside .active; a segmented toggle button carries aria-pressed beside its fill (.active or btn-solid)
 - custom-style-shared-form.md: The custom page style create and edit screens share includes/forms/custom_style_form.php: what it holds, the defaults, what stays in the screens
-- daily-work-drawing.md: The sheet of five everyday jobs in the panel (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stops today, what was decided, the plans [decision: decisions-made-product-123.md]
+- daily-work-drawing.md: Sheet of five everyday panel jobs (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stopped, what was decided, the file of each built job [decision: decisions-made-product-123.md]
 - dark-select-option-list.md: Why a native select's opened list is light grey in the dark panel when its field background is see-through, and the one option rule in backend.src.css that gives every list the dark surface (#9581)
 - dark-theme-fixed-fills.md: Fixed light colours in panel markup and scripts (label designer, tracks, Chart.js ink, SEO band, chat dot, order tick, menu pictures, comment stars) moved onto theme colours
 - dark-theme-panel-css.md: backend.src.css swept for fixed light fills and dark text after Bootstrap 6: .pg-table-light on tokens (black head text in dark), tone rows' band under the card fill, what stays fixed
@@ -906,5 +906,5 @@
 - workspace-screen-bar-calendars-board-timeline.md: The one-line bar and empty screens of Work Calendar, My calendar, Planning Board and Decision Timeline: barSteps(), pressed segments, Clashes count, inline filters
 - workspace-screen-bar-notes-data.md: The one-line bar and empty screen of My Notes (startNotes(), "⋯" with the list's order, Pin to the menu, Import, Export all) and Data (ws_wtable_list_bar(), ws_empty_screen_html())
 - workspace-screen-bar.md: A Workspace screen's one-line bar (My Tasks first): "Filter", its box and tags line, views as a select when narrow, the empty screen; barFilter(), emptyScreen() in workspace.js [decision: decisions-made-workspace-48.md]
-- write-a-post-blog-form.md: The blog form (config_text blog_form_page_id from a template's blog_new, else the form BLOG), the "Write a post" shortcut, the Add Submitted Form heading
+- write-a-post-blog-form.md: The blog form (config_text blog_form_page_id from a template's blog_new, else the form BLOG), the "Write a post" shortcut, the Add Submitted Form heading [decision: decisions-made-product-123.md]
 - zone-shared-form.md: add_zone.php and edit_zone.php draw the shipping zone form and read its rates through includes/forms/zone_form.php; what each screen keeps
