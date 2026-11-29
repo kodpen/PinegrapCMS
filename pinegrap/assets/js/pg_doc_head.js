@@ -583,6 +583,14 @@
         function onKey(event) {
             var items = Array.prototype.slice.call(menuNode.querySelectorAll('.pg-doc-head-menu-item:not(:disabled)'));
             var at = items.indexOf(window.document.activeElement);
+            var onRow = !!(event.target && event.target.closest && event.target.closest('.pg-doc-head-menu-item'));
+
+            // A key on a row is the menu's alone: the window behind would
+            // take Delete or an arrow as its own (the canvas removed or
+            // moved the selected layer). The slot's controls keep theirs.
+            if (onRow && event.key !== 'Tab') {
+                event.stopPropagation();
+            }
 
             if (event.key === 'Escape') {
                 event.preventDefault();

@@ -239,3 +239,13 @@ function test_doc_head_ago_names_another_day()
 	pg_assert_true($out['before'] !== '09:12' && substr($out['before'], -5) === '09:12', 'another day: its date before the clock time');
 	pg_assert_true(strpos($out['lastYear'], '2025') !== false, 'another year: the year too');
 }
+
+// A key pressed on a row of the open menu is the menu's: the Artifact
+// Canvas took Delete as "remove the selected layer" and the arrows as a
+// nudge while the phone's "⋯" was open.
+function test_doc_head_menu_keys_stay_in_the_menu()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains("onRow && event.key !== 'Tab'", $script, 'a row\'s key does not reach the window behind');
+}
