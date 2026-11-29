@@ -318,7 +318,8 @@ function pg_coll_rows_value_ok($value, $child_page_id)
  * choice of the field's options or of a reference's records, a number of a
  * number field. $values are field id => value as posted; only the fields
  * the table takes are read. A field a row already existing was not sent is
- * left as stored ($new false); a new row's missing field is empty.
+ * left as stored ($new false); a new row's missing field is empty. The
+ * messages are plain text: the editor's script draws them as text.
  *
  * @param array $fields   pg_coll_rows_spec()'s 'fields'
  * @param mixed $values
@@ -338,7 +339,9 @@ function pg_coll_rows_check_row($fields, $values, $complete, $new)
         if (!$sent && !$new) continue;
         $value = $sent ? $values[$id] : '';
         $type = (string)$field['type'];
-        $label = h(function_exists('pg_tr_label') ? pg_tr_label((string)$field['label']) : (string)$field['label']);
+        // Plain text: the rows editor's script draws a row's refusal with
+        // textContent (assets/js/pg_collection_rows.js).
+        $label = function_exists('pg_tr_label') ? pg_tr_label((string)$field['label']) : (string)$field['label'];
         $listed = ($type === 'check box') || ($type === 'pick list' && !empty($field['multiple']));
 
         if (is_array($value)) {

@@ -186,6 +186,17 @@ function test_collections_rows_check_row()
 	pg_assert_same(array(), $check['errors']);
 }
 
+// A row's refusal is drawn by the rows editor's script as text
+// (textContent), so the label it names stays plain: "Size & colour", never
+// "Size &amp; colour".
+function test_collections_rows_check_row_label_is_plain_text()
+{
+	$fields = array(_collections_rows_field_row(91, 'size', 'text box', array('label' => 'Size & <colour>', 'required' => 1)));
+	$check = pg_coll_rows_check_row($fields, array(91 => ''), true, true);
+	pg_assert_true(strpos($check['errors'][91], 'Size & <colour>') !== false, 'the label as typed');
+	pg_assert_true(strpos($check['errors'][91], '&amp;') === false, 'never escaped for HTML');
+}
+
 function test_collections_rows_writer_order_of_writes()
 {
 	$spec = _collections_rows_spec();
