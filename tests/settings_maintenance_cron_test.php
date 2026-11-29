@@ -111,8 +111,14 @@ function test_settings_maintenance_cron_list_markup()
 	pg_assert_same(false, strpos($html, 'disabled="'), 'never disabled: the selection stays posted');
 	pg_assert_contains('Email &lt;Campaigns&gt;', $html, 'names escaped');
 	pg_assert_contains('disabled in config.php', $html, 'a job config.php has switched off says so');
+	pg_assert_same(false, strpos($html, '&middot;'), 'the note sits beside the name, not on a line of its own that starts with a dot');
 	pg_assert_contains('data-bs-target="#pgset-cron-seo-score-job-guide"', $html, 'How to schedule it opens its drawer');
 	pg_assert_same(false, strpos(pg_maintenance_cron_list_html($rows, true), 'data-pg-cron-switch class="d-none'), 'shown while the master is on');
+
+	// Every other settings row draws its switches as pg-switch; the old
+	// div.switch stood out beside them.
+	pg_assert_contains('class="pg-switch"', $html, 'a job\'s switch is a pg-switch');
+	pg_assert_same(false, strpos($html, 'switch"><input'), 'no old div.switch');
 }
 
 function test_settings_maintenance_cron_job_names_are_searched()
@@ -147,7 +153,7 @@ function test_settings_maintenance_cron_card()
 {
 	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
 
-	pg_assert_contains('name="job_dispatch_enabled"', $card, 'the master keeps its name');
+	pg_assert_contains("pg_maintenance_settings_switch('job_dispatch_enabled',", $card, 'the master keeps its name');
 	pg_assert_contains("lang('Run the jobs with the general job')", $card, 'the master\'s label');
 	pg_assert_contains('pg_maintenance_cron_list_html(', $card, 'the list');
 	pg_assert_contains('pg_maintenance_cron_guide_drawer(', $card, 'a drawer a job');

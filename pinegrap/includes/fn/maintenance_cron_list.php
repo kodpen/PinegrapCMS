@@ -288,17 +288,17 @@ function pg_maintenance_cron_list_html($rows, $master_on)
     foreach ($rows as $name => $row) {
         $id = 'job_dispatch_job_' . $name;
         $guide = pg_maintenance_cron_guide_id($name);
-        $off = empty($row['active']) ? ' <span class="fg-emphasis-warning">&middot; ' . h(lang('disabled in config.php')) . '</span>' : '';
+        $off = empty($row['active']) ? '<span class="pg-text-meta fg-emphasis-warning">' . h(lang('disabled in config.php')) . '</span>' : '';
 
         $items .= '
                 <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
                     <div class="flex-grow-1 min-w-0">
-                        <div><label class="pg-field-label mb-0" for="' . h($id) . '" id="' . h($id . '_name') . '">' . h($row['name']) . '</label>' . $off . '</div>' . (($row['line'] !== '') ? '
+                        <div class="d-flex flex-wrap align-items-baseline column-gap-3"><label class="pg-field-label mb-0" for="' . h($id) . '" id="' . h($id . '_name') . '">' . h($row['name']) . '</label>' . $off . '</div>' . (($row['line'] !== '') ? '
                         <div class="pg-text-2 fg-secondary">' . h($row['line']) . '</div>' : '') . '
                         <div class="pg-text-meta">' . h($row['schedule']) . '</div>
                     </div>
                     <button type="button" class="pg-button pg-button-ghost pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($guide) . '" aria-controls="' . h($guide) . '">' . h(lang('How to schedule it')) . '</button>
-                    <div data-pg-cron-switch class="' . ($master_on ? '' : 'd-none ') . 'switch"><input value="1"' . (!empty($row['on']) ? ' checked="checked"' : '') . ' type="checkbox" id="' . h($id) . '" name="job_dispatch_job[' . h($name) . ']" aria-labelledby="' . h($id . '_name') . '"/></div>
+                    <div data-pg-cron-switch class="' . ($master_on ? '' : 'd-none ') . 'd-flex"><input type="checkbox" class="pg-switch" value="1"' . (!empty($row['on']) ? ' checked="checked"' : '') . ' id="' . h($id) . '" name="job_dispatch_job[' . h($name) . ']" aria-labelledby="' . h($id . '_name') . '"/></div>
                 </li>';
     }
 

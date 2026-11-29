@@ -14,7 +14,7 @@ module: maintenance_settings_open
 - Maintenance mode: its switch, the state alert, Ends at, Addresses that see the site, the group Health address (the `health.php` address with Copy).
 - Backups: Backup Manager in the heading; groups Automatic backups (Automatic backups to keep) and Remote copy (the destination select, then the FTP, S3 or cloud fields and Save and test).
 - Storage: the switch Use object storage, the group Bucket, Save and test with the last test's line, the group Move files (the counts, the walk's state, its failures, the move buttons).
-- Operations alerts: the master switch, then Channels (e-mail, recipients, devices) and When to tell: the four thresholds `col-12 md:col-6`, two a row from 768 px, each in an inner `div` so the one-setting-a-line rule of the settings card leaves them in pairs.
+- Operations alerts: the master switch, then Channels (e-mail, recipients, devices) and When to tell: the four thresholds `col-12 md:col-6`, two a row from 768 px, each in an inner `div` so the one-setting-a-line rule of the settings card leaves them in pairs. Free disk space is a range whose value bubble shows above it: `.pg-range-bubble` keeps 2.5rem over the track (1.75rem laid the bubble over the label until #12454; Features' Quality When Resizing shares the rule).
 - Sales watch: the note and Open Operations alerts while alerts are off; else Watch for (the alert ticks), Sensitivity as `pg-seg`, Price errors, Pause the watch until.
 - Chat notifications: unchanged, `pg_notify_settings_card_html()`.
 
