@@ -135,7 +135,7 @@ function test_market_cart_wiring()
 		pg_assert_same($count, substr_count(file_get_contents($root . $file), 'pg_market_cart_typed_minor('), $file . ': a typed donation');
 	}
 
-	foreach (array('get_shopping_cart.php', 'get_express_order.php', 'get_shipping_method.php') as $file) {
+	foreach (array('get_shopping_cart.php', 'get_express_order.php', 'get_shipping_method.php', 'get_order_preview.php') as $file) {
 		pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . $file), $file . ' prints in the cart currency');
 	}
 
