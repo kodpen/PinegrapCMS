@@ -145,6 +145,22 @@
 
     // ── My tasks ───────────────────────────────────────────────────────────
 
+    // The cards that count the same tasks, asked again after a tick: My
+    // Week lists the open ones, Goals counts the done ones, Team Pulse and
+    // Next up count the open and late ones.
+    pgDash.mytasksCounting = ["week", "goals", "team", "queue"];
+
+    // The "Today N/M done" line after a tick, or null when the task is not
+    // due today. The day's figures are moved in place for the next tick.
+    pgDash.mytasksToday = function (data, entry, done) {
+        var today = data && data.today;
+        if (!today || !entry || !entry.today) {
+            return null;
+        }
+        today.done = Math.max(0, Math.min(today.due, today.done + (done ? 1 : -1)));
+        return String(today.text).replace("{var:1}", String(today.done)).replace("{var:2}", String(today.due));
+    };
+
     // Tick a task done through the Workspace's own action, or back to the
     // status it had. The box is put back when the answer is not a success.
     function tick(box, row, entry, data) {
@@ -171,6 +187,18 @@
             var note = row.querySelector(".pg-dash-item-note");
             note.textContent = done ? data.labels.done : entry.note;
             note.setAttribute("data-tone", done ? "good" : (entry.tone || ""));
+            var line = pgDash.mytasksToday(data, entry, done);
+            var summary = row.closest(".pg-dash-card-body");
+            summary = summary && summary.querySelector(".pg-dash-summary");
+            if ((line !== null) && summary) {
+                summary.textContent = line;
+            }
+            pgDash.mytasksCounting.forEach(function (id) {
+                var frame = pgDash.frame && pgDash.frame(id);
+                if (frame && pgDash.reload) {
+                    pgDash.reload(frame.entry);
+                }
+            });
         }).fail(function () {
             box.checked = !done;
             pgDash.taskFailed(row, data.labels.failed);

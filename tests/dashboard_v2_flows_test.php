@@ -110,3 +110,25 @@ function test_dashboard_v2_flow_approve_sends_a_decision_the_workspace_accepts()
 	pg_assert_true(preg_match("/function ws_approval_decide_check\\(.*?in_array\\(\\\$decision, array\\(([^)]*)\\)/s", $check, $accepted) === 1, 'the Workspace lists the decisions it takes');
 	pg_assert_true(strpos($accepted[1], "'" . $sent[1] . "'") !== false, 'the dashboard sends "' . $sent[1] . '", which ws_approval_decide_check() accepts');
 }
+
+// "Today N runs, M failed" counts only the runs the person may open, as the
+// card's rows do: a member who reaches none of a flow's runs sees no figure
+// they cannot open.
+function test_dashboard_v2_flow_today_counts_reached_runs()
+{
+	$runs = array(
+		array('id' => 1, 'status' => 'done', 'reach' => true),
+		array('id' => 2, 'status' => 'failed', 'reach' => false),
+		array('id' => 3, 'status' => 'failed', 'reach' => true),
+		array('id' => 4, 'status' => 'running', 'reach' => true),
+	);
+	$reach = function ($run) {
+		return $run['reach'];
+	};
+
+	pg_assert_same(array('runs' => 3, 'failed' => 1), pg_dashboard_v2_flow_today($runs, $reach), 'the run out of reach is not counted');
+	pg_assert_same(array('runs' => 0, 'failed' => 0), pg_dashboard_v2_flow_today(array(), $reach), 'no runs today');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/flows.php');
+	pg_assert_same(0, preg_match('/SELECT COUNT\(\*\) AS runs/', $source), 'the figure is not counted over every run of the flows');
+}
