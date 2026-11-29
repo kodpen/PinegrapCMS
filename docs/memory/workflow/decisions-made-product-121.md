@@ -14,7 +14,7 @@ description: Decisions made, product part 121 (2026-11-28 on): the document fami
 ## Under which licence is the family? (owner, 2026-11-28, agent channel message 15519; poll 258, message 15520)
 - Owner (15519): "bir dip not Pinegrap Artifacts da Erdal Güral lisanslı. mit değil artifact canvas ile aynı aile".
 - Asked which files that covers, the files of Notes and Data tables being published with the MIT header. Owner: "Bundan sonra yazılan aile dosyaları". Not chosen: every file of the family; the name alone.
-- So a file written for the family from 2026-11-28 on carries the header of the visual editor's and the Artifact Canvas's files and is listed in `license-editors.txt`. The first is the document head's script (`plans/document-head.md`, DH1).
+- So a file written for the family from 2026-11-28 on carries the header of the visual editor's and the Artifact Canvas's files and is listed in `license-editors.txt`. The first is the document head's script (`ui/document-head-part.md`, #12284).
 - The files of Notes and Data tables written before stay MIT; no header of a published file changes.
 - The architect's readings, told to him under the poll: the licence goes by file, so a block added to a file of before keeps that file's licence; code only moved out of an MIT file stays MIT; the licence's first paragraph gains the family's name beside the two editors.
 - The rule for a new file: `core/artifacts-family-licence.md`.
