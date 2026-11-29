@@ -495,7 +495,7 @@ function pg_accounting_sync_log_card($may_manage, $service = '')
 							<span class="pg-list-row-title">' . h($item['kind_label']) . '</span>
 							<span class="pg-list-row-time">' . h(get_relative_time(array('timestamp' => $item['at'], 'format' => 'plain_text'))) . '</span>
 						</div>' . (($item['reason'] !== '') ? '
-						<div class="pg-text-2 text-break mt-1">' . h(mb_substr($item['reason'], 0, 300)) . '</div>' : '') . '
+						<div class="pg-text-2 text-break mt-1">' . h((mb_strlen($item['reason']) > 300) ? rtrim(mb_substr($item['reason'], 0, 299)) . '…' : $item['reason']) . '</div>' : '') . '
 						<div class="pg-list-row-actions"><span class="pg-pill pg-tone-' . h($item['tone']) . '">' . h($item['label']) . '</span>'
                 . (($item['link'] !== '') ? '
 							<span class="pg-list-row-place"><a href="' . h($item['link']) . '">' . h($item['link_label']) . '</a></span>' : '') . $retry . '</div>

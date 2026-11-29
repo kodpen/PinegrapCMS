@@ -13,12 +13,15 @@ module: accounting_sync_log
 - "Last events": the 50 newest sale, payment and refund rows of the organisation (pairings never), by `updated_at`: the kind, the time, the service's reason for a failure or a retry, the state pill ("Waiting to be sent", "Tried again later" gray, "Sent" teal, "Failed" rose), the order or ERP invoice linked; a receipt has no link.
 - Try again (quiet button, failed rows only): POST `connections_action=accounting_sync_again`, `sync_row`; puts the row back to waiting, due now, attempts 0, only a failed sale/payment/refund of the current organisation.
 
+- The reason is shown whole (up to 300 characters, then "…"), in plain text under the kind: before the bug hunt of 2026-11-29 it sat in the list row's two-line text, so a long service answer was cut and the cause could not be read. Before that hunt the alert opened Xero's page even for a QuickBooks site.
+
 ## What line does a record get?
 - View Order (Payment card) and the ERP sales invoice or return (its side card), labelled with the service's name: "Sent to Xero" teal, "Waiting to be sent" gray, "Not sent: <reason>" rose (`pg_accounting_sync_record_line()`).
 - With the ERP on, View Order reads the order's ERP invoice; an order without one says "Not sent: the order has no ERP invoice.". With the ERP off, an order with no row (unpaid, or paid before the connection) shows no line.
 
 ## When does the operations alert go?
-- Code `accounting_sync_failed` (warning, opens `connections.php?service=xero`), source `accounting_sync` in `pg_ops_alert_sources()` (`pg_ops_alerts_check_accounting_sync()` loads the module): once a day, for yesterday, when sends failed and none was sent. The day is claimed in the alert state file (`accounting_sync` key); the subject is the service. The detail names the service, the day, the count and the last reason.
+- Code `accounting_sync_failed` (warning, opens the page of the service the site books into, `connections.php?service=xero` or `?service=quickbooks`, through `pg_ops_alert_code_url()` and `pg_accounting_sync_page_url()`; the Connections list while it books into none).
+- Its source is `accounting_sync` in `pg_ops_alert_sources()` (`pg_ops_alerts_check_accounting_sync()` loads the module). Once a day, for yesterday, when sends failed and none was sent. The day is claimed in the alert state file (`accounting_sync` key); the subject is the service. The detail names the service, the day, the count and the last reason.
 
 ## What does a connection to be connected again do?
 - When the Xero connection is marked `reauth` (`pg_connect_mark_reauth()`), `pg_accounting_sync_dispatch()` sends nothing (`pg_accounting_sync_held()`); rows are still written and wait. The Events card says "Sending is held" with the amber "Must be connected again" pill; Connections' attention block offers Connect again as for every account.
