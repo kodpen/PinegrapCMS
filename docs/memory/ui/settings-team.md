@@ -4,7 +4,8 @@ description: Site Settings › Team and working hours as folded rows: the rows' 
 ---
 
 ## How is the pane drawn?
-- As folded rows through `pg_settings_fold()` (`ui/settings-fold-rows.md`): Departments, Team members, Working week, Working calendar (`ws_team_fold_order()`, `includes/workspace/team_fold.php`). Each card sits whole inside its row with its id (`pgset-ws-departments`, `pgset-ws-people`, `pgset-ws-defaults`, `pgset-ws-calendar`), fields, drawers and the save unchanged.
+- Built in #12323, #12350, #12386 (members: `workspace/workspace-team-settings.md`); the 2026-11-21 scan found its table overflowing a phone.
+- As folded rows through `pg_settings_fold()` (`ui/settings-fold-rows.md`): Departments, Team members, Working week, Working calendar (`ws_team_fold_order()`, `includes/workspace/team_fold.php`). Each card sits whole inside its row with its id (`pgset-ws-departments`, `pgset-ws-people`, `pgset-ws-defaults`, `pgset-ws-calendar`), fields, drawers and save unchanged.
 - The card `pgset-ws-defaults` is the row "Working week"; its heading "Defaults" stays in the card as a search word.
 - No Working calendar row while `ws_workdays_ready()` is false.
 
@@ -21,8 +22,12 @@ description: Site Settings › Team and working hours as folded rows: the rows' 
 - Working calendar: one help line, then the groups "Days off" (`ws_holidays_list_rows()`) and "Calendar addresses" (`ws_holiday_feed_row_html()`) as list rows, each with its quiet "Add …" button beside the group label, and "Next days off" between them.
 - A calendar address whose reading failed carries the amber pill "Cannot be read" and its error as the line (`ws_team_fold_feed_line()`). Dates: `ws_team_fold_holiday_when()`. The iCal help with the Google example sits in the "Add a calendar address" drawer.
 - Team members, Days off and Calendar addresses show five rows, then "Show all N" (`pgset-ws-people-all`, `pgset-ws-holidays-all`, `pgset-ws-feeds-all`), drawn by the pane's one `$ws_list` closure.
-- A row's buttons go under its name when both do not fit (`.ws-settings-row` wraps, the name keeps 9rem); a long department name in a pill ends in an ellipsis. Why: at 390 px a calendar address's three buttons squeezed its name to one letter a line (seen on the sandbox in ST3 of settings-team-tidy).
-- The old Workspace Settings screen's calendar card `ws_holidays_settings_card()` had no caller and was removed with ST3.
+- A row's buttons go under its name when both do not fit (`.ws-settings-row` wraps, the name keeps 9rem); a long department name in a pill ends in an ellipsis. Why: at 390 px a calendar address's buttons squeezed its name to a letter a line (#12386).
+- `ws_holidays_settings_card()` (old Workspace Settings) had no caller; removed in #12386.
+
+## What must a change keep?
+- Names, ids, values, anchors, search words and the save (`workspace/workspace-settings-row-names.md`); one Save; no `required` in a drawer.
+- Who is in the team: roles 0-2 unless taken out, a basic user by the Workspace right.
 
 ## Where is it tested?
 - `tests/settings_team_fold_test.php`: the lines, the facts, the days text, the holiday dates and a calendar address's line, the list rows and cuts, and the pane drawn through the fold with its card ids.

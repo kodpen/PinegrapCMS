@@ -15,9 +15,9 @@ description: Site Settings Privacy to General and the settings page toolbar in l
 - The IndexNow key left the SEO card for IndexNow's page of Connections in CX11a (`connections-indexnow-page.md`).
 - Group headings: SEO's Site Map and Crawling, Firewall, llms.txt and prep's Installed Application and Structured Data stay `h6` (the settings grid's group-divider rule keys on `h6:first-child`) with `pg-group-label`; Google Analytics figures, Target languages and Blocked accounts and servers are `h3.pg-group-label` (ids kept, `tests/settings_group_names_test.php`).
 - Pills: Google key stored teal / no key gray, an AI engine's "ready" teal, the e-document capability gray and test environment amber.
-- Tables (Team members, Legal Documents' fields) are `table table-hover mb-0 pg-embedded-table` (`look-embedded-table.md`).
+- Tables (Legal Documents' fields) are `table table-hover mb-0 pg-embedded-table` (`look-embedded-table.md`).
 - Number fields in an adorned box: inline `text-align: right` became `text-end` (Privacy, Appearance, API, the sign-in throttle in prep).
-- Small text outside alerts is `pg-text-meta` (#10485): prep's e-document "Last checked" line (tone kept), the empty Departments text (`ws-empty`) and a holiday calendar's Days list.
+- Small text outside alerts is `pg-text-meta` (#10485): prep's e-document "Last checked" line (tone kept), and a holiday calendar's Days list. Team and working hours is list rows since #12350 and #12386 (`settings-team.md`).
 - Icon tiles: the four Application API switches (`system`) and the Integrations link rows (34 px tile instead of a grey icon).
 
 ## What are the Date Format and Time Format?
