@@ -9384,17 +9384,39 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 .sd-pc-answer-foot { display: flex; align-items: center; gap: .5rem; margin-top: .35rem; }
 .sd-pc-answer-foot .form-text { flex: 1; margin: 0; font-size: .7rem; }
 
-/* The stage and, right of it, the selected page's links (F15); from
-   1,100 px open beside the stage, below it over the stage's right side;
-   the bar's Links button opens and closes it (F18). */
+/* Prototype mode gives the map the screen (_sdCanvasBarMode()): the
+   editor's columns, their rails, the context band and the bottom panel are
+   not drawn while the view is open, whether docked, open as a drawer or as
+   the bottom sheet; their dock classes stay, so closing the view shows them
+   as they stood. */
+body.sd-proto-on #sd-components,
+body.sd-proto-on #sd-panel-right,
+body.sd-proto-on #sd-rail-left,
+body.sd-proto-on #sd-rail-right,
+body.sd-proto-on #sd-ctx-bar,
+body.sd-proto-on #sd-bottom-panel,
+body.sd-proto-on #sd-dock-backdrop { display: none !important; }
+
+/* The stage and, right of it, the side panel (F15): 320 px where the
+   Options column stood, 280 px under 1,100 px, a drawer over the map's
+   right side under 768 px. Hidden, a 32 px rail stays with "Show the panel"
+   and the Comments badge. */
 .sd-proto-body { position: relative; flex: 1; display: flex; min-height: 0; }
 .sd-proto-body .sd-proto-stage { min-width: 0; }
 .sd-proto-list {
-    display: none; flex: 0 0 300px; flex-direction: column; width: 300px; min-height: 0;
+    display: none; flex: 0 0 320px; flex-direction: column; width: 320px; min-height: 0;
     border-left: 1px solid var(--sd-panel-border);
     background: var(--sd-panel-bg); color: var(--sd-text); font-size: .75rem;
 }
 .sd-proto-list-open .sd-proto-list { display: flex; }
+.sd-proto-side-head .sd-proto-side-hide { margin: 0 .25rem; }
+.sd-proto-rail { display: flex; border-left: 1px solid var(--sd-panel-border); }
+.sd-proto-list-open .sd-proto-rail { display: none; }
+.sd-proto-rail-pc { position: relative; }
+.sd-proto-rail-pc .sd-bp-pc-badge { position: absolute; top: -3px; right: -3px; margin: 0; }
+@media (max-width: 1099.98px) {
+    .sd-proto-list { flex-basis: 280px; width: 280px; }
+}
 /* Its two tabs, Links and Comments, in the right column's tab pattern
    (.sd-rcol-tab); each pane scrolls under them. */
 .sd-proto-side-head { flex: none; padding: 0; }
@@ -9403,8 +9425,9 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 .sd-proto-links { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 .sd-proto-comments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font-size: .8rem; }
 .sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }
-@media (max-width: 1099.98px) {
+@media (max-width: 767.98px) {
     .sd-proto-list { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; max-width: 85%; box-shadow: -6px 0 18px rgba(0,0,0,.35); }
+    .sd-proto-rail { display: none; }
 }
 .sd-proto-list-head { display: flex; align-items: center; gap: 6px; margin: 0 12px 4px; font-size: .85rem; font-weight: 600; }
 .sd-proto-list-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
