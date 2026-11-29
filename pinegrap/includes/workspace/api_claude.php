@@ -562,8 +562,18 @@ function ws_api_claude_task_present($row)
     }
 
     $task = $context['task'];
-    $read = ws_ai_task_present($asker, $task);
     $channel = ((int) $task['channel_id'] > 0) ? ws_channel($task['channel_id']) : null;
+    $agent = (string) ($row['agent'] ?? '');
+    $is_agent = function_exists('ws_assistant_is_agent') && ws_assistant_is_agent($agent);
+
+    // Nothing of the task once its channel no longer lets the assistant be
+    // asked: the hand-over checked it, but the channel may have changed
+    // since. Its answer is refused then too.
+    if (!ws_task_run_may_read($is_agent, $is_agent ? ws_agent_task_problem($agent, $task) : '', (bool) $channel, $channel && ws_api_claude_task_channel_allowed($row, $task, $channel))) {
+        return $out;
+    }
+
+    $read = ws_ai_task_present($asker, $task);
     $earlier = array();
 
     foreach ($context['earlier'] as $item) {
@@ -1233,6 +1243,15 @@ function ws_api_claude_answer($params)
     // shown on the task, with the changes it proposes waiting under them for
     // the person who asked, who is told.
     if ((int) ($row['task_id'] ?? 0) > 0) {
+        // As in a channel: once the task's channel no longer lets Claude be
+        // asked, nothing is written on the task.
+        $task = ws_task((int) $row['task_id']);
+        $channel = ($task && ((int) $task['channel_id'] > 0)) ? ws_channel($task['channel_id']) : null;
+
+        if ($channel && !ws_claude_channel_allowed($channel)) {
+            api_fail(403, 'forbidden', lang('Claude may not be asked in the channel of this task.'));
+        }
+
         if (!empty($params['tasks'])) {
             api_fail_validation(lang('A run on a task proposes no tasks: its changes wait on the task.'), 'tasks');
         }
