@@ -323,6 +323,8 @@ function test_image_draw_plan_refusals()
 
 	pg_assert_same('font', $error(image_draw_test_doc(array('font' => 'sans') + $text)), 'a system font');
 	pg_assert_same('font', $error(image_draw_test_doc(array('weight' => 500) + $text)), 'a weight with no face');
+	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => '700') + $text)), 'a weight that is no number is not drawn as 400');
+	pg_assert_same('text', $error(image_draw_test_doc(array('weight' => 950) + $text)), 'a weight past 900 is not drawn as 400');
 	pg_assert_same('font', $error(image_draw_test_doc(array('text' => 'a → b') + $text)), 'a letter the font lacks');
 	pg_assert_same('text', $error(image_draw_test_doc(array('text' => 'سلام') + $text)), 'a shaped script');
 	pg_assert_same('text', $error(image_draw_test_doc(array('warp' => array('arc' => 30)) + $text)), 'a warp');

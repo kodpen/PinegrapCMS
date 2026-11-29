@@ -827,7 +827,10 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
             $item['align'] = in_array($layer['align'] ?? '', array('center', 'right'), true) ? $layer['align'] : 'left';
             $item['color'] = pg_image_draw_color($layer['color'] ?? '#000000');
             $item['bg'] = empty($layer['bg']) ? array() : pg_image_draw_color($layer['bg']);
-            $weight = (int) (pg_image_draw_number($layer, 'weight', 100, 900, 400) ?: 400);
+            // A weight that is no number from 100 to 900 is refused, never
+            // drawn as 400: the editor's font string takes "700" as bold.
+            $item['weight'] = pg_image_draw_number($layer, 'weight', 100, 900, 400);
+            $weight = (int) $item['weight'];
 
             if (empty($can['text']) || in_array(null, $item, true) || !pg_image_draw_text_plain($text) || (mb_strlen($text) > 2000)
                 || !pg_image_draw_known($layer, array('text', 'font', 'size', 'weight', 'italic', 'align', 'lineHeight', 'spacing', 'color', 'bg', 'pad', 'radius'))) {
