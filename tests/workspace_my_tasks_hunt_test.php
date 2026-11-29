@@ -63,3 +63,23 @@ function test_workspace_my_tasks_hunt_soon_counts_from_the_readers_day()
 	pg_assert_same(date('Y-m-d', strtotime('+7 days')), ws_tasks_soon_last_day(7, ''), 'no day handed in: the site\'s');
 	pg_assert_same(date('Y-m-d', strtotime('+7 days')), ws_tasks_soon_last_day(7, '29.11.2026'), 'not a Y-m-d: the site\'s');
 }
+
+// Mark done by keyboard: the list drawn after the save lost the focus to
+// the page's start; it now goes to the row that took the done one's place.
+function test_workspace_my_tasks_hunt_mark_done_keeps_the_focus_in_the_list()
+{
+	$done = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'doneMark(task, h, onChange)');
+
+	pg_assert_true($done !== '', 'doneMark() is found');
+	pg_assert_contains('var focused = (document.activeElement === node);', $done, 'read before the circle is disabled');
+	pg_assert_contains('refocus = { at: rowPlace(node), until: Date.now() + 10000 };', $done);
+
+	$list = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'list(container, tasks, grouped, h, parts, onChange, fresh)');
+
+	pg_assert_same(2, substr_count($list, 'restoreFocus(box);'), 'both the grouped and the plain list give it back');
+
+	$restore = workspace_my_tasks_hunt_test_function('workspace_my_tasks.js', 'restoreFocus(box)');
+
+	pg_assert_contains('(active !== document.body) && document.body.contains(active)', $restore, 'never taken from where the reader went meanwhile');
+	pg_assert_contains('rows[Math.min(wanted.at, rows.length - 1)].focus();', $restore);
+}
