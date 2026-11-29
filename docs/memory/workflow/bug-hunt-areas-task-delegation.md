@@ -15,6 +15,6 @@ description: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR
 - The agents' hourly brake counts the same `agent` value as a channel wake; the stop's rights (`ws_task_delegation_stop_problem()`); the drawer's `can_stop` agrees with it; earlier runs leave proposals out and render through the asker's rights.
 
 ## What was left?
-- The bell of an app agent's task run (`task_assistant` in notify.php) is drawn with Claude's `bi-stars`; notify.php was held by an open PR: a `bug` issue.
+- The bell of an app agent's task run (`task_assistant` in notify.php) is drawn with Claude's `bi-stars`; notify.php was held by an open PR: `bug` issue #12503.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-13.md, docs/memory/workspace/agent-tasks.md
