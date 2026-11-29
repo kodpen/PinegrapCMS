@@ -45,6 +45,9 @@
     var opened = { task: 0, keys: {} };
     // The open picker: { box, scrim, anchor, opener, onClose }.
     var picker = null;
+    // The number of the latest value save sent: only its answer draws the
+    // page, so an earlier save answered late never draws over a later one.
+    var saves = 0;
 
     // ── Days (pure) ──────────────────────────────────────────────────────
 
@@ -206,6 +209,13 @@
 
     // ── Saving one value ─────────────────────────────────────────────────
 
+    // Whether the drawer still shows the task a page was drawn for: an
+    // answer that comes back after another task or New task was opened in
+    // the shared drawer draws nothing over it.
+    function stillShown(drawer, taskId) {
+        return !!(drawer.task && (drawer.task.id === taskId));
+    }
+
     function redraw(ctx, task, state) {
         state.scroll = ctx.body.scrollTop;
         next = state;
@@ -245,7 +255,17 @@
         data.force = force ? 1 : 0;
         busy(ctx, key, shown);
 
+        var mine = ++saves;
+
+        function current() {
+            return (mine === saves) && stillShown(ctx.drawer, task.id);
+        }
+
         h.api('ws_task_save', data).then(function (result) {
+            if (result.needs_confirm && !current()) {
+                return;
+            }
+
             if (result.needs_confirm) {
                 if (result.check.hard && !result.check.may_override) {
                     h.ask(h.t('leave_blocks'), h.t('ok'), false, h.warningList(result.check));
@@ -256,7 +276,7 @@
                 h.ask(h.t('save_despite'), h.t('save_anyway'), true, h.warningList(result.check)).then(function (yes) {
                     if (yes) {
                         saveValue(ctx, key, shown, true);
-                    } else {
+                    } else if (current()) {
                         redraw(ctx, task, { focus: key });
                     }
                 });
@@ -264,11 +284,16 @@
             }
 
             return h.api('ws_task_get', { task_id: task.id }).then(function (got) {
-                redraw(ctx, got.task, { saved: true, focus: key, reopen: ctx.reopen || '', search: ctx.search || '' });
+                if (current()) {
+                    redraw(ctx, got.task, { saved: true, focus: key, reopen: ctx.reopen || '', search: ctx.search || '' });
+                }
+
                 ctx.drawer.changed();
             });
         }).catch(function (error) {
-            redraw(ctx, task, { why: { key: key, text: (error && error.message) ? error.message : h.t('error_generic') }, focus: key });
+            if (current()) {
+                redraw(ctx, task, { why: { key: key, text: (error && error.message) ? error.message : h.t('error_generic') }, focus: key });
+            }
         });
     }
 
@@ -948,7 +973,10 @@
                 input.closest('li').classList.add('is-busy');
 
                 ctx.h.api('ws_task_tick', { task_id: ctx.task.id, item: item, checked: input.checked ? 1 : 0 }).then(function (data) {
-                    redraw(ctx, data.task, { focus: 'tick-' + item });
+                    if (stillShown(ctx.drawer, ctx.task.id)) {
+                        redraw(ctx, data.task, { focus: 'tick-' + item });
+                    }
+
                     ctx.drawer.changed();
                 }).catch(function (error) {
                     input.checked = !input.checked;
@@ -981,7 +1009,10 @@
             input.disabled = true;
 
             h.api('ws_task_item_add', { task_id: ctx.task.id, text: words }).then(function (data) {
-                redraw(ctx, data.task, { focus: 'add-item' });
+                if (stillShown(ctx.drawer, ctx.task.id)) {
+                    redraw(ctx, data.task, { focus: 'add-item' });
+                }
+
                 ctx.drawer.changed();
             }).catch(function (error) {
                 input.disabled = false;
