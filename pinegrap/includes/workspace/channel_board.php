@@ -222,6 +222,31 @@ function ws_channel_board_figure_filter($cards, $figure, $today, $now)
 }
 
 /**
+ * What the List view reads for a figure chosen above it: the statuses that
+ * figure can hold (it looks past the open or closed chosen) and the board's
+ * own limit; "done" also only the tasks changed within its days, as a task
+ * is changed when it is finished. Without a figure the status chosen and
+ * the list's own limit. Pure.
+ *
+ * @param string $figure a key of ws_channel_board_figure_keys(), or ''
+ * @param string $status the List view's choice: open, closed or all
+ * @param int    $now    timestamp
+ * @return array ws_tasks_list() filters: status, limit, updated_since
+ */
+function ws_channel_board_list_read($figure, $status, $now)
+{
+    if (!in_array((string) $figure, ws_channel_board_figure_keys(), true)) {
+        return array('status' => (string) $status);
+    }
+
+    if ($figure !== 'done') {
+        return array('status' => 'open', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT);
+    }
+
+    return array('status' => 'done', 'limit' => WS_CHANNEL_BOARD_READ_LIMIT, 'updated_since' => (int) $now - (WS_CHANNEL_BOARD_FIGURE_DONE_DAYS * 86400));
+}
+
+/**
  * Task briefs (ws_tasks_list()) narrowed to a figure, for the List view;
  * when the figure is "done" their finishing time is read, which the brief
  * does not carry.
