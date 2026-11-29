@@ -15,7 +15,7 @@ module: site_brief
 
 ## Which fields does the brief have?
 - Business name (the site's `ORGANIZATION_NAME` first), Kind of site (the set-up card's eight purposes; the stored `purpose`, else `suggested`, else Other), "What do you do?", "Who are your customers?" (optional), Tone (Friendly, Formal, Plain as `pg-seg`), Brand colour (optional, hex or picker), "Pages you want" as chips plus "Another page".
-- Chips: 14 keys (`pg_site_brief_page_keys()`); a kind presses its set (`pg_site_brief_pages_for()`), changed with the kind until the person presses a chip. The language is a line: the pages are written in the site's language (`pg_ai_write_site_language()`).
+- Chips: 14 keys (`pg_site_brief_page_keys()`), named as pages: Home and Contact use the keys "Home page" and "Contact us", since the shared "Home" and "Contact" read "Ev" and "Kişi" in Turkish (bug hunt 2026-11-29); a kind presses its set (`pg_site_brief_pages_for()`), changed with the kind until the person presses a chip. The language is a line: the pages are written in the site's language (`pg_ai_write_site_language()`).
 
 ## Which checks apply?
 - `pg_site_brief_check()`: name 1-80, what 20-2,000, customers up to 300, 1-12 pages of up to 40 each (duplicates in any case and empty ones dropped), colour `#rrggbb` or empty; unknown kind is Other, unknown tone Friendly. Too long is refused, never cut. Lengths in `pg_site_brief_limits()`.
@@ -23,6 +23,6 @@ module: site_brief
 
 ## Where is the brief kept, and what does "Plan my site" do?
 - In `localStorage` `pg_site_brief` (the brief plus `keys`, chip label to page key); the pane fills from it when opened again. Nothing is stored on the server.
-- "Plan my site" checks, marks the fields (`aria-invalid`, the words under each) and focuses the first; while valid it keeps the brief and asks the plan of pages, shown on the plan screen (`site-plan-screen.md`).
+- "Plan my site" checks, marks the fields (`aria-invalid`, the words under each) and focuses the first in the pane's order (`firstMarked()`: name, what, customers, colour, pages); while valid it keeps the brief and asks the plan of pages, shown on the plan screen (`site-plan-screen.md`).
 
 Related: docs/memory/designer/new-design-window.md, docs/memory/ui/ai-write.md, docs/memory/ui/launch-journey-setup-card.md

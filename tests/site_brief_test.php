@@ -50,6 +50,7 @@ function _site_brief_cases()
 		'bad colour'  => array($with(array('colour' => 'blue')), array('colour' => 'colour')),
 		'no colour'   => array($with(array('colour' => '  ')), array()),
 		'odd kind'    => array($with(array('kind' => 'castle', 'tone' => 'loud')), array()),
+		'proto page'  => array($with(array('pages' => array('home', '__proto__', '__PROTO__', 'constructor'))), array()),
 	);
 }
 
@@ -122,6 +123,7 @@ function test_site_brief_check_twin()
 		. 'var inputs = ' . json_encode($inputs) . ";\n"
 		. 'var limits = ' . json_encode(pg_site_brief_limits()) . ";\n"
 		. "var out = {};\nObject.keys(inputs).forEach(function (k) { out[k] = d.check(inputs[k], limits); });\n"
+		. "out['first'] = [d.firstMarked({pages: 'pages', colour: 'colour'}), d.firstMarked({what: 'what', name: 'name'}), d.firstMarked({})];\n"
 		. "console.log(JSON.stringify(out));\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgsb') . '.js';
 	file_put_contents($file, $script);
@@ -131,6 +133,7 @@ function test_site_brief_check_twin()
 	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $lines));
 	$r = json_decode(implode("\n", $lines), true);
 
+	pg_assert_same(array('colour', 'name', ''), $r['first'], 'the first marked field in the pane\'s order: the colour above the pages');
 	foreach ($cases as $name => $case) {
 		$php = pg_site_brief_check($case[0]);
 		pg_assert_same($php['brief'], $r[$name]['brief'], $name . ': the same brief');
