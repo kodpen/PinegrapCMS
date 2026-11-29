@@ -21,6 +21,7 @@ module: markets
 ## What is refused?
 - No name, a name over 100 characters, a currency the site does not have, no country (`pg_market_form_values()`).
 - A country another market holds: the error names it and its market, nothing is written (`pg_market_country_conflicts()`); it is taken out of the other market first.
+- A changed currency while products carry a fixed price in the market: `market-currency-change.md`.
 - Delete while an order names the market (`pg_market_order_count()`): it is switched off instead.
 
 ## What does a site without a market do?

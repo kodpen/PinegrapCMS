@@ -189,6 +189,22 @@ function pg_market_prices_delete_market($market_id)
 }
 
 /**
+ * How many products carry a fixed price in a market, Recycle Bin included:
+ * a restored product is charged its row again.
+ *
+ * @param int $market_id
+ * @return int
+ */
+function pg_market_prices_count_market($market_id)
+{
+    if (((int) $market_id < 1) || !pg_schema_has('market_prices')) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM market_prices WHERE market_id = '" . (int) $market_id . "'");
+}
+
+/**
  * Reads one typed price: '' is none (null), an amount is minor units,
  * anything else is refused (false). Pure but for the import's reader.
  *

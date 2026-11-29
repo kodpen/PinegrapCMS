@@ -7,6 +7,7 @@ module: market_prices
 ## What is stored?
 - `market_prices`: `market_id`, `product_id`, `price` INT (minor units of the market's currency), primary key on both, key on `product_id`. No other column: the owner's yes named the table only (`workflow/decisions-made-schema-54.md`).
 - Added by `upgrade_2026_11_0_market_prices()` (11.0.292); in `get_tables()`.
+- A price is minor units of the currency it was typed in: the market's currency cannot change while it has a row (`market-currency-change.md`).
 - A deleted market (`pg_market_delete()`) and a product deleted for good (`pg_pb_delete_product()`) drop their rows; the Recycle Bin keeps them.
 
 ## Where is a fixed price used?
