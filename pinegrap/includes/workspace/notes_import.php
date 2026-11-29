@@ -994,6 +994,15 @@ function ws_note_import_entry($viewer, $stage, $entry)
         $kind = $note ? ws_note_import_source_kind($known['hash'], $out['source']['hash'], (string) $note['access']) : '';
     }
 
+    // A note behind the reader's closed notes lock is neither compared with
+    // the file nor named by its first line: the file waits for the lock to
+    // be opened (note_lock.php), as a save into the note would.
+    if ($note && function_exists('ws_note_lock_closed') && ws_note_lock_closed($viewer, $note)) {
+        $out['error'] = lang('This note is locked. Open it with your PIN.');
+
+        return $out;
+    }
+
     if ($note) {
         $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
         $merged = ws_note_import_merge($out['body'], (string) $note['body'], $refs, ws_note_import_base(), $files);
