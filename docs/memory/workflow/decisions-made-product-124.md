@@ -21,7 +21,7 @@ description: Decisions made, product part 124 (2026-11-29): the Page Design Stud
 
 ## What are the architect's readings, not his words?
 - "Önerilerine ek" takes the six proposed steps as proposed and each of the three choices by its first option: a system widget placed on one page is part of that page's frame; in Prototype mode the editor's side columns fold away and the map takes the screen; e-mail pages stand in a band of their own and are not counted as pages no link leads to.
-- Which features "add the most value" is the architect's choice from the research, told to him with the sheets; he may strike any of them.
+- Which features "add the most value" is the architect's choice from the research, told to him with the sheets; he looked at them and struck none (`decisions-made-product-125.md`).
 - A feature that needs a table or a column is asked of him on its own, and its step does not start before his answer (`plans/prototype-features.md` names it).
 - K1 to K9 of `designer/prototype-view-rules.md` stay: he asked for a clearer screen, not for another way to keep a link.
 
