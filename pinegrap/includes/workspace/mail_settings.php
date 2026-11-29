@@ -19,23 +19,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_add.php');
-
-/**
- * Are the mailbox tables there (the 2026.11.0 upgrade has run)?
- *
- * @return bool
- */
-function ws_mail_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = ws_mail_on();
-    }
-
-    return $ready;
-}
 
 /**
  * Mail services a box can be read from: the IMAP server, the server
@@ -226,19 +212,6 @@ function ws_mail_box_input($input)
     }
 
     return array('ok' => true, 'error' => '', 'field' => '', 'values' => $values);
-}
-
-/**
- * A box's settings JSON.
- *
- * @param array|null $box
- * @return array
- */
-function ws_mail_box_settings($box)
-{
-    $settings = $box ? json_decode((string) $box['settings'], true) : null;
-
-    return is_array($settings) ? $settings : array();
 }
 
 /**

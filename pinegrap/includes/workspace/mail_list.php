@@ -23,6 +23,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /** The conversations one page of the list shows; Load more brings the next. */
 define('WS_MAIL_LIST_PAGE', 50);
 
@@ -339,38 +341,6 @@ function ws_mail_list_transports($viewer)
 function ws_mail_list_support($boxes, $plain_box_ids)
 {
     return (bool) array_diff(array_map('intval', array_keys((array) $boxes)), array_map('intval', (array) $plain_box_ids));
-}
-
-/**
- * Whether the E-mails place is in the reader's list: a box writes into a
- * channel, one of its routes' included, that they may read.
- *
- * @param array $viewer
- * @return bool
- */
-function ws_mail_list_visible($viewer)
-{
-    if (!ws_mail_ready() || empty($viewer['member'])) {
-        return false;
-    }
-
-    foreach ((array) db_items("SELECT id, channel_id, settings FROM ws_mail_boxes ORDER BY id LIMIT 50") as $box) {
-        $channel_ids = array((int) $box['channel_id']);
-
-        foreach (ws_mail_routes($box) as $route) {
-            $channel_ids[] = (int) $route['channel_id'];
-        }
-
-        foreach (array_unique($channel_ids) as $channel_id) {
-            $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
-
-            if ($channel && ws_can_read_channel($viewer, $channel)) {
-                return true;
-            }
-        }
-    }
-
-    return false;
 }
 
 /**

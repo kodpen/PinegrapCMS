@@ -1492,7 +1492,7 @@ function pg_settings_workspace_settings_allowed($user)
         return false;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
     if (!ws_ready() || !ws_enabled()) {
         return false;
@@ -1515,13 +1515,13 @@ function pg_settings_workspace_settings_allowed($user)
  */
 function pg_settings_mail_settings_allowed($user)
 {
-    if (!defined('PG_FUNCTIONS_DIR') || !is_file(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php')) {
+    if (!defined('PG_FUNCTIONS_DIR') || !is_file(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php')) {
         return false;
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
-    if (!ws_ready() || !function_exists('ws_mail_ready') || !ws_mail_ready()) {
+    if (!ws_ready() || !ws_mail_ready()) {
         return false;
     }
 

@@ -69,6 +69,11 @@ function pg_dashboard_v2_card_mail($user, $period, $compare)
 
     $visible = pg_messages_mail_visible($user);
 
+    // The gate loads only the Workspace's frame file; the list is the module's.
+    if ($visible) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    }
+
     if (!pg_dashboard_v2_mail_gate($visible, $visible && ws_mail_reads_ready())) {
         return array('status' => 'denied');
     }

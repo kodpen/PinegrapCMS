@@ -44,6 +44,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /**
  * How long a concluded discussion is kept, in days.
  */
@@ -58,76 +60,6 @@ define('WS_THREAD_TITLE_MAX', 80);
  * The most discussions one purge deletes.
  */
 define('WS_THREAD_PURGE_BATCH', 10);
-
-/**
- * Are the tables there (2026.4.8, 8.83)?
- *
- * @return bool
- */
-function ws_threads_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = pg_schema_has('ws_threads') && pg_schema_has('ws_thread_copies')
-            && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'thread'") !== false);
-    }
-
-    return $ready;
-}
-
-/**
- * Is this channel a discussion?
- *
- * @param array|null $channel
- * @return bool
- */
-function ws_channel_is_thread($channel)
-{
-    return is_array($channel) && ((string) ($channel['kind'] ?? '') === 'thread');
-}
-
-/**
- * The row of a discussion, by its channel.
- *
- * @param int $channel_id
- * @return array|null
- */
-function ws_thread($channel_id)
-{
-    static $cache = array();
-
-    $channel_id = (int) $channel_id;
-
-    if (($channel_id <= 0) || !ws_threads_ready()) {
-        return null;
-    }
-
-    if (!array_key_exists($channel_id, $cache)) {
-        $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
-        $cache[$channel_id] = is_array($row) ? $row : null;
-    }
-
-    return $cache[$channel_id];
-}
-
-/**
- * The channel a discussion is about; null for any other channel.
- *
- * @param array|null $channel
- * @return array|null
- */
-function ws_thread_parent_channel($channel)
-{
-    if (!ws_channel_is_thread($channel)) {
-        return null;
-    }
-
-    $thread = ws_thread($channel['id']);
-    $parent = $thread ? ws_channel((int) $thread['parent_channel_id']) : null;
-
-    return ($parent && !ws_channel_is_thread($parent)) ? $parent : null;
-}
 
 /**
  * The id of the channel a discussion is about, 0 for any other channel.

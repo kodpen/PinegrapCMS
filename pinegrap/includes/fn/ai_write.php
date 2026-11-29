@@ -1482,7 +1482,9 @@ function pg_ai_write_ws_member($user)
         return false;
     }
 
-    if (!function_exists('ws_viewer')) {
+    // ws_viewer() is in the Workspace's frame file, which the Settings button
+    // loads on every panel page; ws_ai_http() says the module is loaded.
+    if (!function_exists('ws_ai_http')) {
         if (!function_exists('pg_ai_boot')) {
             require_once(PG_FUNCTIONS_DIR . '/includes/translate/engine_ai.php');
         }

@@ -48,7 +48,13 @@ if (isset($email_panels['sending'])) {
     $email_states['sending'] = pg_email_tab_sending_state(!empty($mail_ready), isset($mail_domain_health) ? $mail_domain_health : array());
 }
 
-if (isset($email_panels['mailboxes']) && function_exists('ws_mail_ready') && ws_mail_ready()) {
+// The Mailboxes tab's gate loads only the Workspace's frame file; the boxes'
+// states are the module's.
+if (isset($email_panels['mailboxes'])) {
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+}
+
+if (isset($email_panels['mailboxes']) && ws_mail_ready()) {
     $email_states['mailboxes'] = pg_email_tab_mailboxes_state(array_map(function ($box) {
         return ws_mail_box_state($box)['key'];
     }, ws_mail_settings_boxes()));
