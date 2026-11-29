@@ -104,3 +104,13 @@ function test_translations_activity_retry_ids()
 	pg_assert_same(array(1), pg_tr_activity_retry_ids(array('1', 1, 0), $statuses), 'ids read once, zero dropped');
 	pg_assert_same(array(), pg_tr_activity_retry_ids(array(), $statuses), 'nothing failed');
 }
+
+function test_translations_activity_failed_source_words()
+{
+	// The store keeps a text with inline tags as format 'inline': the drawer
+	// shows its words, not its markup.
+	pg_assert_same('Free shipping today', pg_tr_activity_failed_source('<strong>Free</strong>   shipping <a href="/x">today</a>', 'inline'), 'inline tags shown as words');
+	pg_assert_same('Fish & chips', pg_tr_activity_failed_source('<em>Fish &amp; chips</em>', 'inline'), 'entities decoded');
+	pg_assert_same('Size <M> & more', pg_tr_activity_failed_source('Size <M> & more', 'text'), 'a plain text is shown as stored');
+	pg_assert_same('Cut short', pg_tr_activity_failed_source('Cut short <a hr', 'inline'), 'a tag cut by the 400 characters read is dropped');
+}

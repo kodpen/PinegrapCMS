@@ -268,6 +268,27 @@ function pg_tr_activity_jobs($language, $filter, $page)
 }
 
 /**
+ * A failed text's source as the drawer shows it: a text kept with inline
+ * tags (format 'inline') as its words, a plain text as stored. The drawer
+ * reads the first 400 characters, so a tag cut there is dropped as well.
+ * Pure.
+ *
+ * @param string $source translation_strings.source_text, or its start
+ * @param string $format text | inline
+ * @return string
+ */
+function pg_tr_activity_failed_source($source, $format)
+{
+    $source = (string) $source;
+
+    if ((string) $format !== 'inline') {
+        return $source;
+    }
+
+    return trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($source), ENT_QUOTES, 'UTF-8')));
+}
+
+/**
  * One update of a language for its drawer: the row, the texts it skipped,
  * and its failed texts with the start of their source and the reason the
  * engine gave (translation_job_items.error).
@@ -296,17 +317,10 @@ function pg_tr_activity_job_detail($job_id, $language)
     $failed = array();
 
     foreach ((array) $rows as $row) {
-        $source = (string) $row['source'];
-
-        // A text kept with inline HTML is shown as its words.
-        if ((string) $row['format'] === 'html') {
-            $source = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags($source), ENT_QUOTES, 'UTF-8')));
-        }
-
         $failed[] = array(
             'string_id' => (int) $row['string_id'],
             'hash'      => (string) $row['hash'],
-            'source'    => $source,
+            'source'    => pg_tr_activity_failed_source((string) $row['source'], (string) $row['format']),
             'error'     => (string) $row['error'],
         );
     }
