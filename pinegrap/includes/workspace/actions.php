@@ -5653,6 +5653,10 @@ function ws_handle_action($action, $request)
                 'agent_names'    => (object) $agent_names,
                 // The "Made by agents" filter shows once tasks carry the mark.
                 'made_by_ready'  => ws_task_app_ready(),
+                // The Workspace list's count of tasks due today or before
+                // (as ws_side_payload() and ws_sync count it), so a task
+                // finished on My Tasks no longer counts there.
+                'tasks_due'      => ws_tasks_due_counts((int) $viewer['id'])['due'],
             ));
 
         case 'ws_board':

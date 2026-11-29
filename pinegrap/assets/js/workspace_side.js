@@ -1838,6 +1838,18 @@
             draw();
         },
 
+        // The count of tasks due today or before, read again by a screen
+        // that changes tasks without the channel screen's sync (My Tasks);
+        // drawn again only when it changed.
+        due: function (count) {
+            if (!state.data || (typeof count !== 'number') || (state.data.tasks_due === count)) {
+                return;
+            }
+
+            state.data.tasks_due = count;
+            draw();
+        },
+
         // The list on the screen: the menu's drawer on a phone, the rail
         // widened over the page where the menu is narrow or hidden.
         reveal: function (options) {

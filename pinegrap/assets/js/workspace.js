@@ -27570,6 +27570,7 @@
                     agents.shown(data.agent_channels || 0);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
+                    sideDue(data);
                     views.count(data.tasks.length);
                     countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
 
@@ -27580,6 +27581,17 @@
                     }
                 }
             }).catch(fail);
+        }
+
+        // The Workspace list beside the screen is printed with the page and
+        // has no sync here: each reading hands it the count of tasks due
+        // today or before, so a task done or moved on this screen is
+        // counted at once.
+        function sideDue(data) {
+            if (window.PGWsSide && window.PGWsSide.due && (typeof data.tasks_due === 'number')) {
+                BOOT.tasks_due = data.tasks_due;
+                window.PGWsSide.due(data.tasks_due);
+            }
         }
 
         // My Tasks' own rows (workspace_my_tasks.js): the open tasks without
@@ -27611,6 +27623,7 @@
                         agents.shown(data.agent_channels || 0);
                         madeByField.off = !data.made_by_ready;
                         filter.refresh();
+                        sideDue(data);
                         views.count(data.tasks.length);
                         countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
 

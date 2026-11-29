@@ -21,7 +21,7 @@ description: My Tasks (TM1-TM4): open tasks under Overdue, Today, This week, Lat
 - `.pg-list-row.ws-mt-row`, one line: the Mark done circle (`pg-icon-button-sm`, a tick on hover or focus; a closed or read-only task shows its state there), the number in `--pg-fg-3`, the title (`.pg-list-row-title`), then the due text (rose, `--pg-tone-rose-text`, when overdue), the priority pill only for High (`pg-tone-amber`) and Urgent (`pg-tone-rose`), the people's initials (no photos, at most three).
 - A second line (`.ws-mt-sub`) only for the agent channel, "Made by <application>" and the checklist's progress.
 - Left out of the row, still in the drawer and `taskRows()`: status dot and label, estimate, time and link tags, assistant tag, notes count, repeat icon.
-- Click or Enter opens the drawer; right-click is `taskMenu()`. Under 576 px the title takes its own line, the rest under it. Finished and cancelled tasks are dimmed (`is-read`).
+- A cut title shows whole on hover (`title`, #12430). Click or Enter opens the drawer; right-click is `taskMenu()`. Under 576 px the title takes its own line, the rest under it. Finished and cancelled tasks are dimmed (`is-read`).
 
 ## What else stands on the screen?
 - Mine's "Add a task…" line (TM2): `workspace-my-tasks-add-line.md`. The List / Board layouts (TM4): `workspace-my-tasks-board.md`; the groups and the add line are List only.
