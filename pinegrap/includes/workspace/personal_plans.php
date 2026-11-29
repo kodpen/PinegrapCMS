@@ -992,6 +992,22 @@ function ws_personal_plan_inbox_describe($viewer, $row, $base)
 }
 
 /**
+ * Every text the plan drawer draws, for a screen that opens it outside My
+ * calendar (/remind without a time, Add to my calendar): its own fields, the
+ * roadmap (personal_plan_steps.php) and the customer field
+ * (personal_plan_contact.php). Without the last two those parts show their
+ * keys in place of words.
+ *
+ * @return array
+ */
+function ws_personal_plan_drawer_js_strings()
+{
+    return ws_personal_plan_js_strings()
+        + (function_exists('ws_personal_plan_steps_js_strings') ? ws_personal_plan_steps_js_strings() : array())
+        + (function_exists('ws_personal_plan_contact_js_strings') ? ws_personal_plan_contact_js_strings() : array());
+}
+
+/**
  * The texts of the plan drawer (assets/js/workspace_my_calendar.js).
  *
  * @return array

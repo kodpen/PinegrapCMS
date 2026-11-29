@@ -190,3 +190,21 @@ function test_workspace_personal_plan_reminder_line_and_api()
 	pg_assert_contains('ws_personal_plans_user_deleted((int) $user_id);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), 'deleted with the account');
 	pg_assert_contains("'ws_personal_plans',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables()');
 }
+
+// Every place that opens the plan drawer sends all of its texts: the drawer
+// draws the customer field and the roadmap, so /remind without a time and
+// Add to my calendar need those words as much as My calendar does.
+function test_workspace_personal_plan_drawer_gets_all_its_texts()
+{
+	$strings = ws_personal_plan_drawer_js_strings();
+
+	foreach (array('new_plan', 'repeat', 'roadmap', 'step_add', 'plan_customer', 'plan_customer_help') as $key) {
+		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== $key), 'the drawer\'s text ' . $key);
+	}
+
+	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	pg_assert_contains("array('type' => 'plan_form', 'fill' => \$fill, 'strings' => ws_personal_plan_drawer_js_strings())", $commands, '/remind without a time');
+
+	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_mail.php');
+	pg_assert_contains('$strings = ws_personal_plan_drawer_js_strings();', $mail, 'Add to my calendar');
+}
