@@ -215,6 +215,46 @@ var h = {
 ';
 }
 
+// A due time set before the day: kept in the picker, not written into the
+// form, so the next value saved does not carry a time with no date.
+function test_workspace_task_read_due_time_waits_for_a_day()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function closePicker() {}
+function saveValue(ctx, key, shown) { saved.push(key); }
+var due = new El("input"); var remindTime = new El("input");
+var ctx = { h: h, drawer: { fields: { due: due, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "due");
+var time = made.filter(function (node) { return /ws-tr-time\b/.test(node.className) && node.tag === "input"; })[0];
+time.value = "14:30";
+time.dispatchEvent(new Event("change"));
+var early = { form: remindTime.value, saves: saved.length };
+var day = all(box, function (node) { return node.getAttribute("data-ws-tr-day") && /\bws-tr-day\b/.test(node.className) && !/is-out/.test(node.className); })[10];
+day.dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ early: early, form: remindTime.value, due: due.value, day: day.getAttribute("data-ws-tr-day"), saved: saved }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('', $result['early']['form'], 'a time with no day is not written into the form');
+	pg_assert_same(0, $result['early']['saves'], 'and nothing is saved');
+	pg_assert_same($result['day'], $result['due'], 'the day chosen is written');
+	pg_assert_same('14:30', $result['form'], 'the waiting time goes with the day');
+	pg_assert_same(array('due'), $result['saved'], 'one save, the due date with its time');
+}
+
 // The shared drawer opened on another task before a save was answered: the
 // answer draws nothing over it; of two saves only the later one draws.
 function test_workspace_task_read_late_answer_draws_nothing()

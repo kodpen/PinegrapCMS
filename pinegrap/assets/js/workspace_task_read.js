@@ -607,11 +607,19 @@
         var focus = input.value || today;
         var view = focus.split('-').map(Number);
         var sheet = h.el('div', 'ws-tr-month');
+        var time = null;
 
         function choose(iso) {
             input.value = iso;
             h.dateShown(input);
             input.dispatchEvent(new Event('change'));
+
+            // A time set before the day waited here; it goes with the day.
+            if (iso && time && (time.value !== remind.time.value)) {
+                remind.time.value = time.value;
+                remind.time.dispatchEvent(new Event('change'));
+            }
+
             closePicker(true);
             saveValue(ctx, key, iso ? dayText(iso) : '');
         }
@@ -682,8 +690,10 @@
         var foot = h.el('div', 'ws-tr-pick-foot');
 
         // The time on the due date lives in the reminder box of the form.
+        // Without a day it waits in the picker: written into the form, it
+        // would be saved with the next value changed, a time with no date.
         if ((key === 'due') && remind && remind.time) {
-            var time = h.dateField(h.el('input', 'pg-input pg-input-sm ws-tr-time'), 'time');
+            time = h.dateField(h.el('input', 'pg-input pg-input-sm ws-tr-time'), 'time');
 
             time.id = h.nextId('ws-tr-time-');
             time.value = remind.time.value;
@@ -691,13 +701,14 @@
             foot.lastChild.htmlFor = time.id;
             foot.appendChild(time);
             time.addEventListener('change', function () {
+                if (!input.value) {
+                    return;
+                }
+
                 remind.time.value = time.value;
                 remind.time.dispatchEvent(new Event('change'));
-
-                if (input.value) {
-                    closePicker(true);
-                    saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + time.value : ''));
-                }
+                closePicker(true);
+                saveValue(ctx, key, dayText(input.value) + (time.value ? ' ' + time.value : ''));
             });
         }
 
