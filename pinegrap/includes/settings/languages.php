@@ -51,13 +51,27 @@ foreach ($translation_known as $translation_code => $translation_info) {
         . h($translation_info[1]) . ' (' . h($translation_code) . ')</option>';
 }
 
-// One row per target language. Every control carries the row's code in its
-// name, so the save knows which row it belongs to.
+// One list row per target language, its fields in the language's drawer.
+// A drawer sits outside the settings form (the dialog's drawer host, or the
+// page's Bootstrap drawer after the form), so its boxes join the form by its
+// id and post with the pane's one Save. Every box carries the language's code
+// in its name, so the save knows which language it belongs to.
+$translation_in_dialog = !empty($pg_settings_in_dialog);
+$translation_joins = ' form="' . ($translation_in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form') . '"';
+$translation_close = $translation_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"';
 $output_translation_rows = '';
 
-// The card's hints for Translate on save and Remove are printed once, under
-// the rows, and only when a row has that control.
-$translation_auto_column = false;
+// A switch with its label and description, joined to the settings form.
+$translation_switch = function ($translation_name, $field, $id, $label, $checked, $help) use ($translation_joins) {
+    return '
+                            <div class="col-12">
+                                <div class="d-flex align-items-center gap-3">
+                                    <input type="checkbox" class="pg-switch" value="1"' . ($checked ? ' checked="checked"' : '') . ' id="' . $id . '" name="' . $translation_name . '[' . $field . ']"' . $translation_joins . ' aria-describedby="' . $id . '_help"/>
+                                    <label class="pg-text-2" for="' . $id . '">' . $label . '</label>
+                                </div>
+                                <div class="form-text" id="' . $id . '_help">' . $help . '</div>
+                            </div>';
+};
 
 // The target languages as the closed row names them: in the panel's
 // language, with whether each is served.
@@ -69,39 +83,34 @@ foreach ($translation_languages as $translation_code => $translation_row) {
         continue;
     }
 
-    if (array_key_exists('auto_update', $translation_row)) {
-        $translation_auto_column = true;
-    }
-
     $translation_name = 'languages[' . h($translation_code) . ']';
+    $translation_drawer = 'pgset-lang-' . $translation_code;
+    $translation_has_auto = array_key_exists('auto_update', $translation_row);
+    $translation_served = ((int) $translation_row['enabled'] === 1);
     // An empty format box falls back to the language's own default, so that
     // default is the example shown in it.
     $translation_is_known = isset($translation_known[$translation_code]);
     $translation_number_example = $translation_is_known ? $translation_known[$translation_code][3] : '1,234.56';
     $translation_date_example = $translation_is_known ? $translation_known[$translation_code][4] : 'n/j/Y';
     $translation_og_example = $translation_is_known ? $translation_known[$translation_code][2] : 'en_US';
-    $translation_label = ($translation_row['label'] !== '') ? $translation_row['label'] : (isset($translation_known[$translation_code]) ? $translation_known[$translation_code][1] : $translation_code);
+    $translation_label = ($translation_row['label'] !== '') ? $translation_row['label'] : ($translation_is_known ? $translation_known[$translation_code][1] : $translation_code);
     $translation_prefix = mb_strtolower(($translation_row['prefix'] !== '') ? $translation_row['prefix'] : $translation_code);
 
     $translation_fold_targets[] = array(
         'name'   => $translation_is_known ? lang($translation_known[$translation_code][0]) : $translation_label,
-        'served' => ((int) $translation_row['enabled'] === 1),
+        'served' => $translation_served,
     );
 
+    $translation_row_engines = pg_tr_engine_options(array((string) $translation_row['engine'], (string) $translation_row['fallback_engine']));
     $output_translation_engines = '';
-
-    foreach (pg_tr_engine_options(array((string) $translation_row['engine'], (string) $translation_row['fallback_engine'])) as $translation_engine_key => $translation_engine_label) {
-        $output_translation_engines .= '<option value="' . h($translation_engine_key) . '"' . (($translation_engine_key === $translation_row['engine']) ? ' selected="selected"' : '') . '>' . h($translation_engine_label) . '</option>';
-    }
-
     $output_translation_fallbacks = '<option value="">' . lang('-None-') . '</option>';
 
-    foreach (pg_tr_engine_options(array((string) $translation_row['engine'], (string) $translation_row['fallback_engine'])) as $translation_engine_key => $translation_engine_label) {
-        if ($translation_engine_key === 'manual') {
-            continue;
-        }
+    foreach ($translation_row_engines as $translation_engine_key => $translation_engine_label) {
+        $output_translation_engines .= '<option value="' . h($translation_engine_key) . '"' . (($translation_engine_key === $translation_row['engine']) ? ' selected="selected"' : '') . '>' . h($translation_engine_label) . '</option>';
 
-        $output_translation_fallbacks .= '<option value="' . h($translation_engine_key) . '"' . (($translation_engine_key === $translation_row['fallback_engine']) ? ' selected="selected"' : '') . '>' . h($translation_engine_label) . '</option>';
+        if ($translation_engine_key !== 'manual') {
+            $output_translation_fallbacks .= '<option value="' . h($translation_engine_key) . '"' . (($translation_engine_key === $translation_row['fallback_engine']) ? ' selected="selected"' : '') . '>' . h($translation_engine_label) . '</option>';
+        }
     }
 
     $output_translation_policies = '';
@@ -110,73 +119,108 @@ foreach ($translation_languages as $translation_code => $translation_row) {
         $output_translation_policies .= '<option value="' . $translation_policy_key . '"' . (($translation_policy_key === $translation_row['index_policy']) ? ' selected="selected"' : '') . '>' . h($translation_policy_label) . '</option>';
     }
 
+    $translation_line = pg_languages_target_line(
+        $translation_prefix,
+        isset($translation_row_engines[$translation_row['engine']]) ? $translation_row_engines[$translation_row['engine']] : (string) $translation_row['engine'],
+        isset($translation_row_engines[$translation_row['fallback_engine']]) ? $translation_row_engines[$translation_row['fallback_engine']] : (string) $translation_row['fallback_engine'],
+        $translation_has_auto ? ((int) $translation_row['auto_update'] === 1) : null,
+        (string) $translation_row['index_policy']);
+
+    // The row stays inside the form, so its Remove box is seen by the
+    // question a ticked box asks before the save (pgConfirmTicked()). The
+    // drawer's "Remove language" ticks it; the row then says so, with Undo.
     $output_translation_rows .= '
-                        <div class="pg-tr-language border rounded-4 p-5" data-code="' . h($translation_code) . '" role="group" aria-labelledby="tr_name_' . h($translation_code) . '">
-                            <div class="d-flex flex-wrap align-items-center gap-3 mb-5">
-                                <span class="font-monospace pg-text-meta">' . h($translation_code) . '</span>
-                                <strong class="me-auto" id="tr_name_' . h($translation_code) . '">' . h($translation_label) . '</strong>
-                                <div class="form-field mb-0">
-                                    <div class="switch"><input value="1"' . (((int) $translation_row['enabled'] === 1) ? ' checked="checked"' : '') . ' class="" type="checkbox" id="tr_enabled_' . h($translation_code) . '" name="' . $translation_name . '[enabled]"/></div>
-                                    <label class="" for="tr_enabled_' . h($translation_code) . '">' . lang('Served') . '</label>
-                                </div>' . (array_key_exists('auto_update', $translation_row) ? '
-                                <div class="form-field mb-0 ms-3">
-                                    <div class="switch"><input value="1"' . (((int) $translation_row['auto_update'] === 1) ? ' checked="checked"' : '') . ' class="" type="checkbox" id="tr_auto_' . h($translation_code) . '" name="' . $translation_name . '[auto_update]" aria-describedby="tr_auto_hint"/></div>
-                                    <label class="" for="tr_auto_' . h($translation_code) . '">' . lang('Translate on save') . '</label>
-                                </div>' : '') . '
-                                <div class="form-field mb-0 ms-3">
-                                    <input value="1" class="check" type="checkbox" id="tr_remove_' . h($translation_code) . '" name="' . $translation_name . '[remove]" aria-describedby="tr_remove_hint" data-pg-confirm-ticked="' . h(lang(array('string' => 'The language {var:1} will be removed with all its translations, its update history and its own glossary terms. This cannot be undone.', 'vars' => array($translation_label . ' (' . $translation_code . ')')))) . '" data-pg-confirm-title="' . h(lang('Remove language')) . '" data-pg-confirm-ok="' . h(lang('Remove')) . '"/>
-                                    <label class="fg-danger" for="tr_remove_' . h($translation_code) . '">' . lang('Remove') . '</label>
+                            <div class="pg-list-row" data-pg-lang-row="' . h($translation_code) . '">
+                                <span class="pg-pill pg-tone-gray font-monospace align-self-center">' . h($translation_code) . '</span>
+                                <div class="pg-list-row-main">
+                                    <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($translation_label) . '</span></div>
+                                    <div class="pg-list-row-text" data-pg-lang-line>' . h($translation_line) . '</div>
+                                    <div class="pg-list-row-text fg-emphasis-danger d-none" data-pg-lang-removed>' . h(lang('Removed when the settings are saved')) . '</div>
                                 </div>
-                            </div>
-                            <div class="row g-5">
-                                <div class="col-12 md:col-6 xl:col-3">
+                                <div class="d-flex align-items-center gap-1 align-self-center">
+                                    <span class="pg-pill ' . ($translation_served ? 'pg-tone-teal' : 'pg-tone-gray') . '" data-pg-lang-line>' . h($translation_served ? lang('Served') : lang('Not served')) . '</span>
+                                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($translation_drawer) . '" aria-controls="' . h($translation_drawer) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $translation_label)))) . '" data-pg-lang-line><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
+                                    <button type="button" class="pg-button pg-button-quiet pg-button-sm d-none" data-pg-lang-undo data-pg-lang-removed><span class="pg-btn-label">' . h(lang('Undo')) . '</span></button>
+                                </div>
+                                <input value="1" class="d-none" type="checkbox" id="tr_remove_' . h($translation_code) . '" name="' . $translation_name . '[remove]" tabindex="-1" aria-hidden="true" data-pg-lang-remove-box data-pg-confirm-ticked="' . h(lang(array('string' => 'The language {var:1} will be removed with all its translations, its update history and its own glossary terms. This cannot be undone.', 'vars' => array($translation_label . ' (' . $translation_code . ')')))) . '" data-pg-confirm-title="' . h(lang('Remove language')) . '" data-pg-confirm-ok="' . h(lang('Remove')) . '"/>
+                            </div>';
+
+    $translation_fields = '
+                            <div class="row gy-5">' . $translation_switch($translation_name, 'enabled', 'tr_enabled_' . h($translation_code), lang('Served'), $translation_served, lang('A served language is reachable under its address prefix (for example /en/about).')) . ($translation_has_auto ? $translation_switch($translation_name, 'auto_update', 'tr_auto_' . h($translation_code), lang('Translate on save'), ((int) $translation_row['auto_update'] === 1), lang('When a page, form, product, product group or offer is saved, its new and changed texts are sent to this language\'s engine (Pinegrap AI, Claude or Google) on their own. The browser engine and translation by hand need the Translations screen.')) : '') . '
+                                <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Name and address') . '</h3></div>
+                                <div class="col-12 md:col-6">
                                     <label class="form-label" for="tr_label_' . h($translation_code) . '">' . lang('Name shown to visitors') . '</label>
-                                    <input type="text" class="form-control" id="tr_label_' . h($translation_code) . '" name="' . $translation_name . '[label]" value="' . h($translation_label) . '" maxlength="100"/>
+                                    <input type="text" class="form-control" id="tr_label_' . h($translation_code) . '" name="' . $translation_name . '[label]"' . $translation_joins . ' value="' . h($translation_label) . '" maxlength="100"/>
                                 </div>
-                                <div class="col-12 md:col-6 xl:col-3">
+                                <div class="col-12 md:col-6">
                                     <label class="form-label" for="tr_prefix_' . h($translation_code) . '">' . lang('Address prefix') . '</label>
                                     <div class="input-group">
                                         <span class="input-group-text">' . h(PATH) . '</span>
-                                        <input type="text" class="form-control font-monospace" id="tr_prefix_' . h($translation_code) . '" name="' . $translation_name . '[prefix]" value="' . h($translation_prefix) . '" maxlength="16" pattern="[a-z]{2,8}(-[a-z]{2,4})?"/>
+                                        <input type="text" class="form-control font-monospace" id="tr_prefix_' . h($translation_code) . '" name="' . $translation_name . '[prefix]"' . $translation_joins . ' value="' . h($translation_prefix) . '" maxlength="16" pattern="[a-z]{2,8}(-[a-z]{2,4})?"/>
                                         <span class="input-group-text">/</span>
                                     </div>
                                 </div>
-                                <div class="col-12 md:col-6 xl:col-3">
+                                <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('Translation') . '</h3></div>
+                                <div class="col-12 md:col-6">
                                     <label class="form-label" for="tr_engine_' . h($translation_code) . '">' . lang('Translation engine') . '</label>
-                                    <select class="form-control" id="tr_engine_' . h($translation_code) . '" name="' . $translation_name . '[engine]">' . $output_translation_engines . '</select>
+                                    <select class="form-control" id="tr_engine_' . h($translation_code) . '" name="' . $translation_name . '[engine]"' . $translation_joins . '>' . $output_translation_engines . '</select>
                                 </div>
-                                <div class="col-12 md:col-6 xl:col-3">
+                                <div class="col-12 md:col-6">
                                     <label class="form-label" for="tr_fallback_' . h($translation_code) . '">' . lang('Fallback engine') . '</label>
-                                    <select class="form-control" id="tr_fallback_' . h($translation_code) . '" name="' . $translation_name . '[fallback_engine]">' . $output_translation_fallbacks . '</select>
-                                </div>
-                                <div class="col-12 md:col-6 xl:col-3">
-                                    <label class="form-label" for="tr_policy_' . h($translation_code) . '">' . lang('Search engines index') . '</label>
-                                    <select class="form-control" id="tr_policy_' . h($translation_code) . '" name="' . $translation_name . '[index_policy]">' . $output_translation_policies . '</select>
-                                </div>
-                                <div class="col-12 md:col-6 xl:col-3">
-                                    <label class="form-label" for="tr_number_' . h($translation_code) . '">' . lang('Number format') . '</label>
-                                    <input type="text" class="form-control font-monospace" id="tr_number_' . h($translation_code) . '" name="' . $translation_name . '[locale_number]" value="' . h($translation_row['locale_number']) . '" maxlength="16" placeholder="' . h($translation_number_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
-                                </div>
-                                <div class="col-12 md:col-6 xl:col-3">
-                                    <label class="form-label" for="tr_date_' . h($translation_code) . '">' . lang('Date format') . '</label>
-                                    <input type="text" class="form-control font-monospace" id="tr_date_' . h($translation_code) . '" name="' . $translation_name . '[locale_date]" value="' . h($translation_row['locale_date']) . '" maxlength="32" placeholder="' . h($translation_date_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
-                                </div>
-                                <div class="col-12 md:col-6 xl:col-3">
-                                    <label class="form-label" for="tr_og_' . h($translation_code) . '">og:locale</label>
-                                    <input type="text" class="form-control font-monospace" id="tr_og_' . h($translation_code) . '" name="' . $translation_name . '[og_locale]" pattern="[a-z]{2,3}_[A-Z]{2,4}" value="' . h($translation_row['og_locale']) . '" maxlength="16" placeholder="' . h($translation_og_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
+                                    <select class="form-control" id="tr_fallback_' . h($translation_code) . '" name="' . $translation_name . '[fallback_engine]"' . $translation_joins . '>' . $output_translation_fallbacks . '</select>
                                 </div>
                                 <div class="col-12">
-                                    <div class="form-text" id="tr_formats_hint_' . h($translation_code) . '">' . lang('Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; any other shape is cleared on save. An empty number or date box uses the language\'s own format.') . '</div>
+                                    <label class="form-label" for="tr_policy_' . h($translation_code) . '">' . lang('Search engines index') . '</label>
+                                    <select class="form-control" id="tr_policy_' . h($translation_code) . '" name="' . $translation_name . '[index_policy]"' . $translation_joins . '>' . $output_translation_policies . '</select>
                                 </div>
-                            </div>
-                        </div>';
+                                <div class="col-12">
+                                    <details>
+                                        <summary class="form-text">' . lang('Number and date format') . ' · ' . h(($translation_row['locale_number'] !== '') ? $translation_row['locale_number'] : $translation_number_example) . ' · ' . h(($translation_row['locale_date'] !== '') ? $translation_row['locale_date'] : $translation_date_example) . '</summary>
+                                        <div class="row gy-5 mt-0">
+                                            <div class="col-12 md:col-6">
+                                                <label class="form-label" for="tr_number_' . h($translation_code) . '">' . lang('Number format') . '</label>
+                                                <input type="text" class="form-control font-monospace" id="tr_number_' . h($translation_code) . '" name="' . $translation_name . '[locale_number]"' . $translation_joins . ' value="' . h($translation_row['locale_number']) . '" maxlength="16" placeholder="' . h($translation_number_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
+                                            </div>
+                                            <div class="col-12 md:col-6">
+                                                <label class="form-label" for="tr_date_' . h($translation_code) . '">' . lang('Date format') . '</label>
+                                                <input type="text" class="form-control font-monospace" id="tr_date_' . h($translation_code) . '" name="' . $translation_name . '[locale_date]"' . $translation_joins . ' value="' . h($translation_row['locale_date']) . '" maxlength="32" placeholder="' . h($translation_date_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
+                                            </div>
+                                            <div class="col-12 md:col-6">
+                                                <label class="form-label" for="tr_og_' . h($translation_code) . '">og:locale</label>
+                                                <input type="text" class="form-control font-monospace" id="tr_og_' . h($translation_code) . '" name="' . $translation_name . '[og_locale]"' . $translation_joins . ' pattern="[a-z]{2,3}_[A-Z]{2,4}" value="' . h($translation_row['og_locale']) . '" maxlength="16" placeholder="' . h($translation_og_example) . '" aria-describedby="tr_formats_hint_' . h($translation_code) . '"/>
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="form-text" id="tr_formats_hint_' . h($translation_code) . '">' . lang('Number: how 1234.56 is written in this language, for example 1.234,56. Date: PHP date letters (j day, n month, Y year; d and m with a leading zero). og:locale: language_COUNTRY, for example tr_TR; any other shape is cleared on save. An empty number or date box uses the language\'s own format.') . '</div>
+                                            </div>
+                                        </div>
+                                    </details>
+                                </div>
+                                <div class="col-12">
+                                    <div class="form-text mt-0">' . lang('Removing a language deletes its translations, its update history and its own glossary terms as well. Turn "Served" off instead to take it off the site for a while.') . '</div>
+                                </div>
+                            </div>';
+
+    // The foot: "Remove language" marks the language for removal and closes
+    // the drawer; nothing is removed before the pane's Save. "Done" closes it.
+    $translation_foot = '<button type="button" class="pg-button pg-button-quiet fg-emphasis-danger me-auto" data-pg-lang-remove="' . h($translation_code) . '"' . $translation_close . '>' . h(lang('Remove language')) . '</button>'
+        . '<button type="button" class="pg-button pg-button-quiet"' . $translation_close . '>' . h(lang('Done')) . '</button>';
+
+    $pg_settings_modals[] = pg_settings_drawer(
+        $translation_drawer,
+        h($translation_label),
+        $translation_fields,
+        $translation_in_dialog,
+        $translation_foot,
+        h(PATH . $translation_prefix . '/'),
+        '',
+        '<span class="pg-pill pg-tone-gray font-monospace">' . h($translation_code) . '</span>');
 }
 
 $output_translation_rows_have_language = ($output_translation_rows !== '');
 
 if ($output_translation_rows === '') {
     $output_translation_rows = '
-                        <div class="pg-text-meta">' . lang('No target language yet. Add one below: the pages of the designs are then served under its address prefix as well.') . '</div>';
+                            <div class="pg-text-meta">' . lang('No target language yet. Add one below: the pages of the designs are then served under its address prefix as well.') . '</div>';
 }
 
 // Languages that can still be added: the known list minus the source and
@@ -201,16 +245,16 @@ $output_translation_languages = '
                     </div>
                     <div class="col-12" role="group" aria-labelledby="translation_targets_title">
                         <h3 class="pg-group-label" id="translation_targets_title">' . lang('Target languages') . '</h3>
-                        <div class="d-flex flex-column gap-5">' . $output_translation_rows . '
+                        <div>' . $output_translation_rows . '
                         </div>
-                        <div class="form-text">' . lang('A served language is reachable under its address prefix (for example /en/about).') . '</div>' . ($translation_auto_column ? '
-                        <div class="form-text" id="tr_auto_hint">' . lang('When a page, form, product, product group or offer is saved, its new and changed texts are sent to this language\'s engine (Pinegrap AI, Claude or Google) on their own. The browser engine and translation by hand need the Translations screen.') . '</div>' : '') . ($output_translation_rows_have_language ? '
-                        <div class="form-text" id="tr_remove_hint">' . lang('Removing a language deletes its translations, its update history and its own glossary terms as well. Turn "Served" off instead to take it off the site for a while.') . '</div>' : '') . '
                     </div>
                     <div class="col-12">
                         <div class="pg-f-md">
                             <label for="translation_add_language" class="form-label">' . lang('Add a language') . '</label>
-                            <select name="translation_add_language" id="translation_add_language" class="form-control">' . $output_translation_add_options . '</select>
+                            <div class="d-flex flex-wrap align-items-center gap-3">
+                                <select name="translation_add_language" id="translation_add_language" class="form-control flex-grow-1 w-auto">' . $output_translation_add_options . '</select>
+                                <button type="submit" class="pg-button pg-button-quiet"><i class="bi bi-plus-lg" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Add a language')) . '</span></button>
+                            </div>
                             <div class="form-text">' . lang('The language is added when the settings are saved. A page, file or short link named like its code or prefix would be shadowed by the language directory, so the save stops and lists them when there are any.') . ' ' . lang('It starts with the browser engine, which needs no key; Claude or another engine can be chosen on its row afterwards.') . '</div>
                         </div>
                     </div>
@@ -221,6 +265,67 @@ $output_translation_languages = '
                                 'vars'   => array('<a href="translations.php">' . lang('Translations') . '</a>'))) . '
                         </div>
                     </div>';
+
+// Remove language and Undo: the row's hidden Remove box is ticked or cleared
+// and the row says so. Bound once on the document: the pane's markup is
+// replaced on every visit.
+$pg_settings_scripts[] = '
+    <script>
+        (function () {
+            if (window.pgLanguagesSettingsBound) {
+                return;
+            }
+
+            window.pgLanguagesSettingsBound = true;
+
+            function mark(row, removed) {
+                var box = row.querySelector("[data-pg-lang-remove-box]");
+
+                row.querySelectorAll("[data-pg-lang-line]").forEach(function (el) {
+                    el.classList.toggle("d-none", removed);
+                });
+                row.querySelectorAll("[data-pg-lang-removed]").forEach(function (el) {
+                    el.classList.toggle("d-none", !removed);
+                });
+
+                if (box && (box.checked !== removed)) {
+                    box.checked = removed;
+                    box.dispatchEvent(new Event("change", {bubbles: true}));
+                }
+            }
+
+            function rowOf(code) {
+                var rows = document.querySelectorAll("[data-pg-lang-row]");
+
+                for (var i = 0; i < rows.length; i++) {
+                    if (rows[i].getAttribute("data-pg-lang-row") === code) {
+                        return rows[i];
+                    }
+                }
+
+                return null;
+            }
+
+            document.addEventListener("click", function (event) {
+                var remove = event.target.closest("[data-pg-lang-remove]");
+                var undo = event.target.closest("[data-pg-lang-undo]");
+                var row = remove ? rowOf(remove.getAttribute("data-pg-lang-remove")) : (undo ? undo.closest("[data-pg-lang-row]") : null);
+
+                if (row) {
+                    mark(row, !!remove);
+                }
+            });
+
+            // A box put back after a refused save shows its row as marked.
+            document.addEventListener("change", function (event) {
+                var box = event.target.closest ? event.target.closest("[data-pg-lang-remove-box]") : null;
+
+                if (box) {
+                    mark(box.closest("[data-pg-lang-row]"), box.checked);
+                }
+            });
+        })();
+    </script>';
 
 $languages_parts = array();
 
