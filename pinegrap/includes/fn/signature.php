@@ -1158,7 +1158,10 @@ function pg_signature_der_find_time($data, $depth = 0)
             return '';
         }
 
-        if ($node['tag'] === 0x18) {
+        // The message imprint before genTime is an octet string of random
+        // digest bytes, and read as DER those can hold a 0x18 node; only a
+        // value shaped like a time is taken.
+        if (($node['tag'] === 0x18) && preg_match('/^\d{14}(\.\d+)?Z$/', $node['content'])) {
             return $node['content'];
         }
 
