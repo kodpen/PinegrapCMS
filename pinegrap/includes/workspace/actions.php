@@ -2148,6 +2148,9 @@ function ws_handle_action($action, $request)
             // Workspace off only the Flows screen asks: none of them.
             $workspace = ws_enabled();
             $lean = !empty($request['lean']);
+            $places = ($workspace && !$lean)
+                ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                : array('channels' => array(), 'threads' => array(), 'sum' => 0);
 
             return ws_action_ok(array(
                 'me'          => ($me[$viewer['id']] ?? array()) + array('rights' => array(
@@ -2159,10 +2162,11 @@ function ws_handle_action($action, $request)
                 )),
                 'people'      => ws_team_members(),
                 'departments' => array_values(ws_departments(true)),
-                'channels'    => !$workspace ? array() : ($lean ? null : ws_channels_for($viewer)),
+                'channels'    => !$workspace ? array() : ($lean ? null : $places['channels']),
                 'groups'      => !$workspace ? array() : ($lean ? null : ws_groups_for($viewer)),
-                'threads'     => !$workspace ? array() : ($lean ? null : ws_threads_for($viewer)),
+                'threads'     => !$workspace ? array() : ($lean ? null : $places['threads']),
                 'inbox'       => !$workspace ? 0 : ($lean ? null : ws_inbox_unread_count($viewer['id'])),
+                'notices'     => !$workspace ? 0 : ($lean ? null : $places['sum']),
                 'statuses'    => ws_task_statuses(),
                 'priorities'  => ws_task_priorities(),
                 'ref_types'   => ws_ref_types($viewer),
@@ -2458,10 +2462,12 @@ function ws_handle_action($action, $request)
             // The discussion panel beside a channel leaves the sidebar to the
             // channel screen's own look.
             if (empty($request['panel'])) {
-                $out['channels'] = ws_channels_for($viewer);
+                $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));
+                $out['channels'] = $places['channels'];
                 $out['groups'] = ws_groups_for($viewer);
-                $out['threads'] = ws_threads_for($viewer);
+                $out['threads'] = $places['threads'];
                 $out['inbox'] = ws_inbox_unread_count($viewer['id']);
+                $out['notices'] = $places['sum'];
 
                 // The count on My Tasks, with the counts the screen asks for
                 // after something changed there (a task made, finished or
