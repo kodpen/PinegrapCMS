@@ -280,7 +280,7 @@ $commerce_parts['stock-locations'] = array('html' => '
                                     <tr>
                                         <th scope="col">' . lang('Name') . '</th>
                                         <th scope="col">' . lang('Address') . '</th>
-                                        <th scope="col">' . lang('Order') . '</th>
+                                        <th scope="col">' . lang('List order') . '</th>
                                         <th scope="col" class="pg-embedded-table-tight text-center">' . lang('On') . '</th>
                                     </tr>
                                 </thead>
@@ -561,10 +561,11 @@ $commerce_parts['payments'] = array('html' => '
                     . pg_commerce_settings_switch('ecommerce_offline_payment_only_specific_orders', $ecommerce_offline_payment_only_specific_orders_checked !== '', lang('Only on specific orders')) . '
                     <div class="pg-f-xs">
                         <label class="form-label" for="ecommerce_offline_payment_cancel_days">' . lang('Cancel unpaid bank transfer orders after') . '</label>
-                        <input type="number" min="0" max="255" step="1" class="form-control" id="ecommerce_offline_payment_cancel_days" name="ecommerce_offline_payment_cancel_days" value="' . (int) $ecommerce_offline_payment_cancel_days . '" aria-describedby="ecommerce_offline_payment_cancel_days_help"/>
-                    </div>
-                    <div class="col-12 mt-3">
-                        <div class="form-text mt-0" id="ecommerce_offline_payment_cancel_days_help">' . lang('days; 0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . '</div>
+                        <label class="form-control form-adorn form-adorn-end">
+                            <span class="form-adorn-text" aria-hidden="true">' . lang('day(s)') . '</span>
+                            <input type="number" min="0" max="255" step="1" class="form-ghost text-end" id="ecommerce_offline_payment_cancel_days" name="ecommerce_offline_payment_cancel_days" value="' . (int) $ecommerce_offline_payment_cancel_days . '" aria-describedby="ecommerce_offline_payment_cancel_days_help"/>
+                        </label>
+                        <div class="form-text" id="ecommerce_offline_payment_cancel_days_help">' . lang('0 keeps them open until you cancel by hand. Cancelled orders keep the reason on the order screen.') . '</div>
                     </div>' . pg_commerce_settings_group(lang('After the order')) . '
                     <div class="pg-f-lg">
                         <label class="form-label" for="ecommerce_private_folder_id">' . lang('Grant private access') . '</label>
@@ -644,7 +645,7 @@ $commerce_parts['affiliate'] = array('html' => '
                 </div>
             </div>
         </div>
-    </div>') + pg_commerce_fold_affiliate($commerce_on, $affiliate_program == 1, $affiliate_default_commission_rate);
+    </div>') + pg_commerce_fold_affiliate($commerce_on, $affiliate_program == 1, $affiliate_default_commission_rate, pg_number_separators()['decimal']);
 
 // ── Referral programme ──
 // A customer with an order brings a friend through their own link; the rules

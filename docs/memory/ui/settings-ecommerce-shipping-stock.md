@@ -11,7 +11,7 @@ module: commerce_settings_fold
 ## What does each row hold?
 - Shipping: the Shipping switch; Recipient mode as `pg-seg` (Single recipient, Several recipients); group USPS (connection, Verify US addresses with Enforcement as `pg-seg`, the test); UPS and FedEx groups headed by their switch (connection, Account number, the test); group "Carrier labels", each label service headed by its `pg-switch` with its carriers as the help line; group "Messages"; End of day time with "Site time now" under it.
 - Address autocomplete: the `pg-switch` (still disabled while the chosen provider is not connected), Provider, the provider's connection.
-- Stock locations: one help line; the table (name, address, order, On as `pg-switch`); Default location as a select under it, posting `stock_location_default` as the radios did; "Add a location" opens the New location fields; Stock history.
+- Stock locations: one help line; the table (Name, Address, List order — "Sıra", not "Order", which Turkish reads as a purchase order — On as `pg-switch`); Default location as a select under it, posting `stock_location_default` as the radios did; "Add a location" opens the New location fields; Stock history.
 
 ## How does Add a location open?
 - `pg_commerce_settings_reveal()` draws a quiet button and a `hidden` box `<id>_box`; `pg_commerce_settings_reveal_script()` (in `$pg_settings_scripts`, bound once on the document) toggles it and `aria-expanded`. The box posts its fields while closed; an empty name adds nothing.

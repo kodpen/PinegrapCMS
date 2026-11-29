@@ -11,6 +11,7 @@ module: commerce_settings_fold
 ## What does each row hold?
 - Store: Next order number, Commerce e-mail address, Folder for product images; group "Prices and tax" (Multi-currency, Tax, Allow tax-exempt, Tax-exempt label); group "Products" (Show product images in tables, Photo reviews, Barcodes, Default barcode type, the four Custom product field labels); group "Labels" (Create a label only after the pack is checked), drawn only with the pack tables.
 - Payment methods: groups headed by their switch: Cards (Accepted cards as ticks, Payment gateway, then the gateway's rows), Pay with iyzico, PayPal Express Checkout (Transaction type and Mode as `pg-seg`, its connection), each redirect driver (`pg_payment_settings_redirect_rows()`), Offline payments; then group "After the order" (Grant private access, Page after a reorder or retrieved order).
+- "Cancel unpaid bank transfer orders after" is a box with "day(s)" at its end and its help line under it (#12443); before, "days; 0 keeps…" stood as a loose line apart from the field.
 
 ## What moved, and what stayed?
 - `pack_before_label` left Shipping and `ecommerce_custom_product_field_1..4_label` left Payment methods for Store; anchors `pack_before_label` and `ecommerce_custom_product_field_1_label` open Store (`pg_settings_legacy_anchors()`). Store's search words gained product images, photo reviews, custom product field, label, pack.
