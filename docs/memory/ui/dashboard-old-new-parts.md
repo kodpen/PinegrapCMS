@@ -21,7 +21,7 @@ description: What the old dashboard's widgets show that the new dashboard's card
 - Firewall (`firewall`, old widget 21): the "Turn on the firewall" link while it is off. DP4.
 
 ## What is left as it is?
-- Online Engagement's "Waiting for a reply" chats: the chat's own count shows them; where the chat opens from waits on the owner (agent channel poll 274).
+- Online Engagement's "Waiting for a reply" chats: the chat's own count shows them; where the chat opens from is the chat plan's (poll 274, `ui/chat-entry-drawing.md`).
 - Visitor Summaries' "Last 12 Months": a card's period is one of three; the visitor report holds the long view.
 - Operations Desk's rows of products running low: the card counts them and links to the list.
 - Activity, Offers, My Tasks, Waiting on Me, My Week, Performance, Sales Map, Exchange Rates, Calendars, Comment Moderation, Orders: drawn anew with nothing lost.

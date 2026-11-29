@@ -6,6 +6,7 @@ description: Start file for simple formulas in the Excel editor (SUM, AVERAGE, M
 ## What is it?
 - A workbook cell typed with a leading `=` in the file window or a channel's preview is a formula when it is simple; the cell shows its value, its editor the formula. The save writes it as Excel does (`<f>` in English with its `<v>`) and works out every simple formula of a changed sheet again.
 - Owner (2026-11-26, agent channel poll 235, "Tablo: basit formüller"): simple formulas are built with the product's own code; every other formula stays locked and loses its stored result as before (`workflow/decisions-made-product-115.md`). It changed the 2026-11-19 scope that built no engine (`office-files-scope.md`).
+- Owner (2026-11-29, poll 276): the list rises to the calculator's level (`workflow/decisions-made-product-126.md`). Not built yet: plan `plans/sheet-formulas-calculator.md`; what follows is what a cell takes today.
 
 ## What is a simple formula?
 - Numbers, references and ranges of the same sheet, `+ - * /`, brackets, a leading minus, SUM, AVERAGE, MIN, MAX, COUNT; English names or the panel's language (Turkish TOPLA, ORTALAMA, MİN, MAK, SAY), arguments parted by `,` or `;`. The exact rules and Excel's limits: `office-formula-engine.md`.
@@ -21,4 +22,5 @@ description: Start file for simple formulas in the Excel editor (SUM, AVERAGE, M
 - Other functions, other sheets' references, names, array formulas, moving a formula's references on fill down or paste, charts, pivot tables, page layout (`office-files-scope.md`).
 
 ## How is a new function added?
-- Only by a new owner decision (the scope is the five functions). It would go in the reader, its value rule and the names per language in `office_formula.php`, the same in the twin, with cases in `tests/office_formula_test.php` that `tests/office_formula_twin_test.php` runs through both.
+- Only by an owner decision. Poll 276 names fourteen more (IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN) with comparisons, `^` and percent; that list is the limit, and the plan's steps add them.
+- A function goes in the reader, its value rule and the names per language in `office_formula.php`, the same in the twin, with cases in `tests/office_formula_test.php` that `tests/office_formula_twin_test.php` runs through both.

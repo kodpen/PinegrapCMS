@@ -24,7 +24,7 @@ priority: 6
 - Add a control to the card's face: a part is switched only in the settings, so the cards keep their drawn look (`ui/dashboard-v2-drawn-look.md`, owner 2026-11-12: the dashboard keeps its own look).
 - Touch the old dashboard: its widgets stay as they are (`ui/dashboard-v2-overview.md`).
 
-## Which steps? (tests red first)
+## Which steps? (tests red first; each waits for the one before it)
 - DP1 (M) the parts mechanism (registry, layout, request, the "Parts" group) and the Users part of Online Engagement. Opened on a sandbox.
 - DP2 (S) after DP1: the Stock part of Ecommerce Summary. Opened on a sandbox.
 - DP3 (M) after DP2: Needs optimizing on File Management and Top pages on Google Analytics, both off at first. Opened on a sandbox.
@@ -33,7 +33,7 @@ priority: 6
 - One worker at a time: every step changes the dashboard screen and `pg_dash_edit.js`, so a step waits for the landing of the one before it.
 
 ## What is not covered?
-- "Waiting for a reply" chats of the old widget: the chat's own count shows them; where the chat opens from waits on the owner (agent channel poll 274).
+- "Waiting for a reply" chats of the old widget: the chat's own count shows them; where the chat opens from is the chat plan's (poll 274, `ui/chat-entry-drawing.md`).
 - A twelve-month period on the Visitors card: every card's period is one of three (`pg_dashboard_v2_periods()`); the visitor report holds the long view.
 - Rows of products running low: the Operations Desk card counts them.
 - Parts on the greeting card: it has its own switches.

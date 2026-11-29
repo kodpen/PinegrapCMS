@@ -18,7 +18,7 @@ description: Binding decisions of the Workspace module (channels, tasks, plan bo
 ## How do channels behave? (K4, K5, K9, K11, K13)
 - `kind` is `public` or `private` only. Private → public is allowed (with a confirmation showing message and file counts); public → private is not.
 - Admins do not see private channel content; they can open it leaving a trace (system message in the channel + `log_activity`).
-- The chat bubble (`chat.php`, one-to-one and visitor chat) stays separate; no DM type in the Workspace, no migration of `chat_*`. K15: two team members (`manage_workspace`) may chat in the bubble; the role-3 ↔ role-3 ban stays for site members (`pg_chat_can_pair()`).
+- Visitor and customer chat (`chat.php`) stays in `chat_*`. Team talks become Workspace direct messages (owner 2026-11-29, poll 274, `workflow/decisions-made-schema-59.md`); until then team members chat in the bubble (K15); the role-3 ↔ role-3 ban stays (`pg_chat_can_pair()`).
 - Customer context of a channel is an address book contact (`contacts.id`).
 - Messages are kept indefinitely; a leaver's messages stay under "former member".
 - Private channel files: `ws-` names / channel folders, served by `get_file.php` only to channel readers.
