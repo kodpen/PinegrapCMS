@@ -18,17 +18,15 @@
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - agent-memory-search.md: Plan (owner 2026-11-23, opened 2026-11-26): text search and a per-project index in the channel and general memory for agents, this repository's memory mirrored there; steps MS1 to MS4
-- assistant-choice-census.md: Census for plan assistant-choice (2026-11-29): where a person already picks the assistant, the thirteen one-shot calls fixed to Pinegrap AI with their groups, the gates that ask Pinegrap AI
-- assistant-choice-steps-2.md: Plan assistant-choice, AC2 (a cut answer is told, the plan of pages gets room) and AC3 (the row "AI features" of Site Settings › Assistants and agents: its line, fields, save, tests)
-- assistant-choice-steps-3.md: Plan assistant-choice, AC4 (the features' gates and words follow the chosen assistant, the link to the row) and AC5 (close-out, the live trial's list)
-- assistant-choice-steps.md: Plan assistant-choice, AC1: the groups of AI features, the stored choice and its resolver, pg_ai_chat()'s feature option run under the chosen model assistant, tests
-- assistant-choice.md: Plan (owner 2026-11-29): the AI features that answer inside a click choose their assistant (Pinegrap AI or a model assistant) in one settings row; a cut answer is told; AC1 to AC5
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
+- canvas-presentations-steps-2.md: Plan canvas-presentations, CP4 (Present's bar, the play options kept in the canvas document), CP5 (a canvas of several scenes as the Slides view outside the editor), CP6 (close-out)
+- canvas-presentations-steps.md: Plan canvas-presentations, CP1 (the scene strip as a dock of every tool, folded with one scene), CP2 (the 16:9 size and the "New presentation" doors), CP3 (outputs say what they take, the PDF row)
+- canvas-presentations.md: Plan (owner 2026-11-29): a presentation is a canvas with scenes: the strip in every tool, "New presentation" doors, outputs that say what they take, Present's bar and autoplay; CP1 to CP6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
 - dashboard-card-parts-steps-2.md: Plan dashboard-card-parts, DP1 part two: the Users part of the Online Engagement card: who is listed, the one read, the rows, the chat button, where it breaks, tests, screen check
@@ -60,6 +58,10 @@
 - launch-summary-files.md: Plan: the agency summary's customer page shows the steps still open, and a "What we need from you" line can ask for one file or several instead of text; LS1, LS2
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
+- mcp-form-posting-steps-2.md: Plan mcp-form-posting, FP3 (the field facts in detail on GET /forms/{id}/fields) and FP4 (the frame: GET /forms/{id}/record-view, tool forms_record_view, visible and preview_url on a record)
+- mcp-form-posting-steps-3.md: Plan mcp-form-posting, FP5 (the reply route for a person's connection under forms:reply), FP6 (the blog_post prompt and the forms guide carry the whole road), FP7 (close-out, the live trial's list)
+- mcp-form-posting-steps.md: Plan mcp-form-posting, FP1 (an upload field answered with a file id, create and update) and FP2 (the update writes multi-choice, date and time fields; the answer says what the filter removed)
+- mcp-form-posting.md: Plan (owner 2026-11-29): an assistant connected by MCP posts a form whole (a blog post with its cover) and replies to a submission: uploads, field facts, the record's frame; FP1 to FP7
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
@@ -84,6 +86,10 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- sheet-formulas-calculator-steps-2.md: Plan sheet-formulas-calculator, SC2: truth values, comparisons, ^, percent, IF, IFERROR, AND, OR, NOT in the formula engine and its twin; what stays not simple; values as Excel gives them
+- sheet-formulas-calculator-steps-3.md: Plan sheet-formulas-calculator, SC3 (ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN; the list tied to the calculator's), SC4 (figures typed the site's way), SC5 (close-out)
+- sheet-formulas-calculator-steps.md: Plan sheet-formulas-calculator, SC1: the function registry, the hint in the status line, the "Functions" list of the format bar, its tests and screen check
+- sheet-formulas-calculator.md: Plan (owner 2026-11-29, poll 276): the Excel editor's formulas rise to the calculator's level (IF, ROUND and twelve more, comparisons, ^, %) and become visible (hint line, Functions list); SC1 to SC5
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route

@@ -35,6 +35,7 @@
 - bug-hunt-areas-11.md: The screen areas of the owner's order of 2026-11-29 (bug-hunt-areas-10): what a hunt of a screen does on a sandbox, and the twenty screens named with the drawing each is held against
 - bug-hunt-areas-12.md: Bug-hunt areas of 2026-11-29 (k1, request 3716) for the free places and the round of 30: fourteen code areas of the designer, the Artifact Canvas, office files and the Workspace
 - bug-hunt-areas-13.md: Bug-hunt areas of 2026-11-29, second part (k1, request 3716): nineteen code areas of the Workspace, mail, the store and the site no hunt had read, and four screens
+- bug-hunt-areas-14.md: Bug-hunt areas of 2026-11-29, third part: two jobs walked through the API's tools as a connected assistant would (a product with variants, an order shipped); how a job is hunted [decision: here]
 - bug-hunt-areas-2.md: The areas given to a bug hunt from 2026-11-17 on (wholesale prices, publish approval, visitor push, gift cards and store credit), the issues each ended with and what it read clean [decision: here]
 - bug-hunt-areas-3.md: The areas given to a bug hunt from 2026-11-20 on (the own sheet reader and its importers; Incoming e-mail and Mailboxes at phone width), what each fixed, the issues it opened and what it read clean
 - bug-hunt-areas-4.md: Bug hunt areas beside bug-hunt-areas-3: the fifteen panel screens hunted on 2026-11-19 and the two areas given on 2026-11-20 (prototype comments' guest side, picture text translation's server side)
@@ -280,6 +281,8 @@
 - decisions-made-product-123.md: Decisions made, product part 123 (2026-11-28 evening): daily work, six answers: mark an order shipped, the shipping e-mail, reply to a form, Add stock, Write a post, the new dashboard for all
 - decisions-made-product-124.md: Decisions made, product part 124 (2026-11-29): the Page Design Studio's Prototype view made modern and easy to use, Share in its bar, the researched features into its drawings and plans
 - decisions-made-product-125.md: Decisions made, product part 125 (2026-11-29 on): a market keeps its currency while it has fixed prices (the architect in the owner's stead, #12365); the Prototype view's two sheets found fitting
+- decisions-made-product-126.md: Decisions made, product part 126 (2026-11-29): Excel editor formulas at the calculator's level (poll 276); presentations as a canvas with scenes; an assistant posting a form whole over MCP
+- decisions-made-product-127.md: Decisions made, product part 127 (2026-11-29): the AI features that answer inside a click stay Pinegrap AI's, a site chooses no other assistant for them (poll 277, after poll 275 was taken back)
 - decisions-made-product-13.md: Decisions list, product part 13 (2026-10-31 on): Site Settings group headings, no notes secret feed, no hint on forgot password, IIS preflight nudge
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
@@ -429,6 +432,7 @@
 - decisions-made-schema-56.md: Decisions made, schema part 56 (2026-11-28 on): files sent together in a channel become one group by the column ws_messages.file_group and its key (poll 255)
 - decisions-made-schema-57.md: Decisions made, schema part 57 (2026-11-28 on): a person's own status in ws_profiles.status; the pages opened on a prototype share link in prototype_links.pages_opened
 - decisions-made-schema-58.md: Decisions made, schema part 58 (2026-11-29): no table for the panel's replies to a form submission; a reply is a row of comments, kept apart by rules
+- decisions-made-schema-59.md: Decisions made, schema part 59 (2026-11-29): team talks are stored as Workspace messages, a visitor's and a customer's talk stay in the chat tables (poll 274); it turns "no DM type in the Workspace"
 - decisions-made-schema-6.md: Decisions list, schema part 6 (2026-10-30 midday on): district and plate_code, iys_sms_status, form_fields.rules, the marketplace auto-invoice switch, erp_quote_links, erp_quote_templates
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
