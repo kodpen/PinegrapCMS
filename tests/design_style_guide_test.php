@@ -302,3 +302,51 @@ function test_style_guide_own_class_keeps_its_case()
 	pg_assert_same(32, $own[0]['px'], 'its own size');
 	pg_assert_same('.big-title', $own[1]['selector'], 'a lower-case class stays as it is');
 }
+
+// ".Lead" or ".H1" is not Bootstrap's ".lead" or ".h1": a class selector
+// matches its case, so the built-in keeps its size and the rule is an own
+// class drawn as written.
+function test_style_guide_capital_class_is_not_the_built_in()
+{
+	$d = pg_design_variables_defaults('', '');
+	$styles = pg_style_guide_text_styles(".Lead { font-size: 3rem; }\n.H1 { font-size: 4rem; }\nH2 { font-size: 3rem; }", $d);
+	$lead = style_guide_test_row($styles, 'key', 'lead');
+	pg_assert_same('1.25rem', $lead['size'], 'Bootstrap\'s lead keeps its size');
+	pg_assert_same('', $lead['source'], 'and is not marked as changed');
+	pg_assert_same('2.5rem', style_guide_test_row($styles, 'key', 'h1')['size'], 'heading 1 keeps its size');
+	$own = style_guide_test_row($styles, 'key', 'Lead');
+	pg_assert_true($own !== null, '.Lead is an own class');
+	pg_assert_same('.Lead', $own['selector'], 'drawn as written');
+	pg_assert_same('3rem', style_guide_test_row($styles, 'key', 'h2')['size'], 'an element name has no case');
+}
+
+// Every rule of a class counts, the later one winning, as the browser reads
+// them: a weight written in a rule of its own is shown.
+function test_style_guide_own_class_takes_every_rule_of_it()
+{
+	$d = pg_design_variables_defaults('', '');
+	$css = ".big { font-weight: 300; }\n.big { font-size: 2rem; }\n.big { font-weight: 700; line-height: 1.2; }\n.quiet { font-weight: 300; }";
+	$styles = pg_style_guide_text_styles($css, $d);
+	$big = style_guide_test_row($styles, 'key', 'big');
+	pg_assert_true($big !== null, 'a class with a size in one of its rules is a text style');
+	pg_assert_same('2rem', $big['size'], 'its size');
+	pg_assert_same('700', $big['weight'], 'the later weight');
+	pg_assert_same('1.2', $big['line_height'], 'the line height of another rule');
+	pg_assert_same(null, style_guide_test_row($styles, 'key', 'quiet'), 'a class with no size in any rule is not');
+}
+
+// The stylesheet's own text size is what "em" counts on: Small is 0.875 of
+// it, and the text's own "em" is on the page's root.
+function test_style_guide_em_follows_the_stylesheets_text_size()
+{
+	$d = pg_design_variables_defaults('', '');
+	$styles = pg_style_guide_text_styles("body { font-size: 18px; }\n.note { font-size: 0.5em; }", $d);
+	pg_assert_same(18, style_guide_test_row($styles, 'key', 'body')['px'], 'the text at its size');
+	pg_assert_same(15.75, style_guide_test_row($styles, 'key', 'small')['px'], 'small on the stylesheet\'s text size');
+	pg_assert_same(9, style_guide_test_row($styles, 'key', 'note')['px'], 'an own em class on it too');
+	$v = $d;
+	$v['values']['size_base'] = '1.25rem';
+	$v = pg_design_variables_normalize($v, $d);
+	$styles = pg_style_guide_text_styles('body { font-size: 1.125em; }', $v);
+	pg_assert_same(18, style_guide_test_row($styles, 'key', 'body')['px'], 'the text\'s em is on the 16 px root');
+}

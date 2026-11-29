@@ -162,40 +162,41 @@ function pg_style_guide_text_styles($css, $model)
     $styles['body']  = $style('body', lang('Text'), 'body', $v['size_base'], 'font_body', 'weight_body', 'size_base');
     $styles['small'] = $style('small', lang('Small'), 'small', '0.875em', 'font_body');
 
-    $own = 0;
+    // A built-in takes each rule as it comes; an own class gathers every
+    // rule of it first (a later declaration wins), so a weight written in
+    // another rule than its size still counts, as in the browser.
+    $classes = array();
     foreach (_pg_style_guide_css_rules($css) as $rule) {
         $decl = _pg_style_guide_text_declarations($rule['body']);
         if (!$decl) continue;
         foreach ($rule['selectors'] as $sel) {
             $key = _pg_style_guide_selector_key($sel);
             if ($key === null) {
-                if (!preg_match('/^\.([a-z][a-z0-9_-]{0,40})$/i', $sel, $m) || !isset($decl['size'])) continue;
                 // Class names are case-sensitive in HTML: the sample is
                 // drawn with the class as the stylesheet writes it.
-                $key = $m[1];
-                if (isset($styles[$key])) {
-                    if ($styles[$key]['source'] !== 'class') continue;
-                } else {
-                    if ($own >= PG_STYLE_GUIDE_OWN_STYLES_MAX) continue;
-                    $own++;
-                    $styles[$key] = $style($key, '.' . $key, '.' . $key, $decl['size'], 'font_body');
-                    $styles[$key]['source'] = 'class';
+                if (preg_match('/^\.([a-z][a-z0-9_-]{0,40})$/i', $sel, $m)) {
+                    $classes[$m[1]] = $decl + (isset($classes[$m[1]]) ? $classes[$m[1]] : array());
                 }
-            } elseif ($styles[$key]['source'] === '') {
-                $styles[$key]['source'] = 'stylesheet';
+                continue;
             }
-            if (isset($decl['size'])) {
-                $styles[$key]['size'] = $decl['size'];
-                $styles[$key]['size_var'] = '';
-            }
-            foreach (array('family', 'weight', 'line_height') as $f) {
-                if (isset($decl[$f])) $styles[$key][$f] = $decl[$f];
-            }
-            if (isset($decl['weight'])) $styles[$key]['weight_var'] = '';
+            if ($styles[$key]['source'] === '') $styles[$key]['source'] = 'stylesheet';
+            $styles[$key] = _pg_style_guide_apply_declarations($styles[$key], $decl);
         }
     }
+    $own = 0;
+    foreach ($classes as $key => $decl) {
+        if (!isset($decl['size']) || isset($styles[$key]) || $own >= PG_STYLE_GUIDE_OWN_STYLES_MAX) continue;
+        $own++;
+        $styles[$key] = $style($key, '.' . $key, '.' . $key, $decl['size'], 'font_body');
+        $styles[$key]['source'] = 'class';
+        $styles[$key] = _pg_style_guide_apply_declarations($styles[$key], $decl);
+    }
+    // "em" counts on the text's size as the stylesheet leaves it; the
+    // text's own em is on the 16 px root.
+    $body_px = _pg_style_guide_px($styles['body']['size'], 16);
+    if ($body_px !== null) $base = $body_px;
     foreach ($styles as $key => $s) {
-        $px = _pg_style_guide_px($s['size'], $base);
+        $px = _pg_style_guide_px($s['size'], $key === 'body' ? 16 : $base);
         $styles[$key]['px'] = ($px === null) ? null : _pg_style_guide_round($px);
     }
     return array_values($styles);
@@ -352,14 +353,31 @@ function _pg_style_guide_css_rules($css)
     return $rules;
 }
 
-// The built-in text style a lone selector names, or null.
+// A text style row with a rule's declarations laid over it: a size of its
+// own drops the size variable, a weight of its own the weight variable.
+function _pg_style_guide_apply_declarations($row, $decl)
+{
+    if (isset($decl['size'])) {
+        $row['size'] = $decl['size'];
+        $row['size_var'] = '';
+    }
+    foreach (array('family', 'weight', 'line_height') as $f) {
+        if (isset($decl[$f])) $row[$f] = $decl[$f];
+    }
+    if (isset($decl['weight'])) $row['weight_var'] = '';
+    return $row;
+}
+
+// The built-in text style a lone selector names, or null. An element name
+// has no case; a class matches only as Bootstrap writes it (".Lead" is not
+// ".lead").
 function _pg_style_guide_selector_key($sel)
 {
+    if (preg_match('/^\.(h[1-6]|display-[1-6]|lead|small)$/', $sel, $m)) return $m[1];
     $sel = strtolower($sel);
-    if (preg_match('/^\.?(h[1-6])$/', $sel, $m)) return $m[1];
-    if (preg_match('/^\.(display-[1-6]|lead)$/', $sel, $m)) return $m[1];
+    if (preg_match('/^h[1-6]$/', $sel)) return $sel;
     if ($sel === 'body' || $sel === 'p') return 'body';
-    if ($sel === 'small' || $sel === '.small') return 'small';
+    if ($sel === 'small') return 'small';
     return null;
 }
 
