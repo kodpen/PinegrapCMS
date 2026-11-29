@@ -57,7 +57,9 @@
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
 - panel-language-packs.md: Plan (owner 2026-11-27, poll 247): the panel in further languages, first the mechanism (one list of languages, the column's type, the checks, the pack tool); German follows in its own plan
-- panel-page-load.md: Plan (owner 2026-11-29: some panel pages load slowly): the Workspace's schema probes use the cached probe, the panel's header and main menu stop loading the whole Workspace module; steps PL1 to PL3
+- panel-page-load-steps-2.md: Plan panel-page-load, PL2c: the Communication row's unread count without the whole Workspace module, the seventeen functions that move into frame.php, where it breaks, the tests
+- panel-page-load-steps.md: Plan panel-page-load, PL2b: the three places of the panel's frame that still load the whole Workspace module, what moves into frame.php, the callers that then load the module themselves, the tests
+- panel-page-load.md: Plan (owner 2026-11-29: some panel pages load slowly): the panel's frame stops loading the whole Workspace module; steps PL1, PL2, PL2b, PL2c, PL3
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
