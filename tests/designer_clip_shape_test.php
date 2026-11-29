@@ -255,3 +255,26 @@ function test_designer_clip_shape_core_test_as_the_model()
 
 	pg_assert_contains('return !!cls && _sdShapeHeldIn(_userStylesGet(), cls);', $src, '"More" and the outline ask the element\'s own rules');
 }
+
+// A hand-written `mask` or `-webkit-mask` shorthand reads as Custom. A mask
+// chosen from the list kept it beside the new properties: the rule still
+// read as Custom, and None could not take the mask away.
+function test_designer_clip_shape_mask_shorthand_replaced()
+{
+	$r = designer_clip_shape_run(
+		'var t = ".pgs-abc123 {\n  -webkit-mask: url(a.png) no-repeat;\n  mask: url(a.png) no-repeat;\n}\n";'
+		. 'var fade = C.writeMask(t, "pgs-abc123", "", { kind: "fade", edge: "bottom", length: 30 });'
+		. 'var none = C.writeMask(t, "pgs-abc123", "", null);'
+		. 'console.log(JSON.stringify([C.read(fade, "pgs-abc123", "").mask, /(^|[\s;{])(-webkit-)?mask\s*:/.test(fade),'
+		. ' C.read(none, "pgs-abc123", "").mask, C.has(none, "pgs-abc123")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('kind' => 'fade', 'edge' => 'bottom', 'length' => 30), $r[0], 'the chosen fade reads back');
+	pg_assert_same(false, $r[1], 'the shorthand goes with the new mask');
+	pg_assert_same(null, $r[2], 'None takes the hand-written mask away');
+	pg_assert_same(false, $r[3], 'nothing cuts the element after None');
+}
