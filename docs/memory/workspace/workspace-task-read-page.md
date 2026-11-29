@@ -15,6 +15,7 @@ description: The task drawer's read page (TM3): an existing task as a page whose
 - Repeat and Remind show their form boxes (`workspace_recurrence.js`, `reminderField()`) under the row with Save and Cancel; closing without Save draws the page again, so nothing half-changed rides along with the next save.
 - The due time is the reminder box's time field (`reminderField()` hands it out as `time`), set from the date picker's "Due time".
 - A tagged record added or removed saves at once (`taskDrawer.refsChanged`, called by `drawRefs()`).
+- Answers, due time, refusals: `workspace-task-read-saves.md`.
 
 ## What is not a save of the task?
 - A checklist tick (`ws_task_tick`) and an item added (`ws_task_item_add`), as before: whoever may tick may tick here. The description's lists are replaced by the task's own list (`checklist.own_html`, who ticked and when); a list carried by a channel message keeps today's work box.

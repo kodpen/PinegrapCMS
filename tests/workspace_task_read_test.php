@@ -160,3 +160,189 @@ function test_workspace_task_read_keys_stay_in_the_picker()
 	pg_assert_contains('event.stopPropagation()', $keys, 'Esc closes the picker, not the drawer');
 	pg_assert_contains("'ArrowDown'", $keys, 'the arrows move in a menu');
 }
+
+// Whether Node runs here: where it does, a script of the tests below that
+// fails is a failure, not a skip.
+function workspace_task_read_test_has_node()
+{
+	if (!function_exists('exec')) {
+		return false;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	return $code === 0;
+}
+
+// A few stand-ins for the DOM, enough for a picker or a save to run in Node.
+function workspace_task_read_test_dom()
+{
+	return '
+function El(tag, cls, text) {
+	this.tag = tag; this.className = cls || ""; this.children = []; this.attrs = {}; this.listeners = {};
+	this.value = ""; this.style = { setProperty: function () {} }; this.textContent = text || "";
+	this.classList = { add: function () {}, remove: function () {}, toggle: function () {}, contains: function () { return false; } };
+}
+El.prototype.appendChild = function (child) { this.children.push(child); child.parentNode = this; return child; };
+El.prototype.addEventListener = function (type, fn) { (this.listeners[type] = this.listeners[type] || []).push(fn); };
+El.prototype.dispatchEvent = function (event) { (this.listeners[event.type] || []).forEach(function (fn) { fn(event); }); };
+El.prototype.setAttribute = function (key, value) { this.attrs[key] = value; };
+El.prototype.getAttribute = function (key) { return (key in this.attrs) ? this.attrs[key] : null; };
+El.prototype.querySelector = function () { return null; };
+Object.defineProperty(El.prototype, "firstChild", { get: function () { return this.children[0] || null; } });
+Object.defineProperty(El.prototype, "lastChild", { get: function () { return this.children[this.children.length - 1] || null; } });
+function all(node, test, out) {
+	out = out || [];
+	(node.children || []).forEach(function (child) { if (test(child)) { out.push(child); } all(child, test, out); });
+	return out;
+}
+var made = [];
+global.Event = function (type) { this.type = type; };
+global.document = { createTextNode: function (text) { return new El("#text", "", text); } };
+var LANG = "en";
+var h = {
+	el: function (tag, cls, text) { var node = new El(tag, cls, text); made.push(node); return node; },
+	button: function (cls, text) { var node = new El("button", cls, text); made.push(node); return node; },
+	icon: function (name, cls) { return new El("i", name + " " + (cls || "")); },
+	clear: function (node) { node.children = []; return node; },
+	dateField: function (input) { return input; },
+	dateShown: function () {},
+	nextId: function (prefix) { return prefix + made.length; },
+	t: function (key) { return key; }
+};
+';
+}
+
+// A due time set before the day: kept in the picker, not written into the
+// form, so the next value saved does not carry a time with no date.
+function test_workspace_task_read_due_time_waits_for_a_day()
+{
+	$parts = '';
+
+	foreach (array('isoDay', 'shiftDay', 'monthDays', 'localToday', 'dateName', 'dayText', 'pickDate') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var saved = [];
+function closePicker() {}
+function saveValue(ctx, key, shown) { saved.push(key); }
+var due = new El("input"); var remindTime = new El("input");
+var ctx = { h: h, drawer: { fields: { due: due, remind: { time: remindTime } } } };
+var box = new El("div");
+pickDate(ctx, box, "due");
+var time = made.filter(function (node) { return /ws-tr-time\b/.test(node.className) && node.tag === "input"; })[0];
+time.value = "14:30";
+time.dispatchEvent(new Event("change"));
+var early = { form: remindTime.value, saves: saved.length };
+var day = all(box, function (node) { return node.getAttribute("data-ws-tr-day") && /\bws-tr-day\b/.test(node.className) && !/is-out/.test(node.className); })[10];
+day.dispatchEvent(new Event("click"));
+console.log(JSON.stringify({ early: early, form: remindTime.value, due: due.value, day: day.getAttribute("data-ws-tr-day"), saved: saved }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same('', $result['early']['form'], 'a time with no day is not written into the form');
+	pg_assert_same(0, $result['early']['saves'], 'and nothing is saved');
+	pg_assert_same($result['day'], $result['due'], 'the day chosen is written');
+	pg_assert_same('14:30', $result['form'], 'the waiting time goes with the day');
+	pg_assert_same(array('due'), $result['saved'], 'one save, the due date with its time');
+}
+
+// The shared drawer opened on another task before a save was answered: the
+// answer draws nothing over it; of two saves only the later one draws.
+function test_workspace_task_read_late_answer_draws_nothing()
+{
+	$parts = '';
+
+	foreach (array('redraw', 'busy', 'saveValue') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$parts .= workspace_task_read_test_function('stillShown');
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var next = null; var saves = 0;
+function closePicker() {}
+var drawn = []; var waiting = [];
+h.api = function (action, data) {
+	return new Promise(function (resolve) { waiting.push(function () { resolve(action === "ws_task_get" ? { task: { id: data.task_id, title: "stored" } } : {}); }); });
+};
+function makeCtx(drawer, id) {
+	return { h: h, task: { id: id, title: "T" }, body: new El("div"), drawer: drawer };
+}
+function makeDrawer(id) {
+	return { task: { id: id }, values: function () { return { title: "T" }; }, render: function (task) { drawn.push(task.id); this.task = task; }, changed: function () {} };
+}
+function flush() { return new Promise(function (resolve) { setTimeout(resolve, 0); }); }
+function answerAll() { var list = waiting; waiting = []; list.forEach(function (fn) { fn(); }); return flush(); }
+var out = {};
+var one = makeDrawer(5);
+saveValue(makeCtx(one, 5), "priority");
+one.task = { id: 9 };
+answerAll().then(answerAll).then(function () {
+	out.otherTask = drawn.slice();
+	drawn = [];
+	var two = makeDrawer(5);
+	var ctx = makeCtx(two, 5);
+	saveValue(ctx, "people");
+	saveValue(ctx, "people");
+	var first = waiting.shift();
+	first();
+	return flush().then(function () { var list = waiting; waiting = []; list.forEach(function (fn) { fn(); }); return flush(); }).then(answerAll).then(answerAll);
+}).then(function () {
+	out.twoSaves = drawn.slice();
+	console.log(JSON.stringify(out));
+});');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(array(), $result['otherTask'], 'a save answered after another task was opened draws nothing');
+	pg_assert_same(array(5), $result['twoSaves'], 'of two saves of the same task only the later one draws the page');
+}
+
+// A tagged record the store refused says why in its part, opened, and the
+// focus goes back to the part's search.
+function test_workspace_task_read_refused_record_says_why()
+{
+	$parts = '';
+
+	foreach (array('why', 'fold', 'folds') as $name) {
+		$part = workspace_task_read_test_function($name);
+		pg_assert_true($part !== '', $name . '() is in workspace_task_read.js');
+		$parts .= $part;
+	}
+
+	$result = workspace_task_read_test_node(workspace_task_read_test_dom() . $parts . '
+var opened = { task: 5, keys: {} };
+var wrap = new El("div"); var chips = new El("div"); var search = new El("input");
+wrap.appendChild(chips); wrap.appendChild(search);
+wrap.querySelector = function (selector) { return (selector === "input") ? search : null; };
+var form = new El("div");
+var ctx = { h: h, task: { id: 5, notes: [] }, editable: true, state: { why: { key: "refs", text: "Not allowed" } },
+	drawer: { fields: { refs: chips }, refs: [], notesBox: null, delegatePart: null } };
+folds(ctx, form);
+var lines = all(wrap, function (node) { return node.className === "ws-tr-why"; });
+console.log(JSON.stringify({ lines: lines.length, open: !!opened.keys.refs, key: search.getAttribute("data-ws-tr-key"), described: !!search.getAttribute("aria-describedby") }));');
+
+	if ($result === null) {
+		pg_assert_false(workspace_task_read_test_has_node(), 'the Node script ran');
+		return;
+	}
+
+	pg_assert_same(1, $result['lines'], 'the refusal is said in the Tagged records part');
+	pg_assert_true($result['open'], 'the part is open to show it');
+	pg_assert_same('refs', $result['key'], 'the search is where the focus comes back to');
+	pg_assert_true($result['described'], 'the search is described by the sentence');
+}
