@@ -64,3 +64,11 @@ function test_ws_file_group_member_asks_no_assistant()
 	pg_assert_true(strpos($files, "empty(\$options['via_client_id']) && ((\$result['file_group'] === 0) || (trim((string) \$body) !== ''))) ? ws_voice_posted(") !== false, 'the panel asks for the head only');
 	pg_assert_true(strpos($api, "if ((\$joined > 0) && (trim((string) (\$params['text'] ?? '')) === '')) {\n            // A file joining a group without words of its own asks nobody") !== false, 'the API asks for the head only');
 }
+
+// An earlier version of the conversation draws a group the page's edge cut
+// whole, as the current one does: its files stood alone and the head drew
+// part of them.
+function test_ws_file_group_earlier_version_reads_groups_whole()
+{
+	pg_assert_same(2, substr_count(ws_file_groups_fixes_test_source('includes/workspace/eras.php'), 'return ws_file_group_whole('), 'the page and around');
+}
