@@ -167,94 +167,88 @@ $ap_parts['fediverse-publish'] = array('html' => $ap_card('pgset-fediverse-publi
                     <div class="d-none">' . pg_fields_script() . pg_picker_script() . '</div>')) + pg_fediverse_fold_publish($ap_on, $ap_form_count, $ap_folder_count);
 
 // ── Followers and blocks ──
+// The rows' buttons name the settings form, so their copies in a drawer,
+// drawn outside it, post it too.
+$ap_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
 $ap_followers = pg_ap_followers_list(200);
 $ap_follower_count = (int) db_value("SELECT COUNT(*) FROM ap_followers");
-$ap_follower_rows = '';
+$ap_follower_rows = array();
 
-foreach ($ap_followers as $ap_follower) {
-    $ap_follower_rows .= '
-                                <tr>
-                                    <td>' . h(($ap_follower['name'] !== '') ? $ap_follower['name'] : $ap_follower['host']) . '</td>
-                                    <td class="text-break"><a href="' . h($ap_follower['actor_id']) . '" target="_blank" rel="noopener noreferrer">' . h($ap_follower['actor_id']) . '</a></td>
-                                    <td class="text-nowrap">' . ((int) $ap_follower['followed_at'] ? get_absolute_time(array('timestamp' => (int) $ap_follower['followed_at'])) : '') . '</td>
-                                </tr>';
+foreach ($ap_followers as $ap_index => $ap_follower) {
+    $ap_follower_rows[$ap_index] = pg_fediverse_fold_follower_row($ap_follower, (int) $ap_follower['followed_at'] ? get_absolute_time(array('timestamp' => (int) $ap_follower['followed_at'])) : '');
+}
+
+// Five followers in the row, every listed one in the drawer "Show all N".
+$ap_follower_shown = '';
+
+foreach (pg_fediverse_fold_list_cut(array_fill_keys(array_keys($ap_follower_rows), false)) as $ap_index) {
+    $ap_follower_shown .= $ap_follower_rows[$ap_index];
+}
+
+if (count($ap_follower_rows) > 5) {
+    $pg_settings_modals[] = pg_settings_drawer('pgset-fediverse-followers-all', h(lang('Followers')), implode('', $ap_follower_rows), !empty($pg_settings_in_dialog), '', ($ap_follower_count > count($ap_followers)) ? h(lang(array('string' => '(the newest {var:1} are listed)', 'vars' => count($ap_followers)))) : '');
 }
 
 $ap_block_rows = '';
 $ap_blocks = pg_ap_block_list();
 
 foreach ($ap_blocks as $ap_block) {
-    $ap_block_rows .= '
-                                <tr>
-                                    <td>' . (($ap_block['kind'] === 'domain') ? lang('Server') : lang('Account')) . '</td>
-                                    <td class="text-break">' . h($ap_block['value']) . '</td>
-                                    <td class="text-end"><button type="submit" name="ap_block_remove" value="' . (int) $ap_block['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . lang('Lift') . '</span></button></td>
-                                </tr>';
+    $ap_block_rows .= pg_fediverse_fold_block_row($ap_block, $ap_form);
 }
 
 $ap_parts['fediverse-followers'] = array('html' => $ap_card('pgset-fediverse-followers', lang('Followers and blocks'), '
-                    <div class="col-12">
-                        <div class="form-text mb-3">' . lang(array('string' => 'Followers: {var:1}', 'vars' => $ap_follower_count)) . (($ap_follower_count > count($ap_followers)) ? ' ' . lang(array('string' => '(the newest {var:1} are listed)', 'vars' => count($ap_followers))) : '') . '</div>' . ($ap_follower_rows !== '' ? '
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0 pg-embedded-table">
-                                <thead><tr><th scope="col">' . lang('Name') . '</th><th scope="col">' . lang('Address') . '</th><th scope="col">' . lang('Since') . '</th></tr></thead>
-                                <tbody>' . $ap_follower_rows . '
-                                </tbody>
-                            </table>
-                        </div>' : '') . '
+                    <div class="col-12">' . ($ap_follower_shown !== '' ? '
+                        <div>' . $ap_follower_shown . '
+                        </div>' . pg_fediverse_fold_show_all_html('fediverse-followers', count($ap_follower_rows)) : '
+                        <div class="form-text">' . lang('No followers yet') . '</div>') . '
                     </div>
                     <div class="col-12">
                         <h3 class="pg-group-label">' . lang('Blocked accounts and servers') . '</h3>' . ($ap_block_rows !== '' ? '
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0 pg-embedded-table">
-                                <tbody>' . $ap_block_rows . '
-                                </tbody>
-                            </table>
+                        <div>' . $ap_block_rows . '
                         </div>' : '
                         <div class="form-text">' . lang('Nothing is blocked.') . '</div>') . '
                     </div>
-                    <div class="pg-f-sm">
-                        <label for="ap_block_kind" class="form-label">' . lang('Block') . '</label>
-                        <select name="ap_block_kind" id="ap_block_kind" class="form-control">
-                            <option value="actor">' . lang('Account') . '</option>
-                            <option value="domain">' . lang('Server') . '</option>
-                        </select>
-                    </div>
-                    <div class="pg-f-lg">
-                        <label for="ap_block_value" class="form-label">' . lang('Account address or server') . '</label>
-                        <input type="text" name="ap_block_value" id="ap_block_value" class="form-control" value="" autocomplete="off" spellcheck="false" placeholder="https://mastodon.example/users/name"/>
-                    </div>
                     <div class="col-12">
-                        <button type="submit" name="ap_block_add" value="1" class="pg-button pg-button-danger pg-button-sm" onclick="return confirm(' . h(json_encode(lang('Block it? Its followers, reactions and comments are removed and do not come back when the block is lifted.'))) . ');"><i class="bi bi-slash-circle" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Block') . '</span></button>
+                        <div class="d-flex flex-wrap align-items-center gap-3">
+                            <label for="ap_block_kind" class="visually-hidden">' . lang('Block') . '</label>
+                            <select name="ap_block_kind" id="ap_block_kind" class="form-control w-auto">
+                                <option value="actor">' . lang('Account') . '</option>
+                                <option value="domain">' . lang('Server') . '</option>
+                            </select>
+                            <label for="ap_block_value" class="visually-hidden">' . lang('Account address or server') . '</label>
+                            <input type="text" name="ap_block_value" id="ap_block_value" class="form-control flex-grow-1 w-auto" value="" autocomplete="off" spellcheck="false" placeholder="https://mastodon.example/users/name"/>
+                            <button type="submit" name="ap_block_add" value="1" class="pg-button pg-button-danger pg-button-sm" onclick="return confirm(' . h(json_encode(lang('Block it? Its followers, reactions and comments are removed and do not come back when the block is lifted.'))) . ');"><i class="bi bi-slash-circle" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Block') . '</span></button>
+                        </div>
                     </div>')) + pg_fediverse_fold_followers($ap_follower_count, count($ap_blocks));
 
 // ── Deliveries ──
-$ap_delivery_rows = '';
 $ap_delivery_counts = pg_ap_delivery_counts();
+$ap_delivery_rows = array();
+$ap_delivery_asks = array();
 
-foreach (pg_ap_delivery_log(50) as $ap_delivery) {
-    $ap_state_pill = pg_fediverse_fold_state_pill($ap_delivery['state']);
-    $ap_delivery_rows .= '
-                                <tr>
-                                    <td>' . h($ap_delivery['type']) . '</td>
-                                    <td class="text-break">' . h($ap_delivery['host']) . '</td>
-                                    <td><span class="pg-pill ' . $ap_state_pill[1] . '">' . h($ap_state_pill[0]) . '</span></td>
-                                    <td class="text-end">' . (int) $ap_delivery['attempts'] . '</td>
-                                    <td class="text-nowrap">' . ($ap_delivery['created_at'] ? get_absolute_time(array('timestamp' => $ap_delivery['created_at'])) : '') . '</td>
-                                    <td class="text-end">' . ($ap_delivery['retry'] ? '<button type="submit" name="ap_retry" value="' . $ap_delivery['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . lang('Try again') . '</span></button>' : '') . '</td>
-                                </tr>';
+foreach (pg_ap_delivery_log(50) as $ap_index => $ap_delivery) {
+    $ap_delivery_rows[$ap_index] = pg_fediverse_fold_delivery_row($ap_delivery, $ap_delivery['created_at'] ? get_absolute_time(array('timestamp' => $ap_delivery['created_at'])) : '', $ap_form);
+    $ap_delivery_asks[$ap_index] = ($ap_delivery['state'] === 'failed');
+}
+
+// Failed ones first, five in the row; every one in "Show all N".
+$ap_delivery_shown = '';
+
+foreach (pg_fediverse_fold_list_cut($ap_delivery_asks) as $ap_index) {
+    $ap_delivery_shown .= $ap_delivery_rows[$ap_index];
+}
+
+$ap_delivery_help = lang('Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.');
+
+if (count($ap_delivery_rows) > 5) {
+    $pg_settings_modals[] = pg_settings_drawer('pgset-fediverse-deliveries-all', h(lang('Deliveries')), implode('', $ap_delivery_rows), !empty($pg_settings_in_dialog), '', h($ap_delivery_help));
 }
 
 $ap_parts['fediverse-deliveries'] = array('html' => $ap_card('pgset-fediverse-deliveries', lang('Deliveries'), '
-                    <div class="col-12">' . ($ap_delivery_rows !== '' ? '
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0 pg-embedded-table">
-                                <thead><tr><th scope="col">' . lang('Activity') . '</th><th scope="col">' . lang('Server') . '</th><th scope="col">' . lang('Status') . '</th><th scope="col" class="text-end">' . lang('Attempts') . '</th><th scope="col">' . lang('Queued') . '</th><th scope="col"><span class="visually-hidden">' . lang('Actions') . '</span></th></tr></thead>
-                                <tbody>' . $ap_delivery_rows . '
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="form-text mt-3">' . lang('Failures first, then the newest 50. A delivery is tried six times over about a day; sent and failed rows are removed after 30 days.') . '</div>' : '
+                    <div class="col-12">' . ($ap_delivery_shown !== '' ? '
+                        <div>' . $ap_delivery_shown . '
+                        </div>' . pg_fediverse_fold_show_all_html('fediverse-deliveries', count($ap_delivery_rows)) . '
+                        <div class="form-text mt-3">' . $ap_delivery_help . '</div>' : '
                         <div class="form-text">' . lang('Nothing has been sent yet.') . '</div>') . '
                     </div>')) + pg_fediverse_fold_deliveries($ap_delivery_counts['queued'], $ap_delivery_counts['failed'], $ap_delivery_counts['sent']);
 

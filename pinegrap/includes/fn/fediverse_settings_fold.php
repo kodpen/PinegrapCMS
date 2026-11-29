@@ -184,3 +184,136 @@ function pg_fediverse_fold_state_pill($state)
             return array((string) $state, 'pg-tone-gray');
     }
 }
+
+/**
+ * The rows a capped list shows in its opened row: at most $limit, the rows
+ * that ask for something first (a failed delivery), then the rest in the
+ * list's order. Every row when the list is no longer than $limit.
+ *
+ * @param array $asks  row key => whether the row asks for something, in the list's order
+ * @param int   $limit
+ * @return array the keys to show, in order
+ */
+function pg_fediverse_fold_list_cut($asks, $limit = 5)
+{
+    $asks = (array) $asks;
+
+    if (count($asks) <= $limit) {
+        return array_keys($asks);
+    }
+
+    $first = array();
+    $rest = array();
+
+    foreach ($asks as $key => $ask) {
+        if ($ask) {
+            $first[] = $key;
+        } else {
+            $rest[] = $key;
+        }
+    }
+
+    return array_slice(array_merge($first, $rest), 0, max(0, (int) $limit));
+}
+
+/**
+ * "Show all N" under a cut list, opening the part's drawer
+ * pgset-<key>-all; '' when nothing was cut.
+ *
+ * @param string $key   fediverse-followers or fediverse-deliveries
+ * @param int    $count every row of the list
+ * @param int    $limit
+ * @return string HTML
+ */
+function pg_fediverse_fold_show_all_html($key, $count, $limit = 5)
+{
+    if ((int) $count <= $limit) {
+        return '';
+    }
+
+    $id = 'pgset-' . $key . '-all';
+
+    return '<button type="button" class="pg-button pg-button-quiet pg-button-sm mt-3" data-bs-toggle="drawer" data-bs-target="#' . h($id) . '" aria-controls="' . h($id) . '">' . h(lang(array('string' => 'Show all {var:1}', 'vars' => array((int) $count)))) . '</button>';
+}
+
+/**
+ * A follower as a list row: the name, then the address and since when.
+ *
+ * @param array  $follower pg_ap_followers_list() row
+ * @param string $since    the follow's time as words, '' when unknown
+ * @return string HTML
+ */
+function pg_fediverse_fold_follower_row($follower, $since)
+{
+    $name = ((string) $follower['name'] !== '') ? (string) $follower['name'] : (string) $follower['host'];
+    $text = '<a href="' . h($follower['actor_id']) . '" target="_blank" rel="noopener noreferrer" class="text-break">' . h($follower['actor_id']) . '</a>';
+
+    if ($since !== '') {
+        $text .= ' · ' . h(lang(array('string' => 'Since {var:1}', 'vars' => array($since))));
+    }
+
+    return '
+                            <div class="pg-list-row">
+                                <span class="pg-icon-tile pg-tone-teal" aria-hidden="true"><span class="bi bi-person"></span></span>
+                                <div class="pg-list-row-main">
+                                    <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($name) . '</span></div>
+                                    <div class="pg-list-row-text">' . $text . '</div>
+                                </div>
+                            </div>';
+}
+
+/**
+ * A blocked account or server as a list row with its pill and "Lift".
+ *
+ * @param array  $block pg_ap_block_list() row
+ * @param string $form  the settings form's id, for a copy drawn outside it
+ * @return string HTML
+ */
+function pg_fediverse_fold_block_row($block, $form)
+{
+    $server = ((string) $block['kind'] === 'domain');
+
+    return '
+                            <div class="pg-list-row">
+                                <div class="pg-list-row-main">
+                                    <div class="pg-list-row-head"><span class="pg-list-row-title text-break">' . h($block['value']) . '</span></div>
+                                </div>
+                                <div class="d-flex align-items-center gap-3 align-self-center">
+                                    <span class="pg-pill pg-tone-gray">' . h($server ? lang('Server') : lang('Account')) . '</span>
+                                    <button type="submit" form="' . h($form) . '" name="ap_block_remove" value="' . (int) $block['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . h(lang('Lift')) . '</span></button>
+                                </div>
+                            </div>';
+}
+
+/**
+ * A delivery as a list row: the activity and the server, then the attempts
+ * and when it was queued; its state's pill and "Try again" on a failed one.
+ *
+ * @param array  $delivery pg_ap_delivery_view()
+ * @param string $queued   when it was queued, as words, '' when unknown
+ * @param string $form     the settings form's id, for a copy drawn outside it
+ * @return string HTML
+ */
+function pg_fediverse_fold_delivery_row($delivery, $queued, $form)
+{
+    $pill = pg_fediverse_fold_state_pill($delivery['state']);
+    $title = trim((string) $delivery['type'] . ' · ' . (string) $delivery['host'], ' ·');
+    $text = h(lang(array('string' => '{var:1} attempts', 'vars' => array((int) $delivery['attempts']))));
+
+    if ($queued !== '') {
+        $text .= ' · ' . h($queued);
+    }
+
+    return '
+                            <div class="pg-list-row">
+                                <span class="pg-icon-tile pg-tone-system" aria-hidden="true"><span class="bi bi-send"></span></span>
+                                <div class="pg-list-row-main">
+                                    <div class="pg-list-row-head"><span class="pg-list-row-title text-break">' . h($title) . '</span></div>
+                                    <div class="pg-list-row-text">' . $text . '</div>
+                                </div>
+                                <div class="d-flex align-items-center gap-3 align-self-center">
+                                    <span class="pg-pill ' . $pill[1] . '">' . h($pill[0]) . '</span>' . (!empty($delivery['retry']) ? '
+                                    <button type="submit" form="' . h($form) . '" name="ap_retry" value="' . (int) $delivery['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . h(lang('Try again')) . '</span></button>' : '') . '
+                                </div>
+                            </div>';
+}
