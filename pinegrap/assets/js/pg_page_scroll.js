@@ -174,6 +174,33 @@
         }
     }
 
+    // The keyboard's place goes to the top with the page, as it does when
+    // the #top address is followed: otherwise the next Tab goes on from
+    // the button at the foot of the page, hidden by then. The body takes
+    // focus for a moment (tabindex -1, no outline) without a scroll of its
+    // own, which would cut the smooth one short; a body the design gave a
+    // tabindex keeps it.
+    function focusTop(body) {
+        if (!body || !body.focus) {
+            return;
+        }
+        if (!body.hasAttribute('tabindex')) {
+            body.setAttribute('tabindex', '-1');
+            body.style.outline = 'none';
+            var off = function () {
+                body.removeAttribute('tabindex');
+                body.style.outline = '';
+                body.removeEventListener('blur', off);
+            };
+            body.addEventListener('blur', off);
+        }
+        try {
+            body.focus({ preventScroll: true });
+        } catch (err) {
+            body.focus();
+        }
+    }
+
     document.addEventListener('click', function (e) {
         var button = (e.target && e.target.closest) ? e.target.closest('[data-pg-to-top]') : null;
         if (!button) {
@@ -185,6 +212,7 @@
         } catch (err) {
             window.scrollTo(0, 0);
         }
+        focusTop(document.body);
     });
 
     var passive = false;

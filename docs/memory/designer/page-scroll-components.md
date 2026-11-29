@@ -12,6 +12,7 @@ description: The "Back to top" and "Scroll progress" palette components (DO21, #
 - `assets/js/pg_page_scroll.js`, plain ES5, deferred: added by `pg_page_scroll_inject()` (`includes/fn/designer.php`, expression `pg_page_scroll_pattern()`) in `get_page_content.php` after shared components and widgets are drawn in, only when the HTML holds `data-pg-to-top`, `data-pg-scroll-progress` or a menu's `data-pg-scrolled` / `data-pg-spy` (`menu-scroll-rows.md`); never in an e-mail. A page without either gets no byte more.
 - The Preview's `_SD_PAGE_SCRIPTS` row uses the same expression (`tests/designer_page_scroll_test.php` compares them).
 - The script hides the button (Bootstrap `invisible opacity-0`) until the page is scrolled half a window (at least 200 px), scrolls to the top on a press (instantly under reduced motion), and sets the bar's width to the scrolled share. One passive scroll listener, work once a frame.
+- The press also moves keyboard focus to the top (`focusTop()`: the body gets `tabindex="-1"` and no outline until it is left, focus without a scroll of its own; a body with its own tabindex keeps it), as following `#top` would. Before PR #12488 the press only scrolled, so the next Tab went on from the button at the foot of the page, hidden by then.
 - Without the script the button is always shown and `#top` still leads to the top.
 
 ## Why does the canvas not load it?
