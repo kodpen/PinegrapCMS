@@ -102,6 +102,9 @@ function test_workspace_mail_source_label()
 	pg_assert_true(strpos(ws_mail_source_html(array('source' => 'form', 'source_id' => 5)), '<a ') === false, 'a list row is a link itself');
 	pg_assert_contains('href="/p/edit_submitted_form.php?id=5"', ws_mail_source_html(array('source' => 'form', 'source_id' => 5), '/p/', true), 'the pane leads back to the record');
 	pg_assert_contains('data-ws-mail-source-chat="9"', ws_mail_source_html(array('source' => 'chat', 'source_id' => 9), '/p/', true), 'and to the chat');
+	$off = ws_mail_source_html(array('source' => 'chat', 'source_id' => 9), '/p/', true, false);
+	pg_assert_contains(h(lang('Live chat')), $off);
+	pg_assert_true(strpos($off, '<a ') === false, 'with live chat off the panel has no chat window to open: a plain label');
 	pg_assert_true(strpos(ws_mail_source_html(array('source' => 'account'), '/p/', true), '<a ') === false, 'My Account has nothing to lead to');
 	pg_assert_same(false, ws_mail_source_set(0, 'form', 1));
 	pg_assert_same(false, ws_mail_source_set(3, 'mail'), 'a mail is the default');

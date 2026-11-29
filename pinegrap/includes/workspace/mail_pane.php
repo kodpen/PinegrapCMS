@@ -349,7 +349,10 @@ function ws_mail_pane_resolve_html($pane)
  */
 function ws_mail_pane_source_html($pane, $base)
 {
-    $label = function_exists('ws_mail_source_html') ? ws_mail_source_html($pane['conversation'], $base, true) : '';
+    // The chat window (chat_backend) is printed only while live chat is on;
+    // without it the chat's label would be a link that does nothing.
+    $chat_on = defined('CHAT_ENABLED') && CHAT_ENABLED;
+    $label = function_exists('ws_mail_source_html') ? ws_mail_source_html($pane['conversation'], $base, true, $chat_on) : '';
 
     return ($label !== '') ? '<div class="mt-1 small">' . h(lang('Opened from')) . $label . '</div>' : '';
 }
