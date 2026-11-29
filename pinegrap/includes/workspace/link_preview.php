@@ -904,15 +904,12 @@ function ws_link_preview_settings_card($viewer)
             </div>
             <div class="card-body">
                 <input type="hidden" name="ws_link_preview_card" value="1">
-                <div class="row">
-                    <div class="col-12">
-                        <div class="form-field">
-                            <div class="switch"><input type="checkbox" name="ws_link_preview_on" value="1" id="ws_link_preview_on"' . ($on ? ' checked' : '') . '></div>
-                            <label for="ws_link_preview_on">' . h(lang('Show a card under a message\'s web address')) . '</label>
-                            <div class="form-text">' . h(lang('The server reads the first web address of a new message once and keeps its title, description and site name for the card. Addresses inside the site\'s own network are never read. Off, nothing is read and no card is shown.'))
-                            . (pg_demo() ? ' ' . h(lang('A demonstration site reads no web addresses.')) : '') . '</div>
-                        </div>
-                    </div>
+                <div class="pg-set-switch-row px-0">
+                    <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ws_link_preview_on">' . h(lang('Show a card under a message\'s web address')) . '</label>
+                        <span class="pg-set-fold-line" id="ws_link_preview_on-help">' . h(pg_demo()
+                            ? lang('A demonstration site reads no web addresses.')
+                            : lang('The first address of a new message is read once; addresses inside the site\'s own network never.')) . '</span></span>
+                    <input type="checkbox" class="pg-switch" name="ws_link_preview_on" value="1" id="ws_link_preview_on" aria-describedby="ws_link_preview_on-help"' . ($on ? ' checked' : '') . '>
                 </div>
             </div>
         </div>

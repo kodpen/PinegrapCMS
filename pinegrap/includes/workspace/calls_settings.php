@@ -261,7 +261,11 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
     $secret_help = $settings['secret_set']
         ? lang('A secret is stored. Type a new one to replace it.')
         : lang('The shared secret of the relay (static-auth-secret).');
+    $background_help = lang('The site fetches the segmentation model once (about 15 MB) and serves it itself.')
+        . ((!empty($settings['background']) && empty($settings['background_ready'])) ? ' ' . lang('The files are not there for this version: Save fetches them again.') : '');
 
+    // The fields under the switch are shown while it is on and posted
+    // either way, so turning calls off keeps what they hold.
     return '
     <div id="pgset-ws-calls" class="pg-set-card">
         <div class="card">
@@ -271,54 +275,50 @@ function ws_calls_settings_card_html($settings, $admin, $api_url)
             </div>
             <div class="card-body" data-ws-calls-card data-api="' . h($api_url) . '">
                 <input type="hidden" name="ws_calls_card" value="1">
-                <div class="row mb-5">
-                    <div class="col-12">
-                        <div class="form-field">
-                            <div class="switch"><input type="checkbox" name="ws_calls_on" value="1" id="ws_calls_on" aria-describedby="ws_calls_on-help"' . ($settings['on'] ? ' checked' : '') . '></div>
-                            <label for="ws_calls_on">' . h(lang('Voice and video calls in the channels')) . '</label>
-                            <div class="form-text" id="ws_calls_on-help">' . h(lang('Sound and picture go from browser to browser; the site carries only who is in a call and the browsers\' connection messages. Nothing is recorded. Off, the call buttons are not shown and no call can be started.')) . '</div>
+                <div class="pg-set-switch-row px-0">
+                    <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ws_calls_on">' . h(lang('Voice and video calls in the channels')) . '</label>
+                        <span class="pg-set-fold-line" id="ws_calls_on-help">' . h(lang('From browser to browser; nothing is recorded. Off, no call can be started.')) . '</span></span>
+                    <input type="checkbox" class="pg-switch" name="ws_calls_on" value="1" id="ws_calls_on" aria-describedby="ws_calls_on-help" data-ws-calls-switch' . ($settings['on'] ? ' checked' : '') . '>
+                </div>
+                <div data-ws-calls-more' . ($settings['on'] ? '' : ' hidden') . '>
+                    <h3 class="pg-group-label mt-5 mb-3">' . h(lang('Background effects')) . '</h3>
+                    <div class="pg-set-switch-row px-0 pt-0">
+                        <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ws_calls_background">' . h(lang('Blur and remove the background of one\'s own camera')) . '</label>
+                            <span class="pg-set-fold-line" id="ws_calls_background-help">' . h($background_help) . '</span></span>
+                        <input type="checkbox" class="pg-switch" name="ws_calls_background" value="1" id="ws_calls_background" aria-describedby="ws_calls_background-help"' . (!empty($settings['background']) ? ' checked' : '') . '>
+                    </div>
+                    <h3 class="pg-group-label mt-5 mb-3">' . h(lang('Connection (STUN)')) . '</h3>
+                    <div class="mb-5">
+                        <label class="pg-field-label" for="ws_calls_stun">' . h(lang('STUN addresses')) . '</label>
+                        <textarea class="pg-input pg-input-sm font-monospace" name="ws_calls_stun" id="ws_calls_stun" rows="2" placeholder="' . h(WS_CALL_DEFAULT_STUN) . '" aria-describedby="ws_calls_stun-help">' . h(implode("\n", $settings['stun'])) . '</textarea>
+                        <div class="pg-field-help" id="ws_calls_stun-help">' . h(lang(array(
+                            'string' => 'One a line. Left empty, {var:1} is used.',
+                            'vars'   => WS_CALL_DEFAULT_STUN,
+                        ))) . '</div>
+                    </div>
+                    <h3 class="pg-group-label mt-5 mb-3">' . h(lang('Relay server (TURN)')) . '</h3>
+                    <div class="mb-5">
+                        <label class="pg-field-label" for="ws_calls_turn_url">' . h(lang('Relay addresses')) . '</label>
+                        <textarea class="pg-input pg-input-sm font-monospace" name="ws_calls_turn_url" id="ws_calls_turn_url" rows="2" placeholder="turn:turn.example.com:3478" autocomplete="off" aria-describedby="ws_calls_turn_url-help"' . $disabled . '>' . h(implode("\n", $settings['turn_url'])) . '</textarea>
+                        <div class="pg-field-help" id="ws_calls_turn_url-help">' . h(lang('Optional: for the one person in ten who cannot connect directly.')) . '</div>
+                    </div>
+                    <div class="row g-5 mb-5">
+                        <div class="sm:col-6">
+                            <label class="pg-field-label" for="ws_calls_turn_user">' . h(lang('User')) . '</label>
+                            <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="64" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
+                        </div>
+                        <div class="sm:col-6">
+                            <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
+                            <input class="pg-input pg-input-sm font-monospace" type="password" name="ws_calls_turn_secret" id="ws_calls_turn_secret" value="" autocomplete="new-password" aria-describedby="ws_calls_turn_secret-help"' . $disabled . '>
+                            <div class="pg-field-help" id="ws_calls_turn_secret-help">' . h($secret_help) . '</div>
+                            ' . (($admin && $settings['secret_set']) ? '<label class="pg-text-2" for="ws_calls_turn_secret_clear"><input class="pg-checkbox" type="checkbox" name="ws_calls_turn_secret_clear" value="1" id="ws_calls_turn_secret_clear"> <span>' . h(lang('Remove the stored secret')) . '</span></label>' : '') . '
                         </div>
                     </div>
-                </div>
-                <div class="row mb-5">
-                    <div class="col-12">
-                        <div class="form-field">
-                            <div class="switch"><input type="checkbox" name="ws_calls_background" value="1" id="ws_calls_background" aria-describedby="ws_calls_background-help"' . (!empty($settings['background']) ? ' checked' : '') . '></div>
-                            <label for="ws_calls_background">' . h(lang('Background effects')) . '</label>
-                            <div class="pg-field-help" id="ws_calls_background-help">' . h(lang('"Blur background" and "Remove background" for one\'s own camera. Turned on, the site fetches the segmentation model and its runtime once (about 15 MB, from jsDelivr and Google) and serves them itself; turned off, they are deleted. Where the browser blurs by itself, "Blur background" works without them.')) . (!empty($settings['background']) && empty($settings['background_ready']) ? ' <strong>' . h(lang('The files are not there for this version: Save fetches them again.')) . '</strong>' : '') . '</div>
-                        </div>
+                    ' . ($admin ? '' : '<div class="pg-field-help mb-5">' . h(lang('Only an administrator can change the relay.')) . '</div>') . '
+                    <div class="d-flex flex-wrap align-items-center gap-3">
+                        <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-calls-test>' . h(lang('Test the connection')) . '</button>
+                        <span class="pg-text-2" data-ws-calls-result role="status" aria-live="polite"></span>
                     </div>
-                </div>
-                <div class="mb-5">
-                    <label class="pg-field-label" for="ws_calls_stun">' . h(lang('STUN addresses')) . '</label>
-                    <textarea class="pg-input pg-input-sm font-monospace" name="ws_calls_stun" id="ws_calls_stun" rows="2" placeholder="' . h(WS_CALL_DEFAULT_STUN) . '" aria-describedby="ws_calls_stun-help">' . h(implode("\n", $settings['stun'])) . '</textarea>
-                    <div class="pg-field-help" id="ws_calls_stun-help">' . h(lang(array(
-                        'string' => 'One a line. The browsers ask these for their public address. Left empty, {var:1} is used: a service of Google that every browser in a call reaches.',
-                        'vars'   => WS_CALL_DEFAULT_STUN,
-                    ))) . '</div>
-                </div>
-                <h3 class="pg-group-label mt-7 mb-3">' . h(lang('Relay (TURN)')) . '</h3>
-                <div class="pg-field-help mt-0 mb-5">' . h(lang('About one person in ten cannot connect directly and needs a relay. Optional: a relay service of your own, with a shared secret. Its members get credentials valid for a few hours only.')) . '</div>
-                <div class="mb-5">
-                    <label class="pg-field-label" for="ws_calls_turn_url">' . h(lang('Relay addresses')) . '</label>
-                    <textarea class="pg-input pg-input-sm font-monospace" name="ws_calls_turn_url" id="ws_calls_turn_url" rows="2" placeholder="turn:turn.example.com:3478" autocomplete="off"' . $disabled . '>' . h(implode("\n", $settings['turn_url'])) . '</textarea>
-                </div>
-                <div class="row g-5 mb-5">
-                    <div class="sm:col-6">
-                        <label class="pg-field-label" for="ws_calls_turn_user">' . h(lang('User')) . '</label>
-                        <input class="pg-input pg-input-sm font-monospace" type="text" name="ws_calls_turn_user" id="ws_calls_turn_user" value="' . h($settings['turn_user']) . '" maxlength="64" placeholder="pinegrap" autocomplete="off"' . $disabled . '>
-                    </div>
-                    <div class="sm:col-6">
-                        <label class="pg-field-label" for="ws_calls_turn_secret">' . h(lang('Secret')) . '</label>
-                        <input class="pg-input pg-input-sm font-monospace" type="password" name="ws_calls_turn_secret" id="ws_calls_turn_secret" value="" autocomplete="new-password" aria-describedby="ws_calls_turn_secret-help"' . $disabled . '>
-                        <div class="pg-field-help" id="ws_calls_turn_secret-help">' . h($secret_help) . '</div>
-                        ' . (($admin && $settings['secret_set']) ? '<label class="pg-text-2" for="ws_calls_turn_secret_clear"><input class="pg-checkbox" type="checkbox" name="ws_calls_turn_secret_clear" value="1" id="ws_calls_turn_secret_clear"> <span>' . h(lang('Remove the stored secret')) . '</span></label>' : '') . '
-                    </div>
-                </div>
-                ' . ($admin ? '' : '<div class="pg-field-help mb-5">' . h(lang('Only an administrator can change the relay.')) . '</div>') . '
-                <div class="d-flex flex-wrap align-items-center gap-3">
-                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-calls-test>' . h(lang('Test the connection')) . '</button>
-                    <span class="pg-text-2" data-ws-calls-result role="status" aria-live="polite"></span>
                 </div>
             </div>
         </div>
@@ -380,6 +380,22 @@ function ws_calls_settings_script()
                     setTimeout(done, 8000);
                 });
             }
+
+            // The fields under the switch follow it; hidden ones still post.
+            document.addEventListener(\'change\', function (event) {
+                var box = event.target;
+
+                if (!box.matches || !box.matches(\'[data-ws-calls-switch]\')) {
+                    return;
+                }
+
+                var card = box.closest(\'[data-ws-calls-card]\');
+                var more = card ? card.querySelector(\'[data-ws-calls-more]\') : null;
+
+                if (more) {
+                    more.hidden = !box.checked;
+                }
+            });
 
             document.addEventListener(\'click\', function (event) {
                 var button = event.target.closest ? event.target.closest(\'[data-ws-calls-test]\') : null;

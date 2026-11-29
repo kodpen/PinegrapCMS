@@ -229,6 +229,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-123.md: Where does "Write a post" lead? (poll 268)
 - decisions-made-product-123.md: Who starts on the new dashboard? (poll 269)
 - decisions-made-product-123.md: What are the architect's readings, not his words?
+- decisions-made-product-124.md: Where are the rules and the earlier parts?
+- decisions-made-product-124.md: Is the Prototype view rebuilt for clarity? (owner, 2026-11-29, channel message 15720)
+- decisions-made-product-124.md: Which earlier entries does this change?
+- decisions-made-product-124.md: What are the architect's readings, not his words?
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
@@ -1411,6 +1415,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-focus.md: The Prototype view draws only the selected frame's arrows: the core's focus, opening on the open tab, All arrows, row marks, a shared part's link as an amber note, arrow colours and heads
 - designer/prototype-grip.md: The Prototype view's "+" handle beside a drawable mark (PL4, #10444): when it shows, where it goes, 20 px at any zoom, a press on it is the mark's; a small mark's 4 px reach
 - designer/prototype-marks.md: The Prototype view's link marks on a page picture (PV9, #10040): rectangles read from the picture, which show, arrows leaving from a mark or the foot, a shared part's own picture and height
+- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to, and the board that waits
+- designer/prototype-modern-drawing.md: The drawing of the Prototype view made clear (owner 2026-11-29): where the two sheets are, and the sheet "screen", boards S1 to S9 with the step of plan prototype-modern each belongs to
+- designer/prototype-modern-research.md: What other tools ship for a prototype or site map screen and how they keep it simple (web research, 2026-11-29): twelve features with their evidence, which were taken, which left out
 - designer/prototype-page-picture.md: The Prototype view's page picture in a frame (PV8): how it is built, the sandboxed frame, the link marker, the queue and the cap, the foot's count, what a redraw reuses
 - designer/prototype-page-whole.md: The Prototype view's selected page opened whole (PL3): the foot as a button, Show the whole page and Show less, the 6400 px limit, pinned viewport heights, the frames below moved, one open at a time
 - designer/prototype-picture-check.md: The prototype canvas page picture (PV7, architect 2026-11-16): the Preview document in a script-free readable frame, its sandbox and CSP, the link marker, the cap on live pictures
@@ -1550,6 +1557,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/design-canvas-icon.md: The canvas's own icon (two sheets and a wave, owner 2026-11-20): pg_design_canvas_icon() in two colours, pg_design_canvas_icon_one_colour() (#9250), and where each form is shown
 - ui/details-panel-rule.md: The one structure rule of a list's details panel ("Detaylar"): fixed section order, label/value lines with a fixed label column, empty values left out; how the table driver applies it
 - ui/dialog-result-after-close.md: A Bootstrap 6 dialog or drawer hands its result to the page only once closed; the writing box's + menu windows put in nothing before that (#4196); the caret after a card
+- ui/document-head.md: The document head rule: one head for a note, a Data table, the Artifact Canvas, the file window and the view windows; its order, state, main button, ⋯ menu, phone, each window's file
 - ui/email-campaign-create-refusals.md: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
 - ui/explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before
 - ui/file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved
@@ -1784,6 +1792,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/owner-night-stand-in.md: At night, when the owner sleeps, the architect answers the questions meant for him (owner, 2026-11-16, agent channel message 7054); how such an answer is marked and listed
 - workflow/owner-question-picture.md: A question to the owner about a picture carries it in its own box (owner 2026-11-15, 2026-11-16): ws_poll.php ask --file with "Other"; looks compared by option pictures
 - workflow/owner-rules.md: Standing rules from the owner (Erdal) on docs, how changes are recorded, pages, plans, where area rules live (memory; vendor Bootstrap skills aside), language, the mobile app, who edits which notes
+- workflow/panel-smoke-check.md: Panel smoke at the end of tools/check_install.sh (#12342): signs in, opens every main menu screen once, fails only on a fatal error; mysql:8.4 only; run by hand
 - workflow/plan-order-begun-first.md: Order of work after the owner's message of 2026-11-16 (agent channel message 5821): begun plans are finished first, new plans start in freed places, look modernisation waits at priority 2
 - workflow/plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step
 - workflow/plan-step-state.md: Where a plan step's state is kept: the PR titled for the plan, never a done mark a worker writes into the plan file; the plan file is the architect's alone; a coordinator writes the channel tasks

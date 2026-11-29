@@ -141,7 +141,8 @@ function test_settings_workspace_channels_save_runs_the_buttons_after_the_save()
 	pg_assert_contains("ws_templates_settings_post(\$ws_viewer, \$liveform, (int) \$ws_value, \$ws_archive, \$ws_warn)", $save, 'a template\'s refusal is a warning');
 
 	$templates = settings_workspace_channels_test_source('includes/workspace/templates.php');
-	pg_assert_contains("name=\"' . (\$present['archived'] ? 'ws_template_restore' : 'ws_template_archive') . '\"", $templates, 'archive and bring back are named buttons');
+	pg_assert_contains("array('submit' => 'ws_template_restore'", $templates, 'bring back is a named button');
+	pg_assert_contains("array('submit' => 'ws_template_archive'", $templates, 'archive is a named button');
 }
 
 function test_settings_workspace_channels_mailbox_names()

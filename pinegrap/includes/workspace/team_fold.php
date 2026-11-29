@@ -151,6 +151,44 @@ function ws_team_fold_facts_people($candidates)
 }
 
 /**
+ * A team member's line in the Team members list: the job title (or "No job
+ * title"), then the hours and days when either differs from the company's
+ * working week, else "the company's working week". A stored 0 is the
+ * default, so it follows the week.
+ *
+ * @param array  $person  title, day_minutes, workdays (ws_settings_candidates())
+ * @param array  $week    day_minutes, workdays (a mask)
+ * @param string $decimal the decimal separator
+ * @return string
+ */
+function ws_team_fold_person_line($person, $week, $decimal = '.')
+{
+    $title = trim((string) ($person['title'] ?? ''));
+    $week_minutes = (int) ($week['day_minutes'] ?? 0);
+    $week_days = (int) ($week['workdays'] ?? 0);
+    $minutes = ((int) ($person['day_minutes'] ?? 0) > 0) ? (int) $person['day_minutes'] : $week_minutes;
+    $days = ((int) ($person['workdays'] ?? 0) > 0) ? (int) $person['workdays'] : $week_days;
+    $hours = (($minutes === $week_minutes) && ($days === $week_days))
+        ? lang('the company\'s working week')
+        : ws_team_fold_week(array('day_minutes' => $minutes, 'workdays' => $days), $decimal)['line'];
+
+    return (($title !== '') ? $title : lang('No job title')) . ' · ' . $hours;
+}
+
+/**
+ * The team members the opened row shows: the first five in the list's
+ * order; the rest wait in the drawer "Show all N" opens. Pure.
+ *
+ * @param int[] $ids   the members' ids in the list's order
+ * @param int   $limit
+ * @return int[]
+ */
+function ws_team_fold_people_cut($ids, $limit = 5)
+{
+    return array_slice(array_values((array) $ids), 0, (int) $limit);
+}
+
+/**
  * Minutes as hours with no trailing zeros: "8", "7.5", "7.25".
  *
  * @param int    $minutes

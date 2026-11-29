@@ -280,9 +280,10 @@ function ws_settings_mask($days)
  * @param string $id_prefix
  * @param string $label  the group's accessible name, "Working days" when empty
  * @param bool   $disabled  shown but not changeable
+ * @param string $form      a form attribute for every toggle (a drawer outside the form), or ''
  * @return string
  */
-function ws_settings_days_html($name, $mask, $id_prefix, $label = '', $disabled = false)
+function ws_settings_days_html($name, $mask, $id_prefix, $label = '', $disabled = false, $form = '')
 {
     $output = '<div class="pg-seg ws-days" role="group" aria-label="' . h(($label !== '') ? $label : lang('Working days')) . '">';
 
@@ -291,7 +292,7 @@ function ws_settings_days_html($name, $mask, $id_prefix, $label = '', $disabled 
 
         $output .= '<label class="pg-seg-item" for="' . h($id) . '">'
             . '<input type="checkbox" class="visually-hidden" name="' . h($name) . '[]" value="' . $day . '" id="' . h($id) . '" autocomplete="off"'
-            . (($mask & (1 << ($day - 1))) ? ' checked' : '') . ($disabled ? ' disabled' : '') . '>'
+            . (($mask & (1 << ($day - 1))) ? ' checked' : '') . ($disabled ? ' disabled' : '') . (($form !== '') ? ' form="' . h($form) . '"' : '') . '>'
             . h($label) . '</label>';
     }
 

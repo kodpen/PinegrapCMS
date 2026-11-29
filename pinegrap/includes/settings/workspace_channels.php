@@ -28,6 +28,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channels_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/settings/drawer.php');
 
 $ws_form = !empty($pg_settings_in_dialog) ? 'pg_settings_modal_form' : 'pg_settings_page_form';
 $ws_viewer = ws_viewer($user);
@@ -37,9 +38,15 @@ $ws_viewer = ws_viewer($user);
 $ws_parts = array();
 
 // ── Channel templates ──
-$ws_card = ws_templates_settings_card('', $ws_viewer, $ws_form);
+$ws_all = null;
+$ws_card = ws_templates_settings_card('', $ws_viewer, $ws_form, $ws_all);
 
 if ($ws_card !== '') {
+    // More than five templates: every one in the drawer "Show all N" opens.
+    if ($ws_all !== null) {
+        $pg_settings_modals[] = pg_settings_drawer('pgset-ws-templates-all', h(lang('Channel templates')), $ws_all, !empty($pg_settings_in_dialog));
+    }
+
     $ws_facts = ws_channels_fold_facts_templates($ws_viewer);
     $ws_parts['ws-templates'] = array('html' => $ws_card) + ws_channels_fold_templates($ws_facts['total'], $ws_facts['archived']);
 }

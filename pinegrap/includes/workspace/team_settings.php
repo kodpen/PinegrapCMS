@@ -125,63 +125,83 @@ function ws_settings_people_write($writes)
 }
 
 /**
- * The team members table's rows. $name gives a field's name for a person
- * (the old screen posts people[id][x], the dialog ws_people[id][x], so its
- * names stay apart from every other category's).
+ * A team member's row in the Team members list: the avatar, the name, the
+ * line ws_team_fold_person_line() gives, the pill "Not in the team" on one
+ * taken out, and Edit, which opens the member's drawer
+ * (ws_settings_person_drawer()). The row holds no field: the drawer does.
  *
- * @param array    $candidates  ws_settings_candidates()
- * @param array    $departments ws_departments(true, true)
- * @param array    $viewer
- * @param callable $name        function (int $person_id, string $field): string
- * @param string   $form        a form attribute for every field, or ''
+ * @param array  $person ws_settings_candidates() entry
+ * @param string $line
  * @return string HTML
  */
-function ws_settings_people_rows_html($candidates, $departments, $viewer, $name, $form = '')
+function ws_settings_person_row_html($person, $line)
 {
-    $form_attr = ($form !== '') ? ' form="' . h($form) . '"' : '';
-    $html = '';
+    $drawer = 'pgset-ws-person-' . (int) $person['id'];
 
-    foreach ($candidates as $person) {
-        $person_id = (int) $person['id'];
-        $day = ($person['day_minutes'] > 0) ? $person['day_minutes'] : (int) WS_DAY_MINUTES;
-        $mask = ($person['workdays'] > 0) ? $person['workdays'] : (int) WS_WORKDAYS;
-        $own_departments = array();
+    return '
+            <div class="pg-list-row ws-person-row">
+                ' . pg_avatar_markup(array('name' => '') + $person, '', 'pg-avatar-28') . '
+                <div class="pg-list-row-main">
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($person['name']) . '</span>'
+                        . (!empty($person['excluded']) ? '<span class="pg-pill pg-tone-gray">' . h(lang('Not in the team')) . '</span>' : '') . '</div>
+                    <div class="pg-list-row-text">' . h($line) . '</div>
+                </div>
+                <div class="d-flex align-items-center align-self-center">
+                    <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . $drawer . '" aria-controls="' . $drawer . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $person['name'])))) . '"><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
+                </div>
+            </div>';
+}
 
-        foreach (ws_user_department_ids($person_id) as $department_id) {
-            if (isset($departments[$department_id]) && !$departments[$department_id]['archived']) {
-                $own_departments[] = '<span class="badge rounded-pill" style="background:' . h($departments[$department_id]['color']) . ';color:' . pg_readable_ink_on($departments[$department_id]['color']) . '">' . h($departments[$department_id]['name']) . '</span>';
-            }
-        }
+/**
+ * A team member's drawer: Job title, Hours a day, Working days and the
+ * switch "Not in the team". The fields join the settings form by its id
+ * (the drawer sits outside it) and are saved by the pane's Save; $name gives
+ * a field's name (ws_people[id][x]). A higher rank's fields are shown, not
+ * changed, and nobody takes themselves out of the team. Done closes it.
+ *
+ * @param array    $person    ws_settings_candidates() entry
+ * @param array    $viewer
+ * @param callable $name      function (string $field): string
+ * @param string   $form      the settings form's id
+ * @param bool     $in_dialog
+ * @return string HTML (pg_settings_drawer())
+ */
+function ws_settings_person_drawer($person, $viewer, $name, $form, $in_dialog)
+{
+    $person_id = (int) $person['id'];
+    $prefix = 'ws_person_' . $person_id;
+    $day = ($person['day_minutes'] > 0) ? $person['day_minutes'] : (int) WS_DAY_MINUTES;
+    $mask = ($person['workdays'] > 0) ? $person['workdays'] : (int) WS_WORKDAYS;
+    $locked = !ws_settings_may_edit_person($viewer['role'], $person['role']);
+    $attr = ($locked ? ' disabled' : '') . ' form="' . h($form) . '"';
 
-        // A higher rank's row is shown, not changed.
-        $locked = !ws_settings_may_edit_person($viewer['role'], $person['role']);
-        $locked_attr = $locked ? ' disabled' : '';
-
-        $html .= '
-            <tr' . ($person['excluded'] ? ' class="opacity-50"' : '') . '>
-                <td class="ws-people-cell-person">
-                    <div class="d-flex align-items-center gap-3">
-                        ' . pg_avatar_markup(array('name' => '') + $person, '', 'pg-avatar-28') . '
-                        <div>
-                            <div class="fw-semibold">' . h($person['name']) . '</div>
-                            <div class="small">' . implode(' ', $own_departments) . '</div>
-                        </div>
-                    </div>
-                </td>
-                <td class="ws-people-cell-title" data-label="' . h(lang('Job title')) . '"><input class="pg-input pg-input-sm" type="text" name="' . h($name($person_id, 'title')) . '" maxlength="100" value="' . h($person['title']) . '"' . $locked_attr . $form_attr . ' aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Job title'), $person['name'])))) . '"></td>
-                <td class="ws-people-cell-hours" data-label="' . h(lang('Hours a day')) . '"><input class="pg-input pg-input-sm" type="text" inputmode="decimal" name="' . h($name($person_id, 'day_hours')) . '" value="' . h(ws_settings_hours($day)) . '"' . $locked_attr . $form_attr . ' aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Hours a day'), $person['name'])))) . '"></td>
-                <td class="ws-people-cell-days" data-label="' . h(lang('Working days')) . '">' . ws_settings_days_html($name($person_id, 'workdays'), $mask, 'ws_p' . $person_id, lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Working days'), $person['name']))), $locked) . '</td>
-                <td class="ws-people-cell-out text-center" data-label="' . h(lang('Not in the team')) . '">
-                    <div class="form-field d-inline-block mb-0">
-                        <div class="switch"><input class="" type="checkbox" name="' . h($name($person_id, 'excluded')) . '" value="1"' . $form_attr . ' aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Not in the team'), $person['name'])))) . '"'
-                            . ($person['excluded'] ? ' checked' : '')
+    $body = '
+            <div class="row gy-5">
+                <div class="col-12">
+                    <label class="pg-field-label" for="' . $prefix . '_title">' . h(lang('Job title')) . '</label>
+                    <input class="pg-input" type="text" name="' . h($name('title')) . '" id="' . $prefix . '_title" maxlength="100" value="' . h($person['title']) . '"' . $attr . '>
+                </div>
+                <div class="col-12">
+                    <label class="pg-field-label" for="' . $prefix . '_hours">' . h(lang('Hours a day')) . '</label>
+                    <input class="pg-input" type="text" inputmode="decimal" name="' . h($name('day_hours')) . '" id="' . $prefix . '_hours" value="' . h(ws_settings_hours($day)) . '"' . $attr . '>
+                </div>
+                <div class="col-12">
+                    <div class="pg-field-label">' . h(lang('Working days')) . '</div>
+                    ' . ws_settings_days_html($name('workdays'), $mask, 'ws_p' . $person_id, lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Working days'), $person['name']))), $locked, $form) . '
+                </div>
+                <div class="col-12">
+                    <div class="form-field mb-0">
+                        <div class="switch"><input class="" type="checkbox" name="' . h($name('excluded')) . '" value="1" id="' . $prefix . '_out" form="' . h($form) . '"'
+                            . (!empty($person['excluded']) ? ' checked' : '')
                             . ((($person_id === (int) $viewer['id']) || $locked) ? ' disabled' : '') . '></div>
+                        <label class="" for="' . $prefix . '_out">' . h(lang('Not in the team')) . '</label>
                     </div>
-                </td>
-            </tr>';
-    }
+                </div>
+            </div>';
 
-    return $html;
+    $foot = '<button type="button" class="pg-button pg-button-fill pg-button-sm ms-auto"' . ($in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"') . '>' . h(lang('Done')) . '</button>';
+
+    return pg_settings_drawer('pgset-ws-person-' . $person_id, h($person['name']), $body, $in_dialog, $foot);
 }
 
 /**
