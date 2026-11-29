@@ -14,6 +14,6 @@ description: Faults the 2026-11-21 scan of the Site Settings panes left on Langu
 
 ## Which plan takes each line?
 - Languages and Translation: `settings-languages-tidy.md` (SL3). Team: `settings-team-tidy.md` (ST2 the table, ST3 the labels). The Updates and maintenance line has no plan.
-- Fediverse has no line here; its plan is `settings-fediverse-tidy.md`. Integrations had none and is done (`ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
+- Fediverse and Integrations had no line here and are done (`ui/settings-fediverse.md`, `ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
 
 Related: docs/memory/ui/screen-composition-nesting.md, docs/memory/plans/settings-tidy-census-order.md
