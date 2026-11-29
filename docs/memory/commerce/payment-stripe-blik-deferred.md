@@ -12,6 +12,7 @@ module: payments
 - PLN only; no manual capture, no `setup_future_usage`. A 6-digit code from the bank app, valid 2 minutes, sent only in the confirm call (`payment_method_options[blik][code]`).
 - After confirm: `requires_action`, `next_action.type` `blik_authorize`; the buyer approves in the bank app within 60 seconds. Then `succeeded`, or `requires_payment_method` (+ `payment_intent.payment_failed`).
 - Decline codes such as `code_invalid` come only from API version `2026-09-30`; the driver's `2024-06-20` gets `generic_decline` (timeout: code `payment_method_provider_timeout`).
+- A 402 refusal of the confirm call reads BLIK's sentences (`pg_payment_stripe_blik_error()`), never "Your card was declined." (fixed in PR #12364); Stripe not reached keeps the general sentence.
 
 ## How is it built?
 - Row `blik` of `pg_payment_stripe_methods()`: PLN, `immediate`, no `hold`, `step` `page`. `pg_payment_stripe_method_types()` skips `page` types, so BLIK is never in `allowedPaymentMethodTypes`. Switch `method_blik` on Site Settings › Commerce, "Payment methods".

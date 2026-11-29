@@ -6476,6 +6476,7 @@
     "The payment was not saved.": "Ödeme kaydedilmedi.",
     "The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.": "Ödeme otomatik olarak iade EDİLMEYECEK. İadeyi ödeme sağlayıcınızın panelinden yapın.",
     "The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.": "Ödeme otomatik olarak iade EDİLMEYECEK. Tutarı müşteriye havaleyle geri gönderin.",
+    "The payment with {var:1} was not completed. Please try again or choose another payment method.": "{var:1} ile ödeme tamamlanmadı. Lütfen tekrar deneyin veya başka bir ödeme yöntemi seçin.",
     "The pdo_mysql extension is not loaded, so a backup cannot be written from this screen. Take one from the Backups area of the File Manager before you start.": "pdo_mysql eklentisi yüklü değil; bu yüzden bu ekrandan yedek yazılamaz. Başlamadan önce Dosya Yöneticisi'nin Yedekler alanından bir yedek alın.",
     "The people": "İnsanlarımız",
     "The people I pick": "Seçtiğim kişiler",
