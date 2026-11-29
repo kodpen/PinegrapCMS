@@ -15,12 +15,12 @@ module: office_pptx_slides
 - DF1's choice (`office-pptx-slides-measure.md`): the browser's painter, nothing drawn kept on the server.
 - `pg_office_read()` adds `design` to a pptx answer: `pg_office_pptx_slides_drawn()` in `includes/fn/office_pptx_slides.php` (loaded where used) gives width, height, count, truncated, pages `{n, hidden, doc}`, report and `left`. Null when the design reader refuses the file: then the text list alone.
 - `renderSlides()` in `pg_office_view.js` loads the editor (`pgImageEditor.load()`) and paints each slide as `workspace_canvas_picture.js` does (`M.canvasOpenDoc()`, a painter on `Editor.prototype`, `layersReady()`), then `paintLayers()` into its own canvas at the thumb's or the stage's size (up to 2x pixel ratio). One slide at a time, the chosen first; thumbs when they come into view; the stage again on resize.
-- Without the editor on the page, the documents or the caller's `slidePictures` option, the text list alone, as before.
+- Without the editor on the page, the documents or the caller's `slidePictures` option, the text list alone.
 
 ## How do the pictures reach the painter?
 - Not through `design_file` (it needs an edit right and makes files: `ui/image-editor-design-file.md`). The same preview door, with `slide` (1-based): `explorer_office_preview` (file manager, its view checks) and `ws_file_office` (channel readers) answer `{pictures: {layer id: data: address}, lost}` from `pg_office_pptx_slide_pictures()`.
 - Each picture is cut and flipped by `pg_image_editor_design_picture_bytes()`. A part with the same cut is read once a slide; at most 24 MB of pictures an answer (`PG_OFFICE_PPTX_SLIDE_PICTURES`), the rest counted in `lost` and not drawn.
-- The client keeps only `data:image/(png|jpeg|gif|webp);base64,` addresses (`slides.doc()`); any other picture layer is left out, so a picture never comes from elsewhere. Asked once per slide per open window.
+- The client keeps only `data:image/(png|jpeg|gif|webp);base64,` addresses (`slides.doc()`); any other picture layer is left out, so a picture never comes from elsewhere. Asked once per slide per window.
 
 ## What does the left-out line say?
 - `pg_office_pptx_left_line()` from the mapper's summed report: "Shown approximately. Not drawn: Charts (2), Tables (1). 3 font(s) replaced. 1 element(s) simplified." Kinds outside the canvas's labels (such as `shape`) are summed as "Other elements". No line when nothing is counted.
