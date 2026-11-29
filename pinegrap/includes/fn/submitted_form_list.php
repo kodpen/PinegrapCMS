@@ -601,6 +601,17 @@ function pg_submitted_form_list_filter($user)
         $conditions[] = pg_form_unread_condition((int) $user['id'], pg_notification_reads_available(), pg_notification_targets_available());
     }
 
+    // The Not answered filter and the dashboard's "last 24 hours" chip: with
+    // both on, the list shows the set the Next up card's Reply row counts
+    // (pg_submitted_form_list_waiting()).
+    if (pg_submitted_form_list_value($state, 'answered') === 'no') {
+        $conditions[] = pg_submitted_form_list_unanswered_sql();
+    }
+
+    if (pg_submitted_form_list_value($state, 'recent') === '1') {
+        $conditions[] = pg_submitted_form_list_recent_sql(time());
+    }
+
     $access = pg_submitted_form_list_access($user);
 
     if ($access['sql'] !== '') {
@@ -678,6 +689,61 @@ function pg_submitted_form_list_filter($user)
         'sort_levels' => $sort_levels,
         'date_type_column' => $date_type_column,
     );
+}
+
+/**
+ * The Not answered filter's condition: a submission sent whole (a form the
+ * submitter saved to finish later waits for nobody) that nobody answered
+ * (pg_form_answered_sql()). Pure.
+ *
+ * @return string SQL without bound values
+ */
+function pg_submitted_form_list_unanswered_sql()
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    return "((forms.complete = '1') AND (NOT " . pg_form_answered_sql('forms') . '))';
+}
+
+/**
+ * The "last 24 hours" condition: submitted within a day of $now. The list's
+ * date range is in whole days, so the dashboard's link sets this too. Pure.
+ *
+ * @param int $now
+ * @return string SQL without bound values
+ */
+function pg_submitted_form_list_recent_sql($now)
+{
+    return '(forms.submitted_timestamp >= ' . ((int) $now - 86400) . ')';
+}
+
+/**
+ * The submissions waiting for a reply, as the Next up card's Reply row
+ * counts them: sent in the last 24 hours, not answered, on a form the viewer
+ * may see (the list's folder rule).
+ *
+ * @param array $user the viewer (validate_user())
+ * @param int   $now
+ * @return array array('count' => int, 'oldest' => submitted timestamp or 0)
+ */
+function pg_submitted_form_list_waiting($user, $now)
+{
+    $access = pg_submitted_form_list_access($user);
+    $conditions = array(pg_submitted_form_list_unanswered_sql(), pg_submitted_form_list_recent_sql($now));
+
+    if ($access['sql'] !== '') {
+        $conditions[] = $access['sql'];
+    }
+
+    $result = db_q(
+        'SELECT COUNT(*) AS waiting, MIN(forms.submitted_timestamp) AS oldest
+        FROM forms
+        LEFT JOIN page ON forms.page_id = page.page_id
+        WHERE ' . implode(' AND ', $conditions),
+        $access['params']);
+    $row = $result ? mysqli_fetch_assoc($result) : null;
+
+    return array('count' => (int) ($row['waiting'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
 }
 
 /**
@@ -844,6 +910,7 @@ function pg_submitted_form_list_source($user, $params)
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list_edit.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
 
     // The same forms the screen's filter offers, so a picked form whose page
     // is gone is kept here too.
@@ -883,7 +950,8 @@ function pg_submitted_form_list_source($user, $params)
             form_editor_user.user_username as form_editor_username,
             forms.submitted_timestamp,
             last_modified_user.user_username as last_modified_username,
-            forms.last_modified_timestamp" . ($payment ? ',
+            forms.last_modified_timestamp,
+            " . pg_form_answered_sql('forms') . " AS answered" . ($payment ? ',
             forms.order_id,
             forms.paid_at' : ''),
         'search' => pg_submitted_form_list_search(),
@@ -975,8 +1043,14 @@ function pg_submitted_form_list_row($row, $contacts_access)
     $id = (int) $row['id'];
 
     $status = $row['complete']
-        ? '<span class="badge theme-success">' . lang('Complete') . '</span>'
-        : '<span class="badge theme-warning fg-black">' . lang('Incomplete') . '</span>';
+        ? '<span class="pg-pill pg-tone-teal">' . h(lang('Complete')) . '</span>'
+        : '<span class="pg-pill pg-tone-amber">' . h(lang('Incomplete')) . '</span>';
+
+    // Answered (pg_form_answered_sql()): a reply from the panel or a staff
+    // comment in the conversation on the site.
+    if (!empty($row['answered'])) {
+        $status .= ' <span class="pg-pill pg-tone-blue">' . h(lang('Answered')) . '</span>';
+    }
 
     $contact_name = '';
 
@@ -1059,11 +1133,11 @@ function pg_submitted_form_list_payment_badge($row)
     $state = pg_form_payment_state($row);
 
     if ($state === 'paid') {
-        return '<span class="badge theme-success">' . h(lang('Paid')) . '</span>';
+        return '<span class="pg-pill pg-tone-teal">' . h(lang('Paid')) . '</span>';
     }
 
     if ($state === 'unpaid') {
-        return '<span class="badge theme-warning fg-black">' . h(lang('Unpaid')) . '</span>';
+        return '<span class="pg-pill pg-tone-amber">' . h(lang('Unpaid')) . '</span>';
     }
 
     return '';
