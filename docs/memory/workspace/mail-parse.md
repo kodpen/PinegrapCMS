@@ -22,8 +22,10 @@ module: mail_parse
 ## Which charsets?
 - RFC 2047 words (adjacent words of one charset joined before conversion, so a split character survives), RFC 2231 parameters and continuations, encoded words inside quoted parameters.
 - ISO-8859-1/-9 and windows-1252/-1254 by an own table (no mbstring or iconv needed); others through mbstring, else iconv.
+- ISO-2022-JP (the usual Japanese mail charset), UTF-7, HZ and UTF-16/32 are converted even without an 8-bit byte; before #12522 their 7-bit text was kept as it came, so a Japanese subject and body showed `$B…(B` escape garbage.
 - Unlabelled, `us-ascii` or unknown charset with 8-bit bytes: valid UTF-8 is kept, else read as windows-1254. Labelled UTF-8 with broken bytes: only those become U+FFFD. Output is always valid UTF-8; header values never hold control characters or line breaks.
 
 ## Which limits and errors?
 - `pg_mail_parse_limits()`: `max_bytes` 25 MB (larger: headers only, `too_large`), `max_depth` 10 (`too_deep`), `max_parts` 200, the container counted (`too_many_parts`), `max_header_bytes` 256 KB (`header_too_large`), `max_headers` 500 (`too_many_headers`). Each overridable in `$options`.
+- Base64 with padding inside the body (a mailer that encoded each line on its own) is decoded piece by piece; joined, every byte after the first `=` was shifted (#12522).
 - Other codes: `no_boundary` and a multipart without any boundary line (body kept as text), `no_closing_boundary` (parts up to the end kept), `bad_base64`. Broken input never raises a warning or an error.
