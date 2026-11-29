@@ -140,6 +140,37 @@ $pg_settings_scripts[] = '
             { sel: "#setting_meta_description", counterId: "setting_seo_c_meta_description", min: 150, max: 160, words: true }
         ]);
 
+        // Whether the catch-all group closes the whole site, read as
+        // pg_robots_catch_all_closed() reads it (includes/fn/ai_crawlers.php):
+        // comments taken off, a group is its User-agent lines and the rules
+        // under them, so a "Disallow: /" of another crawler\'s group does not
+        // count.
+        function pgRobotsCatchAllClosed(text) {
+            var lines = String(text).split(/\\r\\n|\\r|\\n/);
+            var agents = [];
+            var readingAgents = false;
+            for (var i = 0; i < lines.length; i++) {
+                var line = lines[i].replace(/#.*$/, "").trim();
+                if (line === "") {
+                    continue;
+                }
+                var match = /^user-agent\\s*:\\s*(\\S+)/i.exec(line);
+                if (match) {
+                    if (!readingAgents) {
+                        agents = [];
+                    }
+                    agents.push(match[1]);
+                    readingAgents = true;
+                    continue;
+                }
+                readingAgents = false;
+                if (agents.indexOf("*") !== -1 && /^disallow\\s*:\\s*\\/$/i.test(line)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         // Fills the additional robots.txt field with the rule that blocks every crawler.
         // The field is the code editor (pg_code_editor_attach()), which hides the
         // textarea and keeps its own document, so the text is written through the
@@ -164,8 +195,7 @@ $pg_settings_scripts[] = '
             }
             var current = cm ? cm.getValue() : textarea.value;
 
-            var already = /^\\s*User-agent:\\s*\\*\\s*$[\\s\\S]*?^\\s*Disallow:\\s*\\/\\s*$/mi.test(current);
-            if (already) {
+            if (pgRobotsCatchAllClosed(current)) {
                 if (hint) {
                     hint.textContent = ' . json_encode(lang('This rule has already been added.')) . ';
                     hint.classList.remove("d-none");
