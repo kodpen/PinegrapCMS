@@ -16,4 +16,8 @@ module: commerce_settings_fold
 - Reference price: the rule's own words; no pill. Affiliate programme: "On, 10% commission" or "On", "Off". Referral programme: "On, 25 TRY for each friend" or "On", "Off".
 - Product feeds: "Built today 03:10 · 412 products" (the day and month too before today, on the site's clock), "Not built yet", "No feed is switched on", or with the store off "The store is off: no feed is built".
 
+## How are the programmes' figures written?
+- Affiliate: the decimal(5,2) column's rate without trailing zeros and with the panel's decimal mark ("%12,5", not "%12.50"), `pg_commerce_fold_affiliate($store_on, $on, $rate, $decimal)`.
+- Referral: the reward as its box shows it (`pg_referral_settings_for_input()`, "1.250,00"); any digit but zero is a reward. Before the 2026-11-29 hunt (#12443) `is_numeric()` read "25,00" as none, so a Turkish panel said only "On".
+
 Related: docs/memory/ui/settings-ecommerce.md, docs/memory/ui/settings-fold-rows.md
