@@ -39758,6 +39758,10 @@ button.pg-var-chip:focus-visible {
   display: grid;
   grid-template-columns: repeat(2, minmax(9rem, 11rem)) minmax(12rem, 1fr);
   gap: 16px;
+  /* Each field keeps its own height: stretched to the taller chips box of
+     Tracking Numbers, a date field's grid gave the extra height to its
+     label row and pushed the date box below the chips box. */
+  align-items: start;
 }
 .pg-shipment-parcels {
   margin: 12px 0 0;
