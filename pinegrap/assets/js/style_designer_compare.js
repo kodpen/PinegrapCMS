@@ -45,6 +45,9 @@ StyleDesigner.definePart('compare', function (K) {
     var SIDES = ['before', 'after'];
     // The window open now; a second open replaces it.
     var w = null;
+    // Every load of every window takes the next number: an answer for a
+    // window closed meanwhile is never taken for the next window's own.
+    var loads = 0;
 
     function readPrefs() {
         try { return L.prefs(window.localStorage.getItem(PREFS_KEY)); } catch (e) { return L.prefs(null); }
@@ -165,6 +168,7 @@ StyleDesigner.definePart('compare', function (K) {
             added: _sdT('{what} added'), added_named: _sdT('{what} added: {name}'),
             removed: _sdT('{what} removed'), removed_named: _sdT('{what} removed: {name}'),
             moved_up: _sdT('{what} moved up'), moved_down: _sdT('{what} moved down'), moved_into: _sdT('{what} moved into {where}'),
+            moved_top: _sdT('{what} moved to the top level of the page'),
             words: _sdT('{what} text changed'), alt: _sdT('Picture description changed'), picture: _sdT('Picture replaced'),
             link: _sdT('Link changed'), look: _sdT('{what} look changed'), other: _sdT('{what} changed'),
             look_rows: _sdT('Look changed ({count} elements)'), other_rows: _sdT('Other changes ({count})'),
@@ -222,7 +226,7 @@ StyleDesigner.definePart('compare', function (K) {
             livePageId: livePageId, livePage: livePageId > 0 ? pageOf(livePageId) : null, liveRevisions: [],
             sides: { before: L.side(opts.left) || { kind: 'live', no: 0 }, after: L.side(opts.right) || { kind: 'now', no: 0 } },
             got: { before: null, after: null }, read: null, look: null,
-            prefs: readPrefs(), pos: 50, pics: { before: {}, after: {} }, html: {}, code: false, seq: 0,
+            prefs: readPrefs(), pos: 50, pics: { before: {}, after: {} }, html: {}, code: false, seq: loads,
             narrow: window.matchMedia ? window.matchMedia('(max-width: 767.98px)') : null,
             chosen: null, list: false, back: document.activeElement, host: modalHost()
         };
@@ -411,7 +415,7 @@ StyleDesigner.definePart('compare', function (K) {
 
     // The two trees, the reader, then the pictures one after the other.
     function load() {
-        var seq = ++w.seq;
+        var seq = w.seq = ++loads;
         drawSides();
         Promise.all([treeOf(w.sides.before), treeOf(w.sides.after)]).then(function (trees) {
             return prefetch(trees).then(function () { return trees; });
@@ -716,8 +720,8 @@ StyleDesigner.definePart('compare', function (K) {
                     '<i>' + esc(_sdT('Now')) + '</i><span>' + esc(words.after) + '</span></div>';
             } else if (on && many) {
                 more = '<ul class="sd-cmp-names">' + r.changes.map(function (c) {
-                    return '<li><button type="button" data-row="' + i + '" data-node="' + esc(c.node) + '"' +
-                        (w.chosen.node === c.node ? ' class="is-current" aria-current="true"' : '') + '>' + esc(L.nameOf(c)) + '</button></li>';
+                    return '<li><button type="button" data-row="' + i + '" data-node="' + esc(c.key) + '"' +
+                        (w.chosen.node === c.key ? ' class="is-current" aria-current="true"' : '') + '>' + esc(L.nameOf(c)) + '</button></li>';
                 }).join('') + '</ul>';
             }
             var chevron = (words || many) ? '<span class="bi ' + (on ? 'bi-chevron-up' : 'bi-chevron-down') + ' sd-cmp-chev" aria-hidden="true"></span>' : '';
@@ -746,8 +750,9 @@ StyleDesigner.definePart('compare', function (K) {
         marks(true);
     }
 
-    // The element's boxes in a picture, at the picture's scale.
-    function boxesIn(k, ids) {
+    // The elements' boxes in a picture, at the picture's scale. A key names
+    // an id and which of the elements carrying it (L.nodeOf()).
+    function boxesIn(k, keys) {
         var f = w.pics[k].frame, out = [];
         if (!f || w.pics[k].status !== 'loaded') return out;
         var d;
@@ -756,10 +761,12 @@ StyleDesigner.definePart('compare', function (K) {
         var by = {};
         d.querySelectorAll('[data-pg-node]').forEach(function (el) {
             var id = el.getAttribute('data-pg-node');
-            if (!by[id]) by[id] = el;
+            (by[id] = by[id] || []).push(el);
         });
-        ids.forEach(function (id) {
-            var el = by[id] || d.getElementById(id);
+        keys.forEach(function (key) {
+            var n = L.nodeOf(key);
+            if (n.id === '') return;
+            var el = by[n.id] ? by[n.id][n.nth - 1] : (n.nth === 1 ? d.getElementById(n.id) : null);
             if (!el) return;
             var r = el.getBoundingClientRect();
             if (r.width <= 0 && r.height <= 0) return;
@@ -775,7 +782,7 @@ StyleDesigner.definePart('compare', function (K) {
         w.el.querySelectorAll('.sd-cmp-mark').forEach(function (m) { m.remove(); });
         var r = w.chosen ? w.rows[w.chosen.i] : null;
         var side = r ? L.sideOf(r) : '';
-        var ids = r ? (w.chosen.node ? [w.chosen.node] : r.changes.map(function (c) { return c.node; })) : [];
+        var ids = r ? (w.chosen.node ? [w.chosen.node] : r.changes.map(function (c) { return c.key; })) : [];
         var ys = {};
         SIDES.forEach(function (k) {
             var node = w.q('.sd-cmp-pic[data-side="' + k + '"]');

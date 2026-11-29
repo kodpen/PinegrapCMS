@@ -154,6 +154,24 @@ function test_compare_changes_moved()
 	pg_assert_same(array('moved:s2:Section moved down'), $res[1], 'only the moved one is moved');
 }
 
+// An element moved out to the page's top level names the page, not an
+// "Element" (the root) or nothing (a list of top nodes).
+function test_compare_changes_moved_to_the_top_level()
+{
+	$res = compare_changes_test_node('var a = T([S("s1", "A", [H("h1", "x")])]);'
+		. ' var b = T([S("s1", "A"), H("h1", "x")]);'
+		. ' out = [brief(C.read(a, b)), brief(C.read(a.children, b.children)),'
+		. ' brief(C.read(a, b, { moved_top: "{what} sayfanın üst düzeyine taşındı", kind_heading: "Başlık" }))];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('moved:h1:Heading moved to the top level of the page'), $res[0], 'into the root');
+	pg_assert_same(array('moved:h1:Heading moved to the top level of the page'), $res[1], 'into a list of top nodes');
+	pg_assert_same(array('moved:h1:Başlık sayfanın üst düzeyine taşındı'), $res[2], 'its text is handed in');
+}
+
 // Look and other changes; editor-only props change nothing on the site.
 function test_compare_changes_look_other_and_editor_props()
 {

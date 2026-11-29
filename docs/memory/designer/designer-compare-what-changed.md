@@ -15,7 +15,7 @@ description: Compare's "What changed" column joined to the pictures (CL3, #11707
 - A 300 px column right of the pictures: "What changed", the count of rows, then `PgCompareChanges.rows()` with the window's `_sdT()` texts. A row: icon by kind (`PgCompareLook.icon()`), the sentence, in grey "in {place}". `new`, `same` and `unreadable` show their sentence in its place; it is drawn once the two trees are read, before the pictures.
 - A chosen row: the handle goes to 0 for an added element, 100 for a removed one (`handleFor(sideOf(row))`); the pictures carrying its place get a blue outline with the sentence as its tag; the two pictures are shifted (`translate`) so the element stands at the same height (`align()`), and the scroll box goes there.
 - A text row opens into "Before" / "Now" (six lines at most). A row of several elements opens into their names (`nameOf()`: "Text “Full”"); a name outlines its element only.
-- Elements are found by `data-pg-node` (the compare render), else by id. One not found outlines nothing; the row stays. Outlines are redrawn on every layout, scrolled only when chosen.
+- Elements are found by the change's `key` on `data-pg-node` (the compare render), else by id; a doubled id's key `d#2` is the second element carrying `d` (`PgCompareLook.nodeOf()`). One not found outlines nothing; the row stays. Outlines are redrawn on every layout, scrolled only when chosen.
 
 ## Why does a picture carry the element ids?
 - `compare_render` draws through `pg_seo_check_draft_render()`, which loads `seo.php` itself: without it a standard page was not renderable, every picture fell back to the editor's markup and a chosen row outlined nothing (#11855).
@@ -28,4 +28,4 @@ description: Compare's "What changed" column joined to the pictures (CL3, #11707
 - Under 768 px the list is hidden; the foot's "What changed · 7" swaps the pictures for it and "The pictures" swaps back; choosing a row swaps back and shows its place.
 
 ## What differs from the drawing?
-- One look or other change is the reader's own sentence ("Button changed"), not "Other changes (1)": the list's sentences are the reader's. A move into another parent uses `bi-arrow-return-right` (the drawing has only up and down).
+- One look or other change is the reader's own sentence ("Button changed"), not "Other changes (1)": the list's sentences are the reader's. A move into another parent uses `bi-arrow-return-right`, one to the page's top level `bi-arrow-return-left` (the drawing has only up and down).

@@ -205,7 +205,7 @@ function test_compare_look_list_rules()
 {
 	$res = compare_look_test_node('function R(kind, code, sides, extra) { return { kind: kind, code: code, changes: sides.map(function (s) { var c = { kind: kind, code: code, side: s }; for (var k in extra || {}) c[k] = extra[k]; return c; }) }; }'
 		. ' out = { icons: [R("added", "added", ["after"]), R("removed", "removed_named", ["before"]), R("moved", "moved_up", ["both"]), R("moved", "moved_down", ["both"]),'
-		. ' R("moved", "moved_into", ["both"]), R("words", "alt", ["both"]), R("look", "look_rows", ["both"]), R("odd", "odd", ["both"])].map(L.icon),'
+		. ' R("moved", "moved_into", ["both"]), R("moved", "moved_top", ["both"]), R("words", "alt", ["both"]), R("look", "look_rows", ["both"]), R("odd", "odd", ["both"])].map(L.icon),'
 		. ' sides: [L.sideOf(R("added", "added", ["after"])), L.sideOf(R("removed", "removed", ["before"])), L.sideOf(R("look", "look_rows", ["both", "both"])), L.sideOf(R("other", "other_rows", ["after", "before"]))],'
 		. ' handle: [L.handleFor("after", 50), L.handleFor("before", 30), L.handleFor("both", 30)],'
 		. ' align: [L.align(100, 340), L.align(500, 200), L.align(null, 80), L.align(90, null), L.align(null, null)],'
@@ -216,7 +216,7 @@ function test_compare_look_list_rules()
 		return;
 	}
 
-	pg_assert_same(array('bi-plus-circle', 'bi-dash-circle', 'bi-arrow-up', 'bi-arrow-down', 'bi-arrow-return-right', 'bi-fonts', 'bi-palette', 'bi-three-dots'), $res['icons'], 'an icon per kind');
+	pg_assert_same(array('bi-plus-circle', 'bi-dash-circle', 'bi-arrow-up', 'bi-arrow-down', 'bi-arrow-return-right', 'bi-arrow-return-left', 'bi-fonts', 'bi-palette', 'bi-three-dots'), $res['icons'], 'an icon per kind');
 	pg_assert_same(array('after', 'before', 'both', 'both'), $res['sides'], 'the picture a row is on');
 	pg_assert_same(array(0, 100, 30), $res['handle'], 'added: the draft shows; removed: the page on the site shows');
 	pg_assert_same(array(
@@ -228,6 +228,29 @@ function test_compare_look_list_rules()
 	), $res['align'], 'the element stands at the same height in both');
 	pg_assert_same(array('Text “Full”', 'Button'), $res['names'], 'names in an opened row');
 	pg_assert_same(array(array('before' => 'Rest.', 'after' => 'Rest well.'), null, null), $res['words'], 'only a text row opens into its words');
+}
+
+// The element a change's key names in a picture: an id, the n-th element
+// carrying a doubled id ("d#2"), and no id for a key by place ("#0.2").
+function test_compare_look_node_of_key()
+{
+	$res = compare_look_test_node('out = ["h1", "d#2", "d#10", "#0.2", "#", "", null, "a#b", "x#0"].map(L.nodeOf);');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('id' => 'h1', 'nth' => 1),
+		array('id' => 'd', 'nth' => 2),
+		array('id' => 'd', 'nth' => 10),
+		array('id' => '', 'nth' => 1),
+		array('id' => '', 'nth' => 1),
+		array('id' => '', 'nth' => 1),
+		array('id' => '', 'nth' => 1),
+		array('id' => 'a#b', 'nth' => 1),
+		array('id' => 'x#0', 'nth' => 1),
+	), $res, 'the id and which of the elements carrying it');
 }
 
 // "Load this revision" loads the revision whose row opened Compare, on

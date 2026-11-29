@@ -2851,6 +2851,7 @@
     "{what} look changed": "{what} görünümü değişti",
     "{what} moved down": "{what} aşağı taşındı",
     "{what} moved into {where}": "{what}, {where} içine taşındı",
+    "{what} moved to the top level of the page": "{what} sayfanın en üst düzeyine taşındı",
     "{what} moved up": "{what} yukarı taşındı",
     "{what} removed": "{what} kaldırıldı",
     "{what} removed: {name}": "{what} kaldırıldı: {name}",
