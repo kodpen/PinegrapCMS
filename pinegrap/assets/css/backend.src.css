@@ -38038,76 +38038,15 @@ textarea.pg-campaign-text {
 }
 
 /* ==========================================================================
-   Site Settings › Team and working hours: the team members' table.
-   The hours field keeps a short column. Under 576 px each member is a list
-   row instead of a table that scrolls sideways: the name across, the job
-   title and the hours side by side, the working days across, then "Not in
-   the team" with its switch at the end; each field sits under its own
-   label (the cell's data-label).
+   Site Settings › Team and working hours: the team members' list rows
+   (ws_settings_person_row_html()). Under 576 px Edit keeps its pencil and
+   its accessible name, not its word.
    ========================================================================== */
 @layer custom {
 
-.ws-people-table .ws-people-cell-hours {
-  width: 6rem;
-}
-
 @media (max-width: 575.98px) {
-  .pg-embedded-table.ws-people-table,
-  .pg-embedded-table.ws-people-table > tbody {
-    display: block;
-  }
-  .pg-embedded-table.ws-people-table > thead {
+  .ws-person-row .pg-btn-label {
     display: none;
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 6rem;
-    grid-template-areas:
-      "person person"
-      "title hours"
-      "days days"
-      "out out";
-    gap: .5rem .75rem;
-    padding: .75rem 0;
-    border-bottom: 1px solid var(--pg-border-color-translucent);
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr:first-child {
-    padding-top: 0;
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr:last-child {
-    padding-bottom: 0;
-    border-bottom: 0;
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr > td {
-    display: block;
-    width: auto;
-    min-width: 0;
-    height: auto;
-    padding: 0;
-    border: 0;
-    box-shadow: none;
-    text-align: start;
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr > td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    margin-bottom: .25rem;
-    font-size: var(--pg-text-meta);
-    color: var(--pg-fg-3);
-  }
-  .ws-people-table .ws-people-cell-person { grid-area: person; }
-  .ws-people-table .ws-people-cell-title { grid-area: title; }
-  .ws-people-table .ws-people-cell-hours { grid-area: hours; }
-  .ws-people-table .ws-people-cell-days { grid-area: days; }
-  .pg-embedded-table.ws-people-table > tbody > tr > td.ws-people-cell-out {
-    grid-area: out;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-  }
-  .pg-embedded-table.ws-people-table > tbody > tr > td.ws-people-cell-out::before {
-    margin-bottom: 0;
   }
 }
 

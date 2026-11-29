@@ -102,7 +102,7 @@ function test_settings_workspace_team_cards_and_drawers()
 	pg_assert_contains('data-bs-toggle="drawer" data-bs-target="#pgset-ws-dept-\' . $ws_id . \'"', $cards, 'Edit opens the department\'s drawer');
 	pg_assert_contains('<button type="submit" name="ws_department_archive" value="\' . $ws_id . \'"', $cards, 'archive is a named submit button');
 	pg_assert_contains("\$pg_settings_modals[] = ws_settings_department_drawer(", $cards, 'the drawer is handed over beside the pane');
-	pg_assert_contains("return 'ws_people[' . (int) \$person_id . '][' . \$field . ']';", $cards, 'team member fields named apart from other categories');
+	pg_assert_contains("return 'ws_people[' . \$ws_person_id . '][' . \$field . ']';", $cards, 'team member fields named apart from other categories');
 	pg_assert_same(0, preg_match('/<form[\s>]/', $cards), 'no form of its own in the pane');
 
 	// Every card of the old screen's team part has moved: no link card is left.
