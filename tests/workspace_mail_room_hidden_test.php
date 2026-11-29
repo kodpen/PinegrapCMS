@@ -96,6 +96,9 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/groups.php::ws_groups_for'                     => array('key:group_id'),
 		'includes/workspace/groups.php::ws_webhook_event_groups'           => array('id'),
 		'includes/workspace/home.php::ws_home_joinable'                    => array('kinds'),
+		// The menu's count of placed notifications: a line's channel, or a
+		// discussion's parent, as ws_channels_for() lists them.
+		'includes/workspace/notice_places.php::ws_notice_count'            => array('hidden', 'hidden', 'hidden'),
 		'includes/workspace/refs.php::ws_ref_search'                       => array('hidden'),
 		'includes/workspace/refs.php::ws_refs_resolve'                     => array('id'),
 		'includes/workspace/scheduled.php::ws_scheduled_execute'           => array('id'),

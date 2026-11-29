@@ -290,6 +290,10 @@ function ws_side_payload($viewer, $screen)
         return array();
     }
 
+    // A notification is counted on the row it belongs to; 'notices' is
+    // their sum (notice_places.php).
+    $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));
+
     return array(
         'v'        => 1,
         'screen'   => (string) $screen,
@@ -306,9 +310,10 @@ function ws_side_payload($viewer, $screen)
         'tasks_due' => ws_tasks_due_counts((int) $viewer['id'])['due'],
         'nav'      => ws_side_nav(ws_nav_groups($viewer)),
         'titles'   => ws_nav_group_titles(),
-        'channels' => ws_channels_for($viewer),
+        'notices'  => $places['sum'],
+        'channels' => $places['channels'],
         'groups'   => ws_groups_for($viewer),
-        'threads'  => ws_threads_for($viewer),
+        'threads'  => $places['threads'],
         'strings'  => ws_side_js_strings(),
     );
 }

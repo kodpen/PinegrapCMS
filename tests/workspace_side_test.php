@@ -397,3 +397,35 @@ function test_workspace_tour_plays_from_the_channel_header()
 	pg_assert_true(in_array("'#notification_toggle'", $targets, true), 'the notifications step rings the bell');
 	pg_assert_same("'#ws-root .ws-head [data-ws-tour]'", end($targets), 'the last step rings the header\'s tour button');
 }
+
+// The list's rows carry their notifications' count and the payload their
+// sum; the bootstrap and sync answers carry them where they carry the inbox.
+// The menu's slot reads no notice outside the screen branch.
+function test_workspace_side_payload_carries_the_notices()
+{
+	$payload = pg_test_function_source('ws_side_payload');
+
+	pg_assert_contains('$places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));', $payload, 'the rows come through ws_notice_apply()');
+	pg_assert_contains("'notices'  => \$places['sum'],", $payload, 'the sum');
+	pg_assert_contains("'channels' => \$places['channels'],", $payload);
+	pg_assert_contains("'threads'  => \$places['threads'],", $payload);
+	pg_assert_contains("'inbox'    => ws_inbox_unread_count(", $payload, 'the inbox count stays for now');
+
+	$actions = pg_test_function_source('ws_handle_action');
+	$boot = substr($actions, strpos($actions, "case 'ws_bootstrap':"));
+	$boot = substr($boot, 0, strpos($boot, "case 'ws_side':"));
+
+	pg_assert_contains("'notices'     => !\$workspace ? 0 : (\$lean ? null : \$places['sum']),", $boot, 'the lean bootstrap gives null as for inbox');
+	pg_assert_contains("'channels'    => !\$workspace ? array() : (\$lean ? null : \$places['channels']),", $boot);
+	pg_assert_contains("'threads'     => !\$workspace ? array() : (\$lean ? null : \$places['threads']),", $boot);
+	pg_assert_contains("\$out['notices'] = \$places['sum'];", $actions, 'the sync answer');
+	pg_assert_contains("\$out['threads'] = \$places['threads'];", $actions);
+
+	$menu = pg_test_function_source('output_menu');
+	$slot = substr($menu, strpos($menu, '// WORKSPACE. Slot 23'));
+	$slot = substr($slot, 0, strpos($slot, '// SYSTEM TOOLS.'));
+
+	foreach (array('ws_notice_lines(', 'ws_notice_apply(', 'ws_notice_places(') as $call) {
+		pg_assert_false(strpos($slot, $call) !== false, 'slot 23 does not call ' . $call);
+	}
+}
