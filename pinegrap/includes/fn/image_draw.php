@@ -837,7 +837,9 @@ function pg_image_draw_plan($doc, $can, $picture = null, $until = 0.0, $data = n
                 return $fail('text');
             }
 
-            if (trim($text) === '') {
+            // A blank text draws nothing but its background box, which the
+            // editor draws even with no letter in it.
+            if ((trim($text) === '') && !$item['bg']) {
                 continue;
             }
 

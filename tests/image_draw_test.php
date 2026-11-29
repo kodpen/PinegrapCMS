@@ -378,6 +378,16 @@ function test_image_draw_plan_items()
 	pg_assert_contains('Roboto-Bold.ttf', $plan['items'][1]['file'], 'the face of its weight');
 	pg_assert_same('Şekil', implode('', array_column($plan['items'][1]['layout']['lines'][0]['chars'], 0)), 'laid out letter by letter');
 
+	// A blank text with a background is the editor's empty box; without
+	// one it draws nothing.
+	$blank = array('type' => 'text', 'text' => "  \n ", 'font' => 'g:Roboto', 'weight' => 400, 'size' => 20, 'color' => '#000000', 'x' => 1, 'y' => 1, 'w' => 1, 'h' => 1);
+	$boxed = pg_image_draw_plan(image_draw_test_doc(array('bg' => '#ffcc00', 'pad' => 0.5) + $blank), image_draw_test_can());
+
+	pg_assert_same('', $boxed['error'], 'a blank text with a background is drawn');
+	pg_assert_same(array('text'), array_column($boxed['items'], 'kind'), 'its box is kept');
+	pg_assert_same(70.0, $boxed['items'][0]['layout']['h'], 'two lines of 25 and the padding of 10');
+	pg_assert_same(array(), pg_image_draw_plan(image_draw_test_doc($blank), image_draw_test_can())['items'], 'a blank text without one is left out');
+
 	$clear = pg_image_draw_plan(array('artboard' => array('width' => 10, 'height' => 10, 'background' => 'transparent'), 'layers' => array()), image_draw_test_can());
 
 	pg_assert_same('', $clear['background'], 'a transparent artboard');
