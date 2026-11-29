@@ -51,13 +51,22 @@ function pg_dashboard_v2_grid_layout($stored, $visible)
 
         $per = (isset($entry['per']) && is_int($entry['per']) && ($entry['per'] >= 0) && ($entry['per'] <= 2)) ? $entry['per'] : (int) $card['period'];
 
-        $out[] = array(
+        $drawn = array(
             'id'    => $id,
             'w'     => (isset($entry['w']) && in_array($entry['w'], array('S', 'M', 'L'), true)) ? $entry['w'] : $card['width'],
             'per'   => ($card['period'] === null) ? null : $per,
             'cmp'   => (isset($entry['cmp']) && is_int($entry['cmp']) && ($entry['cmp'] >= 0) && ($entry['cmp'] <= 2)) ? $entry['cmp'] : 0,
             'badge' => isset($entry['badge']) ? (int) (bool) $entry['badge'] : 1,
         );
+
+        // The parts the person switched; the page takes the default for
+        // the others (config.cards[id].parts).
+        $parts = pg_dashboard_v2_parts_clean($id, $entry['parts'] ?? null);
+        if ($parts) {
+            $drawn['parts'] = $parts;
+        }
+
+        $out[] = $drawn;
     }
 
     return $out;
@@ -105,6 +114,8 @@ function pg_dashboard_v2_config($user, $row = null, $look = null)
             'sketch'   => isset($gallery[$id]) ? $gallery[$id]['sketch'] : 'boxes',
             // A card that stands for a main menu row draws the row's icon.
             'svg'      => (isset($menu_icons[$id]) && function_exists('pg_menu_icon_cite')) ? pg_menu_icon_cite($menu_icons[$id]) : '',
+            // The parts switched in the card's settings.
+            'parts'    => pg_dashboard_v2_parts_config($id),
         );
     }
 
@@ -216,6 +227,7 @@ function pg_dashboard_v2_edit_strings()
         'cmp_title'   => lang('Compare'),
         'cmp'         => array(lang('Previous period'), lang('Last year'), lang('Off')),
         'badge'       => lang('Show the "New" badge'),
+        'parts'       => lang('Parts'),
         'done'        => lang('Done'),
         'add_action'  => lang('Add shortcut'),
         'remove_item' => lang('Remove {var:1} from the dashboard'),

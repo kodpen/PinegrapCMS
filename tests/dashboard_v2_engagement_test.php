@@ -85,7 +85,7 @@ function test_dashboard_v2_engagement_empty_only_without_last_visits()
 	$card = dashboard_v2_engagement_function('pg_dashboard_v2_card_engagement');
 
 	pg_assert_contains('$last = ($active === 0) ? pg_dashboard_v2_last_visits() : array();', $card, 'the last visits only while nobody is on');
-	pg_assert_contains("'empty'      => ((\$active === 0) && (\$recent === 0) && !\$last) ? lang('Nobody is on the site right now.') : '',", $card, 'empty is sent only when there is nothing to draw');
+	pg_assert_contains("'empty'      => ((\$active === 0) && (\$recent === 0) && !\$last && (\$people === null)) ? lang('Nobody is on the site right now.') : '',", $card, 'empty is sent only when there is nothing to draw, the Users part off');
 	pg_assert_contains("'nobody'     => (\$active === 0) ? lang('Nobody is on the site right now.') : '',", $card, 'the line stays as the heading');
 	pg_assert_contains("'last'       => \$last,", $card, 'the rows go to the renderer');
 

@@ -178,6 +178,94 @@ function pg_dashboard_v2_card_timing()
 }
 
 /**
+ * The named parts a card may hold, each switched on or off by the person in
+ * the card's settings under "Parts". A part off is neither read nor sent.
+ *
+ * label:   what the settings' check says.
+ * default: 1 on from the start, 0 off; a layout stores only what a person
+ *          changed, so a default changed later reaches everyone else.
+ * every:   on a timed refresh, the seconds between two reads of the part
+ *          (0 for every refresh); the page keeps the last answer between.
+ *
+ * @return array card id => part key => array(label, default, every)
+ */
+function pg_dashboard_v2_card_parts()
+{
+    return array(
+        'engagement' => array(
+            // The users table has no index on user_online_timestamp: the
+            // read sorts it, so it runs at most once a minute.
+            'people' => array('label' => lang('Users'), 'default' => 1, 'every' => 60),
+        ),
+    );
+}
+
+/**
+ * The parts a layout entry stores, cleaned: only that card's keys, each 0 or
+ * 1; anything else is left out, so a key not sent follows the default. Pure.
+ *
+ * @param string $id
+ * @param mixed  $sent
+ * @return array key => 0|1
+ */
+function pg_dashboard_v2_parts_clean($id, $sent)
+{
+    $parts = pg_dashboard_v2_card_parts();
+    $out = array();
+
+    if (!isset($parts[$id]) || !is_array($sent)) {
+        return $out;
+    }
+
+    foreach (array_keys($parts[$id]) as $key) {
+        if (isset($sent[$key]) && in_array($sent[$key], array(0, 1), true)) {
+            $out[$key] = $sent[$key];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * Every part of a card as on or off: the stored value, else the default.
+ * Pure.
+ *
+ * @param string $id
+ * @param mixed  $stored
+ * @return array key => bool
+ */
+function pg_dashboard_v2_parts_on($id, $stored)
+{
+    $parts = pg_dashboard_v2_card_parts();
+    $clean = pg_dashboard_v2_parts_clean($id, $stored);
+    $out = array();
+
+    foreach ((isset($parts[$id]) ? $parts[$id] : array()) as $key => $part) {
+        $out[$key] = isset($clean[$key]) ? ($clean[$key] === 1) : ((int) $part['default'] === 1);
+    }
+
+    return $out;
+}
+
+/**
+ * A card's parts as the page's configuration lists them, in order.
+ *
+ * @param string $id
+ * @return array[] key, label, default, every
+ */
+function pg_dashboard_v2_parts_config($id)
+{
+    $parts = pg_dashboard_v2_card_parts();
+    $out = array();
+
+    foreach ((isset($parts[$id]) ? $parts[$id] : array()) as $key => $part) {
+        $out[] = array('key' => $key, 'label' => $part['label'], 'default' => (int) $part['default'], 'every' => (int) $part['every']);
+    }
+
+    return $out;
+}
+
+/**
  * The gate keys a card may name.
  *
  * @return string[]

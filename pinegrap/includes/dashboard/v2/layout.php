@@ -236,13 +236,21 @@ function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figu
         $id = $entry['id'];
         $seen[$id] = true;
 
-        $list[] = array(
+        $clean = array(
             'id'    => $id,
             'w'     => (isset($entry['w']) && in_array($entry['w'], array('S', 'M', 'L'), true)) ? $entry['w'] : $cards[$id]['width'],
             'per'   => isset($entry['per']) ? $range($entry['per']) : (int) $cards[$id]['period'],
             'cmp'   => isset($entry['cmp']) ? $range($entry['cmp']) : 0,
             'badge' => (isset($entry['badge']) && !$entry['badge']) ? 0 : 1,
         );
+
+        // Only the parts the person switched; none switched, no key.
+        $parts = pg_dashboard_v2_parts_clean($id, $entry['parts'] ?? null);
+        if ($parts) {
+            $clean['parts'] = $parts;
+        }
+
+        $list[] = $clean;
     }
 
     // The stored cards the person may not see, back at their old places.
