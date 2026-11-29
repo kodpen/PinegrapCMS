@@ -508,3 +508,10 @@ console.log(JSON.stringify([
 
 	pg_assert_same(array(1, 1, 0, null, null, null), $result, 'the message shown stays shown when the newest ones cut the oldest off or one before it is deleted');
 }
+
+function test_workspace_conversation_timeline_total_without_hidden()
+{
+	pg_assert_same(8, ws_conversation_timeline_total(10, 2, 8), 'a whole conversation with two messages the reader deleted for themselves is not cut');
+	pg_assert_same(898, ws_conversation_timeline_total(900, 2, 598), 'a long one counts without the hidden messages of its window');
+	pg_assert_same(5, ws_conversation_timeline_total(3, 0, 5), 'never fewer than the messages drawn');
+}
