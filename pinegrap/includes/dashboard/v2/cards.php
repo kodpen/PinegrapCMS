@@ -361,7 +361,12 @@ function pg_dashboard_v2_gate($gate, $user)
         case 'mail':
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/messages_area.php');
             $visible = pg_messages_mail_visible($user);
-            return pg_dashboard_v2_mail_gate($visible, $visible && function_exists('ws_mail_reads_ready') && ws_mail_reads_ready());
+            // The mail check loads only the Workspace's frame file; the
+            // unread marks' check is the module's.
+            if ($visible) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+            }
+            return pg_dashboard_v2_mail_gate($visible, $visible && ws_mail_reads_ready());
     }
 
     return false;

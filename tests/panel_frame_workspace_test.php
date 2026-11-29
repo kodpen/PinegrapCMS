@@ -163,3 +163,227 @@ function test_panel_frame_workspace_every_old_home_loads_it()
 	preg_match_all('#includes/workspace/(\w+)\.php#', $frame, $loads);
 	pg_assert_same(array('access'), array_values(array_unique($loads[1])), 'the frame file loads only the access file');
 }
+
+// A file's code without its comments: the whole file, or one function of it
+// (from its name to its closing brace), read from the file so the function
+// need not be loaded.
+function panel_frame_workspace_test_file_code($file, $function = '')
+{
+	$code = '';
+
+	foreach (token_get_all((string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file)) as $token) {
+		if (is_array($token) && in_array($token[0], array(T_COMMENT, T_DOC_COMMENT), true)) {
+			continue;
+		}
+
+		$code .= is_array($token) ? $token[1] : $token;
+	}
+
+	if ($function === '') {
+		return $code;
+	}
+
+	$start = strpos($code, 'function ' . $function . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$open = strpos($code, '{', $start);
+	$depth = 0;
+
+	for ($i = $open, $n = strlen($code); $i < $n; $i++) {
+		if ($code[$i] === '{') {
+			$depth++;
+		} elseif (($code[$i] === '}') && (--$depth === 0)) {
+			return substr($code, $start, $i - $start + 1);
+		}
+	}
+
+	return substr($code, $start);
+}
+
+// Every function the module defines: name => true.
+function panel_frame_workspace_test_module_functions()
+{
+	static $names = null;
+
+	if ($names === null) {
+		$names = array();
+
+		foreach ((array) glob(PG_FUNCTIONS_DIR . '/includes/workspace/*.php') as $file) {
+			preg_match_all('/^\s*function\s+(ws_[a-z0-9_]+)\s*\(/m', (string) file_get_contents($file), $found);
+			$names += array_fill_keys($found[1], true);
+		}
+	}
+
+	return $names;
+}
+
+// The ws_ functions a piece of code calls or names as a callback string, in
+// the order they first appear, each with its offset.
+function panel_frame_workspace_test_ws_names($code)
+{
+	preg_match_all('/(?<![\w$>:])(ws_[a-z0-9_]+)\s*\(|[\'"](ws_[a-z0-9_]+)[\'"]/', $code, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+	$names = array();
+
+	foreach ($found as $match) {
+		$quoted = isset($match[2]) && ($match[2][1] >= 0);
+		$name = $quoted ? $match[2][0] : $match[1][0];
+
+		// A quoted name is a callback only when it names a function of the
+		// module; 'ws_notes' is a table.
+		if ($quoted && !isset(panel_frame_workspace_test_module_functions()[$name])) {
+			continue;
+		}
+
+		if (!isset($names[$name])) {
+			$names[$name] = $quoted ? $match[2][1] : $match[1][1];
+		}
+	}
+
+	return $names;
+}
+
+// What the frame file, its access file and the three gates ask for, and the
+// three callers that load the module after a gate: name => code.
+function panel_frame_workspace_test_gates()
+{
+	return array(
+		'pg_settings_workspace_settings_allowed' => panel_frame_workspace_test_file_code('includes/settings/registry.php', 'pg_settings_workspace_settings_allowed'),
+		'pg_settings_mail_settings_allowed'      => panel_frame_workspace_test_file_code('includes/settings/registry.php', 'pg_settings_mail_settings_allowed'),
+		'pg_messages_mail_visible'               => panel_frame_workspace_test_file_code('includes/fn/messages_area.php', 'pg_messages_mail_visible'),
+	);
+}
+
+function panel_frame_workspace_test_callers()
+{
+	$gate = panel_frame_workspace_test_file_code('includes/dashboard/v2/cards.php', 'pg_dashboard_v2_gate');
+	$case = strpos($gate, "case 'mail':");
+
+	return array(
+		'the Incoming e-mail card'      => panel_frame_workspace_test_file_code('includes/dashboard/v2/cards/mail.php', 'pg_dashboard_v2_card_mail'),
+		'the card\'s gate'              => ($case === false) ? '' : substr($gate, $case),
+		'Site Settings › E-mail'        => panel_frame_workspace_test_file_code('includes/settings/email.php'),
+		'the Communication row\'s count' => panel_frame_workspace_test_file_code('includes/fn/messages_area.php', 'pg_messages_mail_unread'),
+	);
+}
+
+// Which of these names exist, and which constants are defined, with
+// functions.php and the frame file alone; run once.
+function panel_frame_workspace_test_probe_all()
+{
+	static $probe = false;
+
+	if ($probe !== false) {
+		return $probe;
+	}
+
+	$names = array();
+	$constants = array();
+
+	foreach (array('includes/workspace/frame.php', 'includes/workspace/access.php') as $file) {
+		$code = panel_frame_workspace_test_file_code($file);
+		$names = array_merge($names, array_keys(panel_frame_workspace_test_ws_names($code)));
+		preg_match_all('/\b(WS_[A-Z0-9_]+)\b/', $code, $found);
+		$constants = array_merge($constants, $found[1]);
+	}
+
+	foreach (array_merge(panel_frame_workspace_test_gates(), panel_frame_workspace_test_callers()) as $code) {
+		$names = array_merge($names, array_keys(panel_frame_workspace_test_ws_names($code)));
+	}
+
+	$probe = panel_frame_workspace_test_probe(array_values(array_unique($names)), array_values(array_unique($constants)));
+
+	return $probe;
+}
+
+// Every ws_ function the frame file and its access file call or name, and
+// every WS_ constant they read, is there with the frame file alone: a guard
+// on a function left in the module would answer no.
+function test_panel_frame_workspace_what_the_frame_calls_is_there()
+{
+	$probe = panel_frame_workspace_test_probe_all();
+
+	if ($probe === null) {
+		pg_assert_true(true, 'no PHP binary to run the probe');
+		return;
+	}
+
+	pg_assert_false(isset($probe['error']), 'the frame file loads without an error: ' . (isset($probe['error']) ? $probe['error'] : ''));
+
+	foreach (array('includes/workspace/frame.php', 'includes/workspace/access.php') as $file) {
+		foreach (array_keys(panel_frame_workspace_test_ws_names(panel_frame_workspace_test_file_code($file))) as $name) {
+			pg_assert_true(!empty($probe['found'][$name]), basename($file) . ' asks for ' . $name . ', there with the frame file alone');
+		}
+	}
+
+	foreach ((array) ($probe['defined'] ?? array()) as $name => $defined) {
+		pg_assert_true($defined, $name . ' is defined with the frame file alone');
+	}
+}
+
+// The Settings button's two gates and the Communication row's mail check load
+// the frame file, not the module, and find what they call there.
+function test_panel_frame_workspace_gates_load_the_frame_file()
+{
+	$frame = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
+	$probe = panel_frame_workspace_test_probe_all();
+
+	foreach (panel_frame_workspace_test_gates() as $name => $code) {
+		pg_assert_true($code !== '', $name . ' is found');
+		pg_assert_contains($frame, $code, $name . ' loads the frame file');
+		pg_assert_false(strpos($code, 'bootstrap.php') !== false, $name . ' does not load the module');
+
+		if (is_array($probe) && !isset($probe['error'])) {
+			foreach (array_keys(panel_frame_workspace_test_ws_names($code)) as $call) {
+				pg_assert_true(!empty($probe['found'][$call]), $name . ' calls ' . $call . ', there with the frame file alone');
+			}
+		}
+	}
+}
+
+// A caller that got the module from a gate loads it itself before the first
+// function the frame file does not hold.
+function test_panel_frame_workspace_callers_load_the_module()
+{
+	$module = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');";
+	$probe = panel_frame_workspace_test_probe_all();
+
+	if (!is_array($probe) || isset($probe['error'])) {
+		pg_assert_true(true, 'no probe to tell the frame file\'s functions');
+		return;
+	}
+
+	foreach (panel_frame_workspace_test_callers() as $name => $code) {
+		pg_assert_true($code !== '', $name . ' is found');
+
+		$first = null;
+
+		foreach (panel_frame_workspace_test_ws_names($code) as $call => $offset) {
+			if (empty($probe['found'][$call])) {
+				$first = array($call, $offset);
+				break;
+			}
+		}
+
+		pg_assert_true($first !== null, $name . ' calls a function of the module');
+
+		if ($first === null) {
+			continue;
+		}
+
+		$at = strpos($code, $module);
+		pg_assert_true(($at !== false) && ($at < $first[1]), $name . ' loads the module before ' . $first[0]);
+	}
+}
+
+// A caller that loads one file a moved function came from still finds it.
+function test_panel_frame_workspace_mail_homes_load_it()
+{
+	$line = "require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');";
+
+	foreach (array('mail_list.php', 'mail_route.php', 'mail_settings.php', 'refs.php', 'threads.php') as $file) {
+		pg_assert_contains($line, (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/' . $file), $file . ' loads the frame file');
+	}
+}

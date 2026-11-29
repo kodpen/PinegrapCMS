@@ -29,56 +29,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/**
- * The reader: their workspace rights plus the rights of the other modules a
- * tag can point into. Built from a validate_user() array (booleans), a
- * pg_load_user_row() array or an API owner ('yes' / '1' strings) alike.
- *
- * @param array $user
- * @return array
- */
-function ws_viewer($user)
-{
-    $viewer = ws_rights($user);
-    $staff = ($viewer['role'] < 3);
-
-    $yes = function ($value) {
-        return ($value === true) || ($value === 1) || ($value === '1') || ($value === 'yes');
-    };
-
-    $viewer['ecommerce'] = defined('ECOMMERCE') && (ECOMMERCE === true)
-        && ($staff || $yes($user['manage_ecommerce'] ?? false));
-
-    $viewer['contacts'] = $staff || $yes($user['manage_contacts'] ?? false);
-
-    $viewer['erp'] = defined('ERP_ENABLED') && ERP_ENABLED
-        && ($staff || $yes($user['manage_erp'] ?? false));
-
-    $viewer['erp_cash'] = $viewer['erp'] && ($staff || $yes($user['manage_erp_cash'] ?? false));
-
-    // The accountant's right (manage_erp_readonly), as USER_ERP_READONLY:
-    // every ERP record to read, none to change. It sits on the ERP right of
-    // the user role; roles 0-2 hold the ERP by their role and never this.
-    // Tags and summaries read with 'erp'; every change to ERP data refuses
-    // it (ws_change_erp_readonly_refusal()).
-    $viewer['erp_readonly'] = !$staff && $yes($user['manage_erp'] ?? false) && $yes($user['manage_erp_readonly'] ?? false);
-
-    $viewer['forms'] = $staff || $yes($user['manage_forms'] ?? false);
-
-    $viewer['calendars'] = $staff || $yes($user['manage_calendars'] ?? false);
-
-    // The user list is the managers' screen (edit_user.php asks for 'manager').
-    $viewer['users'] = $staff;
-
-    // E-mail and SMS campaigns (validate_email_access()).
-    $viewer['emails'] = $staff || $yes($user['manage_emails'] ?? false);
-
-    // A design's prototype review: administrators and designers, as the
-    // Share prototype dialog and its API routes.
-    $viewer['designs'] = ($viewer['role'] <= 1);
-
-    return $viewer;
-}
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /**
  * Every kind of token a text can hold, whatever the reader may see: what the

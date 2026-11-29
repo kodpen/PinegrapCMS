@@ -19,52 +19,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The most routes one mailbox keeps. */
-define('WS_MAIL_ROUTES_MAX', 10);
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /** The most customer channels one new conversation writes a line into. */
 define('WS_MAIL_CUSTOMER_LINES_MAX', 3);
-
-/**
- * A route's address as typed, cleaned: "+tag" (letters, digits, dot,
- * dash, underscore) or a whole address, lower case.
- *
- * @param string $value
- * @return string '' when it is neither
- */
-function ws_mail_route_match($value)
-{
-    $value = strtolower(trim((string) $value));
-
-    if (strncmp($value, '+', 1) === 0) {
-        return preg_match('/^\+[a-z0-9][a-z0-9._-]{0,63}$/', $value) ? $value : '';
-    }
-
-    return ((strlen($value) <= 255) && filter_var($value, FILTER_VALIDATE_EMAIL)) ? $value : '';
-}
-
-/**
- * A box's routes as kept in its settings, cleaned.
- *
- * @param array|null $box
- * @return array[] list of match, channel_id
- */
-function ws_mail_routes($box)
-{
-    $settings = ws_mail_box_settings($box);
-    $out = array();
-
-    foreach ((array) ($settings['routes'] ?? array()) as $route) {
-        $match = ws_mail_route_match(is_array($route) ? ($route['match'] ?? '') : '');
-        $channel_id = is_array($route) ? (int) ($route['channel_id'] ?? 0) : 0;
-
-        if (($match !== '') && ($channel_id > 0) && (count($out) < WS_MAIL_ROUTES_MAX)) {
-            $out[] = array('match' => $match, 'channel_id' => $channel_id);
-        }
-    }
-
-    return $out;
-}
 
 /**
  * Every address a mail was written to: To and Cc, and the envelope's

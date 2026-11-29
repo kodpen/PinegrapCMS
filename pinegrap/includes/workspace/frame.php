@@ -7,14 +7,18 @@
  * The header (output_header(): the quick note beside the bell, the person's
  * status in the account menu) and the main menu (output_menu(): the
  * Workspace row, its unread count, the empty shell of its list, the pinned
- * My Notes and Incoming e-mail rows) need a handful of the module's
- * functions. They live here, with the access file they ask, so a panel page
+ * My Notes and Incoming e-mail rows), the Settings button's two gates
+ * (pg_settings_workspace_settings_allowed(),
+ * pg_settings_mail_settings_allowed()) and the Communication row's mail check
+ * (pg_messages_mail_visible()) need a handful of the module's functions. They live here, with the access file they ask, so a panel page
  * that is not the Workspace's loads these two files and not the whole module
  * (bootstrap.php, about 250 files). Every file that held one of them loads
  * this file, and bootstrap.php loads it too, so a caller that loads either
  * finds them all.
  *
- * Only the functions the frame calls, and what those call, belong here; the
+ * Only the functions the frame calls, and what those call (a function_exists()
+ * guard counts: ws_can_read_channel() asks for ws_thread_parent_channel()),
+ * belong here; the
  * list's data (ws_side_payload()) is asked for on the Workspace's own screens,
  * which have loaded the module themselves.
  *
@@ -397,4 +401,240 @@ function ws_mail_menu_pinned($user_id)
     }
 
     return ((int) db_value("SELECT mail_pinned FROM ws_profiles WHERE user_id = '" . (int) $user_id . "'") === 1);
+}
+
+// ── From mail_list.php ──────────────────────────────────────────────────
+
+/**
+ * Whether the E-mails place is in the reader's list: a box writes into a
+ * channel, one of its routes' included, that they may read.
+ *
+ * @param array $viewer
+ * @return bool
+ */
+function ws_mail_list_visible($viewer)
+{
+    if (!ws_mail_ready() || empty($viewer['member'])) {
+        return false;
+    }
+
+    foreach ((array) db_items("SELECT id, channel_id, settings FROM ws_mail_boxes ORDER BY id LIMIT 50") as $box) {
+        $channel_ids = array((int) $box['channel_id']);
+
+        foreach (ws_mail_routes($box) as $route) {
+            $channel_ids[] = (int) $route['channel_id'];
+        }
+
+        foreach (array_unique($channel_ids) as $channel_id) {
+            $channel = ($channel_id > 0) ? ws_channel($channel_id) : null;
+
+            if ($channel && ws_can_read_channel($viewer, $channel)) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+// ── From mail_route.php ─────────────────────────────────────────────────
+
+/** The most routes one mailbox keeps. */
+define('WS_MAIL_ROUTES_MAX', 10);
+
+/**
+ * A route's address as typed, cleaned: "+tag" (letters, digits, dot,
+ * dash, underscore) or a whole address, lower case.
+ *
+ * @param string $value
+ * @return string '' when it is neither
+ */
+function ws_mail_route_match($value)
+{
+    $value = strtolower(trim((string) $value));
+
+    if (strncmp($value, '+', 1) === 0) {
+        return preg_match('/^\+[a-z0-9][a-z0-9._-]{0,63}$/', $value) ? $value : '';
+    }
+
+    return ((strlen($value) <= 255) && filter_var($value, FILTER_VALIDATE_EMAIL)) ? $value : '';
+}
+
+/**
+ * A box's routes as kept in its settings, cleaned.
+ *
+ * @param array|null $box
+ * @return array[] list of match, channel_id
+ */
+function ws_mail_routes($box)
+{
+    $settings = ws_mail_box_settings($box);
+    $out = array();
+
+    foreach ((array) ($settings['routes'] ?? array()) as $route) {
+        $match = ws_mail_route_match(is_array($route) ? ($route['match'] ?? '') : '');
+        $channel_id = is_array($route) ? (int) ($route['channel_id'] ?? 0) : 0;
+
+        if (($match !== '') && ($channel_id > 0) && (count($out) < WS_MAIL_ROUTES_MAX)) {
+            $out[] = array('match' => $match, 'channel_id' => $channel_id);
+        }
+    }
+
+    return $out;
+}
+
+// ── From mail_settings.php ──────────────────────────────────────────────
+
+/**
+ * Are the mailbox tables there (the 2026.11.0 upgrade has run)?
+ *
+ * @return bool
+ */
+function ws_mail_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_mail_on();
+    }
+
+    return $ready;
+}
+
+/**
+ * A box's settings JSON.
+ *
+ * @param array|null $box
+ * @return array
+ */
+function ws_mail_box_settings($box)
+{
+    $settings = $box ? json_decode((string) $box['settings'], true) : null;
+
+    return is_array($settings) ? $settings : array();
+}
+
+// ── From refs.php ───────────────────────────────────────────────────────
+
+/**
+ * The reader: their workspace rights plus the rights of the other modules a
+ * tag can point into. Built from a validate_user() array (booleans), a
+ * pg_load_user_row() array or an API owner ('yes' / '1' strings) alike.
+ *
+ * @param array $user
+ * @return array
+ */
+function ws_viewer($user)
+{
+    $viewer = ws_rights($user);
+    $staff = ($viewer['role'] < 3);
+
+    $yes = function ($value) {
+        return ($value === true) || ($value === 1) || ($value === '1') || ($value === 'yes');
+    };
+
+    $viewer['ecommerce'] = defined('ECOMMERCE') && (ECOMMERCE === true)
+        && ($staff || $yes($user['manage_ecommerce'] ?? false));
+
+    $viewer['contacts'] = $staff || $yes($user['manage_contacts'] ?? false);
+
+    $viewer['erp'] = defined('ERP_ENABLED') && ERP_ENABLED
+        && ($staff || $yes($user['manage_erp'] ?? false));
+
+    $viewer['erp_cash'] = $viewer['erp'] && ($staff || $yes($user['manage_erp_cash'] ?? false));
+
+    // The accountant's right (manage_erp_readonly), as USER_ERP_READONLY:
+    // every ERP record to read, none to change. It sits on the ERP right of
+    // the user role; roles 0-2 hold the ERP by their role and never this.
+    // Tags and summaries read with 'erp'; every change to ERP data refuses
+    // it (ws_change_erp_readonly_refusal()).
+    $viewer['erp_readonly'] = !$staff && $yes($user['manage_erp'] ?? false) && $yes($user['manage_erp_readonly'] ?? false);
+
+    $viewer['forms'] = $staff || $yes($user['manage_forms'] ?? false);
+
+    $viewer['calendars'] = $staff || $yes($user['manage_calendars'] ?? false);
+
+    // The user list is the managers' screen (edit_user.php asks for 'manager').
+    $viewer['users'] = $staff;
+
+    // E-mail and SMS campaigns (validate_email_access()).
+    $viewer['emails'] = $staff || $yes($user['manage_emails'] ?? false);
+
+    // A design's prototype review: administrators and designers, as the
+    // Share prototype dialog and its API routes.
+    $viewer['designs'] = ($viewer['role'] <= 1);
+
+    return $viewer;
+}
+
+// ── From threads.php ────────────────────────────────────────────────────
+
+/**
+ * Are the tables there (2026.4.8, 8.83)?
+ *
+ * @return bool
+ */
+function ws_threads_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_schema_has('ws_threads') && pg_schema_has('ws_thread_copies')
+            && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'thread'") !== false);
+    }
+
+    return $ready;
+}
+
+/**
+ * Is this channel a discussion?
+ *
+ * @param array|null $channel
+ * @return bool
+ */
+function ws_channel_is_thread($channel)
+{
+    return is_array($channel) && ((string) ($channel['kind'] ?? '') === 'thread');
+}
+
+/**
+ * The row of a discussion, by its channel.
+ *
+ * @param int $channel_id
+ * @return array|null
+ */
+function ws_thread($channel_id)
+{
+    static $cache = array();
+
+    $channel_id = (int) $channel_id;
+
+    if (($channel_id <= 0) || !ws_threads_ready()) {
+        return null;
+    }
+
+    if (!array_key_exists($channel_id, $cache)) {
+        $row = db_item("SELECT * FROM ws_threads WHERE channel_id = '" . $channel_id . "'");
+        $cache[$channel_id] = is_array($row) ? $row : null;
+    }
+
+    return $cache[$channel_id];
+}
+
+/**
+ * The channel a discussion is about; null for any other channel.
+ *
+ * @param array|null $channel
+ * @return array|null
+ */
+function ws_thread_parent_channel($channel)
+{
+    if (!ws_channel_is_thread($channel)) {
+        return null;
+    }
+
+    $thread = ws_thread($channel['id']);
+    $parent = $thread ? ws_channel((int) $thread['parent_channel_id']) : null;
+
+    return ($parent && !ws_channel_is_thread($parent)) ? $parent : null;
 }
