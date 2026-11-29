@@ -1613,6 +1613,7 @@
     "Open claude.ai/code/routines, choose New routine and Cloud. Name it \"Pinegrap Workspace\", pick a model and paste this prompt. If the form asks for a repository, any small private repository will do; the routine does not change it.": "claude.ai/code/routines adresini açın, New routine ve Cloud seçin. Adını \"Pinegrap Workspace\" koyun, bir model seçin ve bu istemi yapıştırın. Form bir depo isterse küçük bir özel depo yeterlidir; rutin onu değiştirmez.",
     "Open contact": "Kişiyi aç",
     "Open containing folder": "Bulunduğu klasörü aç",
+    "Open conversation": "Yazışmayı aç",
     "Open council": "Açık meclis",
     "Open dates at the venue for the people on the list first": "Mekândaki boş tarihler önce listedekilere",
     "Open day": "Açık gün",

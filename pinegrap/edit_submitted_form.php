@@ -417,6 +417,25 @@ if (!$_POST) {
     // note that lets a not eligible one in (includes/fn/application_programs.php).
     $output_application = $submitted_forms_manager ? pg_application_entry_card($id) : array('card' => '', 'form' => '');
 
+    // The Reply card (includes/fn/form_reply.php): a reply e-mailed to the
+    // person who sent the submission and kept under it. A refused reply
+    // comes back with its text and the reason.
+    $output_reply = array('card' => '', 'form' => '');
+
+    if ($submitted_forms_manager) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+        $reply_address = (string) get_submitter_email_address($id);
+        $output_reply = pg_form_reply_card(array(
+            'id'               => $id,
+            'address'          => validate_email_address($reply_address) ? $reply_address : '',
+            'conversation_url' => pg_form_reply_conversation_url($id),
+            'rows'             => pg_form_reply_rows($id),
+            'message'          => $liveform->field_in_session('reply_message') ? (string) $liveform->get_field_value('reply_message') : '',
+            'error'            => (string) ($liveform->field_error_texts()['reply_message'] ?? ''),
+        ));
+    }
+
     if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED) {
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
         $output_workspace_button = ws_record_button($user, 'form', $id, trim($form_name . ' ' . $reference_code));
@@ -485,6 +504,7 @@ if (!$_POST) {
                                         </dl>'
                                 . (($output_workspace_button !== '') ? '
                                         <div class="mt-3">' . $output_workspace_button . '</div>' : ''))
+                            . $output_reply['card']
                             . $output_application['card']
                             . pg_submitted_form_status_card(lang('Form Editor'), '
                                         <label for="form_editor_username" class="form-label">' . lang('Username') . '</label>
@@ -501,7 +521,7 @@ if (!$_POST) {
                             pg_save_bar_return_button() . '
                                         <button type="submit" name="delete_button" value="Delete" class="btn my-1  btn-solid theme-danger " data-confirm-content="' . h(pg_coll_rows_delete_question(lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('submitted form')))), count((array) pg_coll_rows_held_ids(array($id))), false)) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>' . $output_buttons
                         ) . '
-                    </form>' . $output_payment_form . $output_application['form'] . '
+                    </form>' . $output_payment_form . $output_reply['form'] . $output_application['form'] . '
                     ' . ($history_enabled ? pg_record_revision_history_markup($id, $page_id, (is_scalar($_GET['compare'] ?? null) ? (int) $_GET['compare'] : 0), $send_to) : '') . '
     
     ' . pg_ai_write_assets() . '
@@ -535,6 +555,30 @@ if (!$_POST) {
             pg_audit_record('update', 'orders', $payment_order['id'], $audit_before);
 
             $liveform->add_notice(lang('Payment recorded.'));
+        }
+
+        go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);
+    }
+
+    // A reply e-mailed to the person who sent the submission
+    // (pg_form_reply_send()): kept only once the mailer took it; a refused
+    // one comes back in the box with the reason.
+    if (!empty($_POST['reply_send'])) {
+        if (!$submitted_forms_manager) {
+            log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
+            output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+        }
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+        $reply_message = is_string($_POST['reply_message'] ?? null) ? $_POST['reply_message'] : '';
+        $reply_error = pg_form_reply_send($id, (int) $user['id'], $reply_message);
+
+        if ($reply_error === '') {
+            $liveform->add_notice(h(lang('The reply was sent.')));
+        } else {
+            $liveform->assign_field_value('reply_message', $reply_message);
+            $liveform->mark_error('reply_message', h($reply_error));
         }
 
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/edit_submitted_form.php?id=' . $id);

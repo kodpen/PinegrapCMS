@@ -241,3 +241,86 @@ function test_form_reply_comment_list_sql_where()
 	pg_assert_contains('WHERE ' . $out . ' AND ((comments.rating > 0))', pg_comment_list_sql('WHERE (comments.rating > 0)', 0, false, false), 'a filter');
 	pg_assert_contains('WHERE ' . $out . " AND (comments.id = '7')", pg_comment_list_sql('', 7, false, false), 'by id');
 }
+
+// The subject: "Re:" and the form's name, else the reference code.
+function test_form_reply_subject()
+{
+	pg_assert_same('Re: Contact', pg_form_reply_subject('Contact', 'ABC'), 'form name');
+	pg_assert_same('Re: Contact us', pg_form_reply_subject("  Contact\n us ", ''), 'one line');
+	pg_assert_same('Re: ABC', pg_form_reply_subject('', 'ABC'), 'reference code without a name');
+	pg_assert_same('Re:', pg_form_reply_subject(null, ''), 'neither');
+}
+
+// Nothing to send, or too long, is refused before any mail.
+function test_form_reply_message_error()
+{
+	pg_assert_true(pg_form_reply_message_error('') !== '', 'empty');
+	pg_assert_same('', pg_form_reply_message_error('Thanks'), 'a reply');
+	pg_assert_same('', pg_form_reply_message_error(str_repeat('ş', pg_form_reply_max_length())), 'at the limit, in characters');
+	pg_assert_true(pg_form_reply_message_error(str_repeat('a', pg_form_reply_max_length() + 1)) !== '', 'over the limit');
+	pg_assert_true(pg_form_reply_send(5, 1, "  \n ") !== '', 'a blank reply is refused before any query');
+}
+
+// The send: plain text at once, From the site, Reply-To the person who
+// answers, and the row written only after the mailer took it.
+function test_form_reply_send_mails_then_writes()
+{
+	$source = pg_test_function_source('pg_form_reply_send');
+
+	pg_assert_contains("'format'             => 'plain_text'", $source, 'plain text');
+	pg_assert_contains("'from_email_address' => EMAIL_ADDRESS", $source, 'from the site');
+	pg_assert_contains("'reply_to'", $source, 'reply-to');
+	pg_assert_contains('pg_form_reply_subject(', $source, 'the subject');
+	pg_assert_false(strpos($source, "'queue'") !== false, 'sent at once, not queued');
+
+	$mail = strpos($source, 'email(array(');
+	$refused = strpos($source, 'if (!$sent)');
+	$write = strpos($source, 'pg_form_reply_write(');
+
+	pg_assert_true(($mail !== false) && ($refused > $mail) && ($write > $refused), 'written once the mailer took it');
+}
+
+function form_reply_test_card($state)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
+
+	return pg_form_reply_card($state + array('id' => 7, 'address' => 'a@example.com', 'conversation_url' => '', 'rows' => array(), 'message' => '', 'error' => ''));
+}
+
+// The card: the box with an address, a sentence without one, the
+// conversation's link instead of the box.
+function test_form_reply_card_states()
+{
+	$card = form_reply_test_card(array());
+	pg_assert_contains('a@example.com', $card['card'], 'the address');
+	pg_assert_contains('name="reply_message" form="pg_form_reply"', $card['card'], 'the box posts the reply form');
+	pg_assert_contains('name="reply_send"', $card['card'], 'the button');
+	pg_assert_contains('pg-button-quiet', $card['card'], 'a quiet button');
+	pg_assert_contains('id="pg_form_reply" action="edit_submitted_form.php?id=7"', $card['form'], 'the separate form');
+
+	$none = form_reply_test_card(array('address' => ''));
+	pg_assert_false(strpos($none['card'], '<textarea') !== false, 'no address, no box');
+	pg_assert_same('', $none['form'], 'no address, no form');
+
+	$talk = form_reply_test_card(array('conversation_url' => 'https://example.com/talk?r=A&b'));
+	pg_assert_false(strpos($talk['card'], '<textarea') !== false, 'a conversation, no box');
+	pg_assert_contains('href="https://example.com/talk?r=A&amp;b" target="_blank"', $talk['card'], 'the conversation opens in a new tab');
+	pg_assert_same('', $talk['form'], 'a conversation, no form');
+}
+
+// A refused reply keeps its text beside the reason; the replies are escaped.
+function test_form_reply_card_error_and_rows()
+{
+	$card = form_reply_test_card(array('message' => '<b>hi</b>', 'error' => 'Refused <x>'));
+	pg_assert_contains('&lt;b&gt;hi&lt;/b&gt;</textarea>', $card['card'], 'the text stays in the box');
+	pg_assert_contains('Refused &lt;x&gt;', $card['card'], 'the reason, escaped');
+	pg_assert_contains('is-invalid', $card['card'], 'the box marked');
+
+	$rows = form_reply_test_card(array('rows' => array(
+		array('message' => "Line <1>\nLine 2", 'created_timestamp' => time() - 60, 'created_username' => 'ayse<'),
+		array('message' => 'Older', 'created_timestamp' => time() - 3600, 'created_username' => ''),
+	)));
+	pg_assert_contains('Line &lt;1&gt;<br />', $rows['card'], 'the text escaped, lines kept');
+	pg_assert_contains('ayse&lt;', $rows['card'], 'who, escaped');
+	pg_assert_true(strpos($rows['card'], 'Line &lt;1&gt;') < strpos($rows['card'], 'Older'), 'in the order given, newest first');
+}
