@@ -30,6 +30,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/team_fold.php');
+
 /**
  * The most days of a public holiday calendar that are kept, and how far back
  * and ahead of today they are read.
@@ -1281,54 +1283,45 @@ function ws_holidays_button($button, $action, $values, $class, $inner, $label = 
 }
 
 /**
- * The card's opening sentence.
+ * The Working calendar's help line.
  *
  * @return string markup
  */
 function ws_holidays_settings_intro_html()
 {
-    return '<p class="small fg-secondary">' . h(lang('A repeating task\'s copy that falls on a weekend or a holiday moves to the next working day, and the task window warns about a date picked by hand. The working week is set under Defaults; the days off are kept here. A holiday for one department counts for that department\'s tasks.')) . '</p>';
+    return '<p class="pg-text-meta">' . h(lang('A repeating task\'s copy that falls on a day off moves to the next working day. A day off for one department counts for its tasks only.')) . '</p>';
 }
 
 /**
- * The days off kept by hand, as rows of the Holidays table, each with its
- * remove button.
+ * The days off kept by hand, one list row each: the name, the pill "Every
+ * year" on a yearly one, the dates and whom it is for, and Remove.
  *
  * @param array    $departments
  * @param callable $button see ws_holidays_button()
- * @return string
+ * @return string[] row markup by the day off's id, in the list's order
  */
-function ws_holidays_rows_html($departments, $button)
+function ws_holidays_list_rows($departments, $button)
 {
-    $rows = '';
+    $rows = array();
 
     foreach (ws_holidays_kept() as $event) {
-        $first = date('d.m.Y', (int) $event['starts_at']);
-        $last = date('d.m.Y', (int) $event['ends_at']);
-        $when = ((int) $event['yearly'] === 1)
-            ? date('d.m', (int) $event['starts_at']) . (($first !== $last) ? '–' . date('d.m', (int) $event['ends_at']) : '')
-            : $first . (($first !== $last) ? '–' . $last : '');
+        $yearly = ((int) $event['yearly'] === 1);
 
-        $rows .= '
-            <tr>
-                <td>' . h($event['title']) . '</td>
-                <td class="text-nowrap">' . h($when) . ((int) $event['yearly'] === 1 ? ' <span class="badge badge-subtle theme-secondary">' . h(lang('Every year')) . '</span>' : '') . '</td>
-                <td>' . ws_holidays_whom($departments, ((string) $event['scope'] === 'department') ? $event['department_id'] : 0) . '</td>
-                <td class="text-end">' . ws_holidays_button($button, 'holiday_remove', array('event_id' => (int) $event['id']), 'pg-icon-button pg-icon-button-sm', '<i class="bi bi-trash" aria-hidden="true"></i>', lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Remove'), $event['title'])))) . '</td>
-            </tr>';
+        $rows[(int) $event['id']] = '
+            <div class="pg-list-row ws-settings-row">
+                <span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-calendar-x"></i></span>
+                <div class="pg-list-row-main">
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($event['title']) . '</span>'
+                        . ($yearly ? '<span class="pg-pill pg-tone-gray">' . h(lang('Every year')) . '</span>' : '') . '</div>
+                    <div class="pg-list-row-text">' . h(ws_team_fold_holiday_when($event['starts_at'], $event['ends_at'], $yearly)) . ' · ' . ws_holidays_whom($departments, ((string) $event['scope'] === 'department') ? $event['department_id'] : 0) . '</div>
+                </div>
+                <div class="d-flex align-items-center align-self-center">
+                    ' . ws_holidays_button($button, 'holiday_remove', array('event_id' => (int) $event['id']), 'pg-icon-button pg-icon-button-sm', '<i class="bi bi-trash" aria-hidden="true"></i>', lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Remove'), $event['title'])))) . '
+                </div>
+            </div>';
     }
 
-    if ($rows === '') {
-        $rows = '<tr><td colspan="4" class="fg-secondary">' . h(lang('No holidays kept by hand yet.')) . '</td></tr>';
-    }
-
-    return '
-                        <div class="table-responsive">
-                            <table class="table table-sm align-middle small mb-3">
-                                <thead><tr><th>' . h(lang('Holiday')) . '</th><th>' . h(lang('Date')) . '</th><th>' . h(lang('Who it is for')) . '</th><th></th></tr></thead>
-                                <tbody>' . $rows . '</tbody>
-                            </table>
-                        </div>';
+    return $rows;
 }
 
 /**
@@ -1342,13 +1335,13 @@ function ws_holidays_next_html($departments)
     $next = '';
 
     foreach (ws_holidays_next(8) as $item) {
-        $next .= '<li class="d-flex gap-3"><span class="fg-secondary text-nowrap">' . h(ws_day_label($item[0])) . '.' . h(date('Y', strtotime($item[0]))) . '</span>'
+        $next .= '<li class="d-flex align-items-center gap-3"><span class="text-nowrap">' . h(ws_day_label($item[0])) . '.' . h(date('Y', strtotime($item[0]))) . '</span>'
             . '<span class="ws-grow">' . h($item[1]) . '</span>'
-            . ((int) $item[2] > 0 ? '<span class="badge badge-subtle theme-secondary">' . ws_holidays_whom($departments, $item[2]) . '</span>' : '') . '</li>';
+            . ((int) $item[2] > 0 ? '<span class="pg-pill pg-tone-gray"><span class="text-truncate">' . ws_holidays_whom($departments, $item[2]) . '</span></span>' : '') . '</li>';
     }
 
     return '<h3 class="pg-group-label">' . h(lang('Next days off')) . '</h3>'
-        . ($next !== '' ? '<ul class="list-unstyled small mb-0 ws-next-off">' . $next . '</ul>' : '<div class="small fg-secondary">' . h(lang('No days off in the coming months.')) . '</div>');
+        . ($next !== '' ? '<ul class="list-unstyled pg-text-meta mb-0 ws-next-off">' . $next . '</ul>' : '<div class="pg-text-meta">' . h(lang('No days off in the coming months.')) . '</div>');
 }
 
 /**
@@ -1367,19 +1360,16 @@ function ws_holiday_feed_days_html($feed, $button)
 
     foreach (ws_holiday_feed_days($feed['id']) as $day) {
         $off = ((int) $day['skipped'] === 1);
-        $first = date('d.m.Y', (int) $day['starts_at']);
-        $last = date('d.m.Y', (int) $day['ends_at']);
-        $when = ((int) $day['yearly'] === 1)
-            ? date('d.m', (int) $day['starts_at']) . (($first !== $last) ? '–' . date('d.m', (int) $day['ends_at']) : '') . ' <span class="badge badge-subtle theme-secondary">' . h(lang('Every year')) . '</span>'
-            : h($first . (($first !== $last) ? '–' . $last : ''));
+        $when = h(ws_team_fold_holiday_when($day['starts_at'], $day['ends_at'], ((int) $day['yearly'] === 1)))
+            . (((int) $day['yearly'] === 1) ? ' <span class="pg-pill pg-tone-gray">' . h(lang('Every year')) . '</span>' : '');
 
         $count++;
         $left_out += $off ? 1 : 0;
         $days .= '
                 <li class="ws-feed-day' . ($off ? ' ws-feed-day-off' : '') . '">
-                    <span class="fg-secondary text-nowrap">' . $when . '</span>
-                    <span class="ws-grow">' . h($day['title']) . ($off ? ' <span class="badge theme-secondary">' . h(lang('Not counted')) . '</span>' : '') . '</span>
-                    ' . (ws_holiday_skip_ready() ? ws_holidays_button($button, 'feed_day', array('feed_id' => (int) $feed['id'], 'event_id' => (int) $day['id'], 'skip' => $off ? 0 : 1), 'pg-button pg-button-ghost pg-button-sm', h($off ? lang('Count again') : lang('Do not count'))) : '') . '
+                    <span class="text-nowrap">' . $when . '</span>
+                    <span class="ws-grow">' . h($day['title']) . ($off ? ' <span class="pg-pill pg-tone-gray">' . h(lang('Not counted')) . '</span>' : '') . '</span>
+                    ' . (ws_holiday_skip_ready() ? ws_holidays_button($button, 'feed_day', array('feed_id' => (int) $feed['id'], 'event_id' => (int) $day['id'], 'skip' => $off ? 0 : 1), 'pg-button pg-button-quiet pg-button-sm', h($off ? lang('Count again') : lang('Do not count'))) : '') . '
                 </li>';
     }
 
@@ -1387,9 +1377,10 @@ function ws_holiday_feed_days_html($feed, $button)
 }
 
 /**
- * A calendar address's row: its name, whom it is for, its state, Read now
- * and Remove, and what the caller puts after the name (the dialog's Days
- * button).
+ * A calendar address's list row: its name, the pill of whom it is for (and
+ * "Cannot be read" while its last reading failed), the line
+ * ws_team_fold_feed_line() gives, what the caller puts first (the Days
+ * button), Read now and Remove.
  *
  * @param array    $feed
  * @param array    $departments
@@ -1400,27 +1391,28 @@ function ws_holiday_feed_days_html($feed, $button)
  */
 function ws_holiday_feed_row_html($feed, $departments, $left_out, $button, $extra = '')
 {
-    $state = ((string) $feed['sync_error'] !== '')
-        ? '<span class="fg-danger">' . h($feed['sync_error']) . '</span>'
-        : h(lang(array('string' => '{var:1} days off', 'vars' => (int) $feed['events'])))
-            . ($left_out > 0 ? ' · ' . h(lang(array('string' => '{var:1} not counted', 'vars' => $left_out))) : '')
-            . ((int) $feed['synced_at'] > 0 ? ' · ' . h(lang(array('string' => 'read {var:1}', 'vars' => date('d.m.Y H:i', (int) $feed['synced_at'])))) : '');
+    $failed = ((string) $feed['sync_error'] !== '');
 
     return '
-            <div class="ws-feed-row">
-                <i class="bi bi-calendar2-week" aria-hidden="true"></i>
-                <div class="ws-grow">
-                    <div class="fw-semibold">' . h($feed['name']) . ' <span class="badge badge-subtle theme-secondary">' . ws_holidays_whom($departments, $feed['department_id']) . '</span></div>
-                    <div class="small fg-secondary text-break">' . h(parse_url((string) $feed['url'], PHP_URL_HOST)) . ' · ' . $state . '</div>
+            <div class="pg-list-row ws-settings-row">
+                <span class="pg-icon-tile pg-tone-violet" aria-hidden="true"><i class="bi bi-calendar2-week"></i></span>
+                <div class="pg-list-row-main">
+                    <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($feed['name']) . '</span>'
+                        . ($failed ? '<span class="pg-pill pg-tone-amber">' . h(lang('Cannot be read')) . '</span>' : '')
+                        . '<span class="pg-pill pg-tone-gray"><span class="text-truncate">' . ws_holidays_whom($departments, $feed['department_id']) . '</span></span></div>
+                    <div class="pg-list-row-text text-break">' . h(ws_team_fold_feed_line($feed, $left_out)) . '</div>
                 </div>
-                ' . $extra . '
-                ' . ws_holidays_button($button, 'feed_sync', array('feed_id' => (int) $feed['id']), 'pg-button pg-button-ghost pg-button-sm', '<i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Read now'))) . '
-                ' . ws_holidays_button($button, 'feed_remove', array('feed_id' => (int) $feed['id']), 'pg-icon-button pg-icon-button-sm', '<i class="bi bi-trash" aria-hidden="true"></i>', lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Remove'), $feed['name'])))) . '
+                <div class="d-flex flex-wrap align-items-center justify-content-end gap-1 align-self-center">
+                    ' . $extra . '
+                    ' . ws_holidays_button($button, 'feed_sync', array('feed_id' => (int) $feed['id']), 'pg-button pg-button-quiet pg-button-sm', '<i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Read now'))) . '
+                    ' . ws_holidays_button($button, 'feed_remove', array('feed_id' => (int) $feed['id']), 'pg-icon-button pg-icon-button-sm', '<i class="bi bi-trash" aria-hidden="true"></i>', lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Remove'), $feed['name'])))) . '
+                </div>
             </div>';
 }
 
 /**
- * The heading and the help of the calendar addresses.
+ * How a public holiday calendar's iCal address is found, for the drawer
+ * that adds one.
  *
  * @return string
  */
@@ -1428,8 +1420,7 @@ function ws_holiday_feeds_intro_html()
 {
     $example = 'https://calendar.google.com/calendar/ical/en.turkish%23holiday%40group.v.calendar.google.com/public/basic.ics';
 
-    return '<h3 class="pg-group-label">' . h(lang('Public holidays from a calendar address')) . '</h3>
-                <p class="small fg-secondary mb-3">' . h(lang('Paste the iCal address of a public holiday calendar: its days are read now and again every day. Google Calendar publishes one for every country, for example:')) . '
+    return '<p class="pg-text-meta mb-5">' . h(lang('Paste the iCal address of a public holiday calendar: its days are read now and again every day. Google Calendar publishes one for every country, for example:')) . '
                     <code class="d-block text-break my-1">' . h($example) . '</code>'
                     . h(lang('Write the country in place of "turkish" (usa, uk, german, french…).')) . '</p>';
 }
@@ -1522,90 +1513,4 @@ function ws_holidays_add_fields_html($action, $departments, $name, $prefix, $for
                                         <label class="small" for="' . $prefix . 'yearly">' . h(lang('Every year on the same day')) . '</label>
                                     </div>
                                 </div>';
-}
-
-/**
- * The working calendar card of the Workspace Settings screen.
- *
- * @param string $self_url
- * @return string
- */
-function ws_holidays_settings_card($self_url)
-{
-    if (!ws_workdays_ready()) {
-        return '';
-    }
-
-    $departments = ws_departments();
-
-    $form = function ($action, $inner, $class = 'd-inline') use ($self_url) {
-        return '<form method="post" action="' . h($self_url) . '" class="' . $class . '">' . get_token_field()
-            . '<input type="hidden" name="ws_action" value="' . h($action) . '">' . $inner . '</form>';
-    };
-
-    // A row action posts its own form with the action's fields hidden.
-    $button = function ($action, $values, $class, $inner, $label) use ($form) {
-        $hidden = '';
-
-        foreach ($values as $field => $value) {
-            $hidden .= '<input type="hidden" name="' . h($field) . '" value="' . h($value) . '">';
-        }
-
-        return $form($action, $hidden . '<button type="submit" class="' . h($class) . '"' . (($label !== '') ? ' title="' . h(lang('Remove')) . '" aria-label="' . h($label) . '"' : '') . '>' . $inner . '</button>');
-    };
-
-    $named = function ($field) {
-        return $field;
-    };
-
-    // The calendar addresses, each with the list of its days.
-    $feeds = '';
-
-    foreach (ws_holiday_feeds() as $feed) {
-        $days = ws_holiday_feed_days_html($feed, $button);
-        $feeds .= ws_holiday_feed_row_html($feed, $departments, $days['left_out'], $button);
-
-        if ($days['count'] > 0) {
-            $feeds .= '
-            <details class="ws-feed-days" id="ws-feed-' . (int) $feed['id'] . '"' . ((!empty($_GET['feed']) && ((int) $_GET['feed'] === (int) $feed['id'])) ? ' open' : '') . '>
-                <summary class="small">' . h(lang(array('string' => 'Days from this calendar ({var:1})', 'vars' => $days['count']))) . '</summary>
-                <p class="small fg-secondary my-1">' . h(lang('A day that is not a day off at this company can be left out; reading the calendar again keeps the choice.')) . '</p>
-                <ul class="list-unstyled small mb-0">' . $days['html'] . '</ul>
-            </details>';
-        }
-    }
-
-    return '
-        <div class="card mt-7" id="ws-calendar">
-            <div class="card-header"><h2 class="h6 mb-0"><i class="bi bi-calendar-x me-1" aria-hidden="true"></i>' . h(lang('Working calendar')) . '</h2></div>
-            <div class="card-body">
-                ' . ws_holidays_settings_intro_html() . '
-
-                <div class="row g-7">
-                    <div class="lg:col-7">
-                        <h3 class="h6">' . h(lang('Holidays')) . '</h3>
-                        ' . ws_holidays_rows_html($departments, $button) . '
-                        ' . $form('holiday_add', ws_holidays_add_fields_html('holiday_add', $departments, $named, 'ws_hol_') . '
-                                <div class="sm:col-4 sm:text-end">
-                                    <button type="submit" class="pg-button pg-button-fill pg-button-sm"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add')) . '</button>
-                                </div>
-                            </div>', 'ws-holiday-form') . '
-                    </div>
-
-                    <div class="lg:col-5">
-                        ' . ws_holidays_next_html($departments) . '
-                    </div>
-                </div>
-
-                <hr>
-
-                ' . ws_holiday_feeds_intro_html() . '
-                ' . $feeds . '
-                ' . $form('feed_add', ws_holidays_add_fields_html('feed_add', $departments, $named, 'ws_feed_') . '
-                        <div class="sm:col-4 sm:text-end">
-                            <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-cloud-download" aria-hidden="true"></i>' . h(lang('Add and read')) . '</button>
-                        </div>
-                    </div>', '') . '
-            </div>
-        </div>' . get_date_picker_format() . pg_fields_script();
 }

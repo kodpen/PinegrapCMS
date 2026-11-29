@@ -423,8 +423,9 @@ function ws_settings_department_fields($department, $primary_ids, $channel, $nam
 }
 
 /**
- * One department's line in a list: swatch, name, people, leads, channel, and
- * the actions the caller draws.
+ * One department's list row: a tile in its colour, the name with the pill
+ * "In the archive" on an archived one, a line of its people, leads and
+ * channel, and the actions the caller draws.
  *
  * @param array  $department ws_departments(true, true) entry
  * @param array  $people_by_id
@@ -441,17 +442,19 @@ function ws_settings_department_row_html($department, $people_by_id, $channel, $
     }
 
     return '
-        <div class="ws-dept-row' . ($department['archived'] ? ' opacity-50' : '') . '">
-            <span class="ws-dept-swatch" style="background:' . h($department['color']) . '"></span>
-            <div class="ws-grow">
-                <div class="fw-semibold">' . h($department['name']) . ($department['archived'] ? ' <span class="badge theme-secondary ms-1">' . h(lang('In the archive')) . '</span>' : '') . '</div>
-                <div class="small fg-secondary">'
+        <div class="pg-list-row ws-settings-row">
+            <span class="pg-icon-tile" style="--pg-tone: ' . h($department['color']) . '" aria-hidden="true"><i class="bi bi-diagram-3"></i></span>
+            <div class="pg-list-row-main">
+                <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($department['name']) . '</span>'
+                    . ($department['archived'] ? '<span class="pg-pill pg-tone-gray">' . h(lang('In the archive')) . '</span>' : '') . '</div>
+                <div class="pg-list-row-text">'
                     . h(lang(array('string' => '{var:1} people', 'vars' => count($department['members']))))
                     . (!empty($lead_names) ? ' · ' . h(lang(array('string' => 'Lead: {var:1}', 'vars' => implode(', ', $lead_names)))) : '')
                     . ($channel ? ' · <a href="workspace.php?channel=' . (int) $channel['id'] . '">#' . h($channel['name']) . '</a>' : '') . '
                 </div>
             </div>
-            ' . $actions . '
+            <div class="d-flex align-items-center gap-1 align-self-center">' . $actions . '
+            </div>
         </div>';
 }
 

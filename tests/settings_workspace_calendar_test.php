@@ -150,7 +150,7 @@ function test_settings_workspace_calendar_card_and_save()
 	pg_assert_contains('<button type="submit" name="ws_feed_add" value="1" form="\' . h($ws_form) . \'"', $cards, 'add a calendar is a named button of the settings form');
 	pg_assert_contains("list(\$name, \$value) = ws_holidays_settings_button(\$action, \$values);", $cards, 'row actions named by the shared function');
 	pg_assert_same(0, preg_match('/<form[\s>]/', $cards), 'no form of its own in the pane');
-	pg_assert_contains('<a href="#pgset-ws-calendar">', $cards, 'Defaults points at the card in the same pane');
+	pg_assert_contains('data-pg-set-goto="pgset-ws-calendar"', $cards, 'the Working week opens the Working calendar row in the same pane');
 
 	// A drawer's fields carry no required: it would block the pane's Save.
 	$fields = settings_workspace_calendar_test_source('includes/workspace/workdays.php');

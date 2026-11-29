@@ -320,3 +320,51 @@ function ws_team_fold_facts_calendar($year_days, $feeds)
 
     return $facts;
 }
+
+/**
+ * A day off's dates as a row shows them: "01.05.2026" or
+ * "01.05.2026–03.05.2026", without the year for one kept every year
+ * ("01.05", "01.05–03.05").
+ *
+ * @param int  $starts_at
+ * @param int  $ends_at
+ * @param bool $yearly
+ * @return string
+ */
+function ws_team_fold_holiday_when($starts_at, $ends_at, $yearly)
+{
+    $format = $yearly ? 'd.m' : 'd.m.Y';
+    $first = date($format, (int) $starts_at);
+    $last = date($format, (int) $ends_at);
+
+    return $first . (($first !== $last) ? '–' . $last : '');
+}
+
+/**
+ * A calendar address's line: its host, then its days off, the days left out
+ * and when it was read, or the error of its last reading in their place.
+ *
+ * @param array $feed     url, sync_error, events, synced_at (ws_holiday_feeds())
+ * @param int   $left_out days of it not counted
+ * @return string
+ */
+function ws_team_fold_feed_line($feed, $left_out)
+{
+    $line = (string) parse_url((string) ($feed['url'] ?? ''), PHP_URL_HOST) . ' · ';
+
+    if ((string) ($feed['sync_error'] ?? '') !== '') {
+        return $line . (string) $feed['sync_error'];
+    }
+
+    $line .= lang(array('string' => '{var:1} days off', 'vars' => (int) ($feed['events'] ?? 0)));
+
+    if ((int) $left_out > 0) {
+        $line .= ' · ' . lang(array('string' => '{var:1} not counted', 'vars' => (int) $left_out));
+    }
+
+    if ((int) ($feed['synced_at'] ?? 0) > 0) {
+        $line .= ' · ' . lang(array('string' => 'read {var:1}', 'vars' => date('d.m.Y H:i', (int) $feed['synced_at'])));
+    }
+
+    return $line;
+}

@@ -15,7 +15,16 @@ description: Site Settings › Team and working hours as folded rows: the rows' 
 - Working calendar: "11 days off this year · 1 calendar address read", "No day off entered". Days off are the dates of `ws_holiday_year()` for this year, counted once a date; an address is read when synced with no error.
 - Pills: only the Working calendar has one, "Cannot be read" (amber, attention, so that row opens first) while a calendar address keeps a reading error.
 
+## How are Departments, Working week and Working calendar drawn open?
+- Departments: one list row each (`ws_settings_department_row_html()`): a tile in the department's colour, the name, the grey pill "In the archive", the line of people, leads and channel, then Edit (only the pencil under 576 px) and the archive button. "New department" quiet with a plus.
+- Working week (card `pgset-ws-defaults`): the three fields in one column with look A labels and fields, the day buttons, and "Open the Working calendar" (`data-pg-set-goto`, opens that row; drawn only while `ws_workdays_ready()`).
+- Working calendar: one help line, then the groups "Days off" (`ws_holidays_list_rows()`) and "Calendar addresses" (`ws_holiday_feed_row_html()`) as list rows, each with its quiet "Add …" button beside the group label, and "Next days off" between them.
+- A calendar address whose reading failed carries the amber pill "Cannot be read" and its error as the line (`ws_team_fold_feed_line()`). Dates: `ws_team_fold_holiday_when()`. The iCal help with the Google example sits in the "Add a calendar address" drawer.
+- Team members, Days off and Calendar addresses show five rows, then "Show all N" (`pgset-ws-people-all`, `pgset-ws-holidays-all`, `pgset-ws-feeds-all`), drawn by the pane's one `$ws_list` closure.
+- A row's buttons go under its name when both do not fit (`.ws-settings-row` wraps, the name keeps 9rem); a long department name in a pill ends in an ellipsis. Why: at 390 px a calendar address's three buttons squeezed its name to one letter a line (seen on the sandbox in ST3 of settings-team-tidy).
+- The old Workspace Settings screen's calendar card `ws_holidays_settings_card()` had no caller and was removed with ST3.
+
 ## Where is it tested?
-- `tests/settings_team_fold_test.php`: the lines, the facts, the days text and the pane drawn through the fold with its card ids.
+- `tests/settings_team_fold_test.php`: the lines, the facts, the days text, the holiday dates and a calendar address's line, the list rows and cuts, and the pane drawn through the fold with its card ids.
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/workspace/workspace-settings-row-names.md

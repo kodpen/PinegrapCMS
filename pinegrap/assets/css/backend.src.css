@@ -24898,12 +24898,6 @@ button.ws-cal-more {
 #pgset-ws-mcp .ws-dept-row > .ws-grow {
   flex-basis: 12rem;
 }
-.ws-dept-swatch {
-  flex: 0 0 auto;
-  width: .85rem;
-  height: .85rem;
-  border-radius: 50%;
-}
 .ws-dept-form {
   padding: .75rem;
   margin: .5rem 0 1rem;
@@ -38038,16 +38032,45 @@ textarea.pg-campaign-text {
 }
 
 /* ==========================================================================
-   Site Settings › Team and working hours: the team members' list rows
-   (ws_settings_person_row_html()). Under 576 px Edit keeps its pencil and
-   its accessible name, not its word.
+   Site Settings › Team and working hours: the list rows of team members,
+   departments, days off and calendar addresses (ws_settings_person_row_html(),
+   ws_settings_department_row_html(), ws_holidays_list_rows(),
+   ws_holiday_feed_row_html()). Under 576 px Edit keeps its pencil and its
+   accessible name, not its word.
    ========================================================================== */
 @layer custom {
 
 @media (max-width: 575.98px) {
-  .ws-person-row .pg-btn-label {
+  .ws-person-row .pg-btn-label,
+  .ws-settings-row .pg-btn-label {
     display: none;
   }
+}
+
+/* A row's buttons go under its name where both do not fit side by side, so
+   a calendar address's three buttons never squeeze its name to a letter a
+   line; a long department name in a pill ends in an ellipsis. */
+.ws-settings-row {
+  flex-wrap: wrap;
+}
+.ws-settings-row > .pg-list-row-main {
+  flex: 1 1 9rem;
+}
+.ws-settings-row > .pg-list-row-main + div {
+  margin-left: auto;
+}
+.ws-settings-row .pg-pill,
+.ws-next-off .pg-pill {
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* A next day off's department pill goes to a line of its own on a phone. */
+.ws-next-off li {
+  flex-wrap: wrap;
+}
+.ws-next-off li > .ws-grow {
+  flex-basis: 10rem;
 }
 
 /* The Bookings staff drawer's weekly hours and days off: under 576 px each
