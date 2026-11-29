@@ -18,7 +18,7 @@ module: image_editor
 - Units: each outermost group is one unit (`resizeUnits()`), every other layer one. k = the scale fitting the old board in the new one (the smaller of the two side ratios).
 - A unit scales by k. Its place on each side (`resizeAxis()`): middle in the first third keeps its distance from that edge times k, in the last third from the far edge, between keeps its middle at the same share of the side.
 - A unit spanning 90 % of a side (`RESIZE_SPAN`): a rect, ellipse or svg layer, alone and not turned (`RESIZE_STRETCH`), stretches that side with the board (a bar; both sides, a background). Anything else spanning both sides covers the new board by the larger ratio, centred; a picture or text never stretches.
-- Text size, stroke, a rect's corners scale by the smaller axis scale; motion keys' x and y by each axis's scale. Every scene's layers are resized; the background stays.
+- Text size, stroke, a rect's corners scale by the smaller axis scale; motion keys' x and y by each axis's scale, a layer's own and its groups' (`gfx`). A text's hand corrections per language (`core/picture-text-fit-correct.md`) go where the text goes, width and size scaled as it is (both since the 2026-11-29 hunt; before, a resized copy drew a corrected translation at the old board's place). Every scene's layers are resized; the background stays.
 - A text at 12 px or more that falls under 12 px (`RESIZE_FLOOR`) is listed `{ id, scene }`. At most six sizes (`RESIZE_MAX`), a size twice once, custom sides whole numbers of 16-8000 (`resizeSizes()`).
 
 ## Why not "As new scenes"?

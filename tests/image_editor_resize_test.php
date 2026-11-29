@@ -237,3 +237,51 @@ function test_image_editor_resize_make()
 	pg_assert_same(array(array('id' => 1, 'name' => 'f1', 'url' => ''), array('id' => 2, 'name' => 'f2', 'url' => '')), $r['created'], 'the caller hears of the files');
 	pg_assert_same(array(1000, false), array($r['open'], $r['busy']), 'the open canvas is left as it was');
 }
+
+// A group's own motion (gfx keys on its layers) moves by the axes' scales,
+// as a layer's own keys do, so a group sliding across half the board still
+// slides across half of the new one.
+function test_image_editor_resize_group_motion()
+{
+	$r = image_editor_resize_node(
+		'var doc = { artboard: { width: 1000, height: 1000, background: "#ffffff" }, layers: ['
+		. ' { id: "a", type: "rect", grp: ["g"], x: 100, y: 100, w: 100, h: 100, rot: 0, gfx: { g: { opacity: 0.5, keys: [{ t: 0, x: 0, y: 0 }, { t: 1000, x: 400, y: 200 }] } } },'
+		. ' { id: "b", type: "rect", grp: ["g"], x: 250, y: 100, w: 100, h: 100, rot: 0 }'
+		. ' ] };'
+		. 'var r = M.resizeDoc(doc, 500, 500);'
+		. 'console.log(JSON.stringify({ gfx: r.doc.layers[0].gfx, same: doc.layers[0].gfx.g.keys[1].x }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(200, 100), array($r['gfx']['g']['keys'][1]['x'], $r['gfx']['g']['keys'][1]['y']), 'a group\'s motion keys move by the scale');
+	pg_assert_same(0.5, $r['gfx']['g']['opacity'], 'the group\'s other look is kept');
+	pg_assert_same(400, $r['same'], 'the open document is not changed');
+}
+
+// A text's hand corrections for a language (x, y, w, size in document
+// units) go where the text goes: on a half-size canvas the corrected
+// translation is drawn on the new board, not at the old one's place.
+function test_image_editor_resize_corrections()
+{
+	$r = image_editor_resize_node(
+		'var doc = { artboard: { width: 1000, height: 1000, background: "#ffffff" }, layers: ['
+		. ' { id: "t", type: "text", text: "Sale", x: 300, y: 450, w: 400, h: 100, rot: 0, size: 80, corrections: { de: { x: 250, y: 440, w: 500, size: 60 }, bad: "x" } }'
+		. ' ] };'
+		. 'var r = M.resizeDoc(doc, 500, 500);'
+		. 'console.log(JSON.stringify({ t: r.doc.layers[0], de: M.languageCorrection(r.doc.layers[0], "de"), same: doc.layers[0].corrections.de.x }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(150, 225, 200, 40), array($r['t']['x'], $r['t']['y'], $r['t']['w'], $r['t']['size']), 'the text itself by k');
+	pg_assert_same(array('x' => 125, 'y' => 220, 'w' => 250, 'size' => 30), $r['de'], 'its correction moves and scales with it');
+	pg_assert_same('x', $r['t']['corrections']['bad'], 'a malformed entry is left as it is');
+	pg_assert_same(250, $r['same'], 'the open document is not changed');
+}
