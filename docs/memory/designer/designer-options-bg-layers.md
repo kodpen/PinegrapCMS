@@ -20,7 +20,7 @@ module: output
 
 ## What of a background made before, or by hand?
 - `PGBgLayers.read()` reads the style: a custom colour reads as a colour layer under the rest, the old two-colour gradient with its middle (a colour hint, kept until a stop is changed), a picture, a shorthand of one picture or gradient. Nothing is written until a layer is changed, added, removed or moved.
-- What it cannot read (a repeating gradient, a fuller shorthand, px stop places) shows "This background is written by hand and is kept as it is." with "Start a list" (asks once, begins empty).
+- What it cannot read (a repeating gradient, a fuller shorthand, stop places in a unit but %, an angle in turn, rad or grad, #12463) shows "This background is written by hand and is kept as it is." with "Start a list" (asks once, begins empty).
 
 ## Order, keys, states?
 - A grip dragged (a blue line where it lands), Alt with Up or Down on the list; Enter opens, Delete removes. On the strip: Left/Right choose a stop, with Shift move it 1 %, Enter adds one in the widest gap, a press adds one of the colour found there (`mixAt()`, canvas colours of the palette). Every add, removal and move is one undo step and is read out in a live line.
@@ -29,7 +29,7 @@ module: output
 
 ## How does it load, and what did it cost?
 - Core: `_sdBglHtml()` (the place and the empty list) and `_sdBglBind()`; part `bglayers` (`pg_bg_layers.js`, pure, + `style_designer_bglayers.js`, `when: always`) runs when the element has a background or "Add layer" is pressed.
-- Core 3,110,452 → 3,094,157 bytes (817,214 → 813,464 gzip): the old popup and its handlers went. Part 29.7 KB (10.5 KB gzip). Unminified (no terser here).
+- Core −16 KB (the old popup went); part 29.7 KB (10.5 KB gzip), unminified.
 
 ## Where is it tested?
 - `tests/designer_bg_layers_test.php` (the model, Node). The panel was driven once in a sandbox browser; not unit tested.

@@ -146,7 +146,10 @@
             var it = items[i].replace(/\s0$/, ' 0%'), m;
             if (/^[\d.]+%$/.test(it)) { if (hint != null || !stops.length) return null; hint = parseFloat(it); continue; }
             m = /^(.*?)(?:\s+(-?[\d.]+)%)?$/.exec(it);
-            if (!m || !m[1] || /\s-?[\d.]+(%|px|em|rem)$/.test(m[1]) || /[\d.]+(px|em|rem)$/.test(it)) return null;
+            // A place in any unit but per cent (px, deg, turn, vw ...) is
+            // the hand's: read as part of the colour it would be written
+            // back as `red 90deg 50%`, which CSS refuses.
+            if (!m || !m[1] || /\s-?[\d.]+(%|[a-z]+)$/i.test(m[1]) || /(^|\s)-?[\d.]+[a-z]+$/i.test(it)) return null;
             stops.push({ c: parseColor(m[1]), pos: m[2] == null ? null : parseFloat(m[2]), hint: hint });
             hint = null;
         }
@@ -176,6 +179,8 @@
         if (g.type === 'linear') {
             var d;
             if ((d = /^(-?[\d.]+)deg$/.exec(head))) { g.angle = parseFloat(d[1]); items.shift(); }
+            // An angle in turn, rad or grad is the hand's, not a colour.
+            else if (/^-?[\d.]+(turn|rad|grad)$/.test(head)) return null;
             else if ((d = /^to\s+(.+)$/.exec(head))) {
                 var side = d[1].replace(/\s+/g, ' ').split(' ').sort(function (x, y) { return /top|bottom/.test(x) ? -1 : /top|bottom/.test(y) ? 1 : 0; }).join(' ');
                 if (SIDES[side] == null) return null;

@@ -236,3 +236,25 @@ function test_designer_bg_layers_focus_left_behind()
 	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_bglayers.js');
 	pg_assert_contains('L.focusLeft(styleOf(node), vals)', $part, 'a write takes the stale focus out');
 }
+
+// A gradient whose angle is in turn, rad or grad, or whose stop places are
+// in a unit other than per cent (deg on a conic, vw, ch, ...), is the
+// hand's: read as a list it took the angle or the place for part of a
+// colour and wrote it back as `0.25turn 0%`, which CSS refuses.
+function test_designer_bg_layers_other_units_are_the_hands()
+{
+	$r = designer_bg_layers_run(
+		'var out = ["linear-gradient(0.25turn, #ff0000, #0000ff)", "linear-gradient(1rad, red, blue)", "linear-gradient(100grad, red, blue)",'
+		. ' "conic-gradient(red 0deg, blue 90deg, red 360deg)", "conic-gradient(red, blue 0.5turn)",'
+		. ' "linear-gradient(90deg, red 10vw, blue)", "linear-gradient(90deg, red 1ch, blue)"].map(function (s) { return L.read({ "background-image": s }); });'
+		. 'var ok = L.read({ "background-image": "linear-gradient(-45deg, red, blue 80%)" });'
+		. 'console.log(JSON.stringify({ out: out, ok: L.write(ok.layers)["background-image"] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, null, null, null, null, null, null), $r['out'], 'each kept as written');
+	pg_assert_same('linear-gradient(-45deg, red 0%, blue 80%)', $r['ok'], 'a deg angle and per cent places still read');
+}
