@@ -103,15 +103,7 @@ function ws_meetings_ready()
     static $ready = null;
 
     if ($ready === null) {
-        if (function_exists('waf_table_has_column')) {
-            $ready = waf_table_has_column('ws_events', 'reminded_at')
-                && waf_table_has_column('ws_inbox', 'event_id');
-        } else {
-            $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                AND ((TABLE_NAME = 'ws_events' AND COLUMN_NAME = 'reminded_at')
-                    OR (TABLE_NAME = 'ws_inbox' AND COLUMN_NAME = 'event_id'))") === 2);
-        }
+        $ready = pg_schema_has('ws_events', 'reminded_at') && pg_schema_has('ws_inbox', 'event_id');
     }
 
     return $ready;
@@ -189,15 +181,7 @@ function ws_task_reminders_ready()
     static $ready = null;
 
     if ($ready === null) {
-        if (function_exists('waf_table_has_column')) {
-            $ready = waf_table_has_column('ws_tasks', 'remind_at')
-                && waf_table_has_column('ws_task_recurrences', 'remind_each');
-        } else {
-            $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE()
-                AND ((TABLE_NAME = 'ws_tasks' AND COLUMN_NAME = 'remind_at')
-                    OR (TABLE_NAME = 'ws_task_recurrences' AND COLUMN_NAME = 'remind_each'))") === 2);
-        }
+        $ready = pg_schema_has('ws_tasks', 'remind_at') && pg_schema_has('ws_task_recurrences', 'remind_each');
     }
 
     return $ready;

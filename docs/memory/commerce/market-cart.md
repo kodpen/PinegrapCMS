@@ -18,7 +18,8 @@ module: market_cart
 - A donation typed in a market cart is kept as typed (`pg_market_cart_typed_minor()`); outside one it is divided back into base as before.
 
 ## How do the cart pages print?
-- The classic cart, express order and shipping method pages and the designer cart and express order widgets (`pg_market_cart_drawn()` in `designer.php`) run inside `pg_market_cart_display_begin()`: amounts as they are, the currency's symbol and code (`order-currency-screens.md`).
+- The classic cart, express order, shipping method and order preview pages, the designer cart, express order and shipping method widgets (`pg_market_cart_drawn()` in `designer.php`) and the express order's method list (`pg_panel_get_shipping_methods()`) run inside `pg_market_cart_display_begin()`: amounts as they are, the currency's symbol and code (`order-currency-screens.md`).
+- #12360 added the last three: the preview kept the old market after a country was picked on it, and a method's cost (already in the cart's currency) was converted and rounded again in the list and the widget.
 - `pg_order_display_begin()` also sets a display for an order with `market_id` in the base currency (rate 1, base symbol), so a total is never rounded again by the market's rule.
 - The express order script gets rate 1 and the display's symbol while a display is in force.
 

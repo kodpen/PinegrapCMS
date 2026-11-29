@@ -4,7 +4,7 @@ description: GET /fediverse/followers and /fediverse/deliveries (fediverse:read)
 ---
 
 ## Which endpoints are there?
-- `includes/api/resources/fediverse.php`, routes `fediverse.followers` and `fediverse.deliveries` in `api_schema()`, objects `FediverseFollower` / `FediverseDelivery`. Read only: blocks and "Try again" stay on Settings › Fediverse (`ui/fediverse-settings.md`).
+- `includes/api/resources/fediverse.php`, routes `fediverse.followers` and `fediverse.deliveries` in `api_schema()`, objects `FediverseFollower` / `FediverseDelivery`. Read only: blocks and "Try again" stay on Settings › Fediverse (`ui/settings-fediverse.md`).
 - Both page by id, newest first (`api_cursor_encode()`), `limit` 1-250. 503 `service_unavailable` before the 2026.11.0 tables (`pg_ap_outbox_ready()`). The ActivityPub modules load only in these handlers (`api_fediverse_load()`).
 - Follower: id, actor, name and avatar (null when the server sent none), server (the actor's host), followed_at.
 - Delivery: the `ap_outbox` rows with an inbox (the outbox's own log rows are left out), `state` filter queued / sent / failed; type and object read from the activity id by `pg_ap_delivery_view()` (null for one it cannot read), `next_attempt_at` only while queued. No error text: the table keeps none.

@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     validate_token_field();
 
-    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet'));
+    pg_request_single_values(array('wt_action', 'wt_table', 'wt_column', 'wt_row', 'wt_share', 'wt_bin', 'revision', 'position', 'after', 'after_id', 'name', 'description', 'type', 'target', 'level', 'channel', 'value', 'note', 'starter', 'samples', 'message', 'sheet', 'wt_back'));
 
     $action = (string) ($_POST['wt_action'] ?? '');
     $table = ws_wtable((int) ($_POST['wt_table'] ?? 0));
@@ -68,6 +68,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $refused = function ($result) use ($liveform) {
         $liveform->add_error(h(ws_wtable_screen_refusal_text($result)));
     };
+    // The page of rows and the query a post from the grid or the row
+    // drawer came from, which it goes back to.
+    $back_qs = ws_wtable_grid_back_qs($field('wt_back'));
 
     switch ($action) {
 
@@ -223,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $result = ws_wtable_column_delete($viewer, $table, $column);
             $result['ok'] ? $liveform->add_notice(h(lang('The column was deleted.'))) : $refused($result);
             // Deleted from its head in the grid: back to the rows.
-            $back .= ($field('target') === 'rows') ? '#ws-wt-rows' : '#ws-wt-columns';
+            $back .= ($field('target') === 'rows') ? $back_qs . '#ws-wt-rows' : '#ws-wt-columns';
             break;
 
         case 'column_move':
@@ -231,7 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $column = ws_wtable_column((int) ($table['id'] ?? 0), (int) ($_POST['wt_column'] ?? 0));
             $result = ws_wtable_column_move($viewer, $table, $column, array('position' => $field('position')));
             $result['ok'] ? $liveform->add_notice(h(lang('The column was moved.'))) : $refused($result);
-            $back .= '#ws-wt-rows';
+            $back .= $back_qs . '#ws-wt-rows';
             break;
 
         case 'row_move':
@@ -272,7 +275,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($result['ok']) {
                 $liveform->add_notice(h($row ? lang('The row was saved.') : lang('The row was added.')));
-                $back .= '#ws-wt-rows';
+                $back .= $back_qs . '#ws-wt-rows';
             } else {
                 $refused($result);
 
@@ -285,7 +288,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'values' => ($result['error'] === 'changed_meanwhile') ? null : $values,
                         'errors' => (array) ($result['errors'] ?? array()),
                     );
-                    $back = $table_url . ($row ? '&row=' . (int) $row['id'] : '') . '#ws-wt-row-form';
+                    $back = $table_url . $back_qs . ($row ? '&row=' . (int) $row['id'] : '') . '#ws-wt-row-form';
                 }
             }
 
@@ -295,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $row = ws_wtable_row((int) ($table['id'] ?? 0), (int) ($_POST['wt_row'] ?? 0));
             $result = ws_wtable_row_delete($viewer, $table, $row, array('revision' => $field('revision')));
             $result['ok'] ? $liveform->add_notice(h(lang('The row was deleted.'))) : $refused($result);
-            $back .= '#ws-wt-rows';
+            $back .= $back_qs . '#ws-wt-rows';
             break;
 
         case 'row_restore':
@@ -1465,6 +1468,7 @@ if (!$table) {
                 . get_token_field()
                 . '<input type="hidden" name="wt_action" value="row_save">'
                 . '<input type="hidden" name="wt_table" value="' . $id . '">'
+                . '<input type="hidden" name="wt_back" value="' . h(ltrim($page_qs, '&')) . '">'
                 . '<input type="hidden" name="wt_row" value="' . ($edit ? (int) $edit['id'] : 0) . '">'
                 . '<input type="hidden" name="revision" value="' . ($edit ? (int) $edit['revision'] : 0) . '">'
                 . (($fields !== '') ? $fields : '<p class="small fg-secondary">' . h(lang('Every column of this table is worked out by a formula.')) . '</p>'),
@@ -2163,6 +2167,7 @@ $shell . '
         <input type="hidden" name="position" value="">
         <input type="hidden" name="after" value="' . (int) ($after ?? 0) . '">
         <input type="hidden" name="after_id" value="' . (int) ($after_id ?? 0) . '">
+        <input type="hidden" name="wt_back" value="' . h($table ? ltrim((string) ($page_qs ?? ''), '&') : '') . '">
         <input type="hidden" name="target" value="' . h($table ? '' : (string) ($scope ?? '')) . '">
         <span class="ws-wt-bulk-ids"></span>
     </form>

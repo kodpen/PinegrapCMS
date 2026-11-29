@@ -19,12 +19,12 @@ description: A person's private plans on My calendar (PC3): step 11.0.201, the g
 
 ## How is a plan made and drawn?
 - My calendar: "New plan" in the toolbar and on a day's right-click menu opens the drawer (title, first and last day, All day, start and end time, reminder, note; "Only you see this plan."). A plan is drawn as kind `personal` (violet, a lock before its title; on a phone the bar takes the violet at 80%) and opens in the same drawer, with Delete (after a confirmation, no bin). `?plan=N` opens a plan.
-- Actions `ws_personal_plan_get`, `_save`, `_delete` (`includes/panel/actions.php`); input checked by `ws_personal_plan_clean()` (pure, tested). No end time: one hour. An all-day plan ends at midnight after its last day.
+- Actions `ws_personal_plan_get`, `_save`, `_delete` (`includes/panel/actions.php`); input checked by `ws_personal_plan_clean()` (pure, tested). No end time: one hour. An all-day plan ends at midnight after its last day. Opened elsewhere (/remind, a mail) the drawer gets `ws_personal_plan_drawer_js_strings()`.
 - Today's "Calendar · today" card lists the reader's plans of the day as "My plan".
 
 ## How does a plan remind?
 - Through the task reminders' run: `ws_task_reminders_run()` calls `ws_personal_plan_reminders_run()`, and `ws_task_reminders_waiting()` asks `ws_personal_plan_reminders_waiting()` (job.php loads the module). Claimed by `reminded_at`; a changed reminder moment re-arms it.
-- Lead times: at the start, 15 min, 1 h, 1 day; an all-day plan reminds from 09:00 of its first day.
+- Lead times: at the start, 15 min, 1 h, 1 day; an all-day plan reminds from 09:00 of its first day. Another lead set over the API shows as "N minutes before" and a save keeps it (#12373).
 - The line is inbox kind `plan_reminder` with `plan_id` ("Reminder: <title>", the day and time, opens My calendar on the plan); `ws_inbox_row_visible()` reads it back through the gate.
 - An application never reads the plan's words: GET /workspace/inbox and GET /notifications say only "A reminder of your own plan" for such a line.
 - The person's own device or OAuth connection lists and changes their plans over the API and MCP: `workspace-personal-plans-api.md`.

@@ -38,7 +38,6 @@
 - document-family.md: Plan (owner 2026-11-28, poll 256): own types in the centre, Office files the bridge: the .pptx preview drawn as slides by the canvas's renderer; the window head is `document-head.md`; steps DF1 to DF4
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
-- first-day.md: Plan (owner 2026-11-28, polls 260 to 262): a new installation asks the site's name, its last button signs the administrator in and opens the new dashboard with "Set up your site"; steps FD1 to FD3
 - form-reply-rules.md: Rules of plan form-reply: what marks a panel reply among comments rows (page_id 0), its one writer, every reader of comments sorted (119 queries, 44 files, read 2026-11-29), the guard test
 - form-reply.md: Plan (owner 2026-11-28 poll 266, 2026-11-29 poll 270): "Reply" on a form submission e-mails the person who wrote; the reply is a comments row without a page; steps FR1 to FR4
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
@@ -68,8 +67,9 @@
 - prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
 - prototype-features-steps-3.md: Plan prototype-features, PF5 and PF6: a flow played in the viewer and shared by an address with its id; the Visitors lens with views a page and clicks a link; where each breaks, the tests
 - prototype-features-steps-4.md: Plan prototype-features, PF7 and PF8 and what waits: Export site map as a printed sheet and a CSV, the View and More menus at the end, the close-out's files, pages opened on a share link
+- prototype-features-steps-5.md: Plan prototype-features, PF9: the pages opened on a share link: the column prototype_links.pages_opened, when a page counts, the one UPDATE that writes it, the dialog's count and list, the tests
 - prototype-features-steps.md: Plan prototype-features, PF1 and PF2: the viewer's Desktop, Tablet, Phone switch and its buttons' classes; the site map arrangement by clicks from the start page, a folded branch, the tests
-- prototype-features.md: Plan (owner 2026-11-29, channel message 15720): the Prototype view's researched features: device sizes, the site map arrangement, page status, named flows, visitors, export; steps PF1 to PF8
+- prototype-features.md: Plan (owner 2026-11-29, message 15720): the Prototype view's features: device sizes, site map arrangement, page status, named flows, visitors, export, pages opened on a share link; PF1 to PF9
 - prototype-modern-screen.md: Plan prototype-modern, the screens in words: Prototype mode's composition, the canvas bar's zones, the side panel, the Problems list, the map far away, Share, the states, narrow widths
 - prototype-modern-steps-2.md: Plan prototype-modern, the detail of PM3 and PM4: what stops counting as a problem, widget settings read as next pages, a system widget placed once drawn inside its frame, the tests
 - prototype-modern-steps-3.md: Plan prototype-modern, PM5 and PM6: the e-mail band folded to chips, names readable far away through the graph canvas core, the legend, the four states, the close-out's list of memory files
@@ -85,11 +85,8 @@
 - sales-channels-global-census.md: Census (2026-11-27) for selling on Amazon, eBay, Etsy and TikTok Shop: what the marketplace connector base gives a new marketplace, what n11 and Trendyol each added, where the census's other files are
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
 - screen-check-guard.md: Plan (owner 2026-11-29): CI refuses a pull request that changes a panel screen and leaves the body's "Screen check" empty; one step SG1, which also closes the plan
-- settings-channels-tidy.md: Plan: Site Settings › Channels (Workspace) as folded rows (Channel templates, GitHub repositories, Link previews, Calls), steps SC1 to SC3
-- settings-fediverse-tidy.md: Plan: Site Settings › Fediverse as folded rows (account, what is published, followers and blocks, deliveries), the three tables as capped lists, steps SF1 to SF3
 - settings-languages-tidy.md: Plan: Site Settings › Languages and Translation as folded rows, a target language as one list row with its fields in a drawer, steps SL1 to SL4
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Languages, Team and Maintenance; a step deletes its lines, the last one the file
-- settings-seo-tidy.md: Plan: Site Settings › SEO as folded rows (Search engines, Site icon, Social sharing, Structured data, AI crawlers), each with a line of state, steps SE1 to SE3
 - settings-team-tidy.md: Plan: Site Settings › Team and working hours (Workspace) as folded rows, the member table as list rows with a member's drawer, steps ST1 to ST4
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each

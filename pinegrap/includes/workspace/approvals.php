@@ -67,8 +67,7 @@ function ws_approvals_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_approvals', 'ws_approval_people')") === 2);
+        $ready = pg_schema_has('ws_approvals') && pg_schema_has('ws_approval_people');
     }
 
     return $ready;

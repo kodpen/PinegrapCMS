@@ -89,6 +89,33 @@ function pg_form_unread_menu_url($oldest, $now)
 }
 
 /**
+ * The Forms count kept in the session, when it is younger than a minute and
+ * was counted for this person. The count is a person's own (their read marks
+ * and folders), and "Log in as user" (login_as_user.php) keeps the
+ * operator's session, so a count kept for somebody else is counted afresh.
+ * Pure.
+ *
+ * @param mixed $kept    $_SESSION['software']['menu_counts']['forms_unread']
+ * @param int   $user_id the viewer
+ * @param int   $now     Unix time
+ * @return array|null array('count' => int, 'oldest' => int), or null to count
+ */
+function pg_form_unread_kept($kept, $user_id, $now)
+{
+    if (!is_array($kept) || !isset($kept['user']) || ((int) $kept['user'] !== (int) $user_id)) {
+        return null;
+    }
+
+    $at = (int) ($kept['at'] ?? 0);
+
+    if (($at <= ((int) $now - 60)) || ($at > (int) $now)) {
+        return null;
+    }
+
+    return array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
+}
+
+/**
  * The main menu's Forms count: the person's unread submissions they may
  * open, with the submitted time of the oldest. Read once a page and kept in
  * the session for a minute; opening a submission clears it
@@ -105,10 +132,10 @@ function pg_form_unread_menu_count($user)
         return $result;
     }
 
-    $kept = $_SESSION['software']['menu_counts']['forms_unread'] ?? null;
+    $kept = pg_form_unread_kept($_SESSION['software']['menu_counts']['forms_unread'] ?? null, (int) $user['id'], time());
 
-    if (is_array($kept) && (($kept['at'] ?? 0) > (time() - 60)) && (($kept['at'] ?? 0) <= time())) {
-        $result = array('count' => (int) ($kept['count'] ?? 0), 'oldest' => (int) ($kept['oldest'] ?? 0));
+    if ($kept !== null) {
+        $result = $kept;
         return $result;
     }
 
@@ -130,7 +157,7 @@ function pg_form_unread_menu_count($user)
     $result = array('count' => (int) ($row['n'] ?? 0), 'oldest' => (int) ($row['oldest'] ?? 0));
 
     if (isset($_SESSION)) {
-        $_SESSION['software']['menu_counts']['forms_unread'] = $result + array('at' => time());
+        $_SESSION['software']['menu_counts']['forms_unread'] = $result + array('at' => time(), 'user' => (int) $user['id']);
     }
 
     return $result;

@@ -367,6 +367,45 @@ function pg_payment_stripe_blik_step_html($step)
 }
 
 /**
+ * The type of the payment method an intent was paid or tried with: the
+ * expanded payment_method's, else the one last_payment_error names (a failed
+ * intent no longer has a payment method). Pure.
+ *
+ * @param array $intent
+ * @return string a Stripe type, '' when not known
+ */
+function pg_payment_stripe_intent_method_type($intent)
+{
+    foreach (array(isset($intent['payment_method']) ? $intent['payment_method'] : null, isset($intent['last_payment_error']['payment_method']) ? $intent['last_payment_error']['payment_method'] : null) as $method) {
+        if (is_array($method) && isset($method['type']) && is_string($method['type']) && ($method['type'] !== '')) {
+            return $method['type'];
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The visitor's sentence for a payment with one of the listed methods beside
+ * the card (pg_payment_stripe_methods()) that was refused or not finished at
+ * the bank's or the service's page; '' for a card, Link or a type the driver
+ * does not list, which keep the card sentences. Pure.
+ *
+ * @param string $type a Stripe payment method type
+ * @return string
+ */
+function pg_payment_stripe_method_refused($type)
+{
+    $methods = pg_payment_stripe_methods();
+
+    if (!is_string($type) || !isset($methods[$type])) {
+        return '';
+    }
+
+    return lang(array('string' => 'The payment with {var:1} was not completed. Please try again or choose another payment method.', 'vars' => array($methods[$type]['label'])));
+}
+
+/**
  * The visitor's sentence for a BLIK payment Stripe refused. Pure.
  *
  * @param string $decline_code last_payment_error.decline_code
@@ -1071,8 +1110,12 @@ function pg_payment_stripe_blik_authorize_with($order, $amount, $payment, $setti
     $call = pg_payment_stripe_call($http, $settings, 'POST', '/v1/payment_intents', $params, 'pg-pi-blik-' . sha1($order_id . '|' . $code . '|' . $units));
 
     if (!$call['ok']) {
-        $error = in_array($call['code'], array('code_invalid', 'code_expired'), true)
-            ? pg_payment_stripe_blik_error($call['code'], '')
+        // A refusal of the payment itself (402) is BLIK's: the code is a
+        // decline code or an error code, and BLIK's sentences take either.
+        // Anything else (Stripe not reached, a request it would not take)
+        // keeps the general sentence.
+        $error = (($call['status'] === 402) || in_array($call['code'], array('code_invalid', 'code_expired'), true))
+            ? pg_payment_stripe_blik_error($call['code'], $call['code'])
             : pg_payment_stripe_visitor_error($call['code'], $call['message']);
 
         return pg_payment_stripe_refused($order, $error, $call['message'], $call['code']);
@@ -1237,17 +1280,19 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
                 );
             }
 
-            // A step this checkout cannot show (or a 3-D Secure the visitor
-            // came back from without finishing): the intent is let go.
+            // A step this checkout cannot show (or a 3-D Secure or bank page
+            // the visitor came back from without finishing): the intent is
+            // let go.
             pg_payment_stripe_void_with($intent_id, $settings, $http);
 
             $blik_waiting = isset($next['type']) && ($next['type'] === 'blik_authorize');
+            $method_refused = pg_payment_stripe_method_refused(pg_payment_stripe_intent_method_type($intent));
 
             return pg_payment_stripe_refused(
                 $order,
                 ($blik_waiting && !$can_redirect)
                     ? lang('The BLIK payment was not approved in time. Please get a new code and try again.')
-                    : ($can_redirect ? lang('This payment needs a step this checkout cannot show. Please choose another payment method.') : lang('Your card could not be verified. Please try again or use another card.')),
+                    : ($can_redirect ? lang('This payment needs a step this checkout cannot show. Please choose another payment method.') : (($method_refused !== '') ? $method_refused : lang('Your card could not be verified. Please try again or use another card.'))),
                 'PaymentIntent ' . $intent_id . ' still requires action' . (isset($next['type']) && is_string($next['type']) ? ' (' . $next['type'] . ')' : ''),
                 '');
 
@@ -1261,11 +1306,20 @@ function pg_payment_stripe_intent_answer($order, $amount, $intent, $settings, $h
                 }
             }
 
-            $blik = (isset($intent['payment_method']['type']) && ($intent['payment_method']['type'] === 'blik'))
-                || (isset($error['payment_method']['type']) && ($error['payment_method']['type'] === 'blik'));
+            $type = pg_payment_stripe_intent_method_type($intent);
             $error_code = (isset($error['code']) && is_scalar($error['code'])) ? (string) $error['code'] : '';
 
-            return pg_payment_stripe_refused($order, $blik ? pg_payment_stripe_blik_error((isset($error['decline_code']) && is_scalar($error['decline_code'])) ? (string) $error['decline_code'] : '', $error_code) : pg_payment_stripe_visitor_error($code, $message), $message, $code);
+            if ($type === 'blik') {
+                $visitor = pg_payment_stripe_blik_error((isset($error['decline_code']) && is_scalar($error['decline_code'])) ? (string) $error['decline_code'] : '', $error_code);
+            } else {
+                // A bank or pay-later method the visitor did not finish (or
+                // the service refused) is not a card: the card sentences
+                // would send them looking for a card problem.
+                $visitor = pg_payment_stripe_method_refused($type);
+                $visitor = ($visitor !== '') ? $visitor : pg_payment_stripe_visitor_error($code, $message);
+            }
+
+            return pg_payment_stripe_refused($order, $visitor, $message, $code);
 
         case 'canceled':
             return pg_payment_stripe_refused($order, lang('The payment was cancelled.'), 'PaymentIntent ' . $intent_id . ' was canceled', '');

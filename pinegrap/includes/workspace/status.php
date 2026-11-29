@@ -50,8 +50,7 @@ function ws_status_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_status_updates', 'ws_checkins', 'ws_checkin_answers')") === 3);
+        $ready = pg_schema_has('ws_status_updates') && pg_schema_has('ws_checkins') && pg_schema_has('ws_checkin_answers');
     }
 
     return $ready;

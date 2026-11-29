@@ -18,9 +18,11 @@
 
 function get_order_preview($properties) {
 
-    // An order kept in another currency than the base prints in it, as it is
-    // to be charged, not converted into the visitor's currency.
-    $display = pg_order_display_begin((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
+    // The cart follows the visitor's market first (a country picked on this
+    // page is posted back to it), then an order kept in another currency
+    // than the base prints in it, as it is to be charged, not converted into
+    // the visitor's currency.
+    $display = pg_market_cart_display_begin();
     $output = get_order_preview_content($properties);
     pg_order_display_end($display);
 

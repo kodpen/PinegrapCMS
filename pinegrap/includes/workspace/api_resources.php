@@ -2430,7 +2430,11 @@ function ws_api_files_create($params)
     if (function_exists('ws_voice_queue')) {
         $queued = ws_voice_queue($channel, $result['message_id'], $stored['file_id'], $stored['name']);
 
-        if (ws_api_message_asks_assistants($app_id, 'message', $writer['via_client_id'])) {
+        if (($joined > 0) && (trim((string) ($params['text'] ?? '')) === '')) {
+            // A file joining a group without words of its own asks nobody:
+            // the head's request reads every file (ws_file_groups.php), and
+            // a discussion's followed agent would drop it for this one.
+        } elseif (ws_api_message_asks_assistants($app_id, 'message', $writer['via_client_id'])) {
             ws_api_assistants_carry_on(ws_voice_posted($viewer, $channel, $result['message_id'], (string) ($params['text'] ?? ''), $stored['name'], $queued));
         } elseif (ws_api_message_wakes_agents($app_id, 'message', $writer['via_client_id'])) {
             // An application's words beside its file wake the registry's

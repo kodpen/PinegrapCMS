@@ -136,3 +136,28 @@ function test_tax_oss_euro_and_csv()
 	pg_assert_same(array('Stored', 'DE', 'Goods', '19', '100.00', '19.00', '2'), $csv[1], 'a stored row');
 	pg_assert_same(array('Apart', 'FR', 'Services', '20', '5.00', '1.00', '1'), $csv[2], 'a row apart');
 }
+
+function test_tax_oss_order_in_base()
+{
+	// An order kept in euro in a lira store: its amounts are euro cents, put
+	// in lira at the order's own rate before they are added to the groups.
+	$order = array('id' => 10, 'discount' => 1000, 'tax' => 1710, 'charged_currency' => 'EUR', 'charged_rate' => '40.000000');
+	$lines = array(
+		1 => array('amount' => 10000, 'rate' => '19.000', 'tax' => 1710, 'quantity' => 1, 'alone' => false, 'country' => 'DE', 'stored' => true, 'goods' => true),
+	);
+
+	list($in_order, $in_lines) = pg_oss_order_in_base($order, $lines, 'TRY');
+	pg_assert_same(array(40000, 68400), array($in_order['discount'], $in_order['tax']), 'the order discount and tax in lira');
+	pg_assert_same(array(400000, 68400), array($in_lines[1]['amount'], $in_lines[1]['tax']), 'the line amount and tax in lira');
+	pg_assert_same('19.000', $in_lines[1]['rate'], 'the rate stays');
+
+	$report = pg_oss_report_add(pg_oss_report_empty(), $in_order, $in_lines);
+	$rows = pg_oss_report_rows($report['stored'], 40.0);
+	pg_assert_same(array(9000, 1710), array($rows['taxable'], $rows['tax']), 'back in euro at the same rate: the order\'s own figures');
+
+	list($same_order, $same_lines) = pg_oss_order_in_base(array('discount' => 500, 'tax' => 190, 'charged_currency' => 'TRY', 'charged_rate' => '1'), $lines, 'TRY');
+	pg_assert_same(array(500, 10000), array($same_order['discount'], $same_lines[1]['amount']), 'an order in the base currency stays as it is');
+
+	list($plain_order) = pg_oss_order_in_base(array('discount' => 500, 'tax' => 190), $lines, 'TRY');
+	pg_assert_same(500, $plain_order['discount'], 'an order without a charged currency is in base');
+}

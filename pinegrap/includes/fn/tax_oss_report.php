@@ -197,6 +197,32 @@ function pg_oss_report_add($report, $order, $lines)
 }
 
 /**
+ * An order and its lines with their amounts in the base currency: an order
+ * kept in another currency (orders.charged_currency) has its discount, tax
+ * and each line's amount and tax put in base minor units at the order's own
+ * rate (pg_order_base_amount()), as the Order Report does, so the groups add
+ * up one currency. An order in base is returned as it is. Pure.
+ *
+ * @param array  $order discount, tax, charged_currency, charged_rate
+ * @param array  $lines as pg_oss_report_add() takes them
+ * @param string $base  BASE_CURRENCY_CODE
+ * @return array array($order, $lines)
+ */
+function pg_oss_order_in_base($order, $lines, $base)
+{
+    foreach (array('discount', 'tax') as $name) {
+        $order[$name] = pg_order_base_amount((int) ($order[$name] ?? 0), $order, $base);
+    }
+
+    foreach ($lines as $id => $line) {
+        $lines[$id]['amount'] = pg_order_base_amount((int) $line['amount'], $order, $base);
+        $lines[$id]['tax'] = pg_order_base_amount((int) $line['tax'], $order, $base);
+    }
+
+    return array($order, $lines);
+}
+
+/**
  * An empty report: 'stored' holds the lines whose member state the checkout
  * kept, 'apart' the lines whose state is taken from the addresses.
  *
@@ -369,9 +395,12 @@ function pg_oss_report_read($from, $to)
     $with_country = pg_schema_has('order_items', 'tax_country');
     $clearcommerce = defined('ECOMMERCE_CREDIT_DEBIT_CARD') && (ECOMMERCE_CREDIT_DEBIT_CARD == true)
         && defined('ECOMMERCE_PAYMENT_GATEWAY') && (ECOMMERCE_PAYMENT_GATEWAY == 'ClearCommerce');
+    // An order kept in another currency is put in base before it is added.
+    $charged = function_exists('pg_order_charged_ready') && pg_order_charged_ready();
+    $base = defined('BASE_CURRENCY_CODE') ? (string) BASE_CURRENCY_CODE : '';
 
     $orders = (array) db_items(
-        "SELECT id, discount, tax, order_date, billing_country, tax_exempt
+        "SELECT id, discount, tax, order_date, billing_country, tax_exempt" . ($charged ? ", charged_currency, charged_rate" : "") . "
          FROM orders
          WHERE status IN ('complete', 'exported')
            AND order_date >= '" . $start . "' AND order_date <= '" . $end . "'
@@ -404,6 +433,7 @@ function pg_oss_report_read($from, $to)
         }
 
         if ($lines) {
+            list($order, $lines) = pg_oss_order_in_base($order, $lines, $base);
             $report = pg_oss_report_add($report, $order, $lines);
         }
     }

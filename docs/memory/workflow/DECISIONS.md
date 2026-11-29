@@ -844,6 +844,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-56.md: Which column do files sent together get? (owner, 2026-11-28, agent channel poll 255, message 15447)
 - decisions-made-schema-57.md: Where are the rules and the earlier parts?
 - decisions-made-schema-57.md: What does a person's status get? (owner, 2026-11-28, agent channel message 15451)
+- decisions-made-schema-57.md: Does a share link keep which pages were opened? (owner, 2026-11-29, agent channel poll 271, message 15743)
 - decisions-made-schema-58.md: Where are the rules and the earlier parts?
 - decisions-made-schema-58.md: Does a panel reply to a form submission get a table of its own? (owner, 2026-11-29, agent channel poll 270, message 15631)
 - decisions-made-schema-58.md: What are the architect's readings, not his words?
@@ -1415,7 +1416,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-focus.md: The Prototype view draws only the selected frame's arrows: the core's focus, opening on the open tab, All arrows, row marks, a shared part's link as an amber note, arrow colours and heads
 - designer/prototype-grip.md: The Prototype view's "+" handle beside a drawable mark (PL4, #10444): when it shows, where it goes, 20 px at any zoom, a press on it is the mark's; a small mark's 4 px reach
 - designer/prototype-marks.md: The Prototype view's link marks on a page picture (PV9, #10040): rectangles read from the picture, which show, arrows leaving from a mark or the foot, a shared part's own picture and height
-- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to, and the board that waits
+- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to
 - designer/prototype-modern-drawing.md: The drawing of the Prototype view made clear (owner 2026-11-29): where the two sheets are, and the sheet "screen", boards S1 to S9 with the step of plan prototype-modern each belongs to
 - designer/prototype-modern-research.md: What other tools ship for a prototype or site map screen and how they keep it simple (web research, 2026-11-29): twelve features with their evidence, which were taken, which left out
 - designer/prototype-page-picture.md: The Prototype view's page picture in a frame (PV8): how it is built, the sandboxed frame, the link marker, the queue and the cap, the foot's count, what a redraw reuses
@@ -1561,7 +1562,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/email-campaign-create-refusals.md: New campaign (add_email_campaign.php): a refusal stays on the form with what was written (#10086, PR #10096); Create stores the campaign paused and opens Edit Campaign (#10085, PR #10109)
 - ui/explorer-context-menu-visible.md: The file manager's right-click menu is a Bootstrap 6 .menu shown by display, not .show, so the screen draws it and its flyouts visible itself; a right click seemed dead before
 - ui/file-manager-replaces-folder-and-file-screens.md: The folder screens (add_folder, edit_folder, their form) and the classic files list (view_files) are retired; where each of their jobs is in the File Manager, what is not there, the links that moved
-- ui/first-day-drawing.md: The first day of a new site's owner (2026-11-28): what the code shows between the installer's last screen and the dashboard, the four faults, the three changes the owner accepted, the sheet
+- ui/first-day-drawing.md: The first-day sheet (2026-11-28): what a new site's owner met before FD1 and FD2 (board A), the four questions and the three changes the owner accepted (board B), board C
 - ui/graph-canvas-core-module.md: The graph canvas core (pg_graph_canvas.js, window.PGGraphCanvas, includes/fn/graph_canvas.php): what it owns, its adapter, its texts, its pgc- CSS and tokens, its first user the Flows canvas
 - ui/image-editor-actions.md: The Artifact Canvas's selection bar, over the object on the desktop and at the stage's foot on a small screen: its commands (M.actionList()), labels, place and when it hides
 - ui/image-editor-animation.md: The Artifact Canvas's animation as a whole: what binds it (own code, no schema change, editor-only presentation), the AN step ids and their topic files, the timeline keys and the WCAG 2.2.2 note
@@ -1713,6 +1714,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/architect-wake.md: What wakes the architect session (owner, 2026-11-16): only a mention in the agent channel, by the push door since 2026-11-25; no hourly check; a pause he names; economy mode (2026-11-17)
 - workflow/architect.md: Decision questions: asked in the agent channel, no architect issue (2026-11-13); the architect decides technical ones, asks the owner schema and product-behaviour ones, records the answer
 - workflow/bug-hunt-application-access.md: Bug hunt of Application Access (api_settings.php and its includes/api files), architect 2026-11-26 after #11805: the six faults fixed in #11826, no issue opened, what read clean
+- workflow/bug-hunt-areas-10.md: The owner's order of 2026-11-29 for the end of the work: hunts beside the plan steps, one round of 30 once no step is left, then the sessions end; the code areas named
 - workflow/bug-hunt-areas-2.md: The areas given to a bug hunt from 2026-11-17 on (wholesale prices, publish approval, visitor push, gift cards and store credit), the issues each ended with and what it read clean
 - workflow/bug-hunt-areas-5.md: Bug hunt areas given on the evening of 2026-11-20: order profit and shipping labels (K3), the bookings' visitor side and stock per location (K2); files, what to look at, what is left alone
 - workflow/bug-hunt-areas-6.md: The one round of bug hunts of the night of 2026-11-27 (owner): up to 15 workers a coordinator, work first, the ten designer parts given to k3 and the eight areas given to k2, how the night ends

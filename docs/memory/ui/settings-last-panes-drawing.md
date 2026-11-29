@@ -8,14 +8,14 @@ description: The sheet of the last six Site Settings panes as folded rows (SEO, 
 - Nothing on it is a new part: the folded row (`settings-fold-rows.md`), the list row, the connect row, the switch row and the drawer are on the Design examples screen. The sheet shows how the six panes are put together from them.
 
 ## What does each board show, and which plan builds it?
-- A: the six panes as they open, every part one folded row with its line of state. Plans: `settings-seo-tidy.md`, `settings-languages-tidy.md`, `settings-fediverse-tidy.md`, `settings-channels-tidy.md`, `settings-team-tidy.md`.
+- A: the six panes as they open, every part one folded row with its line of state. Plans: `settings-languages-tidy.md`, `settings-team-tidy.md`. Fediverse is built (#12330, #12352): `settings-fediverse.md`.
 - B: Languages and Translation, "Site languages" opened: a target language as one list row, its fields in a drawer (step SL2).
-- C: SEO, "Search engines" opened in one column, and the row asking for attention (steps SE1, SE2).
+- C: SEO, "Search engines" opened in one column, and the row asking for attention. Built in #12321 and #12339: `settings-seo.md`, `settings-seo-open-rows.md`.
 - D: Team and working hours, "Team members" opened as list rows at desktop width and at 390 px, beside today's table on a phone (step ST2).
 
 ## Which drawn choices bind?
 - A row's line is a sentence of state in the person's words, never the card's old description. A pill stands only where the state needs a word: "On", "Not connected", "1 failed", "1 not served", "Closed to search".
-- Integrations keeps "Related screens" as a group of quiet links under the rows; it is not a folded row. Built in #12324: `settings-integrations.md`.
+- Integrations keeps "Related screens" as a group of quiet links under the rows; it is not a folded row. Built in #12324: `settings-integrations.md`. Channels built in #12344: `settings-channels.md`.
 - "Working week" is the name of the row that holds today's "Defaults" card; the card id `pgset-ws-defaults` stays, and "Defaults" stays among its search words.
 - A target language and a team member are list rows with "Edit"; the fields sit in a drawer and are saved by the pane's Save (`settings-drawer-card-form.md`). On a phone "Edit" is a pencil button.
 - "Remove language" in the drawer's foot marks the language for removal; the row then says "Removed when the settings are saved" with "Undo". Nothing is removed before Save.

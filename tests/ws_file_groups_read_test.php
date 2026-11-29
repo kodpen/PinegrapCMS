@@ -102,15 +102,15 @@ function test_ws_file_group_face_counts_files_and_finds_the_first_picture()
 		return (bool) preg_match('/\.(png|jpe?g)$/i', $name);
 	};
 
-	pg_assert_same(array('files' => 3, 'picture' => 12), ws_file_group_face(array(
+	pg_assert_same(array('files' => 3, 'picture' => 12, 'name' => 'offer.pdf'), ws_file_group_face(array(
 		array('file_id' => 0, 'file_name' => ''),
 		array('file_id' => 11, 'file_name' => 'offer.pdf'),
 		array('file_id' => 12, 'file_name' => 'one.PNG'),
 		array('file_id' => 13, 'file_name' => 'two.jpg'),
 	), $is_picture), 'a head that gave up its file is not counted; the first picture, not the first file');
-	pg_assert_same(array('files' => 2, 'picture' => 0), ws_file_group_face(array(
+	pg_assert_same(array('files' => 2, 'picture' => 0, 'name' => 'a.pdf'), ws_file_group_face(array(
 		array('file_id' => 11, 'file_name' => 'a.pdf'),
 		array('file_id' => 14, 'file_name' => 'b.zip'),
 	), $is_picture), 'no picture');
-	pg_assert_same(array('files' => 0, 'picture' => 0), ws_file_group_face(array(), $is_picture), 'none left');
+	pg_assert_same(array('files' => 0, 'picture' => 0, 'name' => ''), ws_file_group_face(array(), $is_picture), 'none left');
 }

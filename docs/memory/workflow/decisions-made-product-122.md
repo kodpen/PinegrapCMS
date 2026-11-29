@@ -12,7 +12,7 @@ description: Decisions made, product part 122 (2026-11-28 on): a new installatio
 - Poll 261, the first sign-in. Owner: "Evet; düğme oturumu açıp panoya götürsün". Not chosen: through the sign-in screen; as today. The last screen's filled button is "Set up your site": it signs the installing administrator in and opens the dashboard, and the installer gives that administrator no home page.
 - Poll 262, the dashboard. Owner: "Evet, yalnız yeni kurulumda". Not chosen: a "Set up your site" line on the old dashboard; as today. On a new installation the installing administrator starts with the new dashboard on.
 - What stays: the decision of 2026-11-01 for everyone else (`decisions-made-product-17.md`): the new dashboard is a switch a person, off by default, and the installing administrator keeps the switch. A running site is not touched: nobody's home page, nobody's dashboard, no upgrade's last screen.
-- The architect's readings, not his words: only the administrator the installer creates is meant, not one added later; the name can be changed later in Site Settings; no table or column is added. Plan: `plans/first-day.md`.
+- The architect's readings, not his words: only the administrator the installer creates is meant, not one added later; the name can be changed later in Site Settings; no table or column is added. Built: `ui/first-day.md`.
 
 ## Does a new site start in maintenance mode? (owner, 2026-11-28, agent channel poll 263, message 15603)
 - Asked: a new site is open to visitors from the first minute with the starter's sample texts and products; should it start in maintenance mode until "Go live"?

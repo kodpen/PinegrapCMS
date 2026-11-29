@@ -564,7 +564,12 @@
             row.insertBefore(badge, hint || null);
         }
 
-        badge.textContent = (count > 99) ? '99+' : String(count);
+        var shown = (count > 99) ? '99+' : String(count);
+
+        // The hover sentence follows the number: the server wrote it for the
+        // count the page was drawn with, and a pill added here has none.
+        badge.textContent = shown;
+        badge.title = t('side_row_new', shown);
     }
 
     function draw() {

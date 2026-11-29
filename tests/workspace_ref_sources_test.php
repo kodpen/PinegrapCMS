@@ -127,8 +127,8 @@ function test_ws_ref_source_write_waits_for_the_column_and_writes_no_channel()
 
 	$probe = workspace_ref_sources_test_source('ws_ref_sources_ready');
 
-	pg_assert_contains("TABLE_NAME = 'ws_refs' AND COLUMN_NAME = 'source_type'", $probe, 'the column asked by its exact name');
-	pg_assert_contains("=== 'varchar'", $probe, 'ready once it is a VARCHAR');
+	pg_assert_contains("pg_schema_column_type('ws_refs', 'source_type')", $probe, 'the column asked by its exact name');
+	pg_assert_contains("'varchar(') === 0", $probe, 'ready once it is a VARCHAR');
 	pg_assert_contains('static $ready', $probe, 'asked once a request');
 }
 

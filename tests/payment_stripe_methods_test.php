@@ -319,6 +319,35 @@ function test_payment_stripe_methods_bank_page_is_a_redirect()
 	pg_assert_same(array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714), $answer['state']);
 }
 
+// A visitor who gave up at their bank's or the service's page comes back to
+// a refusal that names the method, never a card sentence.
+function test_payment_stripe_methods_bank_page_refusal_names_the_method()
+{
+	$state = array('payment_intent' => 'pi_3Abc', 'order_id' => '438', 'amount' => 4714);
+	$complete = function ($intent) use ($state) {
+		return pg_payment_answer('complete', pg_payment_stripe_complete_with(payment_stripe_methods_test_order(), 4714, array(), $state, payment_stripe_methods_test_settings(array('methods' => array('ideal' => true, 'klarna' => true))), payment_stripe_methods_test_http(array(
+			'GET /v1/payment_intents/pi_3Abc'         => array(200, payment_stripe_methods_test_intent($intent)),
+			'POST /v1/payment_intents/pi_3Abc/cancel' => array(200, payment_stripe_methods_test_intent(array('status' => 'canceled'))),
+		))));
+	};
+	$expected = function ($label) {
+		return lang(array('string' => 'The payment with {var:1} was not completed. Please try again or choose another payment method.', 'vars' => array($label)));
+	};
+
+	$ideal = $complete(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'payment_intent_authentication_failure', 'message' => 'The provided PaymentMethod has failed authentication.', 'payment_method' => array('type' => 'ideal'))));
+	pg_assert_false($ideal['success']);
+	pg_assert_same($expected('iDEAL'), $ideal['error'], 'iDEAL, not a card');
+
+	$klarna = $complete(array('status' => 'requires_payment_method', 'payment_method' => array('id' => 'pm_1', 'object' => 'payment_method', 'type' => 'klarna'), 'last_payment_error' => array('code' => 'payment_intent_payment_attempt_failed', 'message' => 'The payment failed.')));
+	pg_assert_same($expected('Klarna'), $klarna['error']);
+
+	$left = $complete(array('status' => 'requires_action', 'payment_method' => array('id' => 'pm_1', 'object' => 'payment_method', 'type' => 'ideal'), 'next_action' => array('type' => 'redirect_to_url', 'redirect_to_url' => array('url' => 'https://pm-redirects.stripe.com/x'))));
+	pg_assert_same($expected('iDEAL'), $left['error'], 'back without finishing');
+
+	$card = $complete(array('status' => 'requires_payment_method', 'last_payment_error' => array('code' => 'payment_intent_authentication_failure', 'payment_method' => array('type' => 'card'))));
+	pg_assert_same(lang('Your card could not be verified. Please try again or use another card.'), $card['error'], 'a card keeps its sentence');
+}
+
 /* ---------------------------------------------------------------------------
    Renewals and the card update keep cards
    --------------------------------------------------------------------------- */
@@ -541,6 +570,30 @@ function test_payment_stripe_blik_wrong_code_at_once()
 	pg_assert_false($answer['success']);
 	pg_assert_contains('BLIK', $answer['error']);
 	pg_assert_false(strpos(json_encode($answer['log']), '123456') !== false);
+}
+
+// The driver's API version answers a refused BLIK code with generic_decline:
+// the visitor reads BLIK's sentence, never that their card was declined.
+function test_payment_stripe_blik_declined_at_once_is_not_a_card()
+{
+	$refuse = function ($error) {
+		return pg_payment_answer('authorize', pg_payment_stripe_authorize_with(payment_stripe_methods_test_order(), 4714, payment_stripe_methods_test_blik_payment(), payment_stripe_methods_test_blik_settings(), payment_stripe_methods_test_http(array(
+			'POST /v1/payment_intents' => array(402, array('error' => $error)),
+		))));
+	};
+
+	$declined = $refuse(array('type' => 'card_error', 'code' => 'card_declined', 'decline_code' => 'generic_decline', 'message' => 'Your card was declined.'));
+	pg_assert_false($declined['success']);
+	pg_assert_same(lang('The BLIK payment was not approved. Please get a new code and try again, or choose another payment method.'), $declined['error']);
+
+	$timeout = $refuse(array('type' => 'card_error', 'code' => 'payment_method_provider_timeout', 'message' => 'Timed out.'));
+	pg_assert_same(lang('The BLIK payment was not approved in time. Please get a new code and try again.'), $timeout['error']);
+
+	$funds = $refuse(array('type' => 'card_error', 'code' => 'card_declined', 'decline_code' => 'insufficient_funds', 'message' => 'Insufficient funds.'));
+	pg_assert_same(lang('Your bank did not allow this BLIK payment. Please check your account or choose another payment method.'), $funds['error']);
+
+	$unreached = pg_payment_answer('authorize', pg_payment_stripe_authorize_with(payment_stripe_methods_test_order(), 4714, payment_stripe_methods_test_blik_payment(), payment_stripe_methods_test_blik_settings(), payment_stripe_methods_test_http()));
+	pg_assert_same(lang('The payment service could not be reached.'), $unreached['error'], 'not a refusal of the code');
 }
 
 // Back at the return address: the intent is read again and decides.

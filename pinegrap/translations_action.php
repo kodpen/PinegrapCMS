@@ -233,6 +233,7 @@ if (!$translations_is_import && !$translations_is_export) {
             $detail['started_text'] = get_absolute_time(array('timestamp' => (int) $detail_job['created_at'], 'format' => 'plain_text'));
             $detail['finished_text'] = ((int) $detail_job['finished_at'] > 0) ? get_absolute_time(array('timestamp' => (int) $detail_job['finished_at'], 'format' => 'plain_text')) : '';
             $detail['open'] = pg_tr_activity_open($detail_job['status']);
+            $detail['text_group'] = pg_tr_activity_text_group((string) $detail_job['scope']);
 
             translations_respond(array('status' => 'success') + $detail);
             break;

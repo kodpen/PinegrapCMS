@@ -26,8 +26,7 @@ description: A bug hunt (owner 2026-11-15): only in an area the architect named,
 ## How is the next area chosen?
 - By the architect: code built in the last weeks that many users meet and that no hunt has read yet.
 - The areas given so far and what each hunt found and read clean: `bug-hunt-areas.md`, from 2026-11-17 on `bug-hunt-areas-2.md`, from 2026-11-20 on `bug-hunt-areas-3.md`; the screens of 2026-11-19 and the afternoon of 2026-11-20: `bug-hunt-areas-4.md`; from that evening on: `bug-hunt-areas-5.md`.
-- The one round of the night of 2026-11-27, which the owner asked for with up to 15 workers a coordinator once the work was given out: `bug-hunt-areas-6.md`; the 15 hunts of the night after: `bug-hunt-areas-7.md`.
-- The three areas of 2026-11-28, the limits above back in force: `bug-hunt-areas-8.md`.
-- The ten areas of the night of 2026-11-29, the owner's 15 workers until 05:00 with no plan step free: `bug-hunt-areas-9.md`, which also lists the named areas no hunt has read yet.
+- The nights the owner asked for more: `bug-hunt-areas-6.md` (2026-11-27, up to 15 workers a coordinator), `bug-hunt-areas-7.md` (15 hunts the night after), `bug-hunt-areas-9.md` (ten areas until 05:00 on 2026-11-29, and the named areas no hunt had read). The three areas of 2026-11-28: `bug-hunt-areas-8.md`.
+- Owner (2026-11-29): hunts beside the work, a round of 30 once no plan step is left, then the sessions end: `bug-hunt-areas-10.md` (the order, the code areas), `bug-hunt-areas-11.md` (the screens).
 
 Related: docs/memory/workflow/bug-hunt-areas.md, docs/memory/workflow/test-coordinator.md, docs/memory/workflow/coordinator-no-plans.md
