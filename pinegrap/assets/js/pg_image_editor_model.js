@@ -14351,6 +14351,20 @@
 
         if (l.type === 'text') {
             c.size = textRound(clamp((Number(l.size) || 1) * s, 2, 4000));
+
+            // A language's correction by hand is a box in document units:
+            // it goes where the layer goes, its width and letters scaled as
+            // the layer's (languageCorrection()).
+            if (c.corrections && (typeof c.corrections === 'object') && !Array.isArray(c.corrections)) {
+                Object.keys(c.corrections).forEach(function (code) {
+                    var fix = languageCorrectionBox(c.corrections[code]);
+
+                    if (fix) {
+                        c.corrections[code] = { x: textRound(clamp(place.x + (fix.x - box.x) * place.sx, -100000, 100000)), y: textRound(clamp(place.y + (fix.y - box.y) * place.sy, -100000, 100000)),
+                            w: textRound(clamp(fix.w * place.sx, 1, 100000)), size: textRound(clamp(fix.size * s, 0.5, 10000)) };
+                    }
+                });
+            }
         }
 
         if (Number(l.stroke) > 0) {
