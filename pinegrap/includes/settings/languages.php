@@ -27,6 +27,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/connections_screen.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/languages_settings_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/settings/fold.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/assistants_fold.php');
 
 pg_tr_load();
 
@@ -60,7 +61,8 @@ foreach ($translation_known as $translation_code => $translation_info) {
 $translation_in_dialog = !empty($pg_settings_in_dialog);
 $translation_joins = ' form="' . ($translation_in_dialog ? 'pg_settings_modal_form' : 'pg_settings_page_form') . '"';
 $translation_close = $translation_in_dialog ? ' data-pgdrawer-close' : ' data-bs-dismiss="drawer"';
-$output_translation_rows = '';
+$translation_rows = array();
+$translation_row_copies = array();
 
 // A switch row (the Design examples screen's "Switch rows"): the label in
 // the row's name, its help quiet under it, the switch at the row's end;
@@ -129,8 +131,8 @@ foreach ($translation_languages as $translation_code => $translation_row) {
     // The row stays inside the form, so its Remove box is seen by the
     // question a ticked box asks before the save (pgConfirmTicked()). The
     // drawer's "Remove language" ticks it; the row then says so, with Undo.
-    $output_translation_rows .= '
-                            <div class="pg-card-inner-row pg-set-lang-row" data-pg-lang-row="' . h($translation_code) . '">
+    // The copy in the "Show all N" drawer has no box: it shows the same mark.
+    $translation_row_head = '
                                 <span class="pg-code-chip">' . h($translation_code) . '</span>
                                 <div class="pg-list-row-main">
                                     <div class="pg-list-row-head"><span class="pg-list-row-title">' . h($translation_label) . '</span></div>
@@ -141,8 +143,14 @@ foreach ($translation_languages as $translation_code => $translation_row) {
                                     <span class="pg-pill ' . ($translation_served ? 'pg-tone-teal' : 'pg-tone-gray') . '" data-pg-lang-line>' . h($translation_served ? lang('Served') : lang('Not served')) . '</span>
                                     <button type="button" class="pg-button pg-button-quiet pg-button-sm" data-bs-toggle="drawer" data-bs-target="#' . h($translation_drawer) . '" aria-controls="' . h($translation_drawer) . '" title="' . h(lang('Edit')) . '" aria-label="' . h(lang(array('string' => '{var:1}: {var:2}', 'vars' => array(lang('Edit'), $translation_label)))) . '" data-pg-lang-line><i class="bi bi-pencil" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Edit')) . '</span></button>
                                     <button type="button" class="pg-button pg-button-quiet pg-button-sm d-none" data-pg-lang-undo data-pg-lang-removed><span class="pg-btn-label">' . h(lang('Undo')) . '</span></button>
-                                </div>
+                                </div>';
+
+    $translation_rows[$translation_code] = '
+                            <div class="pg-card-inner-row pg-set-lang-row" data-pg-lang-row="' . h($translation_code) . '">' . $translation_row_head . '
                                 <input value="1" class="d-none" type="checkbox" id="tr_remove_' . h($translation_code) . '" name="' . $translation_name . '[remove]" tabindex="-1" aria-hidden="true" data-pg-lang-remove-box data-pg-confirm-ticked="' . h(lang(array('string' => 'The language {var:1} will be removed with all its translations, its update history and its own glossary terms. This cannot be undone.', 'vars' => array($translation_label . ' (' . $translation_code . ')')))) . '" data-pg-confirm-title="' . h(lang('Remove language')) . '" data-pg-confirm-ok="' . h(lang('Remove')) . '"/>
+                            </div>';
+    $translation_row_copies[$translation_code] = '
+                            <div class="pg-card-inner-row pg-set-lang-row" data-pg-lang-row="' . h($translation_code) . '">' . $translation_row_head . '
                             </div>';
 
     $translation_fields = '
@@ -223,13 +231,35 @@ foreach ($translation_languages as $translation_code => $translation_row) {
         '<span class="pg-code-chip">' . h($translation_code) . '</span>');
 }
 
-$output_translation_rows_have_language = ($output_translation_rows !== '');
+// The target languages stand in one edged list, a divider between rows: five
+// in view, then "Show all N" opens a drawer with every one, where a row's
+// Edit opens the language's drawer over it. The rows past the fifth stay in
+// the form, hidden, so their Remove boxes post and are asked about.
+if ($translation_rows) {
+    $translation_shown = array_flip(ws_assistants_list_cut(array_fill_keys(array_keys($translation_rows), false)));
+    $output_translation_rows = '';
 
-// The target languages stand in one edged list, a divider between rows.
-if ($output_translation_rows !== '') {
+    foreach ($translation_rows as $translation_code => $translation_row_html) {
+        $output_translation_rows .= isset($translation_shown[$translation_code])
+            ? $translation_row_html
+            : str_replace('class="pg-card-inner-row pg-set-lang-row"', 'class="pg-card-inner-row pg-set-lang-row d-none"', $translation_row_html);
+    }
+
     $output_translation_rows = '
                             <div class="pg-card-inner">' . $output_translation_rows . '
+                            </div>' . ws_assistants_show_all_html('languages', count($translation_rows));
+
+    if (count($translation_rows) > count($translation_shown)) {
+        $translation_all = '
+                            <div class="pg-card-inner">' . implode('', $translation_row_copies) . '
                             </div>';
+
+        if ($translation_in_dialog) {
+            $translation_all = str_replace('data-bs-toggle="drawer"', 'data-pgdrawer="open"', $translation_all);
+        }
+
+        $pg_settings_modals[] = pg_settings_drawer('pgset-languages-all', h(lang('Target languages')), $translation_all, $translation_in_dialog);
+    }
 } else {
     $output_translation_rows = '
                             <div class="pg-text-meta">' . lang('No target language yet. Add one below: the pages of the designs are then served under its address prefix as well.') . '</div>';
@@ -284,50 +314,51 @@ $pg_settings_scripts[] = '
 
             window.pgLanguagesSettingsBound = true;
 
-            function mark(row, removed) {
-                var box = row.querySelector("[data-pg-lang-remove-box]");
-
-                row.querySelectorAll("[data-pg-lang-line]").forEach(function (el) {
-                    el.classList.toggle("d-none", removed);
+            // A language may stand twice: its row in the pane, which holds
+            // the Remove box, and its copy in the "Show all N" drawer.
+            function rowsOf(code) {
+                return Array.prototype.filter.call(document.querySelectorAll("[data-pg-lang-row]"), function (row) {
+                    return row.getAttribute("data-pg-lang-row") === code;
                 });
-                row.querySelectorAll("[data-pg-lang-removed]").forEach(function (el) {
-                    el.classList.toggle("d-none", !removed);
-                });
-
-                if (box && (box.checked !== removed)) {
-                    box.checked = removed;
-                    box.dispatchEvent(new Event("change", {bubbles: true}));
-                }
             }
 
-            function rowOf(code) {
-                var rows = document.querySelectorAll("[data-pg-lang-row]");
+            function mark(code, removed) {
+                rowsOf(code).forEach(function (row) {
+                    var box = row.querySelector("[data-pg-lang-remove-box]");
 
-                for (var i = 0; i < rows.length; i++) {
-                    if (rows[i].getAttribute("data-pg-lang-row") === code) {
-                        return rows[i];
+                    row.querySelectorAll("[data-pg-lang-line]").forEach(function (el) {
+                        el.classList.toggle("d-none", removed);
+                    });
+                    row.querySelectorAll("[data-pg-lang-removed]").forEach(function (el) {
+                        el.classList.toggle("d-none", !removed);
+                    });
+
+                    if (box && (box.checked !== removed)) {
+                        box.checked = removed;
+                        box.dispatchEvent(new Event("change", {bubbles: true}));
                     }
-                }
-
-                return null;
+                });
             }
 
             document.addEventListener("click", function (event) {
                 var remove = event.target.closest("[data-pg-lang-remove]");
                 var undo = event.target.closest("[data-pg-lang-undo]");
-                var row = remove ? rowOf(remove.getAttribute("data-pg-lang-remove")) : (undo ? undo.closest("[data-pg-lang-row]") : null);
+                var row = undo ? undo.closest("[data-pg-lang-row]") : null;
 
-                if (row) {
-                    mark(row, !!remove);
+                if (remove) {
+                    mark(remove.getAttribute("data-pg-lang-remove"), true);
+                } else if (row) {
+                    mark(row.getAttribute("data-pg-lang-row"), false);
                 }
             });
 
             // A box put back after a refused save shows its row as marked.
             document.addEventListener("change", function (event) {
                 var box = event.target.closest ? event.target.closest("[data-pg-lang-remove-box]") : null;
+                var row = box ? box.closest("[data-pg-lang-row]") : null;
 
-                if (box) {
-                    mark(box.closest("[data-pg-lang-row]"), box.checked);
+                if (row) {
+                    mark(row.getAttribute("data-pg-lang-row"), box.checked);
                 }
             });
         })();
