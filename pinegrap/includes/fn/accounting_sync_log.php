@@ -81,7 +81,7 @@ function pg_accounting_sync_log_state($status, $attempts)
 
 /**
  * A row as the card shows it: what it is, the record it came from, its state
- * and the service's reason for a failure or a retry. Pure but for lang().
+ * and the service's reason for a failure, a retry or a hold. Pure but for lang().
  *
  * @param array $row an accounting_sync row, with order_id and number when
  *                   pg_accounting_sync_log_read() found them
@@ -112,7 +112,10 @@ function pg_accounting_sync_log_item(array $row)
         $link_label = ($number !== '') ? lang(array('string' => 'Order {var:1}', 'vars' => $number)) : lang('Order');
     }
 
-    $reason = (($status === 'failed') || (($status === 'waiting') && ($attempts > 0)))
+    // A waiting row keeps the reason of the answer that held it: a retry's,
+    // or one not ready yet (a tax rate not matched, accounts not chosen),
+    // which counts no attempt but is what the merchant must act on.
+    $reason = in_array($status, array('failed', 'waiting'), true)
         ? trim((string) ($row['last_error'] ?? ''))
         : '';
     $sent_at = (int) ($row['sent_at'] ?? 0);
