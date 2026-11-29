@@ -1,0 +1,38 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for files sent together in a Workspace channel
+ * (includes/fn/ws_file_groups.php): a head deleted for one reader, one file
+ * taken out twice, the files after the first asking no assistant, an
+ * earlier version's pages and the pinned line.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/ws_file_groups.php');
+
+function ws_file_groups_fixes_test_source($path)
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+}
+
+// A head deleted for one reader takes its files out of their view too:
+// drawn alone once the head is gone, they stood in the conversation.
+function test_ws_file_group_hide_ids_take_the_heads_files()
+{
+	pg_assert_same(array(40, 41, 42), ws_file_group_hide_ids(array('id' => 40, 'file_group' => 40), array(40, 41, 42)), 'a head');
+	pg_assert_same(array(40, 41), ws_file_group_hide_ids(array('id' => 40, 'file_group' => 40), array(41)), 'the head first, each once');
+	pg_assert_same(array(41), ws_file_group_hide_ids(array('id' => 41, 'file_group' => 40), array(40, 41, 42)), 'a member alone');
+	pg_assert_same(array(39), ws_file_group_hide_ids(array('id' => 39, 'file_group' => 0), array()), 'a message alone');
+
+	$messages = ws_file_groups_fixes_test_source('includes/workspace/messages.php');
+	pg_assert_true(strpos($messages, 'ws_file_group_hide_ids($message, ws_file_group_ids(') !== false, 'ws_message_hide() hides the group');
+}

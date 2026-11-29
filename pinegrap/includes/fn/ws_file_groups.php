@@ -326,6 +326,31 @@ function ws_file_group_ids($head_id)
 }
 
 /**
+ * The messages a reader's "Delete for me" hides: a group's head hides its
+ * files with it, which are drawn in the head and would stand alone in the
+ * conversation without it; any other message hides itself alone. Pure.
+ *
+ * @param array $message   the ws_messages row hidden: id, file_group
+ * @param int[] $group_ids its group's undeleted ids (ws_file_group_ids())
+ * @return int[] the message first, each id once
+ */
+function ws_file_group_hide_ids($message, $group_ids)
+{
+    $id = (int) ($message['id'] ?? 0);
+    $ids = array($id);
+
+    if (($id > 0) && ((int) ($message['file_group'] ?? 0) === $id)) {
+        foreach ((array) $group_ids as $one) {
+            if (((int) $one > 0) && !in_array((int) $one, $ids, true)) {
+                $ids[] = (int) $one;
+            }
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * After a message was deleted: a head's files go with it, and a head left
  * with no file, no words and no other file goes too, so it reads "message
  * deleted" as a single message does. Members are deleted the way the head

@@ -2633,8 +2633,14 @@ function ws_message_hide($viewer, $message)
     // touched_at is left alone: nothing changed for anybody else. hidden_at
     // is what the person's other screens and devices look for
     // (ws_messages_touched()).
+    // A group's head takes its files with it (ws_file_groups.php).
+    $now = time();
+    $values = array_map(function ($id) use ($viewer, $now) {
+        return "('" . (int) $id . "', '" . (int) $viewer['id'] . "', '" . $now . "')";
+    }, ws_file_group_hide_ids($message, ws_file_group_ids((int) $message['id'])));
+
     db("INSERT IGNORE INTO ws_message_hides (message_id, user_id, hidden_at)
-        VALUES ('" . (int) $message['id'] . "', '" . (int) $viewer['id'] . "', '" . time() . "')");
+        VALUES " . implode(', ', $values));
 
     // A mention in it is no longer waiting for them either, in the bell
     // as well.
