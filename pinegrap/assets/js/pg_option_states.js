@@ -180,6 +180,35 @@
         return out;
     }
 
+    // Where the outermost at-rule holding offset `pos` starts, -1 when pos
+    // stands in none. Strings and comments are skipped and only an `@` at
+    // the top level counts, so an `@` in a url() (`hero@2x.jpg`), a string
+    // or a comment is never taken for the at-rule's start, and an @media
+    // inside @supports gives the @supports.
+    function atRuleStart(text, pos) {
+        var depth = 0, start = -1;
+        for (var i = 0; i < pos && i < text.length; i++) {
+            var ch = text.charAt(i);
+            if (ch === '/' && text.charAt(i + 1) === '*') {
+                var end = text.indexOf('*/', i + 2);
+                if (end === -1) return -1;
+                i = end + 1;
+            } else if (ch === '"' || ch === "'") {
+                for (i++; i < text.length && text.charAt(i) !== ch; i++) if (text.charAt(i) === '\\') i++;
+            } else if (ch === '@' && depth === 0) {
+                start = i;
+            } else if (ch === '{') {
+                depth++;
+            } else if (ch === '}') {
+                if (depth > 0) depth--;
+                if (depth === 0) start = -1;
+            } else if (ch === ';' && depth === 0) {
+                start = -1;
+            }
+        }
+        return depth > 0 ? start : -1;
+    }
+
     // A new rule on the class goes before the class's first rule inside an
     // at-rule (its rules by screen size, its transition), as a new base
     // rule does (pg_custom_style.js): after them it would win at every
@@ -192,7 +221,7 @@
         var list = U().parse(text);
         for (var i = 0; i < list.length; i++) {
             if (!list[i].media || !re.test(list[i].selector)) continue;
-            var at = text.lastIndexOf('@', list[i].from);
+            var at = atRuleStart(text, list[i].from);
             if (at >= 0) return text.slice(0, at) + block + '\n' + text.slice(at);
         }
         var kept = text.replace(/\s+$/, '');

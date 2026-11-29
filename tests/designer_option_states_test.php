@@ -481,3 +481,35 @@ function test_designer_option_states_cursor()
 	pg_assert_same('', $r['noState'], 'a state\'s rule is not read');
 	pg_assert_same(array(true, true), $r['bad'], 'an unknown value or class writes nothing');
 }
+
+// A new state rule goes before the class's first rule inside an at-rule,
+// at the start of the outermost at-rule: an `@` in a url() (a retina
+// `hero@2x.jpg`), in a string or in a comment before it is not taken for
+// that start, and an @media inside @supports does not get the rule inside
+// the @supports block, where it would not be read back.
+function test_designer_option_states_new_rule_place()
+{
+	$r = designer_option_states_run(
+		'var c = "pgs-abc123";'
+		. 'var url = ".pgs-abc123 {\n  width: 100%;\n}\n\n@media (min-width: 768px) {\n  .hero { background-image: url(hero@2x.jpg); content: \"a@b\"; }\n  /* @2x */\n  .pgs-abc123 { width: 50%; }\n}\n";'
+		. 'var nest = ".pgs-abc123 {\n  width: 100%;\n}\n\n@supports (display: grid) {\n  @media (min-width: 768px) {\n    .pgs-abc123 { width: 50%; }\n  }\n}\n";'
+		. 'var a = S.write(url, c, "hover", ["text-primary"], "text-primary");'
+		. 'var b = S.write(nest, c, "hover", ["text-primary"], "text-primary");'
+		. 'var t = S.tfWrite(url.replace(".pgs-abc123 {\n  width: 100%;\n}\n\n", ""), c, "", "s", 2);'
+		. 'console.log(JSON.stringify({ a: a, aRead: S.read(a, c, "hover"), b: b, bRead: S.read(b, c, "hover"),'
+		. ' bAgain: S.write(b, c, "hover", ["text-primary"], "text-primary") === b, t: t }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	$rule = ".pgs-abc123:hover {\n  color: var(--bs-primary) !important;\n}\n\n";
+	$media = "@media (min-width: 768px) {\n  .hero { background-image: url(hero@2x.jpg); content: \"a@b\"; }\n  /* @2x */\n  .pgs-abc123 { width: 50%; }\n}\n";
+	pg_assert_same(".pgs-abc123 {\n  width: 100%;\n}\n\n" . $rule . $media, $r['a'], 'the rule goes before the @media, the url() left whole');
+	pg_assert_same(array('color' => 'var(--bs-primary)'), $r['aRead']);
+	pg_assert_same(".pgs-abc123 {\n  width: 100%;\n}\n\n" . $rule . "@supports (display: grid) {\n  @media (min-width: 768px) {\n    .pgs-abc123 { width: 50%; }\n  }\n}\n", $r['b'], 'before the outermost at-rule');
+	pg_assert_same(array('color' => 'var(--bs-primary)'), $r['bRead'], 'read back');
+	pg_assert_true($r['bAgain'], 'written again in place, not added twice');
+	pg_assert_same(".pgs-abc123 {\n  scale: 2;\n}\n\n" . $media, $r['t'], 'a new Normal rule from a transform row too');
+}
