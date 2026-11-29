@@ -295,7 +295,8 @@ function pg_commerce_fold_affiliate($store_on, $on, $rate)
  *
  * @param bool   $store_on
  * @param bool   $on
- * @param string $reward   the store credit for each friend, as typed
+ * @param string $reward   the store credit for each friend as its box shows
+ *                         it (pg_referral_settings_for_input())
  * @param string $currency the base currency's code
  * @return array line, pill, attention
  */
@@ -305,8 +306,10 @@ function pg_commerce_fold_referral($store_on, $on, $reward, $currency)
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
     }
 
+    // The box's text, with the panel's separators ("1.250,00", "1 250,00"),
+    // '' for none: any digit but zero makes it an amount above zero.
     $reward = trim((string) $reward);
-    $line = (is_numeric($reward) && ((float) $reward > 0))
+    $line = preg_match('/[1-9]/', $reward)
         ? lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array($reward, (string) $currency)))
         : lang('On');
 
