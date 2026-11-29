@@ -130,8 +130,9 @@ window.PGImageFocus = function (F) {
     // view's `frames`. Phone and tablet share the first row, the desktop has
     // the second; a row's frames take one height, the largest at which the
     // row fits the width, at most 120 px. When every screen has the same
-    // shape and the same point the three would be one picture: one frame
-    // 'every', at most 140 px tall. { one, rows: [[{ s, w, h }]] }.
+    // shape and the same point, and no screen has its own value, the three
+    // would be one picture: one frame 'every', at most 140 px tall.
+    // { one, rows: [[{ s, w, h }]] }.
     function sizes(width, shape, frames) {
         var W = width > 0 ? width : 288, GAP = 8;
         function row(list, cap) {
@@ -146,6 +147,7 @@ window.PGImageFocus = function (F) {
         var p = frames && frames.phone ? frames.phone.xy : [50, 50];
         var one = SCREENS.every(function (s) {
             var xy = frames && frames[s] ? frames[s].xy : [50, 50];
+            if (frames && frames[s] && frames[s].own) return false;
             return Math.abs(shape[s] - shape.phone) < 1e-6 && xy[0] === p[0] && xy[1] === p[1];
         });
         return one ? { one: true, rows: [row(['every'], 140)] }
