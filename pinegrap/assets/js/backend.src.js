@@ -11038,7 +11038,9 @@ function pg_poll_while_visible(poll, ms) {
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
                             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
                         '</div>' +
-                        '<div class="dialog-body">' + escapeHtml(message) + linkHtml + '</div>' +
+                        // A question asked in its title alone ("You have
+                        // unsaved changes.") draws no empty band under it.
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="btn btn-solid theme-secondary" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
