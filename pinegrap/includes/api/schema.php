@@ -190,7 +190,7 @@ function api_schema() {
 				array('name' => 'inventory',         'in' => 'body', 'type' => 'bool',   'description' => 'Track stock.'),
 				array('name' => 'inventory_quantity','in' => 'body', 'type' => 'int', 'min' => 0, 'max' => 1000000, 'description' => 'Opening stock, with inventory on.'),
 				array('name' => 'group_ids',         'in' => 'body', 'type' => 'list', 'of' => 'integer', 'max_items' => 50, 'description' => 'Product groups it belongs to.'),
-				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'The variant\'s option pairs (GET /product-attributes).'),
+				array('name' => 'attributes',        'in' => 'body', 'type' => 'list', 'of' => array('attribute_id' => 'integer', 'option_id' => 'integer'), 'max_items' => 20, 'description' => 'Option pairs (GET /product-attributes); a variant picker needs POST /product-groups/variant-sets.'),
 				array('name' => 'images',            'in' => 'body', 'type' => 'list', 'of' => 'string', 'max_items' => 50, 'description' => 'Files library names or urls, main photo first; upload with POST /files.'),
 				array('name' => 'barcode',           'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'EAN or UPC, with barcodes on; one another product has is refused.')
 			)
@@ -772,7 +772,7 @@ function api_schema() {
 			'returns' => 'ProductAttribute',
 			'status'  => 201,
 			'summary' => 'Create a product attribute',
-			'description' => 'An attribute with its options, as the attribute screen makes it. The name has to be free (409 name_taken names the attribute that has it), and at least one option is needed. Then give products their option with POST /products or POST /products/{id}, attributes.',
+			'description' => 'An attribute with its options, as the attribute screen makes it. The name has to be free (409 name_taken names the attribute that has it), and at least one option is needed. Then make one article with a variant picker from them with POST /product-groups/variant-sets, or give a single product its option with POST /products or POST /products/{id}, attributes.',
 			'params'  => array(
 				array('name' => 'name',    'in' => 'body', 'type' => 'string', 'max_length' => 100, 'required' => true, 'description' => 'The attribute\'s unique code, such as size.'),
 				array('name' => 'label',   'in' => 'body', 'type' => 'string', 'max_length' => 255, 'description' => 'What the shop shows above the options, such as Choose a size.'),
