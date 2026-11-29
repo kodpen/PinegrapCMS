@@ -223,3 +223,43 @@ function pg_languages_target_line($prefix, $engine, $fallback, $auto, $policy)
 
     return implode(' · ', $parts);
 }
+
+/**
+ * The opened Translation engines row's value rows: one an engine a language
+ * can wait for, with its tile, a sentence and whether it can run now. Google
+ * Cloud Translation has its own connect row; By hand and CSV import are no
+ * engines to wait for.
+ *
+ * @param array $engines key => label, ready, reason (pg_tr_engines())
+ * @return array list of key, name, icon, tone, line, ready
+ */
+function pg_languages_engine_rows($engines)
+{
+    $faces = array(
+        'chrome'    => array('bi-browser-chrome', 'blue', lang('Runs in your browser from the Translations screen: desktop Chrome 138 or Edge 148 and newer, no key.')),
+        'chrome_ai' => array('bi-cpu', 'blue', lang('Runs in your browser from the Translations screen, no key.')),
+        'ai'        => array('bi-stars', 'violet', lang('Uses the site\'s model connection, with the style note and the glossary.')),
+        'claude'    => array('bi-robot', 'amber', lang('Uses the routine under Site Settings › Assistants and agents, with the style note and the glossary.')),
+    );
+    $rows = array();
+
+    foreach ($faces as $key => $face) {
+        if (!isset($engines[$key])) {
+            continue;
+        }
+
+        $ready = !empty($engines[$key]['ready']);
+        $reason = isset($engines[$key]['reason']) ? (string) $engines[$key]['reason'] : '';
+
+        $rows[] = array(
+            'key'   => $key,
+            'name'  => (string) $engines[$key]['label'],
+            'icon'  => $face[0],
+            'tone'  => $face[1],
+            'line'  => ($ready || ($reason === '')) ? $face[2] : $reason,
+            'ready' => $ready,
+        );
+    }
+
+    return $rows;
+}

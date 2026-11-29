@@ -96,3 +96,36 @@ function test_settings_page_puts_typed_values_back()
 	pg_assert_contains('window.pgUI.drawer.show(drawer).then(function () {', $restore, 'the drawer opens, then the field is focused');
 	pg_assert_contains("\$(document).on('change input', '[data-pg-set-marked]'", $restore, 'a drawer field loses its mark once edited');
 }
+
+function test_settings_refused_field_in_a_drawer_opens_it()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	// The dialog: a save module that names no drawer (languages.save.php)
+	// still opens the drawer holding the first refused field, unfolds the
+	// fold the field sits in and focuses it.
+	$start = strpos($js, 'function refused(fields, drawer)');
+	$refused = substr($js, $start, strpos($js, "\n    }\n", $start) - $start);
+
+	pg_assert_contains('drawer = drawer || refusedDrawer(fields);', $refused, 'the drawer is found from the field');
+	pg_assert_contains('window.pgSettingsUnfold(inside, holder);', $refused, 'a folded field in the drawer is unfolded');
+	pg_assert_contains("control.closest('#pg_settings_modal_drawers > .pg-sm-drawer')", $js, 'the drawer holding the first refused field');
+
+	// The dialog sees a drawer's fields: they count for Save and are watched.
+	pg_assert_contains("\$('#pg_settings_modal_pane, #pg_settings_modal_drawers').on('change input', review);", $js, 'typing in a drawer enables Save');
+	pg_assert_contains('return form ? Array.prototype.slice.call(form.elements) : [];', $js, 'held controls include the form= fields');
+
+	// The page: the drawer's fold is opened, a pane field's folded row too.
+	$start = strpos($js, 'window.pgSettingsRestore = function (form, data)');
+	$restore = substr($js, $start, strpos($js, "\n};\n", $start) - $start);
+
+	pg_assert_contains("window.pgSettingsUnfold(controls[i], controls[i].closest('dialog.drawer'));", $restore);
+	pg_assert_contains('window.pgSettingsFoldReveal(controls[i]);', $restore);
+
+	// The page's own check (a pattern) on a field in a shut drawer opens it
+	// and shows the browser's sentence there, instead of a Save doing nothing.
+	pg_assert_contains("document.addEventListener('invalid', function (event) {", $js);
+	pg_assert_contains("(form.id !== 'pg_settings_page_form')", $js);
+	pg_assert_contains('window.pgUI.drawer.show(drawer).then(show);', $js);
+	pg_assert_contains('control.reportValidity();', $js);
+}

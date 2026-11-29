@@ -1,6 +1,6 @@
 ---
 name: settings-scan-findings
-description: Faults the 2026-11-21 scan of the Site Settings panes left on Languages and Maintenance; a step deletes its lines, the last one the file
+description: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 ---
 
 ## What is this list?
@@ -8,11 +8,10 @@ description: Faults the 2026-11-21 scan of the Site Settings panes left on Langu
 - The shared style (`ui/settings-card-shared-style.md`) and the planned panes' lines (General, Communication, Accounts and sign-in, E-mail) are done. A step that fixes a line here deletes it in its own PR; the last line's PR deletes the file.
 
 ## Which faults are left?
-- Languages and Translation: a double left edge, lower-case "ready".
 - Updates and maintenance: the 10% bubble always open, a missing line, the mini map on a one-line command; its plan closed without them (`ui/settings-maintenance.md`).
 
 ## Which plan takes each line?
-- Languages and Translation: `settings-languages-tidy.md` (SL3). The Updates and maintenance line has no plan.
-- Team and working hours has no line left (`settings-team-tidy.md` fixed the member table and the label weights). Fediverse and Integrations had no line here and are done (`ui/settings-fediverse.md`, `ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
+- The Updates and maintenance line has no plan.
+- Languages and Translation and Team and working hours have no line left (`settings-languages-tidy.md` fixed the left edge and the "Ready" label, `settings-team-tidy.md` the member table and the label weights). Fediverse and Integrations had no line here and are done (`ui/settings-fediverse.md`, `ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
 
 Related: docs/memory/ui/screen-composition-nesting.md, docs/memory/plans/settings-tidy-census-order.md

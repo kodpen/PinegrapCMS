@@ -65,7 +65,7 @@ function test_settings_dialog_marks_refused_fields()
 
 	$fn = strpos($js, 'function refused(fields, drawer)');
 	pg_assert_true($fn !== false, 'refused() found');
-	$body = substr($js, (int) $fn, 2000);
+	$body = substr($js, (int) $fn, 3000);
 	pg_assert_contains('window.pgFieldInvalid(', $body, 'marks through the shared helper');
 	pg_assert_contains('form.scrollTop = 0;', $body, 'notice brought into view');
 	pg_assert_contains('.focus()', $body, 'first marked field focused');

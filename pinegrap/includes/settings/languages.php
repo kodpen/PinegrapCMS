@@ -364,34 +364,30 @@ if (!empty($language_redirect_ready)) {
             . h(pg_tr_language_label($language_redirect_code)) . ' (' . h($language_redirect_code) . ')</option>';
     }
 
-    $output_language_redirect_modes = '';
+    // The two choices as segmented controls; one line of help under each.
+    $language_redirect_seg = function ($name, $choices, $chosen) {
+        $items = '';
 
-    foreach (array(
-        'both'     => array(lang('Browser language, then location'), lang('The languages the visitor\'s browser asks for, in their order of preference; when the site is served in none of them, the languages of the country the visitor is in.')),
-        'language' => array(lang('Browser language only'), lang('The languages the visitor\'s browser asks for. Where the visitor is plays no part.')),
-        'country'  => array(lang('Location only'), lang('The languages of the country the visitor is in, whatever their browser asks for.')),
-    ) as $language_redirect_mode_key => $language_redirect_mode_text) {
-        $output_language_redirect_modes .= '
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="language_redirect_mode" id="language_redirect_mode_' . $language_redirect_mode_key . '" value="' . $language_redirect_mode_key . '"' . (($language_redirect_mode === $language_redirect_mode_key) ? ' checked="checked"' : '') . '/>
-                                        <label class="" for="language_redirect_mode_' . $language_redirect_mode_key . '"><strong>' . h($language_redirect_mode_text[0]) . '</strong></label>
-                                        <div class="form-text">' . h($language_redirect_mode_text[1]) . '</div>
-                                    </div>';
-    }
+        foreach ($choices as $key => $label) {
+            $items .= '
+                                        <label class="pg-seg-item" for="' . $name . '_' . $key . '"><input value="' . $key . '" class="visually-hidden" type="radio" name="' . $name . '" id="' . $name . '_' . $key . '"' . (($chosen === $key) ? ' checked="checked"' : '') . '/>' . h($label) . '</label>';
+        }
 
-    $output_language_redirect_scopes = '';
+        return '
+                                        <div class="pg-seg flex-wrap">' . $items . '
+                                        </div>';
+    };
 
-    foreach (array(
-        'home' => array(lang('The home page only'), lang('A visitor who opens the site\'s address is sent to the home page in their language. Recommended: a link to any other page opens that page as it was shared.')),
-        'all'  => array(lang('Every page of a design'), lang('A visitor who arrives on any page of a design, from a search result or a shared link, is sent to that page in their language.')),
-    ) as $language_redirect_scope_key => $language_redirect_scope_text) {
-        $output_language_redirect_scopes .= '
-                                    <div class="form-field">
-                                        <input class="radio" type="radio" name="language_redirect_scope" id="language_redirect_scope_' . $language_redirect_scope_key . '" value="' . $language_redirect_scope_key . '"' . (($language_redirect_scope === $language_redirect_scope_key) ? ' checked="checked"' : '') . '/>
-                                        <label class="" for="language_redirect_scope_' . $language_redirect_scope_key . '"><strong>' . h($language_redirect_scope_text[0]) . '</strong></label>
-                                        <div class="form-text">' . h($language_redirect_scope_text[1]) . '</div>
-                                    </div>';
-    }
+    $output_language_redirect_modes = $language_redirect_seg('language_redirect_mode', array(
+        'both'     => lang('Browser language, then location'),
+        'language' => lang('Browser language only'),
+        'country'  => lang('Location only'),
+    ), $language_redirect_mode);
+
+    $output_language_redirect_scopes = $language_redirect_seg('language_redirect_scope', array(
+        'home' => lang('The home page only'),
+        'all'  => lang('Every page of a design'),
+    ), $language_redirect_scope);
 
     // What the operator's own browser would get with the saved settings: the
     // quickest way to see that the redirect reads a visitor right.
@@ -425,41 +421,44 @@ if (!empty($language_redirect_ready)) {
         }
 
         $output_language_redirect_check = '
-                        <div class="alert theme-secondary mt-3 mb-0 py-3 small"><i class="bi bi-person-check me-1" aria-hidden="true"></i>' . h($language_redirect_sentence) . '</div>';
+                    <div class="col-12">
+                        <div class="pg-text-meta"><i class="bi bi-person-check me-1" aria-hidden="true"></i>' . h($language_redirect_sentence) . '</div>
+                    </div>';
     }
 
+    // The switch, then what it does while on: shown while the switch is on
+    // (collapse-switcher), posted either way.
     $output_language_redirect = '
                     <div class="col-12">
-                        <div class="form-field">' . pg_settings_tile('translate', 'content') . '
-                            <div class="switch"><input value="1"' . ($language_redirect ? ' checked="checked"' : '') . ' class="collapse-switcher" type="checkbox" id="language_redirect" name="language_redirect" data-bs-target="#language_redirect_row"/></div>
-                            <label class="" for="language_redirect">' . lang('Send visitors to their language') . '</label>
-                            <div class="form-text">' . lang('A visitor who arrives on a page in the source language is sent to the same page in their own language, when the site is served in it. Only the first page of a visit is redirected, and only a person\'s browser: search engines, signed-in staff and visitors already moving around the site see the page they asked for. A visitor who changes the language is remembered and not redirected again.') . '</div>
-                        </div>' . (($language_redirect_targets === 0) ? '
+                        <div class="d-flex align-items-center gap-3">
+                            <input value="1"' . ($language_redirect ? ' checked="checked"' : '') . ' class="pg-switch collapse-switcher" type="checkbox" id="language_redirect" name="language_redirect" data-bs-target="#language_redirect_row" aria-describedby="language_redirect_help"/>
+                            <label class="pg-text-2" for="language_redirect">' . lang('Send visitors to their language') . '</label>
+                        </div>
+                        <div class="form-text" id="language_redirect_help">' . lang('The first page of a visit opens in the visitor\'s language when the site is served in it. Search engines and signed-in staff are never redirected.') . '</div>' . (($language_redirect_targets === 0) ? '
                         <div class="form-text fg-emphasis-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>' . lang('The redirect needs a served target language. Add one under Site Languages.') . '</div>' : '') . '
-                        <div class="collapse popover fade bs-popover-bottom p-0 w-100" id="language_redirect_row">
-                            <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(52px, 0px);"></div>
-                            <div class="popover-body">
-                                <div class="row gy-5">
-                                    <div class="col-12">
-                                        <fieldset><legend class="form-label pg-field-label">' . lang('What decides the language') . '</legend>' . $output_language_redirect_modes . '
-                                        </fieldset>
-                                    </div>
-                                    <div class="col-12">
-                                        <fieldset><legend class="form-label pg-field-label">' . lang('Pages that are redirected') . '</legend>' . $output_language_redirect_scopes . '
-                                        </fieldset>
-                                    </div>
-                                    <div class="col-12">
-                                        <div class="pg-f-md">
-                                            <label for="language_redirect_fallback" class="form-label">' . lang('Fallback language') . '</label>
-                                            <select name="language_redirect_fallback" id="language_redirect_fallback" class="form-control">' . $output_language_redirect_fallbacks . '</select>
-                                            <div class="form-text">' . lang('For a visitor whose languages the site is not served in, for example English for every visitor who does not read the source language. A visitor whose browser and location say nothing stays on the page.') . '</div>
-                                        </div>
-                                    </div>
+                    </div>
+                    <div class="col-12" id="language_redirect_row"' . ($language_redirect ? '' : ' style="display:none"') . '>
+                        <div class="row gy-5">
+                            <div class="col-12">
+                                <fieldset aria-describedby="language_redirect_mode_help"><legend class="form-label pg-field-label">' . lang('What decides the language') . '</legend>' . $output_language_redirect_modes . '
+                                    <div class="form-text" id="language_redirect_mode_help">' . lang('The browser\'s languages in their order of preference; the location is the country the visitor is in.') . '</div>
+                                </fieldset>
+                            </div>
+                            <div class="col-12">
+                                <fieldset aria-describedby="language_redirect_scope_help"><legend class="form-label pg-field-label">' . lang('Pages that are redirected') . '</legend>' . $output_language_redirect_scopes . '
+                                    <div class="form-text" id="language_redirect_scope_help">' . lang('The home page only is recommended: a link to any other page opens that page as it was shared.') . '</div>
+                                </fieldset>
+                            </div>
+                            <div class="col-12">
+                                <div class="pg-f-md">
+                                    <label for="language_redirect_fallback" class="form-label">' . lang('Fallback language') . '</label>
+                                    <select name="language_redirect_fallback" id="language_redirect_fallback" class="form-control" aria-describedby="language_redirect_fallback_help">' . $output_language_redirect_fallbacks . '</select>
+                                    <div class="form-text" id="language_redirect_fallback_help">' . lang('For a visitor whose languages the site is not served in.') . '</div>
                                 </div>
                             </div>
-                        </div>' . $output_language_redirect_check . '
-                        <div class="mt-3">' . pg_geo_settings_note() . '
                         </div>
+                    </div>' . $output_language_redirect_check . '
+                    <div class="col-12">' . pg_geo_settings_note() . '
                     </div>';
 }
 
@@ -487,55 +486,56 @@ $languages_parts['language-redirect'] = array('html' => '
 // card shows the connection and leads there.
 $translation_google_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_connections_lead_url('google_translate', 'languages', 'pgset-translation-engines');
 
-// Whether the two AI engines can run here, in one line each.
-$translation_ai_state = '';
+// The other engines as value rows: each says how it runs, or what it waits
+// for, with Ready or Not ready.
+$output_translation_engine_rows = '';
 
-if ($translation_settings_ready) {
-    foreach (array('ai', 'claude') as $translation_ai_key) {
-        $translation_ai_engine = pg_tr_engine($translation_ai_key);
-
-        if ($translation_ai_engine) {
-            $translation_ai_state .= '<br/>' . ($translation_ai_engine['ready']
-                ? h($translation_ai_engine['label']) . ': <span class="pg-pill pg-tone-teal">' . lang('Ready') . '</span>'
-                : h($translation_ai_engine['label']) . ': ' . h($translation_ai_engine['reason']));
-        }
-    }
+foreach (($translation_settings_ready ? pg_languages_engine_rows(pg_tr_engines()) : array()) as $translation_engine_row) {
+    $output_translation_engine_rows .= '
+                            <div class="pg-value-row">
+                                <span class="pg-icon-tile pg-tone-' . $translation_engine_row['tone'] . '" aria-hidden="true"><i class="bi ' . $translation_engine_row['icon'] . '"></i></span>
+                                <span class="pg-value-row-text"><span class="pg-value-row-name">' . h($translation_engine_row['name']) . '</span><span class="pg-value-row-line">' . h($translation_engine_row['line']) . '</span></span>
+                                <span class="pg-pill ' . ($translation_engine_row['ready'] ? 'pg-tone-teal' : 'pg-tone-gray') . '">' . h($translation_engine_row['ready'] ? lang('Ready') : lang('Not ready')) . '</span>
+                            </div>';
 }
 
 $output_translation_engines_card = '
-                    <div id="pgsub-google-translate" class="col-12">
-                        <div class="d-flex flex-column align-items-start gap-2">
-                            <div class="d-flex flex-wrap align-items-center gap-3"><span class="fw-semibold">' . h(lang(array('string' => '{var:1} connection', 'vars' => 'Google Cloud Translation'))) . '</span>' . ($translation_google_key_stored
-                                ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
-                                : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '</div>
-                            <div class="form-text mt-0">' . h($translation_google_key_stored
-                                ? lang('The languages set to Google Cloud Translation are translated with your own key. It is kept on Google Cloud Translation\'s page of Connections.')
-                                : lang('Google Cloud Translation needs your own key from the Google Cloud console. The key is set on Google Cloud Translation\'s page of Connections.')) . '</div>
-                            <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($translation_google_url) . '">' . h($translation_google_key_stored ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a>
-                        </div>
-                    </div>
                     <div class="col-12">
-                        <div class="form-field">
-                            <div class="switch"><input value="1"' . (($translation_attribution === 1) ? ' checked="checked"' : '') . ' class="" type="checkbox" id="translation_attribution" name="translation_attribution"/></div>
-                            <label class="" for="translation_attribution">' . lang('Show the "powered by Google Translate" attribution on pages with unreviewed Google output') . '</label>
-                            <div class="form-text">' . lang('The Google Cloud terms ask for the attribution, a machine-translation mark on the page and a disclaimer wherever unmodified Google output is published. A text that has been reviewed and corrected no longer counts as unmodified.') . '</div>
+                        <div class="pg-card-inner connections-list">
+                        <div class="pg-card-inner-row connections-row" id="pgsub-google-translate">
+                            <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-google"></i></span>
+                            <span class="connections-row-main">
+                                <span class="connections-row-name" lang="en">Google Cloud Translation</span>
+                                <span class="pg-text-meta d-block">' . h($translation_google_key_stored
+                                    ? lang('The languages set to Google Cloud Translation are translated with your own key. It is kept on Google Cloud Translation\'s page of Connections.')
+                                    : lang('Google Cloud Translation needs your own key from the Google Cloud console. The key is set on Google Cloud Translation\'s page of Connections.')) . '</span>
+                            </span>
+                            <span class="connections-row-side flex-wrap">' . ($translation_google_key_stored
+                                ? '<span class="pg-pill pg-tone-teal">' . h(lang('Connected')) . '</span>'
+                                : '<span class="pg-pill pg-tone-gray">' . h(lang('Not connected')) . '</span>') . '
+                                <a class="pg-button pg-button-quiet pg-button-sm" href="' . h($translation_google_url) . '">' . h($translation_google_key_stored ? lang('Manage in Connections') : lang('Connect in Connections')) . '</a>
+                            </span>
                         </div>
+                        </div>
+                    </div>' . (($output_translation_engine_rows !== '') ? '
+                    <div class="col-12">
+                        <div class="pg-card-inner">' . $output_translation_engine_rows . '
+                        </div>
+                        <details class="mt-3">
+                            <summary class="pg-text-2">' . h(lang('Where the browser shows its translation packs')) . '</summary>' . pg_tr_browser_pages_html() . '
+                        </details>
+                    </div>' : '') . '
+                    <div class="col-12">
+                        <div class="d-flex align-items-center gap-3">
+                            <input value="1"' . (($translation_attribution === 1) ? ' checked="checked"' : '') . ' class="pg-switch" type="checkbox" id="translation_attribution" name="translation_attribution" aria-describedby="translation_attribution_help"/>
+                            <label class="pg-text-2" for="translation_attribution">' . lang('Show the "powered by Google Translate" attribution on pages with unreviewed Google output') . '</label>
+                        </div>
+                        <div class="form-text" id="translation_attribution_help">' . lang('The Google Cloud terms ask for it wherever unmodified Google output is published; a reviewed text no longer counts.') . '</div>
                     </div>
                     <div class="col-12">
                         <label for="translation_style_note" class="form-label">' . lang('Style note for the AI engines') . '</label>
-                        <textarea name="translation_style_note" id="translation_style_note" class="form-control" rows="3" maxlength="2000">' . h($translation_style_note) . '</textarea>
-                        <div class="form-text">' . lang('Given to the AI engines with every text, and to the AI that drafts a field for Write with AI: the tone, the form of address, the terms to keep. Google and the browser engine do not read it.') . '</div>
-                    </div>
-                    <div class="col-12">
-                        <div class="form-text">
-                            <i class="bi bi-browser-chrome me-1"></i>' . lang('The browser engine translates on your own computer with the Chrome Translator API (desktop Chrome 138 or Edge 148 and newer); it runs from the Translations screen and needs no key.') . '
-                            ' . pg_tr_browser_pages_html() . '
-                        </div>
-                    </div>
-                    <div class="col-12">
-                        <div class="form-text">
-                            <i class="bi bi-stars me-1"></i>' . lang('Pinegrap AI and Claude use the connections of the Workspace module: Pinegrap AI the site\'s model connection, Claude the routine set up under Site Settings › Assistants and agents. Both read the style note and the glossary of the Translations screen.') . $translation_ai_state . '
-                        </div>
+                        <textarea name="translation_style_note" id="translation_style_note" class="form-control" rows="3" maxlength="2000" aria-describedby="translation_style_note_help">' . h($translation_style_note) . '</textarea>
+                        <div class="form-text" id="translation_style_note_help">' . lang('Given to the AI engines with every text, and to Write with AI: the tone, the form of address, the terms to keep.') . '</div>
                     </div>';
 
 // The engines a language can be set to that can run now, by name; By hand
