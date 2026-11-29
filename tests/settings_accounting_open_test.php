@@ -165,6 +165,9 @@ function test_settings_accounting_accounts_currency_notices_drawn_open()
 	pg_assert_contains("pg_accounting_settings_switch('erp_fx_enabled'", $currency, 'the switch a pg-switch');
 	pg_assert_contains("pg_accounting_settings_switch('erp_fx_auto_diff'", $currency, 'the difference a pg-switch');
 	pg_assert_true(strpos($currency, "pg_accounting_settings_switch('erp_fx_enabled'") < strpos($currency, '$output_erp_fx_currencies'), 'the currencies under the switch');
+	// A div with role=group laid each tick out as a setting line: the boxes
+	// stood off to the right at uneven places, under their labels on a phone.
+	pg_assert_contains('pg_accounting_settings_ticks(\'erp_fx_currencies\', lang(\'Currencies allowed on documents\'), $output_erp_fx_currencies', $currency, 'the currencies are a fieldset of ticks named by its legend, as Send through');
 
 	// Reminders and notices: two groups, the channels ticked, Frequency and Hour side by side.
 	pg_assert_same(2, substr_count($notices, 'pg-group-label'), 'a group label for each part');
@@ -177,7 +180,7 @@ function test_settings_accounting_accounts_currency_notices_drawn_open()
 		pg_assert_contains("pg_accounting_settings_switch('" . $name . "'", $notices, $name . ' a pg-switch');
 	}
 
-	pg_assert_true(preg_match('~<div class="row gy-5">\s*<div class="col-6">\s*<label class="form-label" for="erp_overdue_notify_frequency">.*?<div class="col-6">\s*<label class="form-label" for="erp_overdue_notify_hour">~s', $notices) === 1, 'Frequency and Hour side by side in one row');
+	pg_assert_true(preg_match('~<div class="row gy-5">\s*<div class="col-6"><div>\s*<label class="form-label" for="erp_overdue_notify_frequency">.*?<div class="col-6"><div>\s*<label class="form-label" for="erp_overdue_notify_hour">~s', $notices) === 1, 'Frequency and Hour side by side in one row, each in an inner div so the one-setting-a-line rule leaves them a pair');
 	pg_assert_true(strpos($notices, "pg_accounting_settings_switch('erp_notify_collections'") < strpos($notices, 'name="erp_notify_collection_min"'), 'the amount under its switch');
 	pg_assert_true(strpos($notices, "pg_accounting_settings_switch('erp_notify_quote_expiry'") < strpos($notices, 'name="erp_notify_quote_expiry_days"'), 'the days under their switch');
 

@@ -206,12 +206,9 @@ $accounting_parts['erp-currency'] = array('html' => '
                 ' . lang('Foreign currency') . '
             </div>
             <div class="card-body">
-                <div class="row gy-5">' . pg_accounting_settings_switch('erp_fx_enabled', $erp_fx_enabled === 1, lang('Enable foreign-currency invoices and accounts'), lang('Off, everything in the ERP is in the store\'s base currency. On, an invoice, an account or a till may be kept in one of the currencies below; amounts stay in that currency and the day\'s exchange rate converts them for the ledger.')) . '
-                    <div class="col-12" role="group" aria-labelledby="erp_fx_currencies_title">
-                        <div class="form-label" id="erp_fx_currencies_title">' . lang('Currencies allowed on documents') . '</div>
-                        ' . $output_erp_fx_currencies . '
-                        <p class="pg-field-help pg-text-meta fg-secondary mb-0">' . lang('The base currency is always allowed. Daily rates for these come from the Exchange rates job; run Update Exchange Rates on the currencies screen to fetch today\'s.') . '</p>
-                    </div>' . pg_accounting_settings_switch('erp_fx_auto_diff', $erp_fx_auto_diff_checked !== '', lang('Post the exchange difference automatically when a foreign-currency invoice is paid off'), lang('The invoice went on the account at the rate of its issue date and the receipts came off at the rate of their own day. When the invoice is paid, one movement in the base currency settles the gap so the account closes to zero.')) . '
+                <div class="row gy-5">' . pg_accounting_settings_switch('erp_fx_enabled', $erp_fx_enabled === 1, lang('Enable foreign-currency invoices and accounts'), lang('Off, everything in the ERP is in the store\'s base currency. On, an invoice, an account or a till may be kept in one of the currencies below; amounts stay in that currency and the day\'s exchange rate converts them for the ledger.'))
+                    . pg_accounting_settings_ticks('erp_fx_currencies', lang('Currencies allowed on documents'), $output_erp_fx_currencies, lang('The base currency is always allowed. Daily rates for these come from the Exchange rates job; run Update Exchange Rates on the currencies screen to fetch today\'s.'))
+                    . pg_accounting_settings_switch('erp_fx_auto_diff', $erp_fx_auto_diff_checked !== '', lang('Post the exchange difference automatically when a foreign-currency invoice is paid off'), lang('The invoice went on the account at the rate of its issue date and the receipts came off at the rate of their own day. When the invoice is paid, one movement in the base currency settles the gap so the account closes to zero.')) . '
                 </div>
             </div>
         </div>
@@ -243,17 +240,17 @@ $accounting_parts['erp-notices'] = array('html' => '
                     </div>
                     <div class="col-12">
                         <div class="row gy-5">
-                            <div class="col-6">
+                            <div class="col-6"><div>
                                 <label class="form-label" for="erp_overdue_notify_frequency">' . lang('Frequency') . '</label>
                                 <select class="form-control" id="erp_overdue_notify_frequency" name="erp_overdue_notify_frequency">
                                     <option value="daily"' . (($erp_overdue_notify_frequency === 'daily') ? ' selected="selected"' : '') . '>' . lang('Daily') . '</option>
                                     <option value="weekly"' . (($erp_overdue_notify_frequency === 'weekly') ? ' selected="selected"' : '') . '>' . lang('Weekly') . '</option>
                                 </select>
-                            </div>
-                            <div class="col-6">
+                            </div></div>
+                            <div class="col-6"><div>
                                 <label class="form-label" for="erp_overdue_notify_hour">' . lang('Hour') . '</label>
                                 <select class="form-control" id="erp_overdue_notify_hour" name="erp_overdue_notify_hour">' . $output_erp_overdue_hours . '</select>
-                            </div>
+                            </div></div>
                         </div>
                     </div>' . pg_accounting_settings_ticks('erp_overdue_notify_channels', lang('Send through'),
                         pg_accounting_settings_tick('erp_overdue_notify_panel', $erp_overdue_notify_panel_checked !== '', lang('Panel notification'))
