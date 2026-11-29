@@ -25,6 +25,7 @@ module: output
 ## When is a count read?
 - Once a page, only inside the row's own gate, so a person sees a count only for a list they may open. Orders, Forms and Products keep theirs in the session for 60 seconds (`menu_counts.*`); the others are counted on each page, all with one `COUNT`, never a query over a whole large table (`visitors/`).
 - A count calls only functions of files `functions.php` loads, or `require_once`s its file first (`main-menu-products-out-of-stock.md`).
+- A count asks the rule of the list its entry opens, never a looser copy. The ERP count (`pg_erp_overdue_badge_sql()`) counts what Invoices › Overdue shows (`erp_aging_invoices()`): issued by today, past due, and still owed after payments and live returns. Before #12484 an invoice returned in full, which stays issued (`erp_invoice_refresh_paid()`), was counted and not listed.
 
 ## Where is each one told in detail?
 - Forms: `main-menu-forms-unread.md`. Orders: `commerce/orders-list-quick-filters.md`. Products: `main-menu-products-out-of-stock.md`. E-mail: `main-menu-mail-row.md`. Workspace: `notifications-one-inbox.md`, `workspace/workspace-menu-list.md`. Flows: `main-menu-automation-flows-row.md`.
