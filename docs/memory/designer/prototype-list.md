@@ -22,7 +22,7 @@ description: The Prototype view's Links tab: the selected frame's links out and 
 - Links without a target, pages no link leads to and "N to check": designer/prototype-problems.md.
 
 ## When is the panel open, and what does Play do?
-- The bar's "Links" button opens the panel at its Links tab or closes it. Open or closed is kept in `localStorage` `pg_proto_list`. Without one it is open from 1,100 px and closed below; under 1,100 px it opens over the stage's right side.
+- The bar's "Links" button opens the panel at its Links tab or closes it; open or closed is kept in `localStorage` `pg_proto_list`. Widths, the default and the rail: `prototype-screen.md`.
 - "Play" opens `_pgPrototypeUrl()` of the selected tab, else of the first tab that has an address in a new tab, its title naming that page; hidden if no tab has one.
 
 ## How is it checked?

@@ -8031,10 +8031,14 @@ const StyleDesigner = (function () {
     // The bar's mode (D54, D59): in Prototype mode the canvas's zones give
     // way to the map's two (_sdProtoBuild()). A class, so the bar's observer
     // measures it again for the fold; the View menu belongs to the canvas
-    // and closes.
+    // and closes. The class on body gives the map the screen: the stylesheet
+    // does not draw the columns, their rails, the context band and the
+    // bottom panel under it. No dock state is touched, so closing the view
+    // shows them as they stood.
     function _sdCanvasBarMode(proto) {
         var bar = document.getElementById('sd-bp-bar');
         if (bar) bar.classList.toggle('sd-bp-proto', !!proto);
+        document.body.classList.toggle('sd-proto-on', !!proto);
         _sdViewMenuOpen(false);
         // Prototype mode hides the mirrors; back in Design they return.
         _sdSideSync();
@@ -80653,6 +80657,15 @@ const StyleDesigner = (function () {
             next.focus();
         });
         sideHead.appendChild(ui.sideTabs);
+        sideHead.appendChild(_sdProtoEl('span', 'sd-dock-spacer'));
+        // "Hide the panel" leaves the rail at the map's right edge.
+        ui.sideHide = _sdProtoButton('bi-chevron-bar-right', _sdT('Hide the panel'), function () {
+            _sdProtoListShow(false, true);
+            if (ui.railShow.offsetParent) ui.railShow.focus({ preventScroll: true });
+            else ui.viewport.focus({ preventScroll: true });
+        });
+        ui.sideHide.className = 'sd-rail-btn sd-proto-side-hide';
+        sideHead.appendChild(ui.sideHide);
         ui.side.appendChild(sideHead);
         ui.list = _sdProtoEl('div', 'sd-proto-links');
         ui.list.id = 'sd-proto-links';
@@ -80668,6 +80681,29 @@ const StyleDesigner = (function () {
         ui.listToggle.setAttribute('aria-controls', ui.side.id);
         ui.pcBtn.setAttribute('aria-controls', ui.side.id);
         ui.body.appendChild(ui.side);
+        // The hidden panel's rail (32 px): "Show the panel" at the tab last
+        // shown, and Comments with its badge once the comments part runs.
+        ui.rail = _sdProtoEl('div', 'sd-rail sd-proto-rail');
+        ui.railShow = _sdProtoButton('bi-chevron-bar-left', _sdT('Show the panel'), function () {
+            _sdProtoSide(_sdProto.side, true, true);
+            var tab = _sdProto.side === 'comments' ? ui.tabComments : ui.tabLinks;
+            tab.focus({ preventScroll: true });
+        });
+        ui.railShow.className = 'sd-rail-btn';
+        ui.railShow.setAttribute('aria-controls', ui.side.id);
+        ui.rail.appendChild(ui.railShow);
+        ui.railPc = _sdProtoButton('bi-chat-square-text', _sdT('Prototype comments'), function () {
+            _sdProtoSide('comments', true, true);
+            ui.tabComments.focus({ preventScroll: true });
+        });
+        ui.railPc.className = 'sd-rail-btn sd-proto-rail-pc';
+        ui.railPc.setAttribute('aria-controls', ui.side.id);
+        ui.railBadge = _sdProtoEl('span', 'sd-bp-pc-badge');
+        ui.railBadge.hidden = true;
+        ui.railPc.appendChild(ui.railBadge);
+        ui.railPc.hidden = true;
+        ui.rail.appendChild(ui.railPc);
+        ui.body.appendChild(ui.rail);
         ui.root.appendChild(ui.body);
         area.appendChild(ui.root);
 
@@ -83260,14 +83296,15 @@ const StyleDesigner = (function () {
         return null;
     }
 
-    // The panel open by default from 1,100 px, closed below; a choice made
-    // with the bar's button is kept in this browser.
+    // The panel open by default from 768 px, where it stands beside the map,
+    // closed below (a drawer there); a choice made with the bar's button, the
+    // head's "Hide the panel" or the rail is kept in this browser.
     function _sdProtoListStored() {
         try {
             var kept = window.localStorage.getItem('pg_proto_list');
             if (kept === '1' || kept === '0') return kept === '1';
         } catch (e) { /* storage blocked: the width decides */ }
-        return !window.matchMedia || window.matchMedia('(min-width: 1100px)').matches;
+        return !window.matchMedia || window.matchMedia('(min-width: 768px)').matches;
     }
 
     function _sdProtoListShow(open, keep) {
@@ -83281,6 +83318,8 @@ const StyleDesigner = (function () {
         ui.listToggle.setAttribute('aria-expanded', links ? 'true' : 'false');
         ui.pcBtn.setAttribute('aria-pressed', comments ? 'true' : 'false');
         ui.pcBtn.setAttribute('aria-expanded', comments ? 'true' : 'false');
+        ui.sideHide.setAttribute('aria-expanded', open ? 'true' : 'false');
+        ui.railShow.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (keep) {
             try { window.localStorage.setItem('pg_proto_list', open ? '1' : '0'); } catch (e) { /* kept for this visit only */ }
         }
@@ -83340,9 +83379,15 @@ const StyleDesigner = (function () {
         ui.pcBadge.classList.toggle('sd-bp-pc-new', pc.unread);
         ui.tabCount.textContent = ui.pcBadge.textContent;
         ui.tabCount.hidden = !(pc.open > 0);
+        ui.railPc.hidden = !pc.on;
+        ui.railBadge.textContent = ui.pcBadge.textContent;
+        ui.railBadge.hidden = ui.pcBadge.hidden;
+        ui.railBadge.classList.toggle('sd-bp-pc-new', pc.unread);
         var label = _sdT('Prototype comments') + (pc.open > 0 ? ' (' + pc.open + ')' : '') + (pc.unread ? ' · ' + _sdT('New comments') : '');
         ui.pcBtn.title = label;
         ui.pcBtn.setAttribute('aria-label', label);
+        ui.railPc.title = label;
+        ui.railPc.setAttribute('aria-label', label);
     }
 
     function _sdProtoCommentsPane() {
