@@ -405,11 +405,11 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
                 'view_orders.php?reset=true&status=incomplete');
 
         case 'orders':
-            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', "AND status != 'incomplete'", $edges);
-            $average = (int) round((float) db_value("SELECT AVG(total) FROM orders WHERE status != 'incomplete' AND order_date >= " . (int) $start));
+            $points = pg_dashboard_v2_pipeline_spans('orders', 'order_date', pg_dashboard_v2_pipeline_orders_sql(), $edges);
+            $average = (int) round((float) db_value("SELECT AVG(total) FROM orders WHERE order_date >= " . (int) $start . " " . pg_dashboard_v2_pipeline_orders_sql()));
             return pg_dashboard_v2_pipeline_box($key, lang('Orders'), $points,
                 (array_sum($points) > 0) ? lang(array('string' => 'Average {var:1}', 'vars' => pg_dashboard_v2_money($average))) : lang('Placed in the period'),
-                pg_dashboard_list_url('view_orders.php', array('reset' => 'true'), $start, $stop),
+                pg_dashboard_v2_pipeline_orders_url($start, $stop),
                 pg_dashboard_v2_pipeline_flag(pg_dashboard_v2_pipeline_unshipped($start), '{var:1} not shipped', 'warn'));
 
         case 'delivered':
@@ -467,6 +467,31 @@ function pg_dashboard_v2_pipeline_step($key, $user, $win)
     }
 
     return null;
+}
+
+/**
+ * The orders the Orders box counts: complete or exported, of every type, as
+ * the Ecommerce Summary card counts them and the list its link opens shows
+ * them. A cancelled order is not counted. Pure.
+ *
+ * @return string SQL, appended to a WHERE
+ */
+function pg_dashboard_v2_pipeline_orders_sql()
+{
+    return "AND status IN ('complete', 'exported')";
+}
+
+/**
+ * The Orders box's link: a fresh view of the orders list over the period,
+ * with the status and type the box counts. Pure.
+ *
+ * @param int $start
+ * @param int $stop
+ * @return string
+ */
+function pg_dashboard_v2_pipeline_orders_url($start, $stop)
+{
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'status' => 'complete_or_exported', 'type' => 'any'), $start, $stop);
 }
 
 /**
