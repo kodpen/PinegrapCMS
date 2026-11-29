@@ -590,3 +590,21 @@ function test_picker_short_link_entries_role()
 {
 	pg_assert_same(array(), pg_picker_short_link_entries(array('id' => 5, 'role' => 3)));
 }
+
+// A User's folder line names only the folders they may use: the folders
+// above their own stay unnamed in search, All and a field's line, as in
+// their tree and the list's breadcrumb.
+function test_picker_visible_path()
+{
+	$path = array(array('id' => 2, 'name' => 'Board'), array('id' => 5, 'name' => 'Team'), array('id' => 9, 'name' => 'Logos'));
+
+	pg_assert_same($path, pg_picker_visible_path($path, null), 'a higher role sees every folder');
+	pg_assert_same(array(array('id' => 5, 'name' => 'Team'), array('id' => 9, 'name' => 'Logos')), pg_picker_visible_path($path, array(5, 9)), 'the folder above the User\'s own is left out');
+	pg_assert_same(array(), pg_picker_visible_path($path, array()), 'no rights, no names');
+	pg_assert_same(array(array('id' => 9, 'name' => 'Logos')), pg_picker_visible_path($path, array('9')), 'ids compared as numbers');
+
+	$module = picker_test_source('includes/fn/picker.php');
+	pg_assert_contains('pg_picker_visible_path(pg_picker_folder_path($folder, $map), $granted)', $module, 'a file item\'s line is filtered');
+	pg_assert_contains('pg_picker_visible_path(pg_picker_folder_path($item[\'folder\'], $map), $granted)', $module, 'a page item\'s line is filtered');
+}
+

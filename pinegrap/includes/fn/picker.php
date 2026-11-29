@@ -818,11 +818,12 @@ function pg_picker_page_type_group($type)
  * page, which no visitor reaches), its type's name and chip group, and with
  * $paths the folders down to it.
  *
- * @param array $items pg_picker_item() of a page kind
- * @param bool  $paths
+ * @param array      $items   pg_picker_item() of a page kind
+ * @param bool       $paths
+ * @param int[]|null $granted a role 3 user's folders (pg_picker_visible_path()); null for all
  * @return array
  */
-function pg_picker_page_details($items, $paths = false)
+function pg_picker_page_details($items, $paths = false, $granted = null)
 {
     if ($paths) {
         require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
@@ -837,7 +838,7 @@ function pg_picker_page_details($items, $paths = false)
         $item['type_group'] = pg_picker_page_type_group($item['type']);
 
         if ($paths) {
-            $item['path'] = pg_picker_folder_path($item['folder'], $map);
+            $item['path'] = pg_picker_visible_path(pg_picker_folder_path($item['folder'], $map), $granted);
         }
 
         $items[$index] = $item;
@@ -934,6 +935,28 @@ function pg_picker_folder_path($folder_id, $map)
 }
 
 /**
+ * A folder line kept to the folders a role 3 user may use: those above
+ * their own stay unnamed, as their tree and the list's breadcrumb leave
+ * them out. Pure.
+ *
+ * @param array      $path    pg_picker_folder_path()
+ * @param int[]|null $granted pg_picker_granted_folders(); null for every folder
+ * @return array
+ */
+function pg_picker_visible_path($path, $granted)
+{
+    if ($granted === null) {
+        return $path;
+    }
+
+    $granted = pg_picker_ids($granted);
+
+    return array_values(array_filter((array) $path, function ($crumb) use ($granted) {
+        return in_array((int) $crumb['id'], $granted, true);
+    }));
+}
+
+/**
  * Whether the dialog draws an item's own picture: a picture kind's raster
  * or vector file. Pure.
  *
@@ -959,15 +982,16 @@ function pg_picker_has_picture($kind, $name)
  * $paths, the folders down to the item's own. Page items get
  * pg_picker_page_details().
  *
- * @param array $kind
- * @param array $items pg_picker_item() of the kind
- * @param bool  $paths
+ * @param array      $kind
+ * @param array      $items   pg_picker_item() of the kind
+ * @param bool       $paths
+ * @param int[]|null $granted a role 3 user's folders (pg_picker_visible_path()); null for all
  * @return array
  */
-function pg_picker_file_details($kind, $items, $paths = false)
+function pg_picker_file_details($kind, $items, $paths = false, $granted = null)
 {
     if ($kind['source'] !== 'files') {
-        return pg_picker_page_details($items, $paths);
+        return pg_picker_page_details($items, $paths, $granted);
     }
 
     require_once(PG_FUNCTIONS_DIR . '/view_folder_and_files_f.php');
@@ -991,7 +1015,7 @@ function pg_picker_file_details($kind, $items, $paths = false)
             : '';
 
         if ($paths) {
-            $item['path'] = pg_picker_folder_path($folder, $map);
+            $item['path'] = pg_picker_visible_path(pg_picker_folder_path($folder, $map), $granted);
         }
 
         // A file a channel would refuse is listed with the reason and cannot
@@ -1253,7 +1277,7 @@ function pg_picker_search_answer($request, $user)
     return array(
         'items' => pg_picker_file_details($kind, array_map(function ($row) use ($kind) {
             return pg_picker_item($kind, $row);
-        }, $slice['items']), true),
+        }, $slice['items']), true, pg_picker_granted_folders($user, $kind)),
         'page' => $request['page'],
         'per_page' => $request['per_page'],
         'more' => $slice['more'],
@@ -1462,7 +1486,7 @@ function pg_picker_resolve_answer($request, $user)
     // Only found items carry a size and a folder to describe.
     foreach ($items as $index => $item) {
         if (isset($item['id'])) {
-            $items[$index] = pg_picker_file_details($kind, array($item), true)[0];
+            $items[$index] = pg_picker_file_details($kind, array($item), true, $granted)[0];
         }
     }
 
@@ -1637,7 +1661,7 @@ function pg_picker_upload_answer($request, $user, $file)
 
     $row = db_item("SELECT id, name, type, folder, size, image_width, image_height, timestamp FROM files WHERE id = '" . (int) $stored['file']['id'] . "'");
 
-    return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true)[0]));
+    return array(200, array('item' => pg_picker_file_details($kind, array(pg_picker_item($kind, is_array($row) ? $row : array())), true, pg_picker_granted_folders($user, $kind))[0]));
 }
 
 /**

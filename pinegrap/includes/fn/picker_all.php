@@ -292,7 +292,7 @@ function pg_picker_all_answer($request, $user)
         'crumbs' => array(),
         'items' => pg_picker_file_details($kind, array_map(function ($row) use ($kind) {
             return pg_picker_item($kind, $row);
-        }, $slice['items']), true),
+        }, $slice['items']), true, pg_picker_granted_folders($user, $kind)),
         'sort' => $request['sort'],
         'order' => $request['order'],
         'per_page' => $request['per_page'],
