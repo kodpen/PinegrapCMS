@@ -20,7 +20,7 @@ module: picker
 
 ## Who may pick what?
 - `pg_picker_access_verdict()`: role above the kind's `role` is denied; a role 3 user needs edit rights (`no_acl_check()`).
-- `pg_picker_folder_allowed()`: never the Recycle Bin or a folder inside it; a role 3 user only the folders `get_folders_that_user_has_access_to()` gives. A list or tree of a refused folder is empty. Why: the picker shows what the File Manager shows that person, and the bin is offline for visitors (`core/recycle-bin-offline.md`).
+- `pg_picker_folder_allowed()`: never the Recycle Bin or a folder inside it; a role 3 user only the folders `get_folders_that_user_has_access_to()` gives. A list or tree of a refused folder is empty. Why: the picker shows what the File Manager shows that person, and the bin is offline for visitors (`core/recycle-bin-offline.md`). A User's folder line and binned picks: `picker-user-folders.md`.
 - The client names a kind, never a condition; `pg_picker_files_where()` and `pg_picker_pages_where()` build it from the registry.
 
 ## How are names matched?
