@@ -36,3 +36,19 @@ function test_ws_file_group_hide_ids_take_the_heads_files()
 	$messages = ws_file_groups_fixes_test_source('includes/workspace/messages.php');
 	pg_assert_true(strpos($messages, 'ws_file_group_hide_ids($message, ws_file_group_ids(') !== false, 'ws_message_hide() hides the group');
 }
+
+// "Delete this file" on a head whose file is already gone (a second click,
+// another screen) takes nothing: it used to delete the whole message, its
+// words and every other file of the group.
+function test_ws_file_group_take_out_plan()
+{
+	pg_assert_same('file', ws_file_group_take_out_plan(array('id' => 40, 'file_group' => 40, 'file_id' => 9, 'body' => 'Look', 'deleted_at' => 0), 1), 'a head with words gives up its file');
+	pg_assert_same('file', ws_file_group_take_out_plan(array('id' => 40, 'file_group' => 40, 'file_id' => 9, 'body' => '', 'deleted_at' => 0), 3), 'a head with other files gives up its file');
+	pg_assert_same('delete', ws_file_group_take_out_plan(array('id' => 40, 'file_group' => 40, 'file_id' => 9, 'body' => ' ', 'deleted_at' => 0), 1), 'nothing left of the head');
+	pg_assert_same('delete', ws_file_group_take_out_plan(array('id' => 41, 'file_group' => 40, 'file_id' => 9, 'body' => '', 'deleted_at' => 0), 3), 'a member');
+	pg_assert_same('delete', ws_file_group_take_out_plan(array('id' => 39, 'file_group' => 0, 'file_id' => 9, 'body' => '', 'deleted_at' => 0), 0), 'a message alone');
+	pg_assert_same('none', ws_file_group_take_out_plan(array('id' => 40, 'file_group' => 40, 'file_id' => 0, 'body' => 'Look', 'deleted_at' => 0), 3), 'the head gave up its file already');
+	pg_assert_same('none', ws_file_group_take_out_plan(array('id' => 41, 'file_group' => 40, 'file_id' => 0, 'body' => '', 'deleted_at' => 5), 3), 'a member deleted already');
+
+	pg_assert_true(strpos(ws_file_groups_fixes_test_source('includes/fn/ws_file_groups.php'), '$plan = ws_file_group_take_out_plan($message, ') !== false, 'ws_file_group_take_out() follows the plan');
+}

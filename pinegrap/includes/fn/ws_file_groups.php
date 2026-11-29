@@ -387,6 +387,31 @@ function ws_file_group_message_deleted($message)
 }
 
 /**
+ * What taking one file out of a message does. Pure.
+ *
+ * @param array $message the ws_messages row: id, file_group, file_id, body, deleted_at
+ * @param int   $group   the head's group's undeleted messages, the head
+ *                       included (0 for any other message)
+ * @return string none (no file left to take: nothing changes), delete (the
+ *                message goes as a message does), file (the head gives up
+ *                its file and keeps the rest)
+ */
+function ws_file_group_take_out_plan($message, $group)
+{
+    $id = (int) ($message['id'] ?? 0);
+
+    if (((int) ($message['file_id'] ?? 0) <= 0) || ((int) ($message['deleted_at'] ?? 0) > 0)) {
+        return 'none';
+    }
+
+    if (((int) ($message['file_group'] ?? 0) !== $id) || ($id <= 0)) {
+        return 'delete';
+    }
+
+    return ((trim((string) ($message['body'] ?? '')) === '') && ((int) $group <= 1)) ? 'delete' : 'file';
+}
+
+/**
  * Takes one file out of its message. A file of a group other than the head,
  * or a message alone, is deleted as a message is; the head gives up its
  * file and keeps its words, reactions and replies, and is deleted only when
@@ -399,8 +424,16 @@ function ws_file_group_message_deleted($message)
 function ws_file_group_take_out($viewer, $message)
 {
     $head_id = (int) ($message['file_group'] ?? 0);
+    $is_head = ($head_id > 0) && ($head_id === (int) $message['id']);
+    $plan = ws_file_group_take_out_plan($message, $is_head ? count(ws_file_group_ids($head_id)) : 0);
 
-    if (($head_id <= 0) || ($head_id !== (int) $message['id']) || ((int) $message['file_id'] <= 0)) {
+    // Its file is gone already (a second click, another screen): nothing
+    // is taken, its words and the group's other files above all.
+    if ($plan === 'none') {
+        return array('ok' => true, 'error' => '');
+    }
+
+    if ($plan === 'delete') {
         return ws_message_delete($viewer, $message);
     }
 
@@ -408,10 +441,6 @@ function ws_file_group_take_out($viewer, $message)
 
     if (!$checked['ok']) {
         return array('ok' => false, 'error' => $checked['error']);
-    }
-
-    if ((trim((string) $message['body']) === '') && (count(ws_file_group_ids($head_id)) <= 1)) {
-        return ws_message_delete($viewer, $message);
     }
 
     db_q("UPDATE ws_messages SET file_id = 0, file_name = '' WHERE id = ?", array($head_id));
