@@ -288,10 +288,13 @@ function ws_file_group_expand_ids($ids, $groups, $heads, $max)
  * read by its key, so the screen and the API always get every file of a
  * group they get any of.
  *
- * @param array[] $rows ws_messages rows of one channel, oldest first
+ * @param array[] $rows  ws_messages rows of one channel, oldest first
+ * @param int     $after the id the read started after (the conversation's
+ *                       floor, the sync's last id): rows between are not
+ *                       read again
  * @return array[]
  */
-function ws_file_group_whole($rows)
+function ws_file_group_whole($rows, $after = 0)
 {
     $heads = ws_file_group_heads_of($rows);
 
@@ -303,7 +306,57 @@ function ws_file_group_whole($rows)
         WHERE file_group IN (" . implode(',', array_map('intval', $heads)) . ")
         ORDER BY id ASC");
 
+    // The messages written between a cut group's files come too: the next
+    // page is read before the oldest row and the sync after the newest, so
+    // a row left between them would never be read.
+    $channel_id = (int) ($rows[0]['channel_id'] ?? 0);
+
+    foreach (ws_file_group_gaps($rows, $extra, $after) as $gap) {
+        $extra = array_merge($extra, (array) db_items("SELECT * FROM ws_messages
+            WHERE channel_id = '" . $channel_id . "' AND id > '" . (int) $gap[0] . "' AND id < '" . (int) $gap[1] . "'
+            ORDER BY id ASC LIMIT 1000"));
+    }
+
     return ws_file_group_merge($rows, $extra);
+}
+
+/**
+ * The spans of ids a page leaves between itself and the rows of its groups
+ * that lie outside it, each as [after, before] (both left out). Pure.
+ *
+ * @param array[] $rows  the page's rows
+ * @param array[] $extra the rows of the page's groups
+ * @param int     $after no span reaches below this id
+ * @return array[] at most an older and a newer span, none empty
+ */
+function ws_file_group_gaps($rows, $extra, $after = 0)
+{
+    $page = array_filter(array_map(function ($row) {
+        return (int) ($row['id'] ?? 0);
+    }, (array) $rows));
+    $more = array_filter(array_map(function ($row) {
+        return (int) ($row['id'] ?? 0);
+    }, (array) $extra));
+
+    if (empty($page) || empty($more)) {
+        return array();
+    }
+
+    $gaps = array();
+    $low = min($page);
+    $high = max($page);
+
+    $from = max(min($more), (int) $after);
+
+    if ($low - $from > 1) {
+        $gaps[] = array($from, $low);
+    }
+
+    if (max($more) - $high > 1) {
+        $gaps[] = array($high, max($more));
+    }
+
+    return $gaps;
 }
 
 /**

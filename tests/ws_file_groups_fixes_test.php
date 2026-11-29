@@ -72,3 +72,22 @@ function test_ws_file_group_earlier_version_reads_groups_whole()
 {
 	pg_assert_same(2, substr_count(ws_file_groups_fixes_test_source('includes/workspace/eras.php'), 'return ws_file_group_whole('), 'the page and around');
 }
+
+// A group the page's edge cut brings the messages written between its
+// files too: the next page is read before the oldest row, so a message
+// between the head and the page went missing for good.
+function test_ws_file_group_gaps_span_the_cut_group()
+{
+	$page = array(array('id' => 47, 'file_group' => 45), array('id' => 50, 'file_group' => 0), array('id' => 52, 'file_group' => 0));
+	$extra = array(array('id' => 45, 'file_group' => 45), array('id' => 47, 'file_group' => 45));
+
+	pg_assert_same(array(array(45, 47)), ws_file_group_gaps($page, $extra), 'older: the rows between the head and the page');
+	pg_assert_same(array(array(52, 56)), ws_file_group_gaps($page, array(array('id' => 56, 'file_group' => 50))), 'newer: the rows between the page and a later file');
+	pg_assert_same(array(), ws_file_group_gaps($page, array(array('id' => 47, 'file_group' => 47), array('id' => 50, 'file_group' => 47))), 'a group inside the page');
+	pg_assert_same(array(), ws_file_group_gaps(array(), $extra), 'no page');
+	pg_assert_same(array(), ws_file_group_gaps($page, $extra, 46), 'a sync after 46 reads nothing older again');
+	pg_assert_same(array(array(45, 47)), ws_file_group_gaps($page, $extra, 30), 'a floor below the head');
+	pg_assert_same(array(), ws_file_group_gaps(array(array('id' => 46)), array(array('id' => 45), array('id' => 47))), 'no row between');
+
+	pg_assert_true(strpos(ws_file_groups_fixes_test_source('includes/fn/ws_file_groups.php'), 'foreach (ws_file_group_gaps($rows, $extra, $after) as $gap) {') !== false, 'ws_file_group_whole() reads the gaps');
+}

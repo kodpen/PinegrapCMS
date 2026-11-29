@@ -61,7 +61,7 @@ function ws_messages_page($channel_id, $before_id = 0, $limit = 50)
         LIMIT " . max(1, min(200, (int) $limit)));
 
     // A group of files the page's edge cut is read whole (ws_file_groups.php).
-    return ws_file_group_whole(array_reverse($rows));
+    return ws_file_group_whole(array_reverse($rows), $floor);
 }
 
 /**
@@ -83,7 +83,7 @@ function ws_messages_around($channel_id, $message_id)
         WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . (int) $message_id . "'
         ORDER BY id ASC LIMIT 30");
 
-    return ws_file_group_whole(array_merge(array_reverse($before), $after));
+    return ws_file_group_whole(array_merge(array_reverse($before), $after), $floor);
 }
 
 /**
@@ -97,10 +97,12 @@ function ws_messages_since($channel_id, $since_id)
 {
     // A file joining a group brings its group with it, so the screen
     // redraws the one message.
+    $after = max((int) $since_id, ws_channel_floor($channel_id));
+
     return ws_file_group_whole((array) db_items("SELECT * FROM ws_messages
-        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . max((int) $since_id, ws_channel_floor($channel_id)) . "'
+        WHERE channel_id = '" . (int) $channel_id . "' AND id > '" . $after . "'
         ORDER BY id ASC
-        LIMIT 200"));
+        LIMIT 200"), $after);
 }
 
 /**

@@ -285,7 +285,7 @@ function ws_messages_era_page($era, $before_id = 0, $limit = 50)
         LIMIT " . max(1, min(200, (int) $limit)));
 
     // A group of files the page's edge cut is read whole (ws_file_groups.php).
-    return ws_file_group_whole(array_reverse($rows));
+    return ws_file_group_whole(array_reverse($rows), ws_era_start_id($era) - 1);
 }
 
 /**
@@ -307,7 +307,7 @@ function ws_messages_era_around($era, $message_id)
         WHERE channel_id = '" . (int) $era['channel_id'] . "' AND id > '" . (int) $message_id . "' AND id <= '" . (int) $era['last_message_id'] . "'
         ORDER BY id ASC LIMIT 30");
 
-    return ws_file_group_whole(array_merge(array_reverse($before), $after));
+    return ws_file_group_whole(array_merge(array_reverse($before), $after), $start - 1);
 }
 
 /**
