@@ -783,7 +783,7 @@
 - settings-invalid-fields.md: A refused Site Settings save marks its fields by name; the dialog marks and focuses them (#3026), a settings page puts the typed values back (pgSettingsRestore())
 - settings-invalid-vs-error.md: Settings save outcomes: rejected input returns status invalid (no re-read, nothing written, no log); pane sentences are plain text.
 - settings-languages-open-row.md: Site Settings › Languages, Site languages opened and a language's drawer after board B (#12398): edged list, code chip, switch rows, folded sub-row, one link
-- settings-languages-redirect-engines.md: Site Settings › Languages and Translation, the rows Automatic language redirect and Translation engines as drawn open (SL3): switch and segmented choices, the connect row and engine value rows
+- settings-languages-redirect-engines.md: Site Settings › Languages and Translation, the rows Automatic language redirect and Translation engines as drawn open (#12376): switch and segmented choices, the connect row and engine value rows
 - settings-languages.md: Site Settings › Languages and Translation as folded rows: each row's closed line and pill, a target language as a list row with its drawer
 - settings-last-panes-drawing.md: The sheet of the last six Site Settings panes as folded rows (SEO, Languages, Fediverse, Integrations, Channels, Team; 2026-11-28): the boards, the plan of each, what binds
 - settings-list-headings.md: Site Settings dialog list: the five group headings (four decided #3879, built #4118; Workspace #8675), the group key per category, how a new category joins one. [decision: decisions-made-product-13.md]
