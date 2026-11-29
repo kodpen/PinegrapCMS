@@ -94,8 +94,29 @@ function test_designer_versions_publish()
 	pg_assert_contains('if (!res.changed) K.sdToast(', $fn, 'a changed page is asked by the sheet, not toasted');
 	$done = substr($part, strpos($part, 'function published('));
 	pg_assert_true(strpos($done, 'forget(own)') < strpos($done, 'closeTab(p, own)'), 'the version leaves the state, then its tab');
-	pg_assert_contains('K._pgContentLay(live, sp.tree || K.createDefaultTree(), sp, true)', $done);
+	pg_assert_contains('layStored(live, sp)', $done);
 	pg_assert_contains('publish: publish', $part);
+}
+
+// The page laid back onto a live tab (after a publish, or a start that took
+// its changes) brings the stored tree's base hash: the bundle rewrote the
+// tree, and the tab's old base would refuse its next save as written over
+// by somebody else. page_load answers the hash the editor's first load
+// gives each page.
+function test_designer_versions_lay_takes_the_base_hash()
+{
+	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_versions.js');
+	$lay = substr($part, strpos($part, 'function layStored('));
+	$lay = substr($lay, 0, strpos($lay, "\n    }\n") + 6);
+
+	pg_assert_contains('K._pgContentLay(p, sp.tree || K.createDefaultTree(), sp, true)', $lay);
+	pg_assert_contains('p.baseHash = String(sp.baseHash)', $lay);
+	pg_assert_contains('layStored(p, got[1])', $part, 'a start lays the stored page the same way');
+
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/designer.php');
+	$load = substr($panel, strpos($panel, "case 'page_load':"));
+	$load = substr($load, 0, strpos($load, "'page' => \$found"));
+	pg_assert_contains("\$found['baseHash'] = pg_page_base_hash(", $load);
 }
 
 // "Preview on a phone" asks the window again only when start() ends with

@@ -599,6 +599,9 @@ function pg_panel_designer($request, $action)
             if ($found['tree_json'] !== '') {
                 $tree = json_decode($found['tree_json']);
             }
+            // The stored tree's base hash, as the editor's first load gives
+            // each page: a tab laid from this answer sends it with Save.
+            $found['baseHash'] = pg_page_base_hash((string)$found['tree_json']);
             unset($found['tree_json']);
             $found['tree'] = $tree;
             $found['key']  = 'p' . $page_id;

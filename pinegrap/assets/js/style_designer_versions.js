@@ -94,6 +94,14 @@ StyleDesigner.definePart('versions', function (K) {
         });
     }
 
+    // The page as it is stored laid onto a tab over its unsaved changes,
+    // with the stored tree's base hash: the tab's old base would refuse its
+    // next save as a page written by somebody else (pg_page_base_is_stale()).
+    function layStored(p, sp) {
+        K._pgContentLay(p, sp.tree || K.createDefaultTree(), sp, true);
+        if (sp.baseHash) p.baseHash = String(sp.baseHash);
+    }
+
     // A saved page added as an unchanged tab right of `afterKey`.
     function addTab(sp, afterKey) {
         var key = 'p' + sp.page_id;
@@ -163,7 +171,7 @@ StyleDesigner.definePart('versions', function (K) {
             return Promise.all([load(res.draft_page_id), res.existing ? null : load(p.page_id)]).then(function (got) {
                 var draft = addTab(got[0], p.key);
                 K._pgTabsSwitch(draft.key);
-                if (got[1]) K._pgContentLay(p, got[1].tree || K.createDefaultTree(), got[1], true);
+                if (got[1]) layStored(p, got[1]);
                 K._pgTabsRender();
                 busy = false;
                 unwait();
@@ -223,7 +231,7 @@ StyleDesigner.definePart('versions', function (K) {
         var live = K._pgPageByKey('p' + own.live_page_id);
         if (!live) return Promise.resolve();
         return load(own.live_page_id).then(function (sp) {
-            K._pgContentLay(live, sp.tree || K.createDefaultTree(), sp, true);
+            layStored(live, sp);
             K._pgTabsRender();
         }, function (err) {
             K.sdToast(esc((err && err.message) || _sdT('The page could not be loaded.')), 'warning', 6000);
