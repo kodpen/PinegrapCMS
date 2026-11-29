@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-53
-description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn as two cards opening on a note; the list's "Notifications" row taken back, a notification counted on its channel
+description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn as two cards opening on a note; the list's "Notifications" row taken back, a notification counted on its channel or tool cell
 ---
 
 ## Where are the rules and the earlier parts?
@@ -21,7 +21,9 @@ description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn
 - It takes back the row of 2026-11-28 (`decisions-made-panel-20.md`), proposed without the 2026-11-03 entry in view.
 - Architect (2026-11-29): the main menu's Workspace count is the sum of the counts the list draws, so every number has a row that explains it.
 - Architect (2026-11-29): opening a channel reads every notification of it (before: mentions, agent answers and guest messages), so no count stays on a place the reader has opened.
-- Asked of the owner (poll 272, message 15996): whether a line with no channel (a task, a note, a meeting, a plan, a flow) is counted on the tool cells or in the bell alone. Until he answers: in the bell alone.
-- Drawing: `workspace/workspace-notification-places-drawing.md` (message 15994). Plan: `plans/workspace-notification-places.md`.
+- Owner (2026-11-29, poll 272, message 15996), on a line with no channel: "Araç hücrelerinde de sayılsın", the option that read "Görevler, Notlar, Takvim ve Akışlar hücreleri kendi bildirimlerini de sayar; Çalışma Alanı sayısı hepsinin toplamı olur. Sayı, aracı açınca değil kaydı (görevi, notu) açınca ya da zilde okuyunca düşer."
+- Architect (2026-11-29): accent in the list means a notification; My Tasks' due count (owner 2026-11-22) stays, drawn quiet while its cell holds none. A cell counts records, not lines; a line naming no record is read by opening its tool's screen. My Tasks lists the tasks with a notification in a top group, whatever their state. E-mail and scheduled message lines stay in the bell alone: the list has no cell for them.
+- Owner (2026-11-29, message 16010): these are the look's own choices and wait for no approval.
+- Drawing: `workspace/workspace-notification-places-drawing.md` (messages 15994, 16008). Plan: `plans/workspace-notification-places.md`.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/workspace-notes-list-layout.md, docs/memory/workspace/workspace-notification-places-drawing.md
