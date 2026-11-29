@@ -5,15 +5,16 @@ description: The comments table: thread key, 2026.11.0 columns (reviews 11.0.14,
 
 ## What identifies a comment's thread?
 - `page_id` + `item_type` + `item_id`. A page comment has `item_type = ''` and `item_id = 0`; a record's comments carry its type (`submitted_form`, `product`, `product_group`, `calendar_event`) and id. Edited at `edit_comment.php?id={id}` (`content-tables.md`).
+- `page_id` 0 on a submission: a panel reply, out of every comment list (`data/form-reply-rules.md`).
 - Review columns (11.0.14): `verified_order_id`, `seller_reply`, `seller_reply_at` (`commerce/product-reviews-verified.md`).
 
 ## What is `parent_id`?
 - `INT UNSIGNED NOT NULL DEFAULT 0`, added by `upgrade_2026_11_0_comment_replies()` (2026.11.0, step 11.0.31): the comment this one answers, `0` for a top-level comment.
-- Every comment written before the step reads 0 and stays top-level; no data is migrated. `add_comment.php` writes it after `pg_comment_parent_ok()`; the API gives it and filters by it ([[comment-replies]]). The classic comments block and the moderation screens do not read it.
+- Older comments read 0; no data is migrated. `add_comment.php` writes it after `pg_comment_parent_ok()`; the API gives it and filters by it ([[comment-replies]]). The classic comments block and the moderation screens do not read it.
 
 ## Which indexes were added with it, and why?
 - `idx_parent (parent_id)`: the replies to one comment.
-- `idx_thread (page_id, item_type, item_id, created_timestamp)`: one thread in the order it was written. Before it, a thread was read through the `page_id` key and every comment on the page was sorted, on each view.
+- `idx_thread (page_id, item_type, item_id, created_timestamp)`: one thread in the order it was written. Before it every comment on the page was sorted on each view.
 - Approved with the column under fixed rule 5 (2026-10-23).
 
 ## Which indexes serve a list of recent comments?
