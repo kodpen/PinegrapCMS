@@ -811,13 +811,18 @@
             timeView();
 
             // The panel's select (its own caret), as the panel's forms draw one.
-            var remind = part.select([['', s('plan_no_remind')]].concat(Object.keys(S.remind_options || {}).map(function (key) {
+            // A lead the list does not offer (the API takes any minutes) is
+            // its own choice, so a save that leaves it alone keeps it.
+            var remindValue = String(plan ? plan.remind : (defaults.remind || ''));
+            var remindOptions = [['', s('plan_no_remind')]].concat(Object.keys(S.remind_options || {}).map(function (key) {
                 return [key, S.remind_options[key]];
-            })), plan ? plan.remind : (defaults.remind || ''));
+            }));
 
-            if (remind.value !== (plan ? plan.remind : (defaults.remind || ''))) {
-                remind.value = '';
+            if (/^\d+$/.test(remindValue) && !Object.prototype.hasOwnProperty.call(S.remind_options || {}, remindValue)) {
+                remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue)]);
             }
+
+            var remind = part.select(remindOptions, /^\d*$/.test(remindValue) ? remindValue : '');
 
             if (mine) {
                 body.appendChild(part.field(s('plan_remind'), remind));

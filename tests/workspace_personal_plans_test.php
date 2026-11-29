@@ -190,3 +190,42 @@ function test_workspace_personal_plan_reminder_line_and_api()
 	pg_assert_contains('ws_personal_plans_user_deleted((int) $user_id);', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php'), 'deleted with the account');
 	pg_assert_contains("'ws_personal_plans',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php'), 'get_tables()');
 }
+
+// Every place that opens the plan drawer sends all of its texts: the drawer
+// draws the customer field and the roadmap, so /remind without a time and
+// Add to my calendar need those words as much as My calendar does.
+function test_workspace_personal_plan_drawer_gets_all_its_texts()
+{
+	$strings = ws_personal_plan_drawer_js_strings();
+
+	foreach (array('new_plan', 'repeat', 'roadmap', 'step_add', 'plan_customer', 'plan_customer_help') as $key) {
+		pg_assert_true(isset($strings[$key]) && ($strings[$key] !== $key), 'the drawer\'s text ' . $key);
+	}
+
+	$commands = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/commands.php');
+	pg_assert_contains("array('type' => 'plan_form', 'fill' => \$fill, 'strings' => ws_personal_plan_drawer_js_strings())", $commands, '/remind without a time');
+
+	$mail = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/personal_plan_mail.php');
+	pg_assert_contains('$strings = ws_personal_plan_drawer_js_strings();', $mail, 'Add to my calendar');
+}
+
+// A plan may hold a lead the list does not offer (the API takes any number
+// of minutes): the drawer shows it as its own choice, so a save that does
+// not touch the reminder keeps it instead of turning it off.
+function test_workspace_personal_plan_drawer_keeps_a_lead_off_the_list()
+{
+	$strings = ws_personal_plan_js_strings();
+
+	pg_assert_true(isset($strings['plan_remind_minutes']) && (strpos($strings['plan_remind_minutes'], '{1}') !== false), 'the words of a lead in minutes');
+
+	$clean = ws_personal_plan_clean(array('title' => 'Call', 'start' => '2026-12-02', 'start_time' => '10:00', 'end_time' => '11:00', 'remind' => '30'));
+	$present = ws_personal_plan_present($clean + array('id' => 5, 'user_id' => 3, 'visibility' => 'me'));
+
+	pg_assert_same('30', $present['remind'], 'the plan reads back its 30 minutes');
+	pg_assert_same(false, isset($strings['remind_options']['30']), 'which the list does not offer');
+
+	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar.js'));
+
+	pg_assert_contains("remindOptions.push([remindValue, s('plan_remind_minutes').replace('{1}', remindValue)]);", $source, 'the drawer adds the plan\'s own lead');
+	pg_assert_same(0, substr_count($source, "remind.value = '';"), 'and never empties a reminder it was given');
+}

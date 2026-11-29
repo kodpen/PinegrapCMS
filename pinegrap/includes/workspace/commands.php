@@ -1752,7 +1752,7 @@ function ws_command_run_remind($viewer, $channel, $rest, $options)
     }
 
     if ($fill['start_time'] === '') {
-        return array('type' => 'plan_form', 'fill' => $fill, 'strings' => ws_personal_plan_js_strings());
+        return array('type' => 'plan_form', 'fill' => $fill, 'strings' => ws_personal_plan_drawer_js_strings());
     }
 
     $saved = ws_personal_plan_save($viewer, $fill);
