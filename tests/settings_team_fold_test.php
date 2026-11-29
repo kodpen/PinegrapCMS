@@ -217,6 +217,13 @@ function test_settings_team_fold_other_rows_opened()
 
 	// Departments, days off and calendar addresses are list rows.
 	pg_assert_contains('<div class="pg-list-row ws-settings-row">', $team, 'a department is a list row');
+
+	// The department drawer: the panel zeroes Bootstrap's small control
+	// height, so the colour field names its own and the members table drops
+	// the panel's top margin for tables.
+	pg_assert_false(strpos($team, 'form-control-sm form-control-color'), 'the colour field is not a zero-wide small control');
+	pg_assert_contains('form-control-color" style="--bs-control-min-height: 36px"', $team, 'the colour field is as tall and wide as a field');
+	pg_assert_contains('<table class="table table-sm align-middle small mt-0 mb-3">', $team, 'no blank band above the members table');
 	pg_assert_false(strpos($team, 'ws-dept-swatch'), 'no swatch of its own');
 	pg_assert_contains('<div class="pg-list-row ws-settings-row">', $days, 'a day off and a calendar address are list rows');
 	pg_assert_false(strpos($days, '<table class="table'), 'no table of days off');
