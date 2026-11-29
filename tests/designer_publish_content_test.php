@@ -163,6 +163,16 @@ function test_designer_publish_content_link_self()
 		. '{ page: { id: 0, tab: "t_new" }, links: [{ nodeId: "a1", source: "href", index: 0, label: "Here", href: "/new", mark: "tab", pageId: 0, tab: "t_new" },'
 		. '{ nodeId: "a1", source: "href", index: 1, label: "Other", href: "/n2", mark: "page", pageId: 0, tab: "" }] })');
 	pg_assert_same(1, count($got));
+
+	// A link written in the text of the footer or header node itself is one
+	// of the site's own links too, as one in a node inside it.
+	$got = designer_publish_content_test_eval('PgPublishContent.check({ _id: "root", type: "root", props: {}, children: ['
+		. '{ _id: "f1", type: "semantic", props: { tag: "footer", text: "<a href=\"/about\">About</a>" }, children: [] },'
+		. '{ _id: "h1", type: "semantic", props: { tag: "header", text: "<a href=\"/about\">About</a>" }, children: [] }]},'
+		. '{ page: { id: 12, tab: "t_about" }, links: ['
+		. '{ nodeId: "f1", source: "text", index: 0, label: "About", href: "/about", mark: "tab", pageId: 12, tab: "t_about" },'
+		. '{ nodeId: "h1", source: "text", index: 0, label: "About", href: "/about", mark: "tab", pageId: 12, tab: "t_about" }] })');
+	pg_assert_same(array(), $got);
 }
 
 // The rows in the Publish check's finding shape: Content group, to look
