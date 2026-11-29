@@ -761,6 +761,7 @@
     "used at most {var:1} time(s) in total": "toplamda en çok {var:1} kez kullanılmışsa",
     "used while Legal documents is on": "Yasal belgeler açıkken kullanılır",
     "used {var:1} times": "{var:1} kez kullanıldı",
+    "used {var:1} time{suffix:1}": "{var:1} kez kullanıldı",
     "used-cars": "ikinci-el-araclar",
     "useful-numbers": "faydali-numaralar",
     "user": "kullanıcı",

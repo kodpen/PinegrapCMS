@@ -81,11 +81,11 @@ $ap_on = $ap_stored['enabled'] && pg_ap_handle_valid($ap_stored['handle']);
 
 $ap_parts['fediverse'] = array('html' => $ap_card('pgset-fediverse', lang('Fediverse account'), '
                     <div class="col-12">
-                        <div class="d-flex align-items-center gap-5">
+                        <div class="pg-set-switch-row px-0 pt-0">
+                            <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ap_enabled">' . h(lang('Let the site be followed from the Fediverse')) . '</label>
+                                <span class="pg-set-fold-line" id="ap_enabled_help">' . h(lang('People on Mastodon and other Fediverse services can follow the site; what it publishes reaches them and their replies become comments.')) . '</span></span>
                             <input type="checkbox" class="pg-switch" value="1"' . ($ap_stored['enabled'] ? ' checked="checked"' : '') . ' id="ap_enabled" name="ap_enabled" aria-describedby="ap_enabled_help"/>
-                            <label class="pg-text-2" for="ap_enabled">' . h(lang('Let the site be followed from the Fediverse')) . '</label>
                         </div>
-                        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ap_enabled_help">' . h(lang('People on Mastodon and other Fediverse services can follow the site; what it publishes reaches them and their replies become comments.')) . '</p>
                     </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . h(lang('Profile')) . '</h3></div>
                     <div class="pg-f-md">

@@ -138,6 +138,8 @@ function test_settings_fediverse_fold_account_opened()
 	$card = settings_fediverse_fold_test_card('fediverse');
 
 	pg_assert_contains('class="pg-switch"', $card, 'the switch is a pg-switch row');
+	pg_assert_contains('<div class="pg-set-switch-row', $card, 'drawn as the Switch rows pattern, as the Channels pane\'s switches');
+	pg_assert_true(strpos($card, 'for="ap_enabled">') > strpos($card, 'pg-set-switch-row') && strpos($card, 'id="ap_enabled" name="ap_enabled"') > strpos($card, 'for="ap_enabled">'), 'the name first, the switch at the row\'s end');
 	pg_assert_contains('name="ap_enabled"', $card, 'its name stays');
 	pg_assert_contains('id="ap_enabled_help"', $card, 'with its help line');
 	pg_assert_contains("lang('Profile')", $card, 'Profile as a group');

@@ -92,3 +92,14 @@ function test_settings_channels_opened_switch_rows()
 	$on = ws_calls_settings_card_html(array('on' => true) + ws_calls_settings_parse('') + array('secret_set' => false), true, '/api.php');
 	pg_assert_contains('<div data-ws-calls-more>', $on, 'on, they are shown');
 }
+
+// A template used once reads in the singular.
+function test_settings_channels_template_line_uses()
+{
+	$present = array('tasks' => 2, 'notes' => 1, 'builtin' => false, 'uses' => 1, 'description' => '');
+
+	pg_assert_contains(lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => 1, 'suffix' => array(''))), ws_templates_settings_row_line($present), 'used once');
+
+	$present['uses'] = 12;
+	pg_assert_contains(lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => 12, 'suffix' => array('s'))), ws_templates_settings_row_line($present), 'used twelve times');
+}
