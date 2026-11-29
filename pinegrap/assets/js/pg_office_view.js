@@ -602,6 +602,28 @@
         return isFinite(number) ? number : text;
     }
 
+    // A time as the reader shows a day count in a time format
+    // (pg_office_xlsx_time()): 12:30, 36:15:20, -00:30.
+    var SHOWN_TIME = /^-?\d{2,}:\d{2}(?::\d{2})?$/;
+
+    // A cell of the file as a formula worked out here reads it
+    // (sheetValue()), or undefined when it is not known here: a date or a
+    // time the reader shows as text while the file holds its day count,
+    // which the save reads.
+    function fileValue(text, look) {
+        var found = sheetValue(text, false);
+
+        if (found === null || typeof found === 'number' || !look) {
+            return found;
+        }
+
+        if (look.n === 'date' || (look.n === 'other' && SHOWN_TIME.test(String(text)))) {
+            return undefined;
+        }
+
+        return found;
+    }
+
     // A worked-out value as the cell shows it.
     function resultText(value, formula) {
         if (value !== null && typeof value === 'object') {
@@ -1900,10 +1922,9 @@
                         return;
                     }
 
-                    var look = lookAt(index, row.n, column);
-                    var found = sheetValue(value, false);
+                    var found = fileValue(value, lookAt(index, row.n, column));
 
-                    if (look && look.n === 'date' && typeof found !== 'number' && found !== null) {
+                    if (found === undefined) {
                         put(unknown, row.n, column, true);
                     } else if (found !== null) {
                         put(values, row.n, column, found);
@@ -10478,7 +10499,8 @@
             edits: listEdits,
             history: listHistory,
             size: listSize,
-            values: listValues
+            values: listValues,
+            fileValue: fileValue
         },
         // The grid's clipboard: tab-separated text read and written, the
         // limits a paste, a fill and a clear are held to.

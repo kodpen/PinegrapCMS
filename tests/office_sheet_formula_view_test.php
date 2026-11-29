@@ -93,3 +93,29 @@ JS
 	pg_assert_same(array(array(), false), $result['before'], 'open before any move');
 	pg_assert_same(array(array('B1' => 'formula', 'B3' => 'formula'), true, array('B1' => 'A1*2', 'B3' => 'A2*2')), $result['after'], 'locked where they moved, marked moved');
 }
+
+// A cell of the file as a formula worked out here reads it: a date or a time
+// is shown as text (2024-01-31, 12:30) while the file holds a day count, so
+// it is not known here and the save works the formula out.
+function test_office_sheet_formula_reads_file_cells()
+{
+	$result = office_sheet_formula_view_test_node(<<<'JS'
+var V = L.fileValue;
+console.log(JSON.stringify([
+	V('12', null), V('abc', null), V('TRUE', null), V('', null),
+	V('2024-01-31', { n: 'date' }), V('45322', { n: 'date' }),
+	V('12:30', { n: 'other' }), V('36:15:20', { n: 'other' }), V('-00:30', { n: 'other' }),
+	V('1.5E+03', { n: 'other' }), V('note', { n: 'other' }), V('12:30', null)
+].map(function (value) { return value === undefined ? 'unknown' : value; })));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(12, 'abc', true, null), array_slice($result, 0, 4), 'numbers, texts, truth values and empty cells as before');
+	pg_assert_same(array('unknown', 45322), array_slice($result, 4, 2), 'a date shown as a date is not known; a day count stays a number');
+	pg_assert_same(array('unknown', 'unknown', 'unknown'), array_slice($result, 6, 3), 'a time shown as a time is not known, not read as the text 12:30');
+	pg_assert_same(array(1500, 'note', '12:30'), array_slice($result, 9, 3), 'a number or a text of another format, and a text 12:30 of no format, as before');
+}
