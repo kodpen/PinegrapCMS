@@ -98,7 +98,11 @@ function test_settings_channels_template_line_uses()
 {
 	$present = array('tasks' => 2, 'notes' => 1, 'builtin' => false, 'uses' => 1, 'description' => '');
 
-	pg_assert_contains(lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => 1, 'suffix' => array(''))), ws_templates_settings_row_line($present), 'used once');
+	$line = ws_templates_settings_row_line($present);
+	$once = lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => 1, 'suffix' => array('')));
+
+	pg_assert_same($once, substr($line, -strlen($once)), 'used once ends the line');
+	pg_assert_false(strpos($line, 'used 1 times') !== false, 'not "used 1 times"');
 
 	$present['uses'] = 12;
 	pg_assert_contains(lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => 12, 'suffix' => array('s'))), ws_templates_settings_row_line($present), 'used twelve times');
