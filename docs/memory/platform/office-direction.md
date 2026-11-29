@@ -10,11 +10,13 @@ description: Where Office files stand in the product (owner 2026-11-28): the own
 ## What does it mean for a proposal?
 - New abilities go to the own types (they carry agents, the API and MCP, share links and channel cards), then to a conversion: Word to Note, Note to Word, canvas to .pptx, beside the ones there are (xlsx to a table, a table to xlsx, .pptx to canvas scenes, a canvas to PDF).
 - Editing a Word or Excel file in place stays as built (`office-files-scope.md`). Its last plan has landed (the document's format, link, table and picture: `office-docx-overview.md`; simple formulas, `office-sheet-formulas.md`); nothing more is added there. This line is the architect's reading, told to the owner (agent channel message 15455).
-- A .pptx gets no viewer or editor of its own: it is drawn by the canvas's renderer and edited as a canvas (`plans/document-family.md`).
+- A .pptx gets no viewer or editor of its own: its preview draws the slides with the canvas's painter (`office-pptx-slides-preview.md`), "Present" and "Edit in Artifact Canvas" stand beside it (`office-pptx-present.md`), and it is edited as a canvas. Editing a .pptx in place and the binary .ppt are left out.
+- The windows of the family share one head (`ui/document-head.md`).
 
 ## What is the family called?
 - Owner (2026-11-28, `workflow/decisions-made-product-121.md`): Pinegrap Artifacts. An umbrella name: the types keep their own names on the screens.
 - A file written for the family from that day on carries the owner's licence, not MIT (`core/artifacts-family-licence.md`).
 
 ## What is still open?
-- One "New" menu (Document, Table, Canvas, Presentation) under the family's name: after the launch.
+- After the launch (aimed at 1 January 2027), each by a plan of its own: a Word file opened as a Note, a Note saved as a Word file, a canvas saved as a .pptx, and one "New" menu (Document, Table, Canvas, Presentation) under the family's name.
+- What the preview's drawing does not count yet (master and layout text styles, a theme font replaced without being named): `office-pptx-slides-preview.md`.

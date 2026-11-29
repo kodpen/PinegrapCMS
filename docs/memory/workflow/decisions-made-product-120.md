@@ -19,4 +19,4 @@ description: Decisions made, product part 120 (2026-11-28 on): documents, tables
   - The family's name is asked of him once the shared head is drawn.
 - Timing, the launch being aimed at 1 January 2027: before it the .pptx preview and the shared head; after it Word to Note, Note to Word, canvas to .pptx and one "New" menu.
 - The architect's reading, told to the owner under the poll (message 15455): editing a Word or Excel file in place stays as built and nothing more is added there; its last plans have landed (`platform/office-docx-overview.md`, `platform/office-sheet-formulas.md`).
-- Plan: `plans/document-family.md`; the standing rule: `platform/office-direction.md`.
+- Built before the launch (#12259, #12260, #12272, #12294 and the shared head's steps): `platform/office-pptx-slides-preview.md`, `platform/office-pptx-present.md`, `ui/document-head.md`. The standing rule and what waits until after the launch: `platform/office-direction.md`.
