@@ -114,3 +114,15 @@ function test_translations_activity_failed_source_words()
 	pg_assert_same('Size <M> & more', pg_tr_activity_failed_source('Size <M> & more', 'text'), 'a plain text is shown as stored');
 	pg_assert_same('Cut short', pg_tr_activity_failed_source('Cut short <a hr', 'inline'), 'a tag cut by the 400 characters read is dropped');
 }
+
+function test_translations_activity_text_group()
+{
+	// "Open the text" searches the Texts tab; the whole-site list leaves the
+	// cookie window out, so an update of a group searches in its group.
+	pg_assert_same('ui', pg_tr_activity_text_group('group:ui'), 'the cookie window');
+	pg_assert_same('catalog', pg_tr_activity_text_group('group:catalog'), 'a group');
+	pg_assert_same('', pg_tr_activity_text_group('all'), 'the whole site');
+	pg_assert_same('', pg_tr_activity_text_group('page:12'), 'a page: the whole site lists its texts');
+	pg_assert_same('', pg_tr_activity_text_group('records:4'), 'a form\'s records are in the whole site');
+	pg_assert_same('', pg_tr_activity_text_group(array('group:ui')), 'not a scope');
+}

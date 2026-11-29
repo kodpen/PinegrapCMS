@@ -268,6 +268,20 @@ function pg_tr_activity_jobs($language, $filter, $page)
 }
 
 /**
+ * The group of the Texts tab an update's "Open the text" searches in: the
+ * group an update of a group covered, '' for the whole site. The whole-site
+ * list leaves the cookie window out (pg_tr_owner_where()), so a text of the
+ * "Cookie window" group is found only in its group. Pure.
+ *
+ * @param string $scope translation_jobs.scope
+ * @return string a group key of pg_tr_owner_groups(), or ''
+ */
+function pg_tr_activity_text_group($scope)
+{
+    return (is_string($scope) && preg_match('/^group:([a-z]+)$/', $scope, $match)) ? $match[1] : '';
+}
+
+/**
  * A failed text's source as the drawer shows it: a text kept with inline
  * tags (format 'inline') as its words, a plain text as stored. The drawer
  * reads the first 400 characters, so a tag cut there is dropped as well.
