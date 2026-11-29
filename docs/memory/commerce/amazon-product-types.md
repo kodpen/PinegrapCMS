@@ -19,7 +19,8 @@ module: amazon
 
 ## Which attributes become rows?
 - `pg_amazon_attribute_rows()`: only the schema's top-level `required`, in its order, all `mandatory`, `is_variant` 0. Conditional requirements (`allOf`/`if`) are not read.
-- Left out, filled by the listing from the shop's data (`pg_amazon_filled_attributes()`): item_name, externally_assigned_product_identifier, merchant_suggested_asin, supplier_declared_has_product_identifier_exemption, purchasable_offer, list_price, fulfillment_availability, condition_type, product_description, main and other image locators, skip_offer, parentage_level, child_parent_sku_relationship, variation_theme. AZ3/AZ4 fill them or change this list.
+- Left out, filled by the listing from the shop's data (`pg_amazon_filled_attributes()`): item_name, externally_assigned_product_identifier, merchant_suggested_asin, supplier_declared_has_product_identifier_exemption, purchasable_offer, list_price, fulfillment_availability, condition_type, product_description, main and other image locators, skip_offer, parentage_level, child_parent_sku_relationship, variation_theme.
+- An offer fills condition_type, merchant_suggested_asin, purchasable_offer and fulfillment_availability (`amazon-offers.md`); AZ4 fills the rest or changes this list.
 - Kept shapes: items whose parts are `value` plus `marketplace_id`/`language_tag` only, the value text, number or boolean (`pg_amazon_value_shape()`). An enum is a closed choice (`enumNames` as the text, else the value); an `anyOf` with a free text branch keeps the suggestions open (`custom_allowed`); a boolean is Yes/No with ids `true`/`false`; a number is a text box.
 - Another shape (a value with its unit, several parts) is left out of the cache: AZ4 names it in the listing's error from the schema.
 - A type whose required attributes are all filled or of another shape caches no row and stays "unread" on the Listings view (the base re-reads a category with no cached rows).

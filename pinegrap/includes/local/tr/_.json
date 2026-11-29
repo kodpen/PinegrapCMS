@@ -1295,6 +1295,7 @@
     "{var:1} has no HS code, neither on the product nor as the shop default of the label service.": "{var:1} için HS kodu yok; ne üründe ne de etiket servisinin mağaza varsayılanında var.",
     "{var:1} has no Trendyol content number to update. Wait until the listing is approved.": "{var:1} için güncellenecek bir Trendyol içerik numarası yok. İlan onaylanana kadar bekleyin.",
     "{var:1} has no Turkish default": "{var:1} Türkiye varsayılanı taşımıyor",
+    "{var:1} has no barcode. Amazon finds the product in its catalogue by the barcode; give it one first.": "{var:1} ürününün barkodu yok. Amazon ürünü kataloğunda barkoduyla bulur; önce bir barkod verin.",
     "{var:1} has no barcode. {var:2} lists products by barcode; give it one first.": "{var:1} ürününün barkodu yok. {var:2} ürünleri barkoduyla listeler; önce bir barkod verin.",
     "{var:1} has no brand. Trendyol needs one for every product: fill in Brand on the product.": "{var:1} ürününün markası yok. Trendyol her ürün için marka istiyor: ürünün Marka alanını doldurun.",
     "{var:1} has no country of origin, neither on the product nor as the shop default of the label service.": "{var:1} için menşe ülkesi yok; ne üründe ne de etiket servisinin mağaza varsayılanında var.",

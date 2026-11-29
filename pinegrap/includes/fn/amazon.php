@@ -301,6 +301,23 @@ function pg_amazon_marketplace_choices($data)
  */
 function pg_amazon_get($access_token, $url, $http = null, $max_body = 1048576)
 {
+    return pg_amazon_request($access_token, 'GET', $url, null, $http, $max_body);
+}
+
+/**
+ * A call to SP-API with an access token; $body, when given, goes as JSON
+ * (putListingsItem). $http replaces api_http_request() in tests.
+ *
+ * @param string        $access_token
+ * @param string        $method
+ * @param string        $url
+ * @param array|null    $body
+ * @param callable|null $http
+ * @param int           $max_body bytes of the answer kept
+ * @return array ok, status, data (always an array), error
+ */
+function pg_amazon_request($access_token, $method, $url, $body = null, $http = null, $max_body = 1048576)
+{
     if ($http === null) {
         require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
@@ -308,12 +325,19 @@ function pg_amazon_get($access_token, $url, $http = null, $max_body = 1048576)
     }
 
     // A larger answer (the product types of a marketplace) is given more time.
-    $result = call_user_func($http, 'GET', $url, array(
+    $options = array(
         'headers'  => array('x-amz-access-token: ' . $access_token, 'Accept: application/json'),
         'timeout'  => ($max_body > 1048576) ? 60 : 20,
         'max_body' => (int) $max_body,
         'agent'    => 'marketplace',
-    ));
+    );
+
+    if ($body !== null) {
+        $options['headers'][] = 'Content-Type: application/json';
+        $options['body'] = json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    }
+
+    $result = call_user_func($http, (string) $method, $url, $options);
 
     $data = json_decode((string) (isset($result['body']) ? $result['body'] : ''), true);
 
@@ -601,4 +625,305 @@ function pg_amazon_attribute_rows($schema)
     }
 
     return $rows;
+}
+
+
+/* ---------------------------------------------------------------------------
+   Offers on catalogue products (connectors/amazon.php): searchCatalogItems,
+   putListingsItem with LISTING_OFFER_ONLY, getListingsItem
+   --------------------------------------------------------------------------- */
+
+/**
+ * Whether a run of digits is a GTIN (EAN-8, UPC-A, EAN-13, GTIN-14) whose
+ * last digit is its check digit. Pure.
+ *
+ * @param string $digits
+ * @return bool
+ */
+function pg_amazon_gtin_valid($digits)
+{
+    $digits = (string) $digits;
+
+    if (preg_match('/^(\d{8}|\d{12}|\d{13}|\d{14})$/D', $digits) !== 1) {
+        return false;
+    }
+
+    // Weights 3 and 1 from the right, the check digit left out.
+    $sum = 0;
+    $body = substr($digits, 0, -1);
+    $length = strlen($body);
+
+    for ($i = 0; $i < $length; $i++) {
+        $sum += (int) $body[$length - 1 - $i] * (($i % 2 === 0) ? 3 : 1);
+    }
+
+    return ((10 - ($sum % 10)) % 10) === (int) substr($digits, -1);
+}
+
+/**
+ * A barcode as the same GTIN-14 whatever its length, so a UPC Amazon names
+ * matches the EAN-13 the shop printed (zeros in front). Pure.
+ *
+ * @param string $digits
+ * @return string
+ */
+function pg_amazon_gtin14($digits)
+{
+    return str_pad((string) $digits, 14, '0', STR_PAD_LEFT);
+}
+
+/**
+ * How Amazon's catalogue is searched for a barcode: array(type, value), the
+ * type UPC for 12 digits, GTIN for 14, else EAN (JAN on amazon.co.jp); null
+ * when it is no GTIN at all (letters, a wrong check digit). Pure.
+ *
+ * @param string $barcode
+ * @param string $marketplace_id
+ * @return array|null
+ */
+function pg_amazon_identifier($barcode, $marketplace_id = '')
+{
+    $barcode = preg_replace('/[\s-]+/', '', (string) $barcode);
+
+    if (!pg_amazon_gtin_valid($barcode)) {
+        return null;
+    }
+
+    $length = strlen($barcode);
+
+    if ($length === 12) {
+        return array('type' => 'UPC', 'value' => $barcode);
+    }
+
+    if ($length === 14) {
+        return array('type' => 'GTIN', 'value' => $barcode);
+    }
+
+    return array('type' => ((string) $marketplace_id === 'A1VC38T7YXB528') ? 'JAN' : 'EAN', 'value' => $barcode);
+}
+
+/**
+ * The catalogue products of a searchCatalogItems answer (includedData
+ * identifiers, productTypes, summaries) by the GTIN-14 of each barcode they
+ * carry in the marketplace: gtin14 => list of asin, product_type, name. Pure.
+ *
+ * @param mixed  $data
+ * @param string $marketplace_id
+ * @return array
+ */
+function pg_amazon_catalog_matches($data, $marketplace_id)
+{
+    $matches = array();
+    $list = (is_array($data) && isset($data['items']) && is_array($data['items'])) ? $data['items'] : array();
+
+    foreach ($list as $item) {
+        $asin = (is_array($item) && isset($item['asin']) && is_string($item['asin'])) ? trim($item['asin']) : '';
+
+        if (preg_match('/^[A-Z0-9]{10}$/D', $asin) !== 1) {
+            continue;
+        }
+
+        $type = '';
+
+        foreach ((isset($item['productTypes']) && is_array($item['productTypes'])) ? $item['productTypes'] : array() as $entry) {
+            if (is_array($entry) && isset($entry['marketplaceId'], $entry['productType']) && ($entry['marketplaceId'] === $marketplace_id)
+                && pg_amazon_product_type_valid($entry['productType'])) {
+                $type = $entry['productType'];
+            }
+        }
+
+        $name = '';
+
+        foreach ((isset($item['summaries']) && is_array($item['summaries'])) ? $item['summaries'] : array() as $entry) {
+            if (is_array($entry) && isset($entry['marketplaceId'], $entry['itemName']) && ($entry['marketplaceId'] === $marketplace_id) && is_string($entry['itemName'])) {
+                $name = trim($entry['itemName']);
+            }
+        }
+
+        foreach ((isset($item['identifiers']) && is_array($item['identifiers'])) ? $item['identifiers'] : array() as $group) {
+            if (!is_array($group) || !isset($group['marketplaceId'], $group['identifiers']) || ($group['marketplaceId'] !== $marketplace_id)
+                || !is_array($group['identifiers'])) {
+                continue;
+            }
+
+            foreach ($group['identifiers'] as $identifier) {
+                $value = (is_array($identifier) && isset($identifier['identifier']) && is_scalar($identifier['identifier'])) ? trim((string) $identifier['identifier']) : '';
+
+                if (preg_match('/^\d{8,14}$/D', $value) !== 1) {
+                    continue;
+                }
+
+                $key = pg_amazon_gtin14($value);
+                $matches[$key] = isset($matches[$key]) ? $matches[$key] : array();
+
+                if (!in_array($asin, array_column($matches[$key], 'asin'), true)) {
+                    $matches[$key][] = array('asin' => $asin, 'product_type' => $type, 'name' => $name);
+                }
+            }
+        }
+    }
+
+    return $matches;
+}
+
+/**
+ * The digits a marketplace's currency is priced in: none for the yen, two
+ * for the others Amazon sells in. Pure.
+ *
+ * @param string $currency
+ * @return int
+ */
+function pg_amazon_currency_digits($currency)
+{
+    return (strtoupper((string) $currency) === 'JPY') ? 0 : 2;
+}
+
+/**
+ * An offer's price in the marketplace's currency: the shop's price (major
+ * units) times the rate, rounded half away from zero to the currency's
+ * digits, as a number; null when there is none to send. Pure.
+ *
+ * @param mixed  $price_major
+ * @param mixed  $rate
+ * @param string $currency
+ * @return float|int|null
+ */
+function pg_amazon_offer_price($price_major, $rate, $currency)
+{
+    if (!is_numeric($price_major) || !is_numeric($rate) || ((float) $rate <= 0)) {
+        return null;
+    }
+
+    // The shop's price in hundredths first, so a float like 19.989999 is
+    // the 1999 it stands for before the rate is applied.
+    $cents = round(round((float) $price_major * 100, 6) * (float) $rate);
+
+    if ($cents <= 0) {
+        return null;
+    }
+
+    if (pg_amazon_currency_digits($currency) === 0) {
+        $whole = (int) round($cents / 100);
+
+        return ($whole > 0) ? $whole : null;
+    }
+
+    return round($cents / 100, 2);
+}
+
+/**
+ * The putListingsItem body of an offer on a catalogue product
+ * (requirements LISTING_OFFER_ONLY): the ASIN matched, condition new, the
+ * price with tax in the marketplace's currency and the quantity the seller
+ * ships. The product type is the catalogue product's, else the article's
+ * pairing. Pure.
+ *
+ * @param array     $item     mp_listing_items() row
+ * @param array     $match    asin, product_type
+ * @param string    $marketplace_id
+ * @param string    $currency
+ * @param float|int $price
+ * @return array
+ */
+function pg_amazon_offer_body($item, $match, $marketplace_id, $currency, $price)
+{
+    $type = (isset($match['product_type']) && pg_amazon_product_type_valid($match['product_type']))
+        ? $match['product_type'] : (string) (isset($item['category_id']) ? $item['category_id'] : '');
+
+    return array(
+        'productType'  => $type,
+        'requirements' => 'LISTING_OFFER_ONLY',
+        'attributes'   => array(
+            'condition_type'           => array(array('value' => 'new_new', 'marketplace_id' => $marketplace_id)),
+            'merchant_suggested_asin'  => array(array('value' => (string) $match['asin'], 'marketplace_id' => $marketplace_id)),
+            'purchasable_offer'        => array(array(
+                'marketplace_id' => $marketplace_id,
+                'currency'       => $currency,
+                'our_price'      => array(array('schedule' => array(array('value_with_tax' => $price)))),
+            )),
+            'fulfillment_availability' => array(array(
+                'fulfillment_channel_code' => 'DEFAULT',
+                'quantity'                 => max(0, (int) (isset($item['quantity']) ? $item['quantity'] : 0)),
+            )),
+        ),
+    );
+}
+
+/**
+ * The messages of a listing's issues of one severity (ERROR by default),
+ * each once, at most three, joined. Pure.
+ *
+ * @param mixed  $data an answer with "issues"
+ * @param string $severity
+ * @return array
+ */
+function pg_amazon_issue_messages($data, $severity = 'ERROR')
+{
+    $messages = array();
+
+    foreach ((is_array($data) && isset($data['issues']) && is_array($data['issues'])) ? $data['issues'] : array() as $issue) {
+        if (!is_array($issue) || !isset($issue['severity']) || ($issue['severity'] !== $severity)) {
+            continue;
+        }
+
+        $text = (isset($issue['message']) && is_string($issue['message'])) ? trim($issue['message']) : '';
+        $text = ($text === '' && isset($issue['code']) && is_scalar($issue['code'])) ? (string) $issue['code'] : $text;
+
+        if (($text !== '') && !in_array($text, $messages, true)) {
+            $messages[] = $text;
+        }
+    }
+
+    return array_slice($messages, 0, 3);
+}
+
+/**
+ * The verdict of a putListingsItem answer, the preview's or the
+ * submission's: ok when Amazon calls it VALID or ACCEPTED with no issue of
+ * severity ERROR, else its errors. Pure.
+ *
+ * @param mixed $data
+ * @return array ok, error
+ */
+function pg_amazon_submission_verdict($data)
+{
+    $status = (is_array($data) && isset($data['status']) && is_string($data['status'])) ? $data['status'] : '';
+    $errors = pg_amazon_issue_messages($data);
+
+    if (in_array($status, array('VALID', 'ACCEPTED'), true) && !$errors) {
+        return array('ok' => true, 'error' => '');
+    }
+
+    $text = $errors ? implode(' ', $errors) : (($status !== '') ? $status : 'INVALID');
+
+    return array('ok' => false, 'error' => mb_substr('Amazon: ' . $text, 0, 500));
+}
+
+/**
+ * Where a listing stands, from a getListingsItem answer (includedData
+ * summaries, issues), in the shape mp_sync_listing_row_update() reads: an
+ * issue of severity ERROR is rejected with its messages; a summary on the
+ * marketplace with an ASIN is approved, the ASIN its id; anything else is
+ * pending (Amazon still processing the submission). Pure.
+ *
+ * @param mixed  $data
+ * @param string $marketplace_id
+ * @return array
+ */
+function pg_amazon_listing_state($data, $marketplace_id)
+{
+    $errors = pg_amazon_issue_messages($data);
+
+    if ($errors) {
+        return array('state' => 'rejected', 'reasons' => $errors);
+    }
+
+    foreach ((is_array($data) && isset($data['summaries']) && is_array($data['summaries'])) ? $data['summaries'] : array() as $summary) {
+        if (is_array($summary) && isset($summary['marketplaceId'], $summary['asin']) && ($summary['marketplaceId'] === $marketplace_id)
+            && is_string($summary['asin']) && (preg_match('/^[A-Z0-9]{10}$/D', $summary['asin']) === 1)) {
+            return array('state' => 'approved', 'content_id' => $summary['asin']);
+        }
+    }
+
+    return array('state' => 'pending');
 }

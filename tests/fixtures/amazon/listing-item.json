@@ -1,0 +1,23 @@
+{
+  "sku": "KOFFER-55-BLAU",
+  "summaries": [
+    {
+      "marketplaceId": "A1PA6795UKMFR9",
+      "asin": "B07N4M94X4",
+      "productType": "LUGGAGE",
+      "conditionType": "new_new",
+      "status": ["BUYABLE", "DISCOVERABLE"],
+      "itemName": "Reisekoffer 55 cm, blau",
+      "createdDate": "2026-11-28T10:00:00Z",
+      "lastUpdatedDate": "2026-11-28T10:15:00Z"
+    }
+  ],
+  "issues": [
+    {
+      "code": "18027",
+      "message": "The price is far below the reference price of this product.",
+      "severity": "WARNING",
+      "attributeNames": ["purchasable_offer"]
+    }
+  ]
+}

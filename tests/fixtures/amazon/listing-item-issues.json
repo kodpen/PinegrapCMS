@@ -1,0 +1,22 @@
+{
+  "sku": "RUCKSACK-20",
+  "summaries": [
+    {
+      "marketplaceId": "A1PA6795UKMFR9",
+      "asin": "B0CXYZ1234",
+      "productType": "BACKPACK",
+      "conditionType": "new_new",
+      "status": [],
+      "itemName": "Rucksack 20 l"
+    }
+  ],
+  "issues": [
+    {
+      "code": "8541",
+      "message": "You are not approved to sell this brand.",
+      "severity": "ERROR",
+      "attributeNames": [],
+      "enforcements": {"actions": [{"action": "LISTING_SUPPRESSED"}], "exemption": {"status": "NOT_EXEMPT"}}
+    }
+  ]
+}
