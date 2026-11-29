@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-workspace-my-calendar
-description: The bug hunt in My calendar (area 8 of the night of 2026-11-29, #PR_NUM): the two drawer faults fixed, what was read clean in the screen, the week and the plans, what is left
+description: The bug hunt in My calendar (area 8 of the night of 2026-11-29, #12373): the two drawer faults fixed, what was read clean in the screen, the week and the plans, what is left
 ---
 
 ## Which area was it?
