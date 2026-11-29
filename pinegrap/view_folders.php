@@ -16795,6 +16795,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 closeQuickLook();
                 return;
             }
+            // The head's open menu keeps the arrows: stepping would throw
+            // it away with the head it belongs to.
+            if (((key === 'ArrowRight') || (key === 'ArrowLeft')) && document.querySelector('#explorer_quicklook .pg-doc-head-menu:not([hidden])')) { event.preventDefault(); return; }
             if (key === 'ArrowRight') { event.preventDefault(); stepQuickLook(1); return; }
             if (key === 'ArrowLeft') { event.preventDefault(); stepQuickLook(-1); return; }
 

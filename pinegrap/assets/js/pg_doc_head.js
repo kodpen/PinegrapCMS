@@ -659,7 +659,11 @@
             nameInput.focus();
             nameInput.select();
 
-            function finish(save) {
+            // `refocus`: Enter and Escape hand the focus back to the name;
+            // leaving the field by a click elsewhere lets that click's
+            // target keep it (focus() inside blur took it back, and what
+            // was typed next went nowhere).
+            function finish(save, refocus) {
                 if (done) {
                     return;
                 }
@@ -672,7 +676,10 @@
                 nameInput = null;
                 nameNode.hidden = false;
                 api.setName(name);
-                nameNode.focus();
+
+                if (refocus) {
+                    nameNode.focus();
+                }
 
                 if (save && name !== before) {
                     var answer = o.rename(name);
@@ -690,15 +697,15 @@
             nameInput.addEventListener('keydown', function (event) {
                 if (event.key === 'Enter') {
                     event.preventDefault();
-                    finish(true);
+                    finish(true, true);
                 } else if (event.key === 'Escape') {
                     event.preventDefault();
                     event.stopPropagation();
-                    finish(false);
+                    finish(false, true);
                 }
             });
             nameInput.addEventListener('blur', function () {
-                finish(true);
+                finish(true, false);
             });
         }
 

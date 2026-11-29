@@ -67,3 +67,15 @@ function test_explorer_file_window_office_view_hands_over_undo()
 	pg_assert_contains("/^history(Undo|Redo)$/.test(type) && bar && ", $source, 'the browser\'s own undo goes to the list without the pair');
 	pg_assert_same(2, substr_count($source, "            undo: function () {\n"), 'both views can be undone from outside');
 }
+
+// Close with unsaved changes asks in pgConfirm() with the question as its
+// title and no message: the dialog then draws no empty body between the
+// title and the buttons.
+function test_file_window_close_question_has_no_empty_body()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($js, 'window.pgConfirm = function');
+	$confirm = substr($js, $start, strpos($js, 'document.body.appendChild(modalEl);', $start) - $start);
+
+	pg_assert_contains("((message !== '' || linkHtml !== '') ? '<div class=\"dialog-body\">'", $confirm);
+}

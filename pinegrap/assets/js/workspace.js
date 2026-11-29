@@ -2065,6 +2065,8 @@
             },
             grow: {
                 icon: now.grown ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen',
+                // The tooltip says what a press does: back from full screen.
+                label: now.grown ? window.pgDocHead.word('Exit full screen') : null,
                 onClick: function () {
                     now.grown = !now.grown;
                     previewModal.classList.toggle('dialog-fullscreen', now.grown);
