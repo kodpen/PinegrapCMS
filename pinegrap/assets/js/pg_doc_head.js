@@ -112,7 +112,14 @@
             day.year = 'numeric';
         }
 
-        return date.toLocaleDateString(undefined, day) + ' ' + clock;
+        // In the page's language (the panel's), not the browser's.
+        var lang = window.document && window.document.documentElement ? window.document.documentElement.lang : '';
+
+        try {
+            return date.toLocaleDateString(lang || undefined, day) + ' ' + clock;
+        } catch (e) {
+            return date.toLocaleDateString(undefined, day) + ' ' + clock;
+        }
     };
 
     /**

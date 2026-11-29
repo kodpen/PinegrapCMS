@@ -17,7 +17,7 @@ module: doc_head
 
 ## What are the name and the state?
 - The name is a button when renamable: a click puts a field with the accent ring in its place; Enter or leaving saves, Esc restores. Enter and Esc give the focus back to the name; leaving by a click keeps it on what was clicked (#12462). Not inside an input method's composition (#12485). `pgDocHead.cleanName()` trims and joins spaces; empty keeps the old name. Cut with an ellipsis, whole in the tooltip.
-- States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour, on an earlier day its date before it, #12485) and redraws every 30 s. No state, nothing drawn.
+- States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour, on an earlier day its date before it in the page's language, #12485) and redraws every 30 s. No state, nothing drawn.
 
 ## What does the more menu hold?
 - `menu` keys in this order, a group with no row left out, a line between: `open`, `fullscreen`; `copyLink`, `send`; `download`, `export`, `print`; `versions`; `own` (a list of {icon, label, onClick}); `help`, `delete` (rose). A key takes a function or {onClick, label, icon, count}. `pgDocHead.menuGroups()` is the pure order.
