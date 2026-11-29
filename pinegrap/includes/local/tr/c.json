@@ -4324,6 +4324,7 @@
     "Counts failed sign-ins against both the visitor's address and the account being tried, and locks that pair out for a while once the limit is passed. Successful sign-ins are never counted.": "Başarısız girişleri hem ziyaretçinin adresine hem de denenen hesaba yazar; sınır aşılınca o ikiliyi bir süre kilitler. Başarılı girişler sayılmaz.",
     "Counts hidden.": "Sayılar gizlendi.",
     "Counts listed": "Listelenen sayılar",
+    "Counts the cells that hold a number.": "Kaç sayı olduğunu sayar.",
     "Counts the items of the loop of {var:1} done and failed; it gathers no value.": "{var:1} döngüsünün tamamlanan ve başarısız olan öğelerini sayar; değer toplamaz.",
     "Counts up from zero to the first number in the text once the element is seen, keeping its separators and the words around it. The page holds the number itself.": "Öğe görününce metindeki ilk sayıya sıfırdan sayarak çıkar; ayırıcılarını ve çevresindeki sözcükleri korur. Sayının kendisi sayfada durur.",
     "Counts what visitors click and how far they scroll, shown in Visitors. Switching it off deletes nothing.": "Ziyaretçilerin neye tıkladığını ve ne kadar kaydırdığını sayar, Ziyaretçiler'de gösterir. Kapatmak hiçbir şeyi silmez.",
