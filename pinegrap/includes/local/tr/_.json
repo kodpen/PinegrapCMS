@@ -1618,6 +1618,7 @@
     "{var:1} minute(s) before": "{var:1} dakika önce",
     "{var:1} minutes": "{var:1} dakika",
     "{var:1} minutes ago": "{var:1} dakika önce",
+    "{var:1} minutes before": "{var:1} dakika önce",
     "{var:1} minute{suffix:1} ago": "{var:1} dakika önce",
     "{var:1} minute{suffix:1} {var:2}": "{var:1} dakika {var:2}",
     "{var:1} missed a video call from {var:2}.": "{var:1}, {var:2} tarafından gelen görüntülü aramayı kaçırdı.",
