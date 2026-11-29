@@ -113,8 +113,11 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    fast-forward push; an open `merge-train/*` PR is the lock. A PR changing
    only `docs/`, `CLAUDE.md` or `.github/` lands alone once green.
 4. **Light by default.** No multi-agent review chains; no sandbox or browser
-   run unless a unit test cannot reach the path (say why in the PR). Run the
-   tests of what you changed; `git push` and CI run the rest.
+   run unless a unit test cannot reach the path (say why in the PR). A step
+   that draws or changes a panel or Workspace screen always opens it on a
+   sandbox and fills the PR's "Screen check"
+   (`workflow/screen-step-opens-screen.md`). Run the tests of what you
+   changed; `git push` and CI run the rest.
 5. **Small PRs:** about 1,000 product lines (changed lines under `pinegrap/`,
    not `.min.js` bundles or language files). A bigger feature is a plan cut
    into steps of that size.
@@ -205,7 +208,10 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    screen (`design_examples.php`) and keeps `ui/screen-composition-rules.md`; a
    plan says in words how each screen it adds is put together, and no step
    waits for a drawing or an approval of a look
-   (`workflow/screen-described-in-plan.md`).
+   (`workflow/screen-described-in-plan.md`). A step that changes a screen
+   fixes in the same PR what it meets on it, a part not yet in the look or a
+   fault, and never adds its part past it
+   (`workflow/screen-step-fixes-what-it-meets.md`).
 
 ## When a task is done
 

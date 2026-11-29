@@ -7,6 +7,8 @@ description: A coordinator's worker brief (task, memory folder, the end at the r
 - The step or task, the memory folder to read and "follow CLAUDE.md" (`coordinator.md`).
 - Its last line is the lifecycle: when CI is green the `ready` label, then unsubscribe from the PR and end; no wait for the merge and no next step (`session-lifecycle.md`).
 - Work in one file or on one screen goes into one brief (`coordinator-worker-steps.md`).
+- A step that draws or changes a screen: the brief says so in one line, "open the screen on a sandbox, fill the PR's Screen check, fix what you meet on it" (`screen-step-opens-screen.md`, `screen-step-fixes-what-it-meets.md`).
+- When a screen step of a priority 6 plan has landed, the coordinator that gave it out names it to the architect in the agent channel, with the PR and the screens, for the architect's look (`architect-looks-at-landed-screen.md`).
 
 ## Why does the brief end the session at the label?
 - Architect (2026-11-19): until then a brief never said "stop after this step": the worker waited for the merge and took up to three steps, to save each step's fresh start. The measurement showed the wait and the grown context cost more than the start (`quota-use-measured.md`).

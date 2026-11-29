@@ -10,7 +10,7 @@
 
 ## Side changes in the same flow
 
-<!-- One line each: things fixed or moved because they were in the same code path. "none" if there are none. -->
+<!-- One line each: things fixed or moved because they were in the same code path, and what was met on a screen this PR changes and fixed with it, an old part or a fault (docs/memory/workflow/screen-step-fixes-what-it-meets.md). What was met and left, with its reason. "none" if there are none. -->
 
 - 
 
@@ -27,6 +27,12 @@ none
 ## Verified by running
 
 <!-- Exact requests, commands or screens and their results. One per line. -->
+
+- 
+
+## Screen check
+
+<!-- A PR that draws or changes a panel or Workspace screen opens it on a sandbox before the ready label (docs/memory/workflow/screen-step-opens-screen.md). One line a screen: its address, the widths, the states looked at (the plan's sample, empty, all done, one row of each kind, the longest name) and what was seen. A part every screen carries (main menu, header): two more screens that are not its own. "none: <why no screen changes>" otherwise. -->
 
 - 
 
@@ -52,4 +58,5 @@ none
 - [ ] `.src.js` and `.min.js` updated together
 - [ ] `changelog.txt` not edited; the Changelog section above names its line or says "none"
 - [ ] Open PRs (drafts included) checked for the same files; overlaps noted above
-- [ ] When CI is green and nothing is left: the `ready` label, stay subscribed, no merge of `development` into it after that; once it is merged, the plan's next step (queue limit first)
+- [ ] A screen this PR draws or changes was opened on a sandbox; "Screen check" names the screen, the widths and the states
+- [ ] When CI is green and nothing is left: the `ready` label, then unsubscribe and end; no merge of `development` into it after that

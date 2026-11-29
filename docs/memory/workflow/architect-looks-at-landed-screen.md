@@ -17,8 +17,12 @@ description: The architect opens each landed step of a screen the owner asked fo
 - It holds no step: no screenshot is sent to the architect or the owner for a yes, and no PR waits for the look (`screen-described-in-plan.md`, owner 2026-11-20).
 - It fixes nothing itself (no product code).
 
-## What does a screen step's own check add from now on?
-- Beside the drawing's sample: the empty state, the all-read or all-done state, and one row of each kind the screen can hold. The PR's "Screen check" names the states it looked at.
+## What starts the look?
+- The coordinator that gave the step out names the landed step to the architect in the agent channel (`coordinator-worker-brief.md`). The architect follows no PR to its merge (`architect-open-prs.md`), so without that word no look is made.
+- Symptom (2026-11-28): nobody named MB4 (#12325) of `main-menu-counts-active`, the architect made no look, and the owner met its fatal error on every panel page of his own site (issue #12342).
+
+## What does the step itself check?
+- Its own look, before the `ready` label: `screen-step-opens-screen.md`. The architect's look comes after it and replaces none of it.
 
 - The first such file was the bell's (`bell-redraw-fixes.md`, five faults of BR1 and BR2), fixed in BR3 #11154 and deleted with its plan (`ui/bell-head.md`, `ui/bell-row.md`, `ui/notifications-menu.md`).
 
