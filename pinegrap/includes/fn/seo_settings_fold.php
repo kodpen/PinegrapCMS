@@ -111,23 +111,27 @@ function pg_seo_fold_site_icon($site_icon, $app_ready, $app_icon)
  *
  * @param bool|null $card  the Share card switch, null where it is not drawn
  * @param string    $image the Default Share Image, '' for none
+ * @param bool      $drawn this server draws the card (pg_share_card_active());
+ *                         switched on where it cannot, pages share the
+ *                         default image instead
  * @return array line, pill, attention
  */
-function pg_seo_fold_social($card, $image)
+function pg_seo_fold_social($card, $image, $drawn = true)
 {
     $chosen = (trim((string) $image) !== '');
+    $undrawn = ($card === true) && !$drawn;
 
     if ($card === null) {
         $line = $chosen ? lang('Default share image chosen') : lang('No default share image');
     } else {
-        $line = $card ? lang('Share card on') : lang('Share card off');
+        $line = $card ? ($undrawn ? lang('Share card on, but this server cannot draw it') : lang('Share card on')) : lang('Share card off');
 
         if ($chosen) {
             $line .= ' · ' . lang('default share image chosen');
         }
     }
 
-    return array('line' => $line, 'pill' => null, 'attention' => false);
+    return array('line' => $line, 'pill' => $undrawn ? array(lang('Not drawn'), 'pg-tone-amber') : null, 'attention' => $undrawn);
 }
 
 /**

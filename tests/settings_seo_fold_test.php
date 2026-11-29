@@ -87,6 +87,15 @@ function test_settings_seo_fold_social()
 	pg_assert_same(lang('Share card off') . ' · ' . lang('default share image chosen'), pg_seo_fold_social(false, 'share.jpg')['line'], 'off, image chosen');
 	pg_assert_same(lang('Default share image chosen'), pg_seo_fold_social(null, 'share.jpg')['line'], 'no share card switch: the image alone');
 	pg_assert_same(lang('No default share image'), pg_seo_fold_social(null, '')['line'], 'nothing chosen');
+
+	// Switched on where this server draws no card: pages share the default
+	// image, so the row says so (pg_share_card_active()).
+	$undrawn = pg_seo_fold_social(true, 'share.jpg', false);
+	pg_assert_same(lang('Share card on, but this server cannot draw it') . ' · ' . lang('default share image chosen'), $undrawn['line'], 'on but not drawn');
+	pg_assert_true($undrawn['attention'], 'the row asks for attention');
+	pg_assert_same(array(lang('Not drawn'), 'pg-tone-amber'), $undrawn['pill'], 'an amber pill');
+	pg_assert_false(pg_seo_fold_social(true, '', true)['attention'], 'drawn: nothing to see');
+	pg_assert_same(lang('Share card off'), pg_seo_fold_social(false, '', false)['line'], 'off: the server does not matter');
 }
 
 function test_settings_seo_fold_structured()
