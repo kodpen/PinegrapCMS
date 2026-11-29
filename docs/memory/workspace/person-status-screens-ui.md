@@ -20,6 +20,7 @@ module: person_status
 
 ## Where is a status shown?
 - The 14 px mark (`.ws-person-status-mark`, tooltip and hidden words) beside a message's sender, a member in Channel info (label and end also on the role line), a discussion's people and a row of the @ list. Available with no note is told only on the card.
+- In Channel info's People and a discussion's people panel the name is its own cut span (`.ws-info-person-label`) and the mark after it keeps its width; before #12453 a long name cut the mark off.
 - An ended status is dropped when drawn (`until` passed); no poll. The reader's own comes from `CFG.person_status.mine`, updated on save.
 - The composer: one quiet line per person named with @ whose status is not Available, at most two, then "and N more"; it never stops the send.
 
