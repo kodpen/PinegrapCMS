@@ -1273,7 +1273,7 @@
   border-radius: 12px;
   background: var(--pgie-surface);
   color: var(--pgie-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
@@ -4684,7 +4684,6 @@ button.pgie-sndfile:hover {
   padding: 6px 8px 0 14px;
   color: var(--pgie-muted);
   font-size: 12px;
-  font-weight: 600;
 }
 
 .pgie-shead > .pgie-ic {
@@ -4695,7 +4694,6 @@ button.pgie-sndfile:hover {
 
 .pgie-sfolded .pgie-shead {
   padding: 6px 8px 6px 14px;
-  font-weight: 400;
 }
 
 /* Folded: Add a scene beside the count, a quiet button of the row's height. */
@@ -4744,7 +4742,7 @@ button.pgie-sndfile:hover {
   width: 0;
   min-width: 100%;
   color: var(--pgie-muted);
-  font-size: 11.5px;
+  font-size: 12px;
 }
 
 .pgie-stitle {
@@ -4794,7 +4792,7 @@ button.pgie-sndfile:hover {
 .pgie-snum {
   flex: none;
   color: var(--pgie-tx);
-  font-weight: 600;
+  font-weight: 650;
 }
 
 .pgie-sdur {
@@ -4834,7 +4832,7 @@ button.pgie-sndfile:hover {
   border-radius: 8px;
   background: none;
   color: var(--pgie-muted);
-  font-size: 11.5px;
+  font-size: 12px;
   line-height: 1.2;
   text-align: center;
   cursor: pointer;

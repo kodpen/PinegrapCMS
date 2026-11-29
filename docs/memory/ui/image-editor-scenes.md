@@ -14,9 +14,8 @@ module: image_editor
 - `sceneAt(doc, t)`: the scene, its own time and, during a transition, the previous scene (drawn at its end), the kind and its eased progress. The last scene's transition never plays: the panel leaves it out.
 
 ## Where is it edited?
-- Part `scenes` (`pg_image_editor_scenes.js`, labels `pg_image_editor_strings_scenes()`), a row of `Editor.motionDocks` after the tracks, only in the Animate tool on a canvas: a card per scene (number, thumbnail, duration), the transition's button between two, + (Add a scene). On a phone the strip comes first in the sheet.
-- A card or a transition opens that scene's panel (`sceneFocus`) until a layer is selected or the stage is pressed: duration, transition and its time, Duplicate, Delete, Move earlier, Move later. Every scene change is one undo step and clears the selection; a closed scene's thumbnail is kept by its layers array.
-- The strip is drawn again on every whole render (`sceneStamp`), not on a drag's moves.
+- Part `scenes` (`pg_image_editor_scenes.js`, labels `pg_image_editor_strings_scenes()`). The strip in every tool, its fold and the card's menu: `image-editor-scene-strip.md`.
+- In the Animate tool a card or a transition opens that scene's panel (`sceneFocus`) until a layer is selected or the stage is pressed: duration, transition and its time, Duplicate, Delete, Move earlier, Move later. Delete or Backspace deletes the scene there only. Every scene change is one undo step and clears the selection.
 - Play over every scene and a card dragged to reorder: `image-editor-scenes-play.md`.
 
 ## How are frames drawn?
