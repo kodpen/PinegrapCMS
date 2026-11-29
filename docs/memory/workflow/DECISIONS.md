@@ -1612,6 +1612,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/look-workspace-recipes.md: Which look A recipe an old Workspace button (btn btn-) or field (form-control, formRow) takes, what to do when none fits, what the Workspace's look move left out; plan workspace-look-leftover WL1-WL11
 - ui/main-menu-automation-flows-row.md: Main menu row 26, Automation flows (#9169): its place at the top, its gate (the Flows screen's), the quiet count of flows running, the screen it lights, its icon and the live dot
 - ui/main-menu-communication-icon.md: The Communication row's drawing (row 9): a speech bubble with an arrow out and an arrow in, in the Marketing violet, its hover move; the megaphone it replaced
+- ui/main-menu-counts.md: Every count the main menu draws in one place: which row, red pill or quiet count, what it counts, the function, its hover sentence and the entry it opens
 - ui/main-menu-drawer-only.md: A drawer-only screen (output_header()'s menu_drawer, Page Design Studio): the main menu as the phone drawer at every width, opened by the screen's own button (#9712)
 - ui/main-menu-drawer-top-bar.md: Page Design Studio draws no panel top bar: its tools at the head of the main menu's drawer, Go to Site and the account at its foot, a dot on the menu button for an unread notification (FR5)
 - ui/main-menu-icons.md: Main menu icons: the rows' one-line drawings (pg_menu_icon()) on a tile in their category's colour (pg_menu_icon_tile(), pg_menu_category_tone()), the seven tones, the panel entries' tiles
