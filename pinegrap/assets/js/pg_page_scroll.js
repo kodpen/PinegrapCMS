@@ -59,9 +59,13 @@
         el.classList.toggle('opacity-0', off);
     }
 
-    // Two classes of one kind fight over one property.
+    // Two classes of one kind fight over one property. navbar-dark and
+    // navbar-light set the link colours for the background they were
+    // drawn on, so they go with it (the panel's own grouping,
+    // _sdNavScrolledKind()): a light background chosen for the scrolled
+    // menu must not keep a drawn navbar-dark's white links.
     function kind(c) {
-        if (/^bg-(?!opacity|gradient)/.test(c)) {
+        if (/^bg-(?!opacity|gradient)/.test(c) || /^navbar-(?:dark|light)$/.test(c)) {
             return 'bg';
         }
         if (/^shadow(?:-|$)/.test(c)) {
@@ -69,9 +73,6 @@
         }
         if (/^p[ytb]-/.test(c)) {
             return 'py';
-        }
-        if (/^navbar-(?:dark|light)$/.test(c)) {
-            return 'theme';
         }
         return '';
     }

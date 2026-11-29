@@ -107,7 +107,9 @@ function test_nav_scroll_site_swap()
 		. ' on: scrolledClasses(drawn, "bg-dark navbar-dark shadow py-1", true),'
 		. ' off: scrolledClasses(drawn, "bg-dark navbar-dark shadow py-1", false),'
 		. ' keep: scrolledClasses("navbar bg-body bg-opacity-75 bg-gradient", "bg-dark", true),'
-		. ' empty: scrolledClasses("navbar shadow-sm", "", true)'
+		. ' empty: scrolledClasses("navbar shadow-sm", "", true),'
+		. ' light: scrolledClasses("navbar navbar-dark bg-dark", "bg-body-tertiary shadow", true),'
+		. ' theme: scrolledClasses("navbar navbar-light bg-light", "bg-primary navbar-dark", true)'
 		. '};'
 	);
 	if ($r === null) {
@@ -118,4 +120,6 @@ function test_nav_scroll_site_swap()
 	pg_assert_same('navbar navbar-expand-lg navbar-light bg-body shadow-sm py-3 sticky-top', $r['off'], 'back above the distance: as drawn');
 	pg_assert_same('navbar bg-opacity-75 bg-gradient bg-dark', $r['keep'], 'opacity and gradient are no background colour');
 	pg_assert_same('navbar shadow-sm', $r['empty']);
+	pg_assert_same('navbar bg-body-tertiary shadow', $r['light'], 'a light background takes the drawn dark text colours with it');
+	pg_assert_same('navbar bg-primary navbar-dark', $r['theme']);
 }
