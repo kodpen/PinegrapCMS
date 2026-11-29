@@ -572,6 +572,30 @@ function test_payment_stripe_blik_wrong_code_at_once()
 	pg_assert_false(strpos(json_encode($answer['log']), '123456') !== false);
 }
 
+// The driver's API version answers a refused BLIK code with generic_decline:
+// the visitor reads BLIK's sentence, never that their card was declined.
+function test_payment_stripe_blik_declined_at_once_is_not_a_card()
+{
+	$refuse = function ($error) {
+		return pg_payment_answer('authorize', pg_payment_stripe_authorize_with(payment_stripe_methods_test_order(), 4714, payment_stripe_methods_test_blik_payment(), payment_stripe_methods_test_blik_settings(), payment_stripe_methods_test_http(array(
+			'POST /v1/payment_intents' => array(402, array('error' => $error)),
+		))));
+	};
+
+	$declined = $refuse(array('type' => 'card_error', 'code' => 'card_declined', 'decline_code' => 'generic_decline', 'message' => 'Your card was declined.'));
+	pg_assert_false($declined['success']);
+	pg_assert_same(lang('The BLIK payment was not approved. Please get a new code and try again, or choose another payment method.'), $declined['error']);
+
+	$timeout = $refuse(array('type' => 'card_error', 'code' => 'payment_method_provider_timeout', 'message' => 'Timed out.'));
+	pg_assert_same(lang('The BLIK payment was not approved in time. Please get a new code and try again.'), $timeout['error']);
+
+	$funds = $refuse(array('type' => 'card_error', 'code' => 'card_declined', 'decline_code' => 'insufficient_funds', 'message' => 'Insufficient funds.'));
+	pg_assert_same(lang('Your bank did not allow this BLIK payment. Please check your account or choose another payment method.'), $funds['error']);
+
+	$unreached = pg_payment_answer('authorize', pg_payment_stripe_authorize_with(payment_stripe_methods_test_order(), 4714, payment_stripe_methods_test_blik_payment(), payment_stripe_methods_test_blik_settings(), payment_stripe_methods_test_http()));
+	pg_assert_same(lang('The payment service could not be reached.'), $unreached['error'], 'not a refusal of the code');
+}
+
 // Back at the return address: the intent is read again and decides.
 function test_payment_stripe_blik_return()
 {
