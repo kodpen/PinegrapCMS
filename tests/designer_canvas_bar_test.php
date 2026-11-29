@@ -256,6 +256,45 @@ function test_designer_canvas_bar_prototype_mode()
 	pg_assert_contains('<span class="sd-bp-zsep sd-bp-zsep-tools" aria-hidden="true"></span>', designer_canvas_bar_fn($js, 'createCanvasIframe'), 'the line before the canvas\'s tools hides with them');
 }
 
+// In Prototype mode the map takes the screen: one class on body, set and
+// cleared with the mode, hides the editor's columns, their rails, the
+// context band and the bottom panel without touching the docking, and the
+// side panel beside the map is 320 px with "Hide the panel" in its head and,
+// hidden, a 32 px rail with "Show the panel".
+function test_designer_canvas_bar_prototype_screen()
+{
+	$js = str_replace("\r\n", "\n", designer_canvas_bar_source());
+	$mode = designer_canvas_bar_fn($js, '_sdCanvasBarMode');
+	pg_assert_contains("document.body.classList.toggle('sd-proto-on', !!proto);", $mode, 'the mode sets and clears the body class');
+
+	$open = designer_canvas_bar_fn($js, '_sdProtoOpen');
+	$close = designer_canvas_bar_fn($js, '_sdProtoClose');
+	pg_assert_true($open !== '' && $close !== '', 'style_designer.js has _sdProtoOpen() and _sdProtoClose()');
+	$bar = strpos($open, '_sdCanvasBarMode(true);');
+	$load = strpos($open, '_sdProtoLoad();');
+	pg_assert_true($bar !== false && $load !== false && $bar < $load, 'the class is set before the map is read and fitted');
+	foreach (array($open, $close, $mode) as $path) {
+		foreach (array('_sdDockSetDocked', '_sdDockSetOpen', '_sdDockApply', '_sdDockCloseAll', '_sdBpSheet', 'sd-dock-', 'sd-open-') as $dock) {
+			pg_assert_true(strpos($path, $dock) === false, 'the open and close path leaves the docking alone: ' . $dock);
+		}
+	}
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array('#sd-components', '#sd-panel-right', '#sd-rail-left', '#sd-rail-right', '#sd-ctx-bar', '#sd-bottom-panel', '#sd-dock-backdrop') as $part) {
+		pg_assert_contains('body.sd-proto-on ' . $part, $css, 'not drawn in Prototype mode: ' . $part);
+	}
+	pg_assert_contains('flex: 0 0 320px;', $css, 'the side panel is 320 px');
+	pg_assert_contains('.sd-proto-list { flex-basis: 280px; width: 280px; }', $css, 'and 280 px under 1,100 px');
+	pg_assert_contains('.sd-proto-list-open .sd-proto-rail { display: none; }', $css, 'the rail stands only while the panel is hidden');
+
+	$build = designer_canvas_bar_fn($js, '_sdProtoBuild');
+	pg_assert_contains("_sdT('Hide the panel')", $build, 'the panel\'s head hides it');
+	pg_assert_contains("_sdT('Show the panel')", $build, 'the rail shows it again');
+	pg_assert_contains("ui.rail = _sdProtoEl('div', 'sd-rail sd-proto-rail');", $build, 'the rail is the editor\'s rail');
+	pg_assert_contains('ui.railBadge.textContent = ui.pcBadge.textContent;', designer_canvas_bar_fn($js, '_sdProtoCommentsDraw'), 'the rail carries the Comments badge');
+	pg_assert_contains("window.matchMedia('(min-width: 768px)').matches", designer_canvas_bar_fn($js, '_sdProtoListStored'), 'the panel opens by default from 768 px, where it stands beside the map');
+}
+
 // The Prototype comments button sits in the tools zone of Prototype mode
 // after Links, with the open count and the unread mark as its badge; it
 // left the top bar. The list is the side panel's Comments tab beside Links,
