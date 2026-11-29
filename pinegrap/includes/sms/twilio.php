@@ -315,8 +315,12 @@ function pg_sms_twilio_send_parse($status, $body, $error = '', $never_sent = fal
             $retry = (bool) $never_sent;
             $uncertain = !$retry;
         } elseif ($answer['code'] !== '') {
-            // A coded refusal, or turned away for now; nothing taken.
-            $retry = pg_sms_twilio_code_retries($answer['code']);
+            // A coded refusal, or turned away for now; nothing taken. Twilio
+            // also wraps its server errors in its JSON (20500, 20503): a 503
+            // turned the request away, any other 5xx may come after Twilio
+            // took the message.
+            $retry = pg_sms_twilio_code_retries($answer['code']) || ((int) $status === 503);
+            $uncertain = !$retry && ((int) $status >= 500);
         } else {
             // Not Twilio's JSON: only a 429 or a 503 says the request was
             // turned away before it was taken. Any other 4xx took nothing
