@@ -1,6 +1,6 @@
 ---
 name: market-currency-change
-description: A market's currency change refused while products carry a fixed price in it (#12365): the check, the drawer's error, the two ways out, nothing converted or dropped
+description: A market's currency change refused while products carry a fixed price in it (PR #12396, bug #12365): the check, the drawer's error, the two ways out, nothing converted or dropped
 module: markets, market_prices
 ---
 
