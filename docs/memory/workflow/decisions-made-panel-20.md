@@ -1,6 +1,6 @@
 ---
 name: decisions-made-panel-20
-description: Decisions list, panel part 20 (2026-11-28 on): the main menu's open row is told by a filled tile (drawing B); a Notifications row in the Workspace list; counts on Orders, Forms and Products
+description: Decisions list, panel part 20 (2026-11-28 on): the main menu's open row told by a filled tile (drawing B); where the Workspace row's count leads; counts on Orders, Forms and Products
 ---
 
 ## Where are the rules and the earlier parts?
@@ -14,8 +14,7 @@ description: Decisions list, panel part 20 (2026-11-28 on): the main menu's open
 
 ## Where does the Workspace row's count lead? (owner, 2026-11-28, channel message 15414)
 - His words: "29 bildirim görünüyor tıklıyor alt menüye geliyorum sadece 6 tane var yani bildirimlerin nereden kaynaklandığı bilgisi net değil"; on the proposal: "rozet önerileri de uygun".
-- The Workspace list gets a row "Notifications" under "Today" with the same count; it opens the bell on Team.
-- It replaces "no Inbox entry" of 2026-11-03 (`decisions-made-workspace-6.md`); the rest of that entry stays, and the bell stays the one list of notifications.
+- The row "Notifications" the list got for it was taken back by the owner on 2026-11-29: the count is explained by the channel rows (`decisions-made-workspace-53.md`). "No Inbox entry" of 2026-11-03 (`decisions-made-workspace-6.md`) holds, and the bell stays the one list of notifications.
 
 ## Which other main menu rows carry a count? (owner, 2026-11-28, channel message 15414)
 - His words: "siparişler vb. bildirimler (ürünlerde stok tükenmesi de olabilir) bildirim sayısı gelmediklerini düşünüyorum teyit edip geliştirmeye katalım"; on the proposal: "rozet önerileri de uygun, planı yaz".

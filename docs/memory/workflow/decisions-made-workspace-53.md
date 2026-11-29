@@ -1,6 +1,6 @@
 ---
 name: decisions-made-workspace-53
-description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn, the note list a card of its own with lined rows, the note a second card, the screen opening on a note
+description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn as two cards opening on a note; the list's "Notifications" row taken back, a notification counted on its channel
 ---
 
 ## Where are the rules and the earlier parts?
@@ -15,4 +15,13 @@ description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn
 - Nothing of Notes is taken away: tabs, the lock, My highlights, Import, groups and the order stay.
 - Drawing: `workspace/notes-screen-drawing.md`. Built by the plan notes-screen-redraw, closed in #12295.
 
-Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/workspace-notes-list-layout.md
+## Does the Workspace list keep its "Notifications" row? (owner, 2026-11-29, agent channel message 15984)
+- His words: "Workspace bildirimleri menü açılınca bildirimin olduğu kanal yerine bildirimler sekmesi için gösterilmesi" and "bildirumler sekmesi bu daha önce gelen kutusu olarak vardı kaldırdık tekrar geri konmuş. Kurgusal bir hata yapilmis".
+- Decided: the row leaves and "no Inbox entry" of 2026-11-03 (`decisions-made-workspace-6.md`) holds again; a notification is counted on the row of the channel it is in; the bell stays the one list of notifications.
+- It takes back the row of 2026-11-28 (`decisions-made-panel-20.md`), proposed without the 2026-11-03 entry in view.
+- Architect (2026-11-29): the main menu's Workspace count is the sum of the counts the list draws, so every number has a row that explains it.
+- Architect (2026-11-29): opening a channel reads every notification of it (before: mentions, agent answers and guest messages), so no count stays on a place the reader has opened.
+- Asked of the owner (poll 272, message 15996): whether a line with no channel (a task, a note, a meeting, a plan, a flow) is counted on the tool cells or in the bell alone. Until he answers: in the bell alone.
+- Drawing: `workspace/workspace-notification-places-drawing.md` (message 15994). Plan: `plans/workspace-notification-places.md`.
+
+Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/workspace-notes-list-layout.md, docs/memory/workspace/workspace-notification-places-drawing.md

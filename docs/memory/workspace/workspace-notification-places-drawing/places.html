@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Workspace list: a notification is counted on its channel (2026-11-29)</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../../ui/look-sheet/sheet.css">
+<link rel="stylesheet" href="../workspace-interface-drawing/parts.css">
+<style>
+.cols { display: flex; gap: 26px; align-items: flex-start; }
+.col { flex: none; }
+.mm { width: 250px; border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin-bottom: 10px; }
+.mm a { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; font-size: 13px; }
+.mm a.on { background: var(--quiet); }
+.mm .pill { margin-left: auto; background: #d6336c; color: #fff; border-radius: 9px; padding: 0 7px; font-size: 11px; line-height: 18px; font-weight: 650; }
+.gone { outline: 2px dashed #d6336c; outline-offset: -2px; }
+.tbl { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+.tbl th, .tbl td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.tbl th { color: var(--fg3); font-weight: 600; }
+.w520 { width: 520px; }
+.w250 { width: 250px; }
+</style>
+<script>if (location.search === "?light") { document.documentElement.dataset.theme = "light"; }</script>
+</head>
+<body>
+<div class="stage">
+
+<div class="part">Çalışma Alanı listesi: bildirim ait olduğu kanalda sayılır <em>"Bildirimler" satırı kalkar · zil tek bildirim listesi olarak kalır</em></div>
+
+<div class="board">
+<div class="cols">
+
+<div class="col">
+<div class="cap"><b>N1 · Bugünkü liste</b><small>Ana menüde 14, listede karşılığı 3</small></div>
+<div class="mm"><a class="on"><i class="tile ct t-blue bi bi-people"></i>Çalışma Alanı<span class="pill">14</span></a></div>
+<div class="wl">
+  <div class="wl-h"><i class="bi bi-arrow-left"></i><b>Çalışma Alanı</b><span class="sp"></span><i class="bi bi-gear dim"></i><i class="plus bi bi-plus"></i></div>
+  <div class="in s"><i class="bi bi-search"></i><span class="ph">Ara ya da git</span><kbd class="end">Ctrl K</kbd></div>
+  <div class="seg full"><span class="on">Tümü</span><span>Okunmamış <em>4</em></span></div>
+  <div class="scroll">
+    <a class="r"><i class="tile ct t-blue bi bi-house"></i>Bugün</a>
+    <a class="r gone"><i class="tile ct bi bi-bell"></i>Bildirimler<span class="n at">14</span></a>
+    <div class="sh">Kanallar</div>
+    <a class="r un"><i class="tile ct t-amber">#</i>destek<span class="n at">1</span></a>
+    <a class="r un"><i class="tile ct t-rose">#</i>genel<span class="n">3</span></a>
+    <a class="r g" style="--c:var(--teal)"><i class="bi bi-folder2"></i>Mağaza</a>
+    <div class="gi" style="--c:var(--teal)">
+      <a class="r un"><i class="tile ct t-teal bi bi-bag"></i>siparisler<span class="n">27</span></a>
+      <a class="r"><i class="tile ct t-blue">#</i>stok-ve-tedarik</a>
+    </div>
+    <a class="r un"><i class="tile ct t-violet">#</i>web-sitesi-yenileme<span class="n at">2</span></a>
+    <div class="sh">Tartışmalarım</div>
+    <a class="r two"><i class="bi bi-chat-left-text"></i><span>Kargo gecikmesi<small>destek</small></span><span class="n">2</span></a>
+  </div>
+  <div class="dk">
+    <div class="dk-h">Araçlar<span class="sp"></span><i class="bi bi-three-dots"></i></div>
+    <div class="dk-g">
+      <a><i class="tile t-teal bi bi-check2-square"></i>Görevler<u>3</u></a>
+      <a><i class="tile t-amber bi bi-journal-text"></i>Notlar</a>
+      <a><i class="tile t-amber bi bi-table"></i>Veri</a>
+      <a><i class="tile t-blue bi bi-diagram-3"></i>Akışlar</a>
+    </div>
+  </div>
+</div>
+<ul class="notes one w250">
+  <li><b>14'ün karşılığı yok.</b> Kanallarda yalnız anılmalar sayılıyor (1 + 2); onay isteği, soru, ajan yanıtı, tartışma yanıtı hiçbir satırda görünmüyor.</li>
+  <li><b>"Bildirimler" satırı</b> (kesik çizgili) kaldırılmış gelen kutusunun geri gelmesi: sayıyı açıklamıyor, zili ikinci kez açıyor.</li>
+</ul>
+</div>
+
+<div class="col">
+<div class="cap"><b>N2 · Yeni liste</b><small>Ana menüde 9, listedeki vurgulu sayıların toplamı 9</small></div>
+<div class="mm"><a class="on"><i class="tile ct t-blue bi bi-people"></i>Çalışma Alanı<span class="pill">9</span></a></div>
+<div class="wl">
+  <div class="wl-h"><i class="bi bi-arrow-left"></i><b>Çalışma Alanı</b><span class="sp"></span><i class="bi bi-gear dim"></i><i class="plus bi bi-plus"></i></div>
+  <div class="in s"><i class="bi bi-search"></i><span class="ph">Ara ya da git</span><kbd class="end">Ctrl K</kbd></div>
+  <div class="seg full"><span class="on">Tümü</span><span>Okunmamış <em>5</em></span></div>
+  <div class="scroll">
+    <a class="r"><i class="tile ct t-blue bi bi-house"></i>Bugün</a>
+    <div class="sh">Kanallar</div>
+    <a class="r un"><i class="tile ct t-amber">#</i>destek<span class="n at">3</span></a>
+    <a class="r un"><i class="tile ct t-rose">#</i>genel<span class="n">3</span></a>
+    <a class="r g" style="--c:var(--teal)"><i class="bi bi-folder2"></i>Mağaza</a>
+    <div class="gi" style="--c:var(--teal)">
+      <a class="r un"><i class="tile ct t-teal bi bi-bag"></i>siparisler<span class="n at">2</span></a>
+      <a class="r"><i class="tile ct t-blue">#</i>stok-ve-tedarik</a>
+    </div>
+    <a class="r un"><i class="tile ct t-violet">#</i>web-sitesi-yenileme<span class="n at">2</span></a>
+    <div class="sh">Tartışmalarım</div>
+    <a class="r two"><i class="bi bi-chat-left-text"></i><span>Kargo gecikmesi<small>destek</small></span><span class="n at">2</span></a>
+  </div>
+  <div class="dk">
+    <div class="dk-h">Araçlar<span class="sp"></span><i class="bi bi-three-dots"></i></div>
+    <div class="dk-g">
+      <a><i class="tile t-teal bi bi-check2-square"></i>Görevler<u>3</u></a>
+      <a><i class="tile t-amber bi bi-journal-text"></i>Notlar</a>
+      <a><i class="tile t-amber bi bi-table"></i>Veri</a>
+      <a><i class="tile t-blue bi bi-diagram-3"></i>Akışlar</a>
+    </div>
+  </div>
+</div>
+<ul class="notes one w250">
+  <li><b>Kanalın vurgulu sayısı</b> o kanaldaki bütün bildirimlerinizdir: anılma, soru, onay isteği, ajan yanıtı, misafir mesajı. Bildirim yoksa bugünkü gibi gri okunmamış sayısı.</li>
+  <li><b>3 + 2 + 2 + 2 = 9.</b> Ana menüdeki sayı listedeki vurgulu sayıların toplamıdır; kanalı açınca ikisi birlikte düşer.</li>
+  <li><b>Araçlar değişmez:</b> Görevler'deki 3 bugünkü gibi "bugün ve gecikmiş".</li>
+</ul>
+</div>
+
+<div class="col">
+<div class="cap"><b>N3 · Satırı görünmeyen kanal</b><small>Grup kapalı, katılmadığınız kanal</small></div>
+<div class="wl">
+  <div class="wl-h"><i class="bi bi-arrow-left"></i><b>Çalışma Alanı</b><span class="sp"></span><i class="bi bi-gear dim"></i><i class="plus bi bi-plus"></i></div>
+  <div class="scroll">
+    <a class="r"><i class="tile ct t-blue bi bi-house"></i>Bugün</a>
+    <div class="sh">Kanallar</div>
+    <a class="r un"><i class="tile ct t-amber">#</i>destek<span class="n at">3</span></a>
+    <a class="r g un" style="--c:var(--teal)"><i class="bi bi-folder2"></i>Mağaza<span class="n at">2</span><i class="bi bi-chevron-right end"></i></a>
+    <a class="r un"><i class="tile ct t-violet">#</i>web-sitesi-yenileme<span class="n at">2</span></a>
+    <a class="r q un"><i class="bi bi-plus-circle-dotted"></i>Katılabileceğiniz 2 kanal<span class="n at">1</span><i class="bi bi-chevron-right end"></i></a>
+    <div class="sh">Tartışmalarım</div>
+    <a class="r two"><i class="bi bi-chat-left-text"></i><span>Kargo gecikmesi<small>destek</small></span><span class="n at">2</span></a>
+  </div>
+</div>
+<ul class="notes one w250">
+  <li><b>Kapalı grup</b> altındaki kanalların bildirimlerini kendi satırında toplar; açılınca sayı kanallara döner.</li>
+  <li><b>Katılmadığınız kanal</b> sizi andıysa sayı "Katılabileceğiniz N kanal" satırındadır.</li>
+  <li><b>Listede olmayan tartışma</b> kanalının satırında sayılır.</li>
+</ul>
+</div>
+
+<div class="col">
+<div class="cap"><b>N4 · Hangi bildirim nerede</b><small>Zil hepsini listeler; menü yalnız yeri olanı sayar</small></div>
+<table class="tbl w520">
+<tr><th>Bildirim</th><th>Çalışma Alanı listesinde</th><th>Ne okutur</th></tr>
+<tr><td>Kanaldaki her bildirim: anılma, soru, onay isteği ve hatırlatması, ajan yanıtı, misafir mesajı, zamanlanmış mesaj, "okudum" hatırlatması</td><td>Kanalın satırı</td><td>Kanalı açıp son mesaja kadar okumak, ya da zil</td></tr>
+<tr><td>Tartışmadaki bildirim</td><td>Tartışmanın satırı; listenizde yoksa kanalının satırı</td><td>Tartışmayı açmak, ya da zil</td></tr>
+<tr><td>Göreve atanma, görev notu, hatırlatma, gecikme</td><td>Sayılmaz; Görevler kendi sayısını taşır</td><td>Görevi açmak, ya da zil</td></tr>
+<tr><td>Not, akış, tablo, toplantı, plan, e-posta odası</td><td>Sayılmaz</td><td>Zil</td></tr>
+</table>
+<ul class="notes one w520">
+  <li><b>Kanalı açınca o kanalın bütün bildirimleri okunur.</b> Bugün yalnız anılmalar böyleydi; soru, onay isteği ve hatırlatmalar zilde okunana kadar sayıda kalıyordu. "Tümünü okundu say" da hepsini okutur.</li>
+  <li><b>"Sayılmaz"</b> satırları sahibe ayrıca soruldu: yalnız zilde mi kalsınlar, araç hücrelerinde de mi sayılsınlar. Yanıta kadar zilde kalırlar; zilin kendi sayısı onları taşır.</li>
+  <li><b>Zilde silinen bildirim</b> hiçbir yerde sayılmaz (hata kaydı #12514).</li>
+</ul>
+</div>
+
+</div>
+</div>
+
+</div>
+</body>
+</html>
