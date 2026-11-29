@@ -7,7 +7,7 @@ description: Screen hunt of the designer's My library (2026-11-29): its group in
 - `screen-my-library` of `bug-hunt-areas-13.md`, held against `designer/designer-my-library-drawing.md`, `designer-my-library-save-and-group.md` and `designer-my-library-manage.md`.
 - Opened on the sandbox (`add_system_style.php?framework=bootstrap5`, admin, Turkish panel) at 1440 and 390 px, light and dark: an empty library, six items in three groups and two loose, fourteen items in eight groups, a 60-character name and a 43-character group, a name in use, the group offers with six matches, a copy added, a search with and without a match, rename, Move to group, Alt+Arrow up, every item deleted.
 
-## What was fixed?
+## What was fixed? (PR #12573)
 - During a search of the Blocks list the last group's name stayed under "My library" when none of its items matched: `_searchHeads()` counted the hidden "Manage library" row as an item. It now counts item rows only.
 - The group drawn again while a search was typed (a save, a change in "Manage library", an import) showed every item: `_redraw()` now runs the list's own search on the new rows.
 - "Manage library" with every item deleted showed a bare search field over nothing: the search hides and the library's first-use line takes its place.
