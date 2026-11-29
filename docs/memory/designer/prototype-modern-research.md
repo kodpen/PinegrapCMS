@@ -4,7 +4,7 @@ description: What other tools ship for a prototype or site map screen and how th
 ---
 
 ## Why was it read?
-- Owner (2026-11-29, agent channel message 15720): before the plans, the five to ten features that add the most value to the Prototype view are researched and put into the drawings and the plans. What was taken: the plans `prototype-modern` and `prototype-features`.
+- Owner (2026-11-29, agent channel message 15720): before the plans, the five to ten features that add the most value to the Prototype view are researched and put into the drawings and the plans. What was taken: `plans/prototype-modern.md` and `plans/prototype-features.md`.
 - Read from the tools' own help pages and their request forums. "Unverified" below means a page that refused the read; a vendor's review page counts as weak evidence.
 
 ## What do the tools ship, most valuable first?

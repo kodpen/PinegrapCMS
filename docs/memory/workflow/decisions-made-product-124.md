@@ -10,7 +10,7 @@ description: Decisions made, product part 124 (2026-11-29): the Page Design Stud
 - Asked: the architect opened the view on a sandbox with a design of 37 pages and told him what it found. The map gets about half the screen, the bar folds to icons without words, 91 boxes stand for 37 pages, 25 of 29 warnings are not the designer's to fix, cart to checkout is not drawn. It proposed six steps and three choices.
 - Owner: "önerilerine ek prototip ekranı modernize edilsin ve kullanıcı dostu olsun. eşim dün kullandı ve prototip ekranını kullanışlı ama karışık buldu, evet çok özelliği yönetmek zor ancak kaliteli bir kurgu ile o kadar da karışık değil. paylaş gibi düğmeler gerekli. planlara geçmeden bir de prototip ekranı için siteye en çok değer katacak 5-10 önemli özellik araştır ve çizimlere ve planlara onları da katalım"
 - Decided: the view is made modern and easy to use; a button like Share stands in the view itself; the features the research names go into the drawings and the plans.
-- The plans: `prototype-modern` (the screen) and `prototype-features` (the features). Drawn: the sheets in `designer/prototype-modern-drawing/`. The research: `designer/prototype-modern-research.md`.
+- The plans: `plans/prototype-modern.md` (the screen) and `plans/prototype-features.md` (the features). Drawn: `designer/prototype-modern-drawing.md`. The research: `designer/prototype-modern-research.md`.
 - Running sites: nothing a site shows changes. A design's links, its saved frame places and its share links stay as they are.
 
 ## Which earlier entries does this change?
@@ -22,7 +22,7 @@ description: Decisions made, product part 124 (2026-11-29): the Page Design Stud
 ## What are the architect's readings, not his words?
 - "Önerilerine ek" takes the six proposed steps as proposed and each of the three choices by its first option: a system widget placed on one page is part of that page's frame; in Prototype mode the editor's side columns fold away and the map takes the screen; e-mail pages stand in a band of their own and are not counted as pages no link leads to.
 - Which features "add the most value" is the architect's choice from the research, told to him with the sheets; he may strike any of them.
-- A feature that needs a table or a column is asked of him on its own, and its step does not start before his answer (the plan `prototype-features` names it).
+- A feature that needs a table or a column is asked of him on its own, and its step does not start before his answer (`plans/prototype-features.md` names it).
 - K1 to K9 of `designer/prototype-view-rules.md` stay: he asked for a clearer screen, not for another way to keep a link.
 
 Related: docs/memory/designer/prototype-view.md, docs/memory/designer/prototype-view-rules.md, docs/memory/designer/prototype-modern-research.md
