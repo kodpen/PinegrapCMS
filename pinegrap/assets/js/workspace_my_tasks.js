@@ -112,6 +112,8 @@
 
         name.appendChild(h.el('span', 'ws-mt-number', task.number));
         name.appendChild(document.createTextNode(task.title));
+        // The line cuts a long title: the whole one shows on hover.
+        name.title = task.title;
         head.appendChild(name);
 
         if (task.due_date) {
