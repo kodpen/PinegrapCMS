@@ -88,21 +88,32 @@ function pg_dashboard_v2_shop_columns($windows)
 /**
  * Where the card's "See all" link goes: the order report's ready report
  * sales over time, counting the card's own days, for a person who may open
- * the order reports; the orders list for one who may only open that; no
- * link otherwise. Pure.
+ * the order reports; for one who may only open the orders list, a fresh view
+ * of it (the list keeps its last filters in the session) over the card's
+ * days with every type of order, as the card counts them; no link otherwise.
  *
- * @param bool $can_orders  the person may open view_orders.php
- * @param bool $can_reports the person may open view_order_report.php
- * @param int  $days        the card's period in days (pg_dashboard_v2_shop_days())
+ * @param bool     $can_orders  the person may open view_orders.php
+ * @param bool     $can_reports the person may open view_order_report.php
+ * @param int      $days        the card's period in days (pg_dashboard_v2_shop_days())
+ * @param int|null $now         unix time, the current time when null
  * @return string a panel address, or '' for no link
  */
-function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30)
+function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30, $now = null)
 {
     if ($can_reports) {
         return pg_ready_report_url('sales_over_time', $days);
     }
 
-    return $can_orders ? 'view_orders.php' : '';
+    if (!$can_orders) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
+
+    $now = ($now === null) ? time() : (int) $now;
+    $from = (int) strtotime('-' . (max(1, (int) $days) - 1) . ' days', (int) strtotime(date('Y-m-d', $now)));
+
+    return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'type' => 'any'), $from, $now);
 }
 
 function pg_dashboard_v2_card_shop($user, $period, $compare)

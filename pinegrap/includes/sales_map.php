@@ -907,7 +907,11 @@ function pg_sales_map_orders_url($country_name, $state, $from, $first)
     $start = ($from > 0) ? $from : (($first > 0) ? $first : time());
     $stop = time();
 
+    // A fresh view: the orders list keeps its last filters in the session,
+    // and one left there (an unshipped filter, a search) would narrow the
+    // region's orders below what the map counted.
     $query = array(
+        'reset'            => 'true',
         'advanced_filters' => 'true',
         'status'           => 'complete_or_exported',
         'type'             => 'any');

@@ -51,6 +51,18 @@ function pg_dashboard_v2_order_row($order, $shipping)
     );
 }
 
+/**
+ * Where the card's "See all" goes: a fresh view of the orders list (it keeps
+ * its last filters in the session, so a filter another link left there
+ * would hide orders the card lists) with every type of order. Pure.
+ *
+ * @return string
+ */
+function pg_dashboard_v2_orders_url()
+{
+    return 'view_orders.php?reset=true&type=any';
+}
+
 function pg_dashboard_v2_card_orders($user, $period, $compare)
 {
     if (!pg_dashboard_v2_gate('shop', $user)) {
@@ -70,6 +82,6 @@ function pg_dashboard_v2_card_orders($user, $period, $compare)
     return array('status' => 'success', 'data' => array(
         'rows'  => $rows,
         'empty' => empty($rows) ? lang('No orders yet.') : '',
-        'url'   => 'view_orders.php',
+        'url'   => pg_dashboard_v2_orders_url(),
     ));
 }
