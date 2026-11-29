@@ -198,6 +198,61 @@ function test_image_editor_scenes_reopen()
 	pg_assert_same(0, $r['lost'], 'an open scene not in the list drops them');
 }
 
+// The strip is a dock of a canvas in every tool: at the stage's foot, in
+// the Animate tool a row under its play bar, first in its sheet on a phone;
+// a picture never has it.
+function test_image_editor_scenes_strip_place()
+{
+	$r = image_editor_scenes_node(
+		'var d = board(), p = { v: 1, source: { width: 10, height: 10 }, geometry: { rot: 0 }, layers: [] };' . "\n"
+		. 'var at = function (doc, phone) { return ["select", "text", "draw", "motion"].map(function (tool) { return M.sceneStripPlace(doc, tool, phone); }); };' . "\n"
+		. 'console.log(JSON.stringify({ board: at(d, false), phone: at(d, true), picture: at(p, false), none: M.sceneStripPlace(null, "select", false) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('stage', 'stage', 'stage', 'motion'), $r['board'], 'every tool on a canvas');
+	pg_assert_same(array('stage', 'stage', 'stage', 'sheet'), $r['phone'], 'the Animate sheet on a phone');
+	pg_assert_same(array(null, null, null, null), $r['picture'], 'never on a picture');
+	pg_assert_same(null, $r['none'], 'no document');
+}
+
+// One scene folds the strip to a slim row, two or more open it; a fold the
+// person chose is kept and wins over both.
+function test_image_editor_scenes_strip_folded()
+{
+	$r = image_editor_scenes_node(
+		'console.log(JSON.stringify([M.sceneStripFolded(1, null), M.sceneStripFolded(2, null), M.sceneStripFolded(12, null),'
+		. ' M.sceneStripFolded(1, false), M.sceneStripFolded(5, true), M.sceneStripFolded(0, "x")]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(true, false, false, false, true, true), $r, 'by count, the kept choice winning');
+}
+
+// The card's menu gives the scene panel's actions: duplicate, delete and
+// the two moves call what the panel calls, each one undo step.
+function test_image_editor_scenes_menu_matches_panel()
+{
+	$menu = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_menu.js');
+	$part = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_scenes.js');
+
+	foreach (array('.addScene(true)', 'M.sceneDelete(doc, ', 'M.sceneMove(doc, ', ', -1)', ', 1)') as $call) {
+		pg_assert_contains($call, $menu, 'the menu: ' . $call);
+		pg_assert_contains($call, $part, 'the panel: ' . $call);
+	}
+
+	pg_assert_contains('this.sceneChange(function (doc) { M.sceneDelete(doc, ctx.scene); })', $menu, 'delete is one scene change');
+	pg_assert_contains('sceneMenu', $part, 'the card has its menu button');
+}
+
 // The save takes at most 50 scenes of a canvas, each with at most 500
 // layers; a picture has none.
 function test_image_editor_scenes_validate_cap()
@@ -226,9 +281,10 @@ function test_image_editor_scenes_labels()
 {
 	$labels = pg_image_editor_strings_scenes();
 
-	foreach (array('scenesRegion', 'sceneName', 'sceneAdd', 'sceneDuration', 'sceneTransition', 'sceneTransitionTime', 'sceneNote') as $key) {
+	foreach (array('scenesRegion', 'sceneName', 'sceneAdd', 'sceneDuration', 'sceneTransition', 'sceneTransitionTime', 'sceneNote', 'scenesHead', 'scenesOne', 'scenesFold', 'scenesUnfold', 'sceneMenu') as $key) {
 		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key);
 	}
 
 	pg_assert_contains('{n}', $labels['sceneName'], 'the scene\'s number');
+	pg_assert_contains('{n}', $labels['scenesHead'], 'the strip\'s count');
 }

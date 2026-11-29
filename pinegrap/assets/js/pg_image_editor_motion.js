@@ -661,10 +661,13 @@
         ]);
     };
 
-    // The bar under the stage, or first in the sheet on a phone.
+    // The bar under the stage, or first in the sheet on a phone. In another
+    // tool the dock holds only what stageStripKey() / stageStripNode() give
+    // (the scenes part's strip on a canvas), nothing without them.
     Editor.prototype.renderMotion = function () {
-        var self = this, onPhone = window.matchMedia && window.matchMedia(PHONE).matches;
-        var wanted = (this.tool === 'motion') && !onPhone, had = !!this.stageBar;
+        var self = this, onPhone = !!(window.matchMedia && window.matchMedia(PHONE).matches);
+        var anim = (this.tool === 'motion') && !onPhone, strip = (!anim && this.stageStripKey) ? this.stageStripKey(onPhone) : '';
+        var wanted = anim || !!strip, had = !!this.stageBar;
 
         if (this.tool !== 'motion') {
             if (this.time !== null) {
@@ -674,7 +677,7 @@
 
         // Drawn again only when what it shows changed: a zoom redraws the
         // view, and a scrub in progress must keep its slider.
-        var key = wanted ? [this.motionEnd(), this.motionTotal(), this.motionStart(), this.playing, this.motionRepeat, JSON.stringify(this.doc.layers.map(function (l) { return l.anim || 0; }))].concat(Editor.motionDocks.map(function (d) { return d.key.call(self); })).join('|') : '';
+        var key = !anim ? strip : [this.motionEnd(), this.motionTotal(), this.motionStart(), this.playing, this.motionRepeat, JSON.stringify(this.doc.layers.map(function (l) { return l.anim || 0; }))].concat(Editor.motionDocks.map(function (d) { return d.key.call(self); })).join('|');
 
         if (this.stageBar && (key !== this.stageBarKey)) {
             this.stageBar.remove();
@@ -682,7 +685,7 @@
         }
 
         if (wanted && !this.stageBar) {
-            this.stageBar = el('div', { class: 'pgie-mdock' }, [this.motionBar()].concat(Editor.motionDocks.map(function (d) { return d.node.call(self); })));
+            this.stageBar = el('div', { class: 'pgie-mdock' }, anim ? [this.motionBar()].concat(Editor.motionDocks.map(function (d) { return d.node.call(self); })) : [this.stageStripNode()]);
             // The dock sits on the stage: a press, a double click or a wheel
             // on it is its own, not the stage's (select, drag, zoom).
             ['pointerdown', 'dblclick', 'wheel'].forEach(function (type) {

@@ -117,7 +117,8 @@ function test_image_editor_menu_for_picture_area_and_canvas()
 }
 
 // A group item lists its modes, the one shown marked; a tool of its own has
-// no menu. A scene: duplicate, delete, earlier, later, each off at its limit.
+// no menu. A scene: duplicate, earlier, later, then delete under a line,
+// each off at its limit.
 function test_image_editor_menu_for_rail_and_scene()
 {
 	$r = image_editor_menu_node(
@@ -137,8 +138,8 @@ function test_image_editor_menu_for_rail_and_scene()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'runs');
 	pg_assert_same(array('mode:crop', 'mode:adjust*', 'mode:area'), $r['group'], 'the group\'s modes');
 	pg_assert_same(array(), $r['single'], 'one tool: no menu');
-	pg_assert_same(array('sceneDuplicate', '-sceneDelete', '-sceneEarlier', '-sceneLater'), $r['first'], 'the only scene');
-	pg_assert_same(array('-sceneDuplicate', 'sceneDelete', 'sceneEarlier', 'sceneLater'), $r['middle'], 'a middle scene at the limit');
+	pg_assert_same(array('sceneDuplicate', '-sceneEarlier', '-sceneLater', '|', '-sceneDelete'), $r['first'], 'the only scene');
+	pg_assert_same(array('-sceneDuplicate', 'sceneEarlier', 'sceneLater', '|', 'sceneDelete'), $r['middle'], 'a middle scene at the limit');
 }
 
 // The part is bundled after the selection bar, has its labels, and every

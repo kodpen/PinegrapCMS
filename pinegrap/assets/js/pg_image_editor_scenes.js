@@ -1,11 +1,14 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Image editor: a canvas's scenes. A strip under the Animate tool's play bar
- * (in the sheet on a phone) shows each scene's thumbnail, number and
- * duration and the transition between two; a click opens a scene, + adds
- * one. The open scene's panel sets its duration, its transition to the next
- * and that transition's time, and duplicates, deletes or moves it.
+ * Image editor: a canvas's scenes. A strip at the stage's foot in every tool
+ * (in the Animate tool under its play bar, first in its sheet on a phone)
+ * shows each scene's thumbnail, number and name and a button for its menu;
+ * a click opens a scene, the last card adds one. With one scene it folds to
+ * a slim row; a fold the person chose is kept in the browser. The Animate
+ * tool's strip also shows each scene's duration and the transition between
+ * two, and the open scene's panel sets its duration, its transition to the
+ * next and that transition's time, and duplicates, deletes or moves it.
  *
  * The open scene's layers are the document's own (M.sceneOpen()), so every
  * tool edits it as before. The play bar's playhead, scrub and clock run
@@ -37,17 +40,64 @@
     // A card moved this far is dragged, not clicked.
     var DRAG_PX = 6;
     var TRANSITION_ICONS = { none: 'm_none', fade: 'm_fade', slide: 'm_slide', zoom: 'm_zoom', wipe: 'm_wipe' };
+    // The browser's key for the person's fold of the strip: '1' folded, '0' open.
+    var FOLD_KEY = 'pgie-scene-strip-folded';
 
     X.icons.s_earlier = 'M19 12H5M11 6l-6 6 6 6';
     X.icons.s_later = 'M5 12h14M13 6l6 6-6 6';
+    X.icons.s_strip = 'M3.5 5.5h17v9h-17zM4 18.5h4M10 18.5h4M16 18.5h4';
 
     function seconds(ms) {
         return X.decimal(ms / 1000) + ' ' + t('motionSecondsUnit');
     }
 
-    // Scenes belong to a canvas: a picture's base is one server render.
+    function onPhone() {
+        return !!(window.matchMedia && window.matchMedia(PHONE).matches);
+    }
+
+    // Where the strip goes for the tool (M.sceneStripPlace()): null on a
+    // picture, whose base is one server render.
+    Editor.prototype.scenePlace = function () {
+        return M.sceneStripPlace(this.doc, this.tool, onPhone());
+    };
+
     Editor.prototype.scenesOffered = function () {
-        return !!this.doc.artboard && (this.tool === 'motion');
+        return this.scenePlace() !== null;
+    };
+
+    // ---- the strip's fold ----
+
+    // The person's own fold (true, false), null when none was chosen.
+    Editor.prototype.sceneFoldKept = function () {
+        var v = null;
+
+        try {
+            v = window.localStorage.getItem(FOLD_KEY);
+        } catch (err) {
+            // No storage: the strip follows the scene count.
+        }
+
+        return (v === '1') ? true : ((v === '0') ? false : null);
+    };
+
+    Editor.prototype.sceneFolded = function () {
+        var kept = this.sceneFoldKept();
+
+        return M.sceneStripFolded(M.sceneCount(this.doc) || 1, (kept === null) ? this.sceneFoldNow : kept);
+    };
+
+    Editor.prototype.toggleSceneFold = function () {
+        var folded = !this.sceneFolded();
+
+        try {
+            window.localStorage.setItem(FOLD_KEY, folded ? '1' : '0');
+        } catch (err) {
+            // No storage: the fold lasts until the next render.
+            this.sceneFoldNow = folded;
+        }
+
+        this.sceneFoldFocus = true;
+        this.render();
     };
 
     // ---- changing the scenes ----
@@ -332,16 +382,41 @@
         return svg;
     };
 
-    Editor.prototype.sceneStrip = function () {
-        var self = this, list = M.sceneList(this.doc), a = this.doc.artboard;
+    // The strip: its head (the count, Add a scene while folded, the fold),
+    // then unless folded a card per scene (thumbnail, number, name, a button
+    // for its menu), the open one outlined, and last Add a scene (not at
+    // SCENE_MAX). In the Animate tool each card shows its duration and a
+    // button between two opens the transition. inSheet: the Animate sheet's
+    // copy on a phone, cards only.
+    Editor.prototype.sceneStrip = function (inSheet) {
+        var self = this, list = M.sceneList(this.doc), a = this.doc.artboard, animate = (this.tool === 'motion');
+        var folded = !inSheet && this.sceneFolded(), full = list.length >= M.SCENE_MAX;
+        var wrap = el('div', { class: 'pgie-sstrip' + (folded ? ' pgie-sfolded' : '') });
         var strip = el('div', { class: 'pgie-scenes', role: 'list', 'aria-label': t('scenesRegion') });
+        var addRow = function () { self.addScene(false); };
 
-        strip.style.setProperty('--pgie-sratio', String(a.width / a.height));
+        wrap.style.setProperty('--pgie-sratio', String(a.width / a.height));
+
+        if (!inSheet) {
+            var fold = button('pgie-ibtn sm pgie-sfold', t(folded ? 'scenesUnfold' : 'scenesFold'), 'chev', function () { self.toggleSceneFold(); });
+
+            fold.setAttribute('aria-expanded', folded ? 'false' : 'true');
+            wrap.appendChild(el('div', { class: 'pgie-shead' }, [
+                icon('s_strip'),
+                el('span', { class: 'pgie-scount', text: (list.length === 1) ? t('scenesOne') : t('scenesHead').replace('{n}', list.length) }),
+                (folded && !full) ? button('pgie-btn pgie-saddrow', t('sceneAdd'), 'plus', addRow, true) : null,
+                fold
+            ]));
+        }
+
+        if (folded) {
+            return wrap;
+        }
 
         list.forEach(function (s, i) {
-            var name = t('sceneName').replace('{n}', i + 1), open = s.open && self.sceneFocus;
+            var name = t('sceneName').replace('{n}', i + 1), open = s.open && (self.sceneFocus || !animate);
 
-            if (i > 0) {
+            if (animate && (i > 0)) {
                 var tr = list[i - 1].transition, label = t('sceneTransitionTip').replace('{kind}', t('motion_' + tr.kind)).replace('{time}', seconds(tr.ms));
 
                 strip.appendChild(el('div', { class: 'pgie-strans', role: 'listitem' }, [
@@ -349,13 +424,16 @@
                 ]));
             }
 
-            var card = el('button', { type: 'button', class: 'pgie-scard' + (open ? ' on' : '') + (s.open ? ' pgie-sopen' : ''), 'data-scene': s.id, title: name, 'aria-label': name + ', ' + seconds(s.duration), onclick: function () {
+            var card = el('button', { type: 'button', class: 'pgie-scard' + (open ? ' on' : '') + (s.open ? ' pgie-sopen' : ''), 'data-scene': s.id, title: s.name || name, 'aria-label': (s.name ? name + ', ' + s.name : name) + (animate ? ', ' + seconds(s.duration) : ''), onclick: function () {
                 if (!self.sceneDragged) {
                     self.openScene(s.id);
                 }
 
                 self.sceneDragged = false;
-            } }, [el('span', { class: 'pgie-snum', text: String(i + 1) }), self.sceneThumb(s)]);
+            } }, [self.sceneThumb(s)]);
+            var more = button('pgie-ibtn sm pgie-smore', t('sceneMenu').replace('{n}', i + 1), 'dots', function () { self.sceneMenu(s.id); });
+
+            more.setAttribute('aria-haspopup', 'menu');
 
             if (list.length > 1) {
                 card.addEventListener('pointerdown', function (e) { self.sceneDragStart(e, card, s.id, i); });
@@ -367,16 +445,46 @@
 
             strip.appendChild(el('div', { class: 'pgie-scene', role: 'listitem' }, [
                 card,
-                el('span', { class: 'pgie-sdur', 'aria-hidden': 'true' }, [icon('clock'), el('span', { text: seconds(s.duration) })])
+                el('div', { class: 'pgie-sfoot' }, [
+                    el('span', { class: 'pgie-snum', text: String(i + 1) }),
+                    el('span', { class: 'pgie-stitle', text: s.name || '' }),
+                    more
+                ]),
+                animate ? el('span', { class: 'pgie-sdur', 'aria-hidden': 'true' }, [icon('clock'), el('span', { text: seconds(s.duration) })]) : null
             ]));
         });
 
-        var add = button('pgie-sadd', t('sceneAdd'), 'plus', function () { self.addScene(false); });
+        if (!full) {
+            strip.appendChild(el('div', { class: 'pgie-scene', role: 'listitem' }, [button('pgie-sadd', t('sceneAdd'), 'plus', addRow, !inSheet)]));
+        }
 
-        add.disabled = list.length >= M.SCENE_MAX;
-        strip.appendChild(el('div', { class: 'pgie-scene', role: 'listitem' }, [add]));
+        wrap.appendChild(strip);
 
-        return strip;
+        return wrap;
+    };
+
+    // The card's "…": the scene's menu (Duplicate, Move earlier, Move later,
+    // Delete) under its button; a closed scene opens first, as a right click
+    // on its card does, since the commands work on the open scene.
+    Editor.prototype.sceneMenu = function (id) {
+        var more, r;
+
+        if (!this.openMenu) {
+            return;
+        }
+
+        if (id !== (this.doc.scene || '')) {
+            this.openScene(id);
+        }
+
+        more = this.sceneDock && this.sceneDock.querySelector('.pgie-scene .pgie-sopen + .pgie-sfoot .pgie-smore');
+
+        if (!more) {
+            return;
+        }
+
+        r = more.getBoundingClientRect();
+        this.openMenu({ at: 'scene', scene: this.doc.scene || '', el: more }, r.left, r.top, more);
     };
 
     // A card dragged along the strip (a mouse or a pen: a finger scrolls the
@@ -441,28 +549,43 @@
         card.addEventListener('pointercancel', up);
     };
 
-    // The strip as a row under the play bar (Editor.motionDocks).
+    // The strip as a row under the Animate tool's play bar
+    // (Editor.motionDocks), and in the other tools the stage's dock alone
+    // (stageStripKey() / stageStripNode(), read by renderMotion()).
     Editor.prototype.scenesKey = function () {
-        return this.scenesOffered() ? [this.sceneStamp, this.sceneFocus ? 1 : 0, this.doc.scene || ''].join(':') : '';
+        return (this.scenePlace() === 'motion') ? this.sceneStripKey() : '';
     };
 
     Editor.prototype.scenesNode = function () {
-        if (!this.scenesOffered()) {
-            return null;
-        }
+        return (this.scenePlace() === 'motion') ? this.sceneDockNode() : null;
+    };
 
-        var self = this, focused = !!this.sceneDock && this.sceneDock.contains(document.activeElement);
+    Editor.prototype.stageStripKey = function () {
+        return (this.scenePlace() === 'stage') ? 'scenes|' + this.sceneStripKey() : '';
+    };
 
-        this.sceneDock = el('div', { class: 'pgie-sdock' }, [this.sceneStrip()]);
+    Editor.prototype.stageStripNode = function () {
+        return this.sceneDockNode();
+    };
 
-        // A click on a card draws the strip again: the focus goes to the
-        // open scene's new card.
-        if (focused) {
+    Editor.prototype.sceneStripKey = function () {
+        return [this.sceneStamp, this.sceneFocus ? 1 : 0, this.doc.scene || '', this.tool, this.sceneFolded() ? 1 : 0].join(':');
+    };
+
+    Editor.prototype.sceneDockNode = function () {
+        var self = this, focused = !!this.sceneDock && this.sceneDock.contains(document.activeElement), toFold = this.sceneFoldFocus;
+
+        this.sceneFoldFocus = false;
+        this.sceneDock = el('div', { class: 'pgie-sdock' }, [this.sceneStrip(false)]);
+
+        // A click on a card or the fold draws the strip again: the focus goes
+        // to the open scene's new card, or the fold button.
+        if (focused || toFold) {
             window.setTimeout(function () {
-                var card = self.sceneDock && self.sceneDock.querySelector('.pgie-sopen');
+                var target = self.sceneDock && self.sceneDock.querySelector(toFold ? '.pgie-sfold' : '.pgie-sopen');
 
-                if (card) {
-                    card.focus();
+                if (target) {
+                    target.focus();
                 }
             }, 0);
         }
@@ -562,8 +685,8 @@
             this.sceneFocus = false;
         }
 
-        if (window.matchMedia && window.matchMedia(PHONE).matches) {
-            body.appendChild(this.sceneStrip());
+        if (this.scenePlace() === 'sheet') {
+            body.appendChild(this.sceneStrip(true));
         }
 
         if (this.sceneFocus) {
@@ -579,7 +702,7 @@
     Editor.keys.push(function (e, mod, k) {
         var id = this.doc.scene;
 
-        if (mod || ((k !== 'Delete') && (k !== 'Backspace')) || !this.scenesOffered() || !this.sceneFocus || this.selected().length || (M.sceneCount(this.doc) < 2)) {
+        if (mod || ((k !== 'Delete') && (k !== 'Backspace')) || (this.tool !== 'motion') || !this.scenesOffered() || !this.sceneFocus || this.selected().length || (M.sceneCount(this.doc) < 2)) {
             return false;
         }
 
@@ -706,6 +829,8 @@
         this.sceneGroups = null;
         this.sceneFxState = { el: null, busy: false, want: false };
         this.sceneDragged = false;
+        this.sceneFoldNow = null;
+        this.sceneFoldFocus = false;
     });
 
     Editor.motionDocks.push({ key: Editor.prototype.scenesKey, node: Editor.prototype.scenesNode, update: function () {}, note: function () { return null; } });

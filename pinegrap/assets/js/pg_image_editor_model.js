@@ -6202,9 +6202,10 @@
 
         if (s.at === 'scene') {
             item('sceneDuplicate', s.count >= s.max);
-            item('sceneDelete', s.count < 2);
             item('sceneEarlier', s.index <= 0);
             item('sceneLater', s.index >= s.count - 1);
+            sep();
+            item('sceneDelete', s.count < 2);
 
             return out;
         }
@@ -8143,7 +8144,30 @@
         return { from: from, to: to };
     }
 
+    // Where the scene strip is drawn for a tool: 'motion' a row under the
+    // Animate tool's play bar, 'sheet' first in its sheet on a phone,
+    // 'stage' a dock at the stage's foot in every other tool; null for a
+    // picture, whose base is one server render.
+    function sceneStripPlace(doc, tool, phone) {
+        if (!doc || !doc.artboard) {
+            return null;
+        }
+
+        if (tool === 'motion') {
+            return phone ? 'sheet' : 'motion';
+        }
+
+        return 'stage';
+    }
+
+    // Whether the strip is folded to its slim row: the person's kept choice
+    // (true or false) wins, else one scene folds it and two or more open it.
+    function sceneStripFolded(count, kept) {
+        return (typeof kept === 'boolean') ? kept : (count < 2);
+    }
+
     var SCENES = {
+        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,
