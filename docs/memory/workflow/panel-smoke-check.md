@@ -20,7 +20,7 @@ description: Panel smoke at the end of tools/check_install.sh (#12342): signs in
 
 ## Where does it run?
 - In `install-check.yml`, only on `mysql:8.4` (`PANEL_SMOKE: 1`); the other five servers would repeat the same PHP. It runs when the matrix runs (`install-check-filter.md`): every merge train and push, a pull request only when it touches the install paths or `tools/`.
-- Shown in #SM1's PR: red on the tree before #12345 ("/pinegrap/welcome.php: error log: Error: Call to undefined function pg_seo_schema_ready() …"), green on development.
+- Shown in #12356: red on the tree before #12345 ("/pinegrap/welcome.php: error log: Error: Call to undefined function pg_seo_schema_ready() …"), green on development.
 
 ## How is it run by hand?
 - A local MySQL or MariaDB with an empty database and its user (on the cloud sandbox: `apt-get install mariadb-server`, `service mariadb start`), then `git checkout pinegrap/data/config.php` and `PANEL_SMOKE=1 DB_HOST=127.0.0.1 DB_USERNAME=pinegrap DB_PASSWORD=pinegrap DB_DATABASE=pinegrap bash tools/check_install.sh english_default 8000`. Restore `pinegrap/data/config.php` afterwards; it is never committed.
