@@ -20,9 +20,11 @@ module: ws_file_groups
 
 ## What does a member send?
 - `ws_message_send()` takes the checked head as its `file_group` option and writes the member's column in the insert; `ws_file_group_mark()` then marks the head. A member sends no mention notice, checklist ring or application notice (`workspace.app.mentioned`); `workspace.message.created` stays one per message.
+- A member without words of its own asks no assistant (panel and API): a discussion's followed agent dropped the head's request for each later file and answered the last file alone (#12370).
 
 ## How is a group read?
-- `ws_messages_page()`, `ws_messages_around()` and `ws_messages_since()` pass their rows through `ws_file_group_whole()`: a group the page's edge cut is read whole by `idx_file_group`, merged by id, oldest first. A new file brings its whole group back through since.
+- `ws_messages_page()`, `ws_messages_around()`, `ws_messages_since()` and an earlier version's pages (`eras.php`) pass their rows through `ws_file_group_whole()`: a group the page's edge cut is read whole by `idx_file_group`, merged by id, oldest first. A new file brings its whole group back through since.
+- The messages written between a cut group's files come with it (`ws_file_group_gaps()`, never below the read's floor or since id): Load older reads before the oldest row, so they were never shown (#12370).
 - The panel's and the guest page's message payloads carry `file_group`, the API's message object too (`workspace-file-groups-agents.md`).
 - A link or jump to a member (`message_id` of the channel open) lands on the head (`ws_file_group_target_id()`).
 
@@ -32,11 +34,7 @@ module: ws_file_groups
 - A member arriving after the reader read the head is not unread again.
 
 ## How is a group deleted, forwarded, pinned?
-- Deleting the head (panel `ws_delete`, `DELETE /workspace/messages/{id}`) deletes its members too (`ws_file_group_message_deleted()`).
-- `ws_delete` with `file: 1` takes one file out (`ws_file_group_take_out()`): a member is deleted as a message; the head gives up its file (`file_id` 0) and keeps its words, reactions and replies; a head with no words and no other file is deleted. A head left with no file, no words and no member after a member's delete is deleted too.
-- `ws_forward_pick()` takes every file of a chosen file's group (`ws_forward_pick_groups()`), in the order chosen; the 20-message bound counts the files.
-- Pinning a member pins its head.
-- Search and the Files tab keep one row per file (no change).
+- In `workspace-file-groups-delete.md`: delete, Delete for me, one file taken out, forward, pin.
 
 ## Where are the rest?
 - The screen: `workspace-file-groups-screen.md`. API, MCP, webhook and agents: `workspace-file-groups-agents.md`. Bounds, what is left out, how it was tried: `workspace-file-groups-limits.md`.
