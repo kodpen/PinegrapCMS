@@ -52,27 +52,20 @@
         return (s.length > 24) ? s.slice(0, 23) + '…' : s;
     }
 
-    // The texts of the canvas by id, in every scene.
-    Editor.prototype.resizeTexts = function () {
-        var map = {}, put = function (l) {
-            if (l && (l.type === 'text')) {
-                map[l.id] = l;
-            }
-        };
+    // The text a small entry ({ id, scene }, '' the open scene) names, from
+    // its own scene's layers: a duplicated scene keeps its layers' ids, so
+    // an id alone can name another scene's words. null when it is gone.
+    Editor.prototype.resizeTextOf = function (s) {
+        var list = !s.scene ? this.doc.layers : ((this.doc.scenes || []).filter(function (x) { return x && (x.id === s.scene) && (x.id !== this.doc.scene); }, this)[0] || {}).layers;
 
-        (this.doc.layers || []).forEach(put);
-        (this.doc.scenes || []).forEach(function (s) {
-            (s.layers || []).forEach(put);
-        });
-
-        return map;
+        return (list || []).filter(function (l) { return l && (l.type === 'text') && (l.id === s.id); })[0] || null;
     };
 
     // The line after Make: how many were made (or where it stopped), and
     // the texts under the floor with Show selecting those on the open
     // scene.
     Editor.prototype.resizeLine = function () {
-        var self = this, r = this.resizeState.result, texts = this.resizeTexts(), names = [], show = [], parts = [];
+        var self = this, r = this.resizeState.result, names = [], show = [], parts = [];
 
         if (r.error) {
             parts.push(t('resizeStopped').replace('{done}', r.made).replace('{n}', r.n));
@@ -81,7 +74,7 @@
         }
 
         r.small.forEach(function (s) {
-            var l = texts[s.id], name = textLabel(l);
+            var l = self.resizeTextOf(s), name = textLabel(l);
 
             if (l && name && (names.indexOf(name) < 0)) {
                 names.push(name);
