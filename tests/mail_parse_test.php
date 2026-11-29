@@ -387,3 +387,14 @@ function test_mail_parse_seven_bit_charsets()
 	pg_assert_same("\xC3\xA7ay", pg_mail_charset_to_utf8('+AOc-ay', 'utf-7'));
 	pg_assert_same('plain ascii', pg_mail_charset_to_utf8('plain ascii', 'us-ascii'));
 }
+
+// Some mailers encode each line on its own, so padding stands mid-body:
+// each padded piece is decoded by itself.
+function test_mail_parse_base64_padding_inside()
+{
+	$state = array('errors' => array());
+	pg_assert_same('abcd', pg_mail_decode_body(base64_encode('ab') . "\n" . base64_encode('cd') . "\n", 'base64', $state));
+	pg_assert_same('abcdef', pg_mail_decode_body(base64_encode('a') . "\r\n" . base64_encode('bcd') . "\r\n" . base64_encode('ef'), 'base64', $state));
+	pg_assert_same('hello world', pg_mail_decode_body(chunk_split(base64_encode('hello world'), 4, "\n"), 'base64', $state));
+	pg_assert_same(array(), $state['errors']);
+}
