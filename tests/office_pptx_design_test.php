@@ -476,3 +476,119 @@ function test_office_pptx_design_limits_and_refusals()
 	pg_assert_false($read['ok'], 'a zip with no presentation');
 	pg_assert_same(lang('The file could not be read.'), $read['error'], 'could not be read either');
 }
+
+// A placeholder's text takes what its run leaves unwritten from its
+// layout's placeholder and the master's text styles; a text box from the
+// presentation's default text style. On a dark theme (text 1 mapped to
+// light 1) the text is white, as PowerPoint draws it.
+function test_office_pptx_design_inherited_text_style()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$master = str_replace(
+		'</p:sldMaster>',
+		'<p:clrMap bg1="dk1" tx1="lt1" bg2="dk2" tx2="lt2" accent1="accent1"/><p:txStyles>'
+		. '<p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4400"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mj-lt"/></a:defRPr></a:lvl1pPr></p:titleStyle>'
+		. '<p:bodyStyle><a:lvl1pPr><a:defRPr sz="2800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/></a:defRPr></a:lvl1pPr>'
+		. '<a:lvl2pPr algn="r"><a:defRPr sz="2400"/></a:lvl2pPr></p:bodyStyle>'
+		. '<p:otherStyle><a:lvl1pPr><a:defRPr sz="1000"/></a:lvl1pPr></p:otherStyle></p:txStyles></p:sldMaster>',
+		office_pptx_design_test_slide('', '', 'p:sldMaster')
+	);
+	$layout_title = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:lstStyle><a:lvl1pPr><a:defRPr b="1"/></a:lvl1pPr></a:lstStyle><a:p><a:r><a:t>Click to add title</a:t></a:r></a:p>', 'Title', '<p:ph type="ctrTitle"/>');
+	$slide_shapes = office_pptx_design_test_sp('', '<a:bodyPr/><a:p><a:r><a:t>Hello</a:t></a:r></a:p>', 'Title 1', '<p:ph type="title"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:rPr lang="en-US"/><a:t>Point</a:t></a:r></a:p><a:p><a:pPr lvl="1"/><a:r><a:t>Sub</a:t></a:r></a:p>', 'Content 2', '<p:ph idx="1"/>')
+		. office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100) . '<a:noFill/>', '<a:bodyPr/><a:p><a:r><a:rPr lang="en-US" sz="1600"/><a:t>Note</a:t></a:r></a:p>', 'TextBox 3');
+	$path = office_pptx_design_test_file(
+		array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($slide_shapes)),
+		array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+		array(
+			'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide($layout_title, '', 'p:sldLayout'),
+			'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'))),
+			'ppt/slideMasters/slideMaster1.xml'            => $master,
+			'ppt/slideMasters/_rels/slideMaster1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('theme', '../theme/theme1.xml'))),
+			'ppt/theme/theme1.xml'                         => office_pptx_design_test_theme(),
+		),
+		'<p:sldSz cx="18288000" cy="10287000"/><p:defaultTextStyle><a:lvl1pPr><a:defRPr sz="1800" i="1"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill></a:defRPr></a:lvl1pPr></p:defaultTextStyle>'
+	);
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_true($read['ok'], 'read: ' . $read['error']);
+	$elements = $read['slides'][0]['elements'];
+	pg_assert_same(3, count($elements), 'three texts');
+
+	list($title, $content, $note) = $elements;
+	pg_assert_same(array('Playfair Display', 4400, true, false, '#ffffff'), array($title['style']['font'], $title['style']['size'], $title['style']['bold'], $title['style']['italic'], $title['style']['color']['color']), 'the title: the master\'s title style (size, heading font, text 1 as white), bold from the layout\'s centred title');
+	pg_assert_same('ctr', $title['paragraphs'][0]['align'], 'centred as the master\'s title style is');
+	pg_assert_same(array('Inter', 2800, '#ffffff'), array($content['style']['font'], $content['style']['size'], $content['style']['color']['color']), 'a body placeholder: the master\'s body style');
+	pg_assert_same(array('l', 'r'), array_column($content['paragraphs'], 'align'), 'the second level\'s alignment');
+	pg_assert_true($content['simplified'], 'the second level\'s smaller size differs from the first');
+	pg_assert_same(array(1600, true, '#ffffff'), array($note['style']['size'], $note['style']['italic'], $note['style']['color']['color']), 'a text box: its own size over the presentation\'s default text style, never the master\'s other style');
+}
+
+// A text the box shrinks to fit (normAutofit) carries the share its letters
+// and lines are drawn at.
+function test_office_pptx_design_text_autofit_scale()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$read = office_pptx_design_test_one(office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr><a:normAutofit fontScale="62500" lnSpcReduction="20000"/></a:bodyPr><a:p><a:r><a:rPr sz="4000"/><a:t>Long text</a:t></a:r></a:p>'));
+	$text = $read['slides'][0]['elements'][0];
+	pg_assert_same(array('text', 0.625, 0.2), array($text['autofit'], $text['scale'], $text['line_reduce']), 'shrunk to 62.5 %, lines 20 % closer');
+	pg_assert_same(4000, $text['style']['size'], 'the size stays as the file writes it');
+
+	$read = office_pptx_design_test_one(office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr><a:normAutofit/></a:bodyPr><a:p><a:r><a:t>Fits</a:t></a:r></a:p>'));
+	$text = $read['slides'][0]['elements'][0];
+	pg_assert_same(array(1.0, 0.0), array($text['scale'], $text['line_reduce']), 'nothing written: drawn whole');
+}
+
+// The shapes a master and a layout draw on every slide (a bar, a logo) come
+// under the slide's own, placeholders never; a slide or layout that hides
+// them (showMasterSp="0") is drawn without them.
+function test_office_pptx_design_master_shapes()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the reader is not run');
+		return;
+	}
+
+	$bar = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 18288000, 500000) . '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:solidFill><a:srgbClr val="2563EB"/></a:solidFill>', '', 'Bar');
+	$master_title = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:t>Click to edit title</a:t></a:r></a:p>', 'Title', '<p:ph type="title"/>');
+	$logo = '<p:pic><p:nvPicPr><p:cNvPr id="5" name="Logo"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId7"/></p:blipFill><p:spPr>' . office_pptx_design_test_xfrm(100, 200, 300, 400) . '</p:spPr></p:pic>';
+	$text = office_pptx_design_test_sp(office_pptx_design_test_xfrm(0, 0, 100, 100), '<a:bodyPr/><a:p><a:r><a:t>Own</a:t></a:r></a:p>', 'Own');
+	$files = function ($slide_extra, $layout_extra) use ($bar, $master_title, $logo, $text) {
+		return office_pptx_design_test_file(
+			array('ppt/slides/slide1.xml' => office_pptx_design_test_slide($text, '', 'p:sld', $slide_extra)),
+			array('ppt/slides/slide1.xml' => array('rId1' => array('slideLayout', '../slideLayouts/slideLayout1.xml'))),
+			array(
+				'ppt/slideLayouts/slideLayout1.xml'            => office_pptx_design_test_slide($logo, '', 'p:sldLayout', $layout_extra),
+				'ppt/slideLayouts/_rels/slideLayout1.xml.rels' => office_pptx_design_test_rels(array('rId1' => array('slideMaster', '../slideMasters/slideMaster1.xml'), 'rId7' => array('image', '../media/logo.png'))),
+				'ppt/slideMasters/slideMaster1.xml'            => office_pptx_design_test_slide($bar . $master_title, '', 'p:sldMaster'),
+				'ppt/media/logo.png'                           => office_pptx_design_test_png(),
+			)
+		);
+	};
+
+	$path = $files('', '');
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	$elements = $read['slides'][0]['elements'];
+	pg_assert_same(array('Bar', 'Logo', 'Own'), array_column($elements, 'name'), 'the master\'s bar, the layout\'s logo, then the slide\'s own; the master\'s title prompt never');
+	pg_assert_same(array('shape', 'picture', 'text'), array_column($elements, 'type'), 'each of its kind');
+	pg_assert_same('ppt/media/logo.png', $elements[1]['part'], 'the layout\'s picture found through the layout\'s own relationships');
+
+	$path = $files('', ' showMasterSp="0"');
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_same(array('Logo', 'Own'), array_column($read['slides'][0]['elements'], 'name'), 'a layout hiding the master\'s shapes');
+
+	$path = $files(' showMasterSp="0"', '');
+	$read = pg_pptx_design_read($path);
+	@unlink($path);
+	pg_assert_same(array('Own'), array_column($read['slides'][0]['elements'], 'name'), 'a slide hiding them all');
+}

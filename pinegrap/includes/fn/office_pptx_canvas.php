@@ -342,7 +342,10 @@ function pg_pptx_canvas_text($element, $catalogue, $measure)
 {
     $style = $element['style'];
     $sz = max(1, (int) ($style['size'] ?? 1800));
-    $size = round($sz / 100 * 4 / 3, 2) + 0.0;
+    // A text PowerPoint shrank to fit its box (normAutofit) is drawn at
+    // the share it was shrunk to, its lines closer by the reduction.
+    $scale = min(1.0, max(0.01, (float) ($element['scale'] ?? 1.0)));
+    $size = round($sz * $scale / 100 * 4 / 3, 2) + 0.0;
     $font = pg_pptx_canvas_font($style['font'] ?? '', !empty($style['bold']), !empty($style['italic']), $catalogue);
     $first = $element['paragraphs'][0] ?? array('align' => 'l', 'line' => null);
     $line = $first['line'];
@@ -354,6 +357,7 @@ function pg_pptx_canvas_text($element, $catalogue, $measure)
         $line_height = $line['value'] * 1.2;
     }
 
+    $line_height *= 1 - min(0.9, max(0.0, (float) ($element['line_reduce'] ?? 0)));
     $aligns = array('ctr' => 'center', 'r' => 'right');
     $color = $style['color'] ?? null;
     $layer = array(
