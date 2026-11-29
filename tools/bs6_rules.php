@@ -821,7 +821,7 @@ function bs6_site_functions()
 function bs6_shared_panel_functions()
 {
 	return array(
-		'chat.php' => array('pg_chat_render_backend_launcher'),
+		'chat.php' => array('pg_chat_render_page'),
 		'includes/fn/auth.php' => array('get_acl_folder_tree', 'pg_login_captcha_screen', 'pg_secure_card'),
 		'includes/fn/content.php' => array('get_checkboxes_for_items_user_can_edit'),
 		'includes/fn/ecommerce.php' => array('pg_key_code_list_cells', 'pg_order_list_status_html'),

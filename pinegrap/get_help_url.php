@@ -490,6 +490,9 @@ function get_help_url($properties = array())
         'erp_audit'              => 'erp-cont#audit-trail',
         'erp_settings'           => 'erp-cont#erp-settings',
 
+        // Chat
+        'conversations'           => 'chat',
+
         // Workspace
         'workspace'               => 'workspace#channels',
         'workspace_board'         => 'workspace#planning-board',
