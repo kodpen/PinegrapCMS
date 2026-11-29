@@ -28,8 +28,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The kind of a reminder set with Remind me later. */
-define('WS_MAIL_REMIND_LATER', 'later');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /** The kind of a reminder set with Remind me if no answer comes. */
 define('WS_MAIL_REMIND_NO_ANSWER', 'no_answer');
@@ -39,23 +38,6 @@ define('WS_MAIL_REMIND_MORNING', 9);
 
 /** How many reminders one run of the job wakes. */
 define('WS_MAIL_REMIND_BATCH', 50);
-
-/**
- * Whether reminders can be kept (the table ws_mail_reminders). Asked by
- * name only, so the general job may call it before the Workspace loads.
- *
- * @return bool
- */
-function ws_mail_remind_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = function_exists('pg_schema_has') && pg_schema_has('ws_mail_reminders');
-    }
-
-    return $ready;
-}
 
 /**
  * The moment a choice names, in the person's time zone. Pure.
@@ -139,44 +121,6 @@ function ws_mail_remind_zone()
 }
 
 /**
- * The condition on ws_mail_conversations rows that leaves out the ones the
- * person set aside and that have not come back yet. Pure but for whether
- * the table is there; '' without it.
- *
- * @param int  $user_id
- * @param bool $ready ws_mail_remind_ready()
- * @return string SQL
- */
-function ws_mail_remind_hidden_sql($user_id, $ready)
-{
-    if (!$ready || ((int) $user_id <= 0)) {
-        return '';
-    }
-
-    return "NOT EXISTS (SELECT 1 FROM ws_mail_reminders mr WHERE mr.conversation_id = ws_mail_conversations.id"
-        . " AND mr.user_id = '" . (int) $user_id . "' AND mr.kind = '" . WS_MAIL_REMIND_LATER . "' AND mr.woken_at = 0)";
-}
-
-/**
- * The condition that keeps a conversation whose reminder came back and
- * the person has not read since: it reads unread. Pure but for whether the
- * table is there; '' without it.
- *
- * @param int  $user_id
- * @param bool $ready ws_mail_remind_ready()
- * @return string SQL
- */
-function ws_mail_remind_woken_sql($user_id, $ready)
-{
-    if (!$ready || ((int) $user_id <= 0)) {
-        return '';
-    }
-
-    return "EXISTS (SELECT 1 FROM ws_mail_reminders mr WHERE mr.conversation_id = ws_mail_conversations.id"
-        . " AND mr.user_id = '" . (int) $user_id . "' AND mr.kind = '" . WS_MAIL_REMIND_LATER . "' AND mr.woken_at > 0)";
-}
-
-/**
  * Which of some conversations came back from a reminder for the person
  * and are not read since.
  *
@@ -195,24 +139,6 @@ function ws_mail_remind_woken_ids($user_id, $conversation_ids)
     return array_fill_keys(array_map('intval', (array) db_values("SELECT conversation_id FROM ws_mail_reminders
         WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0
         AND conversation_id IN (" . implode(',', $ids) . ")")), true);
-}
-
-/**
- * The person read the conversation (its pane, its card in a channel): a
- * reminder that came back is done. One waiting for its time stays.
- *
- * @param int $user_id
- * @param int $conversation_id 0 for every conversation (Mark all as read)
- * @return void
- */
-function ws_mail_remind_read($user_id, $conversation_id)
-{
-    if (((int) $user_id <= 0) || !ws_mail_remind_ready()) {
-        return;
-    }
-
-    db("DELETE FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0"
-        . (((int) $conversation_id > 0) ? " AND conversation_id = '" . (int) $conversation_id . "'" : ''));
 }
 
 /**

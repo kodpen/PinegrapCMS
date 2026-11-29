@@ -231,9 +231,9 @@ function panel_frame_workspace_test_ws_names($code)
 		$quoted = isset($match[2]) && ($match[2][1] >= 0);
 		$name = $quoted ? $match[2][0] : $match[1][0];
 
-		// A quoted name is a callback only when it names a function of the
-		// module; 'ws_notes' is a table.
-		if ($quoted && !isset(panel_frame_workspace_test_module_functions()[$name])) {
+		// A name is a call or a callback only when it names a function of
+		// the module: 'ws_notes' and "INSERT INTO ws_mail_reads (" are tables.
+		if (!isset(panel_frame_workspace_test_module_functions()[$name])) {
 			continue;
 		}
 

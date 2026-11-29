@@ -20,8 +20,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-/** The send_state of a draft. */
-define('WS_MAIL_DRAFT_STATE', 'draft');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /** The most drafts one person keeps. */
 define('WS_MAIL_DRAFTS_MAX', 200);
@@ -33,16 +32,6 @@ define('WS_MAIL_DRAFT_ADDRESSES_MAX', 6000);
 define('WS_MAIL_DRAFT_SUBJECT_MAX', 200);
 
 /**
- * Whether drafts can be kept: the send state of 11.0.185.
- *
- * @return bool
- */
-function ws_mail_drafts_ready()
-{
-    return function_exists('ws_mail_send_ready') && ws_mail_send_ready();
-}
-
-/**
  * Whether an item is a draft. Pure.
  *
  * @param array|null $item ws_mail_items row
@@ -52,25 +41,6 @@ function ws_mail_item_is_draft($item)
 {
     return is_array($item) && ((string) ($item['direction'] ?? '') === 'out')
         && ((string) ($item['send_state'] ?? '') === WS_MAIL_DRAFT_STATE);
-}
-
-/**
- * The SQL that leaves drafts out of a read of ws_mail_items; before the
- * send state is kept there are none, and the column is not there to name.
- *
- * @param string $alias the table's alias, '' for none
- * @param bool   $ready whether the send state is kept; null asks
- * @return string
- */
-function ws_mail_drafts_excluded_sql($alias = '', $ready = null)
-{
-    if (!(($ready === null) ? ws_mail_drafts_ready() : $ready)) {
-        return '1 = 1';
-    }
-
-    $column = (($alias !== '') ? $alias . '.' : '') . 'send_state';
-
-    return $column . " <> '" . WS_MAIL_DRAFT_STATE . "'";
 }
 
 /**

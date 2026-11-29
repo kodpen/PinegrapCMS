@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
 /** The longest automatic answer, in characters. */
 define('WS_MAIL_AUTO_REPLY_MAX', 5000);
 
@@ -46,45 +48,6 @@ function ws_mail_statuses()
         'waiting' => lang('Waiting for the customer'),
         'closed'  => lang('Closed'),
     );
-}
-
-/**
- * Whether a box is a support box: its conversations get a status and a
- * holder, the first-answer time and the automatic answer. Settings JSON key
- * support; a box saved before the key existed is one. A plain box only
- * reads and answers: its conversations count as open and held by nobody.
- *
- * @param array|null $box ws_mail_boxes row (settings)
- * @return bool
- */
-function ws_mail_box_is_support($box)
-{
-    $settings = is_array($box) ? json_decode((string) ($box['settings'] ?? ''), true) : null;
-
-    return !is_array($settings) || !array_key_exists('support', $settings) || !empty($settings['support']);
-}
-
-/**
- * The ids of the plain boxes (ws_mail_box_is_support()), read once a
- * request, for the lists' status and holder filters.
- *
- * @return int[]
- */
-function ws_mail_plain_box_ids()
-{
-    static $ids = null;
-
-    if ($ids === null) {
-        $ids = array();
-
-        foreach ((array) db_items("SELECT id, settings FROM ws_mail_boxes") as $box) {
-            if (!ws_mail_box_is_support($box)) {
-                $ids[] = (int) $box['id'];
-            }
-        }
-    }
-
-    return $ids;
 }
 
 /**

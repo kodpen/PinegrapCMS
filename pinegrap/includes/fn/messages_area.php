@@ -181,9 +181,9 @@ function pg_messages_mail_unread($user)
         return 0;
     }
 
-    // The count lives in the module; only a person who sees a mailbox
-    // gets here.
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+    // The count and what it calls live in the Workspace's frame file, not
+    // the whole module, so the menu draws it on every panel page cheaply.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
     return ws_mail_unread_count(ws_viewer($user));
 }

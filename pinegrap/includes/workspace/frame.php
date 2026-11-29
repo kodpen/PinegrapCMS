@@ -10,17 +10,18 @@
  * My Notes and Incoming e-mail rows), the Settings button's two gates
  * (pg_settings_workspace_settings_allowed(),
  * pg_settings_mail_settings_allowed()) and the Communication row's mail check
- * (pg_messages_mail_visible()) need a handful of the module's functions. They live here, with the access file they ask, so a panel page
- * that is not the Workspace's loads these two files and not the whole module
- * (bootstrap.php, about 250 files). Every file that held one of them loads
- * this file, and bootstrap.php loads it too, so a caller that loads either
- * finds them all.
+ * (pg_messages_mail_visible()) and unread count (pg_messages_mail_unread(),
+ * also read by the dashboard's Incoming e-mail card for its gate) need a
+ * handful of the module's functions. They live here, with the access file
+ * they ask, so a panel page that is not the Workspace's loads these two files
+ * and not the whole module (bootstrap.php, about 250 files). Every file that
+ * held one of them loads this file, and bootstrap.php loads it too, so a
+ * caller that loads either finds them all.
  *
  * Only the functions the frame calls, and what those call (a function_exists()
  * guard counts: ws_can_read_channel() asks for ws_thread_parent_channel()),
- * belong here; the
- * list's data (ws_side_payload()) is asked for on the Workspace's own screens,
- * which have loaded the module themselves.
+ * belong here; the list's data (ws_side_payload()) is asked for on the
+ * Workspace's own screens, which have loaded the module themselves.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -437,6 +438,154 @@ function ws_mail_list_visible($viewer)
     return false;
 }
 
+/**
+ * The conditions the list's query reads conversations by, for a query that
+ * names ws_mail_conversations without an alias. Pure but for the escaping
+ * of the search.
+ *
+ * @param array  $filters     ws_mail_list_filters()
+ * @param int    $viewer_id
+ * @param int[]  $channel_ids the channels the reader may read
+ * @param string $charset     the connection charset the search folds with
+ *                            (ws_search_like_sql()), '' for the plain match
+ * @param int[]  $plain_box_ids ws_mail_plain_box_ids(): their conversations
+ *                            count as open and held by nobody
+ * @return string SQL after WHERE, '' when nothing can match
+ */
+function ws_mail_list_where($filters, $viewer_id, $channel_ids, $charset = '', $plain_box_ids = array())
+{
+    $channel_ids = array_values(array_filter(array_map('intval', (array) $channel_ids)));
+
+    if (!$channel_ids) {
+        return '';
+    }
+
+    $where = array('channel_id IN (' . implode(',', $channel_ids) . ')', 'message_id > 0');
+    $plain_box_ids = array_values(array_filter(array_map('intval', (array) $plain_box_ids)));
+    $plain = $plain_box_ids ? 'box_id IN (' . implode(',', $plain_box_ids) . ')' : '';
+    $support = $plain_box_ids ? 'box_id NOT IN (' . implode(',', $plain_box_ids) . ')' : '';
+
+    // A plain box keeps no status or holder: whatever its columns say, its
+    // conversations are open and held by nobody.
+    if ($filters['status'] !== 'all') {
+        $status = "status = '" . $filters['status'] . "'";
+
+        if ($plain === '') {
+            $where[] = $status;
+        } elseif ($filters['status'] === 'open') {
+            $where[] = '(' . $status . ' OR ' . $plain . ')';
+        } else {
+            $where[] = $status . ' AND ' . $support;
+        }
+    }
+
+    if ($filters['holder'] === 'me') {
+        $where[] = "assignee_id = '" . (int) $viewer_id . "'" . (($support !== '') ? ' AND ' . $support : '');
+    } elseif ($filters['holder'] === 'none') {
+        $where[] = ($plain !== '') ? '(assignee_id = 0 OR ' . $plain . ')' : 'assignee_id = 0';
+    }
+
+    // Overdue is worked out per box afterwards; only the unanswered of a
+    // support box can be.
+    if (!empty($filters['overdue'])) {
+        $where[] = 'first_reply_at = 0';
+        $where[] = "status <> 'closed'";
+
+        if ($support !== '') {
+            $where[] = $support;
+        }
+    }
+
+    if ((int) ($filters['box'] ?? 0) > 0) {
+        $where[] = "box_id = '" . (int) $filters['box'] . "'";
+    }
+
+    // One priority: only a support box's conversations have one.
+    if ((int) ($filters['priority'] ?? 0) > 0) {
+        $where[] = "priority = '" . (int) $filters['priority'] . "'" . (($support !== '') ? ' AND ' . $support : '');
+    }
+
+    // One transport: a number's box by its own, e-mail every other box.
+    $transport = (string) ($filters['transport'] ?? '');
+
+    if (in_array($transport, array('whatsapp', 'sms'), true)) {
+        $where[] = "box_id IN (SELECT b.id FROM ws_mail_boxes b WHERE b.transport = '" . $transport . "')";
+    } elseif ($transport === 'email') {
+        $where[] = "box_id NOT IN (SELECT b.id FROM ws_mail_boxes b WHERE b.transport IN ('whatsapp', 'sms'))";
+    }
+
+    // An answer written before the send state is sent (''), as is one read
+    // from the box's Sent folder (external).
+    $out = "EXISTS (SELECT 1 FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND i.direction = 'out' AND i.send_state IN ";
+    $view = (string) ($filters['view'] ?? 'all');
+
+    if ($view === 'incoming') {
+        $where[] = 'last_in_at > 0';
+    } elseif ($view === 'sent') {
+        $where[] = $out . "('', 'sent', 'external'))";
+    } elseif ($view === 'unsent') {
+        $where[] = $out . "('queued', 'failed', 'later'))";
+    }
+
+    // The subject and customer, or the names, addresses and text of a mail.
+    $search = (string) ($filters['q'] ?? '');
+
+    if ($search !== '') {
+        // A draft kept on the server is not found by its words (mail_drafts.php).
+        $drafts_out = function_exists('ws_mail_drafts_excluded_sql') ? ws_mail_drafts_excluded_sql('i') : '1 = 1';
+        $drafts_out = ($drafts_out === '1 = 1') ? '' : $drafts_out . ' AND ';
+        $where[] = '(' . ws_search_like_sql($search, array('subject', 'customer_name', 'customer_email'), $charset)
+            . ' OR EXISTS (SELECT 1 FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND '
+            . $drafts_out
+            . ws_search_like_sql($search, array('i.from_name', 'i.from_email', 'i.to_list', 'i.cc_list', 'i.body_text'), $charset) . '))';
+    }
+
+    // A conversation the viewer set aside with Remind me later stays out
+    // until it comes back (mail_remind.php); a search still finds it.
+    $aside = (($search === '') && function_exists('ws_mail_remind_hidden_sql')) ? ws_mail_remind_hidden_sql($viewer_id, ws_mail_remind_ready()) : '';
+
+    if ($aside !== '') {
+        $where[] = $aside;
+    }
+
+    if (!empty($filters['before'])) {
+        $last = 'GREATEST(last_in_at, last_out_at)';
+        list($time, $id) = $filters['before'];
+        $where[] = '(' . $last . " < '" . (int) $time . "' OR (" . $last . " = '" . (int) $time . "' AND id < '" . (int) $id . "'))";
+    }
+
+    return implode(' AND ', $where);
+}
+
+/**
+ * The channels that hold e-mail conversations and the reader may read.
+ *
+ * @param array $viewer
+ * @return int[]
+ */
+function ws_mail_list_channels($viewer)
+{
+    static $cache = array();
+
+    $key = (int) ($viewer['id'] ?? 0);
+
+    if (isset($cache[$key])) {
+        return $cache[$key];
+    }
+
+    $out = array();
+
+    foreach ((array) db_values("SELECT DISTINCT channel_id FROM ws_mail_conversations") as $channel_id) {
+        $channel = ws_channel((int) $channel_id);
+
+        if ($channel && ws_can_read_channel($viewer, $channel)) {
+            $out[] = (int) $channel_id;
+        }
+    }
+
+    return $cache[$key] = $out;
+}
+
 // ── From mail_route.php ─────────────────────────────────────────────────
 
 /** The most routes one mailbox keeps. */
@@ -637,4 +786,311 @@ function ws_thread_parent_channel($channel)
     $parent = $thread ? ws_channel((int) $thread['parent_channel_id']) : null;
 
     return ($parent && !ws_channel_is_thread($parent)) ? $parent : null;
+}
+
+// ── From mail_reads.php ────────────────────────────────────────────
+
+/**
+ * Whether the read marks' table is there (step 11.0.185).
+ *
+ * @return bool
+ */
+function ws_mail_reads_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = ws_mail_ready() && pg_schema_has('ws_mail_reads');
+    }
+
+    return $ready;
+}
+
+/**
+ * The condition on ws_mail_conversations rows that keeps the unread ones,
+ * for a query that names the table without an alias. Pure.
+ *
+ * @param int $user_id
+ * @param int $floor
+ * @return string
+ */
+function ws_mail_unread_sql($user_id, $floor)
+{
+    // Back from Remind me later and not read since (mail_remind.php).
+    $woken = function_exists('ws_mail_remind_woken_sql') ? ws_mail_remind_woken_sql($user_id, ws_mail_remind_ready()) : '';
+
+    // The floor stays an unquoted integer: MySQL 8 compares GREATEST() over
+    // a string and an integer as strings, so '950' would beat 1200.
+
+    return (($woken !== '') ? '(' . $woken . ' OR ' : '')
+        . "(SELECT MAX(i.id) FROM ws_mail_items i WHERE i.conversation_id = ws_mail_conversations.id AND i.direction = 'in')"
+        . " > GREATEST(" . (int) $floor . ", COALESCE((SELECT r.item_id FROM ws_mail_reads r"
+        . " WHERE r.conversation_id = ws_mail_conversations.id AND r.user_id = '" . (int) $user_id . "'), 0))"
+        . (($woken !== '') ? ')' : '');
+}
+
+/**
+ * The person's floor, written at the newest mail when they have none.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function ws_mail_read_floor($user_id)
+{
+    $floor = db_value("SELECT item_id FROM ws_mail_reads WHERE conversation_id = 0 AND user_id = '" . (int) $user_id . "'");
+
+    if ($floor !== null && $floor !== false) {
+        return (int) $floor;
+    }
+
+    $newest = (int) db_value("SELECT MAX(id) FROM ws_mail_items");
+    ws_mail_read_mark($user_id, 0, $newest);
+
+    return $newest;
+}
+
+/**
+ * Marks a conversation read up to a mail; a mark never moves back.
+ * Conversation 0 is the floor.
+ *
+ * @param int $user_id
+ * @param int $conversation_id
+ * @param int $item_id
+ * @return void
+ */
+function ws_mail_read_mark($user_id, $conversation_id, $item_id)
+{
+    if ((int) $user_id <= 0) {
+        return;
+    }
+
+    db("INSERT INTO ws_mail_reads (conversation_id, user_id, item_id)
+        VALUES ('" . (int) $conversation_id . "', '" . (int) $user_id . "', '" . max(0, (int) $item_id) . "')
+        ON DUPLICATE KEY UPDATE item_id = GREATEST(item_id, VALUES(item_id))");
+
+    // Read now: a reminder that brought it back is done (mail_remind.php).
+    if (((int) $conversation_id > 0) && function_exists('ws_mail_remind_read')) {
+        ws_mail_remind_read($user_id, $conversation_id);
+    }
+}
+
+/**
+ * How many open conversations of the channels a person reads are unread
+ * for them: the number on the E-mails tile of the menu. Every conversation
+ * of a plain box counts as open.
+ *
+ * @param array $viewer
+ * @return int
+ */
+function ws_mail_unread_count($viewer)
+{
+    if (!ws_mail_reads_ready() || empty($viewer['member'])) {
+        return 0;
+    }
+
+    $where = ws_mail_list_where(array('view' => 'all', 'status' => 'open', 'holder' => 'all', 'overdue' => false), (int) $viewer['id'], ws_mail_list_channels($viewer), '', ws_mail_plain_box_ids());
+
+    if ($where === '') {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_mail_conversations WHERE " . $where
+        . " AND " . ws_mail_unread_sql((int) $viewer['id'], ws_mail_read_floor((int) $viewer['id'])));
+}
+
+// ── From mail_remind.php ───────────────────────────────────────────
+
+/** The kind of a reminder set with Remind me later. */
+define('WS_MAIL_REMIND_LATER', 'later');
+
+/**
+ * Whether reminders can be kept (the table ws_mail_reminders). Asked by
+ * name only, so the general job may call it before the Workspace loads.
+ *
+ * @return bool
+ */
+function ws_mail_remind_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = function_exists('pg_schema_has') && pg_schema_has('ws_mail_reminders');
+    }
+
+    return $ready;
+}
+
+/**
+ * The condition on ws_mail_conversations rows that leaves out the ones the
+ * person set aside and that have not come back yet. Pure but for whether
+ * the table is there; '' without it.
+ *
+ * @param int  $user_id
+ * @param bool $ready ws_mail_remind_ready()
+ * @return string SQL
+ */
+function ws_mail_remind_hidden_sql($user_id, $ready)
+{
+    if (!$ready || ((int) $user_id <= 0)) {
+        return '';
+    }
+
+    return "NOT EXISTS (SELECT 1 FROM ws_mail_reminders mr WHERE mr.conversation_id = ws_mail_conversations.id"
+        . " AND mr.user_id = '" . (int) $user_id . "' AND mr.kind = '" . WS_MAIL_REMIND_LATER . "' AND mr.woken_at = 0)";
+}
+
+/**
+ * The condition that keeps a conversation whose reminder came back and
+ * the person has not read since: it reads unread. Pure but for whether the
+ * table is there; '' without it.
+ *
+ * @param int  $user_id
+ * @param bool $ready ws_mail_remind_ready()
+ * @return string SQL
+ */
+function ws_mail_remind_woken_sql($user_id, $ready)
+{
+    if (!$ready || ((int) $user_id <= 0)) {
+        return '';
+    }
+
+    return "EXISTS (SELECT 1 FROM ws_mail_reminders mr WHERE mr.conversation_id = ws_mail_conversations.id"
+        . " AND mr.user_id = '" . (int) $user_id . "' AND mr.kind = '" . WS_MAIL_REMIND_LATER . "' AND mr.woken_at > 0)";
+}
+
+/**
+ * The person read the conversation (its pane, its card in a channel): a
+ * reminder that came back is done. One waiting for its time stays.
+ *
+ * @param int $user_id
+ * @param int $conversation_id 0 for every conversation (Mark all as read)
+ * @return void
+ */
+function ws_mail_remind_read($user_id, $conversation_id)
+{
+    if (((int) $user_id <= 0) || !ws_mail_remind_ready()) {
+        return;
+    }
+
+    db("DELETE FROM ws_mail_reminders WHERE user_id = '" . (int) $user_id . "' AND kind = '" . WS_MAIL_REMIND_LATER . "' AND woken_at > 0"
+        . (((int) $conversation_id > 0) ? " AND conversation_id = '" . (int) $conversation_id . "'" : ''));
+}
+
+// ── From mail_drafts.php ───────────────────────────────────────────
+
+/** The send_state of a draft. */
+define('WS_MAIL_DRAFT_STATE', 'draft');
+
+/**
+ * Whether drafts can be kept: the send state of 11.0.185.
+ *
+ * @return bool
+ */
+function ws_mail_drafts_ready()
+{
+    return function_exists('ws_mail_send_ready') && ws_mail_send_ready();
+}
+
+/**
+ * The SQL that leaves drafts out of a read of ws_mail_items; before the
+ * send state is kept there are none, and the column is not there to name.
+ *
+ * @param string $alias the table's alias, '' for none
+ * @param bool   $ready whether the send state is kept; null asks
+ * @return string
+ */
+function ws_mail_drafts_excluded_sql($alias = '', $ready = null)
+{
+    if (!(($ready === null) ? ws_mail_drafts_ready() : $ready)) {
+        return '1 = 1';
+    }
+
+    $column = (($alias !== '') ? $alias . '.' : '') . 'send_state';
+
+    return $column . " <> '" . WS_MAIL_DRAFT_STATE . "'";
+}
+
+// ── From mail_status.php ───────────────────────────────────────────
+
+/**
+ * Whether a box is a support box: its conversations get a status and a
+ * holder, the first-answer time and the automatic answer. Settings JSON key
+ * support; a box saved before the key existed is one. A plain box only
+ * reads and answers: its conversations count as open and held by nobody.
+ *
+ * @param array|null $box ws_mail_boxes row (settings)
+ * @return bool
+ */
+function ws_mail_box_is_support($box)
+{
+    $settings = is_array($box) ? json_decode((string) ($box['settings'] ?? ''), true) : null;
+
+    return !is_array($settings) || !array_key_exists('support', $settings) || !empty($settings['support']);
+}
+
+/**
+ * The ids of the plain boxes (ws_mail_box_is_support()), read once a
+ * request, for the lists' status and holder filters.
+ *
+ * @return int[]
+ */
+function ws_mail_plain_box_ids()
+{
+    static $ids = null;
+
+    if ($ids === null) {
+        $ids = array();
+
+        foreach ((array) db_items("SELECT id, settings FROM ws_mail_boxes") as $box) {
+            if (!ws_mail_box_is_support($box)) {
+                $ids[] = (int) $box['id'];
+            }
+        }
+    }
+
+    return $ids;
+}
+
+// ── From mail_send.php ─────────────────────────────────────────────
+
+/**
+ * Whether the send state is kept: the columns of 11.0.185. Before that
+ * step has run nothing is sent or changed from here.
+ *
+ * @return bool
+ */
+function ws_mail_send_ready()
+{
+    return function_exists('ws_mail_ready') && ws_mail_ready() && pg_schema_has('ws_mail_items', 'send_state');
+}
+
+// ── From commands.php ──────────────────────────────────────────────
+
+/**
+ * A search phrase as an SQL condition over some columns, with the fold of
+ * ws_fold(): one of the columns holds the phrase as typed, or under Turkish
+ * case rules, or with İ, I, ı and i as one letter (pg_list_search_where()'s
+ * three alternatives, so "plani" and "PLANI" find "Planı"). The values are
+ * escaped into the text, % and _ stand for themselves. '' for an empty
+ * phrase. Pure but for the escaping.
+ *
+ * @param string   $search
+ * @param string[] $columns SQL expressions
+ * @param string   $charset the connection charset CONVERT() names
+ *                          (pg_list_search_connection_charset()), '' for the
+ *                          plain match only
+ * @return string "(… OR …)" or ''
+ */
+function ws_search_like_sql($search, $columns, $charset)
+{
+    $search = trim((string) $search);
+
+    if ($search === '') {
+        return '';
+    }
+
+    $where = pg_list_search_where(array($search), $columns, array(), (string) $charset);
+    $sql = pg_db_bind($where['sql'], $where['params'], 'escape');
+
+    return ($sql === null) ? '(1 = 0)' : $sql;
 }
