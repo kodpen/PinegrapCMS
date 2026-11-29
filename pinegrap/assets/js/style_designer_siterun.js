@@ -127,7 +127,7 @@ StyleDesigner.definePart('siterun', function (K) {
         var list = pair(plan.pages, host.pages());
         if (!list.length) return;
         var m = menus(plan.pages);
-        run = { plan: plan, list: list, i: 0, made: 0, step: '', tok: 0, end: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
+        run = { plan: plan, list: list, i: 0, made: 0, step: '', tok: 0, end: null, building: null, shared: {}, site: { name: String((plan.brief && plan.brief.name) || ''), header: m.header, footer: m.footer } };
         if (!host.aiOn()) { finish('rose', _sdT('Pinegrap AI is off.'), false); return; }
         next();
     }
@@ -161,6 +161,13 @@ StyleDesigner.definePart('siterun', function (K) {
 
     function next() {
         if (!run || run.end) return;
+        // A build stopped but still under way: the builder takes one page
+        // at a time, so the run goes on once that build has landed.
+        if (run.building) {
+            var wait = function () { next(); };
+            run.building.then(wait, wait);
+            return;
+        }
         var c = current();
         while (!c && run.i < run.list.length) { run.i++; c = current(); }
         if (!c) { finish('teal', '', false); return; }
@@ -194,10 +201,20 @@ StyleDesigner.definePart('siterun', function (K) {
         var build = function () {
             run.step = 'build';
             draw();
-            host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); }).then(function (r) {
+            var job = host.part('sketchbuild').then(function (api) { return api.auto(buildHost(), c.frame); });
+            // A build cannot be called back: one that lands after Stop is
+            // still a page made, and the line says so.
+            var landed = function (r) {
+                if (!run || run.building !== job) return;
+                run.building = null;
+                if (r && r.ok) run.made++;
+                if (run.end) draw();
+            };
+            run.building = job;
+            job.then(landed, function () { landed(null); });
+            job.then(function (r) {
                 if (r && r.refused) r.message = _sdT('You may not add pages to this design. The sketch is kept; someone who may can build it.');
                 if (!settle(r, _sdT('{var:1} could not be built. The sketch is kept as it is.', host.name(c.page)))) return;
-                run.made++;
                 write();
             }, function () { settle(null, _sdT('This part of the editor could not be loaded. Check the connection and try again.')); });
         };

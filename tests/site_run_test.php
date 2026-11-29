@@ -244,6 +244,135 @@ JS
 }
 
 /**
+ * Stop while a page is being built: the build cannot be called back, so it
+ * still counts once it lands, and "Go on" waits for it instead of asking
+ * for a second build (which the busy builder refuses as a failure).
+ */
+function test_site_run_stop_while_building()
+{
+	$out = site_run_test_node(<<<'JS'
+var log = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }];
+var built = {};
+var busy = false;
+var land = null;
+var ai = {
+	draw: function (h, f) { log.push('draw ' + f); return Promise.resolve({ ok: true }); },
+	write: function (h, f) { log.push('write ' + f); return Promise.resolve({ ok: true, written: 1 }); },
+	stop: function () { log.push('stop ai'); }
+};
+var build = {
+	auto: function (b, f) {
+		if (busy) { log.push('busy ' + f); return Promise.resolve({ ok: false }); }
+		log.push('build ' + f);
+		busy = true;
+		return new Promise(function (r) { land = function () { busy = false; pages[0].built = { uid: 'u1' }; built.u1 = true; r({ ok: true, uid: 'u1' }); }; });
+	}
+};
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? {} : null; } }; },
+	build: function () { return { site: function () { return {}; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function (t) { log.push('say ' + t); }
+};
+function acts(card) { var a = card.children.filter(function (c) { return c.className === 'sd-sr-acts'; })[0]; return a ? a.children : []; }
+store.pg_site_plan = JSON.stringify({ brief: {}, pages: [{ name: 'Home', address: 'home', sections: ['A'], menu: 'main' }] });
+part.start(host);
+var res = {};
+setTimeout(function () {
+	part.stop();
+	var card = document.body.children[0];
+	res.stopped = card.innerHTML.indexOf('Stopped.') !== -1;
+	land();
+	setTimeout(function () {
+		res.counted = document.body.children[0].innerHTML.indexOf('1 page is made') !== -1;
+		console.log(JSON.stringify(res));
+	}, 10);
+}, 10);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['stopped'], 'Stop while building: stopped at once');
+	pg_assert_true($out['counted'], 'the build that lands after Stop counts as a page made');
+}
+
+/**
+ * "Go on" right after Stop, with the build still under way, waits for it:
+ * no second build, no failure, and the run goes on to the texts.
+ */
+function test_site_run_go_on_waits_for_the_build()
+{
+	$out = site_run_test_node(<<<'JS'
+var log = [];
+var pages = [{ id: 1, name: 'Home', boxes: [{ id: 1 }], details: { address: 'home' } }];
+var built = {};
+var busy = false;
+var land = null;
+var ai = {
+	draw: function (h, f) { log.push('draw ' + f); return Promise.resolve({ ok: true }); },
+	write: function (h, f) { log.push('write ' + f); return Promise.resolve({ ok: true, written: 1 }); },
+	stop: function () {}
+};
+var build = {
+	auto: function (b, f) {
+		if (busy) { log.push('busy ' + f); return Promise.resolve({ ok: false }); }
+		log.push('build ' + f);
+		busy = true;
+		return new Promise(function (r) { land = function () { busy = false; pages[0].built = { uid: 'u1' }; built.u1 = true; r({ ok: true, uid: 'u1' }); }; });
+	}
+};
+var host = {
+	pages: function () { return pages; },
+	page: function (f) { return pages.filter(function (p) { return 'k:' + p.id === f; })[0] || null; },
+	name: function (p) { return p.name; },
+	ai: function () { return { page: host.page, pageOf: function (uid) { return built[uid] ? {} : null; } }; },
+	build: function () { return { site: function () { return {}; }, shared: function () { return Promise.resolve(null); } }; },
+	aiOn: function () { return true; },
+	part: function (n) { return Promise.resolve(n === 'sketchai' ? ai : build); },
+	ref: function () { return null; },
+	zoom: function () {},
+	el: function (tag, cls, text) { var e = new El(tag, cls); if (text) e.textContent = text; return e; },
+	announce: function (t) { log.push('say ' + t); }
+};
+function acts(card) { var a = card.children.filter(function (c) { return c.className === 'sd-sr-acts'; })[0]; return a ? a.children : []; }
+store.pg_site_plan = JSON.stringify({ brief: {}, pages: [{ name: 'Home', address: 'home', sections: ['A'], menu: 'main' }] });
+part.start(host);
+setTimeout(function () {
+	part.stop();
+	acts(document.body.children[0])[0].handlers.click({ stopPropagation: function () {} });
+	setTimeout(function () {
+		var running = part.running();
+		land();
+		setTimeout(function () {
+			var card = document.body.children[0];
+			console.log(JSON.stringify({ running: running, log: log, made: card.innerHTML.indexOf('Your site is made: 1 page, as a draft.') !== -1 }));
+		}, 10);
+	}, 10);
+}, 10);
+JS
+	. "\n");
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_true($out['running'], 'Go on: the run waits for the build under way');
+	pg_assert_same(array('build k:1', 'say Stopped.', 'write k:1', 'say Your site is made: 1 page, as a draft.'), $out['log'], 'one build, then the texts');
+	pg_assert_true($out['made'], 'the page counts as made');
+}
+
+/**
  * The wiring: the part's file, the start's flag, the core's hook and host,
  * the hooks of "Describe the page" / "Write the texts" and "Build the page".
  */
