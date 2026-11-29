@@ -21,7 +21,7 @@ description: Plan prototype-features, PF1 and PF2: the viewer's Desktop, Tablet,
 - "View" opens with the choice "Arrange by": "Flow" (today's bands) and "Site map".
 - Site map: rows by clicks from the start page under the headings "Start", "1 click", "2 clicks" and so on, last "No link leads here". A page stands under the page that first leads to it, joined by a plain line; the selected page still draws its arrows.
 - A page with pages under it carries at its foot a button with their number ("6 pages") and a caret. Folded, the branch is one stacked box "6 pages"; "Unfold all" shows in the map's top left corner while anything is folded.
-- The shared column, the outside chips and the e-mail band are not drawn; frames are not dragged, and "Tidy up" is disabled with the tip "Pages are arranged by the site map."
+- The shared column, the outside chips and the e-mail pages are not drawn, and View's "Shared parts" and "E-mail pages" are disabled; frames are not dragged; "Tidy up" is disabled with the tip "Pages are arranged by the site map."
 - In both arrangements the Links tab's head says "2 clicks from Start" with the quiet link "Show the path".
 
 ## PF2: where, how it breaks, which test?

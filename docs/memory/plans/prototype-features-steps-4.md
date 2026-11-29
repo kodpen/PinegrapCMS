@@ -7,9 +7,9 @@ description: Plan prototype-features, PF7 and PF8 and what waits: Export site ma
 - `prototype-features.md`. `PH` is `assets/js/pg_proto_hotspots.js`.
 
 ## PF7: how is the screen put together? (board F7)
-- "More" gains "Export site map…". It opens a small dialog: the line "The pages of this design by clicks from the start page.", the outlined button "Print or save as PDF", the quiet button "Download CSV" and "Close".
-- The printed sheet: the design's name and the date, then the site map by levels, a box a page with its name, its title and its status in words. No page pictures; light, though the studio's chrome is dark.
-- The CSV's columns: "Page", "Address", "Title", "Status", "Clicks from Start", "Links out", "Links in", "Problems".
+- "More" gains "Export site map…". It opens a small dialog "Export site map": the line "The pages of this design by clicks from the start page.", the outlined button "Print or save as PDF", the quiet button "Download CSV" and "Close".
+- The printed sheet: the design's name and the date, then the site map by levels, a box a page with its name, its title and its status in words; the last level is "No link leads here". No page pictures; light, though the studio's chrome is dark.
+- The CSV's columns: "Page", "Address", "Title", "Status", "Clicks from Start" (empty for a page no link leads to), "Links out", "Links in", "Problems" (a count).
 
 ## PF7: where, how it breaks, which test?
 - New pure `PH.siteMapRows(layout, status)` from PF2's tree and PF3's `statusOf()`: the rows both outputs are built from.

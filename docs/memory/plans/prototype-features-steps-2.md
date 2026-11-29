@@ -8,8 +8,8 @@ description: Plan prototype-features, PF3 and PF4: the Status lens, its pills, f
 
 ## PF3: how is the screen put together? (board F3)
 - "View" gains the choice "Show on pages": "Nothing", "Status", "Visitors" (PF6). With a lens on the button reads "View · Status".
-- Status: a page frame's top edge and a pill in its head say "Live", "Draft", "Changed" (live, with a newer draft) or "Scheduled". Where a share link asks for approval a second mark says "Approved", "Changes requested" or "Waiting". A bubble carries the open comments' number.
-- Over the map's top left a row of filter chips, only those with pages: "All · 37", "Draft · 12", "Changed · 4", "Waiting · 3", "Changes requested · 1", "Approved · 9". A press dims the other frames; a second press clears it.
+- Status: a page frame's top edge and a pill in its head say "Live", "Draft", "Changed" (live, with a newer draft) or "Scheduled". Where a share link asks for approval a second mark says "Approved", "Changes requested" or "Waiting". A bubble carries the open comments' number; both on the head's second row.
+- Over the map's top left a row of filter chips, only those with pages: "All · 37", "Draft · 12", "Changed · 4", "Waiting · 3", "Changes requested · 1", "Approved · 9". A press dims the other frames; a second clears it.
 - The legend card lists the status colours while the lens is on. Far away a pill is a dot of its colour.
 
 ## PF3: where, how it breaks, which test?

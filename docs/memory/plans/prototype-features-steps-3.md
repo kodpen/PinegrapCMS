@@ -8,7 +8,7 @@ description: Plan prototype-features, PF5 and PF6: a flow played in the viewer a
 
 ## PF5: how is the screen put together? (board F5)
 - The viewer's page list opens with the group "Flows" above the pages.
-- Playing a flow, the bar shows the flow's name, "Page 2 of 5", and previous and next walk the flow. A strip under the bar carries the page's note, headed "Note". The quiet button "Leave the flow" goes back to all pages.
+- Playing a flow, the bar's select shows its name, then "Page 2 of 5"; previous and next walk the flow. A strip under the bar carries the page's note, headed "Note". The quiet button "Leave the flow" goes back to all pages.
 - On a page outside the flow the bar says "Off the path" with "Back to page 2".
 - The "Share prototype" dialog gains, above the links, the select "Links open" with "The start page" and the flows; "Show address" and "Copy address" then give the address with that flow. A flow's "Share" in the Flows tab opens the dialog with it chosen; its "Play" opens the viewer on it.
 
@@ -24,7 +24,7 @@ description: Plan prototype-features, PF5 and PF6: a flow played in the viewer a
 - Lens "Visitors": under a live page's name "1,240 views" and a thin bar measured against the most viewed page; a page not live says "Not live yet". The legend card says "Last 30 days".
 - The selected page's arrows carry their clicks ("214 clicks") and are drawn thicker by their share of that page's clicks.
 - With "Clicks and scrolling" off the views still show, and the legend card adds "Turn on Clicks and scrolling to see which links visitors press." with the link "Open Features" for whoever may turn it on.
-- Without a visit: "No visits in the last 30 days." A design with no live page: "No live pages yet."
+- Without a visit the legend card says "No visits in the last 30 days."; no live page: "No live pages yet."
 
 ## PF6: where, how it breaks, which test?
 - New read-only designer sub-action `prototype_visitors`, in a new `includes/fn/prototype_visitors.php`: views a page of the design over `pg_page_clicks_designer_window()` from the visitor rollup (`visitor_content_hourly`, behind `pg_visitor_rollup_ready()`), for whoever may read `page_clicks`; a hidden page is left out.
