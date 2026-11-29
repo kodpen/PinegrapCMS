@@ -90,10 +90,8 @@ function ws_notes_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_notes', 'ws_note_shares')") === 2)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_notes' AND COLUMN_NAME = 'updated_by'") > 0);
+        $ready = pg_schema_has('ws_notes') && pg_schema_has('ws_note_shares')
+            && pg_schema_has('ws_notes', 'updated_by');
     }
 
     return $ready;
@@ -398,8 +396,7 @@ function ws_note_versions_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ws_notes_ready() && ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_note_versions'") > 0);
+        $ready = ws_notes_ready() && pg_schema_has('ws_note_versions');
     }
 
     return $ready;
@@ -415,8 +412,7 @@ function ws_notes_menu_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ws_notes_ready() && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_profiles' AND COLUMN_NAME = 'notes_pinned'") > 0);
+        $ready = ws_notes_ready() && pg_schema_has('ws_profiles', 'notes_pinned');
     }
 
     return $ready;
@@ -528,8 +524,7 @@ function ws_notes_inbox_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_inbox' AND COLUMN_NAME = 'note_id'") > 0);
+        $ready = pg_schema_has('ws_inbox', 'note_id');
     }
 
     return $ready;
@@ -2880,10 +2875,8 @@ function ws_note_folders_ready()
 
     if ($ready === null) {
         $ready = ws_folders_ready()
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_notes' AND COLUMN_NAME = 'folder_id'") > 0)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'config' AND COLUMN_NAME = 'ws_notes_folder_id'") > 0);
+            && pg_schema_has('ws_notes', 'folder_id')
+            && pg_schema_has('config', 'ws_notes_folder_id');
     }
 
     return $ready;
@@ -3188,8 +3181,7 @@ function ws_note_claude_ready()
 
     if ($ready === null) {
         $ready = function_exists('ws_claude_schema_ready') && ws_claude_schema_ready()
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_ai_requests' AND COLUMN_NAME = 'note_done'") > 0);
+            && pg_schema_has('ws_ai_requests', 'note_done');
     }
 
     return $ready;

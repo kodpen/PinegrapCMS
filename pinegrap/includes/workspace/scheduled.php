@@ -127,8 +127,7 @@ function ws_scheduled_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_scheduled_actions', 'ws_scheduled_runs')") === 2);
+        $ready = pg_schema_has('ws_scheduled_actions') && pg_schema_has('ws_scheduled_runs');
     }
 
     return $ready;

@@ -1138,8 +1138,7 @@ function ws_channel_order_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_channel_members' AND COLUMN_NAME = 'pinned'") > 0);
+        $ready = pg_schema_has('ws_channel_members', 'pinned');
     }
 
     return $ready;

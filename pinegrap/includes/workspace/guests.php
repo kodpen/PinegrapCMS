@@ -78,12 +78,9 @@ function ws_guests_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_guests', 'ws_guest_sessions')") === 2)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'short_links' AND COLUMN_NAME = 'token_hash'") > 0)
-            && (strpos((string) db_value("SELECT COLUMN_TYPE FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_channels' AND COLUMN_NAME = 'kind'"), "'guest'") !== false);
+        $ready = pg_schema_has('ws_guests') && pg_schema_has('ws_guest_sessions')
+            && pg_schema_has('short_links', 'token_hash')
+            && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'guest'") !== false);
     }
 
     return $ready;
@@ -1963,8 +1960,7 @@ function ws_guest_votes_ready()
 
     if ($ready === null) {
         $ready = ws_guests_ready()
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN ('ws_poll_votes', 'ws_checks') AND COLUMN_NAME = 'guest_id'") === 2);
+            && pg_schema_has('ws_poll_votes', 'guest_id') && pg_schema_has('ws_checks', 'guest_id');
     }
 
     return $ready;

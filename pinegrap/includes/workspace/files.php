@@ -332,10 +332,8 @@ function ws_folders_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_channels' AND COLUMN_NAME = 'folder_id'") > 0)
-            && ((int) db_value("SELECT COUNT(*) FROM information_schema.COLUMNS
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'config' AND COLUMN_NAME = 'ws_folder_id'") > 0);
+        $ready = pg_schema_has('ws_channels', 'folder_id')
+            && pg_schema_has('config', 'ws_folder_id');
     }
 
     return $ready;

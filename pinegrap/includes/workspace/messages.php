@@ -2532,8 +2532,7 @@ function ws_message_hides_ready()
     static $ready = null;
 
     if ($ready === null) {
-        $ready = ((int) db_value("SELECT COUNT(*) FROM information_schema.TABLES
-            WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'ws_message_hides'") > 0);
+        $ready = pg_schema_has('ws_message_hides');
     }
 
     return $ready;

@@ -2456,8 +2456,7 @@ function ws_change_catalog_bin()
             && waf_table_has_column('recycle_bin', 'item_type');
 
         if ($ready) {
-            $item_type = db_item("SHOW COLUMNS FROM recycle_bin WHERE Field = 'item_type'");
-            $ready = is_array($item_type) && (strpos((string) $item_type['Type'], 'product_group') !== false);
+            $ready = (strpos(pg_schema_column_type('recycle_bin', 'item_type'), 'product_group') !== false);
         }
     }
 
