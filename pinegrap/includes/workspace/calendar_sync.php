@@ -1158,6 +1158,19 @@ function ws_calsync_plans_switch($user_id, $on)
     }
 
     $state = ws_calsync_state_clean(array('plans' => true, 'provider' => $account['provider'], 'connection_id' => (int) $account['id']) + ($state ? $state : array()));
+
+    // Switched off and on again before the job removed the old plans
+    // calendar: when the person deleted it in their account (the error a
+    // plans write gives then asks for exactly this), it is forgotten here, or
+    // the write would answer 404 again and no new calendar would be made.
+    if (!$state['plans'] && ($state['plans_calendar_id'] !== '')) {
+        $there = ws_calsync_call($state['provider'], $account['id'], 'GET', '/calendars/' . rawurlencode($state['plans_calendar_id']));
+
+        if (in_array((int) $there['status'], array(404, 410), true)) {
+            $state = ws_calsync_forget_plans_calendar($state);
+        }
+    }
+
     $state['plans'] = true;
 
     if (!ws_calsync_state_save($user_id, $state)) {
@@ -1165,6 +1178,22 @@ function ws_calsync_plans_switch($user_id, $on)
     }
 
     return ws_calsync_sync($user_id);
+}
+
+/**
+ * A state without its plans calendar: its id, what was written in it and the
+ * plan events' Outlook ids. The next write makes a new one.
+ *
+ * @param array $state ws_calsync_state_clean()
+ * @return array
+ */
+function ws_calsync_forget_plans_calendar($state)
+{
+    $state['remote'] = array_diff_key($state['remote'], $state['plans_written']);
+    $state['plans_calendar_id'] = '';
+    $state['plans_written'] = array();
+
+    return $state;
 }
 
 /**
