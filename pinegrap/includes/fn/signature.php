@@ -389,7 +389,7 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
         'strokes' => (string) (isset($context['strokes']) ? $context['strokes'] : ''),
         'signed_at' => $signed_at,
         'ip_address' => function_exists('waf_client_ip') ? (string) waf_client_ip() : (string) (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : ''),
-        'user_agent' => substr((string) (isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : ''), 0, 255),
+        'user_agent' => pg_signature_record_text(isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '', 255),
         'user_id' => (int) (defined('USER_ID') ? USER_ID : 0),
         'stamp_digest' => ($stamp === false) ? '' : $stamp_digest,
         'stamp_time' => ($stamp === false) ? 0 : (int) $stamp['time'],
@@ -429,6 +429,23 @@ function pg_signature_store($form_id, $form_field_id, $png, $context = array())
     }
 
     return $file_id;
+}
+
+// A text from outside the site (the browser string, the authority's
+// address) as the record stores it: valid UTF-8, at most $limit characters.
+// The seal is taken over this value and the utf8mb4 column keeps it as it
+// is; a byte cut or a byte that is not UTF-8 is dropped by the database
+// (sql_mode is not strict), and the stored record then no longer matches
+// its seal. Pure.
+function pg_signature_record_text($text, $limit)
+{
+    $text = (string) $text;
+
+    if (!mb_check_encoding($text, 'UTF-8')) {
+        $text = mb_convert_encoding($text, 'UTF-8', 'UTF-8');
+    }
+
+    return mb_substr($text, 0, (int) $limit, 'UTF-8');
 }
 
 // The name the drawing is stored under. files.name is the public address of the
@@ -1332,7 +1349,7 @@ function pg_signature_request_stamp($digest, $settings = null, &$reason = null)
     return array(
         'token' => base64_encode($token_der),
         'time' => pg_signature_parse_generalized_time(pg_signature_der_find_time($token_der)),
-        'authority' => substr($url, 0, 255),
+        'authority' => pg_signature_record_text($url, 255),
     );
 }
 
