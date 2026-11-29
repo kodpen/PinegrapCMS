@@ -14,9 +14,8 @@ description: A person's Workspace tasks written to their own Google or Outlook c
 - Graph makes its own ids: kept as `remote` (derived id => Graph id). Write = `PATCH /me/events/{remote}`, missing or 404 → `POST /me/calendars/{id}/events` with `transactionId` = derived id, so a repeated create makes no second event.
 - State in a sealed service entry `ws_calsync:<user id>` (`pg_connect_service_put()`): provider, calendar id, connection, `written` (id => sha1 of the body, `ws_calsync_body_hash()`), `remote`, `synced_at`, `error`, `left`. `ws_calsync_state_clean()` reads it; no provider means Google. An unchanged task costs no call (`ws_calsync_plan()`: deletions first, at most `WS_CALSYNC_WRITES_MAX` a run).
 
-## When does it run?
-- `ws_calsync_tick()` from `workspace_recurring_job.php`: the entry with the oldest `last_used_timestamp`, again after `WS_CALSYNC_JOB_EVERY` (1 h), sooner while `left` > 0; one person a run; an unreadable entry is deleted.
-- An account that left the team: entry deleted, calendar left in their account. Disconnected or `reauth`: error on the card with a Connect button. A create answered 404: the calendar was deleted; writing stops until turned on again.
+## When does it run, and what stops it?
+- Hourly per person from the recurring job; an account that left, a disconnected account, a deleted calendar: `workspace-calendar-write-job.md`.
 
 ## What is a body?
 - Google (`ws_calsync_google_body()`): whole day = `date`, end the day after; timed = `date('c')` + site `timeZone`; a deadline has end = start; transparent, `reminders.useDefault` false, `source.url`, `extendedProperties.private.pinegrap_uid`.

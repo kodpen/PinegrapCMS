@@ -1,0 +1,24 @@
+---
+name: workspace-calendar-write-job
+description: When a person's tasks and plans are written to their Google or Outlook calendar (ws_calsync_tick(), ws_calsync_pick()) and what stops it: left the team, disconnected, a deleted tasks or plans calendar
+---
+
+## When does the job write a person?
+- `ws_calsync_tick()` from `workspace_recurring_job.php`: one person a run, picked by `ws_calsync_pick()` (pure, tested) among the 50 entries `ws_calsync:<user id>` with the oldest `last_used_timestamp`: the first with `left` > 0 or written more than `WS_CALSYNC_JOB_EVERY` (1 h) ago. An unreadable entry is picked and deleted.
+- `left` > 0: a run stopped at `WS_CALSYNC_WRITES_MAX` calls, or the plans switch was just turned off (it sets `left` to 1 so the next run removes the plan events).
+
+## Why among 50 and not the oldest entry alone?
+- Bug hunt (2026-11-29): every save moves an entry to the end of that order, so reading only the oldest one left a person with calls left, or a plans switch just turned off, waiting up to an hour behind everyone not yet due.
+- A run that finds the account to be connected again sets `left` to 0: with it kept, that person would be picked at every run of the job.
+
+## What stops writing?
+- An account that left the team: entry deleted, calendar left in their account.
+- Disconnected or `reauth`: the error "The account has to be connected again." on the card with a Connect button; tried again an hour later.
+- A tasks create answered 404: the tasks calendar was deleted; writing stops until Stop writing and turning it on again make a new one.
+
+## What does a deleted plans calendar do?
+- A plans create answered 404: the error asks to switch writing plans off and on again.
+- Switching on while the job has not yet removed the old calendar (off sets `left` 1, the removal waits for a run) asks the account for it (GET `/calendars/{id}`); 404 or 410 forgets it (`ws_calsync_forget_plans_calendar()`, pure, tested: id, `plans_written`, the plan events' Outlook ids) and the write makes a new one.
+- Bug hunt (2026-11-29): before, switching on again at once wrote with the deleted id and the same error came back.
+
+Related: `workspace-calendar-write.md`, `workspace-calendar-write-plans.md`. Test: `tests/workspace_calendar_sync_test.php`.
