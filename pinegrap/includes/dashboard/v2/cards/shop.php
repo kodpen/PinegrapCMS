@@ -4,8 +4,9 @@
  *
  * The Ecommerce summary card: revenue and orders for the period with the
  * change against the period it is compared with, the last seven days as
- * bars (today last), and the best sellers. Orders count as dashboard widget
- * 3 counts them (complete or exported), and the best sellers are its query
+ * bars (today last), the best sellers, and the Stock part (the stock now,
+ * widget 3's figures). Orders count as dashboard widget 3 counts them
+ * (complete or exported), and the best sellers are its query
  * (pg_dashboard_best_sellers()).
  *
  * @author      Erdal Güral (Kodpen)
@@ -116,7 +117,52 @@ function pg_dashboard_v2_shop_url($can_orders, $can_reports, $days = 30, $now = 
     return pg_dashboard_list_url('view_orders.php', array('reset' => 'true', 'type' => 'any'), $from, $now);
 }
 
-function pg_dashboard_v2_card_shop($user, $period, $compare)
+/**
+ * The Stock part's kicker and three tiles: products tracked with the pieces
+ * under them, the stock value at the current price, and the products out of
+ * stock, in the rose tone above zero and a link to the products list's out
+ * of stock filter for a reader the Operations Desk card gives that link.
+ * The figures are now, whatever the card's period. Pure.
+ *
+ * @param array $summary  pg_dashboard_stock_summary()
+ * @param bool  $can_list the reader may open the products list (the `shop` gate)
+ * @return array title, tiles (label, text, note, tone, url)
+ */
+function pg_dashboard_v2_shop_stock($summary, $can_list)
+{
+    $products = (int) ($summary['products'] ?? 0);
+    $pieces = (int) ($summary['pieces'] ?? 0);
+    $out = (int) ($summary['out'] ?? 0);
+
+    return array(
+        'title' => lang('Stock'),
+        'tiles' => array(
+            array(
+                'label' => lang('Products with stock'),
+                'text'  => pg_format_number($products, 0),
+                'note'  => lang(array('string' => '{var:1} piece{suffix:1}', 'vars' => pg_format_number($pieces, 0), 'suffix' => ($pieces == 1) ? '' : 's')),
+                'tone'  => '',
+                'url'   => '',
+            ),
+            array(
+                'label' => lang('Stock Value'),
+                'text'  => pg_dashboard_v2_money((int) ($summary['value'] ?? 0)),
+                'note'  => lang('At the current selling price'),
+                'tone'  => '',
+                'url'   => '',
+            ),
+            array(
+                'label' => lang('Out of Stock'),
+                'text'  => pg_format_number($out, 0),
+                'note'  => ($out > 0) ? lang('Not selling') : lang('All in stock'),
+                'tone'  => ($out > 0) ? 'bad' : '',
+                'url'   => $can_list ? 'view_products.php?filter=out_of_stock_products' : '',
+            ),
+        ),
+    );
+}
+
+function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
 {
     if (!pg_dashboard_v2_gate('shop_summary', $user)) {
         return array('status' => 'denied');
@@ -174,7 +220,7 @@ function pg_dashboard_v2_card_shop($user, $period, $compare)
         );
     }
 
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'figure'     => $money($total),
         'sub'        => $period_names[$period] . ' · ' . lang(array('string' => '{var:1} order{suffix:1}', 'vars' => pg_format_number($count, 0), 'suffix' => ($count == 1) ? '' : 's')),
         'change'     => ($change === null) ? '' : $change['text'],
@@ -189,5 +235,12 @@ function pg_dashboard_v2_card_shop($user, $period, $compare)
             ((int) $user['role'] < 3) || (defined('USER_MANAGE_ECOMMERCE_REPORTS') && USER_MANAGE_ECOMMERCE_REPORTS),
             pg_dashboard_v2_shop_days($period)
         ),
-    ));
+    );
+
+    if (!empty($parts['stock'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_9.php');
+        $data['stock'] = pg_dashboard_v2_shop_stock(pg_dashboard_stock_summary(), pg_dashboard_v2_gate('shop', $user));
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }
