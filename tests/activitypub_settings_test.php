@@ -146,3 +146,14 @@ function test_activitypub_settings_category_files()
 
 	pg_assert_contains('pg_ap_alternate_link()', (string) file_get_contents($root . '/get_page_content.php'));
 }
+
+// A typed block address is panel input: the notice after Block carries it
+// through h(), and a block that was not written says so instead.
+function test_activitypub_settings_block_notice_escaped()
+{
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/fediverse.save.php');
+
+	pg_assert_false(strpos($save, "'vars' => \$ap_block_value)") !== false, 'the raw typed value is not printed');
+	pg_assert_contains("'{var:1} is blocked.', 'vars' => h(\$ap_block['value'])", $save, 'the stored value, escaped');
+	pg_assert_contains("if (\$ap_block['ok'])", $save, 'the notice only for a block written');
+}

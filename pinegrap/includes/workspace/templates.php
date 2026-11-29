@@ -1533,7 +1533,7 @@ function ws_templates_settings_card($self_url, $viewer, $form = null, &$all = nu
 function ws_templates_settings_row_line($present)
 {
     return lang(array('string' => '{var:1} tasks · {var:2} notes', 'vars' => array($present['tasks'], $present['notes'])))
-        . ($present['builtin'] ? '' : ' · ' . lang(array('string' => 'used {var:1} times', 'vars' => $present['uses'])))
+        . ($present['builtin'] ? '' : ' · ' . lang(array('string' => 'used {var:1} time{suffix:1}', 'vars' => $present['uses'], 'suffix' => array(((int) $present['uses'] === 1) ? '' : 's'))))
         . ($present['description'] !== '' ? ' · ' . $present['description'] : '');
 }
 

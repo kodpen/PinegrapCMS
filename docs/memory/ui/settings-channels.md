@@ -15,7 +15,7 @@ description: Site Settings › Channels (Workspace) as folded rows: Channel temp
 - No row asks for attention: the pane opens on Channel templates.
 
 ## How is each row drawn open?
-- Channel templates (`ws_templates_settings_card($self_url, $viewer, $form, &$all)`, `includes/workspace/templates.php`): a template is a `pg-list-row` (colour tile, name, a line of tasks, notes and uses; "Built-in" or "In the archive" as a grey `pg-pill`). Copy, Edit and "Move to the archive" / "Bring it back" are quiet labelled buttons from 576 px, under a "More actions" menu on a phone.
+- Channel templates (`ws_templates_settings_card($self_url, $viewer, $form, &$all)`, `includes/workspace/templates.php`): a template is a `pg-list-row` (colour tile, name, a line of tasks, notes and uses, "used 1 time" in the singular; "Built-in" or "In the archive" as a grey `pg-pill`). Copy, Edit and "Move to the archive" / "Bring it back" are quiet labelled buttons from 576 px, under a "More actions" menu on a phone.
 - Five templates show, then "Show all N" (`ws_assistants_show_all_html()`, `ui/settings-assistants-long-lists.md`) opens the drawer `pgset-ws-templates-all` with every row; the card hands them back through `&$all`. "New template" is quiet with a plus; one line of help. Workspace Settings (`$form === null`) keeps its old card.
 - GitHub repositories: the count sentence and "Manage in Connections" as a quiet button; nothing is linked or removed here.
 - Link previews: one `pg-switch` row "Show a card under a message's web address" with one line of help, the demonstration sentence in its place on a demo site.

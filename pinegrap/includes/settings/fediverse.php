@@ -81,11 +81,11 @@ $ap_on = $ap_stored['enabled'] && pg_ap_handle_valid($ap_stored['handle']);
 
 $ap_parts['fediverse'] = array('html' => $ap_card('pgset-fediverse', lang('Fediverse account'), '
                     <div class="col-12">
-                        <div class="d-flex align-items-center gap-5">
+                        <div class="pg-set-switch-row px-0 pt-0">
+                            <span class="pg-set-fold-text"><label class="pg-field-label mb-0" for="ap_enabled">' . h(lang('Let the site be followed from the Fediverse')) . '</label>
+                                <span class="pg-set-fold-line" id="ap_enabled_help">' . h(lang('People on Mastodon and other Fediverse services can follow the site; what it publishes reaches them and their replies become comments.')) . '</span></span>
                             <input type="checkbox" class="pg-switch" value="1"' . ($ap_stored['enabled'] ? ' checked="checked"' : '') . ' id="ap_enabled" name="ap_enabled" aria-describedby="ap_enabled_help"/>
-                            <label class="pg-text-2" for="ap_enabled">' . h(lang('Let the site be followed from the Fediverse')) . '</label>
                         </div>
-                        <p class="pg-field-help pg-text-meta fg-secondary mb-0" id="ap_enabled_help">' . h(lang('People on Mastodon and other Fediverse services can follow the site; what it publishes reaches them and their replies become comments.')) . '</p>
                     </div>
                     <div class="col-12"><h3 class="pg-group-label mb-0">' . h(lang('Profile')) . '</h3></div>
                     <div class="pg-f-md">
@@ -175,7 +175,7 @@ $ap_follower_count = (int) db_value("SELECT COUNT(*) FROM ap_followers");
 $ap_follower_rows = array();
 
 foreach ($ap_followers as $ap_index => $ap_follower) {
-    $ap_follower_rows[$ap_index] = pg_fediverse_fold_follower_row($ap_follower, (int) $ap_follower['followed_at'] ? get_absolute_time(array('timestamp' => (int) $ap_follower['followed_at'])) : '');
+    $ap_follower_rows[$ap_index] = pg_fediverse_fold_follower_row($ap_follower, (int) $ap_follower['followed_at'] ? get_absolute_time(array('timestamp' => (int) $ap_follower['followed_at'], 'format' => 'plain_text')) : '');
 }
 
 // Five followers in the row, every listed one in the drawer "Show all N".
@@ -227,7 +227,7 @@ $ap_delivery_rows = array();
 $ap_delivery_asks = array();
 
 foreach (pg_ap_delivery_log(50) as $ap_index => $ap_delivery) {
-    $ap_delivery_rows[$ap_index] = pg_fediverse_fold_delivery_row($ap_delivery, $ap_delivery['created_at'] ? get_absolute_time(array('timestamp' => $ap_delivery['created_at'])) : '', $ap_form);
+    $ap_delivery_rows[$ap_index] = pg_fediverse_fold_delivery_row($ap_delivery, $ap_delivery['created_at'] ? get_absolute_time(array('timestamp' => $ap_delivery['created_at'], 'format' => 'plain_text')) : '', $ap_form);
     $ap_delivery_asks[$ap_index] = ($ap_delivery['state'] === 'failed');
 }
 

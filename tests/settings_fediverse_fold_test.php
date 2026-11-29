@@ -138,6 +138,8 @@ function test_settings_fediverse_fold_account_opened()
 	$card = settings_fediverse_fold_test_card('fediverse');
 
 	pg_assert_contains('class="pg-switch"', $card, 'the switch is a pg-switch row');
+	pg_assert_contains('<div class="pg-set-switch-row', $card, 'drawn as the Switch rows pattern, as the Channels pane\'s switches');
+	pg_assert_true(strpos($card, 'for="ap_enabled">') > strpos($card, 'pg-set-switch-row') && strpos($card, 'id="ap_enabled" name="ap_enabled"') > strpos($card, 'for="ap_enabled">'), 'the name first, the switch at the row\'s end');
 	pg_assert_contains('name="ap_enabled"', $card, 'its name stays');
 	pg_assert_contains('id="ap_enabled_help"', $card, 'with its help line');
 	pg_assert_contains("lang('Profile')", $card, 'Profile as a group');
@@ -240,4 +242,30 @@ function test_settings_fediverse_fold_lists_in_pane()
 	pg_assert_contains("pg_fediverse_fold_show_all_html('fediverse-deliveries'", $deliveries, 'Show all under the deliveries');
 	pg_assert_contains("\$ap_delivery_asks[\$ap_index] = (\$ap_delivery['state'] === 'failed');", $pane, 'failed ones ask to be shown first');
 	pg_assert_true(strpos($followers, 'Blocked accounts and servers') < strpos($followers, 'name="ap_block_add"'), 'the block form under the blocks');
+}
+
+// The follow and queue times are words in a row's text: get_absolute_time()'s
+// HTML <time> went through h() and showed as markup.
+function test_settings_fediverse_fold_row_times_are_words()
+{
+	$pane = settings_fediverse_fold_test_pane();
+
+	pg_assert_contains("'timestamp' => (int) \$ap_follower['followed_at'], 'format' => 'plain_text'", $pane, 'the follow time as plain text');
+	pg_assert_contains("'timestamp' => \$ap_delivery['created_at'], 'format' => 'plain_text'", $pane, 'the queue time as plain text');
+}
+
+// One attempt reads in the singular; Lift names the block ("Lift" alone is
+// a real-estate feature, translated as an elevator).
+function test_settings_fediverse_fold_row_words()
+{
+	$one = pg_fediverse_fold_delivery_row(array('id' => 4, 'type' => 'Accept', 'host' => 'a.example', 'state' => 'sent', 'attempts' => 1, 'retry' => false), '', 'f');
+	$two = pg_fediverse_fold_delivery_row(array('id' => 4, 'type' => 'Accept', 'host' => 'a.example', 'state' => 'failed', 'attempts' => 2, 'retry' => true), '', 'f');
+
+	pg_assert_contains(h(lang(array('string' => '{var:1} attempt{suffix:1}', 'vars' => array(1), 'suffix' => array('')))), $one, 'one attempt');
+	pg_assert_contains(h(lang(array('string' => '{var:1} attempt{suffix:1}', 'vars' => array(2), 'suffix' => array('s')))), $two, 'two attempts');
+
+	$block = pg_fediverse_fold_block_row(array('id' => 3, 'kind' => 'domain', 'value' => 'spam.example'), 'f');
+
+	pg_assert_contains(h(lang('Lift the block')), $block, 'the button names the block');
+	pg_assert_false(strpos($block, '>' . h(lang('Lift')) . '<') !== false, 'not the shared word Lift');
 }
