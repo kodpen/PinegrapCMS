@@ -851,6 +851,7 @@
     "{var:1} at {var:2}, from {var:3}": "{var:1} saat {var:2}, {var:3} tarihinden itibaren",
     "{var:1} at “{var:2}”: list these runs": "“{var:2}” kutusunda {var:1}: bu çalıştırmaları listele",
     "{var:1} attempts": "{var:1} deneme",
+    "{var:1} attempt{suffix:1}": "{var:1} deneme",
     "{var:1} attributes set the prices": "Fiyatları {var:1} özellik belirliyor",
     "{var:1} awaiting approval": "{var:1} onay bekliyor",
     "{var:1} backup{suffix:1}": "{var:1} yedek",

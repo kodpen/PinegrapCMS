@@ -280,7 +280,7 @@ function pg_fediverse_fold_block_row($block, $form)
                                 </div>
                                 <div class="d-flex align-items-center gap-3 align-self-center">
                                     <span class="pg-pill pg-tone-gray">' . h($server ? lang('Server') : lang('Account')) . '</span>
-                                    <button type="submit" form="' . h($form) . '" name="ap_block_remove" value="' . (int) $block['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . h(lang('Lift')) . '</span></button>
+                                    <button type="submit" form="' . h($form) . '" name="ap_block_remove" value="' . (int) $block['id'] . '" class="pg-button pg-button-quiet pg-button-sm"><span class="pg-btn-label">' . h(lang('Lift the block')) . '</span></button>
                                 </div>
                             </div>';
 }
@@ -298,7 +298,7 @@ function pg_fediverse_fold_delivery_row($delivery, $queued, $form)
 {
     $pill = pg_fediverse_fold_state_pill($delivery['state']);
     $title = trim((string) $delivery['type'] . ' · ' . (string) $delivery['host'], ' ·');
-    $text = h(lang(array('string' => '{var:1} attempts', 'vars' => array((int) $delivery['attempts']))));
+    $text = h(lang(array('string' => '{var:1} attempt{suffix:1}', 'vars' => array((int) $delivery['attempts']), 'suffix' => pg_fediverse_fold_suffix($delivery['attempts']))));
 
     if ($queued !== '') {
         $text .= ' · ' . h($queued);
