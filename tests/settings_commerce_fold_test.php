@@ -168,9 +168,23 @@ function test_settings_commerce_fold_programme_lines()
 	pg_assert_same(lang('On'), pg_commerce_fold_affiliate(true, true, '0')['line'], 'no rate');
 	pg_assert_same(lang('Off'), pg_commerce_fold_affiliate(true, false, '10')['line'], 'off');
 
+	// The column's decimal(5,2) text, written as the panel writes figures:
+	// no trailing zeros, the panel's decimal mark.
+	pg_assert_same(lang(array('string' => 'On, {var:1}% commission', 'vars' => array('30'))), pg_commerce_fold_affiliate(true, true, '30.00')['line'], 'trailing zeros dropped');
+	pg_assert_same(lang(array('string' => 'On, {var:1}% commission', 'vars' => array('12,5'))), pg_commerce_fold_affiliate(true, true, '12.50', ',')['line'], 'a decimal comma');
+	pg_assert_same(lang(array('string' => 'On, {var:1}% commission', 'vars' => array('12.5'))), pg_commerce_fold_affiliate(true, true, '12.50')['line'], 'a decimal point');
+
 	pg_assert_same(lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array('25', 'TRY'))), pg_commerce_fold_referral(true, true, '25', 'TRY')['line'], 'the reward');
 	pg_assert_same(lang('On'), pg_commerce_fold_referral(true, true, '', 'TRY')['line'], 'no reward set');
 	pg_assert_same(lang('Off'), pg_commerce_fold_referral(true, false, '25', 'TRY')['line'], 'off');
+
+	// The box shows the reward with the panel's separators
+	// (pg_referral_settings_for_input()): a decimal comma and a thousands
+	// mark still name the amount.
+	pg_assert_same(lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array('25,00', 'TRY'))), pg_commerce_fold_referral(true, true, '25,00', 'TRY')['line'], 'a decimal comma');
+	pg_assert_same(lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array('1.250,00', 'TRY'))), pg_commerce_fold_referral(true, true, '1.250,00', 'TRY')['line'], 'a thousands mark');
+	pg_assert_same(lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array('1,250.00', 'USD'))), pg_commerce_fold_referral(true, true, '1,250.00', 'USD')['line'], 'a thousands comma');
+	pg_assert_same(lang('On'), pg_commerce_fold_referral(true, true, '0,00', 'TRY')['line'], 'zero with a comma');
 }
 
 function test_settings_commerce_fold_feeds_line()

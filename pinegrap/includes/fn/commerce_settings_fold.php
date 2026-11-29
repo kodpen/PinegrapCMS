@@ -275,17 +275,25 @@ function pg_commerce_fold_reference($store_on, $rule)
  *
  * @param bool   $store_on
  * @param bool   $on
- * @param string $rate the default commission rate in percent
+ * @param string $rate    the default commission rate in percent, as its
+ *                        decimal(5,2) column holds it ("12.50")
+ * @param string $decimal the panel's decimal mark (pg_number_separators())
  * @return array line, pill, attention
  */
-function pg_commerce_fold_affiliate($store_on, $on, $rate)
+function pg_commerce_fold_affiliate($store_on, $on, $rate, $decimal = '.')
 {
     if (!$on) {
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
     }
 
     $rate = trim((string) $rate);
-    $line = (is_numeric($rate) && ((float) $rate > 0)) ? lang(array('string' => 'On, {var:1}% commission', 'vars' => array($rate))) : lang('On');
+    $line = lang('On');
+
+    if (is_numeric($rate) && ((float) $rate > 0)) {
+        // "30.00" is said "30", "12.50" "12,5" where the panel writes a comma.
+        $shown = rtrim(rtrim(number_format((float) $rate, 2, '.', ''), '0'), '.');
+        $line = lang(array('string' => 'On, {var:1}% commission', 'vars' => array(str_replace('.', (string) $decimal, $shown))));
+    }
 
     return pg_commerce_fold_state($store_on, $line, pg_commerce_fold_pill(true, true));
 }
@@ -295,7 +303,8 @@ function pg_commerce_fold_affiliate($store_on, $on, $rate)
  *
  * @param bool   $store_on
  * @param bool   $on
- * @param string $reward   the store credit for each friend, as typed
+ * @param string $reward   the store credit for each friend as its box shows
+ *                         it (pg_referral_settings_for_input())
  * @param string $currency the base currency's code
  * @return array line, pill, attention
  */
@@ -305,8 +314,10 @@ function pg_commerce_fold_referral($store_on, $on, $reward, $currency)
         return pg_commerce_fold_state($store_on, lang('Off'), pg_commerce_fold_pill(true, false));
     }
 
+    // The box's text, with the panel's separators ("1.250,00", "1 250,00"),
+    // '' for none: any digit but zero makes it an amount above zero.
     $reward = trim((string) $reward);
-    $line = (is_numeric($reward) && ((float) $reward > 0))
+    $line = preg_match('/[1-9]/', $reward)
         ? lang(array('string' => 'On, {var:1} {var:2} for each friend', 'vars' => array($reward, (string) $currency)))
         : lang('On');
 
