@@ -330,3 +330,13 @@ function test_workspace_calc_highlighted_cell_is_not_a_formula()
 	pg_assert_true(ws_calc_has_formula(array(array('==x==', '=1+1'))), 'one with a formula has');
 	pg_assert_true(ws_calc_has_formula(array(array('==A1'))), '==A1 counts as before');
 }
+
+// Plain text leaves a code block as it was written, as the screen draws it:
+// a table or a line ending in "=" inside it is code, not a sum.
+function test_workspace_calc_plain_leaves_code_blocks_as_written()
+{
+	$code = "```\n| a | b |\n| --- | --- |\n| 1 | =1+1 |\nx = 2 * 3 =\n```";
+	pg_assert_same($code, ws_calc_plain($code), 'a code block');
+	pg_assert_same("```php\n\$a = 1 + 2 =\n```\n1 + 2 = 3", ws_calc_plain("```php\n\$a = 1 + 2 =\n```\n1 + 2 ="), 'the line after the block is worked out');
+	pg_assert_same("```\n2 + 2 =", ws_calc_plain("```\n2 + 2 ="), 'an unclosed fence runs to the end');
+}

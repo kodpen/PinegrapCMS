@@ -6,12 +6,18 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 ## How is a figure inside an expression read?
 - `ws_calc_tokens()` reads it with `ws_calc_figure_at()`, by the site's separators (`ws_calc_decimal_comma()`), as `ws_calc_number()` reads a lone figure.
 - Turkish: `15.000` is fifteen thousand, `1.250,50` has decimals, `1.5` (dot not before three digits) is one and a half. One comma per figure, so `SUM(1,2,3)` is `SUM(1,2; 3)`.
-- English: a dot is the decimal. A comma groups thousands only outside every bracket (`1,250.50 * 2`); inside a function it separates arguments: `MAX(10,20)` 20, `SUM(1,2,3)` 6, `IF(1>0,5,6)` 5, `SUM(1,000)` 1. `1,5` outside a function is a syntax error.
+- English: a dot is the decimal. A comma groups thousands outside every bracket and inside a plain bracket (`(1,250.50 + 100) * 2` 2701, `SUM((1,000), 2)` 1002); directly inside a function's bracket it separates arguments: `MAX(10,20)` 20, `SUM(1,2,3)` 6, `IF(1>0,5,6)` 5, `SUM(1,000)` 1. `1,5` outside a function is a syntax error.
+- Until #12501 a plain bracket counted as a function's: `(1,250.50 + 100) * 2` was a syntax error on an English site.
 - `;` separates arguments in both languages; `, ` (comma and space) too, also in Turkish.
 - The same reader works formula columns of workflow tables (`ws_wtable_formula_values()`), hesap blocks and Markdown table `=` cells.
 
 ## What is a leading %?
 - A `%` where a value is due (start, after an operator, `(` or `;`) followed by a figure is part of it: `%20` is 0.2, as `ws_calc_format_percent()` writes Turkish shares. After a value `%` stays that value's percent sign (`20%`).
+
+## Where may a sign stand?
+- Before the figure, a currency mark or a leading %: `-$12.50` (as `ws_calc_format()` writes it), `$-12.50`, `-₺1.250,50`, Turkish `-%20` are all read by `ws_calc_number()`; two signs are text (#12501).
+- `ws_calc_format_percent()` writes a negative Turkish share `-%20` (it wrote `%-20`).
+- Symptom before: a table cell `-$40.00` was text, so `=SUM(A2:A3)` left it out in silence.
 
 ## What does an "=" line do with a mark it cannot read?
 - `ws_calc_inline()` collects `%?figure%?`; a lone `%` or a figure `ws_calc_number()` cannot read (`1.2.3`) makes the line `syntax` instead of being dropped (it used to drop `%`, so `1.000 * %20 =` gave 20.000).
