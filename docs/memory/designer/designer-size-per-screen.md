@@ -9,7 +9,7 @@ description: A length per screen size (DO2): the size chooser on Size and displa
 - A size holding a value of any selected element shows a dot under its name (`.sd-spb-size.is-has`), on the Spacing chooser too.
 
 ## What does a value at a size write?
-- `assets/js/pg_size_style.js` (window.PGSizeStyle), pure: a rule on the element's custom style class (`custom-style.md`) inside `@media (min-width: 576px | 768px | 992px | 1200px | 1400px)`, one rule per size, in size order after the base rule; XS is the base rule `.pgs-xxxxxx { … }`.
+- `assets/js/pg_size_style.js` (window.PGSizeStyle), pure: a rule on the element's custom style class (`custom-style.md`) inside `@media (min-width: 576px | 768px | 992px | 1200px | 1400px)`, one rule per size, in size order after the base rule; XS is the base rule `.pgs-xxxxxx { … }`. A size's `@media` is found from its top-level `@`, strings and comments skipped (#12468: an `@` in a `url(hero@2x.jpg)` before the class's rule hid the Medium block, and a new Large value went before it and lost).
 - Bootstrap 5.3 has no per size class for these rows (`w-md-*` does not exist), so every row writes a rule; none writes a class.
 - Emptied, the declaration goes; a rule left empty goes with its `@media`; an `@media` holding other rules stays. A value with `;`, `{` or `}` outside a string is refused.
 - Font Size at a size offers the same list; a class is written as its size (`fs-3` → `min(1.3rem + 0.6vw, 1.75rem)`, the class's own responsive size) and read back to the class, `fs-*` before `display-*` (fs-1 and display-6 are the same size).
