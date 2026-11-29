@@ -38,6 +38,10 @@ StyleDesigner.definePart('focus', function (K) {
     // moves with the picture; the mode on now, ended by a second start.
     var shown = null;
     var active = null;
+    // Counts the starts of the mode: only the latest one opens once its
+    // picture's size is known, so a second start while the first one still
+    // loads never leaves a layer that no end() removes.
+    var starts = 0;
     // The canvas element watched for its width (the canvas bar's size).
     var watched = null;
 
@@ -187,6 +191,10 @@ StyleDesigner.definePart('focus', function (K) {
         pic.addEventListener('pointerdown', function (e) {
             if (e.button !== 0) return;
             e.preventDefault();
+            // The keys' write still waiting would land after this press and
+            // put their point back: the press replaces it.
+            clearTimeout(keyTimer);
+            keyed = null;
             var rect = pic.getBoundingClientRect();
             var at = function (ev) { var xy = M.fromPointer(rect, ev.clientX, ev.clientY); return M.move(values, host.screen, xy[0], xy[1]); };
             var last = at(e);
@@ -267,11 +275,13 @@ StyleDesigner.definePart('focus', function (K) {
 
     function mode(host) {
         if (active) active.end(false);
+        var ticket = ++starts;
         var M = window.PGImageFocus(host.F);
         var doc = host.doc, win = doc && doc.defaultView, pic = host.pic;
         if (!win || !pic || !pic.isConnected) return Promise.resolve();
         return natural(host).then(function (nat) {
-            if (!pic.isConnected) return;
+            if (ticket !== starts || !pic.isConnected) return;
+            if (active) active.end(false);
             open(host, M, doc, win, pic, nat);
         });
     }
@@ -424,12 +434,21 @@ StyleDesigner.definePart('focus', function (K) {
             end(true);
         }
         function onLost() { if (!pic.isConnected) end(false); else place(); }
+        // The canvas scrolled under the fixed layer (a key such as Page Down
+        // or Space, its scroll bar): the frame is measured again so it stays
+        // on the picture.
+        var scrollRaf = 0;
+        function onScroll() {
+            if (scrollRaf) return;
+            scrollRaf = win.requestAnimationFrame(function () { scrollRaf = 0; onLost(); });
+        }
 
         var top = window;
         function end(keepIt) {
             if (!active || active.layer !== layer) return;
             active = null;
             if (raf) win.cancelAnimationFrame(raf);
+            if (scrollRaf) win.cancelAnimationFrame(scrollRaf);
             layer.removeEventListener('pointerdown', onDown);
             layer.removeEventListener('pointermove', onMove);
             layer.removeEventListener('pointerup', onUp);
@@ -437,6 +456,7 @@ StyleDesigner.definePart('focus', function (K) {
             layer.removeEventListener('wheel', onWheel);
             win.removeEventListener('keydown', onKey, true);
             win.removeEventListener('resize', onLost);
+            doc.removeEventListener('scroll', onScroll, true);
             if (top !== win) {
                 top.removeEventListener('keydown', onKey, true);
                 top.document.removeEventListener('pointerdown', onOutside, true);
@@ -464,6 +484,7 @@ StyleDesigner.definePart('focus', function (K) {
         layer.addEventListener('wheel', onWheel, { passive: false });
         win.addEventListener('keydown', onKey, true);
         win.addEventListener('resize', onLost);
+        doc.addEventListener('scroll', onScroll, true);
         if (top !== win) {
             top.addEventListener('keydown', onKey, true);
             top.document.addEventListener('pointerdown', onOutside, true);
