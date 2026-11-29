@@ -10805,6 +10805,7 @@
     "This sheet has no cells to change.": "Bu sayfada değiştirilecek hücre yok.",
     "This sheet holds no cells to import.": "Bu sayfada içe aktarılacak hücre yok.",
     "This sheet is too large to change here.": "Bu sayfa burada değiştirilemeyecek kadar büyük.",
+    "This sheet's other formulas are worked out again when the file is opened in a spreadsheet program.": "Bu sayfanın diğer formülleri, dosya bir hesap tablosu programında açıldığında yeniden hesaplanır.",
     "This sheet: four driving faults, none serious or dangerous.": "Bu form: dört sürüş hatası; ciddi ya da tehlikeli hata yok.",
     "This sheet: {var:1} driving faults of {var:2} allowed, none serious or dangerous.": "Bu form: izin verilen {var:2} hatadan {var:1} sürüş hatası; ciddi ya da tehlikeli hata yok.",
     "This shift is over. The coordinator will record your hours.": "Bu vardiya bitti. Saatlerinizi koordinatör kaydedecek.",

@@ -178,6 +178,8 @@ function pg_office_format_money_code($symbol)
  */
 function pg_office_format_view_strings()
 {
+    $separators = function_exists('pg_number_separators') ? pg_number_separators() : array('decimal' => '.', 'thousands' => ',');
+
     return array(
         'format_underline'    => lang('Underline (Ctrl+U)'),
         'format_strike'       => lang('Strikethrough'),
@@ -189,6 +191,15 @@ function pg_office_format_view_strings()
         'border_outline'      => lang('Outside borders'),
         'border_bottom'       => lang('Bottom border'),
         'format_wrap'         => lang('Wrap text'),
+        // A number format chosen over text it does not show, {1} the count.
+        'format_text_number'  => lang('{1} of the selected cells hold text that is not a number: this format shows on numbers.'),
+        'format_text_date'    => lang('{1} of the selected cells hold text that is not a date: this format shows on dates.'),
+        // How the grid writes a number in its format before the save, as
+        // pg_office_xlsx_shown_number() after it: the site's separators and
+        // the money symbol the save writes.
+        'number_decimal'      => $separators['decimal'],
+        'number_thousands'    => $separators['thousands'],
+        'money_symbol'        => function_exists('pg_order_log_currency_symbol') ? (string) pg_order_log_currency_symbol() : '',
         // Simple formulas typed into the grid (assets/js/pg_office_formula.js):
         // the panel's language for the function names, and why a text
         // starting with "=" is refused, {1} the function names.
@@ -660,9 +671,13 @@ function pg_office_format_styles($document)
  * @param array    $range   pg_office_xlsx_range()
  * @param callable $restyle function (int old style, int row, int 0-based
  *                          column): int new style, or null
+ * @param callable|null $convert function (DOMElement cell, int row, int
+ *                          0-based column): the number a cell of the file
+ *                          takes in place of its text, or null to keep it
+ *                          (pg_office_xlsx_format_value())
  * @return array ok, xml, error (unusual, layout, xml, large, styles)
  */
-function pg_office_xlsx_format_sheet($xml, $range, $restyle)
+function pg_office_xlsx_format_sheet($xml, $range, $restyle, $convert = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'xml' => '', 'error' => $error);
@@ -775,7 +790,7 @@ function pg_office_xlsx_format_sheet($xml, $range, $restyle)
             break;
         }
 
-        $patched = pg_office_xlsx_format_row(substr($xml, $start, $finish - $start), $row_number, $range, $restyle, $declarations, $prefix, $column_styles);
+        $patched = pg_office_xlsx_format_row(substr($xml, $start, $finish - $start), $row_number, $range, $restyle, $declarations, $prefix, $column_styles, $convert);
 
         if (!$patched['ok']) {
             return $fail($patched['error']);
@@ -826,9 +841,10 @@ function pg_office_xlsx_format_sheet($xml, $range, $restyle)
  * @param string   $declarations the sheet root's namespace declarations
  * @param string   $prefix
  * @param array    $column_styles
+ * @param callable|null $convert  pg_office_xlsx_format_sheet()
  * @return array ok, xml, error
  */
-function pg_office_xlsx_format_row($row_xml, $number, $range, $restyle, $declarations, $prefix, $column_styles)
+function pg_office_xlsx_format_row($row_xml, $number, $range, $restyle, $declarations, $prefix, $column_styles, $convert = null)
 {
     $fail = function ($error) {
         return array('ok' => false, 'xml' => '', 'error' => $error);
@@ -907,6 +923,16 @@ function pg_office_xlsx_format_row($row_xml, $number, $range, $restyle, $declara
             $cell->removeAttribute('s');
         } else {
             $cell->setAttribute('s', (string) $style);
+        }
+
+        // Text that reads as what the new format shows becomes it.
+        $value = ($convert !== null) ? $convert($cell, (int) $number, $column) : null;
+
+        if ($value !== null) {
+            pg_office_xlsx_clear_cell($cell);
+            $node = $document->createElement($prefix . 'v');
+            $node->appendChild($document->createTextNode($value));
+            pg_office_xlsx_append($cell, $node);
         }
     }
 
@@ -1019,6 +1045,7 @@ function pg_office_xlsx_format_parts($zip, $format, $fail, $spool)
     $writer = pg_office_format_styles($document);
     $set = $format['set'];
     $range = $format['range'];
+    $converter = pg_office_xlsx_format_converter($zip, $sheet['part'], $xml, isset($set['number']) ? $set['number'] : '');
     $patched = pg_office_xlsx_format_sheet($xml, $range, function ($style, $row = 0, $column = 0) use ($writer, $set, $range) {
         // A border is asked of the range: each cell gets the sides of it
         // that are its own (outline and bottom only on the range's edges).
@@ -1032,7 +1059,7 @@ function pg_office_xlsx_format_parts($zip, $format, $fail, $spool)
         }
 
         return empty($set) ? (int) $style : $writer['restyle']($style, $set);
-    });
+    }, $converter['convert']);
 
     unset($xml);
 
@@ -1045,6 +1072,19 @@ function pg_office_xlsx_format_parts($zip, $format, $fail, $spool)
     }
 
     $styles_xml = $document->saveXML();
+    $converted = $converter['count']() > 0;
+
+    // A value changed: the sheet's simple formulas are worked out again and
+    // the other formulas lose their results, as after a typed cell.
+    if ($converted) {
+        $worked = pg_office_xlsx_work_formulas($patched['xml'], $converter['strings']);
+
+        if ($worked['ok']) {
+            $patched['xml'] = $worked['xml'];
+        }
+
+        unset($worked);
+    }
 
     if (!pg_office_xml_well_formed($patched['xml']) || !pg_office_xml_well_formed($styles_xml)) {
         return $fail('sheet', '', $sheet['name']);
@@ -1062,7 +1102,138 @@ function pg_office_xlsx_format_parts($zip, $format, $fail, $spool)
         $parts[$name] = $file;
     }
 
-    return array('ok' => true, 'parts' => $parts, 'changed' => ($range[2] - $range[0] + 1) * ($range[3] - $range[1] + 1));
+    $changed = ($range[2] - $range[0] + 1) * ($range[3] - $range[1] + 1);
+
+    if ($converted) {
+        $workbook = (string) pg_zip_entry_contents($zip, pg_sheet_xlsx_workbook($zip)['part'], PG_OFFICE_MAX_DOM, $unread);
+
+        return pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, $changed);
+    }
+
+    return array('ok' => true, 'parts' => $parts, 'changed' => $changed);
+}
+
+/**
+ * What turns the text cells of a range into numbers when the range is
+ * given a number format: under number, money or percent the text that
+ * reads as a number (pg_office_xlsx_parse_number()), under date the text
+ * that reads as a date (pg_office_xlsx_parse_date()), as a value typed
+ * there is stored. General and the other parts of a format change no
+ * cell's kind. Cells a spreadsheet keeps in step with something else (the
+ * hidden cells of a merge, an array formula's, a table's header and totals,
+ * a pivot table) keep their text, and so does every cell of a sheet whose
+ * layout is not read here.
+ *
+ * @param ZipArchive $zip
+ * @param string     $part   the sheet's part name
+ * @param string     $xml    the sheet part
+ * @param string     $number the format's number kind ('' for none)
+ * @return array convert (callable|null, pg_office_xlsx_format_sheet()),
+ *               count (callable: cells turned so far), strings (callable:
+ *               the shared strings, read once)
+ */
+function pg_office_xlsx_format_converter($zip, $part, $xml, $number)
+{
+    $count = 0;
+    $strings_read = false;
+    $strings_list = null;
+    $strings = function () use ($zip, &$strings_read, &$strings_list) {
+        if (!$strings_read) {
+            $strings_read = true;
+            $list = pg_office_xlsx_strings((string) $zip->filename, pg_sheet_xlsx_part($zip, 'sharedstrings', 'xl/sharedStrings.xml'));
+            $strings_list = is_array($list) ? $list : null;
+        }
+
+        return $strings_list;
+    };
+    $out = array('convert' => null, 'count' => function () use (&$count) {
+        return $count;
+    }, 'strings' => $strings);
+    $kind = in_array($number, array('number', 'money', 'percent'), true) ? 'number' : (($number === 'date') ? 'date' : '');
+    $reader = new XMLReader();
+
+    if (($kind === '') || ($xml === '') || !@$reader->XML($xml, null, LIBXML_NONET)) {
+        return $out;
+    }
+
+    $scan = pg_office_xlsx_scan($reader, 0, array());
+    $reader->close();
+    $bound = pg_office_xlsx_bound_ranges($zip, $part, $bound_refused);
+
+    if (!$scan['addressed'] || $scan['unusual'] || $scan['crowded'] || ($bound === null)) {
+        return $out;
+    }
+
+    $workbook = (string) pg_zip_entry_contents($zip, pg_sheet_xlsx_workbook($zip)['part'], PG_OFFICE_MAX_DOM, $unread);
+    $date1904 = pg_office_xlsx_date1904($workbook);
+    $out['convert'] = function ($cell, $row, $column) use ($kind, $strings, $date1904, $scan, $bound, &$count) {
+        if (pg_office_xlsx_range_lock($row, $column, $scan, $bound) !== '') {
+            return null;
+        }
+
+        $value = pg_office_xlsx_format_value($cell, $kind, $strings, $date1904);
+
+        if ($value !== null) {
+            $count++;
+        }
+
+        return $value;
+    };
+
+    return $out;
+}
+
+/**
+ * The number a text cell of the file takes under a number format, or null
+ * when it keeps its text: only a cell holding text (shared or inline, not
+ * a formula's result or a linked value) whose text reads as a number, or
+ * as a date under a date format.
+ *
+ * @param DOMElement $cell
+ * @param string     $kind     number or date
+ * @param callable   $strings  function (): the shared strings, or null
+ * @param bool       $date1904
+ * @return string|null
+ */
+function pg_office_xlsx_format_value($cell, $kind, $strings, $date1904)
+{
+    $type = (string) $cell->getAttribute('t');
+
+    if (!in_array($type, array('s', 'inlineStr'), true) || (pg_office_xlsx_child($cell, 'f') !== null) || ((string) $cell->getAttribute('vm') !== '')) {
+        return null;
+    }
+
+    if ($type === 's') {
+        $index = pg_office_xlsx_child($cell, 'v');
+        $list = ($index === null) ? null : $strings();
+        $index = ($index === null) ? '' : trim($index->textContent);
+
+        if (!is_array($list) || !ctype_digit($index) || !isset($list[(int) $index])) {
+            return null;
+        }
+
+        $text = (string) $list[(int) $index];
+    } else {
+        $inline = pg_office_xlsx_child($cell, 'is');
+
+        if ($inline === null) {
+            return null;
+        }
+
+        // The text's own runs, without the phonetic guide (rPh).
+        $text = '';
+
+        foreach ($inline->childNodes as $part) {
+            if (($part->nodeType !== XML_ELEMENT_NODE) || !in_array($part->localName, array('t', 'r'), true)) {
+                continue;
+            }
+
+            $node = ($part->localName === 't') ? $part : pg_office_xlsx_child($part, 't');
+            $text .= ($node === null) ? '' : $node->textContent;
+        }
+    }
+
+    return ($kind === 'date') ? pg_office_xlsx_parse_date($text, $date1904) : pg_office_xlsx_parse_number($text);
 }
 
 /**

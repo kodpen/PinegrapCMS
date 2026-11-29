@@ -135,9 +135,10 @@ function test_office_xls_copy_reads_back()
 		foreach ($shown['sheets'] as $index => $sheet) {
 			pg_assert_same($sheet['name'], $copied['sheets'][$index]['name'], $fixture . ' sheet name');
 			// The copy's date cells carry the look of their date style (s),
-			// which the .xls reader does not give; the values must match.
+			// and its text that reads like a number is marked (tx), which
+			// the .xls reader does not give; the values must match.
 			$copied_rows = array_map(function ($row) {
-				unset($row['s']);
+				unset($row['s'], $row['tx']);
 
 				return $row;
 			}, $copied['sheets'][$index]['rows']);

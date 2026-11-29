@@ -360,16 +360,18 @@ function pg_office_xlsx_parse_bool($text)
 
 /**
  * What a typed text becomes in a cell. A cell keeps the kind it has when the
- * text fits it: a text cell stays text whatever is typed, a yes/no cell
- * stays one for TRUE/FALSE, a cell formatted as a date or a time takes a
- * date or a time (pg_office_xlsx_parse_date()). An
- * empty cell, or one holding a number, takes a number when the text is one.
- * A cell formatted as text (@) always takes text. A leading "=" is kept as
- * text here: a simple formula is read before (pg_office_xlsx_typed_formula()).
+ * text fits it: a text cell stays text, a yes/no cell stays one for
+ * TRUE/FALSE. A cell formatted as a number, money or percent takes a number
+ * when the text reads as one, whatever it held before; one formatted as a
+ * date or a time takes a date or a time (pg_office_xlsx_parse_date()), and
+ * a text cell there keeps text that is not one. An empty cell, or one
+ * holding a number, takes a number when the text is one. A cell formatted
+ * as text (@) always takes text. A leading "=" is kept as text here: a
+ * simple formula is read before (pg_office_xlsx_typed_formula()).
  *
  * @param string $text     the cleaned text (pg_office_xlsx_clean_text())
  * @param string $was      the cell's kind now: empty, number, string, bool, error
- * @param string $format   the cell's number format kind: date, text or ''
+ * @param string $format   the cell's number format kind: number (number, money, percent), date, text or ''
  * @param bool   $date1904
  * @return array kind (empty, number, string, bool), value
  */
@@ -379,7 +381,7 @@ function pg_office_xlsx_typed($text, $was, $format, $date1904)
         return array('kind' => 'empty', 'value' => '');
     }
 
-    if (($format === 'text') || ($was === 'string')) {
+    if (($format === 'text') || (($was === 'string') && !in_array($format, array('number', 'date'), true))) {
         return array('kind' => 'string', 'value' => $text);
     }
 
@@ -396,6 +398,10 @@ function pg_office_xlsx_typed($text, $was, $format, $date1904)
 
         if ($serial !== null) {
             return array('kind' => 'number', 'value' => $serial);
+        }
+
+        if ($was === 'string') {
+            return array('kind' => 'string', 'value' => $text);
         }
     }
 
@@ -563,22 +569,31 @@ function pg_office_xlsx_text_format($code)
 /**
  * The cell styles that matter to an edit, by style number: those whose
  * number format shows a date, those whose numbers show as text
- * (pg_office_xlsx_text_format()), and those not
- * locked by a sheet's protection.
+ * (pg_office_xlsx_text_format()), those that show a number, money or a
+ * percent (pg_office_xlsx_style_looks()), and those not locked by a
+ * sheet's protection.
  *
  * @param ZipArchive $zip
  * @param string     $refused set to large or damaged when the style part could not be read whole; a save does not
  *                            guess the kinds then
- * @return array date, text, open: style number => true
+ * @return array date, text, number, open: style number => true
  */
 function pg_office_xlsx_style_kinds($zip, &$refused = null)
 {
-    $out = array('date' => pg_office_xlsx_date_styles($zip, $refused), 'text' => array(), 'open' => array());
+    $out = array('date' => pg_office_xlsx_date_styles($zip, $refused), 'text' => array(), 'number' => array(), 'open' => array());
     $styles = pg_office_xml($zip, pg_sheet_xlsx_part($zip, 'styles', 'xl/styles.xml'), $status);
     pg_office_refuse($refused, $status);
 
     if ($styles === null) {
         return $out;
+    }
+
+    if (function_exists('pg_office_xlsx_style_looks')) {
+        foreach (pg_office_xlsx_style_looks($styles) as $index => $look) {
+            if (isset($look['n']) && in_array($look['n'], array('number', 'money', 'percent'), true)) {
+                $out['number'][(int) $index] = true;
+            }
+        }
     }
 
     $text_formats = array(49 => true);
@@ -615,6 +630,25 @@ function pg_office_xlsx_style_kinds($zip, &$refused = null)
     }
 
     return $out;
+}
+
+/**
+ * The number format kind of a cell style as pg_office_xlsx_typed() reads
+ * it: text, date, number (number, money, percent) or ''.
+ *
+ * @param array $styles pg_office_xlsx_style_kinds()
+ * @param int   $style
+ * @return string
+ */
+function pg_office_xlsx_style_format($styles, $style)
+{
+    foreach (array('text', 'date', 'number') as $kind) {
+        if (isset($styles[$kind][(int) $style])) {
+            return $kind;
+        }
+    }
+
+    return '';
 }
 
 /**
@@ -1415,7 +1449,7 @@ function pg_office_xlsx_patch_row($row_xml, $number, $changes, $context)
             return $fail('locked', $reference);
         }
 
-        $format = isset($styles['text'][$style_number]) ? 'text' : (isset($styles['date'][$style_number]) ? 'date' : '');
+        $format = pg_office_xlsx_style_format($styles, $style_number);
         $formula = pg_office_xlsx_typed_formula($text, $format, isset($context['language']) ? $context['language'] : 'en');
 
         // A formula's cached result says nothing about what a typed value
