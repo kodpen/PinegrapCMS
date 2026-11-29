@@ -369,3 +369,20 @@ function test_layout_form_convert_keeps_sms_question_guard()
 	foreach (_test_lfc_tag($res['tree'], 'input') as $n) $names[] = _test_lfc_attr($n, 'name');
 	pg_assert_same(array('name', 'sms', 'city'), $names, 'in the layout order');
 }
+
+// A switch in the layout is left out whole: its "case …:" and "default:"
+// open no block of their own, so the markup after the switch is read.
+function test_layout_form_convert_switch_closes_once()
+{
+	$fields = array(_test_lfc_field(7, 'city', 'City', 'text box'));
+	foreach (array(
+		'<?php switch ($x) { case 1: ?><p>A</p><?php break; default: ?><p>B</p><?php } ?>',
+		"<?php switch (\$x): ?>\n<?php case 1: ?><p>A</p><?php break; ?><?php endswitch ?>",
+	) as $switch) {
+		$code = $switch . '<div class="wrap"><label for="7">City</label><input type="text" name="7" id="7"></div>';
+		$res = pg_layout_form_convert($code, $fields, array('page_id' => 3));
+		pg_assert_same(array('php'), $res['dropped']);
+		pg_assert_same(array(), $res['missing'], 'the field after the switch is drawn');
+		pg_assert_contains('"wrap"', json_encode($res['tree']));
+	}
+}

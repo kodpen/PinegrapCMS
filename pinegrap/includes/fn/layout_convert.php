@@ -275,9 +275,11 @@ function _pg_lfc_walk($code, $st, $depth)
             if (!empty($fr['open'])) $st->html .= '</pg-captcha>';
             continue;
         }
-        // Any other code: a loop or block it opens is skipped whole.
+        // Any other code: a loop or block it opens is skipped whole. A
+        // switch's later "case …:" or "default:" opens none, so the switch's
+        // end closes it once and the markup after it is read.
         if ($keep) _pg_lfc_drop($st, 'php');
-        if (preg_match('/(:|\{)$/', $src)) $stack[] = array('kind' => 'php', 'keep' => false);
+        if (_pg_lc_opens_block($src)) $stack[] = array('kind' => 'php', 'keep' => false);
     }
 }
 
@@ -2431,7 +2433,7 @@ function pg_layout_convert($type, $code, $ctx = array())
         // Any other code: a block it opens is skipped whole. A switch's
         // later "case …:" opens none: endswitch closes the switch once.
         if ($open_kept) $drop($src, $at, 'code');
-        if (preg_match('/(:|\{)$/', $src) && !preg_match('/^(case\b.*|default\s*):$/s', $src)) $stack[] = array('mode' => 'skip');
+        if (_pg_lc_opens_block($src)) $stack[] = array('mode' => 'skip');
     }
     // A flagged branch the layout never closed: what it holds, flagged.
     while ($stack) {
@@ -2530,6 +2532,20 @@ function pg_layout_dropped_rows($dropped)
         $rows[] = array('line' => $line, 'text' => lang(array('string' => 'line {var:1} · {var:2} · dropped', 'vars' => array($line, $what))));
     }
     return $rows;
+}
+
+// Whether a PHP part of code the converters do not know opens a block
+// (it ends in ":" or "{") that a later "}" or "end…" closes. A switch's
+// "case …:" or "default:" label opens none, also after the statement
+// before it in the same part ("break; default:"): the switch's end closes
+// the switch once. The part that opens the switch itself does.
+function _pg_lc_opens_block($src)
+{
+    $src = trim((string)$src);
+    if (!preg_match('/(:|\{)$/', $src)) return false;
+    if (preg_match('/^switch\s*\(/i', $src)) return true;
+    $last = preg_replace('/^.*[;}]/s', '', $src);
+    return !preg_match('/^\s*(case\b.*|case[^A-Za-z_].*|default\s*):$/is', $last);
 }
 
 // One PHP part's code, comments out and white space kept to one space; a

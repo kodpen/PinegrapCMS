@@ -733,6 +733,21 @@ function test_lc_skipped_switch_cases()
 	pg_assert_contains('__item_name', _test_lc_bound($r['tree'], 'text'), 'the value after the block');
 }
 
+// A switch whose "default:" label shares a part with the "break" before
+// it opens no block either: the markup after the switch is kept.
+function test_lc_switch_break_and_default_in_one_part()
+{
+	$code = '<?php switch ($x) { case 1: ?><p>A</p><?php break; default: ?><p>B</p><?php } ?><div class="after">After</div>';
+	$r = pg_layout_convert('form list view', $code, array());
+	pg_assert_same(array('code'), _test_lc_codes($r['dropped']));
+	pg_assert_contains('"after"', json_encode($r['tree']));
+	pg_assert_true(_pg_lc_opens_block('switch ($x) { case 1:'), 'the switch itself opens a block');
+	pg_assert_false(_pg_lc_opens_block('break; default:'));
+	pg_assert_false(_pg_lc_opens_block('case1:'), 'white space stripped');
+	pg_assert_true(_pg_lc_opens_block('foreach ($a as $b):'));
+	pg_assert_true(_pg_lc_opens_block('$x = 1; while ($y) {'));
+}
+
 function _test_lc_express_order_texts()
 {
 	return array(
