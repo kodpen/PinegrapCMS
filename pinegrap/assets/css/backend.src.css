@@ -23572,14 +23572,20 @@ button.ws-file-name {
   align-items: flex-start;
   min-height: 0;
 }
+/* The column takes its content's width: the thumb, its number and the gap
+   before the picture, the paddings and the scrollbar's room (a stable
+   gutter, counted in the intrinsic width), so it never scrolls sideways.
+   The padding is the focus ring's room, which the scroll box would cut. */
 .office-slides-strip {
   flex: 0 0 auto;
-  width: calc(148px + 1.5rem);
+  width: max-content;
   max-height: 70vh;
+  overflow-x: hidden;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   list-style: none;
   margin: 0;
-  padding: .25rem;
+  padding: calc(var(--pg-focus-ring-width) + var(--pg-focus-ring-offset));
   display: flex;
   flex-direction: column;
   gap: .5rem;
@@ -23614,8 +23620,11 @@ button.ws-file-name {
   min-width: 1.25rem;
   text-align: right;
 }
+/* A line of its own that adds nothing to the strip's width. */
 .office-slides-hidden {
   display: block;
+  flex: 0 0 100%;
+  contain: inline-size;
   font-style: italic;
 }
 .office-slides-thumb-hidden {
@@ -23706,6 +23715,7 @@ button.ws-file-name {
     flex-direction: row;
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-gutter: auto;
   }
   .office-slides-thumb-item {
     flex: 0 0 auto;
