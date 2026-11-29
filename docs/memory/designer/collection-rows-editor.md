@@ -18,7 +18,7 @@ description: The rows editor of a collection's Record rows field on Add and Edit
 
 ## When are the rows checked and written?
 - Before anything is saved: `pg_coll_rows_screen_check()` (Add after `pg_submitted_form_create_check()`, Edit after its field checks) runs `pg_coll_rows_check()` and marks `rows_<id>`; the screen comes back with the posted list and each refused cell or row marked.
-- The screen that comes back marks the cells only when `rows_<id>` itself was refused (`pg_coll_rows_posted_back()`): a save another field held back marks no row (#PR of the collection-pages bug hunt). A row's refusals are plain text, drawn with `textContent`, so a label is never HTML-escaped.
+- The screen that comes back marks the cells only when `rows_<id>` itself was refused (`pg_coll_rows_posted_back()`): a save another field held back marks no row (#12480). A row's refusals are plain text, drawn with `textContent`, so a label is never HTML-escaped.
 - After the record is written: `pg_coll_rows_screen_write()`; on Edit before `pg_record_revision_after()`, so the record's History holds the list as saved. A write that fails midway leaves a warning on the next screen.
 - Required row fields count only when the record is saved complete (Save for later / Incomplete ask none).
 - Office use only rows fields follow the screen's own rule (Add: `$office_use_only_access`; Edit: the save loop's rule, form editor included).
