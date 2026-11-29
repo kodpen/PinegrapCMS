@@ -12,6 +12,6 @@ description: Faults the 2026-11-21 scan of the Site Settings panes left on Maint
 
 ## Which plan takes each line?
 - The Updates and maintenance line has no plan.
-- Languages and Translation and Team and working hours have no line left (`settings-languages-tidy.md` fixed the left edge and the "Ready" label, `settings-team-tidy.md` the member table and the label weights). Fediverse and Integrations had no line here and are done (`ui/settings-fediverse.md`, `ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
+- Languages and Translation has no line left (`settings-languages-tidy.md` fixed the left edge and the "Ready" label). Team and working hours has no line left: the member table and the label weights were fixed in #12350 and #12386 (`ui/settings-team.md`). Fediverse and Integrations had no line here and are done (`ui/settings-fediverse.md`, `ui/settings-integrations.md`). The six panes are drawn on one sheet: `ui/settings-last-panes-drawing.md`.
 
 Related: docs/memory/ui/screen-composition-nesting.md, docs/memory/plans/settings-tidy-census-order.md
