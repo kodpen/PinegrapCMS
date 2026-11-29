@@ -42,6 +42,11 @@ function test_office_pure_helpers()
 	pg_assert_same('10', pg_office_xlsx_number('10'), 'a whole number as it is');
 	pg_assert_same('0.0000001', pg_office_xlsx_number('1E-7'), 'an exponent written out');
 	pg_assert_same('125.5', pg_office_xlsx_number('125.5'), 'a fraction as it is');
+	pg_assert_same('0.3', pg_office_xlsx_number('0.30000000000000004'), 'a binary rounding left out');
+	pg_assert_same('0.00000000000123', pg_office_xlsx_number('1.23E-12'), 'a small number keeps its digits, not 0');
+	pg_assert_same('0.0000000123456', pg_office_xlsx_number('1.23456E-8'), 'a small number keeps ten significant digits');
+	pg_assert_same('-0.000000000005', pg_office_xlsx_number('-5E-12'), 'a small negative number');
+	pg_assert_same('1E-300', pg_office_xlsx_number('1E-300'), 'a number too small to write out keeps its exponent');
 	pg_assert_same('abc', pg_office_xlsx_number('abc'), 'not a number: untouched');
 	pg_assert_same('h1', pg_office_docx_block_tag('Heading1'), 'a heading by its level');
 	pg_assert_same('h3', pg_office_docx_block_tag('Balk3'), 'a Turkish Word heading style id');

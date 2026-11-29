@@ -1128,7 +1128,21 @@ function pg_office_xlsx_number($value)
         return (string) $value;
     }
 
-    $text = rtrim(rtrim(number_format((float) $value, 10, '.', ''), '0'), '.');
+    // Ten significant digits after the point, at least ten decimals: a
+    // binary rounding (0.30000000000000004) is left out, and a small number
+    // (1.23E-12) keeps its digits instead of rounding to 0.
+    $number = (float) $value;
+    $decimals = 10;
+
+    if (($number != 0.0) && (abs($number) < 1)) {
+        $decimals = max(10, 9 - (int) floor(log10(abs($number))));
+    }
+
+    if ($decimals > 60) {
+        return (string) $value;
+    }
+
+    $text = rtrim(rtrim(number_format($number, $decimals, '.', ''), '0'), '.');
 
     return ($text === '' || $text === '-0') ? '0' : $text;
 }
