@@ -114,3 +114,16 @@ function test_visitor_summary_recent_due()
 	pg_assert_false(pg_visitor_summary_recent_due(array('recent_day' => '2026-11-02', 'recent_at' => $now - 60), '2026-11-02', $now), 'a minute ago');
 	pg_assert_true(pg_visitor_summary_recent_due(array('recent_day' => '2026-11-02', 'recent_at' => $now - 3600), '2026-11-02', $now), 'an hour ago');
 }
+
+// The oldest visit is read past rows with no start time (0), as the partition
+// plan, the removal preview and the text pruning read it. A single such row
+// gave MIN() = 0, the oldest day read as "no visits", the summary wrote no
+// day and the removal went up to the retention boundary with nothing summed.
+function test_visitor_oldest_day_skips_rows_without_a_start()
+{
+	$reflection = new ReflectionFunction('pg_visitor_oldest_day');
+	$lines = file($reflection->getFileName());
+	$body = implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+
+	pg_assert_contains('MIN(start_timestamp) FROM visitors WHERE start_timestamp > 0', $body, 'zero start times are not the oldest visit');
+}
