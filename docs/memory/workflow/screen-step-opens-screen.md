@@ -25,7 +25,9 @@ description: Working rule (owner 2026-11-29): a step that changes a panel or Wor
 - A few minutes of sandbox setup a screen step. A step that changes no screen stays light (`session-checks.md`).
 
 ## What checks it?
-- CI: `screen-check.yml` (`tools/check_pr.php --screen-only`, `branch-guards.md`) refuses a PR to `development` that changes a file under `pinegrap/` with no or an empty "Screen check", or adds markup and writes "none" without a reason. It runs again on every body edit. Merge trains and Dependabot skip it; it is a guard against forgetting only.
+- CI: `screen-check.yml` (`tools/check_pr.php --screen-only`, `branch-guards.md`) refuses a PR to `development` that adds markup under `pinegrap/` (a tag or `class=` in PHP/JS, any stylesheet line) with no, an empty or a bare "none" "Screen check". A change that adds no markup is not asked. It reruns on every body edit; trains and Dependabot skip it. A guard against forgetting only: the rule stands for panel JavaScript without markup too.
+- `git push` (`tools/pre_push.sh`) prints a note on a branch that adds markup, before the PR exists; never a failure.
+- Architect (2026-11-29): the guard asks only where markup is added. Asked of every change under pinegrap/, it failed 17 times on 13 pull requests in one day, 11 of which added no markup; a pull request opened over the API has no template, so the section was missing where nothing was drawn.
 - The merging session reads what a filled section says, and the file list (`merge-review.md`): a PR that changes a screen and was not looked at is sent back.
 
 Related: docs/memory/workflow/screen-step-fixes-what-it-meets.md, docs/memory/workflow/session-checks.md, docs/memory/workflow/sandbox-and-environment.md, docs/memory/workflow/architect-looks-at-landed-screen.md, docs/memory/ui/panel-screenshots.md

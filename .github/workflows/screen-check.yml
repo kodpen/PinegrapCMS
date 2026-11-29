@@ -1,7 +1,8 @@
 # The "## Screen check" section of a pull request's body
-# (tools/check_pr.php --screen-only): a change under pinegrap/ needs the
-# section filled, and one that adds markup cannot answer it with a bare
-# "none" (docs/memory/workflow/screen-step-opens-screen.md).
+# (tools/check_pr.php --screen-only): a change that adds markup under
+# pinegrap/ needs the section filled, not empty and not a bare "none"; a
+# change that adds none is not asked
+# (docs/memory/workflow/screen-step-opens-screen.md).
 #
 # A workflow of its own, so that an edited body is judged again in seconds
 # without running the other checks: php-checks.yml does not start on
