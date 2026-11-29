@@ -996,7 +996,7 @@ function pg_launch_journey_card($purpose, $facts, $hidden)
     }
 
     return array(
-        'head'     => lang(array('string' => '{var:1} of {var:2} done', 'vars' => array($state['done'], $state['total']))),
+        'head'     => lang(array('string' => '{var:1} of {var:2} steps done', 'vars' => array($state['done'], $state['total']))),
         'status'   => array('key' => $state['status'], 'text' => $pills[$state['status']][0], 'tone' => $pills[$state['status']][1]),
         'rows'     => $rows,
         'finished' => $state['finished'],

@@ -5646,6 +5646,13 @@
     gap: .25rem;
   }
 
+  /* "Must be fixed" stays beside the step's name on a wide card instead
+     of being pushed to the row's end beside "Do it"; a name too long for
+     the pill goes on breaking and the pill takes its own line. */
+  .pg-dash-launch-row .pg-list-row-head-wrap > .pg-list-row-title {
+    flex: 0 1 auto;
+  }
+
   .pg-dash-launch-done {
     color: var(--pgd-good);
   }

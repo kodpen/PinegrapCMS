@@ -303,6 +303,14 @@ function test_launch_journey_card()
 	pg_assert_same('ready', $done['status']['key']);
 }
 
+// The head counts steps under its own key: the shared "{var:1} of {var:2}
+// done" is the Workspace's bulk progress, translated as records.
+function test_launch_journey_card_head_counts_steps()
+{
+	$card = pg_launch_journey_card('company', launch_journey_test_facts(), array());
+	pg_assert_true(preg_match('~^\\d+ of \\d+ steps done$~', $card['head']) === 1, 'the head says steps: ' . $card['head']);
+}
+
 // "Go live" takes the catch-all "Disallow: /" out of the robots extras and
 // keeps every other rule; a group left empty loses its User-agent lines so
 // they do not join the next group.
