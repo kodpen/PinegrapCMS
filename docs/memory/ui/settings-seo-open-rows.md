@@ -20,6 +20,7 @@ module: seo_settings_open
 
 ## What stayed?
 - Every field name, id and value, the card ids, `pgsub-indexnow`, `pgsub-sitemap`, `pgsub-app`, `seo.save.php`. Help lines were cut to one line each; what "Allow AI training" does is unchanged.
+- Block All Search Engines (`pgRobotsCatchAllClosed()` in `includes/settings/seo.php`) reads the text group by group with comments off, as the row's line does (`pg_robots_catch_all_closed()`): a `Disallow: /` in another crawler's group no longer makes it say "This rule has already been added." while the site is open. After writing the rule it sets the robots fold's line count to the new text (#12451). Test: `tests/settings_seo_robots_block_test.php`.
 - `pgSettingsFoldReveal()` (`backend.src.js`) also opens a closed `details` around the element it reveals, so a search hit or a refused field inside a fold is seen.
 - The scan's SEO line (white colour box unseen, spacing) is fixed here (SE2, #12339) and gone from `plans/settings-scan-findings.md`.
 

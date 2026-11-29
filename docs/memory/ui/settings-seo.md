@@ -6,6 +6,7 @@ module: seo_settings_fold
 
 ## How is the SEO pane drawn?
 - Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) (#12321), opened in one column in #12339 (`settings-seo-open-rows.md`): Search engines, Site icon, Social sharing, Structured data, AI crawlers. Order, names, icons and lines: `includes/fn/seo_settings_fold.php` (`pg_seo_fold_order()`, `pg_seo_fold_face()`, `pg_seo_fold_<part>()`, pure but for `lang()`); `includes/settings/seo.php` reads the facts at its end. Test: `tests/settings_seo_fold_test.php`.
+- Icons as boards A and C draw them: bi-search, bi-app-indicator, bi-share, bi-braces, bi-robot (#12451; before, Site icon wore bi-app and Structured data bi-diagram-3).
 - Row keys are the card ids without `pgset-` (`seo`, `site-icon`, `social`, `structured`, `ai`); the cards inside keep their ids, fields, scripts and save. A card with nothing to show (no column behind it) has no row.
 
 ## What does each row say closed?
