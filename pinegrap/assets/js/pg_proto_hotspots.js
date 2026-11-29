@@ -325,10 +325,19 @@
             || (type === 'semantic' && str(props.tag).toLowerCase() === 'a');
     }
 
+    // The field of an address the server fills per request ('^^name^^'
+    // anywhere in it, a list's or a record's value), '' for none.
+    function filledField(href) {
+        var m = /\^\^([^\^]+?)\^\^/.exec(String(href === undefined || href === null ? '' : href));
+
+        return m ? m[1].trim() : '';
+    }
+
     // The links of one node itself (its children not included). A link kept
     // by page id ('__page_link') carries `bound` (boundPage()) and
-    // `pageLink`; its href is the typed one, the fallback.
-    function nodeLinks(node) {
+    // `pageLink`; its href is the typed one, the fallback. An address the
+    // server fills ('^^name^^') is no link: its field goes to `fields`.
+    function nodeLinks(node, fields) {
         var type = str(node && node.type);
         var props = propsOf(node);
         var bindings = isObject(props._bindings) ? props._bindings : {};
@@ -338,6 +347,16 @@
 
         function add(source, href, label, index, toggle, target) {
             if (toggle) {
+                return;
+            }
+
+            var filled = filledField(href);
+
+            if (filled !== '') {
+                if (Array.isArray(fields)) {
+                    addOnce(fields, filled);
+                }
+
                 return;
             }
 
@@ -435,7 +454,7 @@
                 }
             }
 
-            out.hotspots = out.hotspots.concat(nodeLinks(node));
+            out.hotspots = out.hotspots.concat(nodeLinks(node, out.urls));
 
             // A link the server fills per request (an href bound to a field
             // such as __profile_url) is no hotspot; its field is listed.

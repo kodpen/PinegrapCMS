@@ -2724,3 +2724,28 @@ function test_proto_hotspots_view_play_names_its_start()
 	pg_assert_contains("_sdProto.ui.play.setAttribute('aria-label', label);", $source, 'and so does its accessible name');
 	pg_assert_contains("_sdProtoPicked();\n        _sdProtoListDraw();\n        _sdProtoSearchMark();\n        _sdProtoPlayState();", $source, 'a change of selection updates it');
 }
+
+// An address the server fills ('^^name^^' anywhere in it) is no hotspot in
+// any source of collect(): the content link's href, the Attributes panel's
+// href, a button, a link in text and one in custom HTML. Its field is
+// listed in `urls` once; an address beside it stays.
+function test_proto_hotspots_filled_address_in_each_source()
+{
+	$tree = array('_id' => 'root', 'type' => 'root', 'props' => array(), 'children' => array(
+		array('_id' => 'a', 'type' => 'content', 'props' => array('contentType' => 'link', 'text' => 'File', 'href' => '^^__field_file_url^^'), 'children' => array()),
+		array('_id' => 'b', 'type' => 'semantic', 'props' => array('tag' => 'a', 'text' => 'Row', '_attrs' => array(array('name' => 'href', 'value' => '/item?id=^^id^^'))), 'children' => array()),
+		array('_id' => 'c', 'type' => 'component', 'props' => array('componentType' => 'btn', 'text' => 'Open', 'href' => '^^url^^'), 'children' => array()),
+		array('_id' => 'd', 'type' => 'content', 'props' => array('contentType' => 'text', 'text' => '<a href="^^__field_file_url^^">x</a> <a href="/about">About</a>'), 'children' => array()),
+		array('_id' => 'e', 'type' => 'content', 'props' => array('contentType' => 'custom_html', 'html' => '<a href="/p/^^slug^^">y</a>'), 'children' => array()),
+		array('_id' => 'f', 'type' => 'content', 'props' => array('contentType' => 'link', 'text' => 'Plain', 'href' => '/contact'), 'children' => array()),
+	));
+	$out = proto_hotspots_test_node('var c = H.collect(' . proto_hotspots_test_js($tree) . ');'
+		. ' out = { spots: c.hotspots.map(function (s) { return s.nodeId + " " + s.source + " " + s.href + " " + s.index; }), urls: c.urls };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('d text /about 1', 'f href /contact 0'), $out['spots'], 'only the plain addresses; a text link keeps its index');
+	pg_assert_same(array('__field_file_url', 'id', 'url', 'slug'), $out['urls'], 'each filled field once');
+}
