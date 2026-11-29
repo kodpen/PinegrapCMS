@@ -20,6 +20,8 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_agent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_delegation_instruction_is_one_trimmed_block()
 {
@@ -101,4 +103,14 @@ function test_delegation_stop_problem_who_may_stop_and_take_back()
 	pg_assert_same('edit', ws_task_delegation_stop_problem(true, false, true));
 	pg_assert_same('edit', ws_task_delegation_stop_problem(false, false, false));
 	pg_assert_same('edit', ws_task_delegation_stop_problem(false, false, true));
+}
+
+function test_delegation_stop_rehearsal_weighs_the_take_back()
+{
+	// A dry run of POST /workspace/tasks/{id}/delegate/stop with take_back
+	// meets the refusal the real call meets: the person who asked for the
+	// run but may not change the task is refused in both.
+	$code = pg_test_function_source('ws_api_tasks_delegate_stop');
+
+	pg_assert_true(strpos($code, "ws_task_delegation_stop_check(\$viewer, \$task, !empty(\$params['take_back']))") !== false, 'the rehearsal checks the take-back too');
 }
