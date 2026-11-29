@@ -79,6 +79,17 @@ function pg_product_list_filters()
             'where' => pg_product_out_of_stock_where()),
     );
 
+    // Offered only while the site runs a low-stock line: with none, nothing
+    // runs low (the dashboard's "Running low" reads the same condition).
+    $threshold = pg_product_stock_threshold();
+
+    if ($threshold > 0) {
+        $filters['low_stock_products'] = array(
+            'label' => lang('Running low'),
+            'description' => lang(array('string' => 'Products that track stock and have {var:1} or fewer left.', 'vars' => pg_format_number($threshold, 0))),
+            'where' => pg_product_low_stock_where($threshold));
+    }
+
     // seo.php is not loaded by functions.php.
     require_once(PG_FUNCTIONS_DIR . '/seo.php');
 
@@ -164,9 +175,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'compare_at_price';
     }
 
-    if ($filter != 'out_of_stock_products') {
-        $codes[] = 'inventory_quantity';
-    }
+    $codes[] = 'inventory_quantity';
 
     if ($tax && ($filter != 'all_product_actions')) {
         $codes[] = 'taxable';
@@ -176,7 +185,7 @@ function pg_product_list_column_codes($filter, $tax, $compare_at, $custom_labels
         $codes[] = 'product_form';
     }
 
-    if ($in(array('all_products', 'out_of_stock_products', 'seo_weak_products', 'seo_struct_error_products'))) {
+    if ($in(array('all_products', 'out_of_stock_products', 'low_stock_products', 'seo_weak_products', 'seo_struct_error_products'))) {
         $codes = array_merge($codes, array('selection_type', 'default_quantity', 'shippable'));
 
         // A custom field with no label has no column.
@@ -265,7 +274,7 @@ function pg_product_list_sort_codes($filter, $compare_at)
             break;
 
         case 'out_of_stock_products':
-            $codes = array('id', 'short_description', 'enabled', 'price', 'taxable', 'product_form', 'selection_type', 'default_quantity', 'shippable', 'last_modified', 'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4', 'out_of_stock_date');
+            $codes = array('id', 'short_description', 'enabled', 'price', 'inventory_quantity', 'taxable', 'product_form', 'selection_type', 'default_quantity', 'shippable', 'last_modified', 'custom_field_1', 'custom_field_2', 'custom_field_3', 'custom_field_4', 'out_of_stock_date');
             break;
 
         default:
@@ -425,7 +434,15 @@ function pg_product_list_view($filter, $tax, $compare_at, $show_image, $custom_l
         }
     }
 
-    $sort_default = array('sort' => ($filter == 'out_of_stock_products') ? 'out_of_stock_date' : 'last_modified', 'order' => 'desc');
+    // Out of stock opens on the latest to run out, running low on the
+    // fewest left, as the dashboard lists them.
+    if ($filter == 'out_of_stock_products') {
+        $sort_default = array('sort' => 'out_of_stock_date', 'order' => 'desc');
+    } elseif ($filter == 'low_stock_products') {
+        $sort_default = array('sort' => 'inventory_quantity', 'order' => 'asc');
+    } else {
+        $sort_default = array('sort' => 'last_modified', 'order' => 'desc');
+    }
     $state = pg_list_state('view_products', $sort_columns, $sort_default);
 
     return array(
@@ -1084,6 +1101,7 @@ function pg_product_list_source($user, $params)
         },
         'params_out' => array('filter' => $view['filter']),
         'edit' => array('url' => 'view_products.php', 'columns' => $quick_edit),
+        'edit_on' => (is_array($params) && !empty($params['quick'])),
     ));
 }
 

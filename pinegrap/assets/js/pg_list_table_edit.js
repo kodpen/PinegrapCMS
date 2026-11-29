@@ -344,6 +344,12 @@
         Array.prototype.forEach.call(this.tbody.querySelectorAll('td[data-pg-edit]'), function (cell) {
             cell.removeAttribute('tabindex');
         });
+
+        // The list was asked for with quick edit on (pg_list_table_html()
+        // prints data-pg-edit-on); the mode starts off otherwise.
+        if (root.getAttribute('data-pg-edit-on') === '1') {
+            this.setQuick(true);
+        }
     };
 
     D.barButton = function (name, label) {

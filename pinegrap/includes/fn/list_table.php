@@ -324,6 +324,9 @@ function pg_list_table_source(array $spec)
         'empty' => (string) ($spec['empty'] ?? ''),
         'params_out' => isset($spec['params_out']) && is_array($spec['params_out']) ? $spec['params_out'] : array(),
         'edit' => pg_list_table_edit_spec($spec['edit'] ?? null, $columns),
+        // Quick edit already on when the list opens (an address asked for
+        // it); nothing is remembered for the next visit.
+        'edit_on' => !empty($spec['edit_on']),
     );
 }
 
@@ -1013,7 +1016,8 @@ function pg_list_table_html(array $source, array $page, $label, $actions = '')
         . (in_array((string) $source['list'], pg_list_table_no_head_count(), true) ? ' data-pg-list-head-count="0"' : '')
         . ' data-pg-list-user="' . (defined('USER_ID') ? (int) USER_ID : 0) . '"'
         . ' data-pg-list-texts="' . h((string) json_encode(pg_list_table_texts(), $json)) . '"'
-        . ($source['edit'] ? pg_list_edit_table($source['edit']['url'], $source['edit']['columns']) : '') . '>';
+        . ($source['edit'] ? pg_list_edit_table($source['edit']['url'], $source['edit']['columns']) : '')
+        . (($source['edit'] && !empty($source['edit_on'])) ? ' data-pg-edit-on="1"' : '') . '>';
 
     // The bar stays above the rows: the selection's count and bulk actions
     // while rows are selected, the columns menu and the details switch

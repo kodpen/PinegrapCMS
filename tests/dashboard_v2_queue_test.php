@@ -88,13 +88,14 @@ function test_dashboard_v2_queue_shop_accounting_and_drafts()
 	pg_assert_same('Waiting for more than two days', $rows[0]['note'], 'the late note');
 	pg_assert_same('view_orders.php?shipping_status=unshipped', $rows[0]['url'], 'opens the unshipped list');
 	pg_assert_same('4 products out of stock', $rows[1]['text'], 'out of stock');
-	pg_assert_same('view_products.php?filter=out_of_stock_products', $rows[1]['url'], 'opens the out of stock filter');
+	pg_assert_same('view_products.php?filter=out_of_stock_products&quick=1', $rows[1]['url'], 'opens the out of stock view with quick edit on');
 	pg_assert_same('3 overdue invoices', $rows[2]['text'], 'overdue invoices');
 	pg_assert_same('₺2.400,00 past due, the oldest by 12 days', $rows[2]['note'], 'money and days');
 	pg_assert_same('erp_invoices.php?filter=overdue&direction=sales', $rows[2]['url'], 'opens the overdue invoices');
 	pg_assert_same('2 refunds waiting', $rows[3]['text'], 'refunds not yet late');
 	pg_assert_same('₺240,00 to pay back', $rows[3]['note'], 'the money owed');
 	pg_assert_same('5 or fewer left', $rows[4]['note'], 'the threshold');
+	pg_assert_same('view_products.php?filter=low_stock_products&quick=1', $rows[4]['url'], 'opens the Running low view with quick edit on');
 	pg_assert_same('“About us” is ready to publish', $rows[5]['text'], 'one draft is named');
 	pg_assert_same('edit_page.php?id=9', $rows[5]['url'], 'one draft opens in its editor');
 }

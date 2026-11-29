@@ -163,7 +163,7 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $rows[] = $row('shop',
             lang(array('string' => '{var:1} product{suffix:1} out of stock', 'vars' => $number($count), 'suffix' => $suffix($count))),
             lang('Not selling'),
-            'bad', lang('Add stock'), 'view_products.php?filter=out_of_stock_products');
+            'bad', lang('Add stock'), 'view_products.php?filter=out_of_stock_products&quick=1');
     }
 
     if ($n('stock', 'low') > 0) {
@@ -171,7 +171,7 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $rows[] = $row('shop',
             lang(array('string' => '{var:1} product{suffix:1} running low', 'vars' => $number($count), 'suffix' => $suffix($count))),
             lang(array('string' => '{var:1} or fewer left', 'vars' => $number($n('stock', 'threshold')))),
-            'warn', lang('Add stock'), 'view_products.php');
+            'warn', lang('Add stock'), 'view_products.php?filter=low_stock_products&quick=1');
     }
 
     if ($n('invoices', 'count') > 0) {
