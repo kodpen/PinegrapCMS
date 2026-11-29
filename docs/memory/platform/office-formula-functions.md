@@ -1,6 +1,6 @@
 ---
 name: office-formula-functions
-description: The registry of a sheet's formula functions (pg_office_formula_functions(), SC1): names per language, group, example, help; the status line's formula hint and the format bar's "Functions" list drawn from it; the twin's names from the editor
+description: The sheet's formula function registry (pg_office_formula_functions(), SC1), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
 module: office_formula
 ---
 
