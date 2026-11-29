@@ -19,6 +19,7 @@ module: tax_oss_report
 - Lines with a stored state are the main table. NULL lines go to "Lines without a stored member state": the recipient's country, else the billing country (the census's rule), if a member state and the order not exempt (`pg_oss_line_country()`). A counter sale has no address, so it shows only if it has a billing country.
 
 ## How is it put in euro?
+- An order kept in another currency (`orders.charged_currency`, a market's order) is first put in base at its own rate: `pg_oss_order_in_base()` with `pg_order_base_amount()`, as the Order Report does; 0 when that rate is unknown.
 - Each group converted once at the period's last day: `pg_currency_rate('EUR', $to)` (base units per euro, the latest on or before the day), `pg_oss_to_euro()` rounds half away from zero; totals are the sum of converted groups. A euro store converts nothing.
 - No rate recorded: the figures stay in the base currency and an amber note says so. The base's minor unit is taken as a hundredth.
 
