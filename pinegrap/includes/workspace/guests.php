@@ -1515,13 +1515,21 @@ function ws_guest_messages($context, $after = 0, $limit = 80)
 
     // Files sent together are drawn as one message (ws_file_groups.php).
     $group_column = ws_file_group_ready() ? ', file_group' : '';
-
-    $rows = array_reverse((array) db_items("SELECT id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column . "
-        FROM ws_messages
-        WHERE channel_id = '" . $channel_id . "' AND deleted_at = 0
+    $columns = "id, channel_id, deleted_at, parent_id, sender_kind, sender_id, kind, body, task_id, file_id, file_name, edited_at, created_at" . $group_column;
+    $where = "channel_id = '" . $channel_id . "' AND deleted_at = 0
         AND kind IN ('message', 'decision', 'note', 'task') AND " . ws_guest_lines_sql(array_keys($agent_apps)) . "
+        AND id > '" . $floor . "'";
+
+    $rows = array_reverse((array) db_items("SELECT " . $columns . "
+        FROM ws_messages
+        WHERE " . $where . "
         AND id > '" . max((int) $after, $floor) . "'
         ORDER BY id DESC LIMIT " . max(1, min(200, (int) $limit))));
+
+    // A group whose first files fall before the page's newest lines is read
+    // whole, under the page's own filter, or its files would be drawn one by
+    // one without the head that draws the grid.
+    $rows = ws_file_group_whole($rows, max((int) $after, $floor), $columns, $where);
 
     $ids = array_map(function ($row) { return (int) $row['id']; }, $rows);
     $reactions = array();

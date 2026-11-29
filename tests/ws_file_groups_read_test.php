@@ -55,6 +55,14 @@ function test_ws_file_group_merge_adds_the_cut_rows_in_order()
 	pg_assert_same(array(40, 41, 42, 43, 44), $ids);
 }
 
+function test_ws_file_group_rows_sql_reads_the_groups_under_the_callers_filter()
+{
+	pg_assert_same('', ws_file_group_rows_sql(array()), 'no group, no query');
+	pg_assert_same("SELECT * FROM ws_messages WHERE file_group IN (40,50) ORDER BY id ASC", ws_file_group_rows_sql(array(40, '50')), 'the staff read every row');
+	pg_assert_same("SELECT id, file_group FROM ws_messages WHERE file_group IN (40) AND deleted_at = 0 ORDER BY id ASC",
+		ws_file_group_rows_sql(array(40), 'id, file_group', 'deleted_at = 0'), 'the guest page reads its own columns and lines');
+}
+
 function test_ws_file_group_expand_ids_takes_the_whole_group()
 {
 	$groups = array(40 => array(40, 41, 42));
@@ -94,6 +102,7 @@ function test_ws_file_group_rules_are_wired()
 	$actions = $read('actions.php');
 	pg_assert_true(strpos($actions, '$around = is_array($around_row) ? ws_file_group_target_id($around_row) : $around;') !== false, 'a jump lands on the head');
 	pg_assert_true(strpos($actions, 'ws_file_group_take_out($viewer, $message)') !== false, 'one file is taken out alone');
+	pg_assert_true(strpos($read('guests.php'), '$rows = ws_file_group_whole($rows, max((int) $after, $floor), $columns, $where);') !== false, 'the guest page reads a cut group whole');
 }
 
 function test_ws_file_group_face_counts_files_and_finds_the_first_picture()

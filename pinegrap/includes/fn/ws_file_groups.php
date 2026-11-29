@@ -284,17 +284,41 @@ function ws_file_group_expand_ids($ids, $groups, $heads, $max)
 }
 
 /**
+ * The query that reads every row of the given groups, oldest first, under the
+ * caller's columns and filter; empty when there is no group. Pure.
+ *
+ * @param int[]  $heads   the groups' head ids
+ * @param string $columns the column list to read
+ * @param string $where   an extra SQL condition the rows must meet, or ''
+ * @return string
+ */
+function ws_file_group_rows_sql($heads, $columns = '*', $where = '')
+{
+    $heads = array_values(array_filter(array_map('intval', (array) $heads), function ($id) { return $id > 0; }));
+
+    if (empty($heads)) {
+        return '';
+    }
+
+    return "SELECT " . $columns . " FROM ws_messages WHERE file_group IN (" . implode(',', $heads) . ")"
+        . (($where !== '') ? " AND " . $where : '') . " ORDER BY id ASC";
+}
+
+/**
  * A page of a channel's messages made whole: a group the page's edge cut is
  * read by its key, so the screen and the API always get every file of a
- * group they get any of.
+ * group they get any of. A reader that sees fewer lines (the guest page)
+ * passes its columns and its filter, so the rows added are ones it may read.
  *
- * @param array[] $rows  ws_messages rows of one channel, oldest first
- * @param int     $after the id the read started after (the conversation's
- *                       floor, the sync's last id): rows between are not
- *                       read again
+ * @param array[] $rows    ws_messages rows of one channel, oldest first
+ * @param int     $after   the id the read started after (the conversation's
+ *                         floor, the sync's last id): rows between are not
+ *                         read again
+ * @param string  $columns the column list the page was read with
+ * @param string  $where   the page's own SQL condition on rows, or ''
  * @return array[]
  */
-function ws_file_group_whole($rows, $after = 0)
+function ws_file_group_whole($rows, $after = 0, $columns = '*', $where = '')
 {
     $heads = ws_file_group_heads_of($rows);
 
@@ -302,18 +326,18 @@ function ws_file_group_whole($rows, $after = 0)
         return $rows;
     }
 
-    $extra = (array) db_items("SELECT * FROM ws_messages
-        WHERE file_group IN (" . implode(',', array_map('intval', $heads)) . ")
-        ORDER BY id ASC");
+    $extra = (array) db_items(ws_file_group_rows_sql($heads, $columns, $where));
 
     // The messages written between a cut group's files come too: the next
     // page is read before the oldest row and the sync after the newest, so
-    // a row left between them would never be read.
+    // a row left between them would never be read. They are read under the
+    // page's own columns and filter, like the group's rows.
     $channel_id = (int) ($rows[0]['channel_id'] ?? 0);
 
     foreach (ws_file_group_gaps($rows, $extra, $after) as $gap) {
-        $extra = array_merge($extra, (array) db_items("SELECT * FROM ws_messages
-            WHERE channel_id = '" . $channel_id . "' AND id > '" . (int) $gap[0] . "' AND id < '" . (int) $gap[1] . "'
+        $extra = array_merge($extra, (array) db_items("SELECT " . $columns . " FROM ws_messages
+            WHERE channel_id = '" . $channel_id . "' AND id > '" . (int) $gap[0] . "' AND id < '" . (int) $gap[1] . "'"
+            . (($where !== '') ? " AND " . $where : '') . "
             ORDER BY id ASC LIMIT 1000"));
     }
 
