@@ -170,9 +170,74 @@ function test_settings_fediverse_fold_publish_opened()
 
 function test_settings_fediverse_fold_buttons_stay()
 {
-	$pane = settings_fediverse_fold_test_pane();
+	// The list rows' buttons are drawn by the fold module.
+	$pane = settings_fediverse_fold_test_pane() . (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/fediverse_settings_fold.php');
 
 	foreach (array('name="ap_block_remove"', 'name="ap_block_add" value="1" class="pg-button pg-button-danger pg-button-sm" onclick="return confirm(', 'name="ap_retry"', 'name="ap_block_kind"', 'name="ap_block_value"') as $part) {
 		pg_assert_contains($part, $pane, $part . ' stays');
 	}
+}
+
+function test_settings_fediverse_fold_list_cut()
+{
+	pg_assert_same(array(0, 1, 2, 3, 4), pg_fediverse_fold_list_cut(array_fill(0, 6, false)), 'six rows show five');
+	pg_assert_same(array(0, 1, 2), pg_fediverse_fold_list_cut(array_fill(0, 3, false)), 'three rows show all three');
+	pg_assert_same(array(), pg_fediverse_fold_list_cut(array()), 'an empty list shows nothing');
+
+	$asks = array_fill(0, 9, false);
+	$asks[7] = true;
+	pg_assert_same(array(7, 0, 1, 2, 3), pg_fediverse_fold_list_cut($asks), 'a failed row at place eight is shown first');
+
+	$asks = array(4 => false, 9 => true, 2 => false);
+	pg_assert_same(array(4, 9, 2), pg_fediverse_fold_list_cut($asks), 'no longer than the limit: every row in the list\'s order');
+}
+
+function test_settings_fediverse_fold_show_all()
+{
+	pg_assert_same('', pg_fediverse_fold_show_all_html('fediverse-followers', 5), 'five rows: no button');
+
+	$button = pg_fediverse_fold_show_all_html('fediverse-followers', 6);
+	pg_assert_contains('data-bs-target="#pgset-fediverse-followers-all"', $button, 'opens the followers\' drawer');
+	pg_assert_contains(h(lang(array('string' => 'Show all {var:1}', 'vars' => array(6)))), $button, 'Show all 6');
+	pg_assert_contains('pg-button pg-button-quiet pg-button-sm', $button, 'a quiet small button');
+	pg_assert_contains('#pgset-fediverse-deliveries-all', pg_fediverse_fold_show_all_html('fediverse-deliveries', 50), 'opens the deliveries\' drawer');
+}
+
+function test_settings_fediverse_fold_rows_drawn()
+{
+	$follower = pg_fediverse_fold_follower_row(array('name' => '', 'host' => 'mastodon.example', 'actor_id' => 'https://mastodon.example/users/a'), '3 days ago');
+	pg_assert_contains('<span class="pg-list-row-title">mastodon.example</span>', $follower, 'no name: the host');
+	pg_assert_contains('href="https://mastodon.example/users/a"', $follower, 'the address on the second line');
+	pg_assert_contains(h(lang(array('string' => 'Since {var:1}', 'vars' => array('3 days ago')))), $follower, 'and since when');
+
+	$block = pg_fediverse_fold_block_row(array('id' => 7, 'kind' => 'domain', 'value' => 'bad.example'), 'pg_settings_modal_form');
+	pg_assert_contains('>' . h(lang('Server')) . '</span>', $block, 'the pill Server');
+	pg_assert_contains('form="pg_settings_modal_form" name="ap_block_remove" value="7"', $block, 'Lift posts the settings form');
+	pg_assert_contains('>' . h(lang('Account')) . '</span>', pg_fediverse_fold_block_row(array('id' => 8, 'kind' => 'actor', 'value' => 'https://x.example/u/b'), 'f'), 'the pill Account');
+
+	$failed = pg_fediverse_fold_delivery_row(array('id' => 12, 'type' => 'Create', 'host' => 'social.example', 'state' => 'failed', 'attempts' => 6, 'retry' => true), 'yesterday', 'pg_settings_page_form');
+	pg_assert_contains('Create · social.example', $failed, 'the activity and the server');
+	pg_assert_contains(h(lang(array('string' => '{var:1} attempts', 'vars' => array(6)))) . ' · yesterday', $failed, 'attempts and the time on the second line');
+	pg_assert_contains('pg-pill pg-tone-rose', $failed, 'Failed rose');
+	pg_assert_contains('form="pg_settings_page_form" name="ap_retry" value="12"', $failed, 'Try again on a failed one');
+
+	$sent = pg_fediverse_fold_delivery_row(array('id' => 13, 'type' => 'Create', 'host' => 'social.example', 'state' => 'sent', 'attempts' => 1, 'retry' => false), '', 'f');
+	pg_assert_contains('pg-pill pg-tone-teal', $sent, 'Sent teal');
+	pg_assert_false(strpos($sent, 'ap_retry') !== false, 'no Try again on a sent one');
+}
+
+function test_settings_fediverse_fold_lists_in_pane()
+{
+	$pane = settings_fediverse_fold_test_pane();
+	$followers = settings_fediverse_fold_test_card('fediverse-followers');
+	$deliveries = settings_fediverse_fold_test_card('fediverse-deliveries');
+
+	pg_assert_same(0, substr_count($pane, '<table'), 'no table is left');
+	pg_assert_same(2, substr_count($pane, 'pg_fediverse_fold_list_cut('), 'both capped lists use the one cut');
+	pg_assert_contains("pg_settings_drawer('pgset-fediverse-followers-all'", $pane, 'the followers\' drawer');
+	pg_assert_contains("pg_settings_drawer('pgset-fediverse-deliveries-all'", $pane, 'the deliveries\' drawer');
+	pg_assert_contains("pg_fediverse_fold_show_all_html('fediverse-followers'", $followers, 'Show all under the followers');
+	pg_assert_contains("pg_fediverse_fold_show_all_html('fediverse-deliveries'", $deliveries, 'Show all under the deliveries');
+	pg_assert_contains("\$ap_delivery_asks[\$ap_index] = (\$ap_delivery['state'] === 'failed');", $pane, 'failed ones ask to be shown first');
+	pg_assert_true(strpos($followers, 'Blocked accounts and servers') < strpos($followers, 'name="ap_block_add"'), 'the block form under the blocks');
 }

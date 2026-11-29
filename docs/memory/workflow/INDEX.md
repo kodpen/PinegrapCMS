@@ -245,6 +245,7 @@
 - decisions-made-product-121.md: Decisions made, product part 121 (2026-11-28 on): the document family is called Pinegrap Artifacts; a file written for it from now on carries the owner's licence, not MIT
 - decisions-made-product-122.md: Decisions made, product part 122 (2026-11-28 on): a new installation asks the site's name, its last button signs in and opens the new dashboard; a new site does not start in maintenance mode
 - decisions-made-product-123.md: Decisions made, product part 123 (2026-11-28 evening): daily work, six answers: mark an order shipped, the shipping e-mail, reply to a form, Add stock, Write a post, the new dashboard for all
+- decisions-made-product-124.md: Decisions made, product part 124 (2026-11-29): the Page Design Studio's Prototype view made modern and easy to use, Share in its bar, the researched features into its drawings and plans
 - decisions-made-product-13.md: Decisions list, product part 13 (2026-10-31 on): Site Settings group headings, no notes secret feed, no hint on forgot password, IIS preflight nudge
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
@@ -499,6 +500,7 @@
 - owner-night-stand-in.md: At night, when the owner sleeps, the architect answers the questions meant for him (owner, 2026-11-16, agent channel message 7054); how such an answer is marked and listed [decision: here]
 - owner-question-picture.md: A question to the owner about a picture carries it in its own box (owner 2026-11-15, 2026-11-16): ws_poll.php ask --file with "Other"; looks compared by option pictures [decision: decisions-made-product-58.md, decisions-made-product-61.md]
 - owner-rules.md: Standing rules from the owner (Erdal) on docs, how changes are recorded, pages, plans, where area rules live (memory; vendor Bootstrap skills aside), language, the mobile app, who edits which notes [decision: here]
+- panel-smoke-check.md: Panel smoke at the end of tools/check_install.sh (#12342): signs in, opens every main menu screen once, fails only on a fatal error; mysql:8.4 only; run by hand [decision: here]
 - plan-order-begun-first.md: Order of work after the owner's message of 2026-11-16 (agent channel message 5821): begun plans are finished first, new plans start in freed places, look modernisation waits at priority 2 [decision: here]
 - plan-priority.md: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent channel message 5159): the scale, where the number is written, how a free place picks its next step [decision: here]
 - plan-state-tool.md: tools/plan_state.php <plan> [--tasks]: step states from PRs (draft held, open ready, merged done), written as agent channel tasks "<plan> <step>"

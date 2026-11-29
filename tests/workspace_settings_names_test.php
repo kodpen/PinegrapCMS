@@ -27,9 +27,17 @@ function test_workspace_settings_names_person_rows()
 	// the Site Settings dialog alike.
 	$source = workspace_settings_names_source('includes/workspace/team_settings.php');
 
-	foreach (array('Job title', 'Hours a day', 'Not in the team', 'Team lead', 'Own department') as $label) {
+	foreach (array('Team lead', 'Own department') as $label) {
 		pg_assert_true(strpos($source, "aria-label=\"' . h(lang('" . $label . "'))") === false, $label . ': row field named without its person');
 		pg_assert_true(strpos($source, "'vars' => array(lang('" . $label . "'), \$person['name'])") !== false, $label . ': row field does not name its person');
+	}
+
+	// A team member's fields stand in their own drawer, titled by their name,
+	// each under a visible label.
+	pg_assert_true(strpos($source, "return pg_settings_drawer('pgset-ws-person-' . \$person_id, h(\$person['name'])") !== false, 'the member\'s drawer is titled by their name');
+
+	foreach (array('_title">\' . h(lang(\'Job title\'))', '_hours">\' . h(lang(\'Hours a day\'))', '_out">\' . h(lang(\'Not in the team\'))') as $label) {
+		pg_assert_true(strpos($source, $label) !== false, $label . ': the member\'s field has no label');
 	}
 
 	pg_assert_true(strpos(workspace_settings_names_source('includes/workspace/workdays.php'), "function ws_settings_days_html(\$name, \$mask, \$id_prefix, \$label = ''") !== false, 'working days group takes no label');

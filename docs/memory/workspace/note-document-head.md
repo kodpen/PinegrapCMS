@@ -4,7 +4,7 @@ description: A note's head is the document head (#12312): My Notes' card head (d
 ---
 
 ## Which note windows draw the document head?
-- My Notes' note card (`drawHead()` in `startNotes()`, `assets/js/workspace.js`) and a channel note's Edit window (`edit()`, `assets/js/workspace_channel_notes.js`) build `pgDocHead.build()` (`ui/document-head-part.md`). Since #12312, step DH2 of `plans/document-head.md`.
+- My Notes' note card (`drawHead()` in `startNotes()`, `assets/js/workspace.js`) and a channel note's Edit window (`edit()`, `assets/js/workspace_channel_notes.js`) build `pgDocHead.build()` (rule `ui/document-head.md`, code `ui/document-head-part.md`). Since #12312.
 - `ws_screen_assets()` prints `pg_doc_head_includes()` before `workspace.min.js` on every Workspace screen but a record's (its drawer loads on demand and shows no channel note). Without `window.pgDocHead`, Edit opens the note on the notes screen.
 
 ## What does My Notes' head hold?

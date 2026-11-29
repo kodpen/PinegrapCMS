@@ -129,6 +129,40 @@ function test_settings_team_fold_calendar_facts()
 	pg_assert_same(array('days_off' => 3, 'feeds_read' => 1, 'feeds_failed' => 1), ws_team_fold_facts_calendar($year, $feeds), 'a date counted once; read means synced with no error');
 }
 
+function test_settings_team_fold_person_line()
+{
+	$week = array('day_minutes' => 480, 'workdays' => 31);
+	$own = lang('the company\'s working week');
+
+	pg_assert_same('Designer · ' . $own, ws_team_fold_person_line(array('title' => ' Designer ', 'day_minutes' => 0, 'workdays' => 0), $week), 'defaults follow the week');
+	pg_assert_same(lang('No job title') . ' · ' . $own, ws_team_fold_person_line(array('title' => '', 'day_minutes' => 480, 'workdays' => 31), $week), 'no title; stored values equal to the week');
+	pg_assert_same('Designer · ' . ws_team_fold_week(array('day_minutes' => 450, 'workdays' => 31), ',')['line'], ws_team_fold_person_line(array('title' => 'Designer', 'day_minutes' => 450, 'workdays' => 0), $week, ','), 'own hours: the hours and the days');
+	pg_assert_same(lang('No job title') . ' · ' . ws_team_fold_week(array('day_minutes' => 480, 'workdays' => 15), '.')['line'], ws_team_fold_person_line(array('title' => '', 'day_minutes' => 0, 'workdays' => 15), $week), 'own days: the hours and the days');
+}
+
+function test_settings_team_fold_people_cut()
+{
+	pg_assert_same(array(4, 9, 2), ws_team_fold_people_cut(array(4, 9, 2)), 'three: every one');
+	pg_assert_same(array(1, 2, 3, 4, 5), ws_team_fold_people_cut(array(1, 2, 3, 4, 5, 6, 7)), 'seven: the first five');
+	pg_assert_same(array(), ws_team_fold_people_cut(array()), 'none');
+}
+
+function test_settings_team_fold_people_rows_and_drawers()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');
+	$markup = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/team_settings.php');
+
+	pg_assert_false(strpos($pane, 'ws-people-table'), 'no table of fields in the pane');
+	pg_assert_contains('ws_team_fold_people_cut(', $pane, 'the list is cut');
+	pg_assert_contains("ws_assistants_show_all_html('ws-people'", $pane, '"Show all N" opens pgset-ws-people-all');
+	pg_assert_contains("'pgset-ws-people-all'", $pane, 'the drawer of every member');
+	pg_assert_contains("'pgset-ws-person-' . \$person_id", $markup, "the member's drawer id");
+
+	foreach (array('title', 'day_hours', 'workdays', 'excluded') as $field) {
+		pg_assert_contains("\$name('" . $field . "')", $markup, $field . ' keeps its name');
+	}
+}
+
 function test_settings_team_fold_pane_drawn_through_the_fold()
 {
 	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/workspace_team.php');

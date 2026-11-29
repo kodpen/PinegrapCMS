@@ -12,7 +12,7 @@ description: Which licence a file of the Pinegrap Artifacts family carries (owne
 - The first such PR adds that heading and names the family in the licence's first paragraph, in the English and the Turkish text: the visual editor, the image editor and Pinegrap Artifacts.
 
 ## What counts as written for the family?
-- What the types share: the document head (`pg_doc_head.js`, `plans/document-head.md`), the one "New" menu, the conversions between a type and an Office file.
+- What the types share: the document head (`pg_doc_head.js`, `ui/document-head.md`), the one "New" menu, the conversions between a type and an Office file.
 - A new file of one type (Notes, Data tables) whose code is newly written.
 - The Artifact Canvas's files were covered before: nothing changes for them.
 

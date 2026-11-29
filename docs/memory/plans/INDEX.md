@@ -34,11 +34,8 @@
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
-- document-family-census-heads.md: Plan document-family DF4: census of the window heads of a note, a Data table, the Artifact Canvas, Word and Excel files and Quick Look (name, save state, Undo, share, Download, ⋯)
 - document-family-pptx-preview.md: Plan document-family, in words: the .pptx preview with the tabs Slides and Text, the strip of thumbs, the slide, the line on what was left out, its buttons and limits
 - document-family.md: Plan (owner 2026-11-28, poll 256): own types in the centre, Office files the bridge: the .pptx preview drawn as slides by the canvas's renderer; the window head is `document-head.md`; steps DF1 to DF4
-- document-head-screens.md: Plan document-head: how the shared window head is put together (identity, history and slot, acts), name and state, the main button, the ⋯ menu's order, the phone, what each window puts into it
-- document-head.md: Plan (owner 2026-11-28, poll 256): one window head for a note, a Data table, the Artifact Canvas, a Word or Excel file's window and the view windows; steps DH1 to DH7
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - first-day.md: Plan (owner 2026-11-28, polls 260 to 262): a new installation asks the site's name, its last button signs the administrator in and opens the new dashboard with "Set up your site"; steps FD1 to FD3
@@ -66,9 +63,18 @@
 - panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
 - panel-language-packs.md: Plan (owner 2026-11-27, poll 247): the panel in further languages, first the mechanism (one list of languages, the column's type, the checks, the pack tool); German follows in its own plan
 - panel-page-load.md: Plan (owner 2026-11-29: some panel pages load slowly): the Workspace's schema probes use the cached probe, the panel's header and main menu stop loading the whole Workspace module; steps PL1 to PL3
-- panel-smoke-check.md: Plan (owner 2026-11-29, after a fatal error on every panel page reached development): the install check signs in and opens the main menu's screens, so such a change stops at the merge train; step SM1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
+- prototype-features-steps-3.md: Plan prototype-features, PF5 and PF6: a flow played in the viewer and shared by an address with its id; the Visitors lens with views a page and clicks a link; where each breaks, the tests
+- prototype-features-steps-4.md: Plan prototype-features, PF7 and PF8 and what waits: Export site map as a printed sheet and a CSV, the View and More menus at the end, the close-out's files, pages opened on a share link
+- prototype-features-steps.md: Plan prototype-features, PF1 and PF2: the viewer's Desktop, Tablet, Phone switch and its buttons' classes; the site map arrangement by clicks from the start page, a folded branch, the tests
+- prototype-features.md: Plan (owner 2026-11-29, channel message 15720): the Prototype view's researched features: device sizes, the site map arrangement, page status, named flows, visitors, export; steps PF1 to PF8
+- prototype-modern-screen.md: Plan prototype-modern, the screens in words: Prototype mode's composition, the canvas bar's zones, the side panel, the Problems list, the map far away, Share, the states, narrow widths
+- prototype-modern-steps-2.md: Plan prototype-modern, the detail of PM3 and PM4: what stops counting as a problem, widget settings read as next pages, a system widget placed once drawn inside its frame, the tests
+- prototype-modern-steps-3.md: Plan prototype-modern, PM5 and PM6: the e-mail band folded to chips, names readable far away through the graph canvas core, the legend, the four states, the close-out's list of memory files
+- prototype-modern-steps.md: Plan prototype-modern, the detail of PM1 and PM2: the body class that gives the screen to the map, the panel's rail, the bar's zones and menus, Share's call, where each breaks, the tests
+- prototype-modern.md: Plan (owner 2026-11-29, channel message 15720): the Prototype view made clear: the screen to the map, a bar that says its words, Share in it, problems a designer can fix; steps PM1 to PM6
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-channels-global-amazon.md: Plan part (architect 2026-11-28): what was settled for Amazon before its steps AZ1 to AZ8: private application, one account a country, offers before new products, no FBA orders, the 30-day rule
 - sales-channels-global-census-amazon.md: Census (2026-11-27): Amazon's Selling Partner API (SP-API) as its developer pages say it: connecting a seller, listings, stock and price, orders and shipment, registering an application, fees
@@ -82,7 +88,7 @@
 - settings-channels-tidy.md: Plan: Site Settings › Channels (Workspace) as folded rows (Channel templates, GitHub repositories, Link previews, Calls), steps SC1 to SC3
 - settings-fediverse-tidy.md: Plan: Site Settings › Fediverse as folded rows (account, what is published, followers and blocks, deliveries), the three tables as capped lists, steps SF1 to SF3
 - settings-languages-tidy.md: Plan: Site Settings › Languages and Translation as folded rows, a target language as one list row with its fields in a drawer, steps SL1 to SL4
-- settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Languages, Channels, Team and Maintenance; a step deletes its lines, the last one the file
+- settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Languages, Team and Maintenance; a step deletes its lines, the last one the file
 - settings-seo-tidy.md: Plan: Site Settings › SEO as folded rows (Search engines, Site icon, Social sharing, Structured data, AI crawlers), each with a line of state, steps SE1 to SE3
 - settings-team-tidy.md: Plan: Site Settings › Team and working hours (Workspace) as folded rows, the member table as list rows with a member's drawer, steps ST1 to ST4
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
