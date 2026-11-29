@@ -759,7 +759,7 @@ function test_proto_hotspots_view_arrangement_and_tidy_up()
 
 	pg_assert_contains('var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());', $source, 'the view hands the sections');
 	pg_assert_contains("byGroup[gid] = { id: gid, label: _pgTabGroupLabel(gid), keys: [] };", $source, 'a section per tab group, named as the strip names it');
-	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the headings are translated');
+	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),", $source, 'the headings are translated');
 	pg_assert_contains("if (item.start) head.appendChild(_sdProtoEl('span', 'sd-proto-start', _sdT('Start')));", $source, 'the start frame says so');
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $source, 'Tidy up sits in the bar\'s More menu with its name');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
@@ -907,7 +907,7 @@ function test_proto_hotspots_view_focus_and_all_arrows()
 
 	pg_assert_contains('focus: true,', $source, 'the view passes the focus');
 	pg_assert_contains('focusChanged: function (id) { _sdProtoFocused(id); },', $source, 'a change of focus marks the rows again and draws the links panel');
-	pg_assert_contains('groups: function () { return _sdProto.layout ? _sdProto.layout.headings : []; },', $source, 'the section headings come from the layout');
+	pg_assert_contains('groups: function () { return _sdProto.layout ? _sdProtoHeadings(_sdProto.layout.headings) : []; },', $source, 'the section headings come from the layout');
 	pg_assert_contains("canvas.groups();", $source, 'and are drawn with each draw');
 	pg_assert_contains("var focusOn = (first || _sdProto.focusOpen) ? 'p:' + _activeKey : canvas.focused();", $source, 'opening selects the open tab\'s frame');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_all_edges') === '1'", $source, '"All arrows" is kept in this browser');
@@ -2357,7 +2357,7 @@ function test_proto_hotspots_view_opens_the_page_whole()
 	pg_assert_contains("if (pic.frame.getAttribute('height') !== H.PIC_FRAME.height) pic.frame.setAttribute('height', H.PIC_FRAME.height);", $source, 'measured at the cut');
 	pg_assert_contains("_sdProtoPicPinVh(doc);\n            pic.frame.setAttribute('height', String(pic.cut));", $source, 'viewport heights pinned before the frame grows');
 	pg_assert_contains("var rects = H.picRects(item.rows, pic.marks, item.sharedId, pic.cut);", $source, 'the marks down to what is shown');
-	pg_assert_contains("partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the layout gets the open page\'s height');
+	pg_assert_contains("partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),", $source, 'the layout gets the open page\'s height');
 	pg_assert_contains("_sdProtoPicSettle();\n    }", $source, 'the frames are placed again');
 	pg_assert_contains("if (id === P.full) return;", $source, 'the cap keeps the open picture');
 	pg_assert_contains("_sdT('Show the whole page')", $source, 'the open button\'s words');
@@ -2703,7 +2703,7 @@ function test_proto_hotspots_view_search()
 	pg_assert_contains("ui.searchBtn = _sdProtoButton('bi-search', _sdT('Search pages and links')", $source, 'a button in the bar');
 	pg_assert_contains("find.appendChild(ui.searchBtn);", $source, 'in the canvas bar\'s Prototype mode');
 	pg_assert_contains("ui.root.appendChild(_sdProtoSearchBuild(ui));", $source, 'the row over the map');
-	pg_assert_contains('s.found = window.PGProtoHotspots.searchOf(_sdProto.layout, s.typed, function (item) {', $source, 'the pure matcher with the names the view shows');
+	pg_assert_contains('s.found = window.PGProtoHotspots.searchOf(_sdProto.searchable || _sdProto.layout, s.typed, function (item) {', $source, 'the pure matcher with the names the view shows');
 	pg_assert_contains('var dir = window.PGProtoHotspots.searchKey(event);', $source, 'the box\'s keys');
 	pg_assert_contains('_sdProtoZoomTo(item.id);', $source, 'a match is zoomed to');
 	pg_assert_contains("_sdProtoSearchClose(false);\n        _sdProtoPathClear(true);\n        _sdProtoRowDragEnd(false);", $source, 'closing the view closes the search');
@@ -2918,6 +2918,76 @@ function test_proto_hotspots_view_widget_part_of_its_frame()
 	pg_assert_contains("_sdT('From this page\\'s widgets · {var:1}', fromWidgets.length)", $source, 'the Links tab\'s group');
 	pg_assert_contains("_sdT('Change in the widget\\'s settings')", $source, 'the quiet link of a setting row');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_shared') !== '0'", $source, 'Shared parts on unless turned off in this browser');
-	pg_assert_contains("var l = _sdProtoSharedOn() ? whole : H.withoutShared(whole);", $source, 'off, the column is not drawn');
+	pg_assert_contains("var l = _sdProtoSharedOn() ? shown : H.withoutShared(shown);", $source, 'off, the column is not drawn');
 	pg_assert_contains("_sdProto.issues = H.problemsOf(whole);", $source, 'its links still count');
+}
+
+// The e-mail pages' band (PM5, board S3): with opts.emails the pages marked
+// e-mail leave their band and form the last one, headed "E-mail pages · N".
+// Folded (the start) no frame is laid for them: the heading carries the
+// action "show", the frames are marked folded at the band's chip row, a
+// saved place of theirs is ignored, and withoutFolded() leaves them and
+// their arrows out. Open, they are frames as in any band. The links and the
+// problems count the same either way; without opts.emails nothing changes.
+function test_proto_hotspots_email_band()
+{
+	$btn = function ($id, $href) { return array('_id' => $id, 'type' => 'component', 'props' => array('componentType' => 'btn', 'text' => $id, 'href' => $href), 'children' => array()); };
+	$pages = array(
+		array('key' => 'p1', 'page_id' => 1, 'page_name' => 'home', 'tree' => array('_id' => 'a', 'type' => 'root', 'children' => array($btn('go', '/about'), $btn('none', '')))),
+		array('key' => 'p2', 'page_id' => 2, 'page_name' => 'about', 'tree' => array('_id' => 'b', 'type' => 'root', 'children' => array())),
+		array('key' => 'p3', 'page_id' => 3, 'page_name' => 'welcome', 'email' => true, 'tree' => array('_id' => 'c', 'type' => 'root', 'children' => array($btn('back', '/home')))),
+		array('key' => 'p4', 'page_id' => 4, 'page_name' => 'receipt', 'email' => true, 'tree' => array('_id' => 'd', 'type' => 'root', 'children' => array())),
+	);
+	$out = proto_hotspots_test_node('var d = H.design(' . proto_hotspots_test_js($pages) . ', {});'
+		. ' var m = H.mark(d, ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', ' . proto_hotspots_test_js($pages) . ');'
+		. ' var plain = H.layout(m, {});'
+		. ' var shut = H.layout(m, { "p:p3": { x: 9000, y: 9000 } }, { emails: "E-mail pages" });'
+		. ' var open = H.layout(m, {}, { emails: "E-mail pages", emailsOpen: true });'
+		. ' var shown = H.withoutFolded(shut);'
+		. ' var low = function (l) { return Math.max.apply(null, l.frames.filter(function (f) { return !f.email; }).map(function (f) { return f.y; })); };'
+		. ' var row = shut.emails.place;'
+		. ' out = { heads: [plain, shut, open].map(function (l) { return l.headings.filter(function (h) { return h.id === "emails"; }).map(function (h) { return h.label + "|" + (h.action || ""); }); }),'
+		. ' folded: shut.frames.filter(function (f) { return f.folded; }).map(function (f) { return f.id + " " + (f.x === row.x && f.y === row.y); }),'
+		. ' emails: [shut.emails.open, shut.emails.ids, open.emails.open, plain.emails === null],'
+		. ' shown: [shown.frames.map(function (f) { return f.id; }), shown.edges.map(function (e) { return e.id; }), shown.headings.filter(function (h) { return h.id === "emails"; }).length],'
+		. ' open: [open.frames.filter(function (f) { return f.folded; }).length, open.frames.filter(function (f) { return f.email; }).every(function (f) { return f.y > low(open); })],'
+		. ' counts: [plain, shut, open].map(function (l) { var p = H.problemsOf(l); return [l.edges.length, p.check, p.empty.list.length, p.unreached.length]; }) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array(array(), array('E-mail pages · 2|show'), array('E-mail pages · 2|')), $out['heads'], 'no band without opts.emails; folded it says Show, open it does not');
+	pg_assert_same(array('p:p3 true', 'p:p4 true'), $out['folded'], 'folded: no frame laid, a saved place ignored');
+	pg_assert_same(array(false, array('p:p3', 'p:p4'), true, true), $out['emails'], 'the band\'s state and its pages');
+	pg_assert_same(array(array('p:p1', 'p:p2'), array('p:p1|h0'), 1), $out['shown'], 'withoutFolded(): the folded frames and their arrows go, the heading stays');
+	pg_assert_same(array(0, true), $out['open'], 'open: frames as in any band, the last one');
+	pg_assert_same($out['counts'][0], $out['counts'][1], 'folded counts the same links and problems');
+	pg_assert_same($out['counts'][0], $out['counts'][2], 'open counts the same links and problems');
+}
+
+// The view's side of PM5 (boards S3, S7): the e-mail band behind View ›
+// "E-mail pages" and its heading's Show, a folded frame opened first when
+// something inside it is gone to, names far away, the legend, the four
+// states.
+function test_proto_hotspots_view_far_away_and_states()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	pg_assert_contains("emails: _sdT('E-mail pages'), emailsOpen: _sdProtoEmailsOn()", $source, 'the band\'s label and state handed to layout()');
+	pg_assert_contains("window.localStorage.getItem('pg_proto_emails') === '1'", $source, 'E-mail pages folded unless opened in this browser');
+	pg_assert_contains("window.localStorage.getItem('pg_proto_legend') !== '0'", $source, 'the legend shown until first closed');
+	pg_assert_contains("var shown = H.withoutFolded(whole);", $source, 'the folded frames are not drawn');
+	pg_assert_contains("if (item.kind === 'page' && item.email) _sdProtoEmails(true);", $source, 'what is gone to inside the folded band opens it first');
+	pg_assert_contains("far: 0.35,", $source, 'names far away below 35%');
+	pg_assert_contains("_sdT('Reading the links…')", $source, 'the reading state');
+	pg_assert_contains("_sdT('Read again')", $source, 'the failed state');
+	pg_assert_contains("_sdT('Add the next page')", $source, 'the one-page card');
+	pg_assert_contains("_sdT('Viewing only: links cannot be changed here.')", $source, 'the viewing-only strip');
+	foreach (array("_sdT('Page')", "_sdT('Shared part')", "_sdT('Link')", "_sdT('Broken link')", "_sdT('Link without a target')", "_sdT('Start')") as $row) {
+		pg_assert_contains($row, $source, 'a row of the legend: ' . $row);
+	}
+	foreach (array('.sd-proto .pgc-far .sd-proto-head', '.sd-proto-farname {', 'calc(12px / var(--pgc-zoom', '.sd-proto-legend {', '.sd-proto-state {', '.sd-proto-viewonly {', '.sd-proto-email-row {') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
 }

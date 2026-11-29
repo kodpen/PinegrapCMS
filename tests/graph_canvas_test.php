@@ -1725,3 +1725,70 @@ JS
 	pg_assert_same(array(43, 204, array()), array($result['free']['x'], $result['free']['y'], $result['free']['guides']), 'free: whole units only');
 	pg_assert_same(array(43, 21), array($result['none']['x'], $result['none']['y']), 'no reach and no grid change nothing');
 }
+
+// Far away (far): the viewport writes its zoom as --pgc-zoom and marks
+// itself pgc-far below the host's far, never without one; a heading's
+// optional action is a button after its label, its run() called on a
+// click, the holder then left to assistive technology with its label and
+// rule hidden; the press on it is its own.
+function test_graph_canvas_far_and_heading_action()
+{
+	$result = graph_canvas_test_node(graph_canvas_test_dom() . <<<'JS'
+var out = {};
+function stage() {
+    var el = new El('div');
+    el.style.setProperty = function (name, value) { el.style[name] = value; };
+    el.getBoundingClientRect = function () { return { left: 0, top: 0, width: 800, height: 600 }; };
+    return el;
+}
+var farUi = { viewport: stage(), layer: new El('div'), zoomLabel: new Box() };
+var v = { x: 0, y: 0, k: 1 };
+var farView = G.viewport({ ui: farUi, far: 0.35, view: function (next) { if (next) { v = next; } return v; }, items: function () { return []; }, zoomMin: 0.1 });
+farView.apply();
+out.near = [farUi.viewport.style['--pgc-zoom'], farUi.viewport.classList.contains('pgc-far')];
+farView.zoomBy(0.3);
+out.far = [farUi.viewport.style['--pgc-zoom'], farUi.viewport.classList.contains('pgc-far')];
+farView.zoomBy(10);
+out.back = farUi.viewport.classList.contains('pgc-far');
+var plainUi = { viewport: stage(), layer: new El('div'), zoomLabel: new Box() };
+var w = { x: 0, y: 0, k: 0.1 };
+G.viewport({ ui: plainUi, view: function (next) { if (next) { w = next; } return w; }, items: function () { return []; }, zoomMin: 0.1 }).apply();
+out.none = [plainUi.viewport.style['--pgc-zoom'], plainUi.viewport.classList.contains('pgc-far')];
+
+var ran = [];
+ui.layer = new El('div');
+ui.boxes = ui.layer.appendChild(new El('div'));
+ui.svg = ui.layer.appendChild(new El('svg'));
+ui.temp = ui.svg.appendChild(new El('path'));
+ui.live = new El('div');
+var heads = [{ id: 'emails', label: 'E-mail pages · 2', x: 0, y: 400, w: 600, kind: 'group', action: { label: 'Show', run: function () { ran.push('show'); } } }];
+var canvas = G.create({ ui: ui, view: function (next) { if (next) { state.view = next; } return state.view; }, items: function () { return []; }, text: function (key) { return key; }, item: function () { return null; }, editable: function () { return false; }, select: function () {}, groups: function () { return heads; } });
+var clicks = [];
+var listen = El.prototype.addEventListener;
+El.prototype.addEventListener = function (type, handler) { clicks.push(type); handler({ preventDefault: function () {}, stopPropagation: function () {} }); };
+var holder = canvas.groups();
+El.prototype.addEventListener = listen;
+var head = holder.children[0];
+out.action = [holder.attrs['aria-hidden'] || null, head.children.map(function (c) { return [c.tag, c.className, c.textContent, c.attrs['aria-hidden'] || null, c.attrs.type || null]; }), clicks, ran];
+heads = [{ id: 'g', label: 'Shop', x: 0, y: 0, w: 600, kind: 'group' }];
+holder = canvas.groups();
+out.plain = [holder.attrs['aria-hidden'], holder.children[0].children.length];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('1', false), $result['near'], 'the zoom written, not far at 100%');
+	pg_assert_same(array('0.3', true), $result['far'], 'below far: pgc-far');
+	pg_assert_same(false, $result['back'], 'zoomed back in: not far');
+	pg_assert_same(array('0.1', false), $result['none'], 'without far the class is never set');
+	pg_assert_same(array(null, array(
+		array('span', 'pgc-group-label', 'E-mail pages · 2', 'true', null),
+		array('button', 'pgc-group-action', 'Show', null, 'button'),
+		array('span', 'pgc-group-rule', '', 'true', null),
+	), array('click'), array('show')), $result['action'], 'a heading\'s action: a button after its label, run on a click');
+	pg_assert_same(array('true', 2), $result['plain'], 'without an action the heading draws as before');
+}
