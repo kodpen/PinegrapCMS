@@ -642,7 +642,9 @@ function ws_flow_loop_size_warnings($nodes, $loops, $name)
  * path inside it (keys joined with dots, a digit taking an array's place).
  * A text that is not such a list, a longer list than WS_FLOW_LOOP_ITEMS_MAX
  * or items too large to keep fail the box with the reason; an empty list is
- * a list of no items. Pure.
+ * a list of no items, and so is an empty text read without a path: a
+ * table's list cell with no item gives '' (ws_flow_row_cell_text()). No
+ * value at all (null) is no list. Pure.
  *
  * @param string|null $text
  * @param string      $path
@@ -653,7 +655,8 @@ function ws_flow_loop_items($text, $path = '')
     $fail = function ($error) {
         return array('ok' => false, 'items' => array(), 'json' => '', 'error' => $error);
     };
-    $value = json_decode((string) $text, true);
+    // An empty text without a path: an empty list cell.
+    $value = (is_string($text) && (trim($text) === '') && ((string) $path === '')) ? array() : json_decode((string) $text, true);
 
     foreach ((((string) $path !== '') ? explode('.', (string) $path) : array()) as $key) {
         if (!is_array($value) || !array_key_exists($key, $value)) {

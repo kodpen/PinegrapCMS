@@ -127,7 +127,9 @@ function ws_flow_template_secrets_dropped($graph)
  * everywhere and a box with a value of its own keeps it. A value the setup
  * panel cannot give is no target: a channel of 0 (any) or -1 (the channel
  * joined), no table, nobody, or a value read from elsewhere ({{…}}). A webhook's
- * address, dropped as a secret, is asked although empty. Pure.
+ * address, dropped as a secret, is asked although empty, and before any
+ * other address: a web check placed before it keeps its own, as the hook
+ * would otherwise keep an empty address that Publish refuses. Pure.
  *
  * @param array $graph ws_flow_template_secrets_dropped()
  * @return array[] type, targets ([node id, key], …)
@@ -137,10 +139,19 @@ function ws_flow_template_settings_of($graph)
     $keys = ws_flow_template_setting_keys();
     $first = array();
     $settings = array();
+    $dropped = false;
+
+    foreach ($graph['nodes'] as $node) {
+        $dropped = $dropped || (($node['kind'] === 'webhook') && (($node['config']['url'] ?? null) === ''));
+    }
 
     foreach ($graph['nodes'] as $node) {
         foreach ($keys[$node['kind']] ?? array() as $key => $type) {
             $value = $node['config'][$key] ?? null;
+
+            if (($type === 'url') && $dropped && ($value !== '')) {
+                continue;
+            }
 
             if (in_array($type, array('channel', 'table'), true) && ((int) $value <= 0)) {
                 continue;
