@@ -612,6 +612,6 @@ function test_workspace_scheduled_draft_sentences_name_the_assistant()
 	pg_assert_true(strpos($unreadable . $not_ready, 'Pinegrap AI') === false, 'not Pinegrap AI');
 	pg_assert_true(strpos(ws_scheduled_draft_sentence('unreadable'), 'Pinegrap AI') !== false, 'Pinegrap AI for its own');
 
-	$chat = pg_test_function_source('pg_ai_chat');
-	pg_assert_true(strpos($chat, 'ws_model_loop_sentence($agent, \'unreachable\')') !== false, 'pg_ai_chat names the assistant when no error is given');
+	$chat = pg_test_function_source('pg_ai_chat_call');
+	pg_assert_true(strpos($chat, 'ws_model_loop_sentence($agent, \'unreachable\')') !== false, 'pg_ai_chat_call names the assistant when no error is given');
 }
