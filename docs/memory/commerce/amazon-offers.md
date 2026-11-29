@@ -5,7 +5,7 @@ module: amazon
 ---
 
 ## How does an article reach Amazon?
-- `mp_amazon_create_listings()` (`connectors/amazon.php`, entry `create_listings`) puts an offer on a product Amazon's catalogue already has. A product the catalogue lacks is refused, not created (AZ4 of `plans/sales-channels-global.md` adds that).
+- `mp_amazon_create_listings()` (`connectors/amazon.php`, entry `create_listings`) puts an offer on a product Amazon's catalogue already has. A product the catalogue lacks is created as a new product (`amazon-new-products.md`).
 - Each product is its own listing, SKU = the product's code (`products.name`, at most 40). Calls: `GET /catalog/2022-04-01/items` (searchCatalogItems, 20 barcodes a call, one identifier type a call, includedData identifiers, productTypes, summaries); then a product's `PUT /listings/2021-08-01/items/{seller}/{sku}` with `mode=VALIDATION_PREVIEW`, and only when the preview passes the same body without it.
 
 ## How is the barcode matched?
@@ -19,7 +19,7 @@ module: amazon
 
 ## What is refused, and where does it show?
 - The whole article, before any call (the article's row): no marketplace, a seller id of the wrong shape, no rate, an item with no price, or no item with a barcode Amazon can be searched by (the first reason given).
-- One item (its mapping, by the verdict in `data['results']`): no barcode, a barcode that is no GTIN, a SKU over 40, no catalogue match or several, a preview or submission whose `status` is not VALID/ACCEPTED or that carries an ERROR issue (`pg_amazon_submission_verdict()`, up to three messages). A WARNING never refuses. A refused preview sends nothing.
+- One item (its mapping, by the verdict in `data['results']`): no barcode, a barcode that is no GTIN, a SKU over 40, several catalogue matches, a preview or submission whose `status` is not VALID/ACCEPTED or that carries an ERROR issue (`pg_amazon_submission_verdict()`, up to three messages). A WARNING never refuses. A refused preview sends nothing.
 - No answer, 429 or 5xx on any call gives the whole article back to the queue; every call reads or replaces.
 - The base's mandatory check still asks the paired type's required attributes on the Listings view before an offer goes, though an offer does not send them.
 

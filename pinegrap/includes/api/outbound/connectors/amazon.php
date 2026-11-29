@@ -309,10 +309,49 @@ function mp_amazon_schema_fetch() {
 
 }
 
+// One product type's JSON Schema in a marketplace (getDefinitionsProductType,
+// requirements LISTING, then the schema at its link) and the marketplace's
+// language tag the definition names: data schema, locale. A schema that
+// could not be downloaded is worth trying again.
+function mp_amazon_type_schema($marketplace, $type, $call, $fetch) {
+
+	$answer = call_user_func($call, pg_amazon_marketplace_region($marketplace),
+		'/definitions/2020-09-01/productTypes/' . $type . '?marketplaceIds=' . rawurlencode($marketplace)
+		. '&requirements=LISTING&requirementsEnforced=ENFORCED&locale=DEFAULT');
+
+	if (!$answer['ok']) {
+
+		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+
+	}
+
+	$url = pg_amazon_schema_url($answer['data']);
+
+	if ($url === '') {
+
+		return mp_error(lang('Amazon gave no schema for this product type.'));
+
+	}
+
+	$schema = call_user_func($fetch, $url);
+
+	if (!$schema['ok'] || !$schema['data']) {
+
+		return mp_error(lang('The product type\'s schema could not be read from Amazon. Try again later.'), true);
+
+	}
+
+	$locale = (isset($answer['data']['locale']) && is_string($answer['data']['locale'])
+		&& (preg_match('/^[a-z]{2}_[A-Z]{2}$/D', $answer['data']['locale']) === 1)) ? $answer['data']['locale'] : '';
+
+	return mp_ok(array('schema' => $schema['data'], 'locale' => $locale));
+
+}
+
 // The required attributes of one product type in the account's marketplace
-// (getDefinitionsProductType, requirements LISTING, then its schema), as
-// attribute rows (pg_amazon_attribute_rows()). A name that is not a product
-// type's is never sent. $call and $fetch replace the calls in tests.
+// (mp_amazon_type_schema()), as attribute rows (pg_amazon_attribute_rows()).
+// A name that is not a product type's is never sent. $call and $fetch
+// replace the calls in tests.
 function mp_amazon_category_attributes($account, $category_id, $call = null, $fetch = null) {
 
 	$category_id = trim((string) $category_id);
@@ -331,39 +370,16 @@ function mp_amazon_category_attributes($account, $category_id, $call = null, $fe
 
 	}
 
-	$marketplace = $marketplace['data']['marketplace'];
+	$schema = mp_amazon_type_schema($marketplace['data']['marketplace'], $category_id,
+		($call === null) ? mp_amazon_api_call() : $call, ($fetch === null) ? mp_amazon_schema_fetch() : $fetch);
 
-	$call = ($call === null) ? mp_amazon_api_call() : $call;
+	if (!$schema['ok']) {
 
-	$answer = call_user_func($call, pg_amazon_marketplace_region($marketplace),
-		'/definitions/2020-09-01/productTypes/' . $category_id . '?marketplaceIds=' . rawurlencode($marketplace)
-		. '&requirements=LISTING&requirementsEnforced=ENFORCED&locale=DEFAULT');
-
-	if (!$answer['ok']) {
-
-		return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+		return $schema;
 
 	}
 
-	$url = pg_amazon_schema_url($answer['data']);
-
-	if ($url === '') {
-
-		return mp_error(lang('Amazon gave no schema for this product type.'));
-
-	}
-
-	$fetch = ($fetch === null) ? mp_amazon_schema_fetch() : $fetch;
-
-	$schema = call_user_func($fetch, $url);
-
-	if (!$schema['ok'] || !$schema['data']) {
-
-		return mp_error(lang('The product type\'s schema could not be read from Amazon. Try again later.'), true);
-
-	}
-
-	return mp_ok(array('attributes' => pg_amazon_attribute_rows($schema['data'])));
+	return mp_ok(array('attributes' => pg_amazon_attribute_rows($schema['data']['schema'])));
 
 }
 
@@ -469,9 +485,10 @@ function mp_amazon_catalog_search($call, $marketplace, $identifiers) {
 
 }
 
-// One SKU's offer, validated in preview and then sent: array(ok, error,
+// One SKU's listing, an offer or a new product, validated in preview and
+// then sent: array(ok, error,
 // retry). A preview Amazon refuses is the verdict, and nothing is sent.
-function mp_amazon_offer_put($call, $target, $sku, $body) {
+function mp_amazon_listing_put($call, $target, $sku, $body) {
 
 	$region = pg_amazon_marketplace_region($target['marketplace']);
 
@@ -501,22 +518,71 @@ function mp_amazon_offer_put($call, $target, $sku, $body) {
 
 }
 
-// List one article's items on the account's Amazon marketplace as offers on
-// products Amazon's catalogue already has.
+// A new product's body for one item the catalogue lacks
+// (pg_amazon_product_body()), its paired type's schema read once a call
+// into $schemas; or the item's refusal: no paired type, or required
+// attributes of a shape the pairing screen does not hold, named. A schema
+// download that failed comes back with retry.
+function mp_amazon_new_product_body($call, $fetch, &$schemas, $target, $item, $identifier, $currency, $price) {
+
+	$type = trim((string)(isset($item['category_id']) ? $item['category_id'] : ''));
+
+	$sku = (string)$item['code'];
+
+	if (!pg_amazon_product_type_valid($type)) {
+
+		return mp_error(lang(array(
+			'string' => 'Amazon\'s catalogue has no product with the barcode of {var:1}, and the article has no Amazon product type to create it under.',
+			'vars'   => array($sku)
+		)));
+
+	}
+
+	if (!isset($schemas[$type])) {
+
+		$schemas[$type] = mp_amazon_type_schema($target['marketplace'], $type, $call, $fetch);
+
+	}
+
+	if (!$schemas[$type]['ok']) {
+
+		return $schemas[$type];
+
+	}
+
+	$unheld = pg_amazon_unheld_required($schemas[$type]['data']['schema']);
+
+	if ($unheld) {
+
+		return mp_error(lang(array(
+			'string' => 'Amazon\'s catalogue has no product with the barcode of {var:1}, and its product type {var:2} requires {var:3}, which the Listings view cannot fill in. Create the product in Seller Central.',
+			'vars'   => array($sku, $type, implode(', ', $unheld))
+		)));
+
+	}
+
+	return mp_ok(array('body' => pg_amazon_product_body($item, $identifier, $schemas[$type]['data']['schema'],
+		$schemas[$type]['data']['locale'], $target['marketplace'], $currency, $price)));
+
+}
+
+// List one article's items on the account's Amazon marketplace: an offer on
+// the product when Amazon's catalogue has the item's barcode, else a new
+// product under the article's paired product type.
 //
 // Refused before any call, as an article (mp_sync_send_listings() writes it
 // on the article's row): no marketplace or seller id, no rate to the
 // marketplace's currency, an item with no price, or no item with a barcode
 // Amazon can be searched by. An item without such a barcode, too long a
-// SKU, a barcode the catalogue does not have or has under several products,
-// or an offer Amazon's preview refuses is that item's verdict in
-// data['results'] (SKU => ok, error); the others are sent. A product the
-// catalogue lacks is not created here.
+// SKU, a barcode the catalogue has under several products, a new product
+// whose type requires an attribute of a shape the pairing screen does not
+// hold (named), or a listing Amazon's preview refuses is that item's
+// verdict in data['results'] (SKU => ok, error); the others are sent.
 //
 // No answer, 429 or 5xx gives the whole article back to the queue: every
-// call reads or replaces. $call and $rate replace Amazon and the rate table
-// in tests.
-function mp_amazon_create_listings($account, $items, $call = null, $rate = null) {
+// call reads or replaces. $call, $rate and $fetch replace Amazon, the rate
+// table and the schema download in tests.
+function mp_amazon_create_listings($account, $items, $call = null, $rate = null, $fetch = null) {
 
 	$items = array_values((array)$items);
 
@@ -558,6 +624,8 @@ function mp_amazon_create_listings($account, $items, $call = null, $rate = null)
 	$identifiers = array();
 
 	$wanted = array();
+
+	$own = array();
 
 	foreach ($items as $item) {
 
@@ -602,6 +670,8 @@ function mp_amazon_create_listings($account, $items, $call = null, $rate = null)
 
 			$wanted[$sku] = pg_amazon_gtin14($identifier['value']);
 
+			$own[$sku] = $identifier;
+
 		}
 
 	}
@@ -628,6 +698,10 @@ function mp_amazon_create_listings($account, $items, $call = null, $rate = null)
 
 	$domain = $marketplaces[$target['marketplace']]['domain'];
 
+	$fetch = ($fetch === null) ? mp_amazon_schema_fetch() : $fetch;
+
+	$schemas = array();
+
 	foreach ($items as $item) {
 
 		$sku = (string)$item['code'];
@@ -642,10 +716,31 @@ function mp_amazon_create_listings($account, $items, $call = null, $rate = null)
 
 		if (!$found) {
 
-			$results[$sku] = array('ok' => false, 'error' => lang(array(
-				'string' => 'Amazon\'s catalogue on {var:1} has no product with the barcode {var:2}, so {var:3} cannot be offered there yet.',
-				'vars'   => array($domain, (string)$item['barcode'], $sku)
-			)));
+			$body = mp_amazon_new_product_body($call, $fetch, $schemas, $target, $item, $own[$sku], $currency, $prices[$sku]);
+
+			if (!$body['ok'] && !empty($body['retry'])) {
+
+				return mp_error($body['error'], true);
+
+			}
+
+			if (!$body['ok']) {
+
+				$results[$sku] = array('ok' => false, 'error' => $body['error']);
+
+				continue;
+
+			}
+
+			$sent = mp_amazon_listing_put($call, $target, $sku, $body['data']['body']);
+
+			if (!$sent['ok'] && $sent['retry']) {
+
+				return mp_error($sent['error'], true);
+
+			}
+
+			$results[$sku] = array('ok' => $sent['ok'], 'error' => $sent['error']);
 
 			continue;
 
@@ -662,7 +757,7 @@ function mp_amazon_create_listings($account, $items, $call = null, $rate = null)
 
 		}
 
-		$offer = mp_amazon_offer_put($call, $target, $sku,
+		$offer = mp_amazon_listing_put($call, $target, $sku,
 			pg_amazon_offer_body($item, $found[0], $target['marketplace'], $currency, $prices[$sku]));
 
 		if (!$offer['ok'] && $offer['retry']) {
