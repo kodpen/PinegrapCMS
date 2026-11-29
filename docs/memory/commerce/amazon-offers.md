@@ -28,4 +28,4 @@ module: amazon
 - The create verdict carries no `content_id`, so the job's listing state pass reads the ASIN once Amazon has processed the submission.
 
 ## What is not verified?
-- Built in AZ3 from Amazon's documentation; fixtures `tests/fixtures/amazon/catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. No pacing by the answers' limits yet (AZ5): a 429 retries the article. Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.
+- Built in AZ3 from Amazon's documentation; fixtures `tests/fixtures/amazon/catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. A 429 on a listing call retries the article; stock and price are paced by the answers' limits (`amazon-stock-price.md`). Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.

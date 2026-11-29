@@ -330,6 +330,8 @@ function pg_amazon_request($access_token, $method, $url, $body = null, $http = n
         'timeout'  => ($max_body > 1048576) ? 60 : 20,
         'max_body' => (int) $max_body,
         'agent'    => 'marketplace',
+        // The rate limit of the operation comes back in x-amzn-RateLimit-Limit.
+        'response_headers' => true,
     );
 
     if ($body !== null) {
@@ -346,6 +348,7 @@ function pg_amazon_request($access_token, $method, $url, $body = null, $http = n
         'status' => (int) (isset($result['status']) ? $result['status'] : 0),
         'data'   => is_array($data) ? $data : array(),
         'error'  => isset($result['error']) ? (string) $result['error'] : '',
+        'headers' => (isset($result['headers']) && is_array($result['headers'])) ? $result['headers'] : array(),
     );
 }
 
@@ -1177,4 +1180,72 @@ function pg_amazon_product_body($item, $identifier, $schema, $locale, $marketpla
         'requirements' => 'LISTING',
         'attributes'   => array_merge($attributes, pg_amazon_offer_attributes($item, $marketplace_id, $currency, $price)),
     );
+}
+
+/**
+ * The patchListingsItem body that sets a listing's quantity the seller ships
+ * (fulfillment channel DEFAULT; stock Amazon holds itself is never touched)
+ * and its price with tax in the marketplace's currency; null when there is
+ * neither. Offer attributes alone take the product type PRODUCT, so the
+ * listing's own type need not be read first. Pure.
+ *
+ * @param string         $marketplace_id
+ * @param string         $currency
+ * @param float|int|null $price    pg_amazon_offer_price(), null to leave it
+ * @param int|null       $quantity null to leave it
+ * @return array|null
+ */
+function pg_amazon_stock_price_patch($marketplace_id, $currency, $price, $quantity)
+{
+    $patches = array();
+
+    if ($quantity !== null) {
+        $patches[] = array('op' => 'replace', 'path' => '/attributes/fulfillment_availability', 'value' => array(array(
+            'fulfillment_channel_code' => 'DEFAULT',
+            'quantity'                 => max(0, (int) $quantity),
+        )));
+    }
+
+    if ($price !== null) {
+        $patches[] = array('op' => 'replace', 'path' => '/attributes/purchasable_offer', 'value' => array(array(
+            'marketplace_id' => $marketplace_id,
+            'currency'       => $currency,
+            'our_price'      => array(array('schedule' => array(array('value_with_tax' => $price)))),
+        )));
+    }
+
+    return $patches ? array('productType' => 'PRODUCT', 'patches' => $patches) : null;
+}
+
+/**
+ * How the next call keeps to the limit an SP-API answer carries: its
+ * x-amzn-RateLimit-Limit (calls a second) spaces the calls by its inverse,
+ * in microseconds (a fifth of a second when the header is missing, the
+ * Listings Items API's documented rate), and a limit slower than a call
+ * every two seconds stops the batch for that long; a 429 stops the batch for its
+ * retry-after, else a minute. Pure.
+ *
+ * @param array $result ok, status, headers (lower-case names)
+ * @return array wait (microseconds), stop (seconds)
+ */
+function pg_amazon_pace($result)
+{
+    $headers = (isset($result['headers']) && is_array($result['headers'])) ? $result['headers'] : array();
+
+    if (isset($result['status']) && ((int) $result['status'] === 429)) {
+        $after = isset($headers['retry-after']) && is_numeric(trim((string) $headers['retry-after'])) ? (int) trim((string) $headers['retry-after']) : null;
+
+        return array('wait' => 0, 'stop' => ($after === null) ? 60 : max(1, min(3600, $after)));
+    }
+
+    $limit = isset($headers['x-amzn-ratelimit-limit']) && is_numeric(trim((string) $headers['x-amzn-ratelimit-limit']))
+        ? (float) trim((string) $headers['x-amzn-ratelimit-limit']) : 5.0;
+
+    // A limit slower than a call every two seconds stops the batch for that
+    // long rather than sleeping through the time budget.
+    if ($limit < 0.5) {
+        return array('wait' => 0, 'stop' => ($limit > 0) ? (int) min(3600, ceil(1 / $limit)) : 60);
+    }
+
+    return array('wait' => (int) ceil(1000000 / $limit), 'stop' => 0);
 }
