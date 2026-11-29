@@ -356,7 +356,8 @@ function ws_team_fold_feed_line($feed, $left_out)
         return $line . (string) $feed['sync_error'];
     }
 
-    $line .= lang(array('string' => '{var:1} days off', 'vars' => (int) ($feed['events'] ?? 0)));
+    $events = (int) ($feed['events'] ?? 0);
+    $line .= ($events === 1) ? lang('1 day off') : lang(array('string' => '{var:1} days off', 'vars' => $events));
 
     if ((int) $left_out > 0) {
         $line .= ' · ' . lang(array('string' => '{var:1} not counted', 'vars' => (int) $left_out));
@@ -367,4 +368,15 @@ function ws_team_fold_feed_line($feed, $left_out)
     }
 
     return $line;
+}
+
+/**
+ * How many people a department's list row names: "1 person", "3 people".
+ *
+ * @param int $count
+ * @return string
+ */
+function ws_team_fold_department_people($count)
+{
+    return ((int) $count === 1) ? lang('1 person') : lang(array('string' => '{var:1} people', 'vars' => (int) $count));
 }

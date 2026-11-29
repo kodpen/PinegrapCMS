@@ -448,7 +448,7 @@ function ws_settings_department_row_html($department, $people_by_id, $channel, $
                 <div class="pg-list-row-head pg-list-row-head-wrap"><span class="pg-list-row-title">' . h($department['name']) . '</span>'
                     . ($department['archived'] ? '<span class="pg-pill pg-tone-gray">' . h(lang('In the archive')) . '</span>' : '') . '</div>
                 <div class="pg-list-row-text">'
-                    . h(lang(array('string' => '{var:1} people', 'vars' => count($department['members']))))
+                    . h(ws_team_fold_department_people(count($department['members'])))
                     . (!empty($lead_names) ? ' · ' . h(lang(array('string' => 'Lead: {var:1}', 'vars' => implode(', ', $lead_names)))) : '')
                     . ($channel ? ' · <a href="workspace.php?channel=' . (int) $channel['id'] . '">#' . h($channel['name']) . '</a>' : '') . '
                 </div>

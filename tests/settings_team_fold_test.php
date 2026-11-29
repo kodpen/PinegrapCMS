@@ -199,6 +199,14 @@ function test_settings_team_fold_feed_line()
 	pg_assert_contains(' · ' . lang(array('string' => '{var:1} not counted', 'vars' => 2)), ws_team_fold_feed_line($feed, 2), 'days left out are counted');
 	pg_assert_same('calendar.example.com · ' . lang(array('string' => '{var:1} days off', 'vars' => 0)), ws_team_fold_feed_line(array('synced_at' => 0, 'events' => 0) + $feed, 0), 'never read');
 	pg_assert_same('calendar.example.com · Not found', ws_team_fold_feed_line(array('sync_error' => 'Not found') + $feed, 0), 'a reading error stands in place of the days');
+	pg_assert_same('calendar.example.com · ' . lang('1 day off'), ws_team_fold_feed_line(array('synced_at' => 0, 'events' => 1) + $feed, 0), 'one day off is singular');
+}
+
+function test_settings_team_fold_department_people()
+{
+	pg_assert_same(lang('1 person'), ws_team_fold_department_people(1), 'one member is singular');
+	pg_assert_same(lang(array('string' => '{var:1} people', 'vars' => 3)), ws_team_fold_department_people(3), 'more members');
+	pg_assert_same(lang(array('string' => '{var:1} people', 'vars' => 0)), ws_team_fold_department_people(0), 'nobody yet');
 }
 
 function test_settings_team_fold_other_rows_opened()
