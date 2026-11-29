@@ -913,23 +913,48 @@ function pg_coll_rows_field_markup($liveform, $field, $page_id, $form_id)
         $stored = pg_coll_rows_codes(pg_coll_rows_stored($form_id, $field['id']));
         $ids = array();
         foreach (pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']) as $r) $ids[$r['reference_code']] = $r['id'];
-        $rows = array();
-        foreach ($posted as $row) {
-            $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '';
-            $rows[] = array(
-                'id' => (in_array($code, $stored, true) && isset($ids[$code])) ? $ids[$code] : 0,
-                'reference_code' => $code,
-                'values' => (is_array($row) && isset($row['values']) && is_array($row['values'])) ? $row['values'] : array(),
-            );
-        }
-        $check = pg_coll_rows_check($spec, implode(',', $stored), $posted, true);
-        $errors = $check['errors'];
+        $back = pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $liveform->check_field_error($name));
+        $rows = $back['rows'];
+        $errors = $back['errors'];
     } else {
         $rows = pg_coll_rows_shown_rows($spec, pg_coll_rows_of((int)$form_id, (int)$field['id'], $spec['page_id']));
         $posted_json = '';
     }
 
     return pg_coll_rows_editor_markup($field, pg_coll_rows_editor_config($spec, $rows, $errors), $posted_json);
+}
+
+/**
+ * The rows a record screen draws again when its save came back refused
+ * (pure): the list as posted, a row the record lists keeping its id, and
+ * the refusals marked only when the rows field itself was refused
+ * ($refused). A save refused for another field, or saved for later with an
+ * empty required cell, marks no row.
+ *
+ * @param array $spec    pg_coll_rows_spec(), ok
+ * @param array $posted  pg_coll_rows_posted()
+ * @param array $stored  the codes the record lists
+ * @param array $ids     code => the row's record id
+ * @param bool  $refused the screen marked the rows field
+ * @return array array('rows' => as pg_coll_rows_editor_config() takes them, 'errors')
+ */
+function pg_coll_rows_posted_back($spec, $posted, $stored, $ids, $refused)
+{
+    $rows = array();
+    foreach ((array)$posted as $row) {
+        $code = (is_array($row) && isset($row['code']) && is_scalar($row['code'])) ? (string)$row['code'] : '';
+        $rows[] = array(
+            'id' => (in_array($code, (array)$stored, true) && isset($ids[$code])) ? (int)$ids[$code] : 0,
+            'reference_code' => $code,
+            'values' => (is_array($row) && isset($row['values']) && is_array($row['values'])) ? $row['values'] : array(),
+        );
+    }
+    $errors = array();
+    if ($refused) {
+        $check = pg_coll_rows_check($spec, implode(',', (array)$stored), $posted, true);
+        $errors = $check['errors'];
+    }
+    return array('rows' => $rows, 'errors' => $errors);
 }
 
 /**

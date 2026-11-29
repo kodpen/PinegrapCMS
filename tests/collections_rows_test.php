@@ -197,6 +197,30 @@ function test_collections_rows_check_row_label_is_plain_text()
 	pg_assert_true(strpos($check['errors'][91], '&amp;') === false, 'never escaped for HTML');
 }
 
+// Edit Submitted Form drawn again after a refused save: the posted list
+// comes back as typed, a row the record lists keeps its id, and a row's
+// cells are marked only when the rows field itself was refused, never
+// after a save another field held back or one saved for later.
+function test_collections_rows_posted_back_marks_only_a_refused_field()
+{
+	$spec = _collections_rows_spec();
+	$posted = array(
+		array('code' => 'a1', 'values' => array(71 => '')),
+		array('code' => '', 'values' => array(71 => 'New')),
+	);
+
+	$back = pg_coll_rows_posted_back($spec, $posted, array('a1'), array('a1' => 501), false);
+	pg_assert_same(array(), $back['errors'], 'another field refused: no row is marked');
+	pg_assert_same(501, $back['rows'][0]['id'], 'a listed row keeps its id');
+	pg_assert_same(0, $back['rows'][1]['id'], 'a new row has none');
+	pg_assert_same('New', $back['rows'][1]['values'][71], 'the values as posted');
+
+	$back = pg_coll_rows_posted_back($spec, $posted, array('a1'), array('a1' => 501), true);
+	pg_assert_same(1, count($back['errors']), 'the rows field refused: its empty required cell is marked');
+	pg_assert_same(0, $back['errors'][0]['row']);
+	pg_assert_same(71, $back['errors'][0]['field']);
+}
+
 function test_collections_rows_writer_order_of_writes()
 {
 	$spec = _collections_rows_spec();
