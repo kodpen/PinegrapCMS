@@ -6,6 +6,7 @@ module: chat_requests
 
 ## Where is the button?
 - The panel's chat window, a site chat opened from the team's side: an envelope icon "Make a support request" in the header, before Close Conversation and Delete Conversation. Shown when the viewer may manage the chat and the customer left an address (`party_email`).
+- A chat opened by id (`pgChatOpenConversation()`: the Incoming e-mail pane's Live chat label, a dashboard row) carries `party_email`, `ip_address` and `page_url` as a list row does; without them the button and the subtitle were missing.
 - It folds out a strip under the header: "Support box" (enabled e-mail support boxes, `pg_support_form_boxes()`, the list a form's "Support Request" offers), one line of help, Cancel and "Make a support request". The result sentence takes the help line's place.
 - Strip and buttons are look A parts (`pg-input pg-input-sm`, `pg-button-fill`/`-quiet`, `pg-icon-button-sm`); the rest of the chat window is still the old look.
 
