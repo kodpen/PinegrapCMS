@@ -270,8 +270,9 @@
 - file-shared-form.md: add_file.php and edit_file.php draw the File Access Control and Description cards through includes/forms/design_file_form.php; what each screen keeps
 - filtered-folder-picker-path.md: Folder pickers filtered by access type (private-access pickers) name a folder with the parents the filter left out
 - find-and-replace-results.md: What find_and_replace.php searches (no orphan or binned page regions, no binned products) and how its Find Results screen names, counts and caps the records
-- first-day-drawing.md: The first day of a new site's owner (2026-11-28): what the code shows between the installer's last screen and the dashboard, the four faults, the three changes the owner accepted, the sheet [decision: decisions-made-product-122.md, decisions-made-product-123.md]
+- first-day-drawing.md: The first-day sheet (2026-11-28): what a new site's owner met before FD1 and FD2 (board A), the four questions and the three changes the owner accepted (board B), board C [decision: decisions-made-product-122.md, decisions-made-product-123.md]
 - first-day-sign-in.md: A new installation's last screen: "Set up your site" signs the created administrator in through a one-time session grant; that administrator has no home page and starts on the new dashboard
+- first-day.md: A new site's first day as built (FD1, FD2): the installer's "Site name", the last screen's signing-in "Set up your site", the created administrator on the new dashboard [decision: decisions-made-product-122.md]
 - flex-overflow-hidden-pitfall.md: CSS pitfall - any overflow value other than visible zeroes a flex item's automatic minimum size (min-height: auto), collapsing panels on narrow screens.
 - focus-after-removal.md: Where focus goes when a panel control removes, hides or replaces the focused element (ERP lines, bundle rows, contact photo, API sheet, Modify Selected, marketplace bulk bar, product group Load More)
 - form-adorn-settings-cards.md: Form-adorn on the Site Settings cards (B9f part 6, #2501): which fields, the row rules that name the wrapper, the unit in the field's own type, what stays an input-group
