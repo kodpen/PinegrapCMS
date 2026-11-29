@@ -537,6 +537,27 @@ function ws_assistant_is_agent($key)
 }
 
 /**
+ * The icon of an assistant's run on a task when it is neither an MCP
+ * server's alias nor an application's proposal: an app agent (agent:<id>)
+ * draws its robot, as its other lines and the task's holder tag do;
+ * Pinegrap AI its chip; Claude and a model agent (model:<id>, as on its
+ * settings card) the stars. Pure.
+ *
+ * @param string $key ws_task_run_key()
+ * @return string
+ */
+function ws_task_run_icon($key)
+{
+    $key = (string) $key;
+
+    if ($key === 'ai') {
+        return 'bi-cpu';
+    }
+
+    return (ws_assistant_is_agent($key) && (strpos($key, 'agent:') === 0)) ? 'bi-robot' : 'bi-stars';
+}
+
+/**
  * Why a registry agent may not take a task, from where the task is: an
  * agent takes only the tasks of a channel whose agent row allows it (in a
  * discussion, the channel it is about too). Pure.
