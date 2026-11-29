@@ -103,6 +103,40 @@ function test_site_plan_theme()
 }
 
 /**
+ * The room the plan asks for grows with its pages: 600 tokens a page and
+ * 1,500 more, never under 4,000.
+ */
+function test_site_plan_room()
+{
+	pg_assert_same(4000, pg_site_plan_room(1), 'one page keeps the least');
+	pg_assert_same(5100, pg_site_plan_room(6), 'six pages');
+	pg_assert_same(8700, pg_site_plan_room(12), 'twelve pages');
+	pg_assert_same(4000, pg_site_plan_room(0), 'no page keeps the least');
+	pg_assert_same(8700, pg_site_plan_room(40), 'never more than PG_SITE_PLAN_PAGES are counted');
+}
+
+/**
+ * An answer that cannot be read says, when it was cut, that it came out
+ * too long and to ask for fewer pages; otherwise "could not be made".
+ */
+function test_site_plan_unread()
+{
+	$cut = pg_site_plan_unread(true);
+	pg_assert_same('error', $cut['status'], 'an error');
+	pg_assert_same('The answer was cut short: the plan came out too long for this many pages.', $cut['message'], 'cut said');
+	pg_assert_same('Try again with fewer pages.', $cut['hint'], 'fewer pages asked');
+	pg_assert_same(false, $cut['off'], 'not off');
+
+	$plain = pg_site_plan_unread(false);
+	pg_assert_same('The plan of pages could not be made. Please try again.', $plain['message'], 'not cut');
+	pg_assert_same('', $plain['hint'], 'no hint');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_plan.php');
+	pg_assert_contains("'max_tokens'  => pg_site_plan_room(count(\$in['brief']['pages']))", $source, 'the request asks for its pages\' room');
+	pg_assert_contains("pg_site_plan_unread(!empty(\$reply['cut']))", $source, 'the cut is passed on');
+}
+
+/**
  * A run takes one draft a page (its sketch) and one a section (its texts).
  */
 function test_site_plan_cost()

@@ -88,6 +88,28 @@ function pg_sketch_ai_json($text)
 }
 
 /**
+ * Why an answer of the Sketch tool could not be used. A cut answer (the
+ * model stopped at the length it was given) says so and what to ask less
+ * of; otherwise the mode's plain failure. Pure.
+ *
+ * @param string $mode describe or texts
+ * @param bool   $cut  pg_ai_chat()'s cut
+ * @return string
+ */
+function pg_sketch_ai_unread($mode, $cut)
+{
+    if ($mode === 'describe') {
+        return $cut
+            ? lang('The answer was cut short: the sketch came out too long. Try again with a shorter description.')
+            : lang('The sketch could not be drawn. Nothing was changed.');
+    }
+
+    return $cut
+        ? lang('The answer was cut short: the texts came out too long. Try again with fewer boxes.')
+        : lang('The texts could not be written.');
+}
+
+/**
  * The boxes of a description's answer, in units of a page 100 wide: kept
  * inside the width, at most PG_SKETCH_AI_BOXES, each rectangle once, the
  * heading tidied. The editor makes them frame units.
@@ -327,10 +349,10 @@ function pg_sketch_ai_request($request, $user)
     if ($in['mode'] === 'describe') {
         $boxes = pg_sketch_ai_boxes($answer);
 
-        return $boxes ? array('status' => 'success', 'boxes' => $boxes) : $fail(lang('The sketch could not be drawn. Nothing was changed.'));
+        return $boxes ? array('status' => 'success', 'boxes' => $boxes) : $fail(pg_sketch_ai_unread('describe', !empty($reply['cut'])));
     }
 
     $texts = pg_sketch_ai_texts($answer, $in['items']);
 
-    return ($texts !== null) ? array('status' => 'success', 'texts' => $texts) : $fail(lang('The texts could not be written.'));
+    return ($texts !== null) ? array('status' => 'success', 'texts' => $texts) : $fail(pg_sketch_ai_unread('texts', !empty($reply['cut'])));
 }

@@ -170,3 +170,11 @@ function test_document_sort_rows()
 	pg_assert_same(array(array('type' => 'paragraph', 'text' => 'Built 1924.'), array('type' => 'paragraph', 'text' => 'Rebuilt.')), $result[6], 'the shorter text becomes the row\'s paragraphs');
 	pg_assert_same("Kids?\nYes.\n\nSauna: Hot.\n\n12 rooms\n\nA | 1", $result[8], 'items as plain lines');
 }
+
+// A cut answer says so and asks for fewer sections; otherwise as before.
+function test_document_sort_unread()
+{
+	pg_assert_contains('The answer was cut short', pg_document_sort_unread(true), 'cut said');
+	pg_assert_contains('fewer sections', pg_document_sort_unread(true), 'less asked for');
+	pg_assert_same('Pinegrap AI did not answer.', pg_document_sort_unread(false), 'not cut');
+}

@@ -559,10 +559,15 @@
         }
     }
 
-    function say(s, words) {
+    // The footer's line; `more` (the plan request's hint) goes under it.
+    function say(s, words, more) {
         var line = s.win.querySelector('.sd-ns-count');
         if (line) {
             line.textContent = words;
+            if (words && more) {
+                line.appendChild(document.createElement('br'));
+                line.appendChild(document.createTextNode(more));
+            }
             line.hidden = !words;
         }
     }
@@ -629,7 +634,7 @@
             s.busy = false;
             if (!answer || answer.status !== 'success' || !answer.plan || !Array.isArray(answer.plan.pages)) {
                 drawFoot(s);
-                say(s, (answer && answer.message) || s.P.network);
+                say(s, (answer && answer.message) || s.P.network, (answer && answer.message && answer.hint) || '');
                 return;
             }
             s.plan = {

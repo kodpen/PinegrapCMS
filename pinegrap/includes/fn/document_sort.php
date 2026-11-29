@@ -249,6 +249,21 @@ function pg_document_sort_proposals($answer, $sections)
 }
 
 /**
+ * Why "Sort it for me" could not read the answer: a cut answer (the model
+ * stopped at the length it was given) says so and to send fewer sections.
+ * Pure.
+ *
+ * @param bool $cut pg_ai_chat()'s cut
+ * @return string
+ */
+function pg_document_sort_unread($cut)
+{
+    return $cut
+        ? lang('The answer was cut short: there was too much to sort at once. Try again with fewer sections.')
+        : lang('Pinegrap AI did not answer.');
+}
+
+/**
  * One press of "Sort it for me": the proposals, or why there are none.
  * off is true when Pinegrap AI is not there, so the form takes the button
  * away.
@@ -307,5 +322,5 @@ function pg_document_sort_request($posted, $user)
 
     $proposals = pg_document_sort_proposals(pg_document_sort_json($reply['text']), $in['sections']);
 
-    return ($proposals === null) ? $fail(lang('Pinegrap AI did not answer.')) : array('status' => 'success', 'proposals' => $proposals);
+    return ($proposals === null) ? $fail(pg_document_sort_unread(!empty($reply['cut']))) : array('status' => 'success', 'proposals' => $proposals);
 }

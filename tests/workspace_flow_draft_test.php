@@ -1134,6 +1134,24 @@ function test_ws_flow_ai_sketch_draft_second_try()
 	pg_assert_same('down', $down['error'], 'the engine\'s refusal passed on');
 }
 
+// An unreadable answer cut at its length is refused at once with what to
+// ask less of; it is not sent back for a second try.
+function test_ws_flow_ai_sketch_draft_cut()
+{
+	$asked = array();
+	$ask = function ($messages) use (&$asked) {
+		$asked[] = $messages;
+
+		return array('ok' => true, 'text' => '{"name": "Call', 'error' => '', 'cut' => true);
+	};
+	$cut = ws_flow_ai_sketch_draft('call', ws_flow_kind_catalogue(), 'English', $ask, 'workspace_flow_sketch_problems');
+
+	pg_assert_false($cut['ok'], 'refused');
+	pg_assert_same(1, count($asked), 'no second try');
+	pg_assert_contains('The answer was cut short', $cut['error'], 'cut said');
+	pg_assert_contains('fewer steps', $cut['error'], 'less asked for');
+}
+
 // Refused before any call: not staff who build flows, or no sentence; a
 // new draft flow is saved and never published.
 function test_ws_flow_ai_sketch_refusals_and_wiring()

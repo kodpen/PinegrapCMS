@@ -352,3 +352,16 @@ JS
 
 	pg_assert_same(array(PG_SKETCH_AI_ITEMS, 'Card 0'), $out, 'capped at the server\'s limit, a marks-only text left out');
 }
+
+/**
+ * A cut answer says so and what to ask less of; otherwise the mode's
+ * plain failure.
+ */
+function test_sketch_ai_unread()
+{
+	pg_assert_contains('The answer was cut short', pg_sketch_ai_unread('describe', true), 'describe cut');
+	pg_assert_contains('shorter description', pg_sketch_ai_unread('describe', true), 'describe asks less');
+	pg_assert_same('The sketch could not be drawn. Nothing was changed.', pg_sketch_ai_unread('describe', false), 'describe not cut');
+	pg_assert_contains('fewer boxes', pg_sketch_ai_unread('texts', true), 'texts asks less');
+	pg_assert_same('The texts could not be written.', pg_sketch_ai_unread('texts', false), 'texts not cut');
+}

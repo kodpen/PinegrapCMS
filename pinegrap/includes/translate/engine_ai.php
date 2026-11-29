@@ -110,22 +110,26 @@ function pg_ai_state()
  * none. A failed call puts the connection on hold for a minute the way the
  * Workspace does, so a queue of jobs does not knock on a door that is shut.
  *
+ * cut is true when the model stopped at max_tokens (finish_reason
+ * "length"): the words are there but end mid-way, so a caller that reads
+ * JSON from them can say the answer was too long rather than unreadable.
+ *
  * @param array $messages OpenAI-style messages (role, content)
  * @param array $options  temperature, max_tokens, timeout
- * @return array('ok' => bool, 'text' => string, 'error' => string)
+ * @return array('ok' => bool, 'text' => string, 'error' => string, 'cut' => bool)
  */
 function pg_ai_chat($messages, $options = array())
 {
     $state = pg_ai_state();
 
     if (!$state['ready']) {
-        return array('ok' => false, 'text' => '', 'error' => $state['reason']);
+        return array('ok' => false, 'text' => '', 'error' => $state['reason'], 'cut' => false);
     }
 
     $model = ws_ai_model();
 
     if ($model === '') {
-        return array('ok' => false, 'text' => '', 'error' => lang('Pinegrap AI lists no model to answer with.'));
+        return array('ok' => false, 'text' => '', 'error' => lang('Pinegrap AI lists no model to answer with.'), 'cut' => false);
     }
 
     $timeout = isset($options['timeout']) ? (int) $options['timeout'] : (function_exists('ws_ai_call_timeout') ? ws_ai_call_timeout() : 500);
@@ -151,10 +155,25 @@ function pg_ai_chat($messages, $options = array())
             $error = $agent ? ws_model_loop_sentence($agent, 'unreachable') : lang('Pinegrap AI did not answer.');
         }
 
-        return array('ok' => false, 'text' => '', 'error' => $error);
+        return array('ok' => false, 'text' => '', 'error' => $error, 'cut' => false);
     }
 
-    $message = $response['json']['choices'][0]['message'];
+    $answer = pg_ai_chat_answer($response['json']);
+
+    return array('ok' => true, 'text' => $answer['text'], 'error' => '', 'cut' => $answer['cut']);
+}
+
+/**
+ * The words of a chat completion's first choice and whether the model
+ * stopped at the length it was given (finish_reason "length"). Pure.
+ *
+ * @param mixed $json the decoded answer
+ * @return array('text' => string, 'cut' => bool)
+ */
+function pg_ai_chat_answer($json)
+{
+    $choice = (is_array($json) && isset($json['choices'][0]) && is_array($json['choices'][0])) ? $json['choices'][0] : array();
+    $message = (isset($choice['message']) && is_array($choice['message'])) ? $choice['message'] : array();
     $content = isset($message['content']) ? $message['content'] : '';
 
     // Some servers answer with content parts rather than one string.
@@ -172,7 +191,10 @@ function pg_ai_chat($messages, $options = array())
         $content = $joined;
     }
 
-    return array('ok' => true, 'text' => ws_ai_clean((string) $content), 'error' => '');
+    return array(
+        'text' => ws_ai_clean(is_scalar($content) ? (string) $content : ''),
+        'cut'  => isset($choice['finish_reason']) && ($choice['finish_reason'] === 'length'),
+    );
 }
 
 /**
