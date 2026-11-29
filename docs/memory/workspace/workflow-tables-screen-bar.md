@@ -26,5 +26,8 @@ description: A Data table's head (workspace_wtables.php?id=N, #12057, document h
 ## Where did the side cards go?
 - Each is a drawer (`ws_wtable_screen_drawer()`, `dialog.drawer.drawer-end.ws-wt-drawer`, 32 rem) keeping the card's anchor as its id: `ws-wt-columns`, `ws-wt-shares`, `ws-wt-home`, `ws-wt-details`, `ws-wt-import-rows`, `ws-wt-deleted-rows`. The screen's script opens the drawer the address's hash names, or holds.
 
+## What does an empty rows card show?
+- The Workspace empty screen (`ws_wtable_screen_rows_empty()`, #12404); no column yet gives a writer "New column".
+
 ## What pins it?
 - `tests/workspace_wtable_screen_bar_test.php`; the head script tried on a static page in Chromium (#12300), not on a sandbox.
