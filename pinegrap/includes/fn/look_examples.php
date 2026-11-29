@@ -1307,7 +1307,7 @@ function pg_look_examples_slides_pattern($p)
             . '<button type="button" class="pg-icon-button pg-icon-button-sm" aria-label="' . h(lang('Next slide')) . '"><span class="bi bi-chevron-right" aria-hidden="true"></span></button></div>'
             . '<button type="button" class="pg-button pg-button-quiet pg-button-sm office-slides-notes-toggle" aria-expanded="false">' . h(lang('Speaker notes')) . '</button>'
             . '</div></div></div></div></div>'
-            . '<p class="pg-text-meta">' . h(lang('From a presentation\'s preview: Slides opens first, Text is the list of the slides\' text. A strip of thumbs 148 px wide beside the chosen slide, which wears the selected edge; a hidden slide is dimmed, one not drawn yet is a skeleton in its ratio. Below 768 px the strip lies under the slide as one row. Present shows the slides full screen on black; Edit in Artifact Canvas is there for whoever may add a file to the folder.')) . '</p>',
+            . '<p class="pg-text-meta">' . h(lang('From a presentation\'s preview: Slides opens first, Text is the list of the slides\' text. Beside the chosen slide, a strip as wide as its 148 px thumbs with their numbers and a scrollbar\'s room, which never scrolls sideways; the chosen thumb wears the selected edge, a hidden slide is dimmed, one not drawn yet is a skeleton in its ratio. Below 768 px the strip lies under the slide as one row. Present shows the slides full screen on black; Edit in Artifact Canvas is there for whoever may add a file to the folder.')) . '</p>',
     );
 }
 
