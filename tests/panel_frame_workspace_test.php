@@ -58,7 +58,7 @@ function panel_frame_workspace_test_calls()
 // Loads functions.php and then the frame file alone, as a panel page that is
 // not the Workspace's does, and answers which files of includes/workspace/
 // came with it and which of the functions exist; null when no PHP can be run.
-function panel_frame_workspace_test_probe($functions)
+function panel_frame_workspace_test_probe($functions, $constants)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -80,7 +80,9 @@ function panel_frame_workspace_test_probe($functions)
 		. 'sort($files);' . "\n"
 		. '$found = array();' . "\n"
 		. 'foreach (' . var_export($functions, true) . ' as $name) { $found[$name] = function_exists($name); }' . "\n"
-		. 'echo json_encode(array("files" => $files, "found" => $found));' . "\n";
+		. '$defined = array();' . "\n"
+		. 'foreach (' . var_export($constants, true) . ' as $name) { $defined[$name] = defined($name); }' . "\n"
+		. 'echo json_encode(array("files" => $files, "found" => $found, "defined" => $defined));' . "\n";
 
 	file_put_contents($file, $script);
 
@@ -103,7 +105,13 @@ function test_panel_frame_workspace_loads_one_small_file()
 		pg_assert_true(in_array($name, $calls, true), 'the frame calls ' . $name);
 	}
 
-	$probe = panel_frame_workspace_test_probe($calls);
+	// The module's constants the frame file reads: each must be defined with
+	// it alone, not only by the file a function came from.
+	preg_match_all('/\\b(WS_[A-Z0-9_]+)\\b/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php'), $constants);
+	$constants = array_values(array_unique($constants[1]));
+	pg_assert_true(in_array('WS_NOTE_MAX', $constants, true), 'the quick note reads WS_NOTE_MAX');
+
+	$probe = panel_frame_workspace_test_probe($calls, $constants);
 
 	if ($probe === null) {
 		pg_assert_true(true, 'no PHP binary to run the probe');
@@ -115,6 +123,10 @@ function test_panel_frame_workspace_loads_one_small_file()
 
 	foreach ($calls as $name) {
 		pg_assert_true(!empty($probe['found'][$name]), $name . ' is there with the frame file alone');
+	}
+
+	foreach ($constants as $name) {
+		pg_assert_true(!empty($probe['defined'][$name]), $name . ' is defined with the frame file alone');
 	}
 }
 

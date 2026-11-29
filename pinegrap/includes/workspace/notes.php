@@ -41,11 +41,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
 /**
- * The longest note, in characters.
- */
-define('WS_NOTE_MAX', 60000);
-
-/**
  * How many notes one person keeps.
  */
 define('WS_NOTE_LIMIT', 2000);
