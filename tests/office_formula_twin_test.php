@@ -18,8 +18,9 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// Runs a Node script after the twin's source with the cases as `CASES`; its
-// JSON output, or null when Node cannot run.
+// Runs a Node script after the twin's source with the cases as `CASES`, the
+// Turkish names given to it as the editor gives them; its JSON output, or
+// null when Node cannot run.
 function office_formula_twin_test_node($cases, $script)
 {
 	if (!function_exists('exec')) {
@@ -41,7 +42,7 @@ function office_formula_twin_test_node($cases, $script)
 	}
 
 	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_formula.js')
-		. "\nvar F = window.pgOfficeFormula;\nvar CASES = " . json_encode($cases) . ";\n" . $script);
+		. "\nvar F = window.pgOfficeFormula;\nF.define(" . json_encode(pg_office_formula_view_functions('tr')) . ", 'tr');\nvar CASES = " . json_encode($cases) . ";\n" . $script);
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);

@@ -32,10 +32,11 @@
     var MAX_DEPTH = 64;
     var MAX_ARGUMENTS = 255;
 
+    // The functions worked out here. Their names in a language come from
+    // the editor's words (pg_office_formula_view_functions(), define()), so
+    // the registry of includes/fn/office_formula.php is the only list.
     var ENGLISH = { SUM: 'SUM', AVERAGE: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', COUNT: 'COUNT' };
-    var LOCAL = {
-        tr: { SUM: 'TOPLA', AVERAGE: 'ORTALAMA', MIN: 'MİN', MAX: 'MAK', COUNT: 'SAY' }
-    };
+    var LOCAL = {};
 
     function own(object, key) {
         return Object.prototype.hasOwnProperty.call(object, key);
@@ -67,6 +68,28 @@
         language = String(language || '').toLowerCase();
 
         return own(LOCAL, language) ? LOCAL[language] : ENGLISH;
+    }
+
+    // The local names of a language from the editor's rows ({ name, local }):
+    // English name => local name, for the functions worked out here.
+    function define(rows, language) {
+        var local = {};
+
+        language = String(language || '').toLowerCase();
+
+        (rows || []).forEach(function (row) {
+            if (row && own(ENGLISH, row.name) && typeof row.local === 'string' && row.local !== '') {
+                local[row.name] = row.local;
+            }
+        });
+
+        Object.keys(ENGLISH).forEach(function (english) {
+            if (!own(local, english)) {
+                local[english] = english;
+            }
+        });
+
+        LOCAL[language] = local;
     }
 
     // Upper case, the Turkish dotted and dotless i read as I.
@@ -864,6 +887,7 @@
     }
 
     var api = {
+        define: define,
         names: names,
         nameKey: nameKey,
         functionName: functionName,

@@ -45,32 +45,104 @@ define('PG_OFFICE_FORMULA_MAX_ARGUMENTS', 255);
    --------------------------------------------------------------------------- */
 
 /**
- * The simple functions' names in a language, English name => local name.
- * English names are always understood; a language without names of its own
- * gets the English ones.
+ * The simple functions, English name => entry, in the order the grid's
+ * "Functions" list shows them. An entry holds its names per language
+ * (names: language => local name, Turkish as Excel's Turkish spells it), its
+ * group in the list (count, condition, number), an example (a simple formula
+ * with English names) and one translated line of what it does. Every other
+ * list of the functions (the names per language, the grid's list, its hint,
+ * the browser's twin) is read from here.
+ *
+ * @return array
+ */
+function pg_office_formula_functions()
+{
+    return array(
+        'SUM' => array(
+            'names' => array('tr' => 'TOPLA'),
+            'group' => 'count',
+            'example' => '=SUM(B2:B9)',
+            'help' => lang('Adds the numbers.'),
+        ),
+        'AVERAGE' => array(
+            'names' => array('tr' => 'ORTALAMA'),
+            'group' => 'count',
+            'example' => '=AVERAGE(B2:B9)',
+            'help' => lang('The average of the numbers.'),
+        ),
+        'MIN' => array(
+            'names' => array('tr' => "M\xC4\xB0N"),
+            'group' => 'count',
+            'example' => '=MIN(B2:B9)',
+            'help' => lang('The smallest number.'),
+        ),
+        'MAX' => array(
+            'names' => array('tr' => 'MAK'),
+            'group' => 'count',
+            'example' => '=MAX(B2:B9)',
+            'help' => lang('The largest number.'),
+        ),
+        'COUNT' => array(
+            'names' => array('tr' => 'SAY'),
+            'group' => 'count',
+            'example' => '=COUNT(B2:B9)',
+            'help' => lang('Counts the cells that hold a number.'),
+        ),
+    );
+}
+
+/**
+ * The simple functions' names in a language, English name => local name,
+ * read from pg_office_formula_functions(). English names are always
+ * understood; a language without names of its own gets the English ones.
  *
  * @param string $language A software language code ('en', 'tr').
  * @return array
  */
 function pg_office_formula_names($language = 'en')
 {
-    $names = array(
-        'tr' => array(
-            'SUM' => 'TOPLA',
-            'AVERAGE' => 'ORTALAMA',
-            'MIN' => "M\xC4\xB0N",
-            'MAX' => 'MAK',
-            'COUNT' => 'SAY',
-        ),
-    );
+    // Asked for each function a formula calls: kept per language, so the
+    // help lines are not translated again for every formula of a sheet.
+    static $known = array();
 
     $language = strtolower((string) $language);
 
-    if (isset($names[$language])) {
-        return $names[$language];
+    if (!isset($known[$language])) {
+        $known[$language] = array();
+
+        foreach (pg_office_formula_functions() as $english => $entry) {
+            $known[$language][$english] = isset($entry['names'][$language]) ? $entry['names'][$language] : $english;
+        }
     }
 
-    return array('SUM' => 'SUM', 'AVERAGE' => 'AVERAGE', 'MIN' => 'MIN', 'MAX' => 'MAX', 'COUNT' => 'COUNT');
+    return $known[$language];
+}
+
+/**
+ * The functions as the grid gets them for its "Functions" list and for the
+ * browser's twin (pgOfficeFormula.define()): one row a function with its
+ * English name, its name in the language given, its group, its example and
+ * its help line.
+ *
+ * @param string $language A software language code ('en', 'tr').
+ * @return array
+ */
+function pg_office_formula_view_functions($language)
+{
+    $names = pg_office_formula_names($language);
+    $rows = array();
+
+    foreach (pg_office_formula_functions() as $english => $entry) {
+        $rows[] = array(
+            'name' => $english,
+            'local' => $names[$english],
+            'group' => $entry['group'],
+            'example' => $entry['example'],
+            'help' => $entry['help'],
+        );
+    }
+
+    return $rows;
 }
 
 /**
