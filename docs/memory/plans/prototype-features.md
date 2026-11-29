@@ -16,7 +16,7 @@ priority: 6
 - Visitors on the map: views a page and clicks a link, from the site's own counters. No design tool has these.
 - The site map as a PDF and a CSV: the paper an agency takes to its customer.
 - The pages opened on a share link: what a customer looked at, known before the call (owner, poll 271).
-- Already in `prototype-modern.md`: Share and Play in the bar, the legend and the states in place of a tour; arrows only for the selected page stay.
+- Already in the screen (`designer/prototype-screen.md`): Share and Play in the bar, the legend and the states in place of a tour; arrows only for the selected page stay.
 
 ## What must it never do?
 - Break K1 to K9 of `designer/prototype-view-rules.md`. A flow, a lens and the site map change no link and no saved place.
@@ -27,7 +27,7 @@ priority: 6
 
 ## Which steps? (tests red first)
 - PF1 (S) the viewer's device sizes; its bar's buttons off the old classes. Free at once: `includes/fn/prototype.php` alone.
-- PF2 (M) after `prototype-modern.md` PM5: the site map arrangement, the folded branch, clicks from the start page.
+- PF2 (M) after PM5 of the screen plan (landed; `designer/prototype-screen.md`): the site map arrangement, the folded branch, clicks from the start page.
 - PF3 (M) after PF2: the status lens and its filter; the read `prototype_status`.
 - PF4 (M) after PF3: flows in the designer: the Flows tab, pages clicked in order, kept in the tab layout.
 - PF5 (M) after PF4 and PF1: a flow played in the viewer and shared from the dialog.
@@ -40,4 +40,4 @@ priority: 6
 ## What is not covered?
 - A click test with tasks, a minimap, sticky notes, following another person's view, a heat map by coordinates (`designer/prototype-modern-research.md`).
 
-Related: docs/memory/plans/prototype-modern.md, docs/memory/plans/prototype-features-steps.md, docs/memory/designer/prototype-modern-research.md, docs/memory/visitors/page-clicks-scope.md
+Related: docs/memory/designer/prototype-screen.md, docs/memory/plans/prototype-features-steps.md, docs/memory/designer/prototype-modern-research.md, docs/memory/visitors/page-clicks-scope.md

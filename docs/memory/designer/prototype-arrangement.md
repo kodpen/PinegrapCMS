@@ -17,8 +17,12 @@ description: The Prototype view's layout(): frames, rows, chips, arrows; a grid 
 - Many shared parts (PV4b): the shared column passes `maxH: 'grid'`, so past the page grid's height it goes on in further columns beside it, at least four frames each, never below the grid. Architect (2026-11-16, agent channel message 6079): with about 50 the single column left Fit at its smallest zoom on the middle of that column, the page grid out of view.
 - Architect (2026-11-16, agent channel message 6252): the chips' column (outside this design) takes no `maxH`. A chip is about a quarter of a shared frame, and Fit on a design too large shows the grid's start, so a long chip column keeps the grid in view. If a real design shows trouble, it gets the same `maxH: 'grid'`, no new core code.
 - Fit on a design too large for 10%: the view passes the core's `start()` from `PGProtoHotspots.fitStart(layout)`, the start frame's top left (raised to its band's heading right above it), so Fit shows the grid's start, not the middle (`test_proto_hotspots_many_shared_parts`).
+## Which pages and parts lie elsewhere?
+- E-mail pages (PM5): with `opts.emails` they leave their bands for the last band, "E-mail pages · N", folded to one row of name chips with "Show" until View › "E-mail pages" (designer/prototype-far-and-states.md).
+- A system widget placed by one frame has no box in the shared column: its links are rows of that frame (PM4, designer/prototype-widget-in-page.md); `opts.sharedOff` leaves the column out.
+
 ## What does Tidy up clear?
-- "Tidy up" in the canvas bar's Prototype tools (icon and name; the name folds with the bar's labels, title and aria-label stay) asks first, then draws the arrangement again. An operator who may arrange tabs (`_pgTabLayoutEditable()`) and is not in view mode (`_collab.mayEdit`) clears `_pgTabProto` through `_pgTabsLayoutSave()` and this browser's places; the confirmation says it is for every editor of the design.
+- More › "Tidy up" in the canvas bar's Prototype mode asks first, then draws the arrangement again. An operator who may arrange tabs (`_pgTabLayoutEditable()`) and is not in view mode (`_collab.mayEdit`) clears `_pgTabProto` through `_pgTabsLayoutSave()` and this browser's places; the confirmation says it is for every editor of the design.
 - Anyone else, and view mode (the design open in another tab), clears only this browser's places: the confirmation and a toast say the shared places stay.
 
 ## What else?

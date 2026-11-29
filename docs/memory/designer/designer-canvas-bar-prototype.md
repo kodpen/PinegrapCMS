@@ -1,29 +1,40 @@
 ---
 name: designer-canvas-bar-prototype
-description: The canvas bar's Prototype mode (DP24, #10507): its zones, where each control of the Prototype view's old bar went, zoom per mode, keys, folding, the Comments button (PN6)
+description: The canvas bar's Prototype mode (DP24 #10507, rebuilt PM2 #12425): its zones left to right, Problems, View, More, Play and Share, where each old control went, zoom per mode, keys, folding
 ---
 
 ## What does the bar show in Prototype mode?
-- The mode switch's Prototype side opens the view; `_sdProtoOpen()` calls `_sdCanvasBarMode(true)`: `#sd-bp-bar` gets `sd-bp-proto` and the View menu closes. The switch stays; the canvas zone (`.sd-bp-canvas`) and the tools (`.sd-bp-tools`, their line `.sd-bp-zsep-tools`) hide; the `.sd-bp-pv` zones show (D59).
-- `_sdProtoBuild()` adds them to the bar once, at the first opening. The map zone `.sd-bp-pmap` (group "Prototype map"): the count `.sd-bp-pcount` ("N pages · N links", role status), "N broken", "N to check", a line, − % + and Fit. Then a zone line and the tools zone `.sd-bp-ptools`: the "Sketch" switch and "New page" with a line after them (designer/prototype-sketch-tool.md), "All arrows", "Tidy up", "Suggest targets · n", "Links", "Comments", "Play", "Read the links again".
-- No sizes, no View menu, no Close button: the switch's Design side or Escape closes the view; `_sdProtoClose()` calls `_sdCanvasBarMode(false)` and focuses `#sd-vb-design`.
+- `_sdProtoOpen()` calls `_sdCanvasBarMode(true)`: `#sd-bp-bar` gets `sd-bp-proto`, the canvas zones and tools hide, the `.sd-bp-pv` zones show (D59). `_sdProtoBuild()` adds them once, at the first opening. No Close button: the switch's Design side or Escape closes the view.
+- Left to right: the switch "Design | Prototype"; the map zone `.sd-bp-pmap` (the count `.sd-bp-pcount` "N pages · N links", role status; "Problems"; − "N%" + and "Fit"); `.sd-bp-pview` ("View"); `.sd-bp-pmake` (the "Sketch" switch, "New page"); `.sd-bp-pfind` (the magnifier "Search pages and links (Ctrl+F)", "More"); a spacer; `.sd-bp-pshow` ("Play", "Share", and under 768 px the "Links" drawer button `.sd-proto-links-btn`).
+- One row, never two: too narrow, it scrolls sideways.
 
-## Where did the old bar's controls go (D60)?
-- Before #10507 the view had its own bar (`.sd-proto-bar`) above the map: the title, the count, "N broken", "N to check", Suggest targets, Tidy up, All arrows, zoom, Fit, Read the links again, Links, Play, Close. Each is in a zone above; the title is the switch's Prototype side; Close gave way to its Design side.
-- "All" (back from a frame zoomed to) stays in the canvas's top left corner (`.sd-proto-zoomed`, designer/prototype-zoom.md): it belongs to the map, never sat in the bar.
+## What does "Problems" do?
+- `_sdProtoProblemsMark()`: quiet "No problems" with a tick; amber "Problems · N"; red when a link is broken. It opens the one list (designer/prototype-problems.md).
+
+## What are View and More?
+- Menu buttons with menus on the overlay host (`_sdProtoBarMenu()`), rows as the Design mode's View menu: a switch keeps the menu open, an action closes it.
+- View: "All arrows" (`pg_proto_all_edges`, designer/prototype-focus.md), "Shared parts" (`pg_proto_shared`, designer/prototype-widget-in-page.md), "E-mail pages" (`pg_proto_emails`), "Map legend" (`pg_proto_legend`, designer/prototype-far-and-states.md).
+- More: "Tidy up" (asks first, designer/prototype-arrangement.md), "Read the links again" (`_sdProtoLoad()`), "Shortest path…" (designer/prototype-shortest-path.md).
+- `_sdProtoBarMenuKey()` runs first while a menu is open: Escape closes the menu, never the view; the arrows move between rows.
+
+## What are Play and Share?
+- Outlined, icon and word kept down to 768 px; Publish in the top bar stays the screen's one filled button.
+- Play: the viewer at the selected page, else the first; hidden when there is none (designer/prototype-viewer-missed-click.md).
+- Share: `_pgPrototypeShareDialog(_sdProtoShareStart())`, the selected frame's page when it is a saved draft, else 0; shown by the Preview menu row's rule (`_pgPrototypeShareReady()`). The dialog is drawn on the chrome's `--sd-*` tokens (`.dialog.sd-chrome-dialog`); its labels unchanged. The Preview menu's row stays.
+- View mode or a tab locked by another editor: Sketch, New page and Tidy up are disabled; Play and Share stay (`_sdProtoPlayState()`).
+
+## Where did each old control go (S9)?
+- "N broken" and "N to check": the Problems button. "Suggest targets · n": the head action of "Links without a target" in the Problems list. "Links" and "Comments": the side panel's tabs (designer/prototype-screen.md). "All arrows": View. "Tidy up", "Read the links again", the path button: More. No control left the view.
+- "All" (back from a frame zoomed to) stays in the canvas's corner (designer/prototype-zoom.md).
 
 ## How do zoom and the keys behave?
-- Each mode keeps its own zoom (D59): the map's − / % / + / Fit drive `_sdProto.canvas.view` (`zoomBy`, `fit`). The core writes the percent into `ui.zoomLabel`, shown as the canvas's zoom is ("%60" in Turkish); a click on it goes back to 100%. The canvas's zoom is untouched.
-- `initKeyboard()` skips `#sd-proto` and `.sd-bp-bar.sd-bp-proto`: a Delete or Ctrl+Z on a bar button in this mode never reaches the element selected on the canvas below (K4).
-- "N broken" and "N to check" open the problems list at the map's top; a press outside it or the target menu closes them (a capturing `pointerdown` on the document while the view is open).
+- Each mode keeps its own zoom (D59): − / % / + / Fit drive `_sdProto.canvas.view`; a click on it goes back to 100%.
+- `initKeyboard()` skips `#sd-proto` and `.sd-bp-bar.sd-bp-proto`: a Delete or Ctrl+Z on a bar button never reaches the canvas's element (K4).
 
 ## How does it fold?
-- As in Design mode (designer/designer-narrow-screen-bars.md); the class change makes the bar's MutationObserver measure again. Level 1 hides the count first (its words stay in the map zone's title), level 3 the labels (`.sd-vb-txt`); "Suggest targets" keeps its count. No control hides.
-- "All arrows" is a switch (`.sd-bp-switch`, `role="switch"`, `aria-checked`, the View menu's knob `.sd-vb-switch`), unlike an action or the mode (D61).
-
-## Where is the Comments button?
-- In the tools zone after Links (PN6, `ui.pcBtn`, `#sd-bp-pcomments`), only in Prototype mode, shown once the comments part runs. Its badge (`.sd-bp-pc-badge`) is the open count, amber (`sd-bp-pc-new`) while a comment is unread; it stays when the labels fold.
-- Links and Comments each open the side panel at their own tab, or close it when their tab is shown (`_sdProtoSideToggle()`); each is pressed while its tab is shown. Architect (2026-11-20, agent channel message 9873): this place, not the top bar (designer/designer-prototype-comments-list.md).
+- As in Design mode (`_sdCanvasBarFold()`, designer/designer-narrow-screen-bars.md): the count first, then the words (`.sd-vb-txt`) of Sketch, New page, View and More; their tips stay. No control hides.
 
 ## How is it checked?
-- `tests/designer_canvas_bar_test.php` (`test_designer_canvas_bar_prototype_mode`, `test_designer_canvas_bar_prototype_comments`) and `tests/proto_hotspots_test.php` (the controls, the count, the keyboard guard).
+- `tests/designer_canvas_bar_test.php`: `test_designer_canvas_bar_prototype_mode`, `_prototype_comments`, `_prototype_menus`, `_prototype_screen`.
+
+Related: docs/memory/designer/prototype-screen.md, docs/memory/designer/prototype-problems.md, docs/memory/designer/designer-canvas-bar.md

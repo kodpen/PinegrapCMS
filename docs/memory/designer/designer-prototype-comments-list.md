@@ -6,7 +6,7 @@ module: prototype_comments
 
 ## What does the designer see?
 - The editor part `comments` (`assets/js/style_designer_comments.js`, #10042), roles 0 and 1 on an upgraded site (`includes/designer_screen.php` hands it over): numbered pins over the canvas of the open tab and the list; the core draws its button and tab from the count the part hands it (`_sdProtoCommentsMark(open, unread)`).
-- Where the button and the list sit (the canvas bar's Prototype mode, the Prototype view's Comments tab, the View menu's item): designer/prototype-comments-place.md.
+- Where the list sits (the Prototype view's Comments tab with its badge, the View menu's item): designer/prototype-comments-place.md.
 - The list covers the whole design, every link and draft page, grouped by page; **Open** and **Resolved** tabs; open threads first, newest first. A staff answer carries the Team badge the viewer shows.
 - The pins show the open threads, plus the thread last opened in the editor whatever its state; they hide while the Prototype view is open. A pin whose point is out of the frame's view is not drawn. Clicking a pin opens Prototype mode with the Comments tab at its thread.
 - "Not on the page any more": told on the canvas for the open tab, from the page's tree for other tabs; nothing is said for a page not open as a tab.

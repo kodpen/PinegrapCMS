@@ -1,6 +1,6 @@
 ---
 name: prototype-list
-description: The Prototype view's Links tab: the selected frame's links out and in, its shared parts, one picked link, the target control, Open in the editor, N broken, the badge, Play
+description: The Prototype view's Links tab: the selected frame's links out and in, its widgets and shared parts, one picked link, the target control, Open in the editor, broken links, the badge, Play
 ---
 
 ## What does the panel show?
@@ -13,16 +13,16 @@ description: The Prototype view's Links tab: the selected frame's links out and 
 - "Open in the editor", an icon on the panel row, opens it (`_sdProtoOpenRow(frame, port)`, the tab opened, the node selected).
 - A drawable row's target (K2) is a control on its own line under the label (`.sd-proto-li-target`, the name in a box with a caret, "Choose a page" in amber for a link without a target, the why in red for a broken one); it and L, the menu key or Shift+F10 on the row open today's target menu (`_sdProtoMenuOpen(frame, port, anchor)`), placed at the control and giving the focus back to it.
 - A row that may not be drawn keeps "→ target" or "No target" as text. `PGProtoHotspots.rowTarget(row)` says which: `{ control, state: empty|broken|set }`.
-- The control takes the row's width and cuts a long name with an ellipsis: nothing passes the panel's edge at 1,100, 1,400 or 2,000 px. Before (#10394) the target was grey text and "Change target" a 24 px icon at the row's far end (owner, message 9492).
+- The control takes the row's width and cuts a long name with an ellipsis: nothing passes the panel's edge at 1,100, 1,400 or 2,000 px (owner, message 9492, #10394).
 - A change of the selected frame lets go of a picked link that is neither the frame's own nor one into it; a redraw lets go of one whose row is gone.
 
 ## Where are the problems?
-- `brokenOf(layout)`: every broken row in the frames' order and each frame's count. The canvas bar's map zone says "N pages · N links" and, when there are any, a red "N broken" button (`.sd-proto-broken`) opening `.sd-proto-problems`, whose "Broken links" group has one button per broken link (frame · label, why and address), which picks it. A press outside closes it.
+- `brokenOf(layout)`: every broken row in the frames' order and each frame's count. They count in the canvas bar's "Problems · N" (red when any, designer/designer-canvas-bar-prototype.md); its list's "Broken links" group has one button per broken link (frame · label, why and address), which picks it. A press outside closes it.
 - A frame with broken links carries a red count (`.sd-proto-badge`) on its head, also when dimmed.
-- Links without a target, pages no link leads to and "N to check": designer/prototype-problems.md.
+- Links without a target and pages no link leads to: designer/prototype-problems.md.
 
 ## When is the panel open, and what does Play do?
-- The bar's "Links" button opens the panel at its Links tab or closes it; open or closed is kept in `localStorage` `pg_proto_list`. Widths, the default and the rail: `prototype-screen.md`.
+- "Hide the panel" and the rail's "Show the panel" (under 768 px the bar's "Links") close and open it; kept in `pg_proto_list`. Widths and the rail: `prototype-screen.md`.
 - "Play" opens `_pgPrototypeUrl()` of the selected tab, else of the first tab that has an address in a new tab, its title naming that page; hidden if no tab has one.
 
 ## How is it checked?
