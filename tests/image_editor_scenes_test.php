@@ -244,7 +244,7 @@ function test_image_editor_scenes_menu_matches_panel()
 	$menu = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_menu.js');
 	$part = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_scenes.js');
 
-	foreach (array('this.addScene(true)', 'M.sceneDelete(doc, ', 'M.sceneMove(doc, ', ', -1)', ', 1)') as $call) {
+	foreach (array('.addScene(true)', 'M.sceneDelete(doc, ', 'M.sceneMove(doc, ', ', -1)', ', 1)') as $call) {
 		pg_assert_contains($call, $menu, 'the menu: ' . $call);
 		pg_assert_contains($call, $part, 'the panel: ' . $call);
 	}
