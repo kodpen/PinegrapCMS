@@ -13,7 +13,7 @@
  * cell. Any other cell opens the row drawer, as a single click on a row
  * does; the arrow keys move between the cells.
  *
- * sameValue() and step() are pure (tests/workspace_wtable_grid_js_test.php
+ * sameValue(), step() and incomplete() are pure (tests/workspace_wtable_grid_js_test.php
  * runs them in Node). Its own bundle, workspace_wtable_grid.min.js
  * (pg_js_bundles(), includes/fn/output.php), printed by this screen only.
  *
@@ -53,7 +53,16 @@
         return (index < 0 || next < 0 || next >= count) ? -1 : next;
     }
 
-    var pure = { sameValue: sameValue, step: step };
+    /**
+     * Does a date or date-and-time field hold what the browser cannot read
+     * (a date typed in part)? Its value is then empty, and sending it would
+     * empty the cell.
+     */
+    function incomplete(kind, badInput) {
+        return (kind === 'date' || kind === 'datetime') && !!badInput;
+    }
+
+    var pure = { sameValue: sameValue, step: step, incomplete: incomplete };
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = pure;
@@ -283,6 +292,14 @@
         var columnId = state.cell.dataset.wsWtCol;
         var value = fieldValue(state);
 
+        // A date typed in part reads as empty: held back with the reason,
+        // never sent as an emptied cell.
+        if (incomplete(state.kind, state.field.validity && state.field.validity.badInput)) {
+            refuse(state, row, columnId, texts.date || texts.error || '', direction);
+
+            return;
+        }
+
         if (sameValue(state.kind, state.cell.dataset.wsWtValue || '', value)) {
             close(state, direction === 0);
 
@@ -335,33 +352,37 @@
             // Refused: the typed value stays in its field, the reason
             // under it.
             state.refused = value;
-
-            var message = state.cell.querySelector('.ws-wt-cell-note');
-
-            if (!message) {
-                message = document.createElement('div');
-                message.className = 'ws-wt-cell-note invalid-feedback d-block';
-                message.id = 'ws-wt-cell-note-' + row.dataset.wsWtRow + '-' + columnId;
-                state.cell.appendChild(message);
-            }
-
-            message.textContent = answer.message || texts.error || '';
-            state.field.classList.add('is-invalid');
-            state.field.setAttribute('aria-invalid', 'true');
-            state.field.setAttribute('aria-describedby', message.id + ' ' + keys.id);
-            say(answer.message);
-
-            if (editing !== state) {
-                editing = state;
-            }
-
-            // Left by the pointer: the focus stays where it went.
-            if (direction !== null) {
-                state.field.focus();
-            }
+            refuse(state, row, columnId, answer.message || texts.error || '', direction);
 
             return false;
         });
+    }
+
+    // A refusal under the field, which stays open with what was typed.
+    function refuse(state, row, columnId, text, direction) {
+        var message = state.cell.querySelector('.ws-wt-cell-note');
+
+        if (!message) {
+            message = document.createElement('div');
+            message.className = 'ws-wt-cell-note invalid-feedback d-block';
+            message.id = 'ws-wt-cell-note-' + row.dataset.wsWtRow + '-' + columnId;
+            state.cell.appendChild(message);
+        }
+
+        message.textContent = text;
+        state.field.classList.add('is-invalid');
+        state.field.setAttribute('aria-invalid', 'true');
+        state.field.setAttribute('aria-describedby', message.id + ' ' + keys.id);
+        say(text);
+
+        if (editing !== state) {
+            editing = state;
+        }
+
+        // Left by the pointer: the focus stays where it went.
+        if (direction !== null) {
+            state.field.focus();
+        }
     }
 
     // The field's keys: Enter saves, Escape gives it up, Tab moves on.

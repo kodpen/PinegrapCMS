@@ -252,8 +252,47 @@ function ws_wtable_grid_script_config($url, $table_id, $token, $columns)
             'saved'   => lang('The cell was saved.'),
             'error'   => lang('Something went wrong. Please try again.'),
             'keys'    => lang('Enter saves, Escape gives it up, Tab goes to the next cell.'),
+            'date'    => ws_wtable_screen_error_text('not_date'),
         ),
     );
+}
+
+/**
+ * The page of rows a post from the grid came from, as the address's query
+ * after ?id=N: the conditions, the sort and the totals switch read again as
+ * the screen reads them (ws_wtable_query_from_get()), then the page, an
+ * offset (from) while a query is on, else the position the page starts
+ * after (after, after_id). Anything else the post carried is dropped. Pure.
+ *
+ * @param mixed $raw the page's query as the form sent it (wt_back)
+ * @return string '' or '&…', ready to follow ?id=N
+ */
+function ws_wtable_grid_back_qs($raw)
+{
+    if (!is_string($raw) || ($raw === '') || (strlen($raw) > 8000)) {
+        return '';
+    }
+
+    $get = array();
+    parse_str(ltrim($raw, '&?'), $get);
+
+    $params = ws_wtable_query_params(ws_wtable_query_from_get($get));
+    $active = !empty($params);
+
+    if (is_string($get['totals'] ?? null) && ($get['totals'] === 'all')) {
+        $params['totals'] = 'all';
+    }
+
+    $qs = empty($params) ? '' : '&' . http_build_query($params);
+    $number = function ($key) use ($get) {
+        return (is_string($get[$key] ?? null) && ctype_digit($get[$key])) ? (int) $get[$key] : 0;
+    };
+
+    if ($active) {
+        return $qs . (($number('from') > 0) ? '&from=' . $number('from') : '');
+    }
+
+    return $qs . ws_wtable_screen_after_qs($number('after'), $number('after_id'));
 }
 
 /**

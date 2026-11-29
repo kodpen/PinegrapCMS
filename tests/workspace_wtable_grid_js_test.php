@@ -83,3 +83,19 @@ function test_workspace_wtable_grid_js_step()
 
 	pg_assert_same(array(1, -1, 1, -1, -1, -1), $result);
 }
+
+// A date or date-and-time field the browser cannot read (a date typed in
+// part) answers an empty value: it is held back, not saved as an empty cell.
+function test_workspace_wtable_grid_js_incomplete()
+{
+	$result = workspace_wtable_grid_js_test_node('console.log(JSON.stringify(typeof G.incomplete !== "function" ? "missing" : [
+	G.incomplete("date", true), G.incomplete("datetime", true), G.incomplete("date", false),
+	G.incomplete("datetime", undefined), G.incomplete("text", true)
+]));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(true, true, false, false, false), $result);
+}
