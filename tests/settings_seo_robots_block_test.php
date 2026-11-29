@@ -88,3 +88,12 @@ function test_settings_seo_block_button_reads_robots_as_the_row_does()
 	pg_assert_same(0, $status, 'the button\'s reading runs: ' . implode("\n", array_slice($out, 0, 8)));
 	pg_assert_same($expected, json_decode(implode("\n", $out), true), 'the button reads each case as the row does');
 }
+
+function test_settings_seo_block_button_updates_the_fold_line_count()
+{
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/seo.php');
+	$start = strpos($pane, 'function pgRobotsNoIndex(');
+
+	pg_assert_true($start !== false, 'the button\'s function is found');
+	pg_assert_contains('fold.querySelector(".pg-sub-fold-state")', substr($pane, (int) $start), 'the robots fold\'s line count follows the rule just written');
+}

@@ -211,6 +211,15 @@ $pg_settings_scripts[] = '
             } else {
                 textarea.value = updated;
             }
+            // The fold says the field\'s line count (pg_seo_settings_code_state()):
+            // it follows the text just written.
+            var state = fold ? fold.querySelector(".pg-sub-fold-state") : null;
+            if (state) {
+                var count = updated.split("\\n").length;
+                state.textContent = (count === 1)
+                    ? ' . json_encode(lang(array('string' => '{var:1} line{suffix:1}', 'vars' => 1, 'suffix' => ''))) . '
+                    : ' . json_encode(lang(array('string' => '{var:1} line{suffix:1}', 'vars' => '%n%', 'suffix' => 's'))) . '.replace("%n%", count);
+            }
             if (hint) {
                 hint.textContent = ' . json_encode(lang('The entire site will be closed to search engines. It takes effect once you save.')) . ';
                 hint.classList.remove("d-none");
