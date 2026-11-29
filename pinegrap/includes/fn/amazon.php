@@ -1249,3 +1249,422 @@ function pg_amazon_pace($result)
 
     return array('wait' => (int) ceil(1000000 / $limit), 'stop' => 0);
 }
+
+/**
+ * Seconds between two order pulls of an account once it has caught up.
+ * searchOrders refills one call every three minutes (0.0056 a second, burst
+ * 20), so a pull at most every ten minutes keeps the burst for the pages
+ * of a busy day. Pure.
+ *
+ * @return int
+ */
+function pg_amazon_order_gap()
+{
+    return 600;
+}
+
+/**
+ * The window of last update one order pull asks for, or null when the
+ * account is not due: from five minutes before the cursor (the importer
+ * skips what it has seen) to three minutes ago (searchOrders refuses an end
+ * less than two minutes old) or a day past the cursor, whichever is first.
+ * A backlog moves a day a pass, so a day's pages fit in the burst. A first
+ * pull reads from a week ago. Pure.
+ *
+ * @param int $since the cursor, 0 before the first pull
+ * @param int $now
+ * @return array|null array(start, end) in unix seconds
+ */
+function pg_amazon_order_window($since, $now)
+{
+    $since = (int) $since;
+    $now = (int) $now;
+
+    if ($since <= 0) {
+        $since = $now - 604800;
+    } elseif ($now - $since < pg_amazon_order_gap()) {
+        return null;
+    }
+
+    $start = max(0, $since - 300);
+    $end = min($now - 180, $since + 86400);
+
+    return ($end > $start) ? array($start, $end) : null;
+}
+
+/**
+ * A unix time as SP-API's ISO 8601 UTC form. Pure.
+ *
+ * @param int $time
+ * @return string
+ */
+function pg_amazon_iso_time($time)
+{
+    return gmdate('Y-m-d\TH:i:s\Z', (int) $time);
+}
+
+/**
+ * One page of searchOrders: the seller-shipped orders of the marketplace
+ * updated inside the window, with the buyer, the address, the money and the
+ * fulfilment. A next page repeats every parameter with its token, as
+ * Amazon asks. Pure.
+ *
+ * @param string $marketplace_id
+ * @param int    $start
+ * @param int    $end
+ * @param string $token pagination.nextToken of the page before, or ''
+ * @return string
+ */
+function pg_amazon_orders_path($marketplace_id, $start, $end, $token = '')
+{
+    $query = array(
+        'lastUpdatedAfter'  => pg_amazon_iso_time($start),
+        'lastUpdatedBefore' => pg_amazon_iso_time($end),
+        'marketplaceIds'    => (string) $marketplace_id,
+        'fulfilledBy'       => 'MERCHANT',
+        'includedData'      => 'BUYER,RECIPIENT,PROCEEDS,FULFILLMENT',
+        'maxResultsPerPage' => 100,
+    );
+
+    if ((string) $token !== '') {
+        $query['paginationToken'] = (string) $token;
+    }
+
+    return '/orders/2026-01-01/orders?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
+}
+
+/**
+ * A text field of an SP-API answer, trimmed; '' when it is not text. Pure.
+ *
+ * @param mixed  $row
+ * @param string $key
+ * @return string
+ */
+function pg_amazon_text($row, $key)
+{
+    return (is_array($row) && isset($row[$key]) && is_scalar($row[$key])) ? trim((string) $row[$key]) : '';
+}
+
+/**
+ * A Money object ({amount: "12.50", currencyCode}) in minor units, rounded
+ * half away from zero; a negative amount (a discount) counts as its size, 0
+ * when it does not read. Pure.
+ *
+ * @param mixed $money
+ * @return int
+ */
+function pg_amazon_minor($money)
+{
+    if (!is_array($money) || !isset($money['amount']) || !is_numeric($money['amount'])) {
+        return 0;
+    }
+
+    return (int) abs(round(round((float) $money['amount'] * 100, 6)));
+}
+
+/**
+ * An ISO 8601 time of an SP-API answer in unix seconds, 0 when it does not
+ * read. Pure.
+ *
+ * @param mixed $text
+ * @return int
+ */
+function pg_amazon_unix_time($text)
+{
+    $time = is_string($text) ? strtotime($text) : false;
+
+    return ($time === false) ? 0 : (int) $time;
+}
+
+/**
+ * The word an order's state is kept under (marketplace_order_map's
+ * remote_status): its fulfilment status, PENDING_AVAILABILITY, PENDING,
+ * UNSHIPPED, PARTIALLY_SHIPPED, SHIPPED, CANCELLED or UNFULFILLABLE. Pure.
+ *
+ * @param array $order
+ * @return string
+ */
+function pg_amazon_order_status($order)
+{
+    $fulfillment = (isset($order['fulfillment']) && is_array($order['fulfillment'])) ? $order['fulfillment'] : array();
+
+    return mb_substr(strtoupper(pg_amazon_text($fulfillment, 'fulfillmentStatus')), 0, 40);
+}
+
+/**
+ * The delivery address of an order in the importer's shape, or an empty
+ * array when Amazon gave none: without the roles for buyer data an
+ * application gets the city and the country but no name and no street, too
+ * little to send a parcel to. The buyer's e-mail is kept beside it. Pure.
+ *
+ * @param array $order
+ * @return array
+ */
+function pg_amazon_order_address($order)
+{
+    $address = (isset($order['recipient']['deliveryAddress']) && is_array($order['recipient']['deliveryAddress']))
+        ? $order['recipient']['deliveryAddress'] : array();
+
+    if (pg_amazon_text($address, 'addressLine1') === '') {
+        return array();
+    }
+
+    $second = trim(pg_amazon_text($address, 'addressLine2') . ' ' . pg_amazon_text($address, 'addressLine3'));
+
+    return array(
+        'name'      => pg_amazon_text($address, 'name'),
+        'company'   => pg_amazon_text($address, 'companyName'),
+        'address_1' => pg_amazon_text($address, 'addressLine1'),
+        'address_2' => $second,
+        'city'      => pg_amazon_text($address, 'city'),
+        'state'     => pg_amazon_text($address, 'stateOrRegion'),
+        'district'  => pg_amazon_text($address, 'districtOrCounty'),
+        'zip'       => pg_amazon_text($address, 'postalCode'),
+        'country'   => strtoupper(pg_amazon_text($address, 'countryCode')),
+        'phone'     => pg_amazon_text($address, 'phone'),
+        'email'     => isset($order['buyer']) ? pg_amazon_text($order['buyer'], 'buyerEmail') : '',
+    );
+}
+
+/**
+ * The money of one order item from its proceeds, in minor units: the item's
+ * price for all its units (ITEM), the seller's discount on the item and on
+ * its shipping (DISCOUNT, split by its detailed breakdown when Amazon gives
+ * one), and its shipping (SHIPPING). Pure.
+ *
+ * @param array $item
+ * @return array item, discount, shipping, shipping_discount
+ */
+function pg_amazon_item_money($item)
+{
+    $money = array('item' => 0, 'discount' => 0, 'shipping' => 0, 'shipping_discount' => 0);
+    $breakdowns = (isset($item['proceeds']['breakdowns']) && is_array($item['proceeds']['breakdowns'])) ? $item['proceeds']['breakdowns'] : array();
+
+    foreach ($breakdowns as $breakdown) {
+        $type = strtoupper(pg_amazon_text($breakdown, 'type'));
+        $subtotal = pg_amazon_minor(isset($breakdown['subtotal']) ? $breakdown['subtotal'] : null);
+
+        if ($type === 'ITEM') {
+            $money['item'] += $subtotal;
+        } elseif ($type === 'SHIPPING') {
+            $money['shipping'] += $subtotal;
+        } elseif ($type === 'DISCOUNT') {
+            $details = (isset($breakdown['detailedBreakdowns']) && is_array($breakdown['detailedBreakdowns'])) ? $breakdown['detailedBreakdowns'] : array();
+            $on_shipping = 0;
+
+            foreach ($details as $detail) {
+                if (strtoupper(pg_amazon_text($detail, 'subtype')) === 'SHIPPING') {
+                    $on_shipping += pg_amazon_minor(isset($detail['value']) ? $detail['value'] : null);
+                }
+            }
+
+            $on_shipping = min($on_shipping, $subtotal);
+            $money['shipping_discount'] += $on_shipping;
+            $money['discount'] += $subtotal - $on_shipping;
+        }
+    }
+
+    return $money;
+}
+
+/**
+ * One Amazon order as the package mp_import_order() takes, or null: no
+ * order id, not paid yet (PENDING, PENDING_AVAILABILITY) or shipped by
+ * Amazon itself (its stock left the shop when it was sent to Amazon's
+ * warehouse). The order is the package: it is what a shipment is confirmed
+ * for.
+ *
+ * Amounts are in the order's currency, in minor units: a line's price is
+ * its unit price as the buyer paid it (with tax where the marketplace shows
+ * prices so), the seller's discount on the item is the line's
+ * discount_total, and the shipping is the items' shipping less its
+ * discount. The tax Amazon collects and remits itself is not the seller's
+ * money and is left out, as eBay's and Etsy's are.
+ *
+ * An order Amazon gave no address for is imported all the same, with the
+ * notice that says so on the Imported orders card; it is shipped from
+ * Seller Central. Only what delivering the order needs is kept of the
+ * buyer. Pure.
+ *
+ * @param array  $order
+ * @param string $currency   the marketplace's, when the order names none
+ * @param string $no_address the notice of an order without an address
+ * @return array|null
+ */
+function pg_amazon_order_package($order, $currency, $no_address)
+{
+    $order_id = pg_amazon_text($order, 'orderId');
+    $status = pg_amazon_order_status($order);
+    $by = isset($order['fulfillment']) ? strtoupper(pg_amazon_text($order['fulfillment'], 'fulfilledBy')) : '';
+
+    if (($order_id === '') || ($status === 'PENDING') || ($status === 'PENDING_AVAILABILITY') || ($by === 'AMAZON')) {
+        return null;
+    }
+
+    $order_currency = isset($order['proceeds']['grandTotal']) ? pg_amazon_text($order['proceeds']['grandTotal'], 'currencyCode') : '';
+    $lines = array();
+    $shipping = 0;
+
+    foreach ((isset($order['orderItems']) && is_array($order['orderItems'])) ? $order['orderItems'] : array() as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        $quantity = isset($item['quantityOrdered']) ? (int) $item['quantityOrdered'] : 0;
+
+        if ($quantity <= 0) {
+            continue;
+        }
+
+        $product = (isset($item['product']) && is_array($item['product'])) ? $item['product'] : array();
+        $unit = isset($product['price']['unitPrice']) ? $product['price']['unitPrice'] : null;
+        $money = pg_amazon_item_money($item);
+        $price = is_array($unit) ? pg_amazon_minor($unit) : (int) round($money['item'] / $quantity);
+
+        if (($order_currency === '') && is_array($unit)) {
+            $order_currency = pg_amazon_text($unit, 'currencyCode');
+        }
+
+        $fulfilled = isset($item['fulfillment']) && is_array($item['fulfillment']) ? $item['fulfillment'] : array();
+        $shipped = isset($fulfilled['quantityFulfilled']) && ((int) $fulfilled['quantityFulfilled'] >= $quantity);
+        $sku = pg_amazon_text($product, 'sellerSku');
+        $discount_total = min($money['discount'], $price * $quantity);
+
+        $lines[] = array(
+            'remote_line_id' => pg_amazon_text($item, 'orderItemId'),
+            'code'           => $sku,
+            'sku'            => $sku,
+            'name'           => pg_amazon_text($product, 'title'),
+            'quantity'       => $quantity,
+            'price'          => $price,
+            'tax'            => 0,
+            'discount'       => (int) round($discount_total / $quantity),
+            'discount_total' => $discount_total,
+            'status'         => $shipped ? 'shipped' : '',
+        );
+
+        $shipping += max(0, $money['shipping'] - $money['shipping_discount']);
+    }
+
+    if ($order_currency === '') {
+        $order_currency = (string) $currency;
+    }
+
+    $address = pg_amazon_order_address($order);
+    $billing = $address ? $address : array_fill_keys(array('name', 'company', 'address_1', 'address_2', 'city', 'state', 'district', 'zip', 'country', 'phone', 'email'), '');
+    $buyer = (isset($order['buyer']) && is_array($order['buyer'])) ? $order['buyer'] : array();
+    $name = pg_amazon_text($buyer, 'buyerName');
+    $name = ($name !== '') ? $name : (isset($address['name']) ? $address['name'] : '');
+    $space = ($name !== '') ? strrpos($name, ' ') : false;
+
+    $package = array(
+        'remote_order_id'   => $order_id,
+        'remote_package_id' => $order_id,
+        'remote_status'     => $status,
+        // The update time, on the scale the pull is asked on: "Try again"
+        // moves the pull cursor back to it.
+        'placed_at'         => pg_amazon_unix_time(isset($order['lastUpdatedTime']) ? $order['lastUpdatedTime'] : ''),
+        'currency'          => strtoupper($order_currency),
+        'customer'          => array(
+            'first_name' => ($space === false) ? $name : trim(substr($name, 0, $space)),
+            'last_name'  => ($space === false) ? '' : trim(substr($name, $space + 1)),
+            'email'      => pg_amazon_text($buyer, 'buyerEmail'),
+            'phone'      => isset($address['phone']) ? $address['phone'] : '',
+            'company'    => pg_amazon_text($buyer, 'buyerCompanyName'),
+        ),
+        'billing'           => $billing,
+        'shipping_address'  => $address,
+        'shipping_cost'     => $shipping,
+        'lines'             => $lines,
+    );
+
+    if (!$address && ($status !== 'CANCELLED')) {
+        $package['notice'] = (string) $no_address;
+    }
+
+    return $package;
+}
+
+/**
+ * The carrier a parcel is confirmed with: Amazon's code for a carrier of
+ * the shop's list it knows, else Other with the carrier's name as the shop
+ * has it, which Amazon then asks for. null when the parcel names none.
+ * Pure.
+ *
+ * @param string $carrier the carrier's key in pg_shipping_carriers(), or ''
+ * @param string $name    the carrier's name as the order screen shows it
+ * @return array|null code, name ('' beside a known code)
+ */
+function pg_amazon_carrier($carrier, $name)
+{
+    $codes = array(
+        'ups'          => 'UPS',
+        'usps'         => 'USPS',
+        'fedex'        => 'FedEx',
+        'dhl'          => 'DHL',
+        'deutschepost' => 'Deutsche Post',
+        'dpd'          => 'DPD',
+        'royalmail'    => 'Royal Mail',
+    );
+
+    $carrier = trim((string) $carrier);
+
+    if (isset($codes[$carrier])) {
+        return array('code' => $codes[$carrier], 'name' => '');
+    }
+
+    $name = mb_substr(trim((string) $name), 0, 50);
+
+    return ($name === '') ? null : array('code' => 'Other', 'name' => $name);
+}
+
+/**
+ * The body of a confirmShipment call: every line of the package in its
+ * quantity, in one parcel under that carrier and number. null when there is
+ * no number, no carrier or no line. Pure.
+ *
+ * @param array      $package        the imported package (mp_sync_package_from_row())
+ * @param string     $marketplace_id
+ * @param string     $number
+ * @param array|null $carrier        pg_amazon_carrier()
+ * @param int        $shipped_at     unix seconds
+ * @return array|null
+ */
+function pg_amazon_shipment_body($package, $marketplace_id, $number, $carrier, $shipped_at)
+{
+    $number = trim((string) $number);
+
+    if (($number === '') || !is_array($carrier) || ((string) $carrier['code'] === '')) {
+        return null;
+    }
+
+    $items = array();
+
+    foreach ((isset($package['lines']) && is_array($package['lines'])) ? $package['lines'] : array() as $line) {
+        $id = is_array($line) ? pg_amazon_text($line, 'remote_line_id') : '';
+
+        if ($id !== '') {
+            $items[] = array('orderItemId' => $id, 'quantity' => isset($line['quantity']) ? max(1, (int) $line['quantity']) : 1);
+        }
+    }
+
+    if (!$items) {
+        return null;
+    }
+
+    $detail = array(
+        // A number of the seller's, unique inside the order; the shop sends
+        // one parcel an order.
+        'packageReferenceId' => '1',
+        'carrierCode'        => (string) $carrier['code'],
+        'trackingNumber'     => mb_substr($number, 0, 100),
+        'shipDate'           => pg_amazon_iso_time($shipped_at),
+        'orderItems'         => $items,
+    );
+
+    if ((string) $carrier['name'] !== '') {
+        $detail['carrierName'] = (string) $carrier['name'];
+    }
+
+    return array('marketplaceId' => (string) $marketplace_id, 'packageDetail' => $detail);
+}
