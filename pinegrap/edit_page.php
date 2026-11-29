@@ -512,6 +512,11 @@ if (!$_POST) {
         $form_page_type = pg_page_form_redraw_type($posted, $page_type, $user);
         $form_layout_type = ($form_values['layout_type'] == 'custom') ? 'custom' : 'system';
 
+        // The Support Request section draws a refused save as typed too.
+        if (function_exists('pg_support_form_redraw')) {
+            pg_support_form_redraw($posted);
+        }
+
         $page_type_fields = pg_page_form_type_fields(
             $form_page_type,
             $form_layout_type,

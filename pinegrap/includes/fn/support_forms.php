@@ -345,7 +345,7 @@ function pg_support_form_section_html($page_id)
         return '';
     }
 
-    $stored = pg_support_form_normalize(pg_support_form_options(), $page_id);
+    $stored = pg_support_form_redraw_choice(pg_support_form_normalize(pg_support_form_options(), $page_id), pg_support_form_redraw());
     $boxes = pg_support_form_boxes();
     $options = function ($choices, $chosen, $empty) {
         $html = '<option value="">' . h($empty) . '</option>';
@@ -389,6 +389,48 @@ function pg_support_form_section_html($page_id)
                     </div>
                 </div>
             </div>';
+}
+
+/**
+ * The fields a refused save of Edit Page stored (pg_page_form_posted()),
+ * kept for pg_support_form_section_html(): $posted sets them, the call
+ * answers them.
+ *
+ * @param array|null $posted
+ * @return array
+ */
+function pg_support_form_redraw($posted = null)
+{
+    static $kept = array();
+
+    if ($posted !== null) {
+        $kept = is_array($posted) ? $posted : array();
+    }
+
+    return $kept;
+}
+
+/**
+ * The choice the section draws (pure): the stored one, or what a refused
+ * save posted, so the switch and the lists come back as typed and not as
+ * stored. An unticked switch is not posted, so it reads as off.
+ *
+ * @param array $stored pg_support_form_normalize()
+ * @param array $posted pg_support_form_redraw()
+ * @return array on, box_id, email_field, subject_field
+ */
+function pg_support_form_redraw_choice($stored, $posted)
+{
+    if (!is_array($posted) || empty($posted['support_form_card'])) {
+        return $stored;
+    }
+
+    return array(
+        'on'            => !empty($posted['support_form_on']),
+        'box_id'        => max(0, (int) ($posted['support_form_box'] ?? 0)),
+        'email_field'   => max(0, (int) ($posted['support_form_email_field'] ?? 0)),
+        'subject_field' => max(0, (int) ($posted['support_form_subject_field'] ?? 0)),
+    );
 }
 
 /**

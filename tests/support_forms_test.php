@@ -44,6 +44,19 @@ function test_support_forms_normalize()
 	pg_assert_false(pg_support_form_normalize($options, 8)['on'], 'another form');
 }
 
+function test_support_forms_redraw_choice()
+{
+	$stored = array('on' => false, 'box_id' => 0, 'email_field' => 0, 'subject_field' => 7);
+	pg_assert_same($stored, pg_support_form_redraw_choice($stored, array()), 'no refused save: the stored choice');
+	pg_assert_same($stored, pg_support_form_redraw_choice($stored, array('type' => 'custom form')), 'a refused save that did not draw the section');
+
+	$posted = array('support_form_card' => '1', 'support_form_on' => '1', 'support_form_box' => '3', 'support_form_email_field' => '', 'support_form_subject_field' => '');
+	pg_assert_same(array('on' => true, 'box_id' => 3, 'email_field' => 0, 'subject_field' => 0), pg_support_form_redraw_choice($stored, $posted), 'switched on with a box and no field: drawn as typed');
+
+	unset($posted['support_form_on']);
+	pg_assert_false(pg_support_form_redraw_choice(array('on' => true) + $stored, $posted)['on'], 'switched off: an unticked switch is not posted');
+}
+
 function test_support_forms_choices()
 {
 	// E-mail address fields and the field tied to the contact's address, that
@@ -162,6 +175,8 @@ function test_support_forms_wiring()
 	pg_assert_contains('pg_support_form_save($page_id, $_POST, USER_ID);', $page_form);
 
 	pg_assert_contains('pg_support_form_errors($_POST[\'type\'], (int) $_POST[\'id\'], $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'));
+	pg_assert_contains('pg_support_form_redraw($posted);', file_get_contents(PG_FUNCTIONS_DIR . '/edit_page.php'), 'a refused save draws the choice as typed');
+	pg_assert_contains('pg_support_form_redraw_choice(', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/support_forms.php'));
 	pg_assert_contains('pg_support_form_errors($page_type, $page_id, $_POST)', file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_type_pane.php'));
 
 	// The intake takes the request's customer from the form, not from the
