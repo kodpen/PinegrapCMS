@@ -83,11 +83,12 @@ function test_explorer_quick_look_is_named_and_holds_focus()
 	$source = explorer_keyboard_source();
 
 	pg_assert_contains('<div id="explorer_quicklook" class="d-none" role="dialog" aria-modal="true" aria-labelledby="quicklook_name">', $source, 'Quick Look is named by the file name');
-	pg_assert_contains('id="quicklook_close" aria-label="<?php echo h(lang(\'Close\')); ?>"', $source, 'the close button is named');
+	pg_assert_contains("close: { label: L.close, onClick: function () { closeQuickLook(); } }", $source, 'the head\'s Close is named');
+	pg_assert_contains("if (close) { close.id = 'quicklook_close'; }", $source, 'the head\'s Close keeps the id focus goes to');
 
 	$open = explorer_keyboard_function('openQuickLook');
 	pg_assert_contains('quickLookReturnFocus = document.activeElement', $open, 'opening remembers what had the focus');
-	pg_assert_contains("getElementById('quicklook_close').focus(", $open, 'opening moves the focus to Close');
+	pg_assert_contains('focusQuickLookClose();', $open, 'opening moves the focus to Close');
 
 	$close = explorer_keyboard_function('closeQuickLook');
 	pg_assert_contains('restoreFocus(quickLookReturnFocus)', $close, 'closing gives the focus back');

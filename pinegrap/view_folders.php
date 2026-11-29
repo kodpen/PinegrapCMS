@@ -1469,10 +1469,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #explorer_quicklook { position: fixed; inset: 0; z-index: 1090; display: flex; flex-direction: column;
   background: color-mix(in srgb, var(--pg-bg-body) 92%, #000); }
 #explorer_quicklook.d-none { display: none !important; }
-#explorer_quicklook .ql-bar { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem;
-  border-bottom: 1px solid var(--pg-border-color-translucent); position: relative; z-index: 3; }
-#explorer_quicklook .ql-name { font-weight: 600; }
-#explorer_quicklook .ql-meta { color: var(--pg-fg-2); font-size: .8rem; }
+/* The bar holds the document head (pgDocHead), which draws its own line. */
+#explorer_quicklook .ql-bar { position: relative; z-index: 3; background: var(--pg-bg-body); }
 #explorer_quicklook .ql-stage { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center;
   padding: 1rem; position: relative; overflow: hidden; }
 /* The media box takes the whole stage. Sized by its content it left a page or
@@ -2217,12 +2215,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      gone through. Not a Bootstrap modal: it takes the whole screen, carries
      its own keys, and must sit above the chat launcher. -->
 <div id="explorer_quicklook" class="d-none" role="dialog" aria-modal="true" aria-labelledby="quicklook_name">
-    <div class="ql-bar">
-        <span class="ql-name" id="quicklook_name"></span>
-        <span class="ql-meta" id="quicklook_meta"></span>
-        <span class="ms-auto d-flex align-items-center gap-1" id="quicklook_tools"></span>
-        <button type="button" class="btn btn-sm btn-text theme-secondary no-popover lg:d-none" id="quicklook_details" aria-label="<?php echo h(lang('Details')); ?>" title="<?php echo h(lang('Details')); ?>"><i class="bi bi-info-circle"></i></button>
-        <button type="button" class="btn btn-sm btn-text theme-secondary no-popover" id="quicklook_close" aria-label="<?php echo h(lang('Close')); ?>" title="<?php echo lang('Close'); ?>"><i class="bi bi-x-lg"></i></button>
+    <div class="ql-bar" id="quicklook_head">
+        <span class="visually-hidden" id="quicklook_name"></span>
     </div>
     <div class="ql-stage" id="quicklook_stage">
         <button type="button" class="ql-nav ql-prev" id="quicklook_prev" aria-label="<?php echo h(lang('Previous')); ?>" title="<?php echo lang('Previous'); ?>"><i class="bi bi-chevron-left"></i></button>
@@ -7012,6 +7006,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     var quickLookItem = null;
     var quickLookReturnFocus = null;
+    var quickLookHead = null;
 
     function quickLookable(item) {
 
@@ -7064,54 +7059,125 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return itemTypeLabel(item);
     }
 
+    // The tile of what Quick Look shows: the file window's icon and tone
+    // for a file, the listing's glyph for a page, a product or a group.
+    function quickLookKind(item) {
+
+        if (item.kind === 'page') { return { icon: item.home ? 'bi-house-door-fill' : (item.draft ? 'bi-window-dash' : 'bi-window-fullscreen'), tone: 'blue' }; }
+        if (item.kind === 'product') { return { icon: 'bi-box2-heart', tone: 'teal' }; }
+        if (item.kind === 'group') { return { icon: isVariantSet(item) ? 'bi-collection-fill' : 'bi-boxes', tone: 'teal' }; }
+        if (item.erp) { return { icon: (item.type === 'pdf') ? 'bi-filetype-pdf' : 'bi-file-earmark-image', tone: 'rose' }; }
+
+        var kind = item.is_image ? 'image' : ((item.type === 'pdf') ? 'pdf'
+            : ((PREVIEW_VIDEO_TYPES.indexOf(item.type) !== -1) ? 'video' : ((PREVIEW_AUDIO_TYPES.indexOf(item.type) !== -1) ? 'audio' : '')));
+
+        return { icon: FILETYPE_ICONS[item.type] || 'bi-file-earmark', tone: fileEditTone(item, kind) };
+    }
+
+    // A file fetched by the browser as a download, from the head's button.
+    function quickLookDownload(url, name) {
+
+        var link = document.createElement('a');
+
+        link.href = url;
+        link.setAttribute('download', name || '');
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    }
+
+    // Quick Look's head (pgDocHead), drawn again for each item: the tile,
+    // the name, the meta; Download; the edit door, quiet (the file window,
+    // a product's or group's screen, an ERP document's screen); in the menu
+    // Open in new tab, Copy address and, under 1024 px, Details; Close.
+    // Editing goes through the same door the panel and the menu use, so
+    // there is one file window rather than a second one that drifts.
+    function drawQuickLookHead(item) {
+
+        if (quickLookHead) { quickLookHead.destroy(); quickLookHead = null; }
+
+        var host = document.getElementById('quicklook_head');
+
+        document.getElementById('quicklook_name').textContent = item.name || '';
+
+        if (!window.pgDocHead || !host) { return; }
+
+        var tile = quickLookKind(item);
+        var download = null;
+        var main = null;
+        var menu = { own: [] };
+
+        if (item.erp) {
+            if (item.download_url) { download = { onClick: function () { quickLookDownload(item.download_url, item.name); } }; }
+            if (item.edit_url) {
+                main = { label: erpGotoLabel(item), icon: erpGotoIcon(item), style: 'quiet', onClick: function () { window.location.href = item.edit_url; } };
+            }
+        } else if ((item.kind === 'file') && item.can_edit) {
+            download = { onClick: function () { quickLookDownload(originalUrl(item.url), item.name); } };
+            main = { label: L.edit, icon: 'bi-pencil-square', style: 'quiet', onClick: function () {
+                var editing = quickLookItem;
+                closeQuickLook();
+                if (editing) { openFileEditor(editing); }
+            } };
+        } else if ((item.kind === 'product') || (item.kind === 'group')) {
+            main = { label: L.edit, icon: 'bi-pencil-square', style: 'quiet', onClick: function () {
+                window.location.href = item.edit_url + '&send_to=' + encodeURIComponent(currentSendTo());
+            } };
+        }
+
+        if (item.url) {
+            menu.open = { label: L.open_in_new_tab, onClick: function () { window.open(item.url, '_blank', 'noopener'); } };
+        }
+
+        if (((item.kind === 'file') || (item.kind === 'page')) && !item.erp) {
+            menu.copyLink = { label: L.copy_address, onClick: function () { copyAddresses([item], 'full'); } };
+        }
+
+        // Below 1024 px the preview panel is a sheet opened on request.
+        if (detailsSheetWidth()) {
+            menu.own.push({ icon: 'bi-info-circle', label: L.details, onClick: function () { openDetailsSheet(item); } });
+        }
+
+        quickLookHead = window.pgDocHead.build({
+            kind: { icon: tile.icon, tone: tile.tone, label: itemTypeLabel(item) },
+            name: item.name || '',
+            meta: quickLookMeta(item),
+            download: download,
+            main: main,
+            menu: menu,
+            close: { label: L.close, onClick: function () { closeQuickLook(); } }
+        });
+
+        var close = quickLookHead.root.querySelector('.pg-doc-head-close');
+
+        if (close) { close.id = 'quicklook_close'; }
+
+        host.appendChild(quickLookHead.root);
+    }
+
+    // Close takes the focus when the overlay opens and when stepping left
+    // the focused control disabled.
+    function focusQuickLookClose() {
+
+        var close = document.getElementById('quicklook_close');
+
+        if (close) { close.focus({ preventScroll: true }); }
+    }
+
     function renderQuickLook() {
 
         var item = quickLookItem;
 
         if (!item) { return; }
 
-        document.getElementById('quicklook_name').textContent = item.name || '';
-        document.getElementById('quicklook_meta').textContent = quickLookMeta(item);
         document.getElementById('quicklook_media').innerHTML = quickLookMediaHtml(item);
 
         if (document.getElementById('quicklook_office')) {
             loadOfficePreview(document.getElementById('quicklook_office'), item.id);
         }
 
-        // The few things worth doing while looking at it. Editing goes through
-        // the same door the panel and the menu use, so there is one file window
-        // rather than a second one that drifts.
-        var tools = '';
-
-        if (((item.kind === 'file') || (item.kind === 'page')) && !item.erp) {
-            tools += '<button type="button" class="btn btn-sm btn-text theme-secondary no-popover" data-ql="copy" title="' + esc(L.copy_address) + '"><i class="bi bi-link-45deg"></i></button>';
-        }
-
-        if ((item.kind === 'file') && item.can_edit) {
-            tools += '<button type="button" class="btn btn-sm btn-text theme-secondary no-popover" data-ql="edit" title="' + esc(L.edit) + '"><i class="bi bi-pencil-square"></i></button>';
-            tools += '<a class="btn btn-sm btn-text theme-secondary no-popover" href="' + esc(originalUrl(item.url)) + '" download title="' + esc(L.download) + '"><i class="bi bi-download"></i></a>';
-        }
-
-        if ((item.kind === 'product') || (item.kind === 'group')) {
-            tools += '<a class="btn btn-sm btn-text theme-secondary no-popover" href="' + esc(item.edit_url) + '&send_to=' + encodeURIComponent(currentSendTo()) + '" title="' + esc(L.edit) + '"><i class="bi bi-pencil-square"></i></a>';
-        }
-
-        // An ERP document has no public address to copy; what is worth having
-        // at hand is the file itself and the screen it belongs to.
-        if (item.erp) {
-            if (item.download_url) {
-                tools += '<a class="btn btn-sm btn-text theme-secondary no-popover" href="' + esc(item.download_url) + '" download="' + esc(item.name || '') + '" title="' + esc(L.download) + '"><i class="bi bi-download"></i></a>';
-            }
-            if (item.edit_url) {
-                tools += '<a class="btn btn-sm btn-text theme-secondary no-popover" href="' + esc(item.edit_url) + '" title="' + esc(erpGotoLabel(item)) + '"><i class="bi ' + erpGotoIcon(item) + '"></i></a>';
-            }
-        }
-
-        if (item.url) {
-            tools += '<a class="btn btn-sm btn-text theme-secondary no-popover" href="' + esc(item.url) + '" target="_blank" rel="noopener" title="' + esc(L.open_in_new_tab) + '"><i class="bi bi-box-arrow-up-right"></i></a>';
-        }
-
-        document.getElementById('quicklook_tools').innerHTML = tools;
+        drawQuickLookHead(item);
 
         var at = state.ordered.indexOf(item);
 
@@ -7123,7 +7189,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var overlay = document.getElementById('explorer_quicklook');
 
         if (!overlay.contains(document.activeElement) || document.activeElement.disabled) {
-            document.getElementById('quicklook_close').focus({ preventScroll: true });
+            focusQuickLookClose();
         }
     }
 
@@ -7136,7 +7202,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         quickLookItem = item;
         document.getElementById('explorer_quicklook').classList.remove('d-none');
         renderQuickLook();
-        document.getElementById('quicklook_close').focus({ preventScroll: true });
+        focusQuickLookClose();
     }
 
     function closeQuickLook() {
@@ -7149,6 +7215,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // playing behind a screen nobody can see.
         document.getElementById('quicklook_media').innerHTML = '';
         document.getElementById('explorer_quicklook').classList.add('d-none');
+
+        if (quickLookHead) { quickLookHead.destroy(); quickLookHead = null; }
 
         if (wasOpen) { restoreFocus(quickLookReturnFocus); }
         quickLookReturnFocus = null;
@@ -16556,8 +16624,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (menu) { clampToolbarMenu(menu); }
     });
 
-    document.getElementById('quicklook_close').addEventListener('click', closeQuickLook);
-    document.getElementById('quicklook_details').addEventListener('click', function () { if (quickLookItem) { openDetailsSheet(quickLookItem); } });
     document.getElementById('explorer_details_close').addEventListener('click', closeDetailsSheet);
     document.getElementById('explorer_details_backdrop').addEventListener('click', closeDetailsSheet);
 
@@ -16576,7 +16642,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // document would spend the first Escape hiding itself.
     window.addEventListener('keydown', function (event) {
         // A presentation shown full screen from the preview takes its own Escape.
-        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('.dialog[open], .drawer[open], .office-slides-present')) { return; }
+        // The head's open menu closes first, by its own Escape.
+        if ((event.key !== 'Escape') || !quickLookIsOpen() || document.querySelector('.dialog[open], .drawer[open], .office-slides-present, #explorer_quicklook .pg-doc-head-menu:not([hidden])')) { return; }
 
         event.preventDefault();
         event.stopPropagation();
@@ -16589,7 +16656,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // focus on in the page outside the overlay; it is brought back.
     document.addEventListener('focusin', function (event) {
         if (quickLookIsOpen() && !document.getElementById('explorer_quicklook').contains(event.target)) {
-            document.getElementById('quicklook_close').focus();
+            focusQuickLookClose();
         }
     });
 
@@ -16598,21 +16665,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // lands on what somebody is looking at should not take it away.
     document.getElementById('quicklook_stage').addEventListener('click', function (event) {
         if (event.target === this) { closeQuickLook(); }
-    });
-
-    document.getElementById('quicklook_tools').addEventListener('click', function (event) {
-
-        var button = event.target.closest('[data-ql]');
-
-        if ((!button) || (!quickLookItem)) { return; }
-
-        if (button.getAttribute('data-ql') === 'copy') { copyAddresses([quickLookItem], 'full'); return; }
-
-        if (button.getAttribute('data-ql') === 'edit') {
-            var editing = quickLookItem;
-            closeQuickLook();
-            openFileEditor(editing);
-        }
     });
 
     document.getElementById('transfer_filter').addEventListener('input', renderTransferTargets);

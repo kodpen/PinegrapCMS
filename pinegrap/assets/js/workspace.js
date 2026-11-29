@@ -1964,6 +1964,139 @@
         return open;
     }
 
+    // The tile of a file in the preview window: the file window's icons
+    // and tones (a Word file blue, a workbook teal, a presentation amber,
+    // a PDF or a video rose).
+    function previewKind(file) {
+        var name = String(file.name || '');
+
+        if (/\.(docx?|docm|dotx|dotm|odt|rtf)$/i.test(name)) {
+            return { icon: 'bi-file-earmark-word', tone: 'blue' };
+        }
+
+        if (/\.(xlsx?|xlsm|xltx|xltm|ods|csv|tsv)$/i.test(name)) {
+            return { icon: 'bi-file-earmark-excel', tone: 'teal' };
+        }
+
+        if (/\.(pptx?|odp)$/i.test(name)) {
+            return { icon: 'bi-file-earmark-ppt', tone: 'amber' };
+        }
+
+        if ((file.kind || '') === 'video') {
+            return { icon: 'bi-file-earmark-play', tone: 'rose' };
+        }
+
+        if ((file.kind || '') === 'pdf') {
+            return { icon: 'bi-file-earmark-pdf', tone: 'rose' };
+        }
+
+        return { icon: 'bi-file-earmark', tone: 'gray' };
+    }
+
+    // The preview window's head (pgDocHead), drawn again when the window
+    // learns more (Save as data, Save, Undo and Redo): the tile, the name,
+    // the size, the state; Undo and Redo of a workbook or a document typed
+    // in the window; the slot ("Save as data"); Download; Save; the menu
+    // (Open in new tab); grow; Close. Without the head's script the window
+    // keeps a plain head with the name and Close.
+    var previewHead = null;
+    var previewNow = null;
+
+    function drawPreviewHead() {
+        var now = previewNow;
+
+        if (previewHead) {
+            previewHead.destroy();
+            previewHead = null;
+        }
+
+        var host = previewModal ? clear(previewModal.querySelector('.ws-preview-head')) : null;
+
+        if (!now || !host) {
+            return;
+        }
+
+        var file = now.file;
+
+        if (!window.pgDocHead) {
+            var plain = el('div', 'dialog-header py-3');
+            var shut = el('button', 'btn-close ms-auto');
+
+            shut.type = 'button';
+            shut.setAttribute('aria-label', t('close'));
+            shut.setAttribute('data-bs-dismiss', 'dialog');
+            plain.appendChild(el('h5', 'dialog-title text-truncate', file.name));
+            plain.appendChild(shut);
+            host.appendChild(plain);
+
+            return;
+        }
+
+        var tile = previewKind(file);
+        var view = function () {
+            return (now.state && now.state.view) ? now.state.view : null;
+        };
+
+        previewHead = window.pgDocHead.build({
+            kind: { icon: tile.icon, tone: tile.tone, label: t('preview') },
+            name: file.name,
+            meta: file.size ? sizeLabel(file.size) : '',
+            undo: now.undo ? {
+                onUndo: function () { if (view()) { view().undo(); } },
+                onRedo: function () { if (view()) { view().redo(); } },
+                canUndo: now.canUndo,
+                canRedo: now.canRedo
+            } : null,
+            slot: now.slot,
+            download: {
+                onClick: function () {
+                    var link = el('a');
+
+                    link.href = file.url;
+                    link.setAttribute('download', file.name);
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                }
+            },
+            main: now.save ? { label: now.save.label, icon: now.save.icon, gate: true, onClick: function () { now.save.run(); } } : null,
+            menu: {
+                open: { label: t('open_in_new_tab'), onClick: function () { window.open(file.url, '_blank', 'noopener'); } }
+            },
+            grow: {
+                icon: now.grown ? 'bi-fullscreen-exit' : 'bi-arrows-fullscreen',
+                onClick: function () {
+                    now.grown = !now.grown;
+                    previewModal.classList.toggle('dialog-fullscreen', now.grown);
+                    drawPreviewHead();
+                }
+            },
+            close: { label: t('close'), onClick: function () { pgUI.dialog.hide(previewModal); } }
+        });
+
+        host.appendChild(previewHead.root);
+
+        if (now.save) {
+            var main = previewHead.root.querySelector('.pg-doc-head-main');
+
+            // The foot's help line ("takes this one's place", "an edited
+            // copy") is Save's tooltip.
+            if (main && now.save.help) {
+                main.title = now.save.help;
+            }
+
+            previewHead.setMain({ dirty: now.count > 0, disabled: !!(now.state && now.state.saving) });
+        }
+
+        if (now.failed) {
+            previewHead.setState('failed', { reason: now.failed });
+        } else if (now.state && now.state.saving) {
+            previewHead.setState('saving');
+        } else {
+            previewHead.setState(now.count > 0 ? 'unsaved' : null);
+        }
+    }
+
     function previewFile(file, onSaved) {
         if ((file.kind || '') === 'image' || file.image) {
             viewImages([{ src: file.url, alt: file.name, caption: file.name }], 0);
@@ -1974,50 +2107,49 @@
             previewModal = el('dialog', 'dialog ws-preview-modal dialog-xl pg-dialog-centered lg-down:dialog-fullscreen');
             previewModal.id = 'ws-preview';
             previewModal.tabIndex = -1;
-            previewModal.innerHTML = '<div class="dialog-header py-3"><h5 class="dialog-title text-truncate"></h5>'
-                + '<span class="ws-preview-table ms-auto"></span>'
-                + '<a class="pg-button pg-button-ghost pg-button-sm" data-ws-open target="_blank" rel="noopener"></a>'
-                + '<a class="pg-button pg-button-ghost pg-button-sm" data-ws-download></a>'
-                + '<button type="button" class="btn-close ms-1" data-bs-dismiss="dialog"></button></div>'
+            previewModal.innerHTML = '<div class="ws-preview-head"></div>'
                 + '<div class="dialog-body p-0"></div><div class="dialog-footer py-3 d-none"></div>';
             document.body.appendChild(previewModal);
 
-            // Changed cells or paragraphs are not thrown away by a click
-            // beside the window or the cross without asking.
+            // Changed cells or paragraphs are not thrown away by Close,
+            // Escape or a click beside the window without asking, in the
+            // Workspace's confirm dialog.
+            var leaving = false;
+
             pgUI.dialog.on(previewModal, 'hide', function (event) {
                 var state = previewSheets;
 
-                if (state && !state.saving && state.view && state.view.count() > 0
-                    && !window.confirm(t((state.view.kind === 'docx') ? 'file_paragraphs_unsaved' : 'file_cells_unsaved'))) {
-                    event.preventDefault();
+                if (leaving || !state || state.saving || !state.view || state.view.count() <= 0) {
+                    leaving = false;
+                    return;
                 }
+
+                event.preventDefault();
+                ask(t((state.view.kind === 'docx') ? 'file_paragraphs_unsaved' : 'file_cells_unsaved'), t('close'), true).then(function (yes) {
+                    if (yes) {
+                        leaving = true;
+                        pgUI.dialog.hide(previewModal);
+                    }
+                });
             });
 
             pgUI.dialog.on(previewModal, 'hidden', function () {
                 clear(previewModal.querySelector('.dialog-body'));
                 clear(previewModal.querySelector('.dialog-footer')).classList.add('d-none');
                 previewSheets = null;
+                previewNow = null;
+                drawPreviewHead();
             });
         }
 
         previewSheets = null;
         clear(previewModal.querySelector('.dialog-footer')).classList.add('d-none');
+        previewModal.classList.remove('dialog-fullscreen');
+        previewModal.setAttribute('aria-label', file.name || t('preview'));
 
-        previewModal.querySelector('.dialog-title').textContent = file.name;
-        previewModal.querySelector('.btn-close').setAttribute('aria-label', t('close'));
+        var now = previewNow = { file: file, slot: null, undo: false, canUndo: false, canRedo: false, save: null, count: 0, state: null, failed: null, grown: false };
 
-        var tableSlot = clear(previewModal.querySelector('.ws-preview-table'));
-
-        var open = clear(previewModal.querySelector('[data-ws-open]'));
-        open.href = file.url;
-        open.appendChild(icon('bi-box-arrow-up-right', 'me-1'));
-        open.appendChild(document.createTextNode(t('open_in_new_tab')));
-
-        var save = clear(previewModal.querySelector('[data-ws-download]'));
-        save.href = file.url;
-        save.setAttribute('download', file.name);
-        save.appendChild(icon('bi-download', 'me-1'));
-        save.appendChild(document.createTextNode(t('download')));
+        drawPreviewHead();
 
         var body = clear(previewModal.querySelector('.dialog-body'));
 
@@ -2037,18 +2169,20 @@
             var editing = OFFICE_EDIT_NAME.test(file.name || '');
 
             Promise.all([api('ws_file_office', { message_id: file.message_id, edit: editing ? 1 : 0 }), loadOfficeView()]).then(function (results) {
-                if (!box.isConnected) {
+                if (!box.isConnected || previewNow !== now) {
                     return;
                 }
 
                 var data = results[0];
                 var writable = editing && !!(data.can_replace || data.can_send);
 
+                // "Save as data" stands in the head's slot.
                 if (data.table_import) {
-                    tableSlot.appendChild(previewTableButton(file, data.table_import, box));
+                    now.slot = previewTableButton(file, data.table_import, box);
+                    drawPreviewHead();
                 }
+
                 var state = { view: null, saving: false };
-                var save = null;
 
                 // A .csv or .tsv, only looked at, is read again with the
                 // separator and character set chosen above its sheet.
@@ -2102,16 +2236,77 @@
                     return;
                 }
 
+                // Save: the head's main button, dim until a change; the
+                // edited file takes this one's place, or goes as an edited
+                // copy of somebody else's.
+                var save = function () {
+                    if (state.saving || !state.view) {
+                        return;
+                    }
+
+                    if (!state.view.count()) {
+                        toast(t('file_text_unchanged'));
+                        return;
+                    }
+
+                    state.saving = true;
+                    now.failed = null;
+                    drawPreviewHead();
+
+                    var request = {
+                        message_id: file.message_id,
+                        office_version: state.view.version,
+                        as: data.can_replace ? 'replace' : 'send'
+                    };
+
+                    request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
+
+                    api('ws_file_office_save', request).then(function (result) {
+                        pgUI.dialog.hide(previewModal);
+                        toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
+
+                        if (typeof onSaved === 'function') {
+                            onSaved(result);
+                        }
+                    }).catch(function (error) {
+                        state.saving = false;
+                        now.failed = (error && error.message) ? error.message : t('error_generic');
+
+                        if (previewNow === now) {
+                            drawPreviewHead();
+                        }
+
+                        fail(error);
+                    });
+                };
+
                 state.view = window.pgOfficeView.render(box, data.office, (CFG.office && CFG.office.strings) || {}, writable ? {
                     editable: true,
                     onChange: function (count) {
-                        if (save) {
-                            save.disabled = !count;
+                        now.count = count || 0;
+                        now.failed = null;
+
+                        if (previewHead && now.save && !state.saving) {
+                            previewHead.setMain({ dirty: now.count > 0 });
+                            previewHead.setState(now.count > 0 ? 'unsaved' : null);
                         }
                     },
-                    onSave: function () {
-                        if (save && !save.disabled) {
-                            save.click();
+                    onSave: save,
+                    // Undo and Redo stand in the head: drawn there once the
+                    // view has a list of changes.
+                    history: function (canUndo, canRedo) {
+                        if (previewNow !== now) {
+                            return;
+                        }
+
+                        now.canUndo = !!canUndo;
+                        now.canRedo = !!canRedo;
+
+                        if (!now.undo) {
+                            now.undo = true;
+                            drawPreviewHead();
+                        } else if (previewHead) {
+                            previewHead.setUndo(now.canUndo, now.canRedo);
                         }
                     },
                     // A document's Picture button lists the pictures posted
@@ -2132,46 +2327,15 @@
                 }
 
                 previewSheets = state;
-
-                var footer = previewModal.querySelector('.dialog-footer');
-                footer.classList.remove('d-none');
-                footer.appendChild(el('div', 'ws-grow small fg-secondary', data.can_replace ? t('file_text_mine_help') : t('file_text_copy_help')));
-
-                save = button('pg-button pg-button-fill pg-button-sm', data.can_replace ? t('file_text_save') : t('file_text_send'), data.can_replace ? 'bi-check2' : 'bi-send');
-                save.disabled = true;
-
-                save.addEventListener('click', function () {
-                    if (!state.view.count()) {
-                        toast(t('file_text_unchanged'));
-                        return;
-                    }
-
-                    save.disabled = true;
-                    state.saving = true;
-
-                    var request = {
-                        message_id: file.message_id,
-                        office_version: state.view.version,
-                        as: data.can_replace ? 'replace' : 'send'
-                    };
-
-                    request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
-
-                    api('ws_file_office_save', request).then(function (result) {
-                        pgUI.dialog.hide(previewModal);
-                        toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
-
-                        if (typeof onSaved === 'function') {
-                            onSaved(result);
-                        }
-                    }).catch(function (error) {
-                        state.saving = false;
-                        save.disabled = false;
-                        fail(error);
-                    });
-                });
-
-                footer.appendChild(save);
+                now.state = state;
+                now.count = state.view.count();
+                now.save = {
+                    label: data.can_replace ? t('file_text_save') : t('file_text_send'),
+                    icon: data.can_replace ? 'bi-check2' : 'bi-send',
+                    help: data.can_replace ? t('file_text_mine_help') : t('file_text_copy_help'),
+                    run: save
+                };
+                drawPreviewHead();
             }).catch(function (error) {
                 if (box.isConnected) {
                     clear(box);
