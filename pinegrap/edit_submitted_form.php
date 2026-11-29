@@ -887,6 +887,8 @@ if (!$_POST) {
                      WHERE id = '" . $id . "'";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
             // Loop through all fields in order to save data for each one.
             foreach ($fields as $field) {
                 // A signature keeps the row written when the form was created.
@@ -909,35 +911,13 @@ if (!$_POST) {
                             if ($_FILES[$field['id']]['name'] != '') {
                                 $files_changed[] = $field['id'];
 
-                                // Check if there is an existing file.
-                                $file = db_item(
-                                    "SELECT
-                                        files.id,
-                                        files.name
-                                    FROM form_data
-                                    LEFT JOIN files on form_data.file_id = files.id
-                                    WHERE
-                                        (form_data.form_id = '" . $id . "')
-                                        AND (form_data.form_field_id = '" . $field['id'] . "')");
+                                // The file it replaces goes, with the field's rows
+                                // (the same removal the API's update uses).
+                                $removed_file = pg_submitted_form_remove_upload($id, $field['id']);
 
-                                // If there is an existing file, then delete it. A submission
-                                // without a row for the field gives null here.
-                                if ($file && $file['id'] != '') {
-                                    // Delete file record in database.
-                                    db("DELETE FROM files WHERE id = '" . $file['id'] . "'");
-                                    
-                                    // Delete file on file system.
-                                    @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
-                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($file['name'],$form_name,$reference_code) )), $_SESSION['sessionusername']);
+                                if ($removed_file !== '') {
+                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted because a visitor uploaded a new file to replace it for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
                                 }
-
-                                // Delete existing form_data record if one exists.
-                                db(
-                                    "DELETE FROM form_data
-                                    WHERE
-                                        (form_id = '" . $id . "')
-                                        AND (form_id != '0')
-                                        AND (form_field_id = '" . $field['id'] . "')");
 
                                 $user_id = '';
 
@@ -967,35 +947,11 @@ if (!$_POST) {
                             ) {
                                 $files_changed[] = $field['id'];
 
-                                // Check if there is an existing file.
-                                $file = db_item(
-                                    "SELECT
-                                        files.id,
-                                        files.name
-                                    FROM form_data
-                                    LEFT JOIN files on form_data.file_id = files.id
-                                    WHERE
-                                        (form_data.form_id = '" . $id . "')
-                                        AND (form_data.form_field_id = '" . $field['id'] . "')");
+                                $removed_file = pg_submitted_form_remove_upload($id, $field['id']);
 
-                                // If there is an existing file, then delete it. A submission
-                                // without a row for the field gives null here.
-                                if ($file && $file['id'] != '') {
-                                    // Delete file record in database.
-                                    db("DELETE FROM files WHERE id = '" . $file['id'] . "'");
-                                    
-                                    // Delete file on file system.
-                                    @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
-                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($file['name'],$form_name,$reference_code) )), $_SESSION['sessionusername']);
+                                if ($removed_file !== '') {
+                                    log_activity(lang(array('string'=>'file ({var:1}) was deleted for the submitted form (form name: {var:2}, reference code: {var:3})','vars'=>array($removed_file,$form_name,$reference_code) )), $_SESSION['sessionusername']);
                                 }
-
-                                // Delete existing form_data record if one exists.
-                                db(
-                                    "DELETE FROM form_data
-                                    WHERE
-                                        (form_id = '" . $id . "')
-                                        AND (form_id != '0')
-                                        AND (form_field_id = '" . $field['id'] . "')");
 
                                 // Insert blank form_data record.  We are not sure if this is necessary,
                                 // however, we appear to do this when a submitted form is originally created,

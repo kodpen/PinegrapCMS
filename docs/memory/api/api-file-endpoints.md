@@ -17,6 +17,7 @@ description: External API routes that send or take a file: api_send_file() and b
 
 ## Where does an upload go?
 - `POST /files` files into the applications' folder (`api_upload_folder_id`), never a folder named in the request; with `form_id` into the form's public picture folder (`api-form-rich-text-in.md`).
+- With `form_id` and `field` into that upload field's own folder as an attachment (`attachment = 1`, served only with the record), held to the field's types, for a `{name, file_id}` answer (`api-form-upload-answers.md`). `field` without `form_id`, or a name that is no file upload field of the form, is 422 on `field`.
 
 ## Which files does `GET /files` list?
 - Only what any visitor may open: `api_files_public_clause()` (over `pg_files_public_sql()`, `includes/fn/files.php`) keeps files in a folder whose resolved access is public and leaves out `attachment = 1` (submitted form and comment uploads, drawn signatures), which `get_file.php` serves only to people who may see the record. The list, its count and `GET /files/{id}` all use it. Before this an application with files read listed those uploads' names and sizes.

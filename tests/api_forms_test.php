@@ -635,6 +635,6 @@ function test_api_forms_submission_value_names_the_file()
 	pg_assert_same('integer?', $schema['values'][0]['file_id'], 'file_id');
 	pg_assert_same('string?', $schema['values'][0]['url'], 'url');
 
-	pg_assert_same(null, api_form_value_file_url(''), 'no file');
-	pg_assert_contains('cover%20one.jpg', (string) api_form_value_file_url('cover one.jpg'), 'the file\'s address');
+	pg_assert_same(null, api_form_value_file_url('', 'https://example.com/'), 'no file');
+	pg_assert_same('https://example.com/cover%20one.jpg', api_form_value_file_url('cover one.jpg', 'https://example.com/'), 'the file\'s address');
 }

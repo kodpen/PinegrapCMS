@@ -131,8 +131,12 @@ function test_submitted_form_file_field_without_a_row()
 	pg_assert_false(strpos($shared, "if (\$file['name'] != '')") !== false);
 
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
-	pg_assert_same(2, substr_count($edit, "if (\$file && \$file['id'] != '')"), 'replace and delete');
+	pg_assert_same(2, substr_count($edit, 'pg_submitted_form_remove_upload($id, $field[\'id\'])'), 'replace and delete');
 	pg_assert_false(strpos($edit, "if (\$file['id'] != '')") !== false);
+
+	// The removal both share reads a record without a row for the field.
+	$writes = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+	pg_assert_contains("if (\$file && (\$file['id'] != ''))", $writes, 'no row, no file');
 }
 
 function test_submitted_form_marks_files_to_choose_again()

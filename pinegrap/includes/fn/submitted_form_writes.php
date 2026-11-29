@@ -135,7 +135,9 @@ function pg_submitted_form_create_check($liveform, $fields, $page_id, $complete,
  * @param int    $user_id   The user creating it
  * @param bool   $office_use_only_access
  * @param bool   $pretty_urls
- * @param array  $files     The uploads, keyed by field id ($_FILES on the screen)
+ * @param array  $files     The uploads, keyed by field id ($_FILES on the screen;
+ *                          an entry with file_id names a file already stored,
+ *                          pg_submitted_form_given_file_id())
  * @param bool   $send_notifications  Only for a completed record
  * @return array|false  id and reference_code, false when the record could not be written
  */
@@ -172,7 +174,13 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
         if ($field['type'] == 'file upload') {
             $file_id = 0;
 
-            if ((isset($files[$field['id']]) == true) && ($files[$field['id']]['name'] != '')) {
+            // A file the API filed for this field beforehand is named by its
+            // id; a screen's upload is copied in from $_FILES.
+            $given_id = pg_submitted_form_given_file_id($files, $field);
+
+            if ($given_id > 0) {
+                $file_id = $given_id;
+            } else if ((isset($files[$field['id']]) == true) && ($files[$field['id']]['name'] != '')) {
                 $file_id = (int) pg_submitted_form_store_upload($field, $user_id);
             }
 
@@ -224,6 +232,97 @@ function pg_submitted_form_create($liveform, $fields, $page_id, $complete, $user
     }
 
     return array('id' => $form_id, 'reference_code' => (string) $reference_code);
+}
+
+/**
+ * The id of a file already stored for an upload field that the uploads hand
+ * over in place of a screen's upload (the API files it first with POST
+ * /files and names it by id), 0 when the entry is a screen's upload or there
+ * is none. Pure.
+ *
+ * @param array $files  The uploads, keyed by field id
+ * @param array $field  form_fields row: id
+ * @return int
+ */
+function pg_submitted_form_given_file_id($files, $field)
+{
+    $entry = $files[$field['id']] ?? null;
+
+    if (!is_array($entry) || !isset($entry['file_id'])) {
+        return 0;
+    }
+
+    return max(0, (int) $entry['file_id']);
+}
+
+/**
+ * Removes the file a record names for an upload field, as the Edit Submitted
+ * Form screen does when a file is replaced or removed: the files row, the
+ * file on the disk and the field's form_data rows.
+ *
+ * @param int|string $form_id
+ * @param int|string $field_id
+ * @return string  The name of the file deleted, '' when there was none
+ */
+function pg_submitted_form_remove_upload($form_id, $field_id)
+{
+    $file = db_item(
+        "SELECT
+            files.id,
+            files.name
+        FROM form_data
+        LEFT JOIN files on form_data.file_id = files.id
+        WHERE
+            (form_data.form_id = '" . (int) $form_id . "')
+            AND (form_data.form_field_id = '" . (int) $field_id . "')");
+
+    $removed = '';
+
+    // A submission without a row for the field gives null here.
+    if ($file && ($file['id'] != '')) {
+        db("DELETE FROM files WHERE id = '" . (int) $file['id'] . "'");
+        @unlink(FILE_DIRECTORY_PATH . '/' . $file['name']);
+        $removed = (string) $file['name'];
+    }
+
+    db(
+        "DELETE FROM form_data
+        WHERE
+            (form_id = '" . (int) $form_id . "')
+            AND (form_id != '0')
+            AND (form_field_id = '" . (int) $field_id . "')");
+
+    return $removed;
+}
+
+/**
+ * Makes a record's upload field name a stored file, or none (0): the file it
+ * named before goes as the screen lets it go (pg_submitted_form_remove_upload())
+ * unless it is the same file, and the field keeps one form_data row.
+ *
+ * @param int|string $form_id
+ * @param array $field  form_fields row: id, name
+ * @param int $file_id  0 empties the field
+ * @return string  The name of the file deleted, '' when none was
+ */
+function pg_submitted_form_set_upload($form_id, $field, $file_id)
+{
+    $current = (int) db_value(
+        "SELECT file_id FROM form_data
+        WHERE (form_id = '" . (int) $form_id . "') AND (form_field_id = '" . (int) $field['id'] . "')
+        ORDER BY id ASC LIMIT 1");
+
+    if (($file_id > 0) && ($current === (int) $file_id)) {
+        return '';
+    }
+
+    $removed = pg_submitted_form_remove_upload($form_id, $field['id']);
+
+    db_q(
+        "INSERT INTO form_data (form_id, form_field_id, file_id, name) VALUES (?, ?, ?, ?)",
+        array((string) (int) $form_id, (string) (int) $field['id'], (string) (int) $file_id, (string) $field['name']));
+
+    return $removed;
 }
 
 /**
