@@ -435,30 +435,6 @@ function pg_old_browser_notice()
 }
 
 /**
- * The chat launcher, for any screen that wants it.
- *
- * Lives in a function rather than inline in output_footer() because not every
- * screen ends with that footer: the visual editor is a full-height application
- * that draws its own tail, and it was therefore the one screen where two people
- * working on the same design could not talk to each other.
- *
- * Chat must never break a page: a missing module file, the master switch off or
- * a database that has not been upgraded all produce an empty string.
- */
-function pg_chat_launcher_html()
-{
-    if (!defined('USER_LOGGED_IN') || !USER_LOGGED_IN) return '';
-    if (!defined('CHAT_ENABLED') || !CHAT_ENABLED)     return '';
-    if (!file_exists(PG_FUNCTIONS_DIR . '/chat.php'))  return '';
-
-    require_once(PG_FUNCTIONS_DIR . '/chat.php');
-    if (!function_exists('pg_chat_render_backend_launcher')) return '';
-
-    return pg_chat_render_backend_launcher();
-}
-
-
-/**
  * The Pinegrap wordmark, as inline SVG.
  *
  * Inline rather than an <img> so the gradient can read the theme's
@@ -3998,20 +3974,12 @@ function output_footer($properties = false)
             ' - <i class="bi bi-c-circle" aria-hidden="true"></i> ' . date('Y', time()) . '</p>';
     }
 
-    // ── Live chat launcher ───────────────────────────────────────────────
-    // The experimental <chat-bubble-snippet> (Cloudflare AutoRAG) was
-    // replaced by the native chat launcher. Chat must never break a page:
-    // when the module file is missing, the master switch is off or the
-    // schema is not ready, the output stays empty.
-    $output_chat_launcher = pg_chat_launcher_html();
-
     $output = '
         <div id="footer" class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
             ' . $output_software_labeling . '
         </div>
         </div>
         </div>
-        ' . $output_chat_launcher . '
         ' . pg_picture_tr_auto_tag() . '
         ' . pg_output_email_off_close() . '
         </body>
