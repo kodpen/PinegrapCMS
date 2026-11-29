@@ -6,6 +6,9 @@ description: Site Settings › Languages, Site languages opened and a language's
 ## How is Site languages drawn open?
 - Source language, then "Target languages" as one edged list (`pg-card-inner`, a row a `pg-card-inner-row pg-set-lang-row`, a divider between rows).
 - A row: the code as a plain code chip (`.pg-code-chip`, no dot, on the Design examples screen beside the pills), the name, one line (`pg_languages_target_line()`: "/en/ · Claude, then Browser engine · translated on save", the index policy only when not "Reviewed texts only"), the pill "Served" or "Not served", "Edit" with a pencil; under 576 px only the pencil (#12398).
+- Five languages in view, then "Show all N" (`ws_assistants_list_cut()`, `ws_assistants_show_all_html('languages', …)`, `settings-assistants-long-lists.md`) opening `pgset-languages-all`, titled "Target languages", with every row; a row's Edit there opens the language's drawer over it. Before the bug hunt of 2026-11-29 every language stood in the pane, past the dialog's foot.
+- The rows past the fifth stay in the form, hidden (`data-pg-lang-past`), so their Remove boxes post and `pgConfirmTicked()` asks; the drawer's copies carry no box. Remove and Undo mark a language in the pane and in the copy; a hidden row marked for removal comes into view with its Undo, as the page's drawer closes back to the pane.
+- Undo is a plain word, not a `.pg-btn-label`: under 576 px that label is hidden, and Undo, having no icon, stood empty until the same hunt.
 - "Edit" opens the drawer `pgset-lang-<code>` (`pg_settings_drawer()` into `$pg_settings_modals`).
 - The drawer's head: the code chip, the name, "Served at <host>/en/" (`HOSTNAME_SETTING . PATH . prefix`), or "Not served yet; its address is …".
 - The drawer's body: Served and Translate on save as switch rows (`pg-set-fold` + `pg-set-switch-row`: label in the row's name, help quiet under it, switch at the end), "Name and address", "Translation" with `pg-field-label` labels.
