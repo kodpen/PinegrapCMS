@@ -106,3 +106,38 @@ function test_dashboard_v2_firstweek_and_starthere_gates()
 	pg_assert_same(array('launch', 'firstweek', 'goals'), array_column($first, 'id'), 'journey cards first');
 	pg_assert_same('M', $first[1]['w'], 'first week medium');
 }
+
+// The Compare row of a card's settings is offered only on a card whose
+// function reads the compare it is asked for: on the others the row would
+// change nothing on the card.
+function test_dashboard_v2_compare_only_where_read()
+{
+	foreach (pg_dashboard_v2_cards() as $id => $card) {
+		pg_assert_true(array_key_exists('compare', $card), $id . ' has no compare flag');
+
+		$file = PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/' . $id . '.php';
+
+		if (!is_file($file)) {
+			pg_assert_same(false, $card['compare'], $id . ' is not built');
+			continue;
+		}
+
+		// The signature names $compare once; a card that reads it names it again.
+		$reads = substr_count((string) file_get_contents($file), '$compare') > 1;
+
+		pg_assert_same($reads && ($card['period'] !== null), $card['compare'], $id);
+	}
+}
+
+// A card without a period never speaks of "the selected period": nothing on
+// it can be selected.
+function test_dashboard_v2_no_selected_period_without_a_period()
+{
+	foreach (pg_dashboard_v2_cards() as $id => $card) {
+		$file = PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/' . $id . '.php';
+
+		if (($card['period'] === null) && is_file($file)) {
+			pg_assert_same(false, stripos((string) file_get_contents($file), 'selected period') !== false, $id);
+		}
+	}
+}

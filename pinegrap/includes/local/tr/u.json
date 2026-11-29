@@ -737,6 +737,7 @@
     "up to {var} allowed": "en fazla {var} hataya izin verilir",
     "up to {var} px": "{var} px'e kadar",
     "up {var:1} places": "{var:1} sıra yükseldi",
+    "up {var:1} points": "{var:1} puan arttı",
     "up {var:1}%": "%{var:1} arttı",
     "up-sell message off": "yukarı satış kapalı",
     "up-sell message on": "yukarı satış açık",

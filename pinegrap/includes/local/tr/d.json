@@ -1994,6 +1994,7 @@
     "dose, morning, evening, bedtime, tablets": "doz, sabah, akşam, yatarken, tablet",
     "double click": "Çift tıkla",
     "down {var:1} places": "{var:1} sıra düştü",
+    "down {var:1} points": "{var:1} puan azaldı",
     "down {var:1}%": "%{var:1} azaldı",
     "download failed": "indirilemedi",
     "download, delivery, full resolution, prints, album, backup": "indirme, teslim, tam çözünürlük, baskı, albüm, yedek",
