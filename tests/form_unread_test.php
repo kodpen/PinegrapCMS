@@ -97,3 +97,17 @@ function test_form_unread_is_wired()
 	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_submitted_form.php');
 	pg_assert_contains('pg_form_unread_mark_read($id, (int) $user[\'id\']);', $edit, 'opening marks read');
 }
+
+// The kept count is the person's own: after "Log in as user" the session
+// still holds the operator's count, which another person must not see.
+function test_form_unread_kept_is_the_persons()
+{
+	$now = 1764400000;
+	$kept = array('count' => 4, 'oldest' => 1700000000, 'at' => $now - 10, 'user' => 1);
+
+	pg_assert_same(array('count' => 4, 'oldest' => 1700000000), pg_form_unread_kept($kept, 1, $now), 'the same person, inside the minute');
+	pg_assert_same(null, pg_form_unread_kept($kept, 2, $now), 'another person counts afresh');
+	pg_assert_same(null, pg_form_unread_kept(array('count' => 4, 'oldest' => 0, 'at' => $now - 10), 1, $now), 'a count kept without its person counts afresh');
+	pg_assert_same(null, pg_form_unread_kept($kept, 1, $now + 60), 'a minute old');
+	pg_assert_same(null, pg_form_unread_kept(null, 1, $now), 'nothing kept');
+}
