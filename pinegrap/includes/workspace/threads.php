@@ -256,8 +256,8 @@ function ws_thread_start($viewer, $message, $title = '')
     if (($author > 0) && ($author !== (int) $viewer['id']) && ws_is_team_member($author) && ws_can_read_channel(ws_rights_for_id($author), $channel)) {
         db("INSERT IGNORE INTO ws_channel_members (channel_id, user_id, role, joined_at)
             VALUES ('" . $thread_id . "', '" . $author . "', 'member', '" . $now . "')");
-
-        ws_notify($author, 'thread', array('channel_id' => $thread_id, 'message_id' => (int) $message['id'], 'actor_id' => (int) $viewer['id']));
+    } else {
+        $author = 0;
     }
 
     // Started from an assistant's answer or a request to one: that
@@ -268,7 +268,13 @@ function ws_thread_start($viewer, $message, $title = '')
 
     ws_channel_membership_forget();
 
-    ws_message_system($thread_id, lang(array('string' => '{var:1} started this discussion', 'vars' => '<@user:' . (int) $viewer['id'] . '>')));
+    $opening_id = ws_message_system($thread_id, lang(array('string' => '{var:1} started this discussion', 'vars' => '<@user:' . (int) $viewer['id'] . '>')));
+
+    // The author's line names the discussion and a message of it, so opening
+    // the discussion reads it (ws_channel_notices_read()).
+    if ($author > 0) {
+        ws_notify($author, 'thread', array('channel_id' => $thread_id, 'message_id' => (int) $opening_id, 'actor_id' => (int) $viewer['id']));
+    }
 
     // The channel's screens draw the message again, with the discussion
     // under it.

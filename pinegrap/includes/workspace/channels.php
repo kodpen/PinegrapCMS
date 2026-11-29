@@ -988,7 +988,55 @@ function ws_channel_set_notify($viewer, $channel, $notify)
 }
 
 /**
- * Marks a channel read up to a message, and the mentions in it with it.
+ * The WHERE condition of the reader's unread notification lines in a channel
+ * up to a message: every kind, and the lines that name no message. Ids are
+ * bare integers: a quoted id makes MySQL 8 compare as text ('9' > '157').
+ * Pure.
+ *
+ * @param int $channel_id
+ * @param int $user_id
+ * @param int $message_id read up to this message; 0 or less reads only the lines with no message
+ * @return string empty when there is no channel or no reader
+ */
+function ws_channel_notices_condition($channel_id, $user_id, $message_id)
+{
+    $channel_id = (int) $channel_id;
+    $user_id = (int) $user_id;
+    $message_id = max(0, (int) $message_id);
+
+    if (($channel_id <= 0) || ($user_id <= 0)) {
+        return '';
+    }
+
+    return "user_id = " . $user_id . " AND channel_id = " . $channel_id . " AND read_at = 0 AND (message_id = 0 OR message_id <= " . $message_id . ")";
+}
+
+/**
+ * Marks read the reader's notification lines of a channel up to a message,
+ * whatever their kind, member or not: a notification is done once its place
+ * is opened. The bell follows.
+ *
+ * @param int $channel_id
+ * @param int $user_id
+ * @param int $message_id
+ */
+function ws_channel_notices_read($channel_id, $user_id, $message_id)
+{
+    $where = ws_channel_notices_condition($channel_id, $user_id, $message_id);
+
+    if ($where === '') {
+        return;
+    }
+
+    db("UPDATE ws_inbox SET read_at = '" . time() . "' WHERE " . $where);
+
+    if (mysqli_affected_rows(db::$con) > 0) {
+        ws_bell_sync_read($user_id);
+    }
+}
+
+/**
+ * Marks a channel read up to a message, and its notification lines with it.
  *
  * @param int $channel_id
  * @param int $user_id
@@ -998,6 +1046,8 @@ function ws_channel_mark_read($channel_id, $user_id, $message_id)
 {
     $message_id = (int) $message_id;
 
+    ws_channel_notices_read($channel_id, $user_id, $message_id);
+
     if ($message_id <= 0) {
         return;
     }
@@ -1005,22 +1055,16 @@ function ws_channel_mark_read($channel_id, $user_id, $message_id)
     // A bare integer: a quoted id makes MySQL 8 compare as text ('9' > '157').
     db("UPDATE ws_channel_members SET last_read_id = GREATEST(last_read_id, " . $message_id . ")
         WHERE channel_id = '" . (int) $channel_id . "' AND user_id = '" . (int) $user_id . "'");
-
-    db("UPDATE ws_inbox SET read_at = '" . time() . "'
-        WHERE user_id = '" . (int) $user_id . "' AND channel_id = '" . (int) $channel_id . "'
-        AND read_at = 0 AND ((kind IN ('mention', 'agent_answer', 'mail_customer') AND message_id <= '" . $message_id . "') OR kind = 'guest_message')");
-
-    if (mysqli_affected_rows(db::$con) > 0) {
-        ws_bell_sync_read($user_id);
-    }
 }
 
 /**
- * Which read marks "Mark all as read" moves: for each membership row the
- * channel's newest message id, where it is past the reader's mark. A row
- * already read, or one without a message, is left out.
+ * Which channels "Mark all as read" reads, and up to which message: a
+ * membership row whose channel's newest message is past the reader's mark,
+ * and a channel the reader holds an unread notification line in, joined or
+ * not (last_read_id null). A mailbox room is left out. A channel met twice is
+ * read once, up to its newest message (0 when it has none).
  *
- * @param array[] $rows channel_id, last_read_id, newest_id
+ * @param array[] $rows channel_id, last_read_id, newest_id, optional notices (unread lines) and kind
  * @return int[] channel id => message id to mark read up to
  */
 function ws_read_all_marks($rows)
@@ -1030,8 +1074,13 @@ function ws_read_all_marks($rows)
     foreach ((array) $rows as $row) {
         $channel_id = (int) ($row['channel_id'] ?? 0);
         $newest = (int) ($row['newest_id'] ?? 0);
+        $past_mark = ($row['last_read_id'] ?? null) !== null && ($newest > (int) $row['last_read_id']);
 
-        if (($channel_id > 0) && ($newest > (int) ($row['last_read_id'] ?? 0))) {
+        if (($channel_id <= 0) || ((string) ($row['kind'] ?? '') === 'mailbox')) {
+            continue;
+        }
+
+        if ($past_mark || ((int) ($row['notices'] ?? 0) > 0)) {
             $out[$channel_id] = max($newest, $out[$channel_id] ?? 0);
         }
     }
@@ -1042,9 +1091,10 @@ function ws_read_all_marks($rows)
 /**
  * Marks read every channel and discussion the reader is a member of, muted
  * ones too, each up to its last message, as if each were opened: the read
- * mark and the inbox and bell rows of those messages. Archived channels and
- * mailbox rooms are left alone; nothing else is written (no read receipt,
- * no answer).
+ * mark and the inbox and bell rows of those messages. A channel the reader
+ * holds an unread notification line in is read too, joined or not. Archived
+ * channels and mailbox rooms are left alone; nothing else is written (no
+ * read receipt, no answer).
  *
  * @param array $viewer ws_viewer()
  * @return int how many channels and discussions were marked
@@ -1062,9 +1112,17 @@ function ws_read_all($viewer)
         INNER JOIN ws_messages msg ON msg.channel_id = m.channel_id AND msg.id > m.last_read_id
         WHERE m.user_id = '" . $me . "'
         GROUP BY m.channel_id, m.last_read_id");
+    // The channels holding the reader's unread lines, joined or not.
+    $notice_rows = (array) db_items("SELECT i.channel_id, c.kind, COUNT(*) AS notices, MAX(m.last_read_id) AS last_read_id,
+            (SELECT MAX(msg.id) FROM ws_messages msg WHERE msg.channel_id = i.channel_id) AS newest_id
+        FROM ws_inbox i
+        INNER JOIN ws_channels c ON c.id = i.channel_id AND c.archived_at = 0 AND c.kind <> 'mailbox'
+        LEFT JOIN ws_channel_members m ON m.channel_id = i.channel_id AND m.user_id = " . $me . "
+        WHERE i.user_id = " . $me . " AND i.read_at = 0 AND i.channel_id > 0
+        GROUP BY i.channel_id, c.kind");
     $marked = 0;
 
-    foreach (ws_read_all_marks($rows) as $channel_id => $message_id) {
+    foreach (ws_read_all_marks(array_merge($rows, $notice_rows)) as $channel_id => $message_id) {
         if (!ws_can_read_channel($viewer, ws_channel($channel_id))) {
             continue;
         }
