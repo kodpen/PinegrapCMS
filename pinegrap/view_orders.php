@@ -516,6 +516,21 @@ if (($_SESSION['software']['ecommerce']['view_orders']['advanced_filters'] ?? ''
     }
 }
 
+// The question of "Mark Shipped Selected" promises the shipping e-mail only
+// where an enabled "Order Shipped" e-mail sends it; with none it warns and
+// offers "Set it up"; where a flow took the profile over it says neither.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+$mark_shipped_mail = pg_order_shipped_mail_status();
+
+if ($mark_shipped_mail === 'ready') {
+    $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today and their customers sent the shipping e-mail. Orders that already have a tracking number are skipped.')) . '"';
+} elseif ($mark_shipped_mail === 'none') {
+    $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today. Orders that already have a tracking number are skipped.') . ' ' . lang('No shipping e-mail is set up: the customer will not be told.')) . '"'
+        . ' data-confirm-link-href="view_email_campaign_profiles.php" data-confirm-link-text="' . h(lang('Set it up')) . '"';
+} else {
+    $output_mark_shipped_confirm = 'data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today. Orders that already have a tracking number are skipped.')) . '"';
+}
+
 //if parasut configuration enabled from site settings.
 //output export for parasut.
 $output_generate_xlsl_button = '';
@@ -3359,7 +3374,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
                     ' . pg_list_table_html($list['source'], $list['page'], lang('View Orders'), '
                                         ' . $output_generate_xlsl_button . '
                                         <button type="button" value="Remove Card Data for Selected" class="btn btn-sm btn-solid theme-primary" title="' . h(lang('Remove Card Data for Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: {var:1} will be permanently removed from the selected order(s).','vars'=>array(lang('Card Data')))) . '"><i class="bi bi-credit-card-2-front me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Remove Card Data for Selected') ) . '</span></button>
-                                        <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" data-confirm-content="' . h(lang('The selected order(s) will be marked shipped today and their customers sent the shipping e-mail. Orders that already have a tracking number are skipped.')) . '"><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
+                                        <button type="button" value="Mark Shipped Selected" class="btn btn-sm btn-solid theme-success" title="' . h(lang('Mark Shipped Selected')) . '" ' . $output_mark_shipped_confirm . '><i class="bi bi-truck me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Mark Shipped Selected') . '</span></button>
                                         ' . $output_shipment_label_buttons . '
                                         <button type="button" value="Cancel Selected" class="btn btn-sm btn-solid theme-warning" title="' . h(lang('Cancel Selected')) . '" data-confirm-content="' . h(lang('WARNING: The selected order(s) will be cancelled; orders never completed are skipped. Customers may be sent a cancellation e-mail and payments cancelled or refunded, which cannot be undone. A cancelled order can be restored from its order screen.')) . '"><i class="bi bi-x-octagon me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang('Cancel Selected') . '</span></button>
                                         <button type="button" value="Delete Selected" class="btn btn-sm btn-solid theme-danger" title="' . h(lang('Delete Selected')) . '" data-confirm-content="' . lang(array('string'=>'WARNING: Selected {var:1} will be permanently deleted.','vars'=>array(lang('orders')))) . '"><i class="bi bi-trash me-1" aria-hidden="true"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete Selected') ) . '</span></button>

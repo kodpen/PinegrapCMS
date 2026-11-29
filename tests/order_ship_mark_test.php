@@ -1,0 +1,130 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for includes/fn/order_ship_mark.php: whether the shipping e-mail is
+ * sent (the profile rule of create_auto_email_campaigns(), a profile turned
+ * into a flow), the line under "Mark as shipped", when an address is offered
+ * the mark, the typed numbers and the request it sends. The write goes
+ * through update_order() and is pinned in the screens' source.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+
+// A profile counts when enabled, for every order, and plain text or an HTML
+// page that is still there.
+function test_order_shipped_mail_profile_sends()
+{
+	$plain = array('enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
+	$html = array('enabled' => '1', 'action_item_id' => '0', 'format' => 'html', 'page_name' => 'shipped-mail');
+
+	pg_assert_true(pg_order_shipped_mail_profile_sends($plain));
+	pg_assert_true(pg_order_shipped_mail_profile_sends($html));
+	pg_assert_false(pg_order_shipped_mail_profile_sends(array('page_name' => null) + $html));
+	pg_assert_false(pg_order_shipped_mail_profile_sends(array('enabled' => '0') + $plain));
+	pg_assert_false(pg_order_shipped_mail_profile_sends(array('action_item_id' => '7') + $plain));
+	pg_assert_false(pg_order_shipped_mail_profile_sends(array()));
+}
+
+// Ready wins; a disabled profile a flow was made of says "flow"; else none.
+function test_order_shipped_mail_status_of()
+{
+	$off = array('id' => 4, 'enabled' => '0', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
+	$on = array('id' => 5, 'enabled' => '1', 'action_item_id' => '0', 'format' => 'plain_text', 'page_name' => null);
+
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array(), array()));
+	pg_assert_same('none', pg_order_shipped_mail_status_of(array($off), array()));
+	pg_assert_same('flow', pg_order_shipped_mail_status_of(array($off), array(4 => 12)));
+	pg_assert_same('ready', pg_order_shipped_mail_status_of(array($off, $on), array(4 => 12)));
+}
+
+// The line promises the e-mail only when it is sent, warns with "Set it up"
+// when none is set up, and says nothing for a flow or a marketplace order.
+function test_order_ship_mark_mail_line()
+{
+	$ready = pg_order_ship_mark_mail_line('ready', true, 'a@example.com');
+	pg_assert_contains('a@example.com', $ready);
+	pg_assert_false(strpos($ready, 'view_email_campaign_profiles.php') !== false);
+
+	$none = pg_order_ship_mark_mail_line('none', true, 'a@example.com');
+	pg_assert_contains('view_email_campaign_profiles.php', $none);
+	pg_assert_false(strpos($none, 'a@example.com') !== false);
+
+	pg_assert_same('', pg_order_ship_mark_mail_line('flow', true, 'a@example.com'));
+	pg_assert_same('', pg_order_ship_mark_mail_line('ready', false, 'a@example.com'));
+	pg_assert_same('', pg_order_ship_mark_mail_line('none', false, 'a@example.com'));
+	pg_assert_same('', pg_order_ship_mark_mail_line('ready', true, ' '));
+	pg_assert_contains('&lt;b&gt;', pg_order_ship_mark_mail_line('ready', true, '<b>'));
+}
+
+// Offered only where the bulk action would not skip the order, and while the
+// address has a line left to ship.
+function test_order_ship_mark_offered()
+{
+	$left = array(array('quantity' => 2, 'shipped_quantity' => 1));
+	$done = array(array('quantity' => 2, 'shipped_quantity' => 2));
+
+	pg_assert_true(pg_order_ship_mark_offered('complete', 1, false, $left));
+	pg_assert_true(pg_order_ship_mark_offered('exported', 2, false, $left));
+	pg_assert_false(pg_order_ship_mark_offered('cancelled', 1, false, $left));
+	pg_assert_false(pg_order_ship_mark_offered('incomplete', 1, false, $left));
+	pg_assert_false(pg_order_ship_mark_offered('complete', 0, false, $left));
+	pg_assert_false(pg_order_ship_mark_offered('complete', 1, true, $left));
+	pg_assert_false(pg_order_ship_mark_offered('complete', 1, false, $done));
+	pg_assert_false(pg_order_ship_mark_offered('complete', 1, false, array()));
+}
+
+function test_order_ship_mark_numbers()
+{
+	pg_assert_same(array(), pg_order_ship_mark_numbers(''));
+	pg_assert_same(array('AB123', '998877'), pg_order_ship_mark_numbers(' AB123 , ,998877,'));
+}
+
+// What the bulk action sends, plus the typed numbers; no list without any,
+// so update_order() keeps the address's numbers as they are.
+function test_order_ship_mark_request()
+{
+	$recipient = array('id' => '9', 'delivery_date' => '0000-00-00');
+	$items = array(array('id' => '31', 'quantity' => '3'));
+
+	$plain = pg_order_ship_mark_request($recipient, $items, '2026-11-28', array());
+	pg_assert_same(pg_shipping_bulk_mark_recipient($recipient, $items, '2026-11-28'), $plain);
+	pg_assert_false(isset($plain['tracking_numbers']));
+
+	$typed = pg_order_ship_mark_request($recipient, $items, '2026-11-28', array('AB123'));
+	pg_assert_same(array('AB123'), $typed['tracking_numbers']);
+	pg_assert_same('2026-11-28', $typed['ship_date']);
+	pg_assert_same(3, $typed['items'][0]['shipped_quantity']);
+	pg_assert_true($typed['shipped']);
+}
+
+// The screens: the card's button and its post branch through update_order(),
+// the hidden default button, and the bulk question read from the one status.
+function test_order_ship_mark_screens()
+{
+	$order = file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+
+	pg_assert_contains('name="submit_mark_shipped"', $order);
+	pg_assert_contains("get_field_value('submit_mark_shipped')", $order);
+	pg_assert_contains('pg_order_ship_mark_read($order_id, $ship_to_id)', $order);
+	pg_assert_contains("update_order(array('order' => array('id' => \$order_id, 'recipients' => array(\$ship_mark_request))))", $order);
+	pg_assert_contains('<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>', $order);
+
+	$orders = file_get_contents(PG_FUNCTIONS_DIR . '/view_orders.php');
+
+	pg_assert_contains('$mark_shipped_mail = pg_order_shipped_mail_status();', $orders);
+	pg_assert_contains('data-confirm-link-href="view_email_campaign_profiles.php"', $orders);
+
+	$js = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+
+	pg_assert_contains("el.attr('data-confirm-link-href')", $js);
+}

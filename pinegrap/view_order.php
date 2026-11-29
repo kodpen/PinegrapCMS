@@ -680,6 +680,19 @@ if (!$_POST) {
     $shipment_cards = array();
     $shipment_lines = array();
     $unshipped_lines = '';
+
+    // "Mark as shipped" on a card, and the address the shipping e-mail goes
+    // to: the contact's, else the order's billing address, as
+    // create_auto_email_campaigns() picks it.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+    // While one is drawn, a hidden submit button opens the form, so Return
+    // in a field still saves, never marks the first card shipped (the
+    // browser presses the form's first submit button).
+    $ship_mark_shown = false;
+    $ship_mark_address = ((string) $contact_id !== '')
+        ? (string) db_value("SELECT email_address FROM contacts WHERE id = '" . e($contact_id) . "'")
+        : '';
+    $ship_mark_address = ($ship_mark_address !== '') ? $ship_mark_address : (string) $billing_email_address;
     $unshipped_ships = false;
 
     if ($ship_to_exists == true) {
@@ -825,6 +838,7 @@ if (!$_POST) {
                 $output_shipping_tracking_numbers_field = '';
                 $output_shipment_labels = '';
                 $output_shipment_label_actions = '';
+                $output_ship_mark = '';
 
                 // An incomplete order takes no shipment, so its card shows no
                 // empty ship date, delivery date or tracking number labels.
@@ -1072,6 +1086,22 @@ if (!$_POST) {
                 // A label, not an aria-label: the chips box takes its name
                 // from the hidden input's <label>.
                 $output_tracking_numbers_caption = '<label class="form-label" for="' . h($shipment_numbers_field) . '">' . lang('Tracking Numbers') . '</label>';
+
+                // "Mark as shipped" under the tracking numbers: what "Mark
+                // Shipped Selected" writes, for this address, with the numbers
+                // typed here. Drawn only where the bulk action would not skip
+                // it, with the line saying whether the customer is e-mailed.
+                $ship_mark = pg_order_ship_mark_read($id, $ship_to_id);
+
+                if (is_array($ship_mark) && $ship_mark['offered']) {
+                    $ship_mark_shown = true;
+                    $output_ship_mark =
+                        '<div class="pg-shipment-mark pg-print-none mt-5">
+                            <button type="submit" name="submit_mark_shipped" value="' . $ship_to_id . '" class="pg-button pg-button-quiet pg-button-sm" aria-describedby="pg_ship_mark_help_' . $ship_to_id . '"><i class="bi bi-truck" aria-hidden="true"></i>' . h(lang('Mark as shipped')) . '</button>
+                            <p class="form-text fg-secondary mb-0 mt-2" id="pg_ship_mark_help_' . $ship_to_id . '">' . h(lang('Saves today as the ship date with the tracking numbers and stays on this order.')) . '</p>
+                            ' . pg_order_ship_mark_mail_line(pg_order_shipped_mail_status(), pg_order_cancellation_mails_customer($head_order), $ship_mark_address) . '
+                        </div>';
+                }
                   }
                     
                 }
@@ -1205,6 +1235,7 @@ if (!$_POST) {
                                     ' . (($output_shipping_tracking_numbers_field !== '') ? $output_shipping_tracking_numbers_field : (($output_shipping_tracking_numbers === '') ? '<span class="form-control-plaintext p-0">&mdash;</span>' : '')) . '
                                 </div>
                             </div>
+                            ' . $output_ship_mark . '
                             ' . $output_shipping_tracking_numbers . '
                             ' . $output_shipment_labels . '
                         </div>'
@@ -2672,6 +2703,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'id', 'value'=>$_GET['id'])) . '
                     ' . $liveform->output_field(array('type'=>'hidden', 'name'=>'send_to', 'value'=>($_GET['send_to'] ?? ''))) . '
+                    ' . ($ship_mark_shown ? '<button type="submit" class="d-none" tabindex="-1" aria-hidden="true"></button>' : '') . '
 
                     <div class="row g-7">
                         <!-- The form column in the order of the drawing, on every width:
@@ -3107,6 +3139,47 @@ if (!$_POST) {
 
         $liveform->add_notice(lang('The order has been restored to complete.'));
         go(URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to')));
+
+    // "Mark as shipped" on a shipment card: that one address gets what "Mark
+    // Shipped Selected" writes (today's ship date, every line shipped, the
+    // customer's shipping e-mail) with the tracking numbers typed on the
+    // card, through update_order(). The order opens again with a notice and
+    // the saved values; nothing else typed on the screen is written.
+    } elseif ((string) $liveform->get_field_value('submit_mark_shipped') !== '') {
+
+        $order_id = (int) $liveform->get('id');
+        $ship_to_id = (int) $liveform->get_field_value('submit_mark_shipped');
+        $back = URL_SCHEME . HOSTNAME . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_order.php?id=' . $order_id . '&send_to=' . urlencode($liveform->get_field_value('send_to'));
+
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
+        require_once(dirname(__FILE__) . '/update_order.php');
+
+        // Read again: the screen may be older than a mark or a cancel made
+        // elsewhere since.
+        $ship_mark = pg_order_ship_mark_read($order_id, $ship_to_id);
+
+        if (!is_array($ship_mark) || !$ship_mark['offered']) {
+            $liveform->mark_error('_error', h(lang('This shipment can no longer be marked shipped.')));
+            go($back);
+        }
+
+        $ship_mark_request = pg_order_ship_mark_request(
+            $ship_mark['recipient'],
+            $ship_mark['items'],
+            date('Y-m-d'),
+            pg_order_ship_mark_numbers($liveform->get('ship_to_id_' . $ship_to_id . '_tracking_numbers')));
+
+        $response = update_order(array('order' => array('id' => $order_id, 'recipients' => array($ship_mark_request))));
+
+        if (!is_array($response) || (($response['status'] ?? '') !== 'success')) {
+            $liveform->mark_error('_error', h(is_array($response) ? (string) ($response['message'] ?? '') : lang('The order could not be marked shipped.')));
+            go($back);
+        }
+
+        // The saved values are drawn, not what was posted.
+        $liveform->remove_form();
+        $liveform->add_notice(lang('The shipment has been marked shipped.'));
+        go($back);
 
     // if the user selected to delete this order, then delete it
     } elseif ($liveform->get_field_value('submit_delete') == 'Delete') {
