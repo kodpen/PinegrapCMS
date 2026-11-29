@@ -419,3 +419,15 @@ function test_imap_client_xoauth2_write_fails()
 	pg_assert_true(pg_imap_greeting($session));
 	pg_assert_false(pg_imap_login_xoauth2($session, 'box@contoso.com', 'tok'), 'nothing written at all');
 }
+
+// A server that says BYE and closes before the tagged line: its reason is
+// the detail, not an empty "closed".
+function test_imap_client_bye_reason_kept()
+{
+	list($session) = imap_client_test_session(array('* BYE [UNAVAILABLE] Temporary System Error'));
+	$reply = pg_imap_command($session, array('UID SEARCH', 'ALL'));
+	pg_assert_false($reply['ok']);
+	pg_assert_same('closed', $session['error']);
+	pg_assert_same('Temporary System Error', $session['detail']);
+	pg_assert_same('Temporary System Error', $reply['text']);
+}
