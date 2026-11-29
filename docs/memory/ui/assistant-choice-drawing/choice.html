@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>Assistants and agents: the row "AI features", which assistant runs which feature</title>
+<link rel="stylesheet" href="../../../../pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
+<link rel="stylesheet" href="../look-sheet/sheet.css">
+<link rel="stylesheet" href="../look-sheet/boards.css">
+<style>
+body { width: 1640px; }
+.stage { width: auto; }
+.boards { display: block; }
+.board + .board { margin-top: 44px; }
+.cap { max-width: 1180px; }
+.acduo { display: flex; gap: 28px; align-items: flex-start; }
+.acgrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; align-items: start; }
+
+/* the pane: its head, the purpose line, the folded rows */
+.acpn { overflow: hidden; }
+.acpn .achead { display: flex; align-items: flex-start; gap: 12px; padding: 16px 18px 12px; }
+.acpn .achead h2 { margin: 0; font: 650 16px/1.3 Inter, sans-serif; letter-spacing: -.015em; }
+.acpn .achead p { margin: 2px 0 0; font-size: 12.5px; color: var(--fg2); }
+.acpn .acbody { padding: 0 14px 14px; }
+.acpn.w820 { width: 820px; flex: none; }
+.acf { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.acf .t { flex: 1; min-width: 0; }
+.acf .t b { display: block; font-weight: 600; font-size: 13.5px; }
+.acf .t small { display: block; font-size: 12.5px; color: var(--fg2); margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acf > i { color: var(--fg3); font-size: 13px; }
+.acitem + .acitem { border-top: 1px solid var(--line); }
+.acitem.open { background: color-mix(in srgb, var(--accent) 3%, transparent); }
+.acopen { padding: 2px 16px 16px 58px; }
+.acopen > .help:first-child { margin: 0 0 14px; font-size: 12.5px; color: var(--fg2); }
+.acall { max-width: 340px; }
+
+/* a group: its name and what it covers on the left, its select on the right */
+.acg { display: flex; align-items: center; gap: 14px; padding: 10px 0; }
+.acg + .acg { border-top: 1px solid var(--line); }
+.acg .t { flex: 1; min-width: 0; }
+.acg .t b { display: block; font-weight: 550; font-size: 13.5px; }
+.acg .t small { display: block; font-size: 12.5px; color: var(--fg2); }
+.acg .in { width: 250px; flex: none; }
+.acg .in .same { color: var(--fg2); }
+.acterms { margin: -4px 0 10px; font-size: 12px; color: var(--fg3); display: flex; gap: 6px; align-items: flex-start; }
+.acterms i { font-size: 12px; margin-top: 2px; }
+.acerr { margin: -4px 0 10px; font-size: 12px; color: var(--rose); }
+.aclnk { color: var(--accent); font-size: 13px; font-weight: 550; display: inline-flex; gap: 6px; align-items: center; margin-top: 12px; }
+.acoff .in { opacity: .55; }
+
+/* phone */
+.acphone { width: 390px; flex: none; border-radius: 26px; border: 1px solid var(--line); background: var(--page); padding: 14px 12px 16px; box-shadow: var(--shadow-card); }
+.acphone .acpn .achead { padding: 14px 14px 10px; }
+.acphone .acopen { padding: 2px 12px 14px; }
+.acphone .acg { display: block; }
+.acphone .acg .in { width: auto; margin-top: 8px; }
+.acphone .acf .t small { white-space: normal; }
+
+/* a feature's own screen, one corner of it */
+.acwin { border-radius: 16px; border: 1px solid var(--line); background: linear-gradient(180deg, var(--surf1), var(--surf2)); box-shadow: var(--shadow-card); padding: 16px 18px; }
+.acwin h3 { margin: 0 0 4px; font: 650 15px/1.3 Inter, sans-serif; }
+.acwin p { margin: 0 0 12px; font-size: 12.5px; color: var(--fg2); }
+.acwin .in.area { height: 64px; margin-bottom: 12px; }
+.acbar { display: flex; align-items: center; gap: 10px; }
+.acq { border-radius: 16px; border: 1px dashed var(--line); padding: 16px; }
+.acq h4 { margin: 0 0 4px; font: 650 14px/1.3 Inter, sans-serif; }
+.acq > p { margin: 0 0 14px; font-size: 12.5px; color: var(--fg2); }
+.acq .rows { margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<div class="stage">
+<h1 class="sheet-title">Asistanlar ve ajanlar: "Yapay zekâ özellikleri" satırı</h1>
+<p class="sheet-sub">Tek tıkla yanıt veren yapay zekâ özelliklerini (tariften site, yapay zekâ ile yaz, çeviri, e-posta önerisi, taslaklar, akışlar) hangi asistanın çalıştıracağı tek bir yerden seçilir: Site Ayarları › Asistanlar ve ajanlar'da yeni bir katlanır satır. Satır var olan parçalardan kurulur: katlanır satır, seçim kutusu, bir satırlık yardım. Örnek asistan adları uydurmadır.</p>
+
+<div class="boards">
+
+<div class="board" data-f="a">
+<p class="cap"><b><i>A1</i>Satır açıkken</b>Üstte "Her özellik" seçimi, altında altı grup. Dokunulmayan grup "Her özellik"i izler; o da değiştirilene kadar Pinegrap AI'dır, yani hiçbir şey seçmeyen sitede bugünkü davranış sürer. Seçeneklerde yalnızca Pinegrap AI ve sitenin hazır model asistanları vardır; kutu panelin düz seçim kutusudur. Başka bir servise giden grubun altında o servisin veri koşulu tek satırla yazar.</p>
+<div class="acduo">
+
+  <section class="pcard acpn w820">
+    <div class="achead"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><h2>Asistanlar ve ajanlar</h2><p>Çalışma Alanı'nda yanıt veren asistanlar, ajanlar ve bağlandıkları servisler.</p></div></div>
+    <div class="acbody"><div class="rows">
+      <div class="acitem"><div class="acf"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div class="t"><b>Claude</b><small>Hazır · son çalışma 14:05</small></div><span class="st t-teal">Hazır</span><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-cpu"></i></span><div class="t"><b>Pinegrap AI</b><small>Hazır</small></div><span class="st t-teal">Hazır</span><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-teal"><i class="bi bi-robot"></i></span><div class="t"><b>Çalışma Alanı ajanları</b><small>4 ajan · 2 model asistanı</small></div><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem open">
+        <div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>2 grup başka asistanla · kalanı Pinegrap AI ile</small></div><i class="bi bi-chevron-up"></i></div>
+        <div class="acopen">
+          <p class="help">Tek tıkla yanıt veren özellikleri hangi asistanın çalıştıracağını seçin. Kanal, not ve görevdeki işler asistanını kendi yerinde seçer.</p>
+          <div class="acall"><label class="lab">Her özellik</label><div class="in">Pinegrap AI<i class="bi bi-chevron-down end"></i></div><div class="help">Aşağıda ayrıca seçilmeyen her grup bunu izler.</div></div>
+          <div class="gl">Gruplar</div>
+          <div class="acg"><div class="t"><b>Tariften site ve sayfa</b><small>"Tarif et" başlangıcı, Taslak aracı, "Benim için sırala"</small></div><div class="in">Atlas · OpenAI<i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acterms"><i class="bi bi-info-circle"></i>OpenAI: yazılanlarla model eğitmez, kötüye kullanım kaydını 30 gün tutar.</div>
+          <div class="acg"><div class="t"><b>Yapay zekâ ile yaz</b><small>Ürün, sayfa ve form alanları, mesajı yeniden yazma</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acg"><div class="t"><b>Çeviri</b><small>Yapay zekâ çeviri motoru</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acg"><div class="t"><b>Gelen e-posta</b><small>Yeni konuşmada öneri ve yanıt taslağı</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acg"><div class="t"><b>Çalışma Alanı taslakları ve özetleri</b><small>Durum, zamanlanmış mesaj, özet, toplu değişiklik</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acg"><div class="t"><b>Akışlar</b><small>Tariften akış, akıştaki yapay zekâ kutusu</small></div><div class="in">Sone · Anthropic<i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acterms"><i class="bi bi-info-circle"></i>Anthropic: izin verilmedikçe model eğitmez, 30 gün içinde siler.</div>
+          <span class="aclnk"><i class="bi bi-plus-lg"></i>Model asistanı ekle</span>
+        </div>
+      </div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-amber"><i class="bi bi-hdd-network"></i></span><div class="t"><b>MCP sunucuları</b><small>2 sunucu</small></div><span class="st t-teal">Hazır</span><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-rose"><i class="bi bi-mic"></i></span><div class="t"><b>Ses</b><small>Kapalı</small></div><span class="st">Kapalı</span><i class="bi bi-chevron-down"></i></div></div>
+    </div></div>
+  </section>
+
+  <div class="acphone">
+    <section class="pcard acpn">
+      <div class="achead"><span class="tile lg t-violet"><i class="bi bi-stars"></i></span><div><h2>Asistanlar ve ajanlar</h2></div></div>
+      <div class="acbody"><div class="rows">
+        <div class="acitem"><div class="acf"><span class="tile lg t-teal"><i class="bi bi-robot"></i></span><div class="t"><b>Çalışma Alanı ajanları</b><small>4 ajan · 2 model asistanı</small></div><i class="bi bi-chevron-down"></i></div></div>
+        <div class="acitem open">
+          <div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>2 grup başka asistanla · kalanı Pinegrap AI ile</small></div><i class="bi bi-chevron-up"></i></div>
+          <div class="acopen">
+            <p class="help">Tek tıkla yanıt veren özellikleri hangi asistanın çalıştıracağını seçin.</p>
+            <div><label class="lab">Her özellik</label><div class="in">Pinegrap AI<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="gl">Gruplar</div>
+            <div class="acg"><div class="t"><b>Tariften site ve sayfa</b><small>"Tarif et" başlangıcı, Taslak aracı, "Benim için sırala"</small></div><div class="in">Atlas · OpenAI<i class="bi bi-chevron-down end"></i></div></div>
+            <div class="acterms"><i class="bi bi-info-circle"></i>OpenAI: yazılanlarla model eğitmez, kötüye kullanım kaydını 30 gün tutar.</div>
+            <div class="acg"><div class="t"><b>Yapay zekâ ile yaz</b><small>Ürün, sayfa ve form alanları</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+            <div class="acg"><div class="t"><b>Çeviri</b><small>Yapay zekâ çeviri motoru</small></div><div class="in"><span class="same">Her özellik gibi</span><i class="bi bi-chevron-down end"></i></div></div>
+          </div>
+        </div>
+      </div></div>
+    </section>
+  </div>
+</div>
+</div>
+
+<div class="board" data-f="b">
+<p class="cap"><b><i>A2</i>Satırın söylediği durumlar ve bir asistan yanıt veremediğinde</b>Kapalı satır durumu tek satırla söyler. Seçilen asistan duraklatılmış, anahtarsız ya da silinmişse satır dikkat ister ve kendiliğinden açılır; o gruptaki özellik adını söyleyerek durur. Sözler hiçbir zaman kendiliğinden başka bir servise gitmez.</p>
+<div class="acgrid">
+
+  <section class="pcard acpn">
+    <div class="acbody" style="padding-top:14px"><div class="rows">
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>Hepsi Pinegrap AI ile</small></div><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>Hepsi Atlas ile</small></div><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>2 grup başka asistanla · kalanı Pinegrap AI ile</small></div><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem open">
+        <div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>Atlas yanıt veremiyor</small></div><span class="st t-rose">Hazır değil</span><i class="bi bi-chevron-up"></i></div>
+        <div class="acopen">
+          <div class="acg"><div class="t"><b>Tariften site ve sayfa</b><small>"Tarif et" başlangıcı, Taslak aracı, "Benim için sırala"</small></div><div class="in err">Atlas · OpenAI<i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acerr">Atlas yanıt veremiyor: anahtarı eksik ya da bu sunucuda okunamıyor. Bu gruptaki özellikler o düzelene kadar çalışmaz.</div>
+          <div class="acg"><div class="t"><b>Akışlar</b><small>Tariften akış, akıştaki yapay zekâ kutusu</small></div><div class="in err"><span class="ph">Silinmiş asistan</span><i class="bi bi-chevron-down end"></i></div></div>
+          <div class="acerr">Seçilen asistan artık yok. Başka birini seçin.</div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <div>
+    <div class="acwin">
+      <h3>Tarif et</h3>
+      <p>İşinizi birkaç cümleyle anlatın; sayfaların planı çıkarılsın.</p>
+      <div class="in area">Kadıköy'de üç kişilik bir seramik atölyesi. Hafta sonu kursları, el yapımı ürün satışı…</div>
+      <div class="note"><i class="bi bi-exclamation-triangle"></i><div>Atlas yanıt veremiyor.<small>Bu özelliği çalıştıran asistan Site Ayarları › Asistanlar ve ajanlar'da seçilir. <u>Ayara git</u></small></div></div>
+      <div class="acbar mt"><button class="btn fill">Planı çıkar</button></div>
+    </div>
+    <div class="acwin" style="margin-top:18px">
+      <h3>Tarif et</h3>
+      <p>Yanıt yarıda kesildiğinde özellik nedenini söyler (bugün yalnızca "plan yapılamadı" der).</p>
+      <div class="note"><i class="bi bi-exclamation-triangle"></i><div>Yanıt yarıda kesildi: plan bu kadar sayfa için fazla uzun geldi.<small>Sayfa sayısını azaltıp yeniden deneyin.</small></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="board" data-f="c">
+<p class="cap"><b><i>A3</i>Sorulan: Premium'u olmayan site kendi model asistanıyla bu özellikleri çalıştırabilsin mi?</b>Pinegrap AI yalnızca Premium'da çalışır. Model asistanı sitenin kendi anahtarıyla çalışır ve bugün her sitede kanalda yanıt verebilir. Aşağıda aynı Premium'suz sitenin iki cevaba göre hali.</p>
+<div class="acgrid">
+
+  <div class="acq">
+    <h4>Evet, her sitede</h4>
+    <p>Özellik, sitenin kendi asistanı seçildiğinde açılır; planı Atlas yazar. Premium'un farkı: anahtar ve kurulum gerektirmeyen Pinegrap AI.</p>
+    <div class="rows">
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-cpu"></i></span><div class="t"><b>Pinegrap AI</b><small>Premium lisansla çalışır</small></div><span class="st">Kapalı</span><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem open">
+        <div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>Hepsi Atlas ile</small></div><i class="bi bi-chevron-up"></i></div>
+        <div class="acopen"><div class="acall"><label class="lab">Her özellik</label><div class="in">Atlas · OpenAI<i class="bi bi-chevron-down end"></i></div></div></div>
+      </div>
+    </div>
+    <div class="acwin">
+      <h3>Tarif et</h3>
+      <div class="in area">Kadıköy'de üç kişilik bir seramik atölyesi…</div>
+      <div class="acbar"><button class="btn fill">Planı çıkar</button></div>
+    </div>
+  </div>
+
+  <div class="acq">
+    <h4>Yalnızca Premium'da</h4>
+    <p>Asistan seçimi Premium'un parçası olur. Premium'suz sitede model asistanı kanalda yanıt vermeyi sürdürür, bu özellikler bugünkü gibi kapalı kalır.</p>
+    <div class="rows">
+      <div class="acitem"><div class="acf"><span class="tile lg t-blue"><i class="bi bi-cpu"></i></span><div class="t"><b>Pinegrap AI</b><small>Premium lisansla çalışır</small></div><span class="st">Kapalı</span><i class="bi bi-chevron-down"></i></div></div>
+      <div class="acitem open">
+        <div class="acf"><span class="tile lg t-blue"><i class="bi bi-magic"></i></span><div class="t"><b>Yapay zekâ özellikleri</b><small>Premium lisansla açılır</small></div><span class="st">Kapalı</span><i class="bi bi-chevron-up"></i></div>
+        <div class="acopen acoff"><div class="acall"><label class="lab">Her özellik</label><div class="in"><span class="ph">Pinegrap AI</span><i class="bi bi-chevron-down end"></i></div></div></div>
+      </div>
+    </div>
+    <div class="acwin">
+      <h3>Tarif et</h3>
+      <div class="note"><i class="bi bi-lock"></i><div>Pinegrap AI kapalı.<small>Bu özellik Premium lisansla açılır.</small></div></div>
+    </div>
+  </div>
+</div>
+</div>
+
+</div>
+</div>
+</body>
+</html>

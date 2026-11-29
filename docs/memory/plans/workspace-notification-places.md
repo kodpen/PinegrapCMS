@@ -23,14 +23,13 @@ priority: 6
 - Run a list query in the menu on a page that is not a Workspace screen (`tests/workspace_side_test.php`): the menu's count there is one bounded query.
 - Change the schema: `ws_inbox` has every column this needs.
 
-## Which steps? (tests red first)
+## Which steps? (tests red first; each waits for the one before it)
 - NP1 (S) the counts by place on the server: `notices` on each channel and discussion row and their sum. Nothing on a screen changes.
 - NP2 (S) after NP1: opening a channel reads every notification of it, for a member or not; "Mark all as read" takes the channels that hold one.
 - NP3 (M) after NP2: the list. The "Notifications" row leaves, the accent count is `notices`, a folded place carries its rows' sum, the menu's count is the sum. Opened on a sandbox.
 - NP4 (M) after NP3: the tool cells count their notifications, and what reads them. Opened on a sandbox.
 - NP5 (M) after NP4: My Tasks' group "With a notification" and the dot on a task's and a flow's row. Opened on a sandbox.
 - NP6 (S) close-out after NP5: the lasting facts to `workspace/` and `ui/`; this file and its seven files deleted.
-- One worker at a time: a step waits for the landing of the one before it.
 
 ## What is not covered?
 - The bell's delete that leaves the Workspace line unread: issue #12514, its own PR. Both touch `ui/notifications-one-inbox.md`; the later PR keeps the other's text.
