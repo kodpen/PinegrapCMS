@@ -52,3 +52,15 @@ function test_ws_file_group_take_out_plan()
 
 	pg_assert_true(strpos(ws_file_groups_fixes_test_source('includes/fn/ws_file_groups.php'), '$plan = ws_file_group_take_out_plan($message, ') !== false, 'ws_file_group_take_out() follows the plan');
 }
+
+// A file joining a group without words asks no assistant: in a discussion following an
+// agent each later file used to queue a new request and drop the head's,
+// so the agent answered the last file, without the words or the others.
+function test_ws_file_group_member_asks_no_assistant()
+{
+	$files = ws_file_groups_fixes_test_source('includes/workspace/files.php');
+	$api = ws_file_groups_fixes_test_source('includes/workspace/api_resources.php');
+
+	pg_assert_true(strpos($files, "empty(\$options['via_client_id']) && ((\$result['file_group'] === 0) || (trim((string) \$body) !== ''))) ? ws_voice_posted(") !== false, 'the panel asks for the head only');
+	pg_assert_true(strpos($api, "if ((\$joined > 0) && (trim((string) (\$params['text'] ?? '')) === '')) {\n            // A file joining a group without words of its own asks nobody") !== false, 'the API asks for the head only');
+}

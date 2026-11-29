@@ -883,7 +883,10 @@ function ws_message_send_file_bytes($viewer, $channel, $body, $original_name, $b
         // connection's words are asked by its own route (files.create,
         // canvases, library-files), Pinegrap AI's by nobody.
         $queued = ws_voice_queue($channel, $result['message_id'], $stored['file_id'], $stored['name'], (array) ($options['voice'] ?? array()));
-        $result['asked'] = (empty($options['app_id']) && empty($options['via_client_id'])) ? ws_voice_posted($viewer, $channel, $result['message_id'], $body, $stored['name'], $queued) : array();
+        // A file joining a group without words of its own asks nobody: the
+        // head's request reads every file (ws_file_groups.php), and a
+        // discussion's followed agent would drop it for this one.
+        $result['asked'] = (empty($options['app_id']) && empty($options['via_client_id']) && (($result['file_group'] === 0) || (trim((string) $body) !== ''))) ? ws_voice_posted($viewer, $channel, $result['message_id'], $body, $stored['name'], $queued) : array();
     }
 
     return $result;
