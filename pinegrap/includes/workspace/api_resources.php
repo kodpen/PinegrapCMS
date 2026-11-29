@@ -2711,8 +2711,10 @@ function ws_api_messages_check($params)
     $check = ws_check_check($viewer, $message, $item);
 
     if (!$check['ok']) {
-        if ($check['field'] === 'item') {
-            api_fail_validation($check['error'], 'item');
+        // A wrong item, or a message of an earlier version of the
+        // conversation, is a 422 as the other message routes answer it.
+        if (in_array($check['field'], array('item', 'message_id'), true)) {
+            api_fail_validation($check['error'], $check['field']);
         }
 
         api_fail(403, 'forbidden', $check['error']);
