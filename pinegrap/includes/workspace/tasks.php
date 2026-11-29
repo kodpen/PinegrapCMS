@@ -265,6 +265,27 @@ function ws_task_due_group($due, $today, $first_day)
 }
 
 /**
+ * The last due date "coming up" reaches: so many days after the reader's
+ * day, so My Tasks' "Urgent, due within a week" counts from the same day as
+ * its date groups and Overdue. Pure but for the site's day it falls back on.
+ *
+ * @param int    $days  days ahead
+ * @param string $today Y-m-d, the reader's day; anything else is the site's
+ * @return string Y-m-d
+ */
+function ws_tasks_soon_last_day($days, $today)
+{
+    $today = (string) $today;
+
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $today)) {
+        return date('Y-m-d', strtotime('+' . (int) $days . ' days'));
+    }
+
+    // Noon UTC keeps the day arithmetic off any daylight saving change.
+    return gmdate('Y-m-d', strtotime($today . ' 12:00:00 UTC') + ((int) $days * 86400));
+}
+
+/**
  * The day a moment falls on in a time zone. Pure.
  *
  * @param int    $timestamp
@@ -1648,10 +1669,10 @@ function ws_tasks_list($viewer, $filters)
         $where[] = '0 = 1';
     }
 
-    // Coming up: due within so many days from today, the overdue ones with
-    // them.
+    // Coming up: due within so many days from the reader's day (today, when
+    // handed in), the overdue ones with them.
     if ((int) ($filters['soon'] ?? 0) > 0) {
-        $where[] = "t.due_date IS NOT NULL AND t.due_date > '0000-00-00' AND t.due_date <= '" . e(date('Y-m-d', strtotime('+' . (int) $filters['soon'] . ' days'))) . "'";
+        $where[] = "t.due_date IS NOT NULL AND t.due_date > '0000-00-00' AND t.due_date <= '" . e(ws_tasks_soon_last_day((int) $filters['soon'], (string) ($filters['today'] ?? ''))) . "'";
     }
 
     // An agent channel's tasks stay apart, for the readers that ask

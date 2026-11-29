@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/tasks.php');
+
 // The body of a top-level function of a Workspace script, or ''.
 function workspace_my_tasks_hunt_test_function($file, $signature)
 {
@@ -49,4 +51,15 @@ function test_workspace_my_tasks_hunt_search_is_trimmed()
 
 	pg_assert_true($case !== '', 'the ws_tasks case is found');
 	pg_assert_contains("'search'        => trim((string) (\$request['search'] ?? '')),", $case, 'the server trims it as ws_channel_tasks does');
+}
+
+// "Urgent, due within a week" counted its week from the site's day while
+// the groups, the due texts and Overdue read the reader's own day.
+function test_workspace_my_tasks_hunt_soon_counts_from_the_readers_day()
+{
+	pg_assert_same('2026-12-06', ws_tasks_soon_last_day(7, '2026-11-29'));
+	pg_assert_same('2027-01-01', ws_tasks_soon_last_day(3, '2026-12-29'), 'across a year');
+	pg_assert_same('2026-03-30', ws_tasks_soon_last_day(1, '2026-03-29'), 'across a clock change');
+	pg_assert_same(date('Y-m-d', strtotime('+7 days')), ws_tasks_soon_last_day(7, ''), 'no day handed in: the site\'s');
+	pg_assert_same(date('Y-m-d', strtotime('+7 days')), ws_tasks_soon_last_day(7, '29.11.2026'), 'not a Y-m-d: the site\'s');
 }
