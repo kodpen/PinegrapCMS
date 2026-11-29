@@ -182,3 +182,214 @@ function pg_form_reply_rows($submitted_form_id)
         ORDER BY comments.created_timestamp DESC, comments.id DESC"
     );
 }
+
+/**
+ * The longest reply the card takes, in characters.
+ *
+ * @return int
+ */
+function pg_form_reply_max_length()
+{
+    return 10000;
+}
+
+/**
+ * The reply e-mail's subject: "Re:" and the form's name, else the
+ * submission's reference code. Pure.
+ *
+ * @param string $form_name
+ * @param string $reference_code
+ * @return string
+ */
+function pg_form_reply_subject($form_name, $reference_code = '')
+{
+    $name = trim(preg_replace('/\s+/u', ' ', (string) $form_name));
+
+    if ($name === '') {
+        $name = trim((string) $reference_code);
+    }
+
+    return ($name === '') ? 'Re:' : 'Re: ' . $name;
+}
+
+/**
+ * The text that keeps a reply from being sent, '' when it may go. Pure.
+ *
+ * @param string $message  pg_form_reply_message()'s answer
+ * @return string
+ */
+function pg_form_reply_message_error($message)
+{
+    if ($message === '') {
+        return lang('Write the reply first.');
+    }
+
+    if (mb_strlen($message, 'UTF-8') > pg_form_reply_max_length()) {
+        return lang(array('string' => 'The reply may be {var:1} characters long at most.', 'vars' => array(pg_form_reply_max_length())));
+    }
+
+    return '';
+}
+
+/**
+ * The conversation on the site a submission has: its custom form confirms on
+ * a page that shows the record (a form item view page, or a page carrying a
+ * Form Item View widget) with comments on. Its address with the submission's
+ * reference code, as the form sends the submitter there; '' for none.
+ *
+ * @param int $submitted_form_id
+ * @return string
+ */
+function pg_form_reply_conversation_url($submitted_form_id)
+{
+    $row = db_item(
+        "SELECT
+            forms.reference_code,
+            custom_form_pages.confirmation_type,
+            custom_form_pages.confirmation_page_id,
+            page.page_name,
+            page.page_type,
+            page.comments
+        FROM forms
+        LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+        LEFT JOIN page ON page.page_id = custom_form_pages.confirmation_page_id
+        WHERE forms.id = '" . (int) $submitted_form_id . "'"
+    );
+
+    if (!is_array($row) || ((string) $row['confirmation_type'] !== 'page') || ((int) $row['confirmation_page_id'] < 1)
+        || ((string) $row['page_name'] === '') || ((string) $row['comments'] !== '1') || ((string) $row['reference_code'] === '')) {
+        return '';
+    }
+
+    $page_id = (int) $row['confirmation_page_id'];
+
+    if (function_exists('pg_recycle_page_binned') && pg_recycle_page_binned($page_id)) {
+        return '';
+    }
+
+    $shows_record = ((string) $row['page_type'] === 'form item view')
+        || (function_exists('pg_sw_page_widget') && pg_sw_page_widget($page_id, 'form_item_view'));
+
+    if (!$shows_record) {
+        return '';
+    }
+
+    return URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path((string) $row['page_name']) . '?r=' . rawurlencode((string) $row['reference_code']);
+}
+
+/**
+ * E-mail a reply to the person who sent the submission, at once, and keep
+ * it once the mailer took it. Plain text; From the site's address,
+ * Reply-To the person who answers.
+ *
+ * @param int    $submitted_form_id
+ * @param int    $user_id  the person who answers
+ * @param string $message  the text as typed
+ * @return string '' when sent and kept, else the text to show
+ */
+function pg_form_reply_send($submitted_form_id, $user_id, $message)
+{
+    $submitted_form_id = (int) $submitted_form_id;
+    $user_id = (int) $user_id;
+    $message = pg_form_reply_message($message);
+    $error = pg_form_reply_message_error($message);
+
+    if ($error !== '') {
+        return $error;
+    }
+
+    $to = (string) get_submitter_email_address($submitted_form_id);
+
+    if (!validate_email_address($to)) {
+        return lang('This submission has no e-mail address.');
+    }
+
+    if (pg_form_reply_conversation_url($submitted_form_id) !== '') {
+        return lang('This submission has a conversation on the site; answer it there.');
+    }
+
+    $form = db_item(
+        "SELECT forms.reference_code, custom_form_pages.form_name
+        FROM forms
+        LEFT JOIN custom_form_pages ON custom_form_pages.page_id = forms.page_id
+        WHERE forms.id = '" . $submitted_form_id . "'"
+    );
+
+    if (!is_array($form)) {
+        return lang('Record not found.');
+    }
+
+    $reply_to = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'");
+
+    $sent = email(array(
+        'to'                 => $to,
+        'from_name'          => ORGANIZATION_NAME,
+        'from_email_address' => EMAIL_ADDRESS,
+        'reply_to'           => validate_email_address($reply_to) ? $reply_to : '',
+        'subject'            => pg_form_reply_subject($form['form_name'], $form['reference_code']),
+        'format'             => 'plain_text',
+        'body'               => $message,
+        'type'               => 'system',
+    ));
+
+    if (!$sent) {
+        $reason = function_exists('pg_mail_last_error') ? trim((string) pg_mail_last_error()) : '';
+
+        return trim(lang('The reply could not be sent.') . ' ' . $reason);
+    }
+
+    if (pg_form_reply_write($submitted_form_id, $user_id, $message) < 1) {
+        return lang('The reply was sent but could not be kept under the submission.');
+    }
+
+    return '';
+}
+
+/**
+ * The submission screen's "Reply" card: the address it goes to, the box and
+ * "Send reply", the sent replies under it, newest first. Without an address
+ * it says so and has no box; with a conversation on the site it offers that
+ * instead of the box. The button posts a separate form (returned as 'form')
+ * through its form attribute, as the card sits inside the screen's own form.
+ * The reason of a refusal is printed under the box by the panel's own
+ * field feedback (the liveform error of reply_message); the card marks the
+ * box. Pure.
+ *
+ * @param array $state id, address, conversation_url, rows (pg_form_reply_rows()),
+ *                     message (the text kept after a refusal), error
+ * @return array array('card' => HTML, 'form' => HTML)
+ */
+function pg_form_reply_card($state)
+{
+    $id = (int) ($state['id'] ?? 0);
+    $address = (string) ($state['address'] ?? '');
+    $conversation_url = (string) ($state['conversation_url'] ?? '');
+    $error = (string) ($state['error'] ?? '');
+    $form = '';
+
+    if ($address === '') {
+        $body = '<div class="pg-text-meta">' . h(lang('This submission has no e-mail address.')) . '</div>';
+    } elseif ($conversation_url !== '') {
+        $body = '<dl class="mb-0">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+            . '<div class="pg-text-meta mt-2">' . h(lang('This submission has a conversation on the site.')) . '</div>'
+            . '<a class="pg-button pg-button-quiet pg-button-sm mt-3" href="' . h($conversation_url) . '" target="_blank" rel="noopener">' . h(lang('Open conversation')) . '</a>';
+    } else {
+        $body = '<dl class="mb-0">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
+            . '<div class="mt-3"><label class="pg-field-label" for="reply_message">' . h(lang('Message')) . '</label>'
+            . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
+            . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
+            . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
+        $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"></form>';
+    }
+
+    foreach ((array) ($state['rows'] ?? array()) as $index => $row) {
+        $who = ((string) ($row['created_username'] ?? '') !== '') ? (string) $row['created_username'] : lang('Unknown');
+
+        $body .= '<div class="' . (($index === 0) ? 'mt-4 pt-4 border-top' : 'mt-3 pt-3 border-top') . '">'
+            . '<div class="d-flex flex-wrap justify-content-between gap-2"><span class="pg-text-2 text-break">' . h($who) . '</span>'
+            . '<span class="pg-text-meta">' . get_relative_time(array('timestamp' => (int) ($row['created_timestamp'] ?? 0))) . '</span></div>'
+            . '<div class="pg-text-2 mt-1 text-break">' . nl2br(h((string) ($row['message'] ?? ''))) . '</div></div>';
+    }
+
+    return array('card' => pg_submitted_form_status_card(lang('Reply'), $body), 'form' => $form);
+}
