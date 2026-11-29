@@ -7837,7 +7837,9 @@ function ws_api_tasks_delegate_stop($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    $checked = ws_task_delegation_stop_check($viewer, $task);
+    // With take_back, as the real call below: the person who asked for the
+    // run stops it, but only somebody who may change the task takes it back.
+    $checked = ws_task_delegation_stop_check($viewer, $task, !empty($params['take_back']));
 
     if (!$checked['ok']) {
         api_fail(403, 'forbidden', $checked['error']);

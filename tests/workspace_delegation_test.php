@@ -20,6 +20,9 @@ if (!defined('PG_TEST_RUNNER')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/delegation.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mcp_agent.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_resources.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/api_claude.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function test_delegation_instruction_is_one_trimmed_block()
 {
@@ -101,4 +104,38 @@ function test_delegation_stop_problem_who_may_stop_and_take_back()
 	pg_assert_same('edit', ws_task_delegation_stop_problem(true, false, true));
 	pg_assert_same('edit', ws_task_delegation_stop_problem(false, false, false));
 	pg_assert_same('edit', ws_task_delegation_stop_problem(false, false, true));
+}
+
+function test_delegation_stop_rehearsal_weighs_the_take_back()
+{
+	// A dry run of POST /workspace/tasks/{id}/delegate/stop with take_back
+	// meets the refusal the real call meets: the person who asked for the
+	// run but may not change the task is refused in both.
+	$code = pg_test_function_source('ws_api_tasks_delegate_stop');
+
+	pg_assert_true(strpos($code, "ws_task_delegation_stop_check(\$viewer, \$task, !empty(\$params['take_back']))") !== false, 'the rehearsal checks the take-back too');
+}
+
+function test_delegation_run_reads_its_task_only_where_still_allowed()
+{
+	// Claude and the other assistants: a task in no channel, or in a
+	// channel that still lets the assistant be asked.
+	pg_assert_true(ws_task_run_may_read(false, '', false, false), 'a task in no channel');
+	pg_assert_true(ws_task_run_may_read(false, '', true, true));
+	pg_assert_false(ws_task_run_may_read(false, '', true, false), 'the channel was switched off or shared since the run began');
+	// A registry agent by its own channel row, also when the task left its channel.
+	pg_assert_true(ws_task_run_may_read(true, '', true, true));
+	pg_assert_false(ws_task_run_may_read(true, 'not allowed', true, true), 'its row was switched off');
+	pg_assert_false(ws_task_run_may_read(true, 'no channel', false, true), 'the task left its channel');
+}
+
+function test_delegation_claude_task_block_and_answer_follow_the_channel()
+{
+	$present = pg_test_function_source('ws_api_claude_task_present');
+
+	pg_assert_true(strpos($present, 'ws_task_run_may_read(') !== false, 'the task block is given only where the run may read it');
+
+	$answer = pg_test_function_source('ws_api_claude_answer');
+
+	pg_assert_true(strpos($answer, "lang('Claude may not be asked in the channel of this task.')") !== false, 'an answer on a task whose channel no longer allows Claude is refused');
 }

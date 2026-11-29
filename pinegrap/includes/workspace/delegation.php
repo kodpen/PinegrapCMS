@@ -606,6 +606,29 @@ function ws_agent_task_problem($key, $task)
 }
 
 /**
+ * May a run's assistant still read its task? A registry agent while the
+ * task's channel allows it (ws_agent_task_problem(), which also refuses a
+ * task in no channel); any other assistant while the task is in no channel
+ * or its channel still lets that assistant be asked. A run began where it
+ * was allowed, but the channel may have been switched off for it, or shared
+ * with somebody outside the team, before the assistant read the task. Pure.
+ *
+ * @param bool   $is_agent        the run is a registry agent's
+ * @param string $agent_problem   ws_agent_task_problem() for a registry agent, '' otherwise
+ * @param bool   $has_channel     the task is in a channel
+ * @param bool   $channel_allowed that channel lets the run's assistant be asked
+ * @return bool
+ */
+function ws_task_run_may_read($is_agent, $agent_problem, $has_channel, $channel_allowed)
+{
+    if ($is_agent) {
+        return (string) $agent_problem === '';
+    }
+
+    return !$has_channel || (bool) $channel_allowed;
+}
+
+/**
  * An instruction as it is kept: one block of text, tags as tokens, cut to
  * the length a run takes.
  *
