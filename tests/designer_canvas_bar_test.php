@@ -403,7 +403,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $build, 'Tidy up in More');
 	pg_assert_contains("var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });", $build, 'Read the links again in More');
 	pg_assert_contains("ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {", $build, 'the shortest path in More');
-	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds its switches: All arrows, Shared parts, E-mail pages, Legend');
+	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds Arrange by (Flow, Site map), then its switches: All arrows, Shared parts, E-mail pages, Legend');
 	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);", $build, 'More holds its three rows');
 	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
 
@@ -437,7 +437,8 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $bar, 'view mode or a locked tab');
 	pg_assert_contains('_sdProto.ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
 	pg_assert_contains('_sdProto.ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
-	pg_assert_contains('_sdProto.ui.tidy.disabled = viewOnly;', $bar, 'Tidy up disabled in view mode');
+	pg_assert_contains('_sdProtoTidyMark();', $bar, 'Tidy up disabled in view mode (and in the site map)');
+	pg_assert_contains('ui.tidy.disabled = viewOnly || tree;', designer_canvas_bar_fn($js, '_sdProtoTidyMark'), 'Tidy up off while viewing only');
 
 	$share = designer_canvas_bar_fn($js, '_pgPrototypeShareDialog');
 	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-chrome-dialog';", $share, 'the dialog wears the chrome');

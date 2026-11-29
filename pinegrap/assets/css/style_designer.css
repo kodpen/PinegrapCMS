@@ -1086,8 +1086,13 @@ body.sd-email-design .sd-bp-bar .sd-bp-zsep-mode { display:none; }
 .sd-vb-menu .sd-vb-row .bi { color:var(--sd-text-muted); }
 /* A line between groups of rows; a row with no room, its reason under it. */
 .sd-vb-menu .sd-vb-menu-line { height:1px; margin:6px 4px; background:var(--sd-panel-border); }
-.sd-vb-menu .sd-vb-row.sd-vb-row-off { opacity:.5; cursor:default; }
-.sd-vb-menu .sd-vb-row.sd-vb-row-off:hover { background:none; }
+.sd-vb-menu .sd-vb-row.sd-vb-row-off,
+.sd-vb-menu .sd-vb-row:disabled { opacity:.5; cursor:default; }
+.sd-vb-menu .sd-vb-row.sd-vb-row-off:hover,
+.sd-vb-menu .sd-vb-row:disabled:hover { background:none; }
+/* One of two (the Prototype view's Arrange by): a tick on the chosen row. */
+.sd-vb-menu .sd-vb-row .sd-vb-row-tick { margin-left:auto; color:var(--sd-accent); visibility:hidden; }
+.sd-vb-menu .sd-vb-row.active .sd-vb-row-tick { visibility:visible; }
 .sd-vb-menu .sd-vb-row-why {
     max-width:15.5rem; padding:0 8px 6px 34px; font-size:.72rem; line-height:1.35;
     color:var(--sd-text-muted);
@@ -9209,6 +9214,51 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
     width: auto; min-width: 28px; padding: 0 5px; border-radius: 3px; font-size: .65rem; font-weight: 600;
     background: color-mix(in srgb, var(--sd-accent) 22%, transparent); color: var(--sd-accent);
 }
+/* The site map (View › Arrange by › Site map, _sdProtoTreeDraw()): plain
+   lines from a page to the pages under it, under the arrows; frames keep
+   their places, so they show no grab hand. */
+.sd-proto .sd-proto-tree-line { fill: none; stroke: #4a525d; stroke-width: 1.5; }
+.sd-proto-sitemap .pgc-node.sd-proto-frame { cursor: pointer; }
+/* A page with pages under it: their number and a caret at its foot. */
+.sd-proto-fold {
+    position: absolute; left: 50%; bottom: -13px; z-index: 2; transform: translateX(-50%);
+    display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px;
+    border: 1px solid #3a4049; border-radius: 12px; background: #1b1e22; color: var(--sd-text-muted);
+    font: inherit; font-size: .7rem; font-weight: 600; white-space: nowrap; cursor: pointer;
+}
+.sd-proto-fold:hover { color: var(--sd-text); border-color: #59616c; }
+.sd-proto-fold:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+.sd-proto-fold.sd-proto-fold-on { color: var(--sd-accent); border-color: color-mix(in srgb, var(--sd-accent) 55%, transparent); }
+/* A folded branch: one stacked box, a press unfolds it. */
+.sd-proto-stack {
+    position: absolute; display: flex; align-items: center; justify-content: center; gap: 8px;
+    border: 1.5px solid #3a4049; border-radius: 6px; background: #2a2f36; color: var(--sd-text);
+    font: inherit; font-size: .8rem; font-weight: 600; cursor: pointer;
+    box-shadow: 5px 5px 0 -1.5px #2a2f36, 5px 5px 0 0 #3a4049, 10px 10px 0 -1.5px #2a2f36, 10px 10px 0 0 #3a4049;
+}
+.sd-proto-stack .bi { color: var(--sd-text-muted); }
+.sd-proto-stack:hover { border-color: #59616c; }
+.sd-proto-stack:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 2px; }
+/* "Unfold all" in the map's top left corner while a branch is folded,
+   under the zoom's "All" when both show. */
+.sd-proto-unfold {
+    position: absolute; top: 8px; left: 8px; z-index: 3;
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid #3a4049; border-radius: 14px;
+    background: #2a2f36; color: var(--sd-text); font: inherit; font-size: .75rem; font-weight: 600; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35);
+}
+.sd-proto-unfold[hidden] { display: none; }
+.sd-proto-unfold:hover { border-color: #59616c; }
+.sd-proto-unfold:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; }
+.sd-proto-zoomed:not([hidden]) ~ .sd-proto-unfold { top: 44px; }
+/* The Links tab's head: clicks from the start page and "Show the path". */
+.sd-proto-list-clicks { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0 12px 4px; font-size: .75rem; color: var(--sd-text-muted); }
+.sd-proto-list-path {
+    padding: 0; border: 0; background: none; color: var(--sd-accent); font: inherit;
+    text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.sd-proto-list-path:hover { color: var(--sd-text); }
+.sd-proto-list-path:focus-visible { outline: 1px solid var(--sd-accent); outline-offset: 1px; }
 /* Reading and failed (_sdProtoState()): skeleton frames under a status
    line, or an alert with Read again, over the map. */
 .sd-proto-state {

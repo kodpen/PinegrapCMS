@@ -1068,7 +1068,7 @@
     // `foot` above the box's lower edge; the selected page opened whole
     // shows at most `full` page pixels (picOpenCut()). `row`: the line a
     // frame with no picture keeps under its head.
-    var FRAME = { w: 248, head: 44, thumb: 84, row: 30, pad: 10, chipW: 200, chipH: 36, chipGap: 12, pic: { page: 1280, cut: 1600, full: 6400, inner: 228, edge: 13, x: 10, y: 6, foot: 18 } };
+    var FRAME = { w: 248, head: 44, thumb: 84, row: 30, pad: 10, chipW: 200, chipH: 36, chipGap: 12, stackH: 64, pic: { page: 1280, cut: 1600, full: 6400, inner: 228, edge: 13, x: 10, y: 6, foot: 18 } };
 
     // How layout() arranges the frames: eight a row, the gap between frames
     // and between rows, a section heading's height, and the gap between a
@@ -1160,7 +1160,8 @@
     // column before the grid under opts.shared, the chips in one after it
     // under opts.outside, one group per mark. `saved` (id => { x, y }) puts
     // a frame or chip back where the operator left it. Answers { frames,
-    // chips, edges, headings, start }.
+    // chips, edges, headings, start }. opts.arrange 'tree' arranges the
+    // pages as a site map instead (treeLayout()).
     function layout(marked, saved, opts) {
         saved = isObject(saved) ? saved : {};
         opts = isObject(opts) ? opts : {};
@@ -1356,6 +1357,10 @@
 
         flow.ids.forEach(function (id, i) { rank[id] = i; });
 
+        if (opts.arrange === 'tree') {
+            return treeLayout(frames, chips, edges, byId, pageIds, start, opts);
+        }
+
         var bands = [];
         var used = {};
 
@@ -1465,9 +1470,105 @@
         return { frames: frames, chips: chips, edges: edges, headings: laid.headings, start: start, emails: emails };
     }
 
-    // The laid map without the folded e-mail pages: their frames, their
-    // arrows, and the chips only they lead to left out (the heading and the
-    // row stand for them). The links still count on `laid`.
+    // The site map arrangement of layout() (opts.arrange 'tree'): the pages
+    // in rows by clicks from the start under opts.levelLabel(depth) (depth
+    // null: the pages no link from the start leads to), each under the page
+    // that first leads to it (the strip's order between two), joined by a
+    // line. A link of a shared part, and a page a system widget's settings
+    // lead to, count for each page placing it, as problemsOf() reads reach.
+    // The shared parts, the chips and the e-mail pages are not drawn, nor
+    // the pages of a branch folded by opts.folded (frame ids): each is
+    // marked `folded` (withoutFolded()). No saved place is applied. Adds
+    // `arrange` and `tree`: { lines, stacks, folded, under, parent } from
+    // the core's tree() and arrangeTree().
+    function treeLayout(frames, chips, edges, byId, pageIds, start, opts) {
+        var G = window.PGGraphCanvas;
+        var placing = {};
+        var byPage = {};
+        var links = [];
+
+        frames.forEach(function (frame) {
+            if (frame.kind !== 'page') {
+                return;
+            }
+
+            if (frame.pageId) {
+                byPage[String(frame.pageId)] = frame.id;
+            }
+
+            byPage['tab:' + frame.key] = frame.id;
+            frame.parts.forEach(function (part) {
+                (placing[part] = placing[part] || []).push(frame.id);
+            });
+        });
+
+        function lead(from, to) {
+            if (byId[from].kind === 'page') {
+                links.push({ from: from, to: to });
+                return;
+            }
+
+            (placing[from] || []).forEach(function (page) { links.push({ from: page, to: to }); });
+        }
+
+        edges.forEach(function (edge) {
+            if (has(byId, edge.to) && byId[edge.to].kind === 'page') {
+                lead(edge.from, edge.to);
+            }
+        });
+        frames.forEach(function (frame) {
+            frame.reaches.forEach(function (id) {
+                if (has(byPage, String(id))) {
+                    lead(frame.id, byPage[String(id)]);
+                }
+            });
+        });
+
+        var ids = pageIds.filter(function (id) { return id === start || byId[id].email !== true; });
+        var t = G.tree(ids, links, start);
+        var arr = G.arrangeTree(t, {
+            w: FRAME.w,
+            h: FRAME.head + FRAME.row + FRAME.pad,
+            gapX: GRID.gap,
+            // Every row has a heading: room under a row for the names its
+            // frames show far away (12 px at any zoom) before the next one.
+            gapY: GRID.gap + GRID.head + 8,
+            head: GRID.head,
+            cols: GRID.cols,
+            size: function (id) { return { w: byId[id].w, h: byId[id].h }; },
+            label: (typeof opts.levelLabel === 'function') ? opts.levelLabel : null,
+            folded: Array.isArray(opts.folded) ? opts.folded : [],
+            stack: { w: FRAME.w, h: FRAME.stackH }
+        });
+
+        frames.concat(chips).forEach(function (item) {
+            var at = arr.places[item.id];
+
+            if (at) {
+                item.x = at.x;
+                item.y = at.y;
+            } else {
+                item.folded = true;
+            }
+        });
+        frames.forEach(function (frame) { frame.start = (frame.id === start); });
+
+        return {
+            frames: frames,
+            chips: chips,
+            edges: edges,
+            headings: arr.headings,
+            start: start,
+            emails: null,
+            arrange: 'tree',
+            tree: { lines: arr.lines, stacks: arr.stacks, folded: arr.folded, under: t.under, parent: t.parent }
+        };
+    }
+
+    // The laid map without what is folded: the folded e-mail pages (the
+    // heading and the row stand for them), and in the site map every frame
+    // and chip it does not draw; their arrows, and the chips only they lead
+    // to, left out. The links still count on `laid`.
     function withoutFolded(laid) {
         if (!isObject(laid)) {
             return laid;
@@ -1475,9 +1576,9 @@
 
         var folded = {};
 
-        (laid.frames || []).forEach(function (frame) {
-            if (frame.folded) {
-                folded[frame.id] = true;
+        (laid.frames || []).concat(laid.chips || []).forEach(function (item) {
+            if (item.folded) {
+                folded[item.id] = true;
             }
         });
 
@@ -2703,8 +2804,17 @@
 
     // Where Fit starts when a design does not fit at the smallest zoom: the
     // start frame's top left corner, raised to its band's heading when that
-    // stands right above it; null without a start frame.
+    // stands right above it (in the site map its first row's heading); null
+    // without a start frame.
     function fitStart(laid) {
+        // The site map's start stands in the middle of its row: Fit starts
+        // at the map's top left, the "Start" heading.
+        var top = (laid && laid.tree && Array.isArray(laid.headings)) ? laid.headings.filter(function (h) { return h.id === 'depth:0'; })[0] : null;
+
+        if (top) {
+            return { x: top.x, y: top.y };
+        }
+
         var frame = (laid && Array.isArray(laid.frames)) ? laid.frames.filter(function (f) { return f.start; })[0] : null;
 
         if (!frame) {

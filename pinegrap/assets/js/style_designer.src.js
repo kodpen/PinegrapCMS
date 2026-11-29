@@ -80572,7 +80572,21 @@ const StyleDesigner = (function () {
         // frames; Legend: the card at the map's bottom left.
         ui.emailsRow = _sdProtoMenuRow('bi-envelope', _sdT('E-mail pages'), true, function () { _sdProtoEmails(!_sdProtoEmailsOn()); });
         ui.legendRow = _sdProtoMenuRow('bi-info-square', _sdT('Map legend'), true, function () { _sdProtoLegend(!_sdProtoLegendOn()); });
-        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
+        // "Arrange by" first: Flow (the bands) or Site map (rows by clicks
+        // from the start page), one of two.
+        var arrangeTitle = _sdProtoEl('div', 'sd-vb-menu-title', _sdT('Arrange by'));
+        arrangeTitle.setAttribute('aria-hidden', 'true');
+        ui.arrangeFlow = _sdProtoMenuRow('bi-columns-gap', _sdT('Flow'), false, function () { _sdProtoArrange(false); });
+        ui.arrangeTree = _sdProtoMenuRow('bi-diagram-2', _sdT('Site map'), false, function () { _sdProtoArrange(true); });
+        [ui.arrangeFlow, ui.arrangeTree].forEach(function (row) {
+            row.setAttribute('role', 'menuitemradio');
+            var tick = _sdProtoEl('span', 'bi bi-check2 sd-vb-row-tick');
+            tick.setAttribute('aria-hidden', 'true');
+            row.appendChild(tick);
+        });
+        var arrangeLine = _sdProtoEl('div', 'sd-vb-menu-line');
+        arrangeLine.setAttribute('role', 'separator');
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
         view.appendChild(ui.viewBtn);
 
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
@@ -80713,6 +80727,18 @@ const StyleDesigner = (function () {
         ui.zoomedName = _sdProtoEl('span', 'sd-proto-zoomed-name');
         ui.zoomed.appendChild(ui.zoomedName);
         ui.stage.appendChild(ui.zoomed);
+        // "Unfold all" in the map's top left corner while a branch of the
+        // site map is folded (_sdProtoTreeDraw()).
+        ui.unfold = _sdProtoEl('button', 'sd-proto-unfold');
+        ui.unfold.type = 'button';
+        ui.unfold.hidden = true;
+        ui.unfold.innerHTML = '<span class="bi bi-arrows-expand" aria-hidden="true"></span>';
+        ui.unfold.appendChild(_sdProtoEl('span', '', _sdT('Unfold all')));
+        ui.unfold.addEventListener('click', function () {
+            _sdProtoFold([]);
+            ui.viewport.focus({ preventScroll: true });
+        });
+        ui.stage.appendChild(ui.unfold);
         // The shortest click path in words, or "No path", at the canvas's
         // foot while one is shown (_sdProtoPathShow()).
         ui.pathBar = _sdProtoEl('div', 'sd-proto-pathbar');
@@ -80893,6 +80919,9 @@ const StyleDesigner = (function () {
             // Frames and chips move; an arrow from a link row's port
             // re-points that link (_sdProtoConnect()).
             editable: function () { return true; },
+            // The site map places every page: a drag on a frame pans (a
+            // sketch page still moves).
+            fixed: function (item) { return !!(_sdProto.layout && _sdProto.layout.tree) && item.kind !== 'sketch'; },
             size: function (item) { return { w: item.w, h: item.h }; },
             zoomMin: 0.1,
             // A design too large for the smallest zoom fits to the start
@@ -80927,7 +80956,8 @@ const StyleDesigner = (function () {
             // and keys.
             // A sketch box's chip opens its menu, its heading input types.
             // The buttons of "Read the picture" (its foot, "Stop") too.
-            ownClicks: '.sd-proto-pic-foot-on, .sd-proto-badge-empty, .sd-sketch-chip, .sd-sketch-input, .sd-sketch-more, .sd-sketch-act',
+            // The site map's fold button and a folded branch's stack too.
+            ownClicks: '.sd-proto-pic-foot-on, .sd-proto-badge-empty, .sd-proto-fold, .sd-proto-stack, .sd-sketch-chip, .sd-sketch-input, .sd-sketch-more, .sd-sketch-act',
             // A link's mark on a picture: a click picks its link, a drag
             // draws its arrow (F21). The head of a drawn arrow: a drag
             // points it elsewhere (F22). Either becomes the core's own
@@ -81581,8 +81611,18 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         var openH = {};
         if (P.full && P.pageH[P.full]) openH[P.full] = P.pageH[P.full];
+        // arrange 'tree': the site map, its rows under _sdProtoLevelLabel(),
+        // the branches folded in this browser left out.
         return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),
-            emails: _sdT('E-mail pages'), emailsOpen: _sdProtoEmailsOn() };
+            emails: _sdT('E-mail pages'), emailsOpen: _sdProtoEmailsOn(),
+            arrange: _sdProtoTree() ? 'tree' : 'flow', folded: _sdProtoFolded(), levelLabel: _sdProtoLevelLabel };
+    }
+
+    // A row's heading in the site map: clicks from the start page.
+    function _sdProtoLevelLabel(depth) {
+        if (depth === null) return _sdT('No link leads here');
+        if (depth === 0) return _sdT('Start');
+        return depth === 1 ? _sdT('1 click') : _sdT('{var:1} clicks', depth);
     }
 
     // Tidy up: every frame and chip back in the arrangement, after a
@@ -81606,6 +81646,177 @@ const StyleDesigner = (function () {
             _sdProto.layout = null;
             _sdProtoDraw(_sdProto.marked);
         }
+    }
+
+    // View › "Arrange by": "Flow" (the bands of the tab groups) or "Site
+    // map" (rows by clicks from the start page), kept in this browser
+    // (pg_proto_arrange = 'tree'); held here too when storage fails.
+    function _sdProtoTree() {
+        if (_sdProto.tree === undefined) {
+            try { _sdProto.tree = window.localStorage.getItem('pg_proto_arrange') === 'tree'; } catch (e) { _sdProto.tree = false; }
+        }
+        return _sdProto.tree;
+    }
+
+    // The arrangement chosen: the map drawn again from Fit.
+    function _sdProtoArrange(tree) {
+        if (tree === _sdProtoTree()) return;
+        _sdProto.tree = tree;
+        try {
+            if (tree) window.localStorage.setItem('pg_proto_arrange', 'tree');
+            else window.localStorage.removeItem('pg_proto_arrange');
+        } catch (e) {}
+        _sdProtoArrangeMark();
+        if (_sdProto.marked) {
+            _sdProto.layout = null;
+            _sdProtoDraw(_sdProto.marked);
+        }
+    }
+
+    // The View menu's arrangement rows, the switches the site map does not
+    // draw (Shared parts, E-mail pages) and More › Tidy up (no place is
+    // kept in the site map) disabled, with their reason.
+    function _sdProtoArrangeMark() {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.arrangeFlow) return;
+        var tree = _sdProtoTree();
+        ui.arrangeFlow.setAttribute('aria-checked', tree ? 'false' : 'true');
+        ui.arrangeFlow.classList.toggle('active', !tree);
+        ui.arrangeTree.setAttribute('aria-checked', tree ? 'true' : 'false');
+        ui.arrangeTree.classList.toggle('active', tree);
+        [ui.sharedParts, ui.emailsRow].forEach(function (row) {
+            row.disabled = tree;
+            row.title = tree ? _sdT('The site map shows the pages only.') : '';
+        });
+        _sdProtoTidyMark();
+    }
+
+    // Tidy up: off while viewing only, and in the site map, which keeps no
+    // moved place.
+    function _sdProtoTidyMark() {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.tidy) return;
+        var active = _pgPageByKey(_activeKey);
+        var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');
+        var tree = _sdProtoTree();
+        ui.tidy.disabled = viewOnly || tree;
+        ui.tidy.title = tree ? _sdT('Pages are arranged by the site map.') : '';
+    }
+
+    // The site map's folded branches (the frame ids of the pages folded),
+    // kept in this browser per design (pg_proto_fold_<style id>).
+    function _sdProtoFoldKey() {
+        return 'pg_proto_fold_' + ((_design && _design.styleId) ? _design.styleId : 'new');
+    }
+
+    function _sdProtoFolded() {
+        var key = _sdProtoFoldKey();
+        if (!_sdProto.folds || _sdProto.folds.key !== key) {
+            var list = [];
+            try { list = JSON.parse(window.localStorage.getItem(key) || '[]'); } catch (e) {}
+            _sdProto.folds = { key: key, list: Array.isArray(list) ? list.filter(function (id) { return typeof id === 'string'; }) : [] };
+        }
+        return _sdProto.folds.list.slice();
+    }
+
+    // The folded branches set: the map drawn again where it was.
+    function _sdProtoFold(list) {
+        _sdProtoFolded();
+        _sdProto.folds.list = list.slice();
+        try {
+            if (list.length) window.localStorage.setItem(_sdProto.folds.key, JSON.stringify(list));
+            else window.localStorage.removeItem(_sdProto.folds.key);
+        } catch (e) {}
+        if (_sdProto.marked) {
+            _sdProto.layout = null;
+            _sdProto.keepView = true;
+            _sdProtoDraw(_sdProto.marked);
+        }
+    }
+
+    function _sdProtoFoldToggle(id) {
+        var list = _sdProtoFolded();
+        var at = list.indexOf(id);
+        if (at < 0) list.push(id);
+        else list.splice(at, 1);
+        _sdProtoFold(list);
+    }
+
+    // A page inside a folded branch: every fold above it opened first;
+    // false when none was.
+    function _sdProtoUnfoldTo(id) {
+        var tree = _sdProto.whole ? _sdProto.whole.tree : null;
+        if (!tree) return false;
+        var list = _sdProtoFolded();
+        var opened = false;
+        for (var up = tree.parent[id]; up !== null && up !== undefined; up = tree.parent[up]) {
+            var at = list.indexOf(up);
+            if (at >= 0) {
+                list.splice(at, 1);
+                opened = true;
+            }
+        }
+        if (opened) _sdProtoFold(list);
+        return opened;
+    }
+
+    // The site map's plain lines from a page to the pages under it, under
+    // the arrows; one stack for each folded branch ("6 pages", a press
+    // unfolds it); "Unfold all" in the map's corner while one is folded.
+    function _sdProtoTreeDraw(laid) {
+        var ui = _sdProto.ui;
+        var G = window.PGGraphCanvas;
+        var old = ui.svg.querySelector('g.sd-proto-tree');
+        if (old) old.parentNode.removeChild(old);
+        var tree = laid.tree || null;
+        ui.root.classList.toggle('sd-proto-sitemap', !!tree);
+        ui.unfold.hidden = !(tree && tree.folded.length);
+        if (!tree) return;
+        var g = G.svgEl('g', 'sd-proto-tree');
+        g.setAttribute('aria-hidden', 'true');
+        tree.lines.forEach(function (line) {
+            var path = G.svgEl('path', 'sd-proto-tree-line');
+            path.setAttribute('d', 'M' + line.points.map(function (pt) { return pt.x + ' ' + pt.y; }).join(' L'));
+            g.appendChild(path);
+        });
+        ui.svg.insertBefore(g, ui.svg.firstChild);
+        tree.stacks.forEach(function (stack) {
+            var of = _sdProto.byId[stack.of];
+            var b = _sdProtoEl('button', 'sd-proto-stack');
+            b.type = 'button';
+            b.style.left = stack.x + 'px';
+            b.style.top = stack.y + 'px';
+            b.style.width = stack.w + 'px';
+            b.style.height = stack.h + 'px';
+            b.title = _sdT('Unfold the pages under {var:1}', of ? _sdProtoFrameName(of) : '');
+            b.setAttribute('aria-expanded', 'false');
+            b.innerHTML = '<span class="bi bi-stack" aria-hidden="true"></span>';
+            b.appendChild(_sdProtoEl('span', 'sd-proto-stack-text', _sdProtoPagesText(stack.count)));
+            b.addEventListener('click', function () { _sdProtoFoldToggle(stack.of); });
+            ui.boxes.appendChild(b);
+        });
+    }
+
+    function _sdProtoPagesText(n) {
+        return n === 1 ? _sdT('1 page') : _sdT('{var:1} pages', n);
+    }
+
+    // At the foot of a page with pages under it in the site map: their
+    // number and a caret; a press folds the branch, or unfolds it.
+    function _sdProtoFoldButton(item, node, tree) {
+        var n = tree.under[item.id] || 0;
+        if (!n) return;
+        var folded = tree.folded.indexOf(item.id) >= 0;
+        var b = _sdProtoEl('button', 'sd-proto-fold' + (folded ? ' sd-proto-fold-on' : ''));
+        b.type = 'button';
+        b.title = folded ? _sdT('Unfold the pages under this page') : _sdT('Fold the pages under this page');
+        b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+        b.appendChild(_sdProtoEl('span', 'sd-proto-fold-text', _sdProtoPagesText(n)));
+        var caret = _sdProtoEl('span', 'bi ' + (folded ? 'bi-chevron-down' : 'bi-chevron-up'));
+        caret.setAttribute('aria-hidden', 'true');
+        b.appendChild(caret);
+        b.addEventListener('click', function () { _sdProtoFoldToggle(item.id); });
+        node.appendChild(b);
     }
 
     // View › "Shared parts": on unless turned off in this browser
@@ -83344,7 +83555,7 @@ const StyleDesigner = (function () {
         var a = _sdProto.byId[p.from];
         var b = _sdProto.byId[p.to];
         if (!a || !b) { _sdProtoPathClear(true); return; }
-        var found = window.PGProtoHotspots.pathOf(_sdProto.layout, p.from, p.to);
+        var found = window.PGProtoHotspots.pathOf(_sdProtoPathMap(), p.from, p.to);
         _sdProtoPathMarks(found ? found.frames.concat(found.hops.map(function (h) { return h.via; }).filter(Boolean)) : [], found ? '' : p.to);
         _sdProto.canvas.trail(found ? found.edges : null);
         var words;
@@ -83352,8 +83563,9 @@ const StyleDesigner = (function () {
             words = _sdT('No path from {var:1} to {var:2}: no link leads there.', [_sdProtoFrameName(a), _sdProtoFrameName(b)]);
         } else {
             var names = [_sdProtoFrameName(a)].concat(found.hops.map(function (h) {
-                var to = _sdProtoFrameName(_sdProto.byId[h.to]);
-                var via = h.via ? _sdProto.byId[h.via] : null;
+                // A step may go through a frame not drawn (a folded page).
+                var to = _sdProtoFrameName(_sdProtoAnyFrame(h.to));
+                var via = h.via ? _sdProtoAnyFrame(h.via) : null;
                 return via ? _sdT('{var:1} via {var:2}', [to, _sdProtoFrameName(via)]) : to;
             }));
             var n = found.hops.length;
@@ -83859,6 +84071,41 @@ const StyleDesigner = (function () {
         return b;
     }
 
+    // Under the Links tab's head, in either arrangement: how many clicks the
+    // page is from the start page ("2 clicks from Start"), with the quiet
+    // link "Show the path"; nothing on the start itself.
+    function _sdProtoListClicks(item) {
+        var ui = _sdProto.ui;
+        var map = _sdProtoPathMap();
+        var start = map ? map.start : '';
+        if (!start || !item || item.id === start || !_sdProto.byId[start]) return;
+        var found = window.PGProtoHotspots.pathOf(map, start, item.id);
+        var line = _sdProtoEl('p', 'sd-proto-list-clicks');
+        if (!found) {
+            line.textContent = _sdT('No link leads here from Start.');
+            ui.list.appendChild(line);
+            return;
+        }
+        var n = found.hops.length;
+        line.appendChild(_sdProtoEl('span', '', n === 1 ? _sdT('1 click from Start') : _sdT('{var:1} clicks from Start', n)));
+        var show = _sdProtoEl('button', 'sd-proto-list-path', _sdT('Show the path'));
+        show.type = 'button';
+        show.addEventListener('click', function () {
+            if (!_sdProto.byId[start] || !_sdProto.byId[item.id]) return;
+            _sdProto.path = { from: start, to: item.id };
+            _sdProtoPathShow(true);
+        });
+        line.appendChild(show);
+        ui.list.appendChild(line);
+    }
+
+    // The map a click path is worked out on: every frame, the ones not
+    // drawn (a shared part switched off, a folded page, the site map's
+    // parts) too, so a link through them still counts.
+    function _sdProtoPathMap() {
+        return _sdProto.whole || _sdProto.layout;
+    }
+
     // The name a list row shows for where a link goes.
     function _sdProtoTargetName(row) {
         var target = row.to ? _sdProto.byId[row.to] : null;
@@ -83889,6 +84136,7 @@ const StyleDesigner = (function () {
         head.lastChild.setAttribute('aria-hidden', 'true');
         head.appendChild(_sdProtoEl('span', 'sd-proto-list-name', _sdProtoFrameName(item)));
         ui.list.appendChild(head);
+        if (data.kind === 'page') _sdProtoListClicks(item);
 
         var section = function (title) {
             ui.list.appendChild(_sdProtoEl('h3', 'sd-proto-list-title', title));
@@ -84162,9 +84410,17 @@ const StyleDesigner = (function () {
     }
 
     // A frame left out by View › "Shared parts" drawn again: the switch on.
+    // In the site map a page in a folded branch is unfolded; a shared part
+    // or an e-mail page, which it never draws, goes back to Flow.
     function _sdProtoShowFrame(id) {
         var item = (!_sdProto.byId[id] && _sdProto.hidden) ? _sdProto.hidden[id] : null;
         if (!item) return;
+        if (_sdProtoTree()) {
+            if (item.kind === 'page' && !item.email && _sdProtoUnfoldTo(id)) return;
+            _sdProtoArrange(false);
+            item = (!_sdProto.byId[id] && _sdProto.hidden) ? _sdProto.hidden[id] : null;
+            if (!item) return;
+        }
         if (item.kind === 'page' && item.email) _sdProtoEmails(true);
         else _sdProtoSharedParts(true);
     }
@@ -84449,7 +84705,7 @@ const StyleDesigner = (function () {
         _sdProto.ui.viewOnly.hidden = !viewOnly;
         _sdProto.ui.sketchBtn.disabled = viewOnly;
         _sdProto.ui.sketchNew.disabled = viewOnly;
-        _sdProto.ui.tidy.disabled = viewOnly;
+        _sdProtoTidyMark();
     }
 
     // The page Share offers as the link's start: the selected frame's page
@@ -84472,8 +84728,9 @@ const StyleDesigner = (function () {
         var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());
         // The folded e-mail pages are not drawn either: their band's row
         // stands for them; the search still finds them.
+        // The site map draws neither (layout() marks them folded).
         var shown = H.withoutFolded(whole);
-        var l = _sdProtoSharedOn() ? shown : H.withoutShared(shown);
+        var l = (whole.tree || _sdProtoSharedOn()) ? shown : H.withoutShared(shown);
         // A switch turned keeps the view where it was.
         if (_sdProto.keepView) first = false;
         _sdProto.keepView = false;
@@ -84507,7 +84764,10 @@ const StyleDesigner = (function () {
             ui.boxes.appendChild(canvas.box(item, {
                 className: 'sd-proto-frame sd-proto-' + item.kind + (item.key && item.key === _activeKey ? ' sd-proto-active' : '') + (item.start ? ' sd-proto-is-start' : ''),
                 into: true,
-                fill: function (node) { _sdProtoFill(item, node); }
+                fill: function (node) {
+                    _sdProtoFill(item, node);
+                    if (whole.tree) _sdProtoFoldButton(item, node, whole.tree);
+                }
             }));
         });
         l.chips.forEach(function (chip) {
@@ -84524,6 +84784,7 @@ const StyleDesigner = (function () {
         });
 
         _sdProtoEmailRow(whole);
+        _sdProtoTreeDraw(whole);
 
         // The sketch pages after the design's own.
         _sdSketchMount(false);
@@ -84566,6 +84827,7 @@ const StyleDesigner = (function () {
         _sdProtoAllEdges(_sdProtoAllEdgesOn());
         _sdProtoSharedMark();
         _sdProtoViewMarks();
+        _sdProtoArrangeMark();
         // One page: the card to add the next, for an operator who may add
         // one (not a content-level one, not in view mode).
         ui.oneCard.hidden = !(pages === 1 && !_sdIsContentLevel() && _collab.mayEdit !== false);

@@ -1997,6 +1997,8 @@
     //    it leaves unset is the core's: 'connect' on a box's out port,
     //    'move' on a box ('none' when the graph cannot change), 'none' on
     //    an arrow, else 'pan' with drag.empty;
+    //  - fixed(item) (optional): true for a box that keeps its place: a
+    //    drag on it pans the canvas, moved() is not called;
     //  - move(event, drag, dx, dy): a drag of the adapter's kind moved past
     //    4 px from where it started;
     //  - release(event, drag): the drag's pointer went up (or was cancelled
@@ -2990,6 +2992,14 @@
                 return true;
             }
 
+            if (current.kind === 'move' && adapter.fixed && adapter.fixed(current.item)) {
+                // A box that keeps its place: the drag pans the canvas.
+                v.x = current.vx + dx;
+                v.y = current.vy + dy;
+                view.apply();
+                return true;
+            }
+
             if (current.kind === 'move') {
                 current.item.x = coord(current.ix + dx / v.k);
                 current.item.y = coord(current.iy + dy / v.k);
@@ -3037,6 +3047,10 @@
             }
 
             if ((done.kind === 'move') && done.moved) {
+                if (!done.group && adapter.fixed && adapter.fixed(done.item)) {
+                    return true;
+                }
+
                 adapter.moved(done.item, done.group ? done.group.map(function (one) { return one.item; }) : undefined);
                 return true;
             }

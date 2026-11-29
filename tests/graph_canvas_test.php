@@ -439,11 +439,13 @@ ui.viewport.focus = function () { focused = ui.viewport; };
 var a = { id: 'a', x: 0, y: 0 };
 var b = { id: 'b', x: 400, y: 0 };
 var editable = true;
+var fixedOn = false;
 var log = [];
 var canvas = G.create({
     ui: ui,
     view: function (next) { if (next) { state.view = next; } return state.view; },
     items: function () { return [a, b]; },
+    fixed: function (item) { return fixedOn && item.id === 'a'; },
     text: function (key) { return 'T:' + key; },
     item: function (id) { return { a: a, b: b }[id] || null; },
     editable: function () { return editable; },
@@ -492,6 +494,16 @@ pointer('pointerup', 2, 300, 100, boxA.children[0]);
 out.back = [a.x, a.y, boxA.style.left];
 out.moveLog = log;
 log = [];
+fixedOn = true;
+var was = { x: state.view.x, y: state.view.y };
+pointer('pointerdown', 9, 200, 100, boxA.children[0]);
+pointer('pointermove', 9, 260, 120, boxA.children[0]);
+pointer('pointerup', 9, 260, 120, boxA.children[0]);
+out.fixed = [a.x, a.y, boxA.style.left, state.view.x - was.x, state.view.y - was.y, log];
+state.view.x = was.x;
+state.view.y = was.y;
+fixedOn = false;
+log = [];
 under = boxB.children[0];
 pointer('pointerdown', 3, 300, 100, boxA.children[1]);
 pointer('pointermove', 3, 500, 100, boxA.children[1]);
@@ -536,6 +548,7 @@ JS
 	pg_assert_same(array(32, 16, '32px', '16px'), $result['moved'], 'it moves on the grid');
 	pg_assert_same(array(32, 16, '32px'), $result['back'], 'cut short, it goes back');
 	pg_assert_same(array('select node a', 'edges', 'moved a', 'select node a', 'edges', 'edges', 'cancel move'), $result['moveLog'], 'the adapter selects it, redraws the arrows, hears where it went');
+	pg_assert_same(array(32, 16, '32px', 60, 20, array('select node a')), $result['fixed'], 'a fixed box keeps its place: the drag pans, moved() is not called');
 	pg_assert_same(array('connect', '', true, 'box aim'), $result['drawing'], 'an arrow drawn from the out port lights the box it may go to');
 	pg_assert_same(array('off', 'box'), $result['drawn'], 'released, the arrow is handed over');
 	pg_assert_same('box kind', $result['self'], 'a box it may not go to stays dark');

@@ -1,6 +1,6 @@
 ---
 name: graph-canvas-core-logic
-description: Graph canvas core pure logic: G.order() ranks from a start, G.arrange() a wrapped grid of groups with side columns (maxH wraps a tall one), G.linksOf(), G.check() dangling, unreached, stuck
+description: Graph canvas core pure logic: G.order() ranks from a start, G.arrange() a wrapped grid of groups with side columns (maxH wraps a tall one), G.tree() and G.arrangeTree(), G.linksOf(), G.check()
 module: graph_canvas
 ---
 
@@ -19,6 +19,9 @@ module: graph_canvas
 - `opts.before` and `opts.after`: a side column before the grid and one after it, `{ id, label, w, h, groups | items }`, `opts.sideGap` (2 x gapX) from the grid; its items stacked one under another (`gap`, default gapY), each sub-group with its own heading.
 - A side column's `maxH` (a number, or `'grid'` for the grid's height; PV4b) is its greatest height: past it the column takes as many columns as that height needs, at most one per four boxes, `gapX` apart, each as low as that many allow (the lowest height found by halving); a sub-heading moves on with its first box; the column's heading spans them all and the grid starts right of the last. Without `maxH` one column as before (`test_graph_canvas_arrange_wraps_a_tall_side_column`).
 - Answers `{ places, headings, bounds }`, whole units from `opts.x`, `opts.y` (0): `places[id] = { x, y }`; `headings` `[{ id, label, x, y, w, kind }]` with kind `group`, `side` or `sub`; `bounds` `{ x, y, w, h }` over all of them (zeros when empty). The same input gives the same answer.
+
+## What do G.tree() and G.arrangeTree() give? (PF2)
+- `tree()`: parent (the first box one arrow nearer start), children, depth, `under` (branch size). `arrangeTree()`: rows by depth under `opts.label(depth)`, the unreached last, a box over its branch, `lines`, folded branches as `stacks`. Used by designer/prototype-site-map.md.
 
 ## What do G.linksOf() and G.check() give?
 - `G.linksOf(edges, id)` → `{ out, in }`: the edges leaving and reaching `id`, in the given order, as given.
