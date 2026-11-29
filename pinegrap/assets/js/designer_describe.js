@@ -57,6 +57,8 @@
     };
     var PURPOSES = ['shop', 'company', 'association', 'school', 'clinic', 'agency', 'blog', 'other'];
     var TONES = ['friendly', 'formal', 'plain'];
+    // The fields the check marks, in the pane's order.
+    var FIELDS = ['name', 'what', 'customers', 'colour', 'pages'];
 
     function esc(value) {
         return String(value == null ? '' : value)
@@ -111,13 +113,14 @@
             colour: colour(get('colour'))
         };
         var codes = {};
-        var seen = {};
+        // No prototype: a page named "__proto__" is kept once, as on the server.
+        var seen = Object.create(null);
         var long = false;
 
         (Array.isArray(input.pages) ? input.pages : []).forEach(function (page) {
             page = text(page);
             var fold = page.toLowerCase();
-            if (page === '' || seen.hasOwnProperty(fold)) {
+            if (page === '' || fold in seen) {
                 return;
             }
             seen[fold] = true;
@@ -520,9 +523,17 @@
         }
     }
 
+    // The first marked field in the pane's order, '' for none: the colour
+    // stands above the pages, while the codes list the pages first. Pure.
+    function firstMarked(codes) {
+        return FIELDS.filter(function (field) {
+            return Object.prototype.hasOwnProperty.call(codes || {}, field);
+        })[0] || '';
+    }
+
     // A field's words under it; aria-invalid on the field.
     function mark(s, codes) {
-        ['name', 'what', 'customers', 'pages', 'colour'].forEach(function (field) {
+        FIELDS.forEach(function (field) {
             var box = s.form.querySelector('#sd-sb-' + field + '-error');
             var input = s.form.querySelector('#sd-sb-' + field);
             var code = codes[field] || '';
@@ -559,7 +570,7 @@
     function plan(s) {
         var input = collect(s);
         var result = check(input, s.limits);
-        var first = Object.keys(result.codes)[0];
+        var first = firstMarked(result.codes);
 
         s.tried = true;
         mark(s, result.codes);
@@ -942,6 +953,7 @@
         // The pure parts, for tests/site_brief_test.php and
         // tests/site_plan_screen_test.php.
         check: check,
+        firstMarked: firstMarked,
         text: text,
         colour: colour,
         address: address,

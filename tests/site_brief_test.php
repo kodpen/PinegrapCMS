@@ -50,6 +50,7 @@ function _site_brief_cases()
 		'bad colour'  => array($with(array('colour' => 'blue')), array('colour' => 'colour')),
 		'no colour'   => array($with(array('colour' => '  ')), array()),
 		'odd kind'    => array($with(array('kind' => 'castle', 'tone' => 'loud')), array()),
+		'proto page'  => array($with(array('pages' => array('home', '__proto__', '__PROTO__', 'constructor'))), array()),
 	);
 }
 
@@ -122,6 +123,7 @@ function test_site_brief_check_twin()
 		. 'var inputs = ' . json_encode($inputs) . ";\n"
 		. 'var limits = ' . json_encode(pg_site_brief_limits()) . ";\n"
 		. "var out = {};\nObject.keys(inputs).forEach(function (k) { out[k] = d.check(inputs[k], limits); });\n"
+		. "out['first'] = [d.firstMarked({pages: 'pages', colour: 'colour'}), d.firstMarked({what: 'what', name: 'name'}), d.firstMarked({})];\n"
 		. "console.log(JSON.stringify(out));\n";
 	$file = tempnam(sys_get_temp_dir(), 'pgsb') . '.js';
 	file_put_contents($file, $script);
@@ -131,6 +133,7 @@ function test_site_brief_check_twin()
 	pg_assert_same(0, $code, 'node ran: ' . implode("\n", $lines));
 	$r = json_decode(implode("\n", $lines), true);
 
+	pg_assert_same(array('colour', 'name', ''), $r['first'], 'the first marked field in the pane\'s order: the colour above the pages');
 	foreach ($cases as $name => $case) {
 		$php = pg_site_brief_check($case[0]);
 		pg_assert_same($php['brief'], $r[$name]['brief'], $name . ': the same brief');
@@ -186,4 +189,31 @@ function test_site_brief_pane()
 	pg_assert_same(0, preg_match('/\bbtn btn-|nav-tabs|nav-pills|form-control/', $html), 'look A parts only');
 	$none = pg_site_brief_pane('', '', 'English');
 	pg_assert_true(preg_match('/<option value="other" selected>/', $none) === 1, 'no purpose: other');
+}
+
+// A chip's name is the page's name the plan is asked with, so its key must
+// read as a page in Turkish: the shared "Home" is "Ev" (a house) and
+// "Contact" is "Kişi" (a person) there.
+function test_site_brief_page_names_read_as_pages()
+{
+	$tr = array();
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+		$shard = json_decode((string) file_get_contents($file), true);
+		if (is_array($shard)) {
+			$tr += $shard;
+		}
+	}
+	$keys = array();
+	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
+	preg_match('/function pg_site_brief_page_names\(\).*?\n}/s', $file, $body);
+	preg_match_all("/'([a-z]+)'\s*=>\s*lang\('([^']+)'\)/", $body[0], $m, PREG_SET_ORDER);
+	foreach ($m as $row) {
+		$keys[$row[1]] = $row[2];
+	}
+	pg_assert_same(pg_site_brief_page_keys(), array_keys($keys), 'a key a chip, read from its lang()');
+	pg_assert_same('Ana sayfa', isset($tr[$keys['home']]) ? $tr[$keys['home']] : '', 'Home reads as the home page');
+	pg_assert_same('İletişim', isset($tr[$keys['contact']]) ? $tr[$keys['contact']] : '', 'Contact reads as the contact page');
+	foreach ($keys as $key => $english) {
+		pg_assert_true(isset($tr[$english]) && $tr[$english] !== '', $key . ': translated');
+	}
 }
