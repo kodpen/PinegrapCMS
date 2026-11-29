@@ -1,8 +1,9 @@
 /**
- * Pinegrap - Enterprise Website Platform — Live Chat backend panel.
+ * Pinegrap - Enterprise Website Platform — the panel's chat page.
  *
- * pg_chat_render_backend_launcher() (called from output_footer()) injects
- * this file into every panel page. All texts and settings come from the
+ * pg_chat_render_page() (chat.php) puts this file on the chat's own page,
+ * conversations.php: the list of conversations on one side, the open
+ * conversation on the other. All texts and settings come from the
  * #pg-chat-config JSON block (lang() translations happen on the PHP side);
  * this file contains NO user-visible literal text.
  *
@@ -11,7 +12,8 @@
  * message bodies are plain text.
  *
  * Poll cadence:
- *   badge 60 s (panel closed) · lists 15 s · open conversation 5 s.
+ *   list 15 s · open conversation 5 s. The main menu's count is asked by
+ *   backend.src.js on every panel page; the list's answer feeds it here.
  *   All timers stop while the tab is hidden (visibilitychange).
  *
  * @author Erdal Güral (Kodpen)
@@ -37,19 +39,19 @@
 
     var $ = jQuery;
     var STR = config.strings || {};
-    var POLL = config.poll || { badge: 60, list: 15, conversation: 5 };
+    var POLL = config.poll || { list: 15, conversation: 5 };
 
     var state = {
-        open: false,            // is the panel visible
-        tab: 'conversations',   // 'conversations' | 'online' — conversations first
-        view: 'list',           // 'list' | 'conversation'
+        open: true,             // the page always shows the chat
+        tab: 'conversations',   // 'conversations' | 'online' (New conversation)
+        view: 'list',           // 'list' | 'conversation' | 'ai': what the talk part shows
+        query: '',              // the search field's text
         conversation: null,     // { id, title, peer, status, sinceId, gone }
         unread: 0,
         listBody: null,         // the list view's row container, kept between ticks
         listTab: '',            // the tab listBody was drawn for
         focusAfterList: '',     // focus key to take once the list rows arrive
-        timers: { badge: null, list: null, conversation: null },
-        originalTitle: document.title
+        timers: { list: null, conversation: null }
     };
 
     // ── Helpers ─────────────────────────────────────────────────────────
@@ -472,45 +474,25 @@
         playTone();
     }
 
-    function updateTitle() {
-        if (state.unread > 0 && !state.open) {
-            document.title = '(' + state.unread + ') ' + state.originalTitle;
-        } else {
-            document.title = state.originalTitle;
-        }
-    }
-
+    // The main menu's row, the phone's menu button and the page title carry
+    // the count (backend.src.js); the list's answer moves them at once.
     function setBadge(count) {
         state.unread = count;
-        if (count > 0) {
-            badge.textContent = count > 99 ? '99+' : String(count);
-            badge.style.display = 'block';
-        } else {
-            badge.style.display = 'none';
+
+        if (typeof window.pgChatUnread === 'function') {
+            window.pgChatUnread(count);
         }
-        // The badge is only drawn, so the launcher's name says the count.
-        launcher.setAttribute('aria-label', count > 0 ? STR.chat + ', ' + STR.unread_conversations + ': ' + count : STR.chat);
-        updateTitle();
     }
 
     // ── Skeleton ────────────────────────────────────────────────────────
+    // The list column and the talk. On a phone one fills the screen at a
+    // time: the root carries .pg-chat-talking while a talk is open.
 
-    var launcher = el('button', 'pg-chat-launcher');
-    launcher.type = 'button';
-    launcher.setAttribute('aria-label', STR.chat);
+    var listPane = el('aside', 'pg-chat-list');
+    var panel = el('section', 'pg-chat-talk');
+    panel.setAttribute('aria-label', STR.messages);
 
-    var launcherIcon = el('i', 'bi bi-chat-dots-fill');
-    launcher.appendChild(launcherIcon);
-
-    var badge = el('span', 'pg-chat-badge');
-    badge.setAttribute('aria-hidden', 'true');
-    launcher.appendChild(badge);
-
-    var panel = el('div', 'pg-chat-panel card shadow');
-
-    launcher.setAttribute('aria-expanded', 'false');
-
-    root.appendChild(launcher);
+    root.appendChild(listPane);
     root.appendChild(panel);
 
     // Focus survives redraws: every control the list view draws carries a
@@ -519,7 +501,7 @@
     function focusedKey() {
         var active = document.activeElement;
 
-        if (!active || !panel.contains(active)) {
+        if (!active || !listPane.contains(active)) {
             return '';
         }
 
@@ -534,7 +516,7 @@
             return false;
         }
 
-        nodes = panel.querySelectorAll('[data-pg-chat-key]');
+        nodes = listPane.querySelectorAll('[data-pg-chat-key]');
 
         for (index = 0; index < nodes.length; index++) {
             if (nodes[index].getAttribute('data-pg-chat-key') === key) {
@@ -549,42 +531,31 @@
     // ── List view ───────────────────────────────────────────────────────
 
     function renderListView(data) {
-        state.view = 'list';
-        panel.textContent = '';
+        listPane.textContent = '';
 
-        // Tabs live inside the header ("Users | Conversations") — no
-        // separate tab row, saving vertical space. Flat header (no
-        // gradient).
-        var header = el('div', 'card-header border-0 d-flex align-items-center justify-content-between py-3 gap-3');
+        // The head: "Chat" and the round "+" (New conversation); on the
+        // people list, a back arrow and "New conversation".
+        var header = el('div', 'ws-side-head');
 
-        var tabsWrap = el('ul', 'nav nav-pills pg-chat-tabs flex-nowrap mb-0');
-        var onlineTab = el('li', 'nav-item');
-        var onlineLink = el('a', 'nav-link' + (state.tab === 'online' ? ' active' : ''), STR.tab_users);
-        onlineLink.href = 'javascript:void(0)';
-        onlineLink.setAttribute('data-pg-chat-key', 'tab:online');
-        onlineTab.appendChild(onlineLink);
-        var conversationsTab = el('li', 'nav-item');
-        var conversationsLink = el('a', 'nav-link' + (state.tab === 'conversations' ? ' active' : ''), STR.tab_conversations);
-        conversationsLink.href = 'javascript:void(0)';
-        conversationsLink.setAttribute('data-pg-chat-key', 'tab:conversations');
-        conversationsTab.appendChild(conversationsLink);
-        // Conversations first (and the active tab when the panel opens).
-        tabsWrap.appendChild(conversationsTab);
-        tabsWrap.appendChild(onlineTab);
+        if (state.tab === 'online') {
+            var backButton = el('button', 'pg-icon-button pg-icon-button-sm');
+            backButton.type = 'button';
+            backButton.title = STR.back;
+            backButton.setAttribute('aria-label', STR.back);
+            backButton.setAttribute('data-pg-chat-key', 'back');
+            backButton.appendChild(el('i', 'bi bi-arrow-left'));
+            backButton.addEventListener('click', function () {
+                state.tab = 'conversations';
+                state.focusAfterList = 'new';
+                refreshLists();
+            });
+            header.appendChild(backButton);
+            header.appendChild(el('h2', 'pg-chat-list-title', STR.new_conversation));
+        } else {
+            header.appendChild(el('h2', 'pg-chat-list-title', STR.chat));
+        }
 
-        onlineLink.addEventListener('click', function () {
-            state.tab = 'online';
-            refreshLists();
-        });
-
-        conversationsLink.addEventListener('click', function () {
-            state.tab = 'conversations';
-            refreshLists();
-        });
-
-        var headerActions = el('div', 'd-flex align-items-center gap-3 flex-shrink-0');
-
-        var soundButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 pg-chat-head-btn');
+        var soundButton = el('button', 'pg-icon-button pg-icon-button-sm');
         soundButton.type = 'button';
         soundButton.title = STR.sound;
         soundButton.setAttribute('aria-label', STR.sound);
@@ -597,21 +568,44 @@
             soundButton.appendChild(el('i', soundEnabled() ? 'bi bi-bell' : 'bi bi-bell-slash'));
             soundButton.setAttribute('aria-pressed', soundEnabled() ? 'true' : 'false');
         });
+        header.appendChild(soundButton);
 
-        var closeButton = el('button', 'btn-close');
-        closeButton.type = 'button';
-        closeButton.setAttribute('aria-label', STR.close);
-        closeButton.setAttribute('data-pg-chat-key', 'close');
-        closeButton.addEventListener('click', togglePanel);
+        if (state.tab !== 'online') {
+            var newButton = el('button', 'pg-icon-button pg-icon-button-sm rounded-circle');
+            newButton.type = 'button';
+            newButton.title = STR.new_conversation;
+            newButton.setAttribute('aria-label', STR.new_conversation);
+            newButton.setAttribute('data-pg-chat-key', 'new');
+            newButton.appendChild(el('i', 'bi bi-plus-lg'));
+            newButton.addEventListener('click', function () {
+                state.tab = 'online';
+                state.focusAfterList = 'back';
+                refreshLists();
+            });
+            header.appendChild(newButton);
+        }
 
-        headerActions.appendChild(soundButton);
-        headerActions.appendChild(closeButton);
-        header.appendChild(tabsWrap);
-        header.appendChild(headerActions);
-        panel.appendChild(header);
+        listPane.appendChild(header);
 
-        var body = el('div', 'pg-chat-body bg-1');
-        panel.appendChild(body);
+        // The search filters the drawn rows by name and last words.
+        var search = el('div', 'pg-chat-search');
+        var searchField = el('div', 'pg-input');
+        var searchInput = el('input');
+        searchInput.type = 'search';
+        searchInput.placeholder = STR.search;
+        searchInput.setAttribute('aria-label', STR.search);
+        searchInput.setAttribute('data-pg-chat-key', 'search');
+        searchInput.value = state.query;
+        searchInput.addEventListener('input', function () {
+            state.query = searchInput.value;
+            applyFilter();
+        });
+        searchField.appendChild(searchInput);
+        search.appendChild(searchField);
+        listPane.appendChild(search);
+
+        var body = el('div', 'pg-chat-body ws-side-scroll');
+        listPane.appendChild(body);
         state.listBody = body;
         state.listTab = state.tab;
 
@@ -627,6 +621,59 @@
         }
 
         return body;
+    }
+
+    // Hides the rows the search does not match, and a group left empty.
+    function applyFilter() {
+        var body = state.listBody;
+        var lang = document.documentElement.lang || undefined;
+        var query = state.query.replace(/^\s+|\s+$/g, '').toLocaleLowerCase(lang);
+        var shown = 0;
+
+        if (!body) {
+            return;
+        }
+
+        Array.prototype.forEach.call(body.querySelectorAll('[data-pg-chat-search]'), function (row) {
+            var match = !query || row.getAttribute('data-pg-chat-search').toLocaleLowerCase(lang).indexOf(query) !== -1;
+
+            row.hidden = !match;
+            shown += match ? 1 : 0;
+        });
+
+        Array.prototype.forEach.call(body.querySelectorAll('.ws-side-section'), function (section) {
+            section.hidden = !section.querySelector('[data-pg-chat-search]:not([hidden])');
+        });
+
+        var none = body.querySelector('.pg-chat-no-match');
+
+        if (none) {
+            none.hidden = !query || shown > 0;
+        }
+    }
+
+    // Marks the row of the open conversation.
+    function markCurrentRow() {
+        var key = state.conversation && state.conversation.id ? 'conversation:' + state.conversation.id : (state.view === 'ai' ? 'ai' : '');
+
+        Array.prototype.forEach.call(listPane.querySelectorAll('.pg-chat-row'), function (row) {
+            var current = !!key && row.getAttribute('data-pg-chat-key') === key;
+
+            row.classList.toggle('pg-chat-row-current', current);
+
+            if (current) {
+                row.setAttribute('aria-current', 'true');
+            } else {
+                row.removeAttribute('aria-current');
+            }
+        });
+    }
+
+    // The talk part with nothing chosen.
+    function renderEmptyTalk() {
+        panel.textContent = '';
+        panel.appendChild(el('div', 'pg-chat-empty', STR.choose_conversation));
+        root.classList.remove('pg-chat-talking');
     }
 
     // Presence line with "last seen" appended for away/offline users
@@ -736,6 +783,7 @@
         main.appendChild(presence);
 
         row.appendChild(main);
+        row.setAttribute('data-pg-chat-search', (user.name || '') + ' ' + (user.username || ''));
 
         return activatable(row, 'user:' + user.id, onClick);
     }
@@ -793,6 +841,7 @@
 
         row.appendChild(avatarWrap);
         row.appendChild(main);
+        row.setAttribute('data-pg-chat-search', config.ai.label);
 
         return activatable(row, 'ai', openAiView);
     }
@@ -800,16 +849,16 @@
     function openAiView() {
         state.view = 'ai';
         state.conversation = null;
-        stopTimer('list');
         stopTimer('conversation');
         ensureAiScript();
 
-        state.listBody = null;
         panel.textContent = '';
+        root.classList.add('pg-chat-talking');
+        markCurrentRow();
 
-        var header = el('div', 'card-header border-0 d-flex align-items-center py-3');
+        var header = el('div', 'ws-head');
 
-        var backButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 me-2 pg-chat-head-btn');
+        var backButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 me-2 pg-chat-head-btn pg-chat-back');
         backButton.type = 'button';
         backButton.title = STR.back;
         backButton.setAttribute('aria-label', STR.back);
@@ -841,8 +890,8 @@
         frame.appendChild(snippet);
         panel.appendChild(frame);
 
-        // The snippet opens with its sidebar visible, too wide for the
-        // narrow panel; once ready, .toggle-sidebar-button is triggered once
+        // The snippet opens with its sidebar visible, too wide beside the
+        // list; once ready, .toggle-sidebar-button is triggered once
         // to hide it (searched inside the shadow DOM as well; gives up
         // after 5 s).
         var sidebarTries = 0;
@@ -871,23 +920,12 @@
     }
 
     function leaveAiView() {
-        state.view = 'list';
         state.focusAfterList = 'ai';
-        renderListView(null);
-        focusKey('tab:' + state.tab);
-        refreshLists();
-
-        stopTimer('list');
-        state.timers.list = setInterval(refreshLists, POLL.list * 1000);
+        leaveConversationView();
     }
 
     function renderOnlineUsers(body, users) {
         body.textContent = '';
-
-        // Fixed AI Chat entry: always on top and online.
-        if (config.ai) {
-            body.appendChild(aiRow());
-        }
 
         if (!users.length) {
             body.appendChild(el('div', 'text-center fg-secondary small py-7 px-5', STR.no_online_users));
@@ -899,31 +937,53 @@
                 openWithUser(user);
             }));
         });
+
+        body.appendChild(noMatchLine());
+        applyFilter();
+    }
+
+    function noMatchLine() {
+        var none = el('div', 'pg-chat-no-match text-center fg-secondary small py-7 px-5', STR.no_match);
+        none.hidden = true;
+
+        return none;
+    }
+
+    // A titled group of the list ("Direct messages", "Site visitors").
+    function listSection(label) {
+        var section = el('div', 'ws-side-section');
+        section.appendChild(el('div', 'ws-side-title', label));
+
+        return section;
     }
 
     function renderConversations(body, conversations) {
         body.textContent = '';
 
         if (!conversations.length) {
-            // Empty state centered + a start button that switches to the
-            // Users tab.
-            var empty = el('div', 'd-flex flex-column align-items-center justify-content-center text-center gap-3 px-5');
-            empty.style.height = '100%';
+            // Empty state + a start button that opens the people list.
+            var empty = el('div', 'd-flex flex-column align-items-center text-center gap-3 px-5 py-7');
             empty.appendChild(el('div', 'fg-secondary small', STR.no_conversations));
 
-            var startButton = el('button', 'btn btn-sm btn-solid theme-primary');
+            var startButton = el('button', 'pg-button');
             startButton.type = 'button';
             startButton.textContent = STR.start_chat;
             startButton.addEventListener('click', function () {
                 state.tab = 'online';
-                state.focusAfterList = 'tab:online';
+                state.focusAfterList = 'back';
                 refreshLists();
             });
 
             empty.appendChild(startButton);
             body.appendChild(empty);
-            return;
         }
+
+        // Two groups by the conversation's channel: talks between panel
+        // accounts, then the site's visitors and members.
+        var sections = {
+            backend: listSection(STR.direct_messages),
+            site: listSection(STR.site_visitors)
+        };
 
         conversations.forEach(function (conversation) {
             var row = el('div', 'pg-chat-row' + (conversation.unread ? ' pg-chat-row-unread' : ''));
@@ -933,10 +993,6 @@
             var main = el('div', 'pg-chat-row-main');
             var nameLine = el('div', 'd-flex align-items-center gap-1');
             nameLine.appendChild(el('span', 'pg-chat-row-name', conversation.title));
-
-            if (conversation.channel === 'site') {
-                nameLine.appendChild(el('span', 'pg-chat-chip', STR.site));
-            }
 
             if (conversation.status === 'closed') {
                 nameLine.appendChild(el('span', 'pg-chat-chip', STR.closed_short));
@@ -965,6 +1021,8 @@
 
             row.appendChild(side);
 
+            row.setAttribute('data-pg-chat-search', (conversation.title || '') + ' ' + (conversation.preview || ''));
+
             activatable(row, 'conversation:' + conversation.id, function () {
                 openConversationView({
                     id: conversation.id,
@@ -979,21 +1037,35 @@
                 });
             });
 
-            body.appendChild(row);
+            sections[conversation.channel === 'site' ? 'site' : 'backend'].appendChild(row);
         });
+
+        ['backend', 'site'].forEach(function (channel) {
+            if (sections[channel].querySelector('.pg-chat-row')) {
+                body.appendChild(sections[channel]);
+            }
+        });
+
+        // Staff's AI Chat, the last row.
+        if (config.ai) {
+            var aiSection = el('div', 'ws-side-section');
+            aiSection.appendChild(aiRow());
+            body.appendChild(aiSection);
+        }
+
+        body.appendChild(noMatchLine());
+        applyFilter();
+        markCurrentRow();
     }
 
     function refreshLists() {
-        if (!state.open || state.view !== 'list') {
-            return;
-        }
-
         // A tick keeps the drawn list until the new rows arrive; only a
-        // first draw or a tab change shows the loading state. The header
-        // is rebuilt then, so the focused tab or button is taken again.
+        // first draw or a switch to or from the people list shows the
+        // loading state. The head is rebuilt then, so the focused button
+        // is taken again.
         var body = state.listBody;
 
-        if (!body || !panel.contains(body) || state.listTab !== state.tab) {
+        if (!body || !listPane.contains(body) || state.listTab !== state.tab) {
             var headerKey = focusedKey();
 
             body = renderListView(null);
@@ -1001,21 +1073,20 @@
         }
 
         api('chat_bootstrap', {}, function (response) {
-            if (response.status !== 'success' || !state.open || state.view !== 'list') {
+            if (response.status !== 'success') {
                 return;
             }
 
             var unread = response.data.unread || 0;
 
-            // A new unread conversation is audible even while the panel is
-            // open on the list view.
+            // A new unread conversation is audible.
             if (unread > state.unread) {
                 playBeep();
             }
 
             setBadge(unread);
 
-            if (body !== state.listBody || !panel.contains(body)) {
+            if (body !== state.listBody || !listPane.contains(body)) {
                 return;
             }
 
@@ -1027,10 +1098,10 @@
                 renderConversations(body, response.data.conversations || []);
             }
 
-            // Back from a conversation: its row, else the active tab.
+            // Back from a conversation: its row, else the search field.
             if (state.focusAfterList) {
                 if (!focusKey(state.focusAfterList) && !focusedKey()) {
-                    focusKey('tab:' + state.tab);
+                    focusKey('search');
                 }
                 state.focusAfterList = '';
             } else {
@@ -1087,20 +1158,17 @@
             gone: false
         };
 
-        // The list refresh stops here, so the unread count is checked on
-        // its own: a message in another conversation still moves the badge
-        // and rings.
-        stopTimer('list');
-        stopTimer('badge');
-        state.timers.badge = setInterval(checkUnread, POLL.list * 1000);
-        state.listBody = null;
+        // The list goes on refreshing beside the talk, so a message in
+        // another conversation still moves the count and rings.
+        stopTimer('conversation');
         panel.textContent = '';
+        root.classList.add('pg-chat-talking');
+        markCurrentRow();
 
-        // Header: back + name/presence + manage buttons (flat header, no
-        // gradient).
-        var header = el('div', 'card-header border-0 d-flex align-items-center py-3');
+        // Header: back (a phone's only) + name/presence + manage buttons.
+        var header = el('div', 'ws-head');
 
-        var backButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 me-2 pg-chat-head-btn');
+        var backButton = el('button', 'btn btn-sm btn-link fg-secondary p-0 me-2 pg-chat-head-btn pg-chat-back');
         backButton.type = 'button';
         backButton.title = STR.back;
         backButton.setAttribute('aria-label', STR.back);
@@ -1234,7 +1302,7 @@
         // A framed box: the text area on top, the tool row (attach, emoji,
         // microphone) and the round send button underneath. The same shape
         // the site widget draws, so the two windows read as one feature.
-        var compose = el('div', 'card-footer p-3 pg-chat-compose');
+        var compose = el('div', 'p-3 pg-chat-compose');
         var composer = el('div', 'pg-chat-composer');
         var textarea = el('textarea');
         textarea.placeholder = STR.type_a_message;
@@ -2183,67 +2251,27 @@
 
     function leaveConversationView() {
         stopTimer('conversation');
-        stopTimer('badge');
-        state.focusAfterList = state.conversation && state.conversation.id ? 'conversation:' + state.conversation.id : '';
-        state.conversation = null;
-        state.tab = 'conversations';
-        renderListView(null);
-        focusKey('tab:' + state.tab);
-        refreshLists();
 
+        if (state.conversation && state.conversation.id) {
+            state.focusAfterList = 'conversation:' + state.conversation.id;
+        }
+
+        state.conversation = null;
+        state.view = 'list';
+        renderEmptyTalk();
+        markCurrentRow();
+        refreshLists();
+        startListLoop();
+    }
+
+    function startListLoop() {
         stopTimer('list');
         state.timers.list = setInterval(refreshLists, POLL.list * 1000);
     }
 
-    // ── Panel open/close + badge loop ───────────────────────────────────
-
-    // ── Mobile: full-screen panel pinned to the visible viewport ────────
-    // Below the phone breakpoint the panel fills the screen (CSS). A fixed
-    // element is anchored to the LAYOUT viewport, which the on-screen
-    // keyboard does not shrink: focusing the compose field pushes the window
-    // above the visible area, and on iOS the page scrolls underneath it. The
-    // visual viewport reports the box that is actually on screen, so while
-    // the panel is open its position and size are pinned to that box.
-    // Browsers without the API keep the CSS 100dvh behavior.
-
-    var MOBILE_BREAKPOINT = 575.98;
-
-    function isFullscreenLayout() {
-        return (window.innerWidth <= MOBILE_BREAKPOINT);
-    }
-
-    function pinPanelToViewport() {
-        if (!state.open || !isFullscreenLayout()) {
-            releasePanelViewport();
-            return;
-        }
-
-        root.classList.add('pg-chat-fullscreen');
-        document.body.classList.add('pg-chat-no-scroll');
-
-        var viewport = window.visualViewport;
-
-        if (!viewport) {
-            return;
-        }
-
-        panel.style.top = viewport.offsetTop + 'px';
-        panel.style.left = viewport.offsetLeft + 'px';
-        panel.style.width = viewport.width + 'px';
-        panel.style.height = viewport.height + 'px';
-    }
-
-    function releasePanelViewport() {
-        root.classList.remove('pg-chat-fullscreen');
-        document.body.classList.remove('pg-chat-no-scroll');
-        panel.style.top = '';
-        panel.style.left = '';
-        panel.style.width = '';
-        panel.style.height = '';
-    }
-
-    // The newest message must stay visible when the keyboard opens or the
-    // device rotates; the shrinking box would otherwise leave the view
+    // ── Phone keyboard ──────────────────────────────────────────────────
+    // The newest message stays in view when the on-screen keyboard opens or
+    // the device rotates; the shrinking box would otherwise leave the view
     // parked mid-history.
     function keepMessagesInView() {
         if (state.view !== 'conversation' || !state.conversation || !state.conversation._body) {
@@ -2255,131 +2283,20 @@
         messages.scrollTop = messages.scrollHeight;
     }
 
-    function resizeFullscreenPanel() {
-        pinPanelToViewport();
-        keepMessagesInView();
-    }
-
     if (window.visualViewport) {
-        // resize = keyboard opened/closed or rotation; scroll = the page
-        // moved under a fixed element (iOS), where only re-pinning is
-        // wanted, not a jump to the newest message.
-        window.visualViewport.addEventListener('resize', resizeFullscreenPanel);
-        window.visualViewport.addEventListener('scroll', pinPanelToViewport);
+        window.visualViewport.addEventListener('resize', keepMessagesInView);
     }
 
-    window.addEventListener('resize', resizeFullscreenPanel);
-    window.addEventListener('orientationchange', resizeFullscreenPanel);
+    window.addEventListener('orientationchange', keepMessagesInView);
 
-    function togglePanel() {
-        state.open = !state.open;
-
-        if (state.open) {
-            panel.classList.add('pg-chat-open');
-            pinPanelToViewport();
-            state.tab = 'conversations';
-            renderListView(null);
-            focusKey('tab:' + state.tab);
-            refreshLists();
-            stopTimer('badge');
-            stopTimer('list');
-            state.timers.list = setInterval(refreshLists, POLL.list * 1000);
-        } else {
-            // The window hides under the focused control (its close button,
-            // or wherever Escape was pressed): focus goes back to the
-            // launcher instead of dropping to the page.
-            var hadFocus = panel.contains(document.activeElement);
-
-            panel.classList.remove('pg-chat-open');
-            releasePanelViewport();
-            stopTimer('list');
-            stopTimer('conversation');
-            state.view = 'list';
-            state.conversation = null;
-            state.listBody = null;
-            startBadgeLoop();
-
-            if (hadFocus) {
-                launcher.focus();
-            }
-        }
-
-        launcher.setAttribute('aria-expanded', state.open ? 'true' : 'false');
-        updateTitle();
-    }
-
-    function checkUnread() {
-        api('chat_unread_check', {}, function (response) {
-            if (response.status === 'success') {
-                var unread = response.data.unread || 0;
-
-                // Ding when a new unread conversation arrives.
-                if (unread > state.unread) {
-                    playBeep();
-                }
-
-                setBadge(unread);
-            }
-        });
-    }
-
-    function startBadgeLoop() {
-        stopTimer('badge');
-        checkUnread();
-        state.timers.badge = setInterval(checkUnread, POLL.badge * 1000);
-    }
-
-    launcher.addEventListener('click', togglePanel);
-
-    // Escape closes an open emoji palette first, then the window. On a wide
-    // screen the window stays non-modal: Tab leaves it like any other part
-    // of the page.
+    // Escape closes an open emoji palette.
     panel.addEventListener('keydown', function (event) {
-        if (event.key !== 'Escape' || event.defaultPrevented || !state.open) {
+        if (event.key !== 'Escape' || event.defaultPrevented) {
             return;
         }
-
-        event.preventDefault();
 
         if (state.conversation && state.conversation._closeEmoji && state.conversation._closeEmoji()) {
-            return;
-        }
-
-        togglePanel();
-    });
-
-    // On a phone the window fills the screen and the page under it cannot
-    // scroll, so Tab past its last control (Shift+Tab before its first)
-    // wraps round inside it instead of walking the hidden page.
-    var TABBABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-    function tabbables() {
-        return Array.prototype.filter.call(panel.querySelectorAll(TABBABLE), function (node) {
-            return node.getClientRects().length > 0;
-        });
-    }
-
-    panel.addEventListener('keydown', function (event) {
-        if (event.key !== 'Tab' || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || !state.open || !isFullscreenLayout()) {
-            return;
-        }
-
-        var nodes = tabbables();
-
-        if (!nodes.length) {
-            return;
-        }
-
-        var first = nodes[0];
-        var last = nodes[nodes.length - 1];
-        var active = document.activeElement;
-
-        if (event.shiftKey && (active === first)) {
             event.preventDefault();
-            last.focus();
-        } else if (!event.shiftKey && (active === last)) {
-            event.preventDefault();
-            first.focus();
         }
     });
 
@@ -2387,27 +2304,22 @@
     // left off when visible again.
     document.addEventListener('visibilitychange', function () {
         if (document.hidden) {
-            stopTimer('badge');
             stopTimer('list');
             stopTimer('conversation');
         } else {
-            if (state.open) {
-                if (state.view === 'conversation' && state.conversation && state.conversation.id > 0) {
-                    var body = panel.querySelector('.pg-chat-body');
-                    pollConversation(body);
-                    scheduleConversationPoll(body);
-                } else if (state.view === 'list') {
-                    stopTimer('list');
-                    state.timers.list = setInterval(refreshLists, POLL.list * 1000);
-                    refreshLists();
-                }
-            } else {
-                startBadgeLoop();
+            if (state.view === 'conversation' && state.conversation && state.conversation.id > 0) {
+                var body = panel.querySelector('.pg-chat-body');
+                pollConversation(body);
+                scheduleConversationPoll(body);
             }
+
+            startListLoop();
+            refreshLists();
         }
     });
 
-    // Click-to-chat bridge from the dashboard's "Online Engagement" widget.
+    // The doors (backend.src.js defines them on every other page, where
+    // they lead here): on this page they open the talk in place.
     window.pgChatOpenWith = function (userId) {
         userId = parseInt(userId, 10);
 
@@ -2415,34 +2327,26 @@
             return;
         }
 
-        if (!state.open) {
-            togglePanel();
-        }
-
         openWithUser({ id: userId });
     };
 
-    // Open an existing conversation by id, for the waiting-conversation rows
-    // of the same widget. Those rows include site conversations, which have a
-    // visitor rather than a user account on the other end, so pgChatOpenWith
-    // cannot reach them.
+    // Open an existing conversation by id (?chat=N, the dashboard's
+    // waiting-conversation rows, incoming e-mail's source link). Those
+    // include site conversations, which have a visitor rather than a user
+    // account on the other end, so pgChatOpenWith cannot reach them.
     //
-    // The row carries only an id; everything openConversationView needs
-    // (title, peer, authority) is server-derived, so the list is re-fetched
+    // The id is all that is given; everything openConversationView needs
+    // (title, peer, authority) is server-derived, so the list is fetched
     // and matched rather than trusted from the page. A conversation that is
     // no longer in the list — closed in another tab, or past the list's own
-    // limit — leaves the panel on the list view, which is the honest result;
-    // an error dialog would say the click failed when the conversation simply
-    // is not waiting any more.
+    // limit — leaves the page with nothing chosen, which is the honest
+    // result; an error dialog would say the click failed when the
+    // conversation simply is not waiting any more.
     window.pgChatOpenConversation = function (conversationId) {
         conversationId = parseInt(conversationId, 10);
 
         if (!conversationId) {
             return;
-        }
-
-        if (!state.open) {
-            togglePanel();
         }
 
         api('chat_bootstrap', {}, function (response) {
@@ -2476,5 +2380,18 @@
         });
     };
 
-    startBadgeLoop();
+    // First draw: the list, nothing chosen, then the talk the address
+    // names (?with=N an account, ?chat=N a conversation).
+    renderEmptyTalk();
+    refreshLists();
+    startListLoop();
+
+    var requestedWith = parseInt((window.location.search.match(/[?&]with=(\d+)/) || [])[1], 10);
+    var requestedChat = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
+
+    if (requestedWith) {
+        window.pgChatOpenWith(requestedWith);
+    } else if (requestedChat) {
+        window.pgChatOpenConversation(requestedChat);
+    }
 })();

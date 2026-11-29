@@ -3,7 +3,7 @@
  * PineGrap - Enterprise Website Platform — Live Chat module.
  *
  * All chat logic lives in this file: permission rules, conversation and
- * message CRUD, unread summaries, the backend launcher and the site
+ * message CRUD, unread summaries, the panel's chat page and the site
  * (frontend) widget rendering. api.php only delegates here through thin
  * dispatchers (pg_chat_handle_backend_action / pg_chat_handle_site_action);
  * the schema and the side model carry both channels.
@@ -454,7 +454,7 @@ function pg_chat_unread_for_push($user_id, $limit = 3)
             'id'        => 'chat-' . (int) $row['id'],
             'title'     => $title,
             'body'      => (string) $row['last_message_preview'],
-            'url'       => 'welcome.php?chat=' . (int) $row['id'],
+            'url'       => 'conversations.php?chat=' . (int) $row['id'],
             'icon'      => 'assets/images/notification-chat.png',
             'badge'     => 'assets/images/notification-chat-badge.png',
             'tag'       => 'pg-chat-' . (int) $row['id'],
@@ -1715,13 +1715,9 @@ function pg_chat_attach($conversation_id, $name, $data)
     return array('status' => 'success', 'data' => pg_chat_insert_attachment_message($conversation, $side, 'user', $me, $stored));
 }
 
-// ── Backend launcher rendering ───────────────────────────────────────────
+// ── The chat page (conversations.php) ────────────────────────────────────
 
-// Called by output_footer(). Every string is translated here with lang()
-// and handed to JS as JSON config; chat_backend.src.js contains no text.
-// The CSS is deliberately inline: the launcher is on every panel page and
-// too small to justify a separate CSS request.
-// Every string the panel launcher and the signed-in site widget put on
+// Every string the panel's chat page and the signed-in site widget put on
 // screen. One table for both: the two windows show the same conversations
 // and must not end up calling the same thing by two names. Neither JS file
 // contains any user-visible literal text.
@@ -1729,6 +1725,12 @@ function pg_chat_panel_strings()
 {
     return array(
         'chat' => lang('Chat'),
+        'direct_messages' => lang('Direct messages'),
+        'site_visitors' => lang('Site visitors'),
+        'search' => lang('Search a person or a conversation'),
+        'new_conversation' => lang('New conversation'),
+        'choose_conversation' => lang('Choose a conversation or start one.'),
+        'no_match' => lang('No results found.'),
         'online_users' => lang('Online Users'),
         'conversations' => lang('Conversations'),
         'no_online_users' => lang('No one else is online right now.'),
@@ -1795,7 +1797,12 @@ function pg_chat_panel_strings()
     );
 }
 
-function pg_chat_render_backend_launcher()
+// The chat page's body: the root the script draws the list and the talk
+// into, the page's own rules, the config and the script. Every string is
+// translated here with lang() and handed to JS as JSON config;
+// chat_backend.src.js contains no text. The CSS is inline: only this page
+// carries it.
+function pg_chat_render_page()
 {
     if (!pg_chat_enabled()) {
         return '';
@@ -1851,7 +1858,7 @@ function pg_chat_render_backend_launcher()
             'accept' => pg_chat_accept_list(pg_chat_audio_ready() ? array('image', 'file', 'audio') : array('image', 'file')),
             'max' => 5242880
         ),
-        'poll' => array('badge' => 60, 'list' => 15, 'conversation' => 5),
+        'poll' => array('list' => 15, 'conversation' => 5),
         'max_length' => pg_chat_max_length(),
         // Profile edit link targets; the JS appends the id. Rendered only
         // for peers whose can_edit_user / can_edit_contact flags are true.
@@ -1859,7 +1866,7 @@ function pg_chat_render_backend_launcher()
             'edit_user' => PATH . SOFTWARE_DIRECTORY . '/edit_user.php?id=',
             'edit_contact' => PATH . SOFTWARE_DIRECTORY . '/edit_contact.php?id='
         ),
-        // The site's date order and clock for the times the window draws.
+        // The site's date order and clock for the times the page draws.
         'clock' => array(
             'date_order' => (DATE_FORMAT == 'month_day') ? 'month_day' : 'day_month',
             'twelve_hours' => (TIME_FORMAT == 'twelve_hours'),
@@ -1875,18 +1882,31 @@ function pg_chat_render_backend_launcher()
     $js_url = PATH . SOFTWARE_DIRECTORY . '/' . $js_file . '?v=' . @filemtime(dirname(__FILE__) . '/' . $js_file);
 
     $output = '
-        <div id="pg-chat-root" class="pg-print-none"></div>
+        <div id="pg-chat-root" class="ws-app pg-chat-page pg-print-none"></div>
         <style>
-            #pg-chat-root .pg-chat-launcher { position: fixed; right: 24px; bottom: 24px; z-index: 1080; width: 58px; height: 58px; border-radius: 50%; border: 0; color: #fff; background: linear-gradient(135deg, var(--pg-primary), #6f42c1); box-shadow: 0 8px 24px color-mix(in srgb, var(--pg-primary) 35%, transparent); font-size: 22px; transition: transform .15s ease, box-shadow .15s ease; }
-            #pg-chat-root .pg-chat-launcher:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 12px 28px color-mix(in srgb, var(--pg-primary) 45%, transparent); }
-            #pg-chat-root .pg-chat-launcher:focus-visible { outline: 2px solid var(--pg-primary-ink); outline-offset: 2px; }
-            #pg-chat-root .pg-chat-badge { box-sizing: border-box; position: absolute; top: -4px; right: -4px; min-width: 1.375rem; height: 1.375rem; border-radius: 999px; background: #dc3545; color: #fff; font-size: 0.6875rem; line-height: 1; padding: 0 5px; display: none; align-items: center; justify-content: center; border: 2px solid var(--pg-bg-body); }
-            #pg-chat-root .pg-chat-panel { position: fixed; right: 24px; bottom: 96px; z-index: 1080; width: 23.25rem; max-width: calc(100vw - 32px); height: 34rem; max-height: calc(100vh - 128px); display: none; flex-direction: column; overflow: hidden; border: 0; border-radius: 18px; box-shadow: 0 18px 48px rgba(0,0,0,.35); --bs-card-inner-border-radius: 18px; }
-            #pg-chat-root .pg-chat-panel.pg-chat-open { display: flex; animation: pgChatPop .18s ease-out; }
-            @keyframes pgChatPop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
-            #pg-chat-root .pg-chat-tabs { gap: 4px; }
-            #pg-chat-root .pg-chat-tabs .nav-link { border: 0; border-radius: 9px; color: var(--pg-fg-2); font-size: 0.78125rem; font-weight: 600; padding: 4px 10px; }
-            #pg-chat-root .pg-chat-tabs .nav-link.active { color: var(--pg-primary-fg-emphasis); background: color-mix(in srgb, var(--pg-primary) 15%, transparent); }
+            /* The page: the list column and the talk, side by side in the
+               box of the Workspace frame (.ws-app), down to the bottom of
+               the window.
+               On a phone one of the two fills the screen at a time:
+               .pg-chat-talking while a talk is open. */
+            body.pg-chat-screen .software-content > #footer { display: none !important; }
+            #pg-chat-root.pg-chat-page { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); height: calc(100vh - var(--pg-navbar-h)); }
+            @supports (height: 100dvh) { #pg-chat-root.pg-chat-page { height: calc(100dvh - var(--pg-navbar-h)); } }
+            #pg-chat-root .pg-chat-list { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--pg-border-color); background: var(--pg-bg-1); }
+            #pg-chat-root .pg-chat-list-title { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 1rem; font-weight: 600; }
+            #pg-chat-root .pg-chat-search { padding: 0 var(--ws-space-3) var(--ws-space-2); }
+            #pg-chat-root .pg-chat-talk { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--pg-bg-body); }
+            #pg-chat-root .pg-chat-talk > .pg-chat-body { flex: 1 1 auto; }
+            #pg-chat-root .pg-chat-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 1.5rem; text-align: center; color: var(--pg-fg-2); }
+            #pg-chat-root .pg-chat-row.pg-chat-row-current { background: var(--ws-soft); }
+            #pg-chat-root .pg-chat-back { display: none; }
+            @media (max-width: 575.98px) {
+                #pg-chat-root.pg-chat-page { grid-template-columns: minmax(0, 1fr); }
+                #pg-chat-root.pg-chat-talking .pg-chat-list,
+                #pg-chat-root:not(.pg-chat-talking) .pg-chat-talk { display: none; }
+                #pg-chat-root .pg-chat-back { display: inline-flex; }
+                #pg-chat-root .pg-chat-head-btn { min-width: 32px; min-height: 32px; }
+            }
             #pg-chat-root .pg-chat-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
             #pg-chat-root .pg-chat-body:focus-visible { outline: 2px solid transparent; box-shadow: inset 0 0 0 var(--pg-focus-ring-width) var(--pg-focus-ring-color); }
             #pg-chat-root .pg-chat-row { display: flex; align-items: center; gap: 10px; border-radius: 12px; margin: 4px 8px; padding: 8px 10px; cursor: pointer; background: var(--pg-bg-body); transition: background .12s ease; }
@@ -1923,14 +1943,14 @@ function pg_chat_render_backend_launcher()
                widget draws, so the two windows read as one feature. */
             #pg-chat-root .pg-chat-composer { border: 1px solid var(--pg-border-color); border-radius: 14px; background: var(--pg-bg-body); padding: 7px 8px 6px; transition: border-color .15s ease; }
             #pg-chat-root .pg-chat-composer textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; background: transparent; color: var(--pg-fg-body); font-size: 0.8125rem; line-height: 1.45; height: auto; min-height: 1.5625rem; max-height: 6rem; padding: 1px 4px 5px; overflow-y: hidden; }
-            /* The panel window keeps its own scrollbars: an unstyled one is
+            /* The page keeps its own scrollbars: an unstyled one is
                the native Windows control, arrow buttons and all, and it sat
                inside the composer the moment the field grew. */
-            #pg-chat-root .pg-chat-panel ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
-            #pg-chat-root .pg-chat-panel ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-            #pg-chat-root .pg-chat-panel ::-webkit-scrollbar-track { background: transparent; border: 0; box-shadow: none; }
-            #pg-chat-root .pg-chat-panel ::-webkit-scrollbar-thumb { background: var(--pg-border-color); border: 0; border-radius: 4px; }
-            #pg-chat-root .pg-chat-panel { scrollbar-width: thin; }
+            #pg-chat-root ::-webkit-scrollbar { width: 8px; height: 8px; background: transparent; }
+            #pg-chat-root ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+            #pg-chat-root ::-webkit-scrollbar-track { background: transparent; border: 0; box-shadow: none; }
+            #pg-chat-root ::-webkit-scrollbar-thumb { background: var(--pg-border-color); border: 0; border-radius: 4px; }
+            #pg-chat-root { scrollbar-width: thin; }
             #pg-chat-root .pg-chat-tools { display: flex; align-items: center; gap: 1px; }
             #pg-chat-root .pg-chat-tool { flex-shrink: 0; width: 30px; height: 30px; border: 0; background: transparent; color: var(--pg-fg-2); border-radius: 8px; display: flex; align-items: center; justify-content: center; }
             #pg-chat-root .pg-chat-tool:hover { background: var(--pg-bg-2); color: var(--pg-fg-body); }
@@ -1963,7 +1983,7 @@ function pg_chat_render_backend_launcher()
             #pg-chat-root .pg-chat-file:hover .pg-chat-file-name { text-decoration: underline; }
             #pg-chat-root .pg-chat-file-ext { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; height: 1.375rem; padding: 0 6px; border-radius: 6px; background: rgba(0,0,0,.14); font-size: 0.625rem; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; }
             #pg-chat-root .pg-chat-bubble-me .pg-chat-file-ext { background: rgba(255,255,255,.22); }
-            /* The raw file input is NOT inside the launcher: it is created
+            /* The raw file input is NOT inside the root of the page: it is created
                on demand, parked directly on the body, clicked and removed
                again. Off-screen rather than display:none, which some engines
                treat as "not clickable"; the element carries the same rules
@@ -1982,27 +2002,12 @@ function pg_chat_render_backend_launcher()
                row). */
             #pg-chat-root .pg-chat-head-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 24px; }
             #pg-chat-root .pg-chat-chars-left { margin-top: 4px; }
-            /* Phones: the panel fills the screen and stays put. A fixed
-               element is anchored to the LAYOUT viewport, which the
-               on-screen keyboard does not shrink — without this the window
-               is pushed above the visible area as soon as the compose field
-               is focused. 100dvh is the CSS-only floor; the script pins
-               top/height to the visual viewport where that API exists.
-               The header stays fixed at the top, only the message area
-               scrolls. */
-            @media (max-width: 575.98px) {
-                #pg-chat-root .pg-chat-panel { top: 0; left: 0; right: 0; bottom: 0; width: 100%; max-width: 100%; height: 100%; height: 100dvh; max-height: none; border-radius: 0; box-shadow: none; }
-                #pg-chat-root .pg-chat-panel.pg-chat-open { animation: none; }
-                #pg-chat-root.pg-chat-fullscreen .pg-chat-launcher { display: none; }
-                #pg-chat-root .pg-chat-head-btn { min-width: 32px; min-height: 32px; }
-                body.pg-chat-no-scroll { overflow: hidden; }
-            }
-            /* Forced colours drop backgrounds and box-shadows: the window
-               gets a real border, the open tab a system highlight, and the
-               transparent outline of a focused row turns visible. */
+            /* Forced colours drop backgrounds: the two parts get a real
+               line between them, and the transparent outline of a focused
+               row turns visible. */
             @media (forced-colors: active) {
-                #pg-chat-root .pg-chat-panel { border: 1px solid CanvasText; }
-                #pg-chat-root .pg-chat-tabs .nav-link.active { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+                #pg-chat-root .pg-chat-list { border-right-color: CanvasText; }
+                #pg-chat-root .pg-chat-row.pg-chat-row-current { forced-color-adjust: none; background: Highlight; color: HighlightText; }
             }
         </style>
         <script type="application/json" id="pg-chat-config">' . encode_json($config) . '</script>'
@@ -2922,7 +2927,7 @@ function pg_chat_render_site_widget()
 
     if ($member) {
         $config['me'] = array('id' => (int) USER_ID, 'role' => (int) USER_ROLE);
-        // Same cadence as the panel launcher: the badge is cheap, the open
+        // Same cadence as the panel's chat page: the badge is cheap, the open
         // conversation is not.
         $config['poll'] = array('badge' => 60, 'list' => 15, 'conversation' => 5);
         // Presence heartbeat. The panel writes user_online_timestamp on

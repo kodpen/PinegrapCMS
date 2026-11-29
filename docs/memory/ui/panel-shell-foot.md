@@ -11,7 +11,7 @@ description: Panel foot at the window's bottom, none on the Workspace channel vi
 
 ## Which screen prints no foot?
 - The channel view of `workspace.php`: `body.workspace_channels .software-content:not(:has(.ws-home)) > #footer { display: none }`, and `.ws-app:not(:has(.ws-home))` is `calc(100vh - var(--pg-navbar-h))` high, so the writing box stands at the window's bottom. Today (`.ws-home`, drawn by `showHome()` in the same root) keeps the foot and the old `calc(100vh - 8.5rem)`.
-- Hidden by CSS, not left out by `output_footer()`: the script switches between Today and a channel without loading the page, so the server cannot know the view. `output_footer()` prints the same on every screen (the chat launcher and its scripts stay); a private-label site prints no product lines anyway.
+- Hidden by CSS, not left out by `output_footer()`: the script switches between Today and a channel without loading the page, so the server cannot know the view. `output_footer()` prints the same on every screen; a private-label site prints no product lines anyway.
 
 ## Where does the top bar's description end?
 - From 1400px, where the search field stands in the bar's middle, `.pg-navhead` is at most `min(26rem, calc(50% - var(--pg-searchbar-w) / 2 - 15.375rem))`: 234px for the menu button, logo group and separator in front of it, 16px of gap, less its own 4px end padding. The description ends 16px before the field with an ellipsis; its full text is in the heading's popover.

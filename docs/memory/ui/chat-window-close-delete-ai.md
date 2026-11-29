@@ -1,6 +1,6 @@
 ---
 name: chat-window-close-delete-ai
-description: Panel chat window: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
+description: Panel chat page: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
 ---
 
 ## When do Close and Delete Conversation leave the conversation?
@@ -14,7 +14,7 @@ description: Panel chat window: close/delete leave only on success, the closer's
 - `attachmentNode()` wraps the preview in `<a href target=_blank rel=noopener>`; the image `alt` names the link. Before, it was an `<img>` with a click handler only, unreachable from the keyboard.
 
 ## How does the AI Chat follow the panel language and theme?
-- `pg_chat_render_backend_launcher()` passes `ai.translations` (snippet keys such as `chatPlaceholder`, `sendButtonLabel`, `historyTitle`, each through `lang()`); the JS sets them as the `chat-page-snippet` element's `translations` attribute (JSON), which the snippet merges over its English defaults.
+- `pg_chat_render_page()` passes `ai.translations` (snippet keys such as `chatPlaceholder`, `sendButtonLabel`, `historyTitle`, each through `lang()`); the JS sets them as the `chat-page-snippet` element's `translations` attribute (JSON), which the snippet merges over its English defaults.
 - Colours: the element's `--search-snippet-*` custom properties are set from `--pg-*` tokens in `chat.php`, and `color-scheme` follows `html[data-bs-theme]`, so the snippet follows the panel theme rather than the OS scheme.
 
 Test: `tests/chat_close_delete_ai_test.php`.

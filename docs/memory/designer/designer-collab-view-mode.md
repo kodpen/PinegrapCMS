@@ -1,6 +1,6 @@
 ---
 name: designer-collab-view-mode
-description: Designer view mode when another person holds the lock: _sdMayEdit, _sdGuardItem, hidden panels, one-item context menu, chat bubble, avatars and the narrow note_save exception.
+description: Designer view mode when another person holds the lock: _sdMayEdit, _sdGuardItem, hidden panels, one-item context menu, the avatars' chat door and the narrow note_save exception.
 ---
 
 ## How does the editor decide a node may be edited?
@@ -15,10 +15,9 @@ description: Designer view mode when another person holds the lock: _sdMayEdit, 
 - **The view-mode right-click menu has one item: Add Note** ("Not Ekle"). A menu that never opens reads as a broken right click; a faded list says the same and takes longer.
 - **The view-mode strip cannot be closed**; the modal appears once per page (`_collab.warned` + `lockedPage`).
 
-## How is the chat bubble shown in the editor?
-- Printed via `pg_chat_launcher_html()`. This screen does not call `output_footer()` (flex app at viewport height; the footer bar causes scrolling), so nothing tied to the footer arrives automatically.
-- Bubble position uses rules prefixed `body.design`: `chat.php` prints its own `<style>` at the end of the document, so an equal-specificity rule loses by source order.
-- **Avatar uses `title`, not a popover** (a popover is invisible under the modal backdrop). Name/avatar come from `pg_chat_user_brief()`; if chat is set up the avatar calls `window.pgChatOpenWith(userId)`.
+## How does the editor reach the chat?
+- No chat bubble is printed in the editor any more (#12515): the chat has its own page (`ui/chat-page.md`). A person's avatar calls `window.pgChatOpenWith(userId)`, which `backend.src.js` opens on the chat page in a new tab, so the design stays open.
+- **Avatar uses `title`, not a popover** (a popover is invisible under the modal backdrop). Name/avatar come from `pg_chat_user_brief()`.
 
 ## Can a view-mode user write comments?
 - **No comment layer is written.** The write path is the editor's existing node note (`props._notes`).

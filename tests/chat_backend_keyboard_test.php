@@ -2,12 +2,12 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Source checks for the panel chat window's keyboard use
- * (assets/js/chat_backend.src.js, its .min.js twin and the window's styles
- * in chat.php): list rows open from the keyboard, opening moves focus into
- * the window, Escape and the close button give it back to the launcher,
- * and the 15 s list refresh keeps the focused control. A unit test cannot
- * press keys in the window, so these pin the source.
+ * Source checks for the keyboard use of the panel's chat page
+ * (assets/js/chat_backend.src.js, its .min.js twin and the page's styles
+ * in chat.php): list rows open from the keyboard, leaving a talk gives
+ * focus back to its row, Escape closes the emoji palette, and the 15 s list
+ * refresh keeps the focused control. A unit test cannot press keys on the
+ * page, so these pin the source.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -54,18 +54,18 @@ function test_chat_rows_are_buttons_that_answer_enter_and_space()
 	pg_assert_contains("activatable(row, 'conversation:'", chat_backend_keyboard_function('renderConversations'), 'a conversation row opens from the keyboard');
 }
 
-function test_chat_window_takes_and_returns_focus()
+function test_chat_page_returns_focus_to_the_row()
 {
-	$toggle = chat_backend_keyboard_function('togglePanel');
+	$leave = chat_backend_keyboard_function('leaveConversationView');
 
-	pg_assert_contains("focusKey('tab:' + state.tab)", $toggle, 'opening the window focuses the active tab');
-	pg_assert_contains('launcher.focus()', $toggle, 'closing the window gives focus back to the launcher');
-	pg_assert_contains("launcher.setAttribute('aria-expanded'", $toggle, 'the launcher says whether the window is open');
+	pg_assert_contains("state.focusAfterList = 'conversation:' + state.conversation.id", $leave, 'leaving a talk gives focus back to its row');
+	pg_assert_contains("focusKey('search')", chat_backend_keyboard_function('refreshLists'), 'with no row to go back to, the search field takes focus');
 
 	$source = chat_backend_keyboard_source();
 	pg_assert_true(
-		preg_match("/panel\\.addEventListener\\('keydown'[\\s\\S]{0,600}event\\.key [!=]== 'Escape'[\\s\\S]{0,600}togglePanel\\(\\)/", $source) === 1,
-		'Escape inside the window closes it');
+		preg_match("/panel\\.addEventListener\\('keydown'[\\s\\S]{0,300}event\\.key !== 'Escape'[\\s\\S]{0,300}_closeEmoji\\(\\)/", $source) === 1,
+		'Escape in the talk closes the emoji palette');
+	pg_assert_true(strpos($source, 'togglePanel') === false, 'no window opens or closes');
 }
 
 function test_chat_list_refresh_keeps_the_focused_control()
@@ -74,10 +74,12 @@ function test_chat_list_refresh_keeps_the_focused_control()
 
 	pg_assert_contains('focusedKey()', $refresh, 'the refresh remembers the focused control');
 	pg_assert_contains('focusKey(', $refresh, 'the refresh focuses it again after the redraw');
-	pg_assert_contains('state.listBody', $refresh, 'a tick redraws the rows only, not the whole window');
+	pg_assert_contains('state.listBody', $refresh, 'a tick redraws the rows only, not the whole list');
 
-	pg_assert_contains("'tab:online'", chat_backend_keyboard_function('renderListView'), 'tabs carry a focus key');
-	pg_assert_contains("'close'", chat_backend_keyboard_function('renderListView'), 'the close button carries a focus key');
+	$list = chat_backend_keyboard_function('renderListView');
+	pg_assert_contains("'new'", $list, 'the New conversation button carries a focus key');
+	pg_assert_contains("'search'", $list, 'the search field carries a focus key');
+	pg_assert_contains("'back'", $list, 'the back button of the people list carries a focus key');
 }
 
 function test_chat_min_twin_has_the_keyboard_code()
@@ -97,15 +99,4 @@ function test_chat_row_has_a_focus_ring_on_panel_tokens()
 	pg_assert_true(
 		preg_match('/#pg-chat-root \.pg-chat-row:focus-visible \{[^}]*var\(--pg-focus-ring-width\)[^}]*var\(--pg-focus-ring-color\)/', $chat) === 1,
 		'a focused chat row draws the panel focus ring');
-}
-
-function test_chat_window_keeps_tab_inside_only_in_full_screen()
-{
-	$source = chat_backend_keyboard_source();
-	pg_assert_true(
-		preg_match("/panel\\.addEventListener\\('keydown'[^\\n]*\\n\\s*if \\(event\\.key !== 'Tab'[^\\n]*!isFullscreenLayout\\(\\)/", $source) === 1,
-		'Tab wraps inside the window only while it fills a phone screen');
-	pg_assert_contains('last.focus()', $source, 'Shift+Tab on the first control goes to the last');
-	pg_assert_contains('first.focus()', $source, 'Tab on the last control goes to the first');
-	pg_assert_true(strpos($source, 'The window stays non-modal: Tab leaves it') === false, 'the old non-modal note is gone');
 }

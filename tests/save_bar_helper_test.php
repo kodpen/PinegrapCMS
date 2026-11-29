@@ -52,7 +52,6 @@ function test_save_bar_helper_frame_rules_exist()
 	foreach (array(
 		'.pg-savebar > nav.buttons.navigation,',
 		'.pg-savebar > nav.buttons.navigation > .container,',
-		'body:has(#pg-chat-root) .pg-savebar > nav.buttons.navigation > .container,',
 		'.pg-savebar > nav.buttons.navigation .btn-solid:is(.theme-success, .theme-primary),',
 		'.pg-savebar > nav.buttons.navigation .btn.theme-danger,',
 	) as $selector) {

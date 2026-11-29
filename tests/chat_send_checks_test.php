@@ -104,12 +104,24 @@ function test_chat_window_script_labels_confirm_unread_maxlength()
 
 	pg_assert_contains("soundButton.setAttribute('aria-pressed'", $js, 'the bell reports its state');
 	pg_assert_contains("soundButton.setAttribute('aria-label', STR.sound)", $js, 'the bell has a name');
-	pg_assert_contains("launcher.setAttribute('aria-label', count > 0", $js, 'the launcher name says the unread count');
+	pg_assert_contains('window.pgChatUnread(count)', $js, 'the list hands the unread count to the main menu');
 	pg_assert_contains('STR.emoji_groups', $js, 'emoji tabs get their names');
 	pg_assert_contains("STR.closed_short", $js, 'closed conversations are tagged in the list');
 	pg_assert_contains("closeConversationButton.addEventListener('click', confirmClose)", $js, 'closing asks first');
 	pg_assert_contains("if (state.conversation.status !== 'closed')", $js, 'a closed conversation has no close button');
-	pg_assert_contains('state.timers.badge = setInterval(checkUnread, POLL.list * 1000);', $js, 'the unread count is checked inside a conversation');
+	pg_assert_false(strpos(chat_backend_function_body($js, 'openConversationView'), "stopTimer('list')") !== false, 'the list and its count go on refreshing beside a conversation');
 	pg_assert_contains('textarea.maxLength = config.max_length', $js, 'the composer carries the server limit');
 	pg_assert_false(strpos($js, "'btn btn-sm btn-link fg-secondary p-0 me-3'") !== false, 'every header icon button has the target-size class');
+}
+
+// The body of one function of the chat script, up to the next one.
+function chat_backend_function_body($js, $name)
+{
+	$start = strpos($js, "\n    function " . $name . '(');
+	if ($start === false) {
+		return '';
+	}
+	$end = strpos($js, "\n    function ", $start + 1);
+
+	return $end === false ? substr($js, $start) : substr($js, $start, $end - $start);
 }

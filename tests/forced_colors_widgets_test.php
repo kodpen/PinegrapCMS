@@ -55,19 +55,19 @@ function test_comment_rating_stars_painted_in_forced_colors()
 		'the rating stars are painted CanvasText in forced colours');
 }
 
-function test_chat_window_marks_edge_tab_and_row_in_forced_colors()
+function test_chat_page_marks_edge_and_rows_in_forced_colors()
 {
 	$source = forced_colors_widgets_source('chat.php');
-	$root = substr($source, (int) strpos($source, '#pg-chat-root .pg-chat-launcher'));
+	$root = substr($source, (int) strpos($source, '<div id="pg-chat-root"'));
 	$root = substr($root, 0, (int) strpos($root, '</style>'));
 	$block = forced_colors_widgets_block($root);
 
 	pg_assert_true(
-		preg_match('/#pg-chat-root \.pg-chat-panel\s*\{[^}]*border:\s*1px solid CanvasText/', $block) === 1,
-		'the chat window has an edge in forced colours');
+		preg_match('/#pg-chat-root \.pg-chat-list\s*\{[^}]*border-right-color:\s*CanvasText/', $block) === 1,
+		'the list column has an edge in forced colours');
 	pg_assert_true(
-		preg_match('/#pg-chat-root \.pg-chat-tabs \.nav-link\.active\s*\{[^}]*forced-color-adjust:\s*none[^}]*Highlight[^}]*HighlightText/', $block) === 1,
-		'the open chat tab is drawn in Highlight');
+		preg_match('/#pg-chat-root \.pg-chat-row\.pg-chat-row-current\s*\{[^}]*forced-color-adjust:\s*none[^}]*Highlight[^}]*HighlightText/', $block) === 1,
+		'the open conversation row is drawn in Highlight');
 	pg_assert_true(
 		preg_match('/#pg-chat-root \.pg-chat-row:focus-visible \{[^}]*outline: 2px solid transparent;/', $source) === 1,
 		'a focused chat row keeps a transparent outline that forced colours paint');

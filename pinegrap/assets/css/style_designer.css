@@ -7903,21 +7903,6 @@ body.sd-view-mode .sd-pane-locked > *:not(.sd-page-locked-note) { pointer-events
 .sd-note-toast-body { opacity: .92; }
 .sd-note-toast-cta { margin-top: 4px; font-size: .74rem; opacity: .75; text-decoration: underline; }
 
-/* ── Chat launcher inside the editor ──────────────────────────────────────
- * The editor is a full-height application: the status bar owns the bottom
- * edge and the toast stack owns the bottom-right corner, which is exactly
- * where the launcher lives on every other screen. Rather than move the
- * bubble somewhere people would have to learn, it is lifted clear of the
- * status bar and the toasts are stacked above it — a notification that
- * covers the button you were reaching for is a notification in the way.
- * ---------------------------------------------------------------------- */
-/* `body.design` prefix, not the bare id: chat.php prints its own <style> at
-   the end of the document, so an equally specific rule here would lose on
-   source order. */
-body.design #pg-chat-root .pg-chat-launcher { bottom: 36px; }
-body.design #pg-chat-root .pg-chat-panel    { bottom: 108px; }
-body.design:has(#pg-chat-root) .sd-toast-container { bottom: 106px; }
-
 /* ========================= PANEL DOCKING ========================= */
 /* Below 992px the side panels and the bottom panel are always docked: the
    canvas keeps the full width, a narrow rail stands where the panel was and

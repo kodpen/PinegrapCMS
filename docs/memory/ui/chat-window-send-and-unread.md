@@ -1,6 +1,6 @@
 ---
 name: chat-window-send-and-unread
-description: Panel chat send rules (body check before the conversation row, 2000-character limit in the composer), header button names and sizes, close confirmation, closed tag, unread loop inside a conversation
+description: Panel chat send rules (body check before the row, 2000-character limit), header button names and sizes, close confirmation, closed tag, the unread count beside a talk
 ---
 
 ## When is a panel conversation row written?
@@ -9,13 +9,13 @@ description: Panel chat send rules (body check before the conversation row, 2000
 - `pg_chat_conversation_list()` lists only rows with `last_message_id > 0`.
 
 ## Where is the 2000-character limit?
-- `pg_chat_max_length()` in `chat.php`; the launcher config carries it as `max_length`, the composer sets it as `textarea.maxLength` and shows "Characters left" in the last 100 characters. The error text names the limit (#5965).
+- `pg_chat_max_length()` in `chat.php`; the chat page's config carries it as `max_length`, the composer sets it as `textarea.maxLength` and shows "Characters left" in the last 100 characters. The error text names the limit (#5965).
 
 ## How are the header icon buttons drawn?
-- Back, contact/user edit links, close, delete and the bell carry `.pg-chat-head-btn`: at least 24x24 px, 32x32 px in the full-screen phone layout, and an `aria-label`. The bell has `aria-pressed` for its state; the launcher's name adds the unread count, the badge is `aria-hidden`. Emoji tabs take their names from `STR.emoji_groups`, in the order of `EMOJI` (#5961, #5962).
+- Back, contact/user edit links, close and delete carry `.pg-chat-head-btn`: at least 24x24 px, 32x32 px on a phone, and an `aria-label`; the list head's bell and "+" are look A's `pg-icon-button`. The bell has `aria-pressed` for its state; the unread count is the main menu's "Chat" row (`chat-page.md`). Emoji tabs take their names from `STR.emoji_groups`, in the order of `EMOJI` (#5961, #5962).
 
 ## What happens on a closed conversation?
 - Closing asks first (`confirmClose()`, like `confirmDelete()`): it cannot be undone. A closed conversation has no close button and carries a "Closed" chip in the list. List rows carry `peer.username`, so the header shows `@username` wherever the conversation is opened from (#5962, #5963).
 
-## Does the badge move while a conversation is open?
-- Yes. `openConversationView()` stops the list refresh and starts `checkUnread()` every `POLL.list` seconds on the `badge` timer; `leaveConversationView()` stops it (the list refresh takes over) and closing the window restarts the 60 s badge loop (#5964).
+## Does the count move while a conversation is open?
+- Yes. The list beside the talk refreshes every `POLL.list` (15) seconds and hands its `unread` to `window.pgChatUnread()` (backend.src.js), which redraws the menu row's count, the title's "(n)" and the phone's menu dot (#5964, page since #12558).

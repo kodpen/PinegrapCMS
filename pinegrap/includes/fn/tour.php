@@ -220,7 +220,7 @@ function pg_tour_head($tour_key)
 // ── The tour of the frame ────────────────────────────────────────────────
 //
 // Every screen in the software sits in the same furniture: the menu down the
-// left, the bar across the top, the chat in the corner.  None of it belongs to
+// left and the bar across the top.  None of it belongs to
 // any one screen, so its tour does not either -- it is registered from the
 // header and is therefore on every screen at once, and whichever one somebody
 // happens to open first is where they are shown around.
@@ -241,7 +241,7 @@ function pg_tour_shell_steps()
         array(
             'at' => 'welcome',
             'title' => lang('A look around'),
-            'text' => lang('Every screen sits in the same frame: the menu down the left, the bar across the top, and the chat in the corner. A few short steps and you will know where things are. You can leave at any point, and start this again whenever you like from Interface tour in My Menu at the top right.')),
+            'text' => lang('Every screen sits in the same frame: the menu down the left and the bar across the top. A few short steps and you will know where things are. You can leave at any point, and start this again whenever you like from Interface tour in My Menu at the top right.')),
 
         // The menu is in two different places depending on how wide the
         // window is, so it is explained twice and each version stands down
@@ -301,10 +301,10 @@ function pg_tour_shell_steps()
 
         array(
             'at' => 'chat',
-            'target' => '#pg-chat-root .pg-chat-launcher',
-            'placement' => 'left',
+            'target' => '#menu_item_30',
+            'placement' => 'right',
             'title' => lang('Chat'),
-            'text' => lang('Everyone else signed in to this site is listed here, and you can write to them without leaving the screen you are on. Files can be attached to a message, and staff find an AI assistant in the same list.')),
+            'text' => lang('Your conversations with everyone else signed in to this site, and with the visitors of the site, open from this row. Files can be attached to a message, and staff find an AI assistant in the same list.')),
 
         array(
             'at' => 'account',
