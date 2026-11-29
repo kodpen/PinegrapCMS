@@ -379,6 +379,8 @@ StyleDesigner.definePart('bglayers', function (K) {
             if (!host._bgl || K.optState || (!key && !custom)) return;
             var layers = copy(), l = cur(layers);
             if (!l) return;
+            // A number field emptied or given no number keeps its value.
+            if (/^(ca|sa|sp|angle|from)$/.test(key || '') && !isFinite(parseFloat(t.value))) { draw(host, host._bgl.node); return; }
             if (custom) {
                 var c = custom === 'c' ? l.c : chosen(l).c;
                 delete c.p; c.v = t.value; ui.pal = '';
@@ -392,7 +394,12 @@ StyleDesigner.definePart('bglayers', function (K) {
             if (!key || !host._bgl) return;
             var layers = copy(), l = cur(layers);
             if (!l) return;
+            // Each step starts again from the written stops, so the chosen
+            // stop stays the one in their order: a stop the Position slider
+            // takes past another must not hand the next step the other one.
+            var keep = ui.stop;
             setVal(l, key, t.value);
+            ui.stop = keep;
             var num = t.parentNode.querySelector('[data-bgl="' + key + '"]');
             if (num) num.value = t.value;
             preview(host, layers);
