@@ -1362,7 +1362,9 @@
     // host.zoomMin and host.zoomMax (else 0.25 and 2; never below 0.05),
     // and host.start() a point ({ x, y }, or null) fit() shows 48 px in from
     // the top left when everything does not fit at the smallest zoom (else
-    // the middle of everything).
+    // the middle of everything), host.far a zoom below which the viewport
+    // carries the class pgc-far (never without it). The zoom is written as
+    // --pgc-zoom on the viewport.
     function viewport(host) {
         var zoomMin = Math.max(ZOOM_FLOOR, host.zoomMin || ZOOM_MIN);
         var zoomMax = host.zoomMax || ZOOM_MAX;
@@ -1381,6 +1383,20 @@
             ui.viewport.style.backgroundSize = dots + 'px ' + dots + 'px';
             ui.viewport.style.backgroundPosition = v.x + 'px ' + v.y + 'px';
             ui.zoomLabel.textContent = Math.round(v.k * 100) + '%';
+
+            // The zoom for styles that keep a size on the screen
+            // (calc(12px / var(--pgc-zoom))), and pgc-far below host.far.
+            if (ui.viewport.style.setProperty) {
+                ui.viewport.style.setProperty('--pgc-zoom', String(v.k));
+            }
+
+            if (host.far && ui.viewport.classList) {
+                if (v.k < host.far) {
+                    ui.viewport.classList.add('pgc-far');
+                } else {
+                    ui.viewport.classList.remove('pgc-far');
+                }
+            }
         }
 
         function zoomAt(clientX, clientY, factor) {
@@ -1702,7 +1718,10 @@
     //  - label(item) (optional): a box's name in what the focus announces
     //    (else its aria-label, else its id);
     //  - groups() (optional): the headings groups() draws behind the boxes,
-    //    [{ id, label, x, y, w, kind }] as G.arrange() gives them;
+    //    [{ id, label, x, y, w, kind }] as G.arrange() gives them; a heading
+    //    may carry action ({ label, run }), a button after its label whose
+    //    click calls run() (its press is its own);
+    //  - far (optional): a zoom below which the viewport carries pgc-far;
     //  - classes (optional, each name else its CLASSES default, styled by
     //    the pgc- block of backend.src.css): { panning, space } put on the
     //    viewport while it pans and while Space is held; box, port, edge (a
@@ -1768,7 +1787,7 @@
 
     function create(adapter) {
         var ui = adapter.ui;
-        var view = viewport({ ui: ui, view: adapter.view, items: adapter.items, size: adapter.size, zoomMin: adapter.zoomMin, zoomMax: adapter.zoomMax, start: adapter.start });
+        var view = viewport({ ui: ui, view: adapter.view, items: adapter.items, size: adapter.size, zoomMin: adapter.zoomMin, zoomMax: adapter.zoomMax, start: adapter.start, far: adapter.far });
         var pointers = {};
         var pinch = null;
         var drag = null;
@@ -2375,19 +2394,27 @@
 
         // The headings of adapter.groups() drawn behind the boxes: a label
         // and a rule each, at its place and width; drawn again on each call.
+        // A heading's action is a button after its label: the holder is then
+        // left to assistive technology, its labels and rules hidden.
         function groups() {
             var old = ui.layer.querySelector('.' + classes.group + 's');
             var holder = document.createElement('div');
+            var list = adapter.groups ? adapter.groups() : [];
+            var acts = list.some(function (one) { return !!(one && one.action); });
 
             if (old) {
                 old.parentNode.removeChild(old);
             }
 
             holder.className = classes.group + 's';
-            holder.setAttribute('aria-hidden', 'true');
+
+            if (!acts) {
+                holder.setAttribute('aria-hidden', 'true');
+            }
+
             ui.layer.insertBefore(holder, ui.layer.firstChild);
 
-            (adapter.groups ? adapter.groups() : []).forEach(function (one) {
+            list.forEach(function (one) {
                 var head = document.createElement('div');
                 var label = document.createElement('span');
                 var rule = document.createElement('span');
@@ -2401,6 +2428,29 @@
                 label.textContent = one.label || '';
                 rule.className = classes.group + '-rule';
                 head.appendChild(label);
+
+                if (acts) {
+                    label.setAttribute('aria-hidden', 'true');
+                    rule.setAttribute('aria-hidden', 'true');
+                }
+
+                if (one.action) {
+                    var act = document.createElement('button');
+
+                    act.className = classes.group + '-action';
+                    act.setAttribute('type', 'button');
+                    act.textContent = one.action.label || '';
+                    act.addEventListener('click', function (event) {
+                        event.preventDefault();
+                        event.stopPropagation();
+
+                        if (one.action.run) {
+                            one.action.run();
+                        }
+                    });
+                    head.appendChild(act);
+                }
+
                 head.appendChild(rule);
                 holder.appendChild(head);
             });
@@ -2762,6 +2812,10 @@
         }
 
         function own(target) {
+            if (target.closest && target.closest('.' + classes.group + '-action')) {
+                return true;
+            }
+
             return !!(adapter.ownClicks && target.closest && target.closest(adapter.ownClicks));
         }
 

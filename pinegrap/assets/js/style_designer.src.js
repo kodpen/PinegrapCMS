@@ -80537,7 +80537,12 @@ const StyleDesigner = (function () {
         zoomBtn.addEventListener('click', function () {
             if (_sdProto.canvas && _sdProto.view.k > 0) _sdProto.canvas.view.zoomBy(1 / _sdProto.view.k);
         });
-        ui.zoomLabel = { set textContent(text) { zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0); } };
+        // Below 15% only the start, the selected and the hovered frame keep
+        // their names far away (sd-proto-farthest).
+        ui.zoomLabel = { set textContent(text) {
+            zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0);
+            if (ui.viewport && _sdProto.view) ui.viewport.classList.toggle('sd-proto-farthest', _sdProto.view.k < 0.15);
+        } };
         var zoomIn = _sdProtoButton('bi-plus-lg', _sdT('Zoom In'), function () { if (_sdProto.canvas) _sdProto.canvas.view.zoomBy(1.2); });
         // Fit shows everything, so a zoom to a frame is forgotten.
         var fit = _sdProtoButton('bi-arrows-angle-contract', _sdT('Fit to screen'), function () {
@@ -80563,7 +80568,11 @@ const StyleDesigner = (function () {
         ui.viewBtn = _sdProtoMenuButton('bi-eye', _sdT('View'));
         ui.allEdges = _sdProtoMenuRow('bi-diagram-3', _sdT('All arrows'), true, function () { _sdProtoAllEdges(!_sdProtoAllEdgesOn()); });
         ui.sharedParts = _sdProtoMenuRow('bi-puzzle', _sdT('Shared parts'), true, function () { _sdProtoSharedParts(!_sdProtoSharedOn()); });
-        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts]);
+        // E-mail pages: their band folded to one row of names, or their
+        // frames; Legend: the card at the map's bottom left.
+        ui.emailsRow = _sdProtoMenuRow('bi-envelope', _sdT('E-mail pages'), true, function () { _sdProtoEmails(!_sdProtoEmailsOn()); });
+        ui.legendRow = _sdProtoMenuRow('bi-info-square', _sdT('Legend'), true, function () { _sdProtoLegend(!_sdProtoLegendOn()); });
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
         view.appendChild(ui.viewBtn);
 
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
@@ -80715,10 +80724,61 @@ const StyleDesigner = (function () {
             ui.viewport.focus({ preventScroll: true });
         }));
         ui.stage.appendChild(ui.pathBar);
+        ui.stage.appendChild(_sdProtoLegendBuild(ui));
+        // Reading and failed (_sdProtoState()): a status line over skeleton
+        // frames, or an alert with "Read again".
+        ui.state = _sdProtoEl('div', 'sd-proto-state');
+        ui.state.hidden = true;
+        ui.stateSkel = _sdProtoEl('div', 'sd-proto-skel');
+        ui.stateSkel.setAttribute('aria-hidden', 'true');
+        for (var sk = 0; sk < 6; sk++) ui.stateSkel.appendChild(_sdProtoEl('span', 'sd-proto-skel-frame'));
+        ui.state.appendChild(ui.stateSkel);
+        ui.stateLine = _sdProtoEl('div', 'sd-proto-state-line');
+        ui.stateLine.setAttribute('role', 'status');
+        ui.state.appendChild(ui.stateLine);
+        ui.stateAlert = _sdProtoEl('div', 'sd-proto-state-alert');
+        ui.stateAlert.setAttribute('role', 'alert');
+        ui.stateAlert.hidden = true;
+        var alertIcon = _sdProtoEl('span', 'bi bi-exclamation-triangle');
+        alertIcon.setAttribute('aria-hidden', 'true');
+        ui.stateAlert.appendChild(alertIcon);
+        ui.stateAlertText = _sdProtoEl('span', 'sd-proto-state-text');
+        ui.stateAlert.appendChild(ui.stateAlertText);
+        var again = _sdProtoEl('button', 'sd-proto-state-again', _sdT('Read again'));
+        again.type = 'button';
+        again.addEventListener('click', function () { _sdProtoLoad(); });
+        ui.stateAlert.appendChild(again);
+        ui.state.appendChild(ui.stateAlert);
+        ui.stage.appendChild(ui.state);
+        // One page: "Add the next page" with the bar's New page and Sketch.
+        ui.oneCard = _sdProtoEl('div', 'sd-proto-onecard');
+        ui.oneCard.hidden = true;
+        ui.oneCard.appendChild(_sdProtoEl('div', 'sd-proto-onecard-title', _sdT('Add the next page')));
+        var oneNew = _sdProtoEl('button', 'sd-proto-onecard-btn', _sdT('New page'));
+        oneNew.type = 'button';
+        oneNew.addEventListener('click', function () { _sdSketchNewPage(); });
+        var oneSketch = _sdProtoEl('button', 'sd-proto-onecard-btn', _sdT('Sketch a page'));
+        oneSketch.type = 'button';
+        oneSketch.addEventListener('click', function () { _sdSketchSwitch(!_sdProto.sketchOn); });
+        var oneRow = _sdProtoEl('div', 'sd-proto-onecard-row');
+        oneRow.appendChild(oneNew);
+        oneRow.appendChild(oneSketch);
+        ui.oneCard.appendChild(oneRow);
+        ui.stage.appendChild(ui.oneCard);
         // The stage and, right of it, the side panel (F15): its tabs Links
         // (the selected page's links) and Comments (the prototype comments,
         // drawn by the comments part), in the right column's tab pattern.
         ui.root.appendChild(_sdProtoSearchBuild(ui));
+        // Viewing only (K2): the tab is locked or the design is open in
+        // view mode; Play and Share stay (_sdProtoPlayState()).
+        ui.viewOnly = _sdProtoEl('div', 'sd-proto-viewonly');
+        ui.viewOnly.setAttribute('role', 'note');
+        var eye = _sdProtoEl('span', 'bi bi-eye');
+        eye.setAttribute('aria-hidden', 'true');
+        ui.viewOnly.appendChild(eye);
+        ui.viewOnly.appendChild(_sdProtoEl('span', '', _sdT('Viewing only: links cannot be changed here.')));
+        ui.viewOnly.hidden = true;
+        ui.root.appendChild(ui.viewOnly);
         ui.body = _sdProtoEl('div', 'sd-proto-body');
         ui.body.appendChild(ui.stage);
         ui.side = _sdProtoEl('aside', 'sd-proto-list');
@@ -80825,8 +80885,10 @@ const StyleDesigner = (function () {
             focus: true,
             focusChanged: function (id) { _sdProtoFocused(id); },
             label: function (item) { return item.kind === 'chip' ? _sdProtoChipText(item) : _sdProtoFrameName(item); },
-            groups: function () { return _sdProto.layout ? _sdProto.layout.headings : []; },
+            groups: function () { return _sdProto.layout ? _sdProtoHeadings(_sdProto.layout.headings) : []; },
             boxRole: function () { return _sdT('Frame'); },
+            // Far away a frame is its picture and its name (pgc-far).
+            far: 0.35,
             item: function (id) { return _sdProto.byId[id] || null; },
             // Frames and chips move; an arrow from a link row's port
             // re-points that link (_sdProtoConnect()).
@@ -81165,6 +81227,7 @@ const StyleDesigner = (function () {
         var missing = designed.shared.filter(function (s) { return !s.loaded; }).map(function (s) { return s.id; });
 
         _sdProtoStatus(_sdT('Reading the links…'));
+        _sdProtoState('reading');
 
         var ask = function () {
             if (seq !== _sdProto.seq) return;
@@ -81177,12 +81240,15 @@ const StyleDesigner = (function () {
                 if (seq !== _sdProto.seq) return;
                 if (!read || read.status !== 'success') {
                     _sdProtoStatus((read && read.message) ? read.message : _sdT('The links could not be read.'));
+                    _sdProtoState('failed', (read && read.message) ? read.message : '');
                     return;
                 }
                 _sdProto.env = read.env || {};
                 _sdProtoDraw(H.mark(designed, read, tabs));
             }, function () {
-                if (seq === _sdProto.seq) _sdProtoStatus(_sdT('The links could not be read.'));
+                if (seq !== _sdProto.seq) return;
+                _sdProtoStatus(_sdT('The links could not be read.'));
+                _sdProtoState('failed', '');
             });
         };
 
@@ -81254,6 +81320,14 @@ const StyleDesigner = (function () {
         if (item.pic) node.appendChild(_sdProtoPicBox(item));
         else if (item.thumb) node.appendChild(_sdProtoThumb(item));
         else if (!item.rows.length) node.appendChild(_sdProtoEl('div', 'sd-proto-empty', _sdT('No links')));
+        // Far away (pgc-far) the head is not drawn: the name stands under
+        // the picture at one size on the screen, the counts as dots.
+        var far = _sdProtoEl('div', 'sd-proto-farname');
+        far.setAttribute('aria-hidden', 'true');
+        if (brokenHere) far.appendChild(_sdProtoEl('span', 'sd-proto-fardot sd-proto-fardot-broken'));
+        if (emptyHere) far.appendChild(_sdProtoEl('span', 'sd-proto-fardot sd-proto-fardot-empty'));
+        far.appendChild(_sdProtoEl('span', 'sd-proto-farname-text', _sdProtoFrameName(item)));
+        node.appendChild(far);
     }
 
     // Where an arrow leaves its frame (F14): at its link's mark on the
@@ -81507,7 +81581,8 @@ const StyleDesigner = (function () {
         var P = _sdProto.pics;
         var openH = {};
         if (P.full && P.pageH[P.full]) openH[P.full] = P.pageH[P.full];
-        return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };
+        return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),
+            emails: _sdT('E-mail pages'), emailsOpen: _sdProtoEmailsOn() };
     }
 
     // Tidy up: every frame and chip back in the arrangement, after a
@@ -81557,6 +81632,131 @@ const StyleDesigner = (function () {
             _sdProto.layout = null;
             _sdProtoDraw(_sdProto.marked);
         }
+    }
+
+    // View › "E-mail pages": folded unless opened in this browser
+    // (pg_proto_emails).
+    function _sdProtoEmailsOn() {
+        try { return window.localStorage.getItem('pg_proto_emails') === '1'; } catch (e) { return false; }
+    }
+
+    // The band opened or folded: the map arranged again.
+    function _sdProtoEmails(on) {
+        try {
+            if (on) window.localStorage.setItem('pg_proto_emails', '1');
+            else window.localStorage.removeItem('pg_proto_emails');
+        } catch (e) {}
+        _sdProtoViewMarks();
+        if (_sdProto.marked) {
+            _sdProto.layout = null;
+            _sdProto.keepView = true;
+            _sdProtoDraw(_sdProto.marked);
+        }
+    }
+
+    // View › "Legend": shown until first closed in this browser
+    // (pg_proto_legend).
+    function _sdProtoLegendOn() {
+        try { return window.localStorage.getItem('pg_proto_legend') !== '0'; } catch (e) { return true; }
+    }
+
+    function _sdProtoLegend(on) {
+        try {
+            if (on) window.localStorage.removeItem('pg_proto_legend');
+            else window.localStorage.setItem('pg_proto_legend', '0');
+        } catch (e) {}
+        _sdProtoViewMarks();
+    }
+
+    // The View menu's E-mail pages and Legend rows, and the legend card.
+    function _sdProtoViewMarks() {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.emailsRow) return;
+        var mail = _sdProtoEmailsOn();
+        var legend = _sdProtoLegendOn();
+        ui.emailsRow.classList.toggle('active', mail);
+        ui.emailsRow.setAttribute('aria-checked', mail ? 'true' : 'false');
+        ui.legendRow.classList.toggle('active', legend);
+        ui.legendRow.setAttribute('aria-checked', legend ? 'true' : 'false');
+        ui.legend.hidden = !legend;
+    }
+
+    // The legend card over the stage's bottom left corner, outside the
+    // zoom: the map's marks named. Its × closes it for this browser.
+    function _sdProtoLegendBuild(ui) {
+        ui.legend = _sdProtoEl('div', 'sd-proto-legend');
+        ui.legend.setAttribute('role', 'group');
+        ui.legend.setAttribute('aria-label', _sdT('Legend'));
+        var head = _sdProtoEl('div', 'sd-proto-legend-head');
+        head.appendChild(_sdProtoEl('span', 'sd-proto-legend-title', _sdT('Legend')));
+        var close = _sdProtoButton('bi-x-lg', _sdT('Close the legend'), function () {
+            _sdProtoLegend(false);
+            ui.viewport.focus({ preventScroll: true });
+        });
+        close.className = 'sd-proto-legend-close';
+        head.appendChild(close);
+        ui.legend.appendChild(head);
+        [['frame', _sdT('Page')], ['part', _sdT('Shared part')], ['link', _sdT('Link')], ['broken', _sdT('Broken link')], ['empty', _sdT('Link without a target')], ['start', _sdT('Start')]].forEach(function (one) {
+            var row = _sdProtoEl('div', 'sd-proto-legend-row');
+            var mark = _sdProtoEl('span', 'sd-proto-legend-mark sd-proto-legend-' + one[0]);
+            mark.setAttribute('aria-hidden', 'true');
+            if (one[0] === 'start') mark.textContent = _sdT('Start');
+            row.appendChild(mark);
+            row.appendChild(_sdProtoEl('span', 'sd-proto-legend-text', one[1]));
+            ui.legend.appendChild(row);
+        });
+        ui.legend.hidden = !_sdProtoLegendOn();
+        return ui.legend;
+    }
+
+    // The headings as the core draws them: the folded e-mail band's "show"
+    // becomes its Show button.
+    function _sdProtoHeadings(list) {
+        return (list || []).map(function (h) {
+            if (h.action !== 'show') return h;
+            var out = {};
+            Object.keys(h).forEach(function (k) { out[k] = h[k]; });
+            out.action = { label: _sdT('Show'), run: function () { _sdProtoEmails(true); } };
+            return out;
+        });
+    }
+
+    // Reading ('reading'), failed ('failed', the server's words or ''), or
+    // drawn (null): the line over skeleton frames, the alert with Read again.
+    function _sdProtoState(kind, message) {
+        var ui = _sdProto.ui;
+        if (!ui || !ui.state) return;
+        ui.state.hidden = !kind;
+        ui.state.classList.toggle('sd-proto-state-failed', kind === 'failed');
+        ui.stateSkel.hidden = kind !== 'reading';
+        ui.stateLine.textContent = kind === 'reading' ? _sdT('Reading the links…') : '';
+        ui.stateAlert.hidden = kind !== 'failed';
+        ui.stateAlertText.textContent = message || _sdT('The links could not be read.');
+        if (kind) ui.oneCard.hidden = true;
+    }
+
+    // The folded e-mail band's row of name chips at its place, cut to the
+    // band's width.
+    function _sdProtoEmailRow(whole) {
+        var ui = _sdProto.ui;
+        var band = whole.emails;
+        if (!band || band.open || !band.place) return;
+        var heading = (whole.headings || []).filter(function (h) { return h.id === 'emails'; })[0];
+        var row = _sdProtoEl('div', 'sd-proto-email-row');
+        row.style.left = band.place.x + 'px';
+        row.style.top = band.place.y + 'px';
+        row.style.maxWidth = (heading ? heading.w : 248) + 'px';
+        var byId = {};
+        whole.frames.forEach(function (f) { byId[f.id] = f; });
+        band.ids.forEach(function (id) {
+            var chip = _sdProtoEl('span', 'sd-proto-email-chip');
+            var icon = _sdProtoEl('span', 'bi bi-envelope');
+            icon.setAttribute('aria-hidden', 'true');
+            chip.appendChild(icon);
+            chip.appendChild(_sdProtoEl('span', 'sd-proto-email-name', byId[id] ? _sdProtoFrameName(byId[id]) : ''));
+            row.appendChild(chip);
+        });
+        ui.boxes.appendChild(row);
     }
 
     function _sdProtoAllEdgesOn() {
@@ -83606,6 +83806,11 @@ const StyleDesigner = (function () {
         var canvas = _sdProto.canvas;
         var ui = _sdProto.ui;
         frameId = String(frameId);
+        // A link of a folded e-mail page, or one leading into the band:
+        // the band opens first.
+        _sdProtoShowFrame(frameId);
+        var leads = _sdProto.whole ? _sdProto.whole.edges.filter(function (e) { return e.id === frameId + '|' + port; })[0] : null;
+        if (leads) _sdProtoShowFrame(leads.to);
         if (!canvas || !_sdProto.byId[frameId] || !_sdProto.layout) return;
         var edge = _sdProto.layout.edges.filter(function (e) { return e.id === frameId + '|' + port; })[0] || null;
         var focused = canvas.focused();
@@ -83958,7 +84163,10 @@ const StyleDesigner = (function () {
 
     // A frame left out by View › "Shared parts" drawn again: the switch on.
     function _sdProtoShowFrame(id) {
-        if (!_sdProto.byId[id] && _sdProto.hidden && _sdProto.hidden[id]) _sdProtoSharedParts(true);
+        var item = (!_sdProto.byId[id] && _sdProto.hidden) ? _sdProto.hidden[id] : null;
+        if (!item) return;
+        if (item.kind === 'page' && item.email) _sdProtoEmails(true);
+        else _sdProtoSharedParts(true);
     }
 
     function _sdProtoProblemsClose(refocus) {
@@ -84124,7 +84332,7 @@ const StyleDesigner = (function () {
         if (!ui || !s) return;
         var was = (keep && s.found && s.at >= 0) ? s.found.hits[s.at] : null;
         s.typed = ui.searchInput.value;
-        s.found = window.PGProtoHotspots.searchOf(_sdProto.layout, s.typed, function (item) {
+        s.found = window.PGProtoHotspots.searchOf(_sdProto.searchable || _sdProto.layout, s.typed, function (item) {
             return item.kind === 'chip' ? _sdProtoChipText(item) : _sdProtoFrameName(item);
         });
         s.at = -1;
@@ -84143,6 +84351,7 @@ const StyleDesigner = (function () {
         if (!s || !s.found || !canvas) return;
         s.at = window.PGProtoHotspots.searchStep(s.found.hits.length, s.at, dir);
         var hit = s.at >= 0 ? s.found.hits[s.at] : null;
+        if (hit) _sdProtoShowFrame(hit.frame);
         var item = hit ? _sdProto.byId[hit.frame] : null;
         if (!item) { _sdProtoSearchMark(); return; }
         if (!s.from) {
@@ -84235,7 +84444,9 @@ const StyleDesigner = (function () {
         _sdProto.ui.play.title = label;
         _sdProto.ui.play.setAttribute('aria-label', label);
         _sdProto.ui.share.hidden = !_pgPrototypeShareReady();
-        var viewOnly = _collab.mayEdit === false;
+        var active = _pgPageByKey(_activeKey);
+        var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');
+        _sdProto.ui.viewOnly.hidden = !viewOnly;
         _sdProto.ui.sketchBtn.disabled = viewOnly;
         _sdProto.ui.sketchNew.disabled = viewOnly;
         _sdProto.ui.tidy.disabled = viewOnly;
@@ -84259,7 +84470,16 @@ const StyleDesigner = (function () {
         // `whole` holds every frame; with View › "Shared parts" off the
         // map draws it without the shared frames, whose links still count.
         var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());
-        var l = _sdProtoSharedOn() ? whole : H.withoutShared(whole);
+        // The folded e-mail pages are not drawn either: their band's row
+        // stands for them; the search still finds them.
+        var shown = H.withoutFolded(whole);
+        var l = _sdProtoSharedOn() ? shown : H.withoutShared(shown);
+        // A switch turned keeps the view where it was.
+        if (_sdProto.keepView) first = false;
+        _sdProto.keepView = false;
+        _sdProto.whole = whole;
+        _sdProto.searchable = _sdProtoSharedOn() ? whole : H.withoutShared(whole);
+        _sdProtoState(null);
 
         _sdProtoMenuClose(false);
         _sdProtoProblemsClose(false);
@@ -84285,7 +84505,7 @@ const StyleDesigner = (function () {
 
         l.frames.forEach(function (item) {
             ui.boxes.appendChild(canvas.box(item, {
-                className: 'sd-proto-frame sd-proto-' + item.kind + (item.key && item.key === _activeKey ? ' sd-proto-active' : ''),
+                className: 'sd-proto-frame sd-proto-' + item.kind + (item.key && item.key === _activeKey ? ' sd-proto-active' : '') + (item.start ? ' sd-proto-is-start' : ''),
                 into: true,
                 fill: function (node) { _sdProtoFill(item, node); }
             }));
@@ -84302,6 +84522,8 @@ const StyleDesigner = (function () {
                 }
             }));
         });
+
+        _sdProtoEmailRow(whole);
 
         // The sketch pages after the design's own.
         _sdSketchMount(false);
@@ -84320,7 +84542,8 @@ const StyleDesigner = (function () {
         canvas.groups();
 
         var count = whole.edges.length;
-        var pages = l.frames.filter(function (f) { return f.kind === 'page'; }).length;
+        // The folded e-mail pages count too.
+        var pages = whole.frames.filter(function (f) { return f.kind === 'page'; }).length;
         var broken = _sdProto.broken.list.length;
         // "N pages · N links" (D59), and "Problems · N" after it.
         _sdProtoStatus(_sdT('{var:1} pages', pages) + ' · ' + _sdT('{var:1} links', count));
@@ -84342,6 +84565,10 @@ const StyleDesigner = (function () {
         }
         _sdProtoAllEdges(_sdProtoAllEdgesOn());
         _sdProtoSharedMark();
+        _sdProtoViewMarks();
+        // One page: the card to add the next, for an operator who may add
+        // one (not a content-level one, not in view mode).
+        ui.oneCard.hidden = !(pages === 1 && !_sdIsContentLevel() && _collab.mayEdit !== false);
         // A new arrangement starts from Fit, so a zoom to a frame is
         // forgotten; a redraw keeps it and names its frame again.
         if (first) {

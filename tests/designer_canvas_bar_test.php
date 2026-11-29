@@ -238,7 +238,7 @@ function test_designer_canvas_bar_prototype_mode()
 	pg_assert_contains("[ui.play, ui.share].forEach(function (b) { b.classList.add('sd-bp-outline'); });", $build, 'both outlined');
 	pg_assert_contains("ui.listToggle.classList.add('sd-proto-links-btn');", $build, 'Links is the narrow screen\'s button');
 
-	pg_assert_contains("set textContent(text) { zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0); }", $build, 'the map\'s zoom is written as the canvas\'s');
+	pg_assert_contains("zoomBtn.textContent = _sdT('{var:1}%', parseInt(text, 10) || 0);", $build, 'the map\'s zoom is written as the canvas\'s');
 	pg_assert_contains('_sdProto.canvas.view.zoomBy(1 / _sdProto.view.k);', $build, 'a click on it goes back to 100%, as on the canvas');
 	pg_assert_true(strpos($build, "_sdProtoEl('span', 'sd-proto-btn-label'") === false, 'a label folds with the bar (sd-vb-txt), not by the window');
 
@@ -403,7 +403,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $build, 'Tidy up in More');
 	pg_assert_contains("var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });", $build, 'Read the links again in More');
 	pg_assert_contains("ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {", $build, 'the shortest path in More');
-	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts]);", $build, 'View holds its switches: All arrows, Shared parts');
+	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds its switches: All arrows, Shared parts, E-mail pages, Legend');
 	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);", $build, 'More holds its three rows');
 	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
 
@@ -434,7 +434,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains('return (page && page.page_id > 0 && page.page_draft && !page.pickedPending) ? page.page_id : 0;', $start, 'at the selected saved draft, else the first');
 	pg_assert_contains('_sdProto.ui.share.hidden = !_pgPrototypeShareReady();', designer_canvas_bar_fn($js, '_sdProtoPlayState'), 'shown as the Preview menu\'s row is');
 	$bar = designer_canvas_bar_fn($js, '_sdProtoPlayState');
-	pg_assert_contains('var viewOnly = _collab.mayEdit === false;', $bar, 'view mode');
+	pg_assert_contains("var viewOnly = _collab.mayEdit === false || !!(active && active.access === 'locked');", $bar, 'view mode or a locked tab');
 	pg_assert_contains('_sdProto.ui.sketchBtn.disabled = viewOnly;', $bar, 'Sketch disabled in view mode');
 	pg_assert_contains('_sdProto.ui.sketchNew.disabled = viewOnly;', $bar, 'New page disabled in view mode');
 	pg_assert_contains('_sdProto.ui.tidy.disabled = viewOnly;', $bar, 'Tidy up disabled in view mode');

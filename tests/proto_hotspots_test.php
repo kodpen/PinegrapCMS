@@ -759,7 +759,7 @@ function test_proto_hotspots_view_arrangement_and_tidy_up()
 
 	pg_assert_contains('var whole = H.layout(marked, _sdProtoSaved(), _sdProtoSections());', $source, 'the view hands the sections');
 	pg_assert_contains("byGroup[gid] = { id: gid, label: _pgTabGroupLabel(gid), keys: [] };", $source, 'a section per tab group, named as the strip names it');
-	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the headings are translated');
+	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),", $source, 'the headings are translated');
 	pg_assert_contains("if (item.start) head.appendChild(_sdProtoEl('span', 'sd-proto-start', _sdT('Start')));", $source, 'the start frame says so');
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $source, 'Tidy up sits in the bar\'s More menu with its name');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
@@ -907,7 +907,7 @@ function test_proto_hotspots_view_focus_and_all_arrows()
 
 	pg_assert_contains('focus: true,', $source, 'the view passes the focus');
 	pg_assert_contains('focusChanged: function (id) { _sdProtoFocused(id); },', $source, 'a change of focus marks the rows again and draws the links panel');
-	pg_assert_contains('groups: function () { return _sdProto.layout ? _sdProto.layout.headings : []; },', $source, 'the section headings come from the layout');
+	pg_assert_contains('groups: function () { return _sdProto.layout ? _sdProtoHeadings(_sdProto.layout.headings) : []; },', $source, 'the section headings come from the layout');
 	pg_assert_contains("canvas.groups();", $source, 'and are drawn with each draw');
 	pg_assert_contains("var focusOn = (first || _sdProto.focusOpen) ? 'p:' + _activeKey : canvas.focused();", $source, 'opening selects the open tab\'s frame');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_all_edges') === '1'", $source, '"All arrows" is kept in this browser');
@@ -2357,7 +2357,7 @@ function test_proto_hotspots_view_opens_the_page_whole()
 	pg_assert_contains("if (pic.frame.getAttribute('height') !== H.PIC_FRAME.height) pic.frame.setAttribute('height', H.PIC_FRAME.height);", $source, 'measured at the cut');
 	pg_assert_contains("_sdProtoPicPinVh(doc);\n            pic.frame.setAttribute('height', String(pic.cut));", $source, 'viewport heights pinned before the frame grows');
 	pg_assert_contains("var rects = H.picRects(item.rows, pic.marks, item.sharedId, pic.cut);", $source, 'the marks down to what is shown');
-	pg_assert_contains("partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn() };", $source, 'the layout gets the open page\'s height');
+	pg_assert_contains("partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),", $source, 'the layout gets the open page\'s height');
 	pg_assert_contains("_sdProtoPicSettle();\n    }", $source, 'the frames are placed again');
 	pg_assert_contains("if (id === P.full) return;", $source, 'the cap keeps the open picture');
 	pg_assert_contains("_sdT('Show the whole page')", $source, 'the open button\'s words');
@@ -2703,7 +2703,7 @@ function test_proto_hotspots_view_search()
 	pg_assert_contains("ui.searchBtn = _sdProtoButton('bi-search', _sdT('Search pages and links')", $source, 'a button in the bar');
 	pg_assert_contains("find.appendChild(ui.searchBtn);", $source, 'in the canvas bar\'s Prototype mode');
 	pg_assert_contains("ui.root.appendChild(_sdProtoSearchBuild(ui));", $source, 'the row over the map');
-	pg_assert_contains('s.found = window.PGProtoHotspots.searchOf(_sdProto.layout, s.typed, function (item) {', $source, 'the pure matcher with the names the view shows');
+	pg_assert_contains('s.found = window.PGProtoHotspots.searchOf(_sdProto.searchable || _sdProto.layout, s.typed, function (item) {', $source, 'the pure matcher with the names the view shows');
 	pg_assert_contains('var dir = window.PGProtoHotspots.searchKey(event);', $source, 'the box\'s keys');
 	pg_assert_contains('_sdProtoZoomTo(item.id);', $source, 'a match is zoomed to');
 	pg_assert_contains("_sdProtoSearchClose(false);\n        _sdProtoPathClear(true);\n        _sdProtoRowDragEnd(false);", $source, 'closing the view closes the search');
@@ -2918,7 +2918,7 @@ function test_proto_hotspots_view_widget_part_of_its_frame()
 	pg_assert_contains("_sdT('From this page\\'s widgets · {var:1}', fromWidgets.length)", $source, 'the Links tab\'s group');
 	pg_assert_contains("_sdT('Change in the widget\\'s settings')", $source, 'the quiet link of a setting row');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_shared') !== '0'", $source, 'Shared parts on unless turned off in this browser');
-	pg_assert_contains("var l = _sdProtoSharedOn() ? whole : H.withoutShared(whole);", $source, 'off, the column is not drawn');
+	pg_assert_contains("var l = _sdProtoSharedOn() ? shown : H.withoutShared(shown);", $source, 'off, the column is not drawn');
 	pg_assert_contains("_sdProto.issues = H.problemsOf(whole);", $source, 'its links still count');
 }
 

@@ -1077,6 +1077,8 @@
 
     // The marks that end on a chip, in the order the chips are stacked.
     var CHIP_MARKS = ['page', 'anchor', 'contact', 'external', 'hidden', 'broken'];
+    // The place of the folded e-mail band's row of name chips in arrange().
+    var EMAIL_ROW = 'e:emails';
 
     // The rows of one frame: one per link hotspot; a menu or region gives
     // one row per link it holds, or one row marked broken when the read
@@ -1371,8 +1373,21 @@
             bands.push({ id: str(section && section.id), label: str(section && section.label), items: items });
         });
 
-        var rest = pageIds.filter(function (id) { return !used[id]; });
-        var restBand = { id: 'pages', label: bands.length ? str(opts.rest) : '', items: rest };
+        // The e-mail pages (opts.emails, the band's label): out of their
+        // bands into the last one, the start left where it is. Folded
+        // (unless opts.emailsOpen) the band holds one row of name chips,
+        // EMAIL_ROW, in place of their frames.
+        var mailIds = !str(opts.emails) ? [] : pageIds.filter(function (id) { return id !== start && byId[id].email === true; });
+        var mailOpen = opts.emailsOpen === true;
+        var isMail = {};
+
+        mailIds.forEach(function (id) { isMail[id] = true; });
+        bands.forEach(function (band) {
+            band.items = band.items.filter(function (id) { return !isMail[id]; });
+        });
+
+        var rest = pageIds.filter(function (id) { return !used[id] && !isMail[id]; });
+        var restBand = { id: 'pages', label: (bands.length || mailIds.length) ? str(opts.rest) : '', items: rest };
 
         // The start's band leads: the tabs in no group come first when the
         // first tab is one of them, else last.
@@ -1385,6 +1400,11 @@
             band.items.sort(function (a, b) { return rank[a] - rank[b]; });
         });
 
+        if (mailIds.length) {
+            mailIds.sort(function (a, b) { return rank[a] - rank[b]; });
+            bands.push({ id: 'emails', label: str(opts.emails) + ' · ' + mailIds.length, items: mailOpen ? mailIds.slice() : [EMAIL_ROW] });
+        }
+
         var laid = G.arrange(bands, {
             cols: GRID.cols,
             w: FRAME.w,
@@ -1393,7 +1413,7 @@
             gapY: GRID.gap,
             head: GRID.head,
             sideGap: GRID.side,
-            size: function (id) { return has(byId, id) ? { w: byId[id].w, h: byId[id].h } : null; },
+            size: function (id) { return has(byId, id) ? { w: byId[id].w, h: byId[id].h } : (id === EMAIL_ROW ? { w: FRAME.w, h: FRAME.chipH } : null); },
             // A long column of shared frames goes on beside itself rather
             // than far below the grid (F4).
             // View › "Shared parts" off (opts.sharedOff): no column; the
@@ -1411,8 +1431,19 @@
             }
         });
 
+        var row = laid.places[EMAIL_ROW] || null;
+
         frames.concat(chips).forEach(function (item) {
             var at = laid.places[item.id];
+
+            // A folded e-mail page stands at its band's row, wherever it was
+            // moved to.
+            if (isMail[item.id] && !mailOpen) {
+                item.folded = true;
+                item.x = row ? row.x : 0;
+                item.y = row ? row.y : 0;
+                return;
+            }
 
             if (at) {
                 item.x = at.x;
@@ -1422,8 +1453,47 @@
             place(item);
         });
         frames.forEach(function (frame) { frame.start = (frame.id === start); });
+        laid.headings.forEach(function (heading) {
+            if (heading.id === 'emails' && !mailOpen) {
+                heading.action = 'show';
+            }
+        });
 
-        return { frames: frames, chips: chips, edges: edges, headings: laid.headings, start: start };
+        // emails: the band's state, its pages and its row's place (folded).
+        var emails = !mailIds.length ? null : { open: mailOpen, ids: mailIds, place: (!mailOpen && row) ? { x: row.x, y: row.y } : null };
+
+        return { frames: frames, chips: chips, edges: edges, headings: laid.headings, start: start, emails: emails };
+    }
+
+    // The laid map without the folded e-mail pages: their frames, their
+    // arrows, and the chips only they lead to left out (the heading and the
+    // row stand for them). The links still count on `laid`.
+    function withoutFolded(laid) {
+        if (!isObject(laid)) {
+            return laid;
+        }
+
+        var folded = {};
+
+        (laid.frames || []).forEach(function (frame) {
+            if (frame.folded) {
+                folded[frame.id] = true;
+            }
+        });
+
+        var edges = (laid.edges || []).filter(function (edge) { return !folded[edge.from] && !folded[edge.to]; });
+        var used = {};
+
+        edges.forEach(function (edge) { used[edge.to] = true; });
+
+        var out = {};
+
+        Object.keys(laid).forEach(function (key) { out[key] = laid[key]; });
+        out.frames = (laid.frames || []).filter(function (frame) { return !folded[frame.id]; });
+        out.chips = (laid.chips || []).filter(function (chip) { return used[chip.id]; });
+        out.edges = edges;
+
+        return out;
     }
 
     // ── The page picture ──
@@ -3208,6 +3278,7 @@
         backKey: backKey,
         linkSpot: linkSpot,
         withoutShared: withoutShared,
+        withoutFolded: withoutFolded,
         backTo: backTo,
         widgetPages: widgetPages,
         widgetKind: widgetKind,

@@ -359,6 +359,7 @@
     "Viewing and valuation requests with their own page, status and the agent's messages, followed from the client's account.": "Kendi sayfası, durumu ve danışmanın mesajlarıyla gezme ve değerleme talepleri; müşteri bunları hesabından izler.",
     "Viewing confirmed": "Görme onaylandı",
     "Viewing not found": "Gezme talebi bulunamadı",
+    "Viewing only: links cannot be changed here.": "Yalnızca görüntüleme: bağlantılar burada değiştirilemez.",
     "Viewing pages and files in private folders": "Özel klasörlerdeki sayfa ve dosyaları görüntüleme",
     "Viewing requested": "Gösterim istendi",
     "Viewing {var:1} of {var:2} I can access. {var:3} Total": "Erişebileceğim {var:1} / {var:2} görüntüleniyor. Toplam {var:3}",
