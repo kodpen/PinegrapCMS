@@ -88,3 +88,31 @@ function test_api_variant_set_rows_the_route_checks_them()
 
 	pg_assert_contains('api_product_group_variant_rows_problem(', substr($source, $start, $end - $start), 'the row reader asks the check');
 }
+
+// The descriptions an assistant reads before its next call: after making the
+// attributes, the variant set route is the one that gives a variant picker,
+// and a product given option pairs on its own is not in one.
+function test_api_variant_set_rows_the_tools_lead_to_the_variant_set()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+
+	$routes = array();
+
+	foreach (api_schema() as $route) {
+		$routes[$route['id']] = $route;
+	}
+
+	pg_assert_contains('POST /product-groups/variant-sets', $routes['product_attributes.create']['description'], 'the attribute route names the set');
+
+	foreach (array('products.create') as $id) {
+		$said = '';
+
+		foreach ($routes[$id]['params'] as $param) {
+			if ($param['name'] === 'attributes') {
+				$said = $param['description'];
+			}
+		}
+
+		pg_assert_contains('POST /product-groups/variant-sets', $said, $id . ' attributes');
+	}
+}
