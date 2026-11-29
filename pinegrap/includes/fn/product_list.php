@@ -25,6 +25,32 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
+ * Which of the two lists view_products.php draws: the products or the
+ * variant sets. The mode in the address decides; else an address naming a
+ * product view (the dashboard's "Add stock", the main menu's "All Products"
+ * and "Out of stock") opens the products, since a view is the products
+ * list's alone; else the mode kept in the session, the products by default.
+ * Pure.
+ *
+ * @param mixed $get_mode     $_GET['mode'], null when absent
+ * @param mixed $get_filter   $_GET['filter'], null when absent
+ * @param mixed $session_mode the mode kept in the session, null when none
+ * @return string 'products' or 'variant_sets'
+ */
+function pg_product_list_screen_mode($get_mode, $get_filter, $session_mode)
+{
+    if ($get_mode !== null) {
+        return ($get_mode === 'variant_sets') ? 'variant_sets' : 'products';
+    }
+
+    if (is_string($get_filter) && ($get_filter !== '')) {
+        return 'products';
+    }
+
+    return ($session_mode === 'variant_sets') ? 'variant_sets' : 'products';
+}
+
+/**
  * The condition of the "All Out of Stock Products" view, which the main
  * menu's count reads on every panel page without building the other views
  * (and so without loading seo.php).

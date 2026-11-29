@@ -54,17 +54,19 @@ include_once('product_builder.php');
 // Handled before anything else on this screen runs: the product query, the
 // filters and the export all belong to the product view and none of it is
 // needed to draw the other one.
-if (isset($_GET['mode'])) {
-    $_SESSION['software']['view_products']['mode'] = (($_GET['mode'] ?? '') === 'variant_sets') ? 'variant_sets' : 'products';
-}
+// An address naming a product view (the dashboard's "Add stock", the main
+// menu's links) opens the products even when the variant sets were kept.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
-if (isset($_SESSION['software']['view_products']['mode'])
-    && (($_SESSION['software']['view_products']['mode'] ?? '') === 'variant_sets')) {
+$_SESSION['software']['view_products']['mode'] = pg_product_list_screen_mode(
+    $_GET['mode'] ?? null,
+    $_GET['filter'] ?? null,
+    $_SESSION['software']['view_products']['mode'] ?? null);
+
+if ($_SESSION['software']['view_products']['mode'] === 'variant_sets') {
     pg_pb_variant_sets_screen();
     exit();
 }
-
-require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_list.php');
 
 // The view is kept in the session; a name that is not a view on this site
 // (an SEO view before its upgrade, a stale value) falls back to all products.

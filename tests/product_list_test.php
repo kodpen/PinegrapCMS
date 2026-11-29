@@ -301,3 +301,21 @@ function test_user_list_start_page_sorts_by_name()
 	$columns = pg_user_list_columns('all_my_users');
 	pg_assert_same('start_page.page_name', $columns['start_page']['sort'], 'the Start Page heading sorts by the page name it shows');
 }
+
+function test_product_list_screen_mode()
+{
+	// A link naming a product view opens it, whatever mode the session kept.
+	pg_assert_same('products', pg_product_list_screen_mode(null, 'out_of_stock_products', 'variant_sets'), 'Add stock opens the products, not the variant sets');
+	pg_assert_same('products', pg_product_list_screen_mode(null, 'all_products', 'variant_sets'), 'the menu link opens the products');
+
+	// The mode in the address decides; it is checked against the two modes.
+	pg_assert_same('variant_sets', pg_product_list_screen_mode('variant_sets', 'all_products', 'products'));
+	pg_assert_same('products', pg_product_list_screen_mode('products', null, 'variant_sets'));
+	pg_assert_same('products', pg_product_list_screen_mode('anything', null, 'variant_sets'));
+
+	// Without either, the kept mode; with none kept, the products.
+	pg_assert_same('variant_sets', pg_product_list_screen_mode(null, null, 'variant_sets'), 'returning to the screen keeps the set view');
+	pg_assert_same('variant_sets', pg_product_list_screen_mode(null, '', 'variant_sets'), 'an empty filter names no view');
+	pg_assert_same('products', pg_product_list_screen_mode(null, null, null));
+	pg_assert_same('products', pg_product_list_screen_mode(null, null, 'junk'));
+}

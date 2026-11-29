@@ -25,4 +25,8 @@ module: product_list
 - `quick=1` turns quick edit on for that visit only: `pg_product_list_source()` takes `quick`, the source's `edit_on` makes `pg_list_table_html()` print `data-pg-edit-on="1"` (only where the list has quick edit), and `quickInit()` (`assets/js/pg_list_table_edit.js`) calls `setQuick(true)` once. Nothing is remembered; any list source can take `edit_on`.
 - A product that does not track stock still has no stock field there.
 
+## Why does a link naming a view never open Variant Sets?
+- `view_products.php` keeps its list (products or variant sets) in the session. `pg_product_list_screen_mode()` (pure): `?mode=` decides; else an address with `filter` opens the products, a view being theirs alone; else the kept mode.
+- Symptom fixed (bug hunt daily-work): after Variant Sets had been opened, "Add stock", the menu's "All Products" and "Out of stock" drew Variant Sets.
+
 Related: docs/memory/ui/product-list-paging.md, docs/memory/ui/list-table-quick-edit.md, docs/memory/commerce/cart-widget-low-stock.md
