@@ -17,12 +17,12 @@ description: Flows For each loop (D9, #3312, #3323, #3422): For each / End boxes
 - The body (`ws_flow_loops()`): boxes reached from the each arrows, not through the End box nor any box after it.
 
 ## How does it run?
-- The For each box reads its list with the owner's rights now (`ws_flow_loop_items()`): not a list, nothing at the path, more than `WS_FLOW_LOOP_ITEMS_MAX` (50) items or items over 32 KB fail it with the reason (nothing is cut). Done on `each` keeps `count` and `items` (JSON).
-- `ws_flow_loop_walk()`: boxes outside loops walk at pass 0 as `ws_flow_walk()`; each item walks the body as a graph of its own at pass = item (1-based, fits UNIQUE (run_id, node_id, pass)), item n+1 only after every box of item n settled; the For each box reads as running till then, so its End box comes once, after every item. A graph without loops walks exactly as before.
+- The For each box reads its list with the owner's rights now (`ws_flow_loop_items()`): an empty value without a path (an empty list cell gives '') is no items; no value, not a list, nothing at the path, more than `WS_FLOW_LOOP_ITEMS_MAX` (50) items or items over 32 KB fail it with the reason (no cut). Done on `each` keeps `count` and `items` (JSON).
+- `ws_flow_loop_walk()`: boxes outside loops walk at pass 0 as `ws_flow_walk()`; each item walks the body as a graph of its own at pass = item (1-based, UNIQUE (run_id, node_id, pass)), item n+1 after every box of item n settled; the For each box reads as running till then, so its End box comes once. A graph without loops walks as before.
 - A failed body box fails its item, not the run (`ws_flow_loop_run_state()` counts failed pass-0 boxes only); the End box counts it in `failed`.
-- `{{…}}` inside the body: `ws_step_run_values()` reads pass 0 and the step's own pass, plus the item (`ws_flow_loop_item_values()`); conditions and start-a-flow boxes read the same way.
+- `{{…}}` inside the body: `ws_step_run_values()` reads pass 0 and the step's own pass, plus the item (`ws_flow_loop_item_values()`); conditions and start-a-flow boxes too.
 - `WS_FLOW_MAX_BOX_RUNS` (200) caps the whole run; publish warns when 50 items × the body can pass it (`workspace-flows-runner-rounds.md`).
-- `count` is 'Item count', not the shop's 'Items'; sentences say "the loop of X" (#3515, #3373).
+- `count` is 'Item count'; sentences say "the loop of X" (#3515).
 
 ## What does the End box give?
 - `ws_flow_loop_end_outputs()`: count, done, failed, and `list`, the JSON array of the gathered value per item (null where none), whole values up to `WS_FLOW_LOOP_LIST_BYTES` (16 KB); the sentence says when it kept fewer.
