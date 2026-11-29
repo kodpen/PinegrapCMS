@@ -98,7 +98,8 @@
         return wrap;
     }
 
-    // "What is this site for?": eight radio cards, two a row (one on a
+    // "What is this site for?": eight choice cards (the Design examples'
+    // radio group: ring and mark on the chosen one), two a row (one on a
     // phone), "Choose" the fill and "Later" quiet.
     function purposeDialog(data) {
         var el = pgDash.el;
@@ -113,7 +114,7 @@
 
         parts.body.appendChild(el("p", "fg-2 mb-4", labels.ask_line));
 
-        var grid = el("div", "pg-start pg-dash-launch-purposes");
+        var grid = el("div", "pg-start pg-start-choice pg-dash-launch-purposes");
         grid.setAttribute("role", "radiogroup");
         grid.setAttribute("aria-labelledby", parts.title.id);
 
@@ -131,14 +132,18 @@
 
             var head = el("label", "pg-start-head");
             head.setAttribute("for", id);
-            var tile = el("span", "pg-icon-tile pg-icon-tile-lg pg-tone-" + choice.tone);
+            var tile = el("span", "pg-icon-tile pg-tone-" + choice.tone);
             tile.setAttribute("aria-hidden", "true");
             tile.appendChild(el("i", "bi " + choice.icon));
             head.appendChild(tile);
-            head.appendChild(el("span", "fw-bold", choice.name));
+            head.appendChild(el("strong", "", choice.name));
+            var mark = el("span", "pg-start-mark");
+            mark.setAttribute("aria-hidden", "true");
+            mark.appendChild(el("i", "bi bi-check"));
+            head.appendChild(mark);
             field.appendChild(head);
 
-            var help = el("div", "form-text mt-1", choice.line);
+            var help = el("div", "form-text", choice.line);
             help.id = id + "_help";
             field.appendChild(help);
             grid.appendChild(field);
