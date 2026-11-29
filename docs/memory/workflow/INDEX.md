@@ -174,6 +174,7 @@
 - bug-hunt-areas-stock-locations.md: The bug hunt of stock by location and the barcode stock screens (2026-11-20): the three faults fixed, the two issues opened, what was read clean [decision: decisions-made-product-19.md]
 - bug-hunt-areas-subscriptions-recurring.md: The bug hunt of subscriptions and recurring orders (area 33, 2026-11-24): renewals, retries, pause and cancel dates, price changes, card tokens, mails; what it fixed, what was read clean
 - bug-hunt-areas-supplier-feed.md: The bug hunt in supplier feeds SF1 to SF7 (k1, 2026-11-26, #11784): the pull, the readers, the amounts, the sync, several feeds, rights; six faults fixed, what was read clean, what is left
+- bug-hunt-areas-task-delegation.md: Hunt of the area task-delegation (bug-hunt-areas-13, 2026-11-29, PR #12500): includes/workspace/delegation.php and its API doors; what it fixed, what read clean
 - bug-hunt-areas-task-read.md: The task-read bug hunt (2026-11-29, #12491): workspace_task_read.js and workspace_my_tasks_board.js; what it fixed, opened and read clean
 - bug-hunt-areas-tax-automatic.md: Bug hunt of automatic tax (TX1-TX3, night of 2026-11-29): the EU rate list, its change notice, the switch, the One-Stop Shop Report; one fault fixed, one issue, what read clean
 - bug-hunt-areas-tax-rates-calculation.md: Bug hunt of tax rates calculation (area 50, 2026-11-24): zone and product rates, tax-inclusive prices, per-rate rounding; two cart widget faults fixed, what read clean
