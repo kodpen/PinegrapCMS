@@ -5617,7 +5617,7 @@ function ws_handle_action($action, $request)
                 'scope'         => (string) ($request['scope'] ?? 'mine'),
                 'status'        => (string) ($request['status'] ?? 'open'),
                 'department_id' => (int) ($request['department_id'] ?? 0),
-                'search'        => (string) ($request['search'] ?? ''),
+                'search'        => trim((string) ($request['search'] ?? '')),
                 'priority'      => (string) ($request['priority'] ?? ''),
                 'soon'          => min(90, max(0, (int) ($request['soon'] ?? 0))),
                 'agent_channels' => ws_agent_channel_mode($request['agent_channels'] ?? ''),

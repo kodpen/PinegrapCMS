@@ -27498,7 +27498,7 @@
         bar.appendChild(filter.slot);
 
         var searchGroup = barSearch(t('search_tasks'), function (value) {
-            state.search = value;
+            state.search = value.trim();
             load();
         });
         bar.appendChild(searchGroup);

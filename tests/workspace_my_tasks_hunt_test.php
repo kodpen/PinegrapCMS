@@ -1,0 +1,52 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for faults found on My Tasks (assets/js/workspace_my_tasks.js,
+ * startTasks() in assets/js/workspace.js and the ws_tasks action of
+ * includes/workspace/actions.php).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The body of a top-level function of a Workspace script, or ''.
+function workspace_my_tasks_hunt_test_function($file, $signature)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+
+	if (!preg_match('/\n    function ' . preg_quote($signature, '/') . ' \{\n(.*?)\n    \}\n/s', $source, $match)) {
+		return '';
+	}
+
+	return $match[1];
+}
+
+// The ws_tasks case of the panel's Workspace actions, or ''.
+function workspace_my_tasks_hunt_test_ws_tasks()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/actions.php');
+
+	return preg_match("/case 'ws_tasks':(.*?)case 'ws_board':/s", $source, $match) ? $match[1] : '';
+}
+
+// A space typed in the search box dropped the date groups and the add line
+// and searched for titles holding a space; a trailing space missed titles.
+function test_workspace_my_tasks_hunt_search_is_trimmed()
+{
+	$body = workspace_my_tasks_hunt_test_function('workspace.js', 'startTasks(root)');
+
+	pg_assert_true($body !== '', 'startTasks() is found');
+	pg_assert_contains('state.search = value.trim();', $body, 'the screen reads a blank search as none');
+
+	$case = workspace_my_tasks_hunt_test_ws_tasks();
+
+	pg_assert_true($case !== '', 'the ws_tasks case is found');
+	pg_assert_contains("'search'        => trim((string) (\$request['search'] ?? '')),", $case, 'the server trims it as ws_channel_tasks does');
+}
