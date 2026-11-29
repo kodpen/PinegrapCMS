@@ -1331,6 +1331,7 @@ function ws_approvals_waiting($viewer, $limit = 5)
             'message_id' => (int) $row['message_id'],
             'title'      => (string) $row['title'],
             'asker'      => ws_person_name($row['created_by']),
+            'asker_id'   => (int) $row['created_by'],
             'closes'     => ((int) $row['closes_at'] > 0) ? date('d.m.Y H:i', (int) $row['closes_at']) : '',
             'time'       => ws_time_label($row['created_at']),
             'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'private' => ($channel['kind'] !== 'public')),

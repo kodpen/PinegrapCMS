@@ -428,6 +428,7 @@ function ws_acks_waiting($viewer, $limit = 5)
             'message_id' => (int) $row['id'],
             'text'       => ($text !== '') ? $text : (string) $row['file_name'],
             'asker'      => ws_person_name($row['requested_by']),
+            'asker_id'   => (int) $row['requested_by'],
             'time'       => ws_time_label($row['created_at']),
             'channel'    => array('id' => (int) $channel['id'], 'name' => (string) $channel['name'], 'private' => ($channel['kind'] !== 'public')),
             'url'        => $base . '?channel=' . (int) $channel['id'] . '&message=' . (int) $row['id'],

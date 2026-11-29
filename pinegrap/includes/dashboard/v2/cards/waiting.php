@@ -20,6 +20,23 @@ if (!defined('PG_DASHBOARD_V2')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/team.php');
 
+/**
+ * Whoever asked for an approval or a read receipt, drawn from their profile
+ * as a mention's sender is (pg_dashboard_v2_person()), so one person has
+ * one avatar on the card; the name alone when the account is gone. Pure.
+ *
+ * @param string $name   ws_person_name()
+ * @param int    $id     the asker's account
+ * @param array  $people ws_people() briefs keyed by id
+ * @return array
+ */
+function pg_dashboard_v2_waiting_asker($name, $id, $people)
+{
+    $brief = (($id > 0) && isset($people[$id]) && is_array($people[$id])) ? $people[$id] : array();
+
+    return pg_dashboard_v2_person(array('name' => $name) + $brief);
+}
+
 function pg_dashboard_v2_card_waiting($user, $period, $compare)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
@@ -34,6 +51,8 @@ function pg_dashboard_v2_card_waiting($user, $period, $compare)
     $acks = function_exists('ws_acks_waiting') ? ws_acks_waiting($rights, 5) : array();
     $talk = ws_home_talk($rights, 8);
 
+    $people = ws_people(array_merge(array_column($approvals, 'asker_id'), array_column($acks, 'asker_id')));
+
     $note = function ($from, $time) {
         return lang(array('string' => '{var:1} → you · {var:2}', 'vars' => array($from, $time)));
     };
@@ -42,7 +61,7 @@ function pg_dashboard_v2_card_waiting($user, $period, $compare)
 
     foreach ($approvals as $item) {
         $rows[] = array(
-            'person' => pg_dashboard_v2_person(array('name' => (string) $item['asker'])),
+            'person' => pg_dashboard_v2_waiting_asker((string) $item['asker'], (int) ($item['asker_id'] ?? 0), $people),
             'text'   => (string) $item['title'],
             'note'   => $note((string) $item['asker'], (string) $item['time']),
             'tone'   => 'warn',
@@ -52,7 +71,7 @@ function pg_dashboard_v2_card_waiting($user, $period, $compare)
 
     foreach ($acks as $item) {
         $rows[] = array(
-            'person' => pg_dashboard_v2_person(array('name' => (string) $item['asker'])),
+            'person' => pg_dashboard_v2_waiting_asker((string) $item['asker'], (int) ($item['asker_id'] ?? 0), $people),
             'text'   => (string) $item['text'],
             'note'   => $note((string) $item['asker'], (string) $item['time']),
             'tone'   => '',

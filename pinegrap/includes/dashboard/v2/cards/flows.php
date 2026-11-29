@@ -203,6 +203,31 @@ function pg_dashboard_v2_flow_run_row($run, $flow_name, $approval, $failed, $own
 }
 
 /**
+ * The "Today" figure: the runs started today and the failed ones among
+ * them, only those the person may open (the rule of the card's rows), so
+ * the figure never names runs nobody can show them. Pure.
+ *
+ * @param array    $runs  ws_flow_runs rows started today
+ * @param callable $reach run => may the person open it
+ * @return array runs, failed
+ */
+function pg_dashboard_v2_flow_today($runs, $reach)
+{
+    $out = array('runs' => 0, 'failed' => 0);
+
+    foreach ((array) $runs as $run) {
+        if (!$reach($run)) {
+            continue;
+        }
+
+        $out['runs']++;
+        $out['failed'] += ((string) $run['status'] === 'failed') ? 1 : 0;
+    }
+
+    return $out;
+}
+
+/**
  * The approvals asked of the person that open runs of these flows wait on:
  * run id => approval id.
  *
@@ -280,13 +305,15 @@ function pg_dashboard_v2_card_flows($user, $period, $compare)
     }
 
     $ids = implode(',', array_keys($flows));
-    $today = db_item("SELECT COUNT(*) AS runs, SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failed
-        FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") AND started_at >= " . (int) $midnight);
+    $reach = function ($run) use ($rights, $flows) {
+        return ws_flow_run_access($rights, $flows[(int) $run['flow_id']], $run) !== '';
+    };
+    $today = pg_dashboard_v2_flow_today((array) db_items("SELECT * FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") AND started_at >= " . (int) $midnight), $reach);
 
     // The newest runs the person reaches, open ones read first for "Now".
     $runs = array();
     foreach ((array) db_items("SELECT * FROM ws_flow_runs WHERE flow_id IN (" . $ids . ") ORDER BY id DESC LIMIT 40") as $run) {
-        if (ws_flow_run_access($rights, $flows[(int) $run['flow_id']], $run) !== '') {
+        if ($reach($run)) {
             $runs[] = $run;
         }
     }
