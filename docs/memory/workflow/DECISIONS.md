@@ -844,6 +844,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-56.md: Which column do files sent together get? (owner, 2026-11-28, agent channel poll 255, message 15447)
 - decisions-made-schema-57.md: Where are the rules and the earlier parts?
 - decisions-made-schema-57.md: What does a person's status get? (owner, 2026-11-28, agent channel message 15451)
+- decisions-made-schema-57.md: Does a share link keep which pages were opened? (owner, 2026-11-29, agent channel poll 271, message 15743)
 - decisions-made-schema-58.md: Where are the rules and the earlier parts?
 - decisions-made-schema-58.md: Does a panel reply to a form submission get a table of its own? (owner, 2026-11-29, agent channel poll 270, message 15631)
 - decisions-made-schema-58.md: What are the architect's readings, not his words?
@@ -1415,7 +1416,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/prototype-focus.md: The Prototype view draws only the selected frame's arrows: the core's focus, opening on the open tab, All arrows, row marks, a shared part's link as an amber note, arrow colours and heads
 - designer/prototype-grip.md: The Prototype view's "+" handle beside a drawable mark (PL4, #10444): when it shows, where it goes, 20 px at any zoom, a press on it is the mark's; a small mark's 4 px reach
 - designer/prototype-marks.md: The Prototype view's link marks on a page picture (PV9, #10040): rectangles read from the picture, which show, arrows leaving from a mark or the foot, a shared part's own picture and height
-- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to, and the board that waits
+- designer/prototype-modern-drawing-features.md: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to
 - designer/prototype-modern-drawing.md: The drawing of the Prototype view made clear (owner 2026-11-29): where the two sheets are, and the sheet "screen", boards S1 to S9 with the step of plan prototype-modern each belongs to
 - designer/prototype-modern-research.md: What other tools ship for a prototype or site map screen and how they keep it simple (web research, 2026-11-29): twelve features with their evidence, which were taken, which left out
 - designer/prototype-page-picture.md: The Prototype view's page picture in a frame (PV8): how it is built, the sandboxed frame, the link marker, the queue and the cap, the foot's count, what a redraw reuses
