@@ -153,7 +153,30 @@ function pg_product_feed_gtin($value)
 
     $check = (10 - ($sum % 10)) % 10;
 
-    return ($check === (int) substr($digits, -1)) ? $digits : '';
+    if ($check !== (int) substr($digits, -1)) {
+        return '';
+    }
+
+    // A placeholder of zeros passes the check digit but names no product.
+    if (trim($digits, '0') === '') {
+        return '';
+    }
+
+    // Numbers no product is listed under: GS1's restricted circulation
+    // ranges (in-store and variable-weight labels, 02, 04 and 2) and its
+    // coupon ranges (05, 98, 99), read on the 13-digit form (a UPC-A with a
+    // leading zero, a GTIN-14 without its indicator digit). Merchant Center
+    // flags these as "Restricted GTIN" and the OpenAI feed takes only
+    // assigned numbers. GTIN-8 has its own ranges and is kept.
+    if (strlen($digits) > 8) {
+        $gtin13 = (strlen($digits) === 12) ? '0' . $digits : substr($digits, -13);
+
+        if (preg_match('/^(02|04|05|2|98|99)/', $gtin13)) {
+            return '';
+        }
+    }
+
+    return $digits;
 }
 
 // A one-line text field (title, meta description) as feed text: invalid
@@ -1989,6 +2012,15 @@ function pg_product_feed_refresh($only = null)
         return $report;
     }
 
+    // A large catalog takes longer than a web request's default 30 seconds
+    // ("Save and build now", the job opened from the panel); a build cut off
+    // there writes no status and keeps the old file.
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(600);
+    }
+
+    pg_product_feed_sweep_work(dirname(pg_product_feed_path('openai_jsonl')), time());
+
     $settings = pg_product_feed_settings();
     $options = pg_product_feed_settings_options($settings);
     $writers = array();
@@ -2048,6 +2080,37 @@ function pg_product_feed_refresh($only = null)
     }
 
     return $report;
+}
+
+// How old a work file beside the feeds must be before a build deletes it:
+// older than any build can run, so a build still writing keeps its own.
+if (!defined('PG_PRODUCT_FEED_WORK_MAX_AGE')) {
+    define('PG_PRODUCT_FEED_WORK_MAX_AGE', 21600);
+}
+
+// Deletes the work files (<feed>.tmp-<hex>) a build left in $directory when
+// it was stopped before it could clean up - a time limit, a memory limit, a
+// killed process - once they are older than PG_PRODUCT_FEED_WORK_MAX_AGE.
+// Each is as large as its feed and none is read again. Returns how many
+// were deleted.
+function pg_product_feed_sweep_work($directory, $now)
+{
+    $deleted = 0;
+    $files = is_dir((string) $directory) ? @glob(rtrim((string) $directory, '/\\') . '/*.tmp-*') : array();
+
+    foreach ((array) $files as $file) {
+        if (!preg_match('/\.tmp-[0-9a-f]{12}$/', $file) || !is_file($file)) {
+            continue;
+        }
+
+        $modified = (int) @filemtime($file);
+
+        if (($modified > 0) && (((int) $now - $modified) > PG_PRODUCT_FEED_WORK_MAX_AGE) && @unlink($file)) {
+            $deleted++;
+        }
+    }
+
+    return $deleted;
 }
 
 // The formats a build writes: those switched on, limited to $only when

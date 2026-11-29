@@ -101,6 +101,28 @@ function test_product_feeds_gtin()
 	pg_assert_same('', pg_product_feed_gtin(''), 'empty');
 }
 
+// Numbers with a valid check digit that name no listed product: zeros typed
+// as a placeholder, GS1 restricted circulation (in-store, variable weight)
+// and coupon ranges.
+function test_product_feeds_gtin_restricted_ranges()
+{
+	pg_assert_same('', pg_product_feed_gtin('0000000000000'), 'zeros, 13');
+	pg_assert_same('', pg_product_feed_gtin('000000000000'), 'zeros, 12');
+	pg_assert_same('', pg_product_feed_gtin('00000000'), 'zeros, 8');
+	pg_assert_same('', pg_product_feed_gtin('2001234567893'), 'in-store prefix 2');
+	pg_assert_same('', pg_product_feed_gtin('0200123456788'), 'restricted prefix 02');
+	pg_assert_same('', pg_product_feed_gtin('0400123456782'), 'restricted prefix 04');
+	pg_assert_same('', pg_product_feed_gtin('0500123456789'), 'coupon prefix 05');
+	pg_assert_same('', pg_product_feed_gtin('9800123456781'), 'coupon prefix 98');
+	pg_assert_same('', pg_product_feed_gtin('9900123456788'), 'coupon prefix 99');
+	pg_assert_same('', pg_product_feed_gtin('200123456788'), 'UPC-A number system 2');
+	pg_assert_same('', pg_product_feed_gtin('490123456783'), 'UPC-A number system 4');
+	pg_assert_same('', pg_product_feed_gtin('500123456789'), 'UPC-A coupon');
+	pg_assert_same('', pg_product_feed_gtin('12001234567890'), 'GTIN-14 of an in-store number');
+	pg_assert_same('9780306406157', pg_product_feed_gtin('9780306406157'), 'ISBN-13 is kept');
+	pg_assert_same('8690000000005', pg_product_feed_gtin('8690000000005'), 'Turkish prefix 869 is kept');
+}
+
 // Rich text becomes one line of plain text with entities decoded.
 function test_product_feeds_plain_text()
 {
@@ -1008,3 +1030,36 @@ function test_product_feeds_xml_format()
 	pg_assert_same(array('google_xml'), pg_product_feed_formats_to_build($settings, array('google_xml')));
 }
 
+
+// A work file a stopped build left behind is deleted once it is older than
+// any build runs; a fresh one (a build still writing), the feeds themselves
+// and other names stay.
+function test_product_feeds_sweep_work()
+{
+	$folder = product_feeds_test_folder();
+	$now = time();
+	$old = $now - PG_PRODUCT_FEED_WORK_MAX_AGE - 60;
+
+	$files = array(
+		'openai_jsonl.jsonl.tmp-0123456789ab' => $old,
+		'google_tsv.tsv.tmp-ba9876543210'     => $old,
+		'google_xml.xml.tmp-aaaaaaaaaaaa'     => $now - 60,
+		'google_tsv.tsv'                      => $old,
+		'notes.tmp-keep'                      => $old,
+	);
+
+	foreach ($files as $name => $time) {
+		file_put_contents($folder . '/' . $name, 'x');
+		touch($folder . '/' . $name, $time);
+	}
+
+	pg_assert_same(2, pg_product_feed_sweep_work($folder, $now));
+	pg_assert_false(is_file($folder . '/openai_jsonl.jsonl.tmp-0123456789ab'), 'old JSONL work file');
+	pg_assert_false(is_file($folder . '/google_tsv.tsv.tmp-ba9876543210'), 'old TSV work file');
+	pg_assert_true(is_file($folder . '/google_xml.xml.tmp-aaaaaaaaaaaa'), 'a build still writing');
+	pg_assert_true(is_file($folder . '/google_tsv.tsv'), 'the feed');
+	pg_assert_true(is_file($folder . '/notes.tmp-keep'), 'another name');
+	pg_assert_same(0, pg_product_feed_sweep_work($folder . '/missing', $now), 'no folder');
+
+	product_feeds_test_remove($folder);
+}
