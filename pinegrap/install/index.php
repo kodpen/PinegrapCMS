@@ -6802,12 +6802,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		if ($install_first_sign_in_key != '') {
 
-			$output_install_buttons = '
-				<form class="d-flex gap-3 flex-wrap mt-3" method="post" action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in">
-					<input type="hidden" name="key" value="' . h($install_first_sign_in_key) . '">
-					<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
-					' . $output_install_view_site . '
-				</form>';
+			$output_install_buttons = pg_install_first_sign_in_buttons(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in', $install_first_sign_in_key, $output_install_view_site);
 
 		} else {
 

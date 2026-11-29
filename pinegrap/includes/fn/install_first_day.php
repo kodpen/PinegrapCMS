@@ -136,6 +136,19 @@ function pg_install_first_sign_in_user($grant, $key, $now)
     return max(0, (int) $grant['user_id']);
 }
 
+// The last screen's "Set up your site" and "View site". $action is the
+// escaped address of the first sign-in request, $key the grant's key and
+// $view_site the "View site" link's markup.
+function pg_install_first_sign_in_buttons($action, $key, $view_site)
+{
+    return '
+				<form class="d-flex gap-3 flex-wrap mt-3" method="post" action="' . $action . '">
+					<input type="hidden" name="key" value="' . h($key) . '">
+					<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
+					' . $view_site . '
+				</form>';
+}
+
 
 // Mark the site as made by a new installation (the config_text row
 // pg_session_new_installation() reads): its people start on the new

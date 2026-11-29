@@ -184,3 +184,19 @@ function test_install_new_site_dashboard_default()
 	pg_assert_same(1, substr_count($layout, 'enabled = VALUES(enabled)'), 'the layout save leaves the switch');
 	pg_assert_contains("return pg_session_new_installation();", $layout, 'no row reads the site\'s default');
 }
+
+// The wizard copies the streamed result into #pg_run_result, which sits inside
+// the installer's own <form>: an HTML parser drops a <form> opened there, and
+// the button then submitted the installer again instead of signing in.
+function test_install_first_sign_in_buttons_open_no_form()
+{
+	$key = str_repeat('ab', 16);
+	$html = pg_install_first_sign_in_buttons('/pg/install/?install_action=first_sign_in', $key, '<a href="/">View site</a>');
+
+	pg_assert_same(false, stripos($html, '<form'), 'no form nested in the installer form');
+	pg_assert_true(strpos($html, 'name="key" value="' . $key . '" form="' . pg_install_first_sign_in_form_id() . '"') !== false, 'the key belongs to the sign-in form');
+	pg_assert_true(strpos($html, 'type="submit" form="' . pg_install_first_sign_in_form_id() . '"') !== false, 'the button submits the sign-in form');
+
+	$form = pg_install_first_sign_in_form('/pg/install/?install_action=first_sign_in');
+	pg_assert_same('<form id="' . pg_install_first_sign_in_form_id() . '" method="post" action="/pg/install/?install_action=first_sign_in" class="d-none"></form>', $form);
+}
