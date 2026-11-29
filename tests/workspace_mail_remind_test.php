@@ -139,9 +139,9 @@ function test_workspace_mail_remind_wiring()
 	pg_assert_true(in_array('mail_remind', pg_notification_mail_kinds(), true), 'the bell shows it with the Workspace off');
 	pg_assert_true(in_array('ws_mail_remind', ws_mail_actions_without_workspace(), true), 'the action works with the Workspace off');
 
-	pg_assert_contains('ws_mail_remind_hidden_sql(', workspace_mail_remind_test_source('includes/workspace/mail_list.php'), 'the list leaves it out');
-	pg_assert_contains('ws_mail_remind_woken_sql(', workspace_mail_remind_test_source('includes/workspace/mail_reads.php'), 'unread when back');
-	pg_assert_contains('ws_mail_remind_read($user_id, $conversation_id);', workspace_mail_remind_test_source('includes/workspace/mail_reads.php'), 'read: done');
+	pg_assert_contains('ws_mail_remind_hidden_sql(', workspace_mail_remind_test_source('includes/workspace/frame.php'), 'the list leaves it out (ws_mail_list_where())');
+	pg_assert_contains('ws_mail_remind_woken_sql(', workspace_mail_remind_test_source('includes/workspace/frame.php'), 'unread when back (ws_mail_unread_sql())');
+	pg_assert_contains('ws_mail_remind_read($user_id, $conversation_id);', workspace_mail_remind_test_source('includes/workspace/frame.php'), 'read: done (ws_mail_read_mark())');
 	pg_assert_contains("'remind'     => function_exists('ws_mail_remind_tool')", workspace_mail_remind_test_source('includes/workspace/mail_pane.php'), 'offered on the pane');
 	pg_assert_contains("h.api('ws_mail_remind'", workspace_mail_remind_test_source('assets/js/workspace_mail.js'), 'the screen asks for it');
 }
