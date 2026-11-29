@@ -112,7 +112,7 @@
     // The colours a writer is drawn in, by the order they first wrote.
     var TONES = 8;
 
-    var cache = { channelId: 0, data: null, readAt: 0, reading: null, braked: 0, fresh: {}, again: false };
+    var cache = { channelId: 0, data: null, readAt: 0, reading: null, braked: 0, fresh: {}, again: false, token: 0 };
     var views = {};
     var card = null;
 
@@ -452,6 +452,19 @@
         return found;
     }
 
+    // Where the message at an index of one read stands in the next: by its
+    // id, else the nearest message before it, else the first. A long
+    // conversation keeps only its newest messages, so every new one cuts
+    // the oldest off and moves each index down; a deleted message moves the
+    // ones after it. null for no index or nothing to stand on. Pure.
+    function timelineKeep(before, after, index) {
+        if ((index === null) || (index === undefined) || !before || !before[index] || !after || !after.length) {
+            return null;
+        }
+
+        return Math.max(0, timelineIndexOf(after, before[index].id));
+    }
+
     // A writer's initials: the first letters of their first two words (a
     // user name's parts count as words), an application's "(application)"
     // left out. Pure.
@@ -564,21 +577,35 @@
         if (cache.channelId !== channelId) {
             cache.data = null;
             cache.readAt = 0;
+            cache.again = false;
         }
+
+        // Each read has its token: one overtaken by another channel's read,
+        // or by a cleared conversation (forget()), changes nothing.
+        var token = ++cache.token;
 
         cache.channelId = channelId;
         cache.reading = h.api('ws_conversation_timeline', { channel_id: channelId }).then(function (data) {
-            if (cache.channelId !== channelId) {
+            if (cache.token !== token) {
                 return;
             }
 
             // What came since the strip was last drawn comes onto it live.
-            var before = (cache.data && cache.data.items.length) ? cache.data.items[cache.data.items.length - 1].id : null;
+            var old = cache.data ? cache.data.items : [];
+            var before = old.length ? old[old.length - 1].id : null;
 
             cache.reading = null;
             cache.data = data.timeline || null;
             cache.readAt = Date.now();
             cache.fresh = {};
+
+            // The message a strip shows, by the keyboard or under its card,
+            // stays the same message.
+            Object.keys(views).forEach(function (place) {
+                if (views[place].channelId === channelId) {
+                    views[place].at = timelineKeep(old, cache.data ? cache.data.items : [], views[place].at);
+                }
+            });
 
             if ((before !== null) && cache.data) {
                 cache.data.items.forEach(function (item) {
@@ -596,6 +623,10 @@
                 read(channelId);
             }
         }).catch(function () {
+            if (cache.token !== token) {
+                return;
+            }
+
             cache.reading = null;
             cache.again = false;
             Object.keys(views).forEach(function (place) {
@@ -1693,6 +1724,7 @@
             cache.readAt = 0;
             cache.reading = null;
             cache.again = false;
+            cache.token++;
         }
     }
 

@@ -63,6 +63,7 @@ function ws_conversation_timeline($viewer, $channel, $limit = null)
         $rows = array_values(array_filter($rows, function ($row) use ($hidden) {
             return !isset($hidden[(int) $row['id']]);
         }));
+        $total = ws_conversation_timeline_total($total, count($hidden), count($rows));
     }
 
     $out = array('items' => array(), 'people' => array(), 'total' => $total, 'cut' => ($total > count($rows)), 'now' => time());
@@ -634,6 +635,23 @@ function ws_conversation_timeline_task($task)
 
     return ws_conversation_timeline_tool('task', (string) $task['title'], ws_task_status_label($status), ($status === 'done') ? 'ok' : (($status === 'cancelled') ? 'bad' : 'open'),
         array('go' => 'task', 'id' => (int) $task['id']));
+}
+
+/**
+ * How many messages the reader's conversation holds: the count read less the
+ * ones they deleted for themselves among those read (ws_message_hidden_ids()
+ * is asked only of the read window), never fewer than the ones drawn. Without
+ * it a short conversation with one such message reads as cut ("The newest 8
+ * of 10 messages") although every message is on the strip. Pure.
+ *
+ * @param int $total  the messages counted, hidden ones included
+ * @param int $hidden the reader's hidden messages among those read
+ * @param int $shown  the messages left to draw
+ * @return int
+ */
+function ws_conversation_timeline_total($total, $hidden, $shown)
+{
+    return max((int) $shown, (int) $total - max(0, (int) $hidden));
 }
 
 /**

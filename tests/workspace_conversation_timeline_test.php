@@ -485,3 +485,33 @@ function test_workspace_conversation_timeline_screen_hooks()
 	pg_assert_contains('body.ws-keyboard .ws-channel-card > .ws-ctl {', $css, 'it waits while the phone keyboard is up');
 	pg_assert_contains('.ws-ctl-turn.is-new {', $css, 'a new message comes onto it live');
 }
+
+function test_workspace_conversation_timeline_js_keep()
+{
+	$source = workspace_conversation_timeline_test_parts(array('timelineIndexOf', 'timelineKeep'));
+
+	$result = workspace_conversation_timeline_test_node($source . '
+var before = [{ id: 10 }, { id: 11 }, { id: 12 }, { id: 13 }];
+console.log(JSON.stringify([
+	timelineKeep(before, [{ id: 11 }, { id: 12 }, { id: 13 }, { id: 14 }], 2),
+	timelineKeep(before, [{ id: 10 }, { id: 11 }, { id: 13 }], 2),
+	timelineKeep(before, [{ id: 12 }, { id: 13 }], 0),
+	timelineKeep(before, [{ id: 10 }, { id: 11 }], null),
+	timelineKeep(before, [], 1),
+	timelineKeep(null, [{ id: 10 }], 0)
+]));
+');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1, 0, null, null, null), $result, 'the message shown stays shown when the newest ones cut the oldest off or one before it is deleted');
+}
+
+function test_workspace_conversation_timeline_total_without_hidden()
+{
+	pg_assert_same(8, ws_conversation_timeline_total(10, 2, 8), 'a whole conversation with two messages the reader deleted for themselves is not cut');
+	pg_assert_same(898, ws_conversation_timeline_total(900, 2, 598), 'a long one counts without the hidden messages of its window');
+	pg_assert_same(5, ws_conversation_timeline_total(3, 0, 5), 'never fewer than the messages drawn');
+}
