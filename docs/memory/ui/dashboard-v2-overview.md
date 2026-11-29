@@ -4,7 +4,7 @@ description: The new dashboard as a whole: the per-person switch beside the unto
 ---
 
 ## What is the new dashboard?
-- A second dashboard on `welcome.php` from the owner's design (2026-11-01, #4692-#8350): greeting card with since-sign-in chips, shortcuts and four tiles, the System Status card, a grid of cards in three widths with their own period and compare, edit mode with presets, gallery, looks and role defaults. Each person turns it on or off in the switch row; off by default.
+- A second dashboard on `welcome.php` from the owner's design (2026-11-01, #4692-#8350): greeting card with since-sign-in chips, shortcuts and four tiles, the System Status card, a grid of cards in three widths with their own period and compare, edit mode with presets, gallery, looks and role defaults. Each person turns it on or off in the switch row; off by default, except on a new installation, where everyone starts on it (`dashboard-v2-new-site-default.md`).
 - Owner (2026-11-01): the old dashboard stays untouched (markup, script, `dashboard.order_widgets`, the Appearance card, widget ids, its actions) and only gains the switch row as the first row of `#content`. The design's header bar is not built (the panel's top bar has search, bell and the site link), so "Edit dashboard" and the saved chip sit in the switch row.
 - Widget numbers stay permanent; the new cards have string ids (`ai`, `goals`, `visitmap`, …) in `pg_dashboard_v2_cards()` and never take a widget number.
 
