@@ -10474,6 +10474,7 @@
     "This order was invoiced through the ERP: its invoice {var:1} went to GİB through the ERP's e-document provider. A second invoice was not created in Paraşüt.": "Bu sipariş ERP üzerinden faturalandı: {var:1} numaralı faturası ERP'nin e-belge sağlayıcısı üzerinden GİB'e gitti. Paraşüt'te ikinci bir fatura oluşturulmadı.",
     "This order was invoiced through the ERP: its invoice {var:1} went to Paraşüt as sales invoice {var:2}. A second sales invoice was not created.": "Bu sipariş ERP üzerinden faturalandı: {var:1} numaralı faturası Paraşüt'e {var:2} numaralı satış faturası olarak gitti. İkinci bir satış faturası oluşturulmadı.",
     "This order was never completed.": "Bu sipariş hiç tamamlanmadı.",
+    "This order was never placed, so a shipment cannot be recorded against it.": "Bu sipariş hiç verilmedi, bu yüzden ona gönderi kaydedilemez.",
     "This order would take your account past its credit limit; {var:1} of it is available. Please choose another payment method.": "Bu sipariş cari hesabınızı kredi limitinin üstüne çıkarır; limitin {var:1} kadarı kullanılabilir. Lütfen başka bir ödeme yöntemi seçin.",
     "This order's earlier sales invoice (ID: {var:1}) is no longer at Paraşüt, so it was left out.": "Bu siparişin önceki satış faturası (ID: {var:1}) artık Paraşüt'te yok; bu yüzden dikkate alınmadı.",
     "This order's earlier shipment document (ID: {var:1}) is no longer at Paraşüt, so it was left out.": "Bu siparişin önceki irsaliyesi (ID: {var:1}) artık Paraşüt'te yok; bu yüzden dikkate alınmadı.",

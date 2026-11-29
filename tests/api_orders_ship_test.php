@@ -103,3 +103,60 @@ function test_api_orders_ship_carrier_goes_on_each_number()
 
 	pg_assert_same(array('1234567890123'), $none['tracking_numbers'], 'no carrier: each row keeps its own');
 }
+
+// An order that was never placed (a basket) takes no shipment, as on View
+// Order, the bulk "Mark Shipped Selected" and orders.update: recording one
+// would mail its owner that an order they never placed has shipped.
+function test_api_orders_ship_refuses_a_basket_and_a_cancelled_order()
+{
+	$basket = api_orders_ship_refusal('incomplete');
+	pg_assert_same(409, $basket['status']);
+	pg_assert_same('order_incomplete', $basket['code']);
+
+	$cancelled = api_orders_ship_refusal('cancelled');
+	pg_assert_same(409, $cancelled['status']);
+	pg_assert_same('order_cancelled', $cancelled['code']);
+
+	pg_assert_same(null, api_orders_ship_refusal('complete'));
+	pg_assert_same(null, api_orders_ship_refusal('exported'));
+}
+
+// What the customer hears of the call, as View Order's line under "Mark as
+// shipped" says it: the shipping e-mail, a flow, no e-mail set up, a
+// marketplace buyer told by the marketplace, or nothing because notify was
+// not true.
+function test_api_orders_ship_customer_notice()
+{
+	pg_assert_same('not_requested', api_orders_ship_notice(false, true, 'ready'));
+	pg_assert_same('marketplace', api_orders_ship_notice(true, false, 'ready'));
+	pg_assert_same('email', api_orders_ship_notice(true, true, 'ready'));
+	pg_assert_same('flow', api_orders_ship_notice(true, true, 'flow'));
+	pg_assert_same('none', api_orders_ship_notice(true, true, 'none'));
+
+	pg_assert_same('string', api_order_shipment_schema()['customer_notice']);
+}
+
+// notify true sends the mail on every call that carries it, a repeat too: the
+// tool says so, so an assistant that repeats the call to add a carrier or a
+// number does not mail the customer twice.
+function test_api_orders_ship_notify_says_a_repeat_mails_again()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+
+	$notify = null;
+
+	foreach (api_schema() as $route) {
+		if ($route['id'] !== 'orders.ship') {
+			continue;
+		}
+
+		foreach ($route['params'] as $param) {
+			if ($param['name'] === 'notify') {
+				$notify = $param['description'];
+			}
+		}
+	}
+
+	pg_assert_contains('every call', (string) $notify);
+	pg_assert_contains('customer_notice', (string) $notify);
+}
