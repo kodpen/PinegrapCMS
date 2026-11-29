@@ -8,7 +8,8 @@ description: Rich text answers sent through POST /forms/{id}/submissions and its
 
 ## Who is the author, and what may an update write?
 - `author_user_id` (create only, optional): an enabled user with role < 3 or the forms right (`api_form_author_is_staff()`, the forms scope's own rule), checked before the rehearsal stop; it becomes `forms.user_id` (the byline's submitter), and `last_modified_user_id` stays the key's owner. Default: the owner.
-- The update (`api_form_field_updatable()`) writes text box, text area, e-mail address, and a single-answer choice field (pick list without multiple, radio button) with one of its option values: a collection's Status field is written as sent, so a post is published in one call (owner, `workflow/decisions-made-product-36.md`). Check box groups, multiple pick lists, dates, times, uploads and signatures stay refused. A rich answer is stored with `form_data.type = 'html'`.
+- The update (`api_form_field_updatable()`) writes text box, text area, e-mail address, and a single-answer choice field (pick list without multiple, radio button) with one of its option values: a collection's Status field is written as sent, so a post is published in one call (owner, `workflow/decisions-made-product-36.md`).
+- Check box groups, multiple pick lists, dates, times and signatures stay refused; an upload field takes `file_id` (`api-form-upload-answers.md`). A rich answer is stored with `form_data.type = 'html'`.
 - Every FormSubmission carries `url`, the record's address on the site (`api_form_submission_url()`: complete records only, the page from `api_form_record_page()`), null when no public page shows the form's records.
 
 ## How does a picture get into a post?

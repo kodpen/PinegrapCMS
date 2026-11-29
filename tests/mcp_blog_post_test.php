@@ -67,6 +67,8 @@ function test_mcp_blog_post_form_tools_say_to_read_the_fields()
 		pg_assert_contains('html_allowed', $guidance, $route_id . ': what a rich-text field keeps');
 		pg_assert_contains('max_length', $guidance, $route_id . ': and how long');
 		pg_assert_contains('dry_run', $guidance, $route_id . ': a rehearsal first');
+		pg_assert_contains('files_create', $guidance, $route_id . ': a file is uploaded first');
+		pg_assert_contains('file_id', $guidance, $route_id . ': and answered by its id');
 
 		$tool = pg_mcp_tool_from_route(mcp_blog_post_test_route($route_id));
 
@@ -78,6 +80,7 @@ function test_mcp_blog_post_form_tools_say_to_read_the_fields()
 
 	// The tools named are real tools.
 	pg_assert_same('forms_fields', pg_mcp_tool_name('forms.fields'));
+	pg_assert_same('files_create', pg_mcp_tool_name('files.create'));
 	pg_assert_true(mcp_blog_post_test_route('forms.fields') !== null, 'forms.fields exists');
 
 	pg_assert_same('', pg_mcp_tool_guidance('products.list'), 'no guidance elsewhere');

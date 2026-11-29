@@ -54,6 +54,16 @@ function api_files_picture_types() {
 
 }
 
+// What a file for a form's upload field may be (POST /files with form_id and
+// field): a collection's image field takes the picture types, as the screen's
+// image check does (pg_coll_check_field()); any other upload field what this
+// endpoint takes, whose content it can open and check. Pure.
+function api_files_form_field_types($is_image) {
+
+	return $is_image ? api_files_picture_types() : api_files_allowed_types();
+
+}
+
 // The image dimension columns arrive with an upgrade, so they are named only
 // when they are there.
 function api_files_dimensions_ready() {
@@ -415,6 +425,33 @@ function api_files_create($params) {
 
 	}
 
+	// A file for one upload field of the form: filed in that field's upload
+	// folder as an attachment, as the screen files its uploads, and held to
+	// the field's types; it is then sent as {name, file_id} in a submission.
+	$upload_field = null;
+
+	$field_name = isset($params['field']) ? trim((string)$params['field']) : '';
+
+	if ($field_name !== '') {
+
+		if ($form_id <= 0) {
+
+			api_fail_validation(lang('field needs form_id, the form the field is on.'), 'field');
+
+		}
+
+		$upload_field = api_row("SELECT id, name, upload_folder_id FROM form_fields
+			WHERE page_id = '" . $form_id . "' AND name = '" . escape($field_name) . "' AND type = 'file upload'
+			ORDER BY sort_order ASC, id ASC LIMIT 1");
+
+		if ($upload_field === null) {
+
+			api_fail_validation(lang(array('string' => 'This form has no file upload field called {var:1}.', 'vars' => mb_substr($field_name, 0, 60))), 'field');
+
+		}
+
+	}
+
 	$limit = api_files_size_limit();
 
 	$bytes = '';
@@ -536,7 +573,24 @@ function api_files_create($params) {
 
 	}
 
-	if (($form_id > 0) && !in_array($extension, api_files_picture_types(), true)) {
+	if ($upload_field !== null) {
+
+		$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($form_id) : array();
+
+		$is_image = isset($kinds[(int)$upload_field['id']]) && ($kinds[(int)$upload_field['id']]['kind'] === 'image');
+
+		$field_types = api_files_form_field_types($is_image);
+
+		if (!in_array($extension, $field_types, true)) {
+
+			api_fail_validation(lang(array(
+				'string' => 'The field {var:1} takes only these file types: {var:2}',
+				'vars'   => array((string)$upload_field['name'], implode(', ', $field_types))
+			)), 'name');
+
+		}
+
+	} elseif (($form_id > 0) && !in_array($extension, api_files_picture_types(), true)) {
 
 		api_fail_validation(lang(array(
 			'string' => 'A picture for a form takes only these file types: {var:1}',
@@ -678,15 +732,29 @@ function api_files_create($params) {
 
 	@clearstatcache(true, $destination);
 
-	$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+	$attachment = 0;
 
-	if ($folder <= 0) {
+	if ($upload_field !== null) {
 
-		$folder = api_files_upload_folder();
+		$folder = (int)$upload_field['upload_folder_id'];
+
+		// Served by get_file.php only to people who may see the record, as
+		// every upload a submitted form names (pg_submitted_form_store_upload()).
+		$attachment = 1;
+
+	} else {
+
+		$folder = ($form_id > 0) ? api_form_picture_folder($form_id) : 0;
+
+		if ($folder <= 0) {
+
+			$folder = api_files_upload_folder();
+
+		}
 
 	}
 
-	$columns = "name, folder, description, type, size, user, timestamp";
+	$columns = "name, folder, description, type, size, user, attachment, timestamp";
 
 	$values = "'" . escape($file_name) . "',
 		'" . $folder . "',
@@ -694,6 +762,7 @@ function api_files_create($params) {
 		'" . escape($extension) . "',
 		'" . (int)filesize($destination) . "',
 		'" . (int)$app['owner']['id'] . "',
+		'" . $attachment . "',
 		UNIX_TIMESTAMP()";
 
 	if (api_files_dimensions_ready() && ($width !== null)) {
