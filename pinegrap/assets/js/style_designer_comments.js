@@ -202,8 +202,18 @@ StyleDesigner.definePart('comments', function (K) {
 
     // The core draws the Prototype mode's Comments button, its badge and
     // the tab's count from these two facts.
+    // The open threads by page id, for the Status lens's bubbles.
+    function pageCounts() {
+        var out = {};
+        S.pages.forEach(function (p) {
+            var n = parseInt(p.open, 10) || 0;
+            if (n > 0) out[String(parseInt(p.page_id, 10) || 0)] = n;
+        });
+        return out;
+    }
+
     function mark() {
-        K._sdProtoCommentsMark(openCount(), S.stamp > S.seen);
+        K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());
     }
 
     // ── The list ──────────────────────────────────────────────────────────

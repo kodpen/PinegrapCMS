@@ -3132,3 +3132,37 @@ function test_proto_hotspots_status_of()
 	pg_assert_same(array(array('key' => 'all', 'count' => 0)), $out['none'], 'no pages: All alone');
 	pg_assert_same(array(true, true, true, false, true, true), $out['match'], 'a chip keeps its pages lit; no chip or All keeps every page');
 }
+
+// The view's side of the Status lens: View › Show on pages with Nothing
+// and Status kept in this browser, the button's words, the review read
+// for an operator who may share, the pills, marks and bubbles painted on
+// the frames, the filter chips, the legend's colours, the comments part's
+// counts a page.
+function test_proto_hotspots_view_status_lens()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"_sdT('Show on pages')" => 'the menu\'s title',
+		"_sdProtoMenuRow('bi-slash-circle', _sdT('Nothing'), false" => 'Nothing',
+		"_sdProtoMenuRow('bi-flag', _sdT('Status'), false" => 'Status',
+		"window.localStorage.getItem('pg_proto_lens') === 'status'" => 'kept in this browser',
+		"_sdT('View · {var:1}', _sdT('Status'))" => 'the button reads View · Status',
+		"if (_sdProtoLensOn() !== 'status' || !_pgPrototypeShareReady()) return;" => 'the review read only for an operator who may share',
+		"_pgApiPost('prototype_status', { style_id: _design.styleId })" => 'the read',
+		"window.PGProtoHotspots.statusOf({" => 'the publish state from the tab',
+		"H.statusChips(rows)" => 'the chips',
+		"H.statusMatch(row, _sdProto.statusFilter)" => 'the filter dims the others',
+		"_sdT('Filter by status')" => 'the chips\' toolbar named',
+		"_sdT('{var:1} open comments', row.comments)" => 'the bubble',
+		"ui.legendStatus.hidden = !on;" => 'the legend\'s colours while the lens is on',
+		"_sdProtoStatusPaint();" => 'painted after a draw',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());', $comments, 'the comments part hands its counts a page');
+	foreach (array('.sd-proto-head2 {', '.sd-proto-pill {', '.sd-proto-rv {', '.sd-proto-cmb {', '.sd-proto-filter {', '.sd-proto-filter-btn {', '.sd-proto .pgc-node.sd-proto-dim {', '.sd-proto-fardot.sd-proto-fardot-status {', '.sd-proto-legend-status {', '.sd-vb-btn.sd-proto-lens-on {') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
+}

@@ -1842,6 +1842,7 @@
     "{var:1} online": "{var:1} kişi çevrimiçi",
     "{var:1} only": "Yalnız {var:1}",
     "{var:1} only arrived in part, so it was not saved. Please try again.": "{var:1} yalnızca kısmen ulaştı, bu yüzden kaydedilmedi. Lütfen tekrar deneyin.",
+    "{var:1} open comments": "{var:1} açık yorum",
     "{var:1} open document(s)": "{var:1} açık belge",
     "{var:1} open finding{suffix:1}": "{var:1} açık bulgu",
     "{var:1} open in all": "toplam {var:1} açık",
