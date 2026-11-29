@@ -10,6 +10,7 @@ module: designer_library
 
 ## What does the window show?
 - "Manage library", the item count, "Search the library…" (name and group; "No item matches" when nothing does), then the items in the drawn order: "No group" first, then each group with its count.
+- Every item deleted: the search hides and the first-use line of the Blocks group ("Nothing saved yet…") stands in the window.
 - A row: grip, checkbox, the item's drawing (`_sdBlockSketch()`), name, kind and element count, a three-dot menu (Rename, Move to group, Export, Delete).
 - The foot: nothing chosen, "Changes are saved as you make them.", Import, Export all, Done; items chosen, "N selected", Export, Move to group, Delete, Done. Shift with a click chooses the rows between. At phone width the window takes the screen and Done the full width.
 - Export and Import are drawn only when the screen hands over the part `libraryfile` (ML4) and call its `exportItems(ids)` / `importFile()`; its `sd-library-changed` event makes the part `mylibrary` read the library again and the open window draw it again.

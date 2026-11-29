@@ -83,6 +83,7 @@ StyleDesigner.definePart('librarymanage', function (K) {
             '<div class="dialog-body small">' +
                 '<input type="search" class="pg-input" data-mg-search autocomplete="off" placeholder="' + esc(_sdT('Search the library…')) + '" aria-label="' + esc(_sdT('Search the library…')) + '">' +
                 '<p class="fg-secondary mt-2 mb-0" data-mg-none hidden>' + esc(_sdT('No item matches')) + '</p>' +
+                '<p class="fg-secondary mb-0" data-mg-empty hidden>' + esc(_sdT('Nothing saved yet. Choose "Save to my library" in the menu of a section to start from it again.')) + '</p>' +
                 '<div class="fg-danger mt-2" data-mg-error role="alert" hidden></div>' +
                 '<div class="sd-lib-mlist mt-2" data-mg-list role="listbox" aria-multiselectable="true" aria-label="' + esc(_sdT('My library')) + '"></div>' +
             '</div>' +
@@ -153,6 +154,12 @@ StyleDesigner.definePart('librarymanage', function (K) {
             html += _mgHeadHTML(g, rows.length) + rows.map(_mgRowHTML).join('');
         });
         list.innerHTML = html;
+        // Every item deleted, or another tab emptied the library: the
+        // library's empty line in place of a search over nothing.
+        var search = mg.el.querySelector('[data-mg-search]');
+        if (!items.length && search.value) { search.value = ''; mg.query = ''; }
+        search.hidden = !items.length;
+        mg.el.querySelector('[data-mg-empty]').hidden = !!items.length;
         mg.el.querySelector('[data-mg-count]').textContent = items.length === 1 ? _sdT('1 item') : _sdT('{var} items', items.length);
         var first = list.querySelector('.sd-lib-mrow[data-id="' + focusId + '"]') || list.querySelector('.sd-lib-mrow');
         if (first) first.tabIndex = 0;

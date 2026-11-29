@@ -15,7 +15,7 @@ description: "Save to my library" (element menu, command palette) and its window
 
 ## How is the group drawn?
 - First group of `#sd-blocks-list` (of `#sd-comp-list` in a design without Bootstrap), drawn the first time that list is shown (`_sdLibMount()` from `_sdPalSwitchShow()`; at open only when that list shows, after 1.5 s). Items with no group first, then each group's name and its items, in the library's order. Folding is kept in `pinegrap_designer_library_folded`.
-- Rows are palette rows of type `library` (`extra.libraryId`); the list's search reads name and group, a group name hides with its items. Empty: the first-use line for designers; a content role gets no group.
+- Rows are palette rows of type `library` (`extra.libraryId`); the list's search reads name and group, a group name hides with its items; a redraw while a search is typed runs it again. Empty: the first-use line for designers; a content role gets no group.
 - The hover card: `_sdBlockSketch()` of the item's tree, "My library, <group>", the kind and count, "Made with Bootstrap…" in a design without it. Library rows never go into Recently Used.
 
 ## What happens when a copy is added?
@@ -24,5 +24,5 @@ description: "Save to my library" (element menu, command palette) and its window
 - A node or widget placement with `props._libraryUnbound` draws an amber outline on the canvas (`.sd-lib-unbound`) and a line under the Options panel's element row; `_sdLibUnbound()` drops it once each cleared kind (`pg_library_ref_kind()`, `menu_name`, `shared`) has a record again.
 
 ## What is measured?
-- `node tests/js/designer_render_timing.js` before and after (median of 25 runs, three runs each): unchanged within spread. The core bundle grew about 2.2 KB (0.8 KB gzip); the part is its own 13.7 KB bundle.
+- `node tests/js/designer_render_timing.js`: unchanged within spread. Core bundle +2.2 KB (0.8 KB gzip); the part is its own 13.7 KB bundle.
 - Tests: `tests/designer_library_test.php` (card, root kind, rows placed, the request's design).

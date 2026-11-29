@@ -58,7 +58,7 @@ StyleDesigner.definePart('libraryfile', function (K) {
         return K._pgApiPost('library_export', { ids: Array.isArray(ids) ? ids : [] }).then(function (res) {
             busy = false;
             if (!res || res.status !== 'success') {
-                K.sdToast(esc((res && res.message) || _lfUnreachable()), 'danger');
+                K.sdToast(esc((res && res.message) || _lfUnreachable()), 'error');
                 return false;
             }
             if (!res.count) {
@@ -66,11 +66,13 @@ StyleDesigner.definePart('libraryfile', function (K) {
                 return false;
             }
             _lfSave(res.name || 'library.json', res.text);
-            K.sdToast(esc(_sdT('{var:1} items exported to {var:2}.', [res.count, res.name || 'library.json'])), 'success');
+            K.sdToast(esc(res.count === 1
+                ? _sdT('1 item exported to {var}.', res.name || 'library.json')
+                : _sdT('{var:1} items exported to {var:2}.', [res.count, res.name || 'library.json'])), 'success');
             return true;
         }, function () {
             busy = false;
-            K.sdToast(esc(_lfUnreachable()), 'danger');
+            K.sdToast(esc(_lfUnreachable()), 'error');
             return false;
         });
     }
@@ -164,7 +166,9 @@ StyleDesigner.definePart('libraryfile', function (K) {
                 if (rows) _lfChanged();
                 if (!open) {
                     // Cancelled after the file was sent: the server kept it.
-                    if (rows) K.sdToast(esc(_sdT('{var:1} items added. They are in the Blocks list now.', rows.length)), 'success');
+                    if (rows) K.sdToast(esc(rows.length === 1
+                        ? _sdT('1 item added. It is in the Blocks list now.')
+                        : _sdT('{var:1} items added. They are in the Blocks list now.', rows.length)), 'success');
                     return;
                 }
                 if (rows) _lfReport(el, rows);

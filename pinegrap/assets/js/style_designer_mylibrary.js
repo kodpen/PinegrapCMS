@@ -360,7 +360,16 @@ StyleDesigner.definePart('mylibrary', function (K) {
         var manageRow = sec.querySelector('[data-lib-manage]');
         if (manageRow) manageRow.addEventListener('click', manage);
         _wireSearch(host);
-        _searchHeads(host);
+        // Drawn again while a search is typed (a save, a change in "Manage
+        // library"): the list's own handler narrows the new rows too.
+        var input = _searchInput(host);
+        if (input && input.value.trim()) input.dispatchEvent(new Event('input'));
+        else _searchHeads(host);
+    }
+
+    function _searchInput(host) {
+        var pane = host.closest('.sd-pal-list');
+        return pane && pane.querySelector('input[type="text"]');
     }
 
     // A group's name inside "My library" shows while one of its items does.
@@ -369,21 +378,21 @@ StyleDesigner.definePart('mylibrary', function (K) {
         if (!sec) return;
         sec.querySelectorAll('.sd-lib-group').forEach(function (head) {
             var on = false;
+            // Only the group's item rows count: the row "Manage library"
+            // after the last group is no item of it.
             for (var el = head.nextElementSibling; el && !el.classList.contains('sd-lib-group'); el = el.nextElementSibling) {
-                if (el.style.display !== 'none') on = true;
+                if (el.classList.contains('sd-drag-item') && el.style.display !== 'none') on = true;
             }
             head.hidden = !on;
         });
         // While a search is typed the row "Manage library" is not drawn.
         var manageRow = sec.querySelector('[data-lib-manage]');
-        var pane = host.closest('.sd-pal-list');
-        var input = pane && pane.querySelector('input[type="text"]');
+        var input = _searchInput(host);
         if (manageRow) manageRow.hidden = !!(input && input.value.trim());
     }
 
     function _wireSearch(host) {
-        var pane = host.closest('.sd-pal-list');
-        var input = pane && pane.querySelector('input[type="text"]');
+        var input = _searchInput(host);
         if (!input || input._sdLibWired) return;
         input._sdLibWired = true;
         // After the list's own handler has shown and hidden the rows.
