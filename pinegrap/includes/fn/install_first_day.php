@@ -136,17 +136,20 @@ function pg_install_first_sign_in_user($grant, $key, $now)
     return max(0, (int) $grant['user_id']);
 }
 
-// The last screen's "Set up your site" and "View site". $action is the
-// escaped address of the first sign-in request, $key the grant's key and
-// $view_site the "View site" link's markup.
-function pg_install_first_sign_in_buttons($action, $key, $view_site)
+// The id of the form "Set up your site" posts. The streamed result is copied
+// into the wizard inside the installer's own <form>, where an HTML parser drops
+// a nested <form>: the form is printed outside it and the key and the button
+// name it with their form attribute.
+function pg_install_first_sign_in_form_id()
 {
-    return '
-				<form class="d-flex gap-3 flex-wrap mt-3" method="post" action="' . $action . '">
-					<input type="hidden" name="key" value="' . h($key) . '">
-					<button type="submit" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
-					' . $view_site . '
-				</form>';
+    return 'pg_install_first_sign_in';
+}
+
+// The empty form the buttons post. $action is the escaped address of the
+// first sign-in request.
+function pg_install_first_sign_in_form($action)
+{
+    return '<form id="' . pg_install_first_sign_in_form_id() . '" method="post" action="' . $action . '" class="d-none"></form>';
 }
 
 

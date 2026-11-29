@@ -3798,6 +3798,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	        	</div>
     	  	  	  	</div>
     	  	  	</form>
+				' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 				<iframe name="pg_install_frame" id="pg_install_frame" title="installation" style="display:none;width:0;height:0;border:0;"></iframe>
     	  	</div>
     	</div>
@@ -6802,7 +6803,14 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		if ($install_first_sign_in_key != '') {
 
-			$output_install_buttons = pg_install_first_sign_in_buttons(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in', $install_first_sign_in_key, $output_install_view_site);
+			// The key and the button name the sign-in form printed outside the wizard's form:
+			// this markup is copied into it, where a nested <form> would be dropped.
+			$output_install_buttons = '
+				<div class="d-flex gap-3 flex-wrap mt-3">
+					<input type="hidden" name="key" value="' . h($install_first_sign_in_key) . '" form="' . pg_install_first_sign_in_form_id() . '">
+					<button type="submit" form="' . pg_install_first_sign_in_form_id() . '" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
+					' . $output_install_view_site . '
+				</div>';
 
 		} else {
 
@@ -6874,6 +6882,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			}
 
 			print '
+			' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 			<div id="pg_stream_result">
 				' . $output_install_design_apply . '
 				<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
@@ -6978,6 +6987,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 						<p class="fg-secondary mb-0">' . lang(array('string' => 'Pinegrap {var:1} is installed and your administrator account is ready.', 'vars' => $software_version)) . '</p>
 					</div>
 
+					' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 					<div class="d-flex justify-content-center mb-7">
 						' . $output_install_buttons . '
 					</div>
