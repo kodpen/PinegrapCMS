@@ -315,7 +315,7 @@ description: Generated from the module field of the memory files: each includes/
 - `menu_list_edit`: [[list-table-quick-edit-menus]]
 - `merchant_center`: [[connections-address-merchant-page]], [[merchant-center]], [[merchant-center-issues]]
 - `merchant_center_push`: [[merchant-center-push]]
-- `messages_area`: [[area-tab-strip-centred]], [[messages-area-look]], [[messages-area-mail-tab]], [[messages-area-shell]]
+- `messages_area`: [[area-tab-strip-centred]], [[frame-file-unread-count]], [[messages-area-look]], [[messages-area-mail-tab]], [[messages-area-shell]]
 - `messages_automatic`: [[messages-area-automatic-tab]]
 - `messages_calendar`: [[messages-area-sends-calendar]]
 - `messages_campaigns`: [[messages-area-campaigns-tab]]
