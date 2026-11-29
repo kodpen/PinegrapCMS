@@ -830,6 +830,9 @@ function pg_dashboard_activity_comments($where, $limit)
 {
     $items = array();
 
+    // A reply to a form submission is not a comment of the site.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
     foreach (db_items("SELECT
             comments.id,
             comments.name,
@@ -839,7 +842,7 @@ function pg_dashboard_activity_comments($where, $limit)
             page.page_name
         FROM comments
         LEFT JOIN page ON comments.page_id = page.page_id
-        WHERE 1 = 1" . $where . "
+        WHERE 1 = 1" . $where . " AND " . pg_form_reply_out_sql() . "
         ORDER BY comments.created_timestamp DESC
         LIMIT " . (int) $limit) as $row) {
 

@@ -93,6 +93,16 @@ function pg_comment_list_sql($where, $id, $reviews_ready, $questions_ready)
         $where = "WHERE comments.id = '" . (int) $id . "'";
     }
 
+    // A reply to a form submission (page_id 0) belongs to Edit Submitted
+    // Form alone: never listed here, and answered by id as a comment that
+    // does not exist.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+    $where = trim((string) $where);
+    $where = ($where === '')
+        ? 'WHERE ' . pg_form_reply_out_sql()
+        : 'WHERE ' . pg_form_reply_out_sql() . ' AND (' . preg_replace('/^WHERE\s+/i', '', $where) . ')';
+
     return "SELECT
             comments.id,
             comments.page_id,

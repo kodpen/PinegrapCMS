@@ -501,7 +501,9 @@ function pg_dashboard_v2_chip_count($key, $user, $since)
         case 'forms':
             return (int) db_value("SELECT COUNT(*) FROM forms WHERE complete = '1' AND submitted_timestamp >= " . $since);
         case 'comments':
-            return (int) db_value("SELECT COUNT(*) FROM comments LEFT JOIN page ON comments.page_id = page.page_id WHERE comments.created_timestamp >= " . $since . pg_comment_live_page_sql(pg_recycle_bin_folder_ids()));
+            // A reply to a form submission is not a comment of the site.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+            return (int) db_value("SELECT COUNT(*) FROM comments LEFT JOIN page ON comments.page_id = page.page_id WHERE comments.created_timestamp >= " . $since . " AND " . pg_form_reply_out_sql() . pg_comment_live_page_sql(pg_recycle_bin_folder_ids()));
         case 'subscribers':
             return (int) db_value("SELECT COUNT(*) FROM contacts WHERE opt_in = '1' AND email_address != '' AND timestamp >= " . $since);
         case 'files':

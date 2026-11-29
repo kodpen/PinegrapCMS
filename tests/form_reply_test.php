@@ -1,0 +1,243 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for replies to a form submission (includes/fn/form_reply.php): a
+ * reply is a comments row with page_id 0 in the submission's thread. The
+ * mark, the condition "answered", the stored text, and the guard that every
+ * file querying comments is sorted: a reader that would show a reply among
+ * the site's comments leaves it out through the helper.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+// The mark: no page, the submission's item type, a submission id.
+function test_form_reply_mark_sql()
+{
+	pg_assert_same("((comments.page_id = 0) AND (comments.item_type = 'submitted_form') AND (comments.item_id > 0))", pg_form_reply_sql(), 'default table');
+	pg_assert_same("((c.page_id = 0) AND (c.item_type = 'submitted_form') AND (c.item_id > 0))", pg_form_reply_sql('c'), 'alias');
+	pg_assert_same('(NOT ' . pg_form_reply_sql() . ')', pg_form_reply_out_sql(), 'leave out');
+	pg_assert_same(pg_form_reply_sql(), pg_form_reply_sql("comments; DROP TABLE x"), 'an unsafe alias falls back');
+	pg_assert_same(pg_form_reply_sql(), pg_form_reply_sql(array('c')), 'a non-string alias falls back');
+}
+
+// Answered: a published comment in the thread on any page or none, by a
+// signed-in person other than the submitter.
+function test_form_reply_answered_sql()
+{
+	$sql = pg_form_answered_sql();
+
+	pg_assert_contains("answer_comment.item_type = 'submitted_form'", $sql, 'the thread type');
+	pg_assert_contains('answer_comment.item_id = forms.id', $sql, 'the submission');
+	pg_assert_contains("answer_comment.published = '1'", $sql, 'published only');
+	pg_assert_contains('answer_comment.created_user_id > 0', $sql, 'a guest never answers');
+	pg_assert_contains('answer_comment.created_user_id <> forms.user_id', $sql, 'not the submitter');
+	pg_assert_false(strpos($sql, 'page_id') !== false, 'any page or none');
+	pg_assert_contains('answer_comment.item_id = f.id', pg_form_answered_sql('f'), 'forms alias');
+}
+
+// The text is trimmed and its line breaks made "\n"; nothing else changes.
+function test_form_reply_message_normalised()
+{
+	pg_assert_same("Hello\nthere", pg_form_reply_message("  Hello\r\nthere \n"), 'trim and CRLF');
+	pg_assert_same("a\nb", pg_form_reply_message("a\rb"), 'CR');
+	pg_assert_same('<b>&amp;</b>', pg_form_reply_message('<b>&amp;</b>'), 'stored as typed');
+	pg_assert_same('', pg_form_reply_message('   '), 'blank');
+	pg_assert_same('', pg_form_reply_message(array('x')), 'array');
+	pg_assert_same('', pg_form_reply_message(null), 'missing');
+}
+
+// The write refuses what it cannot write before any query.
+function test_form_reply_write_refuses_without_values()
+{
+	pg_assert_same(0, pg_form_reply_write(0, 1, 'Hi'), 'no submission');
+	pg_assert_same(0, pg_form_reply_write(5, 0, 'Hi'), 'no person');
+	pg_assert_same(0, pg_form_reply_write(5, 1, " \r\n "), 'no text');
+	pg_assert_same(array(), pg_form_reply_rows(0), 'no submission, no rows');
+}
+
+// The write makes the reply row and nothing else.
+function test_form_reply_write_touches_comments_only()
+{
+	$source = pg_test_function_source('pg_form_reply_write');
+
+	pg_assert_contains('INSERT INTO comments', $source, 'the row');
+	pg_assert_contains("VALUES (0, ?, 'submitted_form', ?, ?, 1,", $source, 'no page, published');
+
+	foreach (array('submitted_form_info', 'notifications', 'pg_announce', 'send_email', 'pg_comment_', 'watchers') as $other) {
+		pg_assert_false(strpos($source, $other) !== false, 'writes no ' . $other);
+	}
+}
+
+/**
+ * Every file that queries comments (FROM or JOIN), with its class:
+ * leaves_out  lists across pages or by-id screens that must not show a reply
+ * site        names a page or follows submitted_form_info.newest_comment_id
+ * waiting     comments waiting for approval (published 0)
+ * reviews     a product's item type, or a kind other than comment
+ * attachments a comment's file; a reply has none
+ * by_id       a comment id a reply never carries (mail, bell, Fediverse)
+ * recount     joins page
+ * meets       meets a reply on purpose
+ * own         includes/fn/form_reply.php
+ */
+function form_reply_test_classes()
+{
+	return array(
+		'add_comment.php'                                => 'site',
+		'duplicate_page_f.php'                           => 'site',
+		'edit_comment.php'                               => 'leaves_out',
+		'edit_page.php'                                  => 'site',
+		'edit_pages.php'                                 => 'site',
+		'get_file.php'                                   => 'attachments',
+		'get_form_item_view.php'                         => 'site',
+		'get_form_list_view.php'                         => 'site',
+		'get_form_view_directory_screen_content.php'     => 'site',
+		'get_page.php'                                   => 'site',
+		'get_search_results.php'                         => 'site',
+		'get_sitemap_info.php'                           => 'site',
+		'includes/api/resources/comments.php'            => 'leaves_out',
+		'includes/dashboard/brief.php'                   => 'waiting',
+		'includes/dashboard/v2/cards/pipeline.php'       => 'leaves_out',
+		'includes/dashboard/v2/cards/queue.php'          => 'waiting',
+		'includes/dashboard/v2/figures.php'              => 'leaves_out',
+		'includes/dashboard/widgets/widget_25.php'       => 'waiting',
+		'includes/dashboard/widgets/widget_7.php'        => 'leaves_out',
+		'includes/explorer/handle_file_usage.php'        => 'attachments',
+		'includes/explorer/recycle_bin.php'              => 'site',
+		'includes/fn/activitypub_comments.php'           => 'site',
+		'includes/fn/activitypub_moderation.php'         => 'by_id',
+		'includes/fn/comment_list_edit.php'              => 'leaves_out',
+		'includes/fn/comments.php'                       => 'meets',
+		'includes/fn/content.php'                        => 'site',
+		'includes/fn/form_reply.php'                     => 'own',
+		'includes/fn/forms.php'                          => 'site',
+		'includes/fn/mail.php'                           => 'by_id',
+		'includes/fn/order_completion.php'               => 'site',
+		'includes/fn/output.php'                         => 'site',
+		'includes/fn/privacy_export.php'                 => 'meets',
+		'includes/fn/product_questions.php'              => 'reviews',
+		'includes/fn/reviews.php'                        => 'reviews',
+		'includes/fn/widgets.php'                        => 'site',
+		'includes/fn/widgets_comments.php'               => 'site',
+		'includes/fn/widgets_comments_recent.php'        => 'site',
+		'includes/import/write_comment.php'              => 'site',
+		'includes/migrations/2026.11.0.php'              => 'recount',
+		'includes/notifications.php'                     => 'by_id',
+		'includes/record_files.php'                      => 'attachments',
+		'includes/workspace/scheduled.php'               => 'waiting',
+		'job.php'                                        => 'waiting',
+		'update_search_index.php'                        => 'site',
+	);
+}
+
+// The PHP files under pinegrap/ that query comments, paths relative to it.
+function form_reply_test_comment_readers()
+{
+	$root = PG_FUNCTIONS_DIR;
+	$found = array();
+	$iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS));
+
+	foreach ($iterator as $file) {
+		if (!$file->isFile() || (substr($file->getFilename(), -4) !== '.php')) {
+			continue;
+		}
+
+		$path = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+
+		if (strpos($path, 'data/') === 0) {
+			continue;
+		}
+
+		if (preg_match('/\b(FROM|JOIN)\s+`?comments`?\b/', (string) file_get_contents($file->getPathname()))) {
+			$found[] = $path;
+		}
+	}
+
+	sort($found);
+
+	return $found;
+}
+
+// A file that queries comments and is not sorted fails until it is.
+function test_form_reply_every_comment_reader_is_sorted()
+{
+	$classes = form_reply_test_classes();
+	$found = form_reply_test_comment_readers();
+
+	foreach ($found as $path) {
+		pg_assert_true(isset($classes[$path]), $path . ' queries comments: sort it in form_reply_test_classes() (would it show a reply?)');
+	}
+
+	foreach (array_keys($classes) as $path) {
+		pg_assert_true(in_array($path, $found, true), $path . ' no longer queries comments: take it off the list');
+	}
+}
+
+// The lists across pages and the by-id screens leave replies out through
+// the helper.
+function test_form_reply_readers_leave_replies_out()
+{
+	foreach (form_reply_test_classes() as $path => $class) {
+		if ($class === 'leaves_out') {
+			pg_assert_contains('pg_form_reply_out_sql(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path), $path);
+		}
+	}
+
+	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/fn/comment_list_edit.php', 'pg_comment_list_sql'), 'Comments and its quick edit');
+	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/dashboard/widgets/widget_7.php', 'pg_dashboard_activity_comments'), 'Activity card');
+	pg_assert_contains('pg_form_reply_out_sql()', form_reply_test_function('includes/api/resources/comments.php', 'api_comment_load_or_fail'), 'API by id');
+	pg_assert_contains('$where = array(pg_form_reply_out_sql());', form_reply_test_function('includes/api/resources/comments.php', 'api_comments_list'), 'API list');
+	pg_assert_contains("' AND ' . pg_form_reply_out_sql() . pg_comment_live_page_sql(", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/pipeline.php'), 'pipeline spans and count');
+	pg_assert_contains('$since . " AND " . pg_form_reply_out_sql()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/figures.php'), 'comments figure');
+	pg_assert_contains('(id = \'" . $id . "\') AND " . pg_form_reply_out_sql()', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_comment.php'), 'Edit Comment');
+}
+
+// One function's source read from its file, without loading the file.
+function form_reply_test_function($path, $function)
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path);
+	$start = strpos($code, 'function ' . $function . '(');
+
+	if ($start === false) {
+		return '';
+	}
+
+	$end = strpos($code, "\n}", $start);
+
+	return ($end === false) ? substr($code, $start) : substr($code, $start, $end - $start + 2);
+}
+
+// No query writes the mark by hand: the three columns' test lives in the
+// helper alone.
+function test_form_reply_mark_written_once()
+{
+	foreach (form_reply_test_comment_readers() as $path) {
+		if ($path === 'includes/fn/form_reply.php') {
+			continue;
+		}
+
+		pg_assert_false((bool) preg_match('/page_id\s*=\s*0\)\s*AND\s*\(\w+\.item_type\s*=\s*\'submitted_form\'/', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)), $path . ' writes the reply mark by hand');
+	}
+}
+
+// Comments' list query leaves replies out with and without a filter.
+function test_form_reply_comment_list_sql_where()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/comment_list_edit.php');
+
+	$out = pg_form_reply_out_sql();
+
+	pg_assert_true(substr(pg_comment_list_sql('', 0, false, false), -strlen('WHERE ' . $out)) === 'WHERE ' . $out, 'no filter');
+	pg_assert_contains('WHERE ' . $out . ' AND ((comments.rating > 0))', pg_comment_list_sql('WHERE (comments.rating > 0)', 0, false, false), 'a filter');
+	pg_assert_contains('WHERE ' . $out . " AND (comments.id = '7')", pg_comment_list_sql('', 7, false, false), 'by id');
+}
