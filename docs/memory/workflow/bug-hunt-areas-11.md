@@ -17,7 +17,7 @@ description: The screen areas of the owner's order of 2026-11-29 (bug-hunt-areas
 - `screen-document-head-notes` (DH2, DH3): My Notes' card, a channel note's Edit window, a Data table's page. `ui/document-head-drawing/head.html`.
 - `screen-document-head-files` (DH4 to DH6): the Artifact Canvas, the file window for each kind of file, Quick Look, a channel's Preview.
 - `screen-settings-seo` (SE1, SE2): the five rows closed and open. `ui/settings-last-panes-drawing.md`, boards A and C.
-- `screen-settings-languages` (SL1 to SL3), once #12376 has landed: the rows, a language's drawer. Boards A and B.
+- `screen-settings-languages` (#12322, #12341, #12376, #12423): the rows, a language's drawer. Boards A and B.
 - `screen-translations`: the Translations screen. `ui/translations-screen-drawing.md`.
 - `screen-main-menu` (MB1 to MB4): counts and active marks, the Workspace's side menu, every kind of row. `ui/main-menu-counts.md`.
 - `screen-prototype`, once the PM and PF steps have landed: the two sheets its plans name.

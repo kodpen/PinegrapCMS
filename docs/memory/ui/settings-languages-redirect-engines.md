@@ -1,6 +1,6 @@
 ---
 name: settings-languages-redirect-engines
-description: Site Settings › Languages and Translation, the rows Automatic language redirect and Translation engines as drawn open (SL3): switch and segmented choices, the connect row and engine value rows
+description: Site Settings › Languages and Translation, the rows Automatic language redirect and Translation engines as drawn open (#12376): switch and segmented choices, the connect row and engine value rows
 ---
 
 ## How are the redirect and engines rows drawn open?

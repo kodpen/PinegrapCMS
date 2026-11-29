@@ -15,9 +15,16 @@ module: languages_settings_fold
 - Translation engines: "<ready engines> ready", from `pg_tr_engine_options()` minus By hand, then "Google Cloud Translation not connected" when no key is stored; no pill and no attention, as Google is one engine among several.
 - A part whose upgrade has not run: "Waits for the database upgrade", attention.
 
-## How is Site languages drawn open?
-- After board B (#12398): `settings-languages-open-row.md`.
+## How is each row drawn open?
+- Site languages and a language's drawer, after board B (#12398, #12423): `settings-languages-open-row.md`.
+- Automatic language redirect and Translation engines: `settings-languages-redirect-engines.md`.
 
-- The redirect and engines rows opened: `settings-languages-redirect-engines.md`.
+## What must a change of this pane never do?
+- Change a field's name, id or value, a settings key, `languages.save.php` or what a save writes: a language is added, changed and removed by the pane's one Save; nothing is removed before Save.
+- Change what a translated page's index policy does (`visitors/translation-index-verdict.md`) or an engine's choice order.
+- Lose a card id, an anchor or a search word. The panel's own language is not set here (General, "Software Language").
+
+## Which PRs built it?
+- The fold #12322, Site languages opened #12341, the redirect and engines #12376, the row and drawer redrawn from the look's parts #12423. The scan's line on this pane (a double left edge, lower-case "ready") is gone.
 
 Related: docs/memory/ui/settings-fold-rows.md, docs/memory/ui/settings-last-panes-drawing.md, docs/memory/ui/settings-drawer-card-form.md
