@@ -1032,8 +1032,9 @@ function pg_office_xlsx_date($serial, $date1904 = false)
 /**
  * What a number format shows of a day count: 'date' (a day, month or year,
  * with or without a time), 'time' / 'time_s' (a time of day, with seconds),
- * 'hours' / 'hours_s' (elapsed hours, [h]), 'minutes' (minutes and seconds,
- * mm:ss), or '' for none. An m next to an h or before an s is minutes, as
+ * 'hours' / 'hours_s' (elapsed hours, [h]), 'minutes' (minutes of the hour
+ * and seconds, mm:ss), 'minutes_e' (elapsed minutes and seconds, [mm]:ss), or
+ * '' for none. An m next to an h or before an s is minutes, as
  * Excel reads it.
  *
  * @param string $code a numFmt formatCode
@@ -1048,6 +1049,7 @@ function pg_office_xlsx_format_kind($code)
     $code = preg_replace('/[\\\\_*]./', '', $code);
     $code = str_replace(array('am/pm', 'a/p'), '', $code);
     $elapsed = preg_match('/\[h+\]/', $code) === 1;
+    $elapsed_minutes = preg_match('/\[m+\]/', $code) === 1;
     $code = preg_replace('/\[[^\]]*\]/', $elapsed ? 'h' : '', $code);
 
     // Minutes, not a month: after an hour or before a second.
@@ -1070,7 +1072,11 @@ function pg_office_xlsx_format_kind($code)
         return $seconds ? 'time_s' : 'time';
     }
 
-    return $seconds ? 'minutes' : '';
+    if (!$seconds) {
+        return '';
+    }
+
+    return $elapsed_minutes ? 'minutes_e' : 'minutes';
 }
 
 /**
@@ -1078,7 +1084,7 @@ function pg_office_xlsx_format_kind($code)
  * of day (the days left out), elapsed hours, or minutes and seconds.
  *
  * @param float|string $serial
- * @param string       $kind time, time_s, hours, hours_s, minutes (pg_office_xlsx_format_kind())
+ * @param string       $kind time, time_s, hours, hours_s, minutes, minutes_e (pg_office_xlsx_format_kind())
  * @return string
  */
 function pg_office_xlsx_time($serial, $kind)
@@ -1104,6 +1110,12 @@ function pg_office_xlsx_time($serial, $kind)
             $whole = (int) round($seconds);
             return $sign . sprintf('%02d:%02d:%02d', intdiv($whole, 3600), intdiv($whole % 3600, 60), $whole % 60);
 
+        case 'minutes':
+            // mm:ss shows the minutes of the hour, as a spreadsheet
+            // program does; only [mm]:ss counts past an hour.
+            $whole = (int) round($seconds);
+            return $sign . sprintf('%02d:%02d', intdiv($whole, 60) % 60, $whole % 60);
+
         default:
             $whole = (int) round($seconds);
             return $sign . sprintf('%02d:%02d', intdiv($whole, 60), $whole % 60);
@@ -1128,7 +1140,21 @@ function pg_office_xlsx_number($value)
         return (string) $value;
     }
 
-    $text = rtrim(rtrim(number_format((float) $value, 10, '.', ''), '0'), '.');
+    // Ten significant digits after the point, at least ten decimals: a
+    // binary rounding (0.30000000000000004) is left out, and a small number
+    // (1.23E-12) keeps its digits instead of rounding to 0.
+    $number = (float) $value;
+    $decimals = 10;
+
+    if (($number != 0.0) && (abs($number) < 1)) {
+        $decimals = max(10, 9 - (int) floor(log10(abs($number))));
+    }
+
+    if ($decimals > 60) {
+        return (string) $value;
+    }
+
+    $text = rtrim(rtrim(number_format($number, $decimals, '.', ''), '0'), '.');
 
     return ($text === '' || $text === '-0') ? '0' : $text;
 }
