@@ -20,7 +20,7 @@ module: graph_canvas
 
 ## What does create() draw and drag since 2c (#4518)?
 - `box(item, {className, into, out, fill})`: focus, role, `data-node`, `data-refocus`, in port, the adapter's content, out port (titled while `editable()`); `place()` calls `adapter.placed()`; `edge(index, from, to)` adds the arrow's group to `ui.svg`; `mark(selected)`; `announce(text)` on `ui.live`.
-- A press the adapter's `press()` leaves without a kind is the core's: out port → `connect` (`canConnect()`, `connected(from, to)`; let go on the empty canvas: optional `dropped(from, port, point)`), box → `move` (`moved(item)`; `none` read-only), arrow → selected, else pan. `cancel()` puts a moved box back. Flows keeps its data threads, the double tap and the empty-canvas click in its hooks.
+- A press the adapter's `press()` leaves without a kind is the core's: out port → `connect` (`canConnect()`, `connected(from, to)`; let go on the empty canvas: optional `dropped(from, port, point)`), box → `move` (`moved(item)`; `none` read-only; `fixed(item)`: pans), arrow → selected, else pan. `cancel()` puts a moved box back. Flows keeps its threads, double tap and empty-canvas click in its hooks.
 - The adapter is built before the Workspace lends its `t()`: `text` and `boxRole` are functions that read it late.
 
 ## How does autosave work (2d, #4557)?

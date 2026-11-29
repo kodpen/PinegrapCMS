@@ -930,6 +930,268 @@
         };
     }
 
+    // A breadth-first tree from start: each box reached from it hangs
+    // under the box that first leads to it, one arrow nearer start (the
+    // first in the given order of those that do). Answers { ids (each
+    // once, in the given order), start (null when it is no box), parent
+    // (id or null), children (ids, in the given order), depth (arrows from
+    // start, null for a box it never reaches), under (how many boxes hang
+    // below, at any depth) }. A loop leads back to a box already placed
+    // and changes nothing; an arrow whose end is no box is skipped.
+    function tree(ids, edges, start) {
+        var at = indexOf(ids);
+        var flow = order(ids, edges, start);
+        var list = (ids || []).filter(function (id, index) { return at[id] === index; });
+        var into = {};
+        var parent = {};
+        var children = {};
+        var under = {};
+
+        list.forEach(function (id) {
+            into[id] = [];
+            parent[id] = null;
+            children[id] = [];
+            // Set below; the key keeps the given order.
+            under[id] = undefined;
+        });
+        (edges || []).forEach(function (edge) {
+            if (Object.prototype.hasOwnProperty.call(at, edge.from) && Object.prototype.hasOwnProperty.call(at, edge.to) && edge.from !== edge.to) {
+                into[edge.to].push(edge.from);
+            }
+        });
+        list.forEach(function (id) {
+            var depth = flow.rank[id];
+
+            if (depth === null || depth === 0) {
+                return;
+            }
+
+            into[id].forEach(function (from) {
+                if (flow.rank[from] === depth - 1 && (parent[id] === null || at[from] < at[parent[id]])) {
+                    parent[id] = from;
+                }
+            });
+        });
+        list.forEach(function (id) {
+            if (parent[id] !== null) {
+                children[parent[id]].push(id);
+            }
+        });
+
+        function count(id) {
+            if (under[id] === undefined) {
+                under[id] = children[id].reduce(function (sum, child) { return sum + 1 + count(child); }, 0);
+            }
+
+            return under[id];
+        }
+
+        list.forEach(count);
+
+        return { ids: list, start: Object.prototype.hasOwnProperty.call(at, start) ? start : null, parent: parent, children: children, depth: flow.rank, under: under };
+    }
+
+    // Places a tree() in rows by depth: a heading over each row, every box
+    // centred over the boxes that hang under it, each joined to its parent
+    // by a plain line; the boxes start never reaches last, in one band of
+    // a wrapped grid. opts (all optional): w and h (the box, 208 x 80),
+    // gapX and gapY (48), head (a heading's height, 40), cols (the last
+    // band's boxes a row, 8), x and y (the top left, 0), size(id) → { w, h }
+    // or null (a row is as high as its tallest box), label(depth) (a
+    // heading's words, depth null for the last band; none or '' gives no
+    // heading), folded (ids whose branch is folded: what hangs under one
+    // is not placed, one stack standing for it in the next row), stack
+    // ({ w, h }, a stack's size, the box's by default). Answers { places:
+    // { id: { x, y } }, headings: [{ id ('depth:<n>' or 'depth:none'),
+    // label, x, y, w, kind: 'group' }], lines: [{ from, to, points: [{ x, y
+    // }] }] (to is '' for a stack), stacks: [{ of, count, x, y, w, h }],
+    // folded (the ids folded, in the tree's order), hidden (the ids under
+    // a fold), bounds: { x, y, w, h } }, in whole units.
+    function arrangeTree(t, opts) {
+        opts = opts || {};
+
+        var w = opts.w || BOX_W;
+        var h = opts.h || BOX_H;
+        var gapX = (opts.gapX === undefined) ? 48 : opts.gapX;
+        var gapY = (opts.gapY === undefined) ? 48 : opts.gapY;
+        var head = (opts.head === undefined) ? 40 : opts.head;
+        var cols = Math.max(1, opts.cols || 8);
+        var x0 = opts.x || 0;
+        var y0 = opts.y || 0;
+        var stackW = (opts.stack && opts.stack.w) || w;
+        var stackH = (opts.stack && opts.stack.h) || h;
+        var ids = (t && t.ids) || [];
+        var children = (t && t.children) || {};
+        var isFolded = {};
+        var width = {};
+        var rows = [];
+        var hidden = [];
+        var places = {};
+        var headings = [];
+        var lines = [];
+        var stacks = [];
+        var boxes = [];
+
+        (opts.folded || []).forEach(function (id) {
+            if (children[id] && children[id].length) {
+                isFolded[id] = true;
+            }
+        });
+
+        function sized(id) {
+            var size = opts.size ? opts.size(id) : null;
+
+            return { w: (size && size.w) || w, h: (size && size.h) || h };
+        }
+
+        function span(id) {
+            width[id] = (isFolded[id] || !children[id].length) ? 1 : children[id].reduce(function (sum, child) { return sum + span(child); }, 0);
+
+            return width[id];
+        }
+
+        function hide(id) {
+            children[id].forEach(function (child) {
+                hidden.push(child);
+                hide(child);
+            });
+        }
+
+        function lay(id, left, depth) {
+            (rows[depth] = rows[depth] || []).push({ id: id, at: left + (width[id] - 1) / 2 });
+
+            if (isFolded[id]) {
+                (rows[depth + 1] = rows[depth + 1] || []).push({ id: id, at: left, stack: true });
+                hide(id);
+                return;
+            }
+
+            children[id].forEach(function (child) {
+                lay(child, left, depth + 1);
+                left += width[child];
+            });
+        }
+
+        if (t && t.start !== null && t.start !== undefined) {
+            span(t.start);
+            lay(t.start, 0, 0);
+        }
+
+        var y = y0;
+        var bottom = {};
+        var stackAt = {};
+
+        function band(key, depth) {
+            var label = opts.label ? String(opts.label(depth) || '') : '';
+
+            if (label) {
+                headings.push({ id: 'depth:' + key, label: label, x: Math.round(x0), y: Math.round(y), w: 0, kind: 'group' });
+                boxes.push({ x: x0, y: y, w: 0, h: head });
+                y += head;
+            }
+        }
+
+        rows.forEach(function (row, depth) {
+            var rowH = 0;
+
+            if (depth) {
+                y += gapY;
+            }
+
+            band(depth, depth);
+            row.forEach(function (one) {
+                var x = x0 + one.at * (w + gapX);
+
+                if (one.stack) {
+                    stackAt[one.id] = { of: one.id, count: t.under[one.id], x: Math.round(x), y: Math.round(y), w: stackW, h: stackH };
+                    stacks.push(stackAt[one.id]);
+                    boxes.push({ x: x, y: y, w: stackW, h: stackH });
+                    rowH = Math.max(rowH, stackH);
+                    return;
+                }
+
+                var size = sized(one.id);
+
+                places[one.id] = { x: Math.round(x), y: Math.round(y) };
+                boxes.push({ x: x, y: y, w: size.w, h: size.h });
+                rowH = Math.max(rowH, size.h);
+            });
+            y += rowH;
+            bottom[depth] = y;
+        });
+
+        var gone = {};
+
+        hidden.forEach(function (id) { gone[id] = true; });
+
+        var none = ids.filter(function (id) { return t.depth[id] === null && !gone[id]; });
+
+        if (none.length) {
+            if (rows.length) {
+                y += gapY;
+            }
+
+            band('none', null);
+
+            for (var row = 0; row * cols < none.length; row++) {
+                var rowH = 0;
+
+                if (row) {
+                    y += gapY;
+                }
+
+                none.slice(row * cols, (row + 1) * cols).forEach(function (id, col) {
+                    var size = sized(id);
+                    var x = x0 + col * (w + gapX);
+
+                    places[id] = { x: Math.round(x), y: Math.round(y) };
+                    boxes.push({ x: x, y: y, w: size.w, h: size.h });
+                    rowH = Math.max(rowH, size.h);
+                });
+                y += rowH;
+            }
+        }
+
+        // A line leaves its parent's foot, turns halfway down the gap under
+        // the parent's row and comes into the top of the box below.
+        function join(from, to, x2, y2) {
+            var size = sized(from);
+            var x1 = Math.round(places[from].x + size.w / 2);
+            var y1 = Math.round(places[from].y + size.h);
+            var turn = Math.round(bottom[t.depth[from]] + gapY / 2);
+
+            lines.push({ from: from, to: to, points: [{ x: x1, y: y1 }, { x: x1, y: turn }, { x: Math.round(x2), y: turn }, { x: Math.round(x2), y: Math.round(y2) }] });
+        }
+
+        ids.forEach(function (id) {
+            var up = t.parent[id];
+
+            if (up !== null && places[id] && places[up]) {
+                join(up, id, places[id].x + sized(id).w / 2, places[id].y);
+            }
+
+            if (stackAt[id]) {
+                join(id, '', stackAt[id].x + stackW / 2, stackAt[id].y);
+            }
+        });
+
+        var bounds = { x: 0, y: 0, w: 0, h: 0 };
+
+        if (boxes.length) {
+            var left = Math.round(Math.min.apply(null, boxes.map(function (box) { return box.x; })));
+            var top = Math.round(Math.min.apply(null, boxes.map(function (box) { return box.y; })));
+            var right = Math.round(Math.max.apply(null, boxes.map(function (box) { return box.x + box.w; })));
+            var low = Math.round(Math.max.apply(null, boxes.map(function (box) { return box.y + box.h; })));
+
+            bounds = { x: left, y: top, w: right - left, h: low - top };
+        }
+
+        // Every heading runs across the whole width.
+        headings.forEach(function (heading) { heading.w = Math.max(0, bounds.x + bounds.w - heading.x); });
+
+        return { places: places, headings: headings, lines: lines, stacks: stacks, folded: ids.filter(function (id) { return isFolded[id] && !gone[id] && !!places[id]; }), hidden: hidden, bounds: bounds };
+    }
+
     // Places boxes in groups as bands of a wrapped grid, with a side column
     // before the grid and one after it. groups: [{ id, label, items }], a
     // group with no items left out, one with no label given no heading.
@@ -1735,6 +1997,8 @@
     //    it leaves unset is the core's: 'connect' on a box's out port,
     //    'move' on a box ('none' when the graph cannot change), 'none' on
     //    an arrow, else 'pan' with drag.empty;
+    //  - fixed(item) (optional): true for a box that keeps its place: a
+    //    drag on it pans the canvas, moved() is not called;
     //  - move(event, drag, dx, dy): a drag of the adapter's kind moved past
     //    4 px from where it started;
     //  - release(event, drag): the drag's pointer went up (or was cancelled
@@ -2728,6 +2992,14 @@
                 return true;
             }
 
+            if (current.kind === 'move' && adapter.fixed && adapter.fixed(current.item)) {
+                // A box that keeps its place: the drag pans the canvas.
+                v.x = current.vx + dx;
+                v.y = current.vy + dy;
+                view.apply();
+                return true;
+            }
+
             if (current.kind === 'move') {
                 current.item.x = coord(current.ix + dx / v.k);
                 current.item.y = coord(current.iy + dy / v.k);
@@ -2775,6 +3047,10 @@
             }
 
             if ((done.kind === 'move') && done.moved) {
+                if (!done.group && adapter.fixed && adapter.fixed(done.item)) {
+                    return true;
+                }
+
                 adapter.moved(done.item, done.group ? done.group.map(function (one) { return one.item; }) : undefined);
                 return true;
             }
@@ -3093,6 +3369,8 @@
         spread: spread,
         order: order,
         arrange: arrange,
+        tree: tree,
+        arrangeTree: arrangeTree,
         linksOf: linksOf,
         check: check,
         clamp: clamp,

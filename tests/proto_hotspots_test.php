@@ -883,7 +883,7 @@ function test_proto_hotspots_view_shortest_path()
 	pg_assert_contains("if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));", $source, 'Shift+Enter on a frame does the same');
 	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first');
 	pg_assert_contains("[tidy, reload, ui.pathBtn]", $source, 'the row sits in the canvas bar\'s More menu');
-	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProto.layout, p.from, p.to);", $source, 'the path comes from pathOf()');
+	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProtoPathMap(), p.from, p.to);", $source, 'the path comes from pathOf(), over every frame');
 	pg_assert_contains("_sdProto.canvas.trail(found ? found.edges : null);", $source, 'its arrows are the core\'s trail');
 	pg_assert_contains("_sdT('No path from {var:1} to {var:2}: no link leads there.'", $source, '"No path" said plainly');
 	pg_assert_contains("if ((_sdProto.path && _sdProto.path.from !== id) || _sdProto.pathPick) _sdProtoPathClear(true);", $source, 'another selection clears it');
@@ -2605,7 +2605,7 @@ function test_proto_hotspots_view_badge_lists_links_without_a_target()
 
 	pg_assert_contains("amber.setAttribute('aria-haspopup', 'dialog');", $source, 'the count says it opens a list');
 	pg_assert_contains('if (!again) _sdProtoProblemsOpen(amber, item.id);', $source, 'a press opens the frame\'s list, a second closes it');
-	pg_assert_contains("ownClicks: '.sd-proto-pic-foot-on, .sd-proto-badge-empty, .sd-sketch-chip, .sd-sketch-input, .sd-sketch-more, .sd-sketch-act',", $source, 'the canvas leaves it its clicks and keys');
+	pg_assert_contains("ownClicks: '.sd-proto-pic-foot-on, .sd-proto-badge-empty, .sd-proto-fold, .sd-proto-stack, .sd-sketch-chip, .sd-sketch-input, .sd-sketch-more, .sd-sketch-act',", $source, 'the canvas leaves it its clicks and keys');
 	pg_assert_contains('var only = (frameId && issues) ? window.PGProtoHotspots.emptyOf(issues, frameId) : null;', $source, 'only the frame\'s links without a target');
 	pg_assert_contains('go: function () { _sdProtoEmptyGo(one.frame, one.port); }', $source, 'a row goes to the link in the panel');
 	pg_assert_contains("if (!ui.root.classList.contains('sd-proto-list-open') || _sdProto.side !== 'links') _sdProtoSide('links', true, false);", $source, 'the panel opens at its Links tab, not kept as a choice');
@@ -2918,7 +2918,7 @@ function test_proto_hotspots_view_widget_part_of_its_frame()
 	pg_assert_contains("_sdT('From this page\\'s widgets · {var:1}', fromWidgets.length)", $source, 'the Links tab\'s group');
 	pg_assert_contains("_sdT('Change in the widget\\'s settings')", $source, 'the quiet link of a setting row');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_shared') !== '0'", $source, 'Shared parts on unless turned off in this browser');
-	pg_assert_contains("var l = _sdProtoSharedOn() ? shown : H.withoutShared(shown);", $source, 'off, the column is not drawn');
+	pg_assert_contains("var l = (whole.tree || _sdProtoSharedOn()) ? shown : H.withoutShared(shown);", $source, 'off, the column is not drawn');
 	pg_assert_contains("_sdProto.issues = H.problemsOf(whole);", $source, 'its links still count');
 }
 
@@ -2988,6 +2988,116 @@ function test_proto_hotspots_view_far_away_and_states()
 		pg_assert_contains($row, $source, 'a row of the legend: ' . $row);
 	}
 	foreach (array('.sd-proto .pgc-far .sd-proto-head', '.sd-proto-farname {', 'calc(12px / var(--pgc-zoom', '.sd-proto-legend {', '.sd-proto-state {', '.sd-proto-viewonly {', '.sd-proto-email-row {') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
+}
+
+// layout() as a site map (opts.arrange 'tree'): rows by clicks from the
+// start under their headings, a page under the page that first leads to
+// it, a shared part's link and a widget's page counted for each page
+// placing it, the loop back to the start changing nothing, the e-mail
+// page, the shared parts and the chips not drawn, no saved place applied;
+// a folded branch stands as one stack; the links count as in the flow.
+function test_proto_hotspots_layout_as_a_site_map()
+{
+	$tab = function ($id, $to) {
+		return array('nodeId' => $id, 'source' => 'href', 'href' => '/' . $to, 'label' => $to, 'mark' => 'tab', 'tab' => $to, 'draft' => false);
+	};
+	$page = function ($key, $hotspots, $shared = array(), $email = false) {
+		return array('key' => $key, 'pageId' => (int) substr($key, 1), 'name' => $key, 'hotspots' => $hotspots, 'shared' => $shared, 'email' => $email);
+	};
+	$marked = array(
+		'pages' => array(
+			$page('p1', array($tab('a', 'p2'), $tab('b', 'p3'), $tab('c', 'p6'), array('nodeId' => 'x', 'source' => 'btn', 'href' => 'https://x.org/', 'label' => 'X', 'mark' => 'external', 'tab' => '', 'draft' => false))),
+			$page('p2', array($tab('a', 'p4')), array(9)),
+			$page('p3', array($tab('a', 'p4')), array(5)),
+			$page('p4', array($tab('a', 'p1'))),
+			$page('p5', array()),
+			$page('p6', array(), array(), true),
+			$page('p7', array($tab('a', 'p5'))),
+			$page('p8', array()),
+		),
+		'shared' => array(
+			array('id' => 5, 'name' => 'Header', 'pages' => 1, 'loaded' => true, 'hotspots' => array($tab('h', 'p5'))),
+			array('id' => 9, 'name' => 'Cart', 'pages' => 1, 'loaded' => true, 'widget' => 'cart', 'reaches' => array(8), 'hotspots' => array()),
+		),
+	);
+	$opts = '{ arrange: "tree", emails: "E-mail pages", shared: "Shared parts", outside: "Outside this design", levelLabel: function (d) { return d === null ? "No link leads here" : (d === 0 ? "Start" : d + " clicks"); } }';
+	$out = proto_hotspots_test_node('var m = ' . proto_hotspots_test_js($marked) . ';'
+		. ' var o = ' . $opts . ';'
+		. ' var l = H.layout(m, { "p:p1": { x: 9000, y: 9000 } }, o);'
+		. ' o.folded = ["p:p2"];'
+		. ' var f = H.layout(m, {}, o);'
+		. ' var flow = H.layout(m, {}, {});'
+		. ' var shown = H.withoutFolded(l);'
+		. ' var at = function (lay) { var o = {}; lay.frames.filter(function (x) { return !x.folded; }).forEach(function (x) { o[x.id] = [x.x, x.y]; }); return o; };'
+		. ' var counts = function (lay) { var p = H.problemsOf(lay); return [lay.edges.length, p.broken.list.length, p.unreached.length]; };'
+		. ' out = { arrange: l.arrange, at: at(l), heads: l.headings.map(function (h) { return h.label + "@" + h.y; }), start: l.start,'
+		. ' hidden: l.frames.filter(function (x) { return x.folded; }).map(function (x) { return x.id; }).concat(l.chips.filter(function (c) { return c.folded; }).map(function (c) { return c.id; })),'
+		. ' shown: [shown.frames.map(function (x) { return x.id; }), shown.chips.length, shown.edges.map(function (e) { return e.id + ">" + e.to; })],'
+		. ' lines: l.tree.lines.map(function (x) { return x.from + ">" + x.to; }), under: [l.tree.under["p:p1"], l.tree.under["p:p2"], l.tree.parent["p:p4"]],'
+		. ' fit: [H.fitStart(l), H.fitStart(flow)],'
+		. ' folded: [at(f), f.tree.stacks, f.tree.folded], counts: [counts(flow), counts(l), counts(f)], emails: l.emails, flowArrange: flow.arrange === undefined };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same('tree', $out['arrange'], 'the arrangement named');
+	pg_assert_same(array(
+		'p:p1' => array(344, 40), 'p:p2' => array(172, 308), 'p:p3' => array(688, 308),
+		'p:p4' => array(0, 576), 'p:p5' => array(688, 576), 'p:p7' => array(0, 844), 'p:p8' => array(344, 576),
+	), $out['at'], 'rows by clicks, room under each row for the names far away, each page under the page that first leads to it; the saved place of the start not applied');
+	pg_assert_same(array('Start@0', '1 clicks@268', '2 clicks@536', 'No link leads here@804'), $out['heads'], 'a heading a row, last the pages no link from the start leads to');
+	pg_assert_same('p:p1', $out['start'], 'the first tab is the start');
+	pg_assert_same(array('p:p6', 's:5', 's:9', 'c:0'), $out['hidden'], 'the e-mail page, the shared parts and the chips are not drawn');
+	pg_assert_same(array(array('p:p1', 'p:p2', 'p:p3', 'p:p4', 'p:p5', 'p:p7', 'p:p8'), 0, array('p:p1|h0>p:p2', 'p:p1|h1>p:p3', 'p:p2|h0>p:p4', 'p:p3|h0>p:p4', 'p:p4|h0>p:p1', 'p:p7|h0>p:p5')), $out['shown'], 'withoutFolded(): the pages and the arrows between them');
+	pg_assert_same(array('p:p1>p:p2', 'p:p1>p:p3', 'p:p2>p:p4', 'p:p3>p:p5', 'p:p2>p:p8'), $out['lines'], 'a part\'s link and a widget\'s page lead from the page placing it');
+	pg_assert_same(array(5, 2, 'p:p2'), $out['under'], 'the branch counts; of two pages leading to one, the first in the strip\'s order is its parent');
+	pg_assert_same(array(
+		array('p:p1' => array(172, 40), 'p:p2' => array(0, 308), 'p:p3' => array(344, 308), 'p:p5' => array(344, 576), 'p:p7' => array(0, 844)),
+		array(array('of' => 'p:p2', 'count' => 2, 'x' => 0, 'y' => 576, 'w' => 248, 'h' => 64)),
+		array('p:p2'),
+	), $out['folded'], 'a folded branch: one stack under its page, its pages not drawn');
+	pg_assert_same($out['counts'][0], $out['counts'][1], 'the site map counts the same links and problems as the flow');
+	pg_assert_same($out['counts'][0], $out['counts'][2], 'folded too');
+	pg_assert_same(array(array('x' => 0, 'y' => 0), array('x' => 408, 'y' => 0)), $out['fit'], 'Fit on a map too large starts at the site map\'s top left, not at its centred start; the flow at the start frame');
+	pg_assert_same(null, $out['emails'], 'no e-mail band in the site map');
+	pg_assert_true($out['flowArrange'], 'the flow arrangement is unchanged');
+}
+
+// The view's side of the site map: View › Arrange by with Flow and Site
+// map kept in this browser, the folds kept per design, the switches and
+// Tidy up the site map does not use disabled with their reason, the lines,
+// the stacks, the fold buttons and Unfold all, frames that keep their
+// place, a folded page opened first, the Links tab's clicks from Start.
+function test_proto_hotspots_view_site_map()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"_sdT('Arrange by')" => 'the menu\'s title',
+		"_sdProtoMenuRow('bi-columns-gap', _sdT('Flow'), false" => 'Flow',
+		"_sdProtoMenuRow('bi-diagram-2', _sdT('Site map'), false" => 'Site map',
+		"row.setAttribute('role', 'menuitemradio');" => 'one of two',
+		"window.localStorage.getItem('pg_proto_arrange') === 'tree'" => 'kept in this browser',
+		"'pg_proto_fold_' + ((_design && _design.styleId)" => 'the folds kept per design',
+		"arrange: _sdProtoTree() ? 'tree' : 'flow', folded: _sdProtoFolded(), levelLabel: _sdProtoLevelLabel" => 'handed to layout()',
+		"_sdT('No link leads here')" => 'the last row\'s heading',
+		"_sdT('The site map shows the pages only.')" => 'Shared parts and E-mail pages disabled with their reason',
+		"_sdT('Pages are arranged by the site map.')" => 'Tidy up disabled with its tip',
+		"ui.tidy.disabled = viewOnly || tree;" => 'Tidy up off in the site map and while viewing only',
+		"fixed: function (item) { return !!(_sdProto.layout && _sdProto.layout.tree) && item.kind !== 'sketch'; }," => 'frames are not dragged',
+		"if (whole.tree) _sdProtoFoldButton(item, node, whole.tree);" => 'the fold button at a frame\'s foot',
+		"_sdProtoTreeDraw(whole);" => 'the lines and stacks drawn',
+		"_sdT('Unfold all')" => 'Unfold all',
+		"if (item.kind === 'page' && !item.email && _sdProtoUnfoldTo(id)) return;" => 'a page in a folded branch unfolded first',
+		"_sdT('{var:1} clicks from Start', n)" => 'the Links tab\'s clicks from Start',
+		"_sdT('Show the path')" => 'Show the path',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	foreach (array('.sd-proto .sd-proto-tree-line {', '.sd-proto-fold {', '.sd-proto-stack {', '.sd-proto-unfold {', '.sd-proto-list-clicks {', '.sd-vb-menu .sd-vb-row:disabled', '.sd-vb-row-tick') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
 }
