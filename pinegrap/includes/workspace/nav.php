@@ -247,7 +247,7 @@ function ws_side_js_keys()
         'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
-        'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notify', 'side_notify_unread',
+        'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notify', 'side_notify_unread', 'side_row_new',
         'side_filter', 'side_all', 'side_unread_tab', 'side_keys', 'side_read_all', 'side_read_ask', 'side_read_yes', 'side_all_read',
     );
 }
@@ -270,6 +270,9 @@ function ws_side_js_strings()
             // The row under Today that opens the bell on Team, and its count.
             'side_notify'        => lang('Notifications'),
             'side_notify_unread' => ws_js_template('{var:1} unread notification(s)', 1),
+            // The Workspace row's count in the main menu, its hover sentence
+            // (output.php writes the same one on the row it draws).
+            'side_row_new'       => ws_js_template('{var:1} new item(s) for you', 1),
             // The All / Unread filter, Mark all as read and the keys.
             'side_filter'     => lang('Show'),
             'side_all'        => lang('All'),
