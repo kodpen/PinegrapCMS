@@ -17,7 +17,7 @@ priority: 6
 ## What must it never do?
 - Change what a person sees: a row, its count, the quick note, the list, a card, a settings pane, each gate.
 - Leave a caller without its function: a screen that used a `ws_` function only because the frame had loaded the module loads the module itself (the fault of #12342, the other way round).
-- Let a part vanish without an error: outside the module 133 `function_exists('ws_…')` guards stand in 61 files, and one whose function is gone answers no.
+- Let a part vanish without an error: outside the module 133 `function_exists('ws_…')` guards stand in 59 files, and one whose function is gone answers no.
 - Add a table, a column or a setting.
 
 ## Which steps? (tests red first; each waits for the one before it: the same files)
