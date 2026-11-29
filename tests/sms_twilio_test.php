@@ -165,6 +165,26 @@ function test_sms_twilio_send_try_later()
 	}
 }
 
+// Twilio's own JSON on a server error: 20503 (503) took nothing and is tried
+// again; 20500 (500) may come after Twilio took the message, so it is
+// uncertain rather than a refusal the operator would press Retry on.
+function test_sms_twilio_send_coded_server_error()
+{
+	$unavailable = pg_sms_twilio_send_parse(503, '{"code":20503,"message":"Service Unavailable","status":503}');
+	pg_assert_same('20503', $unavailable['code']);
+	pg_assert_true($unavailable['retry']);
+	pg_assert_false($unavailable['uncertain']);
+
+	$internal = pg_sms_twilio_send_parse(500, '{"code":20500,"message":"An internal server error has occurred","status":500}');
+	pg_assert_same('20500', $internal['code']);
+	pg_assert_false($internal['retry']);
+	pg_assert_true($internal['uncertain']);
+
+	$refused = pg_sms_twilio_send_parse(400, '{"code":21211,"message":"Invalid To","status":400}');
+	pg_assert_false($refused['retry']);
+	pg_assert_false($refused['uncertain']);
+}
+
 // Nothing back: retried only when the request never left.
 function test_sms_twilio_send_transport()
 {

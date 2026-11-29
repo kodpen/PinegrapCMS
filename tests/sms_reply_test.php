@@ -123,3 +123,17 @@ function test_sms_reply_wiring()
 	pg_assert_contains('function smsParts(text) {', $script, 'the counter\'s twin');
 	pg_assert_contains("formPost(h, sms ? 'ws_sms_reply' : 'ws_whatsapp_reply'", $script, 'sent by its own action');
 }
+
+// A run that died while sending an answer leaves its row in 'sending'; the
+// next run turns it uncertain and tells the Workspace item too, or the answer
+// reads as waiting in the queue for good.
+function test_sms_reply_stuck_row_learns_it_is_uncertain()
+{
+	$sms = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
+	$start = strpos($sms, 'function pg_sms_queue_run(');
+	$run = substr($sms, $start, strpos($sms, 'function pg_sms_queue_retry(') - $start);
+
+	pg_assert_contains("(status = 'sending')\n            AND (kind = 'reply')", $run, 'the stuck answers are read');
+	pg_assert_contains("pg_sms_reply_outcome((int) \$stuck['id'], (string) \$stuck['reference'], 'uncertain', \$stuck_error);", $run, 'and each is told');
+	pg_assert_true(strpos($run, "pg_sms_reply_outcome((int) \$stuck['id']") > strpos($run, "status = 'uncertain',"), 'after the row is marked');
+}
