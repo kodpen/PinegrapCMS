@@ -152,6 +152,22 @@ function test_product_list_stock_views_sort_every_shown_column()
 	}
 }
 
+function test_product_list_stock_cell_tone_follows_the_low_line()
+{
+	// With a low-stock line, the cell is amber exactly where "Running low"
+	// lists the product (pg_product_low_stock_where()).
+	pg_assert_same('fg-danger', pg_pb_stock_cell_tone(0, 20));
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(15, 20), 'listed as running low, not green');
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(20, 20));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(21, 20));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(6, 5), 'above the line is not low');
+
+	// Without one, under ten is amber as before.
+	pg_assert_same('fg-warning', pg_pb_stock_cell_tone(9, 0));
+	pg_assert_same('fg-success', pg_pb_stock_cell_tone(10, 0));
+	pg_assert_same('fg-danger', pg_pb_stock_cell_tone(-2, 0));
+}
+
 function test_product_list_view_where_and_order()
 {
 	$view = product_list_test_view('shippable_products');

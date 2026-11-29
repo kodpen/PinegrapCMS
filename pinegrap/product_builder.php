@@ -8364,6 +8364,29 @@ function pg_pb_list_shows_compare_at_price()
 }
 
 /**
+ * The colour of a tracked product's stock cell on the products list: rose
+ * when out, amber when low, green otherwise. Low is the site's low-stock
+ * line where it has one, so the cell is amber exactly where "Running low"
+ * lists the product (pg_product_low_stock_where()); without a line, under
+ * ten. Pure.
+ *
+ * @param int $quantity  stock left
+ * @param int $threshold pg_product_stock_threshold(), 0 for none
+ * @return string fg-danger, fg-warning or fg-success
+ */
+function pg_pb_stock_cell_tone($quantity, $threshold)
+{
+    $quantity = (int) $quantity;
+    $threshold = (int) $threshold;
+
+    if ($quantity <= 0) {
+        return 'fg-danger';
+    }
+
+    return ($threshold > 0 ? ($quantity <= $threshold) : ($quantity < 10)) ? 'fg-warning' : 'fg-success';
+}
+
+/**
  * The product list's cells a quick edit changes, drawn the one way the list
  * and the answer to an edit both use. Each is array('html' => content,
  * 'class' => the cell's classes) and, for the stock, a 'title'. The name and
@@ -8388,7 +8411,7 @@ function pg_pb_list_cells($product)
     } else {
         $stock = array(
             'html'  => (string) $quantity,
-            'class' => 'align-middle ' . (($quantity <= 0) ? 'fg-danger' : (($quantity < 10) ? 'fg-warning' : 'fg-success')),
+            'class' => 'align-middle ' . pg_pb_stock_cell_tone($quantity, function_exists('pg_product_stock_threshold') ? pg_product_stock_threshold() : 0),
             'title' => '',
         );
     }
