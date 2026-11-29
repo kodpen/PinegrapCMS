@@ -1,12 +1,12 @@
 ---
 name: bug-hunt-areas-workspace-my-tasks
-description: Hunt of the code area workspace-my-tasks (bug-hunt-areas-10, 2026-11-29, PR #12476): workspace_my_tasks.js and the task actions of includes/workspace/actions.php; what it fixed, what read clean
+description: Hunt of the code area workspace-my-tasks (bug-hunt-areas-10, 2026-11-29, PR #12477): workspace_my_tasks.js and the task actions of includes/workspace/actions.php; what it fixed, what read clean
 ---
 
 ## What was the area?
 - `workspace-my-tasks` of `bug-hunt-areas-10.md`: `assets/js/workspace_my_tasks.js` (the rows, the date groups, the add line), `startTasks()` where it feeds them, and the task cases of `includes/workspace/actions.php` (`ws_tasks`, `ws_task_save`, `ws_task_status`, `ws_task_move`, the notes, time, links and delegation cases). The screen hunt `bug-hunt-areas-screen-workspace-tasks.md` (#12430) came first; its finds were not hunted again.
 
-## What did it fix? (PR #12476)
+## What did it fix? (PR #12477)
 - A space typed in the search box dropped the date groups and the add line and listed only titles holding a space; "invoice " missed "Invoice 12". The search is trimmed in `startTasks()` and in `ws_tasks`, as `ws_channel_tasks` already did.
 - "Urgent, due within a week" counted its seven days from the site's day while the groups, the due texts and Overdue read the reader's day (`ws_task_reader_today()`): near midnight in another zone a task stood in Today yet was left out. `ws_tasks_soon_last_day()` in `includes/workspace/tasks.php` counts from the list's `today`.
 - Mark done from the keyboard redrew the list and dropped the focus to the page's start; it now goes to the row that took the done one's place (`restoreFocus()`), unless the focus moved elsewhere meanwhile.
