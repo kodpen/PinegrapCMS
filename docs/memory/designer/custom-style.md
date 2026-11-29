@@ -6,6 +6,7 @@ description: Per-element custom style: a User Styles rule keyed by a pgs- class,
 ## What is a custom style?
 - One User Styles rule, `.pgs-xxxxxx { … }` (`pgs-` and six of `a-z0-9`), and that class on the element. Extra CSS stays in User Styles, never in the style attribute ([[designer-block-style]]). Export keeps the rules like any other.
 - The base rule is the one whose selector is the class alone, outside `@media`. A new base rule goes before the class's `@media` rules (they keep winning at their widths), else at the end.
+- That place is the start of the outermost at-rule holding the class's first `@media` rule (`atRuleStart()`, a scan skipping strings and comments that counts only a top-level `@`). Fixed in #12464: the last `@` before the rule was taken, so an earlier `url(hero@2x.jpg)` in the same `@media` got the new rule spliced into it, and an `@media` inside `@supports` got it inside the `@supports`, where it was not read back.
 
 ## What does assets/js/pg_custom_style.js do?
 - `window.PgCustomStyle`, pure, carried by the designer page; it edits the text through PgUserStyles ([[user-styles-card-edits]]). `classOf`, `newClass(taken, rand)`, `find`, `body` (one declaration per line), `write(text, cls, value)`, `split(text, cls, next)`, `users(classLists, cls)`, `warnings(value)`.
@@ -26,4 +27,4 @@ description: Per-element custom style: a User Styles rule keyed by a pgs- class,
 - Defaults the owner may change: `pgs-` + six characters, a copy shares the rule, Export keeps the rules, `!important` allowed with a warning.
 
 ## How is it tested?
-- `tests/designer_custom_style_test.php` (Node with pg_user_styles.js), `_sdCustomStyleOff()` on stand-ins. The card and row are DOM work, not unit tested.
+- `tests/designer_custom_style_test.php` (Node with pg_user_styles.js; `test_designer_custom_style_at_rule_start` for the place), `_sdCustomStyleOff()` on stand-ins. The card and row are DOM work, not unit tested.
