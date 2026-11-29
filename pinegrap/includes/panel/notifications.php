@@ -130,7 +130,10 @@ function pg_panel_edit_notifications($request, $action)
     //return success json output
     $response = array(
         'status' => 'success',
-        'message' => 'Delete Notification Success'
+        'message' => 'Delete Notification Success',
+        // The Workspace count after the change: a read or a delete of a
+        // workspace row moves it, and the menu repaints it from here.
+        'inbox' => pg_notification_inbox_count($user['id'])
     );
     echo encode_json($response);
     exit();
@@ -238,14 +241,18 @@ function pg_panel_remove_notifications($request, $action)
     $i = 0;
 
     $notifications = db_items("SELECT " . pg_notification_ladder_columns() . " FROM notifications ORDER BY timestamp DESC");
+    $ids = array();
 
     foreach ($notifications as $notification) {
 
         if (pg_notification_visible_to($notification, $user)) {
-            pg_notification_delete($notification['id']);
+            $ids[] = (int) $notification['id'];
             $i++;
         }
     }
+
+    // All at once: the workspace lines they stand for are read in one go.
+    pg_notification_delete($ids);
 
     log_activity(lang(array('string' => '{var:1} notifications have been deleted.', 'vars' => $i)), $_SESSION['sessionusername']);
 
@@ -253,7 +260,8 @@ function pg_panel_remove_notifications($request, $action)
     $response = array(
         'status' => 'success',
         'data' => $array,
-        'message' => 'Delete Notifications Success'
+        'message' => 'Delete Notifications Success',
+        'inbox' => pg_notification_inbox_count($user['id'])
     );
     echo encode_json($response);
     exit();
