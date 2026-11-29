@@ -187,3 +187,30 @@ function test_site_brief_pane()
 	$none = pg_site_brief_pane('', '', 'English');
 	pg_assert_true(preg_match('/<option value="other" selected>/', $none) === 1, 'no purpose: other');
 }
+
+// A chip's name is the page's name the plan is asked with, so its key must
+// read as a page in Turkish: the shared "Home" is "Ev" (a house) and
+// "Contact" is "Kişi" (a person) there.
+function test_site_brief_page_names_read_as_pages()
+{
+	$tr = array();
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $file) {
+		$shard = json_decode((string) file_get_contents($file), true);
+		if (is_array($shard)) {
+			$tr += $shard;
+		}
+	}
+	$keys = array();
+	$file = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_brief.php');
+	preg_match('/function pg_site_brief_page_names\(\).*?\n}/s', $file, $body);
+	preg_match_all("/'([a-z]+)'\s*=>\s*lang\('([^']+)'\)/", $body[0], $m, PREG_SET_ORDER);
+	foreach ($m as $row) {
+		$keys[$row[1]] = $row[2];
+	}
+	pg_assert_same(pg_site_brief_page_keys(), array_keys($keys), 'a key a chip, read from its lang()');
+	pg_assert_same('Ana sayfa', isset($tr[$keys['home']]) ? $tr[$keys['home']] : '', 'Home reads as the home page');
+	pg_assert_same('İletişim', isset($tr[$keys['contact']]) ? $tr[$keys['contact']] : '', 'Contact reads as the contact page');
+	foreach ($keys as $key => $english) {
+		pg_assert_true(isset($tr[$english]) && $tr[$english] !== '', $key . ': translated');
+	}
+}

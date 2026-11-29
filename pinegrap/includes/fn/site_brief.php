@@ -258,14 +258,16 @@ function pg_site_brief_problem()
 }
 
 /**
- * The chips' names in the panel's language, by key. Pure.
+ * The chips' names in the panel's language, by key. A chip's name is the
+ * page's name the plan is asked with, so each key reads as a page: the
+ * shared "Home" and "Contact" mean a house and a person in Turkish. Pure.
  *
  * @return array key => name
  */
 function pg_site_brief_page_names()
 {
     return array(
-        'home'      => lang('Home'),
+        'home'      => lang('Home page'),
         'about'     => lang('About'),
         'services'  => lang('Services'),
         'products'  => lang('Products'),
@@ -278,7 +280,7 @@ function pg_site_brief_page_names()
         'blog'      => lang('Blog'),
         'faq'       => lang('Questions'),
         'donate'    => lang('Donate'),
-        'contact'   => lang('Contact'),
+        'contact'   => lang('Contact us'),
     );
 }
 
