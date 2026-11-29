@@ -1399,6 +1399,9 @@ function ws_calsync_sync($user_id)
     if (!$account || ($account['status'] !== 'active') || !in_array($provider, ws_calsync_offered(), true)) {
         $state['error'] = lang('The account has to be connected again.');
         $state['synced_at'] = time();
+        // Nothing is written until it is: tried again an hour later, not at
+        // every run of the job (ws_calsync_pick()).
+        $state['left'] = 0;
         ws_calsync_state_save($user_id, $state);
         $answer['error'] = $state['error'];
 
@@ -1544,8 +1547,33 @@ function ws_calsync_stop_tasks($state)
 }
 
 /**
- * The scheduled job's share: the person written longest ago, once an hour at
- * most each (sooner while a run left calls for later).
+ * The person a run of the job writes, out of the stored states in the order
+ * they were last written: the first with calls left for later (or a plans
+ * switch just turned off), or written longer than WS_CALSYNC_JOB_EVERY ago.
+ * An entry no state is read from is picked too, to be deleted.
+ *
+ * @param array $states user id => state as unsealed, oldest write first
+ * @param int   $now
+ * @return int|null
+ */
+function ws_calsync_pick($states, $now)
+{
+    foreach ($states as $user_id => $state) {
+        $state = ws_calsync_state_clean($state);
+
+        if (!$state || ((int) $state['left'] > 0) || ($state['synced_at'] <= (int) $now - WS_CALSYNC_JOB_EVERY)) {
+            return (int) $user_id;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The scheduled job's share: one person a run, the one written longest ago
+ * once an hour at most each, sooner while a run left calls for later. Every
+ * write moves the entry to the end of the order, so a person with calls
+ * left is looked for among the next entries too, not only the oldest one.
  */
 function ws_calsync_tick()
 {
@@ -1553,27 +1581,28 @@ function ws_calsync_tick()
         return;
     }
 
-    $key = db_value(
-        "SELECT external_id FROM connect_accounts
-        WHERE provider = 'service' AND user_id = '0' AND external_id LIKE 'ws\\_calsync:%'
-        ORDER BY last_used_timestamp ASC
-        LIMIT 1");
+    $states = array();
 
-    if (($key === null) || !preg_match('/^ws_calsync:([0-9]+)$/', (string) $key, $match)) {
+    foreach ((array) db_items(
+        "SELECT external_id, secret FROM connect_accounts
+        WHERE provider = 'service' AND user_id = '0' AND external_id LIKE 'ws\\_calsync:%'
+        ORDER BY last_used_timestamp ASC, id ASC
+        LIMIT 50") as $row) {
+        if (preg_match('/^ws_calsync:([0-9]+)$/', (string) $row['external_id'], $match)) {
+            $states[(int) $match[1]] = pg_connect_unseal((string) $row['secret']);
+        }
+    }
+
+    $user_id = ws_calsync_pick($states, time());
+
+    if ($user_id === null) {
         return;
     }
 
-    $user_id = (int) $match[1];
-    $state = ws_calsync_state($user_id);
-
-    if (!$state) {
+    if (!ws_calsync_state($user_id)) {
         // An entry no state can be read from would hold the queue: gone.
         pg_connect_service_delete(ws_calsync_state_key($user_id));
 
-        return;
-    }
-
-    if (((int) $state['left'] === 0) && ($state['synced_at'] > time() - WS_CALSYNC_JOB_EVERY)) {
         return;
     }
 
