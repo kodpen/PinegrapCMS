@@ -634,7 +634,7 @@ function pg_accounting_sync_pair_drop(array $target, $kind, $local_table, $local
  * The tax rates the site charges, as pairing ids
  * (pg_accounting_sync_tax_local_ids()): every tax zone's rate, every
  * product's own rate and, with "Rates by the buyer's country" on, each EU
- * member state's standard rate today.
+ * member state's standard and reduced rate today.
  *
  * @return int[]
  */
@@ -654,17 +654,43 @@ function pg_accounting_sync_site_tax_rates()
 
     if (pg_tax_by_country_on()) {
         $today = date('Y-m-d');
-
-        foreach (pg_eu_vat_rates() as $eu) {
-            $rate = pg_eu_vat_rate($eu[0], 'standard', $today);
-
-            if ($rate !== false) {
-                $rates[] = $rate;
-            }
-        }
+        $rates = array_merge($rates, pg_accounting_sync_eu_tax_rates(pg_eu_vat_rates(), $today));
     }
 
     return pg_accounting_sync_tax_local_ids($rates);
+}
+
+/**
+ * The EU rates "Rates by the buyer's country" can charge on a day: each
+ * member state's standard rate and, for a product of the reduced class
+ * (pg_tax_class_line_rate()), its reduced rate. The zero class's 0% needs no
+ * entry: pg_accounting_sync_tax_local_ids() always lists it. Pure.
+ *
+ * @param array[] $rows rows as pg_eu_vat_rates() gives them
+ * @param string  $date Y-m-d
+ * @return float[] unordered, with repeats
+ */
+function pg_accounting_sync_eu_tax_rates(array $rows, $date)
+{
+    $rates = array();
+    $seen = array();
+
+    foreach ($rows as $row) {
+        $key = $row[0] . '|' . $row[1];
+
+        if (isset($seen[$key]) || !in_array($row[1], array('standard', 'reduced'), true)) {
+            continue;
+        }
+
+        $seen[$key] = true;
+        $rate = pg_eu_vat_rate_in($rows, $row[0], $row[1], $date);
+
+        if ($rate !== false) {
+            $rates[] = $rate;
+        }
+    }
+
+    return $rates;
 }
 
 /**
