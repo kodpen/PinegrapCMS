@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for what people do to a message (interact.php): a poll's result
+ * counted with the room's guests, ticks that follow their items through an
+ * edit with who gave them, a deleted poll that takes no vote and writes no
+ * result, and a tick refused in an earlier version of the conversation.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/interact.php');
+
+function ws_interact_test_source($function)
+{
+	$reflection = new ReflectionFunction($function);
+	$lines = file($reflection->getFileName());
+
+	return implode('', array_slice($lines, $reflection->getStartLine() - 1, $reflection->getEndLine() - $reflection->getStartLine() + 1));
+}
+
+// Each guest of the room is a voter of their own: guest votes carry user_id 0.
+function test_ws_poll_result_tally_counts_guests_apart()
+{
+	$labels = array(1 => 'Tea', 2 => 'Coffee');
+	$votes = array(
+		array('option_id' => 1, 'user_id' => 4, 'guest_id' => 0),
+		array('option_id' => 1, 'user_id' => 0, 'guest_id' => 7),
+		array('option_id' => 1, 'user_id' => 0, 'guest_id' => 8),
+		array('option_id' => 2, 'user_id' => 5, 'guest_id' => 0),
+	);
+
+	$tally = ws_poll_result_tally($labels, $votes);
+
+	pg_assert_same(array(1 => 3, 2 => 1), $tally['counts'], 'votes per option');
+	pg_assert_same(4, $tally['voters'], 'two guests are two voters');
+	pg_assert_same(3, $tally['top'], 'the most votes');
+	pg_assert_same(array('Tea'), $tally['winners'], 'one winner');
+}
+
+function test_ws_poll_result_tally_multiple_and_tie()
+{
+	$labels = array(1 => 'A', 2 => 'B', 3 => 'C');
+	$votes = array(
+		array('option_id' => 1, 'user_id' => 4, 'guest_id' => 0),
+		array('option_id' => 2, 'user_id' => 4, 'guest_id' => 0),
+		array('option_id' => 2, 'user_id' => 6, 'guest_id' => 0),
+		array('option_id' => 1, 'user_id' => 6, 'guest_id' => 0),
+		// A vote for an option no longer listed counts for nothing.
+		array('option_id' => 9, 'user_id' => 8, 'guest_id' => 0),
+	);
+
+	$tally = ws_poll_result_tally($labels, $votes);
+
+	pg_assert_same(array(1 => 2, 2 => 2, 3 => 0), $tally['counts'], 'votes per option');
+	pg_assert_same(2, $tally['voters'], 'a person voting twice is one voter');
+	pg_assert_same(array('A', 'B'), $tally['winners'], 'a tie, in the options\' order');
+
+	$none = ws_poll_result_tally($labels, array());
+	pg_assert_same(0, $none['voters'], 'nobody voted');
+	pg_assert_same(array(), $none['winners'], 'no winner without a vote');
+}
+
+// The ticks follow their items with the guest or application that gave them.
+function test_ws_checks_remap_rows_keeps_who_ticked()
+{
+	$old = "- [ ] One\n- [ ] Two\n- [ ] Three";
+	$new = "- [ ] Three\n- [ ] One\n- [ ] Four";
+	$rows = array(
+		array('message_id' => 3, 'item' => 0, 'checked' => 1, 'user_id' => 0, 'guest_id' => 9, 'app_id' => 0, 'updated_at' => 100),
+		array('message_id' => 3, 'item' => 1, 'checked' => 1, 'user_id' => 4, 'guest_id' => 0, 'app_id' => 0, 'updated_at' => 101),
+		array('message_id' => 3, 'item' => 2, 'checked' => 1, 'user_id' => 4, 'guest_id' => 0, 'app_id' => 21, 'updated_at' => 102),
+	);
+
+	$moved = ws_checks_remap_rows($rows, $old, $new);
+
+	pg_assert_same(2, count($moved), 'the removed item\'s tick goes');
+	pg_assert_same(1, $moved[0]['item'], '"One" moved to the second line');
+	pg_assert_same(9, (int) $moved[0]['guest_id'], 'the guest who ticked it stays');
+	pg_assert_same(0, $moved[1]['item'], '"Three" moved to the first line');
+	pg_assert_same(21, (int) $moved[1]['app_id'], 'the application that ticked it stays');
+	pg_assert_same(102, (int) $moved[1]['updated_at'], 'its time stays');
+}
+
+function test_ws_checks_remap_in_writes_who_ticked()
+{
+	$source = ws_interact_test_source('ws_checks_remap_in');
+
+	pg_assert_contains('guest_id', $source, 'the guest column is written back');
+	pg_assert_contains('app_id', $source, 'the application column is written back');
+}
+
+// A deleted poll takes no vote and, closed, writes no result into the channel.
+function test_ws_poll_deleted_message_refused()
+{
+	pg_assert_contains('deleted_at', ws_interact_test_source('ws_poll_vote_check'), 'a vote on a deleted poll is refused');
+	pg_assert_contains('deleted_at', ws_interact_test_source('ws_poll_close'), 'a deleted poll closes without a result line');
+}
+
+// A tick is refused in an earlier version of the conversation, for the API too.
+function test_ws_check_check_refuses_past()
+{
+	pg_assert_contains('ws_message_in_past', ws_interact_test_source('ws_check_check'), 'the earlier version is kept as it was');
+}

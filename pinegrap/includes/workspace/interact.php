@@ -494,6 +494,12 @@ function ws_check_check($viewer, $message, $item)
         return array('ok' => false, 'error' => lang('Invalid request.'), 'field' => 'id');
     }
 
+    // An earlier version of a cleared conversation is kept as it was, for
+    // every caller: the panel's action, the API's tick route, an application.
+    if (function_exists('ws_message_in_past') && ws_message_in_past($message)) {
+        return array('ok' => false, 'error' => lang('This message is in an earlier version of the conversation, which is kept as it was.'), 'field' => 'message_id');
+    }
+
     if (!ws_can_post_channel($viewer, ws_channel($message['channel_id']))) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => 'id');
     }
@@ -585,28 +591,56 @@ function ws_checks_remap_in($table, $column, $owner_id, $old_body, $new_body)
         return;
     }
 
-    $old = ws_checklist_items($old_body);
-    $new = ws_checklist_items($new_body);
-    $places = array();
+    db("DELETE FROM " . $table . " WHERE " . $column . " = '" . $owner_id . "'");
 
-    foreach ($new as $entry) {
+    foreach (ws_checks_remap_rows($rows, $old_body, $new_body) as $row) {
+        // Who gave the tick goes with it: the guest of the room or the
+        // application, where the table keeps them (ws_checks does).
+        $extra = '';
+
+        foreach (array('guest_id', 'app_id') as $who) {
+            if (array_key_exists($who, $row)) {
+                $extra .= ", " . $who . " = '" . (int) $row[$who] . "'";
+            }
+        }
+
+        db("INSERT IGNORE INTO " . $table . " SET " . $column . " = '" . $owner_id . "', item = '" . (int) $row['item'] . "', checked = '" . (int) $row['checked'] . "',
+            user_id = '" . (int) $row['user_id'] . "', updated_at = '" . (int) $row['updated_at'] . "'" . $extra);
+    }
+}
+
+/**
+ * The tick rows an edit keeps, each with the item number its words have now:
+ * an item still in the list word for word keeps its tick wherever it moved;
+ * the rest go. Every other field of a row stays as it was. Pure.
+ *
+ * @param array  $rows     tick rows (item, and whatever else the table keeps)
+ * @param string $old_body
+ * @param string $new_body
+ * @return array the kept rows, item renumbered
+ */
+function ws_checks_remap_rows($rows, $old_body, $new_body)
+{
+    $old = ws_checklist_items($old_body);
+    $places = array();
+    $out = array();
+
+    foreach (ws_checklist_items($new_body) as $entry) {
         $places[$entry['text']][] = $entry['index'];
     }
 
-    db("DELETE FROM " . $table . " WHERE " . $column . " = '" . $owner_id . "'");
-
-    foreach ($rows as $row) {
+    foreach ((array) $rows as $row) {
         $text = $old[(int) $row['item']]['text'] ?? null;
 
         if (($text === null) || empty($places[$text])) {
             continue;
         }
 
-        $item = array_shift($places[$text]);
-
-        db("INSERT IGNORE INTO " . $table . " (" . $column . ", item, checked, user_id, updated_at)
-            VALUES ('" . $owner_id . "', '" . (int) $item . "', '" . (int) $row['checked'] . "', '" . (int) $row['user_id'] . "', '" . (int) $row['updated_at'] . "')");
+        $row['item'] = (int) array_shift($places[$text]);
+        $out[] = $row;
     }
+
+    return $out;
 }
 
 /* ---------------------------------------------------------------------------
@@ -1229,6 +1263,13 @@ function ws_poll_vote_check($viewer, $poll)
         return $state;
     }
 
+    // A poll whose question was deleted is gone for the panel as for the API.
+    $message = ws_message((int) $poll['message_id']);
+
+    if (!is_array($message) || ((int) $message['deleted_at'] > 0)) {
+        return array('ok' => false, 'error' => lang('That poll could not be found.'), 'field' => 'message_id', 'expired' => false);
+    }
+
     if (!ws_can_post_channel($viewer, ws_channel($poll['channel_id']))) {
         return array('ok' => false, 'error' => lang('You cannot post in that channel.'), 'field' => '', 'expired' => false);
     }
@@ -1357,27 +1398,27 @@ function ws_poll_close($viewer, $poll)
         return array('ok' => true, 'error' => '', 'result_message_id' => 0);
     }
 
-    $counts = array();
+    // A poll whose question was deleted closes without a word: its result
+    // would bring the deleted question back into the channel.
+    $message = ws_message((int) $poll['message_id']);
+
+    if (!is_array($message) || ((int) $message['deleted_at'] > 0)) {
+        return array('ok' => true, 'error' => '', 'result_message_id' => 0);
+    }
+
     $labels = array();
 
     foreach ((array) db_items("SELECT id, label FROM ws_poll_options WHERE poll_id = '" . (int) $poll['id'] . "' ORDER BY sort, id") as $option) {
         $labels[(int) $option['id']] = (string) $option['label'];
-        $counts[(int) $option['id']] = 0;
     }
 
-    foreach ((array) db_items("SELECT option_id, COUNT(*) AS votes FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "' GROUP BY option_id") as $row) {
-        $counts[(int) $row['option_id']] = (int) $row['votes'];
-    }
-
-    $voters = (int) db_value("SELECT COUNT(DISTINCT user_id) FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'");
-    $top = empty($counts) ? 0 : max($counts);
-    $winners = array();
-
-    foreach ($counts as $option_id => $count) {
-        if (($top > 0) && ($count === $top)) {
-            $winners[] = $labels[$option_id];
-        }
-    }
+    // A guest of the room votes with user_id 0 and their own guest_id.
+    $guest_votes = function_exists('ws_guest_votes_ready') && ws_guest_votes_ready();
+    $tally = ws_poll_result_tally($labels, (array) db_items("SELECT option_id, user_id" . ($guest_votes ? ', guest_id' : ', 0 AS guest_id') . " FROM ws_poll_votes WHERE poll_id = '" . (int) $poll['id'] . "'"));
+    $counts = $tally['counts'];
+    $voters = $tally['voters'];
+    $top = $tally['top'];
+    $winners = $tally['winners'];
 
     $asker = ws_viewer((array) pg_load_user_row((int) $poll['created_by']));
     $question = ws_plain_line($asker, (string) db_value("SELECT body FROM ws_messages WHERE id = '" . (int) $poll['message_id'] . "'"));
@@ -1432,6 +1473,46 @@ function ws_poll_close($viewer, $poll)
     }
 
     return array('ok' => true, 'error' => '', 'result_message_id' => (int) $result_id);
+}
+
+/**
+ * A closing poll's count: the votes of each listed option, the people and
+ * guests who voted (a guest's vote has user_id 0, so each guest is told apart
+ * by guest_id), the most votes and the options that have them, in the
+ * options' order. A vote for an option no longer listed counts for nothing.
+ * Pure.
+ *
+ * @param array $labels option id => label, in the options' order
+ * @param array $votes  rows of option_id, user_id, guest_id
+ * @return array counts (option id => votes), voters, top, winners (labels)
+ */
+function ws_poll_result_tally($labels, $votes)
+{
+    $counts = array_fill_keys(array_keys((array) $labels), 0);
+    $voters = array();
+
+    foreach ((array) $votes as $vote) {
+        $option_id = (int) $vote['option_id'];
+
+        if (!array_key_exists($option_id, $counts)) {
+            continue;
+        }
+
+        $counts[$option_id]++;
+        $guest_id = (int) ($vote['guest_id'] ?? 0);
+        $voters[($guest_id > 0) ? 'g' . $guest_id : 'u' . (int) $vote['user_id']] = true;
+    }
+
+    $top = empty($counts) ? 0 : max($counts);
+    $winners = array();
+
+    foreach ($counts as $option_id => $count) {
+        if (($top > 0) && ($count === $top)) {
+            $winners[] = (string) $labels[$option_id];
+        }
+    }
+
+    return array('counts' => $counts, 'voters' => count($voters), 'top' => $top, 'winners' => $winners);
 }
 
 /**
