@@ -324,3 +324,23 @@ function test_designer_bg_layers_empty_number_field_kept()
 
 	pg_assert_same(array(true, true, true, true, 'linear-gradient(90deg, rgba(255, 0, 0, 0.4) 0%, #0000ff 100%)'), $r, 'kept until a number is given');
 }
+
+// Eight layers and an old custom colour make nine, one more than the list
+// takes: the colour was left out of the list and the next write removed
+// it. Such a background is the hand's, kept as it is.
+function test_designer_bg_layers_ninth_colour_kept()
+{
+	$r = designer_bg_layers_run(
+		'var eight = []; for (var i = 0; i < 8; i++) eight.push("url(\"/files/p" + i + ".png\")");'
+		. 'var seven = eight.slice(1);'
+		. 'console.log(JSON.stringify([L.read({ "background-image": eight.join(", "), "background-color": "#123456" }),'
+		. ' L.read({ "background-image": seven.join(", "), "background-color": "#123456" }).layers.length]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(null, $r[0], 'eight layers and a colour are kept as written');
+	pg_assert_same(8, $r[1], 'seven layers and a colour read as eight');
+}
