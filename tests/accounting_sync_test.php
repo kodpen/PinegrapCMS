@@ -148,6 +148,12 @@ function test_accounting_sync_after_attempt()
 	pg_assert_false(isset($slow['attempts']), 'a 429 counts no attempt');
 	pg_assert_same(5300, pg_accounting_sync_after_attempt($row, array('status' => 429, 'retry_after' => 300), 5000)['next_try_at'], 'its Retry-After');
 
+	$refused = pg_accounting_sync_after_attempt($row, array('ok' => false, 'status' => 401, 'error' => 'Not authorised'), 5000);
+	pg_assert_same('waiting', $refused['status'], 'a refused token holds the row, it does not fail the record');
+	pg_assert_same(5000 + PG_ACCOUNTING_SYNC_AUTH_WAIT, $refused['next_try_at'], 'until the connection is put right');
+	pg_assert_false(isset($refused['attempts']), 'a refused token counts no attempt');
+	pg_assert_same('Not authorised', $refused['last_error'], 'its reason kept');
+
 	$again = pg_accounting_sync_after_attempt($row, array('ok' => false, 'status' => 503, 'error' => 'Down'), 5000);
 	pg_assert_same('waiting', $again['status'], 'a 503 is tried again');
 	pg_assert_same(5000 + api_webhook_backoff(2), $again['next_try_at'], 'after the backoff');

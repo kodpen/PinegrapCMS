@@ -42,6 +42,10 @@ define('PG_ACCOUNTING_SYNC_CLAIM', 600);
 // The longest wait a driver's answer may ask for, in seconds.
 define('PG_ACCOUNTING_SYNC_LONGEST_WAIT', 86400);
 
+// How long a row waits after the service refused the connection's token
+// (401), in seconds: the connection is at fault, not the record.
+define('PG_ACCOUNTING_SYNC_AUTH_WAIT', 900);
+
 /* ---------------------------------------------------------------------------
    Pure parts
    --------------------------------------------------------------------------- */
@@ -286,7 +290,8 @@ function pg_accounting_sync_tax_label($local_id)
  *
  * A refusal fails at once; a timeout, 408 and 5xx are tried again after
  * api_webhook_backoff() until api_webhook_max_attempts(); a 429 waits its
- * Retry-After, at least a minute, without counting an attempt.
+ * Retry-After, at least a minute, and a 401 (the token refused) waits
+ * PG_ACCOUNTING_SYNC_AUTH_WAIT, neither counting an attempt.
  *
  * @param array $row     attempts
  * @param array $outcome the driver's answer
@@ -314,6 +319,12 @@ function pg_accounting_sync_after_attempt(array $row, array $outcome, $now)
 
     $status = (int) ($outcome['status'] ?? 0);
     $wait = ($status === 429) ? max(60, (int) ($outcome['retry_after'] ?? 0)) : (int) ($outcome['wait'] ?? 0);
+
+    // A token refused after its renewal says nothing of the record: the row
+    // waits for the connection as the rows behind it do.
+    if ($status === 401) {
+        $wait = max($wait, PG_ACCOUNTING_SYNC_AUTH_WAIT);
+    }
 
     if ($wait > 0) {
         return $values + array('status' => 'waiting', 'next_try_at' => $now + min(PG_ACCOUNTING_SYNC_LONGEST_WAIT, $wait), 'last_error' => $error);
