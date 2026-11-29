@@ -36,6 +36,12 @@ define('PG_SITE_PLAN_SECTIONS', 10);
 // Sections a page added on the plan screen is counted with: it has none
 // in words until its sketch is described, and a page has 6 to 8.
 define('PG_SITE_PLAN_GUESS', 6);
+// Tokens the plan's answer is given: room for each page asked for, room
+// for the theme and the JSON around them, and never less than the 4,000
+// one request had before. A page of 3 to 8 sentences takes about 600.
+define('PG_SITE_PLAN_ROOM_PAGE', 600);
+define('PG_SITE_PLAN_ROOM_BASE', 1500);
+define('PG_SITE_PLAN_ROOM_LEAST', 4000);
 
 /**
  * The longest text of each part of a plan's page, in characters. A page's
@@ -190,6 +196,44 @@ function pg_site_plan_cost($pages)
 }
 
 /**
+ * The tokens the plan's answer may take for a brief of $pages pages:
+ * PG_SITE_PLAN_ROOM_PAGE a page plus PG_SITE_PLAN_ROOM_BASE, never under
+ * PG_SITE_PLAN_ROOM_LEAST; at most PG_SITE_PLAN_PAGES pages count. Pure.
+ *
+ * @param int $pages
+ * @return int
+ */
+function pg_site_plan_room($pages)
+{
+    $pages = max(0, min(PG_SITE_PLAN_PAGES, (int) $pages));
+
+    return max(PG_SITE_PLAN_ROOM_LEAST, PG_SITE_PLAN_ROOM_BASE + $pages * PG_SITE_PLAN_ROOM_PAGE);
+}
+
+/**
+ * The error answer for a plan that could not be read from the model's
+ * answer. A cut answer (the model stopped at the room it was given) says
+ * so, and hint asks for fewer pages; the plan screen draws hint under the
+ * message. Pure.
+ *
+ * @param bool $cut pg_ai_chat()'s cut
+ * @return array status, message, hint, off
+ */
+function pg_site_plan_unread($cut)
+{
+    if ($cut) {
+        return array(
+            'status'  => 'error',
+            'message' => lang('The answer was cut short: the plan came out too long for this many pages.'),
+            'hint'    => lang('Try again with fewer pages.'),
+            'off'     => false,
+        );
+    }
+
+    return array('status' => 'error', 'message' => lang('The plan of pages could not be made. Please try again.'), 'hint' => '', 'off' => false);
+}
+
+/**
  * The request's brief, checked as the pane checks it (pg_site_brief_check()):
  * error '' when it can be asked, else the words of its first mistake. The
  * brief may come as an array or as JSON.
@@ -312,7 +356,7 @@ function pg_site_plan_request($request, $user)
 
     $reply = pg_ai_chat(pg_site_plan_messages($in['brief'], pg_ai_write_site_language()['name']), array(
         'temperature' => 0.5,
-        'max_tokens'  => 4000,
+        'max_tokens'  => pg_site_plan_room(count($in['brief']['pages'])),
     ));
 
     if (!$reply['ok']) {
@@ -323,7 +367,7 @@ function pg_site_plan_request($request, $user)
     $pages = pg_site_plan_pages($answer);
 
     if (!$pages) {
-        return $fail(lang('The plan of pages could not be made. Please try again.'));
+        return pg_site_plan_unread(!empty($reply['cut']));
     }
 
     return array(

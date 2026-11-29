@@ -2685,7 +2685,8 @@ function ws_flow_ai_sketch_read($content, $keys, $fallback, $problems = 'ws_flow
  * @param string   $sentence  ws_flow_ai_sketch_sentence()
  * @param array[]  $catalogue ws_flow_ai_catalogue()
  * @param string   $language
- * @param callable $ask       messages => pg_ai_chat()'s answer (ok, text, error)
+ * @param callable $ask       messages => pg_ai_chat()'s answer (ok, text, error, cut);
+ *                            an unreadable cut answer is refused at once
  * @param callable $problems  graph => texts, ws_flow_ai_problem_texts()
  * @param array    $context   asker, channel (ws_flow_ai_graph())
  * @return array ok, error (for the person), name, graph, problems, reason, tries
@@ -2707,6 +2708,12 @@ function ws_flow_ai_sketch_draft($sentence, $catalogue, $language, $ask, $proble
 
         if ($read['ok'] && empty($read['problems'])) {
             break;
+        }
+
+        // An answer cut at its length is not asked again: the retry sends
+        // the whole conversation back and would be cut the same way.
+        if (!$read['ok'] && !empty($reply['cut'])) {
+            return array('ok' => false, 'error' => lang('The answer was cut short: the flow came out too long. Try again with a shorter sentence that asks for fewer steps.'), 'tries' => $try);
         }
 
         if ($try === 2) {
