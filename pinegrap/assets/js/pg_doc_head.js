@@ -716,6 +716,8 @@
         api.setMeta = function (meta) {
             metaNode.textContent = meta === null || meta === undefined ? '' : String(meta);
             metaNode.hidden = metaNode.textContent === '';
+            // Cut with an ellipsis on a narrow head: whole in the tooltip.
+            metaNode.title = metaNode.textContent;
         };
 
         function drawState() {

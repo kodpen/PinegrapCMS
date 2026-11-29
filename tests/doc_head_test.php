@@ -196,3 +196,12 @@ function test_doc_head_example_pattern()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/design_examples.php');
 	pg_assert_same(2, substr_count($screen, 'pg_doc_head_includes()'), 'both pages print the script');
 }
+
+// The meta is cut first on a narrow head (My Notes' "Last changed by …"):
+// its whole text stays readable as its tooltip.
+function test_doc_head_meta_keeps_its_text_as_tooltip()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('metaNode.title = metaNode.textContent;', $script);
+}
