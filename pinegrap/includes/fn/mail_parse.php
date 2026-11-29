@@ -1376,7 +1376,8 @@ function pg_mail_dsn_failed_block($text)
             continue;
         }
 
-        $status = (string) ($fields['status'] ?? '');
+        // A comment may follow the code: "5.0.0 (permanent failure)".
+        $status = trim(preg_replace('/\([^)]*\)/', '', (string) ($fields['status'] ?? '')));
 
         return array(
             'recipient'  => mb_substr(pg_mail_dsn_after_type($fields['final-recipient'] ?? ($fields['original-recipient'] ?? '')), 0, 255),
