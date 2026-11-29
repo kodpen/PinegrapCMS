@@ -19,6 +19,7 @@ module: form_reply
 
 ## Where does the panel use "answered"?
 - All Submitted Forms (FR3): the pill "Answered" (`pg-tone-blue`) after the state pill in the Status cell, from `answered` in the list's read; the quiet toggle "Not answered" (session key `answered`, `no` or `any`), `pg_submitted_form_list_unanswered_sql()`: `complete` 1 (a form saved to finish later waits for nobody) and not answered.
+- A pressed quiet toggle (`pg-button-quiet[aria-pressed="true"]`, `backend.src.css`) takes an accent tint and ring; before FR3 Unread looked the same on and off.
 - Session key `recent` `1`: submitted within 86400 s of now (`pg_submitted_form_list_recent_sql()`), since the list's date range is whole days. Set only by the dashboard link; shown while on as the active chip "Last 24 hours", which takes it off (`recent=0`).
 - `pg_submitted_form_list_waiting($user, $now)`: count and oldest of both conditions with the list's folder rule; the Next up card's Reply row (`ui/dashboard-v2-queue-card.md`).
 

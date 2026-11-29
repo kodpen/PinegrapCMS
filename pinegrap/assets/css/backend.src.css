@@ -35009,6 +35009,13 @@ select.pg-input {
   background: var(--pg-quiet);
   box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent), inset 0 1px 0 var(--pg-surface-hi);
 }
+/* A quiet button that toggles a list filter (aria-pressed): pressed, it
+   takes a tint and a ring of the accent, so the filter in force shows. */
+.pg-button-quiet[aria-pressed="true"] {
+  color: var(--pg-accent-1);
+  background: color-mix(in srgb, var(--pg-accent-1) 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pg-accent-1) 40%, transparent);
+}
 .pg-button-ghost {
   color: var(--pg-fg-2);
 }
