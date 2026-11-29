@@ -60,7 +60,7 @@ function test_settings_group_names_language_block_is_named_by_its_language()
 
 	// A target language is a list row; its fields sit in its drawer, which
 	// pg_settings_drawer() names by its title, the language's name.
-	pg_assert_contains('<div class="pg-list-row" data-pg-lang-row="\' . h($translation_code) . \'">', $src, 'each language is a list row');
+	pg_assert_contains('<div class="pg-card-inner-row pg-set-lang-row" data-pg-lang-row="\' . h($translation_code) . \'">', $src, 'each language is a list row');
 	pg_assert_contains('$translation_drawer = \'pgset-lang-\' . $translation_code;', $src, 'each language has its drawer');
 	pg_assert_contains('h($translation_label),', $src, 'the drawer is titled by the language name');
 }

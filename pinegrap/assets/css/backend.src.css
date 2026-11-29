@@ -12226,6 +12226,69 @@ body.pg-side-panel-open .pg-chat-launcher {
 @media (prefers-reduced-motion: reduce) {
   .pg-set-fold-chevron { transition: none; }
 }
+/* Folded sub-row (includes/fn/sub_fold.php): a part inside an opened row
+   folded under its name, its state after the name and a chevron at the end,
+   inside an edge a field's height, so it reads as something that opens. */
+.pg-sub-fold {
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-surface-1);
+}
+.pg-sub-fold-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 40px;
+  padding: 9px 12px;
+  border-radius: inherit;
+  list-style: none;
+  cursor: pointer;
+}
+.pg-sub-fold-head::-webkit-details-marker {
+  display: none;
+}
+.pg-sub-fold-head:hover {
+  background: var(--pg-hover);
+}
+.pg-sub-fold-head:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+}
+.pg-sub-fold-name {
+  min-width: 0;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-sub-fold-state {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-sub-fold-chevron {
+  flex: none;
+  align-self: center;
+  margin-inline-start: auto;
+  color: var(--pg-fg-3);
+  transition: transform .15s ease;
+}
+.pg-sub-fold[open] > .pg-sub-fold-head {
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.pg-sub-fold[open] > .pg-sub-fold-head .pg-sub-fold-chevron {
+  transform: rotate(180deg);
+}
+.pg-sub-fold-body {
+  padding: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-sub-fold-chevron { transition: none; }
+}
 /* The ERP lists' quick look (includes/erp/drawer.php): 560 px wide, its
    tables straight under their section title. */
 .pg-erp-drawer { --pg-drawer-width: min(560px, 100vw); }
@@ -35206,6 +35269,25 @@ select.pg-input {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pg-tone, var(--pg-tone-gray)) 18%, transparent);
 }
 
+/* Code chip: a short code (a language's "en") as a plain chip, no dot and
+   no tone, so it never reads as a state. */
+.pg-code-chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 34px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 7px;
+  background: var(--pg-surface-inset);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-2);
+  font-family: var(--pg-font-mono);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  line-height: 1;
+}
+
 /* Icon tile: a glyph in the tone on a diagonal gradient of it. */
 .pg-icon-tile {
   display: grid;
@@ -38049,9 +38131,18 @@ textarea.pg-campaign-text {
 
 @media (max-width: 575.98px) {
   .ws-person-row .pg-btn-label,
-  .ws-settings-row .pg-btn-label {
+  .ws-settings-row .pg-btn-label,
+  .pg-set-lang-row .pg-btn-label {
     display: none;
   }
+}
+
+/* Site Settings › Languages and Translation (includes/settings/languages.php):
+   a target language's row (its Edit loses its word under 576 px, above) and
+   the "Add a language" select, about 240 px, never past the column. */
+.pg-set-lang-add {
+  flex: 0 1 240px;
+  min-width: 0;
 }
 
 /* A row's buttons go under its name where both do not fit side by side, so

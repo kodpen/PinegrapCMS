@@ -33,7 +33,7 @@ function test_translations_screen_names_remove_help_is_true()
 	pg_assert_true((bool) preg_match('/id="tr_remove_[^"]*"[^>]*data-pg-confirm-ticked=/', $source), 'the ticked Remove box asks before the save');
 	// The drawer's switches, Translate on save among them, point at their help.
 	pg_assert_contains('aria-describedby="\' . $id . \'_help"', $source, 'a switch points at its help');
-	pg_assert_contains('<div class="form-text" id="\' . $id . \'_help">', $source, 'the help has the id');
+	pg_assert_contains('<span class="pg-set-fold-line" id="\' . $id . \'_help">', $source, 'the help has the id');
 	pg_assert_contains("'auto_update', 'tr_auto_'", $source, 'Translate on save is such a switch');
 	// The hints were hover-only titles on the wrapping div.
 	pg_assert_false((bool) preg_match('/<div class="form-field[^"]*"\s+title=/', $source), 'no title on a form-field div');

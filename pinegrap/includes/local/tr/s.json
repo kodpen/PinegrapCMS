@@ -2477,6 +2477,7 @@
     "Serious fault": "Ciddi hata",
     "Serious faults": "Ciddi hatalar",
     "Served": "Yayında",
+    "Served at {var:1}": "{var:1} adresinde sunuluyor",
     "Served by": "Çıkış tesisi",
     "Served by the magic carpet": "Yürüyen bantla çıkılır",
     "Served until 15:00": "15:00'e kadar servis edilir",
