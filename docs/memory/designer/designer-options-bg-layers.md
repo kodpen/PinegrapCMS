@@ -20,7 +20,7 @@ module: output
 
 ## What of a background made before, or by hand?
 - `PGBgLayers.read()` reads the style: a custom colour reads as a colour layer under the rest, the old two-colour gradient with its middle (a colour hint, kept until a stop is changed), a picture, a shorthand of one picture or gradient. Nothing is written until a layer is changed, added, removed or moved.
-- What it cannot read (a repeating gradient, a fuller shorthand, stop places in a unit but %, an angle in turn, rad or grad, #12463) shows "This background is written by hand and is kept as it is." with "Start a list" (asks once, begins empty).
+- What it cannot read (a repeating gradient, a fuller shorthand, stop places in a unit but %, an angle in turn, rad or grad, #12468) shows "This background is written by hand and is kept as it is." with "Start a list" (asks once, begins empty).
 
 ## Order, keys, states?
 - A grip dragged (a blue line where it lands), Alt with Up or Down on the list; Enter opens, Delete removes. On the strip: Left/Right choose a stop, with Shift move it 1 %, Enter adds one in the widest gap, a press adds one of the colour found there (`mixAt()`, canvas colours of the palette). Every add, removal and move is one undo step and is read out in a live line.

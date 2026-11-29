@@ -1,6 +1,6 @@
 ---
 name: designer-new-rule-at-rule-start
-description: Where the Options panel's pure writers put a new rule before the class's @media rules: the outermost at-rule's real start, found by a scan that skips strings and comments (#12463)
+description: Where the Options panel's pure writers put a new rule before the class's @media rules: the outermost at-rule's real start, found by a scan that skips strings and comments (#12468)
 ---
 
 ## Where does a new state or Normal rule go?
@@ -8,7 +8,7 @@ description: Where the Options panel's pure writers put a new rule before the cl
 - `PGSizeStyle` (`pg_size_style.js`, `mediaRange()`) finds a size's `@media` the same way, for the size order and for taking an emptied block out.
 
 ## Why a scan and not the last `@`?
-- Fixed in #12463: the nearest `@` before the rule was taken for the at-rule's start. An `@` in a `url(hero@2x.jpg)`, a string or a comment of an earlier rule in the same `@media` made a new Hover rule land inside that declaration, breaking the User Styles; in PGSizeStyle the Medium block was missed and a new Large value went before it, so Medium's won at every Large width.
+- Fixed in #12468: the nearest `@` before the rule was taken for the at-rule's start. An `@` in a `url(hero@2x.jpg)`, a string or a comment of an earlier rule in the same `@media` made a new Hover rule land inside that declaration, breaking the User Styles; in PGSizeStyle the Medium block was missed and a new Large value went before it, so Medium's won at every Large width.
 - The scan counts only an `@` at the top level outside strings and comments, so an `@media` inside `@supports` gives the `@supports`: a state rule inside it was not read back (`ruleOf()` takes rules outside at-rules) and was added again on each change.
 
 ## Where else is the same look?
