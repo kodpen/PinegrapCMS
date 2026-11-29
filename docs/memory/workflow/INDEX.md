@@ -149,6 +149,7 @@
 - bug-hunt-areas-rights-new-screens.md: Bug hunt of rights by role on the 2026.11.0 screens (volunteers, queue, pick and pack, Hot Contacts, launch journey, share links, prototype settings): two faults fixed in #11374
 - bug-hunt-areas-satisfaction-surveys.md: Bug hunt of the satisfaction surveys (architect, 2026-11-26, request 3016, K2): faults fixed, what was read clean, what was left and asked [decision: here]
 - bug-hunt-areas-scheduled-tasks.md: The bug hunt in the scheduled tasks (area 19, #11394): the cron entry and its jobs, what was fixed, what was read clean, what is left
+- bug-hunt-areas-screen-order-shipment.md: The screen hunt of View Order's shipment card and the "Mark Shipped Selected" confirmation (2026-11-29, bug-hunt-areas-11): what was opened, the issue opened, what was read clean
 - bug-hunt-areas-security-scan.md: The bug hunt in the Security Scan (built in #11425 to #11672, SC1 to SC9), PR #11777: the faults fixed, what was read clean and what was seen and left [decision: here]
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
