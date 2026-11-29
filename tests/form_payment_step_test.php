@@ -188,6 +188,18 @@ function test_form_payment_answer_outcome()
 	pg_assert_true($blank['error'] !== '', 'a refusal without words still says something');
 }
 
+function test_form_payment_resent()
+{
+	$sent = array('issued' => '1764400000.0123456789abcdef0123456789abcdef', 'reference_code' => 'ABC', 'send_to' => '/form');
+
+	pg_assert_true(pg_form_payment_resent($sent, '1764400000.0123456789abcdef0123456789abcdef'), 'the same drawn form sent again is the submission already saved');
+	pg_assert_false(pg_form_payment_resent($sent, '1764400099.0123456789abcdef0123456789abcdef'), 'a form drawn again is a new submission');
+	pg_assert_false(pg_form_payment_resent($sent, ''), 'a form without the drawn time is never matched');
+	pg_assert_false(pg_form_payment_resent(array('issued' => ''), ''), 'no stamp kept, none posted: no match');
+	pg_assert_false(pg_form_payment_resent(null, '1764400000.0123456789abcdef0123456789abcdef'), 'nothing sent from this form yet');
+	pg_assert_false(pg_form_payment_resent($sent, array('1764400000.0123456789abcdef0123456789abcdef')), 'a list is no stamp');
+}
+
 /* ---------------------------------------------------------------------------
    The driver's browser part
    --------------------------------------------------------------------------- */
@@ -228,6 +240,13 @@ function test_form_payment_wiring()
 	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 	pg_assert_contains("pg_cf_insert_payment_step(\$tree_decoded, \$cf_payment['html'], lang('Payment'))", $widgets, 'the renderer draws the step');
 	pg_assert_true(strpos($widgets, 'pg_cf_insert_payment_step(') < strpos($widgets, '$cf_steps = pg_cf_apply_steps('), 'before the steps are cut');
+
+	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/form_payment_step.php');
+	$cookie = strpos($step, 'pg_session_cookie_allow_cross_site();');
+	pg_assert_true(($cookie !== false) && ($cookie < strpos($step, 'pg_payment_call($key, \'authorize\'')), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
+	$resent = strpos($step, 'if (pg_form_payment_resent(');
+	pg_assert_true(($resent !== false) && ($resent < strpos($step, '$fee = pg_form_fee($settings, $values);')), 'a form sent twice is caught before anything is stored');
+	pg_assert_contains("\$_SESSION['software']['form_payment_sent'][(int) \$page_id] = array(", $step, 'the submission charged is kept for the check');
 
 	$completion = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');
 	pg_assert_contains("if ((int) (\$values['paid_at'] ?? 0) > 0) {\n        pg_form_payment_mark_paid(\$order_id);", $completion, 'an offline completion leaves the record unpaid');
