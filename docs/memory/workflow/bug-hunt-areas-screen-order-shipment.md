@@ -8,7 +8,7 @@ description: The screen hunt of View Order's shipment card and the "Mark Shipped
 - Held and not touched: `assets/css/backend.src.css` (open PR #12386), `assets/js/backend.src.js` (open PR #12376).
 
 ## What was found?
-- Issue #12405: at 1,440 px the Ship Date and Delivery Date boxes start 15 px below the Tracking Numbers box; `.pg-shipment-fields-row` stretches its grid items, and the date fields' label rows take the extra height. A one-line CSS fix in `backend.src.css`, left to the issue because an open PR holds that file.
+- Issue #12405: at 1,440 px the Ship Date and Delivery Date boxes start 15 px below the Tracking Numbers box; `.pg-shipment-fields-row` stretches its grid items, and the date fields' label rows take the extra height. Left to the issue because an open PR held `backend.src.css`; fixed by #12418 (`align-items: start`).
 - Nothing fixed in product code.
 
 ## What was opened and read clean?
