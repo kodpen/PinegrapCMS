@@ -158,7 +158,8 @@ function pg_form_reply_write($submitted_form_id, $user_id, $message)
  * written, who wrote them.
  *
  * @param int $submitted_form_id
- * @return array of rows: id, message, created_timestamp, created_user_id, created_username
+ * @return array of rows: id, message, created_timestamp, created_user_id, name
+ *               (the username when it was written), created_username
  */
 function pg_form_reply_rows($submitted_form_id)
 {
@@ -174,6 +175,7 @@ function pg_form_reply_rows($submitted_form_id)
             comments.message,
             comments.created_timestamp,
             comments.created_user_id,
+            comments.name,
             user.user_username AS created_username
         FROM comments
         LEFT JOIN user ON user.user_id = comments.created_user_id
@@ -383,7 +385,12 @@ function pg_form_reply_card($state)
     }
 
     foreach ((array) ($state['rows'] ?? array()) as $index => $row) {
-        $who = ((string) ($row['created_username'] ?? '') !== '') ? (string) $row['created_username'] : lang('Unknown');
+        // The account's name now, else the one stored when the reply was
+        // written (the account was deleted), else Unknown.
+        $who = (string) ($row['created_username'] ?? '');
+        if ($who === '') {
+            $who = ((string) ($row['name'] ?? '') !== '') ? (string) $row['name'] : lang('Unknown');
+        }
 
         $body .= '<div class="' . (($index === 0) ? 'mt-4 pt-4 border-top' : 'mt-3 pt-3 border-top') . '">'
             . '<div class="d-flex flex-wrap justify-content-between gap-2"><span class="pg-text-2 text-break">' . h($who) . '</span>'
