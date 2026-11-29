@@ -124,6 +124,9 @@ function test_office_xlsx_time()
 	pg_assert_same('25:30', pg_office_xlsx_time(1.0625, 'hours'), 'elapsed hours');
 	pg_assert_same('25:30:00', pg_office_xlsx_time(1.0625, 'hours_s'), 'elapsed hours and seconds');
 	pg_assert_same('01:30', pg_office_xlsx_time(1 / 960, 'minutes'), 'mm:ss');
+	pg_assert_same('30:00', pg_office_xlsx_time(1.5 / 24, 'minutes'), 'mm:ss shows the minutes of the hour, as a spreadsheet program does');
+	pg_assert_same('90:00', pg_office_xlsx_time(1.5 / 24, 'minutes_e'), '[mm]:ss counts every minute');
+	pg_assert_same('01:30', pg_office_xlsx_time(1 / 960, 'minutes_e'), '[mm]:ss under an hour');
 	pg_assert_same('-01:00', pg_office_xlsx_time(-1 / 24, 'hours'), 'a negative duration');
 	pg_assert_same('06:00', pg_office_xlsx_time(2.25, 'time'), 'a time of day leaves the days out');
 }
@@ -141,7 +144,8 @@ function test_office_xlsx_format_kind()
 		'[h]:mm' => 'hours',
 		'[h]:mm:ss' => 'hours_s',
 		'mm:ss' => 'minutes',
-		'[mm]:ss' => 'minutes',
+		'[mm]:ss' => 'minutes_e',
+		'[mm]:ss.0' => 'minutes_e',
 		'#,##0.00 "TL"' => '',
 		'_-* #,##0.00\\ _m_-' => '',
 		'0.00%' => '',
