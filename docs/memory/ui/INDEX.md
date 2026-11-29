@@ -145,7 +145,7 @@
 - currency-shared-form.md: The currency create and edit screens share includes/forms/currency_form.php: what it holds, what stays in the screens
 - current-and-pressed-state.md: The current link or menu item carries aria-current beside .active; a segmented toggle button carries aria-pressed beside its fill (.active or btn-solid)
 - custom-style-shared-form.md: The custom page style create and edit screens share includes/forms/custom_style_form.php: what it holds, the defaults, what stays in the screens
-- daily-work-drawing.md: Sheet of five everyday panel jobs (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stopped, what was decided, the file of each built job [decision: decisions-made-product-123.md]
+- daily-work-drawing.md: Sheet of five everyday panel jobs (ship an order, tell the customer, answer a form, add stock, write a post; 2026-11-28): where each stopped, what was decided, the file of each job (all built) [decision: decisions-made-product-123.md]
 - dark-select-option-list.md: Why a native select's opened list is light grey in the dark panel when its field background is see-through, and the one option rule in backend.src.css that gives every list the dark surface (#9581)
 - dark-theme-fixed-fills.md: Fixed light colours in panel markup and scripts (label designer, tracks, Chart.js ink, SEO band, chat dot, order tick, menu pictures, comment stars) moved onto theme colours
 - dark-theme-panel-css.md: backend.src.css swept for fixed light fills and dark text after Bootstrap 6: .pg-table-light on tokens (black head text in dark), tone rows' band under the card fill, what stays fixed
@@ -847,8 +847,9 @@
 - submitted-form-filter-gone-pages.md: Forms screen Custom Form filter: an entry for submitted forms whose page is deleted or no longer a form page, [All] counted from the entries, one grouped count query
 - submitted-form-import-export.md: How Import Submitted Forms reads an exported file (fixed record columns, status, one column per field), converts date cells and checks the chosen custom form
 - submitted-form-layout.md: The submitted form create and edit screens on the wide edit layout: Form Data, a sticky Summary/Form Editor/Details column, the offline payment button's own form
-- submitted-form-reply-card.md: Edit Submitted Form's "Reply" card (form-reply FR2): who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box
+- submitted-form-reply-card.md: Edit Submitted Form's "Reply" card: who sees it, its three states, the plain text e-mail at once, the row written after the mailer took it, a refusal kept in the box [decision: decisions-made-product-123.md]
 - submitted-form-shared-form.md: The submitted form create and edit screens share includes/forms/submitted_form_form.php
+- submitted-forms-answered-filter.md: All Submitted Forms' pill "Answered", the quiet toggle "Not answered", the chip "Last 24 hours" the dashboard's Reply row opens, and the pressed look of a quiet toggle
 - submitted-forms-export-columns.md: The Forms screen's CSV and Excel export prints each record's field values against one heading list, sort order then id (#11453)
 - suggestion-lists.md: Search-as-you-type lists the screens build themselves (ERP account contact, product bundle, Create Order, ERP lines): keyboard, focus after a pick, how an empty or failed answer is said
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion
