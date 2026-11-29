@@ -249,3 +249,12 @@ function test_doc_head_menu_keys_stay_in_the_menu()
 
 	pg_assert_contains("onRow && event.key !== 'Tab'", $script, 'a row\'s key does not reach the window behind');
 }
+
+// Enter that picks a word in an input method (Japanese, Chinese) is the
+// method's: it saved the half-typed name and closed the field.
+function test_doc_head_rename_waits_for_the_input_method()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('event.isComposing || event.keyCode === 229', $script, 'a key inside a composition does not end the rename');
+}

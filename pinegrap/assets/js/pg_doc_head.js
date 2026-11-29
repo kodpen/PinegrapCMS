@@ -719,6 +719,12 @@
             }
 
             nameInput.addEventListener('keydown', function (event) {
+                // Enter or Escape inside an input method's composition picks
+                // or drops a word: the name is not finished yet.
+                if (event.isComposing || event.keyCode === 229) {
+                    return;
+                }
+
                 if (event.key === 'Enter') {
                     event.preventDefault();
                     finish(true, true);
