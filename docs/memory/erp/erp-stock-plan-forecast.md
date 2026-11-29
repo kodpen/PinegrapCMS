@@ -4,7 +4,7 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 ---
 
 ## What does `erp_stock_plan` hold? (PR #10654)
-- One row per tracked product (`inventory = 1`, not a bundle), a cache rebuilt every night by `erp_stock_plan_run()` after the day's row and once the first fill is done. Columns and types: PR #10654 body; step 11.0.251 `upgrade_2026_11_0_erp_stock_plan()`.
+- One row per tracked product (`inventory = 1`, not a bundle), a cache rebuilt every night by `erp_stock_plan_run()` after the day's row and once the first fill is done. Columns: step 11.0.251 `upgrade_2026_11_0_erp_stock_plan()`.
 - `notice_at` is the bell's stamp (erp-stock-plan-bell-api.md): the rebuild's upsert never names it.
 - Dead stock and its value have no column: `erp_stock_plan_dead()` works them out when read, from `last_sale`, the stock and `erp_product_costs.avg_cost`.
 
@@ -21,8 +21,9 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 - Lead time: median days from order date to its first purchase invoice over the supplier's last five such orders (even count: the two middle ones averaged with `round()`); else `erp_accounts.lead_days` when above 0; else unknown, `lead_source = 'none'`, no order-by day.
 
 ## Days left, quantity and states? (`erp_stock_plan_forecast()`)
-- Daily = units a day × season. Days left = floor(stock / daily); run-out = today + days left; order-by = run-out − lead − safety days.
-- Quantity = ceil(daily × (lead + safety + cover) − stock − open), never below 0. Open = what open, sent and partial purchase orders still wait for (`erp_purchase_order_quantities()` → `erp_purchase_order_progress()['open']`).
+- Daily = units a day × season. Days left = floor(stock / daily), capped at 36500 (`ERP_STOCK_PLAN_MAX_DAYS_LEFT`); run-out = today + days left; order-by = run-out − lead − safety days.
+- Why the cap (bug hunt stock-planning): stock 99999 over one sale in 56 days gave a year past 9999; the batch's INSERT failed every night.
+- Quantity = ceil(daily × (lead + safety + cover) − stock − open), never below 0. Open = what every open, sent and partial purchase order still waits for (`erp_stock_plan_open_orders_sql()`; `erp_purchase_order_progress()['open']`). Before the bug hunt stock-planning only the newest 5000 orders counted.
 - An unknown lead time counts as 0 days for the quantity and the state, but no order-by day is stored.
 - States in order: `runs_out` (days left under a known lead), `order_now` (order-by today or past), `soon` (within 14 days), `fine`; `no_history` without a speed.
 
@@ -33,10 +34,9 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 - Batches of 500 products by id; the cursor is the `erp_stock_plan_cursor` mark in `cron_runs`, `erp_stock_plan_planned` the last night planned. Out of time: `'more'`, the job comes back in a minute. A batch deletes the rows of ids in its range that are no longer tracked; the last batch deletes those above.
 - With Accounting off nothing is read or written.
 
-## How is `erp_accounts.lead_days` saved?
-- `erp_account_save()` writes it on every save (clamped 0 to 365), like `payment_days`; every full-row builder passes the stored value (API PATCH, e-document sync, CSV merge, Workspace change). The account card's Lead time field changes it from the panel.
+- `erp_accounts.lead_days` saving: `erp-account-lead-days.md`.
 
-- Not verified on a database: no double run of the step, no rebuild on real data.
+- Not verified on a database: no double run of the step, no real-data rebuild.
 
 Tests: `tests/erp_stock_plan_forecast_test.php`.
 
