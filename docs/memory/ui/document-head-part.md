@@ -7,17 +7,17 @@ module: doc_head
 ## What is the document head?
 - The code of the head whose rule, order and windows are in `document-head.md`. Built by #12284; every window of that file builds it.
 - `assets/js/pg_doc_head.js`, served as written, and inside the canvas's bundle: `window.pgDocHead`. It and `includes/fn/doc_head.php` are Pinegrap Artifacts files under `license-editors.txt` (proprietary header), not MIT. A page prints `pg_doc_head_includes()` (once per page): the words as `window.pgDocHeadWords`, then the script.
-- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, an outside press or a row). Styles: block "Look A: document head" at the end of `backend.src.css`, built from `pg-icon-button`, `pg-button-sm`, `pg-icon-tile`, `pg-initials`, `pg-seg`. The canvas repeats the look in its own stylesheet.
+- No Bootstrap script: the more menu is the head's own (`.pg-doc-head-menu`, closed by Escape, an outside press, a row, or Tab once the focus has left it). A key on a row stops at the menu, Tab aside (#12485: the canvas took Delete). Styles: block "Look A: document head" at the end of `backend.src.css`. The canvas repeats the look in its own stylesheet.
 
 ## What does pgDocHead.build(options) take?
-- Each part is drawn only when given, left to right: `back`, `kind` {icon, tone, label} (the tile), `name` with `rename(name)` (renamable; a rejected promise or `false` puts the old name back), `meta`, `state` + `stateInfo` {time, ago, reason}, `undo` {onUndo, onRedo, canUndo, canRedo}, `slot` (an element), `faces`, `share`, `download`, `main`, `menu`, `grow` {icon, label}, `close`, `words` (the caller's words over the page's).
-- `icon(name)`: an element for a Bootstrap Icons name, or null for the font's glyph (the canvas's SVG icons).
-- `main`: {label, icon, style `fill` or `quiet` (a view window's edit door), `gate` (45 % strength and inert until a change), onClick}, or {node} for the canvas's split button as it is.
+- Each part is drawn only when given, left to right: `back`, `kind` {icon, tone, label} (the tile), `name` with `rename(name)` (renamable; a rejected promise or `false` puts the old name back) and `nameMax` (the field's length limit, #12485), `meta`, `state` + `stateInfo` {time, ago, reason}, `undo` {onUndo, onRedo, canUndo, canRedo}, `slot` (an element), `faces`, `share`, `download`, `main`, `menu`, `grow` {icon, label}, `close`, `words` (the caller's words over the page's).
+- `icon(name)`: an element for a Bootstrap Icons name, or null for the font's glyph.
+- `main`: {label, icon, style `fill` or `quiet`, `gate` (45 % strength and inert until a change), onClick}, or {node} for the canvas's split button as it is.
 - It returns {root, setName, setMeta, setState, setUndo, setMain ({dirty, label, disabled}), isDirty, closeMenu, destroy}. Close calls `close.onClick(isDirty)`; the window asks in its confirm dialog.
 
 ## What are the name and the state?
-- The name is a button when renamable: a click puts a field with the accent ring in its place; Enter or leaving saves, Esc restores. Enter and Esc give the focus back to the name; leaving by a click keeps it on what was clicked (#12462). `pgDocHead.cleanName()` trims and joins spaces; empty keeps the old name. Cut with an ellipsis, whole in the tooltip.
-- States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour) and redraws every 30 s. No state, nothing drawn.
+- The name is a button when renamable: a click puts a field with the accent ring in its place; Enter or leaving saves, Esc restores. Enter and Esc give the focus back to the name; leaving by a click keeps it on what was clicked (#12462). Not inside an input method's composition (#12485). `pgDocHead.cleanName()` trims and joins spaces; empty keeps the old name. Cut with an ellipsis, whole in the tooltip.
+- States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour, on an earlier day its date before it, #12485) and redraws every 30 s. No state, nothing drawn.
 
 ## What does the more menu hold?
 - `menu` keys in this order, a group with no row left out, a line between: `open`, `fullscreen`; `copyLink`, `send`; `download`, `export`, `print`; `versions`; `own` (a list of {icon, label, onClick}); `help`, `delete` (rose). A key takes a function or {onClick, label, icon, count}. `pgDocHead.menuGroups()` is the pure order.
@@ -28,4 +28,4 @@ module: doc_head
 
 ## Where is it shown and tested?
 - Design examples, pattern "Document head" (`pg_look_examples_doc_head_pattern()`, after "Copy button", also in the phone pane): six hosts `[data-pg-doc-head]` holding JSON options, built by `pgDocHead.mountAll()`.
-- `tests/doc_head_test.php`: the pure parts in Node, every word the script asks for printed by `pg_doc_head_words()`, the pattern.
+- `tests/doc_head_test.php`: the pure parts in Node, the words (`pg_doc_head_words()`), the pattern.

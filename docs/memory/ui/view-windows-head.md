@@ -9,7 +9,7 @@ description: Quick Look (drawQuickLookHead()) and a channel's Preview (drawPrevi
 ## What does Quick Look's head hold?
 - In `.ql-bar#quicklook_head`: the tile (`quickLookKind()`: a file the file window's icon and tone, a page blue, a product or group teal, an ERP document rose), the name, the meta of today (`quickLookMeta()`); no state (view only).
 - Download (an editable file, an ERP document with a download address); the edit door, quiet: "Edit" opens the one file window (`openFileEditor()`), a product's or group's screen, an ERP document's screen (`erpGotoLabel()`).
-- ⋯: "Open in new tab", "Copy address" (a file or a page), and under 1024 px "Details" (`openDetailsSheet()`), which was the bar's info button. Close gets the id `quicklook_close`, which focus goes to (`focusQuickLookClose()`).
+- ⋯: "Open in new tab", "Copy address" (a file or a page), and under 1024 px "Details" (`openDetailsSheet()`), which was the bar's info button. Close gets the id `quicklook_close`, which focus goes to (`focusQuickLookClose()`); under 640 px, where Close is hidden, the head's Back takes it (#12485).
 - No grow: Quick Look already fills the screen. A visually hidden `#quicklook_name` still names the overlay. Escape with the head's menu open closes the menu only; the arrows do not step to another file while it is open (#12462).
 
 ## What does a channel's Preview hold?
