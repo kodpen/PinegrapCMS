@@ -338,7 +338,7 @@ description: Generated from the module field of the memory files: each includes/
 - `office_docx_table`: [[office-docx-table-bar]], [[office-docx-tables]]
 - `office_edit`: [[office-save-list]], [[office-sheet-formula-save]]
 - `office_format`: [[office-sheet-bar-text-borders]], [[office-sheet-format]], [[office-sheet-format-borders]], [[office-sheet-number-text]]
-- `office_formula`: [[office-formula-engine]], [[office-formula-twin-traps]]
+- `office_formula`: [[office-formula-engine]], [[office-formula-functions]], [[office-formula-twin-traps]]
 - `office_new`: [[office-new-files]]
 - `office_pptx_canvas`: [[office-pptx-canvas-mapper]], [[office-pptx-slides-measure]]
 - `office_pptx_design`: [[office-pptx-design-inheritance]], [[office-pptx-design-reader]]
