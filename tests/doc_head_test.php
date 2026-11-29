@@ -205,3 +205,14 @@ function test_doc_head_meta_keeps_its_text_as_tooltip()
 
 	pg_assert_contains('metaNode.title = metaNode.textContent;', $script);
 }
+
+// Leaving the name field by a click elsewhere keeps the new name and lets
+// the click's own target keep the focus: only Enter and Escape hand it back
+// to the name.
+function test_doc_head_rename_blur_leaves_the_focus_where_it_went()
+{
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_doc_head.js');
+
+	pg_assert_contains('finish(true, false);', $script, 'blur ends the rename without taking the focus back');
+	pg_assert_contains('if (refocus) {', $script, 'only a key hands the focus back to the name');
+}

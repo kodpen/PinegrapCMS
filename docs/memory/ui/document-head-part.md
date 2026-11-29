@@ -16,7 +16,7 @@ module: doc_head
 - It returns {root, setName, setMeta, setState, setUndo, setMain ({dirty, label, disabled}), isDirty, closeMenu, destroy}. Close calls `close.onClick(isDirty)`; the window asks in its confirm dialog.
 
 ## What are the name and the state?
-- The name is a button when renamable: a click puts a field with the accent ring in its place; Enter or leaving saves, Esc restores. `pgDocHead.cleanName()` trims and joins spaces; empty keeps the old name. Cut with an ellipsis, whole in the tooltip.
+- The name is a button when renamable: a click puts a field with the accent ring in its place; Enter or leaving saves, Esc restores. Enter and Esc give the focus back to the name; leaving by a click keeps it on what was clicked (#12462). `pgDocHead.cleanName()` trims and joins spaces; empty keeps the old name. Cut with an ellipsis, whole in the tooltip.
 - States `saving`, `saved`, `unsaved`, `failed` with the note's words "Saving…", "Saved", "Unsaved changes", "Could not save"; `failed` shows the reason as tooltip, `saved` the time; with `ago` it adds "· 2 min ago" ("Just now" under a minute, the clock time after an hour) and redraws every 30 s. No state, nothing drawn.
 
 ## What does the more menu hold?
