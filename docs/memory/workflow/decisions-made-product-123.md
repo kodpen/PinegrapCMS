@@ -7,7 +7,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 - `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-122.md`.
 
 ## What was asked? (owner, 2026-11-28, agent channel polls 264 to 269, messages 15611 to 15616)
-- Asked with the daily-work sheet (message 15609, `ui/daily-work-drawing.md`): five everyday jobs and the screen where each stops, one small change a job, each question with its own picture. He chose the first option of all six. Plans: `plans/daily-work.md`, `plans/form-reply.md`.
+- Asked with the daily-work sheet (message 15609, `ui/daily-work-drawing.md`): five everyday jobs and the screen where each stops, one small change a job, each question with its own picture. He chose the first option of all six. Built: `ui/daily-work-drawing.md` lists each job's file; answering a form is `plans/form-reply.md`.
 
 ## How is one order marked shipped? (poll 264)
 - Owner: "Evet, eklensin". Not chosen: as today.
@@ -38,7 +38,7 @@ description: Decisions made, product part 123 (2026-11-28 evening): daily work, 
 
 ## What are the architect's readings, not his words?
 - "A new installation" is a site installed with the version that carries the step, not one upgraded to it.
-- Which form counts as a site's blog form is read from the code by the plan (`plans/daily-work-steps.md`); it was not asked.
+- Which form counts as a site's blog form is read from the code (`ui/write-a-post-blog-form.md`); it was not asked.
 - "Answered" and unread (`includes/fn/form_unread.php`) are two states: replied to, and not yet opened by somebody.
 
 Related: docs/memory/ui/daily-work-drawing.md, docs/memory/ui/first-day-drawing.md, docs/memory/commerce/shipping-today.md
