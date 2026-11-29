@@ -34,17 +34,24 @@
  *   Security Scan tells such a file from a planted one by that list;
  * - more than PG_CHECK_PR_SIZE_LIMIT product lines (changed lines under
  *   pinegrap/, minified bundles and language files not counted) prints a
- *   warning, never a failure.
+ *   warning, never a failure;
+ * - when the environment carries the pull request's body (PG_PR_BODY, set
+ *   by .github/workflows/screen-check.yml only), a branch that changes files
+ *   under pinegrap/ (language files, built bundles and assets/lib/ not
+ *   counted) has a filled "## Screen check" section, and one that adds markup
+ *   does not answer it with a bare "none". Without the variable (a push,
+ *   tools/pre_push.sh) the check is silent. The body is never printed.
  * A merge train (merge-train/*), development and main skip the author,
- * changelog, memory list, bundle, retired file and size checks: they carry the commits of other branches,
+ * changelog, memory list, bundle, retired file, size and screen checks: they carry the commits of other branches,
  * Dependabot's among them; --identity-exempt does the same for a pull
  * request Dependabot opened. The trailer and config.php checks apply to every
  * branch.
  *
  * Usage:  php tools/check_pr.php <base> <head> [--branch=<name>]
- *             [--identity-exempt]
+ *             [--identity-exempt] [--screen-only]
  *         The branch's commits are those in <head> that <base> does not
  *         reach; its changes are those since their merge base.
+ *         --screen-only runs the screen check alone.
  * Exit:   0 when no check failed (a size warning included); 1 otherwise.
  *
  * @author      Erdal Güral (Kodpen)
@@ -326,6 +333,144 @@ function check_pr_product_lines(array $files)
 	return $lines;
 }
 
+// The text of a pull request body's "## Screen check" section (heading in any
+// letter case, spaces around it, \r\n line ends), up to the next heading of
+// level one or two or the end; null when the body has no such heading.
+function check_pr_screen_section($body)
+{
+	$body = str_replace(array("\r\n", "\r"), "\n", (string) $body);
+
+	if (!preg_match('/^[ \t]{0,3}##[ \t]+screen[ \t]+check[ \t]*#*[ \t]*$/im', $body, $match, PREG_OFFSET_CAPTURE)) {
+		return null;
+	}
+
+	$rest = (string) substr($body, $match[0][1] + strlen($match[0][0]));
+
+	if (preg_match('/^[ \t]{0,3}#{1,2}[ \t]/m', $rest, $next, PREG_OFFSET_CAPTURE)) {
+		$rest = substr($rest, 0, $next[0][1]);
+	}
+
+	return $rest;
+}
+
+// The changed paths a screen check is asked for: under pinegrap/, language
+// files (includes/local/), built bundles (.min.js, .min.css) and bundled
+// libraries (assets/lib/) not counted.
+function check_pr_screen_paths(array $files)
+{
+	$paths = array();
+
+	foreach (array_keys($files) as $path) {
+		$path = (string) $path;
+
+		if ((strpos($path, 'pinegrap/') !== 0)
+			|| (strpos($path, 'pinegrap/includes/local/') === 0)
+			|| (strpos($path, 'pinegrap/assets/lib/') === 0)
+			|| preg_match('/\.min\.(js|css)$/', $path)) {
+			continue;
+		}
+
+		$paths[] = $path;
+	}
+
+	return $paths;
+}
+
+// The added lines that carry markup in what `git diff -U0` printed, as a list
+// of array(path, line), for the paths check_pr_screen_paths() counts: every
+// non-blank line of a stylesheet or HTML file, and a line of PHP or
+// JavaScript with an HTML tag or a class attribute (class=, className).
+function check_pr_markup_lines($diff)
+{
+	$lines = array();
+	$path = null;
+	$header = false;
+
+	foreach (explode("\n", str_replace("\r\n", "\n", (string) $diff)) as $line) {
+		if (strpos($line, 'diff --git ') === 0) {
+			$header = true;
+			$path = null;
+			continue;
+		}
+
+		if ($header) {
+			if (strpos($line, '+++ ') === 0) {
+				$target = substr($line, 4);
+				$path = (strpos($target, 'b/') === 0) ? substr($target, 2) : null;
+			} elseif (strpos($line, '@@') === 0) {
+				$header = false;
+			}
+
+			continue;
+		}
+
+		if (($path === null) || ($line === '') || ($line[0] !== '+')) {
+			continue;
+		}
+
+		if (check_pr_screen_paths(array($path => 1)) === array()) {
+			continue;
+		}
+
+		$added = (string) substr($line, 1);
+		$extension = strtolower((string) pathinfo($path, PATHINFO_EXTENSION));
+
+		if (in_array($extension, array('css', 'scss', 'less', 'html', 'htm'), true)) {
+			$markup = (trim($added) !== '');
+		} elseif (in_array($extension, array('php', 'js', 'inc'), true)) {
+			$markup = (bool) preg_match('#</?[a-zA-Z][a-zA-Z0-9-]*(?=[\s>/]|$)|\bclass(Name)?\s*=#', $added);
+		} else {
+			$markup = false;
+		}
+
+		if ($markup) {
+			$lines[] = array($path, $added);
+		}
+	}
+
+	return $lines;
+}
+
+// What is wrong with a pull request's "Screen check" section (from
+// check_pr_screen_section(), null when the body has none) for a change whose
+// counted paths and markup lines are given, or '' when nothing is. The
+// section's text is never part of the message.
+function check_pr_screen_problem($section, array $paths, array $markup)
+{
+	if ($paths === array()) {
+		return '';
+	}
+
+	$rule = ' (docs/memory/workflow/screen-step-opens-screen.md)';
+
+	if ($section === null) {
+		return 'the branch changes ' . count($paths) . ' file(s) under pinegrap/ (first: ' . $paths[0] . ') and the PR body has no "## Screen check" section; '
+			. 'write one line a screen opened on a sandbox, or "none: <why no screen changes>", then the check runs again on the edit' . $rule;
+	}
+
+	$text = array();
+
+	foreach (explode("\n", (string) preg_replace('/<!--.*?(-->|$)/s', '', $section)) as $line) {
+		$line = trim((string) preg_replace('/^\s*(?:[-*+]|\d+[.)])(?:\s+\[[ xX]?\])?(?=\s|$)/', '', $line));
+
+		if ($line !== '') {
+			$text[] = $line;
+		}
+	}
+
+	if ($text === array()) {
+		return 'the branch changes ' . count($paths) . ' file(s) under pinegrap/ (first: ' . $paths[0] . ') and the PR body\'s "## Screen check" section is empty; '
+			. 'write one line a screen opened on a sandbox, or "none: <why no screen changes>", then the check runs again on the edit' . $rule;
+	}
+
+	if (($markup !== array()) && preg_match('/^(none|yok)[\s.:;,\-–—]*$/iu', implode(' ', $text))) {
+		return 'the branch adds markup under pinegrap/ (' . count($markup) . ' line(s), first in ' . $markup[0][0] . ') and "## Screen check" says "none" without a reason; '
+			. 'open the screens it changes on a sandbox and name them, or write "none: <why no screen changes>"' . $rule;
+	}
+
+	return '';
+}
+
 // One argument quoted for a Windows command line that starts a program
 // without cmd.exe, as the program's C runtime splits the line back into
 // arguments: in double quotes, with a double quote escaped by a backslash and
@@ -389,12 +534,15 @@ if (defined('PG_TEST_RUNNER')) {
 $positional = array();
 $branch = '';
 $identity_exempt = false;
+$screen_only = false;
 
 foreach (array_slice($argv, 1) as $argument) {
 	if (strpos($argument, '--branch=') === 0) {
 		$branch = substr($argument, 9);
 	} elseif ($argument === '--identity-exempt') {
 		$identity_exempt = true;
+	} elseif ($argument === '--screen-only') {
+		$screen_only = true;
 	} elseif (($argument !== '') && ($argument[0] !== '-')) {
 		$positional[] = $argument;
 	} else {
@@ -404,7 +552,7 @@ foreach (array_slice($argv, 1) as $argument) {
 }
 
 if (count($positional) !== 2) {
-	fwrite(STDERR, "Usage: php tools/check_pr.php <base> <head> [--branch=<name>] [--identity-exempt]\n");
+	fwrite(STDERR, "Usage: php tools/check_pr.php <base> <head> [--branch=<name>] [--identity-exempt] [--screen-only]\n");
 	exit(1);
 }
 
@@ -428,6 +576,36 @@ $merge_base = trim($merge_base);
 $exempt = check_pr_branch_exempt($branch);
 $check_identity = !$exempt && !$identity_exempt;
 $failed = false;
+
+// The screen check: only where the pull request's body is in the
+// environment, and never on a branch that carries other branches' commits.
+$body = getenv('PG_PR_BODY');
+
+if (($body !== false) && !$exempt && !$identity_exempt) {
+	$numstat = check_pr_git(array('-c', 'core.quotePath=false', 'diff', '--numstat', '-z', '--no-renames', $merge_base, $head, '--'));
+	$diff = check_pr_git(array('-c', 'core.quotePath=false', 'diff', '-U0', '--no-renames', '--no-color', '--no-ext-diff', $merge_base, $head, '--', 'pinegrap'));
+
+	if (($numstat === false) || ($diff === false)) {
+		fwrite(STDERR, "git diff $merge_base $head failed\n");
+		exit(1);
+	}
+
+	$paths = check_pr_screen_paths(check_pr_parse_numstat($numstat));
+	$problem = check_pr_screen_problem(check_pr_screen_section($body), $paths, ($paths === array()) ? array() : check_pr_markup_lines($diff));
+
+	if ($problem !== '') {
+		$fail($problem);
+		$failed = true;
+	}
+
+	if ($screen_only) {
+		fwrite(STDOUT, $failed ? '' : (($paths === array()) ? "Screen check: no file under pinegrap/ that asks for one.\n" : "Screen check: the section is filled.\n"));
+		exit($failed ? 1 : 0);
+	}
+} elseif ($screen_only) {
+	fwrite(STDOUT, ($body === false) ? "Screen check: no PR body in the environment, skipped.\n" : "Screen check: skipped on this branch.\n");
+	exit(0);
+}
 
 $log = check_pr_git(array('log', '--format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e', $base . '..' . $head));
 

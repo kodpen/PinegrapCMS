@@ -4,7 +4,8 @@
  *
  * Tests for the branch guards of tools/check_pr.php: reading git's log and
  * numstat output, the trailer and author checks, the branches that skip
- * them, the files no branch may change and the product-line count.
+ * them, the files no branch may change, the product-line count and the
+ * "Screen check" section of a pull request's body.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -269,4 +270,115 @@ function test_check_pr_retired_problems()
 function test_check_pr_clean_up_list()
 {
 	pg_assert_same(pg_clean_up_file_list(), check_pr_clean_up_list());
+}
+
+// The template's section, as a body written from .github/pull_request_template.md.
+function check_pr_test_body($screen, $after = "\n## Could not verify\n\n- nothing\n")
+{
+	return "## What\n\nA change.\n\n## Verified by running\n\n- php tools/test.php\n\n## Screen check\n\n"
+		. "<!-- A PR that draws or changes a panel or Workspace screen opens it on a sandbox. -->\n\n" . $screen . "\n" . $after;
+}
+
+function test_check_pr_screen_section()
+{
+	// No body at all (a PR opened through the API) and a body without the heading.
+	pg_assert_same(null, check_pr_screen_section(''));
+	pg_assert_same(null, check_pr_screen_section("## What\n\nA change.\n"));
+	pg_assert_same(null, check_pr_screen_section("### Screen check\n\n- seen\n"));
+
+	// The section stops at the next heading of its level or above.
+	$section = check_pr_screen_section(check_pr_test_body('- seen'));
+	pg_assert_contains('- seen', $section);
+	pg_assert_false(strpos($section, 'nothing'));
+
+	// Other letter case, spaces after the heading and \r\n line ends.
+	$body = "## What\r\n\r\nx\r\n\r\n##  screen CHECK  \r\n\r\n- /backend/dashboard.php 1440 and 390: fine\r\n\r\n## Could not verify\r\n\r\n- none\r\n";
+	pg_assert_same('- /backend/dashboard.php 1440 and 390: fine', trim(check_pr_screen_section($body)));
+
+	// The last section of the body; a ### sub-heading stays inside.
+	pg_assert_same("- one\n\n### Mobile\n\n- two", trim(check_pr_screen_section("## What\n\nx\n\n## Screen check\n\n- one\n\n### Mobile\n\n- two\n")));
+}
+
+function test_check_pr_screen_paths()
+{
+	pg_assert_same(array('pinegrap/backend/x.php', 'pinegrap/assets/js/backend.src.js'), check_pr_screen_paths(array(
+		'pinegrap/backend/x.php' => 3,
+		'pinegrap/assets/js/backend.src.js' => 2,
+		'pinegrap/assets/js/backend.min.js' => 9,
+		'pinegrap/assets/css/backend.min.css' => 9,
+		'pinegrap/includes/local/tr/a.php' => 4,
+		'pinegrap/assets/lib/bootstrap/x.css' => 1,
+		'tools/check_pr.php' => 5,
+		'docs/memory/x.md' => 2,
+	)));
+	pg_assert_same(array(), check_pr_screen_paths(array('tools/check_pr.php' => 1, 'docs/memory/x.md' => 1)));
+}
+
+function test_check_pr_markup_lines()
+{
+	$diff = "diff --git a/pinegrap/includes/fn/seo.php b/pinegrap/includes/fn/seo.php\n"
+		. "index 1..2 100644\n--- a/pinegrap/includes/fn/seo.php\n+++ b/pinegrap/includes/fn/seo.php\n"
+		. "@@ -1,0 +2,3 @@\n+\$rows = db_items(\"SELECT id FROM page WHERE a < b\");\n+\techo '<div class=\"card\">';\n+++\$count;\n"
+		. "diff --git a/pinegrap/assets/js/backend.src.js b/pinegrap/assets/js/backend.src.js\n"
+		. "--- a/pinegrap/assets/js/backend.src.js\n+++ b/pinegrap/assets/js/backend.src.js\n"
+		. "@@ -4 +4 @@\n-old\n+el.className = 'x';\n+var a = \$('<span>');\n"
+		. "diff --git a/pinegrap/assets/css/backend.src.css b/pinegrap/assets/css/backend.src.css\n"
+		. "new file mode 100644\n--- /dev/null\n+++ b/pinegrap/assets/css/backend.src.css\n"
+		. "@@ -0,0 +1,2 @@\n+.pg-x { gap: 0; }\n+\n"
+		. "diff --git a/pinegrap/assets/js/backend.min.js b/pinegrap/assets/js/backend.min.js\n"
+		. "--- a/pinegrap/assets/js/backend.min.js\n+++ b/pinegrap/assets/js/backend.min.js\n@@ -1 +1 @@\n+<div class=\"x\">\n"
+		. "diff --git a/pinegrap/old.php b/pinegrap/old.php\ndeleted file mode 100644\n--- a/pinegrap/old.php\n+++ /dev/null\n@@ -1 +0,0 @@\n-<div>\n";
+
+	pg_assert_same(array(
+		array('pinegrap/includes/fn/seo.php', "\techo '<div class=\"card\">';"),
+		array('pinegrap/assets/js/backend.src.js', "el.className = 'x';"),
+		array('pinegrap/assets/js/backend.src.js', "var a = \$('<span>');"),
+		array('pinegrap/assets/css/backend.src.css', '.pg-x { gap: 0; }'),
+	), check_pr_markup_lines($diff));
+
+	// A query and an API answer carry no markup.
+	$diff = "diff --git a/pinegrap/api.php b/pinegrap/api.php\n--- a/pinegrap/api.php\n+++ b/pinegrap/api.php\n"
+		. "@@ -1 +1,2 @@\n+\$out = array('class' => 'x', 'n' => \$i < \$max);\n+if (\$a<\$b) { return json_encode(\$out); }\n";
+	pg_assert_same(array(), check_pr_markup_lines($diff));
+	pg_assert_same(array(), check_pr_markup_lines(''));
+}
+
+function test_check_pr_screen_problem_missing_or_empty()
+{
+	$paths = array('pinegrap/api.php');
+
+	pg_assert_contains('has no "## Screen check" section', check_pr_screen_problem(null, $paths, array()));
+	pg_assert_contains('screen-step-opens-screen.md', check_pr_screen_problem(null, $paths, array()));
+
+	// Only the template's comment and an empty list mark.
+	pg_assert_contains('empty', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- ')), $paths, array()));
+	pg_assert_contains('empty', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('')), $paths, array()));
+
+	// The comment is left and one real line follows.
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- /backend/x.php at 1440 and 390, empty and full: fine')), $paths, array()));
+
+	// No file under pinegrap/ that counts: nothing is asked.
+	pg_assert_same('', check_pr_screen_problem(null, array(), array()));
+}
+
+function test_check_pr_screen_problem_none()
+{
+	$paths = array('pinegrap/api.php');
+	$markup = array(array('pinegrap/assets/css/backend.src.css', '.pg-x { gap: 0; }'));
+
+	// A PHP change without markup with "none:" and its reason passes, and so does "none" alone.
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- none: no screen changes')), $paths, array()));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('none')), $paths, array()));
+
+	// A stylesheet line with "none" alone fails, whatever the punctuation.
+	foreach (array('none', '- none', 'None.', '- none:', 'none -', 'yok') as $screen) {
+		pg_assert_contains('without a reason', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body($screen)), $paths, $markup), $screen);
+	}
+
+	pg_assert_contains('pinegrap/assets/css/backend.src.css', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('none')), $paths, $markup));
+
+	// With a reason it passes; what the reason says is the merging session's to read.
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- none: the rule is used by the designer canvas only')), $paths, $markup));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body("none\n- the class names are for the e-mail template")), $paths, $markup));
+	pg_assert_same('', check_pr_screen_problem(check_pr_screen_section(check_pr_test_body('- /backend/x.php at 1440 and 390: fine')), $paths, $markup));
 }
