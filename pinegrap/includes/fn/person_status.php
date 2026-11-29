@@ -177,6 +177,14 @@ function pg_person_status_until_read($value, $zone)
         return 0;
     }
 
+    // A date or time that does not exist (30 February, 24:00) is parsed with
+    // a warning and rolled over to another moment; it is refused instead.
+    $errors = DateTime::getLastErrors();
+
+    if (is_array($errors) && (($errors['warning_count'] > 0) || ($errors['error_count'] > 0))) {
+        return 0;
+    }
+
     return max(0, $date->getTimestamp());
 }
 
@@ -241,8 +249,9 @@ function pg_person_status_note_clean($note)
 
 /**
  * Checks a status a person sends: kind (empty clears the status), note, end
- * and, for the end 'at', until. No end given takes the kind's default; an
- * end of 'none' keeps the status until it is changed. Pure.
+ * and, for the end 'at', until. No end given takes until when one is sent,
+ * else the kind's default; an end of 'none' keeps the status until it is
+ * changed. Pure.
  *
  * @param array       $request   kind, note, end, until
  * @param int         $now
@@ -254,7 +263,13 @@ function pg_person_status_input($request, $now, $zone, $quiet_end = null)
 {
     $request = is_array($request) ? $request : array();
     $now = (int) $now;
-    $kind = is_scalar($request['kind'] ?? null) ? trim((string) $request['kind']) : '';
+
+    // A kind sent as a list or an object is a bad field, never a clear.
+    if (isset($request['kind']) && !is_scalar($request['kind'])) {
+        return array('ok' => false, 'value' => null, 'error' => lang('Choose one of the statuses offered.'), 'field' => 'kind');
+    }
+
+    $kind = isset($request['kind']) ? trim((string) $request['kind']) : '';
 
     if ($kind === '') {
         return array('ok' => true, 'value' => null, 'error' => '', 'field' => '');
@@ -272,7 +287,12 @@ function pg_person_status_input($request, $now, $zone, $quiet_end = null)
     }
 
     $end = is_scalar($request['end'] ?? null) ? trim((string) $request['end']) : '';
-    $end = ($end === '') ? pg_person_status_default_end($kind) : $end;
+    $until_sent = is_scalar($request['until'] ?? null) && (trim((string) $request['until']) !== '');
+
+    // A time sent with no end is the end the person chose, not the kind's.
+    if ($end === '') {
+        $end = $until_sent ? 'at' : pg_person_status_default_end($kind);
+    }
 
     if (!in_array($end, pg_person_status_ends(), true)) {
         return array('ok' => false, 'value' => null, 'error' => lang('Choose when the status clears.'), 'field' => 'end');

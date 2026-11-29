@@ -50,13 +50,13 @@ function ws_person_status_api_routes()
             'dry_run'     => true,
             'returns'     => 'WorkspacePersonStatus',
             'summary'     => 'Set your own status',
-            'description' => 'Sets or clears the status of the person signed in, as the Status dialog in the panel does: the team sees it beside their name and the channels\' agents read it. kind empty clears it. end is when it clears; left out, the kind\'s own end. The answer is {status}, as GET /workspace/status gives it. A bad field is 422 validation_failed with field kind, note, end or until. Only the person sets it: their team devices session or their own OAuth connection; an application key, or a user_id naming somebody else, is refused with 403 forbidden.',
-            'details'     => 'It holds no notification back; quiet hours do that. end: none, 30m, 1h, 4h, today (the coming midnight), morning (the end of the person\'s quiet hours, else 08:00) or at (with until). Default ends: busy and meeting 1h, out 4h, sleeping morning, leave today, available none. Ends are counted in the person\'s own time zone.',
+            'description' => 'Sets or clears the status of the person signed in, as the panel\'s Status dialog does; the team and the channels\' agents see it. kind is required; empty clears it. end is when it clears; left out, until if sent, else the kind\'s own end. The answer is {status}, as GET /workspace/status gives it. A bad field is 422 validation_failed with field kind, note, end or until. Only the person sets it: their team devices session or their own OAuth connection; an application key, or a user_id naming somebody else, is refused with 403 forbidden.',
+            'details'     => 'A call without kind is 422 on kind, never a clear. It holds no notification back; quiet hours do that. end: none, 30m, 1h, 4h, today (the coming midnight), morning (the end of the person\'s quiet hours, else 08:00) or at (with until). Default ends: busy and meeting 1h, out 4h, sleeping morning, leave today, available none. Ends are counted in the person\'s own time zone.',
             'params'      => array(
-                array('name' => 'kind', 'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => 'available, busy, meeting, out, sleeping or leave; empty clears the status.'),
+                array('name' => 'kind', 'in' => 'body', 'type' => 'string', 'max_length' => 20, 'description' => 'available, busy, meeting, out, sleeping or leave; empty clears the status. Required.'),
                 array('name' => 'note', 'in' => 'body', 'type' => 'string', 'max_length' => 400, 'description' => 'One line people should know, at most 80 characters.'),
-                array('name' => 'end', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'none, 30m, 1h, 4h, today, morning or at; left out, the kind\'s own end.'),
-                array('name' => 'until', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'description' => 'With end at: a Unix time or a date and time (ISO 8601; without an offset, in the person\'s time zone), within the coming year.'),
+                array('name' => 'end', 'in' => 'body', 'type' => 'string', 'max_length' => 10, 'description' => 'none, 30m, 1h, 4h, today, morning or at; left out, at when until is sent, else the kind\'s own end.'),
+                array('name' => 'until', 'in' => 'body', 'type' => 'string', 'max_length' => 40, 'description' => 'With end at, or with end left out: a Unix time or a date and time (ISO 8601; without an offset, in the person\'s time zone), within the coming year. A date or time that does not exist is refused.'),
                 array('name' => 'user_id', 'in' => 'body', 'type' => 'int', 'min' => 1, 'description' => 'Optional; when given it must be the person signed in.'),
             ),
         ),
@@ -88,16 +88,10 @@ function ws_api_person_status_set($params)
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
     }
 
-    $request = array();
+    $request = ws_api_person_status_request($params);
 
-    foreach (array('kind', 'note', 'end', 'until') as $key) {
-        if (isset($params[$key])) {
-            $request[$key] = $params[$key];
-        }
-    }
-
-    if (isset($params['user_id'])) {
-        $request['user_id'] = (int) $params['user_id'];
+    if ($request === null) {
+        api_fail(422, 'validation_failed', lang('Send kind: one of the statuses offered, or empty to clear the status.'), 'kind');
     }
 
     $check = ws_person_status_save_check($viewer, $request);
@@ -115,6 +109,37 @@ function ws_api_person_status_set($params)
     }
 
     api_ok(array('status' => $result['value']));
+}
+
+/**
+ * The save's request from the route's fields. null when kind is not sent at
+ * all: a call that only changes the note or the end would otherwise read as
+ * kind empty and clear the status. Pure.
+ *
+ * @param array $params
+ * @return array|null kind, note, end, until, user_id as sent
+ */
+function ws_api_person_status_request($params)
+{
+    $params = is_array($params) ? $params : array();
+
+    if (!isset($params['kind'])) {
+        return null;
+    }
+
+    $request = array();
+
+    foreach (array('kind', 'note', 'end', 'until') as $key) {
+        if (isset($params[$key])) {
+            $request[$key] = $params[$key];
+        }
+    }
+
+    if (isset($params['user_id'])) {
+        $request['user_id'] = (int) $params['user_id'];
+    }
+
+    return $request;
 }
 
 /**
