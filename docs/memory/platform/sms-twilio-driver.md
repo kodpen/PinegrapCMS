@@ -19,7 +19,8 @@ description: Twilio SMS driver (includes/sms/twilio.php, PR #3647): Basic auth, 
 - Codes with their own sentence: 20003, 20008 (test credentials), 20404, 20429, 21211/21614 recipient, 21212/21606/21659 sender, 21408 country, 21602/21617 text, 21608 trial account to an unverified number, 21610 STOP, 21612 cannot route, 21703-21705 messaging service. Others keep Twilio's message, stripped and cut.
 
 ## When may a send be retried?
-- Only 20429, a bare 429/503, or a transport error where `pg_sms_http_never_sent()` says nothing left. A timeout after the request, a 500/502/504 or an unreadable 2xx is `uncertain`, never resent (as `sms-netgsm-driver.md`).
+- Only 20429, a 503 (bare or Twilio's JSON 20503), or a transport error where `pg_sms_http_never_sent()` says nothing left. A timeout after the request, any other 5xx (bare or Twilio's JSON 20500) or an unreadable 2xx is `uncertain`, never resent (as `sms-netgsm-driver.md`).
+- Bug hunt `sms` (2026-11-29): Twilio wraps its server errors in its JSON; such a coded 500 was failed as a refusal (Retry offered without the may-arrive-twice warning) and a coded 503 was never tried again. Pinned by `test_sms_twilio_send_coded_server_error`.
 - The sender check: `refused` for any coded answer but 20429; no answer or an unreadable one is "could not ask" (saved unchecked).
 
 Related: docs/memory/platform/sms-provider-layer.md, docs/memory/platform/sms-iletimerkezi-driver.md
