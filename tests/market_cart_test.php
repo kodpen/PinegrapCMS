@@ -139,7 +139,8 @@ function test_market_cart_wiring()
 		pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . $file), $file . ' prints in the cart currency');
 	}
 
-	pg_assert_same(2, substr_count(file_get_contents($root . 'includes/fn/designer.php'), 'pg_market_cart_drawn(function ()'), 'both cart widgets');
+	pg_assert_same(3, substr_count(file_get_contents($root . 'includes/fn/designer.php'), 'pg_market_cart_drawn(function ()'), 'the cart, express order and shipping method widgets');
+	pg_assert_contains('pg_market_cart_display_begin()', file_get_contents($root . 'includes/panel/commerce.php'), 'the express order\'s method list prints in the cart currency');
 	pg_assert_contains('pg_market_cart_seal(', file_get_contents($root . 'submit_order.php'), 'the order is placed at its rate');
 }
 
