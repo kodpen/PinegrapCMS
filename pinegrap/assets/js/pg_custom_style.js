@@ -99,14 +99,43 @@
         return '\n' + lines.map(function (l) { return INDENT + l; }).join('\n') + '\n';
     }
 
+    // Where the outermost at-rule holding offset `pos` starts, -1 when pos
+    // stands in none. Strings and comments are skipped and only an `@` at
+    // the top level counts, so an `@` in a url() (`hero@2x.jpg`), a string
+    // or a comment is never taken for the at-rule's start, and an @media
+    // inside @supports gives the @supports.
+    function atRuleStart(text, pos) {
+        var depth = 0, start = -1;
+        for (var i = 0; i < pos && i < text.length; i++) {
+            var c = text.charAt(i);
+            if (c === '/' && text.charAt(i + 1) === '*') {
+                var e = text.indexOf('*/', i + 2);
+                if (e === -1) return -1;
+                i = e + 1;
+            } else if (c === '"' || c === "'") {
+                for (i++; i < text.length && text.charAt(i) !== c; i++) if (text.charAt(i) === '\\') i++;
+            } else if (c === '@' && depth === 0) {
+                start = i;
+            } else if (c === '{') {
+                depth++;
+            } else if (c === '}') {
+                if (depth > 0) depth--;
+                if (depth === 0) start = -1;
+            } else if (c === ';' && depth === 0) {
+                start = -1;
+            }
+        }
+        return depth > 0 ? start : -1;
+    }
+
     // Where a new base rule goes: before the first rule for the class
-    // inside @media (at that at-rule's start), else at the end.
+    // inside @media (at the outermost at-rule's start), else at the end.
     function insertAt(text, cls) {
         var re = new RegExp('\\.' + cls + '(?![\\w-])');
         var list = rules(text);
         for (var i = 0; i < list.length; i++) {
             if (!list[i].media || !re.test(list[i].selector)) continue;
-            var at = String(text).lastIndexOf('@', list[i].from);
+            var at = atRuleStart(String(text), list[i].from);
             if (at >= 0) return at;
         }
         return -1;

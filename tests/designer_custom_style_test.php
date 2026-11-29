@@ -6,7 +6,7 @@
  * (assets/js/pg_custom_style.js): the element's pgs- class, a new class,
  * the base rule read as the field shows it, the User Styles text after a
  * write (create, change, empty, before the class's @media rules, a refused
- * brace), a split, the users of a class and the warnings. Run under Node
+ * brace, an @ in a url, @media inside @supports), a split, the users of a class and the warnings. Run under Node
  * with pg_user_styles.js; skipped on a machine without Node.
  *
  * @author      Erdal Güral (Kodpen)
@@ -120,6 +120,31 @@ function test_designer_custom_style_write()
 	pg_assert_same(".pgs-abc123 {\n  content: \"}\";\n}\n", $r['braceInString'], 'a brace inside a string is fine');
 	pg_assert_true($r['badClass']);
 	pg_assert_same($r['change'] . "\n.pgs-zzz999 {\n  padding: 1px;\n}\n", $r['split'], 'a split copies the rule');
+}
+
+// The new base rule goes at the start of the outermost at-rule holding the
+// class's first @media rule, never at an @ in a url, a string or a comment.
+function test_designer_custom_style_at_rule_start()
+{
+	$r = designer_custom_style_run(
+		'var o = {}, cls = "pgs-abc123";'
+		. 'var url = ".a{}\n@media (min-width: 768px) {\n  .b { background: url(hero@2x.jpg); content: \"@\"; } /* @x */\n  .pgs-abc123 { color: red; }\n}\n";'
+		. 'o.url = C.write(url, cls, "color: blue");'
+		. 'var sup = ".a{}\n@supports (display: grid) {\n  @media (min-width: 768px) { .pgs-abc123 { color: red; } }\n}\n";'
+		. 'o.sup = C.write(sup, cls, "color: blue");'
+		. 'o.supBody = C.body(o.sup, cls);'
+		. 'o.supAgain = C.write(o.sup, cls, "color: green");'
+		. 'console.log(JSON.stringify(o));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(".a{}\n.pgs-abc123 {\n  color: blue;\n}\n\n@media (min-width: 768px) {\n  .b { background: url(hero@2x.jpg); content: \"@\"; } /* @x */\n  .pgs-abc123 { color: red; }\n}\n", $r['url'], 'an @ in a url, a string or a comment is not the at-rule start');
+	pg_assert_same(".a{}\n.pgs-abc123 {\n  color: blue;\n}\n\n@supports (display: grid) {\n  @media (min-width: 768px) { .pgs-abc123 { color: red; } }\n}\n", $r['sup'], 'an @media inside @supports puts the rule before the @supports');
+	pg_assert_same('color: blue;', $r['supBody'], 'the rule is read back');
+	pg_assert_same(str_replace('blue', 'green', $r['sup']), $r['supAgain'], 'a second write changes the same rule');
 }
 
 function test_designer_custom_style_warnings()
