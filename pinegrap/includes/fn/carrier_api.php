@@ -417,15 +417,21 @@ function pg_carrier_api_fingerprint($app)
  * @param array  $cache       what pg_connect_service_get() returned
  * @param string $fingerprint
  * @param int    $now
+ * @param string $refused     a token the API has just refused, never offered
+ *                            back
  * @return string
  */
-function pg_carrier_api_cached_token($cache, $fingerprint, $now)
+function pg_carrier_api_cached_token($cache, $fingerprint, $now, $refused = '')
 {
     if (!is_array($cache) || empty($cache['token']) || !isset($cache['fingerprint'], $cache['expires'])) {
         return '';
     }
 
     if (!hash_equals((string) $cache['fingerprint'], $fingerprint) || ((int) $cache['expires'] <= $now + 120)) {
+        return '';
+    }
+
+    if (($refused !== '') && hash_equals($refused, (string) $cache['token'])) {
         return '';
     }
 
@@ -437,10 +443,13 @@ function pg_carrier_api_cached_token($cache, $fingerprint, $now)
  *
  * @param string $carrier
  * @param bool   $force   fetch a new one even if a cached one looks valid
- *                        (the API has just refused it)
+ *                        (the API has just refused it, or the operator tests
+ *                        the credentials)
+ * @param string $refused the token the API refused: a different one another
+ *                        request has cached since is taken instead
  * @return array token ('' on failure), error
  */
-function pg_carrier_api_token($carrier, $force = false)
+function pg_carrier_api_token($carrier, $force = false, $refused = '')
 {
     $definition = pg_carrier_api_definition($carrier);
 
@@ -470,8 +479,10 @@ function pg_carrier_api_token($carrier, $force = false)
     $lock = 'pinegrap_carrier_token_' . $carrier;
     $have_lock = (db_value("SELECT GET_LOCK('" . e($lock) . "', 10)") == '1');
 
-    if ($have_lock && !$force) {
-        $token = pg_carrier_api_cached_token(pg_connect_service_get($key), $fingerprint, time());
+    // A request refused at the same moment as this one may have fetched the
+    // new token while this one waited for the lock.
+    if ($have_lock && (!$force || ($refused !== ''))) {
+        $token = pg_carrier_api_cached_token(pg_connect_service_get($key), $fingerprint, time(), $refused);
 
         if ($token !== '') {
             db_value("SELECT RELEASE_LOCK('" . e($lock) . "')");
@@ -504,6 +515,27 @@ function pg_carrier_api_token($carrier, $force = false)
     }
 
     return array('token' => $parsed['token'], 'error' => '');
+}
+
+/**
+ * A package's measures as the carriers take them: the longest side is the
+ * length, the shortest the height. A product's sides are typed in any order,
+ * and USPS's machinable limits and the girth both depend on which side is
+ * the length. Pure.
+ *
+ * @param array $package length, width, height, weight
+ * @return array the package with length >= width >= height (floats)
+ */
+function pg_carrier_api_package_dimensions($package)
+{
+    $sides = array((float) $package['length'], (float) $package['width'], (float) $package['height']);
+    rsort($sides);
+
+    $package['length'] = $sides[0];
+    $package['width'] = $sides[1];
+    $package['height'] = $sides[2];
+
+    return $package;
 }
 
 /**
@@ -613,9 +645,10 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
     $json = ($payload === null) ? '' : json_encode($payload);
 
     $result = array('status' => 0, 'body' => '', 'data' => null, 'error' => '');
+    $refused = '';
 
     foreach (array(false, true) as $force) {
-        $token = pg_carrier_api_token($carrier, $force);
+        $token = pg_carrier_api_token($carrier, $force, $refused);
 
         if ($token['token'] === '') {
             $result['error'] = $token['error'];
@@ -631,6 +664,8 @@ function pg_carrier_api_call($carrier, $method, $path, $payload, $headers = arra
         if ($result['status'] !== 401) {
             break;
         }
+
+        $refused = $token['token'];
     }
 
     if (($result['error'] === '') && (($result['status'] < 200) || ($result['status'] > 299))) {
@@ -874,6 +909,8 @@ function pg_ups_measure($value)
  */
 function pg_ups_rate_request($shipper, $ship_to, $package, $account)
 {
+    $package = pg_carrier_api_package_dimensions($package);
+
     $shipper_address = array();
 
     if ($shipper['address_1'] !== '') {
@@ -1215,6 +1252,8 @@ function pg_usps_zip($zip_code)
  */
 function pg_usps_machinable($package)
 {
+    $package = pg_carrier_api_package_dimensions($package);
+
     return ($package['length'] >= 6) && ($package['length'] <= 34)
         && ($package['width'] >= 3) && ($package['width'] <= 17)
         && ($package['height'] >= 0.25) && ($package['height'] <= 17)
@@ -1235,6 +1274,8 @@ function pg_usps_machinable($package)
  */
 function pg_usps_rate_request($origin_zip, $destination_zip, $package, $mail_classes, $mailing_date)
 {
+    $package = pg_carrier_api_package_dimensions($package);
+
     return array(
         'originZIPCode'      => pg_usps_zip($origin_zip),
         'destinationZIPCode' => pg_usps_zip($destination_zip),

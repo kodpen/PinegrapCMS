@@ -617,3 +617,33 @@ function test_usps_address_parse_errors()
 	pg_assert_same('error', pg_usps_address_parse(200, array('address' => array('streetAddress' => '')))['result']);
 	pg_assert_same('error', pg_usps_address_parse(400, array('error' => array('code' => '400', 'message' => 'Something else')))['result']);
 }
+
+// A product's measures are typed in any order, but the carriers take the
+// longest side as the length: a 4 x 10 x 2 inch box is machinable for USPS
+// and is sent as 10 x 4 x 2.
+function test_carrier_api_package_dimensions_longest_side_first()
+{
+	$package = array('length' => '4', 'width' => '10', 'height' => '2', 'weight' => '2');
+
+	pg_assert_same(array(10.0, 4.0, 2.0), array_values(array_intersect_key(pg_carrier_api_package_dimensions($package), array('length' => 1, 'width' => 1, 'height' => 1))));
+	pg_assert_true(pg_usps_machinable($package), 'machinable whatever the order');
+
+	$usps = pg_usps_rate_request('30301', '10001', $package, array('USPS_GROUND_ADVANTAGE'), '2026-10-14');
+	pg_assert_same(array(10.0, 4.0, 2.0), array($usps['length'], $usps['width'], $usps['height']));
+
+	$ups = pg_ups_rate_request(carrier_api_test_shipper(), array('state' => 'NY', 'zip_code' => '10001'), $package, '');
+	$dimensions = $ups['RateRequest']['Shipment']['Package'][0]['Dimensions'];
+	pg_assert_same(array('10', '4', '2'), array($dimensions['Length'], $dimensions['Width'], $dimensions['Height']));
+}
+
+// Two requests refused at once: the second finds the token the first has
+// just fetched and takes it instead of fetching (and revoking) again. The
+// token that was refused is never offered back.
+function test_carrier_api_cached_token_skips_the_refused_one()
+{
+	$fingerprint = pg_carrier_api_fingerprint(carrier_api_test_app());
+	$cache = array('token' => 'fresh', 'expires' => 5000, 'fingerprint' => $fingerprint);
+
+	pg_assert_same('fresh', pg_carrier_api_cached_token($cache, $fingerprint, 1000, 'refused'));
+	pg_assert_same('', pg_carrier_api_cached_token($cache, $fingerprint, 1000, 'fresh'));
+}
