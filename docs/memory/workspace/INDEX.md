@@ -726,6 +726,7 @@
 - workspace-task-filters.md: My Tasks, planning board and Work Calendar filters (workspace.js): named department selects, My Tasks' views that follow a department pick, pressed week buttons, the announced task count
 - workspace-task-read-drawing.md: The drawing of a task opened to read in My Tasks (TM3): one sheet of eight boards, the read drawer, its states, New task, phone width, sizes and keys
 - workspace-task-read-page.md: The task drawer's read page (TM3): an existing task as a page whose rows save at once through ws_task_save and the hidden form; New task's five fields and More [decision: here]
+- workspace-task-read-saves.md: The task read page's saves (#12491): only the latest answer draws, only while the drawer shows that task; the due time waits for a day; a refused tagged record says why
 - workspace-task-reminders.md: Task reminders, overdue and meeting notices (reminders.php): who is told, the per-recipient mail and its channel line, claims against double sending, time zone and DST
 - workspace-task-timer-guards.md: The task timer's guards (PR #11413): a drawer's Stop stops only its task's timer, one running timer per person, the drawer total over every entry, one repeat series per task
 - workspace-task-zero-dates.md: A task's start or due date of 0000-00-00 is no date when the board or /postpone moves it and when the start-after-due check runs (ws_task_move_dates(), ws_task_starts_after_due())
