@@ -556,7 +556,7 @@ function test_proto_hotspots_list_and_problems()
 // row pick one link; the target control and "Open in the editor" go through
 // today's menu and row opening; "N broken" and its list and each frame's
 // badge from brokenOf(); the panel's open state per browser, closed under
-// 1,100 px; Play through _pgPrototypeUrl().
+// 768 px; Play through _pgPrototypeUrl().
 function test_proto_hotspots_view_list_and_problems()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
@@ -573,7 +573,7 @@ function test_proto_hotspots_view_list_and_problems()
 	pg_assert_contains("var badge = _sdProtoEl('span', 'sd-proto-badge', String(brokenHere));", $source, 'a frame\'s badge');
 	pg_assert_contains("ui.broken.textContent = broken ? _sdT('{var:1} broken', broken) : '';", $source, '"N broken" in the bar');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_list')", $source, 'the panel\'s state per browser');
-	pg_assert_contains("window.matchMedia('(min-width: 1100px)').matches", $source, 'closed by default under 1,100 px');
+	pg_assert_contains("window.matchMedia('(min-width: 768px)').matches", $source, 'closed by default under 768 px, where it is a drawer');
 	pg_assert_contains('if (page && _pgPrototypeUrl(page)) return page;', $source, 'Play opens the viewer at the selected page');
 	pg_assert_contains('ui.play.hidden = !_sdProtoPlayUrl();', $source, 'and is not shown without an address');
 	pg_assert_contains("tools.appendChild(ui.play);", $source, 'Play sits in the canvas bar\'s Prototype mode, which folds and wraps by its width, so every tool stays in reach');
