@@ -87,7 +87,9 @@ function test_workspace_task_filters_meaning_kept()
 {
 	$body = workspace_task_filters_body('startTasks');
 
-	pg_assert_contains("var state = { scope: 'mine', status: 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };", $body);
+	// The status starts open unless the address names closed or all
+	// (the dashboard's "N tasks done" chip).
+	pg_assert_contains("var state = { scope: 'mine', status: (/^(closed|all)$/.test(params().status || '')) ? params().status : 'open', search: '', department_id: 0, priority: '', soon: 0, agent_channels: (params().agents === '1') ? 'only' : '', made_by: '' };", $body);
 	pg_assert_contains("state.soon = on ? 7 : 0;\n            state.priority = on ? 'hot' : '';\n            state.status = on ? 'open' : state.status;", $body);
 	pg_assert_contains("if (query.urgent) {\n            setSoon(true);\n        }\n\n        load();", $body);
 	pg_assert_contains("api('ws_tasks', state)", $body);
