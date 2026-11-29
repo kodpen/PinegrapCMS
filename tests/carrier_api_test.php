@@ -617,3 +617,21 @@ function test_usps_address_parse_errors()
 	pg_assert_same('error', pg_usps_address_parse(200, array('address' => array('streetAddress' => '')))['result']);
 	pg_assert_same('error', pg_usps_address_parse(400, array('error' => array('code' => '400', 'message' => 'Something else')))['result']);
 }
+
+// A product's measures are typed in any order, but the carriers take the
+// longest side as the length: a 4 x 10 x 2 inch box is machinable for USPS
+// and is sent as 10 x 4 x 2.
+function test_carrier_api_package_dimensions_longest_side_first()
+{
+	$package = array('length' => '4', 'width' => '10', 'height' => '2', 'weight' => '2');
+
+	pg_assert_same(array(10.0, 4.0, 2.0), array_values(array_intersect_key(pg_carrier_api_package_dimensions($package), array('length' => 1, 'width' => 1, 'height' => 1))));
+	pg_assert_true(pg_usps_machinable($package), 'machinable whatever the order');
+
+	$usps = pg_usps_rate_request('30301', '10001', $package, array('USPS_GROUND_ADVANTAGE'), '2026-10-14');
+	pg_assert_same(array(10.0, 4.0, 2.0), array($usps['length'], $usps['width'], $usps['height']));
+
+	$ups = pg_ups_rate_request(carrier_api_test_shipper(), array('state' => 'NY', 'zip_code' => '10001'), $package, '');
+	$dimensions = $ups['RateRequest']['Shipment']['Package'][0]['Dimensions'];
+	pg_assert_same(array('10', '4', '2'), array($dimensions['Length'], $dimensions['Width'], $dimensions['Height']));
+}
