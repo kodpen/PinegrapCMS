@@ -136,6 +136,22 @@ function test_product_list_stock_view_opens_on_its_own_sort()
 	pg_assert_same(array('sort' => 'last_modified', 'order' => 'desc'), pg_product_list_sort_default('seo_weak_products'));
 }
 
+function test_product_list_stock_views_sort_every_shown_column()
+{
+	$labels = array(1 => 'Colour', 2 => '', 3 => '', 4 => '');
+	$sortable = pg_product_list_sort_codes('all_products', false);
+
+	foreach (array('out_of_stock_products', 'low_stock_products') as $filter) {
+		$codes = pg_product_list_sort_codes($filter, false);
+
+		foreach (array_merge(array('seo'), pg_product_list_column_codes($filter, true, false, $labels)) as $code) {
+			if (in_array($code, $sortable, true)) {
+				pg_assert_true(in_array($code, $codes, true), $filter . ' sorts by ' . $code . ' as All Products does');
+			}
+		}
+	}
+}
+
 function test_product_list_view_where_and_order()
 {
 	$view = product_list_test_view('shippable_products');
