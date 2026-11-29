@@ -266,11 +266,11 @@
         }
 
         var el = pgDash.el;
-        var box = el("div", "pg-dash-people");
-        var title = el("h3", "pg-dash-rows-title pg-dash-people-title");
+        var box = el("div", "pg-dash-users");
+        var title = el("h3", "pg-dash-rows-title pg-dash-users-title");
         title.appendChild(el("span", "", part.title));
         if (part.count) {
-            title.appendChild(el("span", "pg-dash-people-count", part.count));
+            title.appendChild(el("span", "pg-dash-users-count", part.count));
         }
         box.appendChild(title);
 
@@ -290,7 +290,7 @@
             }
 
             if ((row.chat > 0) && (typeof window.pgChatOpenWith === "function")) {
-                var chat = el("button", "pg-icon-button pg-icon-button-sm pg-dash-item-action pg-dash-people-chat");
+                var chat = el("button", "pg-icon-button pg-icon-button-sm pg-dash-item-action pg-dash-users-chat");
                 chat.type = "button";
                 chat.setAttribute("aria-label", part.chat + ": " + row.person.name);
                 chat.title = part.chat;

@@ -21,7 +21,7 @@ description: New dashboard card parts: the registry, parts in a layout entry and
 - On a timed refresh (`refresh()`, `loadAll(entries, true)`) a part read less than `every` seconds ago is sent as 0 and the renderer gets the part's data of the last answer (kept in `partsRead`). The first load, a reload after a settings change and "Try again" always read it.
 
 ## How is the "Parts" group drawn?
-- `partsGroup()` in `pg_dash_edit.js`, after Period and Compare and before the "New" badge check: `.pg-dash-settings-row` with `role="group"` named by its kicker "Parts" (`.pg-dash-settings-label`), one `.pg-dash-check` a part, input id `pg_dash_part_<card>_<key>`.
+- `partsGroup()` in `pg_dash_edit.js`, after Period and Compare and before the "New" badge check: `.pg-dash-settings-row` with `role="group"` named by its kicker "Card parts" (`.pg-dash-settings-label`, Turkish "Parçalar"; the key "Parts" already reads "Yedek Parçalar", a shop word), one `.pg-dash-check` a part, input id `pg_dash_part_<card>_<key>`.
 - A change writes the key into `entry.parts` and calls `pgDash.reload(entry)`. Save sends `parts` (only when not empty); Cancel places the entries copied on entry, parts included, and `pgDash.place()` asks again for a card whose parts differ.
 
 Pinned in `tests/dashboard_v2_parts_test.php`. Related: docs/memory/ui/dashboard-v2-edit-mode.md, docs/memory/ui/dashboard-v2-engagement-card.md

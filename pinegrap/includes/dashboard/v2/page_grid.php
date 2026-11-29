@@ -227,7 +227,7 @@ function pg_dashboard_v2_edit_strings()
         'cmp_title'   => lang('Compare'),
         'cmp'         => array(lang('Previous period'), lang('Last year'), lang('Off')),
         'badge'       => lang('Show the "New" badge'),
-        'parts'       => lang('Parts'),
+        'parts'       => lang('Card parts'),
         'done'        => lang('Done'),
         'add_action'  => lang('Add shortcut'),
         'remove_item' => lang('Remove {var:1} from the dashboard'),
