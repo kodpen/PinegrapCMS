@@ -523,7 +523,7 @@ function pg_settings_categories()
             'sections' => array(
                 'pgset-ws-departments' => lang('Departments'),
                 'pgset-ws-people'      => lang('Team members'),
-                'pgset-ws-defaults'    => lang('Defaults'),
+                'pgset-ws-defaults'    => lang('Working week'),
                 'pgset-ws-calendar'    => lang('Working calendar'),
             ),
             'keywords' => array(
