@@ -349,6 +349,50 @@ function test_submitted_form_list_unpaid_filter()
 	pg_assert_same('', pg_submitted_form_list_payment_condition(array('payment' => array('unpaid')), true), 'not text');
 }
 
+// Not answered: a submission sent whole that nobody answered; the last 24
+// hours: submitted within a day. Both together are the dashboard's Reply row.
+function test_submitted_form_list_not_answered_and_recent_filters()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_reply.php');
+
+	$unanswered = pg_submitted_form_list_unanswered_sql();
+	pg_assert_contains("(forms.complete = '1')", $unanswered, 'a saved form waits for nobody');
+	pg_assert_contains('(NOT ' . pg_form_answered_sql('forms') . ')', $unanswered, 'the one condition for answered');
+	pg_assert_same('(forms.submitted_timestamp >= 1699913600)', pg_submitted_form_list_recent_sql(1700000000));
+
+	submitted_form_list_test_state(array('date_type' => 'submitted', 'answered' => 'no', 'recent' => '1'));
+	pg_submitted_form_list_defaults(array());
+	$filter = pg_submitted_form_list_filter(array('role' => 2, 'id' => 1));
+
+	pg_assert_contains($unanswered, $filter['where'], 'Not answered on');
+	pg_assert_true(preg_match('/\(forms\.submitted_timestamp >= (\d+)\)/', $filter['where'], $match) === 1, 'the last 24 hours on');
+	pg_assert_true(abs((int) $match[1] - (time() - 86400)) <= 5, 'a day before now');
+	pg_assert_same(substr_count($filter['where'], '?'), count($filter['params']), 'no value added');
+
+	submitted_form_list_test_state(array('date_type' => 'submitted', 'answered' => 'any', 'recent' => '0'));
+	pg_submitted_form_list_defaults(array());
+	$filter = pg_submitted_form_list_filter(array('role' => 2, 'id' => 1));
+
+	pg_assert_same('WHERE (forms.submitted_timestamp >= ?) AND (forms.submitted_timestamp <= ?)', $filter['where'], 'both off');
+}
+
+// The pill Answered beside the row's state.
+function test_submitted_form_list_answered_pill()
+{
+	$record = array(
+		'id' => '8', 'complete' => '1', 'form_name' => 'F', 'reference_code' => '',
+		'contact_id' => null, 'contact_name' => null, 'submitted_username' => 'sam',
+		'submitted_timestamp' => time(), 'last_modified_username' => '', 'last_modified_timestamp' => time(),
+	);
+
+	$status = pg_submitted_form_list_row($record + array('answered' => '1'), false)['cells']['status']['html'];
+	pg_assert_contains('<span class="pg-pill pg-tone-teal">' . h(lang('Complete')) . '</span>', $status);
+	pg_assert_contains('<span class="pg-pill pg-tone-blue">' . h(lang('Answered')) . '</span>', $status);
+
+	pg_assert_false(strpos(pg_submitted_form_list_row($record + array('answered' => '0'), false)['cells']['status']['html'], lang('Answered')) !== false, 'not answered: no pill');
+	pg_assert_false(strpos(pg_submitted_form_list_row($record, false)['cells']['status']['html'], lang('Answered')) !== false, 'read without the column: no pill');
+}
+
 // Submitted forms whose page is gone or no longer a form page get their
 // own picker entry: the form's name (else the page's), the reason, and the
 // page id when the name is taken (#9027).

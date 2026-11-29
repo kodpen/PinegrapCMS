@@ -51,6 +51,7 @@ function test_dashboard_v2_queue_rows_most_urgent_first()
 	pg_assert_same('view_pages.php?filter=seo_critical', $rows[1]['url'], 'critical pages open the filtered list');
 	pg_assert_same('workspace.php', $rows[2]['url'], 'approvals without an address open the Workspace');
 	pg_assert_same('view_submitted_forms.php?x=1', $rows[3]['url'], 'forms open the list on the counted period');
+	pg_assert_same('3 form submissions not answered in the last 24 hours', $rows[3]['text'], 'the forms waiting for a reply');
 	pg_assert_same('1 comment waiting for moderation', $rows[4]['text'], 'one comment');
 	pg_assert_same('on 1 page', $rows[5]['note'], 'one page');
 

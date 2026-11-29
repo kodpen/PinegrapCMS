@@ -7,7 +7,7 @@
  * list or record where it is done. A row goes away by itself once the work
  * is done, because every row is a count read when the card is drawn.
  *
- * Sources: form submissions of the last 24 hours, comments waiting for
+ * Sources: form submissions of the last 24 hours not answered, comments waiting for
  * moderation, pages with a critical SEO score, accessibility issues, the
  * person's overdue Workspace tasks and the approvals waiting on them; the
  * shop's refunds, unshipped orders and products out of stock or running low,
@@ -117,7 +117,7 @@ function pg_dashboard_v2_queue_rows($counts, $limit = PG_DASHBOARD_V2_QUEUE_ROWS
         $count = $n('forms', 'count');
         $oldest = $n('forms', 'oldest');
         $rows[] = $row('form',
-            lang(array('string' => '{var:1} form submission{suffix:1} in the last 24 hours', 'vars' => $number($count), 'suffix' => $suffix($count))),
+            lang(array('string' => '{var:1} form submission{suffix:1} not answered in the last 24 hours', 'vars' => $number($count), 'suffix' => $suffix($count))),
             ($oldest > 0) ? lang(array('string' => 'oldest {var:1}', 'vars' => get_relative_time(array('timestamp' => $oldest, 'format' => 'plain_text')))) : '',
             'warn', lang('Reply'), $url('forms', 'view_submitted_forms.php'));
     }
@@ -227,15 +227,23 @@ function pg_dashboard_v2_queue_counts($user)
         'refunds', 'unshipped', 'stock', 'invoices', 'drafts'), null);
 
     if (pg_dashboard_v2_figure_allowed('forms', $user)) {
-        $raw = pg_dashboard_v2_figure_raw('forms', $user);
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+        $waiting = pg_submitted_form_list_waiting($user, $now);
         $counts['forms'] = array(
-            'count'  => (int) $raw['pending'],
-            'oldest' => (int) $raw['oldest'],
-            // The list opened on the 24 hours that were counted, every form.
+            'count'  => $waiting['count'],
+            'oldest' => $waiting['oldest'],
+            // The list opened on the set that was counted: every form, Not
+            // answered and the last 24 hours (pg_submitted_form_list_filter()),
+            // the date range by submission around them, no other filter.
             'url'    => pg_dashboard_list_url('view_submitted_forms.php', array(
                 'advanced_filters' => 'false',
                 'custom_form'      => '[All]',
-                'query'            => ''), $now - 86400, $now),
+                'query'            => '',
+                'date_type'        => 'submitted',
+                'unread'           => '0',
+                'payment'          => 'any',
+                'answered'         => 'no',
+                'recent'           => '1'), $now - 86400, $now),
         );
     }
 
