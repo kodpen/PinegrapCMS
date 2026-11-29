@@ -351,7 +351,9 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message)
  * it says so and has no box; with a conversation on the site it offers that
  * instead of the box. The button posts a separate form (returned as 'form')
  * through its form attribute, as the card sits inside the screen's own form.
- * Pure.
+ * The reason of a refusal is printed under the box by the panel's own
+ * field feedback (the liveform error of reply_message); the card marks the
+ * box. Pure.
  *
  * @param array $state id, address, conversation_url, rows (pg_form_reply_rows()),
  *                     message (the text kept after a refusal), error
@@ -375,8 +377,7 @@ function pg_form_reply_card($state)
         $body = '<dl class="mb-0">' . pg_submitted_form_status_row(lang('To'), h($address)) . '</dl>'
             . '<div class="mt-3"><label class="pg-field-label" for="reply_message">' . h(lang('Message')) . '</label>'
             . '<textarea class="pg-input' . (($error !== '') ? ' is-invalid' : '') . '" id="reply_message" name="reply_message" form="pg_form_reply" rows="4" maxlength="' . pg_form_reply_max_length() . '"'
-            . (($error !== '') ? ' aria-invalid="true" aria-describedby="reply_message_error"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
-            . (($error !== '') ? '<div class="pg-field-help pg-field-error" id="reply_message_error">' . h($error) . '</div>' : '')
+            . (($error !== '') ? ' aria-invalid="true"' : '') . '>' . h((string) ($state['message'] ?? '')) . '</textarea>'
             . '<button type="submit" form="pg_form_reply" name="reply_send" value="1" class="pg-button pg-button-quiet pg-button-sm mt-3">' . h(lang('Send reply')) . '</button></div>';
         $form = '<form id="pg_form_reply" action="edit_submitted_form.php?id=' . $id . '" method="post">' . get_token_field() . '<input type="hidden" name="id" value="' . $id . '"></form>';
     }

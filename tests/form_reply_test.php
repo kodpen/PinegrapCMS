@@ -308,13 +308,13 @@ function test_form_reply_card_states()
 	pg_assert_same('', $talk['form'], 'a conversation, no form');
 }
 
-// A refused reply keeps its text beside the reason; the replies are escaped.
+// A refused reply keeps its text in the marked box; the replies are escaped.
 function test_form_reply_card_error_and_rows()
 {
 	$card = form_reply_test_card(array('message' => '<b>hi</b>', 'error' => 'Refused <x>'));
 	pg_assert_contains('&lt;b&gt;hi&lt;/b&gt;</textarea>', $card['card'], 'the text stays in the box');
-	pg_assert_contains('Refused &lt;x&gt;', $card['card'], 'the reason, escaped');
 	pg_assert_contains('is-invalid', $card['card'], 'the box marked');
+	pg_assert_false(strpos($card['card'], 'Refused') !== false, 'the reason is the panel feedback, not printed twice');
 
 	$rows = form_reply_test_card(array('rows' => array(
 		array('message' => "Line <1>\nLine 2", 'created_timestamp' => time() - 60, 'created_username' => 'ayse<'),
