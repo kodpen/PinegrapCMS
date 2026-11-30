@@ -5,7 +5,7 @@ description: What the old dashboard's widgets show that the new dashboard's card
 
 ## How was it compared?
 - Architect (2026-11-29), on the owner's message 15991 ("eski panodaki bazı özellikler yeni panoya geçmemiş mesela stokta tükenen ürünler gibi"): every text of each old widget (`includes/dashboard/widgets/widget_<n>.php`) was looked for in the new dashboard's files (`includes/dashboard/v2/`, `assets/js/pg_dash*.js`), then each miss read in both.
-- Every old widget has a card. Nothing was left out by a recorded decision but the Subscriptions figures (`workflow/decisions-made-product-21.md`). What is missing are parts inside cards.
+- Every old widget has a card. Nothing was left out by a recorded decision but the Subscriptions figures (`workflow/decisions-made-product-21.md`). What is missing are parts inside cards, and the tools of System Status, which that day's comparison did not name.
 
 ## Where are out-of-stock products on the new dashboard?
 - The Operations Desk card (`ops`): the lane "Out of stock" with up to 3 products, "N more out of stock" and "N running low" (`cards/ops.php`).
@@ -19,6 +19,7 @@ description: What the old dashboard's widgets show that the new dashboard's card
 - Google Analytics (`ga`, old widget 32): "Top pages". DP3. "Top sources" is the card's "Traffic sources" bar; "Key events" is not brought.
 - Team Pulse (`team`, old widget 30): "Overloaded". DP4.
 - Firewall (`firewall`, old widget 21): the "Turn on the firewall" link while it is off. DP4.
+- System Status (old widget 2): the "Maintenance and tools" column: the table scan, the cache clear, the CA bundle's update, Storage, Clean Up. Found by the owner on 2026-11-30. Plan `maintenance-tools-home`: a row in Site Settings and a button on the card, not a part, since the card stands outside the grid.
 
 ## What is left as it is?
 - Online Engagement's "Waiting for a reply" chats: the chat's own count shows them; where the chat opens from is the chat plan's (poll 274, `ui/chat-entry-drawing.md`).
@@ -27,6 +28,7 @@ description: What the old dashboard's widgets show that the new dashboard's card
 - Activity, Offers, My Tasks, Waiting on Me, My Week, Performance, Sales Map, Exchange Rates, Calendars, Comment Moderation, Orders: drawn anew with nothing lost.
 
 ## What does a later comparison do?
+- It reads the greeting and the System Status card too: they are drawn outside the grid (`includes/dashboard/v2/page_greeting.php`, `page_status.php`).
 - A part found missing is added as a part of its card (`plans/dashboard-card-parts.md` while it runs, `ui/dashboard-v2-edit-mode.md` after), not as a new card and not on the card's face without a switch.
 
 Related: docs/memory/plans/dashboard-card-parts.md, docs/memory/ui/dashboard-v2-overview.md, docs/memory/ui/dashboard-v2-shop-cards.md

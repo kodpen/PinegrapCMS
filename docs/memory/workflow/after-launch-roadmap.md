@@ -10,6 +10,7 @@ description: Roadmap: the work the owner put after the launch (aimed at 1 Januar
 
 ## What waits until after the launch?
 - Add-on system: the `addons` table and the steps AH4 to AH8 of `plans/addon-hook-system-steps.md` (the registry, `pg_hook_on()` / `pg_hook()`, the order screens' slots, the example add-on). Owner (2026-11-24). AH3, the one door, needs no table and is done before.
+- GitHub in a channel, the acting part: a comment written from the channel, a check run again, an issue opened from a message. Owner (2026-11-29, `decisions-made-product-128.md`); the tracking part comes first.
 - Claude plugin bundle: CB3 (the bundle in the plugin's repository) and CB5 (close-out) of `plans/claude-plugin-bundle.md`. Owner (2026-11-24): the directory asks for a demo.
 
 ## What is held for another reason?
