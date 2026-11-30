@@ -11,6 +11,7 @@ priority: 5
 - Measured that day with ClamAV 1.5.4 and its official signatures (its self-test string was found): nothing under `tests/`, `tools/`, `docs/`, `includes/` or the root PHP files is flagged. So the mark is Microsoft's: Windows Defender on the computer, OneDrive's scan in the cloud.
 - No site gets the file: neither release ZIP holds `tests/` (`release/release-packages.md`).
 - What it costs anyway: an antivirus takes the file out of a checkout and git shows it deleted, a synced folder refuses it, and whoever downloads the repository reads "virus" beside the product's name.
+- The architect proposed the fix below, not an exclusion on each computer. Owner (2026-11-30, the architect's window): "önerin yerinde". A working arrangement of the tests, not an owner decision.
 - Priority 5, the architect's: nothing a site meets; the owner's computer and every Windows checkout.
 
 ## Which rule holds after it?
