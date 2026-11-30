@@ -13,7 +13,7 @@ description: The rich text editor libraries the package ships (CKEditor 4.20.0, 
 - Owner (2026-11-30, the architect's window): "ckeditor güncel sürümüne geçmeme 2 sebebimiz vardı codemirror desteklemiyor ve html yerine js ile çıtkı veriyor".
 - As the architect reads it: CKEditor 5 keeps the text in its own model and writes the HTML again from it, so markup a designer, a template or Source view wrote is not kept as written; and its source view is not the code editor.
 - A third ground (architect, 2026-11-30, not a lawyer's reading): its free licence is GPL 2 or later only, with a "Powered by CKEditor" mark; the package is MIT with the editors' licence (`core/artifacts-family-licence.md`). CKEditor 4 is offered under GPL, LGPL or MPL.
-- The first ground holds for every editor that keeps a document model: what follows CKEditor 4 must edit the HTML in place.
+- The first ground holds for every editor that keeps a document model: none of them can take over a page region's free HTML.
 
 ## What does the end of free support mean for this build? (read 2026-11-30)
 - The free line ended on 2023-06-30; 4.22.1 is its last version. 4.23.0-lts and later are paid, and the paid line's end is given as December 2026 (a Drupal page says 2028; not confirmed): buying it is no path.
@@ -23,6 +23,7 @@ description: The rich text editor libraries the package ships (CKEditor 4.20.0, 
 - So the debt is the years ahead, no fix for what is found next; TinyMCE 3.5.10, with URL-called PHP files in its folder, is its older part.
 
 ## What is planned?
-- `plans/rich-text-editor-update.md`: 4.22.1 first, then a census of every place an editor is drawn and of the editors that could follow.
+- `plans/rich-text-editor-update.md`: 4.22.1 (RE1), then the "Previous" editor leaves the package (RE2; owner 2026-11-30, `workflow/decisions-made-product-129.md`).
+- What follows CKEditor 4: the house's own editor, after the launch (`rich-text-editor-own.md`).
 
-Related: docs/memory/ui/ai-write-tinymce.md, docs/memory/ui/rich-text-editor-turkish.md, docs/memory/designer/custom-form-rich-text.md
+Related: docs/memory/ui/rich-text-editor-own.md, docs/memory/ui/ai-write-tinymce.md, docs/memory/designer/custom-form-rich-text.md
