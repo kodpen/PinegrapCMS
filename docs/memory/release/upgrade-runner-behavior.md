@@ -18,6 +18,7 @@ description: How the upgrade runner reacts to failing statements, locks and fata
 - A failed step is written to `data/temp/upgrade_last.json`; the "Son koşum" line and the "Yükseltmeye devam et" button on screen open come from it; deleted when the version passes.
 - The endpoint does `session_write_close()` after the auth check (a long step must not lock the panel).
 - Without JS, form submit falls back to the old single-request flow.
+- A new installation is not driven this way: after the dump is loaded, its last request runs every version in one go, and a cut there also loses the steps written after the versions (`plans/install-run-continues.md`).
 - A new version that rewrites a big table: add `'<version>' => array('<table>')` to the `install_heavy_tables()` map; the preflight card builds its row-count / size warning from it. Preflight warns, never blocks.
 ## What does the runner write to config when the last version is done?
 - `software_update_available = '0'` and `last_software_update_check_timestamp = 0`, so the next update check starts from a clean slate. Both columns are integers: never write `''` into them (MariaDB warning 1366 under the session's non-strict sql_mode, a failed statement under a strict one). Fixed in bug #11122; `tests/upgrade_end_config_reset_test.php` scans `runner.php` for it.
