@@ -14,7 +14,7 @@ description: Root download_assistant.php: folder and entries checked before unpa
 - cURL speaks https only, redirects included (`CURLOPT_PROTOCOLS`, `CURLOPT_REDIR_PROTOCOLS`, three redirects at most). The stream fallback runs only when `curl_init` is missing, never after a cURL failure (a refused certificate is not retried against PHP's own store), follows no redirect and verifies against the same file as cURL (`da_ca_file()`).
 - More than `DA_PACKAGE_MAX_BYTES` (300 MB) is refused while it arrives.
 - The package is removed on every exit: `register_shutdown_function('da_remove_package', …)` before the download, besides the removal on success.
-- The api2 update check and its fixed key are unchanged (`workflow/decisions-made-product-5.md`). No signature check yet.
+- The api2 update check and its fixed key are unchanged (`workflow/decisions-made-product-5.md`). The signature check before the download: `download-assistant-signature.md`.
 
 ## What does the page send and show?
 - Before an install (no `init.php` loaded) it sends `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy: no-referrer` and a CSP of `default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`. Always `Cache-Control: no-store`.

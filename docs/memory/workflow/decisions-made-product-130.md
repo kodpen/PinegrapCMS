@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-130
-description: Decisions made, product part 130 (2026-12-01): an application key may send e-mail by itself under a permission of its own, to any address; no general "without approval" switch
+description: Decisions made, product part 130 (2026-12-01): app keys may send e-mail under their own permission, to any address; no "without approval" switch; download assistant signature check
 ---
 
 ## Where are the rules and the earlier parts?
@@ -20,5 +20,8 @@ description: Decisions made, product part 130 (2026-12-01): an application key m
 - Architect: no single switch. An agent reads mail, forms and pages and can be talked into things; one switch makes one leaked key or one misled agent a site-wide, irreversible fault. An ability closed to keys is opened by itself, as a named permission with its own confirmation, under "Advanced" in Application Access.
 - What a key does today without approval: whatever its Application Access permissions write (pages, forms, products), and a channel agent's changes within its tier (`workspace/agent-risk-tiers.md`).
 - Stays closed: routes that move money, user and account management.
+
+## Does the download assistant check the package's signature? (owner, 2026-12-01, #12682)
+- Owner (2026-12-01): the download assistant verifies the package's signature when one is published; with none it works as before and says so (`platform/download-assistant-signature.md`).
 
 Related: docs/memory/workflow/decisions-made-product-129.md, docs/memory/plans/app-key-mail-send.md, docs/memory/workspace/mail-send-scope.md
