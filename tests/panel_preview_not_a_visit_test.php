@@ -43,3 +43,16 @@ function test_explorer_page_previews_carry_the_marker()
 	pg_assert_same(2, substr_count($source, "'<iframe loading=\"lazy\" src=\"' + esc(pagePreviewUrl(item.url)) + '\""), 'preview pane and Quick look');
 	pg_assert_false(strpos($source, "item.kind === 'page') { return '<iframe loading=\"lazy\" src=\"' + esc(item.url)") !== false, 'Quick look has no bare page URL');
 }
+
+function test_update_visitor_page_data_counts_no_view_for_an_automated_request()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$start = strpos($source, 'function update_visitor_page_data(');
+	$body = substr($source, $start, 1200);
+
+	$gate = strpos($body, 'if (pg_request_is_automated()) {');
+	$count = strpos($body, 'pg_record_visitor_page_view(');
+
+	pg_assert_true($gate !== false, 'a crawler adds no page view to the hourly rollups');
+	pg_assert_true(($gate !== false) && ($count !== false) && ($gate < $count), 'checked before the rollups are written');
+}

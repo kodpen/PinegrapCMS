@@ -4299,6 +4299,14 @@ function init_tracking()
 
 function update_visitor_page_data($page_name, $page_id = 0)
 {
+    // A crawler, a script or another Pinegrap installation opens no visitor
+    // row (init_tracking()), so its view is no page view either: counted in
+    // the hourly rollups it raised the Traffic line's and the Content lists'
+    // page views above the visits' own.
+    if (pg_request_is_automated()) {
+        return;
+    }
+
     pg_record_visitor_page_view($page_id, $page_name);
 
     // init_tracking() opens no visitor record for a crawler, another Pinegrap
