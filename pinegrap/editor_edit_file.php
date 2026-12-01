@@ -1,4 +1,12 @@
 <?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
 include('init.php');
 $user = validate_user();
 include_once('liveform.class.php');

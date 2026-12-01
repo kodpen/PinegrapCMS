@@ -16,7 +16,10 @@
  *   backend.src.js on every panel page; the list's answer feeds it here.
  *   All timers stop while the tab is hidden (visibilitychange).
  *
- * @author Erdal Güral (Kodpen)
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
 (function () {

@@ -24,6 +24,11 @@
  * Every form the widget renders carries get_token_field(), and the POST is
  * refused when the token does not match the visitor's session: without that
  * check a page on another site could empty or rewrite the visitor's cart.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
 include('init.php');

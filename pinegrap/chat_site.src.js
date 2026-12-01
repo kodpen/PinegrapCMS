@@ -1,5 +1,5 @@
 /**
- * PineGrap - Enterprise Website Platform — Live Chat site widget.
+ * Pinegrap - Enterprise Website Platform — Live Chat site widget.
  *
  * pg_chat_render_site_widget() (chat.php) injects this file into frontend
  * pages. Frontend themes offer no Bootstrap/jQuery guarantee, so it is
@@ -27,6 +27,11 @@
  *    navigation.
  *
  * @author Erdal Güral (Kodpen)
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
 (function () {
