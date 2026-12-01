@@ -1940,6 +1940,14 @@ function pg_zip_entry_size($archive, $entry)
 function pg_zip_entry_contents($zip, $entry, $limit, &$error)
 {
     $error = '';
+
+    // statName('') throws a ValueError on PHP 8; no name is no entry.
+    if (!is_int($entry) && ((string) $entry === '')) {
+        $error = 'missing';
+
+        return null;
+    }
+
     $stat = is_int($entry) ? $zip->statIndex($entry) : $zip->statName((string) $entry);
 
     if (($stat === false) || !isset($stat['size'], $stat['index'], $stat['crc'])) {

@@ -15180,18 +15180,28 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // to be offered for editing (editing given); the server answers with what
     // may be changed, and the view drawn is kept on the window so its Save
     // sends the changes (saveFileEditor()).
-    function loadOfficePreview(box, fileId, editing) {
+    //
+    // After a save the window reads the file again (again given): the view
+    // stays on screen until the new one is drawn in its place, on the sheet
+    // and at the scroll it was left at.
+    function loadOfficePreview(box, fileId, editing, again) {
 
         if (!box) { return; }
 
-        box.innerHTML = '<div class="text-center empty-note"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ' + esc(L.loading) + '</div>';
+        if (!again) {
+            box.innerHTML = '<div class="text-center empty-note"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ' + esc(L.loading) + '</div>';
+        }
+
+        function refused(message) {
+            box.innerHTML = '<div class="text-center empty-note"><span class="bi bi-file-earmark-x file-edit-glyph d-block"></span>' + esc(message) + '</div>';
+        }
 
         api({ type: 'explorer_office_preview', id: fileId, edit: editing ? 1 : 0 }, function (response) {
 
             if (!box.isConnected) { return; }
 
             if (!response || response.status !== 'success') {
-                box.innerHTML = '<div class="text-center empty-note"><span class="bi bi-file-earmark-x file-edit-glyph d-block"></span>' + esc((response && response.message) ? response.message : L.no_preview) + '</div>';
+                refused((response && response.message) ? response.message : L.no_preview);
                 return;
             }
 
@@ -15226,7 +15236,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             if (!fileEdit || !fileEdit.file || (fileEdit.file.id !== fileId)) { return; }
                             if (!fileEdit.headUndo) { fileEdit.headUndo = true; drawFileEditHead(true); }
                             if (fileEditHead) { fileEditHead.setUndo(canUndo, canRedo); }
-                        }
+                        },
+                        sheet: again ? again.sheet : -1
                     };
                 }
 
@@ -15283,8 +15294,32 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 if (editing && fileEdit && fileEdit.file && (fileEdit.file.id === fileId)) {
                     fileEdit.office = view;
                 }
+
+                if (again) {
+                    again.scroll.forEach(function (place) {
+                        var node = box.querySelector(place.selector);
+                        if (node) { node.scrollTop = place.top; node.scrollLeft = place.left; }
+                    });
+                }
             });
+        }, function () {
+            // A failed request says so in the box instead of loading on.
+            if (box.isConnected) { refused(L.request_failed); }
         });
+    }
+
+    // Where a workbook or a document stands in its box (the open sheet, how
+    // far its grid or page is scrolled), for loadOfficePreview() to draw the
+    // file read again after a save at the same place.
+    function officePlace(box, view) {
+
+        return {
+            sheet: (view && (typeof view.sheet === 'function')) ? view.sheet() : -1,
+            scroll: ['.office-pane', '.office-doc'].map(function (selector) {
+                var node = box.querySelector(selector);
+                return { selector: selector, top: node ? node.scrollTop : 0, left: node ? node.scrollLeft : 0 };
+            })
+        };
     }
 
     // false: not asked for yet; an array: being fetched, these are waiting;
@@ -15911,10 +15946,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // same address.
             if ((file.type === 'svg') && (payload.content !== undefined)) { imageVersions[file.id] = Date.now(); }
 
-            // Closed without the unsaved question: what was typed is saved.
-            if (fileEdit) { fileEdit.saving = false; fileEdit.baseline = fileEditSnapshot(); }
-            if (head) { head.setMain({ disabled: false }); head.setState('saved', { time: Date.now() }); }
-
             // A file name is its address, so a name the server had to change
             // (letters an address cannot carry) is said, as a rename says it.
             if (response.file && response.file.name && (response.file.name !== payload.name.trim())) {
@@ -15922,11 +15953,45 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } else {
                 toast(response.message || fmt(L.saved_named, [payload.name]), true);
             }
-            hideModal(fileEditModal, 'file_edit_modal');
+
+            // The list behind shows the saved name, size and time.
             reload();
+
+            // Save only saves: the window stays open on the saved file, Close
+            // closes it. A window closed or swapped while the server wrote
+            // is left alone.
+            if (!fileEdit || (fileEdit.file !== file)) { return; }
+
+            keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
+
+            fileEdit.saving = false;
+            fileEdit.baseline = fileEditSnapshot();
+            if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
         }, function () {
             failed(L.request_failed);
         });
+    }
+
+    // The window after a save, still open on the file: the saved row over
+    // the old one (name, folder, size, time), keeping what the listing does
+    // not carry (the text, whether it is on disk), as a turn keeps it. A
+    // workbook or a document is read again, at the place it was left: the
+    // changes are in the file now, and the next save is checked against the
+    // version just written.
+    function keepFileEditorOpen(file, saved, place) {
+
+        if (saved) {
+            Object.keys(saved).forEach(function (key) { file[key] = saved[key]; });
+        }
+
+        document.getElementById('file_edit_name').value = file.name;
+        if (fileEditHead) { fileEditHead.setName(file.name); fileEditHead.setMeta(file.size_label || ''); }
+        renderFileEditFacts(file);
+
+        if (place) {
+            fileEdit.office = null;
+            loadOfficePreview(document.getElementById('file_edit_office'), file.id, true, place);
+        }
     }
 
     // An SVG drawn onto a canvas and saved beside itself as a picture.
