@@ -277,6 +277,23 @@ function pg_experiment_goal_text(array $experiment, array $goal_labels)
 }
 
 /**
+ * A live page's name as the designer knows it: a page in the Recycle Bin is
+ * parked as "pgbin_<id>_<name>" (includes/explorer/recycle_names.php), and
+ * its variant's chip and hold message name it without that prefix. Pure.
+ *
+ * @param string|null $name
+ * @param int         $page_id
+ * @return string
+ */
+function pg_experiment_live_page_label($name, $page_id)
+{
+    $name = (string) $name;
+    $prefix = (defined('PG_RECYCLE_PARK_PREFIX') ? PG_RECYCLE_PARK_PREFIX : 'pgbin_') . (int) $page_id . '_';
+
+    return (strpos($name, $prefix) === 0) ? (string) substr($name, strlen($prefix)) : $name;
+}
+
+/**
  * The open experiment (set up, running or paused) a draft page is a variant
  * of, with its live page; null when it is not held. Such a draft is neither
  * published nor binned until the experiment ends.
@@ -308,7 +325,7 @@ function pg_experiment_variant_hold($page_id)
 
     $row['experiment_id'] = (int) $row['experiment_id'];
     $row['live_page_id'] = (int) $row['live_page_id'];
-    $row['live_page_name'] = (string) $row['live_page_name'];
+    $row['live_page_name'] = pg_experiment_live_page_label($row['live_page_name'], $row['live_page_id']);
 
     return $row;
 }
@@ -368,13 +385,14 @@ function pg_experiment_page_states($page_ids)
     foreach ((array) $rows as $row) {
         $live = (int) $row['page_id'];
         $draft = (int) $row['draft_page_id'];
+        $name = pg_experiment_live_page_label($row['page_name'], $live);
 
         if (in_array($live, $ids, true)) {
-            $out[$live] = array('role' => 'live', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => (string) $row['page_name']);
+            $out[$live] = array('role' => 'live', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => $name);
         }
 
         if (($draft > 0) && in_array($draft, $ids, true)) {
-            $out[$draft] = array('role' => 'variant', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => (string) $row['page_name']);
+            $out[$draft] = array('role' => 'variant', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => $name);
         }
     }
 

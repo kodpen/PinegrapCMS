@@ -156,3 +156,13 @@ function test_experiment_sheet_page_for_list_row()
 	pg_assert_same(886, pg_experiment_sheet_page_for_row(1084, true, $variant), 'a variant draft');
 	pg_assert_same(0, pg_experiment_sheet_page_for_row(1085, true, null), 'a plain draft');
 }
+
+// A live page in the Recycle Bin is parked as pgbin_<id>_<name>: the chip
+// and the hold message of its variant name it as the designer knows it.
+function test_experiment_live_page_label()
+{
+	pg_assert_same('about-us', pg_experiment_live_page_label('pgbin_886_about-us', 886), 'a binned page');
+	pg_assert_same('about-us', pg_experiment_live_page_label('about-us', 886), 'a page on the site');
+	pg_assert_same('pgbin_12_about-us', pg_experiment_live_page_label('pgbin_12_about-us', 886), 'another row\'s prefix stays');
+	pg_assert_same('', pg_experiment_live_page_label(null, 886), 'a deleted page');
+}
