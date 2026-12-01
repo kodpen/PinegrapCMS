@@ -303,9 +303,9 @@ function pg_list_period_range_from_dates($start, $stop)
 function pg_list_period_date($range, $which, $date_format, $short = false)
 {
     $number = (int) ($range[$which . '_month'] ?? 0);
-    $short_names = array(1 => 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+    $short_names = array_combine(range(1, 12), array_values(pg_short_month_names()));
     $month = ($short && isset($short_names[$number]))
-        ? lang($short_names[$number])
+        ? $short_names[$number]
         : get_month_name_from_number(sprintf('%02d', $number));
     $day = (int) ($range[$which . '_day'] ?? 0);
     $year = (int) ($range[$which . '_year'] ?? 0);

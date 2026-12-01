@@ -532,11 +532,7 @@ function ws_my_calendar_label($range)
  */
 function ws_my_calendar_label_short($range)
 {
-    $names = array(
-        1 => lang('Jan'), 2 => lang('Feb'), 3 => lang('Mar'), 4 => lang('Apr'),
-        5 => lang('May'), 6 => lang('Jun'), 7 => lang('Jul'), 8 => lang('Aug'),
-        9 => lang('Sep'), 10 => lang('Oct'), 11 => lang('Nov'), 12 => lang('Dec'),
-    );
+    $names = array_combine(range(1, 12), array_values(pg_short_month_names()));
 
     if ($range['view'] === 'month') {
         $time = strtotime($range['month'] . '-01 12:00:00');
