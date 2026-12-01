@@ -95,7 +95,9 @@ if ($request === 'search_products') {
             'name' => (string) $row['name'],
             'short_description' => (string) $row['short_description'],
             'inventory' => (int) $row['inventory'],
-            'inventory_quantity' => (int) $row['inventory_quantity'],
+            // What the till may sell: the default location's units on a
+            // site with stock locations (local_sale_product_stock()).
+            'inventory_quantity' => ((int) $row['inventory'] === 1) ? local_sale_product_stock($row) : 0,
             'price_text' => local_sale_money_text(local_sale_prices_net() ? (int) $row['price'] : (int) $row['price'] + pg_tax_apply_rate((int) $row['price'], $rate)),
             // Shown under the name instead of being added (a gift card).
             'refusal' => local_sale_product_refusal($row),
