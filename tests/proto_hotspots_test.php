@@ -1065,7 +1065,11 @@ function test_proto_hotspots_view_flows_tab()
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}
-	pg_assert_false(strpos($source, "_sdT('Play')") !== false && strpos($source, 'sd-proto-flow-play') !== false, 'no Play button before the viewer can play a flow');
+	// A row plays its flow in the viewer and shares it; both wait for a
+	// step that is a saved draft.
+	pg_assert_contains("_sdT('Play the flow')", $source, 'a row plays its flow');
+	pg_assert_contains("_sdT('Share the flow')", $source, 'a row shares its flow');
+	pg_assert_contains("if (!playUrl) { play.disabled = true; play.title = _sdT('This flow has no page to show.'); }", $source, 'Play waits for a saved draft');
 	foreach (array('.sd-proto-flows {', '.sd-proto-flows[hidden] {', '.sd-proto-flows-empty {', '.sd-proto-flow-row {', '.sd-proto-flow-step {', '.sd-proto-flow-badge {', '.sd-proto .pgc-edge.pgc-edge-flow .pgc-edge-line {', '.sd-proto-arrowhead-flow {', '.sd-proto .pg-button-ghost {') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}

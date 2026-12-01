@@ -584,6 +584,124 @@ function pg_proto_start_page($pages, $requested_id)
 }
 
 /**
+ * A flow id as the viewer's address may carry it (?flow=): `f<n>`, the
+ * shape pg_designer_tab_layout_flows() keeps; '' for anything else, which
+ * the viewer ignores.
+ *
+ * @param mixed $value
+ * @return string
+ */
+function pg_proto_flow_id($value)
+{
+    return (is_string($value) && preg_match('/^f[1-9][0-9]{0,5}$/D', $value)) ? $value : '';
+}
+
+/**
+ * The prototype's flows (designer/prototype-flows.md), each with only the
+ * steps the viewer can draw: the flow's pages that are in the prototype's
+ * page set, in the flow's order, with their notes. A flow none of whose
+ * pages is a draft any more stands without steps. Pure.
+ *
+ * @param array|string|null $layout style.style_tab_layout
+ * @param array[]           $pages  pg_proto_page_set()
+ * @return array[] id, name ('' for none), steps: [{id, note}]
+ */
+function pg_proto_flow_list($layout, $pages)
+{
+    if (is_string($layout)) {
+        $layout = ($layout === '') ? null : json_decode($layout, true);
+    }
+
+    if (!is_array($layout) || !isset($layout['flows'])) {
+        return array();
+    }
+
+    $known = array();
+
+    foreach ((array) $pages as $page) {
+        if (is_array($page) && isset($page['id'])) {
+            $known[(int) $page['id']] = true;
+        }
+    }
+
+    $list = array();
+
+    foreach (pg_designer_tab_layout_flows($layout['flows'], $known) as $flow) {
+        $steps = array();
+
+        foreach ($flow['pages'] as $row) {
+            $steps[] = array('id' => (int) $row['p'], 'note' => (string) $row['note']);
+        }
+
+        $list[] = array('id' => $flow['id'], 'name' => $flow['name'], 'steps' => $steps);
+    }
+
+    return $list;
+}
+
+/**
+ * One flow of the prototype (pg_proto_flow_list()) by its id; null for an
+ * id not shaped `f<n>`, unknown, or a prototype without pages. Pure.
+ *
+ * @param array|string|null $layout style.style_tab_layout
+ * @param mixed             $id     ?flow=
+ * @param array[]           $pages  pg_proto_page_set()
+ * @return array|null id, name, steps
+ */
+function pg_proto_flow_pick($layout, $id, $pages)
+{
+    $id = pg_proto_flow_id($id);
+
+    if (($id === '') || !$pages) {
+        return null;
+    }
+
+    foreach (pg_proto_flow_list($layout, $pages) as $flow) {
+        if ($flow['id'] === $id) {
+            return $flow;
+        }
+    }
+
+    return null;
+}
+
+/**
+ * The viewer's address while a flow is played: the base with the flow, and
+ * the step a page outside the flow was reached from (?step=, from 1; left
+ * out for the first), which pg_proto_viewer_url() adds a page to. The base
+ * itself with no flow.
+ *
+ * @param string $base   the viewer's base (pg_proto_viewer_url())
+ * @param string $flow_id
+ * @param int    $step
+ * @return string
+ */
+function pg_proto_flow_base($base, $flow_id, $step)
+{
+    $flow_id = pg_proto_flow_id($flow_id);
+
+    if ($flow_id === '') {
+        return (string) $base;
+    }
+
+    $url = (string) $base . ((strpos((string) $base, '?') === false) ? '?' : '&') . 'flow=' . $flow_id;
+
+    return ((int) $step > 1) ? $url . '&step=' . (int) $step : $url;
+}
+
+/**
+ * The first page of a flow that the viewer can draw, 0 for none or no
+ * flow.
+ *
+ * @param array|null $flow pg_proto_flow_pick()
+ * @return int
+ */
+function pg_proto_flow_first($flow)
+{
+    return (is_array($flow) && !empty($flow['steps'])) ? (int) $flow['steps'][0]['id'] : 0;
+}
+
+/**
  * The viewer's address for one page of the prototype.
  *
  * @param string $base   PATH . SOFTWARE_DIRECTORY . '/prototype.php', or a
@@ -1426,6 +1544,33 @@ function pg_proto_shell_html($view)
     // The comment mode only with a frame to comment on.
     $comments = (isset($view['comments']) && is_array($view['comments']) && ($frame_url !== '') && ($error === '') && $pages) ? $view['comments'] : null;
 
+    // A flow played (pg_proto_flow_pick(), with a step to show): the bar
+    // walks its steps. flow_at is the page's step, -1 off the path; then
+    // flow_back is the step it was left from (?step=), held to the flow.
+    $flows = (isset($view['flows']) && is_array($view['flows'])) ? $view['flows'] : array();
+    $flow = (isset($view['flow']) && is_array($view['flow']) && !empty($view['flow']['steps'])) ? $view['flow'] : null;
+    $flow_at = -1;
+    $flow_back = 0;
+    $flow_name = function ($one) {
+        return ((string) $one['name'] !== '') ? (string) $one['name'] : lang('Untitled flow');
+    };
+
+    if ($flow !== null) {
+        foreach ($flow['steps'] as $position => $one) {
+            if ((int) $one['id'] === $current) {
+                $flow_at = $position;
+            }
+        }
+
+        $asked = isset($view['flow_step']) ? (int) $view['flow_step'] : 0;
+        $flow_back = ($flow_at >= 0) ? $flow_at : max(0, min(count($flow['steps']), $asked) - 1);
+    }
+
+    // A page of the flow is named by the flow alone; a click in the frame
+    // also carries the step it leaves from, for "Back to page N".
+    $flow_viewer = ($flow !== null) ? pg_proto_flow_base($viewer, $flow['id'], 0) : $viewer;
+    $frame_viewer = ($flow !== null) ? pg_proto_flow_base($viewer, $flow['id'], $flow_back + 1) : $viewer;
+
     $index = -1;
     $options = '';
     $review_states = (isset($view['review_states']) && is_array($view['review_states'])) ? $view['review_states'] : array();
@@ -1460,26 +1605,79 @@ function pg_proto_shell_html($view)
             $label .= ' · ' . $review_words[$review];
         }
 
-        $options .= '<option value="' . h(pg_proto_viewer_url($viewer, $page['id'])) . '"' . (($page['id'] === $current) ? ' selected' : '') . '>' . h($label) . '</option>';
+        $options .= '<option value="' . h(pg_proto_viewer_url($viewer, $page['id'])) . '"' . ((($page['id'] === $current) && ($flow === null)) ? ' selected' : '') . '>' . h($label) . '</option>';
     }
 
-    $step = function ($position, $icon, $label) use ($pages, $viewer) {
-        if (($position < 0) || !isset($pages[$position])) {
+    // The group "Flows" above the pages: a flow opens on its first step; a
+    // flow with no draft left is listed, not offered.
+    if ($flows) {
+        $flow_options = '';
+
+        foreach ($flows as $one) {
+            if (empty($one['steps'])) {
+                $flow_options .= '<option disabled>' . h($flow_name($one) . ' · ' . lang('This flow has no page to show.')) . '</option>';
+                continue;
+            }
+
+            $flow_options .= '<option value="' . h(pg_proto_viewer_url(pg_proto_flow_base($viewer, $one['id'], 0), $one['steps'][0]['id'])) . '"'
+                . ((($flow !== null) && ($flow['id'] === $one['id'])) ? ' selected' : '') . '>' . h($flow_name($one)) . '</option>';
+        }
+
+        $options = '<optgroup label="' . h(lang('Flows')) . '">' . $flow_options . '</optgroup><optgroup label="' . h(lang('Pages')) . '">' . $options . '</optgroup>';
+    }
+
+    $step = function ($page_id, $icon, $label, $base) {
+        if ($page_id <= 0) {
             return '<span class="pg-proto-btn pg-proto-icon disabled" aria-disabled="true" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></span>';
         }
 
-        return '<a class="pg-proto-btn pg-proto-icon" href="' . h(pg_proto_viewer_url($viewer, $pages[$position]['id'])) . '" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></a>';
+        return '<a class="pg-proto-btn pg-proto-icon" href="' . h(pg_proto_viewer_url($base, $page_id)) . '" title="' . h($label) . '"><span class="bi ' . $icon . '" aria-hidden="true"></span><span class="visually-hidden">' . h($label) . '</span></a>';
     };
+
+    // Previous and next walk the flow while one is played (off the path,
+    // from the step it was left at), else the pages.
+    if ($flow !== null) {
+        $from = ($flow_at >= 0) ? $flow_at : $flow_back;
+        $previous = isset($flow['steps'][$from - 1]) ? (int) $flow['steps'][$from - 1]['id'] : 0;
+        $next = isset($flow['steps'][$from + 1]) ? (int) $flow['steps'][$from + 1]['id'] : 0;
+        $step_base = $flow_viewer;
+    } else {
+        $previous = (($index > 0) && isset($pages[$index - 1])) ? (int) $pages[$index - 1]['id'] : 0;
+        $next = (($index >= 0) && isset($pages[$index + 1])) ? (int) $pages[$index + 1]['id'] : 0;
+        $step_base = $viewer;
+    }
+
+    if ($flow === null) {
+        $where = '<span class="pg-proto-count fg-secondary small">' . (($index >= 0) ? ($index + 1) : 0) . ' / ' . count($pages) . '</span>';
+    } elseif ($flow_at >= 0) {
+        $where = '<span class="pg-proto-count fg-secondary small">' . h(lang(array('string' => 'Page {var:1} of {var:2}', 'vars' => array($flow_at + 1, count($flow['steps']))))) . '</span>';
+    } else {
+        // A page outside the flow, reached by a link in the frame.
+        $where = '<span class="badge theme-warning pg-proto-off">' . h(lang('Off the path')) . '</span>'
+            . '<a class="pg-proto-btn" id="pg-proto-back" href="' . h(pg_proto_viewer_url($flow_viewer, $flow['steps'][$flow_back]['id'])) . '" title="' . h(lang(array('string' => 'Back to page {var:1}', 'vars' => array($flow_back + 1)))) . '"><span class="bi bi-arrow-return-left" aria-hidden="true"></span><span class="pg-proto-label">' . h(lang(array('string' => 'Back to page {var:1}', 'vars' => array($flow_back + 1)))) . '</span></a>';
+    }
+
+    if ($flow !== null) {
+        $where .= '<a class="pg-proto-btn" id="pg-proto-leave" href="' . h(pg_proto_viewer_url($viewer, $current)) . '">' . h(lang('Leave the flow')) . '</a>';
+    }
 
     $nav = '';
 
     if ($pages) {
-        $nav = '<div class="pg-proto-nav' . (!empty($view['wide_pages']) ? ' pg-proto-nav-wide' : '') . '">'
-            . $step(($index >= 0) ? $index - 1 : -1, 'bi-chevron-left', lang('Previous page'))
+        $nav = '<div class="pg-proto-nav' . (!empty($view['wide_pages']) ? ' pg-proto-nav-wide' : '') . (($flow !== null) ? ' pg-proto-nav-flow' : '') . '">'
+            . $step($previous, 'bi-chevron-left', lang('Previous page'), $step_base)
             . '<select class="form-control form-control-sm" id="pg-proto-pages" aria-label="' . h(lang('Pages')) . '">' . $options . '</select>'
-            . $step(($index >= 0) ? $index + 1 : -1, 'bi-chevron-right', lang('Next page'))
-            . '<span class="pg-proto-count fg-secondary small">' . (($index >= 0) ? ($index + 1) : 0) . ' / ' . count($pages) . '</span>'
+            . $step($next, 'bi-chevron-right', lang('Next page'), $step_base)
+            . $where
             . '</div>';
+    }
+
+    // The note of the flow's step, plain text with its line breaks.
+    $note = '';
+
+    if (($flow !== null) && ($flow_at >= 0) && ((string) $flow['steps'][$flow_at]['note'] !== '')) {
+        $note = '<div class="pg-proto-note small" id="pg-proto-note" role="note"><span class="pg-proto-note-head">' . h(lang('Note')) . '</span>'
+            . '<span class="pg-proto-note-text">' . h((string) $flow['steps'][$flow_at]['note']) . '</span></div>';
     }
 
     $notice = '';
@@ -1557,6 +1755,14 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
   .pg-proto-nav-wide select.form-control { max-width: none; }
 }
 .pg-proto-count { white-space: nowrap; }
+/* A flow played: the count says "Page 2 of 5", or "Off the path" with the
+   way back; "Leave the flow" closes the row. The row wraps before it cuts. */
+.pg-proto-nav-flow { flex-wrap: wrap; }
+.pg-proto-off { flex: none; }
+/* The step\'s note, a strip under the bar on the accent\'s tint. */
+.pg-proto-note { display: flex; align-items: baseline; gap: .75rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--pg-accent) 9%, var(--pg-bg-body)); border-bottom: 1px solid var(--pg-border-color); color: var(--pg-fg-body); }
+.pg-proto-note-head { flex: none; font-weight: 600; color: var(--pg-accent-fg); }
+.pg-proto-note-text { min-width: 0; white-space: pre-line; overflow-wrap: anywhere; }
 .pg-proto-tools { display: flex; align-items: center; gap: .375rem; margin-left: auto; }
 .pg-proto-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }
 /* The look\'s outlined button, drawn from the tokens above. The review
@@ -1611,6 +1817,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 </div>
 </nav>
 ' . (($comments !== null) ? '<div class="pg-proto-cbar d-none" id="pg-proto-cbar" role="region" aria-label="' . h(lang('Comments')) . '"></div>' : '') . '
+' . $note . '
 ' . $notice . '
 ' . $main . '
 ' . (($comments !== null) ? '<script type="application/json" id="pg-proto-comment-data">' . json_encode($comments, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . '</script>' . pg_js_bundle_tags('assets/js/pg_proto_comments.min.js') : '') . '
@@ -1642,7 +1849,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
         paintSize();
     });
     paintSize();
-    var viewer = ' . json_encode($viewer, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) . ';
+    var viewer = ' . json_encode($frame_viewer, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) . ';
     var KEY = "pg-proto-hotspots";
     var on = false;
     try { on = window.sessionStorage.getItem(KEY) === "1"; } catch (e) {}
@@ -1835,6 +2042,25 @@ function pg_proto_design_pages($style_id)
     $layout = pg_style_tab_layout_ready() ? (string) db_value("SELECT style_tab_layout FROM style WHERE style_id = '" . $style_id . "'") : '';
 
     return pg_proto_page_set($rows, $draft_folder, pg_recycle_bin_folder_ids(), $layout);
+}
+
+/**
+ * A design's flows as its prototype plays them (pg_proto_flow_list()), read
+ * from its tab layout; none without the column or without pages.
+ *
+ * @param int     $style_id
+ * @param array[] $pages    pg_proto_design_pages()
+ * @return array[]
+ */
+function pg_proto_design_flows($style_id, $pages)
+{
+    $style_id = (int) $style_id;
+
+    if (($style_id <= 0) || !$pages || !pg_style_tab_layout_ready()) {
+        return array();
+    }
+
+    return pg_proto_flow_list((string) db_value("SELECT style_tab_layout FROM style WHERE style_id = '" . $style_id . "'"), $pages);
 }
 
 /**
