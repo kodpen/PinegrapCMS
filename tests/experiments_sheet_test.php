@@ -115,3 +115,19 @@ function test_experiment_sheet_chip_theme()
 	pg_assert_same('secondary', pg_experiment_chip_theme('draft'));
 	pg_assert_same('', pg_experiment_chip_theme('ended'));
 }
+
+// A live page with a replacement waiting in an open release bundle takes no
+// experiment: the bundle's publish would write over variant A mid-test. A
+// bundle with only a new page, or another page's replacement, leaves it free.
+function test_experiment_sheet_bundle_refusal()
+{
+	$items = array(
+		array('bundle_id' => 3, 'bundle_name' => 'Spring', 'draft_page_id' => 41, 'live_page_id' => 0),
+		array('bundle_id' => 4, 'bundle_name' => 'New about', 'draft_page_id' => 42, 'live_page_id' => 886),
+	);
+
+	pg_assert_true(pg_experiment_sheet_bundle_refusal(886, $items) !== '', 'a replacement waits for the page');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(887, $items), 'another page is free');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(886, array()), 'no open bundle');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(0, $items), 'no page');
+}

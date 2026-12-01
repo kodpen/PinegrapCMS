@@ -520,6 +520,36 @@ function pg_experiment_sheet_variant_choices($live)
 }
 
 /**
+ * The refusal for setting up an experiment on a live page whose replacement
+ * waits in an open release bundle (a new version is one): the bundle's
+ * publish would write over variant A while the test runs. A bundle already
+ * refuses a copy of a page with an open experiment; this is the other
+ * order. '' when no waiting item replaces the page. Pure.
+ *
+ * @param int   $live_page_id
+ * @param array $open_items pg_page_bundle_open_items()
+ * @return string
+ */
+function pg_experiment_sheet_bundle_refusal($live_page_id, array $open_items)
+{
+    $live_page_id = (int) $live_page_id;
+
+    if ($live_page_id <= 0) {
+        return '';
+    }
+
+    foreach ($open_items as $item) {
+        if ((int) ($item['live_page_id'] ?? 0) === $live_page_id) {
+            return lang(array(
+                'string' => 'This page has a replacement waiting in the release bundle "{var:1}"; publish or remove it before setting up an experiment.',
+                'vars' => array((string) ($item['bundle_name'] ?? ''))));
+        }
+    }
+
+    return '';
+}
+
+/**
  * Sets up an experiment on a live page: the live page as variant a, a draft
  * as variant b (a new copy of the live page in the Drafts folder when none
  * is chosen), the goal and the weights. A page has one open experiment at a
@@ -542,6 +572,12 @@ function pg_experiment_sheet_create($live, $values, $user, $draft_page_id = 0)
 
     if (db_value("SELECT id FROM experiments WHERE page_id = '$live_id' AND status <> 'ended' LIMIT 1")) {
         return $fail(lang('This page already has an experiment; end it before setting up another.'));
+    }
+
+    $bundled = pg_experiment_sheet_bundle_refusal($live_id, function_exists('pg_page_bundle_open_items') ? pg_page_bundle_open_items() : array());
+
+    if ($bundled !== '') {
+        return $fail($bundled);
     }
 
     // A draft or a binned page is never reached by a visitor, so it is no goal.

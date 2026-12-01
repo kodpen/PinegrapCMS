@@ -10553,6 +10553,7 @@
     "This page draws its system region from its page type. These settings are stored with their own button, at once, not with the next Save or Publish.": "Bu sayfa sistem bölgesini sayfa türünden çizer. Bu ayarlar bir sonraki Kaydet ya da Yayınla ile değil, kendi düğmesiyle hemen saklanır.",
     "This page draws its system region with a custom layout. Saved unchanged from the generated one, it keeps following the form's fields.": "Bu sayfa sistem bölgesini özel bir düzenle çizer. Oluşturulan düzenden değiştirilmeden kaydedilirse formun alanlarını izlemeye devam eder.",
     "This page goes live behind a sign-in, so a link for anyone who has it does not show it.": "Bu sayfa oturum açmayı gerektiren bir klasörde yayına alınacak; bu yüzden bağlantıya sahip herkese açık bir bağlantı onu göstermez.",
+    "This page has a replacement waiting in the release bundle \"{var:1}\"; publish or remove it before setting up an experiment.": "Bu sayfanın \"{var:1}\" yayın paketinde bekleyen bir yenisi var; deney kurmadan önce paketi yayımlayın ya da sayfayı paketten çıkarın.",
     "This page has an open experiment; end it before adding a copy of the page to a bundle.": "Bu sayfanın açık bir deneyi var; sayfanın kopyasını pakete eklemeden önce deneyi bitirin.",
     "This page has an open experiment; end it before making a new version of the page.": "Bu sayfanın açık bir deneyi var; sayfanın yeni sürümünü oluşturmadan önce deneyi sonlandırın.",
     "This page has no form.": "Bu sayfada form yok.",
