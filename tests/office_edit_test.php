@@ -73,7 +73,7 @@ function office_edit_test_book_parts()
 		'xl/sharedStrings.xml' => '<?xml version="1.0"?><sst xmlns="' . $ns . '" count="3" uniqueCount="3"><si><t>Ürün</t></si><si><t>Ad</t></si><si><t>Fiyat</t></si></sst>',
 		'xl/styles.xml' => '<?xml version="1.0"?><styleSheet xmlns="' . $ns . '"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/></numFmts><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="49"/><xf numFmtId="0"><protection locked="0"/></xf></cellXfs></styleSheet>',
 		'xl/worksheets/sheet1.xml' => office_edit_test_sheet(
-			'<row r="1" spans="1:5"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>10</v></c><c r="C1"><f>ROUND(B1*2,0)</f><v>20</v></c><c r="D1" t="s"><v>1</v></c><c r="E1" t="s"><v>2</v></c></row>'
+			'<row r="1" spans="1:5"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>10</v></c><c r="C1"><f>TRUNC(B1*2,0)</f><v>20</v></c><c r="D1" t="s"><v>1</v></c><c r="E1" t="s"><v>2</v></c></row>'
 			. '<row r="2" spans="1:5"><c r="A2" s="1"><v>46314</v></c><c r="B2" s="2" t="inlineStr"><is><t>007</t></is></c><c r="D2" t="inlineStr"><is><t>Kalem</t></is></c><c r="E2"><v>5</v></c></row>'
 			. '<row r="3" spans="1:5"><c r="A3" t="b"><v>1</v></c><c r="D3" t="inlineStr"><is><t>Silgi</t></is></c><c r="E3"><v>3</v></c></row>'
 			. '<row r="5"><c r="A5"><v>1</v></c></row>',
@@ -508,7 +508,7 @@ function test_office_edit_save_and_read_back()
 
 	pg_assert_contains('<calcPr fullCalcOnLoad="1"/><extLst>', (string) $zip->getFromName('xl/workbook.xml'), 'the formulas are worked out again on opening');
 	pg_assert_contains('<row r="5"><c r="A5"><v>1</v></c></row></sheetData><mergeCells', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'an unchanged row stays as it was');
-	pg_assert_contains('<c r="C1"><f>ROUND(B1*2,0)</f></c>', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'the formula stays, without its result');
+	pg_assert_contains('<c r="C1"><f>TRUNC(B1*2,0)</f></c>', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'the formula stays, without its result');
 	pg_assert_same(count($parts), $zip->numFiles, 'no part added or lost');
 	$zip->close();
 
