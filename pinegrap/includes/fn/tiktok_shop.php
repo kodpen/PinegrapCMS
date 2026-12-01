@@ -499,3 +499,165 @@ function pg_tiktok_shop_warehouse_choices($data)
 
     return $choices;
 }
+
+
+/* ---------------------------------------------------------------------------
+   Categories and their attributes (connectors/tiktok_shop.php)
+   --------------------------------------------------------------------------- */
+
+/**
+ * The key a shop's categories and their attributes are cached under:
+ * "tiktok:GB", one tree a market, as categories and attributes change by
+ * market. '' for a region TikTok Shop does not sell in. Pure.
+ *
+ * @param string $region
+ * @return string
+ */
+function pg_tiktok_shop_category_key($region)
+{
+    $region = strtoupper((string) $region);
+
+    return isset(pg_tiktok_shop_markets()[$region]) ? 'tiktok:' . $region : '';
+}
+
+/**
+ * The category tree a market's shops are asked with: US, European and
+ * South-East Asian shops must pass v2 (the 7-level tree), the others (BR,
+ * MX, JP) the 3-level v1, TikTok's default. A category id belongs to one
+ * tree, so the attributes are asked with the same version. Pure.
+ *
+ * @param string $region
+ * @return string
+ */
+function pg_tiktok_shop_category_version($region)
+{
+    return in_array(strtoupper((string) $region), array('BR', 'JP', 'MX'), true) ? 'v1' : 'v2';
+}
+
+/**
+ * A Get Categories answer as the rows of the category cache. TikTok answers
+ * a flat list; each row's path is made from its parents (a root's parent is
+ * "0"). A leaf the shop may not list in (permission statuses INVITE_ONLY,
+ * NON_MAIN_CATEGORY or PROHIBITED, anything but AVAILABLE) is left out, so
+ * only a category a product can be created in is offered. An id that is not
+ * a number is left out with the categories under it. Pure.
+ *
+ * @param mixed $data the answer's data
+ * @return array remote_id, parent_id, name, path, is_leaf
+ */
+function pg_tiktok_shop_category_rows($data)
+{
+    $list = (is_array($data) && isset($data['categories']) && is_array($data['categories'])) ? $data['categories'] : array();
+    $nodes = array();
+
+    foreach ($list as $category) {
+        $id = (is_array($category) && isset($category['id']) && is_scalar($category['id'])) ? trim((string) $category['id']) : '';
+
+        if ((preg_match('/^[0-9]{1,20}$/', $id) !== 1) || isset($nodes[$id])) {
+            continue;
+        }
+
+        $parent = (isset($category['parent_id']) && is_scalar($category['parent_id'])) ? trim((string) $category['parent_id']) : '';
+        $statuses = (isset($category['permission_statuses']) && is_array($category['permission_statuses'])) ? $category['permission_statuses'] : array();
+
+        $nodes[$id] = array(
+            'parent'    => (($parent === '0') || ($parent === $id)) ? '' : $parent,
+            'name'      => (isset($category['local_name']) && is_scalar($category['local_name'])) ? trim((string) $category['local_name']) : '',
+            'leaf'      => !empty($category['is_leaf']),
+            'available' => !$statuses || (array_values(array_unique($statuses)) === array('AVAILABLE')),
+        );
+    }
+
+    $rows = array();
+
+    foreach ($nodes as $id => $node) {
+        // Walk up to the root; a missing parent or a loop leaves the branch
+        // out. The tree is seven levels at most, so the walk is short.
+        $names = array();
+        $step = (string) $id;
+        $seen = array();
+
+        while ($step !== '') {
+            if (!isset($nodes[$step]) || isset($seen[$step]) || (count($seen) >= 16)) {
+                $names = array();
+                break;
+            }
+
+            $seen[$step] = true;
+            array_unshift($names, $nodes[$step]['name']);
+            $step = $nodes[$step]['parent'];
+        }
+
+        if (!$names || ($node['leaf'] && !$node['available'])) {
+            continue;
+        }
+
+        $rows[] = array(
+            'remote_id' => (string) $id,
+            'parent_id' => $node['parent'],
+            'name'      => $node['name'],
+            'path'      => implode(' > ', $names),
+            'is_leaf'   => $node['leaf'] ? 1 : 0,
+        );
+    }
+
+    return $rows;
+}
+
+/**
+ * A Get Category Attributes answer as the attribute rows of the category
+ * cache. A product attribute is mandatory when TikTok says it always is
+ * (its field is spelt is_requried; is_required is read too); one required
+ * only on another attribute's value (requirement_conditions) is optional
+ * here. A sales attribute (colour, size) is a variant attribute, answered
+ * by each product's own option. Customizable, or with no values to choose
+ * from, the attribute takes the shop's own text. Measurement templates are
+ * not read. Pure.
+ *
+ * @param mixed $data the answer's data
+ * @return array attribute_id, name, mandatory, is_variant, custom_allowed, sort_order, values
+ */
+function pg_tiktok_shop_attribute_rows($data)
+{
+    $list = (is_array($data) && isset($data['attributes']) && is_array($data['attributes'])) ? $data['attributes'] : array();
+    $rows = array();
+    $seen = array();
+
+    foreach ($list as $attribute) {
+        $id = (is_array($attribute) && isset($attribute['id']) && is_scalar($attribute['id'])) ? trim((string) $attribute['id']) : '';
+
+        if ((preg_match('/^[0-9]{1,20}$/', $id) !== 1) || isset($seen[$id])) {
+            continue;
+        }
+
+        $seen[$id] = true;
+        $sales = isset($attribute['type']) && ($attribute['type'] === 'SALES_PROPERTY');
+        $name = (isset($attribute['name']) && is_scalar($attribute['name'])) ? trim((string) $attribute['name']) : '';
+        $values = array();
+        $known = array();
+
+        foreach ((isset($attribute['values']) && is_array($attribute['values'])) ? $attribute['values'] : array() as $value) {
+            $value_id = (is_array($value) && isset($value['id']) && is_scalar($value['id'])) ? trim((string) $value['id']) : '';
+            $text = (is_array($value) && isset($value['name']) && is_scalar($value['name'])) ? trim((string) $value['name']) : '';
+
+            if (($value_id === '') || ($text === '') || isset($known[$value_id])) {
+                continue;
+            }
+
+            $known[$value_id] = true;
+            $values[] = array('id' => $value_id, 'value' => $text);
+        }
+
+        $rows[] = array(
+            'attribute_id'   => $id,
+            'name'           => ($name === '') ? $id : $name,
+            'mandatory'      => (!$sales && (!empty($attribute['is_requried']) || !empty($attribute['is_required']))) ? 1 : 0,
+            'is_variant'     => $sales ? 1 : 0,
+            'custom_allowed' => (!$values || !empty($attribute['is_customizable'])) ? 1 : 0,
+            'sort_order'     => count($rows),
+            'values'         => $values,
+        );
+    }
+
+    return $rows;
+}
