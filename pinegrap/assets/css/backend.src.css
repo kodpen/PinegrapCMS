@@ -33144,7 +33144,11 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-grid > tbody > tr:last-child {
     border-bottom: 0;
   }
+  /* A flow-root cell holds its floated label (::before below), so a label
+     of two lines, such as the German "Kampagnen-Manager", makes the row
+     taller instead of running over the next row's label. */
   .pg-list-table-grid > tbody > tr > td {
+    display: flow-root;
     position: relative;
     height: auto;
     min-height: 32px;
@@ -33170,16 +33174,26 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table:not([data-pg-list-table="view_offers"]) .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] {
     padding-inline: calc(14px + var(--pg-list-table-label) + 0.75rem) 14px;
   }
+  /* The label floats into the cell's left padding: its negative margin
+     equals its width and the gap, so the value beside it does not move. */
   .pg-list-table-grid > tbody > tr > td::before {
     content: attr(data-pg-label);
-    position: absolute;
-    top: 8px;
-    left: 14px;
+    float: left;
     width: var(--pg-list-table-label);
+    margin: 2px 0 0 calc(-1 * (var(--pg-list-table-label) + 0.75rem));
     font-size: var(--pg-text-meta);
     text-align: start;
     font-weight: var(--pg-weight-strong);
     color: var(--pg-fg-3);
+  }
+  /* Offers' buttons keep the wide rule's sides (above), so their label stays
+     where it was drawn. */
+  .pg-list-table[data-pg-list-table="view_offers"] .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"]::before {
+    position: absolute;
+    top: 8px;
+    left: 14px;
+    float: none;
+    margin: 0;
   }
 }
 /* The foot: what is loading at the left, "Show more" at the right. */
