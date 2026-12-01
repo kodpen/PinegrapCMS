@@ -241,7 +241,7 @@ function pg_page_cache_query_string($uri)
  *
  * Keys of $r: ttl, method, status, query_string (the request address from
  * its first '?' on), get (the query parameters), rendered_html_page, toolbar,
- * access_control_type, mobile, cookies (as
+ * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
  * token_left, personal.
  *
@@ -272,6 +272,10 @@ function pg_page_cache_decide(array $r)
         $reason = 'access';
     } elseif (!empty($r['mobile'])) {
         $reason = 'mobile';
+    } elseif (!empty($r['maintenance'])) {
+        // Only an address on the maintenance list sees a page now: a shared
+        // cache that kept it would show the site to every visitor.
+        $reason = 'maintenance';
     } elseif (isset($cookies[PG_PAGE_CACHE_MARKER])) {
         $reason = 'marker';
     } elseif (isset($cookies['pg_consent'])) {
@@ -551,6 +555,7 @@ function pg_page_cache_apply($content, array $context)
         'toolbar' => !empty($context['toolbar']),
         'access_control_type' => isset($context['access_control_type']) ? (string) $context['access_control_type'] : '',
         'mobile' => defined('MOBILE') && MOBILE,
+        'maintenance' => function_exists('pg_maintenance_active') && pg_maintenance_active(),
         'cookies' => $_COOKIE,
         'session' => (isset($_SESSION) && is_array($_SESSION)) ? $_SESSION : array(),
         'set_cookies' => pg_page_cache_set_cookie_names(headers_list()),
