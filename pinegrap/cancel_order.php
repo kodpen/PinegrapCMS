@@ -1,6 +1,6 @@
 <?php
 /**
- * PineGrap - Customer-facing (and per-row admin) order cancellation endpoint.
+ * Pinegrap - Customer-facing (and per-row admin) order cancellation endpoint.
  *
  * Visitor (or admin) submits a POST here from:
  *   - the order_view widget's "Siparişi İptal Et" form (customer self-service)
@@ -34,6 +34,11 @@
  *
  * Request: POST order_id=N [cancellation_reason=text] token=csrf [send_to=path]
  * Response: 302 redirect back to send_to (or PATH) with ?cancelled=1|already|shipped|err
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
 include('init.php');

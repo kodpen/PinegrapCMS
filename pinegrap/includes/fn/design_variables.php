@@ -1,16 +1,12 @@
 <?php
 
 /**
+ * Pinegrap - Enterprise Website Platform
  *
- * Pinegrap
- *
- * @package Pinegrap
- * @author Camelback Web Architects, Kodpen
- * @link https://pinegrap.com
- * @copyright 2001-2019 Camelback Consulting, Inc. (DBA Camelback Web Architects)
- * @copyright 2019-2026 Kodpen
- * @license https://opensource.org/licenses/mit-license.html MIT License
- *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 
 if (!defined('PG_FUNCTIONS_DIR')) {

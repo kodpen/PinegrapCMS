@@ -13,6 +13,11 @@
  *
  * All user-visible strings arrive from PHP through window.PinegrapProductBuilder
  * so they stay inside lang().
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
  */
 (function ($) {
     'use strict';
