@@ -218,3 +218,22 @@ function test_maintenance_tools_fixes_for_the_dashboard_chips()
 
 	pg_assert_same(array(), array_values(array_intersect($fix_ids[1], $other_ids[1])), 'no id shared with the widget or the row');
 }
+
+// The Tools row's "Notifications on this device" line is drawn hidden and
+// shown by the push script's paint, which looks for .pg-push-row once, when
+// the page loads. The Site Settings pane arrives later, so the dialog asks
+// for a fresh paint once a pane carrying that line is in; without it the line
+// stayed hidden until the tab was left and came back to.
+function test_maintenance_tools_push_line_painted_in_the_dialog()
+{
+	$row = pg_maintenance_tools_row_html(pg_maintenance_tools_row_lines(pg_maintenance_tools_list(maintenance_tools_test_facts(), 0)));
+	pg_assert_contains('class="d-none pg-push-row"', $row, 'the row draws the line hidden');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$at = strpos($js, "\$pane.html(response.html || '');");
+	pg_assert_true($at !== false, 'the dialog paints its pane');
+
+	$after = substr($js, $at, 4000);
+	pg_assert_contains("\$pane.find('.pg-push-row').length", $after, 'a pane with the notification line is noticed');
+	pg_assert_contains('pg_push_refresh();', $after, 'and painted');
+}
