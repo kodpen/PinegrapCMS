@@ -901,7 +901,7 @@ $(document).ready(function () {
     // Double submits are stopped on the form instead (see below), and a
     // screen that sends its own request disables its button for exactly as
     // long as that request runs.
-    $('a:not(.no-submit),button[type=submit]:not(.no-submit),button[type=button]:not(.no-submit)').on('click', function () {
+    $('a:not(.no-submit),button[type=submit]:not(.no-submit),button[type=button]:not(.no-submit)').on('click', function (event) {
         var el = $(this);
         var confirm_content = el.attr("data-confirm-content");
         var confirm_action = el.attr("data-confirm-action");
@@ -966,9 +966,18 @@ $(document).ready(function () {
             });
             return false;
         }
-        // if its not autoconfirmed btn and there is confirm content in this button
+        // A single record's button (Delete on Edit User) asks in the panel's
+        // dialog too: the click is stopped, and a yes sends it again, which
+        // lands here already answered (pgConfirmClick()). The browser's box
+        // stays for a page without the dialog and for a bulk action that
+        // goes on to data-confirm-action.
         if (autoconfirm == false && confirm_content) {
-            if (confirm(confirm_content) == true) {
+            if (window.pgConfirmAnswered && window.pgConfirmAnswered(this)) {
+                confirmation = true;
+            } else if (result != true && typeof window.pgConfirm === 'function') {
+                window.pgConfirmClick(this, event);
+                return false;
+            } else if (confirm(confirm_content) == true) {
                 confirmation = true;
             }
         }
@@ -3367,9 +3376,7 @@ function software_image_picker(properties) {
 // the page are not asked twice.
 $(function () {
     $(document).on('click', '.pg-list-table button.no-submit[data-confirm-content]', function (event) {
-        if (!window.confirm($(this).attr('data-confirm-content'))) {
-            event.preventDefault();
-        }
+        window.pgConfirmClick(this, event);
     });
 });
 
@@ -8942,9 +8949,7 @@ $(function () {
     // the control so the wording stays with the thing being confirmed, and
     // stays translated by PHP.
     $(document).on('click', '.pg-job-btn[data-confirm-content], [data-pg-tool][data-confirm-content]', function (event) {
-        if (!window.confirm($(this).attr('data-confirm-content'))) {
-            event.preventDefault();
-        }
+        window.pgConfirmClick(this, event);
     });
 
     // Redrawing the whole card once a job has changed what it reports.
@@ -9079,8 +9084,10 @@ $(function () {
     // used to be a link that took the card away) and the CA bundle update.
     //
     // A job that asks first is asked by the delegated data-confirm-content
-    // handler above, which runs first and calls preventDefault() on a "no"; a
-    // <button> has no default action to stop, so the flag is read here.
+    // handler above, which runs first: while it asks, the click stops there,
+    // and the yes sends it again; the browser's box (no panel dialog) calls
+    // preventDefault() on a "no", and a <button> has no default action to
+    // stop, so the flag is read here.
     $(document).on('click', '[data-pg-tool]', function (event) {
 
         var $button = $(this);
@@ -11123,10 +11130,14 @@ function pg_poll_while_visible(poll, ms) {
     };
 
     /**
-     * pgConfirm({title, message, confirmText, cancelText, variant, link}): Promise<bool>
+     * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>
      * variant: danger (default) | primary | warning
      * link: optional {href, text}, a link after the message (a bulk
      * button's data-confirm-link-href and data-confirm-link-text)
+     * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
+     * the soft rose one for danger, the filled one otherwise
+     * afterClose: true answers only once the dialog has closed; until then
+     * the page is inert and a click() sent to it does nothing
      */
     window.pgConfirm = function (opts) {
         opts = opts || {};
@@ -11136,6 +11147,11 @@ function pg_poll_while_visible(poll, ms) {
         var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
+        var lookA = (opts.look === 'a');
+        var cancelClass = lookA ? 'pg-button pg-button-quiet' : 'btn btn-solid theme-secondary';
+        var confirmClass = lookA
+            ? (variant === 'danger' ? 'pg-button pg-button-danger' : 'pg-button pg-button-fill')
+            : 'btn btn-solid theme-' + variant;
         var linkHtml = (opts.link && opts.link.href && opts.link.text)
             ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
             : '';
@@ -11153,18 +11169,20 @@ function pg_poll_while_visible(poll, ms) {
             modalEl.innerHTML =
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
-                            '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
+                            // Look A's confirm has no close button: Cancel and Esc close it.
+                            (lookA ? '' : '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>') +
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
                         ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
-                            '<button type="button" class="btn btn-solid theme-secondary" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
-                            '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
+                            '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
+                            '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
             document.body.appendChild(modalEl);
 
             var resolved = false;
+            var chosen = false;
             function done(value) {
                 if (resolved) return;
                 resolved = true;
@@ -11176,21 +11194,46 @@ function pg_poll_while_visible(poll, ms) {
             if (!modal) {
                 // Fallback: native confirm if Bootstrap not loaded
                 modalEl.remove();
-                done(window.confirm(message));
+                // A question asked in its title alone is still asked.
+                done(window.confirm(message !== '' ? message : title));
                 return;
             }
 
+            // A hide asked for while the dialog is still opening is ignored
+            // by Bootstrap, so it waits for the dialog to be shown.
+            var shown = false;
+            var hideWhenShown = false;
+            function close() {
+                if (shown) {
+                    modal.hide();
+                } else {
+                    hideWhenShown = true;
+                }
+            }
+
             modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
-                done(true);
-                modal.hide();
+                chosen = true;
+                if (!opts.afterClose) {
+                    done(true);
+                }
+                close();
+            });
+            modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
+                chosen = false;
+                close();
             });
             pgUI.dialog.on(modalEl, 'hidden', function () {
-                done(false); // dismiss/cancel/escape -> false
+                done(chosen); // dismiss/cancel/escape -> false
                 modalEl.remove();
             });
             modal.show();
             // Move focus to confirm button after show, for keyboard users
             pgUI.dialog.on(modalEl, 'shown', function () {
+                shown = true;
+                if (hideWhenShown) {
+                    modal.hide();
+                    return;
+                }
                 var btn = modalEl.querySelector('[data-pg-action="confirm"]');
                 if (btn) btn.focus();
             });
@@ -15366,6 +15409,144 @@ window.pgConfirmForm = function (form) {
     }
 
     return Promise.resolve(window.confirm(sentence));
+};
+
+
+/**
+ * The main button's label in a control's question: the pressed control's own
+ * words (its text, an input's value, its aria-label), never "OK".
+ *
+ * @param {string} text
+ * @param {string} value
+ * @param {string} aria
+ * @return {string} '' when the control has no words
+ */
+function pgConfirmButtonLabel(text, value, aria) {
+
+    var words = [text, value, aria];
+
+    for (var i = 0; i < words.length; i++) {
+        var w = String(words[i] == null ? '' : words[i]).replace(/\s+/g, ' ').trim();
+
+        if (w !== '') {
+            return w;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Whether a control's act deletes: the danger tone on it, or a name or value
+ * that names a delete (submit_delete, "Delete"). A delete is asked with the
+ * soft rose button, anything else with the filled one.
+ *
+ * @param {string} className
+ * @param {string} name
+ * @param {string} value
+ * @return {boolean}
+ */
+function pgConfirmButtonDeletes(className, name, value) {
+
+    if (/(^|\s)(theme-danger|pg-button-danger|btn-danger)(\s|$)/.test(String(className || ''))) {
+        return true;
+    }
+
+    return /delete|remove|purge|erase|destroy/i.test(String(name || '') + ' ' + String(value || ''));
+}
+
+/**
+ * Where a control's question goes in the dialog: a short first sentence
+ * ending in a question mark is the title and the rest the line under it;
+ * otherwise the control's label is the title and the question the line.
+ *
+ * @param {string} question
+ * @param {string} label
+ * @return {{title: string, message: string}}
+ */
+function pgConfirmQuestionParts(question, label) {
+
+    var q = String(question || '').trim();
+    var at = q.indexOf('?');
+
+    if ((at > 0) && (at < 90)) {
+        return { title: q.substring(0, at + 1), message: q.substring(at + 1).trim() };
+    }
+
+    return { title: String(label || ''), message: q };
+}
+
+/**
+ * Whether this click is the one a yes in pgConfirmClick() sent again. The
+ * mark lasts for that one click: every handler it reaches sees it, then it is
+ * gone, so nothing stays answered for a later Return or Ctrl+S.
+ *
+ * @param {Element} el
+ * @return {boolean}
+ */
+window.pgConfirmAnswered = function (el) {
+    return !!(el && el.pgConfirmAnswered);
+};
+
+/**
+ * A control's data-confirm-content question, asked when it is clicked (before
+ * the browser checks the form's fields, as it always was) in the panel's own
+ * dialog. The click is stopped while it asks; after a yes it is sent again
+ * once the dialog has closed, so a submit button goes out with its name and
+ * value and every other handler of the control runs as for a press. After a
+ * no nothing happens. Without the panel's dialog the browser's box answers
+ * at once and a no cancels the click.
+ *
+ * @param {Element} el
+ * @param {Event|jQuery.Event} event
+ * @return {boolean} true when the click goes on now
+ */
+window.pgConfirmClick = function (el, event) {
+
+    var question = el.getAttribute('data-confirm-content') || '';
+
+    if ((question === '') || window.pgConfirmAnswered(el)) {
+        return true;
+    }
+
+    if (typeof window.pgConfirm !== 'function') {
+        if (window.confirm(question)) {
+            return true;
+        }
+        event.preventDefault();
+        return false;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    var label = pgConfirmButtonLabel(el.textContent, el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
+    var parts = pgConfirmQuestionParts(question, label || lang('Confirm'));
+    var linkHref = el.getAttribute('data-confirm-link-href');
+
+    window.pgConfirm({
+        title: parts.title,
+        message: parts.message,
+        link: linkHref ? { href: linkHref, text: el.getAttribute('data-confirm-link-text') || '' } : null,
+        confirmText: label || lang('Confirm'),
+        variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',
+        look: 'a',
+        afterClose: true
+    }).then(function (ok) {
+        if (!ok || !el.isConnected) {
+            return;
+        }
+        el.pgConfirmAnswered = true;
+        try {
+            el.click();
+        } finally {
+            window.setTimeout(function () {
+                el.pgConfirmAnswered = false;
+            }, 0);
+        }
+    });
+
+    return false;
 };
 
 
