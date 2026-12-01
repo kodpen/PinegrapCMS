@@ -475,6 +475,7 @@
     "Files and layouts cleared in backup directory. Copying files, please wait...": "Yedekleme dizinindeki dosyalar ve düzenler temizlendi. Dosyalar kopyalanıyor, lütfen bekleyin...",
     "Files are being brought back to the disk a few at a time; new uploads stay on the disk.": "Dosyalar birkaçar birkaçar diske geri alınıyor; yeni yüklemeler diskte kalır.",
     "Files are being moved to the storage a few at a time; new uploads follow.": "Dosyalar birkaçar birkaçar depolamaya taşınıyor; yeni yüklemeler de ardından gider.",
+    "Files are in the store. Bring them back to the disk with Bring back under Uploaded files first.": "Dosyalar depoda. Önce Yüklenen dosyalar altındaki Geri al ile onları diske geri getirin.",
     "Files are never resized on upload and never by the plain optimize button. This is only used when the resize button is pressed.": "Dosyalar yüklenirken de düz optimize düğmesiyle de asla küçültülmez. Bu değer yalnızca küçültme düğmesine basıldığında kullanılır.",
     "Files are still arriving, {var:1} is waiting": "Dosyalar hâlâ geliyor, {var:1} bekliyor",
     "Files are stored under Import / this name in the file manager, keeping the project's folders.": "Dosyalar, dosya yöneticisinde Import / bu ad altında, projenin klasör yapısı korunarak saklanır.",

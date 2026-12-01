@@ -205,6 +205,54 @@ function pg_file_storage_usage()
 
 
 /**
+ * Field errors for a Storage card save that would strand stored files. A
+ * stored row keeps only its key below the prefix, so switching the store off
+ * or naming another endpoint, bucket or folder leaves every stored file
+ * unreachable and the Bring back walk with nothing to fetch from. The access
+ * key, secret, region and addressing style stay changeable: they reach the
+ * same objects. A store already off is not refused: switching it on again is
+ * how its files come home. Pure.
+ *
+ * @param array $now pg_os_settings()
+ * @param array $new pg_os_normalize() of the posted fields
+ * @param bool $on whether the posted switch is on
+ * @param int $stored_files pg_file_storage_usage()['stored_files']
+ * @return array field name => message
+ */
+function pg_file_storage_settings_lock_errors(array $now, array $new, $on, $stored_files)
+{
+    if (((int) $stored_files <= 0) || empty($now['enabled'])) {
+        return array();
+    }
+
+    $message = lang('Files are in the store. Bring them back to the disk with Bring back under Uploaded files first.');
+    $errors = array();
+
+    if (!$on) {
+        $errors['object_storage_enabled'] = $message;
+    }
+
+    $fields = array('endpoint' => 'object_storage_endpoint', 'bucket' => 'object_storage_bucket', 'prefix' => 'object_storage_prefix');
+
+    foreach ($fields as $key => $field) {
+        $before = isset($now[$key]) ? (string) $now[$key] : '';
+        $after = isset($new[$key]) ? (string) $new[$key] : '';
+
+        if ($key === 'endpoint') {
+            $before = strtolower($before);
+            $after = strtolower($after);
+        }
+
+        if ($before !== $after) {
+            $errors[$field] = $message;
+        }
+    }
+
+    return $errors;
+}
+
+
+/**
  * The object key of a file, below the store's prefix. The id keeps two
  * files apart whatever their names; the name keeps the bucket readable. The
  * key is stored in the row, so a later rename does not move the object.
