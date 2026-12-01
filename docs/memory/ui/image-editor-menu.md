@@ -14,7 +14,7 @@ module: image_editor
 - Empty canvas: Paste, Select all, Import (a submenu with From the site when the API is there; nothing without the Import button), Canvas size (Canvas tool offered), Fit to screen.
 - A group rail item: its modes (menuitemradio, the shown one ticked); a one-tool item has no menu. A scene (a right click on its card or its "…" button, `image-editor-scene-strip.md`): Duplicate, Move earlier, Move later, then Delete under a line, each off at its limit.
 - A clip's row on the tracks (a bar or the row's name): that clip selected, Split clip and Detach sound first (`image-editor-detach-sound.md`).
-- Paste uses the editor's own clipboard (`this.clip`, what Ctrl+C and Cut put there); a picture on the system clipboard still comes in by Ctrl+V only.
+- Paste uses the editor's own clipboard (`this.clip`, what Ctrl+C and Cut put there); a file on the system clipboard (a picture, a video) still comes in by Ctrl+V only (`image-editor-paste.md`).
 - The panel's Arrange, Align and Distribute call `arrangeLayers()`, `alignLayers()`, `spreadLayers()` (layers part), as the menu does.
 
 ## What does a right click select?

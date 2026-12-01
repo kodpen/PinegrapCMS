@@ -598,6 +598,8 @@
     "{kind} left out: {n}": "{kind} ausgelassen: {n}",
     "{km} km": "{km} km",
     "{name} (a new group)": "{name} (eine neue Gruppe)",
+    "{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.": "{name} kann nicht importiert werden: Der Import nimmt Bilder, SVG-Zeichnungen, MP4- oder WebM-Videos und Töne.",
+    "{name} cannot be opened as a picture.": "{name} kann nicht als Bild geöffnet werden.",
     "{name} collection": "Sammlung {name}",
     "{name} is downloaded.": "{name} ist heruntergeladen.",
     "{name} is saved in Files.": "{name} ist unter Dateien gespeichert.",
