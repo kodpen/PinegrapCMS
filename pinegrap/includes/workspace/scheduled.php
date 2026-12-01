@@ -3877,9 +3877,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $next = 0;
     }
 
-    db("UPDATE ws_scheduled_actions SET status = '" . e($new_status) . "', next_run_at = '" . (int) $next . "',
-            last_run_at = '" . $finished . "', run_count = run_count + 1, running_at = 0
-        WHERE id = '" . (int) $row['id'] . "'");
+    db(ws_scheduled_finish_sql($row, $new_status, $next, $finished));
 
     // A converted anchor that started its flow tells how it went once the
     // flow's run ends (ws_flow_anchor_run_ended()).
@@ -3888,6 +3886,35 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     return ($status === 'done') ? 'ran' : $status;
+}
+
+/**
+ * The write that ends a run: the action's next status and time, worked out
+ * from the row the run read, and the run counted. A Pause or Cancel pressed
+ * while it ran, or a flow switched off or published again in that time,
+ * wrote the row as well: the status and the next time are the run's only
+ * while the row still has the status and change time it read, so that
+ * write is kept. Pure.
+ *
+ * @param array  $row        the action as the run read it: id, status, updated_at
+ * @param string $new_status active | paused | done | failed
+ * @param int    $next       the next time, 0 for none
+ * @param int    $finished
+ * @return string
+ */
+function ws_scheduled_finish_sql($row, $new_status, $next, $finished)
+{
+    $states = array('active', 'paused', 'done', 'failed', 'cancelled');
+    $read = in_array((string) ($row['status'] ?? ''), $states, true) ? (string) $row['status'] : '';
+    $unchanged = "(status = '" . $read . "' AND updated_at = '" . (int) ($row['updated_at'] ?? 0) . "')";
+    $status = in_array((string) $new_status, $states, true) ? "'" . $new_status . "'" : 'status';
+
+    // MySQL sets the columns from left to right: the next time is compared
+    // with the status before the status is written.
+    return "UPDATE ws_scheduled_actions SET next_run_at = IF(" . $unchanged . ", '" . max(0, (int) $next) . "', next_run_at),
+            status = IF(" . $unchanged . ", " . $status . ", status),
+            last_run_at = '" . (int) $finished . "', run_count = run_count + 1, running_at = 0
+        WHERE id = '" . (int) $row['id'] . "'";
 }
 
 /**
