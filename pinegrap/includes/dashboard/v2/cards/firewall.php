@@ -121,9 +121,11 @@ function pg_dashboard_v2_firewall_scan()
     } elseif ((int) $state['last_finished'] === 0) {
         $line = lang('Not scanned yet');
     } else {
+        // Plain text: the line is drawn with textContent, so a <time>
+        // element would show as its tags.
         $line = lang(array(
             'string' => 'Last scan {var:1}',
-            'vars' => get_relative_time(array('timestamp' => (int) $state['last_finished'], 'mid_sentence' => true)),
+            'vars' => get_relative_time(array('timestamp' => (int) $state['last_finished'], 'mid_sentence' => true, 'format' => 'plain_text')),
         ));
     }
 

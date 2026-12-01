@@ -70,34 +70,6 @@
         }
     }
 
-    // A "more" menu: an icon button and a Bootstrap menu of buttons.
-    function menu(label, items) {
-        var el = pgDash.el;
-        var wrap = el("span", "pg-menu-wrap");
-        var button = el("button", "pg-icon-button pg-icon-button-sm");
-        button.type = "button";
-        button.setAttribute("data-bs-toggle", "menu");
-        button.setAttribute("aria-expanded", "false");
-        button.setAttribute("aria-label", label);
-        var icon = el("i", "bi bi-three-dots");
-        icon.setAttribute("aria-hidden", "true");
-        button.appendChild(icon);
-        wrap.appendChild(button);
-
-        var list = el("ul", "menu pg-menu-end");
-        items.forEach(function (item) {
-            var li = el("li");
-            var entry = el("button", "menu-item", item.text);
-            entry.type = "button";
-            entry.addEventListener("click", item.run);
-            li.appendChild(entry);
-            list.appendChild(li);
-        });
-        wrap.appendChild(list);
-
-        return wrap;
-    }
-
     // "What is this site for?": eight choice cards (the Design examples'
     // radio group: ring and mark on the chosen one), two a row (one on a
     // phone), "Choose" the fill and "Later" quiet.
@@ -677,7 +649,7 @@
             side.appendChild(link);
 
             if (step.hide) {
-                side.appendChild(menu(labels.more.replace("{var:1}", step.name), [{
+                side.appendChild(pgDash.menu(labels.more.replace("{var:1}", step.name), [{
                     text: labels.not_here,
                     run: function () {
                         save({hide: step.key}, redraw, function (text) {
@@ -700,8 +672,8 @@
         var top = el("div", "pg-dash-launch-top");
         top.appendChild(el("span", "pg-dash-launch-head", data.head));
         top.appendChild(el("span", "pg-pill pg-tone-" + data.status.tone, data.status.text));
-        top.appendChild(el("span", "flex-grow-1"));
-        top.appendChild(menu(labels.menu, [
+        // The card's menu is the head's "…": one menu, not a second one here.
+        pgDash.cardMenu(entry.id, labels.menu, [
             {text: labels.purpose, run: function () { purposeDialog(data); }},
             {text: labels.summary, run: function () { summaryDrawer(data); }},
             {text: labels.hide, run: function () {
@@ -709,7 +681,7 @@
                     failedNote(body, text || labels.failed);
                 });
             }}
-        ]));
+        ]);
         body.appendChild(top);
 
         var note = el("p", "pg-dash-launch-note fg-emphasis-danger mb-2");
@@ -794,12 +766,11 @@
         var el = pgDash.el;
         var labels = data.labels || {};
 
-        var top = el("div", "pg-dash-launch-top");
-        top.appendChild(el("span", "flex-grow-1"));
         var note = el("p", "pg-dash-launch-note fg-emphasis-danger mb-2");
         note.setAttribute("role", "status");
         note.hidden = true;
-        top.appendChild(menu(labels.menu, [{
+        // "Hide" sits under the head's "…", the card's one menu.
+        pgDash.cardMenu(entry.id, labels.menu, [{
             text: labels.hide,
             run: function () {
                 $.ajax({
@@ -825,8 +796,7 @@
                     failedNote(body, labels.failed);
                 });
             }
-        }]));
-        body.appendChild(top);
+        }]);
         body.appendChild(note);
 
         var list = el("ul", "pg-dash-launch-rows");
