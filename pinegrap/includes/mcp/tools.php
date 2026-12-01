@@ -135,6 +135,10 @@ function pg_mcp_tool_guidance_own($route_id) {
 
 			return $fields . ' Upload: files_create (form_id, field), then {name, file_id}. Try dry_run first; removed shows what was cut.';
 
+		case 'forms.submission_reply':
+
+			return 'It e-mails a person outside the site at once, in the user\'s name, and cannot be taken back: send only what the user asked for, with dry_run true first; then show to and subject to the user.';
+
 		case 'forms.get':
 
 			return 'To write a record on this form, read forms_fields for what each field takes.';

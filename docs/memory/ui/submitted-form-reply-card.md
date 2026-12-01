@@ -14,6 +14,7 @@ module: form_reply
 
 ## What does "Send reply" do?
 - `pg_form_reply_send()`: `email()` at once, never the queue; plain text, subject `Re: <form name>` (the reference code without a name, `pg_form_reply_subject()`), From `EMAIL_ADDRESS` with the organization name, Reply-To the account e-mail of the person who answers. Only when the mailer took it is the comments row written (`pg_form_reply_write()`).
+- The checks before the mail are `pg_form_reply_check()`, shared with the API's reply route (`api/api-form-reply.md`), which answers with the same words.
 - A refusal (empty or too long text, no address, a conversation, the mailer's error) comes back with the text still in the box and the reason under it and at the top. A row that cannot be written after a sent mail says so.
 - The screen's fields keep the record's values after the reply comes back, sent or refused: `$prefill` is `liveform::prefill()`, false only after the screen's own Save (`add_fields_to_session()`). Before #12439 any notice or error in the session (a reply, an offline payment, an application note) emptied every field, and a Save after it wrote or refused the empty values.
 - A demonstration site sends nothing but `email()` answers true, so the reply is kept.

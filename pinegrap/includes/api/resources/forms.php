@@ -46,6 +46,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(__FILE__) . '/form_record_view.php');
+require_once(dirname(__FILE__) . '/form_reply.php');
 
 // The condition that keeps a query to the forms an owner may open, on the
 // column that holds the form's page id; empty from the manager role up, which
@@ -728,6 +729,10 @@ function api_form_submission_present($row, $values) {
 		// panel's record screen otherwise (api_form_submission_preview()).
 		'preview_url'       => $preview['url'],
 		'preview_kind'      => $preview['kind'],
+		// Someone of the staff wrote to the person who sent it: a reply from
+		// the panel or the API, or a comment in its conversation on the site
+		// (pg_form_answered_sql(), the Submitted Forms screen's "Answered").
+		'answered'          => !empty($row['answered']),
 		'values'            => $values
 	);
 
@@ -1411,14 +1416,16 @@ function api_form_submission_select() {
 
 		return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 				forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
-				forms.order_id, forms.paid_at, orders.order_number
+				forms.order_id, forms.paid_at, orders.order_number,
+				" . pg_form_answered_sql('forms') . " AS answered
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
 
 	}
 
 	return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
-			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp
+			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
+			" . pg_form_answered_sql('forms') . " AS answered
 		FROM forms";
 
 }
@@ -2974,6 +2981,7 @@ function api_form_submission_schema() {
 		'visible'           => 'boolean',
 		'preview_url'       => 'string',
 		'preview_kind'      => 'string',
+		'answered'          => 'boolean',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

@@ -115,6 +115,12 @@ function api_scope_groups() {
 		// submitted-form screen writes - complete or not, and the text answers.
 		'forms'     => array('label' => 'Forms',      'read' => 'forms:read',     'write' => 'forms:write'),
 
+		// E-mailing a reply to whoever sent a submission, in the person's
+		// name: a row of its own, never part of forms:write, so no
+		// connection sends until the person ticks it on the consent screen.
+		// Only a person's connection sends (api_form_submission_reply()).
+		'forms_reply' => array('label' => 'Reply to forms', 'read' => '', 'write' => 'forms:reply'),
+
 		// Read only: a finding is produced by the analyser, and the way to clear
 		// one is to fix what it is about through the record's own endpoint. The
 		// 404 log is read the same way; a redirect for an address in it is a
@@ -362,6 +368,9 @@ function api_owner_scopes($owner) {
 
 		// The submitted-form screen opens its edit to the same right.
 		$scopes[] = 'forms:write';
+
+		// And its Reply card.
+		$scopes[] = 'forms:reply';
 
 	}
 
