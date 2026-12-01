@@ -4,7 +4,7 @@ description: Decisions made, product part 136 (2026-12-01): Create Contact opens
 ---
 
 ## Where are the rules and the earlier parts?
-- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. The part before: `decisions-made-product-135.md`.
+- `decisions-made.md`; the generated `DECISIONS.md` lists every part's entries. An earlier part: `decisions-made-product-133.md`.
 
 ## Does a contact added by hand start opted in? (owner, 2026-12-01, agent channel poll 16, message 263)
 - Before: Create Contact (`add_contact.php`) opened with "Opt-In Status" on, so a person typed in by staff became a recipient of commercial campaigns unless the switch was turned off.
@@ -16,4 +16,4 @@ description: Decisions made, product part 136 (2026-12-01): Create Contact opens
 - Running sites: nothing stored changes; only the screen's starting position.
 - Plan: `plans/contact-opt-in-default.md`, step OD1.
 
-Related: docs/memory/workflow/decisions-made-product-135.md, docs/memory/plans/contact-opt-in-default.md, docs/memory/ui/email-campaign-recipients-by-purpose.md
+Related: docs/memory/workflow/decisions-made-product-133.md, docs/memory/plans/contact-opt-in-default.md, docs/memory/ui/email-campaign-recipients-by-purpose.md
