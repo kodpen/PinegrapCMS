@@ -10462,7 +10462,7 @@
                 }
 
                 if (!target && window.history && window.history.replaceState) {
-                    window.history.replaceState(null, '', CFG.urls.workspace + '?view=home');
+                    window.history.replaceState(null, '', CFG.urls.workspace + (CFG.talks ? '' : '?view=home'));
                     menuAddressChanged();
                 }
             }
@@ -11999,6 +11999,21 @@
             self.closeThread();
             self.closeInfo();
             self.channel = null;
+
+            // The Workspace off: no Today, the talk not chosen yet.
+            if (CFG.talks) {
+                self.view = '';
+                self.drawSide();
+
+                var talkCenter = clear(self.center);
+                var talkHead = el('div', 'ws-head');
+
+                talkHead.appendChild(channelsToggle());
+                talkCenter.appendChild(talkHead);
+                talkCenter.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
+                return;
+            }
+
             self.view = 'home';
             self.drawSide();
             screenHeading('home');

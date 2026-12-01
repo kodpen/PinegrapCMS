@@ -16,7 +16,7 @@ description: Direct messages on the Workspace's screens: the list's "Direct mess
 - The section's "+" and every Message door end at `workspace.php?direct=N`: `ws_direct_open()` finds or makes the talk, then `?channel=N`. An error sentence otherwise.
 - "+" on the channel screen opens "New direct message" (`directPicker()`): a search field, the team but the reader (`ws_direct_people`, action of the same name), online first, then away, then the rest, each with role title and presence or last seen. Elsewhere "+" goes to `?view=home&new=direct`.
 - `directMessage(userId)` in workspace.js (person card's Message, the person menu, the palette's person) goes to `?direct=N` while `CFG.direct`; else the chat's door.
-- The chat's doors: `pg_chat_direct_url()` (chat.php, asks `ws_direct_url_for()` in access.php: Workspace on, direct messages on, both of the team). `conversations.php?with=N` redirects there; `chat_open` answers `direct_url`, which the chat page follows, so its "New conversation" leads there for a person of the team.
+- The chat's doors: `pg_chat_direct_url()` (chat.php, asks `ws_direct_url_for()` in access.php: direct messages on, whatever the Workspace's switch, both of the team). `conversations.php?with=N` redirects there; `chat_open` answers `direct_url`, which the chat page follows, so its "New conversation" leads there for a person of the team.
 
 ## What does the talk show?
 - `drawCenter()` hands a channel with `direct` (`ws_channel_detail()['direct']` = `ws_direct_present()`: person with `last_seen`, `gone`, `read_only`, `commands`) to `drawDirect()`.
@@ -24,5 +24,7 @@ description: Direct messages on the Workspace's screens: the list's "Direct mess
 - Lines as a channel's. Bar (`directActions()`): the reaction and Reply; More: Copy text, Edit and Delete on one's own (`tests/workspace_message_bar_test.php`).
 - Composer: "Message {name}"; `@` offers nobody; `/` offers `ws_direct_commands()` only (search, notify, help, each a `message` action). `ws_command_offered()` and `ws_command_run()` refuse any other command and every application command in a direct message: "A direct message takes messages only."
 - Empty: "This is the start of your direct messages with {name}." Other person out of the team: "{name} is no longer in the team. The talk can still be read." in the composer's place.
+
+- With the Workspace off: `direct-messages-workspace-off.md` (the "Chat" row, the talks-only list, the card).
 
 Tests: `tests/workspace_direct_screen_test.php`. Related: docs/memory/workspace/direct-messages.md, docs/memory/workspace/workspace-menu-list.md, docs/memory/ui/chat-page.md

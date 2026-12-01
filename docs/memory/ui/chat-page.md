@@ -18,11 +18,11 @@ description: The panel chat's own page (conversations.php, #12558): no launcher,
 ## Where is the "Chat" row, and how does its count move?
 - Slot 30 of `output_menu()`, built by `pg_chat_menu_row()` (includes/fn/output.php), drawn right under the Workspace's row (`pg_menu_categories()`: 0, 26, 23, 30, 24, 27, 28), lit on `conversations.php`. Icon `chat` in `pg_menu_icon()`.
 - Its count is `pg_chat_unread_total()` at page load. `backend.src.js` asks `chat_unread_check` every 60 s on other pages; `window.pgChatUnread(count)` redraws the row's pill, the title's "(n)" and, below 576 px, a dot on `#menu_mode_toggle` (`.pg-chat-unread`). On the page the list's answer feeds it.
-- A team member does not get the row while the Workspace's row is drawn: the Workspace list's "Site visitors" leads to the page, and slot 23's count holds the chat's (`workspace/direct-messages-screen.md`). CD4 of `plans/chat-direct-messages.md` gives the Workspace-off form.
+- A team member does not get the row while the Workspace's row is drawn: the Workspace list's "Site visitors" leads to the page, and slot 23's count holds the chat's (`workspace/direct-messages-screen.md`). Workspace off: slot 23's "Chat" form (`workspace/direct-messages-workspace-off.md`).
 
 ## Where do the doors lead?
 - `window.pgChatOpenWith(userId)` and `window.pgChatOpenConversation(id)` are defined in `backend.src.js` (`pg_chat_doors_init()`): they go to `conversations.php?with=N` / `?chat=N`, in a new tab from the visual designer (`window.StyleDesigner`) or an open Artifact Canvas (`.pgie`). On the page `chat_backend.src.js` redefines them to open the talk in place. Callers are unchanged.
-- A person of the team, while the Workspace and direct messages are on: `?with=N` and `chat_open` lead to their direct message (`pg_chat_direct_url()`), so the page's "New conversation" does too.
+- A person of the team, while direct messages are on: `?with=N` and `chat_open` lead to their direct message (`pg_chat_direct_url()`), so the page's "New conversation" does too.
 - `?chat=N` on another page (an old banner address) goes to the page at once (with row 30 or 23 drawn); the push banners (`pg_chat_unread_for_push()`) carry `conversations.php?chat=N`.
 - The tour of the frame's chat step points at `#menu_item_30`.
 

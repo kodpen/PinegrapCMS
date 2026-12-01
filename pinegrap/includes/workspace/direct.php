@@ -33,6 +33,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /** The most direct messages ws_directs_for() lists. */
 define('WS_DIRECTS_MAX', 200);
 
+// The tour key in user.tours_seen that keeps the talks-only list's
+// "Workspace" card closed for a person (ws_talks_card()).
+define('WS_TALKS_CARD_KEY', 'chat_workspace_card.1');
+
 /**
  * May these two accounts talk in a direct message: two different accounts,
  * both of the team? Pure.
@@ -494,6 +498,153 @@ function ws_direct_request_refusal($action, $request)
     }
 
     return ($channel_id > 0) ? ws_direct_refusal(ws_channel($channel_id), $action) : '';
+}
+
+/**
+ * The panel actions that answer on a site whose Workspace is off while
+ * direct messages are on (ws_direct_on()): the screen's bootstrap, the sync
+ * and the tick, the list in the main menu (ws_side), New direct message's
+ * people (ws_direct_people) and every action ws_direct_action_classes()
+ * classes as a message but the two that reach past the talk: Forward (to a
+ * channel or a note) and the workspace search box (ws_palette). Each one
+ * that names a channel, a message or a call answers only for a direct
+ * message (ws_talk_request_refusal()). Pure.
+ *
+ * @return string[]
+ */
+function ws_talk_actions_without_workspace()
+{
+    $actions = ws_talk_actions_without_channel();
+
+    foreach (ws_direct_action_classes() as $action => $class) {
+        if (($class === 'message') && !in_array($action, array('ws_forward', 'ws_palette'), true) && !in_array($action, $actions, true)) {
+            $actions[] = $action;
+        }
+    }
+
+    return $actions;
+}
+
+/**
+ * The actions of ws_talk_actions_without_workspace() that may name no
+ * channel: with the Workspace off they carry direct messages only. Pure.
+ *
+ * @return string[]
+ */
+function ws_talk_actions_without_channel()
+{
+    return array('ws_bootstrap', 'ws_sync', 'ws_tick', 'ws_side', 'ws_direct_people');
+}
+
+/**
+ * The channel a talk action names: channel_id, else the channel of
+ * message_id, else that of call_id; 0 for none.
+ *
+ * @param array $request
+ * @return int
+ */
+function ws_talk_request_channel_id($request)
+{
+    $channel_id = (int) ($request['channel_id'] ?? 0);
+
+    if (($channel_id <= 0) && ((int) ($request['message_id'] ?? 0) > 0)) {
+        $channel_id = (int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $request['message_id'] . "'");
+    }
+
+    if (($channel_id <= 0) && ((int) ($request['call_id'] ?? 0) > 0) && function_exists('ws_call')) {
+        $call = ws_call((int) $request['call_id']);
+        $channel_id = $call ? (int) $call['channel_id'] : 0;
+    }
+
+    return $channel_id;
+}
+
+/**
+ * Why a talk action let through with the Workspace off may not run: it
+ * names no direct message. '' for one that may name none
+ * (ws_talk_actions_without_channel()) while it names none, and for one
+ * naming a direct message; the Workspace's sentence otherwise.
+ *
+ * @param string $action
+ * @param array  $request
+ * @return string
+ */
+function ws_talk_request_refusal($action, $request)
+{
+    $channel_id = ws_talk_request_channel_id($request);
+
+    if (($channel_id <= 0) && in_array((string) $action, ws_talk_actions_without_channel(), true)) {
+        return '';
+    }
+
+    return (($channel_id > 0) && ws_channel_is_direct(ws_channel($channel_id))) ? '' : lang('The workspace is not switched on.');
+}
+
+/**
+ * Is the Workspace off while direct messages are on: the frame then holds
+ * talks only (the "Chat" row, the reduced list, the card).
+ *
+ * @return bool
+ */
+function ws_talks_only()
+{
+    return !ws_enabled() && ws_direct_on();
+}
+
+/**
+ * May an address of workspace.php open with the Workspace off: a talk
+ * (?channel=N with ?message=N), ?direct=N, ?new=direct, or nothing. A view,
+ * a panel, a search or any other part is the Workspace's. The kind of the
+ * channel is asked apart. Pure.
+ *
+ * @param array $get $_GET
+ * @return bool
+ */
+function ws_talks_address_allowed($get)
+{
+    foreach ((array) $get as $key => $value) {
+        if (in_array((string) $key, array('channel', 'message', 'direct'), true)) {
+            continue;
+        }
+
+        if (((string) $key === 'new') && ((string) $value === 'direct')) {
+            continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
+ * The card at the foot of the talks-only list: the Workspace gives more.
+ * Null once the person closed it (the tour key in user.tours_seen, as the
+ * panel keeps a closed hint card); its button leads to the switch in Site
+ * Settings only for a person who may change it.
+ *
+ * @param array $user validate_user()
+ * @return array|null key, url ('' without the button)
+ */
+function ws_talks_card($user)
+{
+    if (!function_exists('pg_tour_seen') || pg_tour_seen(WS_TALKS_CARD_KEY, $user)) {
+        return null;
+    }
+
+    $url = '';
+
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    if (function_exists('pg_settings_may_open') && pg_settings_may_open('features', $user)) {
+        $url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('features', 'pgset-features');
+    }
+
+    return array('key' => WS_TALKS_CARD_KEY, 'url' => $url);
 }
 
 /**

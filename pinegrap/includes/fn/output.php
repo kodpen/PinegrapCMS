@@ -4964,31 +4964,41 @@ function output_menu($properties = false)
     // pays nothing on every panel page (but for the flows row's gate,
     // pg_flows_menu_row()). The list's data comes only on a Workspace screen,
     // which has loaded the whole module before the menu is drawn.
-    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
+    // With the Workspace off the row is drawn in its "Chat" form while the
+    // chat is on (CHAT_ENABLED, then ws_direct_on()): the chat icon, "Chat",
+    // the unread lines of the person's direct messages and the chat's unread
+    // conversations; its list holds the talks only (ws_side_talks_payload()).
+    $ws_menu_on = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+    if (($ws_menu_on || (defined('CHAT_ENABLED') && CHAT_ENABLED)) && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
         $ws_menu_rights = ws_ready() ? ws_rights($user) : null;
 
-        if ($ws_menu_rights && $ws_menu_rights['member']) {
+        $ws_menu_talks = !$ws_menu_on && $ws_menu_rights && $ws_menu_rights['member'] && ws_direct_on();
+
+        if (($ws_menu_on || $ws_menu_talks) && $ws_menu_rights && $ws_menu_rights['member']) {
 
             $menu_items[23]['id'] = 23;
             $menu_items[23]['href'] = 'workspace.php';
-            $menu_items[23]['menu_icon'] = 'workspace';
+            $menu_items[23]['menu_icon'] = $ws_menu_talks ? 'chat' : 'workspace';
             $menu_items[23]['color_class'] = 'workspace-color';
-            $menu_items[23]['title'] = 'Workspace';
+            $menu_items[23]['title'] = $ws_menu_talks ? 'Chat' : 'Workspace';
             $menu_items[23]['context'] = true;
             // The notifications the Workspace list places on its rows and
             // its tools dock's cells, their sum: one bounded count, as this
             // row draws on every panel page.
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+            if (!$ws_menu_talks) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+            }
             // With them the unread lines of the person's direct messages
             // and the chat's unread conversations: the list holds both
             // ("Direct messages", "Site visitors"), and the chat's own row
-            // is not drawn for a team member while the Workspace is on.
+            // is not drawn for a team member while slot 23 is.
             $menu_chat = pg_chat_menu_row();
             $ws_menu_chat_in = true;
-            $menu_items[23]['badge'] = ws_notice_count((int) $user['id'], $ws_menu_rights) + ws_direct_unread_count((int) $user['id'])
+            $menu_items[23]['badge'] = ($ws_menu_talks ? 0 : ws_notice_count((int) $user['id'], $ws_menu_rights)) + ws_direct_unread_count((int) $user['id'])
                 + (($menu_chat !== null) ? (int) $menu_chat['badge'] : 0);
             $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
             // The panel holds the Workspace list - the channels, discussions,
@@ -5002,6 +5012,11 @@ function output_menu($properties = false)
             // The Flows screen lights its own row and leaves the list shut;
             // the list keeps its link to it.
             if (($ws_side_screen === 'flows') && ($menu_flows !== null)) {
+                $ws_side_screen = '';
+            }
+
+            // With the Workspace off only the channel screen holds the talks.
+            if ($ws_menu_talks && ($ws_side_screen !== 'channels')) {
                 $ws_side_screen = '';
             }
 
@@ -5040,7 +5055,7 @@ function output_menu($properties = false)
             // the notes are one of the places, so the menu shows the
             // workspace whichever of the two rows was used. The row keeps
             // its address, so a new tab still opens the notes.
-            if (function_exists('ws_notes_ready') && ws_notes_ready()
+            if (!$ws_menu_talks && function_exists('ws_notes_ready') && ws_notes_ready()
                 && function_exists('ws_notes_menu_pinned') && ws_notes_menu_pinned((int) $user['id'])) {
                 $menu_items[24]['id'] = 24;
                 $menu_items[24]['href'] = 'workspace_notes.php';

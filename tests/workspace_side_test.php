@@ -439,7 +439,7 @@ function test_workspace_side_payload_carries_the_notices()
 	}
 
 	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');", $slot, 'the placed notices\' file is loaded');
-	pg_assert_contains("\$menu_items[23]['badge'] = ws_notice_count((int) \$user['id'], \$ws_menu_rights) + ws_direct_unread_count((int) \$user['id'])\n                + ((\$menu_chat !== null) ? (int) \$menu_chat['badge'] : 0);", $slot, 'the badge is the placed notices (cells included), the direct messages\' unread and the chat\'s');
+	pg_assert_contains("\$menu_items[23]['badge'] = (\$ws_menu_talks ? 0 : ws_notice_count((int) \$user['id'], \$ws_menu_rights)) + ws_direct_unread_count((int) \$user['id'])\n                + ((\$menu_chat !== null) ? (int) \$menu_chat['badge'] : 0);", $slot, 'the badge is the placed notices (cells included), the direct messages\' unread and the chat\'s');
 
 	// The channel screen keeps the sum as the list does.
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
