@@ -97,8 +97,31 @@ function pg_aff_prefill($contact)
         'email_address'     => $v('email_address'),
         'affiliate_name'    => $v('company'),
         'affiliate_website' => $v('website') !== '' ? $v('website') : 'http://',
-        'affiliate_code'    => '',
+        'affiliate_code'    => pg_aff_kept_code('', $v('affiliate_code'), $v('affiliate_approved')),
     );
+}
+
+/**
+ * The affiliate code the sign-up form writes. An approved affiliate who
+ * sends the form again (to change the address or the website) keeps the
+ * code it has: its links, the group offer's key code and its commissions
+ * carry that code, and a new one would leave them with no affiliate. A
+ * pending or new applicant writes the posted code. Pure.
+ *
+ * @param mixed $posted   the posted affiliate_code
+ * @param mixed $stored   contacts.affiliate_code, null without a contact
+ * @param mixed $approved contacts.affiliate_approved
+ * @return string
+ */
+function pg_aff_kept_code($posted, $stored, $approved)
+{
+    $stored = trim((string) $stored);
+
+    if (((int) $approved === 1) && ($stored !== '')) {
+        return $stored;
+    }
+
+    return (string) $posted;
 }
 
 /**
