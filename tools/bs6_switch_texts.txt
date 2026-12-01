@@ -396,7 +396,7 @@ text tone. Every value is a theme colour.
 <<<
                             '<button type="button" class="btn btn-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
 ===
-                            '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
+                            '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
 >>>
 
 @@ includes/fn/output.php
