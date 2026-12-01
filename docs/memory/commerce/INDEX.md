@@ -526,6 +526,7 @@
 - tax-line-rate-renewal-import.md: The rate a subscription renewal and a marketplace import store on their line (order_items.tax_rate, pg_tax_line_rate()), and the notice when an update changes a row of the EU VAT list
 - tax-oss-report.md: The One-Stop Shop Report (Commerce, oss_report.php): order_items.tax_country (11.0.287), lines shown apart, discount, euro at the period's last day, CSV [decision: decisions-made-schema-55.md]
 - tax-zone-commission-reward-boxes.md: Rate, commission and whole-number boxes read as their columns store them: tax zone rate, commission, reward points and goal, Site Settings whole numbers (pg_parse_whole_number())
+- tiktok-shop-connection.md: TikTok Shop marketplace accounts: the tiktok_shop connect provider (service ID, own authorize page and token address), the signed call, shop and warehouse selects
 - tr-district-carriers.md: What sends and writes ship_tos.district (#3654): the four Turkish carrier drivers (district first, city fallback), the needs-district hook, the n11 and Trendyol imports [decision: decisions-made-product-12.md]
 - tr-district-plate-code.md: ship_tos.district and states.plate_code (step 11.0.134, decision #3569): the district as free text, the plate fill by province name, the readiness probe, what reads them so far [decision: here]
 - tr-place-list.md: The Turkish place list (includes/geo/places/TR.json, 81 provinces, 973 districts): lookup, the city box suggester, the spelling written at save, the order screen's note for an unlisted district [decision: decisions-made-product-17.md]
