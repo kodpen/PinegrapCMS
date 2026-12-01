@@ -5,7 +5,7 @@
  *
  * @author      Kodpen
  * @link        https://kodpen.com
- * @copyright   2016-2025 Kodpen
+ * @copyright   2016-2026 Kodpen
  * @license     https://opensource.org/licenses/mit-license.html MIT License
  *
  */
@@ -13,14 +13,16 @@
 // -----------------------------
 // Variables
 // -----------------------------
-$is_installed   = false;
-$is_existing    = false;
-$output_install_button = '';
-$output_update_button  = '';
-$output_update_disable_class = '';
-$output_install_disable_class = '';
-$version = '';
-$message = '';
+$is_installed = false;
+$is_existing  = false;
+$version      = '';
+
+// The largest package accepted, counted while it arrives. A release is a
+// fraction of this; the ceiling only stops an answer that never ends from
+// filling the disk.
+if (!defined('DA_PACKAGE_MAX_BYTES')) {
+    define('DA_PACKAGE_MAX_BYTES', 300 * 1024 * 1024);
+}
 
 /**
  * User agent for the requests this assistant makes to the software server.
@@ -47,18 +49,6 @@ function da_user_agent()
     return 'Pinegrap/' . $version . ($host !== '' ? ' (+' . $host . ')' : '');
 }
 
-/**
- * Fetch a file over HTTP into $destination.
- *
- * Replaces file_put_contents($dest, fopen($url, 'r')), which had two faults:
- * the stream wrapper sends no User-Agent, and a failed fopen() returns false,
- * which file_put_contents() happily writes as an empty file. The caller then
- * found a zero-byte archive and reported "something went wrong while
- * extracting zip file" — an error message pointing at the wrong subsystem
- * entirely, for what was really a rejected download.
- *
- * Returns true on success.
- */
 /**
  * Whether PHP has a certificate store of its own: curl.cainfo, or one of the
  * files and directories OpenSSL looks in. The offline half of the software's
@@ -94,16 +84,43 @@ function da_php_ca_store()
 }
 
 /**
+ * The certificate file both downloaders verify against, or '' for the
+ * library's default store.
+ *
+ * Chosen the way the software chooses it, without the probe: the
+ * CURL_CA_BUNDLE override, else the shipped pinegrap/data/cacert.pem of an
+ * earlier download when PHP has no store of its own.
+ */
+function da_ca_file()
+{
+    if (defined('CURL_CA_BUNDLE') && CURL_CA_BUNDLE !== '' && is_file(CURL_CA_BUNDLE)) {
+        return CURL_CA_BUNDLE;
+    }
+
+    $shipped = dirname(__FILE__) . '/pinegrap/data/cacert.pem';
+
+    if (!da_php_ca_store() && is_file($shipped)) {
+        return $shipped;
+    }
+
+    return '';
+}
+
+/**
+ * Whether the site opted out of certificate verification explicitly.
+ */
+function da_insecure_tls()
+{
+    return defined('ALLOW_INSECURE_UPDATE_TLS') && ALLOW_INSECURE_UPDATE_TLS === true;
+}
+
+/**
  * Apply TLS verification to a cURL handle.
  *
  * Standalone twin of pg_curl_tls() in functions.php, because this file has to
  * work before the software exists. Same reasoning: this is the channel that
  * carries executable code, so an unverified certificate here means anyone able
  * to intercept the connection can choose what gets written into the web root.
- *
- * The store is chosen the way the software chooses it, without the probe:
- * the CURL_CA_BUNDLE override, else the shipped pinegrap/data/cacert.pem of
- * an earlier download when PHP has no store of its own, else cURL's default.
  *
  * Never falls back to unverified on failure — a silent downgrade only has to
  * be provoked once to be defeated. Opting out is an explicit setting.
@@ -113,82 +130,444 @@ function da_curl_tls($ch)
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 1);
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
 
-    $shipped = dirname(__FILE__) . '/pinegrap/data/cacert.pem';
+    $ca_file = da_ca_file();
 
-    if (defined('CURL_CA_BUNDLE') && CURL_CA_BUNDLE !== '' && is_file(CURL_CA_BUNDLE)) {
-        curl_setopt($ch, CURLOPT_CAINFO, CURL_CA_BUNDLE);
-    } elseif (!da_php_ca_store() && is_file($shipped)) {
-        curl_setopt($ch, CURLOPT_CAINFO, $shipped);
+    if ($ca_file !== '') {
+        curl_setopt($ch, CURLOPT_CAINFO, $ca_file);
     }
 
-    if (defined('ALLOW_INSECURE_UPDATE_TLS') && ALLOW_INSECURE_UPDATE_TLS === true) {
+    if (da_insecure_tls()) {
         curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, 0);
         curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 0);
     }
 }
 
-function da_download($url, $destination)
+/**
+ * Downloads the package at $url into $destination, written as it arrives so
+ * the package is never held in memory whole.
+ *
+ * cURL is used when it is installed; the stream wrapper only on a server
+ * without it. A cURL failure (a refused certificate above all) is never
+ * retried through the stream wrapper, which would verify against another
+ * store. Only https is spoken, redirects included, and the body is refused
+ * past $max_bytes.
+ *
+ * What came back has to be an archive: a firewall's 403 page or a proxy error
+ * is a valid HTTP body, and writing one under a .zip name turns a rejected
+ * download into a baffling extraction error. The file is removed on every
+ * failure.
+ *
+ * @return string '' on success, else 'write', 'unreachable', 'too_large' or 'not_archive'
+ */
+function da_download($url, $destination, $max_bytes)
 {
-    $bytes = false;
+    if (strpos($url, 'https://') !== 0) {
+        return 'unreachable';
+    }
 
-    if (function_exists('curl_init')) {
-        $ch = curl_init($url);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
-        da_curl_tls($ch);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
-        curl_setopt($ch, CURLOPT_TIMEOUT, 300);
+    $file = @fopen($destination, 'wb');
 
-        if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
-            curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
-            curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
-            curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
-        }
+    if (!$file) {
+        return 'write';
+    }
 
-        $body = curl_exec($ch);
-        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        unset($ch);
+    $error = function_exists('curl_init')
+        ? da_download_curl($url, $file, $max_bytes)
+        : da_download_stream($url, $file, $max_bytes);
 
-        if ($body !== false && $status === 200) {
-            $bytes = $body;
+    // A failed close is a failed flush: a full disk.
+    if (!fclose($file) && ($error === '')) {
+        $error = 'write';
+    }
+
+    if ($error === '') {
+        $head = @file_get_contents($destination, false, null, 0, 2);
+
+        if ($head !== 'PK') {
+            $error = 'not_archive';
         }
     }
 
-    // Stream wrapper fallback, with the User-Agent set explicitly — PHP sends
-    // none by default here.
-    if ($bytes === false) {
-        $context = stream_context_create(array(
-            'http' => array(
-                'method'  => 'GET',
-                'header'  => 'User-Agent: ' . da_user_agent() . "\r\n",
-                'timeout' => 300,
-            ),
-            'ssl' => array(
-                'verify_peer'      => !(defined('ALLOW_INSECURE_UPDATE_TLS') && ALLOW_INSECURE_UPDATE_TLS === true),
-                'verify_peer_name' => !(defined('ALLOW_INSECURE_UPDATE_TLS') && ALLOW_INSECURE_UPDATE_TLS === true),
-            ),
-        ));
-
-        $bytes = @file_get_contents($url, false, $context);
+    if ($error !== '') {
+        da_remove_package($destination);
     }
 
-    if ($bytes === false || $bytes === '') {
+    return $error;
+}
+
+/**
+ * The cURL half of da_download(): writes the body to $file chunk by chunk.
+ *
+ * @param resource $file
+ * @return string '' or the error code
+ */
+function da_download_curl($url, $file, $max_bytes)
+{
+    $received = 0;
+
+    // set by the writer when it stops the transfer itself
+    $stopped = '';
+
+    $ch = curl_init($url);
+    curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
+    da_curl_tls($ch);
+    curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+    curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
+    curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+    curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 15);
+    curl_setopt($ch, CURLOPT_TIMEOUT, 900);
+    curl_setopt($ch, CURLOPT_FAILONERROR, true);
+
+    // refused at once when the server announces a larger body
+    curl_setopt($ch, CURLOPT_MAXFILESIZE, $max_bytes);
+
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use ($file, $max_bytes, &$received, &$stopped) {
+        $length = strlen($chunk);
+        $received += $length;
+
+        if ($received > $max_bytes) {
+            $stopped = 'too_large';
+            return 0;
+        }
+
+        if (fwrite($file, $chunk) !== $length) {
+            $stopped = 'write';
+            return 0;
+        }
+
+        return $length;
+    });
+
+    if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
+        curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
+        curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
+        curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
+    }
+
+    $done = curl_exec($ch);
+    $errno = curl_errno($ch);
+    $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+    unset($ch);
+
+    if ($stopped !== '') {
+        return $stopped;
+    }
+
+    // 63 is CURLE_FILESIZE_EXCEEDED, raised by CURLOPT_MAXFILESIZE
+    if ($errno === 63) {
+        return 'too_large';
+    }
+
+    if (($done === false) || ($status !== 200)) {
+        return 'unreachable';
+    }
+
+    return '';
+}
+
+/**
+ * The stream wrapper half of da_download(), for a server without cURL. It
+ * verifies against the same certificate file cURL would use and follows no
+ * redirect: only a 200 from the https address asked is taken.
+ *
+ * @param resource $file
+ * @return string '' or the error code
+ */
+function da_download_stream($url, $file, $max_bytes)
+{
+    $ssl = array(
+        'verify_peer'      => !da_insecure_tls(),
+        'verify_peer_name' => !da_insecure_tls(),
+    );
+
+    $ca_file = da_ca_file();
+
+    if ($ca_file !== '') {
+        $ssl['cafile'] = $ca_file;
+    }
+
+    $context = stream_context_create(array(
+        'http' => array(
+            'method'          => 'GET',
+            'header'          => 'User-Agent: ' . da_user_agent() . "\r\n",
+            'timeout'         => 60,
+            'follow_location' => 0,
+            'ignore_errors'   => true,
+        ),
+        'ssl' => $ssl,
+    ));
+
+    $source = @fopen($url, 'rb', false, $context);
+
+    if (!$source) {
+        return 'unreachable';
+    }
+
+    $meta = stream_get_meta_data($source);
+    $status_line = isset($meta['wrapper_data'][0]) ? (string) $meta['wrapper_data'][0] : '';
+
+    if (!preg_match('#^HTTP/\S+\s+200\b#', $status_line)) {
+        fclose($source);
+        return 'unreachable';
+    }
+
+    $received = 0;
+    $error = '';
+
+    while (!feof($source)) {
+        $chunk = fread($source, 65536);
+
+        if ($chunk === false) {
+            $error = 'unreachable';
+            break;
+        }
+
+        $received += strlen($chunk);
+
+        if ($received > $max_bytes) {
+            $error = 'too_large';
+            break;
+        }
+
+        if (($chunk !== '') && (fwrite($file, $chunk) !== strlen($chunk))) {
+            $error = 'write';
+            break;
+        }
+
+        $meta = stream_get_meta_data($source);
+
+        if (!empty($meta['timed_out'])) {
+            $error = 'unreachable';
+            break;
+        }
+    }
+
+    fclose($source);
+
+    return $error;
+}
+
+/**
+ * Removes the downloaded package from the web root. Registered as a shutdown
+ * function too, so the package goes on every exit, a failure included.
+ */
+function da_remove_package($path)
+{
+    if (is_file($path)) {
+        @unlink($path);
+    }
+}
+
+/**
+ * Whether a folder takes a file: the assistant's copy of pg_dir_writable().
+ *
+ * is_writable() is the answer except on Windows, where PHP reads the folder's
+ * read-only attribute, which Explorer and OneDrive set and which stops no
+ * write; a folder that looks closed there is asked by making a file in it.
+ *
+ * @param string    $directory
+ * @param bool|null $windows null for this server
+ * @return bool
+ */
+function da_dir_writable($directory, $windows = null)
+{
+    $directory = (string) $directory;
+
+    if (($directory === '') || !@is_dir($directory)) {
         return false;
     }
 
-    // What came back has to actually be an archive. A firewall's 403 page or a
-    // proxy error is a perfectly valid HTTP body, and writing one under a .zip
-    // name turns a rejected download into a baffling extraction error.
-    if (substr($bytes, 0, 2) !== 'PK') {
+    if (@is_writable($directory)) {
+        return true;
+    }
+
+    if ($windows === null) {
+        $windows = (DIRECTORY_SEPARATOR === '\\');
+    }
+
+    if (!$windows) {
         return false;
     }
 
-    $written = @file_put_contents($destination, $bytes);
+    $probe = rtrim($directory, '/\\') . '/.da-probe-' . bin2hex(random_bytes(4));
+    $handle = @fopen($probe, 'x');
 
-    // A short write means a full disk; the truncated archive would then
-    // extract partially.
-    return ($written !== false && $written === strlen($bytes));
+    if (!$handle) {
+        return false;
+    }
+
+    fclose($handle);
+    @unlink($probe);
+
+    return true;
+}
+
+/**
+ * An archive entry's name as a plain relative path, without a trailing
+ * slash, or '' when it is not one ('..' or '.' segment, absolute, drive
+ * letter, empty segment, NUL) and would reach outside the folder. The same
+ * rule as pg_update_safe_entry() in the software.
+ *
+ * @param string $name
+ * @return string
+ */
+function da_safe_entry($name)
+{
+    $name = str_replace('\\', '/', rtrim((string) $name, '/\\'));
+
+    if (($name === '') || ($name[0] === '/') || (preg_match('#^[a-zA-Z]:#', $name) === 1) || (strpos($name, "\0") !== false)) {
+        return '';
+    }
+
+    foreach (explode('/', $name) as $part) {
+        if (($part === '') || ($part === '.') || ($part === '..')) {
+            return '';
+        }
+    }
+
+    return $name;
+}
+
+/**
+ * The entries of an archive that could not be unpacked into $destination.
+ *
+ * extractTo() stops at the first entry it cannot write and leaves the site
+ * half old, half new, so everything is asked before the first file is
+ * written: the folder itself must take files; a file that exists must be
+ * writable and not be a directory; a directory that exists must be one; a
+ * file or directory that does not exist needs its nearest existing parent to
+ * be a directory that takes files. The software's pg_extract_archive() asks
+ * the same.
+ *
+ * @param string $destination the folder the archive is unpacked into
+ * @param array  $files       file entry names (da_safe_entry())
+ * @param array  $directories directory entry names, without the slash
+ * @param int    $limit       stop after this many
+ * @return array the blocking entries (a directory with its slash), or
+ *               array($destination) when the folder itself takes no file;
+ *               empty when everything can be written
+ */
+function da_extract_blocked($destination, array $files, array $directories, $limit = 10)
+{
+    $destination = rtrim((string) $destination, '/\\');
+
+    clearstatcache();
+
+    if (!da_dir_writable($destination)) {
+        return array($destination);
+    }
+
+    // directory => whether a file can be created in it, asked once each
+    $answers = array();
+
+    $can_create_in = function ($directory) use ($destination, &$answers) {
+        if (isset($answers[$directory])) {
+            return $answers[$directory];
+        }
+
+        $probe = $directory;
+
+        while ((strlen($probe) > strlen($destination)) && !file_exists($probe)) {
+            $probe = dirname($probe);
+        }
+
+        $answers[$directory] = (is_dir($probe) && da_dir_writable($probe));
+
+        return $answers[$directory];
+    };
+
+    $blocked = array();
+
+    foreach ($directories as $entry) {
+        $target = $destination . '/' . $entry;
+
+        $refused = file_exists($target) ? !is_dir($target) : !$can_create_in(dirname($target));
+
+        if ($refused) {
+            $blocked[] = $entry . '/';
+
+            if (count($blocked) >= $limit) {
+                return $blocked;
+            }
+        }
+    }
+
+    foreach ($files as $entry) {
+        $target = $destination . '/' . $entry;
+
+        if (is_dir($target)) {
+            $refused = true;
+        } elseif (file_exists($target)) {
+            $refused = !is_writable($target);
+        } else {
+            $refused = !$can_create_in(dirname($target));
+        }
+
+        if ($refused) {
+            $blocked[] = $entry;
+
+            if (count($blocked) >= $limit) {
+                return $blocked;
+            }
+        }
+    }
+
+    return $blocked;
+}
+
+/**
+ * The text in the site's language on an installed site, English before an
+ * install. {var:n} is replaced as lang() does.
+ *
+ * @param string $text
+ * @param array  $vars
+ * @return string
+ */
+function da_t($text, array $vars = array())
+{
+    if (function_exists('lang') && defined('DB_DATABASE')) {
+        return $vars ? lang(array('string' => $text, 'vars' => $vars)) : lang($text);
+    }
+
+    foreach (array_values($vars) as $index => $value) {
+        $text = str_replace('{var:' . ($index + 1) . '}', (string) $value, $text);
+    }
+
+    return $text;
+}
+
+/**
+ * The assistant's own address, for the redirect after a POST: the script's
+ * path, never the raw request line.
+ */
+function da_self_path()
+{
+    $path = isset($_SERVER['SCRIPT_NAME']) ? (string) $_SERVER['SCRIPT_NAME'] : '';
+
+    if (($path === '') || ($path[0] !== '/') || (substr($path, 0, 2) === '//')
+        || preg_match('#[\x00-\x20\x7f\\\\]#', $path) || (substr($path, -4) !== '.php')) {
+        return basename(__FILE__);
+    }
+
+    return $path;
+}
+
+/**
+ * Headers for the page when init.php did not send the site's own: before an
+ * install nothing else does. The page asks no other host for anything, takes
+ * no script and cannot be framed.
+ */
+function da_security_headers()
+{
+    if (headers_sent()) {
+        return;
+    }
+
+    header('X-Frame-Options: DENY');
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: no-referrer');
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
 }
 
 /**
@@ -204,6 +583,11 @@ function da_session_start()
     if (session_status() !== PHP_SESSION_ACTIVE) {
         session_start();
     }
+}
+
+// The unit tests load the functions above without running the assistant.
+if (defined('DA_FUNCTIONS_ONLY')) {
+    return;
 }
 
 // -----------------------------
@@ -222,455 +606,454 @@ if (is_dir('pinegrap')) {
         da_session_start();
         $user = validate_user();
         validate_area_access($user, 'administrator');
-        $version = 'Version: ' . VERSION;
+        $version = VERSION;
         $is_installed = true;
-
-        $output_install_disable_class = ' disabled';
-        $output_install_button = '<button class="col-12 w-100 btn btn-primary my-2 disabled rounded-pill">Install</button>';
 
     } else {
         da_session_start();
-        $output_install_button = '<a href="pinegrap/install/index.php" class="col-12 w-100 btn btn-primary my-2 rounded-pill">Complete Install</a>';
-        $output_update_disable_class = ' disabled';
     }
 
 } else {
     da_session_start();
-    $output_install_button = '<button type="submit" name="action" value="install" class="col-12 w-100 btn btn-primary my-2 rounded-pill" onclick="return confirm(\'Are you sure to download and install the Pinegrap Software?\')">Install</button>';
-    $output_update_disable_class = ' disabled';
 
     unset($_SESSION['software']['download_assistant']['update']['avaliable']);
     unset($_SESSION['software']['download_assistant']['update']['version']);
 }
 
-// -----------------------------
-// HTML header & footer
-// -----------------------------
-$output_header = '<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, shrink-to-fit=no">
-  <title>Pinegrap Download Assistant</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">';
+if (!$is_installed) {
+    da_security_headers();
+}
 
-$output_footer = '
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>';
+if (!headers_sent()) {
+    header('Cache-Control: no-store');
+}
 
 // -----------------------------
 // Main Logic
 // -----------------------------
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
 
-    if (isset($_SESSION['software']['download_assistant']['update']['avaliable'])
+    if (!$is_existing) {
+        $state = 'fresh';
+    } elseif (!$is_installed) {
+        $state = 'partial';
+    } elseif (isset($_SESSION['software']['download_assistant']['update']['avaliable'])
         && $_SESSION['software']['download_assistant']['update']['avaliable'] === 'yes') {
-        $output_update_btn_value = 'update';
-        $output_update_btn_label = 'Update Now (' . $version . ' → ' . $_SESSION['software']['download_assistant']['update']['version'] . ')';
+        $state = 'update';
     } else {
-        $output_update_btn_value = 'check';
-        $output_update_btn_label = 'Check Updates';
+        $state = 'installed';
     }
 
-    $output_update_button = '<button type="submit" name="action" value="' . $output_update_btn_value . '" class="col-12 w-100 btn btn-primary my-2  rounded-pill ' . $output_update_disable_class . '">' . $output_update_btn_label . '</button>';
+    $new_version = isset($_SESSION['software']['download_assistant']['update']['version'])
+        ? (string) $_SESSION['software']['download_assistant']['update']['version'] : '';
 
-    if ($is_existing) {
-        $message = 'The Pinegrap Software already exists';
-        $message .= $is_installed ? ' and installed.' : ' but not installed.';
+    $notice = '';
+
+    if (isset($_SESSION['software']['download_assistant']['message'])) {
+        $notice = (string) $_SESSION['software']['download_assistant']['message'];
+        unset($_SESSION['software']['download_assistant']['message']);
     }
 
-    echo output_download_assistant_html_content(
-        $output_header,
-        $output_footer,
-        $output_install_button,
-        $output_update_button,
-        $message,
-        $version
-    );
-
-} else {
-    $action = $_POST['action'] ?? '';
-
-    // Update and the update check work on an existing installation,
-    // so they are only accepted from the signed-in administrator validated
-    // above, and only when the form carries that session's token. A
-    // half-installed copy (the directory exists but the database does not)
-    // has neither a user nor a token, so those actions are refused there;
-    // all it can do is finish the install wizard. A fresh install is only
-    // accepted while there is no software directory at all.
-    if (in_array($action, ['update', 'check'], true)) {
-        if (!$is_installed) {
-            $_SESSION['software']['download_assistant']['message'] = 'Complete the installation before you run an update or an update check.';
-            header('Location: ' . $_SERVER['REQUEST_URI']);
-            exit;
-        }
-
-        validate_token_field();
-    } elseif (($action === 'install') && $is_existing) {
-        $_SESSION['software']['download_assistant']['message'] = 'The software directory already exists, so a new install is not offered.';
-        header('Location: ' . $_SERVER['REQUEST_URI']);
-        exit;
-    }
-
-    if (in_array($action, ['install', 'update'])) {
-
-        $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
-
-        if (is_file($software_file)) {
-            unlink($software_file);
-        }
-
-        // A rejected or failed download used to fall through to the ZIP
-        // handling below and surface as an extraction error, which sends
-        // whoever is debugging it to entirely the wrong place.
-        if (!da_download("https://kodpen.com/" . $software_file, $software_file)) {
-            $_SESSION['software']['download_assistant']['message'] =
-                'Could not download ' . $software_file . ' from the software server. '
-                . 'Check that this server can reach kodpen.com, that a firewall in '
-                . 'front of it is not rejecting the request, and that the certificate '
-                . 'verifies — a server without an up-to-date certificate store '
-                . 'needs one before the software can be downloaded.';
-
-            header('Location: ' . $_SERVER['REQUEST_URI']);
-            exit;
-        }
-
-        $path = pathinfo(realpath($software_file), PATHINFO_DIRNAME);
-        $zip = new ZipArchive;
-
-        // CHECKCONS rejects a damaged archive before a single file is touched,
-        // rather than half-applying it. Falls back to a plain open so an
-        // archive that only fails the strict check still gets a real error.
-        $opened = $zip->open($software_file, ZipArchive::CHECKCONS);
-
-        if ($opened !== TRUE) {
-            $opened = $zip->open($software_file);
-        }
-
-        if ($opened === TRUE) {
-            // Record what the archive claims to hold, so it can be confirmed
-            // afterwards. extractTo() stops at the first entry it cannot write
-            // and everything after it is silently never created — the reason
-            // an update can leave files missing while reporting success.
-            $expected_entries = array();
-
-            // An entry that is not a plain relative path ('..' or '.'
-            // segment, absolute, drive letter, empty segment, NUL) would
-            // reach outside this folder: the archive is refused whole, as
-            // pg_extract_archive() does in the software.
-            $unsafe_entries = array();
-
-            for ($i = 0; $i < $zip->numFiles; $i++) {
-                $stat = $zip->statIndex($i);
-
-                if (!$stat || !isset($stat['name'])) {
-                    continue;
-                }
-
-                $entry_name = str_replace('\\', '/', rtrim($stat['name'], '/'));
-                $entry_safe = ($entry_name !== '') && ($entry_name[0] !== '/')
-                    && (preg_match('#^[a-zA-Z]:#', $entry_name) !== 1) && (strpos($entry_name, "\0") === false);
-
-                foreach (explode('/', $entry_name) as $entry_part) {
-                    if (($entry_part === '') || ($entry_part === '.') || ($entry_part === '..')) {
-                        $entry_safe = false;
-                    }
-                }
-
-                if (!$entry_safe) {
-                    $unsafe_entries[] = $stat['name'];
-                } elseif (substr($stat['name'], -1) !== '/') {
-                    $expected_entries[] = $stat['name'];
-                }
-            }
-
-            if ($unsafe_entries) {
-                $zip->close();
-
-                $_SESSION['software']['download_assistant']['message'] = 'The archive names files outside this folder, so nothing was unpacked (for example: '
-                    . implode(', ', array_slice($unsafe_entries, 0, 3)) . ').';
-
-                header('Location: ' . $_SERVER['REQUEST_URI']);
-                exit;
-            }
-
-            $extracted = $zip->extractTo($path);
-            $zip->close();
-
-            $missing = array();
-
-            if ($extracted) {
-                $base = rtrim($path, '/\\') . '/';
-
-                foreach ($expected_entries as $entry) {
-                    if (!file_exists($base . $entry)) {
-                        $missing[] = $entry;
-
-                        if (count($missing) >= 25) {
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (!$extracted || $missing) {
-                $_SESSION['software']['download_assistant']['message'] = !$extracted
-                    ? 'Extraction failed. Check that the web server can write to this directory and that the disk is not full.'
-                    : count($missing) . '+ file(s) were not written (for example: '
-                        . implode(', ', array_slice($missing, 0, 3))
-                        . '). The installation is partially updated — run the update again, or Settings › Jobs › Repair Software in the control panel.';
-
-                header('Location: ' . $_SERVER['REQUEST_URI']);
-                exit;
-            }
-
-            if (is_file($software_file)) {
-                unlink($software_file);
-            }
-
-            if ($action === 'install') {
-                header('Location: pinegrap/install/index.php');
-                exit;
-            } else {
-                clear_update_session();
-
-                include_once('pinegrap/liveform.class.php');
-                $liveform_welcome = new liveform('welcome');
-
-                if ($action === 'update') {
-                    log_activity(lang('Software Updated Successfully'), $_SESSION['sessionusername']);
-                    $liveform_welcome->add_notice(lang('Software Updated Successfully'));
-                }
-
-                db("UPDATE config SET software_update_available = 0");
-
-                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/index.php?automated_upgrade=true');
-                exit;
-            }
-
-        } else {
-            if (is_file($software_file)) {
-                unlink($software_file);
-            }
-            $message = 'Something went wrong while extracting zip file.';
-            echo output_download_assistant_html_content(
-                $output_header,
-                $output_footer,
-                $output_install_button,
-                $output_update_button,
-                $message,
-                $version
-            );
-        }
-
-    } elseif ($action === 'check') {
-        if (!function_exists('curl_init')) {
-            $_SESSION['software']['download_assistant']['message'] = 'cURL not available on this server.';
-            header('Location: ' . $_SERVER['REQUEST_URI']);
-            exit;
-        }
-
-        // Request data
-        $request = [
-            'hostname'      => defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : $_SERVER['HTTP_HOST'],
-            'url'           => (defined('URL_SCHEME') ? URL_SCHEME : 'http://') . $_SERVER['HTTP_HOST'] . ($_SERVER['REQUEST_URI'] ?? ''),
-            'version'       => defined('VERSION') ? VERSION : '0.0.0',
-            'edition'       => defined('EDITION') ? EDITION : '',
-            'uname'         => php_uname(),
-            'os'            => PHP_OS,
-            'web_server'    => $_SERVER['SERVER_SOFTWARE'] ?? '',
-            'php_version'   => phpversion(),
-            'mysql_version' => function_exists('db') ? db("SELECT VERSION()") : '',
-            'installer'     => defined('INSTALLER') ? INSTALLER : '',
-            'private_label' => defined('PRIVATE_LABEL') ? PRIVATE_LABEL : ''
-        ];
-
-        $API     = '59593DS72233483322T669223344';
-        $REQUEST = 'latest_version';
-
-        $ch = curl_init();
-        curl_setopt($ch, CURLOPT_URL, 'https://www.kodpen.com/api2?API=' . $API . '&REQUEST=' . $REQUEST);
-        curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
-        curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
-        curl_setopt($ch, CURLOPT_TIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
-        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 0);
-        da_curl_tls($ch);
-        curl_setopt($ch, CURLOPT_FORBID_REUSE, true);
-        curl_setopt($ch, CURLOPT_POST, 1);
-        curl_setopt($ch, CURLOPT_POSTFIELDS, (function_exists('encode_json') ? encode_json($request) : json_encode($request)));
-        curl_setopt($ch, CURLOPT_HTTPHEADER, [
-            'Content-Type: application/json',
-            'Content-Length: ' . strlen((function_exists('encode_json') ? encode_json($request) : json_encode($request)))
-        ]);
-
-        if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
-            curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
-            curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
-            curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
-        }
-
-        $response = curl_exec($ch);
-        $curl_errno = curl_errno($ch);
-        $curl_error = curl_error($ch);
-        unset($ch);
-
-        if ($response === false) {
-            $_SESSION['software']['download_assistant']['message'] =
-                'Could not contact update server. Error ' . $curl_errno . ': ' . $curl_error;
-            header('Location: ' . $_SERVER['REQUEST_URI']);
-            exit;
-        }
-
-        $response = decode_json($response);
-
-        if (!isset($response['version'])) {
-            $_SESSION['software']['download_assistant']['message'] = 'Invalid response from update server.';
-            header('Location: ' . $_SERVER['REQUEST_URI']);
-            exit;
-        }
-
-        $new_version = trim($response['version']);
-        $old_version = defined('VERSION') ? VERSION : '0.0.0';
-
-        if (is_newer_version($old_version, $new_version)) {
-            $_SESSION['software']['download_assistant']['update']['avaliable'] = 'yes';
-            $_SESSION['software']['download_assistant']['update']['version']   = $new_version;
-            $_SESSION['software']['download_assistant']['message'] = 'New update available: ' . $new_version;
-        } else {
-            clear_update_session();
-            $_SESSION['software']['download_assistant']['message'] = 'You are already on the latest version.';
-        }
-
-        header('Location: ' . $_SERVER['REQUEST_URI']);
-        exit;
-
-    }
+    echo da_page($state, $version, $new_version, $notice);
+    exit;
 }
+
+$action = isset($_POST['action']) ? (string) $_POST['action'] : '';
+
+// Update and the update check work on an existing installation, so they are
+// only accepted from the signed-in administrator validated above, and only
+// when the form carries that session's token. A half-installed copy (the
+// directory exists but the database does not) has neither a user nor a
+// token, so those actions are refused there; all it can do is finish the
+// install wizard. A fresh install is only accepted while there is no
+// software directory at all.
+if (in_array($action, array('update', 'check'), true)) {
+    if (!$is_installed) {
+        da_message(da_t('Complete the installation before you run an update or an update check.'));
+    }
+
+    validate_token_field();
+} elseif ($action === 'install') {
+    if ($is_existing) {
+        da_message(da_t('The software directory already exists, so a new install is not offered.'));
+    }
+} else {
+    da_redirect();
+}
+
+if (($action === 'install') || ($action === 'update')) {
+
+    if (empty($_POST['confirm'])) {
+        da_message(da_t('Tick the box to confirm, then run it again.'));
+    }
+
+    $root = dirname(__FILE__);
+
+    // Asked before anything is downloaded: a web root that takes no file
+    // would only fail after the whole package had arrived.
+    if (!da_dir_writable($root)) {
+        da_message(da_t('The web server cannot write to this folder: {var:1}. Give the web server\'s user write permission on it and run it again.', array($root)));
+    }
+
+    $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
+    $package = $root . '/' . $software_file;
+
+    register_shutdown_function('da_remove_package', $package);
+    da_remove_package($package);
+
+    if (function_exists('set_time_limit')) {
+        @set_time_limit(0);
+    }
+
+    $download_error = da_download('https://kodpen.com/' . $software_file, $package, DA_PACKAGE_MAX_BYTES);
+
+    if ($download_error === 'write') {
+        da_message(da_t('The package could not be written to this folder. Check that the disk is not full and that the web server can write to {var:1}.', array($root)));
+    } elseif ($download_error === 'too_large') {
+        da_message(da_t('The software server sent more than {var:1} MB, so the download was stopped.', array((int) (DA_PACKAGE_MAX_BYTES / 1048576))));
+    } elseif ($download_error === 'not_archive') {
+        da_message(da_t('The answer to the download was not a software package. A firewall or proxy in front of this server may have answered instead.'));
+    } elseif ($download_error !== '') {
+        da_message(da_t('Could not download {var:1} from the software server. Check that this server can reach kodpen.com, that a firewall in front of it is not rejecting the request, and that the certificate verifies: a server without an up-to-date certificate store needs one before the software can be downloaded.', array($software_file)));
+    }
+
+    if (!class_exists('ZipArchive')) {
+        da_message(da_t('The ZipArchive extension is not available on this server.'));
+    }
+
+    $zip = new ZipArchive();
+
+    // CHECKCONS rejects a damaged archive before a single file is touched,
+    // rather than half-applying it. Falls back to a plain open so an archive
+    // that only fails the strict check still gets a real error.
+    $opened = $zip->open($package, ZipArchive::CHECKCONS);
+
+    if ($opened !== true) {
+        $opened = $zip->open($package);
+    }
+
+    if ($opened !== true) {
+        da_message(da_t('The downloaded package could not be opened. It is most likely incomplete: run it again.'));
+    }
+
+    // What the archive claims to hold, so it can be checked against the
+    // folder before and confirmed after extraction.
+    $expected_files = array();
+    $expected_directories = array();
+
+    // An entry that is not a plain relative path would reach outside this
+    // folder: the archive is refused whole, as pg_extract_archive() does.
+    $unsafe_entries = array();
+
+    for ($i = 0; $i < $zip->numFiles; $i++) {
+        $stat = $zip->statIndex($i);
+
+        if (!$stat || !isset($stat['name'])) {
+            continue;
+        }
+
+        $entry_name = da_safe_entry($stat['name']);
+
+        if ($entry_name === '') {
+            $unsafe_entries[] = $stat['name'];
+        } elseif (substr($stat['name'], -1) === '/') {
+            $expected_directories[] = $entry_name;
+        } else {
+            $expected_files[] = $entry_name;
+        }
+    }
+
+    if ($unsafe_entries) {
+        $zip->close();
+
+        da_message(da_t('The archive names files outside this folder, so nothing was unpacked (for example: {var:1}).', array(implode(', ', array_slice($unsafe_entries, 0, 3)))));
+    }
+
+    $blocked = da_extract_blocked($root, $expected_files, $expected_directories);
+
+    if ($blocked) {
+        $zip->close();
+
+        da_message(da_t('Nothing was unpacked: the web server cannot write these paths in {var:1}: {var:2}. Give the web server\'s user write permission on them, or delete them over FTP, and run it again.', array($root, implode(', ', array_slice($blocked, 0, 5)))));
+    }
+
+    $extracted = $zip->extractTo($root);
+    $zip->close();
+
+    $missing = array();
+
+    if ($extracted) {
+        clearstatcache();
+
+        foreach ($expected_files as $entry) {
+            if (!file_exists($root . '/' . $entry)) {
+                $missing[] = $entry;
+
+                if (count($missing) >= 25) {
+                    break;
+                }
+            }
+        }
+    }
+
+    if (!$extracted) {
+        da_message(da_t('Extraction failed. Check that the web server can write to this directory and that the disk is not full.'));
+    }
+
+    if ($missing) {
+        da_message(da_t('{var:1}+ file(s) were not written (for example: {var:2}). The installation is partially updated: run the update again, or Settings › Jobs › Repair Software in the control panel.', array(count($missing), implode(', ', array_slice($missing, 0, 3)))));
+    }
+
+    da_remove_package($package);
+
+    if ($action === 'install') {
+        header('Location: pinegrap/install/index.php');
+        exit;
+    }
+
+    clear_update_session();
+
+    include_once('pinegrap/liveform.class.php');
+    $liveform_welcome = new liveform('welcome');
+
+    log_activity(lang('Software Updated Successfully'), $_SESSION['sessionusername']);
+    $liveform_welcome->add_notice(lang('Software Updated Successfully'));
+
+    db("UPDATE config SET software_update_available = 0");
+
+    header('Location: ' . PATH . SOFTWARE_DIRECTORY . '/install/index.php?automated_upgrade=true');
+    exit;
+}
+
+// $action === 'check'
+if (!function_exists('curl_init')) {
+    da_message(da_t('cURL is not available on this server.'));
+}
+
+// Request data
+$request = [
+    'hostname'      => defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : $_SERVER['HTTP_HOST'],
+    'url'           => (defined('URL_SCHEME') ? URL_SCHEME : 'http://') . $_SERVER['HTTP_HOST'] . ($_SERVER['REQUEST_URI'] ?? ''),
+    'version'       => defined('VERSION') ? VERSION : '0.0.0',
+    'edition'       => defined('EDITION') ? EDITION : '',
+    'uname'         => php_uname(),
+    'os'            => PHP_OS,
+    'web_server'    => $_SERVER['SERVER_SOFTWARE'] ?? '',
+    'php_version'   => phpversion(),
+    'mysql_version' => function_exists('db') ? db("SELECT VERSION()") : '',
+    'installer'     => defined('INSTALLER') ? INSTALLER : '',
+    'private_label' => defined('PRIVATE_LABEL') ? PRIVATE_LABEL : ''
+];
+
+$API     = '59593DS72233483322T669223344';
+$REQUEST = 'latest_version';
+
+$ch = curl_init();
+curl_setopt($ch, CURLOPT_URL, 'https://www.kodpen.com/api2?API=' . $API . '&REQUEST=' . $REQUEST);
+curl_setopt($ch, CURLOPT_RETURNTRANSFER, 1);
+curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
+curl_setopt($ch, CURLOPT_TIMEOUT, 10);
+curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 0);
+da_curl_tls($ch);
+curl_setopt($ch, CURLOPT_FORBID_REUSE, true);
+curl_setopt($ch, CURLOPT_POST, 1);
+curl_setopt($ch, CURLOPT_POSTFIELDS, (function_exists('encode_json') ? encode_json($request) : json_encode($request)));
+curl_setopt($ch, CURLOPT_HTTPHEADER, [
+    'Content-Type: application/json',
+    'Content-Length: ' . strlen((function_exists('encode_json') ? encode_json($request) : json_encode($request)))
+]);
+
+if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
+    curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
+    curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
+    curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
+}
+
+$response = curl_exec($ch);
+$curl_errno = curl_errno($ch);
+$curl_error = curl_error($ch);
+unset($ch);
+
+if ($response === false) {
+    da_message(da_t('Could not contact the update server. Error {var:1}: {var:2}', array($curl_errno, $curl_error)));
+}
+
+$response = decode_json($response);
+
+if (!isset($response['version'])) {
+    da_message(da_t('Invalid response from the update server.'));
+}
+
+$new_version = trim($response['version']);
+$old_version = defined('VERSION') ? VERSION : '0.0.0';
+
+if (is_newer_version($old_version, $new_version)) {
+    $_SESSION['software']['download_assistant']['update']['avaliable'] = 'yes';
+    $_SESSION['software']['download_assistant']['update']['version']   = $new_version;
+    da_message(da_t('New update available: {var:1}', array($new_version)));
+}
+
+clear_update_session();
+da_message(da_t('You are already on the latest version.'));
 
 // -----------------------------
 // Helper Functions
 // -----------------------------
+
+/**
+ * Sends the browser back to the assistant's own address and ends the request.
+ */
+function da_redirect()
+{
+    header('Location: ' . da_self_path());
+    exit;
+}
+
+/**
+ * Keeps $text for the next page view and redirects there.
+ *
+ * @param string $text
+ */
+function da_message($text)
+{
+    $_SESSION['software']['download_assistant']['message'] = $text;
+    da_redirect();
+}
+
 function clear_update_session()
 {
     unset($_SESSION['software']['download_assistant']['update']['avaliable']);
     unset($_SESSION['software']['download_assistant']['update']['version']);
 }
 
-function output_download_assistant_html_content(
-    string $header,
-    string $footer,
-    string $install_btn,
-    string $update_btn,
-    string $message,
-    string $version
-) {
-    $extra_message = '';
-    if (isset($_SESSION['software']['download_assistant']['message'])) {
-        $extra_message = '<div class="alert alert-primary mt-3">' 
-            . htmlspecialchars($_SESSION['software']['download_assistant']['message'], ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401) 
-            . '</div>';
-        unset($_SESSION['software']['download_assistant']['message']);
+/**
+ * The assistant's page: one card in the panel's look, with every style
+ * inline, so it asks no other host for anything and needs no script.
+ *
+ * @param string $state       'fresh', 'partial', 'installed' or 'update'
+ * @param string $version     the installed version, '' before an install
+ * @param string $new_version the version an update brings
+ * @param string $notice      the message of the last action, or ''
+ * @return string
+ */
+function da_page($state, $version, $new_version, $notice)
+{
+    $e = function ($text) {
+        return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    };
+
+    $body = '';
+
+    if ($notice !== '') {
+        $body .= '<div class="da-notice" role="status">' . $e($notice) . '</div>';
     }
 
-    // Decorative background (gradient + pattern overlay)
-    $pattern_css = '
-        <style>
-            body {
-                background: linear-gradient(118deg, #fff172 15%, #884cff);
-                background-size: 120% 120%;
-                background-attachment: fixed;
-                min-height: 100vh;
-                color: #fff;
-                /* Animation */
-                animation: gradientShift 30s ease infinite;
-            }
+    if ($state === 'fresh') {
+        $body .= '<p>' . $e(da_t('Pinegrap is not installed in this folder yet. The assistant downloads the software from kodpen.com, unpacks it here and opens the install wizard.')) . '</p>'
+            . '<form method="post">'
+            . '<label class="da-check"><input type="checkbox" name="confirm" value="1" required> <span>' . $e(da_t('Download the software from kodpen.com and unpack it into this folder.')) . '</span></label>'
+            . '<button type="submit" name="action" value="install" class="da-button">' . $e(da_t('Install')) . '</button>'
+            . '</form>';
+    } elseif ($state === 'partial') {
+        $body .= '<p>' . $e(da_t('The software folder is here, but the software is not installed yet.')) . '</p>'
+            . '<a href="pinegrap/install/index.php" class="da-button">' . $e(da_t('Complete Install')) . '</a>';
+    } else {
+        $token = function_exists('get_token_field') ? get_token_field() : '';
 
-            body::before {
-                content: "";
-                position: absolute;
-                top: 0; left: 0; right: 0; bottom: 0;
-                background-image: radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px);
-                background-size: 25px 25px;
-                z-index: 0;
-            }
-            main, .card {
-                position: relative;
-                z-index: 1;
-            }
-            .card {    
-                background: transparent;
-                backdrop-filter: saturate(1.6) brightness(1.3) blur(30px);
-                color: #212529;
-                overflow: hidden;
-            }
-            .reposition{
-                min-height: 60vh;
-                align-items: center;
-            }
+        $body .= '<p class="da-version">' . $e(da_t('Installed version: {var:1}', array($version))) . '</p>';
 
-            
-            /* Gradient animation */
-            @keyframes gradientShift {
-                0%   { background-position: 0% 50%; }
-                50%  { background-position: 100% 50%; }
-                100% { background-position: 0% 50%; }
-            }
+        if ($state === 'update') {
+            $body .= '<p class="da-quiet">' . $e(da_t('The update replaces the software\'s files without a backup. The panel\'s own update (Settings › Software) takes one first.')) . '</p>'
+                . '<form method="post">' . $token
+                . '<label class="da-check"><input type="checkbox" name="confirm" value="1" required> <span>' . $e(da_t('Replace the software\'s files without a backup.')) . '</span></label>'
+                . '<button type="submit" name="action" value="update" class="da-button">' . $e(da_t('Update to {var:1}', array($new_version))) . '</button>'
+                . '</form>';
+        } else {
+            $body .= '<form method="post">' . $token
+                . '<button type="submit" name="action" value="check" class="da-button">' . $e(da_t('Check for updates')) . '</button>'
+                . '</form>';
+        }
 
-        </style>
-    ';
+        $body .= '<p class="da-quiet da-after">' . $e(da_t('Repairing an installed copy is done from the control panel: Settings › Jobs › Repair Software.')) . '</p>';
+    }
 
-    return $header . $pattern_css . '
-    <main class="container py-5 ">
-        <div class="row justify-content-center reposition">
-            <div class="col-md-6 col-lg-4 ">
-
-                <!-- Logo -->
-                <div class="text-center mb-3">
-                    
-                    <svg style="width: 100%;height: auto;aspect-ratio: 20/3;fill:#ffffff5c" class="my-3" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 921.38 191.64">
-		                <path d="m273.62,8.02h26.52v74.47l33.87-33.66h33.87l-38.76,39.17,45.29,62.84h-29.58l-33.66-46.11-11.02,11.02v35.09h-26.52V8.02Z"></path>
-		                <path d="m446.32,54.23c8.09,4.69,14.49,11.09,19.18,19.18,4.69,8.09,7.04,16.9,7.04,26.42s-2.35,18.33-7.04,26.42c-4.69,8.09-11.09,14.49-19.18,19.18-8.09,4.69-16.9,7.04-26.42,7.04s-18.33-2.35-26.42-7.04c-8.09-4.69-14.49-11.08-19.18-19.18-4.69-8.09-7.04-16.9-7.04-26.42s2.35-18.33,7.04-26.42c4.69-8.09,11.08-14.49,19.18-19.18,8.09-4.69,16.9-7.04,26.42-7.04s18.33,2.35,26.42,7.04Zm-44.99,26.52c-5.03,5.1-7.55,11.46-7.55,19.08s2.52,13.98,7.55,19.08c5.03,5.1,11.29,7.65,18.77,7.65s13.67-2.55,18.57-7.65,7.34-11.46,7.34-19.08-2.45-13.98-7.34-19.08c-4.9-5.1-11.09-7.65-18.57-7.65s-13.74,2.55-18.77,7.65Z"></path>
-		                <path d="m580.77,126.25c-4.69,8.09-11.05,14.49-19.08,19.18-8.03,4.69-16.8,7.04-26.32,7.04s-18.29-2.35-26.32-7.04c-8.03-4.69-14.42-11.08-19.18-19.18-4.76-8.09-7.14-16.9-7.14-26.42s2.38-18.33,7.14-26.42c4.76-8.09,11.15-14.49,19.18-19.18,8.02-4.69,16.8-7.04,26.32-7.04s18.5,2.59,25.71,7.75V8.02h26.73v91.81c0,9.52-2.35,18.33-7.04,26.42Zm-64.17-45.5c-4.9,5.1-7.34,11.46-7.34,19.08s2.45,13.98,7.34,19.08,11.08,7.65,18.57,7.65,13.74-2.55,18.77-7.65c5.03-5.1,7.55-11.46,7.55-19.08s-2.52-13.98-7.55-19.08c-5.03-5.1-11.29-7.65-18.77-7.65s-13.67,2.55-18.57,7.65Z"></path>
-		                <path d="m607.09,73.41c4.69-8.09,11.05-14.49,19.08-19.18,8.02-4.69,16.8-7.04,26.32-7.04s18.29,2.35,26.32,7.04c8.02,4.69,14.42,11.09,19.18,19.18,4.76,8.09,7.14,16.9,7.14,26.42s-2.38,18.33-7.14,26.42c-4.76,8.09-11.15,14.49-19.18,19.18-8.03,4.69-16.8,7.04-26.32,7.04s-18.5-2.58-25.71-7.75v46.92h-26.73v-91.81c0-9.52,2.35-18.33,7.04-26.42Zm64.17,45.5c4.9-5.1,7.34-11.46,7.34-19.08s-2.45-13.98-7.34-19.08c-4.9-5.1-11.09-7.65-18.57-7.65s-13.74,2.55-18.77,7.65c-5.03,5.1-7.55,11.46-7.55,19.08s2.52,13.98,7.55,19.08c5.03,5.1,11.29,7.65,18.77,7.65s13.67-2.55,18.57-7.65Z"></path>
-		                <path d="m722.16,73.82c4.55-8.09,10.81-14.55,18.77-19.38,7.96-4.83,16.7-7.24,26.22-7.24,8.7,0,17.07,2.01,25.09,6.02,8.02,4.01,14.65,9.83,19.89,17.44,5.24,7.62,7.99,16.6,8.26,26.93.13,4.35-.14,8.57-.82,12.65h-75.69c1.22,5.03,3.91,9.01,8.06,11.94,4.15,2.93,9.21,4.39,15.2,4.39,4.21,0,7.65-.54,10.3-1.63,2.65-1.09,5.07-2.52,7.24-4.28l31.62.2c-4.22,9.39-10.68,17-19.38,22.85-8.71,5.85-18.36,8.77-28.97,8.77-9.66,0-18.5-2.35-26.52-7.04-8.03-4.69-14.38-11.05-19.08-19.08-4.69-8.02-7.04-16.8-7.04-26.32s2.28-18.12,6.83-26.22Zm69.88,15.2c-2.04-4.76-5.27-8.6-9.69-11.53-4.42-2.92-9.22-4.39-14.38-4.39-5.71,0-10.61,1.43-14.69,4.28-4.08,2.86-7.21,6.73-9.39,11.63h48.15Z"></path>
-		                <path d="m921.38,150.84h-26.52v-53.66c0-8.29-1.46-14.38-4.39-18.26-2.93-3.88-7.58-5.81-13.98-5.81s-11.05,1.94-13.97,5.81c-2.93,3.88-4.39,9.97-4.39,18.26v53.66h-26.52v-53.66c0-16.59,4.08-29.07,12.24-37.44,8.16-8.36,19.04-12.55,32.64-12.55s24.48,4.18,32.64,12.55c8.16,8.37,12.24,20.85,12.24,37.44v53.66Z"></path>
-		                <path d="m84.22,5.25h-.05s-.06,0-.08,0c-4.3.03-7.76,3.56-7.76,7.86v146.21c0,2.31.94,4.41,2.45,5.92,1.52,1.52,3.61,2.45,5.93,2.45.15,0,.3,0,.44,0,4.32-.03,7.8-3.54,7.8-7.86V13.98c0-4.82-3.91-8.73-8.73-8.73Z"></path>
-		                <path d="m60.23,63.12l-39.51-20.8c8.82-12.45,21.97-21.62,37.26-25.29,3.9-.94,6.68-4.38,6.68-8.4v-.03c0-5.59-5.23-9.67-10.66-8.37C33.8,5.08,16.53,17.46,5.34,34.24h0c-.74,1.11-1.48,2.29-2.23,3.56-.74,1.26-1.49,2.6-2.23,4.01-2,3.85-.51,8.59,3.33,10.61l48.27,25.41c5.53,2.91,12.18-1.1,12.18-7.35h0c0-3.08-1.71-5.92-4.44-7.35Z"></path>
-		                <path d="m109.77,105.93l39.51,20.8c-8.82,12.45-21.97,21.62-37.26,25.29-3.9.94-6.68,4.38-6.68,8.4v.03c0,5.59,5.23,9.67,10.66,8.37,20.2-4.83,37.47-17.22,48.66-34h0c.74-1.11,1.48-2.29,2.23-3.56.74-1.26,1.49-2.6,2.23-4.01,2-3.85.51-8.59-3.33-10.61l-48.27-25.41c-5.53-2.91-12.18,1.1-12.18,7.35h0c0,3.08,1.71,5.92,4.44,7.35Z"></path>
-		            <   
-                    <div class="fw-bold mt-2 fs-2" style="color:#393939;">PineGrap™</div>
-                </div>
-
-                <!-- Card -->
-                <div class="card shadow-sm" style="--bs-card-border-radius: var(--bs-border-radius-xxl);">
-                    <div class="card-body text-center">
-                        ' . $extra_message . '
-                        ' . ($message ? '<p>' . htmlspecialchars($message, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401) . '</p>' : '') . '
-                        ' . ($version ? '<p class="text-muted">' . htmlspecialchars($version, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML401) . '</p>' : '') . '
-
-                        <form method="post">
-                            ' . (function_exists('get_token_field') ? get_token_field() : '') . '
-                            <div class="d-inline-block">
-                                ' . $install_btn . $update_btn . '
-                            </div>
-                        </form>
-                        <p class="small text-muted mt-3 mb-0">Repairing an installed copy is done from the control panel: Settings › Jobs › Repair Software.</p>
-                    </div>
-                    <div class="card-footer text-center small text-muted border-0 d-flex">
-                        <span class="badge me-auto bg-body text-dark border  rounded-pill" title="downloader version">Installer v2.0b</span>
-                        © ' . date('Y') . ' Kodpen
-                    </div>
-                </div>
-
-            </div>
-        </div>
-    </main>' . $footer;
+    return '<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<title>Pinegrap Download Assistant</title>
+<style>
+:root {
+  --da-page: #f4f5f7;
+  --da-card: #ffffff;
+  --da-line: #e2e5e9;
+  --da-text: #1d2127;
+  --da-muted: #5f6670;
+  --da-primary: #1565c0;
+  --da-primary-hover: #0d47a1;
+  --da-on-primary: #ffffff;
+  --da-notice: #e3f2fd;
+  --da-notice-line: #bbdefb;
+  --da-notice-text: #0d47a1;
 }
-
+@media (prefers-color-scheme: dark) {
+  :root {
+    --da-page: #101114;
+    --da-card: #1a1c20;
+    --da-line: #2f333a;
+    --da-text: #eceef1;
+    --da-muted: #a0a7b1;
+    --da-primary: #64b5f6;
+    --da-primary-hover: #90caf9;
+    --da-on-primary: #0b1a2b;
+    --da-notice: #10243a;
+    --da-notice-line: #1e4976;
+    --da-notice-text: #bbdefb;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; background: var(--da-page); color: var(--da-text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.da-card { width: 100%; max-width: 440px; background: var(--da-card); border: 1px solid var(--da-line); border-radius: 12px; padding: 24px; }
+.da-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+.da-head svg { width: 36px; height: 36px; flex: none; fill: var(--da-primary); }
+h1 { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.3; }
+p { margin: 0 0 16px; }
+.da-quiet, .da-sub { color: var(--da-muted); font-size: 13px; }
+.da-sub { margin: 0; }
+.da-after { margin: 16px 0 0; }
+.da-version { font-weight: 600; }
+.da-notice { margin-bottom: 16px; padding: 10px 12px; border: 1px solid var(--da-notice-line); border-radius: 8px; background: var(--da-notice); color: var(--da-notice-text); font-size: 14px; overflow-wrap: anywhere; }
+.da-check { display: flex; gap: 10px; align-items: flex-start; margin-bottom: 16px; font-size: 14px; cursor: pointer; }
+.da-check input { width: 16px; height: 16px; margin: 3px 0 0; flex: none; accent-color: var(--da-primary); }
+.da-button { display: block; width: 100%; padding: 10px 16px; border: 0; border-radius: 8px; background: var(--da-primary); color: var(--da-on-primary); font: inherit; font-weight: 600; text-align: center; text-decoration: none; cursor: pointer; }
+.da-button:hover { background: var(--da-primary-hover); }
+.da-button:focus-visible, .da-check input:focus-visible { outline: 2px solid var(--da-primary); outline-offset: 2px; }
+.da-foot { display: flex; justify-content: space-between; gap: 12px; margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--da-line); color: var(--da-muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<main class="da-card">
+  <header class="da-head">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 171 172" aria-hidden="true" focusable="false">
+      <path d="m84.22,5.25h-.05s-.06,0-.08,0c-4.3.03-7.76,3.56-7.76,7.86v146.21c0,2.31.94,4.41,2.45,5.92,1.52,1.52,3.61,2.45,5.93,2.45.15,0,.3,0,.44,0,4.32-.03,7.8-3.54,7.8-7.86V13.98c0-4.82-3.91-8.73-8.73-8.73Z"/>
+      <path d="m60.23,63.12l-39.51-20.8c8.82-12.45,21.97-21.62,37.26-25.29,3.9-.94,6.68-4.38,6.68-8.4v-.03c0-5.59-5.23-9.67-10.66-8.37C33.8,5.08,16.53,17.46,5.34,34.24h0c-.74,1.11-1.48,2.29-2.23,3.56-.74,1.26-1.49,2.6-2.23,4.01-2,3.85-.51,8.59,3.33,10.61l48.27,25.41c5.53,2.91,12.18-1.1,12.18-7.35h0c0-3.08-1.71-5.92-4.44-7.35Z"/>
+      <path d="m109.77,105.93l39.51,20.8c-8.82,12.45-21.97,21.62-37.26,25.29-3.9.94-6.68,4.38-6.68,8.4v.03c0,5.59,5.23,9.67,10.66,8.37,20.2-4.83,37.47-17.22,48.66-34h0c.74-1.11,1.48-2.29,2.23-3.56.74-1.26,1.49-2.6,2.23-4.01,2-3.85.51-8.59-3.33-10.61l-48.27-25.41c-5.53-2.91-12.18,1.1-12.18,7.35h0c0,3.08,1.71,5.92,4.44,7.35Z"/>
+    </svg>
+    <div>
+      <h1>Pinegrap</h1>
+      <p class="da-sub">' . $e(da_t('Download assistant')) . '</p>
+    </div>
+  </header>
+  ' . $body . '
+  <footer class="da-foot"><span>' . $e(da_t('Assistant {var:1}', array('2.1'))) . '</span><span>© ' . date('Y') . ' Kodpen</span></footer>
+</main>
+</body>
+</html>';
+}
 
 /**
  * Compare two version strings (e.g. 8.2.1 vs 8.1.9)
