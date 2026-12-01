@@ -3271,31 +3271,11 @@ else
 				</script>
 			</div>' . $output_seo_toolbar['panel'];
 		
-		// The toolbar goes in as a preg_replace replacement, where a dollar sign
-		// or a backslash is a backreference rather than a character. The SEO
-		// panel carries real page content - a title, a link, a finding's detail
-		// - so anything reading like $1 in it would be substituted away or
-		// swallow part of the markup: pg_regex_replacement() in both branches.
-
-		// We are using stristr instead of mb_stristr because mb_stristr requires PHP 5.2,
-		// and we still have some sites on PHP 5.1 (probably won't cause any utf-8 issue).
-		// if there is a body tag in the HTML, then add toolbar after body tag
-		if (stristr($content, '<body') == true)
-		{
-			$content = preg_replace('/(<body.*?>)/i', '$1' . pg_regex_replacement($output_toolbar), $content);
-			// else if there is an html tag in the HTML, then add toolbar after html tag
-			
-		}
-		else if (stristr($content, '<html') == true)
-		{
-			$content = preg_replace('/(<html.*?>)/i', '$1' . pg_regex_replacement($output_toolbar), $content);
-			// else HTML does not contain body tag or html tag, so add toolbar to the beginning of the content
-			
-		}
-		else
-		{
-			$content = $output_toolbar . $content;
-		}
+		// Once, after the page's own body tag (else its html tag, else at the
+		// start); a "<body" inside a script or a comment is not the tag. The
+		// SEO panel carries real page content, so the helper escapes "$1" and
+		// backslashes in it (pg_regex_replacement()).
+		$content = pg_insert_after_open_tag($content, $output_toolbar);
 		// else, if the user is at least a designer, and if they are editing a theme, then prepare the document
 		
 	}

@@ -53,14 +53,21 @@ function test_site_page_toolbar_frame_is_above_the_cookie_notice()
 	pg_assert_true($frame_z <= 2147483647, 'the z-index is a valid 32-bit value');
 }
 
-// The bar went in after every "<body" of the page, so a page whose script or
-// attribute held that text got two bars, two button boxes and their scripts.
+// The bar went in after every "<body" of the page, so a page whose script
+// held that text got two bars, two button boxes and their scripts, one copy
+// written into the script's string.
 function test_site_page_toolbar_is_inserted_once()
 {
-	$page = site_page_toolbar_source('get_page.php');
+	$bar = '<div id="bar">$1 \\</div>';
 
-	pg_assert_contains("preg_replace('/(<body\\b[^>]*>)/i', '\$1' . pg_regex_replacement(\$output_toolbar), \$content, 1)", $page, 'once after the first body tag');
-	pg_assert_contains("preg_replace('/(<html\\b[^>]*>)/i', '\$1' . pg_regex_replacement(\$output_toolbar), \$content, 1)", $page, 'once after the first html tag');
+	pg_assert_same(
+		'<html><head><script>var t = "<body class=x>";</script><!-- <body> --></head><body class="a">' . $bar . '<p>x</p><body></body></html>',
+		pg_insert_after_open_tag('<html><head><script>var t = "<body class=x>";</script><!-- <body> --></head><body class="a"><p>x</p><body></body></html>', $bar),
+		'once, after the real body tag, the markup kept as it is');
+	pg_assert_same('<html lang="tr">' . $bar . '<p>x</p>', pg_insert_after_open_tag('<html lang="tr"><p>x</p>', $bar), 'after the html tag without a body');
+	pg_assert_same($bar . '<p>x</p><script>"<body>"</script>', pg_insert_after_open_tag('<p>x</p><script>"<body>"</script>', $bar), 'at the start without either tag');
+	pg_assert_same($bar . '<bodyguard>x', pg_insert_after_open_tag('<bodyguard>x', $bar), 'a longer tag name is not the body tag');
+	pg_assert_contains('pg_insert_after_open_tag($content, $output_toolbar)', site_page_toolbar_source('get_page.php'), 'get_page.php uses it');
 }
 
 // Ctrl+E inside the open bar reached only the edit-mode toggle; a page built
