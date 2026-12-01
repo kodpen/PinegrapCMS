@@ -54,6 +54,34 @@ function office_sheet_number_format_test_node($script)
 	return json_decode(implode("\n", $out), true);
 }
 
+// A text cell that reads like a logical value or an error code is marked
+// as text too: the grid read "TRUE" as TRUE and "#N/A" as an error, so
+// =IF(A1;1;0) drew 1 where the save, reading text, writes #VALUE!.
+function test_office_sheet_number_format_read_marks_logical_text()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$rns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' . $ns . '" xmlns:r="' . $rns . '"><sheetData>'
+		. '<row r="1"><c r="A1" t="inlineStr"><is><t>TRUE</t></is></c><c r="B1" t="inlineStr"><is><t>FALSE</t></is></c><c r="C1" t="inlineStr"><is><t>#N/A</t></is></c>'
+		. '<c r="D1" t="b"><v>1</v></c><c r="E1" t="e"><v>#DIV/0!</v></c><c r="F1" t="inlineStr"><is><t>True</t></is></c><c r="G1" t="s"><v>0</v></c></row>'
+		. '</sheetData></worksheet>';
+	$parts = office_sheet_number_format_test_parts($sheet);
+	unset($parts['xl/worksheets/_rels/sheet1.xml.rels'], $parts['xl/tables/table1.xml']);
+	$parts['xl/sharedStrings.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="' . $ns . '" count="1" uniqueCount="1"><si><t>#DIV/0!</t></si></sst>';
+
+	list($path) = office_sheet_number_format_test_save($parts, array());
+	$book = pg_office_read($path, 'liste.xlsx', true);
+	@unlink($path);
+
+	pg_assert_same(array('TRUE', 'FALSE', '#N/A', 'TRUE', '#DIV/0!', 'True', '#DIV/0!'), $book['sheets'][0]['rows'][0]['cells'], 'the cells as the grid gets them');
+	pg_assert_same(array(0, 1, 2, 6), $book['sheets'][0]['rows'][0]['tx'], 'the texts "TRUE", "FALSE", "#N/A" and "#DIV/0!" are text; a logical value, an error and "True" are not marked');
+}
+
 function office_sheet_number_format_test_styles()
 {
 	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
