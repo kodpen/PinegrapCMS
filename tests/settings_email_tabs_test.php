@@ -236,3 +236,30 @@ function test_settings_email_save_runs_only_the_posted_tab()
 	pg_assert_same(array(), pg_email_save_parts(array('sending' => array()), $page + array('ws_mail_test' => '3')), 'a mailbox action without the Mailboxes tab writes nothing');
 	pg_assert_same(array('mailboxes'), pg_email_save_parts($both, array('ws_mail_eml' => '3')), 'Bring in an .eml file posts its own form');
 }
+
+// Test connection on Add a mailbox stores nothing: the answer says what was
+// tested and that the box is not saved yet, never "The Site Settings have
+// been saved.", and the Site Log gets no line.
+function test_settings_email_test_only_post_says_no_saved_line()
+{
+	pg_settings_stored_nothing(false);
+	pg_assert_same(lang('The Site Settings have been saved.'), pg_settings_saved_line(), 'a save says it saved');
+
+	pg_settings_stored_nothing(true);
+	pg_assert_same('', pg_settings_saved_line(), 'a post that only tested: no general line');
+	pg_assert_true(pg_settings_stored_nothing(), 'read back');
+	pg_settings_stored_nothing(false);
+
+	$save = settings_email_tabs_test_source('includes/settings/mailboxes.save.php');
+	$test = substr($save, strpos($save, "post_value('ws_mail_add_test')"), 900);
+	pg_assert_contains('pg_settings_stored_nothing(true);', $test, 'the sheet\'s Test connection stores nothing');
+	pg_assert_contains("lang('The mailbox is not saved yet: finish the last step.')", $test, 'and says so');
+
+	foreach (array('includes/settings/screen.php', 'settings_pane.php') as $file) {
+		$source = settings_email_tabs_test_source($file);
+		pg_assert_contains('pg_settings_saved_line(', $source, $file . ' says the general line only when something was stored');
+		pg_assert_false(strpos($source, "add_notice(lang('The Site Settings have been saved.'))") !== false, $file . ' never adds it unasked');
+	}
+
+	pg_assert_contains('!$liveform->check_form_errors() && !pg_settings_stored_nothing()', settings_email_tabs_test_source('includes/settings/fragment.php'), 'no Site Log line for a test');
+}

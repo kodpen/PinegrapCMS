@@ -208,8 +208,8 @@ function pg_settings_apply($key, $user, $liveform)
     $pg_settings_log_line = lang(array('string' => 'the {var:1} settings were modified', 'vars' => $pg_settings_log_name));
 
     // A module that marked a field wrote nothing and returned early; the log
-    // must not say otherwise.
-    if (!$liveform->check_form_errors()) {
+    // must not say otherwise, nor may a post that only tested.
+    if (!$liveform->check_form_errors() && !pg_settings_stored_nothing()) {
         log_activity($pg_settings_log_line, $_SESSION['sessionusername']);
 
         pg_audit_record('update', 'config', 0, $pg_settings_audit_before, $key);

@@ -637,9 +637,12 @@ function ws_mail_add_script()
                 var first = (step === \'details\') ? field(root, \'channel_id\') : null;
 
                 first = (first && first.offsetParent) ? first : (pane ? pane.querySelector(\'input:not([type="hidden"]), select, button\') : null);
+                // Without preventScroll a drawer of the settings dialog still
+                // sliding in from outside it scrolled the dialog sideways
+                // (its list and pane out of view, the sheet cut off).
                 window.setTimeout(function () {
                     if (first && first.offsetParent) {
-                        first.focus();
+                        first.focus({preventScroll: true});
                     }
                 }, 120);
             }
@@ -772,6 +775,12 @@ function ws_mail_add_script()
 
                     if (way) {
                         way.checked = true;
+                    }
+
+                    // In the settings dialog the guard against password
+                    // managers would put back what no hand typed.
+                    if (window.pgSettingsAdopt) {
+                        window.pgSettingsAdopt(root.querySelectorAll(\'[name^="ws_mail[0]"], [data-ws-mail-start], [data-ws-mail-add-google]\'));
                     }
 
                     var opener = document.querySelector(\'[data-bs-target="#pgset-ws-mail-0"]\');

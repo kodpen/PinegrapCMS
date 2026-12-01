@@ -387,7 +387,9 @@ if (!$_POST) {
     // the log nor the confirmation may say otherwise. The errors stay in the
     // form and are printed by output_errors() on the screen the redirect
     // below lands on.
-    if (!$liveform->check_form_errors()) {
+    // A post that only tested (pg_settings_stored_nothing()) stored nothing
+    // either: its own notice is all it says.
+    if (!$liveform->check_form_errors() && !pg_settings_stored_nothing()) {
 
         log_activity($pg_settings_log_line, $_SESSION['sessionusername']);
 
@@ -398,9 +400,9 @@ if (!$_POST) {
         // System Status tiles link here; the next draw shows the saved state.
         pg_system_status_forget();
 
-        $liveform->add_notice(lang('The Site Settings have been saved.'));
+        $liveform->add_notice(pg_settings_saved_line());
 
-    } else {
+    } elseif ($liveform->check_form_errors()) {
         // What was typed, for the redrawn screen to put back.
         $_SESSION['software']['pg_settings_typed'][$pg_settings_key] = pg_settings_typed_values($_POST);
     }

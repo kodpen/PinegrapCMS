@@ -308,9 +308,13 @@ $relocalize = pg_software_language_changed(
 // they only speak up about what they could not do -- so it is added here, where
 // a save is known to have finished. After a language change it is said in the
 // new language: it is read on the reloaded page.
-$liveform->add_notice(($relocalize !== '')
-    ? lang(array('string' => 'The Site Settings have been saved.', 'language' => $relocalize))
-    : lang('The Site Settings have been saved.'));
+// A post that only tested stored nothing: its own notice is all it says
+// (pg_settings_saved_line()).
+$saved_line = pg_settings_saved_line($relocalize);
+
+if ($saved_line !== '') {
+    $liveform->add_notice($saved_line);
+}
 
 // The page is reloaded and the dialog asks for the pane again; that read hands
 // the notices over and removes the form, so it stays until then.
