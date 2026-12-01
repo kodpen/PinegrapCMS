@@ -539,6 +539,17 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
 .dialog:not(:modal) {
   position: fixed;
 }
+/* pgConfirm(): the body scrolls inside the dialog's height limit
+   (dialog-scrollable), keeps the message's line breaks, and a foot under a
+   body that scrolls gets its line (pg-confirm-scrolls, set by the script). */
+.pg-confirm-body {
+  min-height: 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.pg-confirm.pg-confirm-scrolls .dialog-footer {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
 .pg-open-sheet {
   position: fixed;
   inset: 0;

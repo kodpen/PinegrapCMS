@@ -11128,7 +11128,10 @@ function pg_poll_while_visible(poll, ms) {
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
-            modalEl.className = 'dialog pg-dialog-centered';
+            // dialog-scrollable: a message taller than the screen scrolls in
+            // the body, so the buttons under it stay in reach (an open modal
+            // dialog sits in the top layer: the page cannot be scrolled to them).
+            modalEl.className = 'dialog dialog-scrollable pg-dialog-centered pg-confirm';
             modalEl.tabIndex = -1;
             modalEl.setAttribute('aria-labelledby', 'pg-confirm-title');
             modalEl.setAttribute('aria-modal', 'true');
@@ -11140,7 +11143,7 @@ function pg_poll_while_visible(poll, ms) {
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
-                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
+                        ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
                             '<button type="button" class="btn btn-solid theme-secondary" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
                             '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
@@ -11174,6 +11177,8 @@ function pg_poll_while_visible(poll, ms) {
             modal.show();
             // Move focus to confirm button after show, for keyboard users
             pgUI.dialog.on(modalEl, 'shown', function () {
+                var body = modalEl.querySelector('.pg-confirm-body');
+                modalEl.classList.toggle('pg-confirm-scrolls', !!body && body.scrollHeight > body.clientHeight);
                 var btn = modalEl.querySelector('[data-pg-action="confirm"]');
                 if (btn) btn.focus();
             });

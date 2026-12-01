@@ -77,5 +77,5 @@ function test_file_window_close_question_has_no_empty_body()
 	$start = strpos($js, 'window.pgConfirm = function');
 	$confirm = substr($js, $start, strpos($js, 'document.body.appendChild(modalEl);', $start) - $start);
 
-	pg_assert_contains("((message !== '' || linkHtml !== '') ? '<div class=\"dialog-body\">'", $confirm);
+	pg_assert_contains("((message !== '' || linkHtml !== '') ? '<div class=\"dialog-body pg-confirm-body\">'", $confirm);
 }
