@@ -470,11 +470,13 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                         : false;
 
                     $output_fields .=
-                    '<div class="col-12 border py-3 my-3 ' . $row_class . '">
-                        <label class="form-label">' . h($field['label']) . '</label>
-                        ' . ($signature_record
-                            ? pg_signature_display($signature_record)
-                            : '<div class="fg-secondary">' . lang('Not signed') . '</div>') . '
+                    '<div class="col-12 my-3 ' . $row_class . '">
+                        <div class="border rounded p-3">
+                            <label class="form-label">' . h($field['label']) . '</label>
+                            ' . ($signature_record
+                                ? pg_signature_display($signature_record)
+                                : '<div class="fg-secondary">' . lang('Not signed') . '</div>') . '
+                        </div>
                     </div>';
 
                 // A new one gets the same pad the visitor signs on. An operator entering a
@@ -482,9 +484,11 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 // nothing about the record differs, and who was logged in is part of it.
                 } else {
                     $output_fields .=
-                    '<div class="col-12 border py-3 my-3 ' . $row_class . '">
-                        ' . pg_signature_field($field) . '
-                        ' . $field_required . '
+                    '<div class="col-12 my-3 ' . $row_class . '">
+                        <div class="border rounded p-3">
+                            ' . pg_signature_field($field) . '
+                            ' . $field_required . '
+                        </div>
                     </div>';
 
                     $signature_exists = true;
@@ -519,9 +523,9 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     // A file in the Recycle Bin still opens, but goes when the bin
                     // is emptied; a deleted one is only a note.
                     if ($attachment['state'] == 'binned') {
-                        $output_file_note = '<div class="col-12 form-text fg-warning mb-2">' . lang('This file is in the Recycle Bin. Restore it in the File Manager or it will be lost when the bin is emptied.') . '</div>';
+                        $output_file_note = '<div class="form-text fg-warning mt-0 mb-2">' . lang('This file is in the Recycle Bin. Restore it in the File Manager or it will be lost when the bin is emptied.') . '</div>';
                     } elseif ($attachment['state'] == 'deleted') {
-                        $output_file_note = '<div class="col-12 form-text fg-warning mb-2">' . lang('The attached file was deleted from the File Manager.') . '</div>';
+                        $output_file_note = '<div class="form-text fg-warning mt-0 mb-2">' . lang('The attached file was deleted from the File Manager.') . '</div>';
                     }
 
                     // If there is an existing file for this field, then output info for
@@ -529,32 +533,29 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                     if (($attachment['state'] == 'ok') || ($attachment['state'] == 'binned')) {
                         // An image field shows its picture above the file's link.
                         $output_file_info = (($coll_kind['kind'] == 'image') && pg_coll_image_name_ok($file['name']))
-                            ? '<div class="col-12 mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" alt="" width="240" loading="lazy"></div>'
+                            ? '<div class="mb-2"><img class="img-thumbnail" src="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" alt="" width="240" loading="lazy"></div>'
                             : '';
                         $output_file_info .= '
-                        <a class=" btn btn-subtle theme-secondary border" href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">
-                            <span class="material-icons">attach_file</span>
-                            ' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')
-                        </a>';
-                        $output_upload_label = '<div class="input-group-text">' . lang('Replace File') . ':</div>';
+                        <div class="mb-2">
+                            <a class="btn btn-subtle theme-secondary border text-truncate" style="max-width:100%" href="' . OUTPUT_PATH . h(encode_url_path($file['name'])) . '" target="_blank">
+                                <span class="material-icons">attach_file</span>
+                                ' . h($attachment['name']) . ' (' . convert_bytes_to_string($file['size']) . ')
+                            </a>
+                        </div>';
+                        $output_upload_label = '<div class="form-text mt-0 mb-1">' . lang('Replace File') . ':</div>';
 
                         // If this field is optional, then output delete option.
                         if ($field['required'] == 0) {
                             $output_delete_option = '
-                            <div class="input-group-text">' . lang('or') . '</div>
-                            <div class="input-group-text">
-                                <div class="col-12">
-                                    <div class="form-field">
-                                        <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=> $field['id'] . '_delete_file', 'id'=> $field['id'] . '_delete_file', 'value'=>'1', 'class'=>'danger no-bs')) . '</div>
-                                        <label class="fg-danger" for="' . $field['id'] . '_delete_file">' . lang('Delete File') . '</label>
-                                    </div>
-                                </div>
+                            <div class="form-field mt-2">
+                                <div class="switch">' . $liveform->output_field(array('type'=>'checkbox', 'name'=> $field['id'] . '_delete_file', 'id'=> $field['id'] . '_delete_file', 'value'=>'1', 'class'=>'danger no-bs')) . '</div>
+                                <label class="fg-danger" for="' . $field['id'] . '_delete_file">' . lang('Delete File') . '</label>
                             </div>';
                         }
                     }
                 }
 
-                $file_attributes = array('type'=>'file', 'name'=>$field['id'], 'id'=>$field['id'], 'class'=>'form-control', 'style'=>'min-width:200px;', 'size'=>$field['size']);
+                $file_attributes = array('type'=>'file', 'name'=>$field['id'], 'id'=>$field['id'], 'class'=>'form-control', 'size'=>$field['size']);
                 $output_choose_again = '';
 
                 // The form came back with an error elsewhere: the file chosen
@@ -565,14 +566,15 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
                 }
 
                 $output_fields .=
-                '<div class="col-12 border py-3 my-3 ' . $row_class . '">
-                    <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
-                    <div class="input-group d-flex flex-row flex-wrap">
+                '<div class="col-12 my-3 ' . $row_class . '">
+                    <div class="border rounded p-3">
+                        <label class="form-label" for="' . h($field['id']) . '">' . h($field['label']) . '</label>
                         ' . $output_file_note . $output_file_info . '
-                        ' . $output_upload_label . $liveform->output_field($file_attributes) . $output_delete_option . '
+                        ' . $output_upload_label . $liveform->output_field($file_attributes) . '
+                        ' . $output_choose_again . '
+                        ' . $output_delete_option . '
+                        ' . ($existing ? '' : $field_required) . '
                     </div>
-                    ' . $output_choose_again . '
-                    ' . ($existing ? '' : $field_required) . '
                 </div>';
 
                 $file_upload_exists = true;
