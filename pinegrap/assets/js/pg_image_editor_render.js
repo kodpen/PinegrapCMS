@@ -1172,27 +1172,9 @@
         openFile.call(this, r);
     };
 
-    // "Save animation" in the top bar, while something moves.
-    Editor.topItems.push(function () {
-        var self = this;
-
-        if (!this.animOffered()) {
-            return null;
-        }
-
-        this.animBtn = el('button', { type: 'button', class: 'pgie-btn pgie-animbtn', title: t('animTitle'), 'aria-label': t('animTitle'), onclick: function () { self.openAnimation(); } }, [
-            icon('film'), el('span', { class: 'pgie-vlabel', text: t('animSave') })
-        ]);
-        this.animBtn.hidden = true;
-
-        return this.animBtn;
-    });
-
-    Editor.views.push(function () {
-        if (this.animBtn) {
-            this.animBtn.hidden = !this.animMoves();
-        }
-    });
+    // The Save animation dialog opens from the Save arrow's "Save as a
+    // video…" and "Save as an animated picture (GIF)…" rows (the scenes
+    // part); the top bar has no button of its own.
 
     Editor.inits.push(function () {
         this.animBox = null;

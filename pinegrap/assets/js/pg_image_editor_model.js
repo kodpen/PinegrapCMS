@@ -8184,6 +8184,49 @@
         return !!offered && !!(doc && doc.artboard) && (sceneCount(doc) > 1);
     }
 
+    // What a canvas's Save writes (c: { presentation, scenes, file }): the
+    // kind of its file when it has one (file, its name: a .pptx stays a
+    // presentation, anything else a picture), else a presentation (pptx)
+    // when opened as one or holding two scenes or more, else a png.
+    function canvasSaveKind(c) {
+        c = c || {};
+
+        if (c.file) {
+            return /\.pptx$/i.test(String(c.file)) ? 'pptx' : 'png';
+        }
+
+        return (c.presentation || ((Number(c.scenes) || 0) > 1)) ? 'pptx' : 'png';
+    }
+
+    // Whether a canvas kept as a .png that gained a second scene is told,
+    // once an editor (c.said), it can be saved as a presentation.
+    function pptxNoticeDue(c) {
+        c = c || {};
+
+        return !c.said && /\.png$/i.test(String(c.file || '')) && ((Number(c.scenes) || 0) > 1);
+    }
+
+    // The rows a canvas's Save arrow gains, in their order (c: { artboard,
+    // kind, files, moves, offered }): the open scene's PNG on a presentation
+    // when Files may be written, then the video and the animated GIF while
+    // something moves where Save animation is offered. "All scenes as a
+    // PDF…" and "Export settings…" follow (their parts' rows).
+    function saveArrowRows(c) {
+        var out = [];
+
+        c = c || {};
+
+        if (c.artboard && (c.kind === 'pptx') && c.files) {
+            out.push('scenePng');
+        }
+
+        if (c.offered && c.moves) {
+            out.push('saveAsVideo', 'saveAsGif');
+        }
+
+        return out;
+    }
+
     // What a still picture of a canvas took: the open scene's number and the
     // count, or null for one scene (a picture's output says nothing).
     function sceneStillNote(doc) {
@@ -8194,6 +8237,7 @@
 
     var SCENES = {
         sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
+        canvasSaveKind: canvasSaveKind, pptxNoticeDue: pptxNoticeDue, saveArrowRows: saveArrowRows,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

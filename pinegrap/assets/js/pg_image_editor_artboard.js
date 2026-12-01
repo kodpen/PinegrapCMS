@@ -1651,7 +1651,8 @@
 
     // "Save as template" in the save menu, for a canvas opened from Files:
     // agents make canvases from the site's templates by their named layers.
-    Editor.menuItems.push(function () {
+    // Last in the menu (order 70).
+    Editor.menuItems.push(Object.assign(function () {
         var self = this, on = !this.canvasTemplate;
 
         if ((typeof this.canvasTemplate !== 'boolean') || !this.opts.fileId || (this.saveMode !== 'replace')) {
@@ -1670,7 +1671,7 @@
                 self.showMessage(t(self.canvasTemplate ? 'templateSaved' : 'templateRemoved'));
             });
         } });
-    });
+    }, { order: 70 }));
 
     // ---- Languages: a canvas file's pictures in the site's other languages ----
 

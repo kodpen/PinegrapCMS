@@ -348,14 +348,17 @@ function test_image_editor_send_narrow_top_bar()
 
 	$block = substr($css, (int) $at, 900);
 
-	foreach (array('importbtn', 'langbtn', 'animbtn', 'presentbtn') as $b) {
+	foreach (array('importbtn', 'langbtn', 'presentbtn') as $b) {
 		pg_assert_true(strpos($block, '.pgie-top .pgie-' . $b . ' .pgie-vlabel') !== false, $b . ': glyph only');
 	}
 
 	pg_assert_true(strpos($block, 'flex: none;' . "\n" . '    width: 36px;') !== false, 'square, not squeezed');
 	pg_assert_true(strpos($css, ".pgie-btn[hidden] {\n  display: none;") !== false, 'a hidden button stays hidden without a page reset');
 
-	foreach (array('artboard' => array('import', 'languages'), 'present' => array('presentTitle'), 'render' => array('animTitle')) as $file => $keys) {
+	// Save animation has no top bar button: its rows are under the Save arrow.
+	pg_assert_false(strpos($block, 'animbtn') !== false, 'no Save animation button to fold');
+
+	foreach (array('artboard' => array('import', 'languages'), 'present' => array('presentTitle')) as $file => $keys) {
 		$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_' . $file . '.js');
 
 		foreach ($keys as $key) {
