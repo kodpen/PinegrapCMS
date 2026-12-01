@@ -4,7 +4,8 @@
  *
  * Tests for the panel's list screens on a phone: the toolbar's and the
  * list's fields are 16px on a touch screen so iOS does not zoom in on them,
- * and a touch outside a title popover's control hides it. Pins
+ * a touch outside a title popover's control hides it and the bulk buttons
+ * of a selection keep one line. Pins
  * assets/css/backend.src.css and assets/js/backend.src.js.
  *
  * @author      Erdal Güral (Kodpen)
@@ -95,4 +96,18 @@ function test_list_screen_phone_touch_outside_hides_a_title_popover()
 	pg_assert_true(strpos($body, 'tip.contains(target)') !== false, 'a touch inside the popover keeps it');
 	pg_assert_true(strpos($body, "pgUI.popover.hide(control)") !== false && strpos($body, "pgUI.tooltip.hide(control)") !== false, 'it hides popovers and tooltips through pgUI');
 	pg_assert_true(preg_match("/document\.addEventListener\('touchstart', pgTouchHidesTitlePopovers, \{ capture: true, passive: true \}\)/", $source) === 1, 'it listens to every touch, before the page does');
+}
+
+function test_list_screen_phone_bulk_buttons_keep_one_line()
+{
+	// A selected row on Contacts grew the bar from one line to five and
+	// pushed the row 210 px down the screen.
+	$phone = list_screen_phone_test_blocks('(max-width: 767.98px)');
+	$rule = (string) list_screen_phone_test_rule($phone, '.pg-list-table-actions');
+
+	pg_assert_true(strpos($rule, 'flex-wrap: nowrap') !== false, 'the bulk buttons stay on one line');
+	pg_assert_true(strpos($rule, 'overflow-x: auto') !== false, 'wider ones scroll sideways');
+	pg_assert_true(strpos($rule, 'min-width: 0') !== false, 'the strip shrinks to the bar');
+	pg_assert_true(preg_match('/flex:\s*1 1 \d/', $rule) === 1, 'the strip takes the rest of the first line');
+	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-actions > *'), 'flex: 0 0 auto') !== false, 'a button keeps its width in the strip');
 }

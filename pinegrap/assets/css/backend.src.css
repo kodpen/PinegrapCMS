@@ -32979,6 +32979,23 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   flex-wrap: wrap;
   gap: 6px;
 }
+/* On a phone the bulk buttons wrapped one under another, so a tap that
+   selected a row grew the bar by up to four lines and pushed the row it
+   selected down the screen. They share one line with the clear button and
+   the count instead, and scroll sideways when they are wider; Select all
+   and the tools keep the line they have in the empty bar. */
+@media (max-width: 767.98px) {
+  .pg-list-table-actions {
+    flex: 1 1 12rem;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .pg-list-table-actions > * {
+    flex: 0 0 auto;
+  }
+}
 /* The columns menu and the details switch keep the bar's right end. On a
    phone four labelled tools are wider than the bar: they wrap inside it
    (min-width: 0 lets the strip shrink to the bar) instead of running past
