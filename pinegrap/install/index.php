@@ -1440,27 +1440,6 @@ function get_install_changelog_sections() {
 
 }
 
-// Returns the newest section of the changelog.
-function get_install_changelog() {
-
-	$sections = get_install_changelog_sections();
-
-	if (count($sections) == 0) {
-
-		return false;
-
-	}
-
-	foreach ($sections as $section) {
-
-		return $section;
-
-	}
-
-	return false;
-
-}
-
 // Returns what the changelog says about the database changes of a version, so the upgrade screen can
 // tell the administrator what every step does.  Empty when the version does not say anything.
 function get_install_schema_note($version_number) {
@@ -2742,33 +2721,49 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// server that has no site yet we never offer a public upload.
 	$install_upload_allowed = $install_site_exists;
 
-	// prepare the starter sites
-	$output_starter_sites = '';
+	// The panel's language, asked first, also chooses the starter site of a new site: Turkish
+	// takes turkish_default, every other language english_default. A language not chosen yet is
+	// the one this screen is shown in.
+	if (((string) $liveform->get_field_value('default_software_language') === '') && (pg_software_language_offered(SOFTWARE_LANGUAGE))) {
 
-	$starter_site_number = 0;
+		$liveform->assign_field_value('default_software_language', SOFTWARE_LANGUAGE);
+
+	}
+
+	$install_starter_languages = array();
 
 	foreach ($install_starter_sites as $starter_site) {
 
-		$starter_site_number++;
+		$install_starter_languages[$starter_site['folder']] = $starter_site['language'];
+
+	}
+
+	$install_new_site_folder = pg_install_starter_for_language((string) $liveform->get_field_value('default_software_language'), array_keys($install_starter_languages));
+
+	// one card for a new site; which starter site it loads is not shown
+	$output_starter_sites = '';
+
+	if ($install_new_site_folder !== '') {
 
 		$output_starter_site_selected = '';
 
-		if (($install_source_type == 'starter') && (($install_selected_folder == $starter_site['folder']) || ($install_selected_folder == ''))) {
+		if ($install_source_type == 'starter') {
 
 			$output_starter_site_selected = ' selected';
 
-			// only the first matching starter site is selected
-			$install_selected_folder = $starter_site['folder'];
+			$install_selected_folder = $install_new_site_folder;
+
+			$liveform->assign_field_value('install_from_folder', $install_new_site_folder);
 
 		}
 
-		$output_starter_sites .= '
-		<div class="pg-source' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($starter_site['folder']) . '" data-language="' . h($starter_site['language']) . '">
-			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter_' . $starter_site_number . '"' . (($output_starter_site_selected != '') ? ' checked' : '') . '>
+		$output_starter_sites = '
+		<div class="pg-source' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($install_new_site_folder) . '" data-language="' . h($install_starter_languages[$install_new_site_folder]) . '" id="pg_source_new_site">
+			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter"' . (($output_starter_site_selected != '') ? ' checked' : '') . '>
 			<span class="pg-radio"></span>
 			<div class="flex-grow-1">
-				<div class="fw-semibold" id="pg_source_starter_' . $starter_site_number . '"><i class="bi bi-star me-1 fg-primary"></i>' . lang(array('string' => '{var:1} starter site', 'vars' => $starter_site['label'])) . '</div>
-				<div class="small fg-secondary">' . lang('Sample pages, a ready made design and content are installed.') . ' <span class="font-monospace">' . h($starter_site['folder']) . '</span></div>
+				<div class="fw-semibold" id="pg_source_starter"><i class="bi bi-stars me-1 fg-primary"></i>' . lang('A new site') . '</div>
+				<div class="small fg-secondary">' . lang('Its texts are in the language above; you choose its design in a later step.') . '</div>
 			</div>
 		</div>';
 
@@ -3031,29 +3026,29 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	if ($liveform->check_form_errors() == true) {
 
-		$install_error_step = 4;
+		$install_error_step = 2;
 
 		if (($liveform->check_field_error('site_name') == true) || ($liveform->check_field_error('admin_username') == true) || ($liveform->check_field_error('admin_email_address') == true) || ($liveform->check_field_error('admin_confirm_email_address') == true) || ($liveform->check_field_error('admin_password') == true) || ($liveform->check_field_error('admin_confirm_password') == true)) {
-
-			$install_error_step = 5;
-
-		}
-
-		if (($liveform->check_field_error('db_host') == true) || ($liveform->check_field_error('db_username') == true) || ($liveform->check_field_error('db_password') == true) || ($liveform->check_field_error('db_database') == true)) {
-
-			$install_error_step = 4;
-
-		}
-
-		if ($liveform->check_field_error('design_template') == true) {
 
 			$install_error_step = 3;
 
 		}
 
-		if ($liveform->check_field_error('default_software_language') == true) {
+		if (($liveform->check_field_error('db_host') == true) || ($liveform->check_field_error('db_username') == true) || ($liveform->check_field_error('db_password') == true) || ($liveform->check_field_error('db_database') == true)) {
 
 			$install_error_step = 2;
+
+		}
+
+		if ($liveform->check_field_error('design_template') == true) {
+
+			$install_error_step = 4;
+
+		}
+
+		if ($liveform->check_field_error('default_software_language') == true) {
+
+			$install_error_step = 1;
 
 		}
 
@@ -3068,7 +3063,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// the question about replacing an existing site belongs to the last step
 	if ((!empty($_SESSION['software']['install']['reinstall'])) || ($liveform->check_field_error('reinstall_software') == true)) {
 
-		$install_error_step = 6;
+		$install_error_step = 5;
 
 	}
 
@@ -3135,60 +3130,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			<span>' . h($check['label']) . '</span>
 			<span class="ms-auto fg-secondary font-monospace">' . h($check['value']) . '</span>
 		</div>' . $output_check_detail;
-
-	}
-
-	// prepare the release notes for the version that is about to be installed
-	$output_changelog = '';
-
-	$install_changelog = get_install_changelog();
-
-	if ($install_changelog != false) {
-
-		$output_changelog_entries = '';
-
-		$changelog_group = '';
-
-		foreach ($install_changelog['entries'] as $changelog_entry) {
-
-			// A release written under topic headings keeps them here too, so the
-			// panel reads as the file does rather than as one long column.
-			$changelog_entry_group = isset($changelog_entry['group']) ? $changelog_entry['group'] : '';
-
-			if ($changelog_entry_group != $changelog_group) {
-
-				$changelog_group = $changelog_entry_group;
-
-				if ($changelog_group != '') {
-
-					$output_changelog_entries .= '
-			<div class="small fw-bold text-uppercase fg-secondary pt-5 pb-1">' . h($changelog_group) . '</div>';
-
-				}
-
-			}
-
-			// the entries in the file are long, so we shorten them for this panel
-			$changelog_entry['text'] = get_install_short_text($changelog_entry['text'], 190);
-
-			$output_changelog_entries .= '
-			<div class="d-flex gap-3 py-3 border-bottom border-1">
-				<span class="badge ' . get_install_changelog_tag_class($changelog_entry['tag']) . ' pg-tag">' . h($changelog_entry['tag']) . '</span>
-				<div class="small">' . h($changelog_entry['text']) . '</div>
-			</div>';
-
-		}
-
-		$output_changelog = '
-		<div class="card mb-7">
-			<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-				<i class="bi bi-star me-3"></i>' . lang('What is new in this version') . '
-			</div>
-			<div class="card-body pt-0">
-				<div class="mb-3"><span class="badge theme-primary">' . h($install_changelog['version']) . '</span></div>
-				<div class="pg-changelog">' . $output_changelog_entries . '</div>
-			</div>
-		</div>';
 
 	}
 
@@ -3391,16 +3332,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in2') . '</span>
 					<div class="flex-grow-1" style="min-width:16rem;">
 						<h1 class="h3 mb-1" title="' . lang('Installation') . '">' . lang('Pinegrap installation') . '</h1>
-						<p class="fg-secondary mb-0">' . (($install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in six short steps. If you already have a backup, you can restore it from the same wizard.')) . '</p>
+						<p class="fg-secondary mb-0">' . (($install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in five short steps. If you already have a backup, you can restore it from the same wizard.')) . '</p>
 					</div>
 					' . $output_unlock_notice . '
 					' . (($upgrade_option == true) ? '<button type="button" class="btn btn-sm btn-outline theme-secondary" id="pg_back_to_upgrade"><i class="bi bi-arrow-left me-1"></i>' . lang('Software upgrade') . '</button>' : '') . '
 				</div>
 				<div class="d-flex align-items-center gap-5 mb-5" id="pg_progress_row">
-					<span class="visually-hidden" id="pg_step_status" role="status">' . h(lang('Step') . ' ' . str_replace(array('{var:1}', '{var:2}'), array('1', '6'), lang('{var:1} of {var:2}')) . ': ' . lang('Source')) . '</span>
-					<span class="small fg-secondary text-nowrap" aria-hidden="true">' . lang('Step') . ' <b id="pg_step_number">1</b> / 6</span>
-					<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_progress_bar" style="width:17%;"></div></div>
-					<span class="small fg-secondary text-nowrap" id="pg_step_title" aria-hidden="true">' . lang('Source') . '</span>
+					<span class="visually-hidden" id="pg_step_status" role="status">' . h(lang('Step') . ' ' . str_replace(array('{var:1}', '{var:2}'), array('1', '5'), lang('{var:1} of {var:2}')) . ': ' . lang('Language')) . '</span>
+					<span class="small fg-secondary text-nowrap" aria-hidden="true">' . lang('Step') . ' <b id="pg_step_number">1</b> / <span id="pg_step_total">5</span></span>
+					<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_progress_bar" style="width:20%;"></div></div>
+					<span class="small fg-secondary text-nowrap" id="pg_step_title" aria-hidden="true">' . lang('Language') . '</span>
 				</div>
 				<form method="post" enctype="multipart/form-data" id="install_form" style="margin: 0px">
     	  	  	  	' . get_token_field() . '
@@ -3418,22 +3359,19 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							<nav class="pg-rail">
 								<ol class="stepper pg-install-steps" id="pg_rail">
 									<li class="stepper-item active">
-										<button type="button" class="pg-install-step" data-step="1" aria-current="step"><span><span class="d-block fw-semibold">' . lang('Source') . '</span><span class="d-block small fg-secondary">' . lang('Starter site, server backup or a zip file') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
+										<button type="button" class="pg-install-step" data-step="1" aria-current="step"><span><span class="d-block fw-semibold">' . lang('Language') . '</span><span class="d-block small fg-secondary">' . lang('The panel, and a new site or a backup') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
 									</li>
 									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="2"><span><span class="d-block fw-semibold">' . lang('Software Language') . '</span><span class="d-block small fg-secondary">' . lang('Language of the control panel') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
+										<button type="button" class="pg-install-step" data-step="2"><span><span class="d-block fw-semibold">' . lang('Database') . '</span><span class="d-block small fg-secondary">' . lang('MySQL connection information') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
 									</li>
 									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="3"><span><span class="d-block fw-semibold">' . lang('Site Design') . '</span><span class="d-block small fg-secondary">' . lang('Starter site or a design template') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
+										<button type="button" class="pg-install-step" data-step="3"><span><span class="d-block fw-semibold">' . lang('Administrator') . '</span><span class="d-block small fg-secondary">' . lang('The first administrator account') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
+									</li>
+									<li class="stepper-item" id="pg_rail_design">
+										<button type="button" class="pg-install-step" data-step="4"><span><span class="d-block fw-semibold">' . lang('Design') . '</span><span class="d-block small fg-secondary">' . lang('A design template or the standard installation') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
 									</li>
 									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="4"><span><span class="d-block fw-semibold">' . lang('Database') . '</span><span class="d-block small fg-secondary">' . lang('MySQL connection information') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="5"><span><span class="d-block fw-semibold">' . lang('Administrator') . '</span><span class="d-block small fg-secondary">' . lang('The first administrator account') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="6"><span><span class="d-block fw-semibold">' . lang('Installation') . '</span><span class="d-block small fg-secondary">' . lang('Summary and installation') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
+										<button type="button" class="pg-install-step" data-step="5"><span><span class="d-block fw-semibold">' . lang('Summary') . '</span><span class="d-block small fg-secondary">' . lang('Summary and installation') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
 									</li>
 								</ol>
 							</nav>
@@ -3443,30 +3381,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							<div class="pg-step-panel active" data-panel="1">
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-box-seam me-3"></i>' . lang('Source') . '
+										<i class="bi bi-globe2 me-3"></i>' . lang('Language') . '
 									</div>
 									<div class="card-body">
-										<p class="fg-secondary">' . lang('What should the site be built from? Choose one of the ready made starter sites for a new site.') . '</p>
-										' . $liveform->output_field(array(
-										'type' => 'hidden',
-										'id' => 'install_from_folder',
-										'name' => 'install_from_folder'
-										)) . '
-										' . $output_restore_unfinished . $output_source_warning . '<div role="radiogroup" aria-label="' . h(lang('Source')) . '">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area . '
-										<div class="text-end mt-5"><button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button></div>
-									</div>
-								</div>
-							</div>
-
-							<div class="pg-step-panel" data-panel="2">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-globe2 me-3"></i>' . lang('Software Language') . '
-									</div>
-									<div class="card-body">
+										<p class="fg-secondary">' . lang('The control panel is in this language, and so are the texts of a new site.') . '</p>
 										<div class="row">
 											<div class="col-12 md:col-8 my-3">
-												<label for="default_software_language" class="form-label">' . lang('Default Software Language') . $output_enforcement . '</label>
+												<label for="default_software_language" class="form-label">' . lang('Language') . $output_enforcement . '</label>
 												' . $liveform->output_field(array(
 												'type' => 'select',
 												'id' => 'default_software_language',
@@ -3475,93 +3396,20 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 												'options' => get_software_language_options()
 												)) . '
 											</div>
-											<div class="col-12">
-												<div class="alert theme-primary small d-flex gap-3 mb-0">
-													<i class="bi bi-info-circle"></i>
-													<div>' . lang('This is the language of the control panel. It is separate from the language of the content that gets installed, so the two can be different.') . '</div>
-												</div>
-											</div>
-										</div>
-										<div class="d-flex justify-content-between mt-5">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
-										</div>
-									</div>
-								</div>
-							</div>
-
-							<div class="pg-step-panel" data-panel="3">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-palette me-3"></i>' . lang('Site Design') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary mb-1">' . lang('How should the site look after the installation?') . '</p>
-										<p class="small fg-secondary d-flex gap-3"><i class="bi bi-magic fg-primary" aria-hidden="true"></i><span>' . lang('Every template is edited in the Page Design Studio; the look and the colours change with a click, and it fits every screen.') . '</span></p>
-										<div class="alert theme-secondary small d-flex gap-3 d-none" id="pg_design_only_starter">
-											<i class="bi bi-info-circle"></i>
-											<div>' . lang('A design template can be used with a starter site only. A backup or a zip file is restored exactly as it was.') . '</div>
 										</div>
 										' . $liveform->output_field(array(
 										'type' => 'hidden',
-										'id' => 'design_template',
-										'name' => 'design_template'
+										'id' => 'install_from_folder',
+										'name' => 'install_from_folder'
 										)) . '
-										<input type="hidden" name="design_template_starters" id="design_template_starters" value="">
-										<div class="pg-design-custom pg-design-chosen mb-5 d-none" id="pg_design_custom">
-											<div class="pg-design-chosen-picture">
-												<div class="pg-design-frame" id="pg_design_frame_box">
-													<iframe id="pg_design_frame" title="' . h(lang('Preview')) . '" sandbox="allow-scripts" tabindex="-1"></iframe>
-													<div class="pg-design-frame-wait"><span class="spinner-border spinner-border-sm me-3"></span>' . lang('Loading') . '</div>
-													<a class="pg-design-frame-open" id="pg_design_tour_cover" href="#" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
-													<a class="btn btn-sm btn-solid theme-primary rounded-pill pg-design-tour-link" id="pg_design_tour" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>' . lang('See all pages in a new tab') . '</a>
-												</div>
-											</div>
-											<div class="pg-design-chosen-text">
-												<div class="d-flex align-items-start gap-3 mb-1">
-													<div class="fw-semibold fs-lg flex-grow-1"><i class="bi me-1" id="pg_design_chosen_icon" aria-hidden="true"></i><span id="pg_design_chosen_name"></span> <span class="badge theme-secondary align-middle" id="pg_design_chosen_pages"></span></div>
-													<div class="btn-group btn-group-sm" role="group" aria-label="' . h(lang('Preview')) . '">
-														<button type="button" class="btn btn-outline theme-secondary active" id="pg_design_desktop" title="' . lang('Desktop') . '" aria-pressed="true"><i class="bi bi-display"></i><span class="visually-hidden">' . lang('Desktop') . '</span></button>
-														<button type="button" class="btn btn-outline theme-secondary" id="pg_design_mobile" title="' . lang('Mobile') . '" aria-pressed="false"><i class="bi bi-phone"></i><span class="visually-hidden">' . lang('Mobile') . '</span></button>
-													</div>
-												</div>
-												<div class="small fg-secondary pg-design-chosen-description" id="pg_design_chosen_description"></div>
-												<details class="small mt-3" id="pg_design_chosen_more">
-													<summary class="fg-primary">' . lang('What this template has') . '</summary>
-													<ul class="pg-design-points list-unstyled fg-secondary mb-0 mt-1" id="pg_design_chosen_points"></ul>
-												</details>
-												<div class="mt-5">
-													<div class="small fw-semibold mb-1">' . lang('Look') . ' <span class="fw-normal fg-secondary">— ' . lang('corners, shadows, type and buttons') . '</span></div>
-													<div class="d-flex flex-wrap gap-1" role="radiogroup" aria-label="' . h(lang('Look')) . '">' . $output_design_looks . '</div>
-												</div>
-												<div class="mt-5">
-													<div class="small fw-semibold mb-1">' . lang('Colour palette') . ' <span class="fw-normal fg-secondary">— <span id="pg_design_palette_name"></span></span></div>
-													<div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="' . h(lang('Colour palette')) . '">' . $output_design_palettes . '</div>
-												</div>
-												<div class="form-text">' . lang('You can change both later in the editor, under Settings, Design, Theme.') . '</div>
-											</div>
-										</div>
-										<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-3 mb-3">
-											<div class="fw-semibold">' . lang('Templates') . ' <span class="fw-normal fg-secondary">' . count($install_design_templates) . '</span></div>
-											<div class="small fg-secondary">' . lang('Click a template; its home page opens above.') . '</div>
-										</div>
-										<div role="radiogroup" aria-label="' . h(lang('Site Design')) . '">
-											<div class="pg-design-tiles">' . $output_design_choices . '</div>
-											<div class="mt-5">' . $output_design_standard . '</div>
-										</div>
-										<div class="alert theme-primary small d-flex gap-3 mt-5 mb-0">
-											<i class="bi bi-info-circle"></i>
-											<div>' . lang('With a design template the pages and page styles of the starter site are not installed. The template\'s pages are published as a new design of the Page Design Studio and its home page becomes the home page of the site. Products, settings and the rest of the starter content are installed as usual.') . '</div>
-										</div>
-										<div class="d-flex justify-content-between mt-5">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
-										</div>
+										<div class="fw-semibold mt-5 mb-3" id="pg_source_heading">' . lang('A new site or a backup') . '</div>
+										' . $output_restore_unfinished . $output_source_warning . '<div role="radiogroup" aria-labelledby="pg_source_heading">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area . '
+										<div class="text-end mt-5"><button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button></div>
 									</div>
 								</div>
 							</div>
 
-							<div class="pg-step-panel" data-panel="4">
+							<div class="pg-step-panel" data-panel="2">
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
 										<i class="bi bi-database me-3"></i>' . lang('MySQL Database') . '
@@ -3626,7 +3474,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								</div>
 							</div>
 
-							<div class="pg-step-panel" data-panel="5">
+							<div class="pg-step-panel" data-panel="3">
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
 										<i class="bi bi-person me-3"></i>' . lang('Administrator User') . '
@@ -3859,7 +3707,78 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								</div>
 							</div>
 
-							<div class="pg-step-panel" data-panel="6">
+							<div class="pg-step-panel" data-panel="4">
+								<div class="card mb-7">
+									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
+										<i class="bi bi-palette me-3"></i>' . lang('Site Design') . '
+									</div>
+									<div class="card-body">
+										<p class="fg-secondary mb-1">' . lang('How should the site look after the installation?') . '</p>
+										<p class="small fg-secondary d-flex gap-3"><i class="bi bi-magic fg-primary" aria-hidden="true"></i><span>' . lang('Every template is edited in the Page Design Studio; the look and the colours change with a click, and it fits every screen.') . '</span></p>
+										<div class="alert theme-secondary small d-flex gap-3 d-none" id="pg_design_only_starter">
+											<i class="bi bi-info-circle"></i>
+											<div>' . lang('A design template can be used with a starter site only. A backup or a zip file is restored exactly as it was.') . '</div>
+										</div>
+										' . $liveform->output_field(array(
+										'type' => 'hidden',
+										'id' => 'design_template',
+										'name' => 'design_template'
+										)) . '
+										<input type="hidden" name="design_template_starters" id="design_template_starters" value="">
+										<div class="pg-design-custom pg-design-chosen mb-5 d-none" id="pg_design_custom">
+											<div class="pg-design-chosen-picture">
+												<div class="pg-design-frame" id="pg_design_frame_box">
+													<iframe id="pg_design_frame" title="' . h(lang('Preview')) . '" sandbox="allow-scripts" tabindex="-1"></iframe>
+													<div class="pg-design-frame-wait"><span class="spinner-border spinner-border-sm me-3"></span>' . lang('Loading') . '</div>
+													<a class="pg-design-frame-open" id="pg_design_tour_cover" href="#" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
+													<a class="btn btn-sm btn-solid theme-primary rounded-pill pg-design-tour-link" id="pg_design_tour" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>' . lang('See all pages in a new tab') . '</a>
+												</div>
+											</div>
+											<div class="pg-design-chosen-text">
+												<div class="d-flex align-items-start gap-3 mb-1">
+													<div class="fw-semibold fs-lg flex-grow-1"><i class="bi me-1" id="pg_design_chosen_icon" aria-hidden="true"></i><span id="pg_design_chosen_name"></span> <span class="badge theme-secondary align-middle" id="pg_design_chosen_pages"></span></div>
+													<div class="btn-group btn-group-sm" role="group" aria-label="' . h(lang('Preview')) . '">
+														<button type="button" class="btn btn-outline theme-secondary active" id="pg_design_desktop" title="' . lang('Desktop') . '" aria-pressed="true"><i class="bi bi-display"></i><span class="visually-hidden">' . lang('Desktop') . '</span></button>
+														<button type="button" class="btn btn-outline theme-secondary" id="pg_design_mobile" title="' . lang('Mobile') . '" aria-pressed="false"><i class="bi bi-phone"></i><span class="visually-hidden">' . lang('Mobile') . '</span></button>
+													</div>
+												</div>
+												<div class="small fg-secondary pg-design-chosen-description" id="pg_design_chosen_description"></div>
+												<details class="small mt-3" id="pg_design_chosen_more">
+													<summary class="fg-primary">' . lang('What this template has') . '</summary>
+													<ul class="pg-design-points list-unstyled fg-secondary mb-0 mt-1" id="pg_design_chosen_points"></ul>
+												</details>
+												<div class="mt-5">
+													<div class="small fw-semibold mb-1">' . lang('Look') . ' <span class="fw-normal fg-secondary">— ' . lang('corners, shadows, type and buttons') . '</span></div>
+													<div class="d-flex flex-wrap gap-1" role="radiogroup" aria-label="' . h(lang('Look')) . '">' . $output_design_looks . '</div>
+												</div>
+												<div class="mt-5">
+													<div class="small fw-semibold mb-1">' . lang('Colour palette') . ' <span class="fw-normal fg-secondary">— <span id="pg_design_palette_name"></span></span></div>
+													<div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="' . h(lang('Colour palette')) . '">' . $output_design_palettes . '</div>
+												</div>
+												<div class="form-text">' . lang('You can change both later in the editor, under Settings, Design, Theme.') . '</div>
+											</div>
+										</div>
+										<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-3 mb-3">
+											<div class="fw-semibold">' . lang('Templates') . ' <span class="fw-normal fg-secondary">' . count($install_design_templates) . '</span></div>
+											<div class="small fg-secondary">' . lang('Click a template; its home page opens above.') . '</div>
+										</div>
+										<div role="radiogroup" aria-label="' . h(lang('Site Design')) . '">
+											<div class="pg-design-tiles">' . $output_design_choices . '</div>
+											<div class="mt-5">' . $output_design_standard . '</div>
+										</div>
+										<div class="alert theme-primary small d-flex gap-3 mt-5 mb-0">
+											<i class="bi bi-info-circle"></i>
+											<div>' . lang('With a design template the pages and page styles of the starter site are not installed. The template\'s pages are published as a new design of the Page Design Studio and its home page becomes the home page of the site. Products, settings and the rest of the starter content are installed as usual.') . '</div>
+										</div>
+										<div class="d-flex justify-content-between mt-5">
+											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
+											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
+										</div>
+									</div>
+								</div>
+							</div>
+
+							<div class="pg-step-panel" data-panel="5">
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
 										<i class="bi bi-lightning-charge me-3"></i>' . lang('Summary and installation') . '
@@ -3867,11 +3786,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 									<div class="card-body">
 										<p class="fg-secondary">' . lang('Everything is ready. Please do not close this window while the installation runs.') . '</p>
 										<div class="pg-review small">
-											<div><span class="fg-secondary">' . lang('Source') . '</span><b id="pg_review_folder">-</b></div>
-											<div><span class="fg-secondary">' . lang('Software Language') . '</span><b id="pg_review_language">-</b></div>
-											<div><span class="fg-secondary">' . lang('Site Design') . '</span><b id="pg_review_design">-</b></div>
+											<div><span class="fg-secondary">' . lang('Language') . '</span><b id="pg_review_language">-</b></div>
 											<div><span class="fg-secondary">' . lang('MySQL Database') . '</span><b id="pg_review_database">-</b></div>
 											<div><span class="fg-secondary">' . lang('Administrator User') . '</span><b id="pg_review_admin">-</b></div>
+											<div id="pg_review_design_row"><span class="fg-secondary">' . lang('Design') . '</span><b id="pg_review_design">-</b></div>
+											<div class="d-none" id="pg_review_backup_row"><span class="fg-secondary">' . lang('Restored backup') . '</span><b id="pg_review_backup">-</b></div>
 											<div><span class="fg-secondary">' . lang('Version') . '</span><b>' . h($software_version) . '</b></div>
 										</div>
 										<div class="alert theme-warning small d-flex gap-3 mt-5 mb-0">
@@ -3908,7 +3827,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 										' . $output_system_checks . '
 									</div>
 								</div>
-								' . $output_changelog . '
 							</aside>
 						</div>
 						</div>
@@ -4496,13 +4414,33 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		var pg_install_step = 1;
 
 		var pg_install_step_titles = {
-			1: "' . escape_javascript(lang('Source')) . '",
-			2: "' . escape_javascript(lang('Software Language')) . '",
-			3: "' . escape_javascript(lang('Site Design')) . '",
-			4: "' . escape_javascript(lang('Database')) . '",
-			5: "' . escape_javascript(lang('Administrator')) . '",
-			6: "' . escape_javascript(lang('Installation')) . '"
+			1: "' . escape_javascript(lang('Language')) . '",
+			2: "' . escape_javascript(lang('Database')) . '",
+			3: "' . escape_javascript(lang('Administrator')) . '",
+			4: "' . escape_javascript(lang('Design')) . '",
+			5: "' . escape_javascript(lang('Summary')) . '"
 		};
+
+		// The step of the design; a restored backup keeps its own and never sees it.
+		var pg_install_design_step = 4;
+
+		// The starter site of a new site, by the language of step 1: Turkish takes its own,
+		// every other language the English one (pg_install_starter_for_language()).
+		var pg_install_starter_folders = ' . json_encode((object) array_flip($install_starter_languages)) . ';
+
+		function pg_install_starter_folder(language) {
+			var folder = (language === "tr") ? pg_install_starter_folders.tr : pg_install_starter_folders.en;
+			if (folder) { return { folder: folder, language: (language === "tr") ? "tr" : "en" }; }
+			for (var other in pg_install_starter_folders) {
+				if (pg_install_starter_folders.hasOwnProperty(other)) { return { folder: pg_install_starter_folders[other], language: other }; }
+			}
+			return null;
+		}
+
+		// The steps this installation walks through, in order.
+		function pg_install_steps() {
+			return pg_install_source_is_starter() ? [1, 2, 3, 4, 5] : [1, 2, 3, 5];
+		}
 
 		var pg_install_step_word = "' . escape_javascript(lang('Step')) . '";
 
@@ -4516,19 +4454,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#install_fields [aria-invalid]").removeAttr("aria-invalid");
 
 			if (step === 1) {
+				if (!$("#default_software_language").val()) {
+					$("#default_software_language").addClass("is-invalid").attr("aria-invalid", "true");
+					problems.push("' . escape_javascript(lang('Default Language is required.')) . '");
+				}
 				if (!$("#install_from_folder").val()) {
 					problems.push("' . escape_javascript(lang('Please choose what the site should be installed from.')) . '");
 				}
 			}
 
 			if (step === 2) {
-				if (!$("#default_software_language").val()) {
-					$("#default_software_language").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(lang('Default Language is required.')) . '");
-				}
-			}
-
-			if (step === 4) {
 				var database_fields = {
 					db_host: "' . escape_javascript(lang('Database Hostname is required.')) . '",
 					db_username: "' . escape_javascript(lang('Database Username is required.')) . '",
@@ -4542,7 +4477,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				});
 			}
 
-			if (step === 5) {
+			if (step === 3) {
 				var administrator_fields = {
 					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
 					admin_email_address: "' . escape_javascript(lang('E-mail Address is required.')) . '",
@@ -4609,11 +4544,27 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			panel.prepend("<div class=\"alert theme-danger small d-flex gap-3 pg-step-problem\" role=\"alert\"><i class=\"bi bi-exclamation-triangle\" aria-hidden=\"true\"></i><div>" + list + "</div></div>");
 		}
 
+		// The step line, the bar and the rail count the steps this installation walks through:
+		// a backup has no Design step.
+		function pg_install_show_count() {
+			var steps = pg_install_steps();
+			var position = steps.indexOf(pg_install_step) + 1;
+			$("#pg_rail_design").toggleClass("d-none", steps.indexOf(pg_install_design_step) < 0);
+			$("#pg_step_number").text(position);
+			$("#pg_step_total").text(steps.length);
+			$("#pg_step_title").text(pg_install_step_titles[pg_install_step]);
+			$("#pg_step_status").text(pg_install_step_word + " " + pg_install_step_count.replace("{var:1}", position).replace("{var:2}", steps.length) + ": " + pg_install_step_titles[pg_install_step]);
+			$("#pg_progress_bar").css("width", Math.round(position * 100 / steps.length) + "%");
+		}
+
 		// move_focus is true when a person changed the step (Continue, Back, the rail): the
 		// panel that held the focused button is hidden, so focus goes to the new step.
 		function pg_install_set_step(step, move_focus) {
+			var steps = pg_install_steps();
 			if (step < 1) { step = 1; }
-			if (step > 6) { step = 6; }
+			if (step > 5) { step = 5; }
+			// a step this installation skips: the next one forward, the one before going back
+			if (steps.indexOf(step) < 0) { step = (step > pg_install_step) ? step + 1 : step - 1; }
 			var refused = false;
 
 			// walk forward one step at a time, so the first step with a problem is the one we stop on
@@ -4629,7 +4580,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					pg_install_show_problems(check, []);
 
 					// leaving the database step, so find out what is in that database
-					if (check === 4) {
+					if (check === 2) {
 						pg_install_check_database_state();
 					}
 				}
@@ -4638,7 +4589,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_step = step;
 			$(".pg-step-panel").removeClass("active");
 			$(".pg-step-panel[data-panel=" + step + "]").addClass("active");
-			$(".pg-wizard-grid").not(".pg-upgrade-grid").toggleClass("pg-wide-step", step === 3);
+			$(".pg-wizard-grid").not(".pg-upgrade-grid").toggleClass("pg-wide-step", step === pg_install_design_step);
 			$(".pg-install-step").each(function() {
 				var number = parseInt($(this).attr("data-step"), 10);
 				var item = $(this).closest(".stepper-item");
@@ -4647,13 +4598,10 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$(this).find(".pg-step-done-text").prop("hidden", number >= step);
 				if (number === step) { $(this).attr("aria-current", "step"); } else { $(this).removeAttr("aria-current"); }
 			});
-			$("#pg_step_number").text(step);
-			$("#pg_step_title").text(pg_install_step_titles[step]);
-			$("#pg_step_status").text(pg_install_step_word + " " + pg_install_step_count.replace("{var:1}", step).replace("{var:2}", 6) + ": " + pg_install_step_titles[step]);
-			$("#pg_progress_bar").css("width", Math.round(step * 100 / 6) + "%");
-			$("#install_submit_nav").toggleClass("d-none", step !== 6);
-			if (step === 3) { pg_install_update_design(); }
-			if (step === 6) { pg_install_update_review(); }
+			pg_install_show_count();
+			$("#install_submit_nav").toggleClass("d-none", step !== 5);
+			if (step === pg_install_design_step) { pg_install_update_design(); }
+			if (step === 5) { pg_install_update_review(); }
 
 			// a refused step: its first marked field, else the header of the refused panel, else
 			// (nothing to point at on the same step) focus stays and the alert speaks
@@ -4673,9 +4621,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		function pg_install_update_review() {
-			var folder = $("#install_from_folder").val();
-			$("#pg_review_folder").text(folder ? folder : "-");
+			var starter = pg_install_source_is_starter();
 			$("#pg_review_language").text($("#default_software_language option:selected").text());
+			$("#pg_review_design_row").toggleClass("d-none", !starter);
+			$("#pg_review_backup_row").toggleClass("d-none", starter);
+			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
 			var review_design = $.trim($(".pg-design.selected .pg-design-name").first().text()) || "-";
 			if ($(".pg-design.selected").hasClass("pg-design-template")) {
 				review_design += " · " + ($("input[name=design_template_look]:checked").attr("data-name") || "") + " · " + ($("input[name=design_template_palette]:checked").attr("data-name") || "");
@@ -4819,7 +4769,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var tour = pg_install_preview_url("design_tour", card.attr("data-design"), "", look, palette);
 			$("#pg_design_tour, #pg_design_tour_cover").attr("href", tour);
 			// drawn only when it can be seen
-			if (!$(".pg-step-panel[data-panel=3]").hasClass("active")) { return; }
+			if (!$(".pg-step-panel[data-panel=" + pg_install_design_step + "]").hasClass("active")) { return; }
 			var url = pg_install_preview_url("design_preview", card.attr("data-design"), card.attr("data-home") || "", look, palette);
 			var frame = document.getElementById("pg_design_frame");
 			if ((frame) && (frame.getAttribute("data-url") !== url)) {
@@ -4903,6 +4853,21 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#install_from_folder").val("");
 			}
 			pg_install_update_design();
+			pg_install_show_count();
+		}
+
+		// The language of step 1 is also the language of a new site: its card loads that starter.
+		function pg_install_update_new_site() {
+			var card = $("#pg_source_new_site");
+			var starter = pg_install_starter_folder($("#default_software_language").val() || "");
+			if ((card.length === 0) || (!starter)) { return; }
+			card.attr("data-folder", starter.folder).attr("data-language", starter.language);
+			if (card.hasClass("selected")) {
+				$("#install_from_folder").val(starter.folder);
+				// layouts built in another language are built again when the installation starts
+				$("#design_template_starters").val("");
+				pg_install_update_tiles();
+			}
 		}
 
 		function pg_install_update_mode() {
@@ -4975,6 +4940,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_install_design_chosen = true;
 				pg_install_select_design(this, !$(this).hasClass("selected"));
 			});
+
+			$("#default_software_language").on("change", pg_install_update_new_site);
 
 			$("#pg_backup_select").on("change", function() {
 				pg_install_select_source($(this).closest(".pg-source")[0]);

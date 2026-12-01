@@ -1819,6 +1819,7 @@
     "Its tasks carry the customer’s name; while a run for them is open, Run opens that run.": "Görevleri müşterinin adını taşır; onun için açık bir çalıştırma varken Çalıştır o çalıştırmayı açar.",
     "Its text can be bound to the form tokens.": "Metin için form tokenlerine bağlanabilir.",
     "Its text can be bound to the form's fields.": "Metni formun alanlarına bağlanabilir.",
+    "Its texts are in the language above; you choose its design in a later step.": "Metinleri yukarıdaki dilde olur; tasarımını sonraki bir adımda seçersiniz.",
     "Its time has already gone by. Change it to run again.": "Zamanı geçti. Yeniden çalışması için değiştirin.",
     "Its time of day would be lost: choose a date with the time.": "Günün saati kaybolur: saatli tarihi seçin.",
     "Its title and description": "Başlığı ve açıklaması",

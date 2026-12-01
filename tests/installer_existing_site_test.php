@@ -45,7 +45,7 @@ function test_installer_existing_site_warning_comes_before_the_steps()
 	pg_assert_contains("lang('A site is already installed in this database.')", $php, 'the warning says a site exists');
 	pg_assert_contains("lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.')", $php, 'the warning says what going on costs');
 	pg_assert_contains('href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>\' . lang(\'Back to the control panel\')', $php, 'the warning leads back to the panel');
-	pg_assert_contains("((\$install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in six short steps.", $php, 'the hero does not promise a new site over an existing one');
+	pg_assert_contains("((\$install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in five short steps.", $php, 'the hero does not promise a new site over an existing one');
 }
 
 function test_installer_existing_site_warning_follows_the_upgrade_choice()
@@ -60,7 +60,8 @@ function test_installer_first_card_is_named_after_its_step()
 {
 	$php = installer_existing_site_source();
 
-	pg_assert_contains('<i class="bi bi-box-seam me-3"></i>\' . lang(\'Source\') . \'', $php, 'the first card is headed Source');
+	pg_assert_contains('<i class="bi bi-globe2 me-3"></i>\' . lang(\'Language\') . \'', $php, 'the first card is headed Language');
+	pg_assert_true(strpos($php, "<i class=\"bi bi-box-seam me-3\"></i>' . lang('Source')") === false, 'the Source step is gone');
 	pg_assert_true(strpos($php, "lang('Installation Folder')") === false, 'the old heading is gone everywhere');
 }
 

@@ -2,7 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * What a new installation writes for its first day: the installer's "Site
+ * What a new installation writes for its first day: the starter site the
+ * chosen language loads, the installer's "Site
  * name" field (how the posted value is cleaned, when it is refused, and the
  * site's title and organization name written from it), the last screen's
  * sign-in grant, the marker that starts the site's people on the new
@@ -17,6 +18,21 @@
 
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
+}
+
+// The starter site a new installation loads for the language chosen on the
+// installer's first step: Turkish takes turkish_default, every other language
+// english_default. $available is the starter folders on the server; when the
+// language's own is missing the first one there is taken, and '' when none is.
+function pg_install_starter_for_language($language, $available)
+{
+    if (!is_array($available) || (count($available) === 0)) {
+        return '';
+    }
+
+    $folder = ($language === 'tr') ? 'turkish_default' : 'english_default';
+
+    return in_array($folder, $available, true) ? $folder : (string) reset($available);
 }
 
 // The longest site name, in characters: config.organization_name is

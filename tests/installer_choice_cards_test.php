@@ -27,8 +27,8 @@ function test_installer_source_cards_are_a_radio_group()
 {
 	$php = installer_choice_cards_source();
 
-	pg_assert_contains('<div role="radiogroup" aria-label="\' . h(lang(\'Source\')) . \'">\' . $output_starter_sites . $output_backup_source . $output_upload_source . \'</div>\' . $output_upload_area', $php, 'the source cards are one named group and the upload area sits after it');
-	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter_\' . $starter_site_number . \'"\' . (($output_starter_site_selected != \'\') ? \' checked\' : \'\') . \'>', $php, 'a starter site card holds a radio checked with the card');
+	pg_assert_contains('<div role="radiogroup" aria-labelledby="pg_source_heading">\' . $output_starter_sites . $output_backup_source . $output_upload_source . \'</div>\' . $output_upload_area', $php, 'the source cards are one named group and the upload area sits after it');
+	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter"\' . (($output_starter_site_selected != \'\') ? \' checked\' : \'\') . \'>', $php, 'the new site card holds a radio checked with the card');
 	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="backup" aria-labelledby="pg_source_backup"', $php, 'the server backup card holds a radio');
 	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="upload" aria-labelledby="pg_source_upload">', $php, 'the upload card holds a radio');
 	pg_assert_contains("\$output_upload_area = '\n\t\t<div class=\"pg-drop d-none\" id=\"pg_zip_area\">", $php, 'the upload area is built apart from its card');
