@@ -29,7 +29,10 @@ if (!defined('PG_DASHBOARD_V2_OPS_ROWS')) {
  * @param string $label
  * @param int    $count every item waiting, not only the rows
  * @param array  $rows  text, note, tone, url
- * @param string $sub   the line under the count
+ * @param string $sub   the line under the count; '' on an empty lane
+ *                      unless it adds to $empty ("3 running low"), since
+ *                      "Nothing owed" over "No refunds are waiting." says
+ *                      the same thing twice
  * @param string $tone  bad, warn or '' for the count
  * @param string $more  the "more" link's text, '' when every item is a row
  * @param string $url   where the "more" link goes
@@ -180,7 +183,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
             ($count > 0)
                 ? lang(array('string' => '{var:1} package{suffix:1}', 'vars' => pg_format_number($shipping['packages'], 0), 'suffix' => ($shipping['packages'] === 1) ? '' : 's'))
                     . ' · ' . pg_dashboard_v2_money($shipping['value'])
-                : lang('All sent'),
+                : '',
             $shipping['late'] ? 'bad' : 'warn',
             lang('All Orders'),
             // The list's unshipped filter over the lane's window.
@@ -210,7 +213,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
 
         $lanes[] = pg_dashboard_v2_ops_lane('refund', lang('To refund'), $count,
             pg_dashboard_v2_ops_refund_rows($list, $now),
-            ($count > 0) ? pg_dashboard_v2_money($refunds['owed']) : lang('Nothing owed'),
+            ($count > 0) ? pg_dashboard_v2_money($refunds['owed']) : '',
             (($refunds['oldest'] > 0) && ($refunds['oldest'] < ($now - 172800))) ? 'bad' : 'warn',
             lang(array('string' => '{var:1} more waiting', 'vars' => pg_format_number(max(0, $count - $limit), 0))),
             // Every type of order and from the oldest one waiting, as the
@@ -227,7 +230,7 @@ function pg_dashboard_v2_card_ops($user, $period, $compare)
         pg_dashboard_v2_ops_stock_rows(pg_dashboard_ops_out_of_stock_list($limit)),
         ($stock['low'] > 0)
             ? lang(array('string' => '{var:1} running low', 'vars' => pg_format_number($stock['low'], 0)))
-            : (($stock['out'] > 0) ? lang('Not selling') : lang('All in stock')),
+            : (($stock['out'] > 0) ? lang('Not selling') : ''),
         'bad',
         lang(array('string' => '{var:1} more out of stock', 'vars' => pg_format_number(max(0, $stock['out'] - $limit), 0))),
         'view_products.php?filter=out_of_stock_products',

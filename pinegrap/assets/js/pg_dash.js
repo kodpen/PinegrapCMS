@@ -437,8 +437,9 @@
             });
         }
 
+        var more = null;
         if (!config.edit.locked) {
-            var more = el("button", "pg-dash-card-edit");
+            more = el("button", "pg-dash-card-edit");
             more.type = "button";
             more.setAttribute("aria-label", (config.strings.edit_card || "").replace("{var:1}", meta.title));
             more.appendChild(el("i", "bi bi-three-dots"));
@@ -457,7 +458,7 @@
         body.appendChild(skeleton());
         box.appendChild(body);
 
-        frames[entry.id] = {box: box, body: body, entry: entry};
+        frames[entry.id] = {box: box, body: body, entry: entry, edit: more, menu: null};
         drawPeriod(entry);
 
         return box;
@@ -506,6 +507,8 @@
 
         item.body.textContent = "";
         item.box.removeAttribute("aria-busy");
+        // The renderer puts its menu under the head's "…" again if it has one.
+        cardMenuClear(item);
 
         if (answer.status !== "success") {
             item.body.appendChild(error(item.entry));
@@ -617,6 +620,74 @@
 
     pgDash.frame = function (id) {
         return frames[id] || null;
+    };
+
+    // A "more" menu: an icon button and a Bootstrap menu of buttons, each
+    // item {text, run}.
+    pgDash.menu = function (label, items, buttonClass) {
+        var wrap = el("span", "pg-menu-wrap");
+        var button = el("button", buttonClass || "pg-icon-button pg-icon-button-sm");
+        button.type = "button";
+        button.setAttribute("data-bs-toggle", "menu");
+        button.setAttribute("aria-expanded", "false");
+        button.setAttribute("aria-label", label);
+        var glyph = el("i", "bi bi-three-dots");
+        glyph.setAttribute("aria-hidden", "true");
+        button.appendChild(glyph);
+        wrap.appendChild(button);
+
+        var list = el("ul", "menu pg-menu-end");
+        items.forEach(function (item) {
+            var li = el("li");
+            var entry = el("button", "menu-item", item.text);
+            entry.type = "button";
+            entry.addEventListener("click", item.run);
+            li.appendChild(entry);
+            list.appendChild(li);
+        });
+        wrap.appendChild(list);
+
+        return wrap;
+    };
+
+    function cardMenuClear(item) {
+        if (!item.menu) {
+            return;
+        }
+        if (item.edit) {
+            item.menu.replaceWith(item.edit);
+        } else {
+            item.menu.remove();
+        }
+        item.menu = null;
+    }
+
+    // A card with a menu of its own puts its items under the head's "…"
+    // rather than drawing a second "…" in its body: "Card settings" first
+    // (what the plain "…" opens), then the card's items. While the
+    // dashboard is locked there is no plain "…", so the menu holds the
+    // card's items alone. Each draw starts from the plain "…" again.
+    pgDash.cardMenu = function (id, label, items) {
+        var item = frames[id];
+        if (!item) {
+            return;
+        }
+        cardMenuClear(item);
+        var all = items.slice();
+        if (item.edit) {
+            all.unshift({text: config.strings.card_settings, run: function () {
+                if (pgDash.edit) {
+                    pgDash.edit.enter(id);
+                }
+            }});
+        }
+        item.menu = pgDash.menu(label, all, "pg-dash-card-edit");
+        item.menu.classList.add("pg-dash-card-menu");
+        if (item.edit) {
+            item.edit.replaceWith(item.menu);
+        } else {
+            item.box.querySelector(".pg-dash-card-head").appendChild(item.menu);
+        }
     };
 
     pgDash.reload = function (entry) {

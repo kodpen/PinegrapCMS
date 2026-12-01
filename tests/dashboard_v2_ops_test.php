@@ -98,6 +98,18 @@ function test_dashboard_v2_ops_empty_lane_says_so_and_has_no_tone()
 	pg_assert_same('No refunds are waiting.', $lane['empty']);
 }
 
+function test_dashboard_v2_ops_empty_lanes_say_it_once()
+{
+	// An empty lane's line under the count only when it adds to the empty
+	// line: "All sent", "Nothing owed" and "All in stock" said it twice.
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/ops.php');
+	foreach (array("lang('All sent')", "lang('Nothing owed')", "lang('All in stock')") as $twice) {
+		pg_assert_true(strpos($card, $twice) === false, $twice . ' restates the empty line');
+	}
+	pg_assert_contains("lang('Not selling')", $card);
+	pg_assert_contains("'{var:1} running low'", $card);
+}
+
 function test_dashboard_v2_ops_card_is_built_on_widget_9s_queries()
 {
 	$cards = pg_dashboard_v2_cards();

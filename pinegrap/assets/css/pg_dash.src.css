@@ -2672,6 +2672,13 @@
     color: var(--pgd-accent);
   }
 
+  /* A tile picker needs the width of a figure's name ("Ortalama SEO puanı"):
+     four in a row cut it once the edit side panel narrows the greeting, so
+     edit mode sets them two by two. */
+  .pg-dash-editing .pg-dash-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .pg-dash .pg-dash-tile-edit select {
     width: 100%;
     height: 2.125rem;
@@ -5694,9 +5701,9 @@
 
   /* ── General cards: Set up your site ─────────────────────────────────── */
 
-  /* The head line (done count, status pill, the card's menu) over the
-     steps as list rows, blockers first; the row's side holds "Do it" and
-     its menu, or the check of a step done. */
+  /* The head line (done count, status pill; the card's menu is the frame's
+     "…", pgDash.cardMenu()) over the steps as list rows, blockers first; the
+     row's side holds "Do it" and its menu, or the check of a step done. */
   .pg-dash-launch-top {
     display: flex;
     align-items: center;

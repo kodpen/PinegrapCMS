@@ -772,6 +772,7 @@
     "Card payments cannot be accepted right now. Please choose another payment method.": "Kartla ödeme şu anda alınamıyor. Lütfen başka bir ödeme yöntemi seçin.",
     "Card payments stay on the {var:1} gateway code; a moved checkout page posts to it unchanged.": "Kart ödemeleri {var:1} ödeme altyapısının kodunda kalır; taşınan ödeme sayfası ona değişmeden gönderir.",
     "Card ready to collect": "Kart teslime hazır",
+    "Card settings": "Kart ayarları",
     "Card style": "Kart tarzı",
     "Card style, backdrop and density are yours to choose: Edit dashboard, then Look.": "Kart tarzı, panel arkaplanı ve yoğunluk senin seçimin: Panoyu düzenle, sonra Görünüm.",
     "Card surcharge": "Kart Sürşarjı",
