@@ -2118,6 +2118,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	// what an installation that was cut before its last steps had applied when it is opened again
 	$output_install_owed = '';
+
+	// set on the run that applied those owed steps: the screen then shows only that result
+	$install_owed_result = false;
 	$output_submit_button_value = 'Install';
 	$output_submit_button_label = lang('Start the installation');
 	$output_submit_button_icon ='bi-play-fill';
@@ -2194,7 +2197,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 					if ($install_owed_answer !== null) {
 
-						$output_install_owed = pg_install_owed_notice_html($install_owed_answer);
+						$install_owed_result = pg_install_owed_is_result($install_owed_answer);
+
+						$output_install_owed = pg_install_owed_notice_html($install_owed_answer, $install_owed_result);
 
 					}
 
@@ -3079,10 +3084,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	}
 
 	// A Pinegrap site in this database is said first, before any step: going on deletes it. It is
-	// hidden with the hero while the upgrade of that site is the chosen action.
+	// hidden with the hero while the upgrade of that site is the chosen action. The run that has
+	// just applied an installation's owed last steps shows only that result, never this warning.
 	$output_existing_site_warning = '';
 
-	if ($install_site_exists == true) {
+	if (($install_site_exists == true) && ($install_owed_result == false)) {
 
 		$output_existing_site_warning = '
 					<div class="alert theme-warning d-flex gap-3 mt-5' . ((($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install')) ? ' d-none' : '') . '" id="pg_existing_site_warning" role="note">
@@ -3380,6 +3386,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					' . $output_version_warning . '
 					' . $output_install_owed . '
 					' . $output_existing_site_warning . '
+				' . (($install_owed_result == true) ? '' : '
 				<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3" id="pg_install_hero">
 					<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in2') . '</span>
 					<div class="flex-grow-1" style="min-width:16rem;">
@@ -3912,7 +3919,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	            	<button type="submit" id="submit" name="submit" value="' . $output_submit_button_value . '" class="btn my-1  btn-solid theme-success "><i class="bi ' . $output_submit_button_icon . ' me-3"></i><span class="pg-btn-label" >' . $output_submit_button_label . '</span></button>
     	  	  	        	</div>
     	  	  	  	</div>
-    	  	  	</form>
+				</form>
+				') . '
 				' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 				<iframe name="pg_install_frame" id="pg_install_frame" title="installation" style="display:none;width:0;height:0;border:0;"></iframe>
     	  	</div>
@@ -4034,10 +4042,17 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			return ((new Date().getTime() - pg_install_started_at) / 1000).toFixed(1);
 		}
 
+		// The line under the progress bar of the run; the result screen of owed steps has none.
+		function pg_install_say_now(text) {
+			var now = document.getElementById("pg_run_now");
+			if (now) { now.textContent = text; }
+		}
+
 		// An installation made with a design template has a second half, which the site runs
 		// itself once the installation is complete (install_action=design_template). Until it
 		// has answered the confirmation waits; when it fails the site is the starter site as it
 		// was installed, and it can be asked again.
+
 		function pg_install_apply_design() {
 			var holder = $("#pg_design_apply");
 			if (holder.length === 0) { return; }
@@ -4045,7 +4060,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var working = "' . escape_javascript(lang('Installing the design template…')) . '";
 			done.addClass("d-none");
 			holder.removeClass("d-none").html("<div class=\"small fg-secondary mt-5\"><span class=\"spinner-border spinner-border-sm me-3\"></span>" + working + "</div>");
-			document.getElementById("pg_run_now").textContent = working;
+			pg_install_say_now(working);
 			$.ajax({
 				url: window.location.pathname + "?install_action=design_template",
 				type: "POST",
@@ -4063,7 +4078,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					}
 					holder.addClass("d-none").empty();
 					done.removeClass("d-none");
-					document.getElementById("pg_run_now").textContent = "' . escape_javascript(lang('The installation is complete')) . '";
+					pg_install_say_now("' . escape_javascript(lang('The installation is complete')) . '");
 					return;
 				}
 				var message = "' . escape_javascript(lang('The design template could not be installed.')) . '";
@@ -4095,7 +4110,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				(retry ? "<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" : "") +
 				"</div></div>");
 			$("#pg_run_result .pg-install-done, #pg_install_owed .pg-install-done").removeClass("d-none");
-			document.getElementById("pg_run_now").textContent = "";
+			pg_install_say_now("");
 		}
 
 		// The progress file carries the steps, what the runner is doing right now, the notes of
@@ -4913,6 +4928,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 			// the installer opened again has run the last steps, and the design template waits
 			if ($("#pg_install_owed #pg_design_apply").length > 0) { pg_install_apply_design(); }
+
+			// that run shows only its result: there is no wizard to set up
+			if ($("#pg_install_result").length > 0) { return; }
 
 			$("input[name=\'install_type\']").on("click focus keydown", function(){
 				upgrade_install_switch();

@@ -325,11 +325,21 @@ function pg_install_owed_finish($design = true)
     return $answer;
 }
 
+// Whether the installer opened again shows only the result of the owed last
+// steps it ran: true when it applied one, or has a design template to send;
+// false when another door held the lock or nothing was applied, and the screen
+// stays the existing-site screen.
+function pg_install_owed_is_result(array $answer)
+{
+    return !$answer['busy'] && ((count($answer['lines']) > 0) || ((string) $answer['design_key'] !== ''));
+}
+
 // What the installer opened again says once it has run the last steps an
 // installation owed: which were applied, and the holder whose key the screen
 // sends to install the design template (pg_install_apply_design(), called
-// when the screen is ready).
-function pg_install_owed_notice_html(array $answer)
+// when the screen is ready). On the result screen ($result) it carries the
+// screen's one way on, "Go to the control panel".
+function pg_install_owed_notice_html(array $answer, $result = false)
 {
     $items = '';
 
@@ -356,6 +366,7 @@ function pg_install_owed_notice_html(array $answer)
             <div class="flex-grow-1">
                 <b>' . h($title) . '</b>
                 ' . (($items !== '') ? '<ul class="small mt-2 mb-0">' . $items . '</ul>' : '') . '
+                ' . ($result ? '<div class="d-flex gap-3 flex-wrap mt-3" id="pg_install_result"><a class="pg-button pg-button-fill" href="../welcome.php"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Go to the control panel')) . '</a></div>' : '') . '
             </div>
         </div>
         ' . $holder . '
