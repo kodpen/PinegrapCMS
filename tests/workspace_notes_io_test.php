@@ -378,3 +378,20 @@ function test_workspace_notes_io_file_name_never_given_twice()
 	pg_assert_same('Plan (8)', $names[0], 'the first keeps its title');
 	pg_assert_same('Plan', $names[1], 'a free title stays as it is');
 }
+
+// Windows will not make a file called CON, NUL, COM1 and the like, whatever
+// its extension, and drops a dot at the end of a name: such a note could not
+// be unpacked from the zip, or came out under another name.
+function test_workspace_notes_io_file_name_windows_accepts()
+{
+	$taken = array();
+
+	pg_assert_same('Con (2)', ws_note_export_name('Con', 2, $taken), 'a device name gets the id');
+	pg_assert_same('nul (3)', ws_note_export_name('nul', 3, $taken), 'in any case');
+	pg_assert_same('COM1 (4)', ws_note_export_name('COM1', 4, $taken), 'a numbered port too');
+	pg_assert_same('Console', ws_note_export_name('Console', 5, $taken), 'a longer word is a plain name');
+
+	$cut = ws_note_export_name(str_repeat('a', 79) . '. b', 6, $taken);
+
+	pg_assert_false(substr($cut, -1) === '.', 'no dot left at the end after the cut: ' . $cut);
+}

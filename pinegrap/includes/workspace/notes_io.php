@@ -78,10 +78,16 @@ function ws_note_export_name($title, $id, &$taken = array())
     }
 
     if (mb_strlen($name) > WS_NOTE_EXPORT_NAME_MAX) {
-        $name = rtrim(mb_substr($name, 0, WS_NOTE_EXPORT_NAME_MAX));
+        $name = rtrim(mb_substr($name, 0, WS_NOTE_EXPORT_NAME_MAX), ' .-');
     }
 
     $key = mb_strtolower($name);
+
+    // A name Windows keeps for a device makes no file there: taken as used,
+    // so the id is put after it.
+    if (preg_match('/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i', $name)) {
+        $taken[$key] = true;
+    }
 
     // The id, then a count after it, until the name is free: a title can
     // already read like another note's name with its id ("Plan (8)").
