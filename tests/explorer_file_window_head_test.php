@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function explorer_file_window_head_test_markup()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	$start = strpos($source, '<dialog class="dialog pg-dialog-centered dialog-xl dialog-scrollable" id="file_edit_modal"');
+	$start = strpos($source, '<dialog class="dialog pg-dialog-centered dialog-xl" id="file_edit_modal"');
 
 	pg_assert_true($start !== false, 'the file window is in view_folders.php');
 

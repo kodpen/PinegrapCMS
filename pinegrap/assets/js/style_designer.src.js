@@ -190,7 +190,7 @@ const StyleDesigner = (function () {
                    '</label>';
         }).join('');
         var el = document.createElement('dialog');
-        el.className = 'dialog pg-dialog-centered dialog-scrollable';
+        el.className = 'dialog pg-dialog-centered';
         el.tabIndex = -1;
         el.innerHTML =
             '<div class="dialog-header py-3"><h6 class="dialog-title mb-0 text-truncate">' + esc(_sdT('Pages for "{var}"', entry.name)) + '</h6>' +
@@ -29520,7 +29520,7 @@ const StyleDesigner = (function () {
                     return;
                 }
                 var el = document.createElement('dialog');
-                el.className = 'dialog pg-dialog-centered dialog-scrollable';
+                el.className = 'dialog pg-dialog-centered';
                 el.tabIndex = -1;
                 el.innerHTML =
                     '<div class="dialog-header py-3"><h6 class="dialog-title mb-0"><span class="bi bi-trash fg-danger me-3"></span>' + esc(opts.title) + '</h6>' +
@@ -86267,7 +86267,7 @@ const StyleDesigner = (function () {
         });
 
         var el = document.createElement('dialog');
-        el.className = 'dialog dialog-scrollable sd-proto-suggest';
+        el.className = 'dialog sd-proto-suggest';
         el.tabIndex = -1;
         el.setAttribute('data-bs-modal', 'false');
         el.setAttribute('aria-labelledby', 'sd-proto-suggest-title');
@@ -92765,7 +92765,7 @@ const StyleDesigner = (function () {
         // Drawn dark on the chrome's tokens, as the studio around it
         // (style_designer.css, .sd-chrome-dialog).
         var el = document.createElement('dialog');
-        el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-chrome-dialog';
+        el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';
         el.setAttribute('data-bs-theme', 'dark');
         el.tabIndex = -1;
         el.setAttribute('aria-labelledby', 'ps-title');
@@ -94552,7 +94552,7 @@ const StyleDesigner = (function () {
     function initIconModal() {
         // Header: title (left) | search (center) | close (right) via grid
         // Body: all categories stacked with sticky titles (no tabs, no zoom)
-        var modalHtml = '<dialog class="dialog dialog-scrollable dialog-xl" id="sdIconModal">' +
+        var modalHtml = '<dialog class="dialog dialog-xl" id="sdIconModal">' +
             '<div class="dialog-header py-3 sd-icon-header">' +
                 '<h5 class="dialog-title mb-0"><i class="bi bi-grid-3x3-gap me-3"></i>' + esc(_sdT('Select an Icon')) + '</h5>' +
                 '<div class="sd-icon-search-wrap">' +

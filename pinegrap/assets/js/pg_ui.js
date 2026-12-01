@@ -28,7 +28,8 @@
  *   pgUI.dialog.show(el), pgUI.menu.hide(el), ...   the same per kind
  *
  * A Bootstrap 6 modal dialog or drawer shown without focus inside gets it
- * here, for every screen (focusShown()).
+ * here, for every screen (focusShown()); an open dialog whose body scrolls
+ * carries pg-dialog-scrolls (watchScrolls()).
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -329,7 +330,8 @@
 
     /**
      * Dialog markup for the loaded version, not yet in the document. Options:
-     * id, title (text), size ('sm'|'lg'|'xl'|'fullscreen'), scrollable,
+     * id, title (text), size ('sm'|'lg'|'xl'|'fullscreen'), scrollable
+     * (Bootstrap 5 only: a v6 dialog's body scrolls by the panel's rule),
      * centered (Bootstrap 5 only; a v6 dialog is centred), backdrop ('static'
      * or false), keyboard (false), className, closeLabel (the close button's
      * translated label), footer (false leaves it out). Returns the parts:
@@ -343,7 +345,7 @@
         size = o.size ? (six ? 'dialog-' : 'modal-') + o.size : '';
 
         if (six) {
-            parts.root = make('dialog', ['dialog', size, o.centered ? 'pg-dialog-centered' : '', o.scrollable ? 'dialog-scrollable' : '', o.className || ''].join(' ').replace(/\s+/g, ' ').trim());
+            parts.root = make('dialog', ['dialog', size, o.centered ? 'pg-dialog-centered' : '', o.className || ''].join(' ').replace(/\s+/g, ' ').trim());
             box = parts.root;
         } else {
             parts.root = make('div', ['modal', 'fade', o.className || ''].join(' ').trim(), { tabindex: '-1', 'aria-hidden': 'true' });
@@ -513,6 +515,63 @@
 
     document.addEventListener('shown.bs.dialog', focusShown);
     document.addEventListener('shown.bs.drawer', focusShown);
+
+    // The body of a dialog that is not full screen scrolls inside its height
+    // limit (backend.src.css). While it is open and its body has more than it
+    // shows, the dialog carries pg-dialog-scrolls and its foot draws a line.
+    // The body's box grows up to the limit as content comes in (an Ajax
+    // fill), so a ResizeObserver on it sees the moment it starts scrolling.
+    var SCROLL_BODY = ':scope > .dialog-body, :scope > form > .dialog-body';
+    var scrollWatch = typeof WeakMap === 'function' ? new WeakMap() : null;
+
+    function scrollBody(el) {
+        try {
+            return el.querySelector(SCROLL_BODY);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function markScrolls(el) {
+        var body = scrollBody(el);
+        el.classList.toggle('pg-dialog-scrolls', !!body && body.scrollHeight > body.clientHeight + 1);
+    }
+
+    function isPanelDialog(el) {
+        return version() === 6 && !!el && el.tagName === 'DIALOG' && !!el.classList && el.classList.contains('dialog');
+    }
+
+    function watchScrolls(event) {
+        var el = event && event.target, body, observer;
+        if (!isPanelDialog(el)) {
+            return;
+        }
+        markScrolls(el);
+        body = scrollBody(el);
+        if (!body || !scrollWatch || scrollWatch.has(el) || typeof window.ResizeObserver !== 'function') {
+            return;
+        }
+        observer = new window.ResizeObserver(function () {
+            markScrolls(el);
+        });
+        observer.observe(body);
+        scrollWatch.set(el, observer);
+    }
+
+    function unwatchScrolls(event) {
+        var el = event && event.target;
+        if (!isPanelDialog(el)) {
+            return;
+        }
+        if (scrollWatch && scrollWatch.has(el)) {
+            scrollWatch.get(el).disconnect();
+            scrollWatch['delete'](el);
+        }
+        el.classList.remove('pg-dialog-scrolls');
+    }
+
+    document.addEventListener('shown.bs.dialog', watchScrolls);
+    document.addEventListener('hidden.bs.dialog', unwatchScrolls);
 
     var pgUI = {
         version: version,

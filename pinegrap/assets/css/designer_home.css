@@ -766,7 +766,7 @@ button.sdh-page:hover {
   overflow: hidden;
 }
 
-.dialog.dialog-scrollable[open] .dialog-body.sd-ns {
+.dialog[open] .dialog-body.sd-ns {
   overflow: hidden;
 }
 
@@ -1406,7 +1406,7 @@ button.sdh-page:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .dialog.dialog-scrollable[open] .dialog-body.sd-ns {
+  .dialog[open] .dialog-body.sd-ns {
     overflow-y: auto;
   }
 

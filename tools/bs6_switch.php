@@ -807,7 +807,7 @@ function bs6_switch_test_pins()
 			array('column-gap-2', 'column-gap-3'),
 		),
 		'tests/pg_ui_test.php' => array(
-			array("'root' => 'DIALOG.dialog dialog-xl dialog-scrollable',", "'root' => 'DIALOG.dialog dialog-xl pg-dialog-centered dialog-scrollable',"),
+			array("'root' => 'DIALOG.dialog dialog-xl dialog-scrollable',", "'root' => 'DIALOG.dialog dialog-xl pg-dialog-centered',"),
 		),
 		'tests/list_edit_lists_test.php' => array(
 			array("'status_enabled text-success'", "'status_enabled fg-success'"),

@@ -6307,7 +6307,7 @@ function open_dialog(properties) {
     var iframe = $('<iframe id="message_iframe" src="' + h(url) + '" frameBorder="0" style="display: block; margin: 0;width:100%;height:100%;" allowfullscreen></iframe>');
 
     $('body').append('\
-    <dialog id="message_modal_id_' + id + '" class="dialog dialog-lg dialog-scrollable" data-bs-backdrop="static" data-bs-keyboard="false">\
+    <dialog id="message_modal_id_' + id + '" class="dialog dialog-lg" data-bs-backdrop="static" data-bs-keyboard="false">\
                 <div class="dialog-header"><h5 class="dialog-title">' + title + '</h5><button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + h(pgLang('Close')) + '"></button></div>\
                 <div class="dialog-body p-0" style="height:100vh"></div>\
     </dialog>');
@@ -11072,10 +11072,10 @@ function pg_poll_while_visible(poll, ms) {
 
         return new Promise(function (resolve) {
             var modalEl = document.createElement('dialog');
-            // dialog-scrollable: a message taller than the screen scrolls in
-            // the body, so the buttons under it stay in reach (an open modal
-            // dialog sits in the top layer: the page cannot be scrolled to them).
-            modalEl.className = 'dialog dialog-scrollable pg-dialog-centered pg-confirm';
+            // A message taller than the screen scrolls in the body (the
+            // panel's rule for every dialog that is not full screen), so the
+            // buttons under it stay in reach.
+            modalEl.className = 'dialog pg-dialog-centered pg-confirm';
             modalEl.tabIndex = -1;
             modalEl.setAttribute('aria-labelledby', 'pg-confirm-title');
             modalEl.setAttribute('aria-modal', 'true');
@@ -11121,8 +11121,6 @@ function pg_poll_while_visible(poll, ms) {
             modal.show();
             // Move focus to confirm button after show, for keyboard users
             pgUI.dialog.on(modalEl, 'shown', function () {
-                var body = modalEl.querySelector('.pg-confirm-body');
-                modalEl.classList.toggle('pg-confirm-scrolls', !!body && body.scrollHeight > body.clientHeight);
                 var btn = modalEl.querySelector('[data-pg-action="confirm"]');
                 if (btn) btn.focus();
             });

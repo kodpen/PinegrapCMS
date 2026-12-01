@@ -14460,7 +14460,7 @@
             return ui.shareModal;
         }
 
-        var modal = el('dialog', 'dialog dialog-scrollable wsf-share-modal');
+        var modal = el('dialog', 'dialog wsf-share-modal');
         var content = modal;
         var head = el('div', 'dialog-header');
         var title = el('h2', 'dialog-title fs-md');

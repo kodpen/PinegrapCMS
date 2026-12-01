@@ -3431,7 +3431,7 @@ function pg_designer_target_modal()
     );
 
     return '
-    <dialog class="dialog pg-dialog-centered dialog-scrollable" id="pgDesignTargetModal" aria-labelledby="pgDesignTargetTitle">
+    <dialog class="dialog pg-dialog-centered" id="pgDesignTargetModal" aria-labelledby="pgDesignTargetTitle">
         <div class="dialog-header">
             <h2 class="dialog-title fs-lg" id="pgDesignTargetTitle"></h2>
             <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>

@@ -16711,7 +16711,7 @@
             var self = this;
 
             api('ws_file_text', { message_id: message.id }).then(function (data) {
-                var node = el('dialog', 'dialog ws-text-modal dialog-xl dialog-scrollable md-down:dialog-fullscreen');
+                var node = el('dialog', 'dialog ws-text-modal dialog-xl md-down:dialog-fullscreen');
                 node.tabIndex = -1;
                 node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                     + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
@@ -30639,7 +30639,7 @@
     function openNoteView(noteId) {
         api('ws_note_get', { note_id: noteId }).then(function (data) {
             var note = data.note;
-            var node = el('dialog', 'dialog ws-nb-view dialog-lg dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-view dialog-lg md-down:dialog-fullscreen');
             node.tabIndex = -1;
             node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                 + '<div class="dialog-body"></div><div class="dialog-footer justify-content-start small fg-secondary"></div>';
@@ -31967,7 +31967,7 @@
         // be put back into the writing box, where it is saved as any change
         // and Ctrl+Z takes it back out.
         function showVersions(note) {
-            var node = el('dialog', 'dialog ws-nb-versions dialog-xl dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-versions dialog-xl md-down:dialog-fullscreen');
             node.tabIndex = -1;
             node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                 + '<div class="dialog-body"><div class="ws-nb-versions-grid"><div class="list-group ws-nb-versions-list"></div><div class="ws-nb-versions-view"></div></div></div>'
@@ -32074,7 +32074,7 @@
             // upload_max_filesize holds it.
             var partBytes = 1024;
             var kindIcons = { md: 'bi-markdown', markdown: 'bi-markdown', txt: 'bi-file-earmark-text', zip: 'bi-file-earmark-zip', enex: 'bi-journal-text' };
-            var node = el('dialog', 'dialog ws-nb-import dialog-lg dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-import dialog-lg md-down:dialog-fullscreen');
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];

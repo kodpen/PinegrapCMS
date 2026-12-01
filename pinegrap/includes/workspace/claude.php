@@ -2809,7 +2809,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     // draws, opened by the row's button.
     $sheet = $dialog ? '' : (!$fresh ? '' : '
         <div class="pg-open-sheet" id="ws-claude-sheet" aria-labelledby="ws-claude-sheet-title" style="background:rgba(0,0,0,.6)">
-            <dialog class="dialog dialog-lg pg-dialog-centered dialog-scrollable" open>
+            <dialog class="dialog dialog-lg pg-dialog-centered" open>
                     <div class="dialog-header border-0 pb-0">
                         <h5 class="dialog-title" id="ws-claude-sheet-title"><i class="bi bi-key me-3 fg-warning" aria-hidden="true"></i>' . h(!empty($credentials['rotated']) ? lang('A new secret was issued') : lang('The application was created')) . ' · ' . h((string) ($credentials['name'] ?? '')) . '</h5>
                     </div>
