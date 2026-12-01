@@ -9,7 +9,7 @@ description: What the large-files census proposes: the files listed for no growt
 - Not listed: `backend.src.js`, `ecommerce.php`, `view_folders.php`, `product_builder.php` (median 1 at once). Nor the open version's migration file (append-only, closed with its version). `pg_office_view.js`, `workspace_flow.js`, `image_editor.php` grow under one plan each; the census runs again when one is held by two at once.
 
 ## Which figure does the warning use?
-- Proposed: a PR that makes a listed file longer by more than 50 lines (added minus removed) gets the warning; one figure for every file.
+- A PR that makes a listed file longer by more than 50 lines (added minus removed) gets the warning; one figure for every file. In `tools/check_pr.php` since LF2 (`large-file-growth-check.md`).
 - Over 50 in November: 171 of 360 designer PRs, 112 of 406 on `backend.src.css`, 65 of 232 on `workspace.js`, 9 of 258 on `output.php`. Plan steps were 316 of the 357; a PR outside a plan was over 50 in 41 of its 272.
 - A warning, never a refusal: a fix stays where its fault is (plan "What must it never do?"). The PR body says why the file grew.
 

@@ -35,6 +35,12 @@
  * - more than PG_CHECK_PR_SIZE_LIMIT product lines (changed lines under
  *   pinegrap/, minified bundles and language files not counted) prints a
  *   warning, never a failure;
+ * - a branch that makes a file of check_pr_no_growth_files() longer by more
+ *   than PG_CHECK_PR_GROWTH_LIMIT lines (added minus deleted) prints a
+ *   warning, never a failure: those files take no new feature, which lives
+ *   in a file of its own and joins them by one line; a fix stays where its
+ *   fault is and the PR body says why the file grew
+ *   (docs/memory/workflow/large-file-growth-check.md);
  * - when the environment carries the pull request's body (PG_PR_BODY, set
  *   by .github/workflows/screen-check.yml only), a branch that adds markup
  *   under pinegrap/ (language files, built bundles and assets/lib/ not
@@ -44,7 +50,7 @@
  *   markup gets one note naming the need, never a failure. The body is never
  *   printed.
  * A merge train (merge-train/*), development and main skip the author,
- * changelog, memory list, bundle, retired file, size and screen checks: they carry the commits of other branches,
+ * changelog, memory list, bundle, retired file, size, growth and screen checks: they carry the commits of other branches,
  * Dependabot's among them; --identity-exempt does the same for a pull
  * request Dependabot opened. The trailer and config.php checks apply to every
  * branch.
@@ -54,7 +60,7 @@
  *         The branch's commits are those in <head> that <base> does not
  *         reach; its changes are those since their merge base.
  *         --screen-only runs the screen check alone.
- * Exit:   0 when no check failed (a size warning included); 1 otherwise.
+ * Exit:   0 when no check failed (a size or growth warning included); 1 otherwise.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -70,6 +76,7 @@ if (PHP_SAPI !== 'cli') {
 define('PG_CHECK_PR_IDENTITY', 'Erdal Güral <erdaltyy@gmail.com>');
 define('PG_CHECK_PR_GITHUB', 'GitHub <noreply@github.com>');
 define('PG_CHECK_PR_SIZE_LIMIT', 1000);
+define('PG_CHECK_PR_GROWTH_LIMIT', 50);
 
 // The records `git log --format=%H%x1f%an%x1f%ae%x1f%cn%x1f%ce%x1f%B%x1e`
 // printed, as a list of array('id', 'author', 'committer', 'message'), each
@@ -154,6 +161,60 @@ function check_pr_parse_numstat($output)
 	}
 
 	return $files;
+}
+
+// What `git diff --numstat -z --no-renames` printed, as path => growth in
+// lines (added minus deleted; 0 for a binary file).
+function check_pr_parse_growth($output)
+{
+	$files = array();
+
+	foreach (explode("\0", (string) $output) as $record) {
+		$record = ltrim($record, "\r\n");
+		$fields = explode("\t", $record, 3);
+
+		if (count($fields) < 3) {
+			continue;
+		}
+
+		$files[$fields[2]] = (ctype_digit($fields[0]) ? (int) $fields[0] : 0) - (ctype_digit($fields[1]) ? (int) $fields[1] : 0);
+	}
+
+	return $files;
+}
+
+// The very large files many pull requests hold at once, relative to the
+// repository root: over 8,000 lines and held by two or more open pull
+// requests at once in the census month (docs/memory/workflow/
+// large-files-proposal.md). They take no new feature.
+function check_pr_no_growth_files()
+{
+	return array(
+		'pinegrap/assets/js/style_designer.src.js',
+		'pinegrap/assets/css/backend.src.css',
+		'pinegrap/assets/css/style_designer.css',
+		'pinegrap/assets/js/workspace.js',
+		'pinegrap/includes/fn/output.php',
+		'pinegrap/assets/js/pg_image_editor_model.js',
+	);
+}
+
+// One warning per listed file (check_pr_no_growth_files()) a change makes
+// longer by more than $limit lines, given path => growth from
+// check_pr_parse_growth().
+function check_pr_growth_warnings(array $growth, array $listed, $limit)
+{
+	$warnings = array();
+
+	foreach ($listed as $path) {
+		if (isset($growth[$path]) && ($growth[$path] > $limit)) {
+			$warnings[] = $path . ' grows by ' . $growth[$path] . ' lines, above ' . $limit . ': a listed large file takes no new feature; '
+				. 'put the feature in a file of its own and join it by one line, or say in the PR body why the file grew '
+				. '(docs/memory/workflow/large-file-growth-check.md)';
+		}
+	}
+
+	return $warnings;
 }
 
 // What is wrong with the files a change touches (path => changed lines, from
@@ -729,6 +790,10 @@ if (!$exempt && !$identity_exempt) {
 	if ($lines > PG_CHECK_PR_SIZE_LIMIT) {
 		$message = $lines . ' product lines changed, above about ' . PG_CHECK_PR_SIZE_LIMIT . ' (CLAUDE.md, Working mode 5); a bigger change is a plan cut into steps';
 		fwrite(STDOUT, ($annotate ? '::warning title=PR size::' : 'WARNING: ') . $message . "\n");
+	}
+
+	foreach (check_pr_growth_warnings(check_pr_parse_growth($numstat), check_pr_no_growth_files(), PG_CHECK_PR_GROWTH_LIMIT) as $message) {
+		fwrite(STDOUT, ($annotate ? '::warning title=Large file::' : 'WARNING: ') . $message . "\n");
 	}
 }
 
