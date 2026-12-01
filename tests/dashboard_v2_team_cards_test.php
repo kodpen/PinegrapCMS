@@ -25,6 +25,14 @@ require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/team.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/mytasks.php');
 
+// The Security Scan line is drawn with textContent: the relative time goes
+// into "Last scan {var:1}" as plain text, never as a <time> element.
+function test_dashboard_v2_firewall_scan_line_is_plain_text()
+{
+	$card = file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/firewall.php');
+	pg_assert_true((bool) preg_match("/'Last scan \\{var:1\\}',\\s*'vars' => get_relative_time\\(array\\([^\\n]*'format' => 'plain_text'/", $card), 'Last scan takes a plain text time');
+}
+
 // Grouped rows land in their slot; slots outside the range are dropped and
 // an empty slot is zero.
 function test_dashboard_v2_slot_bars()

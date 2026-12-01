@@ -839,9 +839,18 @@ function ws_handle_action($action, $request)
             $last = ws_flow_last_runs($viewer, $rows);
             $run_numbers = ws_flow_version_numbers($last);
 
+            // The flow list opened: what the Flows cell counts for it alone
+            // is read (notice_places.php), and the cell's count comes back.
+            $cell = null;
+
+            if (!$runnable && ws_enabled()) {
+                ws_notice_tool_read($viewer, 'flows');
+                $cell = ws_notice_cell_count($viewer, 'flows');
+            }
+
             // The scheduled actions the conversion refused are the
             // Workspace's: with it off the list does not end with them.
-            return ws_action_ok(array('scheduled' => ($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
+            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
                 $run = $last[(int) $row['id']] ?? null;
                 $start = $starts[(int) $row['id']] ?? array('kind' => '', 'text' => '');
                 $moment = isset($next[(int) $row['id']]) ? ws_scheduled_moment($next[(int) $row['id']]) : '';
@@ -856,7 +865,17 @@ function ws_handle_action($action, $request)
         case 'ws_flow_get':
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'view');
 
-            return $flow ? ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow))) : ws_action_error(lang('That flow could not be found.'));
+            if (!$flow) {
+                return ws_action_error(lang('That flow could not be found.'));
+            }
+
+            // What the inbox said of its finished runs is read, and the
+            // Flows cell's count comes back (notice_places.php).
+            ws_notice_flow_read((int) $viewer['id'], (int) $flow['id']);
+
+            $cell = ws_enabled() ? ws_notice_cell_count($viewer, 'flows') : null;
+
+            return ws_action_ok(array('flow' => ws_flow_detail($viewer, $flow), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
 
         // A flow an application proposed (flow_draft.php) or a scheduled
         // action drafted on a card (scheduled_draft.php) opened as a new flow
@@ -1380,7 +1399,18 @@ function ws_handle_action($action, $request)
         // Personal notes (includes/workspace/notes.php): the person's own and
         // the ones shared with them; nobody else's, whatever their role.
         case 'ws_notes':
+            // The screen's first load, not its poll: what the Notes cell
+            // counts for the screen alone is read (notice_places.php).
+            $cell = null;
+
+            if (!empty($request['screen'])) {
+                ws_notice_tool_read($viewer, 'notes');
+                $cell = ws_notice_cell_count($viewer, 'notes');
+            }
+
             return ws_action_ok(array(
+                'cell_notices' => $cell,
+                'menu_notices' => ws_notice_menu_count($viewer, $cell),
                 'ready' => ws_notes_ready(),
                 // Whether My Notes is pinned to the person's panel menu.
                 'menu'  => array('ready' => ws_notes_menu_ready(), 'pinned' => ws_notes_menu_pinned((int) $viewer['id'])),
@@ -1649,16 +1679,20 @@ function ws_handle_action($action, $request)
                 return $version ? ws_action_ok(array('version' => $version)) : ws_action_error(lang('That version could not be found.'));
             }
 
-            // Open in front of the person: what the inbox said about it is read.
+            // Open in front of the person: what the inbox said about it is
+            // read, and the Notes cell's count comes back (notice_places.php).
+            $cell = null;
+
             if (!empty($request['seen'])) {
                 ws_note_mark_seen($viewer, $note['id']);
+                $cell = ws_notice_cell_count($viewer, 'notes');
             }
 
             $present = ws_note_present($viewer, $note);
             $present = ws_note_places_add($viewer, array($present))[0];
             $present['scheduled'] = function_exists('ws_scheduled_for_note') ? ws_scheduled_for_note($viewer, $note['id']) : array();
 
-            return ws_action_ok(array('note' => $present));
+            return ws_action_ok(array('note' => $present, 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
 
         case 'ws_note_save':
             $data = array('note_id' => (int) ($request['note_id'] ?? 0));
@@ -2190,7 +2224,7 @@ function ws_handle_action($action, $request)
             $lean = !empty($request['lean']);
             $places = ($workspace && !$lean)
                 ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
-                : array('channels' => array(), 'threads' => array(), 'sum' => 0);
+                : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
 
             return ws_action_ok(array(
                 'me'          => ($me[$viewer['id']] ?? array()) + array('rights' => array(
@@ -2206,6 +2240,8 @@ function ws_handle_action($action, $request)
                 'groups'      => !$workspace ? array() : ($lean ? null : ws_groups_for($viewer)),
                 'threads'     => !$workspace ? array() : ($lean ? null : $places['threads']),
                 'notices'     => !$workspace ? 0 : ($lean ? null : $places['sum']),
+                // The part of it each tools dock cell counts.
+                'tool_notices' => !$workspace ? array() : ($lean ? null : $places['tool_notices']),
                 'statuses'    => ws_task_statuses(),
                 'priorities'  => ws_task_priorities(),
                 'ref_types'   => ws_ref_types($viewer),
@@ -2523,6 +2559,7 @@ function ws_handle_action($action, $request)
                 $out['groups'] = ws_groups_for($viewer);
                 $out['threads'] = $places['threads'];
                 $out['notices'] = $places['sum'];
+                $out['tool_notices'] = $places['tool_notices'];
                 // The list's "Direct messages" (direct.php).
                 $out['directs'] = ws_direct_on() ? ws_direct_side(ws_directs_for($viewer)) : null;
 
@@ -5204,10 +5241,14 @@ function ws_handle_action($action, $request)
                 return ws_action_error(lang('That task could not be found.'));
             }
 
-            // Open in front of the person: what the inbox said about it is read.
+            // Open in front of the person: what the inbox said about it is
+            // read, and the My Tasks cell's count comes back
+            // (notice_places.php).
             ws_inbox_mark_task_read($viewer['id'], $task['id']);
 
-            return ws_action_ok(array('task' => ws_task_detail($viewer, $task)));
+            $cell = ws_notice_cell_count($viewer, 'tasks');
+
+            return ws_action_ok(array('task' => ws_task_detail($viewer, $task), 'cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell)));
 
         case 'ws_task_check':
             $fields = ws_action_task_fields($request);
@@ -5725,12 +5766,18 @@ function ws_handle_action($action, $request)
         case 'ws_board':
             return ws_action_ok(ws_board($viewer, (string) ($request['from'] ?? ''), (int) ($request['days'] ?? 7), (int) ($request['department_id'] ?? 0), !empty($request['only_me']), (int) ($request['person_id'] ?? 0), ws_agent_channel_mode($request['agent_channels'] ?? '')));
 
+        // A calendar opened reads its cell's lines (notice_places.php): the
+        // meetings about to start, the reminders of the person's plans.
         case 'ws_calendar':
-            return ws_action_ok(ws_calendar($viewer, (string) ($request['month'] ?? ''), (int) ($request['person_id'] ?? 0), (int) ($request['department_id'] ?? 0), ws_agent_channel_mode($request['agent_channels'] ?? '')));
+            ws_notice_tool_read($viewer, 'calendar');
+
+            return ws_action_ok(ws_calendar($viewer, (string) ($request['month'] ?? ''), (int) ($request['person_id'] ?? 0), (int) ($request['department_id'] ?? 0), ws_agent_channel_mode($request['agent_channels'] ?? '')) + ws_notice_cell_answer($viewer, 'calendar'));
 
         case 'ws_my_calendar':
+            ws_notice_tool_read($viewer, 'my_calendar');
+
             // Always the reader's own: no person is taken from the request.
-            return ws_action_ok(ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? ''));
+            return ws_action_ok(ws_my_calendar($viewer, $request['view'] ?? '', $request['date'] ?? '') + ws_notice_cell_answer($viewer, 'my_calendar'));
 
         // A person's own plans (personal_plans.php): theirs alone, so no
         // other id than the plan's is taken from the request.

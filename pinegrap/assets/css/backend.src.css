@@ -25993,6 +25993,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   gap: 10px;
   margin-bottom: 14px;
 }
+/* The line of what Claude makes in a channel, read from ws_channel_tools(). */
+.ws-claude-makes {
+  margin: -8px 0 14px;
+}
 .ws-claude-how-link,
 .ws-claude-last {
   padding: 0;
@@ -26868,8 +26872,9 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* A count at the tile's top right corner: the tasks due today or before in
-   the accent, another (the unread e-mails) quiet. */
+/* A count at the tile's top right corner: the reader's notifications the
+   cell counts in the accent, as on a channel's row; else the tasks due today
+   or before quiet. */
 .ws-menu-side .ws-side-cell-count {
   position: absolute;
   top: 2px;
@@ -26888,7 +26893,7 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
-.ws-menu-side .ws-side-cell-count.ws-side-cell-due {
+.ws-menu-side .ws-side-cell-count.ws-side-cell-notice {
   background: var(--pg-accent);
   color: var(--pg-on-accent-fill);
 }

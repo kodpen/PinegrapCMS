@@ -14,11 +14,13 @@ description: New dashboard edit mode (#4856): presets.php, dashboard_layout_save
 
 ## How does the script work?
 - `pg_dash_edit.js` (bundle `pg_dash.min.js`, after `pg_dash.js`) arranges the grid only through `pgDash.place(entries)`, `pgDash.layout()`, `pgDash.frame(id)` and `pgDash.reload(entry)`. `place()` parks frames it takes off, so a card put back draws without a request; a card whose period, compare or parts changed is asked for again. A card with parts has a "Parts" group in its settings (`dashboard-v2-card-parts.md`).
-- Entry: "Edit dashboard" (`#pg_dash_edit_btn` in the switch row, not drawn while locked) or a card's "…" (`.pg-dash-card-edit`, opens that card's settings). Cancel places the entries copied on entry and puts back the greeting's clone. Save posts the layout; when the greeting changed (preset, shortcuts, tiles, a top switch) the page loads again, since its figures are drawn by the server; else edit mode closes and a "Saved" chip shows for 4 s.
+- Entry: "Edit dashboard" (`#pg_dash_edit_btn` in the switch row, not drawn while locked) or a card's "…" (`.pg-dash-card-edit`, its settings; a menu with "Card settings" first on a card with own items, `dashboard-v2-card-menu.md`).
+- Cancel places the entries copied on entry and puts back the greeting's clone. Save posts the layout; when the greeting changed (preset, shortcuts, tiles, a top switch) the page loads again, since its figures are drawn by the server; else edit mode closes and a "Saved" chip shows for 4 s.
 - Grip: arrows move one place and announce "Moved to place n of m" (`pgAnnounce`); drag uses pointer events with pointer capture: a mouse after 5 px, touch after a 200 ms hold (`touch-action: none` on the grip). Bodies are `inert` in edit mode.
 - System Status: `top.status` 0 draws the card `hidden` with `data-off`; edit mode shows it dimmed with Show/Hide.
+- Tile pickers sit two by two (`.pg-dash-editing .pg-dash-tiles`): four in a row cut the figure names once the side panel narrows the greeting (#12590).
 - Outside edit mode the period pill saves the layout at once (`pgDash.periodChanged`).
 - A card's settings offer Period for a card with a period, and Compare only where the card's `compare` is true (pipeline, visitors, shop, recovery; `pg_dashboard_v2_cards()`, #12538): on Firewall, Google Search and Visitor map it changed nothing.
 
 ## What was checked?
-- `tests/dashboard_v2_layout_test.php` (presets, clean-up, look, the script's texts and bundle order). The script ran headless on a static page with a stubbed `$.ajax`, not on a running panel.
+- `tests/dashboard_v2_layout_test.php` (presets, clean-up, look, the script's texts and bundle order).

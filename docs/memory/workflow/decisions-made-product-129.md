@@ -11,7 +11,7 @@ description: Decisions made, product part 129 (2026-11-30): the "Previous" rich 
 - Owner: "\"Previous\" editör kalksın kullanan benim müşterim yok, belki livesiteden gelme ihtimali olanlarda olabilir ancak onlarda çokta sorun değil".
 - Decided: the "Previous" editor leaves the package; every site writes with the current editor.
 - Running sites: a site set to "Previous" gets the current editor with the upgrade. What was written with TinyMCE is HTML the current editor opens; nothing stored is changed.
-- The step: RE2 of `plans/rich-text-editor-update.md`. The `page_editor_version` column stays in place, read no more: dropping it is a schema change nobody asked for.
+- Done with RE2 (#12641), 2026.11.0. The `page_editor_version` column stays in place, read no more: dropping it is a schema change nobody asked for.
 
 ## What follows CKEditor 4? (owner, 2026-11-30, in the architect's window)
 - Owner: "sanırım uygun kendi editörümüzü yazacağız, bunun dışındaki herşey ücretli veya kısıtlayıcı."
@@ -21,4 +21,4 @@ description: Decisions made, product part 129 (2026-11-30): the "Previous" rich 
 - Left open by him, "to be evaluated": whether it is one editor whose tools change with the place it is used in. The shape the architect proposes: `ui/rich-text-editor-own.md`.
 - Running sites: nothing changes before that plan is written and its steps land.
 
-Related: docs/memory/workflow/decisions-made-product-128.md, docs/memory/ui/rich-text-editor-library.md, docs/memory/plans/rich-text-editor-update.md
+Related: docs/memory/workflow/decisions-made-product-128.md, docs/memory/ui/rich-text-editor-library.md

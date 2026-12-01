@@ -84187,6 +84187,16 @@ const StyleDesigner = (function () {
         return flow.name || _sdT('Untitled flow');
     }
 
+    // The viewer on the flow, from its first step that is a saved draft;
+    // '' while it has none.
+    function _sdProtoFlowPlayUrl(flow) {
+        for (var i = 0; i < flow.pages.length; i++) {
+            var url = _pgPrototypeUrl(_pgPageByKey('p' + flow.pages[i].p));
+            if (url) return url + '&flow=' + encodeURIComponent(flow.id);
+        }
+        return '';
+    }
+
     function _sdProtoFlowPageName(pid) {
         var p = _pgPageByKey('p' + pid);
         return p ? (p.page_name || _sdT('Untitled page')) : '';
@@ -84420,6 +84430,27 @@ const StyleDesigner = (function () {
             text.appendChild(_sdProtoEl('span', 'sd-proto-flow-count', n === 1 ? _sdT('1 page') : _sdT('{var:1} pages', n)));
             open.appendChild(text);
             li.appendChild(open);
+            // Play opens the viewer on the flow; Share opens "Share
+            // prototype" with the flow chosen. Both wait for a step that
+            // is a saved draft: the viewer shows nothing else.
+            var playUrl = _sdProtoFlowPlayUrl(flow);
+            if (_sdPreviewPlayUrl()) {
+                var play = _sdProtoListButton('sd-proto-li-act sd-proto-flow-play', 'bi-play', _sdT('Play the flow'), function () {
+                    var url = _sdProtoFlowPlayUrl(flow);
+                    if (url) window.open(url, '_blank', 'noopener');
+                });
+                play.setAttribute('data-ff', 'play-' + flow.id);
+                if (!playUrl) { play.disabled = true; play.title = _sdT('This flow has no page to show.'); }
+                li.appendChild(play);
+            }
+            if (_pgPrototypeShareReady()) {
+                var share = _sdProtoListButton('sd-proto-li-act sd-proto-flow-share', 'bi-share', _sdT('Share the flow'), function () {
+                    _pgPrototypeShareDialog(0, flow.id);
+                });
+                share.setAttribute('data-ff', 'share-' + flow.id);
+                if (!playUrl) { share.disabled = true; share.title = _sdT('This flow has no page to show.'); }
+                li.appendChild(share);
+            }
             if (may) {
                 var more = _sdProtoListButton('sd-proto-li-act sd-proto-flow-more', 'bi-three-dots', _sdT('More'), function () {
                     _sdProto.flowMenuFor = flow.id;
@@ -92752,8 +92783,10 @@ const StyleDesigner = (function () {
     // first characters of its token; Copy address and Show address fetch the
     // address from the server each time (the page never keeps it); Revoke
     // asks first. Below, the form for a new link. A link always shows the
-    // drafts as last saved.
-    function _pgPrototypeShareDialog(startPageId) {
+    // drafts as last saved. Above the links, "Links open" chooses the start
+    // page or one of the design's flows: the addresses copied and shown then
+    // carry that flow (&flow=); `flowId` comes chosen (a flow's Share).
+    function _pgPrototypeShareDialog(startPageId, flowId) {
         if (!window.pgUI || !_pgPrototypeShareReady()) return;
         var styleId = _design.styleId;
         var state = { pages: [], durations: [], canShow: true, comments: false, approval: false };
@@ -92774,6 +92807,9 @@ const StyleDesigner = (function () {
                     '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + esc(_sdT('Close')) + '"></button></div>' +
                 '<div class="dialog-body small">' +
                     '<p class="fg-secondary mb-3">' + esc(_sdT('A link opens the saved drafts of this design as a clickable prototype, always as they were saved last.')) + '</p>' +
+                    // Offered once the design has a flow with a saved draft.
+                    '<div class="mb-3 d-none" data-ps-flow-field><label class="form-label mb-1" for="ps-flow">' + esc(_sdT('Links open')) + '</label>' +
+                        '<select class="form-control form-control-sm" id="ps-flow" data-ps-flow></select></div>' +
                     '<div class="alert theme-success d-none" data-ps-made role="status"></div>' +
                     '<div data-ps-list><div class="fg-secondary py-3">' + esc(_sdT('Loading…')) + '</div></div>' +
                     '<hr class="my-5">' +
@@ -92838,6 +92874,34 @@ const StyleDesigner = (function () {
         var createBtn = el.querySelector('[data-ps-create]');
         var newBtn = el.querySelector('[data-ps-new]');
         var newForm = el.querySelector('[data-ps-new-form]');
+        var flowEl = el.querySelector('[data-ps-flow]');
+        // The address of the link just made, drawn again when "Links open"
+        // changes.
+        var madeUrl = '';
+        // An address with the chosen flow, if any.
+        var withFlow = function (url) {
+            var f = flowEl.value;
+            return (url && f) ? url + (url.indexOf('?') === -1 ? '?' : '&') + 'flow=' + encodeURIComponent(f) : url;
+        };
+        // The design's flows with a step among the link's pages (saved
+        // drafts); the select stays hidden without one.
+        var fillFlows = function () {
+            var known = {};
+            state.pages.forEach(function (pg) { known[pg.id] = true; });
+            var kept = flowEl.options.length ? flowEl.value : (flowId || '');
+            var html = '<option value="">' + esc(_sdT('The start page')) + '</option>';
+            var any = false;
+            var list = window.PGProtoHotspots ? _sdProtoFlowList() : [];
+            list.forEach(function (f) {
+                var shown = f.pages.some(function (r) { return known[r.p]; });
+                if (!shown) return;
+                any = true;
+                html += '<option value="' + esc(f.id) + '">' + esc(_sdProtoFlowName(f)) + '</option>';
+            });
+            flowEl.innerHTML = html;
+            flowEl.value = (kept && flowEl.querySelector('option[value="' + kept + '"]')) ? kept : '';
+            el.querySelector('[data-ps-flow-field]').classList.toggle('d-none', !any);
+        };
         // The form folded behind "New link" while links are listed and it
         // was not opened; open once, it stays open.
         var formOpen = false;
@@ -92935,7 +92999,7 @@ const StyleDesigner = (function () {
             return '<li class="list-group-item px-3 py-3" data-ps-id="' + esc(String(l.id)) + '" data-ps-count="' + esc(String(count)) + '">' +
                        '<div class="d-flex flex-wrap align-items-center gap-3">' +
                            '<div class="me-auto">' + badges + '<code class="fg-secondary">' + esc(l.hint) + '…</code></div>' +
-                           '<div class="btn-group btn-group-sm" role="group">' +
+                           '<div class="btn-group btn-group-sm flex-wrap" role="group">' +
                                (showable ? '<button type="button" class="btn btn-outline theme-secondary" data-ps-copy><span class="bi bi-clipboard me-1" aria-hidden="true"></span>' + esc(_sdT('Copy address')) + '</button>' +
                                            '<button type="button" class="btn btn-outline theme-secondary" data-ps-show><span class="bi bi-eye me-1" aria-hidden="true"></span>' + esc(_sdT('Show address')) + '</button>' : '') +
                                (l.comment_count > 0 ? '<button type="button" class="btn btn-outline theme-danger" data-ps-comments-delete><span class="bi bi-chat-left-text me-1" aria-hidden="true"></span>' + esc(_sdT('Delete comments')) + '</button>' : '') +
@@ -92969,6 +93033,7 @@ const StyleDesigner = (function () {
                 state.approval = res.approval_ready === true;
                 el.querySelector('[data-ps-approval-field]').classList.toggle('d-none', !state.approval);
                 if (!startEl.options.length) fillPages();
+                fillFlows();
                 fillDurations();
                 fillAnswerBy();
                 render(res.links || []);
@@ -92981,7 +93046,7 @@ const StyleDesigner = (function () {
                     sdToast(esc((res && res.message) || _sdT('Sorry, we could not accept your request.')), 'error');
                     return '';
                 }
-                return res.url;
+                return withFlow(res.url);
             });
         };
 
@@ -92999,6 +93064,13 @@ const StyleDesigner = (function () {
             else answerByEl.removeAttribute('max');
         };
         el.addEventListener('change', function (e) {
+            // A new choice: the addresses shown carried the old one.
+            if (e.target === flowEl) {
+                Array.prototype.forEach.call(listEl.querySelectorAll('[data-ps-address]'), function (slot) { slot.innerHTML = ''; });
+                if (madeUrl && !madeEl.classList.contains('d-none')) {
+                    madeEl.innerHTML = '<div class="fw-semibold">' + esc(_sdT('The link is ready. Copy it now and send it on.')) + '</div>' + addressBox(withFlow(madeUrl));
+                }
+            }
             if (e.target && e.target.name === 'ps-audience') fillDurations();
             if (e.target === approvalEl) {
                 el.querySelector('[data-ps-approval-more]').classList.toggle('d-none', !approvalEl.checked);
@@ -93063,6 +93135,7 @@ const StyleDesigner = (function () {
                             madeEl.classList.add('d-none');
                             madeEl.innerHTML = '';
                             madeEl.removeAttribute('data-ps-made-id');
+                            madeUrl = '';
                         }
                         load();
                     }).catch(function () { btn.disabled = false; sdToast(esc(_sdT('Network error.')), 'error'); });
@@ -93143,7 +93216,8 @@ const StyleDesigner = (function () {
                     ['[data-ps-approver]', '[data-ps-approver-email]', '[data-ps-answer-by]'].forEach(function (q) { el.querySelector(q).value = ''; });
                     el.querySelector('[data-ps-publish-rule]').checked = false;
                 }
-                madeEl.innerHTML = '<div class="fw-semibold">' + esc(_sdT('The link is ready. Copy it now and send it on.')) + '</div>' + addressBox(res.url);
+                madeUrl = res.url;
+                madeEl.innerHTML = '<div class="fw-semibold">' + esc(_sdT('The link is ready. Copy it now and send it on.')) + '</div>' + addressBox(withFlow(res.url));
                 madeEl.setAttribute('data-ps-made-id', String(res.link && res.link.id ? res.link.id : ''));
                 madeEl.classList.remove('d-none');
                 load();

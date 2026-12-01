@@ -684,6 +684,11 @@ if ($table && (($_GET['download'] ?? '') === 'xlsx')) {
     exit;
 }
 
+// The Data screen opened: what its cell in the tools dock counts (a table
+// shared with the person) is read (notice_places.php), before the list's
+// data is written with the page.
+ws_notice_tool_read($viewer, 'wtables');
+
 $types = ws_wtable_column_types();
 $board_script = '';
 $grid_script = '';

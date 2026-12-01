@@ -6,7 +6,7 @@ module: amazon
 
 ## How do stock and price reach Amazon?
 - `mp_amazon_push_stock_price()` (`connectors/amazon.php`, entry `push_stock_price`), called by `mp_sync_send_batch()`. With the entry named, `mp_enqueue()` queues `stock_price` rows for Amazon accounts.
-- One `PATCH /listings/2021-08-01/items/{seller}/{sku}?marketplaceIds=…&includedData=issues` a SKU, the SKU the mapping's `remote_code`. No bulk feed (`plans/sales-channels-global-amazon.md`).
+- One `PATCH /listings/2021-08-01/items/{seller}/{sku}?marketplaceIds=…&includedData=issues` a SKU, the SKU the mapping's `remote_code`. No bulk feed (`marketplace-amazon.md`).
 
 ## What does the patch carry? (`pg_amazon_stock_price_patch()`, pure)
 - `productType` PRODUCT (offer attributes only, so the listing's own type is not read) and `replace` patches.

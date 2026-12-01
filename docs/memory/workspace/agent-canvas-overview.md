@@ -36,3 +36,4 @@ description: Start file of the agent-canvas-* cluster: an agent designs on a Wor
 ## How is a new part added?
 - The pure step goes into its own file under `includes/workspace/canvas_*.php`, called from `ws_canvas_edit_apply()` (`canvas_edit.php`) with its refusal code and sentence in `ws_canvas_edit_error_text()`.
 - The route's description and `of` list (`api_canvas.php`), the assistants' tool text (`canvas_ai.php`) and the read (`ws_canvas_read()`) follow in the same PR, with a test in `tests/workspace_agent_canvas_*_test.php` and its topic file here.
+- A new tool an agent makes in a channel (beside the canvas) is an entry of `ws_channel_tools()`: Claude's and the channel agents' instructions read it (`channel-tools-list.md`).

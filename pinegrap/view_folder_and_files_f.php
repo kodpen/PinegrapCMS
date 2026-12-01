@@ -1452,6 +1452,11 @@ function pg_explorer_handle($request, $user, $folders_that_user_has_access_to)
             pg_explorer_handle_create_file($type, $request, $user);
             break;
 
+        // ── The New menu's name window: its default, a name checked ────
+        case 'explorer_new_name':
+            pg_explorer_handle_new_name($type, $request, $user);
+            break;
+
         // ── Create an empty workbook or document, opened for editing ────
         case 'explorer_create_office':
             pg_explorer_handle_create_office($type, $request, $user);

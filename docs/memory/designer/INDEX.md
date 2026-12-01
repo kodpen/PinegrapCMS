@@ -895,6 +895,7 @@
 - prototype-comments.md: Prototype comments start file: which file covers each part, Delete comments in the Share prototype dialog, P1 to P16 checked, where the Comments list sits [decision: decisions-made-product-93.md]
 - prototype-drawing.md: The Prototype view's drawing from a mark (PV10, #10101): a mark's drag draws its arrow, an arrow head's drag re-points it, the marks' keys, the pointer lifting an arrow, a link named by its children [decision: here]
 - prototype-far-and-states.md: The Prototype view far away (names at 12 px, pgc-far), the folded e-mail band, the legend card and the four states (reading, failed, one page, viewing only); PM5
+- prototype-flow-viewer.md: A flow played in the prototype viewer (?flow=f<n>): the bar, the note, off the path, the share link's start and use count, "Links open", Play and Share in the Flows tab.
 - prototype-flows.md: Flows in the Prototype view's Flows tab: where they are kept, shape and limits, twin normalisers, adding pages, badges and the thick path, who may edit, copy and export.
 - prototype-focus.md: The Prototype view draws only the selected frame's arrows: the core's focus, opening on the open tab, All arrows, row marks, a shared part's link as an amber note, arrow colours and heads [decision: here]
 - prototype-grip.md: The Prototype view's "+" handle beside a drawable mark (PL4, #10444): when it shows, where it goes, 20 px at any zoom, a press on it is the mark's; a small mark's 4 px reach [decision: decisions-made-product-78.md]

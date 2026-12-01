@@ -265,6 +265,11 @@
 
         function load() {
             h.api('ws_my_calendar', { view: state.view, date: state.date }).then(function (result) {
+                // The calendar read what its cell of the Workspace list counted.
+                if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
+                    window.PGWsSide.notices('my_calendar', result.cell_notices, result.menu_notices);
+                }
+
                 data = result;
                 state.view = result.view;
                 state.date = result.anchor;

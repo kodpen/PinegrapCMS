@@ -293,9 +293,11 @@ function ws_side_payload($viewer, $screen)
         return array();
     }
 
-    // A notification is counted on the row it belongs to; 'notices' is
-    // their sum (notice_places.php).
-    $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));
+    // A notification is counted on the row or the tools dock's cell it
+    // belongs to; 'notices' is their sum (notice_places.php).
+    $nav = ws_side_nav(ws_nav_groups($viewer));
+    $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer), $nav['tools']);
+    $nav['tools'] = $places['tools'];
 
     return array(
         'v'        => 1,
@@ -308,7 +310,7 @@ function ws_side_payload($viewer, $screen)
         // The reader's open tasks due today or before, on My Tasks (the
         // number Today's "Today and overdue" card counts).
         'tasks_due' => ws_tasks_due_counts((int) $viewer['id'])['due'],
-        'nav'      => ws_side_nav(ws_nav_groups($viewer)),
+        'nav'      => $nav,
         'titles'   => ws_nav_group_titles(),
         'notices'  => $places['sum'],
         'channels' => $places['channels'],

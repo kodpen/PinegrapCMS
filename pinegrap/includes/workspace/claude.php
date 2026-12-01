@@ -2906,6 +2906,8 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
  */
 function ws_claude_row_html($v)
 {
+    // The line of what Claude makes in a channel reads the channel's tools.
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
     $dialog = !empty($v['dialog']);
     $form = $v['form'] ?? null;
     $self_url = (string) ($v['self_url'] ?? '');
@@ -3102,6 +3104,7 @@ function ws_claude_row_html($v)
                         <input class="pg-switch" type="checkbox" name="' . $field_name('enabled') . '" value="1" id="ws_claude_enabled" aria-label="' . h(lang('Claude can be asked in the channels')) . '" aria-describedby="ws_claude_enabled-help"' . ($config['enabled'] ? ' checked' : '') . $disabled . '>
                         <p class="pg-text-2 m-0" id="ws_claude_enabled-help">' . h(lang('When @claude is written in a channel, your routine on claude.ai answers.')) . ' <button type="button" class="ws-claude-how-link" data-ws-claude-how data-bs-toggle="drawer" data-bs-target="#pgset-ws-claude-setup" aria-controls="pgset-ws-claude-setup">' . h(lang('How does this work?')) . '</button></p>
                     </div>
+                    <div class="pg-field-help ws-claude-makes">' . h(ws_channel_tools_card_line()) . '</div>
                     <div class="ws-claude-grid">' . $cells . '
                     </div>' . $routine . '
                     ' . ($admin ? ($dialog ? '' : '<button type="submit" class="pg-button pg-button-fill pg-button-sm mt-5">' . h(lang('Save')) . '</button>') : '<div class="pg-field-help">' . h(lang('Only an administrator can connect Claude.')) . '</div>') . '

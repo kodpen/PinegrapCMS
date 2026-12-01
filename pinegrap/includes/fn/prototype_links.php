@@ -515,18 +515,22 @@ function pg_proto_link_offence_due($state, $token)
 /**
  * The page a link's prototype opens on: the page asked for when it is a
  * draft of the design (a click inside the prototype), else the link's start
- * page when it still is one, else the first draft. fallback says a page
- * asked for was passed over.
+ * page when it still is one, else the first draft. An address with a flow
+ * (?flow=) and no page opens on the flow's first page in place of the
+ * link's start page. fallback says a page asked for was passed over.
  *
  * @param array[] $pages         pg_proto_page_set()
  * @param int     $link_start_id prototype_links.start_page_id (0: the first)
  * @param int     $requested_id  ?page= (0: none)
+ * @param int     $flow_first    pg_proto_flow_first() of the flow the
+ *                               address names (0: none)
  * @return array id (0 for no drafts), fallback
  */
-function pg_proto_link_start($pages, $link_start_id, $requested_id)
+function pg_proto_link_start($pages, $link_start_id, $requested_id, $flow_first = 0)
 {
     $link_start_id = (int) $link_start_id;
     $requested_id = (int) $requested_id;
+    $flow_first = (int) $flow_first;
 
     if (!$pages) {
         return array('id' => 0, 'fallback' => false);
@@ -540,6 +544,10 @@ function pg_proto_link_start($pages, $link_start_id, $requested_id)
 
     if (($requested_id > 0) && isset($ids[$requested_id])) {
         return array('id' => $requested_id, 'fallback' => false);
+    }
+
+    if (($requested_id <= 0) && ($flow_first > 0) && isset($ids[$flow_first])) {
+        return array('id' => $flow_first, 'fallback' => false);
     }
 
     return array(

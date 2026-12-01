@@ -206,3 +206,43 @@ function test_ws_claude_write_hold_is_wired()
 	pg_assert_contains("status = 'running'", $body('includes/workspace/api_claude.php', 'ws_claude_running_message_ids'), 'a claimed request');
 	pg_assert_contains('claimed_device_id = 0', $body('includes/workspace/api_claude.php', 'ws_claude_running_message_ids'), 'not one an asker\'s own session holds');
 }
+
+function test_ws_channel_tool_list_card_line()
+{
+	$keys = array();
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $shard) {
+		$keys += (array) json_decode((string) file_get_contents($shard), true);
+	}
+
+	$line = ws_channel_tools_card_line();
+
+	foreach (ws_channel_tools_claude() as $key => $tool) {
+		pg_assert_true(isset($tool['label']) && $tool['label'] !== '', $key . ' has a label');
+		pg_assert_true(array_key_exists($tool['label'], $keys), $key . '\'s label is a key of the language file');
+		pg_assert_contains(mb_strtolower(lang($tool['label']), 'UTF-8'), $line, $key . ' is named on the card line');
+	}
+
+	pg_assert_true(mb_strlen($line) <= 110, 'one short line: ' . $line);
+	pg_assert_contains(h($line), ws_claude_row_html(settings_claude_row_test_values_for_tools()), 'Claude\'s row draws the line');
+}
+
+/** The smallest set of values Claude's settings row is drawn from. */
+function settings_claude_row_test_values_for_tools()
+{
+	return array(
+		'dialog'   => true,
+		'form'     => 'pg-settings-form',
+		'self_url' => '',
+		'admin'    => true,
+		'config'   => array('enabled' => true, 'app_id' => 4, 'routine_url' => '', 'token_set' => false),
+		'missing'  => array(),
+		'summary'  => array('hour' => 9, 'channel_id' => 2, 'channels' => array(2 => 'general')),
+		'apps'     => array(array('id' => 4, 'name' => 'Claude', 'status' => 'active')),
+		'app'      => array('name' => 'Claude', 'api_key' => 'pk_1', 'api_secret_hint' => 'a1b2', 'kind' => 'server', 'scopes' => array('workspace:read')),
+		'scopes'   => array('workspace:read'),
+		'notices'  => array(),
+		'last'     => '',
+		'fresh'    => false,
+	);
+}

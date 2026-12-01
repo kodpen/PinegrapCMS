@@ -10,6 +10,7 @@ module: security_scan_section
 
 ## What does it show?
 - Title "Security Scan", then a line: "Not scanned yet", "Last scan {relative time}", or the running scan's progress (`pg_security_scan_progress()`).
+- The line is drawn with `textContent`: the relative time goes in as plain text (`get_relative_time()` with `'format' => 'plain_text'`). With the default `<time>` element the card read "Last scan <time datetime=…>" (#12590).
 - One pill per severity with open findings, worst first (`pg_security_card_pills()`, the section's tones); "Nothing open" only after a finished scan.
 - Counts come from a `GROUP BY severity` (`pg_security_open_counts()`), not the section's list, which stops at 300.
 - Buttons: "Scan now" and "See the findings" (`settings_firewall.php#pgset-scan`), both quiet and small.

@@ -5,7 +5,7 @@ module: designer
 ---
 
 ## What is a flow?
-- A named path through the design's saved pages, each page with a "Note for the viewer". Made in the Prototype view's side panel, third tab "Flows" (`_sdProtoFlowsDraw()`); the viewer's Play and Share of a flow come with step PF5 of the prototype-features plan, so the list has no Play or Share yet.
+- A named path through the design's saved pages, each page with a "Note for the viewer". Made in the Prototype view's side panel, third tab "Flows" (`_sdProtoFlowsDraw()`); each row has "Play the flow" and "Share the flow" before its menu (`prototype-flow-viewer.md`).
 
 ## Where are flows kept, and in what shape?
 - In the design's tab layout (`style.style_tab_layout`, `designer-tab-groups.md`) under an optional `flows` key: `[{id:'f<n>', name, pages:[{p:<page id>, note}]}]`, saved by the tab layout endpoint with the strip's save (`_pgTabFlows`, `_pgTabsLayoutSave()`), not by Save. The key is left out when there are none.

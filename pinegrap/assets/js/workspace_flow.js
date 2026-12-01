@@ -1111,6 +1111,11 @@
         }
 
         K.api('ws_flow_list').then(function (data) {
+            // The list read what its cell of the Workspace list counted.
+            if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
+                window.PGWsSide.notices('flows', data.cell_notices, data.menu_notices);
+            }
+
             if (!state.mounted || (state.mounted.instance !== instance)) {
                 return;
             }
@@ -3005,6 +3010,11 @@
             }
 
             return K.api('ws_flow_get', { flow_id: id }).then(function (data) {
+                // Opened, its finished runs' lines were read: the Flows cell follows.
+                if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
+                    window.PGWsSide.notices('flows', data.cell_notices, data.menu_notices);
+                }
+
                 show(data.flow);
 
                 return true;

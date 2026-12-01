@@ -16,7 +16,7 @@ description: Which panel screens ask before being left with unsaved changes (cod
 
 ## How does the product screen know it changed?
 - On ready (after the other ready handlers and `renderMatrix()`) it keeps `pbState()`: `$form.serializeArray()` (uploaded photos are hidden inputs) and `collectVariants()` + `collectAttributeMeta()`.
-- Rich text fields are compared by their editor (`CKEDITOR.instances[id].checkDirty()`, TinyMCE `isDirty()`) and filtered out of the field list on both sides when compared, since the editor may arrive after the snapshot.
+- Rich text fields are compared by their editor (`CKEDITOR.instances[id].checkDirty()`) and filtered out of the field list on both sides when compared, since the editor may arrive after the snapshot.
 
 ## Why is the submit heard through jQuery and checked late?
 - The Ctrl+S fallback (`backend.src.js`) calls jQuery's `form.submit()`, which runs jQuery handlers but no native `submit` listener; so the guard binds `$(form).on('submit')` and keeps the event.

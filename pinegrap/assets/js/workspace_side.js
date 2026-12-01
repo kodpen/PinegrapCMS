@@ -557,8 +557,64 @@
             // chat's "Site visitors" row (null while the chat is off).
             directs: (live && live.directs) || data.directs || null,
             chat: data.chat || null,
-            tasksDue: (live && (typeof live.tasks_due === 'number')) ? live.tasks_due : (data.tasks_due || 0)
+            tasksDue: (live && (typeof live.tasks_due === 'number')) ? live.tasks_due : (data.tasks_due || 0),
+            toolNotices: (live && live.tool_notices && (typeof live.tool_notices === 'object')) ? live.tool_notices : cellNotices(data)
         };
+    }
+
+    // The notifications each cell of the tools dock counts, as the server
+    // wrote them on the cells (ws_side_payload()): key => count.
+    function cellNotices(data) {
+        var out = {};
+
+        ((data.nav && data.nav.tools) || []).forEach(function (item) {
+            out[item.key] = item.notices || 0;
+        });
+
+        return out;
+    }
+
+    // A screen read what its cell counted and says what is left
+    // (PGWsSide.notices(key, count, menuCount)): the cell and the sum follow,
+    // and the menu row with them. With the list not loaded (the menu folded
+    // to its rail) the row takes the menu's count the answer gave.
+    function setCellNotices(key, count, menuCount) {
+        if ((typeof count !== 'number') || (count < 0)) {
+            return;
+        }
+
+        if (!state.data) {
+            if ((typeof menuCount === 'number') && (menuCount >= 0)) {
+                paintRowBadge(menuCount);
+            }
+
+            return;
+        }
+
+        var now = current();
+        var was = now.toolNotices[key];
+
+        if ((typeof was !== 'number') || (was === count)) {
+            return;
+        }
+
+        var sum = Math.max(0, now.notices - (was - count));
+        var live = (state.hooks && (typeof state.hooks.data === 'function')) ? state.hooks.data() : null;
+
+        if (live && live.tool_notices && (typeof live.tool_notices === 'object')) {
+            live.tool_notices[key] = count;
+        }
+
+        ((state.data.nav && state.data.nav.tools) || []).forEach(function (item) {
+            if (item.key === key) {
+                item.notices = count;
+            }
+        });
+
+        state.data.notices = sum;
+        // The direct messages and the chat keep their part of the row.
+        paintRowBadge(sum + rowSum(now) - (now.notices || 0));
+        draw();
     }
 
     // What is on the screen: the channel screen says (hooks.current());
@@ -587,9 +643,10 @@
     }
 
     // The menu row's count: the sum of the notifications the list counts on
-    // its rows (notices), so every one of them has a place in the panel the
-    // row opens. The server printed the same rule (ws_notice_count()); once
-    // the list's data is here its sum is painted.
+    // its rows and its tools dock's cells (notices), so every one of them
+    // has a place in the panel the row opens. The server printed the same
+    // rule (ws_notice_count()); once the list's data is here its sum is
+    // painted.
     function paintRowBadge(count) {
         var row = panel ? document.getElementById(panel.getAttribute('data-pg-menu-row')) : null;
 
@@ -847,9 +904,10 @@
 
         // A cell of the tools dock: the screen's icon on a tile in its own
         // tone over its short name; the full name is its title. A number
-        // the server counted stands at the tile's corner: the tasks due
-        // today or before in the accent, the unread e-mails quiet.
-        function navCell(item, active, count) {
+        // the server counted stands at the tile's corner: the reader's
+        // notifications the cell counts in the accent, as on a channel's
+        // row, else the tasks due today or before quiet; the name says both.
+        function navCell(item, active, count, notices) {
             var node = link('ws-side-cell no-popover' + (active ? ' active' : ''), item.url);
             var tile = el('span', 'pg-icon-tile ws-side-cell-tile');
 
@@ -867,11 +925,27 @@
             node.appendChild(tile);
             node.appendChild(el('span', 'ws-side-cell-name', item.short || item.label));
 
+            var said = [];
+
+            if (notices > 0) {
+                var noticed = (notices > 99) ? '99+' : String(notices);
+
+                node.appendChild(el('span', 'ws-side-cell-count ws-side-cell-notice', noticed));
+                said.push(t('side_notices', noticed));
+            }
+
             if (count > 0) {
                 var shown = (count > 99) ? '99+' : String(count);
 
-                node.appendChild(el('span', 'ws-side-cell-count' + ((item.key === 'tasks') ? ' ws-side-cell-due' : ''), shown));
-                node.setAttribute('aria-label', item.label + ', ' + ((item.key === 'tasks') ? t('side_due', shown) : shown));
+                if (!(notices > 0)) {
+                    node.appendChild(el('span', 'ws-side-cell-count', shown));
+                }
+
+                said.push((item.key === 'tasks') ? t('side_due', shown) : shown);
+            }
+
+            if (said.length) {
+                node.setAttribute('aria-label', item.label + ', ' + said.join(', '));
             }
 
             inPlace(node, navHooks[item.key]);
@@ -1594,9 +1668,10 @@
 
             var cells = el('div', 'ws-side-cells');
             var due = data.tasksDue;
+            var noticed = data.toolNotices || {};
 
             tools.forEach(function (item) {
-                cells.appendChild(navCell(item, navActive(item), (item.key === 'tasks') ? due : (item.count || 0)));
+                cells.appendChild(navCell(item, navActive(item), (item.key === 'tasks') ? due : (item.count || 0), noticed[item.key] || 0));
             });
 
             if (cells.firstChild) {
@@ -2004,8 +2079,17 @@
         // to a read or a delete gives it (pg_notification_notice_count()):
         // the menu row follows at once, and a list already drawn is asked
         // again so its rows lose what was read. Anything but a number (the
-        // Workspace off) changes nothing.
-        notices: function (count) {
+        // Workspace off) changes nothing. With a cell's key first, the count
+        // a screen's answer gives for its own cell (cell_notices) once it
+        // read what the cell counted, then the menu's (menu_notices): that
+        // cell and the sum follow.
+        notices: function (count, cellCount, menuCount) {
+            if (typeof count === 'string') {
+                setCellNotices(count, cellCount, menuCount);
+
+                return;
+            }
+
             if ((typeof count !== 'number') || (count < 0)) {
                 return;
             }
