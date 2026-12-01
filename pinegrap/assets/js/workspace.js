@@ -4147,15 +4147,98 @@
         });
     }
 
-    // A one-to-one conversation goes through the panel's chat balloon, which
-    // already keeps them; the workspace does not keep a second copy.
+    // A talk of two with a person of the team is their direct message
+    // (includes/workspace/direct.php): workspace.php?direct=N finds or makes
+    // it and opens it. While direct messages are off the chat keeps it.
     function directMessage(userId) {
+        if (CFG.direct && CFG.urls.workspace) {
+            window.location.href = CFG.urls.workspace + '?direct=' + parseInt(userId, 10);
+            return;
+        }
+
         if (typeof window.pgChatOpenWith === 'function') {
             window.pgChatOpenWith(userId);
             return;
         }
 
         toast(t('chat_unavailable'), 'warning');
+    }
+
+    // "New direct message": a small window with a search field and the
+    // people of the team (picture, name, role, presence or last seen), those
+    // online first (ws_direct_people()). Choosing one opens the talk.
+    function directPicker() {
+        var node = el('dialog', 'dialog ws-direct-picker md-down:dialog-fullscreen');
+        var find = el('input', 'pg-input');
+        var list = el('div', 'ws-direct-picker-list');
+        var people = null;
+
+        node.tabIndex = -1;
+        node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
+            + '<div class="dialog-body"></div>';
+        node.querySelector('.dialog-title').textContent = t('dm_new');
+        node.querySelector('.btn-close').setAttribute('aria-label', t('close'));
+        find.type = 'search';
+        find.placeholder = t('dm_find');
+        find.setAttribute('aria-label', t('dm_find'));
+        node.querySelector('.dialog-body').appendChild(find);
+        node.querySelector('.dialog-body').appendChild(list);
+        list.appendChild(el('div', 'pg-text-meta py-3', t('loading')));
+
+        function drawList() {
+            var needle = foldText(find.value.trim());
+            var shown = (people || []).filter(function (person) {
+                return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+            });
+
+            clear(list);
+
+            if (!shown.length) {
+                list.appendChild(el('div', 'pg-text-meta py-3', t('dm_none')));
+                return;
+            }
+
+            shown.forEach(function (person) {
+                var row = button('ws-direct-pick', '');
+                var words = el('span', 'ws-direct-pick-words');
+
+                row.appendChild(avatar(person, '2rem', true));
+                words.appendChild(el('span', 'ws-direct-pick-name', person.name));
+                words.appendChild(el('span', 'pg-text-meta', [person.title, directSeen(person)].filter(Boolean).join(' \u00b7 ')));
+                row.appendChild(words);
+                row.addEventListener('click', function () {
+                    pgUI.dialog.hide(node).then(function () { directMessage(person.id); });
+                });
+                list.appendChild(row);
+            });
+        }
+
+        find.addEventListener('input', drawList);
+        pgUI.dialog.on(node, 'hidden', function () {
+            node.remove();
+        });
+        document.body.appendChild(node);
+        pgUI.dialog.show(node);
+        find.focus();
+
+        api('ws_direct_people', {}).then(function (data) {
+            people = data.people || [];
+            drawList();
+        }).catch(fail);
+    }
+
+    // Under a person's name in a direct message: "Online", or when they were
+    // last seen in the chat's words (pg_chat_last_seen_label()).
+    function directSeen(person) {
+        if (!person) {
+            return '';
+        }
+
+        if (person.presence === 'online') {
+            return t('presence_online');
+        }
+
+        return person.last_seen ? t('dm_last_seen') + ': ' + person.last_seen : t('presence_' + (person.presence || 'offline'));
     }
 
     // A person: write to them, give them work, plan their day.
@@ -10360,11 +10443,15 @@
             // this screen: the search of the messages, a new channel, the
             // search box of the whole workspace. Answered once, then taken
             // out of the address so a reload does not ask again.
-            if (query.search || (query['new'] === 'channel') || query.palette) {
+            if (query.search || (query['new'] === 'channel') || (query['new'] === 'direct') || query.palette) {
                 if (query.search) {
                     self.search(String(query.search));
                 } else if (query['new'] === 'channel') {
                     channelForm(null, {}, function (id) { self.reloadChannels(id); });
+                } else if (query['new'] === 'direct') {
+                    if (CFG.direct) {
+                        directPicker();
+                    }
                 } else if (window.PGWsPalette) {
                     window.PGWsPalette.open();
                 }
@@ -10473,7 +10560,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tasks_due: BOOT.tasks_due };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null };
                 },
                 current: function () {
                     return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
@@ -10493,6 +10580,7 @@
                 newChannel: function () {
                     channelForm(null, {}, function (id) { self.reloadChannels(id); });
                 },
+                newDirect: CFG.direct ? directPicker : null,
                 palette: function () {
                     if (window.PGWsPalette) {
                         window.PGWsPalette.open();
@@ -12768,6 +12856,16 @@
                     }
                 });
 
+                // A direct message's row in the list the same way.
+                if (BOOT.directs && !self.era) {
+                    (BOOT.directs.rows || []).forEach(function (row) {
+                        if (row.id === channelId) {
+                            BOOT.directs.unread = Math.max(0, (BOOT.directs.unread || 0) - (row.unread || 0));
+                            row.unread = 0;
+                        }
+                    });
+                }
+
                 self.lastId = data.last_id;
                 self.answerAfter = 0;
                 self.sinceTs = data.now;
@@ -13074,9 +13172,169 @@
             });
         },
 
+        // A direct message (includes/workspace/direct.php): the head holds
+        // the way back on a phone, the other person's picture and name (a
+        // press opens their card) over "Online" or their last seen, search
+        // in the talk, the call where calls are on and "…" with the
+        // Notifications choice only; no tags, people, tabs, share mark or
+        // channel info. Then the lines and the composer as a channel's.
+        drawDirect: function () {
+            var self = this;
+            var channel = self.channel;
+            var person = channel.direct.person || {};
+            var center = clear(self.center);
+            var card = el('div', 'ws-channel-card ws-direct-card');
+            var head = el('div', 'ws-head ws-head-channel ws-head-direct');
+            var title = el('div', 'ws-head-title ws-head-row');
+            var who = button('ws-direct-who', '');
+            var names = el('span', 'ws-direct-names');
+            var actions = el('div', 'ws-head-actions');
+
+            self.tab = 'messages';
+            self.tabsNode = null;
+            head.appendChild(channelsToggle());
+            who.appendChild(avatar(person, '2rem', true));
+            names.appendChild(el('h2', 'ws-head-name', person.name));
+            names.appendChild(el('span', 'ws-direct-seen', channel.direct.gone ? '' : directSeen(person)));
+            who.appendChild(names);
+            who.title = person.last_seen_exact ? t('dm_last_seen') + ': ' + person.last_seen_exact : person.name;
+            title.appendChild(channel.direct.gone ? who : personCardHook(who, channel, person, true));
+            head.appendChild(title);
+
+            var find = button('pg-icon-button pg-icon-button-sm', '', 'bi-search', t('channel_search'));
+            find.addEventListener('click', function () { self.searchChannel(); });
+            actions.appendChild(find);
+
+            var callTools = window.PGWsCalls ? window.PGWsCalls.headButtons(channel, { calls: !!CFG.calls && channel.can_post, era: !!self.era, thread: false }, callHooks()) : null;
+
+            if (callTools) {
+                actions.appendChild(callTools);
+            }
+
+            actions.appendChild(self.directMenu());
+            head.appendChild(actions);
+            card.appendChild(head);
+            center.appendChild(card);
+
+            var pane = el('div', 'ws-pane ws-pane-messages');
+            pane.setAttribute('role', 'log');
+            pane.setAttribute('aria-label', person.name);
+            center.appendChild(pane);
+            self.pane = pane;
+            self.pinHolder = null;
+            self.openHolder = null;
+            messageKeys(pane);
+            self.watchEnd(pane);
+            self.drawMessages();
+            center.appendChild(self.composer());
+            self.composerWrap.appendChild(self.jumpButton());
+            self.drawSelectBar();
+            self.fit();
+        },
+
+        // A direct message's "…": the Notifications choice only.
+        directMenu: function () {
+            var self = this;
+            var channel = self.channel;
+            var wrap = el('div', 'pg-menu-wrap');
+            var toggle = button('pg-icon-button pg-icon-button-sm', '', 'bi-three-dots-vertical', t('more'));
+            var menu = el('ul', 'menu pg-menu-end ws-head-menu');
+
+            toggle.setAttribute('data-bs-toggle', 'menu');
+            toggle.setAttribute('data-bs-placement', 'bottom-end');
+            wrap.appendChild(toggle);
+
+            var header = el('li');
+            header.appendChild(el('h6', 'menu-header', t('dm_notify')));
+            menu.appendChild(header);
+
+            [['all', t('notify_all')], ['mentions', t('notify_mentions')], ['none', t('notify_none')]].forEach(function (option) {
+                var li = el('li');
+                var item = button('menu-item pg-link-body-emphasis', option[1], option[0] === 'none' ? 'bi-bell-slash' : 'bi-bell');
+
+                item.setAttribute('role', 'menuitemradio');
+                item.setAttribute('aria-checked', (channel.notify === option[0]) ? 'true' : 'false');
+
+                if (channel.notify === option[0]) {
+                    item.appendChild(icon('bi-check2', 'ms-auto ps-2'));
+                }
+
+                item.addEventListener('click', function () {
+                    api('ws_channel_notify', { channel_id: channel.id, notify: option[0] }).then(function () {
+                        channel.notify = option[0];
+                        actions().replaceChild(self.directMenu(), wrap);
+                    }).catch(fail);
+                });
+                li.appendChild(item);
+                menu.appendChild(li);
+            });
+
+            function actions() {
+                return wrap.parentNode;
+            }
+
+            wrap.appendChild(menu);
+
+            return wrap;
+        },
+
+        // The bar over a line of a direct message: the reaction and Reply;
+        // More holds Copy text, and Edit and Delete on one's own.
+        directActions: function (message) {
+            var self = this;
+            var items = [];
+            var own = (message.sender_kind === 'user') && (message.sender_id === BOOT.me.id);
+
+            if (message.can_react) {
+                items.push({
+                    emojis: (BOOT.reactions || []).slice(0, 6),
+                    mine: (message.reactions || []).filter(function (group) { return group.mine; }).map(function (group) { return group.emoji; }),
+                    action: function (emoji) { self.react(message, emoji); },
+                    onMore: function (x, y) {
+                        emojiPicker(x, y, function (emoji) { self.react(message, emoji, true); });
+                    }
+                });
+            }
+
+            if (self.channel.can_post) {
+                items.push({ icon: 'bi-reply', label: t('reply'), tool: 1, action: function () {
+                    self.reply = message;
+                    self.drawReplyBar();
+                    self.input.focus();
+                } });
+            }
+
+            if (message.html) {
+                items.push({ icon: 'bi-copy', label: t('copy_text'), action: function () {
+                    copyText(readableText(message.html));
+                } });
+            }
+
+            if (own && (message.can_edit || message.can_delete)) {
+                items.push('-');
+            }
+
+            if (own && message.can_edit) {
+                items.push({ icon: 'bi-pencil', label: t('edit'), action: function () { self.editMessage(message); } });
+            }
+
+            if (own && message.can_delete) {
+                items.push({ icon: 'bi-trash', label: t('delete'), danger: true, action: function () { self.deleteMessage(message); } });
+            }
+
+            return items;
+        },
+
         drawCenter: function () {
             var self = this;
             var channel = self.channel;
+
+            // A direct message has a head of its own and messages only.
+            if (channel.direct) {
+                self.drawDirect();
+                return;
+            }
+
             var center = clear(self.center);
 
             // Header, one line: the channel's sign and name, how its work
@@ -14526,7 +14784,7 @@
             if (!self.messages.length) {
                 var empty = el('div', 'ws-empty');
                 empty.appendChild(icon('bi-chat-dots'));
-                empty.appendChild(document.createTextNode(t('no_messages')));
+                empty.appendChild(document.createTextNode((self.channel && self.channel.direct) ? t('dm_start', self.channel.direct.person.name) : t('no_messages')));
                 pane.appendChild(empty);
             }
 
@@ -15520,6 +15778,10 @@
         messageActions: function (message, event) {
             var self = this;
             var items = [];
+
+            if (self.channel && self.channel.direct) {
+                return self.directActions(message);
+            }
             var checkItem = (event && event.target && event.target.closest) ? event.target.closest('.ws-check') : null;
 
             if (message.can_react) {
@@ -20747,7 +21009,12 @@
             self.waitBox = null;
 
             if (!self.channel.can_post) {
-                wrap.appendChild(el('div', 'small fg-secondary text-center py-3', self.era ? t('era_readonly') : (self.channel.audit ? t('audit_readonly') : (self.channel.archived ? t('archived_readonly') : t('cannot_post')))));
+                // A direct message whose other person left the team stays to
+                // be read.
+                var direct = self.channel.direct;
+                var why = (direct && direct.gone) ? t('dm_gone', direct.person.name) : null;
+
+                wrap.appendChild(el('div', 'small fg-secondary text-center py-3', why || (self.era ? t('era_readonly') : (self.channel.audit ? t('audit_readonly') : (self.channel.archived ? t('archived_readonly') : t('cannot_post'))))));
                 return wrap;
             }
 
@@ -20808,7 +21075,8 @@
             // Formatting, tags as chips and tables, lists and code as cards
             // (assets/js/workspace_editor.js); a plain box without it.
             // A discussion's box does not name its title as a channel.
-            var placeholder = self.isThread ? t('thread_composer_placeholder') : t('composer_placeholder', self.channel.name);
+            var placeholder = self.isThread ? t('thread_composer_placeholder')
+                : (self.channel.direct ? t('direct_message_to', self.channel.direct.person.name) : t('composer_placeholder', self.channel.name));
 
             // A pasted picture or file waits in the box until Send, as a
             // dropped or picked one does (waitFiles()). The box takes it
@@ -24129,7 +24397,11 @@
                 var inThread = !!self.isThread || !!(self.channel && (self.channel.kind === 'thread'));
                 var flowsHere = !inThread && self.flowsOffered();
                 var hereIds = self.channel ? [self.channel.id, self.channel.thread ? (self.channel.thread.channel_id || 0) : 0] : null;
-                var commands = commandPickerRows(BOOT.commands, query, inThread, !inThread && !!(self.briefing && self.briefing.catchup && self.briefing.recap), flowsHere, hereIds);
+                // A direct message offers only its commands (ws_direct_commands()).
+                var offered = (self.channel && self.channel.direct) ? (BOOT.commands || []).filter(function (command) {
+                    return (self.channel.direct.commands || []).indexOf(command.key) !== -1;
+                }) : BOOT.commands;
+                var commands = commandPickerRows(offered, query, inThread, !inThread && !!(self.briefing && self.briefing.catchup && self.briefing.recap), flowsHere, hereIds);
                 // The channel's flows by name, after the commands.
                 var flowRows = flowsHere ? flowPickerRows(self.flowsList, query, t('cmd_flow_meta')) : [];
                 var shown;
@@ -24141,6 +24413,13 @@
                     self.drawPicker(commandPickerAddFlows(commandPickerGroups(commands, BOOT.command_groups), flowRows, t('cmd_flows')));
                 }
 
+                return;
+            }
+
+            // @ names nobody in a direct message: the other person reads
+            // every line.
+            if ((mode === 'people') && self.channel && self.channel.direct) {
+                self.drawPicker([]);
                 return;
             }
 
@@ -25746,6 +26025,10 @@
                     BOOT.groups = data.groups || [];
                     BOOT.threads = data.threads || [];
                     BOOT.notices = data.notices;
+
+                    if (data.directs) {
+                        BOOT.directs = data.directs;
+                    }
 
                     if (typeof data.tasks_due === 'number') {
                         BOOT.tasks_due = data.tasks_due;
@@ -35061,6 +35344,7 @@
                 BOOT.threads = inline.threads || [];
                 BOOT.notices = inline.notices || 0;
                 BOOT.tasks_due = inline.tasks_due || 0;
+                BOOT.directs = inline.directs || null;
             }
 
             var root = document.getElementById('ws-root');

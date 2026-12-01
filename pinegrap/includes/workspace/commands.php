@@ -259,6 +259,11 @@ function ws_command_offered($viewer, $command, $channel = null)
         return false;
     }
 
+    // A direct message takes messages only (direct.php).
+    if (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel) && !isset(ws_direct_commands()[$command])) {
+        return false;
+    }
+
     if ($entry['gate'] === '') {
         return true;
     }
@@ -1517,6 +1522,13 @@ function ws_command_task_ref($text)
 function ws_command_run($viewer, $channel, $body, $options = array())
 {
     $split = ws_command_split($body);
+
+    // A direct message takes messages only (direct.php): its commands are
+    // ws_direct_commands(), and no application's command reaches it.
+    if (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel)
+        && (($split === null) ? (ws_command_unknown($body) !== '') : !isset(ws_direct_commands()[$split['command']]))) {
+        return array('type' => 'error', 'error' => lang('A direct message takes messages only.'));
+    }
 
     if ($split === null) {
         $unknown = ws_command_unknown($body);

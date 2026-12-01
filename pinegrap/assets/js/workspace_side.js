@@ -170,6 +170,7 @@
         hooks: null,
         loading: false,
         threadsAll: false,
+        directsAll: false,
         // More's card: open or shut on this page; null until the first draw,
         // which opens it on one of its own screens.
         moreOpen: null,
@@ -262,6 +263,42 @@
         tile.appendChild(badgedIcon(name, channel.icon_badge || '', ''));
 
         return tile;
+    }
+
+    // A person as a Bootstrap 6 Avatar with the presence dot, the twin of
+    // avatar() in workspace.js: the photo, else the letters on their tone.
+    var AVATAR_THEMES = ['theme-primary', 'theme-info', 'theme-warning', 'theme-accent', 'theme-danger', 'theme-secondary', 'theme-success', 'theme-inverse'];
+
+    function personFace(person) {
+        var data = person || {};
+        var src = data.avatar ? String(data.avatar) : '';
+        var face = el('span', 'avatar ws-side-face');
+
+        if (src && (src.indexOf('data:image/svg+xml') !== 0) && (data.avatar_kind !== 'contact') && (data.avatar_kind !== 'user')) {
+            var img = el('img', 'avatar-img');
+
+            img.src = src;
+            img.alt = '';
+            img.loading = 'lazy';
+            face.appendChild(img);
+        } else {
+            face.classList.add(AVATAR_THEMES[((parseInt(data.tone, 10) || 0) % 8 + 8) % 8]);
+            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
+        }
+
+        if (['online', 'away', 'offline'].indexOf(data.presence) !== -1) {
+            face.appendChild(el('span', 'avatar-status status-' + data.presence));
+        }
+
+        face.setAttribute('aria-hidden', 'true');
+
+        return face;
+    }
+
+    // The menu row's count: the notifications placed on the list's rows,
+    // the direct messages' unread lines and the chat's unread talks.
+    function rowSum(data) {
+        return (data.notices || 0) + ((data.directs && data.directs.unread) || 0) + ((data.chat && data.chat.unread) || 0);
     }
 
     // Whether the reader keeps an unsent text for a channel or a discussion
@@ -512,6 +549,10 @@
             groups: (live && live.groups) || data.groups || [],
             threads: (live && live.threads) || data.threads || [],
             notices: (live && (typeof live.notices === 'number')) ? live.notices : (data.notices || 0),
+            // The person's direct messages (null while they are off) and the
+            // chat's "Site visitors" row (null while the chat is off).
+            directs: (live && live.directs) || data.directs || null,
+            chat: data.chat || null,
             tasksDue: (live && (typeof live.tasks_due === 'number')) ? live.tasks_due : (data.tasks_due || 0)
         };
     }
@@ -602,7 +643,8 @@
         // and the open one; Today stays.
         var unreadOnly = readFilter() === 'unread';
         var unreadRows = data.channels.filter(function (channel) { return sideUnread(channel, false); }).length
-            + data.threads.filter(function (thread) { return sideUnread(thread, true); }).length;
+            + data.threads.filter(function (thread) { return sideUnread(thread, true); }).length
+            + (data.directs ? data.directs.rows.filter(function (row) { return row.unread > 0; }).length : 0);
         var order = [];
 
         var nav = state.data.nav || {};
@@ -1366,6 +1408,115 @@
             scroll.appendChild(talks);
         }
 
+        // ── Direct messages (includes/workspace/direct.php): the person's
+        // talks of two, newest line first, a few until the rest are asked
+        // for; no drag, pin or group. Under them the chat's "Site
+        // visitors" ──
+
+        if (data.directs) {
+            var directs = el('div', 'ws-side-section ws-side-directs');
+            var directsHead = el('div', 'ws-side-title');
+            var directsShut = !!closedParts.directs;
+            var directRows = data.directs.rows.filter(function (row) {
+                return !unreadOnly || (now.channel === row.id) || (row.unread > 0);
+            });
+            var directsShown = directsShut ? directRows.filter(function (row) { return now.channel === row.id; })
+                : (state.directsAll ? directRows : directRows.slice(0, data.directs.shown || 20));
+
+            sectionToggle(directsHead, 'directs', t('dm_title'), '', directsShut, countBadge(data.directs.unread, false));
+
+            var newDirect;
+
+            if (typeof hooks.newDirect === 'function') {
+                newDirect = button('pg-icon-button pg-icon-button-sm ws-side-section-add', '', 'bi-plus-lg', t('dm_new'));
+                newDirect.addEventListener('click', function () {
+                    if (menu()) {
+                        menu().dismiss();
+                    }
+
+                    hooks.newDirect();
+                });
+            } else {
+                newDirect = link('pg-icon-button pg-icon-button-sm ws-side-section-add no-popover', workspaceUrl('view=home&new=direct'));
+                newDirect.title = t('dm_new');
+                newDirect.setAttribute('aria-label', newDirect.title);
+                newDirect.setAttribute('data-pg-menu-skip', '');
+                newDirect.appendChild(icon('bi-plus-lg'));
+            }
+
+            newDirect.setAttribute('data-ws-side-key', 'direct-new');
+            directsHead.appendChild(newDirect);
+            directs.appendChild(directsHead);
+
+            if (!directsShut) {
+                directRows.forEach(function (row) {
+                    order.push({ key: 'd:' + row.id, unread: row.unread > 0, channel: row.id, thread: 0, href: workspaceUrl('channel=' + row.id) });
+                });
+            }
+
+            directsShown.forEach(function (row) {
+                var person = row.person || {};
+                var item = link('ws-channel-link ws-direct-link' + ((now.channel === row.id) ? ' active' : '') + (row.unread ? ' ws-unread' : ''),
+                    workspaceUrl('channel=' + row.id));
+
+                item.classList.add('no-popover');
+                item.title = person.name || '';
+                item.setAttribute('data-ws-side-key', 'd:' + row.id);
+                item.setAttribute('data-pg-menu-label', person.name || '');
+
+                if (now.channel === row.id) {
+                    item.setAttribute('aria-current', 'page');
+                }
+
+                item.appendChild(personFace(person));
+                item.appendChild(el('span', 'ws-channel-name', person.name || ''));
+
+                if (hasDraft(row.id, 0)) {
+                    item.appendChild(icon('bi-pencil', 'ws-side-draft'));
+                    item.appendChild(el('span', 'visually-hidden', t('side_draft')));
+                }
+
+                if (row.unread) {
+                    item.appendChild(countBadge(row.unread, false));
+                }
+
+                if (typeof hooks.openChannel === 'function') {
+                    inPlace(item, function () { hooks.openChannel(row.id); });
+                }
+
+                directs.appendChild(item);
+            });
+
+            if (!directsShut && (directRows.length > (data.directs.shown || 20))) {
+                var directsMore = button('pg-button pg-button-ghost pg-button-sm ws-side-more', state.directsAll ? t('th_show_fewer') : t('th_show_all', directRows.length));
+
+                directsMore.setAttribute('data-ws-side-key', 'directs-more');
+                directsMore.addEventListener('click', function () {
+                    state.directsAll = !state.directsAll;
+                    draw();
+                });
+                directs.appendChild(directsMore);
+            }
+
+            // The chat's talks with visitors, on its own page for now.
+            if (data.chat) {
+                var visitors = link('ws-channel-link ws-side-visitors no-popover', data.chat.url);
+
+                visitors.setAttribute('data-ws-side-key', 'visitors');
+                visitors.setAttribute('data-pg-menu-label', t('dm_visitors'));
+                visitors.appendChild(icon('bi-globe2', 'ws-ch-icon'));
+                visitors.appendChild(el('span', 'ws-channel-name', t('dm_visitors')));
+
+                if (data.chat.unread) {
+                    visitors.appendChild(countBadge(data.chat.unread, false));
+                }
+
+                directs.appendChild(visitors);
+            }
+
+            scroll.appendChild(directs);
+        }
+
         // ── Tools: a dock at the list's foot that stays, never folded: the
         // screens of a working day four across with their names; "⋯" opens
         // More, the screens visited now and then, as a card over the list ──
@@ -1480,7 +1631,7 @@
         }
 
         // The menu row's count is the sum of what the list counts.
-        paintRowBadge(data.notices);
+        paintRowBadge(rowSum(data));
 
         if (menu()) {
             menu().refreshCurrent();
@@ -1855,7 +2006,8 @@
                 return;
             }
 
-            paintRowBadge(count);
+            // The direct messages and the chat keep their part of the row.
+            paintRowBadge(count + (state.data ? rowSum(current()) - (current().notices || 0) : 0));
 
             if (state.data && (current().notices !== count)) {
                 state.data.notices = count;

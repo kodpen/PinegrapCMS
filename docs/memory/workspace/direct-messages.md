@@ -17,7 +17,7 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - `ws_can_post_channel()`: also not archived and the other person still of the team, else read only (`ws_direct_post_verdict()`). `ws_can_manage_channel()`: false.
 - These gates and what they ask live in `access.php`: the panel frame loads it without the module (`panel_frame_workspace_test`).
 - Actions: `ws_direct_action_classes()` classes each action as `message`, `item` or `manage`; only `message` answers, the rest say "A direct message takes messages only.", an action not classed too. Checked in `ws_action_channel()` by `ws_action_current()`, and before the switch of `ws_handle_action()` for item/manage actions naming a direct message by `channel_id` or `message_id` (`ws_direct_request_refusal()`).
-- `message`: send, edit/delete one's own, react, forward, files and groups, file edits, the files list, saved replies, notify choice, search, sync, calls. Pins, highlights, checklist ticks and new documents are refused.
+- `message`: send, edit/delete one's own, react, forward, files and groups, file edits, the files list, saved replies, notify choice, search, sync, calls, person card. Pins, highlights, checklist ticks and new documents are refused.
 - `tests/workspace_direct_test.php` fails on a case of `ws_handle_action()` that resolves or gates a channel and is not classed.
 
 ## What never reads one?
@@ -32,4 +32,4 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - The Privacy centre's inventory and a person's export name no Workspace messages, so no direct messages either.
 
 ## What is not covered yet?
-- No screen yet; the actions still need the Workspace's switch. No API or MCP route.
+- Screens: `direct-messages-screen.md`; the Workspace's switch until CD4; no API or MCP.

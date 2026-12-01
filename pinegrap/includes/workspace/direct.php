@@ -235,6 +235,7 @@ function ws_direct_present($viewer, $channel)
         'person'    => is_array($row) ? ws_direct_person($row) : array('id' => $other, 'name' => lang('Former user'), 'avatar' => '', 'presence' => 'offline', 'last_seen' => '', 'last_seen_exact' => ''),
         'gone'      => !$team,
         'read_only' => !ws_can_post_channel($viewer, $channel),
+        'commands'  => array_keys(ws_direct_commands()),
     );
 }
 
@@ -355,6 +356,7 @@ function ws_direct_action_classes()
         'ws_channel_notify'    => 'message',
         'ws_search'            => 'message',
         'ws_palette'           => 'message',
+        'ws_person_card'       => 'message',
         'ws_call_start'        => 'message',
         'ws_call_join'         => 'message',
         'ws_call_sync'         => 'message',
@@ -551,4 +553,39 @@ function ws_direct_event_quiet($event, $payload)
     }
 
     return $kinds[$channel_id] === 'direct';
+}
+
+/**
+ * The commands "/" offers in a direct message, each with the action it
+ * runs: only what ws_direct_action_classes() classes as a message ('' for
+ * one that reads nothing, as /help). Pure.
+ *
+ * @return array command key => action
+ */
+function ws_direct_commands()
+{
+    return array(
+        'search' => 'ws_search',
+        'notify' => 'ws_channel_notify',
+        'help'   => '',
+    );
+}
+
+/**
+ * The words of direct messages in the channel view (workspace.js).
+ *
+ * @return array key => text
+ */
+function ws_direct_js_strings()
+{
+    return array(
+        'dm_title'     => lang('Direct messages'),
+        'dm_new'       => lang('New direct message'),
+        'dm_find'      => lang('Search a person'),
+        'dm_none'      => lang('Nobody found.'),
+        'dm_last_seen' => lang('Last seen'),
+        'dm_notify'    => lang('Notifications'),
+        'dm_start'     => ws_js_template('This is the start of your direct messages with {var:1}.', 1),
+        'dm_gone'      => ws_js_template('{var:1} is no longer in the team. The talk can still be read.', 1),
+    );
 }

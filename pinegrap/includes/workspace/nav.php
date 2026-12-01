@@ -212,7 +212,7 @@ function ws_side_js_keys()
 {
     return array(
         'pal_open', 'pal_shortcut', 'new_channel', 'pin', 'unpin', 'channels',
-        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels',
+        'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels', 'dm_title', 'dm_new', 'dm_visitors',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
@@ -230,6 +230,9 @@ function ws_side_js_strings()
     $all = array_merge(
         array(
             'th_mine'     => lang('My discussions'),
+            'dm_title'    => lang('Direct messages'),
+            'dm_new'      => lang('New direct message'),
+            'dm_visitors' => lang('Site visitors'),
             'side_find'   => lang('Search or go to'),
             'side_join'   => ws_js_template('{var:1} channels you could join', 1),
             'side_draft'  => lang('Unsent draft'),
@@ -313,7 +316,7 @@ function ws_side_payload($viewer, $screen)
         'threads'  => $places['threads'],
         // The person's direct messages (direct.php), newest line first;
         // empty while they are off.
-        'directs'  => ws_direct_side(function_exists('ws_directs_for') ? ws_directs_for($viewer) : array()),
+        'directs'  => ws_direct_on() ? ws_direct_side(ws_directs_for($viewer)) : null,
         'chat'     => ws_side_chat(),
         'strings'  => ws_side_js_strings(),
     );

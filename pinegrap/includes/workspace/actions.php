@@ -2265,6 +2265,15 @@ function ws_handle_action($action, $request)
 
             return ws_action_ok(array('channel' => ws_channel_detail($viewer, $channel)));
 
+        // "New direct message": the people of the team the reader may
+        // write to, those online first (direct.php).
+        case 'ws_direct_people':
+            if (!ws_direct_on()) {
+                return ws_action_error(lang('Direct messages are not switched on.'));
+            }
+
+            return ws_action_ok(array('people' => ws_direct_people($viewer)));
+
         case 'ws_channel_open':
             $channel = ws_action_channel($viewer, $request);
 
@@ -2514,6 +2523,8 @@ function ws_handle_action($action, $request)
                 $out['groups'] = ws_groups_for($viewer);
                 $out['threads'] = $places['threads'];
                 $out['notices'] = $places['sum'];
+                // The list's "Direct messages" (direct.php).
+                $out['directs'] = ws_direct_on() ? ws_direct_side(ws_directs_for($viewer)) : null;
 
                 // The count on My Tasks, with the counts the screen asks for
                 // after something changed there (a task made, finished or

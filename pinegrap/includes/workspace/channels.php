@@ -148,6 +148,9 @@ function ws_channel_detail($viewer, $channel)
     $brief['owner_name'] = ws_person_name($channel['owner_user_id']);
     $brief['can_post'] = ws_can_post_channel($viewer, $channel);
     $brief['can_manage'] = ws_can_manage_channel($viewer, $channel);
+    // A direct message: the other person, as its head draws them
+    // (direct.php); null for any other channel.
+    $brief['direct'] = function_exists('ws_direct_present') ? ws_direct_present($viewer, $channel) : null;
 
     // The channel's agents beside its people (channel_agents_panel.php),
     // and a person's last seen, which only a manager reads.

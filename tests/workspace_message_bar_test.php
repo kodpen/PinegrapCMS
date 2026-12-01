@@ -81,3 +81,22 @@ function test_workspace_message_discussion_line_texts()
 	pg_assert_true(!isset($texts['th_bar_count']) && !isset($texts['th_bar_last']), 'the card\'s old texts are gone');
 	pg_assert_contains("el('span', 'visually-hidden', t('th_bar', thread.title) + ':')", $body, 'the title is read out first');
 }
+
+// A direct message's bar: the reaction and Reply; More holds Copy text,
+// and Edit and Delete on one's own, nothing else.
+function test_workspace_message_bar_in_a_direct_message()
+{
+	$body = workspace_message_bar_test_method('directActions');
+
+	pg_assert_true($body !== '', 'directActions() is found');
+	preg_match_all("/\\bt\\('([a-z0-9_]+)'\\)/", $body, $keys);
+	$found = array_values(array_unique($keys[1]));
+	sort($found);
+	pg_assert_same(array('copy_text', 'delete', 'edit', 'reply'), $found);
+	pg_assert_contains("label: t('reply'), tool: 1,", $body, 'Reply is on the bar');
+	pg_assert_same(1, substr_count($body, 'tool: '), 'nothing else is');
+	pg_assert_contains('if (own && message.can_edit) {', $body);
+	pg_assert_contains('if (own && message.can_delete) {', $body);
+	pg_assert_contains("if (self.channel && self.channel.direct) {\n                return self.directActions(message);", workspace_message_bar_test_method('messageActions'));
+}
+

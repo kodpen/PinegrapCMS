@@ -48,7 +48,7 @@ function test_workspace_messages_take_focus()
 	pg_assert_contains("node.setAttribute('role', 'article');", $source);
 	pg_assert_contains("node.setAttribute('aria-labelledby', meta.id);", $source);
 	pg_assert_contains('node.tabIndex = -1;', $source);
-	pg_assert_same(2, substr_count($source, 'messageKeys(pane);'), 'the channel pane and the discussion pane');
+	pg_assert_same(3, substr_count($source, 'messageKeys(pane);'), 'the channel pane, a direct message\'s and the discussion pane');
 	pg_assert_contains("event.target.classList.contains('ws-msg')", $keys, 'keys act only on the message itself');
 
 	foreach (array("'ArrowUp'", "'ArrowDown'", "'Home'", "'End'") as $key) {
