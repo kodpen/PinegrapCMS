@@ -2762,10 +2762,16 @@
      left; the edit bar is a band across the screen with a rule under it,
      as wide as #content (its 1rem padding taken back), so Reset, Cancel
      and Save stay on one row; a card's remove button opens the tool row's
-     second line instead of standing alone at its end. */
+     second line instead of standing alone at its end. In edit mode the
+     greeting's tile pickers stand one a row: two a row cut a figure's
+     name. */
   @container pgdash (max-width: 37.99rem) {
     .pg-dash-switch-end {
       margin-inline-start: 0;
+    }
+
+    .pg-dash-editing .pg-dash-tiles {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .pg-dash > .pg-dash-bar {
@@ -2784,6 +2790,10 @@
     @media (max-width: 639.98px) {
       .pg-dash-switch-end {
         margin-inline-start: 0;
+      }
+
+      .pg-dash-editing .pg-dash-tiles {
+        grid-template-columns: minmax(0, 1fr);
       }
 
       .pg-dash > .pg-dash-bar {
