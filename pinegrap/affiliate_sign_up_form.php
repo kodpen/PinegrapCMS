@@ -391,8 +391,11 @@ if (!isset($_POST['submit'])) {
             'format' => 'html',
             'body' => $body));
 
-        // if automatic approval is on, send welcome e-mail to affiliate
-        if (AFFILIATE_AUTOMATIC_APPROVAL == true) {
+        // A new affiliate is welcomed (automatic approval) or put to the
+        // staff; an approved one who sent the form again gets neither.
+        $second_mail = pg_aff_sign_up_mail(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_approved);
+
+        if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen
             $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $liveform->get_field_value('affiliate_code');
             
@@ -405,8 +408,8 @@ if (!isset($_POST['submit'])) {
                 'format' => 'html',
                 'body' => get_affiliate_welcome_screen()));
             
-        // else automatic approval is not on, so send approval e-mail to admin
-        } else {
+        // else the request waits for the staff's approval
+        } elseif ($second_mail === 'approval') {
 
             // In the past we would set the from info to the submitter's address (if one existed),
             // however this caused issues with mail providers using DMARC (e.g. Yahoo, AOL),
