@@ -1101,7 +1101,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'authorization' => !empty($server['HTTP_AUTHORIZATION']) || !empty($server['REDIRECT_HTTP_AUTHORIZATION']) || !empty($server['PHP_AUTH_USER']),
         'cookies' => $cookies,
         'mobile' => !empty($config['mobile']),
-        'maintenance' => !empty($config['maintenance_mode']),
+        'maintenance' => pg_page_cache_maintenance_holds($config, $now),
     ));
 
     $out = array('state' => 'bypass', 'reason' => $reason, 'key' => '', 'generation' => 0, 'file' => '', 'entry' => null, 'age' => 0);
@@ -1149,6 +1149,27 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
     }
 
     return $out;
+}
+
+/**
+ * Whether maintenance mode holds for the router, read from the config row: on,
+ * and before its end time when it has one (pg_maintenance_holds(), which the
+ * router cannot load). A mode whose end has passed is over though its switch
+ * is still on, and the cache serves again.
+ *
+ * @param array $config the config row
+ * @param int   $now
+ * @return bool
+ */
+function pg_page_cache_maintenance_holds(array $config, $now)
+{
+    if (empty($config['maintenance_mode'])) {
+        return false;
+    }
+
+    $until = isset($config['maintenance_until']) ? (int) $config['maintenance_until'] : 0;
+
+    return ($until < 1) || ((int) $now < $until);
 }
 
 /**
