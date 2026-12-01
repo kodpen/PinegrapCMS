@@ -108,19 +108,46 @@ function test_ws_channel_tool_list_in_claude_text()
 	pg_assert_true(strpos($source, '/polls') === false, 'the agent question rule comes from the list');
 }
 
-// The agents' instructions carry what the list gives them.
+// The agents' instructions carry every line the list gives them, in their
+// "What you make in a channel" part, and the lines live only in the list.
 function test_ws_channel_tool_list_in_agents_text()
 {
 	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
 
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
+	$agent = array('id' => 5, 'handle' => 'mimar', 'name' => 'Site architect', 'role' => '', 'door_kind' => 'poll', 'door_url' => '');
+	$text = ws_agent_instructions_text($agent, array(), 'https://example.test/api');
+	$make = implode("\n", ws_agent_instructions_make_lines());
 
 	foreach (ws_channel_tools() as $key => $tool) {
 		if ($tool['agents'] === '') {
 			continue;
 		}
 
-		pg_assert_contains('ws_channel_tools', $source, 'the agents\' text reads the list for ' . $key);
+		pg_assert_contains($tool['agents'], $make, 'the agents are given ' . $key);
+		pg_assert_contains($tool['agents'], $text, 'their text carries ' . $key);
+	}
+
+	pg_assert_contains('What you make in a channel:', $text, 'the part is in the text');
+	pg_assert_contains('GET /workspace/canvas/guide', $make, 'an agent reads the drawing guide');
+	pg_assert_contains('POST /workspace/channels/{channel.id}/canvases', $make, 'draws');
+	pg_assert_contains('POST /workspace/channels/{channel.id}/pages', $make, 'makes a live page');
+	pg_assert_contains('POST /workspace/channels/{channel.id}/polls', $make, 'asks an agent question');
+	pg_assert_contains('POST /workspace/messages/voice', $make, 'posts a voice message');
+	pg_assert_contains('the request\'s channel only', $make, 'in the request\'s channel only');
+	pg_assert_contains('message.id', $make, 'under the message that asked');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/agent_instructions.php');
+	pg_assert_contains('ws_channel_tools_agents_lines()', $source, 'the agents\' text reads the list');
+	pg_assert_true(strpos($source, '/canvases') === false, 'the canvas rule comes from the list');
+	pg_assert_true(strpos($source, '/polls') === false, 'the agent question rule comes from the list');
+	pg_assert_true(strpos($source, 'messages/voice') === false, 'the voice rule comes from the list');
+}
+
+// Every tool of the list is given to the channel agents.
+function test_ws_channel_tool_list_agents_given_all()
+{
+	foreach (ws_channel_tools() as $key => $tool) {
+		pg_assert_true($tool['agents'] !== '', 'the agents are given ' . $key);
 	}
 }
 
