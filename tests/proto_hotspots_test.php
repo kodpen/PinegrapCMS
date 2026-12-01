@@ -1047,6 +1047,8 @@ function test_proto_hotspots_view_flows_tab()
 		"_sdProtoMenuRow('bi-pencil', _sdT('Rename'), false" => 'Rename',
 		"_sdProtoMenuRow('bi-copy', _sdT('Duplicate'), false" => 'Duplicate',
 		"_sdProtoMenuRow('bi-trash', _sdT('Delete'), false" => 'Delete',
+		"var over = Array.from(name).length - 60;" => 'a copy of a 60-character name keeps its copy words',
+		"open.title = _sdProtoFlowName(flow);" => 'a cut name shows whole on hover',
 		"variant: 'danger'" => 'delete asks first',
 		"name.maxLength = 60;" => 'the name\'s length',
 		"_sdT('Click the pages in order.')" => 'the editor\'s line',
@@ -1064,7 +1066,7 @@ function test_proto_hotspots_view_flows_tab()
 		pg_assert_contains($needle, $source, $what);
 	}
 	pg_assert_false(strpos($source, "_sdT('Play')") !== false && strpos($source, 'sd-proto-flow-play') !== false, 'no Play button before the viewer can play a flow');
-	foreach (array('.sd-proto-flows {', '.sd-proto-flows[hidden] {', '.sd-proto-flows-empty {', '.sd-proto-flow-row {', '.sd-proto-flow-step {', '.sd-proto-flow-badge {', '.sd-proto .pgc-edge.pgc-edge-flow .pgc-edge-line {', '.sd-proto-arrowhead-flow {') as $selector) {
+	foreach (array('.sd-proto-flows {', '.sd-proto-flows[hidden] {', '.sd-proto-flows-empty {', '.sd-proto-flow-row {', '.sd-proto-flow-step {', '.sd-proto-flow-badge {', '.sd-proto .pgc-edge.pgc-edge-flow .pgc-edge-line {', '.sd-proto-arrowhead-flow {', '.sd-proto .pg-button-ghost {') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
 }

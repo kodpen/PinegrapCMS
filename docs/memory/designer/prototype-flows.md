@@ -16,6 +16,8 @@ module: designer
 - "New flow" or a row opens the flow: the field "Name", the line "Click the pages in order.", then each press on a page frame adds the next page (`_sdProtoFlowAdd()` from the canvas adapter's release hook). The select "Add a page" does the same from the keyboard and on a narrow screen.
 - An unsaved tab has no page id: a press says "Save the page to add it to a flow.", and its frame carries that as its tip while the flow is open. A sketch or shared frame is not a page and adds nothing.
 - Steps are reordered by dragging the grip (the row is draggable only from it, so the note's text can be selected) or with Up/Down on the grip; "Done" or Escape on the canvas closes the flow.
+- A row cuts a long name with an ellipsis and shows it whole as its tip. More › Duplicate names the copy "<name> (copy)"; a name near its 60 characters gives up its end (an ellipsis) so the copy words stay (#12585).
+- The tab sits in the editor's always-dark chrome: a panel `pg-button-ghost` there reads `--sd-text-muted` (`.sd-proto .pg-button-ghost`), as the panel token was dark grey on dark under the panel's light scheme (#12585).
 
 ## How is a flow drawn on the canvas?
 - Each step's frame gets a numbered badge (`.sd-proto-flow-badge`, a child of the frame node, painted after every draw like the Status lens) and the path is drawn thick through the graph canvas core's `flow(list)`: class `pgc-edge-flow`, drawn whatever the focus, its boxes never dimmed (`tests/graph_canvas_test.php`).

@@ -84242,7 +84242,15 @@ const StyleDesigner = (function () {
         if (!flow || !_sdProtoFlowMay() || _sdProtoFlowFull(list)) return;
         var copy = JSON.parse(JSON.stringify(flow));
         copy.id = H.flowId(list);
-        copy.name = _sdT('{var:1} (copy)', _sdProtoFlowName(flow));
+        // A name kept at its 60 characters would lose the copy's words to
+        // the cut: the original's end gives way to them instead.
+        var base = Array.from(_sdProtoFlowName(flow));
+        var name = _sdT('{var:1} (copy)', base.join(''));
+        var over = Array.from(name).length - 60;
+        if (over > 0) {
+            name = _sdT('{var:1} (copy)', base.slice(0, Math.max(1, base.length - over - 1)).join('').replace(/\s+$/, '') + '…');
+        }
+        copy.name = name;
         list.splice(list.indexOf(flow) + 1, 0, copy);
         _sdProtoFlowStore(H.flows(list, _sdProtoFlowKnown()), true, 'row-' + copy.id);
         _sdProtoFlowSay(_sdT('Flow duplicated'));
@@ -84401,6 +84409,8 @@ const StyleDesigner = (function () {
             var li = _sdProtoEl('li', 'sd-proto-flow-row');
             var open = _sdProtoFlowButton('sd-proto-flow-open', '', function () { _sdProtoFlowOpen(flow.id, false); });
             open.setAttribute('data-ff', 'row-' + flow.id);
+            // The row cuts a long name with an ellipsis; the whole name on hover.
+            open.title = _sdProtoFlowName(flow);
             var icon = _sdProtoEl('span', 'bi bi-signpost-2 sd-proto-flow-icon');
             icon.setAttribute('aria-hidden', 'true');
             open.appendChild(icon);

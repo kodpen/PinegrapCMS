@@ -9719,6 +9719,11 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-proto-flows-empty-text { margin: 0 0 8px; color: var(--sd-text-muted); }
 .sd-proto-flows-head { display: flex; padding: 0 12px 6px; }
 .sd-proto-flows-head .pg-button { display: inline-flex; align-items: center; gap: 4px; }
+/* The panel's ghost button takes its text from the panel's light or dark
+   scheme; the Prototype view's chrome is always dark, so it reads the
+   editor's own text colours here. */
+.sd-proto .pg-button-ghost { color: var(--sd-text-muted); }
+.sd-proto .pg-button-ghost:hover, .sd-proto .pg-button-ghost:focus-visible { background: color-mix(in srgb, var(--sd-text) 7%, transparent); color: var(--sd-text); }
 .sd-proto-flow-list { margin: 0; padding: 0; list-style: none; }
 .sd-proto-flow-row { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 0; }
 .sd-proto-flow-open {
