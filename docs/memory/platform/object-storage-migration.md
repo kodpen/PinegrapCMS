@@ -20,6 +20,10 @@ module: file_storage
 - The object is not deleted there: the daily orphan sweep takes it (unreferenced, over a day old), so a presigned address given a moment ago still answers. The sweep needs the store still set up.
 - 3 failed passes: named once in the Site Log, the row stays stored. Design, theme, `.css`/`.js` never moved, so the back walk has no movable check.
 
+## What may change on the card while files are stored?
+- While `pg_file_storage_usage()['stored_files']` > 0 and the saved store is on, `maintenance.save.php` refuses switching "Use object storage" off and any change of Endpoint address, Bucket name or Folder in the bucket (`pg_file_storage_settings_lock_errors()`, field errors naming Bring back). Access key, secret, region and path style stay changeable; a store already off may be switched on again.
+- Why: a stored row keeps only its key below the prefix, so another store answers 404, and switched off every stored file answered 503 and the Bring back button was no longer drawn (#12711).
+
 ## What counts as disk usage?
 - `pg_files_disk_usage()` (Explorer footer, System Info) counts only local rows plus file versions. System Info adds "Object Storage (Files): {bytes} in {store}" when any file is stored; the System Status tile lists both places (`object-storage-health.md`).
 

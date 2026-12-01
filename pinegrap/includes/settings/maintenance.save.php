@@ -62,6 +62,16 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             }
         }
 
+        // Stored files keep their keys in the saved store: refuse a save that
+        // would switch it off or point it elsewhere until they are home.
+        if (function_exists('pg_file_storage_settings_lock_errors')) {
+            $object_storage_usage = pg_file_storage_usage();
+
+            foreach (pg_file_storage_settings_lock_errors($object_storage_now, $object_storage_new, $object_storage_on, $object_storage_usage['stored_files']) as $object_storage_field => $object_storage_error) {
+                $liveform->mark_error($object_storage_field, $object_storage_error);
+            }
+        }
+
         if ($liveform->check_form_errors()) {
             return;
         }
