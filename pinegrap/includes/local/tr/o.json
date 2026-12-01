@@ -111,6 +111,7 @@
     "Off: changes are published as they are saved.": "Kapalı: değişiklikler kaydedildiği gibi yayınlanır.",
     "Off: completed orders give no new tickets; tickets already given are kept.": "Kapalı: tamamlanan siparişler yeni bilet vermez; verilmiş biletler saklanır.",
     "Off: everything in {var:1}": "Kapalı: her şey {var:1} cinsinden",
+    "Off: it keeps drafts, and a person sends them.": "Kapalı: taslak bırakır, onları bir kişi gönderir.",
     "Off: kept until deleted": "Kapalı: silinene kadar tutuluyor",
     "Off: no dialog opens on its own; the dialogs are kept.": "Kapalı: hiçbir diyalog kendiliğinden açılmaz; diyaloglar saklanır.",
     "Off: nothing new is counted; the counts so far are kept.": "Kapalı: yeni bir şey sayılmaz; şimdiye kadarki sayımlar saklanır.",

@@ -141,6 +141,7 @@
     "E-mail: Two Columns": "E-posta: İki Sütun",
     "E-mailed Code": "E-postayla Gelen Kod",
     "E-mails": "E-postalar",
+    "E-mails a day, from {var:1} to {var:2}. Past it the application keeps drafts until the next day.": "Günlük e-posta sayısı, {var:1} ile {var:2} arası. Aşılınca uygulama ertesi güne kadar taslak bırakır.",
     "E-mails are not being sent": "E-postalar gönderilemiyor",
     "E-mails could not be sent": "E-postalar gönderilemedi",
     "E-mails failed: {var:1}, none sent": "Gönderilemeyen e-posta: {var:1}, hiçbiri gönderilmedi",

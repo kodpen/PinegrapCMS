@@ -9,6 +9,8 @@ description: Application Access permission picker: areas with icons, a row per s
 
 ## How is it laid out?
 - A sticky bar: "Search permissions", the count "{n} of {m} chosen", and All, None, All read, All write.
+- Inside a drawer the bar sticks at `top: -16px` with 24 px above its parts, over the body's 16 px padding: stuck at 0 the scrolled rows showed through that band (fixed with plan step MS2 of app-key-mail-send). In the drawer's Permissions tab it keeps its place with `margin-top: -16px`.
+- Under the picker: the Advanced section with "Send e-mail without approval" (`app-mail-send-screen.md`).
 - One bordered section per area, in this order: Store, Content, Design, Workspace, Accounting, Site (`api_app_permission_areas()`); an area with no rows is left out. Its head: icon tile, title, "{n} / {m} chosen", and a `...` menu with the same four buttons for that area.
 - A row: the group's icon, name, its line (`api_settings_group_text()`, also moved here), and a `pg-seg` radio group: None plus only the levels the row offers (Webhooks says Manage).
 - `api_app_permission_area_keys()` names the area of every core and module group; a module group may carry `'area'`; an unknown key sits under Site. `tests/api_app_permissions_view_test.php` fails when a group has no area, icon or line.
