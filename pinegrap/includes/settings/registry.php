@@ -1680,7 +1680,7 @@ function pg_settings_tool_keys()
         'view_sessions.php'         => array('oturum', 'oturumlar', 'session', 'sessions', 'giris yapan', 'otu'),
         'api_settings.php'          => array('uygulama erisimi', 'uygulama erişimi', 'api anahtar', 'application access', 'api key', 'token', 'uyg'),
         'connections.php'           => array('baglanti', 'connections', 'bagli hesap', 'connected account', 'entegrasyon', 'integration', 'dis hizmet', 'service', 'google', 'microsoft', 'oauth', 'bagla', 'connect'),
-        'marketplace_settings.php'  => array('pazaryeri', 'pazar yeri', 'marketplace', 'trendyol', 'hepsiburada', 'n11', 'paz'),
+        'marketplace_settings.php'  => array('pazaryeri', 'pazar yeri', 'marketplace', 'trendyol', 'hepsiburada', 'n11', 'ebay', 'etsy', 'amazon', 'tiktok', 'tiktok shop', 'paz'),
         'view_referral_sources.php' => array('yonlendiren', 'yönlendiren', 'referans kaynak', 'referral', 'referral source', 'yon'),
         'view_currencies.php'       => array('para', 'doviz', 'döviz', 'currency', 'cur'),
         'software_update.php'       => array('guncelle', 'güncelle', 'guncelleme', 'güncelleme', 'update', 'updates', 'gun'),
