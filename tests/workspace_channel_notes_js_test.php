@@ -389,3 +389,30 @@ function test_workspace_channel_notes_js_move_copy()
 		pg_assert_contains("'" . $action . "'", $panel, $action . ' is in the panel\'s action table');
 	}
 }
+
+// iOS zooms the page in when a field under 16px takes the focus: the Title
+// field of the Write a note and Edit windows (writingBox()) takes the touch
+// class backend.src.css sets at 16px (.pg-input.ws-tip-touch), as the
+// writing box's own fields do (workspace-composer-touch.md).
+function test_workspace_channel_notes_js_title_field_touch()
+{
+	$class = workspace_channel_notes_js_test_function('titleTouchClass');
+	$box = workspace_channel_notes_js_test_function('writingBox');
+
+	pg_assert_true($class !== '', 'titleTouchClass() is in the card\'s script');
+	pg_assert_true(strpos($box, 'titleTouchClass(') !== false, 'writingBox() gives the Title field its touch class');
+
+	$result = workspace_channel_notes_js_test_node($class . '
+console.log(JSON.stringify({ touch: titleTouchClass(true), mouse: titleTouchClass(false) }));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('ws-tip-touch', $result['touch'], 'on a touch screen the Title field is 16px');
+	pg_assert_same('', $result['mouse'], 'under a mouse it keeps its size');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_true(preg_match('/@media \(pointer: coarse\) \{[^}]*\.pg-input\.ws-tip-touch[^{]*\{\s*font-size: var\(--pg-text-field-touch\);/s', $css) === 1, 'the touch class is 16px on a touch screen');
+}
