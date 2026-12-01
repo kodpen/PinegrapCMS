@@ -1752,7 +1752,7 @@
         this.saveBox.appendChild(this.saveBtn);
         this.menuBtn = null;
 
-        if (!mini && M.sendMenu(this.sendContext()).length) {
+        if (!mini && (M.sendMenu(this.sendContext()).length || this.partsMenu())) {
             this.menuBtn = button('pgie-btn pgie-primary pgie-caret', t('moreSave'), 'chev', function () { self.toggleSaveMenu(); });
             this.menuBtn.setAttribute('aria-haspopup', 'menu');
             this.menuBtn.setAttribute('aria-expanded', 'false');
@@ -1760,6 +1760,16 @@
         }
 
         this.saveBox.classList.toggle('pgie-split', !!this.menuBtn);
+    };
+
+    // Whether a part offers an item of its own in the save menu (a channel's
+    // menu keeps to its own), so the chevron is drawn without a main one.
+    Editor.prototype.partsMenu = function () {
+        if (this.sendContext().channel) {
+            return false;
+        }
+
+        return Editor.menuItems.some(function (item) { return !!item.call(this); }, this);
     };
 
     // What the main button's menu offers depends on (M.sendMenu()).

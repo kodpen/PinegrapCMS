@@ -585,6 +585,15 @@
   text-decoration: underline;
 }
 
+/* A note under a toast's own words, on a line of its own */
+.pgie-toast .pgie-toastnote {
+  display: block;
+}
+
+.pgie-toast .pgie-toastnote:not(:first-child) {
+  margin-top: 4px;
+}
+
 /* A toast's last words as a button, read as its link */
 .pgie .pgie-toastlink {
   padding: 0;

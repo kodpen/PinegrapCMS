@@ -849,6 +849,19 @@
         } });
     });
 
+    // A second scene added or the last but one deleted: the save menu's
+    // chevron is drawn again, as the row may be its only item (a new
+    // canvas not yet saved).
+    Editor.views.push(function () {
+        var on = this.scenesPdfOffered();
+
+        if ((this.scenesPdfWas !== null) && (on !== this.scenesPdfWas) && this.saveBox && !this.saving) {
+            this.renderSave();
+        }
+
+        this.scenesPdfWas = on;
+    });
+
     // A still picture of a canvas with two scenes or more says once an
     // editor, in the line its output shows, which scene it is; the last
     // words open the PDF of them all.
@@ -860,17 +873,22 @@
         }
 
         this.sceneStillSaid = true;
-        line = t('sceneStill').replace('{n}', note.n).replace('{total}', note.total);
+        line = el('span', { class: 'pgie-toastnote', text: t('sceneStill').replace('{n}', note.n).replace('{total}', note.total) });
 
         if (!this.toastEl) {
-            this.showMessage(line);
-        } else {
-            this.toastEl.appendChild(document.createTextNode(' ' + line));
+            this.showMessage('');
         }
 
-        if (pdf && this.toastEl) {
-            this.toastEl.appendChild(document.createTextNode(' ' + t('sceneStillAll') + ' '));
-            this.toastEl.appendChild(el('button', { type: 'button', class: 'pgie-toastlink', text: t('scenesPdf').replace(/\u2026$/, '') + '.', onclick: function () {
+        this.toastEl.appendChild(line);
+
+        if (pdf) {
+            line.appendChild(document.createTextNode(' ' + t('sceneStillAll') + ' '));
+            // The stage under the line takes presses for its tools: this
+            // one stays the button's.
+            line.appendChild(el('button', { type: 'button', class: 'pgie-toastlink', text: t('scenesPdf').replace(/\u2026$/, '') + '.', onpointerdown: function (e) {
+                e.stopPropagation();
+            }, onclick: function (e) {
+                e.stopPropagation();
                 self.hideMessage();
                 self.openScenesPdf();
             } }));
@@ -883,6 +901,7 @@
 
     Editor.inits.push(function () {
         this.sceneStillSaid = false;
+        this.scenesPdfWas = null;
         this.sceneFocus = false;
         this.sceneStamp = 0;
         this.sceneThumbs = new WeakMap();

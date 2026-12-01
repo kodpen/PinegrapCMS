@@ -336,6 +336,8 @@ function test_image_editor_scenes_pdf_row_opens_pdf()
 
 	pg_assert_contains("this.openAnimation('pdf')", $part, 'the row opens Save animation on PDF');
 	pg_assert_contains('M.animSwitch(this.animSet, format)', $render, 'the dialog takes the format it is opened with');
+	$mix = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_mix.js');
+	pg_assert_contains('openAnimation.apply(this, arguments)', $mix, 'the sound part\'s wrapper hands the format on');
 	pg_assert_false(strpos($part, 'pdfFile(') !== false || strpos($part, 'pdfJob(') !== false, 'no second PDF writer');
 
 	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');

@@ -20,8 +20,9 @@ module: image_editor
 - The estimate encodes the middle scene's page and multiplies. Save to Files needs no server change: action `animation` already tells a PDF by `%PDF-` and keeps it under `.pdf`.
 
 ## What does an output say it took? (CP3)
-- "All scenes as a PDF…" in the save menu, under "Export settings…" (bundle order: export, render, scenes), on a canvas of two scenes or more where Save animation is (`M.scenesPdfOffered()`): it opens Save animation with PDF chosen (`openAnimation('pdf')`, `M.animSwitch()`); `pdfJob()` stays the only PDF writer. In a channel's menu the parts' items are not drawn.
-- A still picture of such a canvas (Save, Save a copy, Save to Files, Download; `Editor.stillNotes` through `stillSay()`) adds once an editor to the line it shows: "The picture is scene {n} of {total}. For all of them: All scenes as a PDF." (`M.sceneStillNote()`), the last words a button to the row's action, the line kept 10 s. Without Save animation only the first sentence. One scene: no row, no note.
+- "All scenes as a PDF…" in the save menu, under "Export settings…" (bundle order: export, render, scenes), on a canvas of two scenes or more where Save animation is (`M.scenesPdfOffered()`): it opens Save animation with PDF chosen (`openAnimation('pdf')`, `M.animSwitch()`); `pdfJob()` stays the only PDF writer.
+- The sound part's wrapper hands the format on (`openAnimation.apply(this, arguments)`). The chevron is drawn when only a part offers an item (`partsMenu()`: a new canvas not yet saved) and again when the count crosses one. A channel's menu keeps to its own.
+- A still picture of such a canvas (Save, Save a copy, Save to Files, Download; `Editor.stillNotes` through `stillSay()`) adds once an editor, on a line of its own under the line it shows: "The picture is scene {n} of {total}. For all of them: All scenes as a PDF." (`M.sceneStillNote()`), the last words a button to the row's action, the line kept 10 s. Without Save animation only the first sentence. One scene: no row, no note.
 
 ## Where is it tested?
 - `tests/image_editor_present_test.php`: the fit, keys, gestures and moves, the moment with its transition, the PDF read back (xref offsets, page sizes in points, the JPEGs byte for byte, `pg_image_editor_animation_type()`), PDF offered only with scenes, the labels. The CP3 row and note: `tests/image_editor_scenes_test.php`.
