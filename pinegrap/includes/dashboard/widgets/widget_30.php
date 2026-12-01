@@ -35,7 +35,6 @@ function pg_dashboard_widget_30($request, $user)
     $board = ws_board($rights, date('Y-m-d', $now), 1);
 
     $out = array();
-    $busy = array();
     $people = array();
 
     foreach ($board['rows'] as $row) {
@@ -76,35 +75,27 @@ function pg_dashboard_widget_30($request, $user)
                 'name'  => h($person['name']),
                 'meta'  => h($away),
             ));
-            continue;
-        }
-
-        // Overloaded: more planned for today than the day holds.
-        $capacity = (int) $cell['capacity'];
-        $load = ($capacity > 0) ? (int) round(((int) $cell['minutes'] / $capacity) * 100) : 0;
-
-        if (($capacity > 0) && ($load > 100)) {
-            $busy[] = array(
-                'load' => $load,
-                'row'  => pg_widget_row(array(
-                    'href'  => 'workspace_board.php',
-                    'badge' => pg_dashboard_person_badge($person),
-                    'name'  => h($person['name']),
-                    'aside' => h(lang(array('string' => '{var:1}%', 'vars' => $load))),
-                    'meta'  => h(lang(array(
-                        'string' => '{var:1} task{suffix:1} planned today',
-                        'vars'   => pg_format_number(count($cell['tasks']), 0),
-                        'suffix' => array((count($cell['tasks']) == 1) ? '' : 's'),
-                    ))),
-                    'class' => 'is-over',
-                )),
-            );
         }
     }
 
-    usort($busy, function ($a, $b) {
-        return $b['load'] - $a['load'];
-    });
+    // Overloaded: more planned for today than the day holds; a person out
+    // of the office is listed there and not here.
+    $busy = array();
+
+    foreach (pg_dashboard_team_overloaded($board['rows'], $me) as $item) {
+        $busy[] = pg_widget_row(array(
+            'href'  => 'workspace_board.php',
+            'badge' => pg_dashboard_person_badge($item['person']),
+            'name'  => h($item['person']['name']),
+            'aside' => h(lang(array('string' => '{var:1}%', 'vars' => $item['load']))),
+            'meta'  => h(lang(array(
+                'string' => '{var:1} task{suffix:1} planned today',
+                'vars'   => pg_format_number($item['tasks'], 0),
+                'suffix' => array(($item['tasks'] == 1) ? '' : 's'),
+            ))),
+            'class' => 'is-over',
+        ));
+    }
 
     // Timers running now, for the same people. A task the reader may not see
     // is still counted, but not named.
@@ -165,7 +156,7 @@ function pg_dashboard_widget_30($request, $user)
             'urgent' => true,
             'sub'    => h(lang('More planned than the day holds')),
             'body'   => !empty($busy)
-                ? '<div class="pg-list">' . implode('', array_column($busy, 'row')) . '</div>'
+                ? '<div class="pg-list">' . implode('', $busy) . '</div>'
                 : pg_widget_empty('bi-check2-circle', lang('Nobody has more than a day of work today.'), 'good'),
         ),
         'timer' => array(
@@ -185,6 +176,79 @@ function pg_dashboard_widget_30($request, $user)
         'message' => lang('Data Received successfully.'),
         'data' => pg_widget_lanes('ws-team', lang('Team Pulse'), $lanes),
     );
+}
+
+/**
+ * A day's load: the minutes planned as a share of the minutes the day holds,
+ * rounded to a whole percent; 0 for a day that holds none. Pure.
+ *
+ * @param array $cell a ws_board() cell: capacity, minutes
+ * @return int
+ */
+function pg_dashboard_team_load($cell)
+{
+    $capacity = (int) ($cell['capacity'] ?? 0);
+
+    return ($capacity > 0) ? (int) round(((int) ($cell['minutes'] ?? 0) / $capacity) * 100) : 0;
+}
+
+/**
+ * Whether a person is out of the office on a day: on leave, or on a visit. A
+ * holiday is a day off for everyone and says nothing about one person. Pure.
+ *
+ * @param array $cell a ws_board() cell: leave, events
+ * @return bool
+ */
+function pg_dashboard_team_is_out($cell)
+{
+    if (!empty($cell['leave'])) {
+        return true;
+    }
+
+    foreach ((array) ($cell['events'] ?? array()) as $event) {
+        if (($event['kind'] ?? '') === 'visit') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The people with more planned for today than the day holds (a load above
+ * 100%), heaviest first: the Overloaded lane of this widget and the
+ * Overloaded part of the new dashboard's Team Pulse card. The reader, a
+ * person who has left and a person out of the office are not counted. Pure.
+ *
+ * @param array $rows ws_board() rows of one day
+ * @param int   $me   the reader's user id
+ * @return array of array(person: ws_people() entry, load: int, tasks: int)
+ */
+function pg_dashboard_team_overloaded($rows, $me)
+{
+    $over = array();
+
+    foreach ((array) $rows as $row) {
+        $person = (array) ($row['person'] ?? array());
+        $person_id = (int) ($person['id'] ?? 0);
+        $cell = $row['cells'][0] ?? null;
+
+        if (($person_id <= 0) || ($person_id === (int) $me) || !empty($person['gone']) || ($cell === null) || pg_dashboard_team_is_out($cell)) {
+            continue;
+        }
+
+        $load = pg_dashboard_team_load($cell);
+
+        if ($load > 100) {
+            $over[] = array('person' => $person, 'load' => $load, 'tasks' => count((array) ($cell['tasks'] ?? array())));
+        }
+    }
+
+    // Heaviest first; equal loads keep the board's order.
+    $order = array_keys($over);
+    array_multisort(array_column($over, 'load'), SORT_DESC, $order, SORT_ASC, $over);
+
+    return $over;
 }
 
 /**

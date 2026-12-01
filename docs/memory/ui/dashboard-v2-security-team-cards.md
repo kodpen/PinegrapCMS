@@ -1,6 +1,6 @@
 ---
 name: dashboard-v2-security-team-cards
-description: New dashboard cards firewall, team, mytasks, waiting, week, calendars (cards/<id>.php, team.php, pg_dash_cards_security.js, pg_dash_cards_team.js): data sources, failed sign-ins figure, the task tick
+description: New dashboard Security and Team cards (firewall, team, mytasks, waiting, week, calendars): data sources, failed sign-ins, the task tick, the Overloaded part, the firewall turn-on link
 ---
 
 ## Where are they?
@@ -15,3 +15,11 @@ description: New dashboard cards firewall, team, mytasks, waiting, week, calenda
 
 ## Why are the widget queries not shared?
 - The widgets build HTML around the same readers (`ws_*` functions), which both call; the firewall card's three queries differ from widget 21/22 (period, bars), so only the source names were copied (`pg_dashboard_v2_waf_source()`).
+
+## Which part does Team Pulse have?
+- `overloaded` ("Overloaded", off at first, #12653): people with more planned today than the day holds. The rule is widget 30's, now one pure function both call: `pg_dashboard_team_overloaded($rows, $me)` in `widgets/widget_30.php` (load = `pg_dashboard_team_load()`, planned minutes over capacity rounded, counted above 100%; the reader, a person who left and one out of the office, `pg_dashboard_team_is_out()`, are left out), heaviest first.
+- `pg_dashboard_v2_team_overloaded()` (pure) makes at most 5 rows: the face, the name, "N tasks planned today", the load ("135%") at the end in the bad tone, opening `workspace_board.php`. Drawn after "Who works on what" (`overloaded()` in `pg_dash_cards_team.js`); nobody over draws nothing, no kicker. Read only while on, from the same `ws_board()` day the card reads.
+
+## When does the Firewall card link to its setting?
+- While `waf_mode()` is off: the line "The firewall is off: only sign-in lockouts are recorded." is followed by "Turn on the firewall" (`pg_settings_link('firewall', 'pgset-waf')`, as widget 21), for a reader `pg_settings_may_open('firewall', $user)` lets in (the settings dialog's manager door). `pg_dashboard_v2_firewall_mode($mode, $may_open)` (pure) gives `mode`, `mode_link`, `mode_url`; monitor and block draw neither.
+- Pinned in `tests/dashboard_v2_team_parts_test.php`.

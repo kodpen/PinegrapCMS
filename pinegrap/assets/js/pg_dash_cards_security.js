@@ -176,8 +176,17 @@
         });
         body.appendChild(tiles);
 
+        // While the firewall is off: the line, then "Turn on the firewall"
+        // to its setting for a reader who may open it.
         if (data.mode) {
-            body.appendChild(el("p", "pg-dash-fw-mode", data.mode));
+            var mode = el("p", "pg-dash-fw-mode", data.mode);
+            if (data.mode_url && data.mode_link) {
+                mode.appendChild(document.createTextNode(" "));
+                var turnOn = el("a", "pg-dash-fw-mode-link", data.mode_link);
+                turnOn.href = data.mode_url;
+                mode.appendChild(turnOn);
+            }
+            body.appendChild(mode);
         }
 
         var chart = el("figure", "pg-dash-chart");

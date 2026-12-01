@@ -144,8 +144,30 @@
         } else {
             body.appendChild(el("p", "pg-dash-item-none", data.none));
         }
+        overloaded(body, data.overloaded);
         more(body, data);
     };
+
+    // The Overloaded part, after "Who works on what" while it is on: a row a
+    // person with more planned today than the day holds, the load at the
+    // row's end in the bad tone. Nobody over: nothing, not even the kicker.
+    function overloaded(body, part) {
+        if (!part || !(part.rows || []).length) {
+            return;
+        }
+
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-team-over");
+        box.appendChild(el("h3", "pg-dash-rows-title", part.title));
+        box.appendChild(list(part.rows.map(function (row) {
+            var line = item(avatar(row.person, ""), row.text, row.note, "", row.url);
+            var value = el("span", "pg-dash-item-value", row.value);
+            value.setAttribute("data-tone", "bad");
+            line.appendChild(value);
+            return line;
+        })));
+        body.appendChild(box);
+    }
 
     // ── My tasks ───────────────────────────────────────────────────────────
 

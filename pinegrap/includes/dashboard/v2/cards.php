@@ -217,6 +217,9 @@ function pg_dashboard_v2_card_parts()
         'ga' => array(
             'pages' => array('label' => lang('Top pages'), 'default' => 0, 'every' => 0),
         ),
+        'team' => array(
+            'overloaded' => array('label' => lang('Overloaded'), 'default' => 0, 'every' => 0),
+        ),
     );
 }
 
