@@ -5,7 +5,7 @@ description: Order of work after the owner's message of 2026-11-16 (agent channe
 
 ## What did the owner say? (owner, 2026-11-16, agent channel message 5821)
 - Owner (2026-11-16, agent channel message 5821): "planları anlastigimiz gibi önceliklendirerek koordinatörlere dagitirsin. Elimizdeki mevcut işleri bitirme sırasında çalışmalardan kaçınmak icin o işlerden alır tamamlariz. Arayüz modernlestirme işleri düşük öncelikli olarak bekler"
-- The architect gives the plans out to both coordinators by the scale of `plan-priority.md`. He was told how in agent channel message 5829; the coordinators in message 5847.
+- The architect gave the plans out to the coordinators by the scale of `plan-priority.md`. He was told how in agent channel message 5829; the coordinators in message 5847.
 
 ## What did he add when a coordinator gave out look steps? (owner, 2026-11-17, agent channel message 9287)
 - "adnan aryüz modernleştirmeye girişmiş. bunlar düşük öncelikli işler. herkes daha öncelikli işlere edoklanmalı. eğer iş kalmadıysa bağdaştırıcıları tek yerden erişmeye sağlayacak veya sayfa stüdyosuna girebilir (çizimlerdekilere göre bugün çok eksikleri var."

@@ -139,8 +139,8 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
 9. **Coordinators.** One per account keeps 10 cloud workers working on plan
    steps (design templates paused); a ready PR is not a worker, its place is
    free; it writes no code, merges nothing, and gives
-   out a bug hunt only in an area the architect named
-   (`workflow/bug-hunt.md`), which fixes what it finds in its own PR. Open
+   out bug hunts in areas it picks itself (`workflow/bug-hunt.md`), each
+   fixing what it finds in its own PR. Open
    `bug` issues are work for every coordinator: one
    issue per worker and PR (`Fixes #n` in the body), inside the queue limit
    and its 10 places. The test coordinator starts no workers: it opens `bug`

@@ -31,6 +31,6 @@ priority: 6
 - UR8 after CU3 has landed: "Clean up"; then the close-out: the round's files read as one, a fault that repeated across features written into `designer/` as a rule, this file deleted.
 
 ## Who gives it out, and how many at once?
-- The coordinator of the designer plans (`workflow/coordinator-second-paused.md`). At most three steps at a time; two steps whose fixes fall into one file wait on each other, as any two tasks do.
+- The coordinator that gives it out. At most three steps at a time; two steps whose fixes fall into one file wait on each other, as any two tasks do.
 
 Related: docs/memory/workflow/bug-hunt.md

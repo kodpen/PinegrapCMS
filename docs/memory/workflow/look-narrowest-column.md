@@ -1,6 +1,6 @@
 ---
 name: look-narrowest-column
-description: Before any look, a step that draws in a message row or a side panel posts pictures in its narrowest column with its longest content (owner's words 2026-11-16); what a set must hold
+description: A step that draws in a message row, a card, a toolbar or a side panel checks the part in its narrowest column with its longest content (owner's words 2026-11-16); what a good narrow part does
 ---
 
 # A look starts in the narrowest column
@@ -10,10 +10,10 @@ description: Before any look, a step that draws in a message row or a side panel
 - The fault and the sweep: issues #10029 (the state line) and #10030 (every part a message carries, in the discussion panel's width and at 390).
 
 ## What is the rule? (architect's working rule, 2026-11-16)
-- A step that draws anything in a message row, a card, a toolbar or a side panel posts, before any look, pictures of the part in the narrowest column it can stand in, with the longest content it allows.
+- A step that draws anything in a message row, a card, a toolbar or a side panel opens the part with its screen (`screen-step-opens-screen.md`) in the narrowest column it can stand in, with the longest content it allows. No picture is sent for a yes (`screen-described-in-plan.md`).
 - The narrowest column is not only the phone: in the Workspace it is the discussion panel on a wide window, then 390. A part is sized by its column's width, never by the window's.
 - The longest content: the longest Turkish label, a name at its limit, a note or comment at its limit, one unbroken long address, the largest count, and the list at the size where it wraps or scrolls.
-- The architect's first look refuses a set without these pictures, and no sheet goes to the owner while a word is cut, a label breaks one word a line or a control runs out of its column.
+- A cut word, a label broken one word a line or a control running out of its column is a fault the step fixes before `ready`.
 
 ## What does a good narrow part do?
 - The thing the part exists for (a name, a count, a time) is the last to be cut; the helping word goes first, kept in the title and the accessible name.

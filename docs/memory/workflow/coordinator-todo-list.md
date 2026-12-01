@@ -12,6 +12,6 @@ description: Coordinator's to-do list (2026-10-27): one item per worker PR in th
 - The 30-minute check-in changes the list only when its listing of the open PRs changed, so a quiet check-in stays cheap.
 
 ## Why keep the list?
-- The owner reads the session windows, not PR bodies (`CLAUDE.md`, Working mode 9): the list shows in one window what each worker is on and what has landed.
+- The owner reads the session windows, not PR bodies: the list shows in one window what each worker is on and what has landed.
 
 Related: docs/memory/workflow/coordinator.md

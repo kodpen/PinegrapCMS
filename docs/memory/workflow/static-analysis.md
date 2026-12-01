@@ -8,7 +8,8 @@ description: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what t
 - Vendored libraries are scanned for their classes, not analysed; `data/` (starter site layouts) is skipped; root `download_assistant.php` and `index.php` are checked.
 
 ## What are the baselines?
-- What the tree held when the checks went in (39 PHPStan errors, 200 PHPCompatibility findings), less what was fixed or marked since (the nested named functions left with PR #972, PHPStan 39 → 12). `tools/phpcs-baseline.json` holds only `submit_order.php`'s `pfpro`. `tools/phpstan-baseline.neon` counts per file and message, `tools/phpcs-baseline.json` per file and sniff (`tools/check_php_compat.php` compares). More than the count fails; fewer passes.
+- Both hold only `submit_order.php`'s `pfpro` calls, frozen (`static-analysis-kept-apis.md`): `tools/phpstan-baseline.neon` "Function pfpro_process not found" (count 2), `tools/phpcs-baseline.json` `pfpro_Removed` and `pfpro_processRemoved` (2 each). The rest of the first baselines (39 PHPStan errors, 200 PHPCompatibility findings) was fixed or marked.
+- PHPStan's counts per file and message, phpcs's per file and sniff (`tools/check_php_compat.php` compares). More than the count fails; fewer passes.
 - After a fix, `bash tools/static_analysis.sh --generate-baseline` in the same PR shrinks them. Never regenerate to let a new finding through; the baseline diff shows it.
 - `reportUnmatchedIgnoredErrors` is off, so a fix merged without the baseline update stays green.
 
@@ -31,4 +32,4 @@ description: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what t
 ## How long does it take?
 - In CI PHPStan takes about 4.5 minutes and phpcs one; in a session 2-4 minutes and 40 seconds. Its result cache makes a rerun on an unchanged tree take a second.
 
-Related: docs/memory/workflow/static-analysis-kept-apis.md, docs/memory/workflow/sandbox-and-environment.md
+Related: docs/memory/workflow/sandbox-and-environment.md

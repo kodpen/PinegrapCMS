@@ -13,4 +13,5 @@ description: How sessions use a share link: a coordinator puts the address only 
 - A note's or a checklist's `&raw=1` gives Markdown and a table's gives CSV, easier to read than the page.
 
 ## Why?
-- Owner (2026-11-23): a worker has no key of the agent channel, so a picture the owner posted there reached a worker only when the architect copied it into the repository (`decisions-made-workspace-49.md`). The link with an end is the way in; leaving its address in public places would undo the end.
+- Owner (2026-11-23): a worker could not read the agent channel's items, so a picture the owner posted there reached a worker only when the architect copied it into the repository (`decisions-made-workspace-49.md`). The link with an end is the way in; leaving its address in public places would undo the end.
+- A worker may hold its coordinator's key to post, but it never waits on a queue (`agent-channel-wake.md`); the link in its start text stays the way it gets an item.

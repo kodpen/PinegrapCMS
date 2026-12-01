@@ -8,14 +8,14 @@ Project overview, owner rules, decisions already made, git and branches, sandbox
 
 <!-- key-rules:start -->
 - Before changing or removing a behaviour, and before writing any audit finding or proposing a cleanup, search `workflow/DECISIONS.md` (`grep -i 'word' docs/memory/workflow/DECISIONS.md`); an index line ending in `[decision: …]` names the part that binds the file. A listed place is not a finding, and an entry you doubt is asked about, never changed (`decisions-made.md`).
-- Work in the working mode: claim a task with a draft PR and never an issue; issues are only decision questions (`architect.md`) and the test coordinator's `bug` reports, given out like plan steps (`test-coordinator.md`).
-- One open PR per session, no stacked branches, light checks, no review chains (`working-mode.md`, `session-checks.md`). When CI is green put the `ready` label on, wait subscribed, never merge `development` into the PR after that, and take the plan's next step once it is merged (`session-lifecycle.md`).
+- Work in the working mode: claim a task with a draft PR and never an issue; issues are only `bug` reports, given out like plan steps (`test-coordinator.md`); a decision question goes to the architect in the agent channel (`architect-asking.md`).
+- One open PR per session, no stacked branches, light checks, no review chains (`working-mode.md`, `session-checks.md`). When CI is green put the `ready` label on, unsubscribe and end; never merge `development` into the PR after that, and a plan's next step goes to a new worker once it has landed (`session-lifecycle.md`).
 - Only the merging session merges, in merge trains landed by one fast-forward push (`merge-train.md`, `merge-train-landing.md`); a coordinator per account starts the workers (`coordinator.md`); the architect session decides every question together with the owner and records it (`architect.md`).
 - Owner decisions are about the product's behaviour and carry their reason (`decisions-made.md`); a working rule is never written as the owner's decision (`CLAUDE.md`, Fixed rules 6).
 - Never edit `changelog.txt` (name the `[NEW]` line or `[SCHEME]` item in the PR body), add translation keys only with `php tools/tr_add.php` (sorted shards in `includes/local/tr/`, never edited by hand), and only append to the open migration file and `init.php`; merge `origin/development` once before the PR goes up (`working-mode.md`, `git-branches-and-shared-files.md`).
 - Keep PHP 7.1 working: raising the minimum is the owner's call, and a library may never raise it as a side effect (`project-overview.md`).
 - Guard a newer PHP API (`function_exists()`, `PHP_VERSION_ID`) and mark it with `phpcs:ignore` naming the guard; never add a baseline entry for it (`static-analysis.md`).
-- Set up a running instance (`tools/setup_sandbox.sh`) only to reproduce a runtime error or for the Bootstrap 6 plan's screenshot rounds, and say in the PR what could not be verified (`sandbox-and-environment.md`).
+- Set up a running instance (`tools/setup_sandbox.sh`) to reproduce a runtime error and for every step that draws or changes a screen, which fills the PR's "Screen check" (`screen-step-opens-screen.md`); say in the PR what could not be verified (`sandbox-and-environment.md`).
 - Keep area rules in memory only (folder README key rules and topic files, no `.claude/skills`); settle a README conflict with `php tools/memory_index.php` and merge only the key-rules block by hand, never by deleting the README (`owner-rules.md`, `memory-index-key-rules.md`).
 <!-- key-rules:end -->
 

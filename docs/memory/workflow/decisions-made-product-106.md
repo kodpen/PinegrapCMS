@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-106
-description: Decisions made, product part 106 (2026-11-24 on): seven more designer features before the launch, their screens drawn first by the design session with nobody approving a sheet
+description: Decisions made, product part 106 (2026-11-24 on): seven more designer features before the launch, their screens drawn first, by the session the owner assigns, with nobody approving a sheet
 ---
 
 ## Where are the rules and the earlier parts?
@@ -17,7 +17,7 @@ description: Decisions made, product part 106 (2026-11-24 on): seven more design
 - The draft on a real phone by a QR code: done (#11541, #11578, #11582), `designer/designer-phone-preview-rules.md`.
 
 ## Are the screens drawn first? (owner, 2026-11-24, two choices)
-- Asked how "çizimleri de önce tasarlansın" sits with his rule of 2026-11-20 that no step waits for a drawing, he chose "Çizilsin, onay beklemesin": the design session draws a plan's screens first and the sheet is the step's model; nobody waits for his yes, and no screenshot is sent to him or the architect to approve.
+- Asked how "çizimleri de önce tasarlansın" sits with his rule of 2026-11-20 that no step waits for a drawing, he chose "Çizilsin, onay beklemesin": a plan's screens are drawn first and the sheet is the step's model (drawn by the session he assigns, on Fable 5.2 or stronger, owner 2026-11-30: `design-work-session.md`); nobody waits for his yes, and no screenshot is sent to him or the architect to approve.
 - Asked how far, he chose "Yedi yeni + başlamamış ekranlar": the seven plans above and the screen steps not yet started of `designer/design-variables-overview.md` (plan done), `designer/sketch-overview.md` (plan done) and `designer/designer-start-import.md`. SK2 and ST2, started that day, finish by their description; what their sheet shows otherwise becomes a fix step.
 - So for these plans a screen step waits for its sheet's merge (`designer-sheet-rules.md`). Everywhere else the rule of `screen-described-in-plan.md` stands as it was.
 - What he sees on a sheet and wants changed after a step was built is a fix step.
@@ -25,7 +25,7 @@ description: Decisions made, product part 106 (2026-11-24 on): seven more design
 ## What is the architect's reading, not his words?
 - "Girsin" is read as before the launch, with the four plans of part 105. The architect told him the same day that the designer plans together are tight for 1 January 2027; what slips is his to choose.
 - No table or column is planned in any of the seven; a step that finds it needs one stops and asks.
-- The design session's sheets come in the order the steps need them: variables, sketch, Figma and Canva first.
+- The sheets come in the order the steps need them: variables, sketch, Figma and Canva first.
 
 ## Which ten more were listed to him? (2026-11-24, none decided)
 - Phone, tablet and desktop side by side; similar elements selected and changed together; a style guide page made from the variables and components; unused classes, files and components cleaned up; a pasted document turned into filled sections.

@@ -13,7 +13,7 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 
 ## What does a run on another PHP version need?
 - `-d memory_limit=-1`: the official Docker images default to 128M and the full suite needs more (it ran out in `designer_blocks_test.php` on 7.1 and in `office_dom_ceiling_test.php` on 8.5). Also the extensions some tests use: `intl` (short link names fold "Ürün" through `Normalizer`), `zip` (office tests), `pdo_mysql` (the mysqldump settings test). Without them those tests fail for the missing extension, not for the PHP version.
-- CI runs the unit tests on PHP 8.3 and 7.1 (docs/memory/workflow/ci-workflows.md). A run without `gd` skips the image tests and hides their failures: on 7.1 two read WebP with `imagecreatefromstring()` (only from PHP 7.3) and one wrote lossless WebP, a fatal error before PHP 8.1.
+- CI runs the unit tests on PHP 8.3 and 7.1 (`ci-workflows.md`). A run without `gd` skips the image tests and hides their failures: on 7.1 two read WebP with `imagecreatefromstring()` (only from PHP 7.3) and one wrote lossless WebP, a fatal error before PHP 8.1.
 
 ## How does a test read data a function builds behind a database probe?
 - From its source, with `tests/helpers/source_reader.php` (not a test file; `require_once(__DIR__ . '/helpers/source_reader.php')`): `pg_test_function_source()`, `pg_test_source_array($function, '$var')` for an array literal (code such as `lang()` or a constant comes back as `PgTestSourceExpression`), `pg_test_ws_change_types()` for the Workspace change catalogue as written.
@@ -26,5 +26,5 @@ description: tools/test.php: what it loads, which errors fail a test, other PHP 
 - Walked paths use `\`: normalise to `/` before comparing. `chmod(0555)` sets only the read-only attribute, which folders ignore (#4028).
 
 ## How does a test run editor JavaScript under Node?
-- It cuts functions out of the source (`style_designer.js`), appends its own steps that `console.log(JSON.stringify(...))`, runs the file with `node` and decodes the output. Skip (return) only when `node --version` fails; output that is not JSON must fail with the output shown, never be treated as a skip.
+- It cuts functions out of the source (`assets/js/style_designer.src.js`), appends its own steps that `console.log(JSON.stringify(...))`, runs the file with `node` and decodes the output. Skip (return) only when `node --version` fails; output that is not JSON must fail with the output shown, never be treated as a skip.
 - Start the appended steps on a new line: a cut ends wherever the next declaration begins, often inside the comment above it, and steps glued to that line are commented out. `tests/designer_page_scripts_test.php` passed this way on any implementation until the newline and the JSON check were added (#1311); its `_sdPreviewDocHtml()` test stubs the editor around the function and counts the Bootstrap bundles.

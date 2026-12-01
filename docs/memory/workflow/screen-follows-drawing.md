@@ -1,6 +1,6 @@
 ---
 name: screen-follows-drawing
-description: A screen the architect drew is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21)
+description: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21)
 ---
 
 ## What did the owner say?
@@ -10,8 +10,8 @@ description: A screen the architect drew is built as drawn: button order, senten
 ## What is the rule?
 - When a screen has a drawing (a `.jpg` or `.html` beside its plan; a closed plan's drawing is read with `git show <commit>:<path>`), the step builds it as drawn: the parts in the drawing's order, its buttons and their order, its sentences, pills, links and notes. A words-only screens file gives way to the drawing where they differ.
 - Where the drawing cannot be true (the product works otherwise, a field it lacks must stay), the step keeps the drawing's look and its PR says what differs and why.
-- The step is checked in the sandbox (`tools/setup_sandbox.sh`) against the drawing, in both themes and at phone width, before it is marked ready.
-- This does not bring back drawing approvals: no step waits for a drawing (`screen-described-in-plan.md`).
+- The step's own look before `ready` holds the screen against the drawing: `screen-step-opens-screen.md`.
+- This does not bring back drawing approvals: nobody says yes to a drawing, and no step waits for one but a designer plan's for its sheet (`screen-described-in-plan.md`).
 
 ## Where was it first applied?
 - Claude's row and its drawer Set up on claude.ai (`ui/settings-claude-row.md`).

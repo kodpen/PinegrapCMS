@@ -12,5 +12,5 @@ description: The README's screenshots in .github/readme/: which files, light and
 ## How are they taken again?
 - From a sandbox of `development` (`tools/setup_sandbox.sh`) filled with the owner's demo and Workspace seeds, panel in English: interface tours marked seen, the Online Store template opened in the editor and published, the new dashboard on with three goals, the security settings of a configured site and one backup (System Status in the green; SSL stays red on http).
 - Playwright at 1440x900, the editor at 1728x1080 so its canvas reaches the 1200 px desktop layout, phones as an iPhone 15 Pro, all at 2x; site pages signed out, so no admin toolbar shows.
-- The scripts and their notes are kept with the owner's seeds outside the repository (no Node step in the tree).
+- The scripts and their notes are kept with the owner's seeds outside the repository. They are not `tools/screenshots/` (`shoot.js`, `seed.php`), which shoots panel screens on a sandbox in light and dark at wide, tablet and phone widths for a step's own look (`ui/panel-screenshots.md`).
 - A retake keeps the file names, so the READMEs do not change. The final pass is taken from the interface of the version being released.

@@ -11,7 +11,7 @@ Versions, migrations and upgrade steps, change log rules, release status.
 - List every new table in `get_tables()` (`install/index.php`), or a reinstall keeps the old table and the site silently runs on the old schema (`how-to-add-migration.md`).
 - Probe by exact name (`pg_schema_has()`, `WHERE Field =`), never `SHOW ... LIKE`: `_` is a wildcard and the wrong column counts as present (`schema-probe-rules.md`).
 - Keep login, the install lock and `initialize_user()` working on the previous released schema: files land before the upgrade runs (`upgrade-bridge-rule.md`).
-- Run a new step twice on a dev DB; a DB that already ran the open version needs `config.version` set back to 2026.4.10 first (`rerun-upgrade-steps.md`).
+- Run a new step twice on a dev DB; a DB that already ran the open version needs `config.version` set back to the last release (`release-status.md`) first (`rerun-upgrade-steps.md`).
 - Never change what a released version's migration brings, its `versions.php` row or its changelog heading; only its body may be fixed for sites that have not run it (`released-vs-open-version.md`).
 - Take a step label from the open version's call list on `origin/development` and from open PRs, never from notes; labels are names, the call order runs (`version-numbering.md`).
 - Compare versions with `version_compare()`, never `<`, `strcmp()` or `sort()`: as strings 2026.11.0 sorts before 2026.4.10 (`version-numbering.md`).

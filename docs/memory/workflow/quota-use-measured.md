@@ -20,7 +20,7 @@ description: Where the quota goes (2026-11-19): a fixed start of 80-92k tokens, 
 
 ## What changed on 2026-11-23? (#11186)
 - The merging session waits on `merge_train.php --wait`, not on a 3- or 15-minute tick chain ([[merger-wake]]).
-- Request waiters time out at 3300 seconds, so an idle restart reads the cached context instead of writing it again (`agent-channel-request-wait.md`).
+- Request waiters time out inside the cache hour, so an idle restart reads the cached context instead of writing it again (`agent-channel-request-wait.md`).
 - The architect's auto-compact window is 300k (`architect-no-hand-over.md`); a screen's look is designed in a session of its own (`design-work-session.md`); Claude Code's auto memory is off (`auto-memory-off.md`).
 - The architect's `/context` that day: 322,600 of a 400,000 window, 253,900 of it messages, tool definitions 47,900 (system 25,800, MCP 22,100), `CLAUDE.md` 5,500.
 

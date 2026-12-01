@@ -1,6 +1,6 @@
 ---
 name: decisions-made-product-110
-description: Decisions made, product part 110 (2026-11-25 on): all eleven packages of the Options panel census go into the designer; the architect draws the designer plans' sheets while no design session runs
+description: Decisions made, product part 110 (2026-11-25 on): all eleven packages of the Options panel census go into the designer; who draws the designer plans' sheets (the session the owner assigns, 2026-11-30)
 ---
 
 ## Where are the rules and the earlier parts?
@@ -20,6 +20,5 @@ description: Decisions made, product part 110 (2026-11-25 on): all eleven packag
 - A picture's position gets no second picker: the Focus control (`designer/image-focus-overview.md`) is that control.
 - The state chooser is a row in the Style tab's body, not a button in the panel's head (`designer/designer-light-and-simple.md`).
 
-## Who draws the designer plans' sheets while no design session runs? (owner, 2026-11-25)
-- The design session stopped on 2026-11-25 for its account's quota (`coordinator-second-paused.md`). Asked whether workers should draw the waiting sheets or the steps should wait for it, he wrote: "sen çiz mimar ve tasarımcısın".
-- So the architect draws them, by the rules of `designer-sheet-rules.md`, with nobody approving a sheet as part 106 says: `design-work-session.md`.
+## Who draws the designer plans' sheets? (owner, 2026-11-30)
+- The session the owner assigns, on Fable 5.2 or a stronger model, by the rules of `designer-sheet-rules.md`, with nobody approving a sheet as part 106 says: `design-work-session.md`.

@@ -6,7 +6,7 @@ description: The 15 bug hunts of the night of 2026-11-27 to 28 (owner, message 1
 ## What did the owner ask?
 - Owner (2026-11-27, agent channel message 15232): "dün geceki kurallar gecerli […] iş bitince koordinatör 15 tur bug hunt. ardından iş bitince zamanlamaları kaldırır snonra sen kaldırırsın en son pr merge ready pr kalmayınca".
 - Architect's reading (answer to request 3543; the owner was told to say so if he meant rounds one after the other): 15 hunts, one worker an area, up to 15 workers at once as in `bug-hunt-areas-6.md`. Plan steps and open `bug` issues go out first; a hunt that ends is not replaced.
-- This takes the place of "bir kısa tur bug hunt" in his message 14844 of the same day. The limits of `bug-hunt.md` come back when the night has ended.
+- This takes the place of "bir kısa tur bug hunt" in his message 14844 of the same day. It held for that night only (`bug-hunt.md`).
 
 ## How does the night end?
 - k3, when all its workers have ended, removes its timers and waiters, says so in the channel naming the merging session and the architect, and ends.

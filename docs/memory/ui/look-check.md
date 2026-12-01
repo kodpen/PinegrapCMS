@@ -20,7 +20,7 @@ description: tools/check_look.php (#8905): off-recipe CSS sizes, weights, colour
 - Only in Workspace files (a path holding `workspace`, PHP or script source): `field` = each `form-control`, `form-label` or `form-text` class; `form-control-sm` and `form-select` are not counted.
 - Why: the Workspace's old fields move to the kit's form parts (`formParts`, `look-workspace-recipes.md`); the count stops a new old field line.
 - Not `formRow(` since WL8 (#11391): it is `field()`.
-- First counts (2026-11-24): 525 in 45 files (`workspace.js` 128, `workspace_wtables.php` 81, `workspace_flow.js` 61, `workspace_mail.js` 35). A file with fields but no old button is in the baseline with `button` and `tabs` at 0.
+- First counts (2026-11-24): 525 in 45 files (`workspace.js` 128, `workspace_wtables.php` 81). A file with fields but no old button is in the baseline with `button` and `tabs` at 0.
 
 ## How does the baseline work?
 - `tools/check_look_baseline.json` holds the counts per stylesheet and kind. CI (`php-checks.yml`) and `tools/pre_push.sh` run `php tools/check_look.php`: a count above its baseline fails and names the file.
@@ -28,7 +28,7 @@ description: tools/check_look.php (#8905): off-recipe CSS sizes, weights, colour
 - First counts (2026-11-12): 495 sizes, 337 weights, 575 colours; most in `backend.src.css`. The screen family steps (DL5) bring them down.
 
 ## What is the rule behind it?
-- A panel screen is built from the recipes; a screen's own class only places things. A part no recipe draws is drawn first and asked on an `architect` issue, never written as a new colour or size in a screen (key rule in `ui/README.md`).
+- A panel screen is built from the recipes; a screen's own class only places things. A part the Design examples screen lacks is asked of the architect in the agent channel and not built first (`workflow/screen-described-in-plan.md`), never written as a new colour or size in a screen.
 - Only the colour, size and weight literals are counted; spacing and radius are not (yet).
 
 Related: docs/memory/ui/look-type-and-recipes.md
