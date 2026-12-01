@@ -49,6 +49,39 @@ function amazon_orders_call($answers, &$calls)
 	};
 }
 
+// The account's stored credentials as a fake of mp_amazon_resume_store():
+// the text is JSON, and a write lands only while the text is still the one
+// that was read, as the real UPDATE ... WHERE credentials = the read text.
+function amazon_orders_store(&$text, &$writes)
+{
+	return array(
+		'read' => function ($account_id) use (&$text) {
+			$values = json_decode((string) $text, true);
+
+			return array('stored' => (string) $text, 'credentials' => is_array($values) ? $values : array());
+		},
+		'write' => function ($account_id, $stored, $credentials) use (&$text, &$writes) {
+			$writes[] = $credentials;
+
+			if ((string) $stored !== (string) $text) {
+				return false;
+			}
+
+			$text = json_encode($credentials);
+
+			return true;
+		},
+	);
+}
+
+// The resume state the fake store holds, or null.
+function amazon_orders_resume($text)
+{
+	$values = json_decode((string) $text, true);
+
+	return isset($values['order_pull_resume']) ? $values['order_pull_resume'] : null;
+}
+
 function amazon_orders_account()
 {
 	return array('id' => 7, 'provider' => 'amazon',
@@ -199,8 +232,11 @@ function test_amazon_orders_pull_walks_pages()
 	$calls = array();
 	$now = 1764300000;
 	$since = $now - 3600;
+	$text = '';
+	$writes = array();
 	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
-		amazon_orders_call(array(array(200, 'orders.json'), array(200, 'orders-no-address.json')), $calls), $now);
+		amazon_orders_call(array(array(200, 'orders.json'), array(200, 'orders-no-address.json')), $calls), $now,
+		amazon_orders_store($text, $writes));
 
 	pg_assert_true($result['ok']);
 	pg_assert_true($result['data']['complete']);
@@ -211,6 +247,8 @@ function test_amazon_orders_pull_walks_pages()
 	pg_assert_same(pg_amazon_orders_path('A1PA6795UKMFR9', $since - 300, $now - 180), $calls[0]['path']);
 	pg_assert_same(pg_amazon_orders_path('A1PA6795UKMFR9', $since - 300, $now - 180, 'NEXT-PAGE-TOKEN'), $calls[1]['path']);
 	pg_assert_true(strpos($result['data']['packages'][1]['notice'], 'Seller Central') !== false);
+	// A window read in one pass leaves nothing to resume and writes nothing.
+	pg_assert_same(array(), $writes);
 }
 
 // Not due: no call and the cursor kept. The rate limit keeps what was read
@@ -219,7 +257,10 @@ function test_amazon_orders_pull_keeps_the_pace()
 {
 	$now = 1764300000;
 	$calls = array();
-	$result = mp_amazon_pull_orders(amazon_orders_account(), $now - 120, amazon_orders_call(array(), $calls), $now);
+	$text = '';
+	$writes = array();
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $now - 120, amazon_orders_call(array(), $calls), $now,
+		amazon_orders_store($text, $writes));
 
 	pg_assert_true($result['ok']);
 	pg_assert_false($result['data']['complete']);
@@ -227,16 +268,20 @@ function test_amazon_orders_pull_keeps_the_pace()
 
 	$calls = array();
 	$result = mp_amazon_pull_orders(amazon_orders_account(), $now - 3600,
-		amazon_orders_call(array(array(200, 'orders.json'), array(429, 'quota-exceeded.json')), $calls), $now);
+		amazon_orders_call(array(array(200, 'orders.json'), array(429, 'quota-exceeded.json')), $calls), $now,
+		amazon_orders_store($text, $writes));
 
 	pg_assert_true($result['ok']);
 	pg_assert_false($result['data']['complete']);
 	pg_assert_false(isset($result['data']['read_to']));
 	pg_assert_same(1, count($result['data']['packages']));
+	pg_assert_same('NEXT-PAGE-TOKEN', amazon_orders_resume($text)['next_token']);
 
 	$calls = array();
+	$text = '';
 	$result = mp_amazon_pull_orders(amazon_orders_account(), $now - 3600,
-		amazon_orders_call(array(array(200, 'orders.json'), array(503, array())), $calls), $now);
+		amazon_orders_call(array(array(200, 'orders.json'), array(503, array())), $calls), $now,
+		amazon_orders_store($text, $writes));
 
 	pg_assert_false($result['ok']);
 	pg_assert_true($result['retry']);
@@ -244,10 +289,186 @@ function test_amazon_orders_pull_keeps_the_pace()
 	pg_assert_same(1, count($result['data']['packages']));
 }
 
+// The pass a cursor and a stored state ask for: the state's window and
+// token while it is the cursor's and younger than 12 hours; else a window
+// cut from the cursor, halved after a stale state, never under 15 minutes.
+function test_amazon_orders_pass_from_the_resume_state()
+{
+	$now = 1764300000;
+	$since = $now - 3 * 86400;
+	$state = array('since' => $since, 'after' => $since - 300, 'before' => $since + 86400,
+		'next_token' => 'TOKEN-3', 'saved' => $now - 600);
+
+	pg_assert_same(array('start' => $since - 300, 'end' => $since + 86400, 'token' => 'TOKEN-3', 'span' => 0, 'resumed' => true),
+		pg_amazon_order_pass($state, $since, $now));
+
+	// No state, or another cursor's ("Try again" moved it): cut from the cursor.
+	pg_assert_same(array('start' => $since - 300, 'end' => $since + 86400, 'token' => '', 'span' => 0, 'resumed' => false),
+		pg_amazon_order_pass(null, $since, $now));
+	pg_assert_same(array('start' => $since - 3600 - 300, 'end' => $since - 3600 + 86400, 'token' => '', 'span' => 0, 'resumed' => false),
+		pg_amazon_order_pass($state, $since - 3600, $now));
+
+	// Stale: half the day.
+	$stale = $state;
+	$stale['saved'] = $now - 43200;
+	pg_assert_same(array('start' => $since - 300, 'end' => $since + 43200, 'token' => '', 'span' => 43200, 'resumed' => false),
+		pg_amazon_order_pass($stale, $since, $now));
+
+	// A kept span without a token is cut at that span; a stale one halves it.
+	pg_assert_same(array('start' => $since - 300, 'end' => $since + 1800, 'token' => '', 'span' => 1800, 'resumed' => false),
+		pg_amazon_order_pass(array('since' => $since, 'span' => 1800), $since, $now));
+	$stale['span'] = 1200;
+	pg_assert_same(900, pg_amazon_order_pass($stale, $since, $now)['span']);
+	pg_assert_same(900, pg_amazon_order_span_halved(array('since' => $since, 'span' => 900), $since));
+	pg_assert_same(43200, pg_amazon_order_span_halved(array(), $since));
+
+	// A state from the future or with a broken window is not resumed.
+	$future = $state;
+	$future['saved'] = $now + 60;
+	pg_assert_false(pg_amazon_order_pass($future, $since, $now)['resumed']);
+	$broken = $state;
+	$broken['before'] = $broken['after'];
+	pg_assert_false(pg_amazon_order_pass($broken, $since, $now)['resumed']);
+
+	// Not due without a state to resume.
+	pg_assert_same(null, pg_amazon_order_pass(null, $now - 120, $now));
+}
+
+function test_amazon_orders_resume_state_and_credentials()
+{
+	pg_assert_same(array('since' => 10, 'after' => 5, 'before' => 99, 'next_token' => 'T', 'saved' => 50),
+		pg_amazon_order_resume_state(10, 5, 99, 'T', 0, 50));
+	pg_assert_same(array('since' => 10, 'span' => 900),
+		pg_amazon_order_resume_state(10, 5, 99, '', 900, 50));
+	pg_assert_same(null, pg_amazon_order_resume_state(10, 5, 99, '', 0, 50));
+
+	$credentials = array('seller_id' => 'S', 'order_pull_resume' => array('since' => 1));
+	pg_assert_same(array('seller_id' => 'S'), pg_amazon_credentials_resume($credentials, null));
+	pg_assert_same(array('seller_id' => 'S', 'order_pull_resume' => array('since' => 2)),
+		pg_amazon_credentials_resume($credentials, array('since' => 2)));
+}
+
+// A window of three pages read over two passes: the first is cut by the
+// rate limit and keeps its token; the second goes on from it, moves the
+// cursor and removes the state.
+function test_amazon_orders_pull_resumes_its_window()
+{
+	$now = 1764300000;
+	$since = $now - 3 * 86400;
+	$text = json_encode(amazon_orders_account()['credentials']);
+	$writes = array();
+	$calls = array();
+
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
+		amazon_orders_call(array(array(200, 'orders.json'), array(429, 'quota-exceeded.json')), $calls), $now,
+		amazon_orders_store($text, $writes));
+
+	pg_assert_true($result['ok']);
+	pg_assert_false($result['data']['complete']);
+	pg_assert_same(array('since' => $since, 'after' => $since - 300, 'before' => $since + 86400,
+		'next_token' => 'NEXT-PAGE-TOKEN', 'saved' => $now), amazon_orders_resume($text));
+	pg_assert_same('A2EXAMPLE1SELLER', json_decode($text, true)['seller_id']);
+
+	// The next pass, three minutes on, asks the second page of the same window.
+	$calls = array();
+	$page = array('orders' => array(), 'pagination' => array('nextToken' => 'TOKEN-3'));
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
+		amazon_orders_call(array(array(200, $page), array(200, 'orders-no-address.json')), $calls), $now + 180,
+		amazon_orders_store($text, $writes));
+
+	pg_assert_same(pg_amazon_orders_path('A1PA6795UKMFR9', $since - 300, $since + 86400, 'NEXT-PAGE-TOKEN'), $calls[0]['path']);
+	pg_assert_same(pg_amazon_orders_path('A1PA6795UKMFR9', $since - 300, $since + 86400, 'TOKEN-3'), $calls[1]['path']);
+	pg_assert_true($result['data']['complete']);
+	pg_assert_same($since + 86400, $result['data']['read_to']);
+	pg_assert_same(null, amazon_orders_resume($text));
+	pg_assert_same('A2EXAMPLE1SELLER', json_decode($text, true)['seller_id']);
+}
+
+// The 20-page cap keeps the token it would have asked next.
+function test_amazon_orders_pull_cap_keeps_the_token()
+{
+	$now = 1764300000;
+	$since = $now - 3 * 86400;
+	$text = '';
+	$writes = array();
+	$calls = array();
+	$answers = array();
+
+	for ($i = 1; $i <= 20; $i++) {
+		$answers[] = array(200, array('orders' => array(), 'pagination' => array('nextToken' => 'TOKEN-' . ($i + 1))));
+	}
+
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since, amazon_orders_call($answers, $calls), $now,
+		amazon_orders_store($text, $writes));
+
+	pg_assert_same(20, count($calls));
+	pg_assert_false($result['data']['complete']);
+	pg_assert_same('TOKEN-21', amazon_orders_resume($text)['next_token']);
+}
+
+// A refused token drops the state and keeps half the window's length; the
+// next pass cuts that half from the cursor.
+function test_amazon_orders_pull_refused_token_halves_the_window()
+{
+	$now = 1764300000;
+	$since = $now - 3 * 86400;
+	$text = json_encode(array('marketplace' => 'A1PA6795UKMFR9', 'order_pull_resume' => array('since' => $since,
+		'after' => $since - 300, 'before' => $since + 86400, 'next_token' => 'GONE', 'saved' => $now - 3600)));
+	$writes = array();
+	$calls = array();
+
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
+		amazon_orders_call(array(array(400, 'pagination-token-invalid.json')), $calls), $now,
+		amazon_orders_store($text, $writes));
+
+	pg_assert_true($result['ok']);
+	pg_assert_false($result['data']['complete']);
+	pg_assert_same(array('since' => $since, 'span' => 43200), amazon_orders_resume($text));
+
+	$calls = array();
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
+		amazon_orders_call(array(array(200, 'orders-no-address.json')), $calls), $now + 180,
+		amazon_orders_store($text, $writes));
+
+	pg_assert_same(pg_amazon_orders_path('A1PA6795UKMFR9', $since - 300, $since + 43200), $calls[0]['path']);
+	pg_assert_same($since + 43200, $result['data']['read_to']);
+	pg_assert_same(null, amazon_orders_resume($text));
+}
+
+// A settings save between the read and the write wins: the state is lost
+// and the next pass starts the window again.
+function test_amazon_orders_pull_settings_save_wins()
+{
+	$now = 1764300000;
+	$since = $now - 3 * 86400;
+	$text = json_encode(array('marketplace' => 'A1PA6795UKMFR9'));
+	$writes = array();
+	$calls = array();
+	$store = amazon_orders_store($text, $writes);
+	$read = $store['read'];
+	$store['read'] = function ($account_id) use ($read, &$text) {
+		$values = $read($account_id);
+		$text = json_encode(array('marketplace' => 'A1PA6795UKMFR9', 'seller_id' => 'NEW'));
+
+		return $values;
+	};
+
+	$result = mp_amazon_pull_orders(amazon_orders_account(), $since,
+		amazon_orders_call(array(array(200, 'orders.json'), array(429, 'quota-exceeded.json')), $calls), $now, $store);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(1, count($writes));
+	pg_assert_same(null, amazon_orders_resume($text));
+	pg_assert_same('NEW', json_decode($text, true)['seller_id']);
+}
+
 function test_amazon_orders_pull_without_marketplace()
 {
 	$calls = array();
-	$result = mp_amazon_pull_orders(array('id' => 7, 'provider' => 'amazon', 'credentials' => array()), 0, amazon_orders_call(array(), $calls), 1764300000);
+	$text = '';
+	$writes = array();
+	$result = mp_amazon_pull_orders(array('id' => 7, 'provider' => 'amazon', 'credentials' => array()), 0, amazon_orders_call(array(), $calls), 1764300000,
+		amazon_orders_store($text, $writes));
 
 	pg_assert_false($result['ok']);
 	pg_assert_same(0, count($calls));

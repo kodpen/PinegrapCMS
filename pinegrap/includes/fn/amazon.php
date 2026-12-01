@@ -1291,18 +1291,21 @@ function pg_amazon_order_gap()
  * The window of last update one order pull asks for, or null when the
  * account is not due: from five minutes before the cursor (the importer
  * skips what it has seen) to three minutes ago (searchOrders refuses an end
- * less than two minutes old) or a day past the cursor, whichever is first.
- * A backlog moves a day a pass, so a day's pages fit in the burst. A first
- * pull reads from a week ago. Pure.
+ * less than two minutes old) or a day (or $span) past the cursor, whichever
+ * is first. A backlog moves a day a pass; a window that needs more pages is
+ * resumed by its token (pg_amazon_order_pass()). A first pull reads from a
+ * week ago. Pure.
  *
  * @param int $since the cursor, 0 before the first pull
  * @param int $now
+ * @param int $span  seconds past the cursor the window may reach, 0 for a day
  * @return array|null array(start, end) in unix seconds
  */
-function pg_amazon_order_window($since, $now)
+function pg_amazon_order_window($since, $now, $span = 0)
 {
     $since = (int) $since;
     $now = (int) $now;
+    $span = ((int) $span > 0) ? (int) $span : 86400;
 
     if ($since <= 0) {
         $since = $now - 604800;
@@ -1311,9 +1314,163 @@ function pg_amazon_order_window($since, $now)
     }
 
     $start = max(0, $since - 300);
-    $end = min($now - 180, $since + 86400);
+    $end = min($now - 180, $since + $span);
 
     return ($end > $start) ? array($start, $end) : null;
+}
+
+/**
+ * The credentials key that holds an order pull's unfinished window between
+ * passes: since (the cursor it was cut from), after and before (the window
+ * as sent), next_token (the page to ask next), saved (when that token came);
+ * or since and span alone, the shorter reach kept after a dropped state.
+ * Only the job writes it; no screen, hint, export or API answer shows it.
+ *
+ * @return string
+ */
+function pg_amazon_order_resume_key()
+{
+    return 'order_pull_resume';
+}
+
+/**
+ * Seconds a stored page token is trusted. Amazon does not say how long a
+ * token lives; an older state is dropped and its window cut again. Pure.
+ *
+ * @return int
+ */
+function pg_amazon_order_resume_age()
+{
+    return 43200;
+}
+
+/**
+ * How far past the cursor the next window reaches after a state was
+ * dropped: half the reach it had, never under fifteen minutes. The reach is
+ * the kept span, else the dropped window's length less its five-minute
+ * overlap, else a day. Pure.
+ *
+ * @param mixed $state the stored state
+ * @param int   $since the cursor
+ * @return int
+ */
+function pg_amazon_order_span_halved($state, $since)
+{
+    $state = is_array($state) ? $state : array();
+    $reach = 86400;
+
+    if (isset($state['span']) && ((int) $state['span'] > 0)) {
+        $reach = (int) $state['span'];
+    } elseif (isset($state['after'], $state['before']) && ((int) $state['before'] - (int) $state['after'] - 300 > 0)) {
+        $reach = (int) $state['before'] - (int) $state['after'] - 300;
+    }
+
+    return max(900, intdiv($reach, 2));
+}
+
+/**
+ * What one order pull asks: the stored window from its token while the
+ * state belongs to the cursor and is younger than
+ * pg_amazon_order_resume_age(), else a window cut from the cursor
+ * (pg_amazon_order_window()). A state of another cursor ("Try again" moved
+ * it) is ignored; a stale one halves the reach; a kept span cuts at that
+ * span. Null when no window is due. Pure.
+ *
+ * @param mixed $state the stored state, or null
+ * @param int   $since the cursor
+ * @param int   $now
+ * @return array|null array('start', 'end', 'token', 'span', 'resumed'); span 0 is a day
+ */
+function pg_amazon_order_pass($state, $since, $now)
+{
+    $since = (int) $since;
+    $now = (int) $now;
+    $state = is_array($state) ? $state : array();
+    $own = isset($state['since']) && is_numeric($state['since']) && ((int) $state['since'] === $since);
+    $span = ($own && isset($state['span']) && ((int) $state['span'] > 0)) ? max(900, (int) $state['span']) : 0;
+    $token = ($own && isset($state['next_token']) && is_string($state['next_token'])) ? trim($state['next_token']) : '';
+
+    if ($token !== '') {
+        $after = isset($state['after']) ? (int) $state['after'] : 0;
+        $before = isset($state['before']) ? (int) $state['before'] : 0;
+        $saved = isset($state['saved']) ? (int) $state['saved'] : 0;
+
+        if (($after >= 0) && ($before > $after) && ($saved <= $now) && ($now - $saved < pg_amazon_order_resume_age())) {
+            return array('start' => $after, 'end' => $before, 'token' => $token, 'span' => $span, 'resumed' => true);
+        }
+
+        $span = pg_amazon_order_span_halved($state, $since);
+    }
+
+    $window = pg_amazon_order_window($since, $now, $span);
+
+    if ($window === null) {
+        return null;
+    }
+
+    return array('start' => $window[0], 'end' => $window[1], 'token' => '', 'span' => $span, 'resumed' => false);
+}
+
+/**
+ * The state a pass leaves: its window and the token to ask next, or only
+ * the kept span when there is no token, or null (nothing to keep). Pure.
+ *
+ * @param int    $since the cursor the window was cut from
+ * @param int    $start
+ * @param int    $end
+ * @param string $token the page to ask next, '' for none
+ * @param int    $span  the kept reach, 0 for a day
+ * @param int    $now
+ * @return array|null
+ */
+function pg_amazon_order_resume_state($since, $start, $end, $token, $span, $now)
+{
+    $state = null;
+
+    if ((string) $token !== '') {
+        $state = array('since' => (int) $since, 'after' => (int) $start, 'before' => (int) $end,
+            'next_token' => (string) $token, 'saved' => (int) $now);
+    } elseif ((int) $span > 0) {
+        $state = array('since' => (int) $since);
+    }
+
+    if (($state !== null) && ((int) $span > 0)) {
+        $state['span'] = (int) $span;
+    }
+
+    return $state;
+}
+
+/**
+ * The credentials with the resume state set, or removed for null. Pure.
+ *
+ * @param array      $credentials
+ * @param array|null $state
+ * @return array
+ */
+function pg_amazon_credentials_resume($credentials, $state)
+{
+    $credentials = is_array($credentials) ? $credentials : array();
+    unset($credentials[pg_amazon_order_resume_key()]);
+
+    if ($state !== null) {
+        $credentials[pg_amazon_order_resume_key()] = $state;
+    }
+
+    return $credentials;
+}
+
+/**
+ * Whether SP-API refused a stored page token: 400 on a page asked by token.
+ * Pure.
+ *
+ * @param array  $answer
+ * @param string $token the token the call carried
+ * @return bool
+ */
+function pg_amazon_order_token_refused($answer, $token)
+{
+    return ((string) $token !== '') && ((int) (isset($answer['status']) ? $answer['status'] : 0) === 400);
 }
 
 /**
