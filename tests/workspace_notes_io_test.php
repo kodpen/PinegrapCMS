@@ -414,3 +414,23 @@ function test_workspace_notes_io_print_meta_names_the_application()
 	pg_assert_same(array('Ayşe', lang(array('string' => 'last changed by {var:1}', 'vars' => 'Claude')), 'x'), ws_note_export_print_meta('Ayşe', 'Ayşe', $claude, 'x'), 'an application that saved is named, not its key owner');
 	pg_assert_same(array('x'), ws_note_export_print_meta('', '', null, 'x'), 'nobody known: the date alone');
 }
+
+// "Export all" ran under the server's default time limit (often 30 seconds)
+// while it read every note, fetched each attachment from the object store
+// and compressed it again: a person with many files got an error page
+// instead of the zip. It now has the time a zip of the file manager has, and
+// the attachments go in stored, not compressed a second time.
+function test_workspace_notes_io_vault_has_time_and_stores_attachments()
+{
+	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
+	$start = strpos($endpoint, "if (!empty(\$_GET['all']))");
+	$all = substr($endpoint, $start, strpos($endpoint, 'ws_note_export_vault(', $start) - $start);
+
+	pg_assert_contains('@set_time_limit(600);', $all, 'the time limit is raised before the vault is built');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+	$begin = strpos($source, 'function ws_note_export_vault(');
+	$vault = substr($source, $begin, strpos($source, "\nfunction ", $begin + 1) - $begin);
+
+	pg_assert_contains('ZipArchive::CM_STORE', $vault, 'an attachment is stored as it is');
+}

@@ -389,7 +389,11 @@ function ws_note_export_vault($viewer, $zip_path)
                     $map[$attachment['url']] = $attachment['zip'];
                 }
 
-                $zip->addFile($attachment['path'], $attachment['zip']);
+                // Pictures, films and PDFs are compressed already: stored as
+                // they are, the zip is made in a fraction of the time.
+                if ($zip->addFile($attachment['path'], $attachment['zip']) && method_exists($zip, 'setCompressionName')) {
+                    $zip->setCompressionName($attachment['zip'], ZipArchive::CM_STORE);
+                }
             }
 
             $extra = array('source' => ws_note_export_source($viewer, $note));
