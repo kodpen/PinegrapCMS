@@ -34,6 +34,6 @@ description: Census of the largest source files over November 2026 (style_design
 
 ## What stayed quiet?
 - Median 1 open at once: `backend.src.js` (16,718 lines, 106 PRs), `ecommerce.php` 97, `view_folders.php` 54, `product_builder.php` 43.
-- Grown fast by one active plan, not by many: `pg_image_editor_model.js` +13,863 and `includes/fn/image_editor.php` +6,789 (image editor), `pg_office_view.js` +9,806, `workspace_flow.js` +7,035.
+- Grown by one plan: `pg_image_editor_model.js` (14,785) +13,863 in 112 PRs, median 2 at once; `image_editor.php` +6,789, `pg_office_view.js` +9,806, `workspace_flow.js` +7,035, median 1.
 
 Related: docs/memory/workflow/large-files-proposal.md, docs/memory/workflow/held-file-bundled-sources.md, docs/memory/core/js-bundles.md, docs/memory/core/css-bundles.md

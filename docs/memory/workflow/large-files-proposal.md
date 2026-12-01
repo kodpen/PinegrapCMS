@@ -5,8 +5,8 @@ description: What the large-files census proposes: the files listed for no growt
 
 ## Which files are proposed for the list?
 - A file is listed when it is over 8,000 lines and was held by two or more open PRs at once (median) in the census month (`large-files-census.md`):
-- `assets/js/style_designer.src.js`, `assets/css/backend.src.css`, `assets/css/style_designer.css`, `assets/js/workspace.js`, `includes/fn/output.php`.
-- Not listed: `backend.src.js`, `ecommerce.php`, `view_folders.php`, `product_builder.php` (median 1 at once). The image editor, office view and flow files grow fast but under one plan each, one PR at a time; the census is run again when one of them is held by two at once.
+- `assets/js/style_designer.src.js`, `assets/css/backend.src.css`, `assets/css/style_designer.css`, `assets/js/workspace.js`, `includes/fn/output.php`, `assets/js/pg_image_editor_model.js`.
+- Not listed: `backend.src.js`, `ecommerce.php`, `view_folders.php`, `product_builder.php` (median 1 at once). Nor the open version's migration file (append-only, closed with its version). `pg_office_view.js`, `workspace_flow.js`, `image_editor.php` grow under one plan each; the census runs again when one is held by two at once.
 
 ## Which figure does the warning use?
 - Proposed: a PR that makes a listed file longer by more than 50 lines (added minus removed) gets the warning; one figure for every file.
@@ -14,6 +14,7 @@ description: What the large-files census proposes: the files listed for no growt
 - A warning, never a refusal: a fix stays where its fault is (plan "What must it never do?"). The PR body says why the file grew.
 
 ## Where does a new feature go instead?
+- Image editor: a `pg_image_editor_<feature>.js` in its bundle; the model gets the call.
 - Designer: a part (`includes/designer_parts/<name>.php`, loaded on first use) or a block family file; the core gets the stub that calls it (`designer/designer-parts-on-demand.md`).
 - Workspace: a `workspace_<feature>.js` setting a `window.PGWs*` hook; `workspace.js` gets the call.
 - Panel stylesheet and designer stylesheet: a file of its own once LF4 / LF5 give them sources; until then the rules go where they are and the warning is expected.
