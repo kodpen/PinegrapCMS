@@ -746,12 +746,18 @@ if (!$_POST) {
                 contact_field,
                 required,
                 office_use_only,
-                upload_folder_id
+                upload_folder_id,
+                maxlength"
+            . ((function_exists('pg_cf_form_fields_has_column') && pg_cf_form_fields_has_column('validation_regex'))
+                ? ",\n                validation_regex,\n                validation_message"
+                : ",\n                '' AS validation_regex,\n                '' AS validation_message") . "
              FROM form_fields
              WHERE
                 (page_id = '$page_id')
                 AND (type != 'information')
              ORDER BY sort_order");
+
+        $site_rule_kinds = pg_coll_field_kinds((int) $page_id);
 
         // Loop through fields in order to validate them.
         foreach ($fields as $field) {
@@ -809,6 +815,15 @@ if (!$_POST) {
             }
 
             pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls, (string) $id);
+
+            // A visitor's edit from a form item view page is held to the site
+            // form's maximum length, pattern and option list; the forms'
+            // managers are not, as with the site form's visitor rules.
+            if (!$submitted_forms_manager) {
+                pg_submitted_form_check_site_rules($liveform, $field, $site_rule_kinds,
+                    pg_submitted_form_option_values($field['id']),
+                    pg_submitted_form_stored_values($id, $field['id']));
+            }
         }
 
         // The rows of a collection's rows fields, checked before anything is

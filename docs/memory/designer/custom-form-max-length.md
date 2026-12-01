@@ -14,7 +14,9 @@ module: custom_form
 - Message: '{var:1} can be at most {var:2} characters long.' on the field.
 - Added in the form submissions bug hunt; pinned by `tests/custom_form_submit_checks_test.php`.
 
+- The rule and sentence live in `pg_cf_max_length_error($field, $value)` (`includes/fn/custom_form.php`), shared with the form item view edit (`core/form-item-view-edit-access.md`).
+
 ## What is not checked here?
-- The panel (Add/Edit Submitted Form), the API and MCP are not held to it, as with the visitor rules (`custom-form-field-rules.md`).
+- Staff in the panel (Add/Edit Submitted Form as a forms manager), the API and MCP are not held to it, as with the visitor rules (`custom-form-field-rules.md`). A visitor's edit from a form item view page is (#12708).
 
 Related: docs/memory/designer/custom-form-options-and-rules.md, docs/memory/designer/custom-form-url-prefill.md

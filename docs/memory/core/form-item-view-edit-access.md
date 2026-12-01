@@ -13,4 +13,11 @@ description: Who may edit or delete a submitted form from a site's form item vie
 - Before, only the page's settings were read: a signed-in member could post the id of a form item view page in a private folder they cannot open, set editable by registered users, and edit or delete every record of its form. A page in the Recycle Bin is private too (`core/recycle-bin-offline.md`).
 - `get_form_item_view.php` draws the Edit link only on a page the visitor opened, so nobody using the site as drawn sees a change.
 
-Tests: `tests/submitted_form_item_view_edit_test.php`.
+## Which values does such an edit refuse?
+- What the site form refuses, with its sentences: a text box, text area (not rich text) or e-mail address over the field's maximum length, a value not matching the field's pattern (its own message, else "Please enter a valid value for …"), a pick list, radio or check box value outside its options.
+- `pg_submitted_form_check_site_rules()` (`includes/forms/submitted_form_form.php`, pure) runs after `pg_submitted_form_check_field()` only when `$submitted_forms_manager` is false; it calls `pg_cf_max_length_error()`, `pg_cf_pattern_error()` and `pg_cf_option_value_error()`, which `custom_form.php` calls too.
+- A value equal to the stored one (`pg_submitted_form_stored_values()`) skips the length and pattern checks, and stored values count as options, so a record saved before a limit, pattern or option change still saves.
+- Reference, product and page fields are held by `pg_coll_check_field()` instead. A forms manager's edit is not held, as with the visitor rules (`designer/custom-form-field-rules.md`).
+- Symptom fixed (#12708): a member posting the edit stored a value the site form would have refused.
+
+Tests: `tests/submitted_form_item_view_edit_test.php`, `tests/submitted_form_site_rules_test.php`.
