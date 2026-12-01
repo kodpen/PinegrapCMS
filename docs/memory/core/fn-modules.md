@@ -41,7 +41,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ai_prompts`: [[ai-prompt-version]]
 - `ai_quota`: [[workspace-ai-token-counter]]
 - `ai_visibility`: [[ai-visibility-figures]]
-- `amazon`: [[amazon-connection]], [[amazon-new-products]], [[amazon-offers]], [[amazon-orders]], [[amazon-product-types]], [[amazon-stock-price]]
+- `amazon`: [[amazon-connection]], [[amazon-new-products]], [[amazon-offers]], [[amazon-orders]], [[amazon-product-types]], [[amazon-stock-price]], [[marketplace-amazon]]
 - `api_refusals`: [[api-refusals-report]]
 - `appearance_settings_fold`: [[settings-appearance]]
 - `application_decisions`: [[application-review-decisions]]

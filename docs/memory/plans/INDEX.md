@@ -48,7 +48,6 @@
 - design-template-own-looks-order.md: Order of the polishing round after Launch: every shipped template's family and pages steps, in which order, and where each template stands
 - design-template-own-looks.md: Plan (owner 2026-11-07): block families in their own source files (B0), Launch as an Apple-like product page (L1-L3), then a polishing round for every template
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
-- dialog-tall-content.md: Plan (owner 2026-11-30): a dialog taller than the screen keeps its buttons in reach: first the confirmation's body scrolls, then every dialog's by one rule; DT1 to DT3
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
@@ -68,7 +67,6 @@
 - integrations-census.md: Start file of the integrations census (2026-11-17, the owner's request in the agent channel): what was asked, the parts, the decisions that bind, the summary, what is still to decide
 - large-files-no-growth.md: Plan (architect 2026-11-30, from a proposal the owner asked to be examined): the few very large source files take no new feature code and shrink where they are touched; LF1 to LF3
 - launch-summary-files.md: Plan: the agency summary's customer page shows the steps still open, and a "What we need from you" line can ask for one file or several instead of text; LS1, LS2
-- maintenance-tools-home.md: Plan (owner 2026-11-30): the old System Status widget's "Maintenance and tools" rows get a home in Site Settings and a button on the new dashboard's card; TH1 to TH3
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
 - mcp-form-posting-steps-2.md: Plan mcp-form-posting, FP3 (the field facts in detail on GET /forms/{id}/fields) and FP4 (the frame: GET /forms/{id}/record-view, tool forms_record_view, visible and preview_url on a record)
@@ -87,14 +85,12 @@
 - prototype-features-steps.md: Plan prototype-features, PF1 and PF2: the viewer's Desktop, Tablet, Phone switch and its buttons' classes; the site map arrangement by clicks from the start page, a folded branch, the tests
 - prototype-features.md: Plan (owner 2026-11-29, message 15720): the Prototype view's features: device sizes, site map arrangement, page status, named flows, visitors, export, pages opened on a share link; PF1 to PF9
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
-- rich-text-editor-update.md: Plan (owner 2026-11-30): CKEditor 4 to its last free version 4.22.1, then the "Previous" editor (TinyMCE 3) leaves the package; RE1 to RE3
-- sales-channels-global-amazon.md: Plan part (architect 2026-11-28): what was settled for Amazon before its steps AZ1 to AZ8: private application, one account a country, offers before new products, no FBA orders, the 30-day rule
-- sales-channels-global-census-amazon.md: Census (2026-11-27): Amazon's Selling Partner API (SP-API) as its developer pages say it: connecting a seller, listings, stock and price, orders and shipment, registering an application, fees
 - sales-channels-global-census-proposal.md: Census (2026-11-27) proposal for global sales channels: the order of eBay, Etsy, Amazon and TikTok Shop, what each needs stored beyond today's marketplace tables, the owner's questions
 - sales-channels-global-census-tables.md: Census (2026-11-27): the marketplace tables for listings, category pairing and orders, whether they fit a marketplace with several countries and currencies, where OAuth tokens go
 - sales-channels-global-census-tiktok.md: Census (2026-11-27): TikTok Shop's Partner API: connecting a shop, a shop cipher per country, products, stock and price, orders and packages, partner registration and reviews
-- sales-channels-global-census-unread.md: Census (2026-11-27): the Amazon and TikTok Shop developer pages that could not be read (missing, refused, behind a sign-in) and the points the pages leave unclear or contradict
+- sales-channels-global-census-unread.md: Census (2026-11-27): the TikTok Shop developer pages that could not be read (missing, refused, behind a sign-in) and the points the pages leave unclear or contradict
 - sales-channels-global-census.md: Census (2026-11-27) for selling on Amazon, eBay, Etsy and TikTok Shop: what the marketplace connector base gives a new marketplace, what n11 and Trendyol each added, where the census's other files are
+- sales-channels-global-steps.md: Plan part (architect 2026-12-01): TikTok Shop's steps TT1 to TT6 and what was settled for them, no table and no column; claim as [plan:sales-channels-global] <step>
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
