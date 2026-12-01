@@ -39,3 +39,18 @@ function test_explorer_context_new_menu_offers_office_files()
 	$image = strpos($source, "'new_image_link', !actions.image)");
 	pg_assert_true(($file !== false) && ($sheet > $file) && ($image > $sheet), 'Create File, the office entries, New Image');
 }
+
+// A list row is wider than the pane when the columns overflow it, and
+// scrollIntoView() with inline 'nearest' lined the row's left edge up with
+// the pane's, eating its padding and cutting the icons: the cursor's reveal
+// keeps the pane's sideways scroll.
+function test_explorer_reveal_keeps_the_sideways_scroll()
+{
+	$source = explorer_hunt_source();
+
+	pg_assert_contains('function revealVertically(element) {', $source);
+	pg_assert_contains('var left = pane ? pane.scrollLeft : 0;', $source);
+	pg_assert_contains('if (pane) { pane.scrollLeft = left; }', $source);
+	pg_assert_true(strpos($source, "element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }") === false, 'no reveal scrolls the row sideways');
+	pg_assert_contains('function revealCursor() {' . "\n\n" . '        revealVertically(cursorElement());', $source);
+}

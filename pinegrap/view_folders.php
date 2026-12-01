@@ -6753,11 +6753,25 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         return document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
     }
 
+    // Brings an item into view up or down only. A list row is as wide as the
+    // table, which overflows the pane when its columns do, so scrollIntoView()
+    // lined the row's left edge up with the pane's: picking a row moved the
+    // whole table sideways past the pane's padding and cut its icons.
+    function revealVertically(element) {
+
+        if ((!element) || (!element.scrollIntoView)) { return; }
+
+        var pane = document.getElementById('explorer_content');
+        var left = pane ? pane.scrollLeft : 0;
+
+        element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+        if (pane) { pane.scrollLeft = left; }
+    }
+
     function revealCursor() {
 
-        var element = cursorElement();
-
-        if (element && element.scrollIntoView) { element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+        revealVertically(cursorElement());
     }
 
     // Put the cursor on a row and say what that does to the selection.
@@ -8069,7 +8083,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             element = document.querySelector('#explorer_content .explorer-item[data-kind="' + item.kind + '"][data-id="' + item.id + '"]');
 
-            if (element && element.scrollIntoView) { element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
+            revealVertically(element);
         }
 
         var rect = (element || document.getElementById('explorer_content')).getBoundingClientRect();
