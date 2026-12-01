@@ -10,6 +10,11 @@ module: custom_form, captcha, custom_form_steps, form_subscription, submitted_fo
 
 ## What did the hunt fix?
 - Edit Submitted Form posted from a form item view page never asked whether the person may open that page: a member could edit or delete every record of a form through a page in a private folder (`core/form-item-view-edit-access.md`).
+- Add and Edit Submitted Form: the upload field broke apart at 390 px and its frame, like the signature's, stood past the other fields (`ui/form-record-upload-field.md`).
+
+## Which screens were opened?
+- On the sandbox at 1,440 and 390 px, light and dark (owner 2026-12-01, through the coordinator: a hunt also checks its area's screens): Forms list ([All] and one form), Add Submitted Form (pick and fields), Edit Submitted Form (complete and incomplete), and four site forms (a membership trial, the mailing list, a support ticket, a wait list).
+- No overflow, script error or broken drawing besides the upload field. A site form drawn for staff shows no CAPTCHA, as decided (`waf/form-captcha-providers.md`).
 
 ## What was read clean?
 - CAPTCHA providers: the siteverify outcome (pass, retry, misconfigured, unavailable) fails closed; no token never calls out; a form with an error is not checked; staff exempt; the script printed once.
