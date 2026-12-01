@@ -1416,6 +1416,9 @@
             this.fit();
         }
         this.hint.textContent = t(Editor.hints[this.tool] || 'hintView');
+        // The status line cuts a long hint with an ellipsis; its full text,
+        // the Ctrl+V sentence at its end too, stays readable on hover.
+        this.hint.title = this.hint.textContent;
         this.undoBtn.disabled = !this.history.canUndo();
         this.redoBtn.disabled = !this.history.canRedo();
 

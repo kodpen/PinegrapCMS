@@ -666,7 +666,8 @@
         } else if ((kind === 'sound') && this.soundImport) {
             this.soundImport(f);
         } else if (/^image\//.test(f.type || '')) {
-            this.addPicture(f).then(null, function () {
+            // A frame or a slot taking the picture answers no promise.
+            Promise.resolve(this.addPicture(f)).then(null, function () {
                 self.showMessage(t('importBroken').replace('{name}', name), true);
             });
         } else {

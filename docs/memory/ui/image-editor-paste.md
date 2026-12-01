@@ -15,7 +15,7 @@ module: image_editor
 
 ## What says why a paste failed?
 - The editor's notice (`showMessage()`): a refused type ("{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds."), a picture the browser cannot open, a video it cannot decode (`X.video.message()`), and a callback save (Workspace) with no Files for a video or a sound (`clipNeedsFiles`, `soundNeedsFiles`).
-- The Select tool's hint ends "Ctrl+V pastes a picture or a video."
+- The Select tool's hint ends "Ctrl+V pastes a picture or a video."; the status line cuts a long hint with an ellipsis (hidden on a phone), so the hint is also its `title`.
 
 ## Where are the tests?
 - `tests/image_editor_paste_test.php`: the kinds, the choice and its order, the handler going through `importFile()`, the hint's words.

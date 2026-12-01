@@ -125,6 +125,7 @@ function test_image_editor_paste_handler()
 	pg_assert_contains('M.importKind(', $body, 'Import reads the same kind');
 	pg_assert_contains('soundImport', $body, 'a sound file becomes a sound');
 	pg_assert_contains("t('importRefused')", $body, 'a refused file is said');
+	pg_assert_contains('Promise.resolve(this.addPicture(f))', $body, 'a picture that cannot be opened is said, a frame or slot taking it too');
 }
 
 // The Select tool's hint names the paste of a video; the refusal names
@@ -138,4 +139,12 @@ function test_image_editor_paste_words()
 	pg_assert_false(strpos($layers['hintSelect'], 'Ctrl+V pastes a picture.') !== false, 'not pictures only');
 	pg_assert_contains('{name}', $board['importRefused'], 'the refusal names the file');
 	pg_assert_contains('MP4', $board['importRefused'], 'and what Import takes');
+}
+
+// The status line cuts a long hint, so the tool's hint is its title too.
+function test_image_editor_paste_hint_title()
+{
+	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+
+	pg_assert_contains('this.hint.title = this.hint.textContent;', $core, 'the full hint on hover');
 }
