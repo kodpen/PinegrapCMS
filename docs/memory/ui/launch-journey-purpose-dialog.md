@@ -11,7 +11,7 @@ module: launch_journey_site
 ## When does it open by itself?
 - Once per page while no purpose is stored, when the card is drawn, but never over another dialog: `dialogInTheWay()` keeps it back while the address is `#settings` or `#settings/…` (the Site Settings fragment may still be loading) or `pgUI.anyOpen('dialog')` is true.
 - Closing Site Settings redraws the card (the `close` listener on `#pg_settings_modal`) and the question comes then. Another dialog closing does not redraw: the question waits for the next visit.
-- Until PR #? (issue #12719) it opened on top of Site Settings opened from a link (`welcome.php#settings/seo`, a "Do it", `pg_settings_link()`), blocking it on every visit. Test `tests/launch_purpose_waits_test.php` runs the card in Node.
+- Until PR #12752 (issue #12719) it opened on top of Site Settings opened from a link (`welcome.php#settings/seo`, a "Do it", `pg_settings_link()`), blocking it on every visit. Test `tests/launch_purpose_waits_test.php` runs the card in Node.
 
 ## What does "Choose" do with nothing picked, or when the save fails?
 - Nothing picked: the note "Pick what the site is for first." under the cards, and focus on the first radio. A failed save: "The change could not be saved." or the server's message; "Choose" is enabled again.
