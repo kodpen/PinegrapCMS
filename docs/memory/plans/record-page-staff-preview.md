@@ -15,7 +15,7 @@ priority: 6
 ## What must it never do?
 - Open by an address alone: no token, no `?preview=`, nothing that works without the session and the right.
 - Change what a visitor, a crawler, the feed, the sitemap, the site search, a list, a list page's 301 or an e-mail page get.
-- Open a page closed for another reason: a `missing`, `invalid` or `address` closure, a failed query, an incomplete record without a reference code, the page's own folder access. Only a record the filter rows keep out is shown.
+- Open a page closed for another reason: a `missing`, `invalid` or `address` closure, a failed query, an incomplete record without a reference code, the page's own folder access.
 - Be kept in or served from the page cache.
 
 ## RP1 (M): the staff view of a record that is not live
@@ -26,7 +26,7 @@ priority: 6
 - The panel: the Submitted Form screen of a record that is not live and has a designed record page gains the button "View on the page" (new tab) beside its others; a live record keeps "View" as today.
 - The API is not changed: `preview_url` of a record that is not live stays the panel's screen (`preview_kind` `panel`, issue #12724), since that address asks for the sign-in and the page answers not-found without it.
 - Tests (red first): the decision by each case above (visitor, signed-in without the right, with the right; rows, missing, invalid, address, failed query); the head's keys; the route for a filtered-out name with and without the right; `tests/record_view_filters_test.php` keeps passing unchanged for a visitor.
-- Sandbox (a public page, no unit test reaches the session): a draft and a future-dated blog record opened as the admin, as a signed-in member without the right and signed out, by `?r=` and by the pretty address; the response headers; a second request signed out right after the staff one (the cache); `?rss=true` and `sitemap.xml` unchanged; 1,440 and 390 px.
+- Sandbox (no unit test reaches the session): a draft and a future-dated blog record opened as the admin, as a signed-in member without the right and signed out, by `?r=` and by the pretty address; the response headers; a second request signed out right after the staff one (the cache); `?rss=true` and `sitemap.xml` unchanged; 1,440 and 390 px.
 - Memory: `designer/record-view-filters.md` ("No editor bypass" becomes the rule above), a new `designer/record-view-staff-preview.md`, `api/api-form-record-view.md`'s last line.
 - After issue #12724's PR has landed (both touch `api-form-record-view.md`); one worker, one PR.
 
