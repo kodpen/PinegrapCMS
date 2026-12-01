@@ -1393,6 +1393,17 @@ function pg_notification_notice_count($user_id)
 	return ws_ready() ? ws_notice_count((int) $user_id) : null;
 }
 
+// The menu's Workspace row as a whole after a bell change, for a page whose
+// Workspace list is not loaded: the notifications the list places, the
+// direct messages and the chat's conversations (ws_notice_menu_count()).
+// Null where the Workspace keeps no count.
+function pg_notification_menu_count($user_id)
+{
+	$notices = pg_notification_notice_count($user_id);
+
+	return ($notices === null) ? null : $notices + ws_notice_row_rest((int) $user_id);
+}
+
 // A new account starts with the history already read. Without this the first
 // sign-in of a person hired today opens onto every notification the site has
 // kept, none of which is theirs to act on.

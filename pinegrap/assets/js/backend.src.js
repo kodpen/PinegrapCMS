@@ -4422,10 +4422,11 @@ function pg_bell_refused(response, xhr) {
 // The Workspace count the bell's answer carries after a read or a delete
 // (pg_notification_notice_count()), painted on the menu's Workspace row; the
 // Workspace list, where it is drawn, asks for its rows' counts again
-// (workspace_side.js).
+// (workspace_side.js). Where it is not loaded the row takes its whole count
+// (menu_notices, with the direct messages and the chat).
 function pg_bell_notice_count(response) {
     if (response && (typeof response.notices === 'number') && window.PGWsSide && (typeof window.PGWsSide.notices === 'function')) {
-        window.PGWsSide.notices(response.notices);
+        window.PGWsSide.notices(response.notices, response.menu_notices);
     }
 }
 

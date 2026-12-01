@@ -542,7 +542,8 @@ function ws_notice_cell_count($viewer, $key)
 
 /**
  * The main menu's Workspace count after a screen read its cell's lines, for
- * a page whose list is not loaded: the row is painted from it alone. Null
+ * a page whose list is not loaded: the row is painted from it alone, so it
+ * holds the row's direct messages and chat too (ws_notice_row_rest()). Null
  * when the screen read nothing ($cell null).
  *
  * @param array    $viewer ws_rights_for_id()
@@ -555,7 +556,29 @@ function ws_notice_menu_count($viewer, $cell = 0)
         return null;
     }
 
-    return ws_notice_count((int) ($viewer['id'] ?? 0), $viewer);
+    $user_id = (int) ($viewer['id'] ?? 0);
+
+    return ws_notice_count($user_id, $viewer) + ws_notice_row_rest($user_id);
+}
+
+/**
+ * What the menu's Workspace row counts beside the notifications the list
+ * places, as the menu draws it (fn/output.php): the person's unread direct
+ * messages and the chat's unread conversations.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function ws_notice_row_rest($user_id)
+{
+    $rest = function_exists('ws_direct_unread_count') ? ws_direct_unread_count((int) $user_id) : 0;
+
+    if (function_exists('pg_chat_menu_row')) {
+        $chat = pg_chat_menu_row();
+        $rest += ($chat !== null) ? (int) $chat['badge'] : 0;
+    }
+
+    return $rest;
 }
 
 /**

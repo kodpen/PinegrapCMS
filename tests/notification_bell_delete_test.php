@@ -180,13 +180,14 @@ function test_notification_bell_delete_panel_actions()
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_same(2, substr_count($js, 'pg_bell_notice_count(response);'), 'the bell paints the count after a change and after Delete All');
-	pg_assert_contains('window.PGWsSide.notices(response.notices)', $js, 'through the Workspace list');
+	pg_assert_contains('window.PGWsSide.notices(response.notices, response.menu_notices)', $js, 'through the Workspace list');
 	// A number is the menu row's count; a cell's key comes with its counts.
 	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$api = substr($side, (int) strpos($side, 'notices: function (count, cellCount, menuCount)'));
+	$api = substr($side, (int) strpos($side, "\n    function setNotices("));
 
 	pg_assert_contains('notices: function (count, cellCount, menuCount)', $side, 'the list paints it');
-	pg_assert_contains('paintRowBadge(count + (state.data ? rowSum(current()) - (current().notices || 0) : 0));', substr($api, 0, (int) strpos($api, "\n        },")), 'a number paints the menu row, the direct messages and the chat kept');
+	pg_assert_contains('setNotices(count, cellCount);', $side, 'a number goes to setNotices()');
+	pg_assert_contains('paintRowBadge(count + rowSum(current()) - (current().notices || 0));', substr($api, 0, (int) strpos($api, "\n    }\n")), 'a number paints the menu row, the direct messages and the chat kept');
 }
 
 // The step marks read only unread lines with no workspace bell row addressed

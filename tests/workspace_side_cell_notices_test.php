@@ -127,3 +127,45 @@ function test_workspace_side_cell_notices_on_a_panel_page()
 	pg_assert_same(3, $answer['sum'] ?? null, 'the list holds 3');
 	pg_assert_same(5, $answer['row'] ?? null, 'the menu row: 3 and the chat');
 }
+
+// A panel page whose list was never asked for (the menu folded to its rail):
+// the menu row holds the direct messages and the chat beside the
+// notifications, so a bell read or a screen's read paints the row's whole
+// count the answer gives (menu_notices), never the notifications alone.
+function test_workspace_side_cell_notices_list_not_loaded()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$part = workspace_side_cell_notices_test_function('setNotices');
+	pg_assert_true($part !== '', 'setNotices is found in workspace_side.js');
+
+	foreach (array(
+		array("setNotices(2, 5);", 5),
+		array("setNotices(2);", 2),
+		array("setCellNotices('tasks', 0, 6);", 6),
+	) as $case) {
+		$answer = workspace_side_cell_notices_test_run($part, $case[0]);
+		pg_assert_same($case[1], $answer['row'] ?? null, $case[0]);
+	}
+}
+
+// The answers that carry the row's whole count: the bell's read and delete,
+// and every screen's read through ws_notice_menu_count().
+function test_workspace_side_cell_notices_menu_count_is_the_row()
+{
+	$panel = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
+	pg_assert_same(2, substr_count($panel, "'menu_notices' => pg_notification_menu_count(\$user['id'])"), 'the bell answers the row');
+
+	$backend = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	pg_assert_contains('window.PGWsSide.notices(response.notices, response.menu_notices);', $backend, 'the bell passes it on');
+
+	$places = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+	$start = strpos($places, 'function ws_notice_menu_count(');
+	pg_assert_contains('ws_notice_row_rest(', (string) substr($places, (int) $start, 600), 'a screen answers the row');
+}

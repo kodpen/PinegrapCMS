@@ -628,6 +628,31 @@
         draw();
     }
 
+    // The sum of the notifications the list counts changed (the bell read or
+    // deleted a row): the menu row follows at once and a list already drawn
+    // is asked again. With the list not loaded the row's direct messages and
+    // chat are not known here: the row takes its whole count the answer gave
+    // (menuCount).
+    function setNotices(count, menuCount) {
+        if ((typeof count !== 'number') || (count < 0)) {
+            return;
+        }
+
+        if (!state.data) {
+            paintRowBadge(((typeof menuCount === 'number') && (menuCount >= 0)) ? menuCount : count);
+
+            return;
+        }
+
+        // The direct messages and the chat keep their part of the row.
+        paintRowBadge(count + rowSum(current()) - (current().notices || 0));
+
+        if (current().notices !== count) {
+            state.data.notices = count;
+            refresh();
+        }
+    }
+
     // What is on the screen: the channel screen says (hooks.current());
     // before it has, the address does.
     function here() {
@@ -2195,6 +2220,8 @@
         // a screen's answer gives for its own cell (cell_notices) once it
         // read what the cell counted, then the menu's (menu_notices): that
         // cell and the sum follow.
+        // A number first, the menu row's whole count may follow
+        // (menu_notices), painted while the list is not loaded.
         notices: function (count, cellCount, menuCount) {
             if (typeof count === 'string') {
                 setCellNotices(count, cellCount, menuCount);
@@ -2202,17 +2229,7 @@
                 return;
             }
 
-            if ((typeof count !== 'number') || (count < 0)) {
-                return;
-            }
-
-            // The direct messages and the chat keep their part of the row.
-            paintRowBadge(count + (state.data ? rowSum(current()) - (current().notices || 0) : 0));
-
-            if (state.data && (current().notices !== count)) {
-                state.data.notices = count;
-                refresh();
-            }
+            setNotices(count, cellCount);
         },
 
         // The count of tasks due today or before, read again by a screen
