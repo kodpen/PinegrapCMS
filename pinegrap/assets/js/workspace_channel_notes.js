@@ -242,11 +242,25 @@
         return node;
     }
 
+    // The Title field's class on a touch screen: iOS zooms the page in when
+    // a field under 16px takes the focus and leaves it zoomed, so there it
+    // takes the 16px touch class (.pg-input.ws-tip-touch in backend.src.css)
+    // the writing box's own fields take. Pure.
+    function titleTouchClass(touch) {
+        return touch ? 'ws-tip-touch' : '';
+    }
+
     // The note's writing box: the title and the text with its row of tools
     // (marks, lists, headings, a table, code), as the notes screen gives;
     // with headHistory the row has no Undo and Redo (a head holds them).
     function writingBox(kit, hooks, holder, title, body, labels, headHistory) {
         var titleInput = kit.form.input('text', title || '');
+
+        var touchClass = titleTouchClass(!!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches));
+
+        if (touchClass) {
+            titleInput.classList.add(touchClass);
+        }
 
         titleInput.maxLength = 200;
         titleInput.placeholder = kit.t('notes_untitled');
