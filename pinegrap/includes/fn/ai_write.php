@@ -2423,7 +2423,7 @@ function pg_ai_write_target_label($target)
         case 'product_description':
             return lang('Full Description');
         case 'product_short':
-            return lang('Short Description');
+            return lang('Product Name');
         case 'seo_title':
             return lang('Web Browser Title');
         case 'seo_description':

@@ -5,7 +5,7 @@ module: product_insights
 ---
 
 ## What does the head show?
-- Under the breadcrumb, `pg_pb_render_head()` in `product_builder.php`, drawn by `pg_record_head()` with its `media` slot (48 px cover, or a box tile without one). Title: the Short Description, else the SKU. Pills (`pg_product_insights_head_pills()`): Enabled teal or Disabled grey; with the product's Inventory on, "In stock · 14" teal, "Backorder" amber (quantity 0 or less with Backorder on), else "Out of stock" rose.
+- Under the breadcrumb, `pg_pb_render_head()` in `product_builder.php`, drawn by `pg_record_head()` with its `media` slot (48 px cover, or a box tile without one). Title: the Product Name (`short_description`), else the SKU. Pills (`pg_product_insights_head_pills()`): Enabled teal or Disabled grey; with the product's Inventory on, "In stock · 14" teal, "Backorder" amber (quantity 0 or less with Backorder on), else "Out of stock" rose.
 - Grey line: the SKU with a copy button, the price, the first parent group (lowest group id), "last changed …" from `products.timestamp`.
 - It reads the stored `products` row, not the form's values, so a failed save does not change what the head says.
 

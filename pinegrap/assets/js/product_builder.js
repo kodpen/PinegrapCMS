@@ -1949,8 +1949,8 @@
             '</td>' +
 
             '<td class="d-block lg:d-table-cell align-middle">' +
-            cellLabel(label('Short Description')) +
-            '<input type="text" class="form-control form-control-sm pg-pb-v-short" maxlength="100" value="' + esc(short) + '"' + cellName('Short Description', combo) + ' />' +
+            cellLabel(label('Product Name')) +
+            '<input type="text" class="form-control form-control-sm pg-pb-v-short" maxlength="100" value="' + esc(short) + '"' + cellName('Product Name', combo) + ' />' +
             '</td>' +
 
             '<td class="d-block lg:d-table-cell align-middle">' +
@@ -2426,8 +2426,8 @@
         var todo = [];
 
         if (!cover) { todo.push(label('Cover image')); }
+        if (!short) { todo.push(label('Product Name')); }
         if (!name)  { todo.push(label('Product ID / SKU')); }
-        if (!short) { todo.push(label('Short Description')); }
         if (!price) { todo.push(label('Unit Price')); }
         if (!$.trim($('#title').val() || ''))            { todo.push(label('Web Browser Title')); }
         if (!$.trim($('#meta_description').val() || '')) { todo.push(label('Web Browser Description')); }

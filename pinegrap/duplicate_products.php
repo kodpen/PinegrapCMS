@@ -247,7 +247,7 @@ if (!$_POST) {
     // sort is kept as.
     $sort_labels = array(
         'id'                    => lang('ID'),
-        'short_description'     => lang('Short Description'),
+        'short_description'     => lang('Product Name'),
         'enabled'               => lang('Enabled'),
         'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : lang('Price'),
         'taxable'               => lang('Taxable'),
@@ -493,7 +493,7 @@ if (!$_POST) {
         $columns = array(
             'image' => array('heading' => lang('Image'), 'kind' => 'image'),
             'id' => array('heading' => lang('ID')),
-            'short_description' => array('heading' => lang('Short Description')),
+            'short_description' => array('heading' => lang('Product Name')),
             'enabled' => array('heading' => lang('Enabled'), 'kind' => 'check'),
             'price' => array('heading' => $sort_labels['price'], 'kind' => 'money'),
         );
@@ -834,7 +834,7 @@ if (!$_POST) {
                         <div class="card pg-card my-7">
                             <h2 class="card-header bg-reset border-0 pg-title-section">' . h(lang('Duplicate Options')) . '</h2>
                             <div class="card-body">
-                                <p class="mb-5">' . h(lang('The new letter replaces the 1 character removed from the ID and Short Description fields.')) . '</p>
+                                <p class="mb-5">' . h(lang('The new letter replaces the 1 character removed from the ID and Product Name fields.')) . '</p>
                                 <div class="row g-5">
                                     <div class="col-12 md:col-3">
                                         <div class="form-field">

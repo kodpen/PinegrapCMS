@@ -39,7 +39,7 @@ function pg_variant_set_list_columns()
     return array(
         'name' => array('heading' => lang('Name'), 'kind' => 'link'),
         'image' => array('heading' => lang('Image'), 'kind' => 'image', 'width' => '4.5rem'),
-        'short_description' => array('heading' => lang('Short Description')),
+        'short_description' => array('heading' => lang('Product Name')),
         'variants' => array('heading' => lang('Variants'), 'kind' => 'badge'),
         'attributes' => array('heading' => lang('Product Attributes'), 'sortable' => false),
         'price' => array('heading' => lang('Unit Price'), 'kind' => 'money'),

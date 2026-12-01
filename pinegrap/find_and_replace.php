@@ -139,7 +139,7 @@ if (defined('ECOMMERCE') && ECOMMERCE === true) {
         'base_where'   => '1' . pg_catalog_bin_live_sql('products'),
         'columns'      => ['short_description', 'full_description', 'details'],
         'column_labels' => [
-            'short_description' => lang('Short Description'),
+            'short_description' => lang('Product Name'),
             'full_description'  => lang('Full Description'),
             'details'           => lang('Details'),
         ],

@@ -326,7 +326,7 @@ function pg_product_list_labels($filter, $custom_labels)
 {
     return array(
         'id'                    => lang('ID'),
-        'short_description'     => lang('Short Description'),
+        'short_description'     => lang('Product Name'),
         'enabled'               => lang('Enabled'),
         'price'                 => ($filter == 'donation_products') ? lang('Default Amount (Price)') : lang('Price'),
         'compare_at_price'      => lang('Compare-at Price'),
