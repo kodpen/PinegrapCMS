@@ -53,7 +53,7 @@ function pg_dashboard_widget_18($request, $user)
     // stays a 6000 px photo. Those rows get a resize suggestion
     // instead of an optimize button, because that is the only
     // thing left that would help.
-    $fm_large_image_bytes = 3 * 1024 * 1024;
+    $fm_large_image_bytes = pg_dashboard_files_large_image_bytes();
 
     // The optimize list is the one that gets worked through, so
     // it carries the longer allowance. The size list only has to
@@ -65,12 +65,6 @@ function pg_dashboard_widget_18($request, $user)
     // purpose: optimize.php refuses that spelling, so offering the
     // button for one would hand the operator a guaranteed error.
     $fm_optimizable_types = pg_optimizable_image_types();
-
-    // Everything counted as an image, which is the wider set: the
-    // column stores whatever extension was uploaded, and a .tif
-    // too heavy for a page is still too heavy for a page even
-    // though nothing here can recompress it.
-    $fm_image_types = array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp');
 
     // Without one of these there is nothing to run the image
     // through, so the button is withheld rather than offered and
@@ -84,76 +78,15 @@ function pg_dashboard_widget_18($request, $user)
     $fm_where = pg_dashboard_files_where($user);
     $fm_no_access = ($fm_where === null);
 
-    $fm_image_list = array();
-
-    foreach ($fm_image_types as $fm_image_type) {
-        $fm_image_list[] = "'" . e($fm_image_type) . "'";
-    }
-
-    $fm_image_list = implode(',', $fm_image_list);
-
-    $fm_optimizable_list = array();
-
-    foreach ($fm_optimizable_types as $fm_optimizable_type) {
-        $fm_optimizable_list[] = "'" . e($fm_optimizable_type) . "'";
-    }
-
-    $fm_optimizable_list = implode(',', $fm_optimizable_list);
-
     $fm_optimize_items = array();
     $fm_largest_items  = array();
     $fm_optimize_total = 0;
 
     if (!$fm_no_access) {
 
-        // One pass for both reasons a picture lands on this list.
-        //
-        // Never optimized, and of a type optimize.php will accept
-        // — an unoptimized .tif is left out because there is no
-        // action to offer for it and a row with no action is just
-        // a row the operator cannot clear.
-        //
-        // Or over the size ceiling, whatever the flag says and
-        // whatever the type: too heavy is too heavy.
-        //
-        // Ordered by size so the rows worth the operator's time
-        // are the ones that fit.
-        $fm_optimize_condition =
-            "(((LOWER(files.type) IN (" . $fm_optimizable_list . ")) AND (files.optimized = '0'))
-              OR ((LOWER(files.type) IN (" . $fm_image_list . ")) AND (files.size > " . (int) $fm_large_image_bytes . ")))";
-
-        $fm_result = mysqli_query(
-            db::$con,
-            "SELECT
-                files.id,
-                files.name,
-                files.type,
-                files.size,
-                files.optimized,
-                files.optimization_percent,
-                files.image_width,
-                files.image_height,
-                files.design
-             FROM files
-             LEFT JOIN folder ON files.folder = folder.folder_id
-             WHERE " . $fm_where . "
-               AND " . $fm_optimize_condition . "
-             ORDER BY files.size DESC, files.id ASC
-             LIMIT " . (int) $fm_optimize_limit
-        );
-
-        $fm_optimize_items = $fm_result ? mysqli_fetch_items($fm_result) : array();
-
-        // The list is capped at ten, so the count is what tells an
-        // operator whether they are looking at the whole backlog
-        // or the top of it.
-        $fm_optimize_total = (int) db_value(
-            "SELECT COUNT(*)
-             FROM files
-             LEFT JOIN folder ON files.folder = folder.folder_id
-             WHERE " . $fm_where . "
-               AND " . $fm_optimize_condition
-        );
+        $fm_needs = pg_dashboard_files_needs_optimizing($user, $fm_optimize_limit);
+        $fm_optimize_items = $fm_needs['items'];
+        $fm_optimize_total = $fm_needs['total'];
 
         // Every type, not just images: a 40 MB video or an
         // uncompressed PDF costs the same disk and the same
@@ -196,9 +129,7 @@ function pg_dashboard_widget_18($request, $user)
 
         $fm_size      = (int) $fm_item['size'];
         $fm_too_large = ($fm_size > $fm_large_image_bytes);
-        $fm_can_run   = ((!$fm_item['optimized'])
-            && $fm_optimizer_available
-            && in_array(mb_strtolower($fm_item['type']), $fm_optimizable_types));
+        $fm_can_run   = pg_dashboard_files_can_optimize($fm_item, $fm_optimizer_available);
 
         // Read from the cached column only. Filling it in means
         // decoding and recompressing the image; a dashboard that
@@ -446,4 +377,115 @@ function pg_dashboard_files_where($user)
     }
 
     return $fm_where;
+}
+
+/**
+ * Above this size an image is too heavy for a web page however well it is
+ * compressed, so it is listed as needing work even when already optimized.
+ *
+ * @return int bytes
+ */
+function pg_dashboard_files_large_image_bytes()
+{
+    return 3 * 1024 * 1024;
+}
+
+/**
+ * The condition for an image that needs optimizing, one pass for both
+ * reasons a picture lands on the list: never optimized and of a type
+ * optimize.php accepts (an unoptimized .tif is left out, since no action
+ * can clear it), or over the size ceiling whatever the flag and the type.
+ * Pure.
+ *
+ * @param array $optimizable pg_optimizable_image_types()
+ * @param int   $large       bytes, pg_dashboard_files_large_image_bytes()
+ * @return string SQL condition on files
+ */
+function pg_dashboard_files_optimize_condition($optimizable, $large)
+{
+    // Everything counted as an image, the wider set: the column stores the
+    // extension as uploaded, and a .tif too heavy for a page is still too
+    // heavy even though nothing here can recompress it.
+    $images = array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp');
+
+    $quote = function ($types) {
+        $out = array();
+
+        foreach ($types as $type) {
+            $out[] = "'" . preg_replace('/[^a-z0-9]/', '', strtolower((string) $type)) . "'";
+        }
+
+        return implode(',', $out);
+    };
+
+    return "(((LOWER(files.type) IN (" . $quote($optimizable) . ")) AND (files.optimized = '0'))
+              OR ((LOWER(files.type) IN (" . $quote($images) . ")) AND (files.size > " . (int) $large . ")))";
+}
+
+/**
+ * Whether a listed image gets the one-click "Optimize this image" link:
+ * never optimized, of a type optimize.php accepts, and an optimizer
+ * (Imagick or GD) on the server, so the link is never a sure error. Pure.
+ *
+ * @param array $file      a row of pg_dashboard_files_needs_optimizing()
+ * @param bool  $available extension_loaded('imagick') || extension_loaded('gd')
+ * @return bool
+ */
+function pg_dashboard_files_can_optimize($file, $available)
+{
+    return empty($file['optimized'])
+        && $available
+        && in_array(mb_strtolower((string) ($file['type'] ?? '')), pg_optimizable_image_types(), true);
+}
+
+/**
+ * The images that need optimizing among the files the person may edit,
+ * largest first, and how many there are in all. Shared by widget 18 and the
+ * new dashboard's Needs optimizing part of File management.
+ *
+ * @param array $user
+ * @param int   $limit rows read
+ * @return array items (rows of files), total
+ */
+function pg_dashboard_files_needs_optimizing($user, $limit)
+{
+    $where = pg_dashboard_files_where($user);
+
+    if ($where === null) {
+        return array('items' => array(), 'total' => 0);
+    }
+
+    $condition = pg_dashboard_files_optimize_condition(pg_optimizable_image_types(), pg_dashboard_files_large_image_bytes());
+
+    $result = mysqli_query(
+        db::$con,
+        "SELECT
+            files.id,
+            files.name,
+            files.type,
+            files.size,
+            files.optimized,
+            files.optimization_percent,
+            files.image_width,
+            files.image_height,
+            files.design
+         FROM files
+         LEFT JOIN folder ON files.folder = folder.folder_id
+         WHERE " . $where . "
+           AND " . $condition . "
+         ORDER BY files.size DESC, files.id ASC
+         LIMIT " . max(1, (int) $limit)
+    );
+
+    // The list is capped, so the count tells whether it is the whole
+    // backlog or the top of it.
+    $total = (int) db_value(
+        "SELECT COUNT(*)
+         FROM files
+         LEFT JOIN folder ON files.folder = folder.folder_id
+         WHERE " . $where . "
+           AND " . $condition
+    );
+
+    return array('items' => $result ? mysqli_fetch_items($result) : array(), 'total' => $total);
 }

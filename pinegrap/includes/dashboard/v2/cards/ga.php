@@ -4,7 +4,8 @@
  *
  * The Google Analytics card: active users, sessions, engagement rate and
  * views with their change against the 28 days before, and the traffic
- * sources as one stacked bar. Read from the report the hourly reading keeps
+ * sources as one stacked bar, and the Top pages part (off at first) under
+ * it. Read from the report the hourly reading keeps
  * (pg_ga_state()), the one widget 32 shows; that report always covers 28
  * days, so the card has no period of its own.
  *
@@ -99,7 +100,34 @@ function pg_dashboard_v2_ga_rate_note($change)
     return array('tone' => '', 'text' => lang('no change'));
 }
 
-function pg_dashboard_v2_card_ga($user, $period, $compare)
+/**
+ * The Top pages part: the first five pages of the kept report, as Google
+ * ranked them by views, each with its views. With none, the line widget 32
+ * draws. Pure.
+ *
+ * @param array $pages the report's pages, rows of name and value
+ * @return array title, aside, rows (text, value), none
+ */
+function pg_dashboard_v2_ga_pages($pages)
+{
+    $rows = array();
+
+    foreach (array_slice(array_values((array) $pages), 0, 5) as $page) {
+        $rows[] = array(
+            'text'  => (string) ($page['name'] ?? ''),
+            'value' => pg_format_number(max(0, (int) ($page['value'] ?? 0)), 0),
+        );
+    }
+
+    return array(
+        'title' => lang('Top pages'),
+        'aside' => lang('Views'),
+        'rows'  => $rows,
+        'none'  => $rows ? '' : lang('Nothing counted in these 28 days.'),
+    );
+}
+
+function pg_dashboard_v2_card_ga($user, $period, $compare, $parts = array())
 {
     if (((int) $user['role'] >= 3) && empty($user['manage_visitors'])) {
         return array('status' => 'denied');
@@ -176,12 +204,19 @@ function pg_dashboard_v2_card_ga($user, $period, $compare)
         );
     }
 
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'tiles'         => $tiles,
         'range'         => prepare_form_data_for_output($report['from'], 'date', false) . ' – ' . prepare_form_data_for_output($report['to'], 'date', false),
         'sources_title' => lang('Traffic sources'),
         'sources'       => $shares,
         'url'           => ((int) $user['role'] < 3) ? 'connections.php?service=google_analytics' : '',
         'link'          => (string) $state['property_name'],
-    ));
+    );
+
+    // The Top pages part reads the same kept report: no request to Google.
+    if (!empty($parts['pages'])) {
+        $data['pages'] = pg_dashboard_v2_ga_pages($report['pages'] ?? array());
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }
