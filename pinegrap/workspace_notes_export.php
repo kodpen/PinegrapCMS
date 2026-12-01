@@ -110,7 +110,7 @@ $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
 $title = ws_note_title($viewer, $note);
 
 if (empty($_GET['print'])) {
-    $extra = array('source' => ws_note_export_source($viewer, $note));
+    $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), ws_person_name((int) $note['user_id']));
     $taken = array();
 
     ws_notes_export_send(ws_note_export_name($title, (int) $note['id'], $taken) . '.md', 'text/markdown; charset=utf-8', ws_note_export_markdown($viewer, $note, $refs, array(), $extra));

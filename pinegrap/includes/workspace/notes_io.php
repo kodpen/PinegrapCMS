@@ -248,6 +248,28 @@ function ws_note_export_print_meta($author, $person, $app, $when)
 }
 
 /**
+ * The front matter lines beside the note's own: the channel it was kept
+ * from, and who shared it when it is another person's note the reader
+ * holds. A channel's note is shared by nobody. Pure.
+ *
+ * @param int    $viewer_id
+ * @param array  $note       user_id, owner_channel_id
+ * @param string $source     ws_note_export_source()
+ * @param string $owner_name the note owner's name
+ * @return array key => value
+ */
+function ws_note_export_extra($viewer_id, $note, $source, $owner_name)
+{
+    $extra = array('source' => (string) $source);
+
+    if (((int) ($note['owner_channel_id'] ?? 0) <= 0) && ((int) $note['user_id'] !== (int) $viewer_id)) {
+        $extra['shared_by'] = (string) $owner_name;
+    }
+
+    return $extra;
+}
+
+/**
  * Where a note came from, for the front matter: the channel it was kept
  * from, when the reader may still read that channel.
  *
@@ -396,11 +418,7 @@ function ws_note_export_vault($viewer, $zip_path)
                 }
             }
 
-            $extra = array('source' => ws_note_export_source($viewer, $note));
-
-            if ($set === 'shared') {
-                $extra['shared_by'] = function_exists('ws_person_name') ? ws_person_name((int) $note['user_id']) : '';
-            }
+            $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), function_exists('ws_person_name') ? ws_person_name((int) $note['user_id']) : '');
 
             $name = ws_note_export_name(ws_note_title($viewer, $note), (int) $note['id'], $taken);
             $zip->addFromString($folder . $name . '.md', ws_note_export_markdown($viewer, $note, $refs, $map, $extra));

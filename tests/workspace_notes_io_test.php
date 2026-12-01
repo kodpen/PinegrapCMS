@@ -434,3 +434,18 @@ function test_workspace_notes_io_vault_has_time_and_stores_attachments()
 
 	pg_assert_contains('ZipArchive::CM_STORE', $vault, 'an attachment is stored as it is');
 }
+
+// A note shared with the reader, downloaded on its own, lost the shared_by
+// line the same note carries in "Export all".
+function test_workspace_notes_io_front_matter_extra_names_the_sharer()
+{
+	pg_assert_true(function_exists('ws_note_export_extra'), 'one place builds the extra lines');
+
+	if (!function_exists('ws_note_export_extra')) {
+		return;
+	}
+
+	pg_assert_same(array('source' => '#satış'), ws_note_export_extra(3, array('user_id' => 3), '#satış', 'Ayşe'), 'the reader\'s own note: no sharer');
+	pg_assert_same(array('source' => '', 'shared_by' => 'Ayşe'), ws_note_export_extra(3, array('user_id' => 7), '', 'Ayşe'), 'a note shared with the reader: its owner');
+	pg_assert_same(array('source' => ''), ws_note_export_extra(3, array('user_id' => 7, 'owner_channel_id' => 4), '', 'Ayşe'), 'a channel\'s note is shared by nobody');
+}
