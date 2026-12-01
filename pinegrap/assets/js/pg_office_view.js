@@ -588,10 +588,10 @@
     }
 
     // A cell's text as a formula reads it, as the save stores it: a number
-    // (a typed one with a dot or a lone comma, no leading zero, 15 digits
-    // at most), TRUE/FALSE and an error code as the file shows them, else
-    // text; null for empty.
-    function sheetValue(text, typed) {
+    // (a typed one read with the panel's decimal mark `decimal`, as
+    // parseNumber() does; no leading zero, 15 digits at most), TRUE/FALSE
+    // and an error code as the file shows them, else text; null for empty.
+    function sheetValue(text, typed, decimal) {
         text = String(text);
 
         if (text === '') {
@@ -606,7 +606,15 @@
             return { error: text };
         }
 
-        var plain = typed ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2') : text;
+        var plain = text;
+
+        if (typed) {
+            plain = (decimal === ',')
+                ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2')
+                : text.trim().replace(/^([+-]?\d{1,3}(?:,\d{3})+)((?:\.\d+)?(?:[eE][+-]?\d+)?)$/, function (all, whole, rest) {
+                    return whole.replace(/,/g, '') + rest;
+                });
+        }
 
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(plain)) {
             return text;
@@ -627,17 +635,22 @@
     }
 
     // A typed number as the save stores it, or null when the text is not
-    // one: the twin of pg_office_xlsx_parse_number() (a lone comma is the
-    // decimal mark; a leading zero and more than 15 digits stay text).
-    function parseNumber(text) {
-        var match = /^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/.exec(phpTrim(text));
+    // one: the twin of pg_office_xlsx_parse_number(). `decimal` is the
+    // panel's decimal mark: with a comma a lone comma or point is the mark,
+    // with a point a comma only groups thousands ("1,234" is 1234, "20,5"
+    // stays text); a leading zero and more than 15 digits stay text.
+    function parseNumber(text, decimal) {
+        var pattern = (decimal === ',')
+            ? /^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/
+            : /^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?(?:[eE]([+-]?\d{1,3}))?$/;
+        var match = pattern.exec(phpTrim(text));
 
         if (!match) {
             return null;
         }
 
         var sign = (match[1] === '-') ? '-' : '';
-        var whole = match[2];
+        var whole = match[2].replace(/,/g, '');
         var fraction = match[3] || '';
         var exponent = match[4] || '';
 
@@ -673,16 +686,17 @@
     }
 
     // A typed percent ("20%") as the number the save stores (0.2), or null:
-    // the twin of pg_office_xlsx_parse_percent(), the point moved in the
+    // the twin of pg_office_xlsx_parse_percent(), read with the panel's
+    // decimal mark `decimal` as parseNumber() does, the point moved in the
     // digits.
-    function parsePercent(text) {
+    function parsePercent(text, decimal) {
         text = phpTrim(text);
 
         if (text.slice(-1) !== '%') {
             return null;
         }
 
-        var number = parseNumber(text.slice(0, -1).replace(/[ \t\n\r\0\x0B]+$/, ''));
+        var number = parseNumber(text.slice(0, -1).replace(/[ \t\n\r\0\x0B]+$/, ''), decimal);
 
         if (number === null || number === '0') {
             return number;
@@ -904,7 +918,7 @@
     // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
     // else it is the file's and a format range may turn its text
     // (pg_office_xlsx_format_value()).
-    function storedNumber(value, typed, was, look, date1904) {
+    function storedNumber(value, typed, was, look, date1904, decimal) {
         var kind = (look && look.n) || '';
         var numeric = ['number', 'money', 'percent'].indexOf(kind) !== -1;
 
@@ -919,7 +933,7 @@
                 return null;
             }
 
-            return numeric ? parseNumber(value) : ((kind === 'date') ? parseDate(value, date1904) : null);
+            return numeric ? parseNumber(value, decimal) : ((kind === 'date') ? parseDate(value, date1904) : null);
         }
 
         if (value === '' || value.charAt(0) === '=') {
@@ -938,15 +952,15 @@
             }
         }
 
-        var number = parseNumber(value);
+        var number = parseNumber(value, decimal);
 
-        return (number === null && numeric) ? parsePercent(value) : number;
+        return (number === null && numeric) ? parsePercent(value, decimal) : number;
     }
 
     // How many of the cells given ({value, typed, was}) hold text the look
     // chosen does not show: under number, money or percent text that is
     // not a number, under date text that is not a date; 0 for the others.
-    function formatTextCount(cells, look, date1904) {
+    function formatTextCount(cells, look, date1904, decimal) {
         var kind = (look && look.n) || '';
 
         if (['number', 'money', 'percent', 'date'].indexOf(kind) === -1) {
@@ -964,7 +978,7 @@
                 return false;
             }
 
-            return storedNumber(value, cell.typed, cell.was, look, date1904) === null;
+            return storedNumber(value, cell.typed, cell.was, look, date1904, decimal) === null;
         }).length;
     }
 
@@ -2551,7 +2565,7 @@
             var waiting = (workbook.sets[index][columnName(column) + row] || []).some(function (set) {
                 return own(set, 'number');
             });
-            var stored = waiting ? storedNumber(value, false, was, look, date1904) : null;
+            var stored = waiting ? storedNumber(value, false, was, look, date1904, numberSeparators.decimal) : null;
 
             if (stored === null) {
                 return String(value);
@@ -2568,10 +2582,10 @@
             var look = lookAt(index, row, column);
 
             if (look.n === 'date') {
-                return sheetValue(value, true);
+                return sheetValue(value, true, numberSeparators.decimal);
             }
 
-            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904);
+            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904, numberSeparators.decimal);
 
             return (stored === null) ? String(value) : parseFloat(stored);
         }
@@ -3032,7 +3046,7 @@
                 return { text: value, num: false };
             }
 
-            var stored = storedNumber(value, typed, was, look, date1904);
+            var stored = storedNumber(value, typed, was, look, date1904, numberSeparators.decimal);
 
             if (stored === null) {
                 return typed ? null : { text: value, num: false };
@@ -3071,7 +3085,7 @@
                 });
             });
 
-            var count = formatTextCount(cells, look, date1904);
+            var count = formatTextCount(cells, look, date1904, numberSeparators.decimal);
 
             if (!count) {
                 return '';

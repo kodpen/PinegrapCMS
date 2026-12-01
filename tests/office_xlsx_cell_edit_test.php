@@ -171,16 +171,22 @@ function test_office_xlsx_cell_edit_percent_typed()
 	$cases = array('20%' => '0.2', '12,5 %' => '0.125', '-5%' => '-0.05', '0.5%' => '0.005', '150%' => '1.5', '1E5%' => '1E3', '0%' => '0', '0,07%' => '0.0007', 'abc%' => null, '%' => null, '007%' => null, '20' => null);
 
 	foreach ($cases as $text => $stored) {
-		pg_assert_same($stored, pg_office_xlsx_parse_percent($text), 'the percent ' . $text);
+		pg_assert_same($stored, pg_office_xlsx_parse_percent($text, ','), 'the percent ' . $text);
 	}
+
+	// With a point as the decimal mark a comma is no mark.
+	pg_assert_same('0.005', pg_office_xlsx_parse_percent('0.5%', '.'), 'a point percent under a point mark');
+	pg_assert_same(null, pg_office_xlsx_parse_percent('12,5%', '.'), 'a comma percent under a point mark is no number');
 
 	// A spreadsheet takes "20%" in a number, money or percent cell as 0.2;
 	// a General or text cell keeps the text.
+	pg_office_typed_decimal_mark(',');
 	pg_assert_same(array('kind' => 'number', 'value' => '0.2'), pg_office_xlsx_typed('20%', 'number', 'number', false), 'a percent cell takes its hundredth');
 	pg_assert_same(array('kind' => 'number', 'value' => '0.125'), pg_office_xlsx_typed('12,5%', 'string', 'number', false), 'over a text cell too');
 	pg_assert_same(array('kind' => 'string', 'value' => '20%'), pg_office_xlsx_typed('20%', 'empty', '', false), 'a General cell keeps the text');
 	pg_assert_same(array('kind' => 'string', 'value' => '20%'), pg_office_xlsx_typed('20%', 'number', 'text', false), 'a text cell keeps the text');
 	pg_assert_same(array('kind' => 'number', 'value' => '20'), pg_office_xlsx_typed('20', 'number', 'number', false), 'a plain number stays as typed');
+	pg_office_typed_decimal_mark('');
 
 	// The grid's twin draws what the save stores.
 	if (!function_exists('exec')) {
@@ -198,11 +204,11 @@ function test_office_xlsx_cell_edit_percent_typed()
 	$file = tempnam(sys_get_temp_dir(), 'pgpc');
 	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
 		. "\nvar N = window.pgOfficeView.sheetNumber;\nvar texts = " . json_encode(array_keys($cases)) . ";\n"
-		. "console.log(JSON.stringify({ percent: texts.map(N.parsePercent), stored: [\n"
-		. "N.stored('20%', true, { kind: 'number', number: '0.15' }, { n: 'percent', d: 0 }, false),\n"
-		. "N.stored('12,5%', true, { kind: 'string' }, { n: 'money' }, false),\n"
-		. "N.stored('20%', true, { kind: 'empty' }, {}, false),\n"
-		. "N.stored('20%', true, { kind: 'empty' }, { n: 'date' }, false)] }));\n");
+		. "console.log(JSON.stringify({ percent: texts.map(function (t) { return N.parsePercent(t, ','); }), stored: [\n"
+		. "N.stored('20%', true, { kind: 'number', number: '0.15' }, { n: 'percent', d: 0 }, false, ','),\n"
+		. "N.stored('12,5%', true, { kind: 'string' }, { n: 'money' }, false, ','),\n"
+		. "N.stored('20%', true, { kind: 'empty' }, {}, false, ','),\n"
+		. "N.stored('20%', true, { kind: 'empty' }, { n: 'date' }, false, ',')] }));\n");
 	$out = array();
 	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
 	@unlink($file);

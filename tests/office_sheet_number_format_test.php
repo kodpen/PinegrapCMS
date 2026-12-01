@@ -132,6 +132,7 @@ function office_sheet_number_format_test_format($range, $number)
 
 function test_office_sheet_number_format_typed_over_text()
 {
+	pg_office_typed_decimal_mark(',');
 	pg_assert_same(array('kind' => 'number', 'value' => '1234.5'), pg_office_xlsx_typed('1234,5', 'string', 'number', false), 'a number typed in a text cell formatted as a number');
 	pg_assert_same(array('kind' => 'string', 'value' => 'abc'), pg_office_xlsx_typed('abc', 'string', 'number', false), 'words stay text there');
 	pg_assert_same(array('kind' => 'string', 'value' => '007'), pg_office_xlsx_typed('007', 'string', 'number', false), 'a leading zero stays text');
@@ -142,6 +143,7 @@ function test_office_sheet_number_format_typed_over_text()
 	pg_assert_same(array('kind' => 'string', 'value' => '12'), pg_office_xlsx_typed('12', 'string', '', false), 'a text cell of no number format keeps text');
 	pg_assert_same(array('kind' => 'string', 'value' => '12'), pg_office_xlsx_typed('12', 'empty', 'text', false), 'a cell formatted as text takes text');
 	pg_assert_same(array('kind' => 'bool', 'value' => '1'), pg_office_xlsx_typed('TRUE', 'bool', 'number', false), 'a yes/no cell stays one');
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_sheet_number_format_style_kinds()
@@ -166,8 +168,10 @@ function test_office_sheet_number_format_style_kinds()
 
 function test_office_sheet_number_format_entry_turns_text()
 {
+	pg_office_typed_decimal_mark(',');
 	if (!pg_office_ready()) {
 		pg_assert_true(true, 'no zip extension here');
+		pg_office_typed_decimal_mark('');
 		return;
 	}
 
@@ -213,12 +217,15 @@ function test_office_sheet_number_format_entry_turns_text()
 	pg_assert_false(strpos($workbook, 'fullCalcOnLoad') !== false, 'no recalculation mark');
 	@unlink($path);
 	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_sheet_number_format_typed_after_format()
 {
+	pg_office_typed_decimal_mark(',');
 	if (!pg_office_ready()) {
 		pg_assert_true(true, 'no zip extension here');
+		pg_office_typed_decimal_mark('');
 		return;
 	}
 
@@ -235,6 +242,7 @@ function test_office_sheet_number_format_typed_after_format()
 	pg_assert_true((bool) preg_match('/<c r="A2" s="2"><v>7<\/v><\/c>/', $xml), 'a number in a text cell of a number format');
 	@unlink($path);
 	@array_map('unlink', (array) glob(sys_get_temp_dir() . '/office_edit_*.part'));
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_sheet_number_format_read_marks_text()
@@ -255,7 +263,7 @@ function test_office_sheet_number_format_read_marks_text()
 
 function test_office_sheet_number_format_twins()
 {
-	$numbers = array('1234,5', '1234.50', '-0,5', '.5', '007', '0', '-0', '1e3', '2E-2', '1234567890123456', '123456789012345', 'abc', '', ' 12 ', '1.234,5', '+3', '1e999');
+	$numbers = array('1234,5', '1234.50', '-0,5', '.5', '007', '0', '-0', '1e3', '2E-2', '1234567890123456', '123456789012345', 'abc', '', ' 12 ', '1.234,5', '+3', '1e999', '1,234', '-1,234,567.25', '1,23', '12,345,6', '0,123', '1,234e2', ',5');
 	$dates = array('2026-10-19', '19.10.2026', '2026-10-19 08:30', '19.10.2026 08:30:15', '08:45', '25:30', '1899-12-30', '1900-02-28', '1900-03-01', '2026-02-29', '2024-02-29', '31.04.2026', 'abc', '45000');
 	$values = array('1234.5', '-1234.567', '0.125', '-0.001', '1000000', '0', '1.005', '2.675', '99.995', '12');
 	$looks = array(
@@ -272,7 +280,8 @@ function test_office_sheet_number_format_twins()
 	$want = array('numbers' => array(), 'dates' => array(), 'dates1904' => array(), 'shown' => array(), 'text' => array());
 
 	foreach ($numbers as $text) {
-		$want['numbers'][] = pg_office_xlsx_parse_number($text);
+		$want['numbers'][] = pg_office_xlsx_parse_number($text, ',');
+		$want['numbers'][] = pg_office_xlsx_parse_number($text, '.');
 	}
 
 	foreach ($dates as $text) {
@@ -292,7 +301,10 @@ function test_office_sheet_number_format_twins()
 
 	$result = office_sheet_number_format_test_node('var input = ' . json_encode(compact('numbers', 'dates', 'values', 'looks', 'separators', 'serials')) . ";\n" . <<<'JS'
 var out = { numbers: [], dates: [], dates1904: [], shown: [], text: [] };
-input.numbers.forEach(function (text) { out.numbers.push(N.parseNumber ? N.parseNumber(text) : 'missing'); });
+input.numbers.forEach(function (text) {
+    out.numbers.push(N.parseNumber ? N.parseNumber(text, ',') : 'missing');
+    out.numbers.push(N.parseNumber ? N.parseNumber(text, '.') : 'missing');
+});
 input.dates.forEach(function (text) {
     out.dates.push(N.parseDate ? N.parseDate(text, false) : 'missing');
     out.dates1904.push(N.parseDate ? N.parseDate(text, true) : 'missing');
@@ -329,19 +341,19 @@ var numberText = N.fileKind('12', null, true, false);
 var stored = N.fileKind('2026-10-19', { n: 'date' }, false, false);
 out.kinds = [text.kind, numberText.kind, N.fileKind('12', null, false, false), stored, N.fileKind('', null, false, false).kind, N.fileKind('TRUE', null, false, false).kind];
 out.stored = [
-    N.stored('1234,5', false, N.fileKind('1234,5', null, false, false), number, false),
-    N.stored('12', false, numberText, number, false),
-    N.stored('12', false, numberText, {}, false),
-    N.stored('abc', false, text, number, false),
-    N.stored('19.10.2026', false, N.fileKind('19.10.2026', null, false, false), date, false),
-    N.stored('45000', false, numberText, date, false),
-    N.stored('2026-10-19', false, stored, number, false),
-    N.stored('99,9', true, text, money, false),
-    N.stored('12', true, text, {}, false),
-    N.stored('12', true, { kind: 'empty' }, {}, false),
-    N.stored('45000', true, text, date, false),
-    N.stored('45000', true, { kind: 'number', number: '1' }, date, false),
-    N.stored('=A1', true, { kind: 'empty' }, number, false)
+    N.stored('1234,5', false, N.fileKind('1234,5', null, false, false), number, false, ','),
+    N.stored('12', false, numberText, number, false, ','),
+    N.stored('12', false, numberText, {}, false, ','),
+    N.stored('abc', false, text, number, false, ','),
+    N.stored('19.10.2026', false, N.fileKind('19.10.2026', null, false, false), date, false, ','),
+    N.stored('45000', false, numberText, date, false, ','),
+    N.stored('2026-10-19', false, stored, number, false, ','),
+    N.stored('99,9', true, text, money, false, ','),
+    N.stored('12', true, text, {}, false, ','),
+    N.stored('12', true, { kind: 'empty' }, {}, false, ','),
+    N.stored('45000', true, text, date, false, ','),
+    N.stored('45000', true, { kind: 'number', number: '1' }, date, false, ','),
+    N.stored('=A1', true, { kind: 'empty' }, number, false, ',')
 ];
 var cells = [
     { value: '1234,5', typed: false, was: N.fileKind('1234,5', null, false, false) },
@@ -351,7 +363,7 @@ var cells = [
     { value: '5', typed: false, was: N.fileKind('5', null, false, false) },
     { value: '19.10.2026', typed: false, was: N.fileKind('19.10.2026', null, false, false) }
 ];
-out.count = [N.textCount(cells, number, false), N.textCount(cells, date, false), N.textCount(cells, {}, false)];
+out.count = [N.textCount(cells, number, false, ','), N.textCount(cells, date, false, ','), N.textCount(cells, {}, false, ',')];
 var simple = { ok: true, locked: {}, formulas: { C1: 'A1+B1' } };
 var other = { ok: true, locked: { D1: 'formula' }, formulas: { D1: 'VLOOKUP(A1,B:C,2,0)' } };
 var cell = [{ sheet: 0, cell: 'A1', value: '1' }];
@@ -394,7 +406,8 @@ function test_office_sheet_number_format_decimal_mark()
 {
 	$result = office_sheet_number_format_test_node(<<<'JS'
 var out = {};
-out.typed = [N.stored('20,5', true, { kind: 'empty' }, {}, false), N.stored('20,5', true, N.fileKind('1', null, false, false), {}, false), N.stored('20,5', true, { kind: 'string' }, {}, false)];
+out.typed = [N.stored('20,5', true, { kind: 'empty' }, {}, false, ','), N.stored('20,5', true, N.fileKind('1', null, false, false), {}, false, ','), N.stored('20,5', true, { kind: 'string' }, {}, false, ',')];
+out.english = [N.stored('20,5', true, { kind: 'empty' }, {}, false, '.'), N.stored('1,234', true, { kind: 'empty' }, {}, false, '.'), N.stored('1,234.50', true, N.fileKind('1', null, false, false), {}, false, '.'), N.stored('20.5', true, { kind: 'empty' }, {}, false, '.')];
 out.comma = ['27.5', '-0.25', '.5', '1.5E-05', '12', '2026-10-19', '12:30', 'abc', '1.2.3', ''].map(function (text) { return N.decimalText(text, ','); });
 out.point = N.decimalText('27.5', '.');
 out.none = N.decimalText('27.5', '');
@@ -407,6 +420,7 @@ JS
 	}
 
 	pg_assert_same(array('20.5', '20.5', null), $result['typed'], 'a comma decimal typed into an empty or number cell is a number; a text cell keeps text');
+	pg_assert_same(array(null, '1234', '1234.5', '20.5'), $result['english'], 'a point panel takes a comma as thousands grouping: "1,234" is 1234, "20,5" stays text (#12629)');
 	pg_assert_same(array('27,5', '-0,25', ',5', '1,5E-05', '12', '2026-10-19', '12:30', 'abc', '1.2.3', ''), $result['comma'], 'numbers take the comma, the rest stays');
 	pg_assert_same('27.5', $result['point'], 'a point panel draws a point');
 	pg_assert_same('27.5', $result['none'], 'no separator given: as the file writes it');
