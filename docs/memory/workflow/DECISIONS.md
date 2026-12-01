@@ -273,6 +273,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-137.md: Does a new installation start with structured data on? (owner, 2026-12-01, agent channel poll 17, message 275)
 - decisions-made-product-138.md: Where are the rules and the earlier parts?
 - decisions-made-product-138.md: Which feeds does a page with several lists announce? (owner, 2026-12-01, agent channel poll 19, message 277)
+- decisions-made-product-139.md: Where are the rules and the earlier parts?
+- decisions-made-product-139.md: May a connected agent apply a change of a page's words itself? (owner, 2026-12-02, agent channel poll 20, message 307)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)

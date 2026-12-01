@@ -355,6 +355,7 @@
 - decisions-made-product-136.md: Decisions made, product part 136 (2026-12-01): Create Contact opens with "Opt-In Status" off; a contact typed in by staff is not a campaign recipient until the switch is turned on
 - decisions-made-product-137.md: Decisions made, product part 137 (2026-12-01): a new installation starts with structured data (JSON-LD) on; running sites and restored backups keep their value
 - decisions-made-product-138.md: Decisions made, product part 138 (2026-12-01): a page that carries several lists announces a feed for each list under the list's own name; its ?rss=true address keeps answering as before
+- decisions-made-product-139.md: Decisions made, product part 139 (2026-12-02): a connected agent may apply a change of a page's words itself; layout changes stay proposals a designer applies
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video

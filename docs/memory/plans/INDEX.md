@@ -18,6 +18,7 @@
 - agent-channel-trial.md: Live trial of the agent channel on dev (2026-11-10): what is still to try and what the trial found wrong, fixed or not
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - agent-memory-search.md: Plan (owner 2026-11-23, opened 2026-11-26): text search and a per-project index in the channel and general memory for agents, this repository's memory mirrored there; steps MS1 to MS4
+- agent-page-words.md: Plan (owner 2026-12-02): an AI agent changes a page's words without clicking the canvas: the guide names Find and Replace, one operation replaces words in a proposal; steps PW1-PW3
 - app-key-mail-send-steps.md: Plan app-key-mail-send, steps MS1 to MS4: the gate and its rule, the Advanced section of Application Access, what people and agents see, close-out
 - app-key-mail-send.md: Plan app-key-mail-send: an application key sends Workspace e-mail without approval under a permission of its own, per application and mailbox, with a daily limit
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
