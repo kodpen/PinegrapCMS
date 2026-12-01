@@ -3236,7 +3236,8 @@ function connections_captcha_page($page, $id, $may_manage, $can_seal) {
 
 	}
 
-	$in_use = (pg_captcha_provider() === $id);
+	// Forms ask nothing while the CAPTCHA switch is off, whatever is chosen.
+	$in_use = pg_captcha_in_use($id, defined('CAPTCHA') && CAPTCHA, pg_captcha_provider());
 
 	$page['uses'] = '
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('security', 'pgset-captcha')) . '">

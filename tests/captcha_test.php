@@ -417,3 +417,17 @@ function test_form_captcha_check_list_values_refused()
 		$_SESSION['software']['form_captcha'] = $saved;
 	}
 }
+
+// A provider's page of Connections says forms use it only while the CAPTCHA
+// switch is on: with the switch off forms ask nothing, whatever provider is
+// chosen.
+function test_captcha_in_use_follows_the_switch()
+{
+	pg_assert_true(pg_captcha_in_use('turnstile', true, 'turnstile'), 'chosen, keys readable, switch on');
+	pg_assert_false(pg_captcha_in_use('turnstile', false, 'turnstile'), 'the switch is off');
+	pg_assert_false(pg_captcha_in_use('hcaptcha', true, 'turnstile'), 'another provider is chosen');
+	pg_assert_false(pg_captcha_in_use('', true, ''), 'the built-in question is no provider');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	pg_assert_contains("pg_captcha_in_use(\$id, defined('CAPTCHA') && CAPTCHA, pg_captcha_provider())", $screen, 'the page asks with the switch');
+}

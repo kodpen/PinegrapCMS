@@ -194,6 +194,21 @@ function pg_captcha_provider()
 }
 
 /**
+ * Whether forms use a provider now: it is the active one and the CAPTCHA
+ * switch is on. With the switch off forms ask nothing, whatever provider is
+ * chosen.
+ *
+ * @param string $provider
+ * @param bool   $captcha_on      the CAPTCHA switch (the CAPTCHA constant)
+ * @param string $active_provider pg_captcha_provider()
+ * @return bool
+ */
+function pg_captcha_in_use($provider, $captcha_on, $active_provider)
+{
+    return $captcha_on && is_string($provider) && ($provider !== '') && ($provider === $active_provider);
+}
+
+/**
  * The element a provider's script draws its widget in, and the script itself
  * when $with_script.
  *
