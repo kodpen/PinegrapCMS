@@ -844,6 +844,27 @@ function get_email_campaign_profile_options($exclude_ids = array(), $keep_id = 0
     }
     return $email_campaign_profile_options;
 }
+
+/**
+ * The language PHPMailer writes its error messages in: the panel language
+ * when PHPMailer ships phpmailer.lang-<code>.php for it, '' (its own
+ * English) for English or a language it has no file for.
+ *
+ * @param string $code panel language code
+ * @param string $dir  PHPMailer's language folder, ending in a slash
+ * @return string
+ */
+function pg_mail_phpmailer_language($code, $dir)
+{
+    $code = strtolower((string) $code);
+
+    if (($code === 'en') || !preg_match('/^[a-z]{2}(_[a-z]{2,4})?$/', $code)) {
+        return '';
+    }
+
+    return is_file($dir . 'phpmailer.lang-' . $code . '.php') ? $code : '';
+}
+
 /**
  * Takes the scheme off a link whose address is exactly a mail-merge field that
  * holds a whole address (href="http://^^review_url^^" becomes
@@ -2136,9 +2157,10 @@ function email($properties)
 
     $mail = new PHPMailer(true);
 
-    // Language setting
-    if (lang(array('info' => '')) == 'tr') {
-        $mail->setLanguage('tr', PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
+    // PHPMailer's own error messages in the panel language.
+    $phpmailer_language = pg_mail_phpmailer_language((string) lang(array('info' => '')), PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
+    if ($phpmailer_language !== '') {
+        $mail->setLanguage($phpmailer_language, PG_FUNCTIONS_DIR . '/includes/phpmailer/language/');
     }
 
     try {
