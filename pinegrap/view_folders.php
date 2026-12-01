@@ -266,6 +266,8 @@ $explorer_lang = array(
     'open_in_new_tab' => lang('Open in new tab'),
     'unsaved_changes' => lang('You have unsaved changes.'),
     'close_without_saving' => lang('Close without saving'),
+    // The close question's line, naming the file (file_close_modal).
+    'changes_not_saved' => lang('Your changes to {var:1} are not saved.'),
     'edit' => lang('Edit'),
     'download' => lang('Download'),
     'cut' => lang('Cut'),
@@ -279,12 +281,12 @@ $explorer_lang = array(
     'expand' => lang('Expand'),
     'collapse' => lang('Collapse'),
     'upload_file' => lang('Upload Files or Folders'),
-    'create_file' => lang('Create File'),
+    'create_file' => lang('New File'),
     'new_page' => lang('New Page'),
     // A designer gets two: the visual page, added to a design, and the
     // classic page screen.
-    'new_visual_page' => lang('Add Page'),
-    'new_page_legacy' => lang('Add Page (Legacy)'),
+    'new_visual_page' => lang('New Page'),
+    'new_page_legacy' => lang('New Page (Legacy)'),
     'refresh' => lang('Refresh'),
     'select_all' => lang('Select All'),
     'deselect_all' => lang('Deselect All'),
@@ -297,12 +299,14 @@ $explorer_lang = array(
     'new_image' => lang('New Image'),
     // The New menu's name window (askNewFileName()): its title per kind
     // and the line naming the folder the file is made in.
-    'new_name_titles' => array('docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image'), 'presentation' => lang('New Presentation')),
+    'new_name_titles' => array('txt' => lang('New File'), 'docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image'), 'presentation' => lang('New Presentation')),
     // The field names the file, or a presentation's title (the file name
     // is derived from it when it is saved).
     'new_name_labels' => array('file' => lang('File name'), 'presentation' => lang('Presentation name')),
     'new_name_folder' => lang('It is made in the {var:1} folder.'),
     'new_image_saved' => lang('{var:1} was created.'),
+    // Said when the name a new file is stored under is not the one typed.
+    'created_as' => lang('Created as {var:1}.'),
     'new_presentation' => lang('New Presentation'),
     'rotate_right' => lang('Rotate Right'),
     'image_editor_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
@@ -964,7 +968,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'new',
             'title' => lang('The New button'),
-            'text' => lang('This adds things where you are standing. Inside a folder it offers a folder, a page and a file; in a view across everything it offers only what belongs there. You can also drop files, and whole folders, straight onto the screen.')),
+            'text' => lang('This adds things where you are standing. Inside a folder it offers New Folder, New File, New Spreadsheet, New Document, New Image, New Presentation and New Page; each new file asks its name first. In a view across everything it offers only what belongs there. You can also drop files, and whole folders, straight onto the screen.')),
         array(
             'at' => 'search',
             'title' => lang('Search and view'),
@@ -1597,12 +1601,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <li id="create_backup_item" class="d-none"><button type="button" class="menu-item" id="create_backup_button"><span class="bi bi-database-add me-3"></span><?php echo lang('Create Backup'); ?></button></li>
                 <li id="new_folder_item"><button type="button" class="menu-item" id="new_folder_button"><span class="bi bi-folder-plus me-3"></span><?php echo lang('New Folder'); ?></button></li>
                 <li id="upload_file_item"><button type="button" class="menu-item" id="upload_file_button"><span class="bi bi-upload me-3"></span><?php echo lang('Upload Files or Folders'); ?></button></li>
-                <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('Create File'); ?></button></li>
+                <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('New File'); ?></button></li>
                 <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
                 <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
                 <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
                 <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New Presentation'); ?></button></li>
-                <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('Add Page'); ?></button></li>
+                <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('New Page'); ?></button></li>
                 <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
                 <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
             </ul>
@@ -2242,6 +2246,26 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             <button type="submit" class="pg-button pg-button-fill" id="new_file_create"><?php echo lang('Create'); ?></button>
         </div>
     </form>
+</dialog>
+
+<!-- The file window's close question, while a text file, a document or a
+     workbook has unsaved changes (requestCloseFileEditor()): Save and close
+     (the one filled button) saves as Save does and closes once the save
+     answered; Close without saving throws the changes away; Cancel, Escape
+     and the close button go back to the file. -->
+<dialog class="dialog pg-dialog-centered" id="file_close_modal" aria-labelledby="file_close_title">
+    <div class="d-flex align-items-start gap-3 p-5">
+        <span class="pg-icon-tile pg-icon-tile-lg pg-tone-warning" aria-hidden="true"><span class="bi bi-exclamation-triangle"></span></span>
+        <div class="min-w-0 flex-grow-1">
+            <div class="pg-title-section text-break" id="file_close_title"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
+    </div>
+    <div class="border-top p-5 d-flex flex-wrap justify-content-end gap-3">
+        <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
+        <button type="button" class="pg-button" id="file_close_discard"><?php echo lang('Close without saving'); ?></button>
+        <button type="button" class="pg-button pg-button-fill" id="file_close_save"><?php echo lang('Save and close'); ?></button>
+    </div>
 </dialog>
 
 <?php if ($explorer_ws_send) { ?>
@@ -11719,32 +11743,53 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
-    // Creates an empty text file and lets the person name it in place, the
-    // same flow a new folder gets. Editing afterwards goes to edit_file.php
-    // through the item's context menu or a double click.
+    // "New File": the name window asks the name first, as for the rows
+    // beside it (".txt" unless another ending is typed), then the empty
+    // text file is made and opened in the file window for writing.
     function createFile() {
 
         var folderId = createFileFolderId();
 
         if ((!newActions().file) || (folderId <= 0)) { return; }
 
-        api({ type: 'explorer_create_file', folder_id: folderId, name: L.new_file + '.txt' }, function (response) {
-            if (response.status === 'success') {
+        askNewFileName('txt', folderId, function (name, notice) {
+            api({ type: 'explorer_create_file', folder_id: folderId, name: name }, function (response) {
+                if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
+
                 if (state.recycle.available) {
                     pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
                 }
-                state.pendingRename = { kind: 'file', id: response.file.id };
-                reload();
-            } else {
-                toast(response.message || L.request_failed, false);
-            }
+
+                createdNotice(notice);
+                openMadeFile(response.file);
+            });
+        });
+    }
+
+    // The name a file was stored under, when it is not the one typed
+    // ("Created as Toplanti_notlari.txt."): a file name is its address.
+    function createdNotice(notice) {
+        if (notice) { toast(notice, true, null, { tone: 'warning' }); }
+    }
+
+    // A file just made from the New menu, selected in the list and opened
+    // in the file window.
+    function openMadeFile(file) {
+        var made = { kind: 'file', id: file.id, name: file.name, can_edit: true };
+
+        reload(function () {
+            var item = findItem('file', made.id);
+
+            if (item) { setSelection([item], item); }
+
+            openFileEditor(item || made);
         });
     }
 
     // ── The New menu's name window ──────────────────────────────────────
     //
-    // "New Document", "New Spreadsheet" and "New Image" make nothing until a
-    // name is given. The window opens on the default name (made unique by
+    // "New File", "New Document", "New Spreadsheet" and "New Image" make
+    // nothing until a name is given. The window opens on the default name (made unique by
     // the server, as the create used to number it) with the extension
     // beside the field and the folder on its line; Create asks the server
     // whether the name is free and says a refusal under the field. Only a
@@ -11754,7 +11799,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // is no refusal, the canvas save numbers it.
     var newNameAsk = null;
     var newNameModal = null;
-    var NEW_NAME_ICONS = { docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image', presentation: 'bi-file-earmark-slides' };
+    var NEW_NAME_ICONS = { txt: 'bi-file-earmark-text', docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image', presentation: 'bi-file-earmark-slides' };
     // A presentation is saved as a canvas PNG.
     var NEW_NAME_EXTENSIONS = { presentation: 'png' };
 
@@ -11766,6 +11811,15 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         error.hidden = !message;
 
         if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
+    }
+
+    // "New File" shows ".txt" beside the field until an ending is typed
+    // ("notes.md"), which is then kept (pg_explorer_new_typed_ending()).
+    function newNameEnding() {
+        var ending = document.getElementById('new_file_ext');
+        var typed = newNameAsk && (newNameAsk.kind === 'txt') && /[^.\s]\.[A-Za-z][A-Za-z0-9]{0,9}$/.test(document.getElementById('new_file_name').value.trim());
+
+        ending.hidden = !!typed;
     }
 
     function submitNewFileName() {
@@ -11791,7 +11845,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             }
 
             newNameAsk = null;
-            pgUI.dialog.hide(document.getElementById('new_file_modal')).then(function () { ask.made(response.name); });
+            // A text file is made under its whole name, a typed ending kept;
+            // the other kinds take the name without the ending they add.
+            var name = (ask.kind === 'txt') ? response.file_name : response.name;
+
+            pgUI.dialog.hide(document.getElementById('new_file_modal')).then(function () { ask.made(name, response.notice || ''); });
         }, function () {
             ask.busy = false;
             button.disabled = false;
@@ -11814,7 +11872,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 submitNewFileName();
             });
 
-            document.getElementById('new_file_name').addEventListener('input', function () { newNameError(''); });
+            document.getElementById('new_file_name').addEventListener('input', function () {
+                newNameError('');
+                newNameEnding();
+            });
 
             pgUI.dialog.on(element, 'shown', function () {
                 var input = document.getElementById('new_file_name');
@@ -11850,6 +11911,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             document.getElementById('new_file_name').value = response.name || '';
             document.getElementById('new_file_create').disabled = false;
             newNameError('');
+            newNameEnding();
 
             ask.shown = true;
             newNameModal.show();
@@ -11874,7 +11936,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if ((!newActions().file) || (folderId <= 0)) { return; }
 
-        askNewFileName(kind, folderId, function (name) {
+        askNewFileName(kind, folderId, function (name, notice) {
             api({ type: 'explorer_create_office', folder_id: folderId, kind: kind, name: name }, function (response) {
                 if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
 
@@ -11882,15 +11944,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
                 }
 
-                var made = { kind: 'file', id: response.file.id, name: response.file.name, can_edit: true };
-
-                reload(function () {
-                    var item = findItem('file', made.id);
-
-                    if (item) { setSelection([item], item); }
-
-                    openFileEditor(item || made);
-                });
+                createdNotice(notice);
+                openMadeFile(response.file);
             });
         });
     }
@@ -11922,7 +11977,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if ((!newActions().image) || (folderId <= 0)) { return; }
 
-        askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name) {
+        askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name, notice) {
             window.pgImageEditor.open({
                 blank: presentation
                     ? { width: BLANK_PRESENTATION_SIZE[0], height: BLANK_PRESENTATION_SIZE[1], background: '#ffffff' }
@@ -11940,7 +11995,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
                     var response = result.file || {};
 
-                    toast(fmt(L.new_image_saved, [response.name || '']), true);
+                    // Stored under another name than the one typed (letters
+                    // an address cannot carry, or numbered as taken): said.
+                    if (response.name && (notice || (response.name !== name + '.png'))) {
+                        createdNotice(fmt(L.created_as, [response.name]));
+                    } else {
+                        toast(fmt(L.new_image_saved, [response.name || '']), true);
+                    }
 
                     // Somewhere other than where the operator is standing --
                     // the flat views create into the top folder -- so the
@@ -16077,20 +16138,49 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     // Close asks this. With nothing changed the window simply closes; with
-    // something changed the confirm dialog asks, and only "Close without
-    // saving" throws the changes away.
+    // something changed the close question asks (file_close_modal): Save
+    // and close, Close without saving, or Cancel to go back to the file.
+    var fileCloseModal = null;
+
     function requestCloseFileEditor() {
 
         if (!fileEditDirty()) { hideModal(fileEditModal, 'file_edit_modal'); return; }
 
-        var close = function (ok) { if (ok) { hideModal(fileEditModal, 'file_edit_modal'); } };
+        var element = document.getElementById('file_close_modal');
 
-        if (typeof window.pgConfirm !== 'function') { close(window.confirm(L.unsaved_changes)); return; }
+        // A save still on its way answers first; asking now would offer a
+        // second one.
+        if (fileEdit.saving || !element) { return; }
 
-        window.pgConfirm({ title: L.unsaved_changes, message: '', confirmText: L.close_without_saving, cancelText: L.cancel, variant: 'warning' }).then(close);
+        if (!fileCloseModal) {
+            fileCloseModal = pgUI.dialog.get(element, { backdrop: 'static', keyboard: true });
+
+            pgUI.dialog.on(element, 'shown', function () { document.getElementById('file_close_save').focus(); });
+
+            // Each answer acts once the question has closed, the file window
+            // being the dialog under it (ui/dialog-result-after-close.md).
+            document.getElementById('file_close_discard').addEventListener('click', function () {
+                pgUI.dialog.hide(element).then(function () { hideModal(fileEditModal, 'file_edit_modal'); });
+            });
+
+            document.getElementById('file_close_save').addEventListener('click', function () {
+                pgUI.dialog.hide(element).then(function () {
+                    if (!fileEdit || fileEdit.saving) { return; }
+
+                    // Closed only once the save answered; a refused save
+                    // keeps the window and says why in it.
+                    saveFileEditor(function () { hideModal(fileEditModal, 'file_edit_modal'); });
+                });
+            });
+        }
+
+        document.getElementById('file_close_title').textContent = fmt(L.changes_not_saved, [document.getElementById('file_edit_name').value || fileEdit.file.name]);
+        fileCloseModal.show();
     }
 
-    function saveFileEditor() {
+    // closed: given by the close question's Save and close, called once
+    // the save succeeded instead of keeping the window open.
+    function saveFileEditor(closed) {
 
         if (!fileEdit) { return; }
 
@@ -16166,6 +16256,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // closes it. A window closed or swapped while the server wrote
             // is left alone.
             if (!fileEdit || (fileEdit.file !== file)) { return; }
+
+            if (typeof closed === 'function') {
+                fileEdit.saving = false;
+                fileEdit.baseline = fileEditSnapshot();
+                closed();
+                return;
+            }
 
             keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
 
@@ -16855,7 +16952,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     document.getElementById('new_image_button').addEventListener('click', function () { createBlankImage(false); });
     document.getElementById('new_presentation_button').addEventListener('click', function () { createBlankImage(true); });
 
-    // Add Page (visual): the design chooser, with the folder on screen as the
+    // New Page (the visual page): the design chooser, with the folder on screen as the
     // new page's folder and its design offered first.
     function openVisualPageChooser() {
         if (window.pgDesignTarget) { window.pgDesignTarget.open({ mode: 'add', folder: state.folderId || 0 }); }
@@ -17644,7 +17741,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 </script>
 </main>
 <?php
-// The design chooser behind Add Page (visual).
+// The design chooser behind New Page (the visual page).
 if (($user['role'] < 2) && ($explorer_area != 'catalog')) {
     echo pg_designer_target_modal();
 }

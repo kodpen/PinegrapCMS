@@ -50,7 +50,7 @@ function test_explorer_file_window_builds_the_head()
 	pg_assert_contains("download: { label: L.download,", $source, 'Download is in the menu');
 	pg_assert_contains("fileEditHead.setState(dirty ? 'unsaved' : null);", $source, 'the state says Unsaved changes');
 	pg_assert_contains("head.setState('failed', { reason: message });", $source, 'a refused save says Could not save with the reason');
-	pg_assert_contains("confirmText: L.close_without_saving", $source, 'Close asks in the confirm dialog');
+	pg_assert_contains("id=\"file_close_discard\"><?php echo lang('Close without saving'); ?>", $source, 'Close asks in the close question');
 	pg_assert_contains("'close_without_saving' => lang('Close without saving'),", $source, 'the confirm keeps the words of today');
 	pg_assert_contains("history: function (canUndo, canRedo) {", $source, 'Undo and Redo of an Office file stand in the head');
 	pg_assert_false(strpos($source, 'showFileEditUnsaved') !== false, 'the foot\'s unsaved line is gone');

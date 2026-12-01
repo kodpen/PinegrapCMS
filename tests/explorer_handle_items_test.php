@@ -50,14 +50,21 @@ function test_explorer_items_handlers_live_in_their_own_file()
 	pg_assert_contains('pg_explorer_child_folders($node_id, $user, $folders_that_user_has_access_to)', $handler, 'the tree keeps the folder filter');
 }
 
-// A name without a dot gets ".txt"; a name with any dot is kept as typed.
+// "New File" keeps an ending typed for it and adds ".txt" otherwise; an
+// ending starts with a letter, so a version number is part of the name.
 function test_explorer_new_file_name()
 {
-	pg_assert_same('notes.txt', pg_explorer_new_file_name('notes'), 'bare name');
-	pg_assert_same('notes.md', pg_explorer_new_file_name('notes.md'), 'own extension');
-	pg_assert_same('.htaccess', pg_explorer_new_file_name('.htaccess'), 'leading dot');
-	pg_assert_same('notes.', pg_explorer_new_file_name('notes.'), 'trailing dot');
-	pg_assert_same('Yeni dosya.txt', pg_explorer_new_file_name('Yeni dosya'), 'multibyte bare name');
+	pg_assert_same('notes.txt', pg_explorer_new_kind_file_name('txt', 'notes'), 'bare name');
+	pg_assert_same('notes.md', pg_explorer_new_kind_file_name('txt', 'notes.md'), 'own ending');
+	pg_assert_same('notes.TXT', pg_explorer_new_kind_file_name('txt', ' notes.TXT '), 'its ending kept as typed');
+	pg_assert_same('Plan v1.2.txt', pg_explorer_new_kind_file_name('txt', 'Plan v1.2'), 'a version number is no ending');
+	pg_assert_same('notes..txt', pg_explorer_new_kind_file_name('txt', 'notes.'), 'trailing dot');
+	pg_assert_same('.htaccess.txt', pg_explorer_new_kind_file_name('txt', '.htaccess'), 'a dotfile is no ending');
+	pg_assert_same('Yeni dosya.txt', pg_explorer_new_kind_file_name('txt', 'Yeni dosya'), 'multibyte bare name');
+	pg_assert_same('md', pg_explorer_new_typed_ending('notes.md'), 'the typed ending');
+	pg_assert_same('', pg_explorer_new_typed_ending('notes'), 'none');
+	pg_assert_same('', pg_explorer_new_typed_ending(array('x')), 'not text');
+	pg_assert_same(lang('New file') . '.txt', pg_explorer_new_kind_default('txt'), 'the window opens on "New file"');
 }
 
 // Nothing failed is success, even when nothing moved (already in place);

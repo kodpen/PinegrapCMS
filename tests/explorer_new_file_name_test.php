@@ -74,7 +74,8 @@ function test_explorer_new_kind_default()
 	pg_assert_same(pg_office_new_name('xlsx'), pg_explorer_new_kind_default('xlsx'), 'spreadsheet');
 	pg_assert_same(pg_office_new_name('docx'), pg_explorer_new_kind_default('docx'), 'document');
 	pg_assert_same(lang('New image') . '.png', pg_explorer_new_kind_default('png'), 'image');
-	pg_assert_same('', pg_explorer_new_kind_default('txt'), 'other kinds');
+	pg_assert_same(lang('New file') . '.txt', pg_explorer_new_kind_default('txt'), 'a text file');
+	pg_assert_same('', pg_explorer_new_kind_default('pdf'), 'other kinds');
 }
 
 // The check door reads only; the named create refuses a taken name with the
@@ -114,9 +115,86 @@ function test_explorer_new_name_window()
 	$office = substr($folders, (int) strpos($folders, 'function createOfficeFile('), 1500);
 	$image = substr($folders, (int) strpos($folders, 'function createBlankImage('), 1500);
 
-	pg_assert_contains("askNewFileName(kind, folderId, function (name)", $office, 'a document or spreadsheet asks first');
+	pg_assert_contains("askNewFileName(kind, folderId, function (name, notice)", $office, 'a document or spreadsheet asks first');
 	pg_assert_contains("type: 'explorer_create_office', folder_id: folderId, kind: kind, name: name", $office, 'and is made under that name');
-	pg_assert_contains("askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name)", $image, 'an image or a presentation asks first');
+	pg_assert_contains("askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name, notice)", $image, 'an image or a presentation asks first');
 	pg_assert_contains('save: { mode: \'new\', folderId: folderId, name: name }', $image, 'and is saved under that name');
 	pg_assert_contains("type: 'explorer_new_name'", $folders, 'the window checks the name');
+}
+
+// "Created as {name}." only when the stored name is not the typed one.
+function test_explorer_new_created_notice()
+{
+	pg_assert_same('', pg_explorer_new_created_notice('Report.docx', 'Report.docx'), 'stored as typed');
+	pg_assert_same('', pg_explorer_new_created_notice(' Report.docx ', 'Report.docx'), 'spaces around are no change');
+	pg_assert_same(lang(array('string' => 'Created as {var:1}.', 'vars' => array('Toplanti_notlari.txt'))), pg_explorer_new_created_notice(pg_explorer_new_kind_file_name('txt', 'Toplantı notları'), prepare_file_name('Toplantı notları.txt')), 'letters an address cannot carry');
+	pg_assert_contains('Toplanti_notlari.txt', pg_explorer_new_created_notice('Toplantı notları.txt', 'Toplanti_notlari.txt'), 'names the stored file');
+	pg_assert_same('', pg_explorer_new_created_notice('Report.docx', ''), 'nothing stored');
+	pg_assert_same('', pg_explorer_new_created_notice(null, 'Report.docx'), 'not text');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$door = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_new_name('), 3000);
+
+	pg_assert_contains("'notice' => isset(\$request['name']) ? pg_explorer_new_created_notice(pg_explorer_new_kind_file_name(\$kind, \$request['name']), \$name) : '',", $door, 'the window\'s check answers the notice');
+}
+
+// The New menu: one way of naming its rows; "New File" asks the name like
+// the rows beside it and is made under it, refused when taken.
+function test_explorer_new_menu_rows()
+{
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$menu = substr($folders, (int) strpos($folders, 'id="new_folder_item"'), 2500);
+
+	foreach (array('New Folder', 'Upload Files or Folders', 'New File', 'New Spreadsheet', 'New Document', 'New Image', 'New Presentation', 'New Page') as $label) {
+		pg_assert_contains("lang('" . $label . "')", $menu, $label . ' is a row');
+	}
+
+	foreach (array('Create File', 'Add Page') as $label) {
+		pg_assert_false(strpos($menu, "lang('" . $label) !== false, $label . ' is renamed');
+	}
+
+	pg_assert_contains("'create_file' => lang('New File'),", $folders, 'the right-click menu names it so');
+	pg_assert_contains("'new_visual_page' => lang('New Page'),", $folders, 'the designed page');
+	pg_assert_contains("'new_page_legacy' => lang('New Page (Legacy)'),", $folders, 'the old page screen');
+	pg_assert_contains("insideCatalog() ? L.new_product : (canVisualPages ? L.new_page_legacy : L.new_page)", $folders, 'in the catalog the row keeps what it opens');
+
+	$file = substr($folders, (int) strpos($folders, 'function createFile('), 1200);
+
+	pg_assert_contains("askNewFileName('txt', folderId, function (name, notice)", $file, 'New File asks the name first');
+	pg_assert_contains("type: 'explorer_create_file', folder_id: folderId, name: name", $file, 'and is made under it');
+	pg_assert_contains('openMadeFile(response.file);', $file, 'and opened in the file window');
+	pg_assert_false(strpos($file, 'pendingRename') !== false, 'no longer named in place');
+	pg_assert_contains("var name = (ask.kind === 'txt') ? response.file_name : response.name;", $folders, 'a typed ending is kept');
+	pg_assert_contains("ending.hidden = !!typed;", $folders, '".txt" is shown until an ending is typed');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$create = substr($handler, (int) strpos($handler, 'function pg_explorer_handle_create_file('), 1500);
+
+	pg_assert_contains("pg_explorer_new_name_check('txt', isset(\$request['name']) ? \$request['name'] : '')", $create, 'a taken or blocked name is refused');
+	pg_assert_false(strpos($create, 'get_unique_name(') !== false, 'not numbered');
+}
+
+// The file window's close question: the file named, three buttons, the
+// save closing only once it answered.
+function test_explorer_file_close_question()
+{
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$dialog = substr($folders, (int) strpos($folders, '<dialog class="dialog pg-dialog-centered" id="file_close_modal"'), 1800);
+
+	pg_assert_contains("'changes_not_saved' => lang('Your changes to {var:1} are not saved.'),", $folders, 'the question names the file');
+	pg_assert_contains('class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang(\'Cancel\'); ?>', $dialog, 'Cancel');
+	pg_assert_contains('class="pg-button" id="file_close_discard"><?php echo lang(\'Close without saving\'); ?>', $dialog, 'Close without saving');
+	pg_assert_contains('class="pg-button pg-button-fill" id="file_close_save"><?php echo lang(\'Save and close\'); ?>', $dialog, 'Save and close, the primary');
+	pg_assert_same(1, substr_count($dialog, 'pg-button-fill'), 'one filled button');
+
+	$ask = substr($folders, (int) strpos($folders, 'function requestCloseFileEditor('), 2600);
+
+	pg_assert_contains("saveFileEditor(function () { hideModal(fileEditModal, 'file_edit_modal'); });", $ask, 'Save and close closes after the save');
+	pg_assert_false(strpos($ask, 'pgConfirm') !== false, 'not the two-button confirm');
+
+	$save = substr($folders, (int) strpos($folders, 'function saveFileEditor('), 6000);
+	$refused = strpos($save, "failed(response.message || L.request_failed);");
+	$closes = strpos($save, 'closed();');
+
+	pg_assert_true(($refused !== false) && ($closes !== false) && ($refused < $closes), 'a refused save keeps the window and says why');
 }

@@ -4628,6 +4628,7 @@
     "Create, edit and publish site pages": "Site sayfalarını oluşturun, düzenleyin ve yayınlayın",
     "Create/Update Submitted Form": "Gönderi Formu Oluştur/Güncelle",
     "Created": "Oluşturulma",
+    "Created as {var:1}.": "{var:1} olarak oluşturuldu.",
     "Created by": "Oluşturan",
     "Created by {var:1}, {var:2}": "{var:1} oluşturdu, {var:2}",
     "Created in the Basit Kargo panel under Settings. Basit Kargo has no test mode: every label created is a real, charged shipment.": "Basit Kargo panelinde Ayarlar altında oluşturulur. Basit Kargo'nun test modu yoktur: oluşturulan her etiket gerçek, ücretli bir gönderidir.",
