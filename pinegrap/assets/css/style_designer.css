@@ -599,6 +599,8 @@
 .sd-nc-done a, .sd-nc-hint a { color: inherit; text-decoration: underline; }
 .sd-nc-foot { justify-content: flex-end; gap: .4rem; }
 .sd-nc-note { margin-right: auto; }
+/* On a phone the note takes its own line, so the buttons stay on one. */
+.sd-pw-sheet .sd-nc-note { flex: 1 0 100%; }
 .sd-nc-btn { height: 30px; padding: 0 .8rem; border: 1px solid var(--sd-panel-border); border-radius: 8px; background: transparent; color: var(--sd-text); font-size: 12px; }
 .sd-nc-btn.sd-nc-primary { border-color: var(--sd-accent); background: var(--sd-accent); color: var(--sd-on-accent); }
 .sd-nc-btn:disabled { opacity: .45; }
@@ -617,6 +619,10 @@
 .sd-pw-sheet .sd-pw-menu-item { height: 44px; }
 .sd-pw-sheet .sd-pw-rest { height: 44px; }
 .sd-pw-sheet .sd-nc-input, .sd-pw-sheet .sd-nc-kind, .sd-pw-sheet .sd-nc-btn { height: 40px; font-size: 16px; }
+/* The kind is a button, not a text box: 14 px keeps "Option set" and its
+   arrow inside the narrower column of a phone. */
+.sd-pw-sheet .sd-nc-field { grid-template-columns: 14px 1fr 1fr 26px; }
+.sd-pw-sheet .sd-nc-kind { gap: .25rem; padding: 0 .4rem; font-size: 14px; }
 .sd-pw-sheet .sd-pw-foot:not(.sd-nc-foot), .sd-pw-sheet .sd-pw-kbd, .sd-pw-sheet .sd-pw-row .sd-pw-enter { display: none !important; }
 
 /* Settings modal: see SETTINGS MODAL further below. */
