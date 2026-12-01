@@ -840,6 +840,28 @@ $maintenance_parts['maintenance'] = array('html' => '
         </div>
     </div>') + pg_maintenance_fold_mode($maintenance_ready, (bool) $maintenance_mode, $maintenance_until, $maintenance_now);
 
+// ── Tools ──
+//
+// The maintenance tools of the old dashboard's System Status widget, from the
+// same list (includes/fn/maintenance_tools.php): one line a tool, its button
+// answering under it. The buttons are type="button" and post nothing with the
+// pane's Save. The row is left out when a person may see none of them.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+$maintenance_tools = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(pg_maintenance_tools_facts(), (int) $user['role']));
+
+if ($maintenance_tools) {
+    $maintenance_parts['tools'] = array('html' => '
+    <div id="pgset-tools" class="pg-set-card">
+        <div class="card">
+            <div class="card-header bg-reset border-0 pg-title-section">' . lang('Tools') . '</div>
+            <div class="card-body">
+                ' . pg_maintenance_tools_row_html($maintenance_tools) . '
+            </div>
+        </div>
+    </div>') + pg_maintenance_fold_tools($maintenance_tools);
+}
+
 // ── The rows ──
 $maintenance_rows = array();
 

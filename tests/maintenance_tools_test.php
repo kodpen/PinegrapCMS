@@ -1,0 +1,187 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The maintenance tools as one list (includes/fn/maintenance_tools.php): the
+ * old System Status widget's column and Site Settings' Tools row read it; who
+ * may press each tool; the row's lines and its closed line; the two draws
+ * never share an id.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+function maintenance_tools_test_check($key, $state, $extra = array())
+{
+	return $extra + array(
+		'key'     => $key,
+		'job'     => true,
+		'state'   => $state,
+		'icon'    => 'bi-circle',
+		'color'   => 'fg-primary',
+		'title'   => $key,
+		'value'   => $state,
+		'message' => $key . ' hint',
+	);
+}
+
+function maintenance_tools_test_facts($overrides = array())
+{
+	return $overrides + array(
+		'checks'         => array(
+			maintenance_tools_test_check('Last Backup', 'ok', array('href' => 'backups.php')),
+			maintenance_tools_test_check('Software Update', 'warn', array('href' => 'software_update.php')),
+			maintenance_tools_test_check('Web Server Rules', 'fail', array('detail' => array(array('label' => 'Rule A', 'state' => 'fail', 'when' => '')))),
+			maintenance_tools_test_check('Write Permissions', 'warn'),
+			array('key' => 'SSL', 'job' => false, 'state' => 'ok'),
+		),
+		'server_rules'   => array('todo' => 2, 'valid' => true),
+		'ca_bundle'      => array('exists' => true, 'stamp' => 1700000000, 'mode' => '', 'reason' => '', 'configured' => '', 'count' => 140, 'source' => 'https://curl.se/ca/cacert.pem'),
+		'ca_bundle_date' => '14.11.2023',
+		'storage'        => array('database' => 1048576, 'files' => null, 'images' => 0, 'backups' => 2048, 'total' => 1050624),
+		'image_formats'  => array('WebP'),
+		'software_dir'   => 'pinegrap',
+		'clean_up_href'  => '/pinegrap/clean_up.php',
+	);
+}
+
+function maintenance_tools_test_keys($lines)
+{
+	$keys = array();
+
+	foreach ($lines as $line) {
+		$keys[] = $line['key'];
+	}
+
+	return $keys;
+}
+
+function maintenance_tools_test_line($lines, $key)
+{
+	foreach ($lines as $line) {
+		if ($line['key'] === $key) {
+			return $line;
+		}
+	}
+
+	return null;
+}
+
+function test_maintenance_tools_list_order()
+{
+	$lines = pg_maintenance_tools_list(maintenance_tools_test_facts(), 0);
+
+	// A failing check, the warnings, the tools, the healthy checks, storage,
+	// then the device's notifications.
+	pg_assert_same(
+		array('Web Server Rules', 'Software Update', 'Write Permissions', 'database_deep_check', 'purge_cache', 'ca_bundle_update', 'clean_up', 'Last Backup', 'storage', 'push'),
+		maintenance_tools_test_keys($lines),
+		'the widget\'s order'
+	);
+}
+
+function test_maintenance_tools_who_may()
+{
+	$admin = pg_maintenance_tools_list(maintenance_tools_test_facts(), 0);
+	$manager = pg_maintenance_tools_list(maintenance_tools_test_facts(), 2);
+
+	foreach (array('Web Server Rules', 'Write Permissions', 'ca_bundle_update') as $key) {
+		pg_assert_same('job', maintenance_tools_test_line($admin, $key)['action']['kind'], $key . ': an administrator\'s button');
+		pg_assert_same(null, maintenance_tools_test_line($manager, $key)['action'], $key . ': none for a manager');
+	}
+
+	foreach (array('database_deep_check', 'purge_cache') as $key) {
+		pg_assert_same($key, maintenance_tools_test_line($manager, $key)['action']['action'], $key . ': a manager\'s too');
+	}
+
+	pg_assert_same('link', maintenance_tools_test_line($manager, 'clean_up')['action']['kind'], 'Clean Up opens its screen');
+
+	// No rules to write: no Fix, whoever looks.
+	$done = pg_maintenance_tools_list(maintenance_tools_test_facts(array('server_rules' => array('todo' => 0, 'valid' => true))), 0);
+	pg_assert_same(null, maintenance_tools_test_line($done, 'Web Server Rules')['action'], 'nothing to write');
+}
+
+function test_maintenance_tools_row_lines()
+{
+	$admin = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(maintenance_tools_test_facts(), 0));
+	pg_assert_same(
+		array('Web Server Rules', 'Write Permissions', 'database_deep_check', 'purge_cache', 'ca_bundle_update', 'clean_up', 'storage', 'push'),
+		maintenance_tools_test_keys($admin),
+		'the tools, and a check while its way out is a tool'
+	);
+
+	$manager = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(maintenance_tools_test_facts(), 2));
+	pg_assert_same(
+		array('database_deep_check', 'purge_cache', 'ca_bundle_update', 'clean_up', 'storage', 'push'),
+		maintenance_tools_test_keys($manager),
+		'no Fix line for one who may not fix'
+	);
+
+	pg_assert_same(
+		array('Database', 'Image derivatives (WebP)', 'Backups'),
+		array_map(function ($row) {
+			return $row['label'];
+		}, maintenance_tools_test_line($manager, 'storage')['detail']),
+		'a figure that could not be read is left out'
+	);
+}
+
+function test_maintenance_tools_fold_line()
+{
+	$admin = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(maintenance_tools_test_facts(), 0));
+	$fold = pg_maintenance_fold_tools($admin);
+	pg_assert_same('Web Server Rules, Write Permissions', $fold['line'], 'names what asks for attention');
+	pg_assert_true($fold['attention'], 'asks for attention');
+
+	$manager = pg_maintenance_tools_row_lines(pg_maintenance_tools_list(maintenance_tools_test_facts(), 2));
+	$quiet = pg_maintenance_fold_tools($manager);
+	pg_assert_same('Nothing to do', $quiet['line'], 'nothing to do');
+	pg_assert_false($quiet['attention'], 'no attention');
+
+	$missing = pg_maintenance_tools_list(maintenance_tools_test_facts(array('ca_bundle' => array('exists' => false, 'stamp' => 0, 'mode' => '', 'reason' => '', 'configured' => '', 'count' => 0, 'source' => ''))), 2);
+	pg_assert_same('CA certificate bundle', pg_maintenance_fold_tools(pg_maintenance_tools_row_lines($missing))['line'], 'a missing bundle asks too');
+}
+
+function test_maintenance_tools_ids_never_shared()
+{
+	$lines = pg_maintenance_tools_list(maintenance_tools_test_facts(), 0);
+	$widget = pg_maintenance_tools_widget_html($lines);
+	$row = pg_maintenance_tools_row_html(pg_maintenance_tools_row_lines($lines));
+
+	// The widget keeps the ids its script and the redraw read.
+	foreach (array('purge_cache', 'purge_cache_state', 'purge_cache_result', 'database_deep_check_state', 'ca_bundle_update_state', 'server_config_repair', 'write_permissions_repair', 'push_widget_row', 'push_widget_note') as $id) {
+		pg_assert_contains('id="' . $id . '"', $widget, 'the widget keeps ' . $id);
+	}
+
+	preg_match_all('/\bid="([^"]+)"/', $widget, $widget_ids);
+	preg_match_all('/\bid="([^"]+)"/', $row, $row_ids);
+
+	pg_assert_same(array(), array_values(array_intersect($widget_ids[1], $row_ids[1])), 'no id drawn twice when the dialog opens over the old dashboard');
+
+	foreach (array('database_deep_check', 'purge_cache', 'ca_bundle_update', 'server_config_repair', 'write_permissions_repair') as $action) {
+		pg_assert_contains('id="pgset_tool_' . $action . '" data-pg-tool="' . $action . '"', $row, 'the row runs ' . $action);
+		pg_assert_contains('id="pgset_tool_' . $action . '_state"', $row, $action . ': its state');
+		pg_assert_contains('id="pgset_tool_' . $action . '_result"', $row, $action . ': its answer');
+	}
+
+	pg_assert_same(false, strpos($row, '<form'), 'no form inside the pane\'s form');
+	pg_assert_same(false, strpos($row, 'type="submit"'), 'nothing posts with the pane\'s Save');
+}
+
+function test_maintenance_tools_widget_reads_the_list()
+{
+	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
+	$pane = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/maintenance.php');
+
+	pg_assert_contains('pg_maintenance_tools_widget_html(', $widget, 'the widget draws the list');
+	pg_assert_contains('pg_maintenance_tools_list(', $pane, 'the row reads the same list');
+	pg_assert_same(false, strpos($widget, 'id="purge_cache"'), 'no tool drawn by hand in the widget');
+}
