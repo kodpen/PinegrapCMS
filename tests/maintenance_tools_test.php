@@ -185,3 +185,36 @@ function test_maintenance_tools_widget_reads_the_list()
 	pg_assert_contains('pg_maintenance_tools_list(', $pane, 'the row reads the same list');
 	pg_assert_same(false, strpos($widget, 'id="purge_cache"'), 'no tool drawn by hand in the widget');
 }
+
+// The new dashboard's chip of a check whose way out is a tool carries its
+// Fix, for the person the endpoint answers, under ids of its own.
+function test_maintenance_tools_fixes_for_the_dashboard_chips()
+{
+	$lines = pg_maintenance_tools_list(maintenance_tools_test_facts(), 0);
+	$fixes = pg_maintenance_tools_fixes($lines);
+
+	pg_assert_same(array('Web Server Rules', 'Write Permissions'), array_keys($fixes), 'only the checks a tool repairs');
+
+	foreach (array('Web Server Rules' => 'server_config_repair', 'Write Permissions' => 'write_permissions_repair') as $key => $action) {
+		pg_assert_contains('id="pg_dash_tool_' . $action . '" data-pg-tool="' . $action . '"', $fixes[$key], $key . ' runs ' . $action);
+		pg_assert_contains('id="pg_dash_tool_' . $action . '_state"', $fixes[$key], $key . ': its state');
+		pg_assert_contains('id="pg_dash_tool_' . $action . '_result"', $fixes[$key], $key . ': its answer');
+		pg_assert_contains('id="pg_dash_tool_' . $action . '_message"', $fixes[$key], $key . ': its message');
+		pg_assert_contains('data-confirm-content="', $fixes[$key], $key . ' asks first, as the widget does');
+		pg_assert_contains('>Fix</span>', $fixes[$key], $key . ' reads Fix');
+	}
+
+	// Nobody but an administrator gets one, as server_config_repair and
+	// write_permissions_repair answer.
+	foreach (array(1, 2) as $role) {
+		pg_assert_same(array(), pg_maintenance_tools_fixes(pg_maintenance_tools_list(maintenance_tools_test_facts(), $role)), 'role ' . $role);
+	}
+
+	// No id the widget or the Site Settings row draws.
+	$widget = pg_maintenance_tools_widget_html($lines);
+	$row = pg_maintenance_tools_row_html(pg_maintenance_tools_row_lines($lines));
+	preg_match_all('/\bid="([^"]+)"/', implode('', $fixes), $fix_ids);
+	preg_match_all('/\bid="([^"]+)"/', $widget . $row, $other_ids);
+
+	pg_assert_same(array(), array_values(array_intersect($fix_ids[1], $other_ids[1])), 'no id shared with the widget or the row');
+}

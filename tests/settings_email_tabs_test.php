@@ -176,6 +176,13 @@ function test_settings_email_old_addresses_land_on_their_tab()
 	pg_assert_contains("var shift = moved[String(key || '')] ? String(moved[String(key)]).split('|') : null;", $js, 'open() turns an old key into E-mail on its tab');
 	pg_assert_contains('if (file && moved[file]) {', $js, 'fromUrl() turns an old page into E-mail on its tab');
 	pg_assert_contains("String(moved.mail_sending || 'email|').split('|')", $js, 'and SMTP Settings\' old address too');
+
+	// A var named moved inside fromUrl() would shadow the map for the whole
+	// function: every settings_<pane>.php link without an old card anchor then
+	// threw, and the link left the screen for the settings page.
+	$from = substr($js, strpos($js, 'function fromUrl(href) {'));
+	$from = substr($from, 0, strpos($from, "\n    }\n"));
+	pg_assert_same(false, strpos($from, 'var moved'), 'fromUrl() reads the moved map, never a local of that name');
 	pg_assert_contains('window.pgSettingsTabReveal(el);', $js, 'a card of the other tab opens its tab first');
 	pg_assert_contains("'#settings/' + list.getAttribute('data-pg-set-pane') + '/' + panel.id", $js, 'the tab is kept in the dialog\'s address');
 	pg_assert_contains("form.setAttribute('action', String(form.getAttribute('action') || '').split('#')[0] + '#' + panel.id);", $js, 'and in the page\'s, where the form posts back to it');

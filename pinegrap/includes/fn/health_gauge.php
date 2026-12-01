@@ -705,9 +705,12 @@ function pg_system_status_order($reading_checks)
  * @param int    $role           the reader's role, for the links they may follow
  * @param string $detail_prefix  the start of a detail panel's id, numbered by
  *                               slot; two chip lists on one page need two
+ * @param array  $fixes          check key => the markup of the tool that
+ *                               repairs it, put at the foot of its panel; a
+ *                               chip with one opens a panel even without rows
  * @return string HTML
  */
-function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system_status_detail_')
+function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system_status_detail_', $fixes = array())
 {
     // A chip each, not a tile each. Twelve tiles across half a
     // card put the label at nine pixels with the value at nine
@@ -766,9 +769,10 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                 <i class="bi ' . h($health_check['icon']) . '"></i>
                 <span class="pg-check-name">' . h($health_check['label']) . '</span>' . $check_value;
 
-        $check_panel = '';
+        $check_key = isset($health_check['key']) ? (string) $health_check['key'] : '';
+        $check_fix = (($check_key !== '') && isset($fixes[$check_key])) ? (string) $fixes[$check_key] : '';
 
-        if ($check_detail) {
+        if ($check_detail || ($check_fix !== '')) {
 
             // Rows the check brought with it. They exist nowhere
             // else, so the chip has to be able to show them
@@ -804,7 +808,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
                     <i class="bi bi-chevron-down pg-check-caret"></i>
                 </button>
                 <div class="collapse pg-job-slot" id="' . $check_id . '">
-                    <div class="pg-job-panel">' . $check_rows . '</div>
+                    <div class="pg-job-panel">' . $check_rows . $check_fix . '</div>
                 </div>';
 
         } else {

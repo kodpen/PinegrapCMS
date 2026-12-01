@@ -380,6 +380,51 @@ function pg_maintenance_tools_row_lines($lines)
 }
 
 /**
+ * The Fix of a failed check whose way out is a tool (Web Server Rules, Write
+ * Permissions), as markup for the foot of that check's chip panel on the new
+ * dashboard's System Status card. Only while the list offers it to this
+ * person, so the role the endpoint asks for decides here too. Pure but for
+ * lang().
+ *
+ * The ids carry their own prefix: the Site Settings dialog, whose Tools row
+ * draws the same buttons as pgset_tool_, opens over the dashboard.
+ *
+ * @param array[] $lines  pg_maintenance_tools_list()
+ * @param string  $prefix the start of each button's id
+ * @return array check key => HTML
+ */
+function pg_maintenance_tools_fixes($lines, $prefix = 'pg_dash_tool_')
+{
+    $fixes = array();
+
+    foreach ((array) $lines as $line) {
+
+        $a = isset($line['action']) ? $line['action'] : null;
+
+        if (empty($line['tool']) || !is_array($a) || ($a['kind'] !== 'job') || empty($a['fix'])) {
+            continue;
+        }
+
+        $id = $prefix . $a['action'];
+
+        $fixes[$line['key']] = '
+                    <div class="d-flex justify-content-end pt-1">
+                        <button type="button" class="pg-job-btn pg-job-btn-fix" id="' . h($id) . '" data-pg-tool="' . h($a['action']) . '"'
+            . (($a['title'] !== '') ? ' title="' . h($a['title']) . '"' : '')
+            . ' data-busy-label="' . h($a['busy']) . '" data-idle-label="' . h($a['label']) . '"'
+            . (($a['confirm'] !== '') ? ' data-confirm-content="' . h($a['confirm']) . '"' : '')
+            . ' data-failed-label="' . h($a['failed']) . '">'
+            . '<i class="bi ' . h($a['icon']) . '" aria-hidden="true"></i><span id="' . h($id) . '_state">' . h($a['label']) . '</span></button>
+                    </div>
+                    <div class="pg-job-result d-none" id="' . h($id) . '_result" role="status">
+                        <div class="pg-job-panel-row"><span id="' . h($id) . '_message"></span></div>
+                    </div>';
+    }
+
+    return $fixes;
+}
+
+/**
  * The row's closed line: the names of what asks for attention, or "Nothing to
  * do". Pure but for lang().
  *

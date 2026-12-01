@@ -874,10 +874,20 @@
     color: #a5b4fc;
   }
 
+  /* "Tools" and "Changes", side by side at the head's end. */
+  .pg-dash-status-links {
+    display: inline-flex;
+    align-items: center;
+    gap: .875rem;
+  }
+
   .pg-dash-status-details {
     padding: 0;
     border: 0;
+    background: none;
     font-size: .8125rem;
+    line-height: 1.5;
+    cursor: pointer;
     color: var(--pgd-accent);
     text-decoration: none;
   }

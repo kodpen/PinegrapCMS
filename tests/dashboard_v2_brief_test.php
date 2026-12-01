@@ -168,3 +168,25 @@ function test_dashboard_v2_brief_script()
 	pg_assert_contains("\$request['dashboard'] === 'v2'", $endpoint, 'the endpoint tells the dashboards apart');
 	pg_assert_contains('pg_dashboard_v2_brief_data($user, time())', $endpoint, 'and draws the new one as the page does');
 }
+
+// The deep database check: the old dashboard points at the widget below the
+// greeting; the new one, whose card has no such button, names the Tools row
+// and links it. Nobody below the User role is told.
+function test_dashboard_v2_brief_deep_check_names_the_place()
+{
+	$old = pg_dashboard_brief_deep_check(2, '', 'settings_maintenance.php#pgset-tools');
+	pg_assert_contains('system status widget', $old['text']);
+	pg_assert_same('', $old['ask'], 'no offer: the widget is on this screen');
+
+	$new = pg_dashboard_brief_deep_check(0, 'v2', 'settings_maintenance.php#pgset-tools');
+	pg_assert_contains('under Tools in Updates and maintenance', $new['text']);
+	pg_assert_same(false, strpos($new['text'], 'widget'), 'no widget on the new dashboard');
+	pg_assert_same('settings_maintenance.php#pgset-tools', $new['href']);
+	pg_assert_true($new['ask'] !== '', 'the line offers to open it');
+
+	pg_assert_same(null, pg_dashboard_brief_deep_check(3, 'v2', 'x'), 'a User is not told');
+	pg_assert_same(null, pg_dashboard_brief_deep_check(3, '', 'x'), 'a User is not told on the old one either');
+
+	$brief = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/brief.php');
+	pg_assert_contains("pg_settings_link('maintenance', 'pgset-tools')", $brief, 'the greeting links the row');
+}
