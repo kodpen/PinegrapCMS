@@ -13066,6 +13066,24 @@ var pgSettingsModal = (function () {
         return (at < 0) ? null : nodes[at];
     }
 
+    // What shows the found field: the label, or for a label only a screen
+    // reader reads (a code field's), the head of its sub-fold or the field.
+    function markOf(spot) {
+
+        if (!spot.classList.contains('visually-hidden')) {
+            return spot;
+        }
+
+        var fold = spot.closest('details');
+        var head = fold ? fold.querySelector(':scope > summary') : null;
+
+        if (head) {
+            return head;
+        }
+
+        return (spot.control && spot.control.getClientRects().length) ? spot.control : spot;
+    }
+
     // The rows that answer the query, best first: by rank, then by fit, then
     // in the order of the list.
     function rankHits(rows, q) {
@@ -13904,10 +13922,12 @@ var pgSettingsModal = (function () {
                         form.scrollTop += spot.getBoundingClientRect().top - box.top - 48;
                     }
 
-                    spot.classList.remove('pg-sm-found');
-                    void spot.offsetWidth;
-                    spot.classList.add('pg-sm-found');
-                    window.setTimeout(function () { spot.classList.remove('pg-sm-found'); }, 2000);
+                    var mark = markOf(spot);
+
+                    mark.classList.remove('pg-sm-found');
+                    void mark.offsetWidth;
+                    mark.classList.add('pg-sm-found');
+                    window.setTimeout(function () { mark.classList.remove('pg-sm-found'); }, 2000);
                 }
             }
         });
