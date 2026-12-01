@@ -5795,6 +5795,12 @@
     color: var(--pgd-good);
   }
 
+  /* The empty place of a step's menu (.pg-icon-button-sm), so every "Do
+     it" stands in one column. */
+  .pg-dash-launch-menu-slot {
+    flex: 0 0 28px;
+  }
+
   /* "Make your site from a description": a row of its own under the
      steps, set off by a line, since it is not a step. */
   .pg-dash-launch-describe {

@@ -455,3 +455,16 @@ function test_launch_journey_describe_line()
 	pg_assert_same(null, pg_launch_journey_describe_line('Pinegrap AI is not set up.'), 'left out without Pinegrap AI');
 	pg_assert_same(null, pg_launch_journey_describe_line(null), 'an unknown answer leaves it out');
 }
+
+// "Do it" stands in one column down the card: a step with no menu of its
+// own keeps the menu's place empty while another step has one; with no menu
+// on the card no place is kept.
+function test_launch_journey_card_do_it_column()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_launch.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
+
+	pg_assert_contains('el("span", "pg-dash-launch-menu-slot")', $js, 'an empty menu place');
+	pg_assert_contains('(data.rows || []).some(function (other) { return !other.done && other.hide; })', $js, 'kept only while some step has a menu');
+	pg_assert_true((bool) preg_match('/\.pg-dash-launch-menu-slot \{\s*flex: 0 0 28px;/', $css), 'as wide as the menu button');
+}

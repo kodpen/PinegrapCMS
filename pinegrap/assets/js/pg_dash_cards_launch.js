@@ -657,6 +657,12 @@
                         });
                     }
                 }]));
+            } else if ((data.rows || []).some(function (other) { return !other.done && other.hide; })) {
+                // The menu's place stays empty, so "Do it" lines up with
+                // the steps that have one.
+                var slot = el("span", "pg-dash-launch-menu-slot");
+                slot.setAttribute("aria-hidden", "true");
+                side.appendChild(slot);
             }
         }
 
