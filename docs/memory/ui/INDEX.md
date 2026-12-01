@@ -791,6 +791,7 @@
 - settings-ecommerce-shipping-stock.md: Site Settings › Ecommerce, the Shipping, Address autocomplete and Stock locations rows opened (EC3): groups, the carriers' and label services' drawing, Add a location, the default as a list
 - settings-ecommerce-store-payments.md: Site Settings › Ecommerce, the Store and Payment methods rows opened (EC2): groups, the pane's drawing helpers, what moved into Store, the gateway script kept
 - settings-ecommerce.md: Site Settings › Ecommerce as eleven folded rows under Enable Commerce: order, the rules every row keeps, which file holds which row, Gift cards and Rewards as two cards, anchors, what stayed
+- settings-email-save-parts.md: E-mail's save runs one tab per post (pg_email_save_parts()); a test-only post says no "saved" line; Password missing; the notice goes on a tab change (#12696)
 - settings-email-tabs.md: Site Settings › E-mail (EM1): one category, tabs E-mail sending and Mailboxes under their old gates, the tab kept in the address, old keys, pages and anchors opening their tab, the save per tab [decision: here]
 - settings-features-rows.md: Site Settings › Features below the Modules board: the folded rows Site search, Sharing buttons, Speed, Badge and the rest, their card ids, state lines and what moved into them
 - settings-features.md: Site Settings › Features: the Modules board of switch rows, what each row says and posts, Commerce and Accounting with Open, the old card ids, why it was redrawn and what stayed [decision: here]
