@@ -4040,9 +4040,9 @@ function pg_push_hint($text) {
     // The card has no room for the explanation, so its row says the state and
     // the button stays out of reach rather than promising something it cannot
     // do.
-    $('#push_widget_note').text(pg_push.strings.state_blocked || '');
+    $('.pg-push-note').text(pg_push.strings.state_blocked || '');
     $('.pg-push-toggle').prop('disabled', true);
-    $('#push_widget_row').removeClass('d-none');
+    $('.pg-push-row').removeClass('d-none');
 
     // The element is rendered with the home-screen sentence already in it, so an
     // empty string here means "show what is there", not "blank the row". A
@@ -4069,8 +4069,9 @@ function pg_push_is_installed() {
         || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
 }
 
-// The same state is drawn in two places - under the bell and in the system
-// status card - and the card arrives by ajax long after this file has run. Both
+// The same state is drawn in three places - under the bell, in the system
+// status card and in Site Settings' Tools row - and the card and the row
+// arrive by ajax long after this file has run. Both
 // are painted by class rather than by id so that neither has to know the other
 // exists, and the card's row is revealed here because until this runs there is
 // nothing true to put in it.
@@ -4086,8 +4087,8 @@ function pg_push_paint($subscribed)
     $('#push_toggle').prop('checked', !!$subscribed);
     $('#push_row .pg-bell-foot-icon').toggleClass('bi-bell', !$subscribed).toggleClass('bi-bell-fill', !!$subscribed);
 
-    $('#push_widget_note').text($subscribed ? (pg_push.strings.state_on || '') : (pg_push.strings.state_off || ''));
-    $('#push_widget_row').removeClass('d-none');
+    $('.pg-push-note').text($subscribed ? (pg_push.strings.state_on || '') : (pg_push.strings.state_off || ''));
+    $('.pg-push-row').removeClass('d-none');
 }
 
 // The permission prompt must be asked for by the click itself. Anything awaited
@@ -8869,7 +8870,7 @@ $(function () {
     // Anything on the card that asks before it acts. The question text rides on
     // the control so the wording stays with the thing being confirmed, and
     // stays translated by PHP.
-    $(document).on('click', '.pg-job-btn[data-confirm-content]', function (event) {
+    $(document).on('click', '.pg-job-btn[data-confirm-content], [data-pg-tool][data-confirm-content]', function (event) {
         if (!window.confirm($(this).attr('data-confirm-content'))) {
             event.preventDefault();
         }
@@ -8939,14 +8940,19 @@ $(function () {
     // refuse a second press, redraw the card, and put the answer in the panel
     // under their own row rather than in an alert -- it is a report, it names
     // files and counts, and the operator may want to read it twice.
+    //
+    // The same jobs are drawn in Site Settings' Tools row, which opens over the
+    // old dashboard, so the parts are found from the pressed button's own id
+    // (the widget's is the action, the row's pgset_tool_ and the action).
     function pg_health_job($button, action) {
 
-        var idle   = $button.attr('data-idle-label'),
+        var id     = $button.attr('id'),
+            idle   = $button.attr('data-idle-label'),
             busy   = $button.attr('data-busy-label'),
             failed = $button.attr('data-failed-label'),
-            state  = '#' + action + '_state',
-            result = '#' + action + '_result',
-            note   = '#' + action + '_message';
+            state  = '#' + id + '_state',
+            result = '#' + id + '_result',
+            note   = '#' + id + '_message';
 
         $button.prop('disabled', true);
         $(state).text(busy);
@@ -8954,7 +8960,7 @@ $(function () {
 
         function settle(summary, message) {
             window.pgHealthReload(function () {
-                var fresh = document.getElementById(action);
+                var fresh = document.getElementById(id);
                 var active = document.activeElement;
 
                 $(state).text(summary);
@@ -8962,12 +8968,12 @@ $(function () {
                 $(result).removeClass('d-none');
                 // The redraw brought a new button with it; the old one is gone
                 // from the document, so this re-enables whichever is there now.
-                $('#' + action).prop('disabled', false);
+                $('#' + id).prop('disabled', false);
 
                 // Focus was on the pressed button, which the redraw removed, so
                 // it fell to the body. It goes to the new button, unless the
                 // operator has moved on to something else meanwhile.
-                if (fresh && (!active || (active === document.body) || !document.contains(active) || $(active).closest('.card[widget-id="2"]').length)) {
+                if (fresh && (fresh !== active) && (!active || (active === document.body) || !document.contains(active) || $(active).closest('.card[widget-id="2"]').length)) {
                     fresh.focus({ preventScroll: true });
                 }
 
@@ -8996,30 +9002,15 @@ $(function () {
         });
     }
 
-    // The full CHECK TABLE sweep. Minutes on a large database, which is why the
-    // row says so while it runs.
-    $(document).on('click', '#database_deep_check', function (event) {
-
-        var $button = $(this);
-
-        if (event.isDefaultPrevented() || $button.prop('disabled')) {
-            return;
-        }
-
-        pg_health_job($button, 'database_deep_check');
-    });
-
-    // Writing the missing rules into the web root's web.config / .htaccess.
-    // The report names the file, how many rules went in and where the copy of
-    // the old one was kept, which is more than a dialog should be asked to
-    // hold.
+    // Every job's button carries its action in data-pg-tool: the CHECK TABLE
+    // sweep (minutes on a large database), the rules file and the write
+    // permissions (whose reports name files and counts), the cache purge (it
+    // used to be a link that took the card away) and the CA bundle update.
     //
-    // The question is asked by the delegated data-confirm-content handler
-    // above, which runs first and calls preventDefault() when the operator says
-    // no. On a link that is enough, because the default action is the
-    // navigation; a <button> has no default action to stop, so the flag has to
-    // be read rather than relied on.
-    $(document).on('click', '#server_config_repair', function (event) {
+    // A job that asks first is asked by the delegated data-confirm-content
+    // handler above, which runs first and calls preventDefault() on a "no"; a
+    // <button> has no default action to stop, so the flag is read here.
+    $(document).on('click', '[data-pg-tool]', function (event) {
 
         var $button = $(this);
 
@@ -9027,55 +9018,7 @@ $(function () {
             return;
         }
 
-        pg_health_job($button, 'server_config_repair');
-    });
-
-    // Opening the folders and files of the software the web server cannot
-    // write to (0777 / 0666), so the next update can replace everything. Same
-    // confirm-then-run shape as the rules file: the delegated
-    // data-confirm-content handler asks first and preventDefault()s a "no".
-    $(document).on('click', '#write_permissions_repair', function (event) {
-
-        var $button = $(this);
-
-        if (event.isDefaultPrevented() || $button.prop('disabled')) {
-            return;
-        }
-
-        pg_health_job($button, 'write_permissions_repair');
-    });
-
-    // Clearing the caches. This used to be a link to purge_cache.php, which
-    // does the work and then lands the operator on settings.php -- so pressing
-    // a button on a dashboard card took the card away, and the one number the
-    // purge had just invalidated went unread. Same work, same function behind
-    // it, answered in place.
-    $(document).on('click', '#purge_cache', function (event) {
-
-        var $button = $(this);
-
-        if (event.isDefaultPrevented() || $button.prop('disabled')) {
-            return;
-        }
-
-        pg_health_job($button, 'purge_cache');
-    });
-
-    // Replacing data/cacert.pem with the current Mozilla root list. The
-    // report names the new date and count and, when the download is refused,
-    // why -- an older file, a truncated one, a certificate OpenSSL could not
-    // read -- which is more than a dialog should hold. Same confirm-then-run
-    // shape as the other jobs: the delegated data-confirm-content handler
-    // asks first and preventDefault()s a "no".
-    $(document).on('click', '#ca_bundle_update', function (event) {
-
-        var $button = $(this);
-
-        if (event.isDefaultPrevented() || $button.prop('disabled')) {
-            return;
-        }
-
-        pg_health_job($button, 'ca_bundle_update');
+        pg_health_job($button, $button.attr('data-pg-tool'));
     });
 });
 

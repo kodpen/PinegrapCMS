@@ -1,11 +1,11 @@
 ---
 name: settings-maintenance
-description: Site Settings › Updates and maintenance as folded rows: the eight rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save)
+description: Site Settings › Updates and maintenance as folded rows: the nine rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save)
 module: maintenance_settings_fold
 ---
 
 ## How is the pane drawn?
-- Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) since #11876, in this order: Update channel, Maintenance mode, Scheduled jobs, Backups, Storage, Operations alerts, Sales watch, Chat notifications. The registry's sections follow the same order and names.
+- Folded rows (`pg_settings_fold()`, `ui/settings-fold-rows.md`) since #11876, in this order: Update channel, Maintenance mode, Scheduled jobs, Backups, Storage, Tools, Operations alerts, Sales watch, Chat notifications. The registry's sections follow the same order and names.
 - Order, names, icons and lines: `includes/fn/maintenance_settings_fold.php` (`pg_maintenance_fold_order()`, `pg_maintenance_fold_face()`, `pg_maintenance_fold_<part>()`, pure but for `lang()` and `date()`); `includes/settings/maintenance.php` reads the facts. Test: `tests/settings_maintenance_fold_test.php`.
 - Each card is drawn whole inside its row. Scheduled jobs opened as a list of jobs: `ui/settings-maintenance-cron.md`; the other rows opened: `ui/settings-maintenance-open-rows.md`.
 
@@ -15,6 +15,7 @@ module: maintenance_settings_fold
 - Scheduled jobs: "Runs every minute · 6 jobs with it" (jobs selected that can run with the general job, none while the master switch is off, none config.php switched off: #12036); "Not scheduled: nothing runs on its own" when the general job never ran, "Stopped: the general job last ran …" past its `stale_after`; both ask for attention.
 - Backups: the remote copy's place (or On this server) and the newest backup's time (`pg_backup_newest()`); "No backup yet" or a failed remote copy asks for attention.
 - Storage: "Files on the disk", "In the bucket {name}", "Moving files: 1,240 left" (or Bringing files back, paused); a failed last "Save and test" asks for attention.
+- Tools: the names of what asks for attention, or "Nothing to do" (`ui/settings-maintenance-tools.md`).
 - Operations alerts: "By e-mail to 2 addresses and to devices", e-mail or devices alone, "On the bell only", or Off.
 - Sales watch: "Watching, normal sensitivity" (and "· 1 channel paused"), "Paused until 02.01.2027" (the store's pause, its last day), Off when every alert is off, or "Off with Operations alerts".
 - Chat notifications: the targets' labels (the service's name for one without), at most three then "and N more", or None.

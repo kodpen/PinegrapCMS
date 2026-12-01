@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  */
 function pg_maintenance_fold_order()
 {
-    return array('channel', 'maintenance', 'cron', 'backup', 'storage', 'alerts', 'sales-watch', 'chat-notify');
+    return array('channel', 'maintenance', 'cron', 'backup', 'storage', 'tools', 'alerts', 'sales-watch', 'chat-notify');
 }
 
 /**
@@ -47,6 +47,8 @@ function pg_maintenance_fold_face($key)
             return array('name' => lang('Backups'), 'icon' => 'bi-archive', 'tone' => 'pg-tone-teal');
         case 'storage':
             return array('name' => lang('Storage'), 'icon' => 'bi-hdd-stack', 'tone' => 'pg-tone-system');
+        case 'tools':
+            return array('name' => lang('Tools'), 'icon' => 'bi-tools', 'tone' => 'pg-tone-gray');
         case 'alerts':
             return array('name' => lang('Operations alerts'), 'icon' => 'bi-bell', 'tone' => 'pg-tone-rose');
         case 'sales-watch':
