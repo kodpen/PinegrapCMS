@@ -49,6 +49,10 @@
 - designer-use-round.md: Plan (owner 2026-11-26): the Page Design Studio's features of 2026-11 used in a browser as a first-time person, their faults fixed, their look brought to the chrome's rules; steps UR1 to UR8
 - erp-edocument-leftovers.md: Open ERP work (e-document phase 3): Paraşüt send path, queue worker, İşbaşı live key, code lists, e-waybill, accountant sign-off; owner works on it locally
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
+- file-bin-confirm-word.md: Plan (owner 2026-12-01): moving plain files to the File Manager's Recycle Bin asks with a button only; the typed word stays for folders, pages and the rest; one step, BW1
+- first-use-dead-ends-steps-2.md: Plan first-use-dead-ends, step FU3: a button's data-confirm-content question is asked in the panel's own confirm dialog, not the browser's; which handlers, the delete's look, what stays for later
+- first-use-dead-ends-steps.md: Plan first-use-dead-ends, steps FU1 (the Workspace's direct messages) and FU2 (the File Manager's New menu and the editor's close question): what each draws, the texts, tests, screen check
+- first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -76,8 +80,10 @@
 - new-site-design-choice-screen.md: Plan part (owner 2026-12-01): the installer's screen drawn anew in the panel's look with Bootstrap 6: its frame, each step's fields, the progress and result, what leaves the old screen
 - new-site-design-choice-steps.md: Plan part (architect 2026-12-01): steps ND3 to ND11: the installer's five steps, its screen drawn anew in the panel's look, the design step, design later, feature pages, leftovers
 - new-site-design-choice.md: Plan (owner 2026-11-30, 2026-12-01): a new site's design chosen in the installer's five steps and in the panel's New design window; steps in new-site-design-choice-steps.md
+- new-user-notice-link.md: Plan (owner 2026-12-01): the Create User notice shows a single-use set password link with a copy button, never the password, when "Notify User" is off; one step, NU1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
 - prototype-features-steps-3.md: Plan prototype-features, PF5 and PF6: a flow played in the viewer and shared by an address with its id; the Visitors lens with views a page and clicks a link; where each breaks, the tests
 - prototype-features-steps-4.md: Plan prototype-features, PF7 and PF8 and what waits: Export site map as a printed sheet and a CSV, the View and More menus at the end, the close-out's files, pages opened on a share link
@@ -96,6 +102,7 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
+- site-units-setting.md: Plan (owner 2026-12-01): a site-wide choice of units, kilograms and centimetres or pounds and inches, for the boxes that take a weight or a size; one config column; steps UN1, UN2
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route

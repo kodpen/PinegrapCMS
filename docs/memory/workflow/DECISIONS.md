@@ -261,6 +261,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-132.md: May staff see a record that is not live on its designed page? (owner, 2026-12-01, agent channel poll 10, message 224)
 - decisions-made-product-133.md: Where are the rules and the earlier parts?
 - decisions-made-product-133.md: When does the add-on system's table come? (owner, 2026-12-01, agent channel poll 11, message 235)
+- decisions-made-product-134.md: Where are the rules and the earlier parts?
+- decisions-made-product-134.md: What does the Create User notice show when the user is not notified? (owner, 2026-12-01, agent channel poll 12, message 253)
+- decisions-made-product-135.md: Where are the rules and the earlier parts?
+- decisions-made-product-135.md: What is the product screen's name box called? (owner, 2026-12-01, agent channel poll 13, message 254)
+- decisions-made-product-135.md: When does a move to the Recycle Bin ask for the typed word? (owner, 2026-12-01, agent channel poll 15, message 256)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)
@@ -878,6 +883,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-6.md: Which schema was approved on 2026-10-30 (afternoon)?
 - decisions-made-schema-6.md: Which schema was approved on 2026-10-30 (evening)?
 - decisions-made-schema-6.md: A marker column on `log` for the e-mail-a-friend limit? (#3802)
+- decisions-made-schema-60.md: Where are the rules and the earlier parts?
+- decisions-made-schema-60.md: Does the site get a choice of units? (owner, 2026-12-01, agent channel poll 14, message 255)
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)
@@ -1823,6 +1830,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/bug-hunt.md: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); it fixes its finds in its own PR
 - workflow/coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators
 - workflow/coordinator-no-plans.md: Design template plans are paused (2026-11-09) but for the lines the owner opened on 2026-11-11, and low priority (2026-11-08); open bug issues are work like plan steps; bug hunts fill the rest
+- workflow/coordinator-two-stopped.md: Coordinator 2 (@koor2) starts no new worker since 2026-12-01; Coordinator 1 (@koor1) alone gives out plan steps, bug issues and hunts
 - workflow/coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27)
 - workflow/coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task
 - workflow/coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota

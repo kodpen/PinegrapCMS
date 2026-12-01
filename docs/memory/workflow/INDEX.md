@@ -266,6 +266,7 @@
 - coordinator-limits.md: Coordinator rules: model and effort, the limit guard, a new worker for a decided draft, the session depth limit of 8, archiving done workers and old coordinators [decision: here]
 - coordinator-no-plans.md: Design template plans are paused (2026-11-09) but for the lines the owner opened on 2026-11-11, and low priority (2026-11-08); open bug issues are work like plan steps; bug hunts fill the rest [decision: here]
 - coordinator-todo-list.md: Coordinator's to-do list (2026-10-27): one item per worker PR in the list shown in its own window, added when the draft is on GitHub, struck through once the PR is merged
+- coordinator-two-stopped.md: Coordinator 2 (@koor2) starts no new worker since 2026-12-01; Coordinator 1 (@koor1) alone gives out plan steps, bug issues and hunts [decision: here]
 - coordinator-worker-brief.md: A coordinator's worker brief (task, memory folder, the end at the ready label) and how a worker is started: a session or a background worker, as the coordinator chooses (owner 2026-11-27) [decision: here]
 - coordinator-worker-steps.md: A worker does one task and ends at the ready label (since 2026-11-19; three steps before); every step goes to a new session, never to an idle or ended worker; work in one file or screen is one task [decision: here]
 - coordinator-workers.md: How many workers a coordinator keeps: 10 working (since 2026-11-29; 8 before); a ready PR or a session waiting on someone else does not count; when fewer; no count from the quota [decision: here]
@@ -334,6 +335,8 @@
 - decisions-made-product-131.md: Decisions made, product part 131 (2026-12-01): a presentation made in the Artifact Canvas is saved as a .pptx, the open scene's PNG is the second way under the Save arrow
 - decisions-made-product-132.md: Decisions made, product part 132 (2026-12-01): staff who may edit a form record see it on its designed page while it is not live, marked "not live"; visitors as before
 - decisions-made-product-133.md: Decisions made, product part 133 (2026-12-01): the add-on system's addons table and its steps AH4 to AH8 wait until 2026.11.0 has shipped
+- decisions-made-product-134.md: Decisions made, product part 134 (2026-12-01): the Create User notice shows a set password link, never the password, when "Notify User" is off
+- decisions-made-product-135.md: Decisions made, product part 135 (2026-12-01): a product's "Short Description" is called "Product Name" and comes first; a files-only move to the Recycle Bin asks without the typed word
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
@@ -484,6 +487,7 @@
 - decisions-made-schema-58.md: Decisions made, schema part 58 (2026-11-29): no table for the panel's replies to a form submission; a reply is a row of comments, kept apart by rules
 - decisions-made-schema-59.md: Decisions made, schema part 59 (2026-11-29): team talks are stored as Workspace messages, a visitor's and a customer's talk stay in the chat tables (poll 274); it turns "no DM type in the Workspace"
 - decisions-made-schema-6.md: Decisions list, schema part 6 (2026-10-30 midday on): district and plate_code, iys_sms_status, form_fields.rules, the marketplace auto-invoice switch, erp_quote_links, erp_quote_templates
+- decisions-made-schema-60.md: Decisions made, schema part 60 (2026-12-01): a site-wide choice of units (kilograms and centimetres, or pounds and inches) kept in one new config column
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp
