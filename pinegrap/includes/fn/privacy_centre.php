@@ -412,6 +412,7 @@ function pg_privacy_centre_rule_faces()
         'orders'   => array('bi-bag', 'pg-tone-violet'),
         'requests' => array('bi-envelope-check', 'pg-tone-rose'),
         'chats'    => array('bi-chat-dots', 'pg-tone-blue'),
+        'amazon_orders' => array('bi-box-seam', 'pg-tone-amber'),
     );
 }
 
@@ -455,6 +456,7 @@ function pg_privacy_centre_rule_sample_url($key, $id)
         'forms'    => 'edit_submitted_form.php?id=',
         'carts'    => 'view_order.php?id=',
         'orders'   => 'view_order.php?id=',
+        'amazon_orders' => 'view_order.php?id=',
         'requests' => 'privacy_centre.php?view=requests&request=',
     );
 
@@ -466,12 +468,16 @@ function pg_privacy_centre_rule_sample_url($key, $id)
  * of them would lose by erase entry, and who would be left alone and why.
  * Pure but for lang().
  *
+ * The Amazon orders rule adds what its orders are counted from (delivery,
+ * shipping, cancellation) and how many have no day to count from.
+ *
  * @param array $dry     pg_privacy_rule_dry_run()
  * @param array $skips   reason => label (pg_privacy_rules_labels()['skips'])
  * @param array $entries erase entry => label (pg_privacy_erase_labels())
+ * @param array $bases   base => label (pg_privacy_rules_labels()['bases'])
  * @return array list of kind (go | keep | info), text, line
  */
-function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entries)
+function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entries, array $bases = array())
 {
     $counts = isset($dry['counts']) && is_array($dry['counts']) ? $dry['counts'] : pg_privacy_rule_counts();
     $total = (int) ($dry['total'] ?? 0);
@@ -479,16 +485,32 @@ function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entr
     $number = function ($value) {
         return pg_format_number((int) $value, 0);
     };
+    $based = array();
+    $none = array();
 
-    if ($total === 0) {
-        return array(array('kind' => 'info', 'text' => lang('Nothing reaches the period now.'), 'line' => ''));
+    foreach ((isset($dry['bases']) && is_array($dry['bases'])) ? $dry['bases'] : array() as $base => $rows) {
+        if ((int) $rows <= 0) {
+            continue;
+        }
+
+        $label = isset($bases[$base]) ? $bases[$base] : $base;
+
+        if ($base === 'none') {
+            $none[] = array('kind' => 'keep', 'text' => lang(array('string' => '{var:1}: {var:2} not taken', 'vars' => array($label, $number($rows)))), 'line' => '');
+        } else {
+            $based[] = array('kind' => 'info', 'text' => lang(array('string' => '{var:1}: {var:2}', 'vars' => array($label, $number($rows)))), 'line' => '');
+        }
     }
 
-    $effects = array(array(
+    if ($total === 0) {
+        return array_merge(array(array('kind' => 'info', 'text' => lang('Nothing reaches the period now.'), 'line' => '')), $none);
+    }
+
+    $effects = array_merge(array(array(
         'kind' => 'info',
         'text' => lang(array('string' => '{var:1} records reach the period', 'vars' => array($number($total)))),
         'line' => ($checked < $total) ? lang(array('string' => 'The first {var:1} were checked; the lines below count them.', 'vars' => array($number($checked)))) : '',
-    ));
+    )), $based);
 
     foreach (array('deleted' => 'deleted', 'anonymised' => 'anonymised') as $side => $word) {
         foreach ((array) ($counts[$side] ?? array()) as $entry => $rows) {
@@ -515,7 +537,7 @@ function pg_privacy_centre_dry_run_effects(array $dry, array $skips, array $entr
         $effects[] = array('kind' => 'info', 'text' => lang('None of them would change.'), 'line' => '');
     }
 
-    return $effects;
+    return array_merge($effects, $none);
 }
 
 /**
@@ -641,6 +663,7 @@ function pg_privacy_centre_rules_card(array $card)
                         <input type="hidden" name="action" value="rules_save">
                         <div class="pg-set-fold">' . $rows . '</div>
                         <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, and anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>
                         ' . $forms . '
                         <div class="mt-5">
                             <label class="pg-field-label" for="privacy_rules_interval">' . h(lang('Run the rules every')) . '</label>
@@ -682,7 +705,7 @@ function pg_privacy_centre_dry_run_card(array $card)
     $effects = '';
     $icons = array('go' => 'bi-x-circle-fill', 'keep' => 'bi-check-circle-fill', 'info' => 'bi-info-circle-fill');
 
-    foreach (pg_privacy_centre_dry_run_effects($result, $card['labels']['skips'], $card['entries']) as $effect) {
+    foreach (pg_privacy_centre_dry_run_effects($result, $card['labels']['skips'], $card['entries'], isset($card['labels']['bases']) ? $card['labels']['bases'] : array()) as $effect) {
         $effects .= '<li class="pg-effect pg-effect-' . $effect['kind'] . '"><i class="bi ' . $icons[$effect['kind']] . '" aria-hidden="true"></i>'
             . '<div>' . h($effect['text']) . (($effect['line'] !== '') ? '<span class="pg-effect-line">' . h($effect['line']) . '</span>' : '') . '</div></li>';
     }

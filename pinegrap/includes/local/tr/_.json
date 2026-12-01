@@ -2662,6 +2662,7 @@
     "{var:1}: {var:2} is in use; trying again in a moment": "{var:1}: {var:2} kullanımda; birazdan yeniden denenecek",
     "{var:1}: {var:2} items": "{var:1}: {var:2} öğe",
     "{var:1}: {var:2} left alone": "{var:1}: {var:2} dokunulmaz",
+    "{var:1}: {var:2} not taken": "{var:1}: {var:2} alınmaz",
     "{var:1}: {var:2} of {var:3}": "{var:1}: {var:3} hedefin {var:2} kadarı",
     "{var:1}: {var:2} of {var:3} carts that reached payment were completed in {var:4} hours, about {var:5} expected. Payment methods chosen: {var:6}.": "{var:1}: {var:4} saatte ödemeye gelen {var:3} sepetten {var:2} tanesi tamamlandı, yaklaşık {var:5} bekleniyordu. Seçilen ödeme yöntemleri: {var:6}.",
     "{var:1}: {var:2} of {var:3} products set to Win lost the buybox in one read.": "{var:1}: Galibiyet stratejisindeki {var:3} üründen {var:2} tanesi tek okumada buybox'ı kaybetti.",

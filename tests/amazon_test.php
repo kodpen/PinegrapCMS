@@ -74,7 +74,9 @@ function test_amazon_provider_is_connected_from_a_pasted_refresh_token()
 	pg_assert_same('amazon', $provider['connect_purpose']);
 	pg_assert_same(3600, $provider['default_ttl']);
 	pg_assert_false(isset($provider['client_auth']), 'LWA takes the client id and secret in the body');
-	pg_assert_same(6, count($provider['setup']));
+	pg_assert_same(7, count($provider['setup']));
+	pg_assert_contains('Privacy centre', $provider['setup'][6], 'the help names the retention rule');
+	pg_assert_contains('Amazon orders', $provider['setup'][6]);
 }
 
 function test_amazon_other_providers_are_not_pasted()

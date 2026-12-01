@@ -1,20 +1,29 @@
 ---
 name: amazon-privacy-rule
-description: Privacy centre rule "Amazon orders" (AZ7): Amazon's 30-day clause, no stored delivery day for Amazon orders, the Orders rule's skips that would hold them; waits on the architect
+description: Privacy centre rule "Amazon orders" (amazon_orders, off, 30 days at most): the day each order counts from, only its own return or refund holds it, the dry run's bases, Amazon's clause
 module: privacy_retention
 ---
 
 ## What does Amazon's policy say?
-- Data Protection Policy 2.1 (read again 2026-12-01, sellercentral.amazon.com/mws/static/policy?documentType=DPP): PII kept no longer than 30 days after order delivery, and only to fulfil the order, remit taxes, produce invoices and legal documents, or meet the law; longer only where the law requires it.
-- The policy says nothing of cancelled orders. Invoices and ERP records stay by the Privacy centre's own rule (`core/privacy-centre-decisions.md`), which fits the policy's tax and legal exception.
+- Data Protection Policy 2.1 (read again 2026-12-01, sellercentral.amazon.com/mws/static/policy?documentType=DPP): PII kept no longer than 30 days after order delivery, and only to fulfil the order, remit taxes, produce invoices and legal documents, or meet the law. Nothing on cancelled orders.
 
-## Is the day of delivery stored for an Amazon order?
-- Not by the import. `mp_amazon_order_stage()` (`includes/api/outbound/connectors/amazon.php`) gives cancelled, shipped or open: searchOrders' `fulfillmentStatus` has no delivered value, so `mp_order_mark_dates()` never stamps `ship_tos.delivery_date` or a parcel's `delivered_at` for Amazon (`amazon-orders.md`).
-- A delivery is stored only when the shop's own carrier tracking reports it, or someone enters the delivery date on the order (`shipment-write-path.md`). An order shipped with a carrier the site does not track has no delivery day, only its ship day (parcel `shipped_at`, `ship_tos.ship_date`).
+## What is the rule?
+- `amazon_orders` in `pg_privacy_rules_catalogue()` (`includes/fn/privacy_retention.php`): days, default 30, 1 to 30 (more than Amazon allows is refused), table `orders`, entries `ship_tos`, `order_returns`, `shipment_labels`, `orders` (anonymised, rows kept). Off by default, dry run and yes first, as every rule (`core/privacy-retention-rules.md`). No table, no column.
+- Picks finished orders (complete, exported, cancelled) linked to an `amazon` account through `marketplace_order_map`, still holding buyer data (the orders field set's pending condition), whose day is before the period (`pg_privacy_rule_amazon_sql()`).
 
-## Why would the Orders rule's skips hold an Amazon order?
-- `pg_privacy_rule_one()` asks the person's facts (`core/privacy-retention-rules.md`): an order complete or exported within 60 days (`open_order_days`) is open, so an Amazon order delivered on day 5 is held until day 60, and an older one is held while the same buyer has a newer order.
-- "Records with money still owed (open order or return)" are never removed by a rule (`core/privacy-centre-decisions.md`); what "open" means for an order whose money Amazon took is the architect's to say.
+## Which day does an order count from?
+- Architect (2026-12-01): a cancelled order from `orders.cancelled_at`; any other from the recorded delivery (latest parcel `delivered_at`, else a `ship_tos.delivery_date` not after today), else the ship day (latest parcel `shipped_at`, else a `ship_tos.ship_date` not after today). Why: the import records no delivery for Amazon (`mp_amazon_order_stage()` has no delivered stage, `amazon-orders.md`), so without the ship day most orders would never be reached; AZ6's pull stays as it is.
+- An order with no day at all (a cancelled one without `cancelled_at` too) is not taken.
+- The dry run adds `bases` (`pg_privacy_rule_amazon_bases()`): due orders counted from delivery, from shipping, from cancellation, and "No day record: N not taken", shown as effect lines on the Retention rules card.
 
-## Where does it stand?
-- The rule is not built. The plan's part (`plans/sales-channels-global-amazon.md`) says AZ7 stops and asks if the rule needs a stored day of delivery; the question (delivery day and skips) is in the step's PR.
+## What holds an Amazon order back?
+- Architect (2026-12-01): only its own open return (`pg_return_open_statuses()`) or a refund not settled on it (skip `refund`, `pg_privacy_rule_refund_open_statuses()`). The buyer's other orders, a balance, a booking and the 60-day open order window do not hold it.
+- Why it keeps `core/privacy-centre-decisions.md`: the rule anonymises only the order's fields (scope `order_ids` and its `return_ids`), never the person, the contact or a user account; a delivered Amazon order owes the shop nothing, as Amazon took the payment; invoices and ERP records stay out of reach. An order of a user with a panel role is anonymised too; the user stays.
+- The card says it under the line of what no rule removes.
+
+## Where is it named?
+- The Amazon provider's setup lines (Connections › Amazon) end with the rule's place: Contacts › Privacy centre › Retention rules › Amazon orders.
+- Inventory retention `amazon_orders` ("Rule: Amazon orders") on `orders` and `ship_tos`. The Site Settings overview does not list it (nor volunteers).
+
+## Tests?
+- `tests/privacy_retention_test.php` (`test_privacy_rule_amazon_orders`), `tests/privacy_centre_test.php` (bases effects, sample link), `tests/amazon_test.php` (setup line). Built in AZ7 of `plans/sales-channels-global.md`.
