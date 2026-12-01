@@ -193,9 +193,14 @@ if [ -z "$TOKEN" ]; then
 	exit 2
 fi
 
-RESPONSE="$(curl -fsS -b "$COOKIES" -c "$COOKIES" \
+# The installation runs in steps: a request that ends with
+# pg_install_stream_continue("<id>") is posted again with that id, as the
+# screen does, until a request finishes it.
+install_post() {
+	curl -fsS -b "$COOKIES" -c "$COOKIES" \
 	-d "token=$TOKEN" \
 	-d "submit=1" \
+	-d "restore_id=$1" \
 	-d "install_type=install" \
 	-d "install_from_folder=turkish_default" \
 	-d "db_host=localhost" \
@@ -210,7 +215,18 @@ RESPONSE="$(curl -fsS -b "$COOKIES" -c "$COOKIES" \
 	-d "default_software_language=tr" \
 	-d "software_update_check=false" \
 	-d "send_email=false" \
-	"$BASE_URL/pinegrap/install/" || true)"
+	"$BASE_URL/pinegrap/install/" || true
+}
+
+RESPONSE="$(install_post "")"
+
+for _ in $(seq 1 200); do
+	CONTINUE_ID="$(printf '%s' "$RESPONSE" | grep -oE 'pg_install_stream_continue\("[a-f0-9]{16}"\)' | head -1 | grep -oE '[a-f0-9]{16}' || true)"
+	if [ -z "$CONTINUE_ID" ]; then
+		break
+	fi
+	RESPONSE="$(install_post "$CONTINUE_ID")"
+done
 
 # The schema is the only honest proof that the install worked.
 TABLE_COUNT="$($SUDO mysql -N -B -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = '$DB_NAME';")"
