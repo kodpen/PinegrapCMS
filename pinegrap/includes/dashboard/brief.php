@@ -1167,16 +1167,23 @@ function pg_dashboard_brief($user, $changelog_sections, $view = array())
     // instead (below).
     $greeting_features = array();
 
-    if (($view['dashboard'] ?? '') !== 'v2') {
-        // No offer on this one: the widget it is about is further down this very
-        // screen, and pointing somebody somewhere they already are is not help.
-        // The new dashboard's System Status card has no deep check, so it is not
-        // said there. welcome.php shows that widget below the User role only
-        // ('show' => ($user['role'] < 3)), so a User is not told about it.
-        if ($user['role'] < 3) {
-            $greeting_features[] = h(lang('You can start a deep database check from the system status widget whenever you like.'));
-        }
-    } elseif (!empty($view['edit'])) {
+    // The deep database check, said to whoever may run it (welcome.php shows
+    // System Status below the User role only, 'show' => ($user['role'] < 3)).
+    // On the old dashboard it carries no offer: the widget holding it is
+    // further down this very screen. The new dashboard's card has no such
+    // button, so there the line names Site Settings' Tools row and links it.
+    $greeting_deep_check = pg_dashboard_brief_deep_check(
+        (int) $user['role'],
+        (string) ($view['dashboard'] ?? ''),
+        pg_settings_link('maintenance', 'pgset-tools')
+    );
+
+    if ($greeting_deep_check !== null) {
+        $greeting_features[] = h($greeting_deep_check['text'])
+            . (($greeting_deep_check['ask'] !== '') ? $greeting_ask($greeting_deep_check['href'], $greeting_deep_check['ask']) : '');
+    }
+
+    if ((($view['dashboard'] ?? '') === 'v2') && !empty($view['edit'])) {
         // No offer either: Edit dashboard is a button on this very screen, and a
         // locked layout has none.
         $greeting_features[] = h(lang('The dashboard takes new cards from a gallery these days; Edit dashboard opens it.'));
@@ -1935,6 +1942,37 @@ function pg_dashboard_brief_backup_advice($state, $copy_failed, $href)
         lang(array(
             'string' => 'Nothing here has been backed up for over a month; {var:1} is where to fix that.',
             'vars' => $link($href, lang('the backup screen')))),
+    );
+}
+
+/**
+ * The greeting's line about the deep database check: who is told and where
+ * it says the check lives. Pure but for lang().
+ *
+ * @param int    $role      the reader's role
+ * @param string $dashboard 'v2' on the new dashboard
+ * @param string $href      Site Settings' Tools row
+ * @return array|null text, ask (the offer's words, '' for none), href; null
+ *                    for a reader who may not run it
+ */
+function pg_dashboard_brief_deep_check($role, $dashboard, $href)
+{
+    if ((int) $role >= 3) {
+        return null;
+    }
+
+    if ($dashboard !== 'v2') {
+        return array(
+            'text' => lang('You can start a deep database check from the system status widget whenever you like.'),
+            'ask'  => '',
+            'href' => '',
+        );
+    }
+
+    return array(
+        'text' => lang('You can start a deep database check whenever you like; it is under Tools in Updates and maintenance.'),
+        'ask'  => lang('Want to open it?'),
+        'href' => (string) $href,
     );
 }
 

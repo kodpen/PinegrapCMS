@@ -66,7 +66,7 @@ function test_dashboard_v2_status_card_hidden_below_manager()
 function test_dashboard_v2_status_card_draws_gauge_chips_and_changes()
 {
 	$status = array('score' => 44, 'checks' => dashboard_v2_status_checks());
-	$card = pg_dashboard_v2_status(array('role' => 2), $status);
+	$card = pg_dashboard_v2_status(array('role' => 2), $status, false, array());
 
 	pg_assert_contains('id="pg_dash_status"', $card);
 	pg_assert_contains('aria-labelledby="pg_dash_status_title"', $card);
@@ -324,4 +324,75 @@ function test_dashboard_v2_status_changelog_dialog_returns_sections()
 	pg_assert_true(is_array($dialog['sections']), 'sections');
 	pg_assert_same(pg_changelog_sections(), $dialog['sections']);
 	pg_assert_contains("\$changelog_sections = \$changelog_dialog['sections'];", (string) file_get_contents(PG_FUNCTIONS_DIR . '/welcome.php'));
+}
+
+function dashboard_v2_status_tools($role)
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+	$check = function ($key, $state, $detail) {
+		return array('key' => $key, 'job' => true, 'state' => $state, 'icon' => 'bi-circle', 'color' => 'fg-danger', 'title' => $key, 'value' => $state, 'message' => $key, 'detail' => $detail);
+	};
+
+	return pg_maintenance_tools_list(array(
+		'checks'         => array(
+			$check('Web Server Rules', 'fail', array(array('label' => 'Rule A', 'state' => 'fail', 'when' => ''))),
+			$check('Write Permissions', 'fail', array()),
+		),
+		'server_rules'   => array('todo' => 1, 'valid' => true),
+		'ca_bundle'      => array('exists' => true, 'stamp' => 1700000000, 'mode' => '', 'reason' => '', 'configured' => '', 'count' => 140, 'source' => ''),
+		'ca_bundle_date' => '14.11.2023',
+		'storage'        => array(),
+		'image_formats'  => array(),
+		'software_dir'   => 'pinegrap',
+		'clean_up_href'  => '/pinegrap/clean_up.php',
+	), $role);
+}
+
+// The card without the Release Notes dialog that follows it.
+function dashboard_v2_status_section($card)
+{
+	return substr($card, 0, strpos($card, '</section>'));
+}
+
+// "Tools" beside "Changes" opens Site Settings at the Tools row.
+function test_dashboard_v2_status_head_opens_the_tools_row()
+{
+	$status = array('score' => 44, 'checks' => dashboard_v2_status_checks());
+	$card = pg_dashboard_v2_status(array('role' => 2), $status, false, dashboard_v2_status_tools(2));
+
+	pg_assert_contains('<a class="pg-dash-status-details" href="settings_maintenance.php#pgset-tools">Tools</a>', $card);
+	pg_assert_true(strpos($card, '>Tools</a>') < strpos($card, '>Changes</button>'), 'Tools comes before Changes');
+	pg_assert_same(false, strpos(dashboard_v2_status_section($card), 'btn btn-link'), 'the head is drawn in the card\'s own links');
+
+	// A person the row has no line for gets no link to it.
+	$none = pg_dashboard_v2_status(array('role' => 2), $status, false, array());
+	pg_assert_same(false, strpos($none, 'pgset-tools'), 'no Tools without a tool');
+}
+
+// A failed check whose way out is a tool carries its Fix in its chip's panel,
+// even a check that brought no detail rows; nobody but an administrator.
+function test_dashboard_v2_status_failed_chip_carries_its_fix()
+{
+	$checks = array(
+		array('key' => 'Web Server Rules', 'icon' => 'bi-file-earmark-x', 'state' => 'fail', 'title' => 'Web Server Rules', 'label' => 'Server rules', 'message' => 'm', 'value' => '1 missing', 'generic' => false, 'href' => '', 'priority' => false, 'job' => true, 'detail' => array(array('label' => 'Rule A', 'state' => 'fail', 'when' => ''))),
+		array('key' => 'Write Permissions', 'icon' => 'bi-folder-x', 'state' => 'fail', 'title' => 'Write Permissions', 'label' => 'Permissions', 'message' => 'm', 'value' => '1 folder(s)', 'generic' => false, 'href' => '', 'priority' => false, 'job' => true, 'detail' => array()),
+	);
+	$status = array('score' => 40, 'checks' => $checks);
+
+	$card = dashboard_v2_status_section(pg_dashboard_v2_status(array('role' => 0), $status, false, dashboard_v2_status_tools(0)));
+
+	foreach (array('server_config_repair', 'write_permissions_repair') as $action) {
+		pg_assert_contains('id="pg_dash_tool_' . $action . '" data-pg-tool="' . $action . '"', $card, $action . ' in its panel');
+	}
+
+	pg_assert_same(2, substr_count($card, 'data-bs-toggle="collapse"'), 'both chips open a panel');
+	pg_assert_true(strpos($card, 'Rule A') < strpos($card, 'pg_dash_tool_server_config_repair'), 'the Fix sits under the rows');
+
+	$manager = dashboard_v2_status_section(pg_dashboard_v2_status(array('role' => 2), $status, false, dashboard_v2_status_tools(2)));
+	pg_assert_same(false, strpos($manager, 'data-pg-tool'), 'a manager gets no Fix');
+	pg_assert_same(1, substr_count($manager, 'data-bs-toggle="collapse"'), 'a check without rows or Fix keeps its popover');
+
+	// Widget 2 passes no fixes: its chips stay as they were.
+	pg_assert_same(false, strpos(pg_system_status_chips($checks, 0), 'data-pg-tool'), 'widget 2\'s chips unchanged');
 }
