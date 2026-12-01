@@ -22,5 +22,5 @@ description: Start file for simple formulas in the Excel editor (SUM, IF, AND, +
 - Other functions, other sheets' references, names, array formulas, moving a formula's references on fill down or paste, charts, pivot tables, page layout (`office-files-scope.md`).
 
 ## How is a new function added?
-- Only by an owner decision. Poll 276 names fourteen more (IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN) with comparisons, `^` and percent; that list is the limit, and the plan's steps add them (the first five and the operators: SC2, #12584).
+- Only by an owner decision. Poll 276 names fourteen more (IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN) with comparisons, `^` and percent; that list is the limit, and the plan's steps add them (the first five and the operators: SC2, #12584; the nine number functions and the test that ties the list to the calculator's: SC3).
 - A function goes in the reader, its value rule and the names per language in `office_formula.php`, the same in the twin, with cases in `tests/office_formula_test.php` that `tests/office_formula_twin_test.php` runs through both.
