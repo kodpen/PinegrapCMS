@@ -101,3 +101,68 @@ function test_app_mail_send_out_item_names_the_application()
 	pg_assert_contains("strtotime('today')", $count, 'the site\'s calendar day');
 	pg_assert_true(strpos($count, 'send_state') === false, 'failed ones included');
 }
+
+// Application Access's daily limit: 1 to 500, 50 offered first.
+function test_app_mail_send_daily_in()
+{
+	pg_assert_same(50, PG_APP_MAIL_SEND_DAILY_DEFAULT, 'the default');
+	pg_assert_same(1, pg_app_mail_send_daily_in('1'), 'the lowest');
+	pg_assert_same(500, pg_app_mail_send_daily_in(' 500 '), 'the highest');
+	pg_assert_same(50, pg_app_mail_send_daily_in(50), 'a number');
+
+	foreach (array('0', '501', '', '-3', '2.5', '1e2', 'x', null, array('5')) as $bad) {
+		pg_assert_same(false, pg_app_mail_send_daily_in($bad), 'refused: ' . var_export($bad, true));
+	}
+}
+
+// What the save writes: off clears both columns; on keeps the existing
+// e-mail mailboxes and needs one at least and a limit within the bounds.
+function test_app_mail_send_posted()
+{
+	$boxes = array(3, 7, 9);
+
+	pg_assert_same(array('boxes' => '', 'daily' => 0), pg_app_mail_send_posted('', '3,7', '50', $boxes), 'off clears both');
+	pg_assert_same(array('boxes' => '', 'daily' => 0), pg_app_mail_send_posted(null, '', '', $boxes), 'nothing posted: off');
+	pg_assert_same(array('boxes' => '7,3', 'daily' => 20), pg_app_mail_send_posted('1', '7,3,4', '20', $boxes), 'an unknown box is dropped');
+	pg_assert_same(array('error' => 'boxes'), pg_app_mail_send_posted('1', '4', '20', $boxes), 'no box left');
+	pg_assert_same(array('error' => 'boxes'), pg_app_mail_send_posted('1', '', '20', $boxes), 'no box ticked');
+	pg_assert_same(array('error' => 'daily'), pg_app_mail_send_posted('1', '3', '0', $boxes), 'a limit out of bounds');
+	pg_assert_same(array('error' => 'boxes'), pg_app_mail_send_posted('1', array('3'), '20', $boxes), 'a list is not a box');
+}
+
+// A removed mailbox leaves the list; the rest keep their order.
+function test_app_mail_send_keep()
+{
+	pg_assert_same('7,3', pg_app_mail_send_keep('7,5,3', array(3, 7)), 'the removed one goes');
+	pg_assert_same('', pg_app_mail_send_keep('5', array(3)), 'none left');
+	pg_assert_same('', pg_app_mail_send_keep('3', 'x'), 'no boxes');
+}
+
+// The Site Log's line: allowed (or changed), no longer allowed, or nothing.
+function test_app_mail_send_change()
+{
+	$off = array('mail_send_boxes' => '', 'mail_send_daily' => 0);
+	$on = array('mail_send_boxes' => '3,7', 'mail_send_daily' => 50);
+
+	pg_assert_same('on', pg_app_mail_send_change($off, array('boxes' => '3', 'daily' => 50)), 'turned on');
+	pg_assert_same('off', pg_app_mail_send_change($on, array('boxes' => '', 'daily' => 0)), 'turned off');
+	pg_assert_same('', pg_app_mail_send_change($off, array('boxes' => '', 'daily' => 0)), 'stays off');
+	pg_assert_same('', pg_app_mail_send_change($on, array('boxes' => '3,7', 'daily' => 50)), 'as before');
+	pg_assert_same('on', pg_app_mail_send_change($on, array('boxes' => '3', 'daily' => 50)), 'a box less');
+	pg_assert_same('on', pg_app_mail_send_change($on, array('boxes' => '3,7', 'daily' => 80)), 'another limit');
+	pg_assert_same('on', pg_app_mail_send_change(array(), array('boxes' => '3', 'daily' => 5)), 'a row read before the upgrade');
+}
+
+// Removing a mailbox takes it out of every list and clears the limit of an
+// application left with none.
+function test_app_mail_send_drop_box_queries()
+{
+	$sql = pg_app_mail_send_drop_box_queries(5);
+
+	pg_assert_same(2, count($sql), 'two queries');
+	pg_assert_contains("'5'", $sql[0], 'the box');
+	pg_assert_contains("',5,'", $sql[0], 'the box between commas');
+	pg_assert_contains('FIND_IN_SET', $sql[0], 'only lists holding it');
+	pg_assert_contains("mail_send_daily = 0 WHERE mail_send_boxes = ''", $sql[1], 'no box left: not allowed');
+	pg_assert_same(array(), pg_app_mail_send_drop_box_queries('0 OR 1=1'), 'an id is a number');
+}

@@ -2400,6 +2400,7 @@
     "From {var:1} to {var:2}": "{var:1} – {var:2} arası",
     "From {var:1} to {var:2}, or from {var:3} to {var:4}.": "{var:1} ile {var:2} arası ya da {var:3} ile {var:4} arası.",
     "From {var:1} to {var:2}.": "{var:1} ile {var:2} arası.",
+    "From {var:1} · {var:2} of {var:3} sent today": "{var:1} kutusundan · bugün {var:3} e-postanın {var:2} tanesi gönderildi",
     "From {var:1} · {var:2} · {var:3}": "Kaynak: {var:1} · {var:2} · {var:3}",
     "From {var:1}'s message": "Mesajı yazan: {var:1}",
     "From {var} lessons": "En az {var} ders",

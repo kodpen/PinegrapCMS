@@ -353,6 +353,11 @@ function api_app_permission_style() {
 @layer custom {
 	.api-pick-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 		padding: 8px 0; background: var(--pg-bg-body); }
+	/* The body of a drawer has 16px of padding above the bar; stuck at 0 the rows
+	   showed through that band, so the bar sticks over it. In the
+	   Permissions tab of the drawer it is the first part and keeps its place. */
+	.drawer-body .api-pick-bar { top: -16px; padding-top: 24px; }
+	#d_perms .api-pick > .api-pick-bar { margin-top: -16px; }
 	.api-pick-search { position: relative; flex: 1 1 12rem; min-width: 0; }
 	.api-pick-search > i { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--pg-fg-2); }
 	.api-pick-search > input { padding-inline-start: 30px; }

@@ -38,6 +38,7 @@ require_once(dirname(__FILE__) . '/includes/api/app_permissions_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_guides.php');
 require_once(dirname(__FILE__) . '/includes/api/app_drawer_view.php');
 require_once(dirname(__FILE__) . '/includes/api/app_agent_view.php');
+require_once(dirname(__FILE__) . '/includes/api/app_mail_send_view.php');
 require_once(dirname(__FILE__) . '/includes/api/scopes.php');
 require_once(dirname(__FILE__) . '/includes/api/schema.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/webhooks.php');
@@ -278,6 +279,20 @@ if ($_POST) {
 
 			}
 
+			// Send e-mail without approval (Advanced under the permissions):
+			// a refused part writes nothing.
+			$mail_send = api_app_mail_send_from_post($_POST, $kind, $posted_scopes);
+
+			if (is_string($mail_send)) {
+
+				$liveform->add_error($mail_send);
+
+				header('Location: ' . $screen_url);
+
+				exit();
+
+			}
+
 			$made = api_app_create(
 				$liveform->get_field_value('name'),
 				isset($_POST['description']) ? $_POST['description'] : '',
@@ -310,6 +325,10 @@ if ($_POST) {
 
 			}
 
+			if (is_array($mail_send) && ($mail_send['boxes'] !== '')) {
+				api_app_mail_send_write((int)$made['id'], $liveform->get_field_value('name'), array(), $mail_send, $_SESSION['sessionusername']);
+			}
+
 			// The one and only time this pair is readable. It is handed to the
 			// next request through the session rather than the query string,
 			// because a query string is written to the server's access log.
@@ -340,7 +359,7 @@ if ($_POST) {
 
 	} elseif ($action === 'update' && $app_id > 0) {
 
-		$existing = db_item("SELECT id, name FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1");
+		$existing = db_item("SELECT id, name, kind FROM api_apps WHERE id = '" . $app_id . "' LIMIT 1");
 
 		// The drawer's Name box sits on a tab that may be hidden at Save, so
 		// a blank name is refused here rather than by the browser.
@@ -403,7 +422,24 @@ if ($_POST) {
 
 		}
 
+		// Send e-mail without approval: checked before anything is written.
+		$mail_send = $existing ? api_app_mail_send_from_post($_POST, api_app_kind($existing['kind']), $posted_scopes) : null;
+
+		if (is_string($mail_send)) {
+
+			$liveform->add_error($mail_send);
+
+			header('Location: ' . $screen_url);
+
+			exit();
+
+		}
+
 		if ($existing) {
+
+			// Read apart from the row: before the 2026.11.0 step the columns
+			// are missing and the read fails.
+			$mail_before = is_array($mail_send) ? db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'") : null;
 
 			$audit_before = pg_audit_fetch('api_apps', $app_id);
 
@@ -431,6 +467,10 @@ if ($_POST) {
 					" . (($rate === null) ? '' : "rate_limit_per_min = '" . (int)$rate . "',") . "
 					updated_timestamp = UNIX_TIMESTAMP()
 				WHERE id = '" . $app_id . "'");
+
+			if (is_array($mail_send) && is_array($mail_before)) {
+				api_app_mail_send_write($app_id, $name, $mail_before, $mail_send, $_SESSION['sessionusername']);
+			}
 
 			pg_audit_record('update', 'api_apps', $app_id, $audit_before);
 
@@ -1223,6 +1263,10 @@ $app_rows = '';
 
 $app_data = array();
 
+// The mails each application allowed to send has sent today by itself.
+$mail_sent_today = api_app_mail_send_box_list() ? api_app_mail_send_sent_today(array_map(function ($app) { return $app['id']; },
+	array_filter($apps, function ($app) { return isset($app['mail_send_boxes']) && ((string)$app['mail_send_boxes'] !== ''); }))) : array();
+
 // The status column's Summary: how many applications are in each state and
 // what all of them asked for in the last 24 hours.
 $summary_counts = array('on' => 0, 'off' => 0, 'expired' => 0, 'unused' => 0);
@@ -1336,6 +1380,9 @@ foreach ($apps as $app) {
 
 	}
 
+	// Send e-mail without approval: the mailboxes that still exist.
+	$mail_boxes = pg_app_mail_send_boxes(pg_app_mail_send_keep(isset($app['mail_send_boxes']) ? $app['mail_send_boxes'] : '', array_keys(api_app_mail_send_box_list())));
+
 	$app_data[(int)$app['id']] = array(
 		'id'          => (int)$app['id'],
 		'name'        => $app['name'],
@@ -1353,6 +1400,9 @@ foreach ($apps as $app) {
 		'kind'        => $is_oauth ? 'oauth' : ($is_device ? 'device' : 'server'),
 		'locked'      => api_app_row_locked($app['owner_role'], $user['role']),
 		'devices'     => isset($device_rows[(int)$app['id']]) ? $device_rows[(int)$app['id']] : array(),
+		'mail_boxes'  => $mail_boxes,
+		'mail_daily'  => $mail_boxes ? (int)$app['mail_send_daily'] : 0,
+		'mail_sent'   => isset($mail_sent_today[(int)$app['id']]) ? $mail_sent_today[(int)$app['id']] : 0,
 		'unused'      => $oauth_unused,
 		'log'         => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['all'] : array(),
 		'log_errors'  => isset($log_rows[(int)$app['id']]) ? $log_rows[(int)$app['id']]['errors'] : array(),
@@ -1378,7 +1428,7 @@ $api_base_url = URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH . OUTPUT_SOFTWARE_DI
 // /.well-known/pinegrap.json.
 $site_address = rtrim(URL_SCHEME . HOSTNAME_SETTING . OUTPUT_PATH, '/');
 
-$permission_rows = api_settings_permission_rows('scope', 'd_scope');
+$permission_rows = api_settings_permission_rows('scope', 'd_scope') . api_app_mail_send_section_html('d');
 
 // The connection guides, built from this site's addresses. The MCP address
 // given is the server's own file, which answers on every server; the compact
@@ -2200,8 +2250,8 @@ body.api-drawer-open .pg-chat-launcher { display: none !important; }
 	'agent_pane'      => $agent_ready ? api_app_agent_tab_html(ws_agent_roles(), $agent_channels, ws_agent_start_text($api_base_url)) : ''
 )) . '
 
-' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
-	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '');
+' . api_app_new_view($start_cards, api_settings_permission_rows('scope', 'n_scope') . api_app_mail_send_section_html('n'), $start_note, api_app_connect_step($new_credentials, $site_address, $guides, $start_cards),
+	$agent_ready ? api_app_agent_sheet_html(ws_agent_roles(), $agent_channels) : '') . api_app_mail_send_dialog_html();
 
 echo '
 <script>
@@ -3050,4 +3100,4 @@ echo '
 	window.pgApiOpenApp = openApp;
 
 })();
-</script>' . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();
+</script>' . api_app_mail_send_script($_SESSION['sessionusername']) . ($agent_ready ? api_app_agent_script(api_app_agent_tab_data($app_data, $user), $agent_back, $agent_typed) : '') . output_footer();

@@ -8426,6 +8426,7 @@
     "At most 100 cards are created per order line, whatever the quantity.": "Adet ne olursa olsun sipariş satırı başına en fazla 100 kart üretilir.",
     "At most 200 characters.": "En çok 200 karakter.",
     "At most 60 characters.": "En çok 60 karakter.",
+    "At most a day": "Günde en fazla",
     "At most one filled button in a view.": "Bir görünümde en fazla bir dolu düğme olur.",
     "At most one reorder reminder per customer in these days.": "Bu günler içinde müşteri başına en fazla bir yeniden sipariş hatırlatması.",
     "At most {var:1} MB. On a phone the camera can take it.": "En fazla {var:1} MB. Telefonda kamerayla çekilebilir.",

@@ -5,7 +5,7 @@ module: app_mail_send
 ---
 
 ## What decides whether a key sends?
-- `api_apps.mail_send_boxes` (ws_mail_boxes ids, comma separated; empty: not allowed) and `api_apps.mail_send_daily` (mails a day; 0 lets none through). Schema step `upgrade_2026_11_0_app_mail_send()`, 11.0.295. Nothing writes them before plan step MS2 (Application Access), so every key keeps drafts until then.
+- `api_apps.mail_send_boxes` (ws_mail_boxes ids, comma separated; empty: not allowed) and `api_apps.mail_send_daily` (mails a day; 0 lets none through). Schema step `upgrade_2026_11_0_app_mail_send()`, 11.0.295. Written only by Application Access's "Send e-mail without approval" row (`api/app-mail-send-screen.md`).
 - `pg_app_mail_send_verdict($app, $box_id, $sent_today)` (`includes/fn/app_mail_send.php`, pure): `not_allowed` (no list, box 0 or not listed; asked before the limit), `daily` (`$sent_today >= mail_send_daily`), else `allowed`. `pg_app_mail_send_boxes()` reads the list.
 - Owner decision and reason: `workflow/decisions-made-product-130.md`; plan `plans/app-key-mail-send.md`.
 
