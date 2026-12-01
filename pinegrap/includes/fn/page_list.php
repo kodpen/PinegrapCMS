@@ -785,10 +785,13 @@ function pg_page_list_rows($view, $pages)
         $cells['sitemap'] = pg_list_cell(($page['sitemap'] == '1') ? $check : '', 'align-middle', pg_list_edit_cell_attributes($quick_edit, 'sitemap', $id, pg_page_quick_edit_value('sitemap', $page)));
         $cells['impact'] = pg_list_cell(pg_seo_render_impact($page), 'align-middle');
         $cells['last_modified'] = pg_list_cell(pg_list_when($page['page_timestamp'], $page['user_username'] ?? ''));
+        // A draft has no sheet of its own; a variant draft opens its live page's.
+        $experiment_sheet = ($experiments_open && $visual)
+            ? pg_experiment_sheet_page_for_row($id, pg_page_is_draft($page['page_folder']), $experiment_states[$id] ?? null) : 0;
         $cells['actions'] = pg_list_cell(
             '<a class="m-1 btn-data-control btn btn-outline theme-primary border-2" title="' . h(lang('Edit')) . '" aria-label="' . h(lang('Edit')) . '" href="' . h($edit_url) . '"><i class="bi bi-pencil" aria-hidden="true"></i></a>'
             . '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Preview')) . '" aria-label="' . h(lang('Preview')) . '" href="' . h($link_url) . '"><i class="bi bi-link" aria-hidden="true"></i></a>'
-            . (($experiments_open && pg_page_is_visual_design($page)) ? '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Experiments')) . '" aria-label="' . h(lang('Experiments')) . '" href="page_experiments.php?page_id=' . $id . '"><i class="bi bi-signpost-split" aria-hidden="true"></i></a>' : ''),
+            . (($experiment_sheet > 0) ? '<a class="m-1 btn-data-control btn btn-outline theme-secondary border-2" title="' . h(lang('Experiments')) . '" aria-label="' . h(lang('Experiments')) . '" href="page_experiments.php?page_id=' . $experiment_sheet . '"><i class="bi bi-signpost-split" aria-hidden="true"></i></a>' : ''),
             'align-middle text-nowrap action-buttons');
 
         $rows[] = array('id' => $id, 'class' => '', 'cells' => $cells);

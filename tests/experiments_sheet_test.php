@@ -142,3 +142,17 @@ function test_experiment_sheet_goal_on_own_page()
 	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'form', 'goal_target' => ''), 886), 'a form goal');
 	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'click', 'goal_target' => '886'), 886), 'a click goal named 886');
 }
+
+// The pages list's Experiments button: a live page opens its own sheet, a
+// variant draft its live page's sheet (as the editor's link does), any
+// other draft none, since the sheet only answers that drafts have none.
+function test_experiment_sheet_page_for_list_row()
+{
+	$variant = array('role' => 'variant', 'status' => 'running', 'live_page_id' => 886, 'live_page_name' => 'about-us');
+	$live = array('role' => 'live', 'status' => 'running', 'live_page_id' => 886, 'live_page_name' => 'about-us');
+
+	pg_assert_same(886, pg_experiment_sheet_page_for_row(886, false, $live), 'the live page');
+	pg_assert_same(900, pg_experiment_sheet_page_for_row(900, false, null), 'a page without one');
+	pg_assert_same(886, pg_experiment_sheet_page_for_row(1084, true, $variant), 'a variant draft');
+	pg_assert_same(0, pg_experiment_sheet_page_for_row(1085, true, null), 'a plain draft');
+}

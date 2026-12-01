@@ -382,6 +382,26 @@ function pg_experiment_page_states($page_ids)
 }
 
 /**
+ * The page whose Experiments sheet a pages list row opens: a page on the
+ * site its own, a variant draft its live page's (as the editor's link
+ * does); 0 for any other draft, whose sheet only says drafts have none.
+ * Pure.
+ *
+ * @param int        $page_id
+ * @param bool       $is_draft the page is in the Drafts folder
+ * @param array|null $state    pg_experiment_page_states() entry
+ * @return int
+ */
+function pg_experiment_sheet_page_for_row($page_id, $is_draft, $state)
+{
+    if (!$is_draft) {
+        return (int) $page_id;
+    }
+
+    return (is_array($state) && (($state['role'] ?? '') === 'variant')) ? (int) ($state['live_page_id'] ?? 0) : 0;
+}
+
+/**
  * The chip for a page's experiment state: "Experiment running" (paused, set
  * up) on the live page, "Variant of <page>" on a variant draft; '' for none.
  *
