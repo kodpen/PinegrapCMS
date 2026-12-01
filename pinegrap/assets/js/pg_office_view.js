@@ -2257,6 +2257,10 @@
         // English names or those of the panel's language, worked out here
         // when a change reaches them; the save works them out again.
         var formulaLanguage = String(strings.formula_language || 'en');
+        // A site whose decimal is a comma reads "=B2*1,5" and shows a
+        // formula as "=YUVARLA(B2*1,5; 2)"; the file keeps a point and
+        // commas, so a stored formula is read as it is.
+        var formulaComma = String(strings.number_decimal || '.') === ',';
         // The functions of includes/fn/office_formula.php's registry, in the
         // order and groups of the "Functions" list; the twin takes their
         // names in the panel's language from here.
@@ -2279,12 +2283,19 @@
             return api;
         }
 
-        // A registry example ("=SUM(B2:B9)") in the panel language's names.
+        // A registry example ("=SUM(B2:B9)") in the panel language's names
+        // and the site's figures.
         function formulaExample(row) {
             var api = formulaApi();
             var tree = api ? api.parse(row.example, 'en') : null;
 
-            return tree ? '=' + api.text(tree, formulaLanguage) : String(row.example || '');
+            return tree ? '=' + api.text(tree, formulaLanguage, formulaComma) : String(row.example || '');
+        }
+
+        // The tree of a text a person typed, its figures read the site's
+        // way, or null when it is not a simple formula.
+        function typedFormula(api, value) {
+            return api.parse(api.typed(value, formulaComma), formulaLanguage);
         }
 
         // The status line's hint while it has nothing else to say.
@@ -2364,7 +2375,7 @@
         function refusedFormula(value) {
             var api = formulaApi();
 
-            return !!api && String(value).charAt(0) === '=' && api.parse(value, formulaLanguage) === null;
+            return !!api && String(value).charAt(0) === '=' && typedFormula(api, value) === null;
         }
 
         function refusedNote() {
@@ -2384,7 +2395,7 @@
             }
 
             if (own(values, address)) {
-                return (String(values[address]).charAt(0) === '=') ? api.parse(values[address], formulaLanguage) : null;
+                return (String(values[address]).charAt(0) === '=') ? typedFormula(api, values[address]) : null;
             }
 
             var formula = fileFormulaOf(workbook.sheets[index], address);
@@ -2490,7 +2501,7 @@
                 var row = parseInt(parts[2], 10);
                 var column = columnIndex(parts[1]);
                 var value = String(typed[address]);
-                var tree = (value.charAt(0) === '=') ? api.parse(value, formulaLanguage) : null;
+                var tree = (value.charAt(0) === '=') ? typedFormula(api, value) : null;
 
                 seeds.push([row, column]);
 
@@ -2606,7 +2617,7 @@
                 return null;
             }
 
-            var title = fill(strings.locked_formula_is, '=' + (tree ? api.text(tree, formulaLanguage) : formula));
+            var title = fill(strings.locked_formula_is, '=' + (tree ? api.text(tree, formulaLanguage, formulaComma) : formula));
             var live = liveResults(index);
 
             if (!own(live, address)) {
@@ -2639,7 +2650,7 @@
                 var api = formulaApi();
                 var tree = api ? api.parse(formula, 'en') : null;
 
-                return '=' + (tree ? api.text(tree, formulaLanguage) : formula);
+                return '=' + (tree ? api.text(tree, formulaLanguage, formulaComma) : formula);
             }
 
             return original(workbook.sheets[shown.index], position.row, position.column);
@@ -2689,7 +2700,7 @@
             // formula typed again, in any language's names, is no change.
             if (formula) {
                 var api = formulaApi();
-                var tree = (api && value.charAt(0) === '=') ? api.parse(value, formulaLanguage) : null;
+                var tree = (api && value.charAt(0) === '=') ? typedFormula(api, value) : null;
                 var stored = api ? api.parse(formula, 'en') : null;
 
                 was = (tree && stored && api.text(tree) === api.text(stored)) ? value : '=' + formula;

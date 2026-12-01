@@ -373,6 +373,54 @@ function pg_office_formula_tokens($text)
 }
 
 /**
+ * A formula a person typed, read the way the site writes figures, as the
+ * text the reader takes (pg_office_formula_parse()). Where the decimal is a
+ * comma, a comma between two digits of a figure is its decimal comma (one a
+ * figure, as Excel reads it on a Turkish system), so "B2*1,5" is "B2*1.5";
+ * any other comma, ";" and a comma followed by a space part arguments, and a
+ * digit inside a word ("A1,2") starts no figure. Where the decimal is a
+ * point, or for a stored formula, the text is read as it is.
+ *
+ * @param string $text
+ * @param bool   $decimal_comma the site writes its decimal with a comma
+ * @return string
+ */
+function pg_office_formula_typed($text, $decimal_comma)
+{
+    $text = (string) $text;
+
+    if (!$decimal_comma || (strpos($text, ',') === false)) {
+        return $text;
+    }
+
+    $out = '';
+    $length = strlen($text);
+    $position = 0;
+
+    while ($position < $length) {
+        $character = $text[$position];
+        $before = ($position > 0) ? $text[$position - 1] : '';
+
+        // A figure starts at a digit that does not go on a word, a cell
+        // reference or a figure already read.
+        if (($character >= '0') && ($character <= '9') && !(($before !== '') && preg_match('/[A-Za-z0-9_.$\x80-\xFF]/', $before))
+            && preg_match('/\G([0-9]+),(?=[0-9])/', $text, $match, 0, $position)) {
+            $out .= $match[1] . '.';
+            $position += strlen($match[0]);
+            preg_match('/\G[0-9]*/', $text, $digits, 0, $position);
+            $out .= $digits[0];
+            $position += strlen($digits[0]);
+            continue;
+        }
+
+        $out .= $character;
+        $position++;
+    }
+
+    return $out;
+}
+
+/**
  * A cell reference word as a cell node, or null when it is not one inside a
  * sheet's grid (16384 columns, 1048576 rows).
  *
@@ -946,39 +994,45 @@ function pg_office_formula_number_text($value)
 /**
  * A tree as a formula's text without the leading "=": as Excel stores it
  * (English names, commas, upper-case references, no spaces) by default, or
- * with the language's function names for showing it to a person.
+ * with the language's function names for showing it to a person. Shown on a
+ * site whose decimal is a comma, a figure takes the decimal comma and
+ * arguments are parted by "; " (=YUVARLA(B2*1,5; 2)), the way
+ * pg_office_formula_typed() reads it back.
  *
- * @param array $node
+ * @param array  $node
  * @param string $language
+ * @param bool   $decimal_comma
  * @return string
  */
-function pg_office_formula_text($node, $language = 'en')
+function pg_office_formula_text($node, $language = 'en', $decimal_comma = false)
 {
     switch ($node['type']) {
         case 'number':
-            return pg_office_formula_number_text($node['value']);
+            $figure = pg_office_formula_number_text($node['value']);
+
+            return $decimal_comma ? str_replace('.', ',', $figure) : $figure;
         case 'cell':
             return ($node['absolute_column'] ? '$' : '') . pg_office_xlsx_column_name($node['column'])
                 . ($node['absolute_row'] ? '$' : '') . $node['row'];
         case 'range':
-            return pg_office_formula_text($node['from'], $language) . ':' . pg_office_formula_text($node['to'], $language);
+            return pg_office_formula_text($node['from'], $language, $decimal_comma) . ':' . pg_office_formula_text($node['to'], $language, $decimal_comma);
         case 'group':
-            return '(' . pg_office_formula_text($node['inner'], $language) . ')';
+            return '(' . pg_office_formula_text($node['inner'], $language, $decimal_comma) . ')';
         case 'unary':
-            return $node['op'] . pg_office_formula_text($node['operand'], $language);
+            return $node['op'] . pg_office_formula_text($node['operand'], $language, $decimal_comma);
         case 'percent':
-            return pg_office_formula_text($node['operand'], $language) . '%';
+            return pg_office_formula_text($node['operand'], $language, $decimal_comma) . '%';
         case 'binary':
-            return pg_office_formula_text($node['left'], $language) . $node['op'] . pg_office_formula_text($node['right'], $language);
+            return pg_office_formula_text($node['left'], $language, $decimal_comma) . $node['op'] . pg_office_formula_text($node['right'], $language, $decimal_comma);
         case 'function':
             $names = pg_office_formula_names($language);
             $parts = array();
 
             foreach ($node['arguments'] as $child) {
-                $parts[] = pg_office_formula_text($child, $language);
+                $parts[] = pg_office_formula_text($child, $language, $decimal_comma);
             }
 
-            return $names[$node['name']] . '(' . implode(',', $parts) . ')';
+            return $names[$node['name']] . '(' . implode($decimal_comma ? '; ' : ',', $parts) . ')';
     }
 
     return '';
