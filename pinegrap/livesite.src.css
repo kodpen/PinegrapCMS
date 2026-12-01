@@ -636,7 +636,13 @@ select.cke_dialog_ui_input_select {
    narrow screen they ran past its edges. Below 576 px a dialog takes the
    screen width less a margin, its rows stack and its title wraps clear of the
    close button; the dialog container scrolls a tall dialog. The container
-   in the selector outranks the skin's .cke_reset_all * { width: auto }. */
+   in the selector outranks the skin's .cke_reset_all * { width: auto }.
+   The dialog is a table, so a wide part widened it past the screen: the
+   Special Character grid (17 columns of padded cells, 430 px) is drawn
+   without the cells' side padding and scrolls in its box if it still
+   does not fit; the tabs drop the skin's 90 px minimum (the Link dialog's
+   fourth tab was cut off); the contents table takes the dialog's width,
+   so the footer with OK and Cancel no longer stops half way across. */
 @media (max-width: 575.98px) {
     .cke_dialog_container .cke_dialog {
         width: calc(100vw - 16px);
@@ -656,5 +662,20 @@ select.cke_dialog_ui_input_select {
         display: block;
         width: auto !important;
         padding: 0 0 8px !important;
+    }
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_html {
+        display: block;
+        max-width: calc(100vw - 52px);
+        overflow-x: auto;
+    }
+    .cke_dialog a.cke_specialchar {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .cke_dialog a.cke_dialog_tab {
+        min-width: 0;
+    }
+    .cke_dialog .cke_dialog_contents {
+        width: 100%;
     }
 }
