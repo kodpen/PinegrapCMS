@@ -3821,6 +3821,43 @@ function pg_update_backup_list()
 }
 
 /**
+ * The archives the installation screen offers to roll back to while the code
+ * is ahead of the database (an update whose upgrade failed).
+ *
+ * Only recorded archives, and only those taken of a version the database has
+ * reached: putting that version's files back brings the code and the database
+ * together again, so the panel opens without the upgrade. Kept in the order
+ * of the list (newest first).
+ *
+ * @param array $list pg_update_backup_list()
+ * @param string $database_version config.version
+ * @return array the offered rows of $list
+ */
+function pg_update_rollback_offers($list, $database_version)
+{
+    $offers = array();
+
+    if (!is_string($database_version) || ($database_version === '')) {
+        return $offers;
+    }
+
+    foreach ((array) $list as $row) {
+
+        if (!is_array($row) || empty($row['recorded']) || !isset($row['version']) || !is_string($row['version']) || ($row['version'] === '')) {
+            continue;
+        }
+
+        if (version_compare($row['version'], $database_version, '>')) {
+            continue;
+        }
+
+        $offers[] = $row;
+    }
+
+    return $offers;
+}
+
+/**
  * Which recorded archives a retention of $keep removes.
  *
  * Ordered by the time the record gives, never by the name: anyone who may
