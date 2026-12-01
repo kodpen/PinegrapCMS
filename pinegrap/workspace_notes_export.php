@@ -72,6 +72,10 @@ function ws_notes_export_send($name, $mime, $content = '', $path = '')
 // ── everything, as a vault ──────────────────────────────────────────────
 
 if (!empty($_GET['all'])) {
+    // Every note is read and every attachment packed (fetched first when it
+    // sits in the object store): more than the default time limit allows.
+    @set_time_limit(600);
+
     $zip_path = tempnam(sys_get_temp_dir(), 'pg_notes_');
 
     if ($zip_path === false) {
@@ -106,7 +110,7 @@ $refs = ws_refs_resolve($viewer, ws_tokens((string) $note['body']));
 $title = ws_note_title($viewer, $note);
 
 if (empty($_GET['print'])) {
-    $extra = array('source' => ws_note_export_source($viewer, $note));
+    $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), ws_person_name((int) $note['user_id']));
     $taken = array();
 
     ws_notes_export_send(ws_note_export_name($title, (int) $note['id'], $taken) . '.md', 'text/markdown; charset=utf-8', ws_note_export_markdown($viewer, $note, $refs, array(), $extra));
@@ -118,20 +122,14 @@ if (empty($_GET['print'])) {
 // time, and the words are drawn exactly as the note screen draws them
 // (ws_render_body()), only with the page's own type and table rules.
 
-$author = ws_person_name((int) $note['user_id']);
-$changed = ws_person_name((int) $note['updated_by']);
-$when = date('d.m.Y H:i', (int) $note['updated_at']);
-$meta = array();
-
-if ($author !== '') {
-    $meta[] = $author;
-}
-
-if (($changed !== '') && ($changed !== $author)) {
-    $meta[] = lang(array('string' => 'last changed by {var:1}', 'vars' => $changed));
-}
-
-$meta[] = $when;
+// An application that saved last is named, not the person its key is of.
+$app_id = (int) ($note['updated_app_id'] ?? 0);
+$meta = ws_note_export_print_meta(
+    ws_person_name((int) $note['user_id']),
+    ws_person_name((int) $note['updated_by']),
+    (($app_id > 0) && function_exists('ws_app_sender')) ? ws_app_sender($app_id) : null,
+    date('d.m.Y H:i', (int) $note['updated_at'])
+);
 
 header('Content-Type: text/html; charset=utf-8');
 header('X-Robots-Tag: noindex');

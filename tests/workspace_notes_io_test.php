@@ -360,3 +360,92 @@ function test_workspace_notes_io_yaml_escapes_beyond_the_basic_plane()
 	pg_assert_same('şç', ws_note_import_yaml_value('"\\u015F\\xE7"'), 'four- and two-digit escapes still read');
 	pg_assert_same('a?b', ws_note_import_yaml_value('"a\\uD83Db"'), 'a lone surrogate is no character');
 }
+
+// A title that already reads like a collision's name ("Plan (8)") took the
+// name a later note with the same title as another got, and the zip kept
+// only one of the two files.
+function test_workspace_notes_io_file_name_never_given_twice()
+{
+	$taken = array();
+	$names = array(
+		ws_note_export_name('Plan (8)', 9, $taken),
+		ws_note_export_name('Plan', 5, $taken),
+		ws_note_export_name('Plan', 8, $taken),
+		ws_note_export_name('plan', 8, $taken),
+	);
+
+	pg_assert_same(count($names), count(array_unique(array_map('mb_strtolower', $names))), 'every note gets a name of its own: ' . implode(', ', $names));
+	pg_assert_same('Plan (8)', $names[0], 'the first keeps its title');
+	pg_assert_same('Plan', $names[1], 'a free title stays as it is');
+}
+
+// Windows will not make a file called CON, NUL, COM1 and the like, whatever
+// its extension, and drops a dot at the end of a name: such a note could not
+// be unpacked from the zip, or came out under another name.
+function test_workspace_notes_io_file_name_windows_accepts()
+{
+	$taken = array();
+
+	pg_assert_same('Con (2)', ws_note_export_name('Con', 2, $taken), 'a device name gets the id');
+	pg_assert_same('nul (3)', ws_note_export_name('nul', 3, $taken), 'in any case');
+	pg_assert_same('COM1 (4)', ws_note_export_name('COM1', 4, $taken), 'a numbered port too');
+	pg_assert_same('Console', ws_note_export_name('Console', 5, $taken), 'a longer word is a plain name');
+
+	$cut = ws_note_export_name(str_repeat('a', 79) . '. b', 6, $taken);
+
+	pg_assert_false(substr($cut, -1) === '.', 'no dot left at the end after the cut: ' . $cut);
+}
+
+// The print page named the person behind an application's key as the last
+// to change a note (or nobody, when that was its author) after the
+// application or Claude saved it; the note's card names the application.
+function test_workspace_notes_io_print_meta_names_the_application()
+{
+	pg_assert_true(function_exists('ws_note_export_print_meta'), 'the meta line is built in one place');
+
+	if (!function_exists('ws_note_export_print_meta')) {
+		return;
+	}
+
+	$claude = array('name' => 'Claude', 'username' => '', 'app' => true);
+
+	pg_assert_same(array('Ayşe', '01.12.2026 10:00'), ws_note_export_print_meta('Ayşe', 'Ayşe', null, '01.12.2026 10:00'), 'the author changed it last: named once');
+	pg_assert_same(array('Ayşe', lang(array('string' => 'last changed by {var:1}', 'vars' => 'Ali'))), array_slice(ws_note_export_print_meta('Ayşe', 'Ali', null, 'x'), 0, 2), 'another person');
+	pg_assert_same(array('Ayşe', lang(array('string' => 'last changed by {var:1}', 'vars' => 'Claude')), 'x'), ws_note_export_print_meta('Ayşe', 'Ayşe', $claude, 'x'), 'an application that saved is named, not its key owner');
+	pg_assert_same(array('x'), ws_note_export_print_meta('', '', null, 'x'), 'nobody known: the date alone');
+}
+
+// "Export all" ran under the server's default time limit (often 30 seconds)
+// while it read every note, fetched each attachment from the object store
+// and compressed it again: a person with many files got an error page
+// instead of the zip. It now has the time a zip of the file manager has, and
+// the attachments go in stored, not compressed a second time.
+function test_workspace_notes_io_vault_has_time_and_stores_attachments()
+{
+	$endpoint = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace_notes_export.php');
+	$start = strpos($endpoint, "if (!empty(\$_GET['all']))");
+	$all = substr($endpoint, $start, strpos($endpoint, 'ws_note_export_vault(', $start) - $start);
+
+	pg_assert_contains('@set_time_limit(600);', $all, 'the time limit is raised before the vault is built');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/notes_io.php');
+	$begin = strpos($source, 'function ws_note_export_vault(');
+	$vault = substr($source, $begin, strpos($source, "\nfunction ", $begin + 1) - $begin);
+
+	pg_assert_contains('ZipArchive::CM_STORE', $vault, 'an attachment is stored as it is');
+}
+
+// A note shared with the reader, downloaded on its own, lost the shared_by
+// line the same note carries in "Export all".
+function test_workspace_notes_io_front_matter_extra_names_the_sharer()
+{
+	pg_assert_true(function_exists('ws_note_export_extra'), 'one place builds the extra lines');
+
+	if (!function_exists('ws_note_export_extra')) {
+		return;
+	}
+
+	pg_assert_same(array('source' => '#satış'), ws_note_export_extra(3, array('user_id' => 3), '#satış', 'Ayşe'), 'the reader\'s own note: no sharer');
+	pg_assert_same(array('source' => '', 'shared_by' => 'Ayşe'), ws_note_export_extra(3, array('user_id' => 7), '', 'Ayşe'), 'a note shared with the reader: its owner');
+	pg_assert_same(array('source' => ''), ws_note_export_extra(3, array('user_id' => 7, 'owner_channel_id' => 4), '', 'Ayşe'), 'a channel\'s note is shared by nobody');
+}

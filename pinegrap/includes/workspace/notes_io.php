@@ -78,14 +78,27 @@ function ws_note_export_name($title, $id, &$taken = array())
     }
 
     if (mb_strlen($name) > WS_NOTE_EXPORT_NAME_MAX) {
-        $name = rtrim(mb_substr($name, 0, WS_NOTE_EXPORT_NAME_MAX));
+        $name = rtrim(mb_substr($name, 0, WS_NOTE_EXPORT_NAME_MAX), ' .-');
     }
 
     $key = mb_strtolower($name);
 
-    if (isset($taken[$key])) {
-        $name .= ' (' . (int) $id . ')';
+    // A name Windows keeps for a device makes no file there: taken as used,
+    // so the id is put after it.
+    if (preg_match('/^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])$/i', $name)) {
+        $taken[$key] = true;
+    }
+
+    // The id, then a count after it, until the name is free: a title can
+    // already read like another note's name with its id ("Plan (8)").
+    $base = $name;
+    $suffix = (int) $id;
+    $tries = 0;
+
+    while (isset($taken[$key])) {
+        $name = $base . ' (' . $suffix . (($tries > 0) ? '-' . $tries : '') . ')';
         $key = mb_strtolower($name);
+        $tries++;
     }
 
     $taken[$key] = true;
@@ -202,6 +215,58 @@ function ws_note_export_markdown($viewer, $note, $refs, $attachments = array(), 
     $body = ws_note_export_attachment_links($body, $attachments);
 
     return implode("\n", $lines) . "\n\n" . $body . "\n";
+}
+
+/**
+ * The line under the print page's title: the author, who changed the note
+ * last when that was someone else (the application by its name when its key
+ * saved, as the note's card names it), and when. Pure.
+ *
+ * @param string     $author the owner's name, '' when unknown
+ * @param string     $person the name of the person who saved last
+ * @param array|null $app    ws_app_sender() entry when an application saved
+ * @param string     $when   the time of the change, written out
+ * @return string[]
+ */
+function ws_note_export_print_meta($author, $person, $app, $when)
+{
+    $meta = array();
+    $author = (string) $author;
+    $changed = is_array($app) ? trim((string) ($app['name'] ?? '')) : (string) $person;
+
+    if ($author !== '') {
+        $meta[] = $author;
+    }
+
+    if (($changed !== '') && (is_array($app) || ($changed !== $author))) {
+        $meta[] = lang(array('string' => 'last changed by {var:1}', 'vars' => $changed));
+    }
+
+    $meta[] = (string) $when;
+
+    return $meta;
+}
+
+/**
+ * The front matter lines beside the note's own: the channel it was kept
+ * from, and who shared it when it is another person's note the reader
+ * holds. A channel's note is shared by nobody. Pure.
+ *
+ * @param int    $viewer_id
+ * @param array  $note       user_id, owner_channel_id
+ * @param string $source     ws_note_export_source()
+ * @param string $owner_name the note owner's name
+ * @return array key => value
+ */
+function ws_note_export_extra($viewer_id, $note, $source, $owner_name)
+{
+    $extra = array('source' => (string) $source);
+
+    if (((int) ($note['owner_channel_id'] ?? 0) <= 0) && ((int) $note['user_id'] !== (int) $viewer_id)) {
+        $extra['shared_by'] = (string) $owner_name;
+    }
+
+    return $extra;
 }
 
 /**
@@ -346,14 +411,14 @@ function ws_note_export_vault($viewer, $zip_path)
                     $map[$attachment['url']] = $attachment['zip'];
                 }
 
-                $zip->addFile($attachment['path'], $attachment['zip']);
+                // Pictures, films and PDFs are compressed already: stored as
+                // they are, the zip is made in a fraction of the time.
+                if ($zip->addFile($attachment['path'], $attachment['zip']) && method_exists($zip, 'setCompressionName')) {
+                    $zip->setCompressionName($attachment['zip'], ZipArchive::CM_STORE);
+                }
             }
 
-            $extra = array('source' => ws_note_export_source($viewer, $note));
-
-            if ($set === 'shared') {
-                $extra['shared_by'] = function_exists('ws_person_name') ? ws_person_name((int) $note['user_id']) : '';
-            }
+            $extra = ws_note_export_extra((int) $viewer['id'], $note, ws_note_export_source($viewer, $note), function_exists('ws_person_name') ? ws_person_name((int) $note['user_id']) : '');
 
             $name = ws_note_export_name(ws_note_title($viewer, $note), (int) $note['id'], $taken);
             $zip->addFromString($folder . $name . '.md', ws_note_export_markdown($viewer, $note, $refs, $map, $extra));
