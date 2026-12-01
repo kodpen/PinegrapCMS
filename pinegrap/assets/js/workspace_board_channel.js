@@ -828,7 +828,23 @@
 
         top.appendChild(end);
         card.appendChild(top);
-        card.appendChild(k.el('div', 'ws-cb-title', item.title));
+
+        // My Tasks' Board: a notification about the task, the look's unread
+        // dot after its title, named with the number of its lines. Title and
+        // dot share a row, so a title cut to its lines never hides the dot.
+        if (item.notice > 0) {
+            var titleRow = k.el('div', 'ws-cb-title-row');
+            var dot = k.el('span', 'pg-unread-dot ws-cb-dot');
+
+            dot.title = t('mt_notices', item.notice);
+            dot.setAttribute('role', 'img');
+            dot.setAttribute('aria-label', dot.title);
+            titleRow.appendChild(k.el('div', 'ws-cb-title', item.title));
+            titleRow.appendChild(dot);
+            card.appendChild(titleRow);
+        } else {
+            card.appendChild(k.el('div', 'ws-cb-title', item.title));
+        }
 
         var meta = k.el('div', 'ws-cb-meta');
 

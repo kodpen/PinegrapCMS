@@ -305,6 +305,10 @@ function ws_js_strings()
         'tr_waiting_for'         => ws_js_template('Waiting for {var:1}', 1),
         'mt_later'               => lang('Later'),
         'mt_no_date'             => lang('No date'),
+        // My Tasks' group of the tasks that hold a notification, and the
+        // accessible name of a row's unread dot.
+        'mt_noticed'             => lang('With a notification'),
+        'mt_notices'             => ws_js_template('{var:1} notification(s)', 1),
         'mt_overdue'             => lang('Overdue'),
         'mt_week'                => lang('This week'),
         'my_channels'            => lang('My channels'),

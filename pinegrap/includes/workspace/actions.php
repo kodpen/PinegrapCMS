@@ -843,14 +843,19 @@ function ws_handle_action($action, $request)
             // is read (notice_places.php), and the cell's count comes back.
             $cell = null;
 
+            // The flows whose finished runs hold an unread line carry the
+            // unread dot.
+            $noticed = array();
+
             if (!$runnable && ws_enabled()) {
                 ws_notice_tool_read($viewer, 'flows');
                 $cell = ws_notice_cell_count($viewer, 'flows');
+                $noticed = ws_notice_records($viewer)['flows'];
             }
 
             // The scheduled actions the conversion refused are the
             // Workspace's: with it off the list does not end with them.
-            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
+            return ws_action_ok(array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell), 'scheduled' =>($runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows($viewer), 'flows' => ws_notice_mark_rows(array_map(function ($row) use ($viewer, $numbers, $starts, $channels, $next, $last, $run_numbers) {
                 $run = $last[(int) $row['id']] ?? null;
                 $start = $starts[(int) $row['id']] ?? array('kind' => '', 'text' => '');
                 $moment = isset($next[(int) $row['id']]) ? ws_scheduled_moment($next[(int) $row['id']]) : '';
@@ -860,7 +865,7 @@ function ws_handle_action($action, $request)
                     'channel_name' => $channels[(int) $row['channel_id']] ?? '',
                     'last_run'     => $run ? ws_action_flow_run_present($viewer, $run, $run_numbers[(int) $run['version_id']] ?? 0) : null,
                 );
-            }, $rows)));
+            }, $rows), $noticed)));
 
         case 'ws_flow_get':
             $flow = ws_flow_for($viewer, (int) ($request['flow_id'] ?? 0), 'view');
@@ -5747,11 +5752,27 @@ function ws_handle_action($action, $request)
                 $tasks[$index]['due_group'] = ws_task_due_group($task['due_date'], $filters['today'], $first_day);
             }
 
+            // The tasks the My Tasks cell counts a notification on: a dot on
+            // their rows, and the group "With a notification" over the date
+            // groups, whatever the view, the state or the filters
+            // (notice_places.php). A task the reader may no longer see is
+            // left out by ws_tasks_list().
+            $noticed_lines = ws_notice_records($viewer)['tasks'];
+            $tasks = ws_notice_mark_rows($tasks, $noticed_lines);
+            $noticed = empty($noticed_lines) ? array() : ws_notice_mark_rows(ws_tasks_list($viewer, array(
+                'scope'  => 'all',
+                'status' => 'all',
+                'ids'    => array_keys($noticed_lines),
+                'today'  => $filters['today'],
+                'limit'  => count($noticed_lines),
+            )), $noticed_lines);
+
             // The Board layout: the same tasks, a column a status.
             $board = (($request['layout'] ?? '') === 'board') ? ws_tasks_status_board($tasks, $filters['status'], $filters['today']) : null;
 
             return ws_action_ok(array(
                 'tasks'          => $tasks,
+                'noticed'        => $noticed,
                 'board'          => $board,
                 'agent_channels' => ws_tasks_agent_count($agent_names),
                 'agent_names'    => (object) $agent_names,

@@ -3433,6 +3433,8 @@ function ws_flow_js_strings()
         'fl_list_back'        => lang('Back to the flow list'),
         'fl_list_none_match'  => lang('No flow matches.'),
         'fl_list_never'       => lang('Not run yet'),
+        // The accessible name of a flow row's unread dot.
+        'fl_notices'          => ws_js_template('{var:1} notification(s)', 1),
         'fl_list_no_start'    => lang('No start box yet'),
         'fl_col_flow'         => lang('Flow'),
         'fl_col_start'        => lang('How it starts'),

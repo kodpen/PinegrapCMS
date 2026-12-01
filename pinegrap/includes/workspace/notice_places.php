@@ -203,10 +203,58 @@ function ws_notice_tool_lines($user_id)
 }
 
 /**
- * Counts the lines with no channel on the cells drawn. A task counts once
- * however many lines name it, and a line of a task kind that names none has
- * no place; a note that is there counts once, and so does the flow of a
- * finished run; any other line counts one. Pure.
+ * Sorts the lines with no channel on the cells drawn into the records a tool
+ * lists as a row and the rest. A task is a record however many lines name it,
+ * and a line of a task kind that names none has no place; so is a note that
+ * is there, and the flow of a finished run; any other line counts on its
+ * cell one by one. Pure.
+ *
+ * @param array $tools ws_notice_tool_lines()
+ * @param array $cells the cells drawn: key => true
+ * @param array $kinds ws_notice_tool_kinds()
+ * @return array 'records' (tasks, notes, flows: id => unread lines), 'plain'
+ *               (cell key => lines that name no such record)
+ */
+function ws_notice_tool_sort(array $tools, array $cells, array $kinds)
+{
+    $records = array('tasks' => array(), 'notes' => array(), 'flows' => array());
+    $plain = array();
+
+    foreach ($tools as $row) {
+        $kind = (string) ($row['kind'] ?? '');
+        $key = (string) ($kinds[$kind] ?? '');
+        $count = (int) ($row['lines_count'] ?? 0);
+        $id = 0;
+
+        if (($key === '') || empty($cells[$key]) || ($count <= 0)) {
+            continue;
+        }
+
+        if ($key === 'tasks') {
+            $id = (int) ($row['task_id'] ?? 0);
+
+            if ($id <= 0) {
+                continue;
+            }
+        } elseif ($key === 'notes') {
+            $id = (int) ($row['note_id'] ?? 0);
+        } elseif (($key === 'flows') && ($kind === 'flow_finished')) {
+            $id = (int) ($row['flow_id'] ?? 0);
+        }
+
+        if ($id > 0) {
+            $records[$key][$id] = ($records[$key][$id] ?? 0) + $count;
+        } else {
+            $plain[$key] = ($plain[$key] ?? 0) + $count;
+        }
+    }
+
+    return array('records' => $records, 'plain' => $plain);
+}
+
+/**
+ * Counts the lines with no channel on the cells drawn: the records of
+ * ws_notice_tool_sort() one each, the other lines one by one. Pure.
  *
  * @param array $tools ws_notice_tool_lines()
  * @param array $cells the cells drawn: key => true
@@ -215,45 +263,11 @@ function ws_notice_tool_lines($user_id)
  */
 function ws_notice_tool_counts(array $tools, array $cells, array $kinds)
 {
-    $records = array();
-    $plain = array();
-
-    foreach ($tools as $row) {
-        $kind = (string) ($row['kind'] ?? '');
-        $key = (string) ($kinds[$kind] ?? '');
-        $count = (int) ($row['lines_count'] ?? 0);
-
-        if (($key === '') || empty($cells[$key]) || ($count <= 0)) {
-            continue;
-        }
-
-        if ($key === 'tasks') {
-            if ((int) ($row['task_id'] ?? 0) > 0) {
-                $records[$key][(int) $row['task_id']] = true;
-            }
-
-            continue;
-        }
-
-        if (($key === 'notes') && ((int) ($row['note_id'] ?? 0) > 0)) {
-            $records[$key][(int) $row['note_id']] = true;
-
-            continue;
-        }
-
-        if (($key === 'flows') && ($kind === 'flow_finished') && ((int) ($row['flow_id'] ?? 0) > 0)) {
-            $records[$key][(int) $row['flow_id']] = true;
-
-            continue;
-        }
-
-        $plain[$key] = ($plain[$key] ?? 0) + $count;
-    }
-
+    $sorted = ws_notice_tool_sort($tools, $cells, $kinds);
     $out = array();
 
     foreach (array_keys(ws_notice_tool_cells()) as $key) {
-        $count = count($records[$key] ?? array()) + ($plain[$key] ?? 0);
+        $count = count($sorted['records'][$key] ?? array()) + ($sorted['plain'][$key] ?? 0);
 
         if ($count > 0) {
             $out[$key] = $count;
@@ -261,6 +275,51 @@ function ws_notice_tool_counts(array $tools, array $cells, array $kinds)
     }
 
     return $out;
+}
+
+/**
+ * The records that hold a notification the reader's tool cells count: the
+ * rows My Tasks, the Notes list and the Flows list mark with the unread dot,
+ * as many as the cell says. One query, kept for the request.
+ *
+ * @param array $viewer ws_rights()
+ * @return array tasks, notes, flows: id => the record's unread lines
+ */
+function ws_notice_records($viewer)
+{
+    static $cache = array();
+
+    $user_id = (int) ($viewer['id'] ?? 0);
+    $none = array('tasks' => array(), 'notes' => array(), 'flows' => array());
+
+    if (($user_id <= 0) || empty($viewer['member'])) {
+        return $none;
+    }
+
+    if (!isset($cache[$user_id])) {
+        $cells = ws_notice_cells($viewer);
+        $sorted = ws_notice_tool_sort(ws_notice_tool_lines($user_id), $cells, ws_notice_tool_kinds(ws_notice_scheduled_on_flows($viewer, $cells)));
+        $cache[$user_id] = $sorted['records'];
+    }
+
+    return $cache[$user_id];
+}
+
+/**
+ * Each row with 'notice': the unread lines its record holds (0 for none),
+ * the number the row's unread dot is named with. Pure.
+ *
+ * @param array[] $rows    rows with 'id'
+ * @param int[]   $records ws_notice_records()[tasks|notes|flows]
+ * @return array[]
+ */
+function ws_notice_mark_rows(array $rows, array $records)
+{
+    foreach ($rows as $i => $row) {
+        $rows[$i]['notice'] = (int) ($records[(int) ($row['id'] ?? 0)] ?? 0);
+    }
+
+    return $rows;
 }
 
 /**

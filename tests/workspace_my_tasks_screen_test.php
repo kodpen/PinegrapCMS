@@ -60,3 +60,46 @@ function test_workspace_my_tasks_screen_row_title_is_readable_whole()
 	pg_assert_true($body !== '', 'row() is found');
 	pg_assert_contains('name.title = task.title;', $body, 'the title cut by the ellipsis shows whole on hover');
 }
+
+// The group "With a notification": over the list and the board, drawn only
+// when it holds a task, folded as the date groups are and open at first.
+function test_workspace_my_tasks_screen_noticed_group_only_with_a_task()
+{
+	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'noticed(pane, tasks, h, parts, onChange)');
+
+	pg_assert_true($body !== '', 'noticed() is found');
+	pg_assert_contains('pane.hidden = !(tasks && tasks.length);', $body, 'no heading and no text when empty');
+	pg_assert_contains("group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed)", $body, 'unfolded until the reader folds it');
+
+	$start = workspace_my_tasks_screen_test_function('workspace.js', 'startTasks(root)');
+
+	pg_assert_contains("root.appendChild(noticePane);\n        root.appendChild(list);", $start, 'over the list card, so over "Add a task…" and the first date group');
+	pg_assert_same(2, substr_count($start, 'drawNoticed(data);'), 'in List and in Board alike');
+	pg_assert_contains('window.PGWsMyTasks.read(taskId);', $start, 'a Board card opened loses its dot');
+}
+
+function test_workspace_my_tasks_screen_row_carries_the_unread_dot()
+{
+	$body = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'row(task, h, parts, onChange)');
+
+	pg_assert_contains("(notice ? ' is-noticed' : '')", $body, 'a heavier title');
+	pg_assert_contains("head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));", $body, 'after the title, named with its lines');
+	pg_assert_contains("read(task.id);", $body, 'opened, its dots go at once');
+
+	$read = workspace_my_tasks_screen_test_function('workspace_my_tasks.js', 'read(taskId)');
+
+	pg_assert_contains("node.closest('[data-ws-due-group=\"noticed\"]')", $read, 'its row leaves the group');
+	pg_assert_contains("pane.hidden = true;", $read, 'the group goes with its last row');
+	pg_assert_contains("'[data-ws-cb-card=\"task:' + id + '\"] .ws-cb-dot'", $read, 'and the Board card\'s dot');
+	pg_assert_contains("var dot = k.el('span', 'pg-unread-dot ws-cb-dot');", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_board_channel.js'), 'a Board card carries the dot after its title');
+}
+
+function test_workspace_my_tasks_screen_flow_row_carries_the_unread_dot()
+{
+	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+
+	pg_assert_true((bool) preg_match('/\n    function flowRow\(flow\) \{\n(.*?)\n    \}\n/s', $flow, $match), 'flowRow() is found');
+	pg_assert_contains("var dot = el('span', 'pg-unread-dot wsf-flow-dot');", $match[1]);
+	pg_assert_contains("dot.title = t('fl_notices', flow.notice);", $match[1]);
+	pg_assert_contains("item.notice = 0;", $flow, 'opened, its row loses the dot');
+}

@@ -1789,6 +1789,19 @@
         name.setAttribute('scope', 'row');
         name.appendChild(link);
 
+        // An unread line about one of its finished runs: the look's unread
+        // dot after the name, named with the number of lines; opening the
+        // flow reads them (ws_flow_get).
+        if (flow.notice > 0) {
+            var dot = el('span', 'pg-unread-dot wsf-flow-dot');
+
+            dot.title = t('fl_notices', flow.notice);
+            dot.setAttribute('role', 'img');
+            dot.setAttribute('aria-label', dot.title);
+            name.appendChild(dot);
+            row.classList.add('is-noticed');
+        }
+
         // Somebody else's flow says what the person may do with it.
         if (!flow.mine && LEVELS[flow.access]) {
             name.appendChild(el('span', 'wsf-list-level', t(LEVELS[flow.access])));
@@ -3010,10 +3023,17 @@
             }
 
             return K.api('ws_flow_get', { flow_id: id }).then(function (data) {
-                // Opened, its finished runs' lines were read: the Flows cell follows.
+                // Opened, its finished runs' lines were read: the Flows cell
+                // follows, and its row in the list loses its dot.
                 if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
                     window.PGWsSide.notices('flows', data.cell_notices, data.menu_notices);
                 }
+
+                (state.flows || []).forEach(function (item) {
+                    if ((parseInt(item.id, 10) || 0) === (parseInt(id, 10) || 0)) {
+                        item.notice = 0;
+                    }
+                });
 
                 show(data.flow);
 

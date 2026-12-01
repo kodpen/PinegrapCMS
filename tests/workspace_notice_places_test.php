@@ -458,3 +458,101 @@ function test_workspace_notice_readers_are_where_the_record_or_screen_opens()
 	pg_assert_contains("api('ws_notes', { search: search, screen: opened ? 1 : 0 })", $js);
 	pg_assert_same(1, substr_count($js, 'loadList(true)'), 'opened once');
 }
+
+/* ---------------------------------------------------------------------------
+   The records a cell counts, found on its screen
+   --------------------------------------------------------------------------- */
+
+// The records ws_notice_records() hands the screens are as many as the cell
+// says, for the same lines: a task, a note and a flow once each.
+function test_workspace_notice_records_match_the_cell_counts()
+{
+	$lines = array(
+		workspace_notice_places_test_line('assigned', 1, 7),
+		workspace_notice_places_test_line('task_note', 2, 7),
+		workspace_notice_places_test_line('completed', 1, 9),
+		workspace_notice_places_test_line('task_overdue', 1, 0),
+		workspace_notice_places_test_line('note_updated', 3, 0, 4),
+		workspace_notice_places_test_line('note_shared', 1, 0, 4),
+		workspace_notice_places_test_line('flow_finished', 2, 0, 0, 11),
+		workspace_notice_places_test_line('flow_finished', 1, 0, 0, 12),
+		workspace_notice_places_test_line('mail_customer', 4, 7),
+	);
+	$cells = workspace_notice_places_test_cells();
+	$kinds = ws_notice_tool_kinds();
+	$sorted = ws_notice_tool_sort($lines, $cells, $kinds);
+	$counts = ws_notice_tool_counts($lines, $cells, $kinds);
+
+	pg_assert_same(array(7 => 3, 9 => 1), $sorted['records']['tasks'], 'a task once, with its own lines; a line of no task and an e-mail nowhere');
+	pg_assert_same(array(4 => 4), $sorted['records']['notes']);
+	pg_assert_same(array(11 => 2, 12 => 1), $sorted['records']['flows']);
+	pg_assert_same(array(), $sorted['plain'], 'every line here names a record');
+
+	foreach (array('tasks', 'notes', 'flows') as $key) {
+		pg_assert_same($counts[$key], count($sorted['records'][$key]), 'the ' . $key . ' rows marked are the number on the cell');
+	}
+}
+
+function test_workspace_notice_records_keep_out_a_cell_not_drawn_and_plain_lines()
+{
+	$lines = array(
+		workspace_notice_places_test_line('note_group_shared', 2),
+		workspace_notice_places_test_line('flow_shared'),
+		workspace_notice_places_test_line('flow_finished', 1, 0, 0, 0),
+		workspace_notice_places_test_line('assigned', 1, 5),
+	);
+	$sorted = ws_notice_tool_sort($lines, array('notes' => true, 'flows' => true), ws_notice_tool_kinds());
+
+	pg_assert_same(array('tasks' => array(), 'notes' => array(), 'flows' => array()), $sorted['records'], 'no record named, and My Tasks not drawn');
+	pg_assert_same(array('notes' => 2, 'flows' => 2), $sorted['plain'], 'counted line by line on the cell, with no row to mark');
+}
+
+function test_workspace_notice_mark_rows_names_each_row_with_its_lines()
+{
+	$rows = ws_notice_mark_rows(array(array('id' => 7), array('id' => '9'), array('id' => 3)), array(7 => 3, 9 => 1));
+
+	pg_assert_same(array(3, 1, 0), array_column($rows, 'notice'));
+}
+
+// The Notes list marks a note from ws_note_news_map(), which reads the kinds
+// of ws_note_inbox_kinds(): every Notes kind that names a note is among them.
+function test_workspace_notice_records_of_notes_are_the_notes_list_dot()
+{
+	$named = array();
+
+	foreach (ws_notice_tool_kinds() as $kind => $key) {
+		if (($key === 'notes') && ($kind !== 'note_group_shared')) {
+			$named[] = $kind;
+		}
+	}
+
+	sort($named);
+	$read = ws_note_inbox_kinds();
+	sort($read);
+
+	pg_assert_same($named, $read);
+}
+
+function test_workspace_notice_records_reach_my_tasks_and_the_flow_list()
+{
+	$actions = pg_test_function_source('ws_handle_action');
+	$tasks = substr($actions, strpos($actions, "case 'ws_tasks':"));
+	$tasks = substr($tasks, 0, strpos($tasks, "case 'ws_board':"));
+	$flows = substr($actions, strpos($actions, "case 'ws_flow_list':"));
+	$flows = substr($flows, 0, strpos($flows, "case 'ws_flow_get':"));
+
+	pg_assert_contains("\$noticed_lines = ws_notice_records(\$viewer)['tasks'];", $tasks);
+	pg_assert_contains('$tasks = ws_notice_mark_rows($tasks, $noticed_lines);', $tasks, 'a dot on a row of the date groups and of the board');
+	pg_assert_contains("'scope'  => 'all',\n                'status' => 'all',\n                'ids'    => array_keys(\$noticed_lines),", $tasks, 'the group holds them whatever the view, the state or the filters');
+	pg_assert_contains("'noticed'        => \$noticed,", $tasks);
+	pg_assert_true(strpos($tasks, '$board = ') > strpos($tasks, 'ws_notice_mark_rows($tasks'), 'the board is built from the marked rows');
+	pg_assert_contains("'notice'         => (int) (\$brief['notice'] ?? 0),", pg_test_function_source('ws_channel_board_task_card'));
+	pg_assert_contains("\$noticed = ws_notice_records(\$viewer)['flows'];", $flows);
+	pg_assert_contains('}, $rows), $noticed)));', $flows);
+
+	// ws_tasks_list() keeps its rule of who may see a task for the ids.
+	$list = pg_test_function_source('ws_tasks_list');
+
+	pg_assert_contains("\$where[] = empty(\$only) ? '0 = 1' : \"t.id IN (\" . implode(',', \$only) . \")\";", $list);
+	pg_assert_contains('if (!ws_can_see_task($viewer, $row, $assignees[$task_id] ?? array())) {', $list);
+}

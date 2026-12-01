@@ -453,6 +453,8 @@ function ws_channel_board_task_card($brief, $today, $priorities, $extra = array(
         'reminder'       => !empty($extra['reminder']),
         'completed_at'   => (int) ($extra['completed_at'] ?? 0),
         'can_edit'       => !empty($brief['can_edit']),
+        // The task's unread notification lines (My Tasks' dot).
+        'notice'         => (int) ($brief['notice'] ?? 0),
         // The assistant or agent holding the task (delegation.php).
         'delegate'        => (string) ($brief['delegate'] ?? ''),
         'delegate_name'   => (string) ($brief['delegate_name'] ?? ''),
