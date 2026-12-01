@@ -241,7 +241,7 @@ function pg_page_cache_query_string($uri)
  *
  * Keys of $r: ttl, method, status, query_string (the request address from
  * its first '?' on), get (the query parameters), rendered_html_page, toolbar,
- * access_control_type, mobile, cookies (as
+ * access_control_type, mobile, maintenance (the mode holds), cookies (as
  * $_COOKIE holds them), session, set_cookies (names), session_name,
  * token_left, personal.
  *
@@ -272,6 +272,10 @@ function pg_page_cache_decide(array $r)
         $reason = 'access';
     } elseif (!empty($r['mobile'])) {
         $reason = 'mobile';
+    } elseif (!empty($r['maintenance'])) {
+        // Only an address on the maintenance list sees a page now: a shared
+        // cache that kept it would show the site to every visitor.
+        $reason = 'maintenance';
     } elseif (isset($cookies[PG_PAGE_CACHE_MARKER])) {
         $reason = 'marker';
     } elseif (isset($cookies['pg_consent'])) {
@@ -551,6 +555,7 @@ function pg_page_cache_apply($content, array $context)
         'toolbar' => !empty($context['toolbar']),
         'access_control_type' => isset($context['access_control_type']) ? (string) $context['access_control_type'] : '',
         'mobile' => defined('MOBILE') && MOBILE,
+        'maintenance' => function_exists('pg_maintenance_active') && pg_maintenance_active(),
         'cookies' => $_COOKIE,
         'session' => (isset($_SESSION) && is_array($_SESSION)) ? $_SESSION : array(),
         'set_cookies' => pg_page_cache_set_cookie_names(headers_list()),
@@ -1101,7 +1106,7 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
         'authorization' => !empty($server['HTTP_AUTHORIZATION']) || !empty($server['REDIRECT_HTTP_AUTHORIZATION']) || !empty($server['PHP_AUTH_USER']),
         'cookies' => $cookies,
         'mobile' => !empty($config['mobile']),
-        'maintenance' => !empty($config['maintenance_mode']),
+        'maintenance' => pg_page_cache_maintenance_holds($config, $now),
     ));
 
     $out = array('state' => 'bypass', 'reason' => $reason, 'key' => '', 'generation' => 0, 'file' => '', 'entry' => null, 'age' => 0);
@@ -1149,6 +1154,27 @@ function pg_page_cache_lookup(array $config, array $server, array $cookies, $uri
     }
 
     return $out;
+}
+
+/**
+ * Whether maintenance mode holds for the router, read from the config row: on,
+ * and before its end time when it has one (pg_maintenance_holds(), which the
+ * router cannot load). A mode whose end has passed is over though its switch
+ * is still on, and the cache serves again.
+ *
+ * @param array $config the config row
+ * @param int   $now
+ * @return bool
+ */
+function pg_page_cache_maintenance_holds(array $config, $now)
+{
+    if (empty($config['maintenance_mode'])) {
+        return false;
+    }
+
+    $until = isset($config['maintenance_until']) ? (int) $config['maintenance_until'] : 0;
+
+    return ($until < 1) || ((int) $now < $until);
 }
 
 /**

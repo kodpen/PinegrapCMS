@@ -9,7 +9,7 @@ description: Pinegrap's own page cache on disk (PR #1402): router serving, the k
 - `router.php` calls `router_page_cache_serve()` right after `$item_name`, before the home page, files and short links. Fresh: kept headers, `s-maxage=<remaining>`, `X-Pinegrap-Cache: hit`, exit. No session, no `init.php`; `waf_run('router')` (bans, country, rate limits) has run.
 
 ## When does the router serve?
-- `pg_page_cache_serve_check()`: TTL on, file cache on, `page_cache_generation` in the config row, GET/HEAD, no `?`, Host = `config.hostname` (no copy per made-up Host), no Authorization, no `pg_nc` / `software[auth]` / `pg_consent` cookie, `config.mobile` off, `maintenance_mode` off.
+- `pg_page_cache_serve_check()`: TTL on, file cache on, `page_cache_generation` in the config row, GET/HEAD, no `?`, Host = `config.hostname` (no copy per made-up Host), no Authorization, no `pg_nc` / `software[auth]` / `pg_consent` cookie, `config.mobile` off, maintenance mode not holding (`pg_page_cache_maintenance_holds()`: a mode whose end time has passed no longer keeps the cache off; before PR #12614 a timed maintenance left the cache off until the switch was saved off).
 - Key: sha1 of scheme (HTTPS/port 443), whether a proxy says https (`pg_forwarded_https()`, `platform/proxy-https-trust.md`, reduced to `https` or ''), host, path, `config.version`. Secure Mode may redirect on the proxy's word, so both are in it; a made-up header value draws no copy of its own.
 
 ## When is a page stored?

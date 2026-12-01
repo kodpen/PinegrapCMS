@@ -138,6 +138,9 @@ function test_page_cache_decide_reasons()
 		'toolbar' => array('toolbar' => true),
 		'access' => array('access_control_type' => 'private'),
 		'mobile' => array('mobile' => true),
+		// An address on the maintenance list sees the site; a shared cache
+		// must not keep that page and hand it to everyone else.
+		'maintenance' => array('maintenance' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
 		'consent' => array('cookies' => array('pg_consent' => '1.a1.m0')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
@@ -288,6 +291,21 @@ function test_page_cache_serve_check_bypass_reasons()
 
 	pg_assert_same('query', pg_page_cache_serve_check(page_cache_test_serve(array('uri' => '/about-us?'))), 'a bare ?');
 	pg_assert_same('host', pg_page_cache_serve_check(page_cache_test_serve(array('host' => ''))), 'no host');
+}
+
+// Maintenance keeps the cache off only while it holds: a mode whose end time
+// has passed is over (pg_maintenance_holds()), and the cache serves again.
+function test_page_cache_maintenance_holds_until_its_end()
+{
+	$now = 2000000000;
+
+	pg_assert_false(pg_page_cache_maintenance_holds(array(), $now), 'no column');
+	pg_assert_false(pg_page_cache_maintenance_holds(array('maintenance_mode' => '0', 'maintenance_until' => '0'), $now), 'off');
+	pg_assert_true(pg_page_cache_maintenance_holds(array('maintenance_mode' => '1', 'maintenance_until' => '0'), $now), 'on, no end');
+	pg_assert_true(pg_page_cache_maintenance_holds(array('maintenance_mode' => '1'), $now), 'on, before the end column');
+	pg_assert_true(pg_page_cache_maintenance_holds(array('maintenance_mode' => '1', 'maintenance_until' => (string) ($now + 60)), $now), 'end ahead');
+	pg_assert_false(pg_page_cache_maintenance_holds(array('maintenance_mode' => '1', 'maintenance_until' => (string) $now), $now), 'end reached');
+	pg_assert_false(pg_page_cache_maintenance_holds(array('maintenance_mode' => '1', 'maintenance_until' => (string) ($now - 3600)), $now), 'end passed');
 }
 
 // The key follows the scheme, the proxy's word on it, the host, the address
