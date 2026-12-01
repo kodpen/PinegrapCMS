@@ -607,7 +607,12 @@ function pg_pb_decimal_from_input($value)
         return 0.0;
     }
 
-    $pos = max(strrpos($value, '.'), strrpos($value, ','));
+    // The later of the two; strrpos() answers false for one not there, which
+    // max() kept over a separator at position 0 (",5").
+    $dot   = strrpos($value, '.');
+    $comma = strrpos($value, ',');
+    $pos   = ($dot === false) ? $comma : (($comma === false) ? $dot : max($dot, $comma));
+
     if ($pos === false) {
         return (float) $value;
     }
