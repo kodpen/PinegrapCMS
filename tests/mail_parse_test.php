@@ -425,3 +425,17 @@ function test_mail_parse_iso_label_with_windows_characters()
 	pg_assert_same("\xC2\x81", pg_mail_charset_to_utf8("\x81", 'iso-8859-1'), 'a byte the code page leaves undefined stays');
 	pg_assert_same("Fiyat \xE2\x80\x99", pg_mail_header_decode('=?iso-8859-9?Q?Fiyat_=92?='));
 }
+
+// A right-to-left override turns "Fatura<RLO>fdp.exe" into a name that
+// reads "Faturaexe.pdf" on the screen; direction marks, zero-width
+// characters and C1 controls are dropped from an attachment's name.
+function test_mail_parse_safe_filename_direction_controls()
+{
+	pg_assert_same('Faturafdp.exe', pg_mail_safe_filename("Fatura\xE2\x80\xAEfdp.exe"));
+	pg_assert_same('ab.pdf', pg_mail_safe_filename("a\xE2\x81\xA6\xE2\x80\x8Bb\xE2\x81\xA9.pdf"));
+	pg_assert_same('ab.txt', pg_mail_safe_filename("a\xC2\x85b.txt"));
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D.pdf", pg_mail_safe_filename("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D.pdf"), 'right-to-left letters stay');
+
+	$mail = pg_mail_parse("Content-Type: application/octet-stream\nContent-Disposition: attachment; filename*=utf-8''Fatura%E2%80%AEfdp.exe\n\nx");
+	pg_assert_same('Faturafdp.exe', $mail['attachments'][0]['filename']);
+}

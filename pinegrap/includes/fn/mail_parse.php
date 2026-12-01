@@ -1111,7 +1111,7 @@ function pg_mail_parse_date($value)
 
 /**
  * A file name from a mail made safe to show and to store under: no path,
- * no control characters, no leading dots, at most 200 bytes of valid UTF-8
+ * no control or invisible direction characters, no leading dots, at most 200 bytes of valid UTF-8
  * with the extension kept.
  *
  * @param string $name decoded name
@@ -1129,6 +1129,11 @@ function pg_mail_safe_filename($name)
     }
 
     $name = preg_replace('~[\x00-\x1F\x7F]+~', '', $name);
+
+    // Direction overrides and isolates, zero-width characters, the byte order
+    // mark and C1 controls: invisible, and an override makes "x<RLO>fdp.exe"
+    // read as "xexe.pdf".
+    $name = preg_replace('~[\x{0080}-\x{009F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]+~u', '', $name);
     $name = preg_replace('~[<>:"|?*]~', '_', $name);
     $name = trim(ltrim(trim($name), '.'));
 
