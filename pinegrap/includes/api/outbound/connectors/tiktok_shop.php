@@ -16,6 +16,10 @@
  * warehouses (Get Warehouse List), and answers them as data['choices'] for
  * the account's selects (mp_account_choices_merge()).
  *
+ * push_stock_price() sends the queue's stock and price, one product a call
+ * of Update Inventory and of Update Price, the SKU ids looked up by seller
+ * SKU first.
+ *
  * create_listings() uploads an article's pictures and creates its product
  * with one SKU a product, or edits the product an earlier send made, found
  * by its seller SKUs; TikTok audits it, and listing_status() reads the
@@ -42,6 +46,12 @@ if (!defined('PG_INIT_LOADED')) {
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/tiktok_shop.php');
 
+// Seconds one stock and price batch may spend calling TikTok; what is left
+// waits for the next pass.
+if (!defined('PG_TIKTOK_SHOP_PUSH_BUDGET')) {
+	define('PG_TIKTOK_SHOP_PUSH_BUDGET', 20);
+}
+
 function mp_tiktok_shop_connector() {
 
 	return array(
@@ -50,7 +60,8 @@ function mp_tiktok_shop_connector() {
 		'category_tree'       => 'mp_tiktok_shop_category_tree',
 		'category_attributes' => 'mp_tiktok_shop_category_attributes',
 		'create_listings'     => 'mp_tiktok_shop_create_listings',
-		'listing_status'      => 'mp_tiktok_shop_listing_status'
+		'listing_status'      => 'mp_tiktok_shop_listing_status',
+		'push_stock_price'    => 'mp_tiktok_shop_push_stock_price'
 	);
 
 }
@@ -70,7 +81,8 @@ function mp_tiktok_shop_connection_id() {
 
 // A signed call to the API with the seller's token: function ($method,
 // $path, $query = array(), $body = null, $options = array()) answering
-// array(ok, status, data, error), data always an array and ok only for
+// array(ok, status, data, error, headers), data always an array, headers
+// with lower-case names (Retry-After of a throttled call), and ok only for
 // TikTok's code 0. $body is sent as JSON; $options may raise timeout and
 // max_body for a large answer, or carry a form as 'multipart' (body,
 // content_type: pg_tiktok_shop_image_multipart()), which is sent as it is
@@ -112,7 +124,8 @@ function mp_tiktok_shop_api_call() {
 				'headers'  => array('Content-Type: ' . (($multipart !== null) ? $multipart['content_type'] : 'application/json'), 'Accept: application/json', 'x-tts-access-token: ' . $token['token']),
 				'timeout'  => isset($options['timeout']) ? (int)$options['timeout'] : 30,
 				'max_body' => isset($options['max_body']) ? (int)$options['max_body'] : 4194304,
-				'agent'    => 'marketplace'
+				'agent'    => 'marketplace',
+				'response_headers' => true
 			);
 
 			if ($multipart !== null) {
@@ -133,7 +146,8 @@ function mp_tiktok_shop_api_call() {
 				'ok'     => $answer['ok'] && is_array($data) && isset($data['code']) && ((int)$data['code'] === 0),
 				'status' => (int)$answer['status'],
 				'data'   => is_array($data) ? $data : array(),
-				'error'  => (string)$answer['error']
+				'error'  => (string)$answer['error'],
+				'headers' => isset($answer['headers']) ? (array)$answer['headers'] : array()
 			);
 
 			if ($result['ok'] || !pg_tiktok_shop_token_expired($result)) {
@@ -785,5 +799,382 @@ function mp_tiktok_shop_listing_status($account, $codes, $call = null) {
 	}
 
 	return mp_ok(array('listings' => $listings));
+
+}
+
+/* --------------------------------------------------------- stock, price */
+
+// Stock and price of the queue's rows, one product a call: Update Inventory
+// with the shop quantity of each SKU whose product tracks stock at the
+// account's warehouse when the account sends stock, Update Price with the
+// row's channel price in the shop's currency when it sends prices.
+//
+// The map keeps no SKU id, so the SKUs are looked up by seller SKU first
+// (Search Products, a hundred codes a call). A code with no product is not
+// listed yet; a product TikTok deactivated or froze takes nothing; one in
+// audit, refused by it or deactivated by the seller takes stock but no price
+// (pg_tiktok_shop_update_scope()), so its price waits on its row's reason.
+//
+// A product is the unit of a call: a throttled answer, no answer, a fault on
+// TikTok's side or the time budget defers it and the rest of the batch; the
+// next call waits as long as the previous answer asks (pg_tiktok_shop_pace()).
+//
+// $call, $rate (a number), $sleep, $budget (seconds) and $now replace
+// TikTok, the rate table, usleep(), PG_TIKTOK_SHOP_PUSH_BUDGET and the clock
+// in tests.
+function mp_tiktok_shop_push_stock_price($account, $rows, $call = null, $rate = null, $sleep = null, $budget = null, $now = null) {
+
+	$rows = array_values((array)$rows);
+
+	$with_price = !empty($account['push_price']);
+
+	$with_stock = !empty($account['push_stock']);
+
+	if (!$rows || (!$with_price && !$with_stock)) {
+
+		return mp_ok(array('task_id' => ''));
+
+	}
+
+	$shop = mp_tiktok_shop_shop($account);
+
+	$warehouse = (isset($account['credentials']['warehouse']) && is_scalar($account['credentials']['warehouse'])) ? trim((string)$account['credentials']['warehouse']) : '';
+
+	$markets = pg_tiktok_shop_markets();
+
+	if (($shop['cipher'] === '') || !isset($markets[$shop['region']]) || ($warehouse === '')) {
+
+		return mp_error(lang('Choose the TikTok Shop account\'s shop and warehouse first: test the connection, then pick them.'));
+
+	}
+
+	$currency = $markets[$shop['region']];
+
+	if ($with_price) {
+
+		$rate = ($rate === null) ? mp_tiktok_shop_rate($currency) : $rate;
+
+		if (!is_numeric($rate) || ((float)$rate <= 0)) {
+
+			return mp_error(lang(array(
+				'string' => 'There is no exchange rate from {var:1} to {var:2} yet, so the price on TikTok Shop cannot be worked out.',
+				'vars'   => array(defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '', $currency)
+			)));
+
+		}
+
+	}
+
+	$refused = array();
+
+	$wanted = array();
+
+	foreach ($rows as $row) {
+
+		$product_id = (int)$row['product_id'];
+
+		$code = trim((string)$row['remote_code']);
+
+		$quantity = ($with_stock && !empty($row['tracked'])) ? max(0, (int)$row['quantity']) : null;
+
+		// Untracked stock on an account sending no prices: nothing to say.
+		if (!$with_price && ($quantity === null)) {
+
+			continue;
+
+		}
+
+		if ($code === '') {
+
+			$refused[$product_id] = lang(array('string' => '{var:1} is not listed on TikTok Shop yet.', 'vars' => array((string)$product_id)));
+
+			continue;
+
+		}
+
+		$price = null;
+
+		if ($with_price) {
+
+			$price = pg_tiktok_shop_price(isset($row['price_major']) ? $row['price_major'] : 0, $rate, $currency);
+
+			if ($price === '') {
+
+				$refused[$product_id] = lang(array('string' => '{var:1} has no price.', 'vars' => array($code)));
+
+				continue;
+
+			}
+
+		}
+
+		$wanted[$product_id] = array('code' => $code, 'quantity' => $quantity, 'price' => $price);
+
+	}
+
+	if (!$wanted) {
+
+		return mp_ok(array('task_id' => '', 'sent' => 0, 'pushed' => array(), 'refused' => $refused, 'deferred' => array()));
+
+	}
+
+	if ($call === null) {
+
+		$call = mp_tiktok_shop_api_call();
+
+		if ($call === null) {
+
+			return mp_error(lang('Connect a TikTok Shop account on Connections first.'));
+
+		}
+
+	}
+
+	$sleep = ($sleep === null) ? 'usleep' : $sleep;
+
+	$deadline = microtime(true) + (($budget === null) ? PG_TIKTOK_SHOP_PUSH_BUDGET : (float)$budget);
+
+	$wait = 0;
+
+	// The SKU ids, by seller SKU. A failed look-up sends nothing.
+	$index = array();
+
+	$codes = array();
+
+	foreach ($wanted as $one) {
+
+		$codes[] = $one['code'];
+
+	}
+
+	foreach (array_chunk(array_values(array_unique($codes)), 100) as $chunk) {
+
+		if ($wait > 0) {
+
+			call_user_func($sleep, $wait);
+
+		}
+
+		$search = call_user_func($call, 'POST', '/product/202502/products/search',
+			array('shop_cipher' => $shop['cipher'], 'page_size' => '100'), array('seller_skus' => $chunk));
+
+		$pace = pg_tiktok_shop_pace($search, ($now === null) ? time() : (int)$now);
+
+		$wait = (int)$pace['wait'];
+
+		if (!$search['ok']) {
+
+			$retry = pg_tiktok_shop_retry($search);
+
+			return mp_error(pg_tiktok_shop_error_text($search), $retry,
+				$retry ? array('retry_after' => ($pace['stop'] > 0) ? (int)$pace['stop'] : 30) : array());
+
+		}
+
+		$index = $index + pg_tiktok_shop_sku_index(isset($search['data']['data']) ? $search['data']['data'] : array());
+
+	}
+
+	// The products to call, each with its SKUs' stock and prices and the
+	// rows they stand for.
+	$products = array();
+
+	$price_waits = array();
+
+	foreach ($wanted as $product_id => $one) {
+
+		if (!isset($index[$one['code']])) {
+
+			$refused[$product_id] = lang(array('string' => '{var:1} is not listed on TikTok Shop yet.', 'vars' => array($one['code'])));
+
+			continue;
+
+		}
+
+		$found = $index[$one['code']];
+
+		$scope = pg_tiktok_shop_update_scope($found['status']);
+
+		if ($scope === '') {
+
+			$refused[$product_id] = lang(array('string' => 'TikTok Shop has deactivated or frozen the product of {var:1}, so its stock and price cannot be changed.', 'vars' => array($one['code'])));
+
+			continue;
+
+		}
+
+		if (($scope === 'stock') && ($one['price'] !== null)) {
+
+			// Update Price takes a live product only.
+			if ($one['quantity'] === null) {
+
+				$refused[$product_id] = lang(array('string' => 'The price of {var:1} is sent once TikTok Shop approves its product.', 'vars' => array($one['code'])));
+
+				continue;
+
+			}
+
+			$price_waits[$product_id] = true;
+
+			$one['price'] = null;
+
+		}
+
+		$remote = $found['product_id'];
+
+		if (!isset($products[$remote])) {
+
+			$products[$remote] = array('stock' => array(), 'price' => array(), 'rows' => array());
+
+		}
+
+		if ($one['quantity'] !== null) {
+
+			$products[$remote]['stock'][$found['sku_id']] = $one['quantity'];
+
+		}
+
+		if ($one['price'] !== null) {
+
+			$products[$remote]['price'][$found['sku_id']] = $one['price'];
+
+		}
+
+		$products[$remote]['rows'][$found['sku_id']] = $product_id;
+
+	}
+
+	$pushed = array();
+
+	$deferred = array();
+
+	$failure = null;
+
+	$stop = 0;
+
+	foreach ($products as $remote => $product) {
+
+		if (($stop > 0) || ($failure !== null) || (microtime(true) >= $deadline)) {
+
+			$deferred = array_merge($deferred, array_values($product['rows']));
+
+			continue;
+
+		}
+
+		$failed = array();
+
+		$calls = array();
+
+		if ($product['stock']) {
+
+			$calls[] = array('/product/202309/products/' . $remote . '/inventory/update', pg_tiktok_shop_inventory_body($product['stock'], $warehouse), $product['stock']);
+
+		}
+
+		if ($product['price']) {
+
+			$calls[] = array('/product/202309/products/' . $remote . '/prices/update', pg_tiktok_shop_price_body($product['price'], $currency), $product['price']);
+
+		}
+
+		foreach ($calls as $one) {
+
+			if (($stop > 0) || ($failure !== null)) {
+
+				break;
+
+			}
+
+			if ($wait > 0) {
+
+				call_user_func($sleep, $wait);
+
+			}
+
+			$answer = call_user_func($call, 'POST', $one[0], array('shop_cipher' => $shop['cipher']), $one[1]);
+
+			$pace = pg_tiktok_shop_pace($answer, ($now === null) ? time() : (int)$now);
+
+			$wait = (int)$pace['wait'];
+
+			$stop = max($stop, (int)$pace['stop']);
+
+			if (!$answer['ok'] && pg_tiktok_shop_retry($answer)) {
+
+				$failure = $answer;
+
+				break;
+
+			}
+
+			// A refused call refuses the SKUs it carried; Update Inventory
+			// answers code 0 with the SKUs it could not change.
+			$errors = $answer['ok']
+				? pg_tiktok_shop_inventory_errors(isset($answer['data']['data']) ? $answer['data']['data'] : array())
+				: array_fill_keys(array_keys($one[2]), pg_tiktok_shop_error_text($answer));
+
+			foreach ($errors as $sku_id => $error) {
+
+				if (isset($product['rows'][$sku_id]) && !isset($failed[$sku_id])) {
+
+					$failed[$sku_id] = $error;
+
+				}
+
+			}
+
+		}
+
+		// Stopped part-way: the whole product goes again, as both calls
+		// set a value and can be repeated.
+		if (($stop > 0) || ($failure !== null)) {
+
+			$deferred = array_merge($deferred, array_values($product['rows']));
+
+			continue;
+
+		}
+
+		foreach ($product['rows'] as $sku_id => $product_id) {
+
+			if (isset($failed[$sku_id])) {
+
+				$refused[$product_id] = $failed[$sku_id];
+
+			} elseif (isset($price_waits[$product_id])) {
+
+				$refused[$product_id] = lang(array('string' => 'The stock of {var:1} was sent; its price is sent once TikTok Shop approves its product.', 'vars' => array($wanted[$product_id]['code'])));
+
+			} else {
+
+				$pushed[] = $product_id;
+
+			}
+
+		}
+
+	}
+
+	// A limit TikTok named waits as long as it said; another fault on its
+	// side half a minute; the time budget the next pass.
+	$retry_after = ($stop > 0) ? $stop : (($failure !== null) ? 30 : 0);
+
+	// Nothing went through and nothing was refused: the batch failed as a
+	// whole, so its rows count an attempt and back off.
+	if (($failure !== null) && !$pushed && !$refused) {
+
+		return mp_error(pg_tiktok_shop_error_text($failure), true, array('retry_after' => $retry_after));
+
+	}
+
+	return mp_ok(array(
+		'task_id'     => '',
+		'sent'        => count($pushed),
+		'pushed'      => $pushed,
+		'refused'     => $refused,
+		'deferred'    => $deferred,
+		'retry_after' => $retry_after
+	));
 
 }

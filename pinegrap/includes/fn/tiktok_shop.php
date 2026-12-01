@@ -1219,3 +1219,177 @@ function pg_tiktok_shop_listing_state($status, $product_id, $reasons = array())
 
     return array('state' => 'unknown');
 }
+
+
+/* ---------------------------------------------------------------------------
+   Stock and price
+   --------------------------------------------------------------------------- */
+
+/**
+ * The highest stock Update Inventory takes for a SKU at a warehouse. Pure.
+ *
+ * @return int
+ */
+function pg_tiktok_shop_stock_max()
+{
+    return 999999;
+}
+
+/**
+ * Where each seller SKU of a Search Products answer is: its product's id and
+ * status and its own SKU id, by code. A deleted product is left out. Pure.
+ *
+ * @param mixed $data the answer's data
+ * @return array code => product_id, sku_id, status
+ */
+function pg_tiktok_shop_sku_index($data)
+{
+    $index = array();
+
+    foreach ((is_array($data) && isset($data['products']) && is_array($data['products'])) ? $data['products'] : array() as $product) {
+        $id = (is_array($product) && isset($product['id']) && is_scalar($product['id'])) ? trim((string) $product['id']) : '';
+        $status = (isset($product['status']) && is_string($product['status'])) ? strtoupper($product['status']) : '';
+
+        if (($id === '') || ($status === 'DELETED')) {
+            continue;
+        }
+
+        foreach ((isset($product['skus']) && is_array($product['skus'])) ? $product['skus'] : array() as $sku) {
+            $code = (is_array($sku) && isset($sku['seller_sku']) && is_scalar($sku['seller_sku'])) ? (string) $sku['seller_sku'] : '';
+            $sku_id = (is_array($sku) && isset($sku['id']) && is_scalar($sku['id'])) ? trim((string) $sku['id']) : '';
+
+            if (($code !== '') && ($sku_id !== '') && !isset($index[$code])) {
+                $index[$code] = array('product_id' => $id, 'sku_id' => $sku_id, 'status' => $status);
+            }
+        }
+    }
+
+    return $index;
+}
+
+/**
+ * What a product's status lets through: 'all' (stock and price) for a live
+ * product, 'stock' while it is a draft, in audit, refused by it or
+ * deactivated by the seller (Update Inventory takes those, Update Price only
+ * a live one), '' for a product TikTok deactivated or froze. Pure.
+ *
+ * @param string $status
+ * @return string
+ */
+function pg_tiktok_shop_update_scope($status)
+{
+    $status = strtoupper((string) $status);
+
+    if ($status === 'ACTIVATE') {
+        return 'all';
+    }
+
+    return in_array($status, array('DRAFT', 'PENDING', 'FAILED', 'SELLER_DEACTIVATED'), true) ? 'stock' : '';
+}
+
+/**
+ * The body of Update Inventory for one product: each SKU's quantity at the
+ * account's warehouse, held to 0..999,999. No update mode is named, so the
+ * warehouse must be one the SKU already has (the one it was listed at).
+ * Pure.
+ *
+ * @param array  $quantities SKU id => quantity
+ * @param string $warehouse_id
+ * @return array
+ */
+function pg_tiktok_shop_inventory_body($quantities, $warehouse_id)
+{
+    $skus = array();
+
+    foreach ((array) $quantities as $sku_id => $quantity) {
+        $skus[] = array(
+            'id'        => (string) $sku_id,
+            'inventory' => array(array(
+                'warehouse_id' => (string) $warehouse_id,
+                'quantity'     => max(0, min(pg_tiktok_shop_stock_max(), (int) $quantity))
+            ))
+        );
+    }
+
+    return array('skus' => $skus);
+}
+
+/**
+ * The body of Update Price for one product: each SKU's price in the shop's
+ * currency (pg_tiktok_shop_price()). Pure.
+ *
+ * @param array  $prices SKU id => amount
+ * @param string $currency
+ * @return array
+ */
+function pg_tiktok_shop_price_body($prices, $currency)
+{
+    $skus = array();
+
+    foreach ((array) $prices as $sku_id => $amount) {
+        $skus[] = array('id' => (string) $sku_id, 'price' => array('amount' => (string) $amount, 'currency' => (string) $currency));
+    }
+
+    return array('skus' => $skus);
+}
+
+/**
+ * The SKUs an Update Inventory answer refused: it answers code 0 and lists
+ * each SKU that failed under data.errors, with a warehouse's own reason
+ * under extra_errors. SKU id => message. Pure.
+ *
+ * @param mixed $data the answer's data
+ * @return array
+ */
+function pg_tiktok_shop_inventory_errors($data)
+{
+    $errors = array();
+
+    foreach ((is_array($data) && isset($data['errors']) && is_array($data['errors'])) ? $data['errors'] : array() as $error) {
+        $sku_id = (is_array($error) && isset($error['detail']['sku_id']) && is_scalar($error['detail']['sku_id'])) ? (string) $error['detail']['sku_id'] : '';
+
+        if ($sku_id === '') {
+            continue;
+        }
+
+        $first = (isset($error['detail']['extra_errors'][0]) && is_array($error['detail']['extra_errors'][0])) ? $error['detail']['extra_errors'][0] : $error;
+        $code = isset($first['code']) ? (int) $first['code'] : 0;
+        $message = (isset($first['message']) && is_string($first['message'])) ? $first['message'] : '';
+
+        $errors[$sku_id] = mb_substr('TikTok Shop: ' . trim($code . ' ' . $message), 0, 255);
+    }
+
+    return $errors;
+}
+
+/**
+ * How the next call keeps to TikTok's limit. TikTok publishes no fixed rate
+ * and sends no rate header: an answer is either throttled (HTTP 429 or code
+ * 36009002), which stops the batch for its Retry-After (seconds or an HTTP
+ * date) or a minute, or not, and the next write waits a second, the low end
+ * TikTok suggests for standard writes. Pure.
+ *
+ * @param array $result ok, status, data, headers (lower-case names)
+ * @param int   $now
+ * @return array wait (microseconds), stop (seconds)
+ */
+function pg_tiktok_shop_pace($result, $now)
+{
+    $status = (int) (isset($result['status']) ? $result['status'] : 0);
+    $code = (isset($result['data']) && is_array($result['data']) && isset($result['data']['code'])) ? (int) $result['data']['code'] : 0;
+
+    if (($status !== 429) && ($code !== 36009002)) {
+        return array('wait' => 1000000, 'stop' => 0);
+    }
+
+    $value = (isset($result['headers']['retry-after']) && is_scalar($result['headers']['retry-after'])) ? trim((string) $result['headers']['retry-after']) : '';
+
+    if (($value !== '') && ctype_digit($value)) {
+        $after = (int) $value;
+    } else {
+        $date = ($value !== '') ? strtotime($value) : false;
+        $after = ($date !== false) ? ($date - (int) $now) : 60;
+    }
+
+    return array('wait' => 0, 'stop' => max(1, min(3600, $after)));
+}
