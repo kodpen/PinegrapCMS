@@ -333,6 +333,11 @@ foreach ($order_items as $order_item) {
             $result = db_q($query, array((string) $posted_quantity, (string) $order_item['id'])) or output_error('Query failed.');
             
             $new_quantity = $posted_quantity;
+
+            // The File Upload answers and files of the units the line no
+            // longer holds go with them, as in the designer cart's save
+            // (product_form_uploads.php is loaded at the top).
+            pg_pfu_quantity_lowered($order_item['id'], $order_item['quantity'], $posted_quantity);
             
             // check if there is a ship to and if ship to is complete
             $query =

@@ -799,7 +799,13 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // stands: the session's order is the operator's own cart there.
     $_pg_cart_write = pg_preview_as_may_write();
     if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    // The product's minimum and maximum quantity and the calendar event's
+    // places are checked around the stock, as the legacy cart does: left to
+    // the submit, the cart showed and totalled a quantity the payment step
+    // then refused.
+    if ($_pg_cart_write && function_exists('check_quantity') && $_pg_cart_form_lf) check_quantity($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('check_inventory') && $_pg_cart_form_lf) check_inventory($_pg_cart_form_lf);
+    if ($_pg_cart_write && function_exists('check_reservations') && $_pg_cart_form_lf) check_reservations($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('update_order_item_prices')) update_order_item_prices();
     // Capture offers result so the cart widget can render upsell banners
     // (e.g. "Spend ₺X more, get free shipping") and an applied-offers
@@ -1255,6 +1261,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 foreach ($_pg_actions as $_pg_act) {
                     $_pg_at = isset($_pg_act['type']) ? (string)$_pg_act['type'] : '';
                     if ($_pg_at === 'discount order') {
+                        // Only one order discount is taken off, the one
+                        // apply_offers_to_cart() kept as the best; another
+                        // whose rule is met never applies.
+                        if ($_pg_aid !== $_pg_doi) {
+                            continue;
+                        }
                         // A ladder discounts nothing below its first rung,
                         // so the offer is not listed until the cart gets there.
                         if (pg_offer_tiers($_pg_aid) && (pg_offer_tier_percentage($_pg_aid, $sub_cents) <= 0)) {
@@ -2143,7 +2155,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
         '__cart_shipping'              => $fmt_money($shipping_cents),
-        '__cart_total'                 => $fmt_money($total_cents > 0 ? $total_cents : ($sub_cents + $tax_cents + $surcharge_cents + $shipping_cents - $discount_cents)),
+        '__cart_total'                 => $fmt_money($total_cents),
         '__cart_count'                 => (string)$cart_count,
         '__has_shippable_item'         => $has_shippable_item ? '1' : '0',
 
@@ -3109,7 +3121,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // the page creates none (see the shopping cart widget above). Without
     // an order the cart is empty and the widget shows its empty message.
     if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    // Quantity limits and event places as well as the stock, as the legacy
+    // express order page checks them (see the shopping cart widget above).
+    if ($_eo_write && function_exists('check_quantity') && $_eo_lf) check_quantity($_eo_lf);
     if ($_eo_write && function_exists('check_inventory') && $_eo_lf) check_inventory($_eo_lf);
+    if ($_eo_write && function_exists('check_reservations') && $_eo_lf) check_reservations($_eo_lf);
     if ($_eo_write && function_exists('update_order_item_prices')) update_order_item_prices();
     // Capture the offer-processing result so the upsell/applied bindings
     // below can render Bootstrap alerts. apply_offers_to_cart() returns
