@@ -18,6 +18,7 @@
 
 include('init.php');
 $user = validate_user();
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 
 // Stop early when the screen is opened without an existing record (stale
 // link, hand-typed URL, row deleted meanwhile, an id sent as an array): a
@@ -70,19 +71,25 @@ $contact_id = $row['contact_id'];
 if (!empty($_POST['form_item_view_page_id'])) {
     $query =
         "SELECT 
-            custom_form_page_id,
-            submitted_form_editable_by_registered_user,
-            submitted_form_editable_by_submitter,
-            hook_code
+            form_item_view_pages.custom_form_page_id,
+            form_item_view_pages.submitted_form_editable_by_registered_user,
+            form_item_view_pages.submitted_form_editable_by_submitter,
+            form_item_view_pages.hook_code,
+            page.page_folder
         FROM form_item_view_pages
+        LEFT JOIN page ON form_item_view_pages.page_id = page.page_id
         WHERE
-            (page_id = ?)
-            AND (collection = 'a')";
+            (form_item_view_pages.page_id = ?)
+            AND (form_item_view_pages.collection = 'a')";
     $result = db_q($query, array((string) ($_POST['form_item_view_page_id'] ?? ''))) or output_error('Query failed.');
     // A posted page that is not a form item view (or no longer one) has no
     // row: its form matches no form and it allows no edit.
     $row = mysqli_fetch_assoc($result) ?: array();
     
+    // The page grants its edit only to someone who may open it.
+    $form_item_view_page = $row
+        ? $row + array('can_view' => (($row['page_folder'] ?? '') != '') && check_view_access($row['page_folder']))
+        : null;
     $form_item_view_custom_form_page_id = $row['custom_form_page_id'] ?? '';
     $submitted_form_editable_by_registered_user = $row['submitted_form_editable_by_registered_user'] ?? '';
     $submitted_form_editable_by_submitter = $row['submitted_form_editable_by_submitter'] ?? '';
@@ -99,31 +106,25 @@ if (
     
     // If there is a form_item_view_page_id submitted in the post
     if (!empty($_POST['form_item_view_page_id'])) {
+        $item_view_refusal = pg_submitted_form_item_view_edit_refusal(
+            $form_item_view_page,
+            array(
+                'page_id'             => $custom_form_page_id,
+                'user_id'             => $submitter_id,
+                'complete'            => $complete,
+                'form_editor_user_id' => $form_editor_user_id,
+            ),
+            $user['id']);
+
         // If the form_item_view page does not belong to the custom form being submitted, output error
-        if ($form_item_view_custom_form_page_id != $custom_form_page_id) {
+        if ($item_view_refusal === 'mismatch') {
             log_activity(lang('access denied to edit form submission'), $_SESSION['sessionusername']);
             output_error(lang('Access denied. The submitted form item view page does not match the custom form id.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
-        
-        // If the form is not editable by just any registered user
-        if ($submitted_form_editable_by_registered_user == '0') {
-            $edit_access = false;
 
-            // If the user is the submitter and the form is incomplete,
-            // or the user is the submitter and the page allows submitter to edit,
-            // or if this user is the form editor, then the user has access.
-            if (
-                (($user['id'] == $submitter_id) and !$complete)
-                or (($user['id'] == $submitter_id) and $submitted_form_editable_by_submitter)
-                or ($user['id'] == $form_editor_user_id)
-            ) {
-                $edit_access = true;
-            }
-
-            if (!$edit_access) {
-                log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
-                output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
-            }
+        if ($item_view_refusal !== '') {
+            log_activity(lang('access denied to forms'), $_SESSION['sessionusername']);
+            output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
     // Else, there was not a form_item_view_page_id submitted in the post, so output error
     } else {
@@ -139,7 +140,6 @@ if (
 $pretty_urls = check_if_pretty_urls_are_enabled($custom_form_page_id);
 
 include_once('liveform.class.php');
-require_once(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_picker.php');
 $liveform = new liveform('edit_submitted_form', $id);
 

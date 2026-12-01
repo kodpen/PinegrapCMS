@@ -678,6 +678,56 @@ function pg_submitted_form_fields_markup($liveform, $user, $page_id, $office_use
 }
 
 /**
+ * Why someone who does not manage a custom form may not edit or delete one of
+ * its records from a site's form item view page; '' when they may. The page
+ * must show this form and be one the person may open (check_view_access() of
+ * its folder: a page in a private folder or the Recycle Bin gives nobody
+ * outside it a way in). Then any signed-in user may when the page says so,
+ * else the submitter of an incomplete record, the submitter when the page
+ * lets submitters edit, and the record's form editor. Pure.
+ *
+ * @param array|null $view  The form item view page: custom_form_page_id,
+ *                          submitted_form_editable_by_registered_user,
+ *                          submitted_form_editable_by_submitter, can_view;
+ *                          null when the posted page is none
+ * @param array $record     forms row: page_id, user_id, complete, form_editor_user_id
+ * @param int|string $user_id  The person asking
+ * @return string  '', 'mismatch' (not a page of this form) or 'denied'
+ */
+function pg_submitted_form_item_view_edit_refusal($view, $record, $user_id)
+{
+    if (!is_array($view) || ((string) ($view['custom_form_page_id'] ?? '') === '') || ((string) $view['custom_form_page_id'] !== (string) ($record['page_id'] ?? ''))) {
+        return 'mismatch';
+    }
+
+    if (empty($view['can_view'])) {
+        return 'denied';
+    }
+
+    if ((string) ($view['submitted_form_editable_by_registered_user'] ?? '') === '1') {
+        return '';
+    }
+
+    $user_id = (int) $user_id;
+
+    if ($user_id <= 0) {
+        return 'denied';
+    }
+
+    $submitter = ((int) ($record['user_id'] ?? 0) === $user_id);
+
+    if (
+        ($submitter && empty($record['complete']))
+        || ($submitter && ((string) ($view['submitted_form_editable_by_submitter'] ?? '') === '1'))
+        || ((int) ($record['form_editor_user_id'] ?? 0) === $user_id)
+    ) {
+        return '';
+    }
+
+    return 'denied';
+}
+
+/**
  * Records the file upload fields that had a file chosen when the form is
  * sent back with an error, so the screen can ask for the file again. A field
  * refused for its own file name already says so and is left out.
