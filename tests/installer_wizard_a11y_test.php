@@ -18,9 +18,18 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/install/frame.php';
+require_once PG_FUNCTIONS_DIR . '/includes/install/summary.php';
+
 function installer_wizard_a11y_source()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
+
+	foreach (glob(PG_FUNCTIONS_DIR . '/includes/install/*.php') as $file) {
+		$source .= (string) file_get_contents($file);
+	}
+
+	return $source;
 }
 
 function test_installer_wizard_step_change_moves_focus()
@@ -32,7 +41,8 @@ function test_installer_wizard_step_change_moves_focus()
 	pg_assert_contains('pg_install_set_step(pg_install_step + 1, true);', $php, 'Continue moves focus');
 	pg_assert_contains('pg_install_set_step(pg_install_step - 1, true);', $php, 'Back moves focus');
 	pg_assert_contains('pg_install_set_step(pg_install_step);', $php, 'switching between install and upgrade leaves focus alone');
-	pg_assert_contains('var header = $(".pg-step-panel[data-panel=" + step + "] .card-header").first();', $php, 'the new step\'s header is the focus target');
+	pg_assert_contains('var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading, .card-header").first();', $php, 'the new step\'s heading is the focus target');
+	pg_assert_contains('<h1 class="pg-install-heading" id="pg_step_heading_\' . $step . \'" tabindex="-1">', $php, 'the heading can take focus');
 	pg_assert_contains('header.attr("tabindex", "-1");', $php, 'the header can take focus');
 }
 
@@ -49,11 +59,13 @@ function test_installer_wizard_rail_says_current_and_done()
 {
 	$php = installer_wizard_a11y_source();
 
-	pg_assert_contains('<button type="button" class="pg-install-step" data-step="1" aria-current="step">', $php, 'the first rail button starts as the current step');
-	pg_assert_contains('if (number === step) { $(this).attr("aria-current", "step"); } else { $(this).removeAttr("aria-current"); }', $php, 'aria-current sits on the focusable rail button');
-	pg_assert_false(strpos($php, 'item.attr("aria-current"') !== false, 'the list item no longer carries aria-current');
-	pg_assert_contains('.pg-install-step[aria-current="step"] {', $php, 'the current step look follows the button');
-	pg_assert_contains("<span class=\"visually-hidden pg-step-done-text\" hidden>' . lang('Completed') . '</span>", $php, 'a finished step says Completed');
+	$rail = pg_install_ui_stepper();
+
+	pg_assert_contains('<li class="stepper-item" aria-current="step"><button type="button" class="pg-install-step" data-step="1">', $rail, 'the first step starts as the current one');
+	pg_assert_contains('<button type="button" class="pg-install-step" data-step="2" disabled>', $rail, 'a later step is not reachable');
+	pg_assert_contains('if (number === step) { item.attr("aria-current", "step"); } else { item.removeAttr("aria-current"); }', $php, 'aria-current sits on the step line item, as the Step line pattern draws it');
+	pg_assert_contains('$(this).prop("disabled", number >= step);', $php, 'only a finished step is a button back to it');
+	pg_assert_contains('<span class="visually-hidden pg-step-done-text" hidden> (' . h(lang('Completed')) . ')</span>', $rail, 'a finished step says Completed');
 	pg_assert_contains('$(this).find(".pg-step-done-text").prop("hidden", number >= step);', $php, 'Completed shows only on finished steps');
 }
 
@@ -61,9 +73,12 @@ function test_installer_wizard_problems_are_announced()
 {
 	$php = installer_wizard_a11y_source();
 
-	pg_assert_contains('<div class=\"alert theme-danger small d-flex gap-3 pg-step-problem\" role=\"alert\">', $php, 'step problems are an alert');
-	pg_assert_contains('$("#install_fields [aria-invalid]").removeAttr("aria-invalid");', $php, 'aria-invalid is cleared with .is-invalid');
-	pg_assert_contains('.addClass("is-invalid").attr("aria-invalid", "true");', $php, 'aria-invalid is set with .is-invalid');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_install.js');
+
+	pg_assert_contains("alert.setAttribute('role', 'alert');", $js, 'a problem without a field is an alert');
+	pg_assert_contains("element.setAttribute('aria-invalid', 'true');", $js, 'a field with a fault is marked invalid');
+	pg_assert_contains("element.removeAttribute('aria-invalid');", $js, 'and unmarked when it is right');
+	pg_assert_contains('<div class="pg-field-help pg-field-error" id="\' . h($id) . \'_error" hidden></div>', $php, 'each field has the line its fault is said in');
 	pg_assert_false(strpos($php, '.addClass("is-invalid");') !== false, 'no field is marked invalid only visually');
 	pg_assert_contains('var invalid = $(".pg-step-panel[data-panel=" + step + "] [aria-invalid]").first();', $php, 'the first invalid field of the refused step is found');
 }

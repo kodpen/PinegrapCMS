@@ -303,6 +303,13 @@ require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
 // The last steps a new installation owes until a door that finishes its versions runs them.
 require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
 
+// The screen's frame and its Language, Database, Administrator and Summary steps.
+require_once(dirname(__FILE__) . '/../includes/install/frame.php');
+require_once(dirname(__FILE__) . '/../includes/install/language.php');
+require_once(dirname(__FILE__) . '/../includes/install/database.php');
+require_once(dirname(__FILE__) . '/../includes/install/administrator.php');
+require_once(dirname(__FILE__) . '/../includes/install/summary.php');
+
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
 // screen, and without these pg_login_throttle_ready() is false and neither of them counts
@@ -2101,7 +2108,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	// set on the run that applied those owed steps: the screen then shows only that result
 	$install_owed_result = false;
 	$output_submit_button_value = 'Install';
-	$output_submit_button_label = lang('Start the installation');
+	$output_submit_button_label = lang('Install');
 	$output_submit_button_icon ='bi-play-fill';
 
 	$output_upgrade = '';
@@ -3097,39 +3104,15 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
-	// prepare the server checks
-	$output_system_checks = '';
+	// the server checks, under the languages of the first step
+	$install_system_checks = get_install_system_checks();
 
-	foreach (get_install_system_checks() as $check) {
+	// the languages of the first step's tiles and the top bar's menu
+	$install_languages = array();
 
-		$output_check_icon = 'bi-check-lg fg-success';
+	foreach (pg_software_languages() as $install_language_code => $install_language) {
 
-		if ($check['state'] == 'warning') {
-
-			$output_check_icon = 'bi-exclamation-triangle fg-warning';
-
-		}
-
-		if ($check['state'] == 'error') {
-
-			$output_check_icon = 'bi-x-lg fg-danger';
-
-		}
-
-		$output_check_detail = '';
-
-		if ((isset($check['detail'])) && ($check['detail'] != '')) {
-
-			$output_check_detail = '<div class="small fg-secondary" style="padding-left:1.6rem;line-height:1.4;">' . h($check['detail']) . '</div>';
-
-		}
-
-		$output_system_checks .= '
-		<div class="d-flex align-items-center gap-3 py-1 small">
-			<i class="bi ' . $output_check_icon . '"></i>
-			<span>' . h($check['label']) . '</span>
-			<span class="ms-auto fg-secondary font-monospace">' . h($check['value']) . '</span>
-		</div>' . $output_check_detail;
+		$install_languages[$install_language_code] = $install_language['name'];
 
 	}
 
@@ -3137,27 +3120,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	get_header() . '
 	<style>@layer custom {
-		.pg-install-logo {
-			display: inline-flex;
-		}
+		.pg-install-logo { display: inline-flex; }
 		.pg-wizard-on .pg-step-panel { display: none; }
 		.pg-wizard-on .pg-step-panel.active { display: block; }
-		/* The Bootstrap stepper: a finished step is .active.theme-success, the
-		   current one .active (primary), so the line runs green up to it; each
-		   step text is a button that opens it */
-		.pg-install-steps { --bs-stepper-gap: .25rem; --bs-stepper-size: 1.75rem; margin: 0; }
-		.pg-install-steps .stepper-item.done::before { content: "\2713"; }
-		.pg-install-step {
-			width: 100%;
-			text-align: start;
-			padding: .55rem .7rem;
-			border: 1px solid transparent;
-			border-radius: 1rem;
-			background: transparent;
-			color: inherit;
-		}
-		.pg-install-step:hover { background: var(--pg-bg-2); }
-		.pg-install-step[aria-current="step"] { background: var(--pg-bg-2); border-color: var(--pg-border-color); }
 		.pg-source {
 			display: flex;
 			gap: .75rem;
@@ -3232,9 +3197,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 		.pg-changelog { max-height: 320px; overflow: auto; }
 		.pg-tag { font-size: .62rem; height: fit-content; }
-		.pg-review { display: grid; grid-template-columns: 1fr; gap: 0 1.5rem; }
-		.pg-review div { display: flex; justify-content: space-between; gap: 1rem; padding: .4rem 0; border-bottom: 1px dashed var(--pg-border-color); }
-		@media (min-width: 768px) { .pg-review { grid-template-columns: 1fr 1fr; } }
 		main#content.pg-install { max-width: 1440px; }
 		.pg-wizard-grid { display: grid; gap: 1.15rem; grid-template-columns: minmax(0, 1fr); }
 		@media (min-width: 1024px) {
@@ -3302,48 +3264,23 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		.pg-install-console .pg-error { color: #f87171; }
 		.pg-install-console .pg-detail { opacity: .6; }
 		#pg_run_bar { background: linear-gradient(90deg, var(--pg-logo-color-1), var(--pg-logo-color-2)); }
-	}</style>' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . '
-	<nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body pg-print-none">
-	  	<ul class="navbar-nav me-auto">
-			<li class="nav-item"><button onclick="javascript:history.go(-1)" type="button" class="nav-link" title="' . h(lang('Cancel')) . '" aria-label="' . h(lang('Cancel')) . '"><span class=" material-icons">arrow_back</span></button></li>
-	  	</ul>
-	  	<ul class="navbar-nav ms-auto">
-			<li class="nav-item pg-menu-wrap no-popover"  title="' . lang('Software Theme') . '">
-				<button class="nav-link nav-link-sm position-relative pg-menu-caret d-none" data-bs-toggle="menu" data-bs-placement="bottom-end" id="bd-theme" type="button"><span class="bi bi-circle-half"></span></button>
-				<ul aria-labelledby="bd-theme" class="menu shadow pg-menu-end p-1 bg-body backdrop mt-nav-link-sm border-dropdown-menu" data-bs-popper="static" style="--bs-menu-min-width: 8rem;">
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="light" type="button"><i class="bi bi-sun-fill m-3"></i>' . lang('Light') . '</button></li>
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center active" data-bs-theme-value="dark" type="button"><i class="bi bi-moon-stars-fill m-3"></i>' . lang('Dark') . '</button></li>
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="auto" type="button"><i class="bi bi-circle-half m-3"></i>' . lang('Auto') . '</button></li>
-				</ul>
-			</li>
-	  	</ul>
-	</nav>
+	}</style>' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
   	<main id="content" class="xl:container pg-install">
-    	<div class="row">
-    	  	<div class="col-12">
-    	  	  	' . $liveform->output_errors() . '
-    	  	  	' . $liveform->get_warnings() . '
-    	  	  	' . $liveform->output_notices() . '
-					' . $output_version_warning . '
-					' . $output_install_owed . '
-					' . $output_existing_site_warning . '
+		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
+		<div class="pg-install-column">
+			' . $liveform->output_errors() . '
+			' . $liveform->get_warnings() . '
+			' . $liveform->output_notices() . '
+			' . $output_version_warning . '
+			' . $output_install_owed . '
+			' . $output_existing_site_warning . '
+		</div>
 				' . (($install_owed_result == true) ? '' : '
-				<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3" id="pg_install_hero">
-					<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in2') . '</span>
-					<div class="flex-grow-1" style="min-width:16rem;">
-						<h1 class="h3 mb-1" title="' . lang('Installation') . '">' . lang('Pinegrap installation') . '</h1>
-						<p class="fg-secondary mb-0">' . (($install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in five short steps. If you already have a backup, you can restore it from the same wizard.')) . '</p>
-					</div>
+				' . ((($output_unlock_notice != '') || ($upgrade_option == true)) ? '<div class="pg-install-column d-flex flex-wrap align-items-center gap-3 mb-3" id="pg_install_hero">
 					' . $output_unlock_notice . '
-					' . (($upgrade_option == true) ? '<button type="button" class="btn btn-sm btn-outline theme-secondary" id="pg_back_to_upgrade"><i class="bi bi-arrow-left me-1"></i>' . lang('Software upgrade') . '</button>' : '') . '
-				</div>
-				<div class="d-flex align-items-center gap-5 mb-5" id="pg_progress_row">
-					<span class="visually-hidden" id="pg_step_status" role="status">' . h(lang('Step') . ' ' . str_replace(array('{var:1}', '{var:2}'), array('1', '5'), lang('{var:1} of {var:2}')) . ': ' . lang('Language')) . '</span>
-					<span class="small fg-secondary text-nowrap" aria-hidden="true">' . lang('Step') . ' <b id="pg_step_number">1</b> / <span id="pg_step_total">5</span></span>
-					<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_progress_bar" style="width:20%;"></div></div>
-					<span class="small fg-secondary text-nowrap" id="pg_step_title" aria-hidden="true">' . lang('Language') . '</span>
-				</div>
-				<form method="post" enctype="multipart/form-data" id="install_form" style="margin: 0px">
+					' . (($upgrade_option == true) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_back_to_upgrade"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Software upgrade') . '</button>' : '') . '
+				</div>' : '') . '
+				<form method="post" enctype="multipart/form-data" id="install_form" style="margin: 0px" novalidate>
     	  	  	  	' . get_token_field() . '
 					<input type="hidden" name="progress_id" id="progress_id" value="">
 					<input type="hidden" name="restore_id" id="restore_id" value="' . h($install_unfinished_restore_id) . '">
@@ -3351,361 +3288,29 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	  	  	' . $output_upgrade . '
     	  	  	  	  	' . $output_install_option . '
     	  	  	  	</div>
-					<div class="row" id="install_fields">
+					<div class="pg-install-column" id="install_fields">
 						' . $output_install_authentication . '
-
-						<div class="col-12">
-						<div class="pg-wizard-grid">
-							<nav class="pg-rail">
-								<ol class="stepper pg-install-steps" id="pg_rail">
-									<li class="stepper-item active">
-										<button type="button" class="pg-install-step" data-step="1" aria-current="step"><span><span class="d-block fw-semibold">' . lang('Language') . '</span><span class="d-block small fg-secondary">' . lang('The panel, and a new site or a backup') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="2"><span><span class="d-block fw-semibold">' . lang('Database') . '</span><span class="d-block small fg-secondary">' . lang('MySQL connection information') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="3"><span><span class="d-block fw-semibold">' . lang('Administrator') . '</span><span class="d-block small fg-secondary">' . lang('The first administrator account') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item" id="pg_rail_design">
-										<button type="button" class="pg-install-step" data-step="4"><span><span class="d-block fw-semibold">' . lang('Design') . '</span><span class="d-block small fg-secondary">' . lang('A design template or the standard installation') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-									<li class="stepper-item">
-										<button type="button" class="pg-install-step" data-step="5"><span><span class="d-block fw-semibold">' . lang('Summary') . '</span><span class="d-block small fg-secondary">' . lang('Summary and installation') . '</span></span><span class="visually-hidden pg-step-done-text" hidden>' . lang('Completed') . '</span></button>
-									</li>
-								</ol>
-							</nav>
-
-							<div class="pg-panels">
-
-							<div class="pg-step-panel active" data-panel="1">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-globe2 me-3"></i>' . lang('Language') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('The control panel is in this language, and so are the texts of a new site.') . '</p>
-										<div class="row">
-											<div class="col-12 md:col-8 my-3">
-												<label for="default_software_language" class="form-label">' . lang('Language') . $output_enforcement . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'select',
-												'id' => 'default_software_language',
-												'name' => 'default_software_language',
-												'class' => 'form-control',
-												'options' => get_software_language_options()
-												)) . '
-											</div>
-										</div>
-										' . $liveform->output_field(array(
-										'type' => 'hidden',
-										'id' => 'install_from_folder',
-										'name' => 'install_from_folder'
-										)) . '
-										<div class="fw-semibold mt-5 mb-3" id="pg_source_heading">' . lang('A new site or a backup') . '</div>
-										' . $output_restore_unfinished . $output_source_warning . '<div role="radiogroup" aria-labelledby="pg_source_heading">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area . '
-										<div class="text-end mt-5"><button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button></div>
-									</div>
-								</div>
-							</div>
-
-							<div class="pg-step-panel" data-panel="2">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-database me-3"></i>' . lang('MySQL Database') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('An empty database is enough. You can find this information in the databases section of your hosting panel.') . '</p>
-										<div class="row">
-											<div class="col-12 md:col-6 my-3">
-												<label for="db_host" class="form-label">' . lang('Database Hostname') . '</label>
-												<div class="input-group">
-													' . $liveform->output_field(array(
-													'type' => 'text',
-													'name' => 'db_host',
-													'id' => 'db_host',
-													'class' => 'form-control',
-													'value' => 'localhost'
-													)) . '
-													<div class="input-group-text" title="' . lang('e.g. localhost, mysql.example.com or 192.168.0.1') . '">(?)</div>
-												</div>
-											</div>
-											<div class="col-12 md:col-6 my-3">
-												<label for="db_database" class="form-label">' . lang('Database Name') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'name' => 'db_database',
-												'id' => 'db_database',
-												'class' => 'form-control',
-												'autocomplete' => 'database_name'
-												)) . '
-											</div>
-											<div class="col-12 md:col-6 my-3">
-												<label for="db_username" class="form-label">' . lang('Database Username') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'name' => 'db_username',
-												'id' => 'db_username',
-												'class' => 'form-control',
-												'autocomplete' => 'database_username'
-												)) . '
-											</div>
-											<div class="col-12 md:col-6 my-3">
-												<label for="db_password" class="form-label">' . lang('Database Password') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'password',
-												'name' => 'db_password',
-												'id' => 'db_password',
-												'class' => 'form-control',
-												'autocomplete' => 'new-password'
-												)) . '
-											</div>
-										</div>
-										<div class="d-flex flex-wrap align-items-center gap-3 mt-3">
-											<button type="button" class="btn btn-sm btn-outline theme-primary" id="pg_test_database"><i class="bi bi-hdd-network me-1"></i>' . lang('Test the connection') . '</button>
-											<span class="small fg-secondary" id="pg_test_hint">' . lang('You can verify the connection before you start the installation.') . '</span>
-										</div>
-										<div class="alert small d-none mt-3 mb-0" id="pg_test_result"></div>
-										<div class="d-flex justify-content-between mt-5">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
-										</div>
-									</div>
-								</div>
-							</div>
-
-							<div class="pg-step-panel" data-panel="3">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-person me-3"></i>' . lang('Administrator User') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('The first account that manages the site. Password reset e-mails go to this address.') . '</p>
-										<div class="row" id="pg_site_name_row">
-											<div class="col-12 md:col-8 my-3">
-												<label for="site_name" class="form-label">' . lang('Site name') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'id' => 'site_name',
-												'name' => 'site_name',
-												'maxlength' => (string) pg_install_site_name_max_length(),
-												'class' => 'form-control',
-												'aria-describedby' => 'site_name_help',
-												'autocomplete' => 'organization'
-												)) . '
-												<div class="small fg-secondary mt-1" id="site_name_help">' . lang('Shown in the browser\'s title, in e-mails and in search results. It can be changed later.') . '</div>
-											</div>
-										</div>
-										<div class="row">
-											<div class="col-12 md:col-4 my-3">
-												<label for="admin_username" class="form-label">' . lang('Username') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'id' => 'admin_username',
-												'name' => 'admin_username',
-												'class' => 'form-control',
-												'autocomplete' => 'username'
-												)) . '
-											</div>
-											<div class="col-12 md:col-4 my-3">
-												<label for="admin_email_address" class="form-label">' . lang('E-mail Address') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'id' => 'admin_email_address',
-												'name' => 'admin_email_address',
-												'maxlength'=>'100',
-												'inputmode'=>'email',
-												'data-inputmask-alias'=>'email',
-												'class' => 'form-control',
-												'autocomplete' => 'off'
-												)) . '
-											</div>
-											<div class="col-12 md:col-4 my-3">
-												<label for="admin_confirm_email_address" class="form-label">' . lang('Confirm E-mail Address') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'text',
-												'id' => 'admin_confirm_email_address',
-												'name' => 'admin_confirm_email_address',
-												'maxlength'=>'100',
-												'inputmode'=>'email',
-												'data-inputmask-alias'=>'email',
-												'class' => 'form-control',
-												'autocomplete' => 'off'
-												)) . '
-											</div>
-											<div class="col-12 md:col-4 my-3">
-												<label for="admin_password" class="form-label">' . lang('Password') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'password',
-												'id' => 'admin_password',
-												'name' => 'admin_password',
-												'class' => 'form-control',
-												'autocomplete' => 'off'
-												)) . '
-												<div class="mt-2">' . pg_password_strength_meter('admin_password', false) . pg_password_strength_script() . '</div>
-											</div>
-											<div class="col-12 md:col-4 my-3">
-												<label for="admin_confirm_password" class="form-label">' . lang('Confirm Password') . '</label>
-												' . $liveform->output_field(array(
-												'type' => 'password',
-												'id' => 'admin_confirm_password',
-												'name' => 'admin_confirm_password',
-												'class' => 'form-control',
-												'autocomplete' => 'off'
-												)) . '
-											</div>
-										</div>
-								<div class="row">
-						<div class="col-12">
-						  <div class="btn-group justify-content-start">
-							  ' . $liveform->output_field(array(
-							  'type' => 'checkbox',
-							  'id' => 'show_advanced_settings',
-							  'name' => 'show_advanced_settings',
-							  'class' => 'btn-check collapse-switcher check',
-							  'data-bs-target' => '#advanced_row'
-							  )) . '
-							  <label class="btn btn-outline theme-primary" for="show_advanced_settings"><span class="me-1 material-icons">tune</span>' . lang('Advanced Options') . '</label>
-						  </div>
-						</div>
-						<div class="col-12" >
-						  <div class="row collapse" id="advanced_row">
-							  <div class="col-12" >
-								  <div class="card my-7">
-									  <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										  ' . lang('System SMTP Setup') . '
-									  </div>
-									  <div class="card-body">
-										  <div class="row">
-											  <div class="col-12 md:col-4 my-3">
-												  <label for="system_smtp_hostname" class="form-label">' . lang('Hostname') . '</label>
-												  ' . $liveform->output_field(array(
-												  'type' => 'text',
-												  'id' => 'system_smtp_hostname',
-												  'name' => 'system_smtp_hostname',
-												  'class' => 'form-control'
-												  )) . ' 
-											  </div>
-											  <div class="col-12 md:col-2 my-3">
-												  <label for="system_smtp_port" class="form-label">' . lang('Port') . '</label>
-												  ' . $liveform->output_field(array(
-												  'type' => 'number',
-												  'id' => 'system_smtp_port',
-												  'placeholder' => '587',
-												  'name' => 'system_smtp_port',
-												  'class' => 'form-control'
-												  )) . ' 
-											  </div>
-											  <div class="col-12 md:col-3 my-3">
-												  <label for="system_smtp_username" class="form-label">' . lang('Username') . '</label>
-												  ' . $liveform->output_field(array(
-												  'type' => 'text',
-												  'id' => 'system_smtp_username',
-												  'name' => 'system_smtp_username',
-												  'class' => 'form-control'
-												  )) . ' 
-											  </div>
-											  <div class="col-12 md:col-3 my-3">
-												  <label for="system_smtp_password" class="form-label">' . lang('Password') . '</label>
-												  ' . $liveform->output_field(array(
-												  'type' => 'password',
-												  'id' => 'system_smtp_password',
-												  'name' => 'system_smtp_password',
-												  'class' => 'form-control'
-												  )) . ' 
-											  </div>
-										  </div>
-									  </div>
-								  </div>
-							  </div>
-							  <div class="col-12" >
-								  <div class="card my-7">
-									  <div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										  ' . lang('Email Campaign Setup') . '
-									  </div>
-									  <div class="card-body">
-										  <div class="row">
-											  <div class="col-12 my-5">
-												  <div class="form-field">
-													  <div class="switch">' . $liveform->output_field(array(
-													  'type' => 'checkbox',
-													  'id' => 'email_campaign_job',
-													  'name' => 'email_campaign_job',
-													  'class' => 'collapse-switcher no-bs',
-													  'value'=>'true',
-													  'data-bs-target' => '#email_campaign_job_row'
-													  )) . '</div> 
-													  <label class="" for="email_campaign_job">' . lang('Enable Email Campaign Job') . '</label>
-												  </div>
-												  <div class="collapse popover fade bs-popover-bottom p-0 mb-3" id="email_campaign_job_row">
-													  <div class="popover-arrow" style="position: absolute; left: 0px; transform: translate(40px, 0px);"></div>
-													  <div class="popover-body">
-														  <div class="row">
-															  <div class="col-12 lg:col-6 my-3">
-																  <label for="campaign_smtp_hostname" class="form-label">' . lang('Hostname') . '</label>
-																  ' . $liveform->output_field(array(
-																  'type' => 'text',
-																  'id' => 'campaign_smtp_hostname',
-																  'name' => 'campaign_smtp_hostname',
-																  'class' => 'form-control'
-																  )) . ' 
-															  </div>
-															  <div class="col-12 md:col-6 lg:col-3 my-3">
-																  <label for="campaign_smtp_number_of_emails" class="form-label" title="' . lang('Maximum number of Emails each time.') . '">' . lang('Max.') . '(?)</label>
-																  ' . $liveform->output_field(array(
-																  'type' => 'number',
-																  'id' => 'campaign_smtp_number_of_emails',
-																  'name' => 'campaign_smtp_number_of_emails',
-																  'placeholder' => '25',
-																  'class' => 'form-control'
-																  )) . ' 
-															  </div>
-															  <div class="col-12 md:col-6 lg:col-3 my-3">
-																  <label for="campaign_smtp_port" class="form-label">' . lang('Port') . '</label>
-																  ' . $liveform->output_field(array(
-																  'type' => 'number',
-																  'id' => 'campaign_smtp_port',
-																  'name' => 'campaign_smtp_port',
-																  'placeholder' => '587',
-																  'class' => 'form-control'
-																  )) . ' 
-															  </div>
-															  <div class="col-12 lg:col-6 my-3">
-																  <label for="campaign_smtp_username" class="form-label">' . lang('Username') . '</label>
-																  ' . $liveform->output_field(array(
-																  'type' => 'text',
-																  'id' => 'campaign_smtp_username',
-																  'name' => 'campaign_smtp_username',
-																  'class' => 'form-control'
-																  )) . ' 
-															  </div>
-															  <div class="col-12 lg:col-6 my-3">
-																  <label for="campaign_smtp_password" class="form-label">' . lang('Password') . '</label>
-																  ' . $liveform->output_field(array(
-																  'type' => 'password',
-																  'id' => 'campaign_smtp_password',
-																  'name' => 'campaign_smtp_password',
-																  'class' => 'form-control'
-																  )) . ' 
-															  </div>
-														  </div>
-													  </div>
-												  </div>
-											  </div>
-										  </div>
-									  </div>
-								  </div>
-							  </div>
-						  </div>
-						</div>
-								</div>
-										<div class="d-flex justify-content-between mt-5">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
-										</div>
-									</div>
-								</div>
-							</div>
+						' . pg_install_ui_stepper() . '
+						<div class="pg-panels">
+						' . pg_install_ui_language_step(array(
+							'languages' => $install_languages,
+							'chosen' => (string) $liveform->get_field_value('default_software_language'),
+							'checks' => $install_system_checks,
+							'has_new_site' => ($install_new_site_folder !== ''),
+							'restore_open' => (($install_source_type != 'starter') || ($output_restore_unfinished != '') || ($install_new_site_folder === '')),
+							'hidden' => $liveform->output_field(array(
+								'type' => 'hidden',
+								'id' => 'default_software_language',
+								'name' => 'default_software_language'
+							)) . $liveform->output_field(array(
+								'type' => 'hidden',
+								'id' => 'install_from_folder',
+								'name' => 'install_from_folder'
+							)),
+							'sources' => $output_restore_unfinished . $output_source_warning . '<div class="pg-install-sources" role="radiogroup" aria-labelledby="pg_source_heading">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area
+						)) . '
+						' . pg_install_ui_database_step($liveform) . '
+						' . pg_install_ui_administrator_step($liveform) . '
 
 							<div class="pg-step-panel" data-panel="4">
 								<div class="card mb-7">
@@ -3778,31 +3383,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								</div>
 							</div>
 
-							<div class="pg-step-panel" data-panel="5">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-lightning-charge me-3"></i>' . lang('Summary and installation') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('Everything is ready. Please do not close this window while the installation runs.') . '</p>
-										<div class="pg-review small">
-											<div><span class="fg-secondary">' . lang('Language') . '</span><b id="pg_review_language">-</b></div>
-											<div><span class="fg-secondary">' . lang('MySQL Database') . '</span><b id="pg_review_database">-</b></div>
-											<div><span class="fg-secondary">' . lang('Administrator User') . '</span><b id="pg_review_admin">-</b></div>
-											<div id="pg_review_design_row"><span class="fg-secondary">' . lang('Design') . '</span><b id="pg_review_design">-</b></div>
-											<div class="d-none" id="pg_review_backup_row"><span class="fg-secondary">' . lang('Restored backup') . '</span><b id="pg_review_backup">-</b></div>
-											<div><span class="fg-secondary">' . lang('Version') . '</span><b>' . h($software_version) . '</b></div>
-										</div>
-										<div class="alert theme-warning small d-flex gap-3 mt-5 mb-0">
-											<i class="bi bi-exclamation-triangle"></i>
-											<div>' . lang('The installation resets the Pinegrap tables in the database that you entered. If you are restoring an existing site, it is recommended that you make a backup first.') . '</div>
-										</div>
-										' . $reinstallation_verification . '
-										<div class="d-none" id="pg_design_prepare"></div>
-										<div class="d-flex flex-wrap align-items-center gap-3 mt-5" id="pg_install_actions">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-										</div>
-
+						' . pg_install_ui_summary_step($reinstallation_verification, '
 										<div class="d-none" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">
 											<div class="d-flex align-items-center gap-5 mt-5 mb-3">
 												<span class="small fg-secondary font-monospace" id="pg_run_percent">%0</span>
@@ -3812,48 +3393,27 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 											<div class="pg-install-console" id="pg_run_console"></div>
 											<div id="pg_run_result" tabindex="-1"></div>
 										</div>
-									</div>
-								</div>
-							</div>
-
-							</div>
-
-							<aside class="pg-side">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-shield-check me-3"></i>' . lang('Server check') . '
-									</div>
-									<div class="card-body pt-0">
-										' . $output_system_checks . '
-									</div>
-								</div>
-							</aside>
+') . '
 						</div>
-						</div>
-
 					</div>
-    	  	  	  	<div class="buttons navigation text-center" id="install_submit_nav" aria-label="' . h(lang('data edit buttons')) . '">
-    	  	  	        	<div class=" btn-group flex-wrap justify-content-center">
-    	  	  	            	<button type="submit" id="submit" name="submit" value="' . $output_submit_button_value . '" class="btn my-1  btn-solid theme-success "><i class="bi ' . $output_submit_button_icon . ' me-3"></i><span class="pg-btn-label" >' . $output_submit_button_label . '</span></button>
-    	  	  	        	</div>
+    	  	  	  	<div class="buttons navigation" id="install_submit_nav" aria-label="' . h(lang('data edit buttons')) . '">
+						<button type="submit" id="submit" name="submit" value="' . $output_submit_button_value . '" class="pg-button pg-button-fill"><i class="bi ' . $output_submit_button_icon . '" aria-hidden="true"></i><span class="pg-btn-label">' . $output_submit_button_label . '</span></button>
     	  	  	  	</div>
 				</form>
 				') . '
 				' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 				<iframe name="pg_install_frame" id="pg_install_frame" title="installation" style="display:none;width:0;height:0;border:0;"></iframe>
-    	  	</div>
-    	</div>
   	</main>
   	<script type="text/javascript">
 	  	function upgrade_install_switch() {
 	  		if ($("input[name=\'install_type\']").length > 0) {
 				if(	$("#upgrade").is(":checked")) {
 					$("#submit").val("Upgrade");
-					$("#submit").html("<i class=\'bi bi-arrow-up-circle me-3\'></i><span class=\'pg-btn-label\'>' . escape_javascript($output_upgrade_button_label) . '</span>");
+					$("#submit").html("<i class=\'bi bi-arrow-up-circle\' aria-hidden=\'true\'></i><span class=\'pg-btn-label\'>' . escape_javascript($output_upgrade_button_label) . '</span>");
 				}
 				if(	$("#install").is(":checked")) {
 					$("#submit").val("Install");
-					$("#submit").html("<i class=\'bi bi-play-fill me-3\'></i><span class=\'pg-btn-label\'>' . lang('Start the installation') . '</span>");
+					$("#submit").html("<i class=\'bi bi-play-fill\' aria-hidden=\'true\'></i><span class=\'pg-btn-label\'>' . escape_javascript(lang('Install')) . '</span>");
 				}
     		}
 		}
@@ -4447,66 +4007,50 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		var pg_install_step_count = "' . escape_javascript(lang('{var:1} of {var:2}')) . '";
 
 		// Every step checks its own fields before the wizard moves on, so nobody lands on the
-		// summary with an empty database or administrator.  Going back is always allowed.
+		// summary with an empty database or administrator.  Going back is always allowed.  A
+		// problem names the field it is said under, or none (said at the top of the step).
 		function pg_install_check_step(step) {
 			var problems = [];
-			$("#install_fields .is-invalid").removeClass("is-invalid");
-			$("#install_fields [aria-invalid]").removeAttr("aria-invalid");
+			var required = function(fields) {
+				$.each(fields, function(field, message) {
+					if (!$.trim($("#" + field).val())) { problems.push({ field: field, message: message }); }
+				});
+			};
 
 			if (step === 1) {
 				if (!$("#default_software_language").val()) {
-					$("#default_software_language").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(lang('Default Language is required.')) . '");
+					problems.push({ field: "default_software_language", message: "' . escape_javascript(lang('Default Language is required.')) . '" });
 				}
 				if (!$("#install_from_folder").val()) {
-					problems.push("' . escape_javascript(lang('Please choose what the site should be installed from.')) . '");
+					problems.push({ field: "", message: "' . escape_javascript(lang('Please choose what the site should be installed from.')) . '" });
 				}
 			}
 
 			if (step === 2) {
-				var database_fields = {
+				required({
 					db_host: "' . escape_javascript(lang('Database Hostname is required.')) . '",
-					db_username: "' . escape_javascript(lang('Database Username is required.')) . '",
-					db_database: "' . escape_javascript(lang('Database Name is required.')) . '"
-				};
-				$.each(database_fields, function(field, message) {
-					if (!$.trim($("#" + field).val())) {
-						$("#" + field).addClass("is-invalid").attr("aria-invalid", "true");
-						problems.push(message);
-					}
+					db_database: "' . escape_javascript(lang('Database Name is required.')) . '",
+					db_username: "' . escape_javascript(lang('Database Username is required.')) . '"
 				});
 			}
 
 			if (step === 3) {
-				var administrator_fields = {
-					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
-					admin_email_address: "' . escape_javascript(lang('E-mail Address is required.')) . '",
-					admin_confirm_email_address: "' . escape_javascript(lang('Confirm E-mail Address is required.')) . '",
-					admin_password: "' . escape_javascript(lang('Password is required.')) . '",
-					admin_confirm_password: "' . escape_javascript(lang('Confirm Password is required.')) . '"
-				};
 				// A restored backup keeps its own name, so the field is hidden and not asked.
-				if (!$("#pg_site_name_row").hasClass("d-none") && !$.trim($("#site_name").val())) {
-					$("#site_name").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(lang('Site name is required.')) . '");
+				if (!$("#pg_site_name_row").hasClass("d-none")) {
+					required({ site_name: "' . escape_javascript(lang('Site name is required.')) . '" });
 				}
-				$.each(administrator_fields, function(field, message) {
-					if (!$.trim($("#" + field).val())) {
-						$("#" + field).addClass("is-invalid").attr("aria-invalid", "true");
-						problems.push(message);
-					}
+				required({ admin_email_address: "' . escape_javascript(lang('E-mail Address is required.')) . '" });
+				var email = $.trim($("#admin_email_address").val());
+				if ((email) && (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))) {
+					problems.push({ field: "admin_email_address", message: "' . escape_javascript(lang('Please enter a valid e-mail address.')) . '" });
+				}
+				required({
+					admin_username: "' . escape_javascript(lang('Username is required.')) . '",
+					admin_password: "' . escape_javascript(lang('Password is required.')) . '"
 				});
-				if ($.trim($("#admin_email_address").val()) && ($.trim($("#admin_email_address").val()) !== $.trim($("#admin_confirm_email_address").val()))) {
-					$("#admin_email_address, #admin_confirm_email_address").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(lang('The two administrator e-mail addresses you entered did not match.')) . '");
-				}
-				if ($("#admin_password").val() && ($("#admin_password").val() !== $("#admin_confirm_password").val())) {
-					$("#admin_password, #admin_confirm_password").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(lang('The two administrator passwords you entered did not match.')) . '");
-				} else if ($("#admin_password").val() && (Array.from($("#admin_password").val()).length < ' . (int) pg_password_min_length() . ')) {
-					// The server counts characters (mb_strlen()), so an emoji is one.
-					$("#admin_password, #admin_confirm_password").addClass("is-invalid").attr("aria-invalid", "true");
-					problems.push("' . escape_javascript(pg_password_refusal('', false, '')) . '");
+				// The server counts characters (mb_strlen()), so an emoji is one.
+				if ($("#admin_password").val() && (Array.from($("#admin_password").val()).length < ' . (int) pg_password_min_length() . ')) {
+					problems.push({ field: "admin_password", message: "' . escape_javascript(pg_password_refusal('', false, '')) . '" });
 				}
 			}
 
@@ -4535,13 +4079,47 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 		}
 
+		// Each problem under its field, the rest at the top of the step (pg_install.js).
 		function pg_install_show_problems(step, problems) {
-			var panel = $(".pg-step-panel[data-panel=" + step + "] .card-body");
-			panel.find(".pg-step-problem").remove();
-			if (problems.length === 0) { return; }
-			var list = "";
-			$.each(problems, function(index, message) { list += "<div>" + message + "</div>"; });
-			panel.prepend("<div class=\"alert theme-danger small d-flex gap-3 pg-step-problem\" role=\"alert\"><i class=\"bi bi-exclamation-triangle\" aria-hidden=\"true\"></i><div>" + list + "</div></div>");
+			return PGInstall.showProblems($(".pg-step-panel[data-panel=" + step + "]")[0], problems);
+		}
+
+		// Continue on the Database step tests the connection first: a fault is said under the
+		// fields and the step stays; a site found in that database opens the question about
+		// replacing it on the Summary.
+		var pg_install_testing = false;
+
+		function pg_install_test_database(next) {
+			if (pg_install_testing) { return; }
+			var problems = pg_install_check_step(2);
+			var fault = $("#pg_db_fault");
+			fault.prop("hidden", true).text("");
+			if (pg_install_show_problems(2, problems)) { return; }
+			var button = $(".pg-step-panel[data-panel=2] .pg-install-next");
+			pg_install_testing = true;
+			button.prop("disabled", true).attr("aria-busy", "true");
+			$.post(window.location.pathname, {
+				install_action: "test_database",
+				token: $("input[name=token]").val(),
+				db_host: $("#db_host").val(),
+				db_username: $("#db_username").val(),
+				db_password: $("#db_password").val(),
+				db_database: $("#db_database").val()
+			}, null, "json").done(function(answer) {
+				if ((answer) && ((answer.state === "ok") || (answer.state === "warning"))) {
+					$("#pg_reinstall_box").toggleClass("d-none", answer.state !== "warning");
+					if (answer.state === "ok") { $("#reinstall_software").prop("checked", false); }
+					next();
+					return;
+				}
+				fault.text(((answer) && (answer.message)) ? answer.message : "' . escape_javascript(lang('The connection could not be tested. Please try again.')) . '").prop("hidden", false);
+				$("#db_host").trigger("focus");
+			}).fail(function() {
+				fault.text("' . escape_javascript(lang('The connection could not be tested. Please try again.')) . '").prop("hidden", false);
+			}).always(function() {
+				pg_install_testing = false;
+				button.prop("disabled", false).removeAttr("aria-busy");
+			});
 		}
 
 		// The step line, the bar and the rail count the steps this installation walks through:
@@ -4549,11 +4127,10 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		function pg_install_show_count() {
 			var steps = pg_install_steps();
 			var position = steps.indexOf(pg_install_step) + 1;
+			var text = pg_install_step_word + " " + pg_install_step_count.replace("{var:1}", position).replace("{var:2}", steps.length) + ": " + pg_install_step_titles[pg_install_step];
 			$("#pg_rail_design").toggleClass("d-none", steps.indexOf(pg_install_design_step) < 0);
-			$("#pg_step_number").text(position);
-			$("#pg_step_total").text(steps.length);
-			$("#pg_step_title").text(pg_install_step_titles[pg_install_step]);
-			$("#pg_step_status").text(pg_install_step_word + " " + pg_install_step_count.replace("{var:1}", position).replace("{var:2}", steps.length) + ": " + pg_install_step_titles[pg_install_step]);
+			$("#pg_step_line").text(text);
+			$("#pg_step_status").text(text);
 			$("#pg_progress_bar").css("width", Math.round(position * 100 / steps.length) + "%");
 		}
 
@@ -4589,14 +4166,15 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_step = step;
 			$(".pg-step-panel").removeClass("active");
 			$(".pg-step-panel[data-panel=" + step + "]").addClass("active");
-			$(".pg-wizard-grid").not(".pg-upgrade-grid").toggleClass("pg-wide-step", step === pg_install_design_step);
+			$("#install_fields").toggleClass("pg-wide-step", step === pg_install_design_step);
+			// a finished step is a button back to it; the current and the later ones are not
 			$(".pg-install-step").each(function() {
 				var number = parseInt($(this).attr("data-step"), 10);
 				var item = $(this).closest(".stepper-item");
-				item.toggleClass("active", number <= step);
-				item.toggleClass("done theme-success", number < step);
+				item.toggleClass("is-done", number < step);
+				$(this).prop("disabled", number >= step);
 				$(this).find(".pg-step-done-text").prop("hidden", number >= step);
-				if (number === step) { $(this).attr("aria-current", "step"); } else { $(this).removeAttr("aria-current"); }
+				if (number === step) { item.attr("aria-current", "step"); } else { item.removeAttr("aria-current"); }
 			});
 			pg_install_show_count();
 			$("#install_submit_nav").toggleClass("d-none", step !== 5);
@@ -4612,7 +4190,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					return;
 				}
 				if ((!refused) || (step !== previous_step)) {
-					var header = $(".pg-step-panel[data-panel=" + step + "] .card-header").first();
+					var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading, .card-header").first();
 					header.attr("tabindex", "-1");
 					if (header.length > 0) { header[0].focus({ preventScroll: true }); }
 				}
@@ -4622,7 +4200,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		function pg_install_update_review() {
 			var starter = pg_install_source_is_starter();
-			$("#pg_review_language").text($("#default_software_language option:selected").text());
+			$("#pg_review_language").text($.trim($("input[name=pg_language_choice]:checked").closest(".form-field").find("strong").text()) || "-");
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
@@ -4875,6 +4453,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#install_fields").css("display", "").toggleClass("d-none", upgrading);
 			$("#pg_progress_row").toggleClass("d-none", upgrading);
 			$("#pg_install_hero").toggleClass("d-none", upgrading);
+			$(".pg-install-top-language").toggleClass("d-none", upgrading);
 			$("#pg_existing_site_warning").toggleClass("d-none", upgrading);
 			$("#pg_upgrade_panel").css("display", "").toggleClass("d-none", !upgrading);
 			$("#pg_install_mode_card").toggleClass("selected", !upgrading);
@@ -4909,8 +4488,22 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 
 			$(".pg-install-next").on("click", function() {
+				if (pg_install_step === 2) {
+					pg_install_test_database(function() { pg_install_set_step(3, true); });
+					return;
+				}
 				pg_install_set_step(pg_install_step + 1, true);
 			});
+
+			$(".pg-install-change").on("click", function() {
+				pg_install_set_step(parseInt($(this).attr("data-step"), 10), true);
+			});
+
+			// a field left with a fault says it at once
+			PGInstall.onLeave = function(field) {
+				var problems = $.grep(pg_install_check_step(pg_install_step), function(problem) { return problem.field === field; });
+				PGInstall.showField(field, problems.length ? problems[0].message : "");
+			};
 
 			$(".pg-previous").on("click", function() {
 				pg_install_set_step(pg_install_step - 1, true);
@@ -4995,33 +4588,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					warning.removeClass("d-none").text("' . escape_javascript(lang('This file is larger than the server accepts. Copy the backup folder into the backups folder with FTP instead.')) . '");
 					button.prop("disabled", true);
 				}
-			});
-
-			// test the database connection without writing anything
-			$("#pg_test_database").on("click", function() {
-				var button = $(this);
-				var result = $("#pg_test_result");
-				button.prop("disabled", true);
-				$("#pg_test_hint").text("' . escape_javascript(lang('Please Wait')) . '");
-				result.addClass("d-none");
-				$.post(window.location.pathname, {
-					install_action: "test_database",
-					token: $("input[name=token]").val(),
-					db_host: $("#db_host").val(),
-					db_username: $("#db_username").val(),
-					db_password: $("#db_password").val(),
-					db_database: $("#db_database").val()
-				}, null, "json").done(function(answer) {
-					var style = "theme-danger";
-					if (answer.state === "ok") { style = "theme-success"; }
-					if (answer.state === "warning") { style = "theme-warning"; }
-					result.attr("class", "alert small mt-3 mb-0 " + style).text(answer.message);
-				}).fail(function() {
-					result.attr("class", "alert small mt-3 mb-0 theme-danger").text("' . escape_javascript(lang('The connection could not be tested. Please try again.')) . '");
-				}).always(function() {
-					button.prop("disabled", false);
-					$("#pg_test_hint").text("");
-				});
 			});
 
 			// a copy of the database before the first step, written by the server
@@ -5184,6 +4750,11 @@ else {
 	}
 
 	unset($_POST['design_template_starters'], $_REQUEST['design_template_starters']);
+
+	// The screen asks the e-mail address and the password once; the form reads $_REQUEST.
+	$_POST = pg_install_fill_confirm_fields($_POST);
+
+	$_REQUEST = pg_install_fill_confirm_fields($_REQUEST);
 
 	$liveform->add_fields_to_session();
 

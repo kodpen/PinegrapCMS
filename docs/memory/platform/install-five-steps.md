@@ -14,12 +14,13 @@ module: install_first_day
 - The new-site card loads `pg_install_starter_for_language()` (`includes/fn/install_first_day.php`): Turkish `turkish_default`, every other language `english_default`, the other starter when one is missing. The script mirrors it (`pg_install_starter_folder()`) when the language changes; no folder name is shown.
 
 ## What does a backup skip?
-- The Design step: `pg_install_steps()` gives [1, 2, 3, 5], Continue and Back step over 4, the rail hides `#pg_rail_design`, the line reads "Step x / 4" (`pg_install_show_count()`).
+- The Design step: `pg_install_steps()` gives [1, 2, 3, 5], Continue and Back step over 4, the step line hides `#pg_rail_design`, the phone line reads "Step x of 4" (`pg_install_show_count()`).
 
 ## What does the Summary name?
 - Language, database, administrator and design; for a backup "Restored backup" with its folder instead of the design.
 
 ## What else changed?
+- The screen's frame and its steps since ND4: `install-screen-frame.md`.
 - The side card "What is new in this version" is not drawn on a new installation (`get_install_changelog()` removed); the upgrade screen keeps its own card (`$output_upgrade_changelog`).
 - A server error opens its step: language and source 1, database 2, administrator 3, design 4, the reinstall question 5.
 - Unchanged: the command line installation posts its own `install_from_folder` (`install-command-line.md`), the continued run and the owed-steps result (`install-owed-steps.md`).
