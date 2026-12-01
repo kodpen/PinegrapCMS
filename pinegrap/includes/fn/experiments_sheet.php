@@ -277,6 +277,23 @@ function pg_experiment_goal_text(array $experiment, array $goal_labels)
 }
 
 /**
+ * A live page's name as the designer knows it: a page in the Recycle Bin is
+ * parked as "pgbin_<id>_<name>" (includes/explorer/recycle_names.php), and
+ * its variant's chip and hold message name it without that prefix. Pure.
+ *
+ * @param string|null $name
+ * @param int         $page_id
+ * @return string
+ */
+function pg_experiment_live_page_label($name, $page_id)
+{
+    $name = (string) $name;
+    $prefix = (defined('PG_RECYCLE_PARK_PREFIX') ? PG_RECYCLE_PARK_PREFIX : 'pgbin_') . (int) $page_id . '_';
+
+    return (strpos($name, $prefix) === 0) ? (string) substr($name, strlen($prefix)) : $name;
+}
+
+/**
  * The open experiment (set up, running or paused) a draft page is a variant
  * of, with its live page; null when it is not held. Such a draft is neither
  * published nor binned until the experiment ends.
@@ -308,7 +325,7 @@ function pg_experiment_variant_hold($page_id)
 
     $row['experiment_id'] = (int) $row['experiment_id'];
     $row['live_page_id'] = (int) $row['live_page_id'];
-    $row['live_page_name'] = (string) $row['live_page_name'];
+    $row['live_page_name'] = pg_experiment_live_page_label($row['live_page_name'], $row['live_page_id']);
 
     return $row;
 }
@@ -368,17 +385,38 @@ function pg_experiment_page_states($page_ids)
     foreach ((array) $rows as $row) {
         $live = (int) $row['page_id'];
         $draft = (int) $row['draft_page_id'];
+        $name = pg_experiment_live_page_label($row['page_name'], $live);
 
         if (in_array($live, $ids, true)) {
-            $out[$live] = array('role' => 'live', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => (string) $row['page_name']);
+            $out[$live] = array('role' => 'live', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => $name);
         }
 
         if (($draft > 0) && in_array($draft, $ids, true)) {
-            $out[$draft] = array('role' => 'variant', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => (string) $row['page_name']);
+            $out[$draft] = array('role' => 'variant', 'status' => $row['status'], 'live_page_id' => $live, 'live_page_name' => $name);
         }
     }
 
     return $out;
+}
+
+/**
+ * The page whose Experiments sheet a pages list row opens: a page on the
+ * site its own, a variant draft its live page's (as the editor's link
+ * does); 0 for any other draft, whose sheet only says drafts have none.
+ * Pure.
+ *
+ * @param int        $page_id
+ * @param bool       $is_draft the page is in the Drafts folder
+ * @param array|null $state    pg_experiment_page_states() entry
+ * @return int
+ */
+function pg_experiment_sheet_page_for_row($page_id, $is_draft, $state)
+{
+    if (!$is_draft) {
+        return (int) $page_id;
+    }
+
+    return (is_array($state) && (($state['role'] ?? '') === 'variant')) ? (int) ($state['live_page_id'] ?? 0) : 0;
 }
 
 /**
@@ -520,6 +558,52 @@ function pg_experiment_sheet_variant_choices($live)
 }
 
 /**
+ * Whether a page goal names the tested page itself: get_page.php counts the
+ * page goal right after the visit drew the variant, so every first visit of
+ * the day would convert. Pure.
+ *
+ * @param array $values       pg_experiment_sheet_clean() values
+ * @param int   $live_page_id
+ * @return bool
+ */
+function pg_experiment_sheet_goal_is_own_page(array $values, $live_page_id)
+{
+    return ((string) ($values['goal_kind'] ?? '') === 'page')
+        && ((int) ($values['goal_target'] ?? 0) > 0)
+        && ((int) $values['goal_target'] === (int) $live_page_id);
+}
+
+/**
+ * The refusal for setting up an experiment on a live page whose replacement
+ * waits in an open release bundle (a new version is one): the bundle's
+ * publish would write over variant A while the test runs. A bundle already
+ * refuses a copy of a page with an open experiment; this is the other
+ * order. '' when no waiting item replaces the page. Pure.
+ *
+ * @param int   $live_page_id
+ * @param array $open_items pg_page_bundle_open_items()
+ * @return string
+ */
+function pg_experiment_sheet_bundle_refusal($live_page_id, array $open_items)
+{
+    $live_page_id = (int) $live_page_id;
+
+    if ($live_page_id <= 0) {
+        return '';
+    }
+
+    foreach ($open_items as $item) {
+        if ((int) ($item['live_page_id'] ?? 0) === $live_page_id) {
+            return lang(array(
+                'string' => 'This page has a replacement waiting in the release bundle "{var:1}"; publish or remove it before setting up an experiment.',
+                'vars' => array((string) ($item['bundle_name'] ?? ''))));
+        }
+    }
+
+    return '';
+}
+
+/**
  * Sets up an experiment on a live page: the live page as variant a, a draft
  * as variant b (a new copy of the live page in the Drafts folder when none
  * is chosen), the goal and the weights. A page has one open experiment at a
@@ -544,9 +628,19 @@ function pg_experiment_sheet_create($live, $values, $user, $draft_page_id = 0)
         return $fail(lang('This page already has an experiment; end it before setting up another.'));
     }
 
+    $bundled = pg_experiment_sheet_bundle_refusal($live_id, function_exists('pg_page_bundle_open_items') ? pg_page_bundle_open_items() : array());
+
+    if ($bundled !== '') {
+        return $fail($bundled);
+    }
+
     // A draft or a binned page is never reached by a visitor, so it is no goal.
     if (($values['goal_kind'] === 'page') && !pg_experiment_goal_page($values['goal_target'])) {
         return $fail(lang('The goal page was not found.'), 'goal_target');
+    }
+
+    if (pg_experiment_sheet_goal_is_own_page($values, $live_id)) {
+        return $fail(lang('The goal page must be another page: every visit to the tested page would count as a conversion.'), 'goal_target');
     }
 
     $draft_page_id = (int) $draft_page_id;
