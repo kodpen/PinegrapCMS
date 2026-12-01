@@ -26,11 +26,9 @@ if (!$_POST) {
 
 validate_token_field();
 
-$page_name = db_value(
-    "SELECT page_name
-    FROM page
-    WHERE page_type = 'forgot password'
-    LIMIT 1");
+// The site's forgot password page outside the Recycle Bin.
+$pg_fp_row = pg_page_type_live_row('forgot password', 'page_name');
+$page_name = $pg_fp_row ? (string) $pg_fp_row['page_name'] : '';
 
 // A visitor the country restriction keeps to the panel stays on this
 // script's own form throughout; see pg_sign_in_kept_to_panel().

@@ -34,10 +34,9 @@ if (
 ) { 
     // Get the folder for the registration entrance page, so we can determine if
     // the user has edit access to the page.
-    $query = "SELECT page_folder AS folder_id FROM page WHERE page_type = 'registration entrance'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
-    $folder_id = $row['folder_id'];
+    // A page in the Recycle Bin does not count.
+    $row = pg_page_type_live_row('registration entrance', 'page_folder AS folder_id');
+    $folder_id = $row ? $row['folder_id'] : '';
 
     // If there is not a registration entrance page or if the user does not have
     // edit access to the registration entrance page, then send user to login home.
