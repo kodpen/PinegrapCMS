@@ -2546,6 +2546,28 @@ function ws_scheduled_name($id)
 }
 
 /**
+ * A name as ws_scheduled_name() gives it, without its quotes. Cut by whole
+ * characters: trim() with the quote characters as its list cuts bytes, and
+ * took the last byte of a name ending in an emoji or a capital Ü. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_scheduled_unquote($text)
+{
+    $text = (string) $text;
+    $open = '“';
+    $close = '”';
+
+    if ((strlen($text) >= strlen($open) + strlen($close)) && (strpos($text, $open) === 0)
+        && (substr($text, -strlen($close)) === $close)) {
+        return (string) substr($text, strlen($open), -strlen($close));
+    }
+
+    return $text;
+}
+
+/**
  * An action in words.
  *
  * @param array $viewer
@@ -2817,7 +2839,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $follow = array();
     // The name of the action a step starts, as the card's starters have it.
     $target_name = function ($action) {
-        return ((($action['type'] ?? '') === 'trigger')) ? trim(ws_scheduled_name($action['target_id']), '“”') : '';
+        return ((($action['type'] ?? '') === 'trigger')) ? ws_scheduled_unquote(ws_scheduled_name($action['target_id'])) : '';
     };
 
     foreach ((array) $row['follow'] as $item) {
@@ -2833,7 +2855,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $starters = array();
 
     foreach (ws_scheduled_starters()[(int) $row['id']] ?? array() as $source_id) {
-        $starters[] = array('id' => (int) $source_id, 'name' => trim(ws_scheduled_name($source_id), '“”'));
+        $starters[] = array('id' => (int) $source_id, 'name' => ws_scheduled_unquote(ws_scheduled_name($source_id)));
     }
 
     $out += array(
@@ -2876,7 +2898,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
                 'time'    => ws_scheduled_moment($run['finished_at'] ?: $run['started_at']),
                 'text'    => ws_scheduled_run_summary($run),
                 'by_hand' => !empty($run['by_hand']),
-                'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? trim(ws_scheduled_name($run['source_action_id']), '“”') : '',
+                'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? ws_scheduled_unquote(ws_scheduled_name($run['source_action_id'])) : '',
             );
         }
     }
@@ -3734,7 +3756,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $fill = array('row' => $row, 'viewer' => $viewer, 'depth' => $context['depth'], 'source' => '', 'source_result' => '');
 
     if ($triggered && ((int) ($context['source_action_id'] ?? 0) > 0)) {
-        $fill['source'] = trim(ws_scheduled_name($context['source_action_id']), '“”');
+        $fill['source'] = ws_scheduled_unquote(ws_scheduled_name($context['source_action_id']));
         $source_run = ((int) ($context['source_run_id'] ?? 0) > 0) ? db_item("SELECT status, detail FROM ws_scheduled_runs WHERE id = '" . (int) $context['source_run_id'] . "'") : null;
         $fill['source_result'] = is_array($source_run) ? ws_scheduled_run_summary($source_run) : '';
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => 'started by {var:1}', 'vars' => ws_scheduled_name($context['source_action_id']))));
