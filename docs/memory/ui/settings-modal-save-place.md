@@ -1,10 +1,11 @@
 ---
 name: settings-modal-save-place
-description: After a save the Site Settings dialog keeps the form's scroll, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751)
+description: After a save the Site Settings dialog keeps the form's scroll and each tab's open row, opens the drawer the save came from again and says "saved" in one toast; when the drawer stays shut (#9751)
 ---
 
 ## What does the dialog keep after a save?
 - The pane is still read again (`settings-modal-endpoint.md`), but `send()` notes the form's scroll and the open card drawer (`spot()`), `paint()` puts the scroll back and `reopen()` opens that drawer again with its own scroll, focus returning to its opener. Built by #9751.
+- The open folded row too, one per list of rows: E-mail has a list a tab, so `spot()` notes `pgSettingsFoldOpenKeys(form)` and `paint()` opens each list's own row (`pgSettingsFoldPick()` over that list's keys). Before, only the form's first open row was noted, the hidden E-mail sending tab's, and a save on Mailboxes folded the row open there (`tests/settings_fold_tabs_test.php`).
 - Before, `paint()` emptied the drawers and set the scroll to 0: the agent's drawer closed and the pane jumped to its top. Owner (2026-11-15): `workflow/decisions-made-panel-9.md`.
 
 ## When does the drawer stay shut?
