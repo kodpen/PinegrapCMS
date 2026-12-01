@@ -16,7 +16,7 @@ module: image
 ## Which doors apply it?
 - `pg_file_store_upload()` (Upload File screen, picker dropzone, cloud picker) when the product profile is not in force; the product profile keeps its own ceiling (`image_product_max_dimension`).
 - API `files.php` upload without `image_profile=product`; the File Manager upload (`includes/explorer/handle_upload.php`) when Optimize is off (Optimize uses the product ceiling), before a WebP conversion; `editor_add_file.php`.
-- Not applied: design files (`add_design_file.php`), the old TinyMCE 3 plugin, Workspace, form and ERP attachments.
+- Not applied: design files (`add_design_file.php`), Workspace, form and ERP attachments.
 
 ## Where is it shown?
 - Site Settings › Features › Image Optimization ("Shrink Pictures On Upload Above"), hidden until the column exists (`pg_schema_has()`). The Artifact Canvas's largest upload in MB follows it on the card (`ui/image-editor-upload-setting.md`).

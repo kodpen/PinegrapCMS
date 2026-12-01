@@ -23,7 +23,7 @@ module: appearance_settings_fold
 - "Enable Transparent Acrylic Effect" spoke of the device in use, though it is site-wide: now "Transparent acrylic effect" with the line for everyone.
 - "Custom CSS" styles the panel only (`includes/fn/output.php`) and Private label's stylesheet is a second panel stylesheet: relabelled "Panel CSS", its line names the other.
 - The Dashboard card mixed site-wide Card Style and Panel Backdrop with Refresh Time, kept for this sign-in: now two groups saying whom each reaches.
-- Editor Version was a radio pair, the spell checker a disabled box; Logo URL and Control Panel Stylesheet URL are "Logo address" and "Panel stylesheet address"; ten footer boxes are up to five rows.
+- The spell checker was a disabled box; Logo URL and Control Panel Stylesheet URL are "Logo address" and "Panel stylesheet address"; ten footer boxes are up to five rows.
 
 ## What stayed?
 - Card ids, field names and `appearance.save.php`; `custom_css` opens Panel look. Reset widgets still posts `dashboard_reset_widgets`; Refresh every stays in the session (a per-person refresh column was left out).
