@@ -965,7 +965,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         // Loop through the custom billing field names in order to
         // output custom billing form data for this order row.
         foreach ($custom_billing_field_names as $custom_billing_field_name) {
-            $order_data .= ',"' . csv_cell($custom_billing_form_data[$order['id']][$custom_billing_field_name]) . '"';
+            $order_data .= ',"' . csv_cell($custom_billing_form_data[$order['id']][$custom_billing_field_name] ?? '') . '"';
         }
 
         $order_data .= "\n";
@@ -1139,7 +1139,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         
         // loop through the custom field names in order to output custom shipping form data for this ship to row
         foreach ($custom_field_names as $custom_field_name) {
-            $ship_to_data .= ',"' . csv_cell($ship_tos[$row['id']][$custom_field_name]) . '"';
+            $ship_to_data .= ',"' . csv_cell($ship_tos[$row['id']][$custom_field_name] ?? '') . '"';
         }
         
         $ship_to_data .= "\n";
@@ -1836,8 +1836,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
     foreach ($orders as $order) {
         // loop through all values for this order in order to replace quotation marks with two quotation marks
         foreach ($order as $key => $value) {
-            // if value is not the order items or ship tos array, replace quotation mark with two quotation marks
-            if (($key != 'order_items') && ($key != 'ship_tos')) {
+            // if value is not the order items or ship tos array, replace quotation mark with two quotation marks;
+            // the custom billing answers are escaped by csv_cell() where they are printed
+            if (!in_array($key, array('order_items', 'ship_tos', 'custom_fields'), true)) {
                $value = str_replace('"', '""', $value);
                $order[$key] = $value;
             }
@@ -1966,7 +1967,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         
         // Loop through the custom billing field names in order to output custom billing form data for this order row.
         foreach ($custom_billing_field_names as $custom_billing_field_name) {
-            echo ',"' . csv_cell($order['custom_fields'][$custom_billing_field_name]) . '"';
+            echo ',"' . csv_cell($order['custom_fields'][$custom_billing_field_name] ?? '') . '"';
         }
         
         echo "\n";
@@ -2155,8 +2156,9 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
         foreach ($order['ship_tos'] as $ship_to) {
             // loop through all values for this ship to in order to replace quotation marks with two quotation marks
             foreach ($ship_to as $key => $value) {
-                // if value is not the order items and shipping_tracking_numbers arrays, replace quotation mark with two quotation marks
-                if (($key != 'order_items') && ($key != 'shipping_tracking_numbers')) {
+                // if value is not the order items and shipping_tracking_numbers arrays, replace quotation mark with two quotation marks;
+                // the custom shipping answers are escaped by csv_cell() where they are printed
+                if (!in_array($key, array('order_items', 'shipping_tracking_numbers', 'custom_fields'), true)) {
                    $value = str_replace('"', '""', $value);
                    $ship_to[$key] = $value;
                 }
@@ -2206,7 +2208,7 @@ if (($_GET['submit_data'] ?? '') == 'Export Orders (multiple files)') {
             
             // loop through the custom field names in order to output custom shipping form data for this ship to row
             foreach ($custom_field_names as $custom_field_name) {
-                print ',"' . csv_cell($ship_to['custom_fields'][$custom_field_name]) . '"';
+                print ',"' . csv_cell($ship_to['custom_fields'][$custom_field_name] ?? '') . '"';
             }
             
             print "\n";
