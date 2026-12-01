@@ -25,7 +25,7 @@ module: custom_form, captcha, custom_form_steps, form_subscription, submitted_fo
 
 ## What was left?
 - Replacing a file on Edit Submitted Form deletes the old file before the new one is copied; a failed copy (a full disk) leaves the field empty. Storing first would rename a same-named new file, so it was left.
-- A visitor's edit from a form item view is not held to a field's maximum length, pattern or option list, which the site form checks; staff edits are not either. Deciding which edits keep a stored value outside the current options is a behaviour question, not taken here.
+- A visitor's edit from a form item view is not held to a field's maximum length, pattern or option list, which the site form checks; staff edits are not either. Which edits it holds, and whether a stored value outside the current options passes, needs a decision: issue #12708.
 
 ## What was not run?
 - No database here: the rule is a pure function with unit tests, the screen a source check and `php -l`.
