@@ -3425,3 +3425,33 @@ function test_proto_hotspots_site_map_rows()
 		"Old,/old,'@old,Scheduled,,1,0,1",
 	)) . "\r\n", $out['csv'], 'the CSV: UTF-8 with a byte order mark, the heads, a row a page, empty clicks for a page no link leads to');
 }
+
+// The view's side of "Export site map…": the More menu's row, the dialog,
+// the printed sheet built with DOM nodes in a hidden frame (never
+// innerHTML), the CSV download.
+function test_proto_hotspots_view_export_site_map()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"_sdProtoMenuRow('bi-file-earmark-arrow-down', _sdT('Export site map…'), false, function () { _sdProtoExportOpen(); });" => 'the More menu\'s row',
+		"[tidy, reload, ui.pathBtn, exportRow]" => 'last in More',
+		"esc(_sdT('Export site map'))" => 'the dialog\'s title',
+		"_sdT('The pages of this design by clicks from the start page.')" => 'the dialog\'s line',
+		"esc(_sdT('Print or save as PDF'))" => 'Print or save as PDF',
+		"esc(_sdT('Download CSV'))" => 'Download CSV',
+		"window.PGProtoHotspots.siteMapRows(map, function (item) {" => 'the rows from the whole layout',
+		"var frame = document.createElement('iframe');" => 'a hidden frame, no window opened',
+		"box.appendChild(mk('div', 'name', row.name));" => 'a name written as text',
+		"break-inside: avoid;" => 'a box never breaks across sheets',
+		"win.print();" => 'printed from the frame',
+		"window.PGProtoHotspots.siteMapCsv(rows, {" => 'the CSV',
+		"a.download = base + '-site-map.csv';" => 'the file\'s name',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	$at = strpos($source, 'function _sdProtoExportPrint(');
+	$end = strpos($source, 'function _sdProtoExportCsv(');
+	pg_assert_true($at !== false && $end !== false && strpos(substr($source, $at, $end - $at), 'innerHTML') === false, 'the printed sheet never uses innerHTML');
+	pg_assert_contains('.dialog.sd-proto-export {', $css, 'the dialog styled');
+}

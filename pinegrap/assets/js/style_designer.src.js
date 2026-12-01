@@ -80659,7 +80659,11 @@ const StyleDesigner = (function () {
             _sdProtoPathPick(!_sdProto.pathPick);
         });
         ui.pathBtn.title = _sdT('Shortest path to another page (Shift+click it)');
-        ui.moreMenu = _sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);
+        // Export site map…: the site map printed (or saved as a PDF) and as
+        // a CSV file (_sdProtoExportOpen()).
+        var exportRow = _sdProtoMenuRow('bi-file-earmark-arrow-down', _sdT('Export site map…'), false, function () { _sdProtoExportOpen(); });
+        exportRow.setAttribute('aria-haspopup', 'dialog');
+        ui.moreMenu = _sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn, exportRow]);
         [ui.searchBtn, ui.sketchNew].forEach(function (b) { b.classList.add('sd-vb-tool'); });
         find.appendChild(ui.searchBtn);
         find.appendChild(ui.moreBtn);
@@ -81703,6 +81707,173 @@ const StyleDesigner = (function () {
             _sdProto.layout = null;
             _sdProtoDraw(_sdProto.marked);
         }
+    }
+
+    // "Export site map…" (board F7): a small dialog with the line "The
+    // pages of this design by clicks from the start page.", Print or save
+    // as PDF, Download CSV and Close. Both outputs are built from
+    // PGProtoHotspots.siteMapRows() over the whole layout, whichever
+    // arrangement is drawn.
+    function _sdProtoExportOpen() {
+        var old = document.getElementById('sd-proto-export');
+        if (old) old.remove();
+        var el = document.createElement('dialog');
+        el.id = 'sd-proto-export';
+        el.className = 'dialog sd-proto-export';
+        el.setAttribute('aria-labelledby', 'sd-proto-export-title');
+        el.innerHTML =
+            '<div class="dialog-header py-3"><h6 class="dialog-title mb-0" id="sd-proto-export-title">' + esc(_sdT('Export site map')) + '</h6>' +
+                '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + esc(_sdT('Close')) + '"></button></div>' +
+            '<div class="dialog-body small">' +
+                '<p class="mb-0" data-export-line></p>' +
+            '</div>' +
+            '<div class="dialog-footer py-3">' +
+                '<button type="button" class="btn btn-sm btn-text theme-secondary" data-bs-dismiss="dialog">' + esc(_sdT('Close')) + '</button>' +
+                '<button type="button" class="btn btn-sm btn-subtle theme-secondary" data-export-csv>' + esc(_sdT('Download CSV')) + '</button>' +
+                '<button type="button" class="btn btn-sm btn-outline theme-primary" data-export-print>' + esc(_sdT('Print or save as PDF')) + '</button>' +
+            '</div>';
+        document.body.appendChild(el);
+        var rows = _sdProtoExportRows();
+        el.querySelector('[data-export-line]').textContent = rows.length
+            ? _sdT('The pages of this design by clicks from the start page.')
+            : _sdT('The map has no pages to export yet.');
+        var print = el.querySelector('[data-export-print]');
+        var csv = el.querySelector('[data-export-csv]');
+        print.disabled = csv.disabled = !rows.length;
+        print.addEventListener('click', function () { _sdProtoExportPrint(_sdProtoExportRows()); });
+        csv.addEventListener('click', function () { _sdProtoExportCsv(_sdProtoExportRows()); });
+        // The designer's own keys stay out of the dialog.
+        el.addEventListener('keydown', function (event) { event.stopPropagation(); });
+        pgUI.dialog.on(el, 'hidden', function () { el.remove(); });
+        pgUI.dialog.show(el);
+    }
+
+    // The rows of both outputs: every page frame of the whole layout with
+    // its tab's facts (the publish state as the Status lens reads it, the
+    // address, the title). A page hidden from the operator is not in the
+    // layout, so it is in neither output.
+    function _sdProtoExportRows() {
+        var map = _sdProtoPathMap();
+        if (!map) return [];
+        return window.PGProtoHotspots.siteMapRows(map, function (item) {
+            var p = item && item.kind === 'page' ? _pgPageByKey(item.key) : null;
+            if (!p) return null;
+            var saved = (parseInt(p.page_id, 10) || 0) > 0 && !p.pickedPending;
+            var version = saved ? _pgVersionOf(p) : null;
+            var drafts = _pgDraftsReady();
+            return {
+                saved: saved,
+                draft: drafts && !!p.page_draft,
+                scheduled: drafts && !!p.page_draft && _pgScheduleAhead(p.page_publish_at),
+                changed: !!(version && version.role === 'live'),
+                address: _pgPageAddress(p),
+                title: p.page_title ? String(p.page_title).trim() : ''
+            };
+        }).map(function (row) {
+            row.name = row.name || _sdT('Untitled page');
+            return row;
+        });
+    }
+
+    function _sdProtoExportDesignName() {
+        var el = document.getElementById('sd-style-name');
+        return el ? el.value.trim() : '';
+    }
+
+    // The printed sheet: a hidden same-origin frame whose document is built
+    // with DOM nodes and textContent (a page's name or title is data and
+    // never reaches innerHTML), printed with its window's print(): no
+    // window is opened, so no pop-up blocker meets it. Light whatever the
+    // studio's chrome is; a level may break across sheets, a box never.
+    function _sdProtoExportPrint(rows) {
+        if (!rows.length) return;
+        var old = document.getElementById('sd-proto-print');
+        if (old) old.remove();
+        var frame = document.createElement('iframe');
+        frame.id = 'sd-proto-print';
+        frame.setAttribute('aria-hidden', 'true');
+        frame.tabIndex = -1;
+        frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+        document.body.appendChild(frame);
+        var win = frame.contentWindow;
+        var doc = win.document;
+        doc.open();
+        doc.close();
+        var mk = function (tag, cls, text) {
+            var node = doc.createElement(tag);
+            if (cls) node.className = cls;
+            if (text !== undefined) node.textContent = text;
+            return node;
+        };
+        var name = _sdProtoExportDesignName();
+        doc.title = _sdT('Site map') + (name ? ' · ' + name : '');
+        var style = mk('style');
+        style.textContent =
+            '@page { margin: 14mm; }' +
+            'html { color-scheme: light; }' +
+            'body { margin: 0; background: #fff; color: #1f2328; font: 11pt/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }' +
+            'h1 { margin: 0; font-size: 18pt; }' +
+            '.date { margin: 2px 0 16px; color: #59636e; }' +
+            'h2 { margin: 16px 0 8px; font-size: 12pt; border-bottom: 1px solid #d1d9e0; padding-bottom: 4px; break-after: avoid; }' +
+            '.level { display: flex; flex-wrap: wrap; gap: 8px; }' +
+            '.box { width: 56mm; border: 1px solid #d1d9e0; border-radius: 6px; padding: 6px 8px; break-inside: avoid; page-break-inside: avoid; }' +
+            '.name { font-weight: 600; overflow-wrap: anywhere; }' +
+            '.title, .under { color: #59636e; font-size: 9pt; overflow-wrap: anywhere; }' +
+            '.status { margin-top: 4px; font-size: 9pt; }';
+        doc.head.appendChild(style);
+        doc.documentElement.lang = document.documentElement.lang || '';
+        doc.body.appendChild(mk('h1', '', name || _sdT('Site map')));
+        var date = new Date();
+        doc.body.appendChild(mk('p', 'date', _sdT('Site map') + ' · ' + date.toLocaleDateString(document.documentElement.lang || undefined, { year: 'numeric', month: 'long', day: 'numeric' })));
+        var level = null;
+        var levelKey;
+        rows.forEach(function (row) {
+            if (!level || row.clicks !== levelKey) {
+                levelKey = row.clicks;
+                doc.body.appendChild(mk('h2', '', _sdProtoLevelLabel(row.clicks)));
+                level = mk('div', 'level');
+                doc.body.appendChild(level);
+            }
+            var box = mk('div', 'box');
+            box.appendChild(mk('div', 'name', row.name));
+            if (row.title) box.appendChild(mk('div', 'title', row.title));
+            if (row.address) box.appendChild(mk('div', 'under', row.address));
+            box.appendChild(mk('div', 'status', _sdProtoStatusWord(row.status)));
+            level.appendChild(box);
+        });
+        var gone = false;
+        var drop = function () {
+            if (gone) return;
+            gone = true;
+            frame.remove();
+        };
+        win.addEventListener('afterprint', function () { setTimeout(drop, 0); });
+        win.focus();
+        win.print();
+        // A browser that sends no afterprint: the frame goes a minute on.
+        setTimeout(drop, 60000);
+    }
+
+    // The CSV file: `<design name>-site-map.csv`, UTF-8 with a byte order
+    // mark; a cell that would start a formula gets a leading apostrophe
+    // (PGProtoHotspots.siteMapCsv()).
+    function _sdProtoExportCsv(rows) {
+        if (!rows.length) return;
+        var text = window.PGProtoHotspots.siteMapCsv(rows, {
+            head: [_sdT('Page'), _sdT('Address'), _sdT('Title'), _sdT('Status'), _sdT('Clicks from Start'), _sdT('Links out'), _sdT('Links in'), _sdT('Problems')],
+            status: { live: _sdProtoStatusWord('live'), draft: _sdProtoStatusWord('draft'), changed: _sdProtoStatusWord('changed'), scheduled: _sdProtoStatusWord('scheduled') }
+        });
+        // The design's name as typed, without what a file name may not hold.
+        var base = _sdProtoExportDesignName().replace(/[\\/:*?"<>|\u0000-\u001f]+/g, '-').replace(/^[\s.-]+|[\s.-]+$/g, '') || _sdT('design');
+        var url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = base + '-site-map.csv';
+        a.hidden = true;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     }
 
     // View › "Arrange by": "Flow" (the bands of the tab groups) or "Site
