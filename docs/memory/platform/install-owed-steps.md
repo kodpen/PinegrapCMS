@@ -1,8 +1,12 @@
 ---
 name: install-owed-steps
-description: The last steps of a new installation are owed in its restore state and run once by whichever door finishes the versions; a cut request is posted again.
+description: The last steps of a new installation are owed in its restore state and run once by whichever door finishes the versions; a cut request is posted again (#12603, #12632, #12662)
 module: install_owed
 ---
+
+## Why?
+- Owner (2026-11-30): a dev installation stopped with a server time-out, the site opened, the upgrade screen finished the remaining versions in 70 s. Before #12603 the last request ran every version after the 2021.3 starter dump in one go; a cut lost the site name, the template, the new dashboard and the other last steps without a word, and the screen said only "The installation stopped before it finished."
+- Now no request of a new installation runs more versions than fit `install_pause_budget()` (#12603, `release/upgrade-runner-behavior.md`), and the last steps are owed from the moment the site is in place (#12632).
 
 ## What are the last steps, and where are they kept?
 - Site name, legal documents, large image previews, the 2560 px cap, WebP, the scheduled checks, the new dashboard of the created administrator, the new-site marker, the design template's note, the shipping e-mail (`pg_install_owed_keys()`).
@@ -21,4 +25,12 @@ module: install_owed
 ## What does the screen do when a request is cut?
 - The installation's id is fixed before the stream starts and written into the session at once (`session_write_close()` + `session_start()`), since a killed request never writes its session; `pg_restore_begin()` takes that id.
 - The progress file carries it (`restore`). A frame that ends without its end is posted again (`pg_install_after_cut()`); only a second cut at the same step count shows "stopped" with a Continue button.
-- A cut between the swap and phase `upgrade` (charset conversion, config.php) still meets the lock: `pg_restore_upgrade_continues()` opens for phase `upgrade` only.
+- The lock opens only for that installation's continuation: its id posted and in the session, phase `upgrade`, state under an hour old (`pg_restore_upgrade_continues()`); the id opens no other action.
+- A cut between the swap and phase `upgrade` (charset conversion, config.php) still meets the lock.
+
+## What do the other doors show?
+- The installer opened again when steps were applied: only the result, the notice and "Go to the control panel" (#12662, `install-existing-site-warning.md`).
+- An update whose upgrade failed: the upgrade screen offers **Roll back the update** (#12636, `update-rollback-installer.md`).
+
+## What stays as it was?
+- The command-line installation (`install-command-line.md`): no time limit, no deadline, one run; its last steps run in that run.
