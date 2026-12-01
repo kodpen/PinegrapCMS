@@ -300,7 +300,7 @@ $explorer_lang = array(
     'new_name_titles' => array('docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image'), 'presentation' => lang('New Presentation')),
     // The field names the file, or a presentation's title (the file name
     // is derived from it when it is saved).
-    'new_name_labels' => array('file' => lang('File name'), 'presentation' => lang('Name')),
+    'new_name_labels' => array('file' => lang('File name'), 'presentation' => lang('Presentation name')),
     'new_name_folder' => lang('It is made in the {var:1} folder.'),
     'new_image_saved' => lang('{var:1} was created.'),
     'new_presentation' => lang('New Presentation'),

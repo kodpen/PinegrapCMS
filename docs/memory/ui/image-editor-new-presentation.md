@@ -10,7 +10,7 @@ module: image_editor
 - Icon `bi-file-earmark-slides` on both, as New spreadsheet and New document have theirs. Labels: "New presentation" (Yeni sunum), "Untitled presentation" (Adsız sunum), "Presentation (16:9)" (Sunum (16:9)).
 
 ## What does a door open?
-- The File Manager's door first asks the name in the New menu's name window (`askNewFileName('presentation', …)`, `explorer-new-file-name.md`), no second window: title "New Presentation", slides glyph, the field labelled "Name" with ".png" beside it, opened on "Untitled presentation".
+- The File Manager's door first asks the name in the New menu's name window (`askNewFileName('presentation', …)`, `explorer-new-file-name.md`), no second window: title "New Presentation", slides glyph, the field labelled "Presentation name" with ".png" beside it, opened on "Untitled presentation".
 - Owner (2026-12-01): "the name is asked" covers every "New …" door of the File Manager, New presentation too; the typed name is the title, never a second field; decided in channel message 175.
 - The typed name is the presentation's title (`pg_explorer_new_presentation_title()`): trimmed, a typed ".png" dropped; confirmed empty it stays "Untitled presentation"; Cancel makes nothing. A taken name is not refused: the canvas save derives the file name from the title and numbers it; only a blocked upload name is refused.
 - Then the canvas its neighbour opens, with `blank` at 1920 x 1080 and one more open option, `presentation: true` (documented in `pg_image_editor.js`'s head), `fileName` and `save.name` the title. The channel asks no name and passes no `fileName`, so the editor names it "Untitled presentation".
