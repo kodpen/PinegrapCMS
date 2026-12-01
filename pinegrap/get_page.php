@@ -2943,6 +2943,18 @@ else
 				border-radius: 0;
 				border-top-left-radius: 3px;
 			}
+			/* A finger needs 24 px: the arrow grows on touch screens and the
+			   folded save/cancel pair moves down below it. */
+			@media (pointer: coarse) {
+				#softwareminimizebuttons {
+					width: 24px;
+					height: 24px;
+					line-height: 22px;
+				}
+				#software_pinegrap_button_container.collapsed #software_inline_editing_buttons {
+					top: 76px;
+				}
+			}
 			.software_pinegrap_inline_edit_button {
 				cursor: pointer !important;
 				background: #000;

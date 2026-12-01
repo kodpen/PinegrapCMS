@@ -2311,6 +2311,9 @@ function pg_seo_page_toolbar($page_id, $style_id = 0, $user = null, $options = a
             #software_seo_close{
                 border: 0; background: none; cursor: pointer; font-size: 18px; line-height: 1;
                 color: var(--pg-sp-muted); padding: 0 2px;
+                /* 24 px for a finger; the glyph stays centred. */
+                min-width: 24px; min-height: 24px;
+                display: inline-flex; align-items: center; justify-content: center;
             }
             .pg_seo_tb_body{ padding: 6px 10px 10px; }
             .pg_seo_tb_note{ color: var(--pg-sp-muted); padding: 4px 0; }
