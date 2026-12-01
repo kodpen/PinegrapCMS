@@ -123,11 +123,17 @@ function test_sms_inbox_window()
 	pg_assert_true(pg_sms_inbox_window(10000 - PG_SMS_INBOX_EVERY, 10000)['due']);
 }
 
+// A time given as Turkish local time.
+function sms_inbox_test_tr($local)
+{
+	return (new DateTime($local, new DateTimeZone('Europe/Istanbul')))->getTimestamp();
+}
+
 function test_sms_inbox_netgsm()
 {
 	pg_sms_driver('netgsm');
 	$app = array('user' => '8508000000', 'password' => 'secret', 'sender' => 'KODPEN');
-	$request = pg_sms_netgsm_inbox_request($app, mktime(10, 0, 0, 11, 12, 2026), mktime(10, 0, 0, 11, 14, 2026));
+	$request = pg_sms_netgsm_inbox_request($app, sms_inbox_test_tr('2026-11-12 10:00:00'), sms_inbox_test_tr('2026-11-14 10:00:00'));
 
 	pg_assert_same('https://api.netgsm.com.tr/sms/rest/v2/inbox?startdate=12112026&stopdate=14112026', $request['url'], 'dates always sent, ddMMyyyy');
 	pg_assert_true(in_array('Authorization: Basic ' . base64_encode('8508000000:secret'), $request['headers'], true));
@@ -146,7 +152,7 @@ function test_sms_inbox_iletimerkezi()
 {
 	pg_sms_driver('iletimerkezi');
 	$app = array('user' => 'key', 'password' => 'hash', 'sender' => 'KODPEN');
-	$request = pg_sms_iletimerkezi_inbox_request($app, mktime(0, 0, 0, 11, 12, 2026), mktime(23, 59, 59, 11, 13, 2026), 2);
+	$request = pg_sms_iletimerkezi_inbox_request($app, sms_inbox_test_tr('2026-11-12 00:00:00'), sms_inbox_test_tr('2026-11-13 23:59:59'), 2);
 	$body = json_decode($request['body'], true);
 
 	pg_assert_same('https://api.iletimerkezi.com/v1/get-inbox/json', $request['url']);
@@ -164,4 +170,50 @@ function test_sms_inbox_iletimerkezi()
 	pg_assert_same(array(false, true), array_column($read['messages'], 'stop'), 'İleti Merkezi\'s own unsubscribe is a stop');
 	pg_assert_true(pg_sms_iletimerkezi_inbox_parse(200, str_replace('"count":2', '"count":2500', $answer), '', 1)['more'], 'more pages follow');
 	pg_assert_false(pg_sms_iletimerkezi_inbox_parse(200, '{"response":{"status":{"code":458,"message":"Tarih aralığı hatalı."}}}')['ok'], 'a bad range');
+}
+
+function test_sms_inbox_stop_written_once()
+{
+	// No answer yet, or a yes: the stop is the newer answer.
+	pg_assert_true(pg_sms_stop_due(null, 1000));
+	pg_assert_true(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 900), 1000));
+	pg_assert_true(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 900), 0), 'a webhook message is now');
+
+	// A polled inbox hands the same message out on every ask for two days:
+	// one that was not kept (held, no channel) must not write a refusal on
+	// top of the one it already wrote.
+	pg_assert_false(pg_sms_stop_due(array('status' => 'refused', 'created_at' => 1100), 1000), 'already refused');
+
+	// A yes given on the site after the stop was sent is not undone when
+	// the old message is read again.
+	pg_assert_false(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 1100), 1000), 'answered after the message');
+}
+
+// Netgsm and İleti Merkezi read and write their inbox dates as Turkish local
+// time, whatever zone the site is set to: on a site in UTC the window ended
+// three hours ago, so each customer's SMS came in three hours late, and its
+// time was read three hours off.
+function test_sms_inbox_dates_in_turkish_time()
+{
+	pg_sms_driver('netgsm');
+	pg_sms_driver('iletimerkezi');
+	$zone = date_default_timezone_get();
+	date_default_timezone_set('UTC');
+
+	$app = array('user' => 'key', 'password' => 'hash', 'sender' => 'KODPEN');
+	$at = sms_inbox_test_tr('2026-11-14 09:30:00');
+	$body = json_decode(pg_sms_iletimerkezi_inbox_request($app, $at - 3600, $at)['body'], true);
+	pg_assert_same(array('start' => '2026-11-14 08:30:00', 'end' => '2026-11-14 09:30:00'), $body['request']['inbox']['filter']);
+
+	// 01:00 in Turkey is still the day before in UTC.
+	$night = sms_inbox_test_tr('2026-11-14 01:00:00');
+	pg_assert_contains('stopdate=14112026', pg_sms_netgsm_inbox_request($app, $night - 86400, $night)['url']);
+
+	$netgsm = pg_sms_netgsm_inbox_parse(200, '{"code":"00","messages":[{"message":"x","sender":"905321112233","datetime":"14.11.2026 09:30:00"}]}');
+	pg_assert_same($at, $netgsm['messages'][0]['at']);
+
+	$ileti = pg_sms_iletimerkezi_inbox_parse(200, '{"response":{"status":{"code":200},"inbox":{"count":1,"messages":[{"id":25,"from":"+905354101234","message":"x","receivedAt":"2026-11-14 09:30:00"}]}}}');
+	pg_assert_same($at, $ileti['messages'][0]['at']);
+
+	date_default_timezone_set($zone);
 }

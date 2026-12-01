@@ -10,6 +10,7 @@ description: ERP overdue receivable SMS (PR #3626): event erp_overdue (kind remi
 
 ## Which number?
 - `erp_overdue_sms_decide()` (pure): the account's `phone` when `pg_sms_number()` reads it as a mobile, else the linked contact's `contacts.mobile_phone`. Reasons when none: `module_off`, `event_off`, `account_off`, `no_phone`, `not_mobile`.
+- Queued as `pg_sms_dial($decision['number'])`: passed bare (until 2026-12-01) a foreign number was refused and Cuba's 53 5… went to +90 5….
 
 ## What is the reference?
 - `erp_overdue:<account_id>:<first|second>:<Ymd of the run>` (`erp_overdue_sms_reference()`); the queue's UNIQUE reference keeps a repeated run that day from texting twice. `expires_at` two days, as every event.

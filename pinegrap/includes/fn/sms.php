@@ -336,6 +336,46 @@ function pg_sms_dial($number)
 }
 
 /**
+ * A time as Netgsm and İleti Merkezi write their dates: Turkish local time,
+ * whatever zone the site is set to (as İYS, pg_iys_date()).
+ *
+ * @param int    $timestamp
+ * @param string $format date() format
+ * @return string
+ */
+function pg_sms_turkish_date($timestamp, $format)
+{
+    $date = new DateTime('@' . (int) $timestamp);
+    $date->setTimezone(new DateTimeZone('Europe/Istanbul'));
+
+    return $date->format((string) $format);
+}
+
+/**
+ * The timestamp of a date Netgsm or İleti Merkezi wrote in Turkish local
+ * time (14.11.2026 09:30:00, 2026-11-14 09:30:00); 0 when it cannot be read.
+ *
+ * @param string $text
+ * @return int
+ */
+function pg_sms_turkish_time($text)
+{
+    $text = trim((string) $text);
+
+    if ($text === '') {
+        return 0;
+    }
+
+    try {
+        $date = new DateTime($text, new DateTimeZone('Europe/Istanbul'));
+    } catch (Exception $e) {
+        return 0;
+    }
+
+    return max(0, $date->getTimestamp());
+}
+
+/**
  * A message as it is sent: line breaks as \n, a tab as a space, no other
  * control character, no spaces around it.
  *

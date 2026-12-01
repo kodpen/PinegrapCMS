@@ -195,23 +195,65 @@ function pg_sms_number_contacts($number)
 }
 
 /**
+ * Whether a stop word changes a contact's SMS marketing answer: not when the
+ * last answer is a refusal already, nor when it was given after the message
+ * was sent. A polled inbox hands the same message out on every ask for two
+ * days, and one the channel did not keep (held, no channel) is no duplicate
+ * there: without this every ask wrote one more refusal, and a yes given on
+ * the site since was undone. Pure.
+ *
+ * @param array|null $last the contact's newest sms:marketing row
+ *                         (pg_consent_log_current()), null for none
+ * @param int        $at   when the message was sent, 0 for now
+ * @return bool
+ */
+function pg_sms_stop_due($last, $at)
+{
+    if (!is_array($last)) {
+        return true;
+    }
+
+    if (pg_consent_log_change($last, false) === '') {
+        return false;
+    }
+
+    return ((int) $at <= 0) || ((int) $last['created_at'] < (int) $at);
+}
+
+/**
  * Writes the SMS marketing refusal of a stop word for each contact of the
- * number; the İYS push sends it on as any refusal. A number no contact has
- * records nothing: the consent log needs a person.
+ * number whose answer it changes (pg_sms_stop_due()); the İYS push sends it
+ * on as any refusal. A number no contact has records nothing: the consent
+ * log needs a person.
  *
  * @param string $number E.164 digits
  * @param int    $now
+ * @param int    $at     when the message was sent, 0 for now
  * @return int rows written
  */
-function pg_sms_stop_refusal($number, $now)
+function pg_sms_stop_refusal($number, $now, $at = 0)
 {
     if (!function_exists('pg_consent_log_record')) {
         return 0;
     }
 
     $written = 0;
+    $at = min((int) $at, (int) $now);
 
     foreach (pg_sms_number_contacts($number) as $contact_id) {
+        $rows = db_items(
+            "SELECT id, created_at, channel, purpose, status
+            FROM consent_log
+            WHERE
+                (contact_id = '" . (int) $contact_id . "')
+                AND (channel = 'sms')
+                AND (purpose = 'marketing')");
+        $current = pg_consent_log_current(is_array($rows) ? $rows : array());
+
+        if (!pg_sms_stop_due(isset($current['sms:marketing']) ? $current['sms:marketing'] : null, $at)) {
+            continue;
+        }
+
         $written += (pg_consent_log_record(array(
             'channel'    => 'sms',
             'purpose'    => 'marketing',
@@ -259,7 +301,7 @@ function pg_sms_incoming_receive($message, $now)
     // A message the provider sends again is the same stop: one refusal. A
     // provider that took the message as an unsubscribe itself says so (stop).
     if (($out['status'] !== 'duplicate') && (!empty($message['stop']) || pg_sms_is_stop_word($message['text']))) {
-        $out['stopped'] = pg_sms_stop_refusal($message['from'], $now);
+        $out['stopped'] = pg_sms_stop_refusal($message['from'], $now, isset($message['at']) ? (int) $message['at'] : 0);
     }
 
     return $out;

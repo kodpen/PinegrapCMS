@@ -388,7 +388,8 @@ function pg_sms_code_send($purpose, $subject, $phone)
     $event = pg_sms_code_event($purpose);
     $definitions = pg_sms_message_events();
 
-    $queued = pg_sms_enqueue($number, pg_sms_message_text($event, array('code' => $code)), $definitions[$event]['kind'],
+    // With its plus: bare E.164 digits are read again as a national number.
+    $queued = pg_sms_enqueue(pg_sms_dial($number), pg_sms_message_text($event, array('code' => $code)), $definitions[$event]['kind'],
         pg_sms_code_queue_options($purpose, $subject, $now, bin2hex(random_bytes(3))));
 
     if (!$queued['ok']) {

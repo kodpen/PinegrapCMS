@@ -398,8 +398,8 @@ function pg_sms_netgsm_senders($app)
 
 /**
  * The request that lists the SMS customers sent to the account's receiving
- * number on the days from $from to $to (REST v2 inbox, Basic auth). Dates
- * are always sent: without them Netgsm hands each message out only once, so
+ * number on the days from $from to $to (REST v2 inbox, Basic auth), as
+ * Turkish dates whatever the site's zone. Dates are always sent: without them Netgsm hands each message out only once, so
  * a run that failed after the call would lose it.
  *
  * @param array $app  pg_sms_app()
@@ -410,7 +410,7 @@ function pg_sms_netgsm_senders($app)
 function pg_sms_netgsm_inbox_request($app, $from, $to)
 {
     return array(
-        'url'     => pg_sms_netgsm_host() . '/sms/rest/v2/inbox?startdate=' . date('dmY', (int) $from) . '&stopdate=' . date('dmY', (int) $to),
+        'url'     => pg_sms_netgsm_host() . '/sms/rest/v2/inbox?startdate=' . pg_sms_turkish_date($from, 'dmY') . '&stopdate=' . pg_sms_turkish_date($to, 'dmY'),
         'headers' => pg_sms_netgsm_request_headers($app, false),
     );
 }
@@ -452,7 +452,7 @@ function pg_sms_netgsm_inbox_parse($status, $body, $error = '')
 
         $text = mb_substr($read('message'), 0, 1600, 'UTF-8');
         $datetime = $read('datetime');
-        $at = ($datetime !== '') ? (int) strtotime($datetime) : 0;
+        $at = pg_sms_turkish_time($datetime);
 
         $messages[] = array(
             'wamid' => 'netgsm-' . hash('sha256', $from . "\n" . $datetime . "\n" . $text),
