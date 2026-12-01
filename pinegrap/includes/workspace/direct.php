@@ -16,7 +16,9 @@
  * webhook, flow or agent hears of one.
  *
  * Direct messages are on while the chat is on (pg_chat_enabled()), whatever
- * the Workspace's switch; the team is ws_rights()['member'].
+ * the Workspace's switch; the team is ws_rights()['member']. The read and
+ * write gates (ws_direct_can_read(), ws_direct_can_post()) and what they
+ * ask live in access.php, which the panel frame loads without the module.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -32,53 +34,6 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('WS_DIRECTS_MAX', 200);
 
 /**
- * Does ws_channels.kind know "direct" (step 11.0.294)? Files land before
- * the upgrade runs: until then direct messages stay silent.
- *
- * @return bool
- */
-function ws_direct_ready()
-{
-    static $ready = null;
-
-    if ($ready === null) {
-        $ready = ws_ready() && (strpos(pg_schema_column_type('ws_channels', 'kind'), "'direct'") !== false);
-    }
-
-    return $ready;
-}
-
-/**
- * Are direct messages on: the kind is there and the chat is on. The
- * Workspace's switch is not asked.
- *
- * @return bool
- */
-function ws_direct_on()
-{
-    if (!ws_direct_ready()) {
-        return false;
-    }
-
-    if (!function_exists('pg_chat_enabled')) {
-        require_once(PG_FUNCTIONS_DIR . '/chat.php');
-    }
-
-    return pg_chat_enabled();
-}
-
-/**
- * Is this channel row a direct message? Pure.
- *
- * @param array|null $channel
- * @return bool
- */
-function ws_channel_is_direct($channel)
-{
-    return is_array($channel) && ((string) ($channel['kind'] ?? '') === 'direct');
-}
-
-/**
  * May these two accounts talk in a direct message: two different accounts,
  * both of the team? Pure.
  *
@@ -92,84 +47,6 @@ function ws_direct_can_pair($a, $b)
     $b_id = (int) ($b['id'] ?? 0);
 
     return ($a_id > 0) && ($b_id > 0) && ($a_id !== $b_id) && !empty($a['member']) && !empty($b['member']);
-}
-
-/**
- * Who reads a direct message: one of its two people, of the team, while
- * direct messages are on and no application is calling (the API and MCP
- * have no direct messages). Never an inspection. Pure.
- *
- * @param bool $team   the reader is of the team
- * @param bool $on     ws_direct_on()
- * @param bool $by_app an application's key is calling (api_current_app())
- * @param bool $in     the reader is one of its two people
- * @return bool
- */
-function ws_direct_read_verdict($team, $on, $by_app, $in)
-{
-    return $team && $on && !$by_app && $in;
-}
-
-/**
- * Who writes in a direct message: a reader, while it is not archived and
- * the other person is still of the team; once they left, the talk is read
- * only. Pure.
- *
- * @param bool $reads      ws_direct_read_verdict()
- * @param bool $archived   the row is archived
- * @param bool $other_team the other person is of the team
- * @return bool
- */
-function ws_direct_post_verdict($reads, $archived, $other_team)
-{
-    return $reads && !$archived && $other_team;
-}
-
-/**
- * May this person read the direct message (ws_can_read_channel())?
- *
- * @param array $rights
- * @param array $channel ws_channels row of kind direct
- * @return bool
- */
-function ws_direct_can_read($rights, $channel)
-{
-    $by_app = function_exists('api_current_app') && (api_current_app() !== null);
-
-    return ws_direct_read_verdict(!empty($rights['member']), ws_direct_on(), $by_app,
-        (bool) ws_channel_membership((int) $channel['id'], (int) $rights['id']));
-}
-
-/**
- * May this person write in the direct message (ws_can_post_channel())?
- *
- * @param array $rights
- * @param array $channel ws_channels row of kind direct
- * @return bool
- */
-function ws_direct_can_post($rights, $channel)
-{
-    if (!ws_direct_can_read($rights, $channel)) {
-        return false;
-    }
-
-    $other = ws_direct_other_id($channel, (int) $rights['id']);
-
-    return ws_direct_post_verdict(true, (int) ($channel['archived_at'] ?? 0) > 0, ($other > 0) && ws_rights_for_id($other)['member']);
-}
-
-/**
- * The other person of a direct message.
- *
- * @param array $channel
- * @param int   $user_id one of its two people
- * @return int 0 when there is none
- */
-function ws_direct_other_id($channel, $user_id)
-{
-    return (int) db_value("SELECT user_id FROM ws_channel_members
-        WHERE channel_id = '" . (int) $channel['id'] . "' AND user_id <> '" . (int) $user_id . "'
-        ORDER BY user_id LIMIT 1");
 }
 
 /**

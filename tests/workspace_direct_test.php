@@ -105,7 +105,7 @@ function test_workspace_direct_the_three_gates_by_kind()
 	$read = pg_test_function_source('ws_can_read_channel');
 	$post = pg_test_function_source('ws_can_post_channel');
 
-	pg_assert_contains("if (\$channel['kind'] === 'direct') {\n        return function_exists('ws_direct_can_read') && ws_direct_can_read(\$rights, \$channel);", $read);
+	pg_assert_contains("if (\$channel['kind'] === 'direct') {\n        return ws_direct_can_read(\$rights, \$channel);", $read);
 	pg_assert_true(strpos($read, "'direct'") < strpos($read, 'ws_audit_open('), 'a direct message answers before the inspection');
 	pg_assert_contains("if (\$channel['kind'] === 'direct') {\n        return ws_direct_can_post(\$rights, \$channel);", $post);
 	pg_assert_contains("api_current_app()", pg_test_function_source('ws_direct_can_read'), 'an application\'s key reads none');
