@@ -328,7 +328,8 @@ function ws_claude_running_message_ids($channel_id)
 }
 
 /**
- * Holds what Claude makes with its own key - a canvas, a voice message - to
+ * Holds what Claude makes with its own key - a canvas, a live page, an agent
+ * question, a voice message - to
  * a request it is working on: only in that request's channel or discussion,
  * and under that request's message when the write answers one. Any other
  * caller passes. Never returns on a refusal: 403 forbidden without such a

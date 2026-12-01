@@ -58,6 +58,55 @@ function ws_channel_tools()
             'agents'          => '',
             'not_for'         => array('agents' => 'The channel agents\' instructions do not name it yet; their keys reach the routes.'),
         ),
+        'page' => array(
+            'name'            => 'a live page',
+            'routes'          => array('workspace.channels.pages.create', 'workspace.messages.page.get', 'workspace.messages.page.edit'),
+            'guide'           => '',
+            'assistant_tools' => array('make_live_page', 'read_live_page', 'edit_live_page'),
+            'claude'          => implode("\n", array(
+                '- When a request asks for something people use rather than look at - a chart',
+                '  that shows a value on hover, a filter, a small tool, a presentation - make',
+                '  it a live page: POST /workspace/channels/{channel.id}/pages with',
+                '  {"html": "<!doctype html>...", "name": "...", "parent_id": message.id}, one',
+                '  whole HTML document with its styles and script inside, at most 500 KB.',
+                '  It runs in a guarded frame: no request out of it (no fetch, form or script',
+                '  from an address), pictures and fonts only as data:. "libraries" names the',
+                '  site\'s own copies it needs (GET /openapi lists them; "chart_guide" brings',
+                '  Chart.js in the drawing guide\'s look). A still picture stays a canvas.',
+                '  It is posted under the message that asked, in the request\'s channel only.',
+                '  To change a page of that channel, read it with GET /workspace/messages/{id}/page,',
+                '  then PATCH /workspace/messages/{id}/page with {"version": the version read,',
+                '  "html": the whole document anew}; a 409 conflict means somebody saved since:',
+                '  read it again and redo. Then answer as in c, pointing at the page: making',
+                '  it is done, not proposed.',
+            )),
+            'agents'          => '',
+            'not_for'         => array('agents' => 'The channel agents\' instructions do not name it yet; their keys reach the routes.'),
+        ),
+        'question' => array(
+            'name'            => 'an agent question',
+            'routes'          => array('workspace.polls.create'),
+            'guide'           => '',
+            'assistant_tools' => array(),
+            'claude'          => implode("\n", array(
+                '- When you cannot go on without a choice only the people can make - which of',
+                '  two ways, a value nobody gave - ask it as an agent question:',
+                '  POST /workspace/channels/{channel.id}/polls with {"question": "...",',
+                '  "options": [{"label": "...", "description": "...", "recommended": true},',
+                '  {"label": "..."}, {"other": true}]}, two to ten options, the one you',
+                '  recommend first; mention in the question the people who should answer',
+                '  (<@user:ID>), else the channel\'s owners answer. It is asked in the request\'s',
+                '  channel only. Ask only what the request needs, never what you can read',
+                '  through the Site API. Then answer as in c, saying what you asked: the first',
+                '  answer settles it and brings you a new request whose brief holds the',
+                '  question and the answer - carry on from there.',
+            )),
+            'agents'          => '',
+            'not_for'         => array(
+                'agents'     => 'The channel agents\' instructions do not name it yet; their keys reach the route.',
+                'assistants' => 'Pinegrap AI and the model assistants have no tool that asks people a question; they answer or propose within the turn.',
+            ),
+        ),
         'voice' => array(
             'name'            => 'a voice message',
             'routes'          => array('workspace.messages.voice'),
@@ -92,7 +141,7 @@ function ws_channel_tools_claude()
 
 /**
  * The names of Claude's tools for the "write only through" rule, as
- * "a canvas and a voice message". Pure.
+ * "a canvas, a live page, an agent question and a voice message". Pure.
  *
  * @return string
  */
