@@ -435,6 +435,28 @@ function pg_wishlist_widget_background()
     return !empty($sw_ctx['email']);
 }
 
+/**
+ * Whether the list is drawn as an account's (the is_signed_in and
+ * is_signed_out flags). On a visit: whether the request is signed in. A
+ * background render draws nobody's list (pg_wishlist_widget_background()),
+ * so it is drawn signed out, except in a Preview widget, which draws the
+ * visitor the operator chose in "Preview as" (pg_preview_as_viewer()), as
+ * the account widgets do; its list stays empty.
+ *
+ * @param bool  $background pg_wishlist_widget_background()
+ * @param array $viewer     pg_preview_as_viewer()
+ * @param int   $user_id    the request's account, 0 for none
+ * @return bool
+ */
+function pg_wishlist_widget_signed_in($background, $viewer, $user_id)
+{
+    if (!$background) {
+        return (int)$user_id > 0;
+    }
+
+    return is_array($viewer) && !empty($viewer['preview']) && !empty($viewer['signed_in']);
+}
+
 // Render a 'wishlist' system widget ("Favourites"): the visitor's saved
 // products. The list of the signed-in account, or of the visitor whose
 // pg_wishlist cookie the request carries; a visitor without one sees the
@@ -534,7 +556,7 @@ function _render_system_widget_wishlist($tree_json, $widget_id, $cfg = array(), 
     _pg_inject_messages_node($tree, 'catalog_detail');
 
     $html = pg_wishlist_widget_html($tree, $widget_id, $rows, array(
-        'signed_in'       => !$background && pg_wishlist_user_id() > 0,
+        'signed_in'       => pg_wishlist_widget_signed_in($background, pg_preview_as_viewer(), $background ? 0 : pg_wishlist_user_id()),
         'self'            => $self,
         'login_url'       => $login_url,
         'shop_url'        => pg_wishlist_widget_shop_url(isset($cfg['shop_page_id']) ? $cfg['shop_page_id'] : 0),

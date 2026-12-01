@@ -537,8 +537,26 @@ function test_wishlist_widget_renderer_background()
 	pg_assert_same(1, preg_match('/if \(!\$background\) \{\s*pg_wishlist_merge\(\);\s*\}/', $source), 'no merge');
 	pg_assert_contains('if (!$background && pg_wishlist_ready()) {', $source, 'no owner, no rows');
 	pg_assert_same(1, preg_match('/\$self\s*=\s*\$background \? \'\' : _pg_acct_url_without\(/', $source), 'no way back to the request');
-	pg_assert_same(1, preg_match("/'signed_in'\\s*=>\\s*!\\\$background && pg_wishlist_user_id\\(\\) > 0,/", $source), 'signed out');
+	pg_assert_same(1, preg_match("/'signed_in'\\s*=>\\s*pg_wishlist_widget_signed_in\\(\\\$background, pg_preview_as_viewer\\(\\), \\\$background \\? 0 : pg_wishlist_user_id\\(\\)\\),/", $source), 'signed in as the visitor or the Preview says');
 	pg_assert_same(1, preg_match("/'token_field'\\s*=>\\s*\\\$background \\? '' : get_token_field\\(\\),/", $source), 'no session token');
+}
+
+// Whether the list is drawn as an account's. A real visit: the request's
+// account. A background render draws nobody's list, so signed out, except a
+// Preview widget, which draws the visitor the operator chose in "Preview as":
+// a signed-in Preview showed the signed-out note and the sign-in link.
+function test_wishlist_widget_signed_in()
+{
+	$visit = array('preview' => false, 'signed_in' => true);
+	$signed_in = array('preview' => true, 'signed_in' => true);
+	$signed_out = array('preview' => true, 'signed_in' => false);
+
+	pg_assert_true(pg_wishlist_widget_signed_in(false, $visit, 7), 'a visit, signed in');
+	pg_assert_false(pg_wishlist_widget_signed_in(false, $visit, 0), 'a visit, signed out');
+	pg_assert_true(pg_wishlist_widget_signed_in(true, $signed_in, 0), 'Preview as a signed-in visitor');
+	pg_assert_false(pg_wishlist_widget_signed_in(true, $signed_out, 7), 'Preview as a signed-out visitor, whoever the operator is');
+	pg_assert_false(pg_wishlist_widget_signed_in(true, $visit, 7), 'search index or e-mail: nobody');
+	pg_assert_false(pg_wishlist_widget_signed_in(true, 'x', 7), 'no viewer');
 }
 
 // -- registrations ---------------------------------------------------------
