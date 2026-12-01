@@ -506,7 +506,9 @@ function mp_ebay_rate($currency) {
 
 	$rate = pg_currency_rate($currency, date('Y-m-d'));
 
-	return is_array($rate) ? (float)$rate['rate'] : null;
+	// The table holds base units per unit of $currency; the price needs the
+	// other way round.
+	return is_array($rate) ? pg_ebay_market_rate($rate['rate']) : null;
 
 }
 

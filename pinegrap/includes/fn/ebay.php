@@ -993,6 +993,23 @@ function pg_ebay_aspects($attributes)
 }
 
 /**
+ * The rate from the shop's currency to the eBay site's, from the rates table's: the table holds base units per
+ * one unit of the currency, a price is multiplied by the other way round.
+ * null when the stored rate is missing or not positive. Pure.
+ *
+ * @param float|string|null $base_per_unit  pg_currency_rate()['rate']
+ * @return float|null
+ */
+function pg_ebay_market_rate($base_per_unit)
+{
+    if (!is_numeric($base_per_unit) || ((float) $base_per_unit <= 0)) {
+        return null;
+    }
+
+    return 1 / (float) $base_per_unit;
+}
+
+/**
  * The price an offer is sent at, in the site's currency: the shop's price
  * (price_major) times the rate from the shop's currency to the site's,
  * rounded half away from zero to the cent. Every eBay site's currency has

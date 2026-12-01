@@ -111,6 +111,17 @@ function test_etsy_price_converts_through_the_minor_unit()
 	pg_assert_same('', pg_etsy_price(10, null), 'no rate');
 }
 
+function test_etsy_market_rate_turns_the_stored_rate_round()
+{
+	// The rates table holds base units per one unit of the currency: 38.5
+	// TRY per EUR is 1 / 38.5 EUR per TRY.
+	pg_assert_same(0.04, round(pg_etsy_market_rate(25), 10));
+	pg_assert_same('100.00', pg_etsy_price(3850, pg_etsy_market_rate(38.5)), '3,850 TRY in a EUR shop is 100 EUR');
+	pg_assert_same('3850.00', pg_etsy_price(100, pg_etsy_market_rate(1 / 38.5)), '100 EUR in a TRY shop is 3,850');
+	pg_assert_same(null, pg_etsy_market_rate(0));
+	pg_assert_same(null, pg_etsy_market_rate(null));
+}
+
 function test_etsy_plain_text_keeps_lines_and_drops_tags()
 {
 	pg_assert_same("Stonewashed linen apron.\n- Two pockets", pg_etsy_plain_text('<p>Stonewashed&nbsp;linen apron.</p><ul><li>Two pockets</li></ul>'));
