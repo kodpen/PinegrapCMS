@@ -10751,6 +10751,7 @@
     "This quote request was not found.": "Bu teklif talebi bulunamadı.",
     "This range holds more than {var:1} messages. Choose a shorter range.": "Bu aralıkta {var:1} mesajdan fazlası var. Daha kısa bir aralık seçin.",
     "This range is already over.": "Bu tarih aralığı zaten geçti.",
+    "This reaches {var:1} records; one bulk change takes at most {var:2}. Narrow it (a group, a word of the name, only the empty ones) or propose it in parts.": "Bu değişiklik {var:1} kayda ulaşıyor; bir toplu değişiklik en fazla {var:2} kayda ulaşır. Kapsamı daraltın (bir grup, adında geçen bir kelime, yalnızca boş olanlar) ya da parçalar halinde önerin.",
     "This reason needs a document: attach a photo, video or report of what came back.": "Bu neden için belge gerekir: geri gelen ürünün fotoğrafını, videosunu veya raporunu ekleyin.",
     "This receipt has not been allocated to any invoice.": "Bu tahsilat hiçbir faturaya tahsis edilmemiş.",
     "This receipt is your ticket: show it at the door of the dome or the observatory. For a membership, show it at the box office, which adds your name to the members' list.": "Bu makbuz biletinizdir: kubbenin ya da gözlemevinin kapısında gösterin. Üyelik için gişede gösterin; gişe adınızı üye listesine ekler.",
