@@ -7,7 +7,7 @@ description: The bug hunt in scheduled actions (2026-12-01, PR #12707): schedule
 - `scheduled-actions` (`bug-hunt-areas-13.md`): `includes/workspace/scheduled.php`, `scheduled_draft.php`: when an action runs, the rules that must hold, one action started by another, and the list of them (the Flows list's "Not converted" group). PR #12707.
 
 ## What was fixed?
-- A name ending in an emoji (🚀) or a capital Ü, or starting with €, lost a byte: `trim($name, '“”')` cuts bytes, not characters. The card of an action that starts it or is started by it, its history and `{source}` of a started run held invalid UTF-8, and the answer could not be sent as JSON. `ws_scheduled_unquote()` takes the quotes off whole (`tests/workspace_scheduled_names_test.php`).
+- A name ending in an emoji (🚀) or a capital Ü, or starting with €, lost a byte: `trim($name, '“”')` cuts bytes, not characters. The card of an action it starts showed "Başlatan: Haftalık ÖZ�" (the panel's output replaces the broken byte), and a started run's `{source}` held invalid UTF-8, whose step lines `json_encode()` cannot write. `ws_scheduled_unquote()` takes the quotes off whole (`tests/workspace_scheduled_names_test.php`).
 - The end of a run (`ws_scheduled_execute()`) wrote the status and next time worked out from the row it read at its start: a Pause or Cancel pressed meanwhile, a flow switched off (`ws_flow_anchor_set_status()`) or published again with a new time was undone. `ws_scheduled_finish_sql()` writes them only while the row has the status and `updated_at` it read; `next_run_at` comes first in the SET, since MySQL sets columns left to right (`tests/workspace_scheduled_finish_test.php`).
 
 ## What was read and found clean?
@@ -17,7 +17,7 @@ description: The bug hunt in scheduled actions (2026-12-01, PR #12707): schedule
 - `ws_scheduled_set_status_check()`: a resumed action runs from its next time from now; one whose time went by is refused.
 - The draft's tidy-up (`ws_scheduled_draft_when()`, `_condition()`, `_clock()`, `_days()`, `_addresses()`) gives what `ws_scheduled_rule_input()` accepts: same limits of "every", 20 addresses.
 
-## What is left?
-- The screen was not opened: the sandbox could not install MariaDB (Ubuntu mirror 503).
+## How was the screen checked?
+- On a sandbox, the Flows list's "Not converted" group (`workspace_flows.php`) with seeded unconverted actions, light, dark and 390 px: the cards draw whole, no layout fault. `ws_scheduled_finish_sql()` was run against MariaDB: a pause made during the run stays, an untouched row takes the run's status and clears its next time.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/workspace-flows-scheduled-merge.md, docs/memory/workflow/bug-hunt-areas-scheduled-tasks.md
