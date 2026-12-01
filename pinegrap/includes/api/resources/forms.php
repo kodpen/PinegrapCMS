@@ -401,7 +401,9 @@ function api_form_field_present($row, $options = array()) {
 		'type'          => $row['type'],
 		'required'      => ((int)$row['required'] === 1),
 		'sort_order'    => (int)$row['sort_order'],
-		'multiple'      => ((int)$row['multiple'] === 1),
+		// Whether the field takes several answers: a check box group, or a
+		// pick list that lets more than one choice be picked.
+		'multiple'      => api_form_field_takes_many($row),
 		// A field the visitor never sees: the operator fills it in afterwards on
 		// the submission screen. An integration reading its own site's records
 		// is entitled to it, but it is told which kind it is looking at.
@@ -430,7 +432,210 @@ function api_form_field_present($row, $options = array()) {
 	$field['kind']          = ($kind !== '') ? $kind : null;
 	$field['child_form_id'] = (($kind === 'rows') && !empty($row['child_form_id'])) ? (int)$row['child_form_id'] : null;
 
+	// What an answer looks like and where it goes: the text format the
+	// write checks, what a reference, product or page answer names, the
+	// files an upload field takes, the field's information text, what the
+	// collection does with it and whether the API writes it.
+	$field['format']      = api_form_field_format($row);
+	$field['kind_target'] = api_form_field_kind_target($kind, isset($row['child_form_id']) ? $row['child_form_id'] : 0, isset($row['target_name']) ? $row['target_name'] : null);
+	$field['upload']      = api_form_field_upload($row);
+	$field['help']        = api_form_field_help($row);
+	$field['role']        = (isset($row['role']) && ((string)$row['role'] !== '')) ? (string)$row['role'] : null;
+	$field['writable']    = api_form_field_writable($row);
+
 	return $field;
+
+}
+
+// The text format a field's answer is checked against, as
+// api_form_answer_format_refusal() checks it, or as a collection's number
+// field stores it (pg_coll_number_value(): a plain decimal with a point, no
+// thousands separator). null for a field that takes any text. Pure.
+function api_form_field_format($row) {
+
+	switch ((string)$row['type']) {
+
+		case 'email address':  return 'email';
+		case 'date':           return 'YYYY-MM-DD';
+		case 'time':           return 'HH:MM';
+		case 'date and time':  return 'YYYY-MM-DD HH:MM';
+
+	}
+
+	return ((isset($row['kind']) ? (string)$row['kind'] : '') === 'number') ? 'decimal' : null;
+
+}
+
+// What an answer to a reference, product or page field names
+// (pg_coll_kind_options()): a record's reference code of the form the
+// reference points at, a product id, a page id. null for any other kind; a
+// rows field names its collection in child_form_id. Pure.
+//
+// $form_id  form_fields.reference_page_id
+// $name     that form's page name, null when it is gone
+function api_form_field_kind_target($kind, $form_id, $name) {
+
+	$answers = array('reference' => 'reference_code', 'product' => 'product_id', 'page' => 'page_id');
+
+	if (!isset($answers[(string)$kind])) {
+
+		return null;
+
+	}
+
+	$is_reference = ($kind === 'reference') && ((int)$form_id > 0);
+
+	return array(
+		'form_id' => $is_reference ? (int)$form_id : null,
+		'name'    => ($is_reference && ($name !== null)) ? (string)$name : null,
+		'answer'  => $answers[$kind]
+	);
+
+}
+
+// The files an upload field takes, as POST /files with form_id and field
+// holds them: the picture types for a collection's image field, else what
+// that route takes (api_files_form_field_types()), up to
+// api_files_size_limit() bytes. null for any other field.
+function api_form_field_upload($row) {
+
+	if (((string)$row['type'] !== 'file upload') || !function_exists('api_files_form_field_types')) {
+
+		return null;
+
+	}
+
+	$image_only = ((isset($row['kind']) ? (string)$row['kind'] : '') === 'image');
+
+	return array(
+		'types'      => array_values(api_files_form_field_types($image_only)),
+		'max_bytes'  => (int)api_files_size_limit(),
+		'image_only' => $image_only
+	);
+
+}
+
+// A field's information text with its tags stripped (form_fields.information,
+// written for an information field), null when it has none. Pure.
+function api_form_field_help($row) {
+
+	$text = isset($row['information']) ? trim(html_entity_decode(strip_tags((string)$row['information']), ENT_QUOTES, 'UTF-8')) : '';
+
+	return ($text !== '') ? preg_replace('/\s+/u', ' ', $text) : null;
+
+}
+
+// Whether the create and the update take an answer to a field: never to an
+// information field (pg_submitted_form_fields() leaves it out) or a
+// signature, which a person draws. An office use only field is written: the
+// forms scope's holders are the people the screen shows it to. Pure.
+function api_form_field_writable($row) {
+
+	$writable = !in_array((string)$row['type'], array('information', 'signature'), true);
+
+	return array('create' => $writable, 'update' => $writable);
+
+}
+
+// What a collection does with its fields, field id => role, read from its
+// own settings, never from a label: the RSS roles (title; description is the
+// summary; category; media is the cover unless the share picture names
+// another file field, custom_form_pages.share_image_field_id), the address
+// name field (kind slug), and the status: the first choice field the record
+// page's view keeps to one fixed value ("is equal to", no dynamic value).
+// One role per field and one field per role. Pure.
+//
+// $fields          rows: id, name, type, rss_field, kind
+// $share_image_id  custom_form_pages.share_image_field_id, 0 for none
+// $filters         the record view's filters (pg_sw_record_view_filters())
+function api_form_field_roles($fields, $share_image_id, $filters) {
+
+	$rss = array('title' => 'title', 'description' => 'summary', 'category' => 'category', 'media' => 'cover');
+
+	$share_image_id = (int)$share_image_id;
+
+	$roles = array();
+
+	$taken = array();
+
+	$give = function ($id, $role) use (&$roles, &$taken) {
+
+		if (!isset($roles[$id]) && !isset($taken[$role])) {
+
+			$roles[$id] = $role;
+			$taken[$role] = true;
+
+		}
+
+	};
+
+	foreach ($fields as $field) {
+
+		if (((int)$field['id'] === $share_image_id) && ((string)$field['type'] === 'file upload')) {
+
+			$give((int)$field['id'], 'cover');
+
+		}
+
+	}
+
+	foreach ($fields as $field) {
+
+		$role = isset($field['rss_field']) ? (string)$field['rss_field'] : '';
+
+		if (isset($rss[$role])) {
+
+			$give((int)$field['id'], $rss[$role]);
+
+		}
+
+		if ((isset($field['kind']) ? (string)$field['kind'] : '') === 'slug') {
+
+			$give((int)$field['id'], 'slug');
+
+		}
+
+	}
+
+	foreach ($fields as $field) {
+
+		if (pg_cf_type_has_options((string)$field['type']) && (api_form_live_value($field['name'], $filters) !== null)) {
+
+			$give((int)$field['id'], 'status');
+
+		}
+
+	}
+
+	return $roles;
+
+}
+
+// The one value a record view keeps a field to: the value of an "is equal
+// to" filter on the field with no dynamic value, null when none. Pure.
+function api_form_live_value($name, $filters) {
+
+	foreach ((array)$filters as $filter) {
+
+		if (!is_array($filter) || !isset($filter['field']) || ((string)$filter['field'] !== (string)$name)) {
+
+			continue;
+
+		}
+
+		$operator = isset($filter['operator']) ? (string)$filter['operator'] : '';
+		$value    = isset($filter['value']) ? (string)$filter['value'] : '';
+		$dynamic  = isset($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
+
+		if (($operator === 'is equal to') && ($value !== '') && ($dynamic === '')) {
+
+			return $value;
+
+		}
+
+	}
+
+	return null;
 
 }
 
@@ -672,7 +877,7 @@ function api_form_fields_present($id) {
 	$id = (int)$id;
 
 	$field_rows = api_rows("SELECT id, name, label, type, required, sort_order, multiple,
-			office_use_only, contact_field, default_value, wysiwyg
+			office_use_only, contact_field, default_value, wysiwyg, information, rss_field
 		FROM form_fields
 		WHERE page_id = '" . $id . "'
 		ORDER BY sort_order ASC, id ASC");
@@ -701,24 +906,107 @@ function api_form_fields_present($id) {
 
 	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds($id) : array();
 
+	$targets = array();
+
+	foreach ($field_rows as $i => $field_row) {
+
+		$key = (int)$field_row['id'];
+
+		if (isset($kinds[$key])) {
+
+			$field_rows[$i]['kind']          = $kinds[$key]['kind'];
+			$field_rows[$i]['child_form_id'] = $kinds[$key]['reference_page_id'];
+
+			if (($kinds[$key]['kind'] === 'reference') && ((int)$kinds[$key]['reference_page_id'] > 0)) {
+
+				$targets[(int)$kinds[$key]['reference_page_id']] = null;
+
+			}
+
+		}
+
+	}
+
+	if ($targets) {
+
+		foreach (api_rows("SELECT page_id, page_name FROM page WHERE page_id IN (" . implode(',', array_keys($targets)) . ")") as $page) {
+
+			$targets[(int)$page['page_id']] = (string)$page['page_name'];
+
+		}
+
+	}
+
+	$collection = api_form_collection_settings($id);
+
+	$roles = $collection ? api_form_field_roles($field_rows, $collection['share_image_field_id'], $collection['filters']) : array();
+
 	$fields = array();
 
 	foreach ($field_rows as $field_row) {
 
 		$key = (int)$field_row['id'];
 
-		if (isset($kinds[$key])) {
+		$field_row['role'] = isset($roles[$key]) ? $roles[$key] : null;
 
-			$field_row['kind']          = $kinds[$key]['kind'];
-			$field_row['child_form_id'] = $kinds[$key]['reference_page_id'];
+		if (isset($field_row['kind']) && ($field_row['kind'] === 'reference') && array_key_exists((int)$field_row['child_form_id'], $targets)) {
+
+			$field_row['target_name'] = $targets[(int)$field_row['child_form_id']];
 
 		}
 
-		$fields[] = api_form_field_present($field_row, isset($options[$key]) ? $options[$key] : array());
+		// A Status field's options say which value the record view keeps
+		// to; another field's options say nothing about it.
+		$live = ($field_row['role'] === 'status') ? api_form_live_value($field_row['name'], $collection['filters']) : null;
+
+		$field_options = isset($options[$key]) ? $options[$key] : array();
+
+		foreach ($field_options as $o => $option) {
+
+			$field_options[$o]['publishes'] = ($live === null) ? null : ($option['value'] === $live);
+
+		}
+
+		$fields[] = api_form_field_present($field_row, $field_options);
 
 	}
 
 	return $fields;
+
+}
+
+// The settings a collection reads its fields' roles from: the share
+// picture's field (custom_form_pages.share_image_field_id) and the filters
+// of the view on its record page (api_form_record_page(), a designed view
+// only). null for a form that is no collection.
+function api_form_collection_settings($form_page_id) {
+
+	if (!function_exists('pg_coll_ready') || !pg_coll_ready()) {
+
+		return null;
+
+	}
+
+	$has_share = function_exists('pg_schema_has') && pg_schema_has('custom_form_pages', 'share_image_field_id');
+
+	$custom = api_row("SELECT collection" . ($has_share ? ", share_image_field_id" : '') . " FROM custom_form_pages WHERE page_id = '" . (int)$form_page_id . "'");
+
+	if (($custom === null) || ((int)$custom['collection'] !== 1)) {
+
+		return null;
+
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+
+	$view = pg_ap_record_page((int)$form_page_id);
+
+	$filters = (($view !== null) && function_exists('pg_sw_record_view_filters')) ? pg_sw_record_view_filters($view['cfg']) : array();
+
+	return array(
+		'share_image_field_id' => $has_share ? (int)$custom['share_image_field_id'] : 0,
+		'filters'              => $filters
+	);
 
 }
 
@@ -2563,13 +2851,45 @@ function api_form_field_schema() {
 			'id'       => 'integer',
 			'label'    => 'string',
 			'value'    => 'string',
-			'selected' => 'boolean'
+			'selected' => 'boolean',
+			'publishes' => 'boolean?'
 		)),
 		'rich_text'       => 'boolean',
 		'html_allowed'    => 'FormHtmlAllowed?',
 		'max_length'      => 'integer?',
 		'kind'            => 'string?',
-		'child_form_id'   => 'integer?'
+		'child_form_id'   => 'integer?',
+		'format'          => 'string?',
+		'kind_target'     => 'FormFieldKindTarget?',
+		'upload'          => 'FormFieldUpload?',
+		'help'            => 'string?',
+		'role'            => 'string?',
+		'writable'        => array(
+			'create' => 'boolean',
+			'update' => 'boolean'
+		)
+	);
+
+}
+
+// What api_form_field_kind_target() returns.
+function api_form_field_kind_target_schema() {
+
+	return array(
+		'form_id' => 'integer?',
+		'name'    => 'string?',
+		'answer'  => 'string'
+	);
+
+}
+
+// What api_form_field_upload() returns.
+function api_form_field_upload_schema() {
+
+	return array(
+		'types'      => 'string[]',
+		'max_bytes'  => 'integer',
+		'image_only' => 'boolean'
 	);
 
 }

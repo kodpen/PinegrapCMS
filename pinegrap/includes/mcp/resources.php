@@ -76,7 +76,7 @@ function pg_mcp_resource_kinds() {
 			'route'        => 'forms.fields',
 			'name'         => 'form_fields',
 			'title'        => 'Form fields',
-			'description'  => 'The fields of one form, to read before writing a submission or a collection record: each field\'s name (what an answer is addressed by), label, type, whether it is required and the option values of a choice field. A rich-text area (rich_text true) takes HTML: html_allowed lists the tags, attributes, style properties, address schemes and image hosts it keeps, and max_length its longest answer. id is the form\'s id, which is its page id.'
+			'description'  => 'The fields of one form, to read before writing a submission or a collection record: each field\'s name (what an answer is addressed by), label, type, whether it is required and the option values of a choice field. A rich-text area (rich_text true) takes HTML: html_allowed lists the tags, attributes, style properties, address schemes and image hosts it keeps, and max_length its longest answer. format is the text an answer must be (a date YYYY-MM-DD, a time HH:MM, an e-mail, a decimal), multiple says a field takes several answers, kind_target what a reference, product or page answer names, upload the file types and size an upload field takes, role what the collection does with the field (title, slug, summary, cover, category, status; a status option with publishes true is the value that shows the record), writable whether the API writes it. id is the form\'s id, which is its page id.'
 		),
 
 		'canvas_guide' => array(
