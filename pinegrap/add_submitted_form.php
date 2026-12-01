@@ -81,6 +81,18 @@ if ($page_id != '') {
         output_error(lang('Access denied.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
+    // A form whose page is in the Recycle Bin takes no new submissions: the
+    // pick list leaves it out, and one asked for by its page_id goes back
+    // to the pick list with the reason.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
+    $binned_refusal = pg_submitted_form_add_refusal($folder_id, pg_recycle_bin_folder_ids());
+
+    if ($binned_refusal !== '') {
+        $picker_liveform = new liveform('add_submitted_form', '');
+        $picker_liveform->mark_error('page_id', h($binned_refusal));
+        go(PATH . SOFTWARE_DIRECTORY . '/add_submitted_form.php');
+    }
+
     if ($custom_form['form_name']) {
         $form_name = $custom_form['form_name'];
     } else {
@@ -131,24 +143,24 @@ if (!$_POST) {
         $custom_form_options = array();
         $custom_form_options['-' . lang('Select') . '-'] = '';
 
-        // The same list as the Forms screen's filter: a repeated form name
-        // carries its page name and binned forms are marked, so every form
-        // has its own option (the labels are the option keys).
+        // The Forms screen's filter list without the forms whose page is in
+        // the Recycle Bin: a repeated form name carries its page name, so
+        // every form has its own option (the labels are the option keys).
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_list.php');
 
-        $custom_form_options += pg_submitted_form_list_options(pg_submitted_form_list_custom_forms());
+        $custom_form_options += pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()));
 
         print
         pg_page_shell(
             array(
-                'title'=> lang('Add Submitted Form'),
+                'title'=> lang('Add a submission'),
                 'extra classes'=>'form pg-measure-edit',
                 'icon'=>'form',
-                'heading'=>lang('Add Submitted Form'),
+                'heading'=>lang('Add a submission'),
                 'heading_description' => lang('Manually create a submitted form for any existing custom form.'),
                 'cancel'=>array('enable'=>'true','url'=>'view_submitted_forms.php'),
 
-                'breadcrumb' => array(array('label' => lang('Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php'), array('label' => lang('Add Submitted Form'))),
+                'breadcrumb' => array(array('label' => lang('Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php'), array('label' => lang('Add a submission'))),
             )
         ) . '
 <main id="content" class="container-fluid">
@@ -196,7 +208,7 @@ if (!$_POST) {
         echo
         pg_page_shell(
             array(
-                'title'=> lang('Add Submitted Form'),
+                'title'=> lang('Add a submission'),
                 'extra classes'=>'form pg-measure-edit',
                 'icon'=>'form',
                 'heading'=>h(pg_add_submitted_form_heading($form_name)),
@@ -204,7 +216,7 @@ if (!$_POST) {
                 'cancel'=>array('enable'=>'true','url'=>'view_submitted_forms.php'),
                 'breadcrumb' => array(
                     array('label' => lang('Forms'), 'url' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/view_submitted_forms.php'),
-                    array('label' => lang('Add Submitted Form')),
+                    array('label' => lang('Add a submission')),
                 ),
             )
         ) . '

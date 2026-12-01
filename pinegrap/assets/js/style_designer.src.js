@@ -90498,7 +90498,7 @@ const StyleDesigner = (function () {
     function _pgStartAction(act) {
         try {
             var u = new URL(window.location.href);
-            ['new_page', 'folder', 'pick_page', 'copy_page'].forEach(function (k) { u.searchParams.delete(k); });
+            ['new_page', 'folder', 'pick_page', 'copy_page', 'place'].forEach(function (k) { u.searchParams.delete(k); });
             history.replaceState(null, '', u.toString());
         } catch (e) {}
         var folder = parseInt(act.folder, 10) || 0;
@@ -90509,10 +90509,12 @@ const StyleDesigner = (function () {
                 first.page_folder = folder;
                 _pgLoadPageIntoFields(first);
             }
+            if (first && first.page_id === 0 && act.place === 'form') _pgStartPlaceForm();
             return;
         }
         if (act.kind === 'new_page') {
             _pgTabsAddNew({ folder: folder });
+            if (act.place === 'form') _pgStartPlaceForm();
             return;
         }
         if (act.kind !== 'pick' && act.kind !== 'copy') return;
@@ -90527,6 +90529,17 @@ const StyleDesigner = (function () {
                 _pgTabsAddCopy(res.page, act.name);
             }
         }).catch(function () { sdToast(_sdT('Network error.'), 'error'); });
+    }
+
+    // The Forms screen's "New form" (place=form): the new page's tab starts
+    // with a Custom Form widget, placed as a double-click on the palette's
+    // item places it; the widget's settings start as a palette one's do.
+    function _pgStartPlaceForm() {
+        if (!_collab.mayEdit) return;
+        var extra = { label: _sdT('Custom Form'), regionType: 'custom_form' };
+        var spot = _sdInsertSpot({ source: 'palette', type: 'system_widget', extra: extra });
+        if (!spot) return;
+        _createSystemWidgetNode(extra, spot.parent, spot.sibling ? { sibling: spot.sibling, after: spot.after } : null);
     }
 
     // A page of another design opened here as a copy: a new tab, a draft

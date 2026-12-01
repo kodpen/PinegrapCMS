@@ -1316,3 +1316,80 @@ function pg_submitted_form_import_value($value, $type)
 
     return $date . ' ' . prepare_form_data_for_input($parts[2], 'time');
 }
+
+/**
+ * The custom forms a submission may be added to: the ones whose page is not
+ * in the Recycle Bin. The Forms screen's own filter keeps the binned ones,
+ * their submissions are still listed. Pure.
+ *
+ * @param array $custom_forms pg_submitted_form_list_custom_forms()'s answer
+ * @return array the same rows, binned ones left out
+ */
+function pg_submitted_form_live_forms($custom_forms)
+{
+    $live = array();
+
+    foreach ((array) $custom_forms as $custom_form) {
+        if (empty($custom_form['binned']) && empty($custom_form['gone'])) {
+            $live[] = $custom_form;
+        }
+    }
+
+    return $live;
+}
+
+/**
+ * Why a submission may not be added to the form in a folder, '' when it may:
+ * a form whose page is in the Recycle Bin takes no new submissions. Pure.
+ *
+ * @param int|string $folder_id      the form page's folder
+ * @param array      $bin_folder_ids pg_recycle_bin_folder_ids()
+ * @return string the message, not escaped
+ */
+function pg_submitted_form_add_refusal($folder_id, $bin_folder_ids)
+{
+    if (in_array((int) $folder_id, array_map('intval', (array) $bin_folder_ids), true)) {
+        return lang('This form is in the Recycle Bin. Restore its page first.');
+    }
+
+    return '';
+}
+
+/**
+ * The Forms screen's "Create": for a person who may add a visual page, a menu
+ * of "New form" (the design chooser, pg_designer_target_modal(), whose new
+ * page tab starts with a Form block placed) and "Add a submission"; for
+ * anybody else the single "Add a submission" button. Pure.
+ *
+ * @param bool   $may_design pg_designer_is_full() of the signed-in user
+ * @param string $add_url    add_submitted_form.php, with the picked form's page_id
+ * @return string markup
+ */
+function pg_submitted_form_create_button($may_design, $add_url)
+{
+    if (!$may_design) {
+        return '<a class="pg-button pg-button-fill" href="' . h($add_url) . '"><i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Add a submission')) . '</a>';
+    }
+
+    return '<div class="pg-menu-wrap">'
+        . '<button type="button" class="pg-button pg-button-fill" data-bs-toggle="menu" data-bs-display="static" aria-expanded="false">'
+        . '<i class="bi bi-plus-circle" aria-hidden="true"></i>' . h(lang('Create')) . '<i class="bi bi-chevron-down" aria-hidden="true"></i></button>'
+        . '<ul class="menu">'
+        . '<li><button type="button" class="menu-item pg-link-body-emphasis" data-pg-design-target="add" data-place="form"><i class="bi bi-ui-checks me-3" aria-hidden="true"></i>' . h(lang('New form')) . '</button></li>'
+        . '<li><a class="menu-item pg-link-body-emphasis" href="' . h($add_url) . '"><i class="bi bi-plus-circle me-3" aria-hidden="true"></i>' . h(lang('Add a submission')) . '</a></li>'
+        . '</ul></div>';
+}
+
+/**
+ * The list's empty place on a site with no form a submission may go to:
+ * "No form yet.", with the "New form" button for a person who may add a
+ * visual page. Pure.
+ *
+ * @param bool $may_design pg_designer_is_full() of the signed-in user
+ * @return string markup
+ */
+function pg_submitted_form_list_no_form_empty($may_design)
+{
+    return h(lang('No form yet.'))
+        . ($may_design ? ' <button type="button" class="pg-button pg-button-quiet pg-button-sm ms-2" data-pg-design-target="add" data-place="form"><i class="bi bi-ui-checks" aria-hidden="true"></i>' . h(lang('New form')) . '</button>' : '');
+}

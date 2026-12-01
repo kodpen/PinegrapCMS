@@ -2339,6 +2339,18 @@ function pg_designer_start_window($templates, $from_pages, $describe = null)
 }
 
 /**
+ * The block a new page starts with, from the design chooser's link
+ * (?place=): 'form' for a Custom Form block, '' for none. Pure.
+ *
+ * @param array $query the request's query ($_GET)
+ * @return string
+ */
+function pg_designer_start_place($query)
+{
+    return (is_array($query) && isset($query['place']) && $query['place'] === 'form') ? 'form' : '';
+}
+
+/**
  * What the editor does once it is open, read from the link the design
  * chooser makes (pg_designer_target_modal()):
  *
@@ -2349,6 +2361,9 @@ function pg_designer_start_window($templates, $from_pages, $describe = null)
  *   ?copy_page=P          a copy of page P as a new draft tab, under a name
  *                         no page has yet
  *   ?folder=F             a new design: its first page goes to folder F
+ *   &place=form           with new_page or a new design: the new page
+ *                         starts with a Custom Form block placed (the
+ *                         Forms screen's "New form")
  *
  * Design-level only: a content-level operator adds no pages. A folder the
  * operator may not edit is dropped (the page goes to the root folder, as
@@ -2356,7 +2371,7 @@ function pg_designer_start_window($templates, $from_pages, $describe = null)
  *
  * @param array $user
  * @param int   $style_id 0 for a new design
- * @return array|null kind, folder | page_id, from_id, from_name [, name]
+ * @return array|null kind, folder [, place] | page_id, from_id, from_name [, name]
  */
 function pg_designer_start_action($user, $style_id)
 {
@@ -2369,11 +2384,18 @@ function pg_designer_start_action($user, $style_id)
         $folder = 0;
     }
 
+    $place = pg_designer_start_place($_GET);
+
     if ($style_id <= 0) {
-        return $folder > 0 ? array('kind' => 'folder', 'folder' => $folder) : null;
+        if ($folder <= 0 && $place === '') return null;
+        $out = array('kind' => 'folder', 'folder' => $folder);
+        if ($place !== '') $out['place'] = $place;
+        return $out;
     }
     if (!empty($_GET['new_page'])) {
-        return array('kind' => 'new_page', 'folder' => $folder);
+        $out = array('kind' => 'new_page', 'folder' => $folder);
+        if ($place !== '') $out['place'] = $place;
+        return $out;
     }
 
     foreach (array('pick_page' => 'pick', 'copy_page' => 'copy') as $param => $kind) {

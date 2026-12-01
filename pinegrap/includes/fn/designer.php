@@ -3397,6 +3397,7 @@ function pg_designer_design_targets($folder_id = 0, $exclude_style_id = 0)
  *       exclude the design to leave out (move, copy: the page's own)
  *       page    the page to move or copy
  *       from    'pages' to come back to the pages list
+ *       place   'form': the new page starts with a Custom Form block (add)
  *       go      function (url): how to leave (the editor passes its own,
  *               which asks about unsaved changes); default: location.href
  *
@@ -3417,6 +3418,8 @@ function pg_designer_target_modal()
     $text = array(
         'add_title'  => lang('Add Page'),
         'add_intro'  => lang('Choose the design the new page joins. The design opens with its pages, and the new page is ready to edit.'),
+        'form_title' => lang('New form'),
+        'form_intro' => lang('Choose the design the form\'s page joins. The design opens with a new page that holds a Custom Form block.'),
         'move_title' => lang('Move to another design'),
         'move_intro' => lang('The design opens with this page as a tab. The page moves there when you publish, and from then on uses that design\'s stylesheets, scripts and fonts.'),
         'copy_title' => lang('Copy to another design'),
@@ -3464,16 +3467,20 @@ function pg_designer_target_modal()
                 var c = list.querySelector("input[name=pg_design_target]:checked");
                 if (!c) return "";
                 var from = opts.from === "pages" ? "&from=pages" : "";
+                // A new page that starts with a block placed (the Forms
+                // screen, "New form"); only with mode add.
+                var place = (opts.mode !== "move" && opts.mode !== "copy" && opts.place === "form") ? "&place=form" : "";
                 if (c.value === "new") {
                     var q = [];
                     if (opts.folder) q.push("folder=" + encodeURIComponent(opts.folder));
                     if (opts.from === "pages") q.push("from=pages");
+                    if (place) q.push(place.slice(1));
                     return "add_system_style.php" + (q.length ? "?" + q.join("&") : "");
                 }
                 var url = "edit_system_style.php?id=" + encodeURIComponent(c.value);
                 if (opts.mode === "move") return url + "&pick_page=" + encodeURIComponent(opts.page) + from;
                 if (opts.mode === "copy") return url + "&copy_page=" + encodeURIComponent(opts.page) + from;
-                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from;
+                return url + "&new_page=1" + (opts.folder ? "&folder=" + encodeURIComponent(opts.folder) : "") + from + place;
             };
             list.addEventListener("change", function () { go.disabled = !target(); });
             list.addEventListener("dblclick", function (e) { if (e.target.closest("label") && target()) go.click(); });
@@ -3487,8 +3494,9 @@ function pg_designer_target_modal()
                 open: function (o) {
                     opts = o || {};
                     var mode = (opts.mode === "move" || opts.mode === "copy") ? opts.mode : "add";
-                    document.getElementById("pgDesignTargetTitle").textContent = T[mode + "_title"];
-                    document.getElementById("pgDesignTargetIntro").textContent = T[mode + "_intro"];
+                    var texts = (mode === "add" && opts.place === "form") ? "form" : mode;
+                    document.getElementById("pgDesignTargetTitle").textContent = T[texts + "_title"];
+                    document.getElementById("pgDesignTargetIntro").textContent = T[texts + "_intro"];
                     list.innerHTML = "<div class=\"list-group-item small fg-secondary\">" + esc(T.loading) + "</div>";
                     go.disabled = true;
                     pgUI.dialog.show(modal);
@@ -3517,7 +3525,7 @@ function pg_designer_target_modal()
                 if (!b) return;
                 e.preventDefault();
                 window.pgDesignTarget.open({ mode: b.getAttribute("data-pg-design-target"), folder: parseInt(b.getAttribute("data-folder"), 10) || 0,
-                                             from: b.getAttribute("data-from") || "" });
+                                             from: b.getAttribute("data-from") || "", place: b.getAttribute("data-place") || "" });
             });
         })();
     </script>';
