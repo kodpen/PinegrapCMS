@@ -1,6 +1,6 @@
 ---
 name: install-existing-site-warning
-description: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Source" (#12596)
+description: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language"
 ---
 
 ## What does the installer show when a site is already installed?
@@ -19,7 +19,7 @@ description: The installer on a database that holds a Pinegrap site warns above 
 - Tests: `tests/installer_existing_site_test.php`, `tests/install_owed_test.php`.
 
 ## What is the first step's card called?
-- "Source", the step's own name, in the card heading, its radio group's label and the summary row of the last step; "Installation Folder" is no longer used there.
+- "Language" since the installer has five steps (`install-five-steps.md`); the Source step is gone. "Installation Folder" is used nowhere.
 
 ## Why?
 - Issue #12596: an administrator opening `/pinegrap/install/` on an installed, up-to-date site saw the new-installation screen; only a note on the Database step said the Pinegrap tables are reset.

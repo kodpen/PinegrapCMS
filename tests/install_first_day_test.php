@@ -19,6 +19,19 @@ if (!defined('PG_TEST_RUNNER')) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_first_day.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_ship_mark.php');
 
+function test_install_starter_for_language()
+{
+	$both = array('turkish_default', 'english_default');
+	pg_assert_same('turkish_default', pg_install_starter_for_language('tr', $both));
+	pg_assert_same('english_default', pg_install_starter_for_language('en', $both));
+	pg_assert_same('english_default', pg_install_starter_for_language('de', $both), 'every other language takes the English starter');
+	pg_assert_same('english_default', pg_install_starter_for_language('', $both), 'no language yet');
+	pg_assert_same('english_default', pg_install_starter_for_language('tr', array('english_default')), 'the Turkish starter missing');
+	pg_assert_same('turkish_default', pg_install_starter_for_language('en', array('turkish_default')), 'the English starter missing');
+	pg_assert_same('', pg_install_starter_for_language('tr', array()), 'no starter on the server');
+	pg_assert_same('', pg_install_starter_for_language('tr', null));
+}
+
 function test_install_site_name_clean()
 {
 	pg_assert_same('Corner Bakery', pg_install_site_name_clean('  Corner   Bakery '));

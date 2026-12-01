@@ -5,7 +5,7 @@ module: install_first_day
 ---
 
 ## What does a new site's owner meet now?
-- The installer (`install/index.php`) still has six steps. The Administrator step's first field is "Site name", written to `config.title` and `config.organization_name` after the starter loads (`platform/install-site-name.md`).
+- The installer (`install/index.php`) has five steps: Language, Database, Administrator, Design, Summary (`platform/install-five-steps.md`). The Administrator step's first field is "Site name", written to `config.title` and `config.organization_name` after the starter loads (`platform/install-site-name.md`).
 - The last screen: the head and the figures, then the filled "Set up your site" and the quiet "View site", then the mail note. "Set up your site" signs the created administrator in and opens `welcome.php` (`ui/first-day-sign-in.md`).
 - The created administrator has `user_home` 0 and the new dashboard on, so the first panel screen is the dashboard with the dialog "What is this site for?" and the "Set up your site" card (`launch-journey.md`). Nothing of the dashboard was drawn anew.
 - Decided: `workflow/decisions-made-product-122.md` (polls 260 to 262). The sheet and the state before: `ui/first-day-drawing.md`.
