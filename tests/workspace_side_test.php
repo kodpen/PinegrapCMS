@@ -244,13 +244,14 @@ function test_workspace_side_head_is_one_search_field()
 	pg_assert_contains("view=home&palette=1", $script, 'and links to it elsewhere');
 	pg_assert_false(strpos($script, 'data-ws-tour') !== false, 'no tour button in the list');
 	pg_assert_false(strpos($script, 'hooks.tour') !== false, 'the tour hook is not called');
-	// The Notifications row under Today opens the bell on Team; the menu
-	// never marks it current.
-	pg_assert_contains("pgBellOpen('workspace')", $script, 'the Notifications row opens the bell on Team');
-	pg_assert_contains("view=home&inbox=1", $script, 'and links to the old Inbox address where the page has no bell');
-	pg_assert_contains("'data-pg-menu-skip'", $script, 'it is never the list\'s current entry');
-	pg_assert_contains('paintNotifyCount(notify, count)', $script, 'the menu row\'s badge paints its count');
-	pg_assert_same(lang('Notifications'), ws_side_js_strings()['side_notify'] ?? '', 'the row\'s name');
+	// No Notifications row: a notification is counted on the row of the
+	// place it is in, read out with its own word.
+	pg_assert_false(strpos($script, 'ws-side-notify') !== false, 'no Notifications row');
+	pg_assert_false(strpos($script, 'paintNotifyCount') !== false, 'nor its count');
+	pg_assert_false(strpos($script, "pgBellOpen('workspace')") !== false, 'the list opens no bell itself');
+	pg_assert_false(isset(ws_side_js_strings()['side_notify']) || isset(ws_side_js_strings()['side_notify_unread']), 'the row\'s words are gone');
+	pg_assert_same(ws_js_template('{var:1} notification(s)', 1), ws_side_js_strings()['side_notices'] ?? '', 'the accent count\'s word');
+	pg_assert_contains("t('side_notices', shown)", $script, 'read out on the accent count');
 	pg_assert_contains("' ws-notjoined'", $script, 'channels not joined are dimmed');
 }
 
@@ -399,8 +400,9 @@ function test_workspace_tour_plays_from_the_channel_header()
 }
 
 // The list's rows carry their notifications' count and the payload their
-// sum; the bootstrap and sync answers carry them where they carry the inbox.
-// The menu's slot reads no notice outside the screen branch.
+// sum; the bootstrap and sync answers carry them, and no longer the whole
+// inbox's count. The menu's slot reads only the bounded count outside the
+// screen branch, with its file loaded.
 function test_workspace_side_payload_carries_the_notices()
 {
 	$payload = pg_test_function_source('ws_side_payload');
@@ -409,7 +411,8 @@ function test_workspace_side_payload_carries_the_notices()
 	pg_assert_contains("'notices'  => \$places['sum'],", $payload, 'the sum');
 	pg_assert_contains("'channels' => \$places['channels'],", $payload);
 	pg_assert_contains("'threads'  => \$places['threads'],", $payload);
-	pg_assert_contains("'inbox'    => ws_inbox_unread_count(", $payload, 'the inbox count stays for now');
+	pg_assert_false(strpos($payload, "'inbox'") !== false, 'no inbox count in the payload');
+	pg_assert_false(strpos($payload, 'ws_inbox_unread_count(') !== false, 'nor its query');
 
 	$actions = pg_test_function_source('ws_handle_action');
 	$boot = substr($actions, strpos($actions, "case 'ws_bootstrap':"));
@@ -420,12 +423,22 @@ function test_workspace_side_payload_carries_the_notices()
 	pg_assert_contains("'threads'     => !\$workspace ? array() : (\$lean ? null : \$places['threads']),", $boot);
 	pg_assert_contains("\$out['notices'] = \$places['sum'];", $actions, 'the sync answer');
 	pg_assert_contains("\$out['threads'] = \$places['threads'];", $actions);
+	pg_assert_false(strpos($boot, "'inbox'") !== false, 'the bootstrap carries no inbox count');
+	pg_assert_false(strpos($actions, "\$out['inbox']") !== false, 'nor the sync answer');
 
 	$menu = pg_test_function_source('output_menu');
 	$slot = substr($menu, strpos($menu, '// WORKSPACE. Slot 23'));
 	$slot = substr($slot, 0, strpos($slot, '// SYSTEM TOOLS.'));
 
-	foreach (array('ws_notice_lines(', 'ws_notice_apply(', 'ws_notice_places(') as $call) {
+	foreach (array('ws_notice_lines(', 'ws_notice_apply(', 'ws_notice_places(', 'ws_inbox_unread_count(') as $call) {
 		pg_assert_false(strpos($slot, $call) !== false, 'slot 23 does not call ' . $call);
 	}
+
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');\n            \$menu_items[23]['badge'] = ws_notice_count((int) \$user['id']);", $slot, 'the badge is the placed notices, with their file loaded');
+
+	// The channel screen keeps the sum as the list does.
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+	pg_assert_false(strpos($js, 'BOOT.inbox') !== false, 'the channel screen no longer reads BOOT.inbox');
+	pg_assert_contains('notices: BOOT.notices || 0', $js, 'the list gets the sum from the screen');
+	pg_assert_same(2, substr_count($js, "BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));\n                        item.notices = 0;"), 'a channel or a discussion opened lowers the sum at once');
 }

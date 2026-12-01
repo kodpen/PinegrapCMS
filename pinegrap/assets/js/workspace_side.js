@@ -18,11 +18,12 @@
  * any page. The workspace's screens hand in what they answer on the spot
  * (PGWsSide.attach(): assets/js/workspace.js): the channel screen opens a
  * channel, a discussion or the overview in place and adds the pin, the
- * dragging and the right-click menus. The list has no inbox of its own:
- * its Notifications row opens the panel's bell, the one inbox
- * (backend.src.js). Which sections and
- * groups are closed is the person's, on this browser, the same on every
- * page.
+ * dragging and the right-click menus. The list has no inbox of its own (the
+ * panel's bell is the one inbox, backend.src.js): a notification is counted
+ * on the row of the channel or discussion it is in (notices), a closed fold
+ * carries the sum under it, and the menu row's count is their sum. Which
+ * sections and groups are closed is the person's, on this browser, the same
+ * on every page.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -80,19 +81,45 @@
         fresh: draftFresh
     };
 
-    // Whether a row holds something new for the list's Unread filter: a
-    // joined channel or a discussion with an unread count; a muted channel
-    // (notify none) only when it mentions the reader.
+    // Whether a row holds something new for the list's Unread filter: any
+    // row with a notification of the reader (notices), joined or not, muted
+    // or not; otherwise a discussion, or a joined channel that is not muted
+    // (notify none), with an unread count.
     function sideUnread(item, isThread) {
-        if (!item || !((parseInt(item.unread, 10) || 0) > 0)) {
+        if (!item) {
             return false;
         }
 
-        if (isThread) {
+        if ((parseInt(item.notices, 10) || 0) > 0) {
             return true;
         }
 
-        return !!item.joined && ((item.notify !== 'none') || ((parseInt(item.mentions, 10) || 0) > 0));
+        if (!((parseInt(item.unread, 10) || 0) > 0)) {
+            return false;
+        }
+
+        return isThread || (!!item.joined && (item.notify !== 'none'));
+    }
+
+    // What a place out of sight carries for the rows under it: the sum of
+    // their notifications, and the unread messages of those the reader
+    // hears from (a discussion, a joined channel that is not muted).
+    function sideSum(rows, isThread) {
+        var out = { notices: 0, unread: 0 };
+
+        (rows || []).forEach(function (row) {
+            if (!row) {
+                return;
+            }
+
+            out.notices += parseInt(row.notices, 10) || 0;
+
+            if (isThread || (row.joined && (row.notify !== 'none'))) {
+                out.unread += parseInt(row.unread, 10) || 0;
+            }
+        });
+
+        return out;
     }
 
     // The row Alt+Up / Alt+Down go to. rows are the list's rows in their
@@ -283,8 +310,33 @@
         return node;
     }
 
-    function countBadge(count, mention) {
-        return count ? el('span', 'ws-count' + (mention ? ' ws-count-mention' : ''), count > 99 ? '99+' : count) : null;
+    // A count at a row's or a fold's end: the reader's notifications in the
+    // accent, named as such for a screen reader; unread messages quiet.
+    function countBadge(count, notice) {
+        if (!count) {
+            return null;
+        }
+
+        var shown = (count > 99) ? '99+' : String(count);
+
+        if (!notice) {
+            return el('span', 'ws-count', shown);
+        }
+
+        var badge = el('span', 'ws-count ws-count-mention');
+        var number = el('span', '', shown);
+
+        number.setAttribute('aria-hidden', 'true');
+        badge.appendChild(number);
+        badge.appendChild(el('span', 'visually-hidden', t('side_notices', shown)));
+
+        return badge;
+    }
+
+    // What a fold shows for the rows behind it (sideSum()): their
+    // notifications in the accent, else their unread messages quiet.
+    function foldBadge(sum) {
+        return sum.notices ? countBadge(sum.notices, true) : countBadge(sum.unread, false);
     }
 
     function workspaceUrl(query) {
@@ -435,31 +487,15 @@
         return out;
     }
 
-    // What is unread in a group and the groups inside it, for its closed
-    // heading: the channels one is in and hears from.
-    function groupUnread(channels, children, id) {
+    // What a group and the groups inside it hold, for its closed heading
+    // (sideSum()): the channels drawn under it, joined or not; a pinned
+    // channel is drawn above the groups.
+    function groupSum(channels, children, id) {
         var tree = groupTreeIds(children, id);
 
-        return channels.reduce(function (sum, channel) {
-            return sum + ((tree.indexOf(channel.group_id) !== -1 && !channel.pinned && channel.joined && channel.notify !== 'none') ? (channel.unread || 0) : 0);
-        }, 0);
-    }
-
-    // What is new in a list of channels: the mentions when there are any,
-    // otherwise the unread messages of the channels not muted.
-    function channelsBadge(list) {
-        var mentions = 0;
-        var unread = 0;
-
-        list.forEach(function (channel) {
-            mentions += channel.mentions || 0;
-
-            if (channel.notify !== 'none') {
-                unread += channel.unread || 0;
-            }
-        });
-
-        return mentions ? countBadge(mentions, true) : countBadge(unread, false);
+        return sideSum(channels.filter(function (channel) {
+            return (tree.indexOf(channel.group_id) !== -1) && !channel.pinned;
+        }), false);
     }
 
     // ── Drawing ─────────────────────────────────────────────────────────
@@ -475,7 +511,7 @@
             channels: (live && live.channels) || data.channels || [],
             groups: (live && live.groups) || data.groups || [],
             threads: (live && live.threads) || data.threads || [],
-            inbox: (live && (typeof live.inbox === 'number')) ? live.inbox : (data.inbox || 0),
+            notices: (live && (typeof live.notices === 'number')) ? live.notices : (data.notices || 0),
             tasksDue: (live && (typeof live.tasks_due === 'number')) ? live.tasks_due : (data.tasks_due || 0)
         };
     }
@@ -505,42 +541,12 @@
         };
     }
 
-    // The Notifications row's red pill: the unread count at the row's right
-    // edge, nothing at zero.
-    function paintNotifyCount(node, count) {
-        var pill = node.querySelector('.ws-side-notify-count');
-
-        if (!count) {
-            if (pill) {
-                pill.parentNode.removeChild(pill);
-            }
-
-            node.removeAttribute('aria-label');
-            return;
-        }
-
-        var shown = (count > 99) ? '99+' : String(count);
-
-        if (!pill) {
-            pill = el('span', 'ws-side-notify-count badge rounded-pill theme-danger');
-            pill.setAttribute('aria-hidden', 'true');
-            node.appendChild(pill);
-        }
-
-        pill.textContent = shown;
-        node.setAttribute('aria-label', t('side_notify') + ', ' + t('side_notify_unread', shown));
-    }
-
-    // The menu row's count of what is new for the person, kept with the
-    // list on the screens that keep the list current; the list's
-    // Notifications row shows the same number.
+    // The menu row's count: the sum of the notifications the list counts on
+    // its rows (notices), so every one of them has a place in the panel the
+    // row opens. The server printed the same rule (ws_notice_count()); once
+    // the list's data is here its sum is painted.
     function paintRowBadge(count) {
         var row = panel ? document.getElementById(panel.getAttribute('data-pg-menu-row')) : null;
-        var notify = root.querySelector('[data-ws-side-key="notify"]');
-
-        if (notify) {
-            paintNotifyCount(notify, count);
-        }
 
         if (!row) {
             return;
@@ -870,31 +876,6 @@
             navLink(top, item, navActive(item));
         });
 
-        // Notifications: the bell's icon and the unread count. It opens the
-        // bell on Team, so it is never the list's current entry; where the
-        // page has no bell its address opens the workspace's own drawer.
-        (function () {
-            var node = link('ws-channel-link ws-side-notify', workspaceUrl('view=home&inbox=1'));
-            var host = ((TARGET === '_parent') && window.parent && (typeof window.parent.pgBellOpen === 'function')) ? window.parent : window;
-
-            node.setAttribute('data-ws-side-key', 'notify');
-            node.setAttribute('data-pg-menu-skip', '');
-            node.setAttribute('data-pg-menu-label', t('side_notify'));
-            node.appendChild(icon('bi-bell'));
-            node.appendChild(el('span', 'ws-channel-name', t('side_notify')));
-            paintNotifyCount(node, data.inbox);
-
-            if (typeof host.pgBellOpen === 'function') {
-                inPlace(node, function () {
-                    if (!host.pgBellOpen('workspace')) {
-                        go(node.href);
-                    }
-                });
-            }
-
-            top.appendChild(node);
-        })();
-
         // Channels in a group are listed under it (pinned ones stay pinned).
         var groupKnown = {};
 
@@ -949,25 +930,28 @@
         }
 
         // A row of 30 px: the channel's tile, its name, then its marks at the
-        // end. Unread: the name in weight and the count in a quiet pill, the
-        // mentions in the accent. Muted (notify none): the name quiet, a
-        // struck bell and, for something unread, a dot in the count's place;
-        // a mention still shows its pill. A kept draft: a pencil. Pointing at
-        // a row where the screen can pin shows the pin and "⋯" in the
-        // count's place, a pinned channel's pin included.
+        // end. Unread: the name in weight and the count in a quiet pill; the
+        // reader's notifications in it (notices) in the accent instead.
+        // Muted (notify none): the name quiet, a struck bell and, for
+        // something unread, a dot in the count's place; a notification still
+        // shows its pill. A kept draft: a pencil. Pointing at a row where the
+        // screen can pin shows the pin and "⋯" in the count's place, a
+        // pinned channel's pin included.
         function channelLink(channel, box, sortable) {
             var muted = channel.notify === 'none';
+            var notices = parseInt(channel.notices, 10) || 0;
             var node = link('ws-channel-link'
                 + ((now.channel === channel.id) ? ' active' : '')
-                + ((channel.unread && (!muted || channel.mentions)) ? ' ws-unread' : '')
+                + ((notices || (channel.unread && !muted)) ? ' ws-unread' : '')
                 + (muted ? ' ws-side-muted' : '')
                 + (channel.joined ? '' : ' ws-notjoined'), workspaceUrl('channel=' + channel.id));
 
             node.setAttribute('data-ws-channel', channel.id);
             node.setAttribute('data-pg-menu-label', channel.name);
 
-            // A joined channel is a stop of the keys, in drawn order.
-            if (channel.joined) {
+            // A joined channel is a stop of the keys, in drawn order; one not
+            // joined while it holds a notification.
+            if (channel.joined || notices) {
                 order.push({ key: 'c:' + channel.id, unread: sideUnread(channel, false), channel: channel.id, thread: 0, href: node.href });
             }
 
@@ -991,8 +975,8 @@
                 marks.appendChild(icon('bi-bell-slash', 'ws-side-muted-bell'));
             }
 
-            if (channel.mentions) {
-                marks.appendChild(countBadge(channel.mentions, true));
+            if (notices) {
+                marks.appendChild(countBadge(notices, true));
             } else if (channel.unread && !muted) {
                 marks.appendChild(countBadge(channel.unread, false));
             } else if (channel.unread && channel.joined) {
@@ -1100,11 +1084,11 @@
             toggle.appendChild(icon(shut ? 'bi-folder2' : 'bi-folder2-open', 'ws-group-icon'));
             toggle.appendChild(el('span', 'ws-group-name', item.name));
 
-            // Closed, a group still says there is something new inside.
-            var unread = groupUnread(data.channels, children, item.id);
+            // Closed, a group still says what is new inside.
+            var inside = shut ? foldBadge(groupSum(data.channels, children, item.id)) : null;
 
-            if (shut && unread) {
-                toggle.appendChild(countBadge(unread, false));
+            if (inside) {
+                toggle.appendChild(inside);
             }
 
             if (manage && item.access) {
@@ -1164,7 +1148,8 @@
         var channelsHead = el('div', 'ws-side-title');
         var channelsShut = !!closedParts.channels;
 
-        sectionToggle(channelsHead, 'channels', t('channels'), '', channelsShut, channelsBadge(joined));
+        // Closed, the heading carries every channel under it, joined or not.
+        sectionToggle(channelsHead, 'channels', t('channels'), '', channelsShut, foldBadge(sideSum(data.channels, false)));
         channelsHead.querySelector('.ws-side-toggle').title += ' \u00b7 ' + t('side_keys');
 
         // Mark all as read, at the heading's right while Unread is chosen
@@ -1213,8 +1198,9 @@
             // that opens them in place; open or shut is the person's
             // (ws-side-open). Shut, the one on the screen still shows.
             if (unreadOnly) {
-                // No join row: only the open channel, when it is not joined.
-                part(channelsBox, others.filter(function (channel) { return now.channel === channel.id; }), false, 'ws-side-others');
+                // No join row: the open channel when it is not joined, and
+                // those holding a notification, in place.
+                part(channelsBox, others.filter(listed), false, 'ws-side-others');
 
                 if (!unreadRows) {
                     var allRead = el('div', 'ws-side-all-read');
@@ -1227,6 +1213,12 @@
             } else if (others.length) {
                 var joinOpen = !!readKept('ws-side-open').join;
                 var joinRow = el('button', 'ws-side-join no-popover');
+                var shown = joinOpen ? others : others.filter(function (channel) { return now.channel === channel.id; });
+                // Shut, the row carries the notifications of the channels
+                // behind it; open, each row carries its own.
+                var behind = joinOpen ? null : countBadge(sideSum(others.filter(function (channel) {
+                    return shown.indexOf(channel) === -1;
+                }), false).notices, true);
 
                 joinRow.type = 'button';
                 joinRow.setAttribute('aria-expanded', joinOpen ? 'true' : 'false');
@@ -1238,14 +1230,17 @@
                 joinRow.setAttribute('data-ws-side-key', 'join');
                 joinRow.appendChild(icon('bi-plus-circle-dotted', 'ws-side-join-icon'));
                 joinRow.appendChild(el('span', 'ws-channel-name', t('side_join', others.length)));
+
+                if (behind) {
+                    joinRow.appendChild(behind);
+                }
+
                 joinRow.appendChild(icon(joinOpen ? 'bi-chevron-down' : 'bi-chevron-right', 'ws-side-join-chevron'));
                 joinRow.addEventListener('click', function () {
                     writeKept('ws-side-open', 'join', !joinOpen);
                     draw();
                 });
                 channelsBox.appendChild(joinRow);
-
-                var shown = joinOpen ? others : others.filter(function (channel) { return now.channel === channel.id; });
 
                 part(channelsBox, shown, false, 'ws-side-others');
 
@@ -1278,11 +1273,11 @@
 
         // ── My discussions: the open discussions the person is in
         // (threads.php); none, no section. The open one and those of the
-        // open channel come first, then the unread ones, then the latest; a
-        // few are shown until the rest are asked for ──
+        // open channel come first, then those holding something new, then
+        // the latest; a few are shown until the rest are asked for ──
 
         var rank = function (item) {
-            return (item.thread.id === now.thread) ? 0 : ((item.thread.channel_id === now.channel) ? 1 : (item.thread.unread ? 2 : 3));
+            return (item.thread.id === now.thread) ? 0 : ((item.thread.channel_id === now.channel) ? 1 : (sideUnread(item.thread, true) ? 2 : 3));
         };
         var threadsListed = data.threads.filter(function (thread) {
             return !unreadOnly || (now.thread === thread.id) || sideUnread(thread, true);
@@ -1308,13 +1303,14 @@
                     order.push({ key: 't:' + thread.id, unread: sideUnread(thread, true), channel: thread.channel_id, thread: thread.id, href: workspaceUrl('channel=' + thread.channel_id + '&thread=' + thread.id) });
                 });
             }
-            var talksUnread = threads.reduce(function (sum, thread) { return sum + (thread.unread || 0); }, 0);
+            var talksShown = talksShut ? [] : (state.threadsAll ? threads : threads.slice(0, THREADS_SHOWN));
 
-            sectionToggle(talksHead, 'threads', t('th_mine'), '', talksShut, countBadge(talksUnread, false));
+            sectionToggle(talksHead, 'threads', t('th_mine'), '', talksShut, foldBadge(sideSum(threads, true)));
             talks.appendChild(talksHead);
 
-            (talksShut ? [] : (state.threadsAll ? threads : threads.slice(0, THREADS_SHOWN))).forEach(function (thread) {
-                var item = link('ws-channel-link ws-thread-link' + ((now.thread === thread.id) ? ' active' : '') + (thread.unread ? ' ws-unread' : ''),
+            talksShown.forEach(function (thread) {
+                var notices = parseInt(thread.notices, 10) || 0;
+                var item = link('ws-channel-link ws-thread-link' + ((now.thread === thread.id) ? ' active' : '') + ((thread.unread || notices) ? ' ws-unread' : ''),
                     workspaceUrl('channel=' + thread.channel_id + '&thread=' + thread.id));
 
                 item.title = thread.title + ' · #' + thread.channel;
@@ -1333,7 +1329,9 @@
                     item.appendChild(el('span', 'visually-hidden', t('side_draft')));
                 }
 
-                if (thread.unread) {
+                if (notices) {
+                    item.appendChild(countBadge(notices, true));
+                } else if (thread.unread) {
                     item.appendChild(countBadge(thread.unread, false));
                 }
 
@@ -1348,6 +1346,16 @@
                 var more = button('pg-button pg-button-ghost pg-button-sm ws-side-more', state.threadsAll ? t('th_show_fewer') : t('th_show_all', threads.length));
 
                 more.setAttribute('data-ws-side-key', 'threads-more');
+
+                // The notifications of the discussions behind the button.
+                var hidden = countBadge(sideSum(threads.filter(function (thread) {
+                    return talksShown.indexOf(thread) === -1;
+                }), true).notices, true);
+
+                if (hidden) {
+                    more.appendChild(hidden);
+                }
+
                 more.addEventListener('click', function () {
                     state.threadsAll = !state.threadsAll;
                     draw();
@@ -1471,9 +1479,8 @@
             }
         }
 
-        if (typeof hooks.data === 'function') {
-            paintRowBadge(data.inbox);
-        }
+        // The menu row's count is the sum of what the list counts.
+        paintRowBadge(data.notices);
 
         if (menu()) {
             menu().refreshCurrent();
@@ -1838,20 +1845,22 @@
             draw();
         },
 
-        // The person's unread count, as the bell's answer to a read or a
-        // delete gives it (pg_notification_inbox_count()): the menu row and
-        // the Notifications row follow without a reload. Anything but a
-        // number (the Workspace off) changes nothing.
-        inbox: function (count) {
+        // The sum of the notifications the list counts, as the bell's answer
+        // to a read or a delete gives it (pg_notification_notice_count()):
+        // the menu row follows at once, and a list already drawn is asked
+        // again so its rows lose what was read. Anything but a number (the
+        // Workspace off) changes nothing.
+        notices: function (count) {
             if ((typeof count !== 'number') || (count < 0)) {
                 return;
             }
 
-            if (state.data) {
-                state.data.inbox = count;
-            }
-
             paintRowBadge(count);
+
+            if (state.data && (current().notices !== count)) {
+                state.data.notices = count;
+                refresh();
+            }
         },
 
         // The count of tasks due today or before, read again by a screen

@@ -1,6 +1,6 @@
 ---
 name: workspace-menu-rows
-description: The Workspace list's rows (#11079, board L3): 30 px with the channel's 18 px tile, count pills, muted dot, draft pencil, pin and "⋯" on pointing, the join fold, section names
+description: The Workspace list's rows (#11079, board L3): 30 px rows, the notices count in the accent, unread quiet, the sums on folds, muted dot, draft pencil, pin and "⋯" on pointing
 ---
 
 ## How is a channel row drawn?
@@ -9,8 +9,13 @@ description: The Workspace list's rows (#11079, board L3): 30 px with the channe
 - The open row: `--pg-quiet` fill and a 2 px `--pg-accent` line at its left. Pointing: `--pg-hover`.
 
 ## Which marks stand at a row's end?
-- Unread: the name at weight 650 and the count in the quiet pill (`--pg-quiet`, `--pg-fg-2`). Mentions: their count in `--pg-accent` with `--pg-on-accent-fill` (4.5:1 in both themes). The mentions when there are any, else the unread count.
-- Muted (`notify` none, `.ws-side-muted`): the name and tile in the third ink, a struck bell, a grey dot for unread instead of the count; a mention still shows its accent pill.
+- Unread: the name at weight 650 and the count in the quiet pill (`--pg-quiet`, `--pg-fg-2`). Notifications: the row's `notices` (`notice_places.php`) in `--pg-accent` with `--pg-on-accent-fill` (4.5:1 in both themes), read out as "N notification(s)" (`side_notices`). The notices when there are any, else the unread count. `mentions` stays in the data; the list no longer reads it.
+- Muted (`notify` none, `.ws-side-muted`): the name and tile in the third ink, a struck bell, a grey dot for unread instead of the count; a notice still shows its accent pill.
+- A discussion's row under My discussions: its `notices` in the accent, else its unread count.
+
+## What does a fold carry?
+- A place out of sight carries what is under it (`sideSum()`, `foldBadge()`, `tests/workspace_side_unread_test.php`): the sum of `notices` in the accent, else the quiet unread sum of the joined, not muted rows. Counts above 99 read "99+".
+- A shut group: its channels and subgroups' channels (pinned ones are drawn above). The shut Channels heading: every channel, joined or not. "N channels you could join" shut: the channels behind it, before its chevron. My discussions shut: all its rows; its "Show all" button: the rows behind it (notices only).
 - A draft kept for the channel or a discussion: a pencil, read through `window.PGWsDraft` (`workspace-unsent-draft.md`) with `ws_side_payload()['draft']` (`site` = the panel's api.php, as `CFG.api_url`; `me` = the reader). A `storage` event from another tab redraws the list.
 
 ## What does pointing show?

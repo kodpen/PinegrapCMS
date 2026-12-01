@@ -56,9 +56,10 @@ function panel_frame_workspace_test_calls()
 }
 
 // Loads functions.php and then the frame file alone, as a panel page that is
-// not the Workspace's does, and answers which files of includes/workspace/
-// came with it and which of the functions exist; null when no PHP can be run.
-function panel_frame_workspace_test_probe($functions, $constants)
+// not the Workspace's does (with $also, those files of includes/workspace/
+// after it), and answers which files of includes/workspace/ came with it and
+// which of the functions exist; null when no PHP can be run.
+function panel_frame_workspace_test_probe($functions, $constants, $also = array())
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
 		return null;
@@ -75,6 +76,7 @@ function panel_frame_workspace_test_probe($functions, $constants)
 		. 'require_once(' . var_export(PG_FUNCTIONS_DIR . '/functions.php', true) . ');' . "\n"
 		. '$before = get_included_files();' . "\n"
 		. 'require_once(PG_FUNCTIONS_DIR . "/includes/workspace/frame.php");' . "\n"
+		. 'foreach (' . var_export($also, true) . ' as $also) { require_once(PG_FUNCTIONS_DIR . "/includes/workspace/" . $also); }' . "\n"
 		. '$files = array();' . "\n"
 		. 'foreach (array_diff(get_included_files(), $before) as $path) { $path = str_replace("\\\\", "/", $path); if (strpos($path, "/includes/workspace/") !== false) { $files[] = basename($path); } }' . "\n"
 		. 'sort($files);' . "\n"
@@ -94,14 +96,14 @@ function panel_frame_workspace_test_probe($functions, $constants)
 	return ($code === 0) ? json_decode(implode("\n", $out), true) : array('error' => implode("\n", $out));
 }
 
-// The frame of a page that is not the Workspace's includes the frame file and
-// the access file, nothing else of the module, and finds every function it
-// calls there.
+// The frame of a page that is not the Workspace's includes the frame file,
+// the access file and the menu count's file (notice_places.php), nothing
+// else of the module, and finds every function it calls there.
 function test_panel_frame_workspace_loads_one_small_file()
 {
 	$calls = panel_frame_workspace_test_calls();
 
-	foreach (array('ws_ready', 'ws_rights', 'ws_notes_quick_markup', 'ws_person_status_menu_row', 'ws_inbox_unread_count', 'ws_side_screen', 'ws_side_markup', 'ws_notes_ready', 'ws_notes_menu_pinned', 'ws_mail_menu_pinned') as $name) {
+	foreach (array('ws_ready', 'ws_rights', 'ws_notes_quick_markup', 'ws_person_status_menu_row', 'ws_notice_count', 'ws_side_screen', 'ws_side_markup', 'ws_notes_ready', 'ws_notes_menu_pinned', 'ws_mail_menu_pinned') as $name) {
 		pg_assert_true(in_array($name, $calls, true), 'the frame calls ' . $name);
 	}
 
@@ -111,7 +113,7 @@ function test_panel_frame_workspace_loads_one_small_file()
 	$constants = array_values(array_unique($constants[1]));
 	pg_assert_true(in_array('WS_NOTE_MAX', $constants, true), 'the quick note reads WS_NOTE_MAX');
 
-	$probe = panel_frame_workspace_test_probe($calls, $constants);
+	$probe = panel_frame_workspace_test_probe($calls, $constants, array('notice_places.php'));
 
 	if ($probe === null) {
 		pg_assert_true(true, 'no PHP binary to run the probe');
@@ -119,10 +121,10 @@ function test_panel_frame_workspace_loads_one_small_file()
 	}
 
 	pg_assert_false(isset($probe['error']), 'the frame file loads without an error: ' . (isset($probe['error']) ? $probe['error'] : ''));
-	pg_assert_same(array('access.php', 'frame.php'), $probe['files'] ?? null, 'no other file of includes/workspace/');
+	pg_assert_same(array('access.php', 'frame.php', 'notice_places.php'), $probe['files'] ?? null, 'no other file of includes/workspace/');
 
 	foreach ($calls as $name) {
-		pg_assert_true(!empty($probe['found'][$name]), $name . ' is there with the frame file alone');
+		pg_assert_true(!empty($probe['found'][$name]), $name . ' is there with the frame file and the count\'s file');
 	}
 
 	foreach ($constants as $name) {
@@ -143,6 +145,7 @@ function test_panel_frame_workspace_requires_the_frame_file()
 
 	$menu = panel_frame_workspace_test_code('output_menu');
 	pg_assert_contains($frame, $menu, 'the menu loads the frame file');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');", $menu, 'and the file of its Workspace count');
 	pg_assert_same(1, substr_count($menu, $module), 'the module once in the menu');
 	pg_assert_contains("if (\$ws_side_screen !== '') {\n                " . $module, $menu, 'and only for the list\'s data on a Workspace screen');
 

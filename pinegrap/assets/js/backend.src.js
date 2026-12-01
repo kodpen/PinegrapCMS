@@ -4404,11 +4404,12 @@ function pg_bell_refused(response, xhr) {
 }
 
 // The Workspace count the bell's answer carries after a read or a delete
-// (pg_notification_inbox_count()), painted on the menu's Workspace row and
-// the Workspace list's Notifications row (workspace_side.js).
-function pg_bell_inbox_count(response) {
-    if (response && (typeof response.inbox === 'number') && window.PGWsSide && (typeof window.PGWsSide.inbox === 'function')) {
-        window.PGWsSide.inbox(response.inbox);
+// (pg_notification_notice_count()), painted on the menu's Workspace row; the
+// Workspace list, where it is drawn, asks for its rows' counts again
+// (workspace_side.js).
+function pg_bell_notice_count(response) {
+    if (response && (typeof response.notices === 'number') && window.PGWsSide && (typeof window.PGWsSide.notices === 'function')) {
+        window.PGWsSide.notices(response.notices);
     }
 }
 
@@ -4425,7 +4426,7 @@ function remove_all_notifications() {
             // if we get response and its response.status is "success" than we know all notifications are deleted.
             $status = response.status;
             if ($status == "success") {
-                pg_bell_inbox_count(response);
+                pg_bell_notice_count(response);
 
                 // if success we check notifications if we really done it. and it trigger all other checks.
                 get_notifications();
@@ -5723,7 +5724,7 @@ function edit_notification(notification_id, do_action, done) {
             // if we get response and its response.status is "success" than we get all notifications json encoded from api.php.
             $status = response.status;
             if ($status == "success") {
-                pg_bell_inbox_count(response);
+                pg_bell_notice_count(response);
 
                 if (do_action === 'remove') {
                     $target.stop(true, true).remove();

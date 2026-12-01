@@ -215,7 +215,7 @@ function ws_side_js_keys()
         'th_mine', 'th_show_all', 'th_show_fewer', 'no_channels',
         'side_expand', 'side_collapse', 'grp_expand', 'grp_collapse', 'grp_access', 'grp_empty', 'grp_new',
         'more', 'loading', 'error_generic', 'join',
-        'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notify', 'side_notify_unread', 'side_row_new',
+        'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
         'side_filter', 'side_all', 'side_unread_tab', 'side_keys', 'side_read_all', 'side_read_ask', 'side_read_yes', 'side_all_read',
     );
 }
@@ -235,9 +235,9 @@ function ws_side_js_strings()
             'side_draft'  => lang('Unsent draft'),
             'side_unread' => lang('Unread messages'),
             'side_due'    => ws_js_template('{var:1} due today or before', 1),
-            // The row under Today that opens the bell on Team, and its count.
-            'side_notify'        => lang('Notifications'),
-            'side_notify_unread' => ws_js_template('{var:1} unread notification(s)', 1),
+            // The accessible name of a row's or a fold's count of the
+            // reader's notifications.
+            'side_notices'       => ws_js_template('{var:1} notification(s)', 1),
             // The Workspace row's count in the main menu, its hover sentence
             // (output.php writes the same one on the row it draws).
             'side_row_new'       => ws_js_template('{var:1} new item(s) for you', 1),
@@ -302,9 +302,6 @@ function ws_side_payload($viewer, $screen)
         // workspace_side.js), as the channel screen's config gives it: the
         // site's api.php and the reader.
         'draft'    => array('site' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php', 'me' => (int) $viewer['id']),
-        // The person's unread notification lines (the bell's Team rows): the
-        // count of the list's Notifications row and of the menu row.
-        'inbox'    => ws_inbox_unread_count((int) $viewer['id']),
         // The reader's open tasks due today or before, on My Tasks (the
         // number Today's "Today and overdue" card counts).
         'tasks_due' => ws_tasks_due_counts((int) $viewer['id'])['due'],

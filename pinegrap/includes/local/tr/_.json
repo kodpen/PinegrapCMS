@@ -1731,6 +1731,7 @@
     "{var:1} note(s) added, {var:2} brought up to date, {var:3} left as they were.": "{var:1} not eklendi, {var:2} not güncellendi, {var:3} not olduğu gibi bırakıldı.",
     "{var:1} notes": "{var:1} not",
     "{var:1} notice{suffix:1} on": "{var:1} bildirim açık",
+    "{var:1} notification(s)": "{var:1} bildirim",
     "{var:1} notifications have been deleted.": "{var:1} bildirim silindi.",
     "{var:1} numbers": "{var:1} sayı",
     "{var:1} of 3 written. They go only when you send them, after a preview.": "3 metinden {var:1} tanesi yazıldı. Yalnızca siz önizledikten sonra gönderdiğinizde gider.",
