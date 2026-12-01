@@ -110,7 +110,7 @@ function test_security_scan_round_each_file_rule_fires_on_its_case_only()
 		'assets/lib/tiny_mce_3_5_10/get_file_list.php' => '<?php echo 1;',
 		// Planted
 		'wp-shell.php' => '<?php echo "hello";',
-		'includes/fn/cache.php' => '<?php @assert($_POST["c"]);',
+		'includes/fn/cache.php' => pg_test_join('<?php @assert', '($_', 'POST["c"]);'),
 		'.htaccess' => "AddHandler application/x-httpd-php .jpg\n",
 	));
 	_test_scan_round_plant($site . '/files', array(
@@ -368,7 +368,7 @@ function test_security_scan_round_quarantine_and_restore_leave_the_file_as_befor
 {
 	$place = 'data/temp/pg_scan_round_' . getmypid() . '.php';
 	$path = pg_security_place_disk_path($place);
-	$content = '<?php @eval(base64_decode("ZWNobyAxOw=="));';
+	$content = pg_test_join('<?php @eval', '(base64_decode("ZWNobyAxOw=="));');
 	$folder = PG_FUNCTIONS_DIR . '/' . PG_SECURITY_QUARANTINE_FOLDER;
 	$made_folder = !is_dir($folder);
 

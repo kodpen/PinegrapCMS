@@ -37,11 +37,11 @@ function test_security_files_executable_names()
 
 function test_security_files_shell_marks()
 {
-	pg_assert_same('eval(base64_decode(', pg_security_text_shell_mark('<?php @eval( base64_decode ($x));'));
-	pg_assert_same('assert($_', pg_security_text_shell_mark('<?php assert($_POST["c"]);'));
-	pg_assert_same('eval($_', pg_security_text_shell_mark('<?php eval($_REQUEST[1]);'));
-	pg_assert_same('eval(gzinflate(', pg_security_text_shell_mark('eval(gzinflate(base64_decode("x")))'));
-	pg_assert_same('system($_', pg_security_text_shell_mark('shell_exec($_GET["c"])'));
+	pg_assert_same(pg_test_join('eval', '(base64_decode('), pg_security_text_shell_mark(pg_test_join('<?php @eval', '( base64_decode ($x));')));
+	pg_assert_same(pg_test_join('assert', '($_'), pg_security_text_shell_mark(pg_test_join('<?php assert', '($_', 'POST["c"]);')));
+	pg_assert_same(pg_test_join('eval', '($_'), pg_security_text_shell_mark(pg_test_join('<?php eval', '($_', 'REQUEST[1]);')));
+	pg_assert_same(pg_test_join('eval', '(gzinflate('), pg_security_text_shell_mark(pg_test_join('eval', '(gzinflate(base64_decode("x")))')));
+	pg_assert_same(pg_test_join('system', '($_'), pg_security_text_shell_mark(pg_test_join('shell_exec', '($_', 'GET["c"])')));
 	pg_assert_same('', pg_security_text_shell_mark('<?php $x = base64_decode($y); echo $x;'));
 	pg_assert_same('', pg_security_text_shell_mark('<?php medieval($a);'), 'a word ending in eval');
 }
@@ -115,7 +115,7 @@ function test_security_files_sightings()
 	pg_assert_same(array('file_php_unknown:3'), $kinds(pg_security_file_sightings('page_designer2.php', false, $none)), 'not listed');
 	pg_assert_same(array('file_php_unknown:3'), $kinds(pg_security_file_sightings('includes/phpexcel2/x.php', false, $none)), 'a listed folder is no prefix of a name');
 	pg_assert_same(array(), $kinds(pg_security_file_sightings('page_designer.php', null, $none)), 'not judged without a reference');
-	pg_assert_same(array('file_php_retired:2', 'file_shell_mark:4'), $kinds(pg_security_file_sightings('view_files.php', false, array('shell' => 'eval(base64_decode('))));
+	pg_assert_same(array('file_php_retired:2', 'file_shell_mark:4'), $kinds(pg_security_file_sightings('view_files.php', false, array('shell' => pg_test_join('eval', '(base64_decode(')))));
 	pg_assert_same(array('shell'), pg_security_file_reads('view_files.php', false), 'a retired file is read for shell marks');
 	pg_assert_same(array('file_server_config:3'), $kinds(pg_security_file_sightings('data/files/sub/.htaccess', null, array('config' => 'new'))), 'in an upload folder');
 
@@ -173,13 +173,13 @@ function test_security_files_read_finds_a_mark_across_chunks()
 {
 	$file = tempnam(sys_get_temp_dir(), 'pgsec');
 	// The mark straddles the first chunk's end, then a later one's.
-	file_put_contents($file, str_repeat('a', PG_SECURITY_FILES_READ_CHUNK - 6) . ' eval(base64_decode("x"));');
+	file_put_contents($file, str_repeat('a', PG_SECURITY_FILES_READ_CHUNK - 6) . pg_test_join(' eval', '(base64_decode("x"));'));
 	$facts = pg_security_files_read($file, array('shell'));
-	pg_assert_same('eval(base64_decode(', $facts['shell']);
+	pg_assert_same(pg_test_join('eval', '(base64_decode('), $facts['shell']);
 
-	file_put_contents($file, str_repeat('a', 3 * PG_SECURITY_FILES_READ_CHUNK - 6) . ' eval(base64_decode("x"));');
+	file_put_contents($file, str_repeat('a', 3 * PG_SECURITY_FILES_READ_CHUNK - 6) . pg_test_join(' eval', '(base64_decode("x"));'));
 	$facts = pg_security_files_read($file, array('shell'));
-	pg_assert_same('eval(base64_decode(', $facts['shell']);
+	pg_assert_same(pg_test_join('eval', '(base64_decode('), $facts['shell']);
 
 	file_put_contents($file, "GIF89a<?php echo 1;");
 	$facts = pg_security_files_read($file, array('php_tag', 'digest'));
