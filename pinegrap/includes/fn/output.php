@@ -3315,7 +3315,7 @@ function output_header($properties = false)
     <div class="software-container ' . $menu_expanded_class . $menu_hidden_class . $menu_drawer_class . '"' . $menu_navigator_attribute . '>
         ' . $output_navbar . '
         ' . $output_bell_drawer . $output_software_sidebar . $output_settings_modal . '
-        <dialog class="dialog dialog-lg dialog-scrollable pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
+        <dialog class="dialog dialog-lg pg-dialog-centered shadow" id="SearchBox" aria-label="' . h(lang('Search')) . '">
               <div class="dialog-header border-0 px-5 py-3 gap-3 ">
                 <span class="bi bi-search fs-lg fg-secondary flex-shrink-0"></span>
                 <form class="search_form disable_shortcut d-flex align-items-center flex-grow-1 position-relative" role="search">
@@ -3926,7 +3926,7 @@ function pg_shortcuts_dialog()
     }
 
     return '
-        <dialog class="dialog pg-keys-modal pg-dialog-centered dialog-scrollable" id="pg_shortcuts" aria-labelledby="pg_shortcuts_title">
+        <dialog class="dialog pg-keys-modal pg-dialog-centered" id="pg_shortcuts" aria-labelledby="pg_shortcuts_title">
                     <div class="dialog-header">
                         <h2 class="dialog-title" id="pg_shortcuts_title"><i class="bi bi-keyboard" aria-hidden="true"></i>' . h(lang('Keyboard Shortcuts')) . '</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>

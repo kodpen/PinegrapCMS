@@ -539,16 +539,36 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
 .dialog:not(:modal) {
   position: fixed;
 }
-/* pgConfirm(): the body scrolls inside the dialog's height limit
-   (dialog-scrollable), keeps the message's line breaks, and a foot under a
-   body that scrolls gets its line (pg-confirm-scrolls, set by the script). */
-.pg-confirm-body {
+/* Every open dialog that is not full screen keeps its head and foot in
+   reach: Bootstrap 6 limits an open .dialog's height but leaves it
+   overflow: visible, and a modal dialog sits in the top layer, so the page
+   behind cannot be scrolled to buttons pushed under the screen's edge. The
+   body scrolls instead, as Bootstrap's dialog-scrollable makes it (the
+   class then says nothing), also when a <form> stands between the dialog
+   and its body. :where() keeps the weight of one class, so a screen's own body
+   rule (an inner scroll chain, overflow: hidden) still wins; a dialog whose
+   body hangs an absolute list out of it opts out with pg-dialog-overflow.
+   Floating layers (date pickers, combobox lists) hang off the dialog itself
+   (pgUI.overlayHost()), not off the body, and are not clipped. */
+:where(.dialog[open]:not(.dialog-fullscreen, .pg-dialog-overflow)) .dialog-body {
   min-height: 0;
+  overflow-y: auto;
+}
+:where(.dialog[open]:not(.dialog-fullscreen, .pg-dialog-overflow)) > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* A foot under a body that scrolls gets its line (pg-dialog-scrolls, set by
+   pgUI while the dialog is open). */
+.dialog.pg-dialog-scrolls > .dialog-footer,
+.dialog.pg-dialog-scrolls > form > .dialog-footer {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+/* pgConfirm(): the message keeps its line breaks. */
+.pg-confirm-body {
   white-space: pre-line;
   overflow-wrap: anywhere;
-}
-.pg-confirm.pg-confirm-scrolls .dialog-footer {
-  border-top: 1px solid var(--pg-border-color-translucent);
 }
 .pg-open-sheet {
   position: fixed;

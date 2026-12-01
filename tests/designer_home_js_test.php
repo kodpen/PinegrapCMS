@@ -171,7 +171,9 @@ function test_designer_home_confirm_body_scrolls()
 	pg_assert_true($start !== false, 'pgConfirm is found');
 	$fn = substr($js, $start, 2500);
 
-	pg_assert_contains("'dialog dialog-scrollable pg-dialog-centered pg-confirm'", $fn, 'the dialog scrolls its body');
+	// Its body scrolls by the rule every dialog follows
+	// (tests/dialog_tall_content_test.php); no class of its own is needed.
+	pg_assert_contains("'dialog pg-dialog-centered pg-confirm'", $fn, 'the dialog is a plain centred one');
 	pg_assert_contains('class="dialog-body pg-confirm-body"', $fn, 'the body carries its own class');
 
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');

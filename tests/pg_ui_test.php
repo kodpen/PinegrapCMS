@@ -414,14 +414,14 @@ function test_pg_ui_build_dialog()
 	), $r['v5_build'], 'the dialog is named by its title');
 
 	pg_assert_same(array(
-		'root' => 'DIALOG.dialog dialog-xl pg-dialog-centered dialog-scrollable',
+		'root' => 'DIALOG.dialog dialog-xl pg-dialog-centered',
 		'header' => 'dialog-header',
 		'body' => 'dialog-body',
 		'footer' => null,
 		'dismiss' => 'dialog',
 		'children' => 2,
 		'labelledby' => true,
-	), $r['v6_build'], 'one <dialog>, no wrappers, no footer when asked');
+	), $r['v6_build'], 'one <dialog>, no wrappers, no footer when asked; scrollable adds nothing under 6');
 }
 
 function test_pg_ui_overlay_host_and_ready()

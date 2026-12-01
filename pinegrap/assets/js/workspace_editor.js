@@ -6339,7 +6339,7 @@
     // ── Design windows ─────────────────────────────────────────────────
 
     function modal(title, size) {
-        var node = el('dialog', 'dialog ws-designer dialog-scrollable sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
+        var node = el('dialog', 'dialog ws-designer sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
         node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
             + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
         node.querySelector('.dialog-title').textContent = title;

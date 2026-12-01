@@ -64,7 +64,7 @@
         if (_modalEl) return;
 
         var html =
-            '<dialog class="dialog dialog-xl dialog-scrollable" id="pgCodeEditorModal" aria-labelledby="pgCodeEditorTitle" style="height:85vh;">' +
+            '<dialog class="dialog dialog-xl" id="pgCodeEditorModal" aria-labelledby="pgCodeEditorTitle" style="height:85vh;">' +
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pgCodeEditorTitle">' + _h(_t('Code Editor')) + '</h5>' +
                             '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + _h(_t('Close')) + '"></button>' +

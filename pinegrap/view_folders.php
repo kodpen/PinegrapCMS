@@ -1940,7 +1940,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      design flag. The document head on top (drawFileEditHead()) holds the
      name, renamed in place, the save state, Save and the actions the file's
      kind allows; there is no foot. -->
-<dialog class="dialog pg-dialog-centered dialog-xl dialog-scrollable" id="file_edit_modal" aria-labelledby="file_edit_modal_label" style="border-radius:.9rem;">
+<dialog class="dialog pg-dialog-centered dialog-xl" id="file_edit_modal" aria-labelledby="file_edit_modal_label" style="border-radius:.9rem;">
             <h2 class="visually-hidden" id="file_edit_modal_label"><?php echo lang('Edit File'); ?></h2>
             <div id="file_edit_head"></div>
             <div class="dialog-body">
@@ -1988,7 +1988,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             </div>
 </dialog>
 
-<dialog class="dialog pg-dialog-centered dialog-lg dialog-scrollable" id="upload_modal" aria-labelledby="upload_modal_label" style="border-radius:.9rem;">
+<dialog class="dialog pg-dialog-centered dialog-lg" id="upload_modal" aria-labelledby="upload_modal_label" style="border-radius:.9rem;">
             <div class="dialog-header">
                 <h5 class="dialog-title" id="upload_modal_label"><span class="bi bi-cloud-arrow-up me-3"></span><?php echo lang('Upload Files or Folders'); ?></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2183,7 +2183,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      write into, with a filter box, and hands the choice to the same code the
      drop handler runs. In the store it lists product groups and offers the two
      operations separately, because there they mean different things. -->
-<dialog class="dialog pg-dialog-centered dialog-scrollable" id="transfer_modal" aria-labelledby="transfer_modal_label" style="border-radius: 1rem;">
+<dialog class="dialog pg-dialog-centered" id="transfer_modal" aria-labelledby="transfer_modal_label" style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title" id="transfer_modal_label"><span class="bi bi-folder-symlink me-3"></span><span id="transfer_modal_title"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2208,7 +2208,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <!-- Sending a file to a Workspace channel: the channels the operator may
      write in, with a filter box, and the words to go beside the file. The
      channel gets a copy (includes/workspace/library.php). -->
-<dialog class="dialog pg-dialog-centered dialog-scrollable" id="ws_send_modal" aria-labelledby="ws_send_modal_label" style="border-radius: 1rem;">
+<dialog class="dialog pg-dialog-centered" id="ws_send_modal" aria-labelledby="ws_send_modal_label" style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title text-truncate" id="ws_send_modal_label"><span class="bi bi-send me-3"></span><span id="ws_send_title"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>

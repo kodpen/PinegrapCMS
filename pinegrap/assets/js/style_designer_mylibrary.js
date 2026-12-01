@@ -160,7 +160,9 @@ StyleDesigner.definePart('mylibrary', function (K) {
         if (_groups().indexOf(lastGroup) === -1) lastGroup = '';
         var name = String(K.getNodeLabel(node) || '').slice(0, NAME_MAX);
         var el = document.createElement('dialog');
-        el.className = 'dialog pg-dialog-centered sd-lib-save';
+        // pg-dialog-overflow: the group's offers hang out of the short body
+        // (position: absolute), which a scrolling body would cut off.
+        el.className = 'dialog pg-dialog-centered pg-dialog-overflow sd-lib-save';
         el.tabIndex = -1;
         el.setAttribute('aria-labelledby', 'sd-lib-save-title');
         el.innerHTML =

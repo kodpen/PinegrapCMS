@@ -234,7 +234,7 @@ StyleDesigner.definePart('import', function (K) {
                 '</label>';
             }).join('');
             var el = document.createElement('dialog');
-            el.className = 'dialog pg-dialog-centered dialog-scrollable';
+            el.className = 'dialog pg-dialog-centered';
             el.tabIndex = -1;
             el.setAttribute('role', 'dialog');
             el.setAttribute('aria-modal', 'true');

@@ -135,7 +135,7 @@ The workspace designer's windows: the size comes from the caller.
             + '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
             + '<div class="dialog-body"></div><div class="dialog-footer"></div></div></div>';
 ===
-        var node = el('dialog', 'dialog ws-designer dialog-scrollable sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
+        var node = el('dialog', 'dialog ws-designer sm-down:dialog-fullscreen ' + (size || 'dialog-lg'));
         node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
             + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
 >>>
@@ -203,7 +203,7 @@ apart: the <dialog> is the box.
         var dialog = el('div', 'modal-dialog modal-dialog-centered modal-dialog-scrollable');
         var content = el('div', 'modal-content');
 ===
-        var modal = el('dialog', 'dialog dialog-scrollable wsf-share-modal');
+        var modal = el('dialog', 'dialog wsf-share-modal');
         var content = modal;
 >>>
 
@@ -373,7 +373,7 @@ the others sit under the top of the screen like v5's.
 <<<
             parts.root = make('dialog', ['dialog', size, o.scrollable ? 'dialog-scrollable' : '', o.className || ''].join(' ').replace(/\s+/g, ' ').trim());
 ===
-            parts.root = make('dialog', ['dialog', size, o.centered ? 'pg-dialog-centered' : '', o.scrollable ? 'dialog-scrollable' : '', o.className || ''].join(' ').replace(/\s+/g, ' ').trim());
+            parts.root = make('dialog', ['dialog', size, o.centered ? 'pg-dialog-centered' : '', o.className || ''].join(' ').replace(/\s+/g, ' ').trim());
 >>>
 
 Class API calls that switch one v5 button variant for another: in v6 the
@@ -623,7 +623,7 @@ file the codemod leaves to the editor's site vocabulary.
         </div>
     </div>
 ===
-    <dialog class="dialog pg-dialog-centered dialog-scrollable" id="pgDesignTargetModal" aria-labelledby="pgDesignTargetTitle">
+    <dialog class="dialog pg-dialog-centered" id="pgDesignTargetModal" aria-labelledby="pgDesignTargetTitle">
         <div class="dialog-header">
             <h2 class="dialog-title fs-lg" id="pgDesignTargetTitle"></h2>
             <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . lang('Close') . '"></button>

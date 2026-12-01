@@ -5010,7 +5010,7 @@ if (count($changelog_sections) > 0) {
         $output_changelog_button = '<button title="' . lang('Release Notes') . '" aria-label="' . lang('Release Notes') . '" class="pg-widget-action no-popover" type="button" data-bs-toggle="dialog" data-bs-target="#changelog_modal"><span class="bi bi-card-list"></span></button>';
 
         $output_changelog_modal = '
-    <dialog class="dialog dialog-lg dialog-scrollable pg-dialog-centered" id="changelog_modal" aria-labelledby="changelog_modal_label">
+    <dialog class="dialog dialog-lg pg-dialog-centered" id="changelog_modal" aria-labelledby="changelog_modal_label">
                 <div class="dialog-header">
                     <h5 class="dialog-title" id="changelog_modal_label">
                         <span class="bi bi-card-list me-3"></span>' . lang('Release Notes') . '
