@@ -464,7 +464,8 @@ function pg_calendar_event_form_validate($liveform, $calendar_event_id = '0')
     }
 
     if ($calendar_selected == false) {
-        $liveform->mark_error('', lang('Please select at least one calendar.'));
+        // Marked on the list itself (the cards print it under the list).
+        $liveform->mark_error('calendars', lang('Please select at least one calendar.'));
     }
 
     // The session runs without strict SQL mode, so a value its column
@@ -527,6 +528,53 @@ function pg_calendar_event_form_start_calendars(array $offered_ids, $requested_i
     }
 
     return array();
+}
+
+/**
+ * The day a new event is asked for (?date=YYYY-MM-DD from a day of the
+ * panel's calendar grid), or '' when the value is not a real ISO day.
+ *
+ * @param mixed $value the query string value
+ * @return string YYYY-MM-DD or ''
+ */
+function pg_calendar_event_form_requested_day($value)
+{
+    if (!is_string($value) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts)) {
+        return '';
+    }
+
+    if (((int) $parts[1] < 1000) || !checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])) {
+        return '';
+    }
+
+    return $value;
+}
+
+/**
+ * The start and end a new event's form opens with: 09:00 to 10:00 on the
+ * day asked for from the calendar grid; on today, or with no valid day, the
+ * next half hour and one hour later.
+ *
+ * @param mixed $requested_day ?date from the link, or null
+ * @param int   $now           the current timestamp
+ * @return int[] array(start timestamp, end timestamp)
+ */
+function pg_calendar_event_form_default_times($requested_day, $now)
+{
+    $day = pg_calendar_event_form_requested_day($requested_day);
+
+    if (($day !== '') && ($day !== date('Y-m-d', $now))) {
+        $parts = explode('-', $day);
+        $start = mktime(9, 0, 0, (int) $parts[1], (int) $parts[2], (int) $parts[0]);
+
+        return array($start, mktime(10, 0, 0, (int) $parts[1], (int) $parts[2], (int) $parts[0]));
+    }
+
+    $current_minute = (int) date('i', $now);
+    $minutes_to_add = ($current_minute < 30) ? (30 - $current_minute) : (60 - $current_minute);
+    $start = $now + ($minutes_to_add * 60);
+
+    return array($start, $start + 3600);
 }
 
 /**
@@ -627,7 +675,7 @@ function pg_calendar_event_stored_spots($calendar_event_id, $recurrence_number)
  * @param int      $calendar_event_id        The event being edited, 0 on the create screen
  * @return string  HTML
  */
-function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $calendar_event_id = 0)
+function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $calendar_event_id = 0, $requested_day = null)
 {
     $edit = ($calendar_event_id > 0);
 
@@ -648,6 +696,8 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
     }
 
     $output_calendars = '';
+    // A save with no calendar ticked marks the list (pg_calendar_event_form_validate()).
+    $calendars_invalid = $liveform->check_field_error('calendars');
 
     // Only the calendars the user may post to are offered.
     foreach ($calendars as $calendar) {
@@ -706,25 +756,11 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
     $start_time_attributes = array('type'=>'text', 'id'=>'start_time', 'name'=>'start_time', 'class'=>'form-control', 'maxlength'=>'19', 'data-pg-datetime' => '');
     $end_time_attributes = array('type'=>'text', 'id'=>'end_time', 'name'=>'end_time', 'class'=>'form-control', 'maxlength'=>'19', 'data-pg-datetime' => '');
 
-    // A new event starts at the next half hour and lasts one hour.
+    // A new event opens at the next half hour, or at 09:00 on the day picked
+    // in the calendar grid (?date): the screen passes that day.
     if (!$edit) {
-        $current_time = time();
-        $current_minute = date('i', $current_time);
-
-        if ($current_minute < 30) {
-            $number_of_minutes_to_add = 30 - $current_minute;
-        } else {
-            $number_of_minutes_to_add = 60 - $current_minute;
-        }
-
-        $default_start_time = $current_time + ($number_of_minutes_to_add * 60);
-        $default_end_time = $default_start_time + 3600;
-
-        if (DATE_FORMAT == 'month_day') {
-            $month_and_day_format = 'n/j';
-        } else {
-            $month_and_day_format = 'j/n';
-        }
+        list($default_start_time, $default_end_time) = pg_calendar_event_form_default_times($requested_day, time());
+        $month_and_day_format = (DATE_FORMAT == 'month_day') ? 'n/j' : 'j/n';
 
         $start_time_attributes['value'] = date($month_and_day_format . '/Y ' . pg_time_format_code(), $default_start_time);
         $end_time_attributes['value'] = date($month_and_day_format . '/Y ' . pg_time_format_code(), $default_end_time);
@@ -817,7 +853,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                             ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'full_description', 'id'=>'full_description', 'class'=>'form-control')) . '
                                         </div>
                                         <div class="col-12 my-5">
-                                            <label for="notes" class="form-label">' . lang('Special Event Notes for display on any Calendar Event Pages') . '</label>
+                                            <label for="notes" class="form-label">' . lang("Notes shown on the event's page") . '</label>
                                             ' . $liveform->output_field(array('type'=>'textarea', 'name'=>'notes', 'id'=>'notes', 'class'=>'form-control')) . '
                                         </div>
                                     </div>
@@ -1064,8 +1100,8 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                         <div class="row">
                                             ' . $output_publish_rows . '
                                             <div class="col-12 my-3">
-                                                <h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">' . lang('Post to any of my Calendars') . '</h3>
-                                                <div class="card multiselect-checkbox-container rounded-0 mb-1">
+                                                <h3 class="pg-group-label" id="multiselect-checkbox-checker-1_title">' . lang('Post to any of my Calendars') . '<span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></h3>
+                                                <div class="card multiselect-checkbox-container rounded-0 mb-1' . ($calendars_invalid ? ' border-danger' : '') . '" role="group" aria-labelledby="multiselect-checkbox-checker-1_title"' . ($calendars_invalid ? ' aria-describedby="calendars-feedback"' : '') . '>
                                                     <div class="card-header border-0 bg-reset">
                                                         <div class="form-field">
                                                             <div class="switch"><input id="multiselect-checkbox-checker-1" class="multiselect-checkbox-checker" type="checkbox" aria-labelledby="multiselect-checkbox-checker-1_label multiselect-checkbox-checker-1_title"></div>
@@ -1076,6 +1112,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                         ' . $output_calendars . '
                                                     </div>
                                                 </div>
+                                                ' . $liveform->field_feedback('calendars', 'calendars-feedback') . '
                                             </div>
                                         </div>
                                     </div>

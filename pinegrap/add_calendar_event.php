@@ -86,7 +86,7 @@ if (!$_POST) {
     <form name="form" action="add_calendar_event.php" method="post">
         ' . get_token_field() . '
         <div class="row">
-            ' . pg_calendar_event_form_cards($liveform, $user, $choices['calendars'], $choices['calendar_event_locations']) . '
+            ' . pg_calendar_event_form_cards($liveform, $user, $choices['calendars'], $choices['calendar_event_locations'], 0, ($_GET['date'] ?? null)) . '
             <div class="col-12 order-3 position-sticky" style="bottom:0; z-index:3;">
                 <nav class="buttons navigation text-center mb-7" aria-label="' . h(lang('data edit buttons')) . '">
                     <div class="container">
