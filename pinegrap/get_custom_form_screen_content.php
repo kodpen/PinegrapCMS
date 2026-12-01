@@ -214,6 +214,11 @@ function get_custom_form_screen_content($properties) {
                     if (!empty($form_info['file_upload_exists'])) {
                         $enctype = ' enctype="multipart/form-data"';
                     }
+
+                    // The capture script, once, when a signature pad is drawn.
+                    $output_signature_script = (!empty($form_info['signature_exists']) && function_exists('pg_signature_includes'))
+                        ? pg_signature_includes()
+                        : '';
                     
                     $output_watcher_check_box = '';
                     
@@ -298,6 +303,7 @@ function get_custom_form_screen_content($properties) {
                     
                     $output =
                         $output_wysiwyg_javascript .
+                        $output_signature_script .
                         '<form class="' . $output_form_class . '" ' . $enctype . ' action="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/custom_form.php" method="post" style="margin: 0px">
                             ' . get_token_field() . '
                             <input type="hidden" name="page_id" value="' . $current_page_id . '" />
