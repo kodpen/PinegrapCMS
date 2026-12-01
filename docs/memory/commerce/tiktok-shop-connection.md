@@ -20,5 +20,5 @@ module: tiktok_shop
 
 ## Where is it named, and what is open?
 - `pg_connections_registry()['tiktok_shop']` (group marketplaces, place `marketplace_settings.php`), privacy inventory SG with order data. Marketplace settings' search words name eBay, Etsy, Amazon and TikTok Shop.
-- Built in TT1 of `plans/sales-channels-global-steps.md`. Tests `tests/tiktok_shop_test.php`, fixtures `tests/fixtures/tiktok_shop/` from TikTok's pages. Nothing was tried against TikTok; the first try is the owner's.
+- Categories and attributes: `tiktok-shop-categories.md`. Built in TT1 of `plans/sales-channels-global-steps.md`. Tests `tests/tiktok_shop_test.php`, fixtures `tests/fixtures/tiktok_shop/` from TikTok's pages. Nothing was tried against TikTok; the first try is the owner's.
 - Open: which code a dead refresh token gets (it is kept as `last_error`, not marked to connect again); whether the US Partner Center app takes the same token host; SG as the privacy country is a guess for the rest of the world.

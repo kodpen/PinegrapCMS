@@ -1,0 +1,52 @@
+{
+  "code": 0,
+  "data": {
+    "attributes": [
+      {
+        "id": "100392",
+        "name": "Occasion",
+        "type": "PRODUCT_PROPERTY",
+        "is_requried": false,
+        "values": [{"id": "1001533", "name": "Birthday", "icon_url": "https://p16-oec-sg.ibyteimg.com/tos-alisg-i-aphluv4xwc-sg/37a9d5d39c27480d9870f73a2ad7cc95~tplv-aphluv4xwc-origin-jpeg.jpeg"}],
+        "is_customizable": true,
+        "requirement_conditions": [{"condition_type": "VALUE_ID_MATCH", "attribute_id": "101610", "attribute_value_id": "1024358"}],
+        "is_multiple_selection": true
+      },
+      {
+        "id": "100347",
+        "name": "Material",
+        "type": "PRODUCT_PROPERTY",
+        "is_requried": true,
+        "values": [{"id": "1000058", "name": "Plastic"}, {"id": "1000059", "name": "Wood"}, {"id": "1000059", "name": "Wood"}],
+        "is_customizable": false,
+        "is_multiple_selection": false
+      },
+      {
+        "id": "100107",
+        "name": "Width",
+        "type": "PRODUCT_PROPERTY",
+        "is_requried": false,
+        "values": [],
+        "value_data_format": "POSITIVE_INT_OR_DECIMAL",
+        "is_customizable": true,
+        "is_multiple_selection": false
+      },
+      {
+        "id": "100000",
+        "name": "Color",
+        "type": "SALES_PROPERTY",
+        "values": [{"id": "1000001", "name": "Red"}, {"id": "1000002", "name": "Blue"}],
+        "is_customizable": true,
+        "is_multiple_selection": false
+      },
+      {
+        "id": "forged",
+        "name": "Forged",
+        "type": "PRODUCT_PROPERTY",
+        "is_requried": true
+      }
+    ]
+  },
+  "message": "Success",
+  "request_id": "202203070749000101890810281E8C70B7"
+}

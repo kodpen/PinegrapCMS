@@ -300,3 +300,95 @@ function test_tiktok_shop_errors_carry_tiktoks_words_and_when_to_retry()
 
 	pg_assert_same('TikTok Shop: HTTP 502', pg_tiktok_shop_error_text(array('status' => 502, 'data' => array(), 'error' => '')));
 }
+
+/* ------------------------------------------------ categories and attributes */
+
+function tiktok_shop_test_account($shop = 'GB:GCP_XF90igAAAABh00qsWgtvOiGFNqyubMt3')
+{
+	return array('id' => 1, 'provider' => 'tiktok_shop', 'credentials' => array('shop' => $shop));
+}
+
+function test_tiktok_shop_categories_are_cached_under_the_shops_market()
+{
+	pg_assert_true(mp_can('tiktok_shop', 'category_tree'), 'the Listings view appears');
+	pg_assert_true(mp_can('tiktok_shop', 'category_attributes'));
+
+	pg_assert_same('tiktok:GB', mp_category_key(tiktok_shop_test_account()));
+	pg_assert_same('tiktok:DE', mp_tiktok_shop_category_key(tiktok_shop_test_account('DE:GCP_abc')));
+	pg_assert_same('tiktok_shop', mp_category_key(tiktok_shop_test_account('')), 'no shop chosen: the provider\'s key');
+	pg_assert_same('', pg_tiktok_shop_category_key('TR'), 'not a market');
+
+	pg_assert_same('v2', pg_tiktok_shop_category_version('GB'));
+	pg_assert_same('v2', pg_tiktok_shop_category_version('US'));
+	pg_assert_same('v2', pg_tiktok_shop_category_version('TH'));
+	pg_assert_same('v1', pg_tiktok_shop_category_version('JP'));
+	pg_assert_same('v1', pg_tiktok_shop_category_version('BR'));
+}
+
+function test_tiktok_shop_category_tree_offers_leaves_the_shop_may_list_in()
+{
+	$calls = array();
+	$routes = array('GET /product/202309/categories?shop_cipher=GCP_XF90igAAAABh00qsWgtvOiGFNqyubMt3&category_version=v2' => array(200, 'categories.json'));
+
+	$result = mp_tiktok_shop_category_tree(tiktok_shop_test_account(), tiktok_shop_test_call($routes, $calls));
+
+	pg_assert_true($result['ok'], isset($result['error']) ? $result['error'] : '');
+	pg_assert_same(array_keys($routes), $calls, 'the shop\'s cipher and the v2 tree of a GB shop');
+
+	pg_assert_same(array(
+		array('remote_id' => '600001', 'parent_id' => '', 'name' => 'Home Supplies', 'path' => 'Home Supplies', 'is_leaf' => 0),
+		array('remote_id' => '600002', 'parent_id' => '600001', 'name' => 'Home Organizers', 'path' => 'Home Supplies > Home Organizers', 'is_leaf' => 0),
+		array('remote_id' => '600003', 'parent_id' => '600002', 'name' => 'Storage Boxes & Bins', 'path' => 'Home Supplies > Home Organizers > Storage Boxes & Bins', 'is_leaf' => 1),
+	), $result['data']['categories'], 'restricted, prohibited, orphaned and forged leaves are left out');
+
+	$result = mp_tiktok_shop_category_tree(tiktok_shop_test_account(), tiktok_shop_test_call(array('GET /product/202309/categories?shop_cipher=GCP_XF90igAAAABh00qsWgtvOiGFNqyubMt3&category_version=v2' => array(200, 'categories-none.json')), $calls));
+
+	pg_assert_false($result['ok'], 'nothing to list in is an error, never an empty cache');
+	pg_assert_contains('no categories', $result['error']);
+}
+
+function test_tiktok_shop_category_tree_needs_a_shop_and_carries_tiktoks_error()
+{
+	$calls = array();
+	$result = mp_tiktok_shop_category_tree(tiktok_shop_test_account(''), tiktok_shop_test_call(array(), $calls));
+
+	pg_assert_false($result['ok']);
+	pg_assert_contains('TikTok shop', $result['error']);
+	pg_assert_same(array(), $calls, 'nothing asked before a shop is chosen');
+
+	$routes = array('GET /product/202309/categories?shop_cipher=GCP_jp&category_version=v1' => array(200, 'error-category-version.json'));
+	$result = mp_tiktok_shop_category_tree(tiktok_shop_test_account('JP:GCP_jp'), tiktok_shop_test_call($routes, $calls));
+
+	pg_assert_false($result['ok']);
+	pg_assert_contains('12052217', $result['error'], 'a JP shop asks the v1 tree; TikTok\'s refusal is shown');
+	pg_assert_false($result['retry']);
+}
+
+function test_tiktok_shop_category_attributes_become_attribute_rows()
+{
+	$calls = array();
+	$routes = array('GET /product/202309/categories/600003/attributes?shop_cipher=GCP_XF90igAAAABh00qsWgtvOiGFNqyubMt3&category_version=v2' => array(200, 'category-attributes.json'));
+
+	$result = mp_tiktok_shop_category_attributes(tiktok_shop_test_account(), '600003', tiktok_shop_test_call($routes, $calls));
+
+	pg_assert_true($result['ok'], isset($result['error']) ? $result['error'] : '');
+	pg_assert_same(array_keys($routes), $calls);
+
+	pg_assert_same(array(
+		array('attribute_id' => '100392', 'name' => 'Occasion', 'mandatory' => 0, 'is_variant' => 0, 'custom_allowed' => 1, 'sort_order' => 0,
+			'values' => array(array('id' => '1001533', 'value' => 'Birthday'))),
+		array('attribute_id' => '100347', 'name' => 'Material', 'mandatory' => 1, 'is_variant' => 0, 'custom_allowed' => 0, 'sort_order' => 1,
+			'values' => array(array('id' => '1000058', 'value' => 'Plastic'), array('id' => '1000059', 'value' => 'Wood'))),
+		array('attribute_id' => '100107', 'name' => 'Width', 'mandatory' => 0, 'is_variant' => 0, 'custom_allowed' => 1, 'sort_order' => 2, 'values' => array()),
+		array('attribute_id' => '100000', 'name' => 'Color', 'mandatory' => 0, 'is_variant' => 1, 'custom_allowed' => 1, 'sort_order' => 3,
+			'values' => array(array('id' => '1000001', 'value' => 'Red'), array('id' => '1000002', 'value' => 'Blue'))),
+	), $result['data']['attributes'], 'required only when always required; a sales attribute is a variant one; a forged id is left out');
+
+	pg_assert_same(1, pg_tiktok_shop_attribute_rows(array('attributes' => array(array('id' => '7', 'name' => 'Brand', 'type' => 'PRODUCT_PROPERTY', 'is_required' => true))))[0]['mandatory'], 'the field\'s correct spelling is read too');
+
+	$calls = array();
+	$result = mp_tiktok_shop_category_attributes(tiktok_shop_test_account(), '../600003', tiktok_shop_test_call($routes, $calls));
+
+	pg_assert_false($result['ok']);
+	pg_assert_same(array(), $calls, 'an id that is not a number is never sent');
+}
