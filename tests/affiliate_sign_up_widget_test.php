@@ -36,9 +36,29 @@ function test_affiliate_sign_up_widget_prefill()
 	pg_assert_same('Ada Ltd', $v['affiliate_name'], 'the company as the affiliate name');
 	pg_assert_same('http://', $v['affiliate_website'], 'an empty website opens as on the classic page');
 	pg_assert_same('', $v['affiliate_code'], 'the code is the visitor\'s to choose');
+	$approved = pg_aff_prefill(array('affiliate_code' => 'ADA01', 'affiliate_approved' => '1'));
+	pg_assert_same('ADA01', $approved['affiliate_code'], 'an approved affiliate opens with the code it has');
+	$pending = pg_aff_prefill(array('affiliate_code' => 'ADA01', 'affiliate_approved' => '0'));
+	pg_assert_same('', $pending['affiliate_code'], 'a pending request chooses again');
 	$blank = pg_aff_prefill(null);
 	pg_assert_same('', $blank['email_address'], 'no contact, blank fields');
 	pg_assert_same(14, count($blank), 'every control of the form');
+}
+
+// An approved affiliate who sends the form again (to change the address)
+// keeps the code its links, key code and commissions carry; a pending or new
+// applicant writes the posted one.
+function test_affiliate_sign_up_kept_code()
+{
+	pg_assert_same('ADA01', pg_aff_kept_code('NEW99', 'ADA01', 1), 'an approved affiliate keeps its code');
+	pg_assert_same('ADA01', pg_aff_kept_code('ada01', 'ADA01', '1'), 'the stored spelling stays');
+	pg_assert_same('NEW99', pg_aff_kept_code('NEW99', 'ADA01', 0), 'a pending request may choose another');
+	pg_assert_same('NEW99', pg_aff_kept_code('NEW99', '', 1), 'an approved contact without a code takes the posted one');
+	pg_assert_same('NEW99', pg_aff_kept_code('NEW99', null, null), 'a new contact');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
+	pg_assert_contains('pg_aff_kept_code(', $source, 'the handler writes the kept code');
+	$classic = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_affiliate_sign_up_form_screen_content.php');
+	pg_assert_contains('pg_aff_kept_code(', $classic, 'the classic screen opens with the kept code');
 }
 
 function test_affiliate_sign_up_widget_flags()
