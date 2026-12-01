@@ -414,3 +414,14 @@ function test_mail_parse_dsn_status_with_comment()
 	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1x");
 	pg_assert_same('', $block['status']);
 }
+
+// Outlook and most Windows mailers label their mail ISO-8859-1 or
+// ISO-8859-9 while writing the Windows code page's quotes, dashes and euro
+// sign in 0x80-0x9F; read as ISO, they were invisible C1 controls.
+function test_mail_parse_iso_label_with_windows_characters()
+{
+	pg_assert_same("it\xE2\x80\x99s \xE2\x82\xAC5 \xE2\x80\x93 ok", pg_mail_charset_to_utf8("it\x92s \x805 \x96 ok", 'iso-8859-1'));
+	pg_assert_same("\xE2\x80\x9C\xC5\x9Feker\xE2\x80\x9D", pg_mail_charset_to_utf8("\x93\xFEeker\x94", 'ISO-8859-9'));
+	pg_assert_same("\xC2\x81", pg_mail_charset_to_utf8("\x81", 'iso-8859-1'), 'a byte the code page leaves undefined stays');
+	pg_assert_same("Fiyat \xE2\x80\x99", pg_mail_header_decode('=?iso-8859-9?Q?Fiyat_=92?='));
+}

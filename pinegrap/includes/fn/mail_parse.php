@@ -881,7 +881,11 @@ function pg_mail_utf8_scrub($text)
 /**
  * Converts ISO-8859-1/-9 or windows-1252/-1254 text to UTF-8 without
  * mbstring or iconv. The windows code pages fill 0x80-0x9F with printable
- * characters; their undefined bytes become U+FFFD.
+ * characters; their undefined bytes become U+FFFD. Text labelled ISO-8859-1
+ * or -9 is read with the matching windows page, as browsers do (WHATWG
+ * Encoding): Windows mailers send its quotes, dashes and euro sign under
+ * the ISO label, and the ISO meaning of 0x80-0x9F (C1 controls) never
+ * appears in mail; a byte the page leaves undefined keeps its ISO meaning.
  *
  * @param string $text
  * @param string $charset one of the four names above
@@ -904,15 +908,10 @@ function pg_mail_single_byte_to_utf8($text, $charset)
 
     $map = array();
 
-    if (($charset === 'windows-1252') || ($charset === 'windows-1254')) {
-        $map = $windows;
-    }
+    $map = $windows;
 
     if (($charset === 'iso-8859-9') || ($charset === 'windows-1254')) {
         $map = $turkish + $map;
-    }
-
-    if ($charset === 'windows-1254') {
         unset($map[0x8E], $map[0x9E]);
     }
 
