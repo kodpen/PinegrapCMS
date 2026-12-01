@@ -247,7 +247,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     // AI crawlers and llms.txt (2026.11.0, 11.0.21; includes/fn/ai_crawlers.php):
     // the card's switches and text, and the two firewall switches it follows.
     $ai_crawlers = pg_ai_crawler_settings_from_row($row);
-    $page_editor_version = $row['page_editor_version'];
     $page_editor_font = $row['page_editor_font'];
     $page_editor_font_size = $row['page_editor_font_size'];
     $page_editor_font_style = $row['page_editor_font_style'];
@@ -1260,18 +1259,6 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $time_format_twenty_four_hours_checked = ' checked="checked"';
     }
     
-    $page_editor_version_latest_checked = '';
-    $page_editor_version_previous_checked = '';
-    
-    // if the latest editor is selected, then check that option
-    if ($page_editor_version == 'latest') {
-        $page_editor_version_latest_checked = ' checked="checked"';
-    
-    // else check the previous editor option
-    } else {
-        $page_editor_version_previous_checked = ' checked="checked"';
-    }
-
     if ($page_editor_font == 1) {
         $page_editor_font_checked = ' checked="checked"';
     } else {

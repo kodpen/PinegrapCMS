@@ -110,7 +110,7 @@ function test_unsaved_guard_product_builder_asks_while_changed()
 	pg_assert_contains('collectVariants()', $state, 'the variant rows are read');
 	pg_assert_contains('collectAttributeMeta()', $state, 'the attribute choices are read');
 	pg_assert_contains('checkDirty()', $js, 'CKEditor fields say whether they changed');
-	pg_assert_contains('isDirty()', $js, 'TinyMCE fields say whether they changed');
+	pg_assert_false(stripos($js, 'tinymce') !== false, 'no TinyMCE path is left');
 	pg_assert_contains("window.addEventListener('beforeunload'", $js, 'leaving is heard');
 	pg_assert_contains('pbSnapshot = pbState();', $js, 'the snapshot is taken');
 	pg_assert_contains('!pbChanged(pbSnapshot) && !pbRichDirty()', $js, 'it asks only while the state differs');

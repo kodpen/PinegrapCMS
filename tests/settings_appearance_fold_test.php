@@ -4,7 +4,7 @@
  *
  * Site Settings > Appearance as folded rows: each part's line of state, the
  * rows' order, the pane drawn for a manager and for an administrator, no old
- * switch or hiding switch left, Editor version as a segmented control, and
+ * switch or hiding switch left, no Editor version (one rich text editor), and
  * the names that stay (card ids, field names, Reset widgets, the save, the
  * search words).
  *
@@ -51,8 +51,6 @@ function settings_appearance_fold_test_pane($role)
 	$dashboard_reset_done = false;
 	$output_dashboard_theme_options = '';
 	$output_dashboard_backdrop_options = '';
-	$page_editor_version_latest_checked = ' checked="checked"';
-	$page_editor_version_previous_checked = '';
 	$page_editor_font_checked = ' checked="checked"';
 	$page_editor_font_size_checked = '';
 	$page_editor_font_style_checked = '';
@@ -95,13 +93,13 @@ function test_settings_appearance_fold_lines()
 	pg_assert_same(lang(array('string' => '{var:1} cards', 'vars' => 'Glass')) . ' · ' . lang(array('string' => 'refresh every {var:1} seconds', 'vars' => '60')), pg_appearance_fold_dashboard('Glass', 60)['line'], 'the card style and this sign-in\'s refresh');
 	pg_assert_same(lang(array('string' => 'Refresh every {var:1} seconds', 'vars' => '30')), pg_appearance_fold_dashboard('', 30)['line'], 'before the upgrade, the refresh alone');
 
-	pg_assert_same(lang('Latest editor'), pg_appearance_fold_editor('latest')['line'], 'latest');
-	pg_assert_same(lang('Previous editor'), pg_appearance_fold_editor('previous')['line'], 'previous');
+	pg_assert_same(lang(array('string' => '{var:1} of {var:2} tool buttons on', 'vars' => array('3', '5'))), pg_appearance_fold_editor(3, 5)['line'], 'the tool buttons on');
+	pg_assert_same(lang(array('string' => '{var:1} of {var:2} tool buttons on', 'vars' => array('0', '5'))), pg_appearance_fold_editor('', 5)['line'], 'none on');
 
 	pg_assert_same(lang('On'), pg_appearance_fold_private_label(true)['line'], 'private label on');
 	pg_assert_same(lang('Off'), pg_appearance_fold_private_label(false)['line'], 'private label off');
 
-	foreach (array(pg_appearance_fold_theme(true, ''), pg_appearance_fold_dashboard('', 60), pg_appearance_fold_editor('latest'), pg_appearance_fold_private_label(false)) as $part) {
+	foreach (array(pg_appearance_fold_theme(true, ''), pg_appearance_fold_dashboard('', 60), pg_appearance_fold_editor(5, 5), pg_appearance_fold_private_label(false)) as $part) {
 		pg_assert_false($part['attention'], 'no row asks for attention');
 	}
 }
@@ -195,8 +193,8 @@ function test_settings_appearance_fold_administrator_pane()
 	pg_assert_contains('<label for="dashboard_refresh" class="form-label">' . lang('Refresh every') . '</label>', $html, 'Refresh every');
 
 	// Rich-text editor.
-	pg_assert_contains('<div class="pg-seg flex-wrap">', $html, 'Editor version a segmented control');
-	pg_assert_contains('<label class="pg-seg-item" for="page_editor_version_latest"><input value="latest" class="visually-hidden" type="radio" id="page_editor_version_latest" name="page_editor_version"  checked="checked">', $html, 'Latest as a segment, checked');
+	pg_assert_false(strpos($html, 'page_editor_version') !== false, 'no Editor version: one rich text editor');
+	pg_assert_contains(lang(array('string' => '{var:1} of {var:2} tool buttons on', 'vars' => array('1', '5'))), $html, 'the row says how many tool buttons are on');
 
 	foreach (array('page_editor_font' => 'Font', 'page_editor_font_size' => 'Font size', 'page_editor_font_style' => 'Font style', 'page_editor_font_color' => 'Text colour button', 'page_editor_background_color' => 'Background colour button') as $name => $label) {
 		pg_assert_contains('id="' . $name . '" name="' . $name . '"/>', $html, $name . ' posts under its name');
@@ -245,7 +243,9 @@ function test_settings_appearance_fold_save_and_search_stay()
 	pg_assert_contains("post_value('dashboard_reset_widgets')", $save, 'Reset widgets is still read by the save');
 	pg_assert_false(strpos($save, 'fold') !== false, 'the save knows nothing of rows');
 
-	foreach (array('custom_css', 'advanced_visual_effects', 'page_editor_version', 'dashboard_refresh', 'private_label') as $name) {
+	pg_assert_false(strpos($save, 'page_editor_version') !== false, 'the editor version is no longer written');
+
+	foreach (array('custom_css', 'advanced_visual_effects', 'page_editor_font', 'dashboard_refresh', 'private_label') as $name) {
 		pg_assert_contains("post_value('" . $name . "')", $save, $name . ' still read under its name');
 	}
 
