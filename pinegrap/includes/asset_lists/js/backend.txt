@@ -1,0 +1,5 @@
+# assets/js/backend.min.js
+# The panel's own script, on every panel screen. Loaded without
+# defer: the inline scripts of the screens call it as they run.
+
+assets/js/backend.src.js

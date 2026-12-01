@@ -1,0 +1,4 @@
+# assets/js/pg_image_editor_track.min.js
+# Follow's tracker, started as a worker by the Animate tool.
+
+assets/js/pg_image_editor_track.js

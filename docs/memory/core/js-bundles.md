@@ -4,7 +4,7 @@ description: Scripts minified from a list (pg_js_bundles(), tools/build_js.php):
 ---
 
 ## Which scripts are built, and from what?
-- `pg_js_bundles()` (`includes/fn/output.php`) maps each `.min.js` under `assets/js/` to its sources in run order. `workspace.min.js` joins the scripts of every Workspace screen (`workspace_editor.js` first, `workspace.js` last); `workspace_palette`, `workspace_board_channel`, `workspace_tour`, `workspace_guest` and `workspace_side` are one-to-one.
+- `pg_js_bundles()` (`asset-list-files.md`) maps each `.min.js` under `assets/js/` to its sources in run order. `workspace.min.js` joins the scripts of every Workspace screen (`workspace_editor.js` first, `workspace.js` last); `workspace_palette`, `workspace_board_channel`, `workspace_tour`, `workspace_guest` and `workspace_side` are one-to-one.
 - `workspace_side.min.js` (the Workspace list of the main menu) is loaded by `output_menu()` on every panel page of the team, so it stays small and apart from `workspace.min.js` (`tests/js_bundles_test.php`).
 - `backend.min.js` is built from `backend.src.js` (every panel screen; #2054: 502 to 219 KB); `output_header()` prints it with `pg_js_bundle_tags(..., false)`, not deferred, because the screens' inline scripts call it as they run.
 - `chat_backend.min.js` from `chat_backend.src.js` (the chat page, #12558).

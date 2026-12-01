@@ -1,0 +1,5 @@
+# assets/js/pg_link_resolve.min.js
+# The link resolver's browser twin (window.PGLinkResolve,
+# includes/fn/link_resolve.php).
+
+assets/js/pg_link_resolve.js

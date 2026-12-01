@@ -145,10 +145,10 @@ function test_workspace_task_read_wired_into_the_drawer()
 	pg_assert_contains('window.PGWsTaskRead.newForm(self, body, readHelpers())', $source, 'New task keeps a short form');
 	pg_assert_contains("window.PGWsTaskRead = { page: page, newForm: newForm };", workspace_task_read_test_source());
 
-	$bundles = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php');
+	$bundles = pg_js_bundles()['assets/js/workspace.min.js'];
 
-	pg_assert_contains("'assets/js/workspace_task_read.js',", $bundles, 'the part is in the Workspace bundle');
-	pg_assert_true(strpos($bundles, "'assets/js/workspace_task_read.js',") < strpos($bundles, "'assets/js/workspace.js',"), 'and before workspace.js, which calls it');
+	pg_assert_true(in_array('assets/js/workspace_task_read.js', $bundles, true), 'the part is in the Workspace bundle');
+	pg_assert_true(array_search('assets/js/workspace_task_read.js', $bundles, true) < array_search('assets/js/workspace.js', $bundles, true), 'and before workspace.js, which calls it');
 }
 
 function test_workspace_task_read_keys_stay_in_the_picker()

@@ -147,7 +147,7 @@ function test_ws_saved_replies_picker_wiring()
 	pg_assert_contains('self.replaceTyped(count, { text: \'\' });', $stored, 'the ;word goes inside that step');
 	pg_assert_contains('markupNodes(blocks, labels || {}, self.options.removeLabel)', $editor);
 
-	pg_assert_contains("'assets/js/workspace_replies.js',\n            'assets/js/workspace.js',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'bundled before workspace.js');
+	pg_assert_same(array('assets/js/workspace_replies.js', 'assets/js/workspace.js'), array_slice(pg_js_bundles()['assets/js/workspace.min.js'], -2), 'bundled before workspace.js');
 	pg_assert_contains("'saved_replies' => ws_saved_replies_ready(),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'));
 
 	foreach (array('ws_saved_replies', 'ws_saved_reply_save', 'ws_saved_reply_delete') as $action) {

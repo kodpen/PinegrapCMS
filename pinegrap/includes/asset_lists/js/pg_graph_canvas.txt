@@ -1,0 +1,5 @@
+# assets/js/pg_graph_canvas.min.js
+# The graph canvas core (window.PGGraphCanvas), printed before the
+# scripts that draw on it: the flow canvas first.
+
+assets/js/pg_graph_canvas.js

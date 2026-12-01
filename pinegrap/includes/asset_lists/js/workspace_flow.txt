@@ -1,0 +1,7 @@
+# assets/js/workspace_flow.min.js
+# The flow canvas, then the quick setup's dialog (window.PGWsFlowQuick);
+# the variable chips first, for the WhatsApp box's variables.
+
+assets/js/pg_var_chips.js
+assets/js/workspace_flow.js
+assets/js/workspace_flow_quick.js

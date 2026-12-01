@@ -1,0 +1,6 @@
+# assets/js/pg_editor_bridge.min.js
+# The rich text editor's bridge to the picker and the Unsplash
+# dialog (pg_editor_bridge_script(), includes/fn/editor.php).
+
+assets/js/pg_unsplash.js
+assets/js/pg_ckeditor_picker.js
