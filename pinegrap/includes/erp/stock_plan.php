@@ -635,16 +635,8 @@ function erp_stock_plan_units($from, $to)
         }
     }
 
-    foreach ($order_parts + $invoice_parts as $parts) {
-        foreach ($parts as $id => $quantity) {
-            $ids[(int) $id] = true;
-        }
-    }
-
-    foreach ($bundles as $parts) {
-        foreach ($parts as $id => $quantity) {
-            $ids[(int) $id] = true;
-        }
+    foreach (erp_stock_plan_part_ids(array($order_parts, $invoice_parts, $bundles)) as $id) {
+        $ids[$id] = true;
     }
 
     $stock = erp_stock_plan_tracked(array_keys($ids));
@@ -654,6 +646,30 @@ function erp_stock_plan_units($from, $to)
     }
 
     return erp_stock_plan_count_units($lines, array_fill_keys(array_keys($stock), true), $bundles);
+}
+
+/**
+ * The component ids of several maps of line or bundle id => component =>
+ * units. Each map is read on its own: order lines and invoice lines are
+ * numbered in two tables, so one id can stand in both, and a union of the
+ * maps by key would drop one of them. Pure.
+ *
+ * @param array<int,array<int,array<int,int>>> $maps
+ * @return int[]
+ */
+function erp_stock_plan_part_ids(array $maps)
+{
+    $ids = array();
+
+    foreach ($maps as $map) {
+        foreach ($map as $parts) {
+            foreach ($parts as $id => $quantity) {
+                $ids[(int) $id] = true;
+            }
+        }
+    }
+
+    return array_keys($ids);
 }
 
 /**

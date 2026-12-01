@@ -256,3 +256,17 @@ function test_erp_stock_plan_job_catalogue()
 	pg_assert_contains("pg_cron_ran('erp_stock_plan_job')", $job, 'a finished run is recorded');
 	pg_assert_contains("pg_cron_due_again('erp_stock_plan_job'", $job, 'an unfinished run comes back');
 }
+
+// An order line and an invoice line can share an id (two tables); the
+// components of both are looked up, or a component sold only in a bundle on
+// a manual sales invoice was taken for untracked and its units were lost.
+function test_erp_stock_plan_part_ids_keep_both_sources()
+{
+	$ids = erp_stock_plan_part_ids(array(
+		array(57 => array(10 => 1)),
+		array(57 => array(20 => 2), 58 => array(10 => 1)),
+		array(9 => array(30 => 1)),
+	));
+	sort($ids);
+	pg_assert_same(array(10, 20, 30), $ids, 'every component of every source');
+}
