@@ -68,3 +68,16 @@ function test_page_experiments_status_column_reads_the_summary()
 		pg_assert_contains($count, $status, $count . ' is shown');
 	}
 }
+
+// On a phone the tables scroll sideways at 40rem: a header that wraps word
+// by word made the head row four lines tall ("Change against the live
+// page" squeezed beside the publish buttons), so the heads stay on one line.
+function test_experiment_tables_keep_their_heads_on_one_line()
+{
+	$sheet = page_experiments_layout_source();
+	$results = (string) file_get_contents(PG_FUNCTIONS_DIR . '/experiments.php');
+
+	pg_assert_contains('<thead class="text-nowrap"><tr><th>\' . h(lang(\'Variant\'))', $sheet, 'the sheet\'s variant table');
+	pg_assert_contains('<thead class="text-nowrap"><tr><th>\' . h(lang(\'Variant\'))', $results, 'the results\' variant table');
+	pg_assert_contains('<thead class="text-nowrap"><tr><th>\' . h(lang(\'Name\'))', $results, 'the results list');
+}
