@@ -15,7 +15,7 @@ description: Excel cells changed in the file window (office_edit.php, PR #656): 
 ## How is a typed value stored?
 - Only rows with a change are parsed (DOM keeping the root's namespaces), a row the sheet lacks made (#11928); the rest is copied byte for byte. A new cell goes in column order, styled like the row (customFormat) or the column.
 - Text is an inline string; the shared string table and its counts are never touched.
-- A cell keeps its kind: text stays text; a number or empty cell takes a number (dot, or a lone comma as decimal mark; leading zeros and over 15 digits stay text). A Number/Money/Percent text cell takes a number, a Date one a date (`office-sheet-number-text.md`).
+- A cell keeps its kind: text stays text; a number or empty cell takes a number (panel's mark, `office-sheet-decimal-mark.md`; leading zeros and over 15 digits stay text). A Number/Money/Percent text cell takes a number, a Date one a date (`office-sheet-number-text.md`).
 - A date- or time-styled cell (`pg_office_xlsx_date_styles()`, h/s formats too) takes 2026-10-19 or 19.10.2026, with a time, as a day count (1904 books too), and a time alone (08:45, 8:45:30, 25:30 for [h]) or the preview's day-0 form of a time cell (1899-12-30 08:30, #773) as a day fraction (#1151; before, a time was saved as text and left out of sums).
 - Yes/no: TRUE/FALSE/DOĞRU/YANLIŞ/1/0.
 - A text-formatted cell is always text: `@` in the format's first section (`pg_office_xlsx_text_format()`; `;` and `@` in quotes, brackets, `\` escapes, `_x`/`*x` are characters), so accounting formats (`…;_-@_-`) and Excel's `d/m/yy;@` dates take numbers and dates (#837, PR #1261); a leading "=" is a simple formula when it reads as one, else text (`office-sheet-formula-save.md`).

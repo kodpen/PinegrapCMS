@@ -204,25 +204,40 @@ function pg_office_xlsx_clean_text($text)
 
 /**
  * A typed number as the sheet stores it, or null when the text is not one.
- * A comma is taken as the decimal mark when it is the only mark (Turkish
- * input); grouping marks are not read, so "1.234,5" stays text. Text with a
- * leading zero ("007", a phone number) and numbers longer than a
- * spreadsheet keeps exactly (15 digits) stay text too, as they would lose
- * what makes them what they are.
+ * The text is read with the panel's decimal mark (pg_number_separators()),
+ * as the grid draws numbers: where the mark is a comma (Turkish) a lone
+ * comma or point is the decimal mark and grouping marks are not read, so
+ * "1.234,5" stays text; where the mark is a point a comma only groups
+ * thousands, so "1,234.5" is 1234.5 and "20,5" stays text rather than
+ * becoming a number a thousand times off. Text with a leading zero ("007",
+ * a phone number) and numbers longer than a spreadsheet keeps exactly
+ * (15 digits) stay text too, as they would lose what makes them what they
+ * are.
  *
- * @param string $text
+ * @param string      $text
+ * @param string|null $decimal the decimal mark typed with; null for the panel's
  * @return string|null
  */
-function pg_office_xlsx_parse_number($text)
+function pg_office_xlsx_parse_number($text, $decimal = null)
 {
     $text = trim((string) $text);
 
-    if (!preg_match('/^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/', $text, $match)) {
+    if ($decimal === null) {
+        $decimal = pg_office_typed_decimal_mark();
+    }
+
+    if ($decimal === ',') {
+        $pattern = '/^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/';
+    } else {
+        $pattern = '/^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?(?:[eE]([+-]?\d{1,3}))?$/';
+    }
+
+    if (!preg_match($pattern, $text, $match)) {
         return null;
     }
 
     $sign = ($match[1] === '-') ? '-' : '';
-    $whole = $match[2];
+    $whole = str_replace(',', '', $match[2]);
     $fraction = isset($match[3]) ? $match[3] : '';
     $exponent = isset($match[4]) ? $match[4] : '';
 
@@ -257,6 +272,36 @@ function pg_office_xlsx_parse_number($text)
     }
 
     return $sign . $number;
+}
+
+/**
+ * The decimal mark a typed number is read with: the panel's
+ * (pg_number_separators()), a point when that is not loaded. A mark given
+ * (',' or '.') is used from then on in this request, '' goes back to the
+ * panel's: the unit tests read Turkish and English input in one run.
+ *
+ * @param string|null $set
+ * @return string ',' or '.'
+ */
+function pg_office_typed_decimal_mark($set = null)
+{
+    static $mark = null;
+
+    if ($set !== null) {
+        $mark = in_array($set, array(',', '.'), true) ? $set : null;
+    }
+
+    if ($mark !== null) {
+        return $mark;
+    }
+
+    if (!function_exists('pg_number_separators')) {
+        return '.';
+    }
+
+    $separators = pg_number_separators();
+
+    return ($separators['decimal'] === ',') ? ',' : '.';
 }
 
 /**

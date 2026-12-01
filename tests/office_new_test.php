@@ -42,6 +42,7 @@ function test_office_new_blank_cell()
 
 function test_office_new_workbook_opens_editable()
 {
+	pg_office_typed_decimal_mark(',');
 	$path = office_new_test_path('xlsx');
 
 	pg_assert_true(pg_office_new_write('xlsx', $path), 'written');
@@ -84,6 +85,7 @@ function test_office_new_workbook_opens_editable()
 	pg_assert_same('Ürün', $rows[1][0]['v'], 'its typed text there');
 
 	@unlink($path);
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_new_document_opens_editable()
