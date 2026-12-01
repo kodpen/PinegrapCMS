@@ -5442,28 +5442,69 @@ function update_config_define($content, $key, $value, $type = 'string') {
 // an empty config. When the data directory itself is not writable but the file
 // is (the documented 777-on-the-file setup), the write falls back to in place.
 // Returns true when config.php holds the new content.
-function pg_write_config_file($content) {
+//
+// A successful write asks OPcache to forget the file (pg_opcache_forget()):
+// without it the next request includes the cached config.php of before the
+// write for up to opcache.revalidate_freq seconds (never, with
+// validate_timestamps off), draws the old values, and a save made from that
+// screen writes them back over the new ones. $path is for the tests.
+function pg_write_config_file($content, $path = null) {
     if (!is_string($content) || (trim($content) === '')) {
         return false;
     }
 
+    $path = ($path === null) ? CONFIG_FILE_PATH : (string) $path;
     $length = strlen($content);
-    $temp = dirname(CONFIG_FILE_PATH) . '/config.' . uniqid('tmp') . '.php';
+    $temp = dirname($path) . '/config.' . uniqid('tmp') . '.php';
 
     if (@file_put_contents($temp, $content, LOCK_EX) === $length) {
         // Keep the mode the operator gave config.php; the temp file was
         // created with the default umask.
-        $mode = @fileperms(CONFIG_FILE_PATH);
+        $mode = @fileperms($path);
         if ($mode !== false) {
             @chmod($temp, $mode & 0777);
         }
-        if (@rename($temp, CONFIG_FILE_PATH)) {
+        if (@rename($temp, $path)) {
+            pg_opcache_forget($path);
             return true;
         }
     }
     @unlink($temp);
 
-    return (@file_put_contents(CONFIG_FILE_PATH, $content, LOCK_EX) === $length);
+    if (@file_put_contents($path, $content, LOCK_EX) !== $length) {
+        return false;
+    }
+
+    pg_opcache_forget($path);
+
+    return true;
+}
+
+// Tell OPcache a PHP file the software rewrote has changed, so the next
+// request compiles it again instead of serving the cached copy until
+// opcache.revalidate_freq passes. Optional: a host may disable the function
+// or limit it with opcache.restrict_api (a warning, silenced here).
+//
+// Called with a second argument, it sets what is called instead (a callable)
+// or puts the real call back (false); the tests use it.
+// Returns true when OPcache dropped the file.
+function pg_opcache_forget($path, $replace = null) {
+    static $instead = null;
+
+    if ($replace !== null) {
+        $instead = is_callable($replace) ? $replace : null;
+        return false;
+    }
+
+    if ($instead !== null) {
+        return (bool) call_user_func($instead, (string) $path);
+    }
+
+    if (!function_exists('opcache_invalidate')) {
+        return false;
+    }
+
+    return (bool) @opcache_invalidate((string) $path, true);
 }
 
 // Remove a define() line entirely (called when value is empty)
