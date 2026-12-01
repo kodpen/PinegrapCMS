@@ -123,7 +123,14 @@ function get_custom_form_confirmation_screen_content($properties)
             $row = mysqli_fetch_assoc($result);
             
             $data = '<a href="' . OUTPUT_PATH . h($row['name']) . '" target="_blank">' . h($row['name']) . '</a>';
-            
+
+        // A signature's row holds only the file id: the drawing is printed
+        // from its file, as the ^^token^^ prints it everywhere else.
+        } else if ($field['type'] == 'signature') {
+            $signature_file = $field['file_id'] ? db_value("SELECT name FROM files WHERE id = '" . e((int) $field['file_id']) . "'") : '';
+
+            $data = prepare_form_data_for_output((string) $signature_file, 'signature', true);
+
         // else field does not have file upload type
         } else {
             // if there is more than one value, get all values
