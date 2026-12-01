@@ -2144,7 +2144,7 @@ function ws_handle_action($action, $request)
 
             // A screen that printed the Workspace list's data with the page
             // (ws_side_inline()) already holds the channels, groups,
-            // discussions and inbox count: they are not read twice. With the
+            // discussions and notification counts: they are not read twice. With the
             // Workspace off only the Flows screen asks: none of them.
             $workspace = ws_enabled();
             $lean = !empty($request['lean']);

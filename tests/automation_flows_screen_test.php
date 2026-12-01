@@ -185,7 +185,8 @@ function test_automation_flows_screen_gate_and_answers()
 	$boot = automation_flows_screen_test_case('ws_bootstrap');
 
 	pg_assert_contains("'channels'    => !\$workspace ? array() :", $boot, 'no channels with the Workspace off');
-	pg_assert_contains("'inbox'       => !\$workspace ? 0 :", $boot, 'no inbox with the Workspace off');
+	pg_assert_contains("'notices'     => !\$workspace ? 0 :", $boot, 'no notices with the Workspace off');
+	pg_assert_false(strpos($boot, "'inbox'") !== false,'the list counts its notices, not the inbox');
 
 	pg_assert_contains("(\$runnable || !ws_enabled()) ? null : ws_flows_scheduled_rows(\$viewer)", automation_flows_screen_test_case('ws_flow_list'), 'the list ends with no scheduled actions');
 	pg_assert_contains("((int) (\$request['channel_id'] ?? 0) > 0) && ws_enabled()", automation_flows_screen_test_case('ws_flow_run_start'), 'no run card into a channel');
