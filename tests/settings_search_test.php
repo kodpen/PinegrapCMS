@@ -627,3 +627,50 @@ function test_settings_search_service_names_keep_every_earlier_hit()
 
 	pg_assert_same(array(), $lost, 'the palette keeps every earlier hit');
 }
+
+// A hit found by a field's label names that label; the dialog finds it among
+// the card's labels the way pg_settings_card_labels() read them (spaces
+// folded, no trailing colon or star, case and Turkish letters folded), so it
+// can bring that field into view instead of leaving it below the card's top.
+function test_settings_search_hit_finds_its_field_label_in_the_card()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$js = settings_search_test_source('assets/js/backend.src.js');
+	$code_js = '';
+
+	foreach (array('fold', 'labelText', 'labelAt') as $name) {
+		$start = strpos($js, "\n    function " . $name . '(');
+		$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
+		if (!pg_assert_true(($start !== false) && ($end !== false), 'backend.src.js has ' . $name . '()')) {
+			return;
+		}
+		$code_js .= substr($js, $start, $end - $start + 6) . "\n";
+	}
+
+	$texts = array("Ad ve adres", "Kuruluş  Adı", "Kuruluş Posta\n Kodu:", "IBAN *", "İzleme kodu");
+	$cases = array(
+		array('Kuruluş Posta Kodu', 2),
+		array('kurulus adi', 1),
+		array('IBAN', 3),
+		array('izleme kodu', 4),
+		array('Posta Kodu', -1),
+		array('', -1),
+	);
+
+	$code_js .= 'var texts = ' . json_encode($texts) . ';' . "\n"
+		. 'console.log(JSON.stringify(' . json_encode(array_column($cases, 0)) . '.map(function (f) { return labelAt(texts, f); })));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgssf');
+	file_put_contents($file, $code_js);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array_column($cases, 1), json_decode(implode("\n", $out), true), 'each field finds its own label, a part of one finds none');
+}
