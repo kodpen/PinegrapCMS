@@ -1261,6 +1261,12 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
                 foreach ($_pg_actions as $_pg_act) {
                     $_pg_at = isset($_pg_act['type']) ? (string)$_pg_act['type'] : '';
                     if ($_pg_at === 'discount order') {
+                        // Only one order discount is taken off, the one
+                        // apply_offers_to_cart() kept as the best; another
+                        // whose rule is met never applies.
+                        if ($_pg_aid !== $_pg_doi) {
+                            continue;
+                        }
                         // A ladder discounts nothing below its first rung,
                         // so the offer is not listed until the cart gets there.
                         if (pg_offer_tiers($_pg_aid) && (pg_offer_tier_percentage($_pg_aid, $sub_cents) <= 0)) {
