@@ -31,6 +31,6 @@ description: Main menu rows that open their entries in a panel inside the menu: 
 - Their handler cancels the click (no leaving bar); the drawer's close-on-link handler ignores them.
 - Rows carry `no-popover`: `pgBindTitlePopovers()` leaves them the title hint.
 - The panel CSS outweighs `#menu .menu-body .bi { font-size: 1.3rem }` (entries carry `bi`). The head is a tinted bar with a smaller title.
-- A long entry wraps beside its icon (flex row), no ellipsis: `pg_menu_panel()` drops the entries' `text-truncate`, whose utilities layer beats the panel CSS.
+- A long entry wraps beside its icon (flex row), no ellipsis: `pg_menu_panel()` drops the entries' `text-truncate`; the entry rule's `white-space: normal` beats `.btn`'s nowrap.
 
 Related: docs/memory/ui/main-menu-states.md, docs/memory/ui/loading-curtain.md, docs/memory/ui/main-menu-categories.md

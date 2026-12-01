@@ -12,4 +12,7 @@ description: The phone main menu drawer (below lg) is inert while shut, Escape g
 - It shuts (`drawerLostFocus()`, a `focusout` on `.software-sidebar` in `initMenuDrawer()`), as the widened rail of a wide screen does; that rail's handler acts only while `.pg-menu-peek` is set, never in drawer mode. The sidebar comes before `.software-content` in the page, so Tab past the last row used to walk the controls under the scrim.
 - Not shut: focus moving into a `[data-pg-menu-hold]` layer, or onto `#menu_mode_toggle` (its own click toggles the drawer; shutting on its mousedown focus would reopen it). A `focusout` with no `relatedTarget` (a frame, a blank spot, a redrawn row) is read on the next turn from `document.activeElement`; `<body>` counts as staying.
 
+## Does a scroll in the open drawer move the page behind it?
+- No: below lg and on drawer-only screens `#menu .menu-body` has `overscroll-behavior: contain`. Without it a scroll past the list's end moved the page under the scrim (`tests/menu_drawer_scroll_test.php`).
+
 Related: docs/memory/ui/main-menu-states.md, docs/memory/ui/settings-modal-layout.md
