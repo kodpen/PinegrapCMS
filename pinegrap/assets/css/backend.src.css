@@ -15550,9 +15550,11 @@ html[data-bs-theme="dark"] .ws-group-icon {
   min-width: 0;
   line-height: 1.2;
 }
-.ws-direct-names .ws-head-name {
+.ws-direct-heading {
+  min-width: 0;
   margin: 0;
-  font-size: inherit;
+}
+.ws-direct-names .ws-head-name {
   font-weight: 600;
 }
 .ws-direct-seen {

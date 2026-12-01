@@ -13186,6 +13186,7 @@
             var card = el('div', 'ws-channel-card ws-direct-card');
             var head = el('div', 'ws-head ws-head-channel ws-head-direct');
             var title = el('div', 'ws-head-title ws-head-row');
+            var heading = el('h2', 'ws-direct-heading');
             var who = button('ws-direct-who', '');
             var names = el('span', 'ws-direct-names');
             var actions = el('div', 'ws-head-actions');
@@ -13194,11 +13195,12 @@
             self.tabsNode = null;
             head.appendChild(channelsToggle());
             who.appendChild(avatar(person, '2rem', true));
-            names.appendChild(el('h2', 'ws-head-name', person.name));
+            names.appendChild(el('span', 'ws-head-name', person.name));
             names.appendChild(el('span', 'ws-direct-seen', channel.direct.gone ? '' : directSeen(person)));
             who.appendChild(names);
             who.title = person.last_seen_exact ? t('dm_last_seen') + ': ' + person.last_seen_exact : person.name;
-            title.appendChild(channel.direct.gone ? who : personCardHook(who, channel, person, true));
+            heading.appendChild(channel.direct.gone ? who : personCardHook(who, channel, person, true));
+            title.appendChild(heading);
             head.appendChild(title);
 
             var find = button('pg-icon-button pg-icon-button-sm', '', 'bi-search', t('channel_search'));
