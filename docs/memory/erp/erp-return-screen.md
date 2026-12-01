@@ -13,4 +13,10 @@ description: Which invoice the return screen opens for (erp_return_refusal(): is
 ## How does it fit a phone?
 - Below `sm` the #, Already Returned and Unit price columns are hidden (`d-none sm:d-table-cell`); an earlier return shows under the description (`sm:d-none`). The Returning box stays in view at 375 px (#5693).
 
+## What does a second press of Create the Return or Cancel do?
+- It never gives back more than was sold: `erp_invoice_return()` locks the parent invoice (`SELECT ... FOR UPDATE`) inside its transaction and reads and builds the lines again there, so the second press sees the first one's `returned_qty` and is refused ("You cannot return more than was sold.") when the goods are no longer left.
+- Before (order returns hunt, 2026-12-01), the lines were read before the transaction: a double click of a full return issued two returns, credited the account twice and brought the stock back twice.
+- A partial return pressed twice while enough is left still makes two documents: nothing tells a second press from a second return.
+- Cancel (`erp_invoice_cancel()`) locks the document the same way and asks "already cancelled" and "a return against it" again under the lock, so a double press posts one reversal and gives a return's quantities back once. Pinned by `tests/returns_hunt_2_test.php`.
+
 Related: docs/memory/erp/erp-return-documents.md, docs/memory/erp/erp-number-input-and-display.md
