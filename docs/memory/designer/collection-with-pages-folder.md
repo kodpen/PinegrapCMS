@@ -27,5 +27,7 @@ description: Where "New collection with pages" (DO23) puts what it makes: the co
 ## What about a collection that is there, and a stop half way?
 - "One that is there": the collection's page is not moved, renamed or changed; only the two pages are made, as drafts.
 - A stop half way keeps the collection's page where it is; "Try again" makes no second folder and no second collection.
+## Does the folder's name read right in every language?
+- Not yet (#12751): `lang('Collections')` is also the ERP's key for money collected, so Turkish shows "Tahsilatlar" and German "Zahlungseingänge". A different English wording is needed; which one is open with the architect.
 
 Related: docs/memory/designer/designer-options-collection-drawing.md, docs/memory/designer/designer-options-collection-drawing-made.md, docs/memory/designer/page-drafts.md
