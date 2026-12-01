@@ -882,7 +882,7 @@ function test_proto_hotspots_view_shortest_path()
 	pg_assert_contains("if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);", $source, 'let go without a move, it asks for the path');
 	pg_assert_contains("if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));", $source, 'Shift+Enter on a frame does the same');
 	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first, then closes the open flow');
-	pg_assert_contains("[tidy, reload, ui.pathBtn]", $source, 'the row sits in the canvas bar\'s More menu');
+	pg_assert_contains("[tidy, reload, ui.pathBtn, exportRow]", $source, 'the row sits in the canvas bar\'s More menu');
 	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProtoPathMap(), p.from, p.to);", $source, 'the path comes from pathOf(), over every frame');
 	pg_assert_contains("_sdProto.canvas.trail(found ? found.edges : null);", $source, 'its arrows are the core\'s trail');
 	pg_assert_contains("_sdT('No path from {var:1} to {var:2}: no link leads there.'", $source, '"No path" said plainly');
@@ -3341,4 +3341,117 @@ function test_proto_hotspots_view_status_lens()
 	foreach (array('.sd-proto-head2 {', '.sd-proto-pill {', '.sd-proto-rv {', '.sd-proto-cmb {', '.sd-proto-filter {', '.sd-proto-filter-btn {', '.sd-proto .pgc-node.sd-proto-dim {', '.sd-proto-fardot.sd-proto-fardot-status {', '.sd-proto-legend-status {', '.sd-vb-btn.sd-proto-lens-on {') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}
+}
+
+// "Export site map…" (board F7): the rows both the printed sheet and the
+// CSV are built from (siteMapRows), by clicks from the start page, each
+// page under the page that first leads to it as in the site map, the
+// pages no link leads to last; an e-mail page left out as the site map
+// leaves it; the links out and in and the problems a page; the CSV with
+// its byte order mark, quoted cells and the formula guard (siteMapCsv).
+function test_proto_hotspots_site_map_rows()
+{
+	$tab = function ($id, $to) {
+		return array('nodeId' => $id, 'source' => 'href', 'href' => '/' . $to, 'label' => $to, 'mark' => 'tab', 'tab' => $to, 'draft' => false);
+	};
+	$page = function ($key, $name, $hotspots, $shared = array(), $email = false) {
+		return array('key' => $key, 'pageId' => (int) substr($key, 1), 'name' => $name, 'hotspots' => $hotspots, 'shared' => $shared, 'email' => $email);
+	};
+	$marked = array(
+		'pages' => array(
+			$page('p1', '=Home', array($tab('a', 'p2'), $tab('b', 'p3'), $tab('c', 'p6'), array('nodeId' => 'x', 'source' => 'btn', 'href' => 'https://x.org/', 'label' => 'X', 'mark' => 'external', 'tab' => '', 'draft' => false))),
+			$page('p2', "Shop, \"best\"\nnew", array($tab('a', 'p4')), array(9)),
+			$page('p3', 'About', array($tab('a', 'p4')), array(5)),
+			$page('p4', 'Blog', array($tab('a', 'p1'))),
+			$page('p5', 'Contact', array()),
+			$page('p6', 'Welcome mail', array(), array(), true),
+			$page('p7', 'Old', array($tab('a', 'p5'))),
+			$page('p8', 'Cart', array(
+				array('nodeId' => 'e', 'source' => 'href', 'href' => '', 'label' => 'Soon', 'mark' => 'empty', 'tab' => '', 'draft' => false),
+				array('nodeId' => 'g', 'source' => 'href', 'href' => '/gone', 'label' => 'Gone', 'mark' => 'broken', 'tab' => '', 'draft' => false),
+			)),
+		),
+		'shared' => array(
+			array('id' => 5, 'name' => 'Header', 'pages' => 1, 'loaded' => true, 'hotspots' => array($tab('h', 'p5'))),
+			array('id' => 9, 'name' => 'Cart', 'pages' => 1, 'loaded' => true, 'widget' => 'cart', 'reaches' => array(8), 'hotspots' => array()),
+		),
+	);
+	$status = array(
+		'p:p1' => array('saved' => true, 'draft' => false, 'address' => '/', 'title' => 'Welcome'),
+		'p:p2' => array('saved' => true, 'draft' => true, 'address' => '/shop', 'title' => ''),
+		'p:p3' => array('saved' => true, 'draft' => false, 'changed' => true, 'address' => '/about', 'title' => '+1 deal'),
+		'p:p7' => array('saved' => true, 'draft' => true, 'scheduled' => true, 'address' => '/old', 'title' => '@old'),
+	);
+	$words = array(
+		'head' => array('Page', 'Address', 'Title', 'Status', 'Clicks from Start', 'Links out', 'Links in', 'Problems'),
+		'status' => array('live' => 'Live', 'draft' => 'Draft', 'changed' => 'Changed', 'scheduled' => 'Scheduled'),
+	);
+	$out = proto_hotspots_test_node('var m = ' . proto_hotspots_test_js($marked) . ', st = ' . proto_hotspots_test_js($status) . ';'
+		. ' var flow = H.layout(m, {}, {}), tree = H.layout(m, {}, { arrange: "tree" });'
+		. ' var rows = H.siteMapRows(flow, st);'
+		. ' var one = H.siteMapRows(H.layout({ pages: [m.pages[4]], shared: [] }, {}, {}), function (f) { return { saved: true, address: "/contact" }; });'
+		. ' out = { rows: rows, same: JSON.stringify(H.siteMapRows(tree, st)) === JSON.stringify(rows), one: one, none: H.siteMapRows(null, null),'
+		. ' csv: H.siteMapCsv(rows, ' . proto_hotspots_test_js($words) . '),'
+		. ' cells: ["=1+2", "+x", "-y", "@z", "a,b", "say \"hi\"", "two\nlines", "plain", 12, null, "-", " =no"].map(H.csvCell) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	$row = function ($id, $name, $address, $title, $status, $clicks, $o, $i, $problems) {
+		return array('id' => $id, 'name' => $name, 'address' => $address, 'title' => $title, 'status' => $status, 'clicks' => $clicks, 'out' => $o, 'in' => $i, 'problems' => $problems);
+	};
+	pg_assert_same(array(
+		$row('p:p1', '=Home', '/', 'Welcome', 'live', 0, 4, 1, 0),
+		$row('p:p2', "Shop, \"best\"\nnew", '/shop', '', 'draft', 1, 1, 1, 0),
+		$row('p:p3', 'About', '/about', '+1 deal', 'changed', 1, 1, 1, 0),
+		$row('p:p4', 'Blog', '', '', 'draft', 2, 1, 2, 0),
+		$row('p:p8', 'Cart', '', '', 'draft', 2, 2, 0, 2),
+		$row('p:p5', 'Contact', '', '', 'draft', 2, 0, 2, 0),
+		$row('p:p7', 'Old', '/old', '@old', 'scheduled', null, 1, 0, 1),
+	), $out['rows'], 'by clicks from Start, each page under the page that first leads to it (a shared part\'s link and a widget\'s page from the page placing it), the unreached last; the e-mail page left out; a page with no facts a draft');
+	pg_assert_true($out['same'], 'the same rows from either arrangement');
+	pg_assert_same(array($row('p:p5', 'Contact', '/contact', '', 'live', 0, 0, 0, 0)), $out['one'], 'a design of one page: its start, the facts from a function');
+	pg_assert_same(array(), $out['none'], 'no layout: no rows');
+	pg_assert_same(array("'=1+2", "'+x", "'-y", "'@z", '"a,b"', '"say ""hi"""', "\"two\nlines\"", 'plain', '12', '', "'-", ' =no'), $out['cells'], 'a cell starting a formula gets an apostrophe; a comma, a quote or a line break is quoted');
+	pg_assert_same("\xEF\xBB\xBF" . implode("\r\n", array(
+		'Page,Address,Title,Status,Clicks from Start,Links out,Links in,Problems',
+		"'=Home,/,Welcome,Live,0,4,1,0",
+		"\"Shop, \"\"best\"\"\nnew\",/shop,,Draft,1,1,1,0",
+		"About,/about,'+1 deal,Changed,1,1,1,0",
+		'Blog,,,Draft,2,1,2,0',
+		'Cart,,,Draft,2,2,0,2',
+		'Contact,,,Draft,2,0,2,0',
+		"Old,/old,'@old,Scheduled,,1,0,1",
+	)) . "\r\n", $out['csv'], 'the CSV: UTF-8 with a byte order mark, the heads, a row a page, empty clicks for a page no link leads to');
+}
+
+// The view's side of "Export site map…": the More menu's row, the dialog,
+// the printed sheet built with DOM nodes in a hidden frame (never
+// innerHTML), the CSV download.
+function test_proto_hotspots_view_export_site_map()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"_sdProtoMenuRow('bi-file-earmark-arrow-down', _sdT('Export site map…'), false, function () { _sdProtoExportOpen(); });" => 'the More menu\'s row',
+		"[tidy, reload, ui.pathBtn, exportRow]" => 'last in More',
+		"esc(_sdT('Export site map'))" => 'the dialog\'s title',
+		"_sdT('The pages of this design by clicks from the start page.')" => 'the dialog\'s line',
+		"esc(_sdT('Print or save as PDF'))" => 'Print or save as PDF',
+		"esc(_sdT('Download CSV'))" => 'Download CSV',
+		"window.PGProtoHotspots.siteMapRows(map, function (item) {" => 'the rows from the whole layout',
+		"var frame = document.createElement('iframe');" => 'a hidden frame, no window opened',
+		"box.appendChild(mk('div', 'name', row.name));" => 'a name written as text',
+		"break-inside: avoid;" => 'a box never breaks across sheets',
+		"win.print();" => 'printed from the frame',
+		"window.PGProtoHotspots.siteMapCsv(rows, {" => 'the CSV',
+		"a.download = base + '-site-map.csv';" => 'the file\'s name',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	$at = strpos($source, 'function _sdProtoExportPrint(');
+	$end = strpos($source, 'function _sdProtoExportCsv(');
+	pg_assert_true($at !== false && $end !== false && strpos(substr($source, $at, $end - $at), 'innerHTML') === false, 'the printed sheet never uses innerHTML');
+	pg_assert_contains('.dialog.sd-proto-export {', $css, 'the dialog styled');
 }

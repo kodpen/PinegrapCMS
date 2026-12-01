@@ -9043,6 +9043,9 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
    longer than it ends with an ellipsis. */
 .sd-proto-suggest-pick select { flex: 1 1 150px; min-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sd-proto-suggest-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; padding-left: 26px; }
+/* Export site map: a small dialog. */
+.dialog.sd-proto-export { width: 420px; max-width: calc(100vw - 32px); }
+.dialog.sd-proto-export .dialog-footer { flex-wrap: wrap; gap: 8px; }
 .sd-proto .pgc-edge.pgc-edge-dashed .pgc-edge-line { stroke: var(--sd-text-muted); marker-end: url(#sd-proto-arrow); }
 .sd-proto-unreached {
     flex: none; padding: 0 6px; border-radius: 9px; white-space: nowrap;
