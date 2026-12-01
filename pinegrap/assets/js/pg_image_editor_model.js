@@ -2301,7 +2301,7 @@
 
     // The New image dialog's sizes and the artboard tool's preset chips;
     // custom takes the width and height typed in.
-    var BOARD_PRESETS = [['square', 1080, 1080], ['portrait', 1080, 1350], ['story', 1080, 1920], ['share', 1200, 630], ['banner', 1920, 600]];
+    var BOARD_PRESETS = [['presentation', 1920, 1080], ['square', 1080, 1080], ['portrait', 1080, 1350], ['story', 1080, 1920], ['share', 1200, 630], ['banner', 1920, 600]];
 
     // The New image dialog's backgrounds.
     var BOARD_BACKGROUNDS = [['#ffffff', 'colorWhite'], ['transparent', 'colorTransparent'], ['#000000', 'colorBlack'], ['#e3f2fd', 'boardLightBlue']];
@@ -14256,8 +14256,8 @@
     // A unit (a layer, or an outermost group as one) spans a side of the
     // board when its box covers RESIZE_SPAN of it. A text drawn under
     // RESIZE_FLOOR px after a resize, when it was not before, is named. At
-    // most RESIZE_MAX sizes at a time: the five presets and a custom one.
-    var RESIZE_SPAN = 0.9, RESIZE_FLOOR = 12, RESIZE_MAX = 6;
+    // most RESIZE_MAX sizes at a time: every preset and a custom one.
+    var RESIZE_SPAN = 0.9, RESIZE_FLOOR = 12, RESIZE_MAX = BOARD_PRESETS.length + 1;
 
     // Layer types whose drawing follows their box, so a bar or a
     // background of them may stretch; a picture, a text or an icon never

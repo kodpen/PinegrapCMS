@@ -54,7 +54,7 @@ function image_editor_artboard_node($script)
 function test_image_editor_artboard_presets()
 {
 	$r = image_editor_artboard_node(
-		'console.log(JSON.stringify({ story: M.boardPreset(1080, 1920), share: M.boardPreset(1200, 630), other: M.boardPreset(1000, 1000),'
+		'console.log(JSON.stringify({ story: M.boardPreset(1080, 1920), share: M.boardPreset(1200, 630), deck: M.boardPreset(1920, 1080), other: M.boardPreset(1000, 1000),'
 		. ' sides: [M.boardSide(3), M.boardSide(9000), M.boardSide("640.4"), M.boardSide("x")], names: M.BOARD_PRESETS.map(function (p) { return p[0]; }) }));'
 	);
 
@@ -65,9 +65,10 @@ function test_image_editor_artboard_presets()
 	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
 	pg_assert_same('story', $r['story'], '1080 x 1920 is the story');
 	pg_assert_same('share', $r['share'], '1200 x 630 is the share image');
+	pg_assert_same('presentation', $r['deck'], '1920 x 1080 is the presentation');
 	pg_assert_same('custom', $r['other'], 'any other size is custom');
 	pg_assert_same(array(16, 8000, 640, 16), $r['sides'], 'sides between 16 and 8000 whole pixels');
-	pg_assert_same(array('square', 'portrait', 'story', 'share', 'banner'), $r['names'], 'the five presets of the dialog');
+	pg_assert_same(array('presentation', 'square', 'portrait', 'story', 'share', 'banner'), $r['names'], 'the presentation first, then the five sizes of the dialog');
 }
 
 // An edge moves only its side; a corner its two; Shift keeps the ratio;

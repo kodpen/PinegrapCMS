@@ -2952,6 +2952,7 @@ function pg_image_editor_strings_artboard()
         'templateRemove'    => lang('Remove from templates'),
         'templateSaved'     => lang('Saved as a template: agents can make canvases from it.'),
         'templateRemoved'   => lang('No longer a template.'),
+        'preset_presentation' => lang('Presentation (16:9)'),
         'preset_square'     => lang('Square post'),
         'preset_portrait'   => lang('Portrait post'),
         'preset_story'      => lang('Story'),
