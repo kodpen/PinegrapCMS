@@ -45,6 +45,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 }
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
+require_once(dirname(__FILE__) . '/form_record_view.php');
 
 // The condition that keeps a query to the forms an owner may open, on the
 // column that holds the form's page id; empty from the manager role up, which
@@ -717,6 +718,10 @@ function api_form_submission_present($row, $values) {
 		// Where the record is read on the site (api_form_submission_url()),
 		// set by the handler beside the row; null when no page shows it.
 		'url'               => isset($row['record_url']) ? (string)$row['record_url'] : null,
+		// Whether the record shows on the site now: it meets the form's
+		// live_when (api_form_visible_ids()), set by the handler beside the
+		// row.
+		'visible'           => !empty($row['record_visible']),
 		'values'            => $values
 	);
 
@@ -1324,11 +1329,15 @@ function api_form_submissions($params) {
 
 	$out = array();
 
+	$visible = api_form_visible_ids($id, $ids);
+
 	foreach ($rows as $row) {
 
 		$key = (int)$row['id'];
 
 		$row['record_url'] = api_form_submission_url($row);
+
+		$row['record_visible'] = isset($visible[$key]);
 
 		$out[] = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$key]) ? $values[$key] : array(), false, $app['owner']));
 
@@ -1404,6 +1413,10 @@ function api_form_submission_owned($form_id, $submission_id) {
 	}
 
 	$row['record_url'] = api_form_submission_url($row);
+
+	$visible = api_form_visible_ids($row['page_id'], array($row['id']));
+
+	$row['record_visible'] = isset($visible[(int)$row['id']]);
 
 	return $row;
 
@@ -2928,6 +2941,7 @@ function api_form_submission_schema() {
 		'order_number'      => 'string?',
 		'paid'              => 'boolean?',
 		'url'               => 'string?',
+		'visible'           => 'boolean',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',
