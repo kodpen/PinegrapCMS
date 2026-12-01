@@ -204,6 +204,31 @@ function test_erp_stock_plan_dead_stock()
 	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(3, null, '2026-11-01', $today, 90, 10), 'a young record says nothing yet');
 }
 
+function test_erp_stock_plan_dead_counts_only_days_in_stock()
+{
+	$today = '2026-11-20';
+	$from = '2025-09-24';
+	$began = '2026-01-10';
+
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(50, null, $from, $today, 90, 10, array('first' => '2026-11-19', 'out' => 0, 'began' => $began)), 'added yesterday with stock: counts from its first night in the record');
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(20, '2026-08-05', $from, $today, 90, 10, array('first' => '2025-10-01', 'out' => 100, 'began' => $began)), 'out of stock 100 days, back last week: the days at 0 do not count');
+	pg_assert_same(array('dead' => true, 'value' => 200), erp_stock_plan_dead(20, '2026-08-21', $from, $today, 90, 10, array('first' => '2025-10-01', 'out' => 0, 'began' => $began)), 'in stock 91 days with no sale');
+	pg_assert_same(array('dead' => true, 'value' => 30), erp_stock_plan_dead(3, null, $from, $today, 90, 10, array('first' => '2026-05-04', 'out' => 109, 'began' => $began)), 'never sold, in stock 91 of its 200 days');
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(3, null, $from, $today, 90, 10, array('first' => '2026-05-04', 'out' => 110, 'began' => $began)), 'never sold, in stock 90 of its 200 days');
+	pg_assert_same(array('dead' => false, 'value' => null), erp_stock_plan_dead(20, '2026-11-01', $from, $today, 90, 10, array('first' => '2025-10-01', 'out' => 0, 'began' => $began)), 'a sale starts the count again');
+	pg_assert_same(array('dead' => true, 'value' => 30), erp_stock_plan_dead(3, null, $from, $today, 90, 10, array('first' => $began, 'out' => 0, 'began' => $began)), 'held when the record began: the days before it count as in stock');
+	pg_assert_same(array('dead' => true, 'value' => 30), erp_stock_plan_dead(3, null, $from, $today, 90, 10, array('first' => '', 'out' => 0, 'began' => $began)), 'nothing in the record: from the first day it holds');
+}
+
+function test_erp_stock_plan_dead_records_sql()
+{
+	$sql = erp_stock_plan_dead_records_sql(array(4, '9', 0, 4));
+	pg_assert_contains('d.product_id IN (4,9)', $sql, 'only the products asked, as integers');
+	pg_assert_contains('MIN(d.day) AS first_day', $sql, 'the first night the record holds');
+	pg_assert_contains('d.stock = 0 AND (sp.last_sale IS NULL OR d.day >= sp.last_sale)', $sql, 'the days at 0 since the last sale');
+	pg_assert_same('', erp_stock_plan_dead_records_sql(array(0)), 'no product, no read');
+}
+
 function test_erp_stock_plan_rebuild_due_and_cache_sql()
 {
 	$marks = array('began' => '2026-11-01', 'fill' => '', 'filled' => true, 'day' => '2026-11-19', 'planned' => '2026-11-18');

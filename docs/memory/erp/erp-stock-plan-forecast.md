@@ -6,7 +6,7 @@ description: Stock plan forecast (erp_stock_plan, 11.0.251, #10654): units a day
 ## What does `erp_stock_plan` hold? (PR #10654)
 - One row per tracked product (`inventory = 1`, not a bundle), a cache rebuilt every night by `erp_stock_plan_run()` after the day's row and once the first fill is done. Columns: step 11.0.251 `upgrade_2026_11_0_erp_stock_plan()`.
 - `notice_at` is the bell's stamp (erp-stock-plan-bell-api.md): the rebuild's upsert never names it.
-- Dead stock and its value have no column: `erp_stock_plan_dead()` works them out when read, from `last_sale`, the stock and `erp_product_costs.avg_cost`.
+- Dead stock has no column: `erp_stock_plan_dead()` works it out when read, counting only days in stock (`erp-stock-plan-dead-stock.md`).
 
 ## How is the speed read? (`erp_stock_plan_speed()`)
 - The 56 days before today (today's sales are not complete). A day with stock 0 is out of stock and left out with its units; a day with no row was in stock and sold nothing; stock unknown (filled days, a missed night) counts as in stock.
