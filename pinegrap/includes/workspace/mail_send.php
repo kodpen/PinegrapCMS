@@ -48,21 +48,31 @@ define('WS_MAIL_DOMAIN_LOOKUPS', 5);
 
 /**
  * The addresses of a To, Cc or Bcc field: a list, or text with commas,
- * semicolons or spaces between them; lower case, each once. Pure.
+ * semicolons or spaces between them; lower case, each once. An entry
+ * copied from a mail program, "Name <address>" or "\"Last, First\"
+ * <address>", gives the address in its brackets; the name is dropped. Pure.
  *
  * @param mixed $value
  * @return string[]
  */
 function ws_mail_send_addresses($value)
 {
-    $parts = is_array($value) ? $value : preg_split('/[\s,;]+/', (string) $value, -1, PREG_SPLIT_NO_EMPTY);
     $out = array();
 
-    foreach ((array) $parts as $part) {
-        $address = strtolower(trim((string) (is_scalar($part) ? $part : ''), " \t\r\n<>\"'"));
+    foreach ((is_array($value) ? $value : array($value)) as $part) {
+        // A quoted name may hold a comma or a space; it is never an address.
+        $text = (string) preg_replace('/"[^"]*"/', ' ', is_scalar($part) ? (string) $part : '');
 
-        if (($address !== '') && !in_array($address, $out, true)) {
-            $out[] = $address;
+        foreach (preg_split('/[,;]+/', $text, -1, PREG_SPLIT_NO_EMPTY) as $entry) {
+            $words = preg_match_all('/<([^<>]*)>/', $entry, $match) ? $match[1] : preg_split('/\s+/', $entry, -1, PREG_SPLIT_NO_EMPTY);
+
+            foreach ($words as $word) {
+                $address = strtolower(trim((string) $word, " \t\r\n<>\"'"));
+
+                if (($address !== '') && !in_array($address, $out, true)) {
+                    $out[] = $address;
+                }
+            }
         }
     }
 
