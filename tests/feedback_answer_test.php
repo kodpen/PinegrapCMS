@@ -181,3 +181,15 @@ function test_feedback_answer_write_keeps_the_first_answer_time()
 	pg_assert_contains("\$where = \$score_only ? \"(status = \" . PG_FEEDBACK_SENT . \")\"", $source, 'the page\'s own write never overwrites an answer');
 	pg_assert_contains('PG_FEEDBACK_CHANGE_DAYS * 86400', $source);
 }
+
+// A survey row keeps its number as E.164 digits (pg_feedback_record_facts()):
+// it goes to the SMS and WhatsApp queues with its plus. Bare, a foreign
+// number was refused and Cuba's 53 5… went to a Turkish mobile.
+function test_feedback_message_number_with_plus()
+{
+	pg_assert_same('', pg_sms_number('447911123456'), 'bare foreign digits are no number');
+	pg_assert_same('447911123456', pg_sms_number(pg_sms_dial('447911123456')));
+
+	pg_assert_contains("pg_sms_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_answer.php'));
+	pg_assert_contains("pg_whatsapp_enqueue(pg_sms_dial((string) \$row['recipient']), ", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/feedback_whatsapp.php'));
+}
