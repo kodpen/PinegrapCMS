@@ -86,9 +86,30 @@ function pg_explorer_folder_map()
                 $map[(int) $row['folder_id']] = $row;
             }
         }
+
+        // A direct message's folder is its two people's: staff, who pass
+        // every private folder, never meet it in the tree, the listing or a
+        // move.
+        foreach (pg_explorer_direct_folders_hidden() as $folder_id) {
+            unset($map[$folder_id]);
+        }
     }
 
     return $map;
+}
+
+// The folders of the Workspace's direct messages (includes/workspace/direct.php)
+// the signed-in account is not one of the two people of. Empty until
+// ws_channels.kind knows "direct" (step 11.0.294).
+function pg_explorer_direct_folders_hidden()
+{
+    if (!defined('USER_ID') || (strpos(pg_schema_column_type('ws_channels', 'kind'), "'direct'") === false)) {
+        return array();
+    }
+
+    return array_map('intval', (array) db_values("SELECT c.folder_id FROM ws_channels c
+        LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) USER_ID . "'
+        WHERE c.kind = 'direct' AND c.folder_id > 0 AND m.user_id IS NULL"));
 }
 
 // True when the folder is visible to the current backend user. Managers and

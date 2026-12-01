@@ -355,7 +355,9 @@ function ws_agent_reach_merge($own, $own_ids, $parent, $parent_rows)
  */
 function ws_agent_reach_rows($channel)
 {
-    if (!is_array($channel) || !ws_agents_ready()) {
+    // No agent is woken by, or briefed on, a direct message: only its two
+    // people read it (direct.php).
+    if (!is_array($channel) || !ws_agents_ready() || ((string) ($channel['kind'] ?? '') === 'direct')) {
         return array();
     }
 

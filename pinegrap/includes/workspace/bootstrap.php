@@ -236,6 +236,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_reads.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_pane.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_room.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/direct.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_phone.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_blocks.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/mail_rules.php');

@@ -444,6 +444,11 @@ function ws_inbox_place($channel, $parent)
         return array('thread' => false, 'name' => (string) $channel['name']);
     }
 
+    // A direct message has no name: its notices say what it is.
+    if ((string) ($channel['kind'] ?? '') === 'direct') {
+        return array('thread' => false, 'name' => lang('Direct message'));
+    }
+
     return array('thread' => false, 'name' => '#' . $channel['name']);
 }
 

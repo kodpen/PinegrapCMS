@@ -125,7 +125,7 @@ function test_workspace_notice_queries_are_bounded()
 
 	pg_assert_same(1, substr_count($count, 'db_value('), 'one count');
 	pg_assert_contains('static $cache', $count);
-	pg_assert_contains("p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox')", $count, 'no archived channel and no mailbox room');
+	pg_assert_contains("p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox', 'direct')", $count, 'no archived channel, mailbox room or direct message');
 	pg_assert_contains("(p.kind = 'public' OR m.user_id IS NOT NULL)", $count, 'public, or the reader is a member');
 	pg_assert_contains('i.read_at = 0 AND i.channel_id > 0', $count, 'unread lines of a channel only');
 }
