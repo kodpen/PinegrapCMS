@@ -20,7 +20,7 @@ description: Agents draw Workspace canvases from SVG (POST channels/{id}/canvase
 - `by` is read only on versions whose source is `agent`: the editor opens the whole document and a person's save carries `by` along, but that version is theirs (`saved`/`new`).
 
 ## Who may make one?
-- `ws_api_canvas_agent()`: Claude's application while it works on a request in the channel (`channel-tools-list.md`), or an application with an allowed `app` row in `ws_channel_agents` for the channel (`agent-registry.md`), in a channel the owner may post in. A person's own device (team devices session) is refused 403: people draw in the panel's editor. Before the versions table exists the route answers 503.
+- `ws_api_canvas_agent()`: Claude's application while it works on a request in the channel (`channel-tools-list.md`), or an active app agent reaching the channel (`ws_agent_reach_rows()`), in a channel the owner may post in. A person's own device (team devices session) is refused 403: people draw in the panel's editor. Before the versions table exists the route answers 503.
 - The message is written as the application (`ws_api_writer_app_id()`); optional `text`, `name`, `parent_id`, `layers`; a dry run makes every check.
 
 ## What does the read give?
