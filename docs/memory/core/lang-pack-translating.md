@@ -18,6 +18,14 @@ module: lang_pack
 - Keep every `{var:N}` (it may move), `%s`/`%1$s`, `{name}` tokens, tags, `&lt;`-style entities, the start and end spaces, and the last punctuation mark. A `{suffix:N}` may be dropped, never added.
 - Product names, code, units and file types are not translated.
 - Formal address, the terms file's word for each term (German: [[lang-pack-german-terms]]), a length near the English: a panel button has no room for a sentence.
+- A key whose meaning neither the English nor the Turkish settles is searched in the code once; the wording follows the screen that shows it.
+- Nobody reads a pack line by line; a wrong wording is corrected with `tr_add.php --lang=<code> --replace` in a small PR when it is met.
+
+## How is a whole new language cut into steps?
+- First a terms file of the panel's most used terms in that language, as [[lang-pack-german-terms]], so every step uses the same word.
+- Then translating steps of about 10,000 keys, each writing only its own shards under `includes/local/<code>/`, so they run side by side and never meet in a file; one worker a step. A language file does not count in a PR's product lines.
+- A step works in pieces of about 300 keys (`--missing --shard=<x> --limit=300`), each written and committed: a compacted window loses nothing, the next piece is again what is missing. At the end `--check` and `check_lang.php` are clean for its shards and `--count` shows none missing; the PR names the figures and twenty wordings read again in the panel's context.
+- A last step offers the language: its catalogue line, a top-up of the keys added since, and the panel opened at 1440 and 390 px (dashboard, Site Settings, an order, the page editor, the designer, the Workspace). German ran so: [[lang-pack-german]].
 
 ## What do the checks fail on?
 - `check_lang.php` reads every language under `includes/local/` besides `tr` and `en.json`: a folder's shards in their exact form (`SHARD`), each key once (`DUPE`), and `PACK` lines for a key Turkish lacks or a wording that breaks its key (`pg_lang_pack_problems()`).
