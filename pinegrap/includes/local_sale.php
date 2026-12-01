@@ -318,7 +318,7 @@ function local_sale_lines($order_id)
     $rows = db_items(
         "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, oi.price, oi.added_by_offer,
                 p.name, p.short_description, p.image_name, p.enabled,
-                p.inventory, p.inventory_quantity, p.taxable, p.tax_rate, p.gift_card
+                p.inventory, p.inventory_quantity, p.backorder, p.taxable, p.tax_rate, p.gift_card
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.order_id = '" . $order_id . "' AND oi.saved_for_later = '0'
@@ -427,7 +427,10 @@ function local_sale_product_stock($product)
 /**
  * Why this many units cannot be in the cart, or '' when they can.
  *
- * @param array $product    keys: inventory, inventory_quantity, id or product_id
+ * A product that takes back orders is sold past its stock, as the site's
+ * cart sells it (pg_cart_add_stock_refusal()).
+ *
+ * @param array $product    keys: inventory, inventory_quantity, backorder, id or product_id
  * @param int   $wanted     units the cart would hold
  * @param bool  $completing the sale is being completed: the line is already
  *                          in the cart, so the fix is a lower quantity
@@ -435,7 +438,7 @@ function local_sale_product_stock($product)
  */
 function local_sale_stock_error($product, $wanted, $completing = false)
 {
-    if ((int) $product['inventory'] !== 1) {
+    if (((int) $product['inventory'] !== 1) || ((int) ($product['backorder'] ?? 0) === 1)) {
         return '';
     }
 
@@ -492,7 +495,7 @@ function local_sale_product_refusal($product)
 function local_sale_find_product($code)
 {
     $code = trim((string) $code);
-    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, gift_card";
+    $columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";
 
     if ($code === '') {
         return array('product' => null, 'matches' => 0, 'refusal' => '');
@@ -598,7 +601,7 @@ function local_sale_add_item($code, $product_id, $quantity)
     $product = null;
 
     if ((int) $product_id > 0) {
-        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, gift_card FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
+        $product = db_item("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '" . (int) $product_id . "' LIMIT 1");
     } elseif ($code !== '') {
         $found = local_sale_find_product($code);
         $product = $found['product'];
@@ -717,7 +720,7 @@ function local_sale_set_qty($item_id, $quantity)
     }
 
     $item = db_item(
-        "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, p.name, p.short_description, p.inventory, p.inventory_quantity
+        "SELECT oi.id, oi.product_id, oi.product_name, oi.quantity, p.name, p.short_description, p.inventory, p.inventory_quantity, p.backorder
          FROM order_items oi
          LEFT JOIN products p ON p.id = oi.product_id
          WHERE oi.id = '" . (int) $item_id . "' AND oi.order_id = '" . $order_id . "'
@@ -1279,7 +1282,7 @@ function local_sale_render_rows($lines, $line_errors = array(), $flash_id = 0)
         $id = (int) $line['id'];
         $tracked = ((int) $line['inventory'] === 1);
         $stock = $tracked ? local_sale_product_stock($line) : 0;
-        $at_limit = $tracked && ((int) $line['quantity'] >= $stock);
+        $at_limit = $tracked && ((int) ($line['backorder'] ?? 0) !== 1) && ((int) $line['quantity'] >= $stock);
         $error = isset($line_errors[$id]) ? (string) $line_errors[$id] : '';
         $label = local_sale_product_label($line);
 

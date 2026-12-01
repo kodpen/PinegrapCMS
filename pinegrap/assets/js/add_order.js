@@ -919,7 +919,7 @@
             }
             var html = results.map(function (p, index) {
                 var title = p.short_description || p.name;
-                var out = (p.inventory === 1) && (p.inventory_quantity <= 0);
+                var out = (p.inventory === 1) && (p.backorder !== 1) && (p.inventory_quantity <= 0);
                 var sub = (p.name !== title) ? '<span class="font-monospace">' + esc(p.name) + '</span>' : '';
                 if (p.refusal) {
                     // A product the counter cannot sell (a gift card): the

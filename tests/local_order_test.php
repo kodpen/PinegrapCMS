@@ -179,7 +179,7 @@ function test_local_order_gift_card_line_is_refused()
 
 	$api = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/api/resources/orders_create.php');
 	$refuse = strpos($api, '$refusal = local_sale_product_refusal($product);');
-	pg_assert_contains('inventory, inventory_quantity, taxable, tax_rate, gift_card', $api, 'the API reads the column');
+	pg_assert_contains('inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card', $api, 'the API reads the column');
 	pg_assert_true(($refuse !== false) && ($refuse < strpos($api, '$rows[] = array_merge(')), 'the API refuses before a line is kept');
 }
 
