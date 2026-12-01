@@ -3808,6 +3808,7 @@
     "Signing in is locked after repeated failed attempts. Clears in {var:1} minutes.": "Tekrarlanan başarısız denemeler sonrası giriş kilitlendi. {var:1} dakika içinde kendiliğinden açılır.",
     "Signing in with a passkey alone is not available on this site.": "Bu sitede yalnızca geçiş anahtarıyla oturum açılamıyor.",
     "Signing secret": "İmza gizli anahtarı",
+    "Signing time as written into the digest: {var:1} (seconds since 1970-01-01 00:00 UTC)": "Özete yazılan imza zamanı: {var:1} (1970-01-01 00:00 UTC'den bu yana geçen saniye)",
     "Signs": "İşaretler",
     "Signs in with a connected Microsoft account and answers through it; no password is typed.": "Bağlı bir Microsoft hesabıyla oturum açar ve yanıtları onun üzerinden gönderir; parola yazılmaz.",
     "Signs in with a password only": "Yalnız parolayla giriyor",
