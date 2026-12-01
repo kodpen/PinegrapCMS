@@ -4587,6 +4587,7 @@
     "Create an app for your own shop under Your apps on Etsy's developer site and add the redirect address below as its callback URL.": "Etsy'nin geliştirici sitesinde Your apps altında kendi mağazanız için bir uygulama oluşturun ve aşağıdaki yönlendirme adresini geri dönüş adresi olarak ekleyin.",
     "Create an application at {var:1} with these APIs: {var:2}. Then enter its {var:3} and {var:4} here.": "{var:1} adresinde şu API'leri içeren bir uygulama oluşturun: {var:2}. Ardından uygulamanın {var:3} ve {var:4} değerlerini buraya girin.",
     "Create an application at {var:1}, add the {var:2} API to it, and enter its client ID and client secret here.": "{var:1} adresinde bir uygulama oluşturun, ona {var:2} API'sini ekleyin ve istemci kimliğiyle istemci gizli anahtarını buraya girin.",
+    "Create an event on {var:1}": "{var:1} tarihine etkinlik oluştur",
     "Create an invoice draft": "Fatura taslağı oluştur",
     "Create and Save": "Oluştur ve Kaydet",
     "Create and duplicate pages": "Sayfa oluşturabilir ve çoğaltabilir",

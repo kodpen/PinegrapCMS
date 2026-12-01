@@ -131,6 +131,75 @@ function pg_calendar_view_date($date)
     return sprintf('%02d-%02d-%04d', (int) $parts[0], (int) $parts[1], (int) $parts[2]);
 }
 
+/**
+ * Whether the days of a calendar grid are links that start an event: only
+ * in the panel's full calendar (a user is given, not the dashboard's small
+ * one), for a person who may manage calendars. Never on a site page.
+ *
+ * @param mixed $user    the panel user, or a false value on a site page
+ * @param bool  $minimal the dashboard's small calendar
+ * @return bool
+ */
+function pg_calendar_day_add_allowed($user, $minimal)
+{
+    if (!is_array($user) || $minimal) {
+        return false;
+    }
+
+    return ((isset($user['role']) && ((int) $user['role'] < 3)) || !empty($user['manage_calendars']));
+}
+
+/**
+ * A day of the panel's calendar grid as a link to Create Event on that day,
+ * with the viewed calendar ticked when one is viewed.
+ *
+ * @param string $day         YYYY-MM-DD
+ * @param string $calendar_id the viewed calendar, '' for All Calendars
+ * @param string $day_text   the day in the site's date order, plain text
+ * @param string $inner_html  what the link shows (the day number)
+ * @param string $class       the link's classes
+ * @return string
+ */
+function pg_calendar_day_add_link($day, $calendar_id, $day_text, $inner_html, $class = 'pg-cal-day-add')
+{
+    $url = 'add_calendar_event.php?date=' . rawurlencode((string) $day);
+
+    if ((string) $calendar_id !== '') {
+        $url .= '&calendar_id=' . rawurlencode((string) $calendar_id);
+    }
+
+    $label = lang(array('string' => 'Create an event on {var:1}', 'vars' => (string) $day_text));
+
+    return '<a href="' . h($url) . '" class="' . h($class) . '" aria-label="' . h($label) . '" title="' . h($label) . '">' . $inner_html . '</a>';
+}
+
+/**
+ * The mark before an unpublished event's name in the panel's calendar: the
+ * star, named for a pointer and a screen reader.
+ *
+ * @return string
+ */
+function pg_calendar_unpublished_mark()
+{
+    return '<span class="pg-cal-unpublished" title="' . h(lang('Not published')) . '"><span aria-hidden="true">*</span><span class="visually-hidden">' . h(lang('Not published')) . ': </span></span>';
+}
+
+/**
+ * The line under the panel's calendar that says what the star means, only
+ * when an unpublished event is shown.
+ *
+ * @param bool $shown an unpublished event is in the view
+ * @return string
+ */
+function pg_calendar_unpublished_legend($shown)
+{
+    if (!$shown) {
+        return '';
+    }
+
+    return '<p class="pg-cal-legend small text-body-secondary px-3 mb-3"><span aria-hidden="true">*</span> ' . h(lang('Not published')) . '</p>';
+}
+
 function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $link, $number_of_upcoming_events = '', $return = 'html', $output_minimal_calendar = false)
 {
     $sql_join = '';
@@ -162,6 +231,9 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
         // The views compare dates as text, so the month and day are written
         // with two digits ("3-1-2026" showed an empty month).
         $date = pg_calendar_view_date($date);
+        // Panel only: a day starts an event, and a star names an unpublished one.
+        $day_add = pg_calendar_day_add_allowed($user, $output_minimal_calendar);
+        $unpublished_shown = false;
         switch ($view) {
             case '':
             case 'monthly':
@@ -358,25 +430,25 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 $output_update_calendar_view_form = '
                     <div class="card-header">
                         <div class="calendar_view row my-3">
-                            <div class="col-12 md:col-12 lg:col-5 text-center lg:text-start">
+                            <div class="col-12 xl:col-4 text-center xl:text-start">
                                 ' . $output_date_selection . '
                             </div>
-                            <div class="col-12 md:col-12 lg:col-7 text-center lg:text-start">
+                            <div class="col-12 xl:col-8 text-center xl:text-start">
                                 <form id="form" method="get" class="row justify-content-end">
                                     <input type="hidden" name="date" value="' . h($date) . '">
                                     <div class="col-12 md:col-6 lg:col-5 align-self-center">
                                         ' . $output_calendar_pick_list . '
                                     </div>
-                                    <div class="col-6 md:col-3 lg:col-3 align-self-center">
+                                    <div class="col-12 sm:col-5 md:col-2 lg:col-3 align-self-center">
                                         <select name="view" class="form-control my-1" aria-label="' . h(lang('View')) . '" onchange="submit_form(\'form\')">
                                             <option value="monthly"' . $output_view_monthly_selected . '>' . lang('Monthly') . '</option>
                                             <option value="weekly"' . $output_view_weekly_selected . '>' . lang('Weekly') . '</option>
                                         </select>
                                     </div>
-                                    <div class="col-6 md:col-3 lg:col-4 align-self-center">
+                                    <div class="col-12 sm:col-7 md:col-4 lg:col-4 align-self-center">
                                         <div class="input-group">
                                             <div class="input-group-text my-1">' . lang('Status') . ':</div>
-                                            <select name="status" class="form-control my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>*' . lang('Not Published') . '</option></select>
+                                            <select name="status" class="form-control my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
                                         </div>
                                     </div>
                                 </form>
@@ -923,6 +995,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         $output_day_number = $i;
                         $output_today_class = '';
                     }
+                    // In the panel a day number starts an event on that day.
+                    if ($day_add) {
+                        $output_day_number = pg_calendar_day_add_link(date('Y-m-d', $day_timestamp), $calendar_id, get_absolute_time(array('timestamp' => $day_timestamp, 'type' => 'date', 'size' => 'long', 'format' => 'plain_text')), $output_day_number);
+                    }
                     // start cell
                     $output_calendar_data .= '<td class="' . $output_today_class . '"><div ' . ($user ? 'class="calendar-day-wrapper text-end"' : 'style="text-align: right;" class="calendar-day-wrapper"') . '>' . $output_day_number . '</div>';
                     // if there are events for this day
@@ -977,7 +1053,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                                 }
                                 // if event is not published, then prepare asterisk
                                 if ($event['published'] == 0) {
-                                    $asterisk = '*';
+                                    $asterisk = pg_calendar_unpublished_mark();
+                                    $unpublished_shown = true;
                                     // Else the event is published, so check to make sure that user has access to edit calendar event
                                 } else {
                                     // if user is a basic user, and does not have rights to publish calendar events then the user should not have access to the link
@@ -1010,10 +1087,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             }
                             // If there is a page to link and the user has access to the link, then prepare to output the event name with a link
                             if ($link && ($link_access == true)) {
-                                $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . '<strong>' . h($event['name']) . '</strong></a><br>';
+                                $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong></a><br>';
                                 // Else there should not be a link, so prepare to just output the event name
                             } else {
-                                $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong><br>';
+                                $output_link = $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong><br>';
                             }
                             $output_time = '';
                             // If there is a time range, then output it.
@@ -1026,7 +1103,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             } else {
                                 $output_calendar_data .= '<div class="' . $output_calendar_classes . ' calendar-event" style="margin-bottom: .8em">
                                         ' . $start_strikethrough_tag . '
-                                        ' . $asterisk . $output_link . '
+                                        ' . $output_link . '
                                         ' . $output_time . '
                                         ' . $end_strikethrough_tag . '
                                         ' . $exception_link . '
@@ -1122,7 +1199,13 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         ));
 
                         if ($user) {
-                            $output_calendar_data .= '<section class="card pg-cal-day mb-3"><h3 class="card-header h6 mb-0">' . $output_day_title . '</h3><div class="card-body">';
+                            $output_day_add = '';
+
+                            if ($day_add) {
+                                $output_day_add = pg_calendar_day_add_link($event['event_start_date'], $calendar_id, get_absolute_time(array('timestamp' => strtotime($event['event_start_date']), 'type' => 'date', 'size' => 'long', 'format' => 'plain_text')), '<span class="bi bi-plus-circle" aria-hidden="true"></span>', 'pg-cal-day-add pg-icon-button');
+                            }
+
+                            $output_calendar_data .= '<section class="card pg-cal-day mb-3"><div class="card-header d-flex align-items-center justify-content-between gap-3"><h3 class="h6 mb-0">' . $output_day_title . '</h3>' . $output_day_add . '</div><div class="card-body">';
                         } else {
                             $output_calendar_data .= '<fieldset style="margin-bottom: 15px"' . $output_fieldset_class . '>
 
@@ -1172,7 +1255,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                         }
                         // if event is not published, then prepare asterisk
                         if ($event['published'] == 0) {
-                            $asterisk = '*';
+                            $asterisk = pg_calendar_unpublished_mark();
+                            $unpublished_shown = true;
                             // Else the event is published, so check to make sure that user has access to edit calendar event
                         } else {
                             // if user is a basic user, and does not have rights to publish calendar events then the user should not have access to the link
@@ -1211,10 +1295,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     }
                     // If there is a page to link and the user has access to the link, then prepare to output the event name with a link
                     if ($link && ($link_access == true)) {
-                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . '<strong>' . h($event['name']) . '</strong></a><br>';
+                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong></a><br>';
                         // Else there should not be a link, so prepare to just output the event name
                     } else {
-                        $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong><br>';
+                        $output_link = $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong><br>';
                     }
                     $output_time = '';
                     // If there is a time range, then output it.
@@ -1225,7 +1309,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                                 ' . $start_strikethrough_tag . '
 
-                                ' . $asterisk . $output_link . '
+                                ' . $output_link . '
 
                                 ' . $output_time . '
 
@@ -1272,6 +1356,8 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 ' . $output_update_calendar_view_form . '
 
                 ' . $output_calendar . '
+
+                ' . ($output_minimal_calendar ? '' : pg_calendar_unpublished_legend($unpublished_shown)) . '
 
             </div>';
         // else no calendars were supplied, so output error
