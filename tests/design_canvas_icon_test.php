@@ -133,7 +133,7 @@ function test_design_canvas_icon_on_the_remaining_buttons()
 
 	// File Manager: New image in the New menu and the context menu.
 	$folders = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	pg_assert_contains("id=\"new_image_button\"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New image'); ?>", $folders, 'the New menu draws it on New image');
+	pg_assert_contains("id=\"new_image_button\"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?>", $folders, 'the New menu draws it on New Image');
 	pg_assert_contains("menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image)", $folders, 'the context menu draws it on New image');
 	pg_assert_false(strpos($folders, 'bi-easel') !== false, 'no easel glyph left in the File Manager');
 

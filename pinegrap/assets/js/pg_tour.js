@@ -96,6 +96,27 @@ window.PgTour = (function () {
     var GAP = 14;
     var EDGE = 12;
 
+    // Set once the person has clicked, touched or typed on the page while no
+    // tour was up.  A tour that opens on its own after that would put its
+    // click-swallowing layer under a click aimed at the screen, and pull the
+    // screen out from under someone who has already started working.  The
+    // visit's tour then waits: nothing is remembered, so it is offered again
+    // on the next visit, and Watch the tour still plays it at once.
+    var touched = false;
+
+    function noteTouch(event) {
+
+        if (running) { return; }
+
+        // Shift, Ctrl, Alt and Meta alone change nothing on the screen.
+        if ((event.type === 'keydown') && (/^(Shift|Control|Alt|Meta|AltGraph|CapsLock)$/.test(event.key || ''))) { return; }
+
+        touched = true;
+    }
+
+    document.addEventListener('pointerdown', noteTouch, true);
+    document.addEventListener('keydown', noteTouch, true);
+
     // ── Small helpers ───────────────────────────────────────────────────
 
     function reducedMotion() {
@@ -698,7 +719,11 @@ window.PgTour = (function () {
         // skipped a tour did not mean "show me the next one instead", and
         // answering a skip with another tour is the surest way to teach people
         // to skip everything.
+        // What was pressed during the tour was pressed on the tour, so the
+        // next one is not held back by it; a click in the pause before it is.
         if (completed) {
+
+            touched = false;
 
             window.setTimeout(function () { beginFirstUnseen(0); }, 900);
         }
@@ -766,6 +791,10 @@ window.PgTour = (function () {
     function beginFirstUnseen(waited) {
 
         if (running) { return; }
+
+        // Asked again on every wait below, so a click while the screen is
+        // still loading holds the tour back as well.
+        if (touched) { return; }
 
         var next = null;
 
@@ -876,7 +905,8 @@ window.PgTour = (function () {
             if (wanted) { begin(wanted); }
         },
 
-        // The visit: run the first tour this person has not watched, if any.
+        // The visit: run the first tour this person has not watched, if any,
+        // unless they have already clicked or typed on the page (touched).
         // Safe to call from more than one place -- the screen calls it once its
         // own content has arrived, the header calls it once the page is parsed,
         // and whichever gets there first is answering the same question.

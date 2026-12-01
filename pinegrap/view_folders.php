@@ -294,7 +294,7 @@ $explorer_lang = array(
     // The Artifact Canvas's icon (SVG) before its name in the menu and the tools.
     'image_editor_icon' => pg_design_canvas_icon_one_colour(),
     'image_export' => lang('Export settings…'),
-    'new_image' => lang('New image'),
+    'new_image' => lang('New Image'),
     'new_image_name' => lang('New image'),
     'new_image_saved' => lang('{var:1} was created.'),
     'rotate_right' => lang('Rotate Right'),
@@ -886,12 +886,12 @@ $explorer_lang = array(
 
 // ── The guided tour ─────────────────────────────────────────────────────
 //
-// This screen grew a great deal in one release.  Someone who knew the old
-// folder screen -- a tree that expanded, and little else -- opens this one and
-// has to find out by poking at it that the tree now walks, that half of what
-// they want is behind the right mouse button, and that a delete is no longer
-// final.  The tour says those things once, on the first visit, and then stays
-// out of the way behind the menu.
+// The tour says once, on the first visit, what is not plain from the screen
+// itself: that clicking in the tree opens a folder, that half of what someone
+// wants is behind the right mouse button, and that a delete waits in the
+// Recycle Bin.  It then stays out of the way behind the menu.  It describes
+// this screen only, never an earlier one: whoever reads it may never have seen
+// that.
 //
 // The steps are here rather than in the engine because they need this screen's
 // words and, for the one that points at the right-click menu, this screen's
@@ -912,7 +912,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'tree',
             'title' => lang('The product group tree'),
-            'text' => lang('Every product group in the store is here, in the Catalog Manager panel of the main menu (on the left). Clicking one opens it now, where the old screen only expanded it. Right-click a group to publish or unpublish it, edit it, rename it or send it to the Recycle Bin, and drag one onto another to move it.')),
+            'text' => lang('Every product group in the store is here, in the Catalog Manager panel of the main menu (on the left). Clicking one opens it, and its arrow shows or hides the groups inside it. Right-click a group to publish or unpublish it, edit it, rename it or send it to the Recycle Bin, and drag one onto another to move it.')),
         array(
             'at' => 'tree_menu',
             'title' => lang('The product group menu'),
@@ -949,7 +949,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'tree',
             'title' => lang('The folder tree'),
-            'text' => lang('Every folder on the site is here, in the File Manager panel of the main menu (on the left). Clicking one opens it now, where the old screen only expanded it. Right-click a folder for its own menu: a new folder, rename, access rules, settings and delete. Dragging one onto another moves it.')),
+            'text' => lang('Every folder on the site is here, in the File Manager panel of the main menu (on the left). Clicking one opens it, and its arrow shows or hides the folders inside it. Right-click a folder for its own menu: a new folder, rename, access rules, settings and delete. Dragging one onto another moves it.')),
         array(
             'at' => 'tree_menu',
             'title' => lang('The folder menu'),
@@ -1586,9 +1586,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <li id="new_folder_item"><button type="button" class="menu-item" id="new_folder_button"><span class="bi bi-folder-plus me-3"></span><?php echo lang('New Folder'); ?></button></li>
                 <li id="upload_file_item"><button type="button" class="menu-item" id="upload_file_button"><span class="bi bi-upload me-3"></span><?php echo lang('Upload Files or Folders'); ?></button></li>
                 <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('Create File'); ?></button></li>
-                <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New spreadsheet'); ?></button></li>
-                <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New document'); ?></button></li>
-                <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New image'); ?></button></li>
+                <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
+                <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
+                <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
                 <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('Add Page'); ?></button></li>
                 <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
                 <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
@@ -17338,7 +17338,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // The tour opens itself only once the grid and the tree have arrived. A
     // tour that starts against a loading screen rings empty boxes and its
-    // right-click step has nothing to right-click.
+    // right-click step has nothing to right-click. It starts the moment they
+    // have, with no pause of its own, and the engine leaves it for a later
+    // visit if a click or a key reached the screen first.
     load(insideCatalog() ? state.groupId : state.folderId, function () {
 
         loadTreeChildren(treeRootList, 0, function () {
@@ -17347,7 +17349,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             tourContentReady = true;
 
-            if (window.PgTour) { PgTour.autoStart(); }
+            if (window.PgTour) { PgTour.autoStart(0); }
         });
 
         // Asked for by the left menu, and done once: the address is rewritten
