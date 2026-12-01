@@ -61,3 +61,15 @@ function test_rate_subject_call_sites_ipv6_share_one_subject()
 	pg_assert_same('2001:db8:1:2::/64', waf_ip_subject('2001:db8:1:2::1'));
 	pg_assert_same('203.0.113.7', waf_ip_subject('203.0.113.7'));
 }
+
+// Opening a Workspace guest link counts the subject, and only a counted
+// address: keyed on the raw address, each IPv6 address of one sender had ten
+// guesses a minute, and a shared private address (an unlisted proxy) held
+// every guest of the site to one allowance.
+function test_rate_subject_call_sites_workspace_guest_open()
+{
+	$source = rate_subject_call_sites_test_source('includes/workspace/guests.php');
+
+	pg_assert_same(0, preg_match('/waf_rate_(exceeded|record|hits)\(\s*waf_client_ip\(\)/', $source), 'no raw address');
+	pg_assert_same(1, preg_match('/waf_ip_is_counted\(\$[a-z_]+\)\s*&&\s*waf_rate_exceeded\(\s*waf_ip_subject\(\$[a-z_]+\),\s*\'ws_guest_open\'/', $source), 'counted subject');
+}

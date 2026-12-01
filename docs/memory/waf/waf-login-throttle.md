@@ -5,7 +5,7 @@ description: Sign-in throttle (pg_login_throttle_* in includes/fn/auth.php): add
 
 ## How are failed sign-ins counted?
 - In `waf_rate`, against two subjects (`pg_login_throttle_subjects()`): the address (`waf_ip_subject()`: the /64 for IPv6) and the account name (`pg_login_throttle_account_subject()`). The address may fail five times the account's allowance: one person mistyping must not close the whole office, and an unlock by hand (Unlock Sign-in) reaches only account counters.
-- `login_throttle_attempts` (10) per `login_throttle_minutes` (15); past that a separate lock bucket holds for `login_throttle_lockout` (60 min), so waiting for the window to roll does not give the allowance back.
+- `login_throttle_attempts` (10) per `login_throttle_minutes` (15); past that a lock holds for `login_throttle_lockout` (60 min) from the failure that closed it (`waf_rate_hold()`; #12691: as a clock window it ended at the next boundary).
 - Account subject: `WEIGHT_STRING()` of the typed name under `user.user_username`'s collation, so every spelling `validate_login()` takes for one account (case, accents, full-width) shares a counter; PHP folding when no database answers. Lower case alone let "ádmin", "ADMİN" each open a fresh counter (the account limit never closed). Unlock clears both forms.
 - A made-up user name counts like a real one (no account discovery). A success clears only the account's counters (`pg_login_throttle_pass()`): clearing the address would let one valid account reset the limit between guesses at others.
 

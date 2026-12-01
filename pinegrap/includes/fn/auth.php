@@ -5083,7 +5083,7 @@ function pg_login_throttle_locked($identifier)
     $limits = pg_login_throttle_limits();
 
     foreach (pg_login_throttle_subjects($identifier) as $scope => $subject) {
-        if (waf_rate_hits($subject, 'lock' . $scope, $limits['lockout']) > 0) {
+        if (waf_rate_hold_state($subject, 'lock' . $scope, $limits['lockout'])['hits'] > 0) {
             return true;
         }
     }
@@ -5147,7 +5147,7 @@ function pg_login_record_failure($identifier)
             continue;
         }
 
-        waf_rate_record($subject, 'lock' . $scope, $limits['lockout']);
+        waf_rate_hold($subject, 'lock' . $scope);
         $locked[] = $scope;
     }
 
@@ -6224,7 +6224,7 @@ function pg_login_lock_state($username, $email)
 
     foreach (pg_login_lock_identifiers($username, $email) as $subject) {
 
-        $bucket = waf_rate_state($subject, 'locku', $limits['lockout']);
+        $bucket = waf_rate_hold_state($subject, 'locku', $limits['lockout']);
 
         if (!$bucket['hits']) {
             continue;

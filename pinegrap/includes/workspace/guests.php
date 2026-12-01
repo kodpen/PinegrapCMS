@@ -2274,8 +2274,13 @@ function ws_guest_handle($action, $request)
     if ($action === 'claim') {
 
         // Opening links is counted by address: a run of guesses meets the
-        // firewall long before it meets a token.
-        if (function_exists('waf_rate_exceeded') && function_exists('waf_client_ip') && waf_rate_exceeded(waf_client_ip(), 'ws_guest_open', 10, 60)) {
+        // firewall long before it meets a token. Per subject (the /64 for
+        // IPv6, or each address of one sender has its own allowance), and
+        // not for an address shared by every visitor (waf_ip_is_counted()).
+        $ws_guest_ip = function_exists('waf_client_ip') ? (string) waf_client_ip() : '';
+
+        if (($ws_guest_ip !== '') && function_exists('waf_rate_exceeded') && function_exists('waf_ip_subject') && function_exists('waf_ip_is_counted')
+            && waf_ip_is_counted($ws_guest_ip) && waf_rate_exceeded(waf_ip_subject($ws_guest_ip), 'ws_guest_open', 10, 60)) {
             return array('status' => 'error', 'message' => lang('Too many attempts. Please wait a minute and try again.'));
         }
 
