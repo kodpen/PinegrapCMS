@@ -585,6 +585,26 @@
   text-decoration: underline;
 }
 
+/* A note under a toast's own words, on a line of its own */
+.pgie-toast .pgie-toastnote {
+  display: block;
+}
+
+.pgie-toast .pgie-toastnote:not(:first-child) {
+  margin-top: 4px;
+}
+
+/* A toast's last words as a button, read as its link */
+.pgie .pgie-toastlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The channels a canvas may be sent to, inside the same menu */
 
 .pgie-menu.pgie-sendmenu {

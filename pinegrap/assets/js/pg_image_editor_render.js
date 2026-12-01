@@ -725,7 +725,9 @@
         return M.hasMotion(this.doc) || (M.sceneCount(this.doc) > 1) || (!this.doc.artboard && (M.docMotion(this.doc).base !== 'none'));
     };
 
-    Editor.prototype.openAnimation = function () {
+    // format: the one chosen on opening ('pdf' from "All scenes as a
+    // PDF…"); the other settings stay as the person left them.
+    Editor.prototype.openAnimation = function (format) {
         var self = this, small = (navigator.deviceMemory !== undefined) && (navigator.deviceMemory <= 4);
 
         if (!this.ready || this.saving || this.animBox) {
@@ -736,7 +738,12 @@
             this.pause();
         }
 
-        this.animSet = this.animSet || M.animDefaults(this.doc, 'gif', small);
+        this.animSet = this.animSet || M.animDefaults(this.doc, (typeof format === 'string') ? format : 'gif', small);
+
+        if ((typeof format === 'string') && (this.animSet.format !== format)) {
+            this.animSet = M.animSwitch(this.animSet, format);
+        }
+
         // The formats again: PDF only while there are scenes.
         this.animKinds = null;
         this.animBase = null;

@@ -189,7 +189,7 @@
     Editor.prototype.openAnimation = function () {
         var self = this;
 
-        openAnimation.call(this);
+        openAnimation.apply(this, arguments);
 
         if (this.animBox && !this.mixAsked) {
             this.mixAsked = true;

@@ -8178,8 +8178,22 @@
         return (typeof kept === 'boolean') ? kept : (count < 2);
     }
 
+    // "All scenes as a PDF…" in the save menu: a canvas of two scenes or
+    // more whose editor offers Save animation (offered), where the PDF is.
+    function scenesPdfOffered(doc, offered) {
+        return !!offered && !!(doc && doc.artboard) && (sceneCount(doc) > 1);
+    }
+
+    // What a still picture of a canvas took: the open scene's number and the
+    // count, or null for one scene (a picture's output says nothing).
+    function sceneStillNote(doc) {
+        var total = (doc && doc.artboard) ? sceneCount(doc) : 0;
+
+        return (total > 1) ? { n: Math.max(0, sceneIndex(doc)) + 1, total: total } : null;
+    }
+
     var SCENES = {
-        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded,
+        sceneStripPlace: sceneStripPlace, sceneStripFolded: sceneStripFolded, scenesPdfOffered: scenesPdfOffered, sceneStillNote: sceneStillNote,
         SCENE_MAX: SCENE_MAX, SCENE_LAYERS_MAX: SCENE_LAYERS_MAX, SCENE_TRANSITIONS: SCENE_TRANSITIONS, SCENE_TRANSITION_MIN: SCENE_TRANSITION_MIN,
         SCENE_TRANSITION_MAX: SCENE_TRANSITION_MAX, sceneCount: sceneCount, sceneIndex: sceneIndex, sceneTransition: sceneTransition, sceneList: sceneList,
         sceneStart: sceneStart, sceneOpen: sceneOpen, sceneAdd: sceneAdd, sceneDelete: sceneDelete, sceneMove: sceneMove, sceneSet: sceneSet,

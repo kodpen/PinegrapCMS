@@ -1,6 +1,6 @@
 ---
 name: image-editor-present
-description: Present (AN8): a canvas's scenes full screen, keys, swipes, transitions, reduced motion; PDF in Save animation, a JPEG page per scene from M.pdfFile()
+description: Present (AN8): scenes full screen, keys, swipes, transitions, reduced motion; the PDF in Save animation (M.pdfFile()); "All scenes as a PDF…" and the scene note on a still (CP3)
 module: image_editor
 ---
 
@@ -19,5 +19,10 @@ module: image_editor
 - `animJob()` hands a PDF to `pdfJob()`: each scene at rest (`renderFrame(null, …, M.sceneView())`) on white, `toBlob('image/jpeg', 0.9)`, then `M.pdfFile(pages)` on the page (no worker). A page is the picture's size at 96 px an inch; the JPEG goes in as `DCTDecode` unchanged.
 - The estimate encodes the middle scene's page and multiplies. Save to Files needs no server change: action `animation` already tells a PDF by `%PDF-` and keeps it under `.pdf`.
 
+## What does an output say it took? (CP3)
+- "All scenes as a PDF…" in the save menu, under "Export settings…" (bundle order: export, render, scenes), on a canvas of two scenes or more where Save animation is (`M.scenesPdfOffered()`): it opens Save animation with PDF chosen (`openAnimation('pdf')`, `M.animSwitch()`); `pdfJob()` stays the only PDF writer.
+- The sound part's wrapper hands the format on (`openAnimation.apply(this, arguments)`). The chevron is drawn when only a part offers an item (`partsMenu()`: a new canvas not yet saved) and again when the count crosses one. A channel's menu keeps to its own.
+- A still picture of such a canvas (Save, Save a copy, Save to Files, Download; `Editor.stillNotes` through `stillSay()`) adds once an editor, on a line of its own under the line it shows: "The picture is scene {n} of {total}. For all of them: All scenes as a PDF." (`M.sceneStillNote()`), the last words a button to the row's action, the line kept 10 s. Without Save animation only the first sentence. One scene: no row, no note.
+
 ## Where is it tested?
-- `tests/image_editor_present_test.php`: the fit, keys, gestures and moves, the moment with its transition, the PDF read back (xref offsets, page sizes in points, the JPEGs byte for byte, `pg_image_editor_animation_type()`), PDF offered only with scenes, the labels.
+- `tests/image_editor_present_test.php`: the fit, keys, gestures and moves, the moment with its transition, the PDF read back (xref offsets, page sizes in points, the JPEGs byte for byte, `pg_image_editor_animation_type()`), PDF offered only with scenes, the labels. The CP3 row and note: `tests/image_editor_scenes_test.php`.

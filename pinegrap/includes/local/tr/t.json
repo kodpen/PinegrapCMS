@@ -6684,6 +6684,7 @@
     "The picture is empty.": "Görsel boş.",
     "The picture is more than twice the size it is drawn at": "Resim, gösterildiği boyutun iki katından büyük",
     "The picture is re-encoded and the file takes the .webp name. Only pictures are touched.": "Görsel yeniden kodlanır ve dosya .webp adını alır. Yalnızca görsellere dokunulur.",
+    "The picture is scene {n} of {total}.": "Görsel, {total} sahnenin {n}. sahnesidir.",
     "The picture is too large to process.": "Resim işlenemeyecek kadar büyük.",
     "The picture layer {var:1} takes a file of this channel, or with files:read a public file of the site, by its id or address. Its named layers: {var:2}.": "{var:1} resim katmanı, kimliği ya da adresiyle bu kanalın bir dosyasını veya files:read ile sitenin herkese açık bir dosyasını alır. Adlı katmanları: {var:2}.",
     "The picture of an option must be a picture posted in this channel.": "Bir seçeneğin görseli bu kanala gönderilmiş bir görsel olmalıdır.",
