@@ -76,3 +76,29 @@ function test_local_sale_add_item_reads_the_quantity_strictly()
 	pg_assert_contains('function cashShort()', $script, 'the screen checks before sending');
 	pg_assert_contains('/^\d{1,4}$/.test(raw)', $script, 'next product quantity read strictly');
 }
+
+// A product that takes back orders is sold past its stock, as the site's
+// cart sells it (pg_cart_add_stock_refusal()); the till said "This product
+// is out of stock." and refused it.
+function test_local_sale_stock_error_back_orders()
+{
+	$tracked = array('id' => 0, 'inventory' => 1, 'inventory_quantity' => 0, 'backorder' => 0);
+
+	pg_assert_true(local_sale_stock_error($tracked, 1) !== '', 'no back orders: refused');
+	pg_assert_same('', local_sale_stock_error(array_merge($tracked, array('backorder' => 1)), 1), 'back orders on: sold');
+	pg_assert_same('', local_sale_stock_error(array_merge($tracked, array('backorder' => 1, 'inventory_quantity' => 2)), 5, true), 'completing past the stock');
+}
+
+// Every reader of the stock rule gives it the back-order switch.
+function test_local_sale_stock_rows_carry_back_orders()
+{
+	$root = dirname(__DIR__) . '/pinegrap/';
+	$sale = (string) file_get_contents($root . 'includes/local_sale.php');
+
+	pg_assert_contains('$columns = "id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card";', $sale, 'a scanned product');
+	pg_assert_contains("SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '", $sale, 'a product picked from the search');
+	pg_assert_contains('p.inventory, p.inventory_quantity, p.backorder, p.taxable', $sale, 'the cart lines');
+	pg_assert_contains('p.short_description, p.inventory, p.inventory_quantity, p.backorder', $sale, 'a line\'s quantity');
+	pg_assert_contains('inventory, inventory_quantity, backorder, price, taxable', (string) file_get_contents($root . 'add_order.php'), 'the search list');
+	pg_assert_contains('inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card', (string) file_get_contents($root . 'includes/api/resources/orders_create.php'), 'POST /orders');
+}

@@ -184,3 +184,14 @@ function test_local_sale_location_stock_counts_the_default_location()
 	pg_assert_same(2, $located['stock'], 'the line shows the default location\'s units');
 	pg_assert_same('This product is out of stock.', local_sale_location_stock_test_result('default_empty'), 'another location\'s units are not sold');
 }
+
+// The product search under the product box shows the units the cart may
+// take (local_sale_product_stock()), not the total of every location: a
+// product with none at the default location was listed "In stock: 5" and
+// then refused as out of stock.
+function test_local_sale_location_stock_search_list()
+{
+	$source = file_get_contents(dirname(__DIR__) . '/pinegrap/add_order.php');
+
+	pg_assert_contains("'inventory_quantity' => ((int) \$row['inventory'] === 1) ? local_sale_product_stock(\$row) : 0,", $source, 'the search counts what the till sells');
+}

@@ -313,6 +313,24 @@ function pg_market_cart_forget($order_id)
 }
 
 /**
+ * Whether an order row follows the visitor's market: an incomplete site
+ * cart does. A counter sale's cart (type local) is rung up by the operator
+ * in the store's base currency, whatever market the operator's own browser
+ * is in, as the external API's POST /orders writes it. Pure.
+ *
+ * @param array|null $row  status, type
+ * @return bool
+ */
+function pg_market_cart_follows($row)
+{
+    if (!is_array($row) || ((string) ($row['status'] ?? '') !== 'incomplete')) {
+        return false;
+    }
+
+    return ((string) ($row['type'] ?? '') !== 'local');
+}
+
+/**
  * Points the session's incomplete order at the visitor's market, once a
  * request, from the cart's writers (add_order_item(),
  * update_order_item_prices(), a typed amount) and the cart's pages. When
@@ -335,9 +353,9 @@ function pg_market_cart_sync()
 
     $done[$order_id] = true;
 
-    $row = db_item("SELECT market_id, charged_currency, status FROM orders WHERE id = '" . $order_id . "'");
+    $row = db_item("SELECT market_id, charged_currency, status" . (pg_schema_has('orders', 'type') ? ", type" : "") . " FROM orders WHERE id = '" . $order_id . "'");
 
-    if (empty($row) || ((string) $row['status'] !== 'incomplete')) {
+    if (!pg_market_cart_follows($row)) {
         return false;
     }
 

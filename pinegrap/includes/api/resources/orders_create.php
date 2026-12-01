@@ -119,7 +119,7 @@ function api_orders_create($params) {
 	$found = array();
 
 	foreach (api_rows("SELECT id, name, short_description, price, selection_type, enabled,
-			inventory, inventory_quantity, taxable, tax_rate, gift_card
+			inventory, inventory_quantity, backorder, taxable, tax_rate, gift_card
 		FROM products
 		WHERE id IN ('" . implode("', '", array_map('intval', $ids)) . "')") as $row) {
 

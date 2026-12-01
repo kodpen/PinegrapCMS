@@ -98,7 +98,7 @@ $overlap = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690001'/", 7),
 	array('value', "/FROM products\s+WHERE \(name = '8690001'\) AND \(id != '7'\)/", 9),
 	array('item', "/^SELECT id, short_description FROM products WHERE id = '7'/", array('id' => 7, 'short_description' => 'Blue mug')),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = '8690001'/", $cup),
 );
 
@@ -119,7 +119,7 @@ $out['overlap_add'] = array('ok' => $added['ok'], 'message' => $added['message']
 // 8690002 is the mug's barcode and nobody's product code.
 fake_case(array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690002'/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
 ));
 $found = local_sale_find_product('8690002');
 $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['product']['id'] : 0, 'refusal' => (string) ($found['refusal'] ?? ''));
@@ -127,7 +127,7 @@ $out['barcode_find'] = array('product' => $found['product'] ? (int) $found['prod
 // MUG-7 is the mug's product code and no barcode.
 fake_case(array(
 	array('value', "/FROM products\s+WHERE \(name = 'MUG-7'\)/", 7),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, gift_card FROM products WHERE id = '7'/", $mug),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '7'/", $mug),
 	array('item', "/FROM products WHERE name = 'MUG-7'/", $mug),
 ));
 $found = local_sale_find_product('MUG-7');
@@ -138,7 +138,7 @@ $out['code_find'] = array('product' => $found['product'] ? (int) $found['product
 $card = array('id' => 40, 'name' => 'GIFT-40', 'short_description' => 'Gift card', 'enabled' => 1, 'inventory' => 0, 'inventory_quantity' => 0, 'gift_card' => 1);
 $gift_rules = array(
 	array('value', "/FROM product_barcodes WHERE barcode = '8690040'/", 40),
-	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, gift_card FROM products WHERE id = '40'/", $card),
+	array('item', "/SELECT id, name, short_description, enabled, inventory, inventory_quantity, backorder, gift_card FROM products WHERE id = '40'/", $card),
 );
 
 foreach (array('gift_scan' => array('8690040', 0), 'gift_pick' => array('', 40)) as $key => $how) {
