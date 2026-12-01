@@ -1379,7 +1379,7 @@ function pg_office_xlsx_column_ranges($column_styles, $open_styles, $open)
  * @param int    $number  the row's number
  * @param array  $changes column number => typed text (cleaned)
  * @param array  $context declarations, prefix, styles, date1904, protected, column_styles, language (optional, 'en')
- * @return array ok, xml, error (layout, locked, xml, large), cell
+ * @return array ok, xml, error (layout, locked, xml, large), cell, dropped (the cells whose formula went)
  */
 function pg_office_xlsx_patch_row($row_xml, $number, $changes, $context)
 {
@@ -1428,6 +1428,7 @@ function pg_office_xlsx_patch_row($row_xml, $number, $changes, $context)
 
     $styles = $context['styles'];
     $added = array();
+    $dropped = array();
     ksort($changes);
 
     foreach ($changes as $column => $text) {
@@ -1455,6 +1456,11 @@ function pg_office_xlsx_patch_row($row_xml, $number, $changes, $context)
         // A formula's cached result says nothing about what a typed value
         // becomes: the cell is taken as empty.
         $typed = ($formula !== null) ? array('kind' => 'formula', 'value' => $formula) : pg_office_xlsx_typed($text, $had_formula ? 'empty' : pg_office_xlsx_cell_kind($cell), $format, $context['date1904']);
+
+        // A formula given a value or emptied leaves the calculation chain.
+        if ($had_formula && ($typed['kind'] !== 'formula')) {
+            $dropped[] = $reference;
+        }
 
         if ($typed['kind'] === 'empty') {
             if ($cell === null) {
@@ -1550,7 +1556,7 @@ function pg_office_xlsx_patch_row($row_xml, $number, $changes, $context)
         }
     }
 
-    return array('ok' => true, 'xml' => $document->saveXML($row), 'error' => '', 'cell' => '');
+    return array('ok' => true, 'xml' => $document->saveXML($row), 'error' => '', 'cell' => '', 'dropped' => $dropped);
 }
 
 /**
@@ -1583,7 +1589,7 @@ function pg_office_xlsx_clear_cell($cell)
  * @param string $xml     the sheet part
  * @param array  $changes row number => [column number => cleaned text]
  * @param array  $context styles, date1904, protected
- * @return array ok, xml, error (unusual, layout, missing, locked, xml, large), cell
+ * @return array ok, xml, error (unusual, layout, missing, locked, xml, large), cell, dropped (the cells whose formula went)
  */
 function pg_office_xlsx_patch_sheet($xml, $changes, $context)
 {
@@ -1637,6 +1643,7 @@ function pg_office_xlsx_patch_sheet($xml, $changes, $context)
     $copied = 0;
     $close = '</' . $prefix . 'row>';
     $pattern = '/<' . $quoted . 'row(?=[\s>\/])[^>]*>/';
+    $dropped = array();
 
     // A row the sheet lacks goes in at $at: before the next row, or at the
     // end of sheetData.
@@ -1708,13 +1715,14 @@ function pg_office_xlsx_patch_sheet($xml, $changes, $context)
 
             $out .= substr($xml, $copied, $start - $copied) . $patched['xml'];
             $copied = $finish;
+            $dropped = array_merge($dropped, $patched['dropped']);
             $target++;
         }
 
         $position = $finish;
     }
 
-    return array('ok' => true, 'xml' => pg_office_xlsx_widen_dimension($out . substr($xml, $copied), $changes, $prefix), 'error' => '', 'cell' => '');
+    return array('ok' => true, 'xml' => pg_office_xlsx_widen_dimension($out . substr($xml, $copied), $changes, $prefix), 'error' => '', 'cell' => '', 'dropped' => $dropped);
 }
 
 /**
@@ -2994,6 +3002,7 @@ function pg_office_xlsx_save_parts($zip, $wanted, $fail, $spool)
     $date1904 = pg_office_xlsx_date1904($workbook);
     $parts = array();
     $changed = 0;
+    $dropped = array();
 
     // The shared strings, read once and only when a formula reads a cell
     // that holds one, held to the preview's limits.
@@ -3077,6 +3086,10 @@ function pg_office_xlsx_save_parts($zip, $wanted, $fail, $spool)
             return $fail(($patched['error'] === 'large') ? 'large' : 'sheet', '', $sheet['name']);
         }
 
+        if (!empty($patched['dropped'])) {
+            $dropped[$sheet['name']] = $patched['dropped'];
+        }
+
         // The sheet's simple formulas are worked out again; the others
         // lose their cached results.
         $stripped = pg_office_xlsx_work_formulas($patched['xml'], $strings);
@@ -3097,7 +3110,150 @@ function pg_office_xlsx_save_parts($zip, $wanted, $fail, $spool)
         $parts[$sheet['part']] = $file;
     }
 
-    return pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, $changed);
+    $removed = array();
+
+    if (!empty($dropped)) {
+        $chain = pg_office_xlsx_chain_parts($zip, $workbook, $dropped, $spool);
+
+        if ($chain === false) {
+            return $fail('save');
+        }
+
+        $parts = array_merge($parts, $chain['parts']);
+        $removed = $chain['removed'];
+    }
+
+    $result = pg_office_xlsx_recalc_parts($zip, $sheets, $parts, $workbook, $fail, $spool, $changed);
+
+    if ($result['ok']) {
+        $result['removed'] = $removed;
+    }
+
+    return $result;
+}
+
+/**
+ * The calculation chain without the cells whose formula a save took away
+ * (a value typed over it, or Delete). Excel lists every formula cell there
+ * and reports a damaged file when an entry names a cell without one. An
+ * entry naming no sheet belongs to the sheet of the one before it, so an
+ * entry kept after a dropped one that named its sheet names it itself. When
+ * no entry is left the chain goes, with its relationship and content type,
+ * as a workbook without formulas has none.
+ *
+ * @param ZipArchive $zip
+ * @param string     $workbook the workbook part
+ * @param array      $dropped  sheet name => [cell reference, ...]
+ * @param callable   $spool
+ * @return array|false parts (part name => file), removed (part names); false when the chain cannot be read or written
+ */
+function pg_office_xlsx_chain_parts($zip, $workbook, $dropped, $spool)
+{
+    $out = array('parts' => array(), 'removed' => array());
+    $name = 'xl/calcChain.xml';
+
+    if ($zip->locateName($name) === false) {
+        return $out;
+    }
+
+    // The chain names a sheet by its id.
+    $drop = array();
+
+    if (preg_match_all('/<(?:[\w.\-]+:)?sheet(?=[\s\/>])[^>]*>/', (string) $workbook, $tags)) {
+        foreach ($tags[0] as $tag) {
+            $sheet = pg_office_shift_attr($tag, 'name');
+            $id = pg_office_shift_attr($tag, 'sheetId');
+
+            if (($sheet !== null) && ($id !== null) && isset($dropped[$sheet])) {
+                $drop[$id] = array_flip($dropped[$sheet]);
+            }
+        }
+    }
+
+    $xml = pg_zip_entry_contents($zip, $name, PG_OFFICE_EDIT_MAX_PART, $unread);
+
+    if (!is_string($xml) || !preg_match('/<([A-Za-z_][\w.\-]*:)?calcChain(?=[\s>])/', $xml, $root)) {
+        return false;
+    }
+
+    $current = '';
+    $carry = false;
+    $left = 0;
+
+    $chain = pg_office_shift_elements($xml, isset($root[1]) ? $root[1] : '', 'c', function ($element, $tag) use ($drop, &$current, &$carry, &$left) {
+        $own = pg_office_shift_attr($tag, 'i');
+        $current = ($own !== null) ? $own : $current;
+        $position = pg_office_xlsx_cell(strtoupper((string) pg_office_shift_attr($tag, 'r')));
+        $ref = ($position === null) ? '' : pg_office_xlsx_column_name($position[1]) . $position[0];
+
+        if (isset($drop[$current][$ref])) {
+            $carry = $carry || ($own !== null);
+
+            return '';
+        }
+
+        $left++;
+
+        if ($carry && ($own === null)) {
+            $carry = false;
+
+            return substr_replace($element, preg_replace('/\s*\/?>$/', ' i="' . htmlspecialchars($current, ENT_QUOTES | ENT_XML1, 'UTF-8') . '"$0', $tag, 1), 0, strlen($tag));
+        }
+
+        $carry = false;
+
+        return null;
+    });
+
+    if (($chain === null) || !pg_office_xml_well_formed($chain)) {
+        return false;
+    }
+
+    if ($chain === $xml) {
+        return $out;
+    }
+
+    if ($left > 0) {
+        $file = $spool($chain);
+
+        if ($file === null) {
+            return false;
+        }
+
+        $out['parts'][$name] = $file;
+
+        return $out;
+    }
+
+    $book = pg_sheet_xlsx_workbook($zip);
+    $ids = array();
+
+    foreach (pg_office_rels($zip, $book['rels']) as $id => $rel) {
+        if ($rel['type'] === 'calcchain') {
+            $ids[] = $id;
+        }
+    }
+
+    $rels = pg_office_sheets_drop((string) pg_zip_entry_contents($zip, $book['rels'], PG_OFFICE_MAX_DOM, $unread), 'Relationship', 'Id', $ids);
+    $types = pg_office_sheets_drop((string) pg_zip_entry_contents($zip, '[Content_Types].xml', PG_OFFICE_MAX_DOM, $unread), 'Override', 'PartName', array('/' . $name));
+
+    if (!is_string($rels) || !is_string($types) || !pg_office_xml_well_formed($rels) || !pg_office_xml_well_formed($types)) {
+        return false;
+    }
+
+    foreach (array($book['rels'] => $rels, '[Content_Types].xml' => $types) as $part => $text) {
+        $file = $spool($text);
+
+        if ($file === null) {
+            return false;
+        }
+
+        $out['parts'][$part] = $file;
+    }
+
+    $out['removed'][] = $name;
+
+    return $out;
 }
 
 /**
