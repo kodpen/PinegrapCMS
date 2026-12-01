@@ -246,7 +246,8 @@ function ws_person_card($viewer, $channel, $user_id, $now)
  */
 function ws_person_card_action($action, $request)
 {
-    if (!ws_enabled()) {
+    // With the Workspace off a card opens only from a direct message's head.
+    if (!ws_enabled() && !(ws_direct_on() && (ws_talk_request_refusal($action, is_array($request) ? $request : array()) === ''))) {
         return ws_action_error(lang('The workspace is not switched on.'));
     }
 

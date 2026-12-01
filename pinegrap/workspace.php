@@ -18,7 +18,19 @@ $user = validate_user();
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 
-$viewer = ws_screen_gate($user);
+// With the Workspace off the screen opens for direct messages only: a talk,
+// ?direct=N or New direct message; a channel that is no direct message, a
+// view or a tool asked by address gets the Workspace's sentence.
+$viewer = ws_screen_gate($user, false, false, true);
+$ws_talks_only = !ws_enabled();
+
+if ($ws_talks_only) {
+    $ws_talk_channel = isset($_GET['channel']) ? ws_channel((int) $_GET['channel']) : null;
+
+    if (!ws_talks_address_allowed($_GET) || (isset($_GET['channel']) && !ws_channel_is_direct($ws_talk_channel))) {
+        output_error(lang('The workspace is not switched on.'));
+    }
+}
 
 // A mailbox kept in no channel has no place among the channels: an address
 // that names its room leads to the E-mails screen (mail_room.php).
@@ -43,21 +55,27 @@ if (isset($_GET['direct'])) {
 
 // A team that has never used the workspace starts with one channel everybody
 // is in, rather than an empty screen.
-ws_ensure_first_channel($viewer);
+if (!$ws_talks_only) {
+    ws_ensure_first_channel($viewer);
+}
 
 // The heading of the view asked for; the script swaps it as the view changes.
 $headings = ws_channels_screen_headings();
 $heading = ((($_GET['view'] ?? '') === 'home') && empty($_GET['channel'])) ? $headings['home'] : $headings['channel'];
 
+if ($ws_talks_only) {
+    $heading = array('heading' => lang('Chat'), 'description' => '');
+}
+
 echo
 pg_page_shell([
-        'title' => lang('Workspace'),
+        'title' => $ws_talks_only ? lang('Chat') : lang('Workspace'),
         'extra classes' => 'workspace workspace_channels',
-        'icon' => 'workspace',
+        'icon' => $ws_talks_only ? 'chat' : 'workspace',
         'heading' => $heading['heading'],
         'heading_description' => $heading['description'],
         'cancel' => false,
-        'tour' => function_exists('ws_tour_key') ? ws_tour_key() : '',
+        'tour' => (!$ws_talks_only && function_exists('ws_tour_key')) ? ws_tour_key() : '',
         // Today is drawn in the new dashboard's cards (includes/workspace/home.php).
         'head' => ws_today_stylesheets(),
     ]) . '

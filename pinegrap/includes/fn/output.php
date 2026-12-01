@@ -4967,13 +4967,55 @@ function output_menu($properties = false)
     // pays nothing on every panel page (but for the flows row's gate,
     // pg_flows_menu_row()). The list's data comes only on a Workspace screen,
     // which has loaded the whole module before the menu is drawn.
-    if (defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
+    // With the Workspace off the row is drawn in its "Chat" form while the
+    // chat is on (CHAT_ENABLED, then ws_direct_on()): the chat icon, "Chat",
+    // the unread lines of the person's direct messages and the chat's unread
+    // conversations; its list holds the talks only (ws_side_talks_payload()).
+    $ws_menu_on = defined('WORKSPACE_ENABLED') && WORKSPACE_ENABLED;
+
+    if (($ws_menu_on || (defined('CHAT_ENABLED') && CHAT_ENABLED)) && (($user['role'] < 3) || (defined('USER_MANAGE_WORKSPACE') && USER_MANAGE_WORKSPACE))) {
 
         require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
 
         $ws_menu_rights = ws_ready() ? ws_rights($user) : null;
 
-        if ($ws_menu_rights && $ws_menu_rights['member']) {
+        if ($ws_menu_rights && $ws_menu_rights['member'] && !$ws_menu_on && ws_direct_on()) {
+            $menu_chat = pg_chat_menu_row();
+            $ws_menu_chat_in = true;
+
+            $menu_items[23]['id'] = 23;
+            $menu_items[23]['href'] = 'workspace.php';
+            $menu_items[23]['menu_icon'] = 'chat';
+            $menu_items[23]['color_class'] = 'workspace-color';
+            $menu_items[23]['title'] = 'Chat';
+            $menu_items[23]['context'] = true;
+            $menu_items[23]['badge'] = ws_direct_unread_count((int) $user['id']) + (($menu_chat !== null) ? (int) $menu_chat['badge'] : 0);
+            $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
+            $menu_items[23]['panel'] = true;
+            $ws_side_screen = (($toolbar == true) ? '' : ws_side_screen($_SERVER['SCRIPT_NAME'] ?? '')) === 'channels' ? 'channels' : '';
+
+            if ($ws_side_screen !== '') {
+                pg_menu_navigator(true);
+            }
+
+            $menu_items[23]['data-bs-content'] = ws_side_markup(array(
+                'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
+                'target'  => ($toolbar == true) ? '_parent' : '',
+                'auto'    => ($ws_side_screen !== ''),
+                'loading' => lang('Loading…'),
+                'error'   => lang('Something went wrong. Please try again.'),
+                'retry'   => lang('Try again'),
+            ));
+
+            if ($ws_side_screen !== '') {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
+                $menu_tail .= ws_side_inline(ws_side_payload(ws_viewer($user), $ws_side_screen));
+            }
+
+            $menu_tail .= pg_js_bundle_tags('assets/js/workspace_side.min.js');
+        }
+
+        if ($ws_menu_on && $ws_menu_rights && $ws_menu_rights['member']) {
 
             $menu_items[23]['id'] = 23;
             $menu_items[23]['href'] = 'workspace.php';

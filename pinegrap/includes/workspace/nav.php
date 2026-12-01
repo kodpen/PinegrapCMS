@@ -217,6 +217,7 @@ function ws_side_js_keys()
         'more', 'loading', 'error_generic', 'join',
         'side_find', 'side_join', 'side_draft', 'side_unread', 'side_due', 'side_notices', 'side_row_new',
         'side_filter', 'side_all', 'side_unread_tab', 'side_keys', 'side_read_all', 'side_read_ask', 'side_read_yes', 'side_all_read',
+        'talk_find', 'talk_none', 'talk_card_title', 'talk_card_text', 'talk_card_on', 'talk_card_close',
     );
 }
 
@@ -253,6 +254,14 @@ function ws_side_js_strings()
             'side_read_ask'   => ws_js_template('Mark {var:1} channels as read?', 1),
             'side_read_yes'   => lang('Mark as read'),
             'side_all_read'   => lang('Everything is read'),
+            // The talks-only list (the Workspace off): its search field
+            // and the card at its foot.
+            'talk_find'       => lang('Search a person or a conversation'),
+            'talk_none'       => lang('Nobody found.'),
+            'talk_card_title' => lang('Workspace'),
+            'talk_card_text'  => lang('Turn on the Workspace to reach more: channels, tasks, notes, flows.'),
+            'talk_card_on'    => lang('Turn on the Workspace'),
+            'talk_card_close' => lang('Close'),
         ),
         ws_js_strings(),
         ws_threads_js_strings(),
@@ -293,6 +302,11 @@ function ws_side_payload($viewer, $screen)
         return array();
     }
 
+    // The Workspace off, direct messages on: talks only, and the card.
+    if (!ws_enabled()) {
+        return ws_side_talks_payload($viewer, $screen);
+    }
+
     // A notification is counted on the row or the tools dock's cell it
     // belongs to; 'notices' is their sum (notice_places.php).
     $nav = ws_side_nav(ws_nav_groups($viewer));
@@ -320,6 +334,42 @@ function ws_side_payload($viewer, $screen)
         // empty while they are off.
         'directs'  => ws_direct_on() ? ws_direct_side(ws_directs_for($viewer)) : null,
         'chat'     => ws_side_chat(),
+        'strings'  => ws_side_js_strings(),
+    );
+}
+
+/**
+ * The list with the Workspace off while direct messages are on (the main
+ * menu's "Chat" row): the person's direct messages, "Site visitors" and the
+ * card that the Workspace gives more; no place, channel, discussion, group
+ * or tool of the Workspace. Empty while direct messages are off.
+ *
+ * @param array  $viewer ws_viewer()
+ * @param string $screen ws_side_screen() of the page, '' elsewhere
+ * @return array
+ */
+function ws_side_talks_payload($viewer, $screen)
+{
+    if (!ws_direct_on()) {
+        return array();
+    }
+
+    return array(
+        'v'        => 1,
+        'talks'    => true,
+        'screen'   => (string) $screen,
+        'urls'     => array('workspace' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php'),
+        'draft'    => array('site' => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php', 'me' => (int) $viewer['id']),
+        'tasks_due' => 0,
+        'nav'      => array('head' => array(), 'top' => array(), 'tools' => array(), 'more' => array()),
+        'titles'   => ws_nav_group_titles(),
+        'notices'  => 0,
+        'channels' => array(),
+        'groups'   => array(),
+        'threads'  => array(),
+        'directs'  => ws_direct_side(ws_directs_for($viewer)),
+        'chat'     => ws_side_chat(),
+        'card'     => ws_talks_card(validate_user()),
         'strings'  => ws_side_js_strings(),
     );
 }

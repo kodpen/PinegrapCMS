@@ -747,10 +747,10 @@ function ws_direct_other_id($channel, $user_id)
 
 /**
  * The address that opens the direct message between two accounts
- * (workspace.php?direct=N) while the Workspace and direct messages are on
- * and both are of the team; '' otherwise, when the chat keeps the talk.
- * The chat's doors (?with=N, chat_open) ask it, so a talk between two
- * people of the team opens in the Workspace.
+ * (workspace.php?direct=N) while direct messages are on, whatever the
+ * Workspace's switch, and both are of the team; '' otherwise, when the chat
+ * keeps the talk. The chat's doors (?with=N, chat_open) ask it, so a talk
+ * between two people of the team opens in the Workspace's frame.
  *
  * @param int $viewer_id the signed-in person
  * @param int $user_id   the other person
@@ -761,7 +761,7 @@ function ws_direct_url_for($viewer_id, $user_id)
     $viewer_id = (int) $viewer_id;
     $user_id = (int) $user_id;
 
-    if (($viewer_id <= 0) || ($user_id <= 0) || ($viewer_id === $user_id) || !ws_ready() || !ws_enabled() || !ws_direct_on()) {
+    if (($viewer_id <= 0) || ($user_id <= 0) || ($viewer_id === $user_id) || !ws_ready() || !ws_direct_on()) {
         return '';
     }
 

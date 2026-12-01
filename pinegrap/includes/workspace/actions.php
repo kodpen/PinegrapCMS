@@ -442,8 +442,12 @@ function ws_mail_actions_without_workspace()
 /**
  * Whether the Workspace's switch lets an action through: every action while
  * it is on; with it off only the Flows screen's own
- * (ws_flow_actions_without_workspace()), once flows run there, and
- * Incoming e-mail's (ws_mail_actions_without_workspace()), once mail is on.
+ * (ws_flow_actions_without_workspace()), once flows run there,
+ * Incoming e-mail's (ws_mail_actions_without_workspace()), once mail is on,
+ * and a direct message's (ws_talk_actions_without_workspace()), once direct
+ * messages are on: such an action names a channel, a message or a call, or
+ * is one that may name none (ws_talk_actions_without_channel()); that the
+ * one named is a direct message ws_talk_request_refusal() asks.
  * Of the Flows screen's, the search reads contacts only and a share goes to
  * a person only: a channel is the Workspace's. Pure.
  *
@@ -452,9 +456,10 @@ function ws_mail_actions_without_workspace()
  * @param bool   $workspace_on ws_enabled()
  * @param bool   $flows_on     pg_flows_enabled()
  * @param bool   $mail_on      ws_mail_on()
+ * @param bool   $talks_on     ws_direct_on()
  * @return bool
  */
-function ws_action_switch_allows($action, $request, $workspace_on, $flows_on, $mail_on = false)
+function ws_action_switch_allows($action, $request, $workspace_on, $flows_on, $mail_on = false, $talks_on = false)
 {
     if ($workspace_on) {
         return true;
@@ -462,6 +467,15 @@ function ws_action_switch_allows($action, $request, $workspace_on, $flows_on, $m
 
     if ($mail_on && in_array((string) $action, ws_mail_actions_without_workspace(), true)) {
         return true;
+    }
+
+    if ($talks_on && in_array((string) $action, ws_talk_actions_without_workspace(), true)) {
+        $request = is_array($request) ? $request : array();
+        $named = ((int) ($request['channel_id'] ?? 0) > 0) || ((int) ($request['message_id'] ?? 0) > 0) || ((int) ($request['call_id'] ?? 0) > 0);
+
+        if ($named || in_array((string) $action, ws_talk_actions_without_channel(), true)) {
+            return true;
+        }
     }
 
     if (!$flows_on || !in_array((string) $action, ws_flow_actions_without_workspace(), true)) {
@@ -494,8 +508,19 @@ function ws_handle_action($action, $request)
     // With the Workspace off ws_ready() is still asked: the Flows screen's
     // and Incoming e-mail's actions read the team, the flows and the
     // conversations from the Workspace's tables.
-    if (!ws_action_switch_allows($action, $request, ws_enabled(), ws_ready() && pg_flows_enabled(), ws_ready() && ws_mail_on())) {
+    if (!ws_action_switch_allows($action, $request, ws_enabled(), ws_ready() && pg_flows_enabled(), ws_ready() && ws_mail_on(), ws_direct_on())) {
         return ws_action_error(lang('The workspace is not switched on.'));
+    }
+
+    // Let through for a direct message only, with the Workspace off: an
+    // action the Flows screen or Incoming e-mail sends answers by their own
+    // gates.
+    if (!ws_enabled() && !ws_action_switch_allows($action, $request, false, ws_ready() && pg_flows_enabled(), ws_ready() && ws_mail_on(), false)) {
+        $talk_refused = ws_talk_request_refusal($action, $request);
+
+        if ($talk_refused !== '') {
+            return ws_action_error($talk_refused);
+        }
     }
 
     $user = validate_user();
@@ -2554,9 +2579,12 @@ function ws_handle_action($action, $request)
             // The discussion panel beside a channel leaves the sidebar to the
             // channel screen's own look.
             if (empty($request['panel'])) {
-                $places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));
+                // With the Workspace off the list holds talks only: no
+                // channel, discussion, group or count of the Workspace.
+                $places = ws_enabled() ? ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer))
+                    : array('channels' => array(), 'threads' => array(), 'tool_notices' => array(), 'sum' => 0);
                 $out['channels'] = $places['channels'];
-                $out['groups'] = ws_groups_for($viewer);
+                $out['groups'] = ws_enabled() ? ws_groups_for($viewer) : array();
                 $out['threads'] = $places['threads'];
                 $out['notices'] = $places['sum'];
                 $out['tool_notices'] = $places['tool_notices'];
@@ -2566,7 +2594,7 @@ function ws_handle_action($action, $request)
                 // The count on My Tasks, with the counts the screen asks for
                 // after something changed there (a task made, finished or
                 // moved) and every half minute.
-                if (!empty($request['due'])) {
+                if (!empty($request['due']) && ws_enabled()) {
                     $out['tasks_due'] = ws_tasks_due_counts((int) $viewer['id'])['due'];
                 }
 
@@ -2587,7 +2615,7 @@ function ws_handle_action($action, $request)
 
             // A scheduled action is due: the screen starts a run (ws_tick)
             // rather than this answer waiting for an e-mail to go out.
-            $out['scheduled_due'] = (function_exists('ws_scheduled_due') && ws_scheduled_due())
+            $out['scheduled_due'] = ws_enabled() && (function_exists('ws_scheduled_due') && ws_scheduled_due())
                 || (function_exists('ws_task_reminders_due') && ws_task_reminders_due())
                 || (function_exists('ws_task_overdue_due') && ws_task_overdue_due());
 

@@ -1105,6 +1105,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // Direct messages are on (direct.php): a person's Message opens
         // theirs, and the list's "+" offers a new one.
         'direct'       => function_exists('ws_direct_on') && ws_direct_on(),
+        // The Workspace off: the screen holds direct messages only.
+        'talks'        => !ws_enabled(),
+        'talk_empty'   => lang('Choose a conversation or start one.'),
         // The longest message body the server takes (the composer's meter).
         'message_max'  => WS_MESSAGE_MAX,
         // The Design Canvas's icon on New canvas, in one colour like its neighbours.
@@ -1420,16 +1423,18 @@ function ws_record_loader($urls, $fields = '')
 /**
  * Stops a workspace screen for somebody who is not in the team, or when the
  * module is off or not installed yet. The Flows screen ($flows) opens with
- * the module off too, once flows run on the site (pg_flows_enabled()), and
- * Incoming e-mail ($mail) once mail is on (ws_mail_on()): the same team, the
- * same rights.
+ * the module off too, once flows run on the site (pg_flows_enabled()),
+ * Incoming e-mail ($mail) once mail is on (ws_mail_on()), and the channel
+ * screen ($talks) with direct messages only once they are on
+ * (ws_direct_on()): the same team, the same rights.
  *
  * @param array $user  validate_user()
  * @param bool  $flows the Flows screen (workspace_flows.php)
  * @param bool  $mail  Incoming e-mail (messages_mail.php)
+ * @param bool  $talks the channel screen (workspace.php)
  * @return array the viewer
  */
-function ws_screen_gate($user, $flows = false, $mail = false)
+function ws_screen_gate($user, $flows = false, $mail = false, $talks = false)
 {
     $settings_url = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('features', 'pgset-features');
 
@@ -1437,7 +1442,7 @@ function ws_screen_gate($user, $flows = false, $mail = false)
         output_error(lang('The workspace is not installed yet: the database has to be updated first.'));
     }
 
-    if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on())) {
+    if (!ws_enabled() && !($flows && pg_flows_enabled()) && !($mail && ws_mail_on()) && !($talks && ws_direct_on())) {
         output_error(lang('The workspace is not switched on.') . ' <a href="' . h($settings_url) . '">' . lang('Settings') . '</a>');
     }
 
