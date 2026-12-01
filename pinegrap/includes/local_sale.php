@@ -558,6 +558,26 @@ function local_sale_product_label($row)
    --------------------------------------------------------------------- */
 
 /**
+ * Mark the counter's cart a local order in the store's base currency.
+ * initialize_order() opens it with the operator's site currency, and
+ * add_order_item() would move it into the market the operator's browser
+ * is in (pg_market_cart_sync()): the till then charged the market's
+ * converted figures under the base currency's symbol.
+ *
+ * @param int $order_id
+ */
+function local_sale_mark_cart($order_id)
+{
+    if ((int) $order_id <= 0) {
+        return;
+    }
+
+    db("UPDATE orders SET " . (pg_schema_has('orders', 'type') ? "type = 'local', " : "")
+        . "currency_code = '" . escape(BASE_CURRENCY_CODE) . "'
+        WHERE id = '" . (int) $order_id . "' AND status = 'incomplete'");
+}
+
+/**
  * Add a product by scanned/typed code or by id.
  *
  * @param string $code
@@ -626,6 +646,9 @@ function local_sale_add_item($code, $product_id, $quantity)
 
     $added = local_sale_with_cart(function () use ($product, $quantity) {
         initialize_order();
+        // Before add_order_item() prices the line: its market sync leaves a
+        // local order in base currency.
+        local_sale_mark_cart((int) ($_SESSION['ecommerce']['order_id'] ?? 0));
 
         return add_order_item($product['id'], $quantity, 0, 'myself', '');
     });
