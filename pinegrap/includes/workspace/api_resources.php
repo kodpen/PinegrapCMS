@@ -2497,6 +2497,9 @@ function ws_api_messages_voice($params)
         ws_api_voice_message_refuse($checked);
     }
 
+    // Claude's voice message answers the message of the request it works on.
+    ws_api_claude_write_hold($channel, $options['parent_id'], 'reply_to');
+
     $speech = ws_voice_speech_config();
 
     api_dry_run_stop('created', 'workspace_message', array(
