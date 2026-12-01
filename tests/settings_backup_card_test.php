@@ -112,8 +112,12 @@ function test_settings_backup_card_save_moved_with_it()
 	$save = settings_backup_card_test_source('includes/settings/maintenance.save.php');
 	$general = settings_backup_card_test_source('includes/settings/general.save.php');
 
-	foreach (array('backup_keep = ', 'backup_remote_type = ', 'backup_remote_settings = ', "post_value('backup_remote_test')", 'pg_backup_remote_send(') as $part) {
+	// The columns themselves are listed by pg_backup_settings_sql().
+	foreach (array('pg_backup_settings_sql(', "post_value('backup_remote_test')", 'pg_backup_remote_send(') as $part) {
 		pg_assert_contains($part, $save, $part . ' here');
+	}
+
+	foreach (array('backup_keep = ', 'backup_remote_type = ', 'backup_remote_settings = ', 'pg_backup_settings_sql(', "post_value('backup_remote_test')", 'pg_backup_remote_send(') as $part) {
 		pg_assert_same(false, strpos($general, $part), $part . ' no longer in General');
 	}
 

@@ -401,3 +401,22 @@ function test_backup_newest_skips_a_folder_being_written()
 	}
 	rmdir($root);
 }
+
+// A save that changes the destination starts its status afresh: neither the
+// previous destination's error nor the time of its last copy is kept, so the
+// Backups card does not say a copy was sent to an account that has none.
+function test_backup_settings_sql_resets_the_status_of_a_changed_destination()
+{
+	$changed = pg_backup_settings_sql(4, 'gdrive', 'blob:iv', true);
+
+	pg_assert_true(strpos($changed, "backup_remote_error = ''") !== false, 'error cleared');
+	pg_assert_true(strpos($changed, "backup_remote_sent_at = '0'") !== false, 'last copy forgotten');
+	pg_assert_true(strpos($changed, "backup_keep = '4'") !== false, 'keep');
+	pg_assert_true(strpos($changed, "backup_remote_type = 'gdrive'") !== false, 'type');
+	pg_assert_true(strpos($changed, "backup_remote_settings = 'blob:iv'") !== false, 'settings');
+
+	$same = pg_backup_settings_sql(4, 'gdrive', 'blob:iv', false);
+
+	pg_assert_true(strpos($same, 'backup_remote_error') === false, 'error kept');
+	pg_assert_true(strpos($same, 'backup_remote_sent_at') === false, 'last copy kept');
+}
