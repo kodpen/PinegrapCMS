@@ -2321,6 +2321,18 @@
         return 'custom';
     }
 
+    // How a blank canvas starts: the New image dialog's title and chosen
+    // size, the canvas's name (label keys) and whether the scene strip opens
+    // unfolded. A presentation (the open option) is the 16:9 size under its
+    // own title and name; any other blank canvas keeps the size it opened at.
+    function blankStart(presentation, w, h) {
+        if (presentation) {
+            return { title: 'newPresentation', name: 'presentationName', preset: 'presentation', scenesOpen: true };
+        }
+
+        return { title: 'newImage', name: 'newImage', preset: boardPreset(w, h), scenesOpen: false };
+    }
+
     // The board of size w, h dragged by handle h (nw, n, ne, e, se, s, sw, w)
     // by dx, dy document units: the new board in the old one's units (x, y
     // its top left). keep holds the ratio, from a corner or an edge (the
@@ -3582,7 +3594,7 @@
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
         languageViewSettle: languageViewSettle, languageViewCorrections: languageViewCorrections,
         languageRowPlan: languageRowPlan, languageRowStatus: languageRowStatus, languagesWaiting: languagesWaiting,
-        BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset,
+        BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset, blankStart: blankStart,
         boardDrag: boardDrag, boardAnchored: boardAnchored, boardAround: boardAround, applyBoard: applyBoard,
         canvasBox: canvasBox, FRAME_OUT: FRAME_OUT, frameOutward: frameOutward, framePads: framePads, saveBox: saveBox,
         saveLayout: saveLayout, cropShapePath: cropShapePath, saveSize: saveSize, applyCanvas: applyCanvas,

@@ -16342,15 +16342,19 @@
         },
 
         // A new canvas in the image editor, posted here as the person's own
-        // message when saved (workspace_file_save.php?channel=).
-        newCanvas: function () {
+        // message when saved (workspace_file_save.php?channel=). As a
+        // presentation (New presentation) it opens at 16:9 under the
+        // editor's own presentation title and name, its scene strip open;
+        // what is sent is a canvas like any other.
+        newCanvas: function (presentation) {
             var self = this;
             var channel = self.channel;
 
             loadImageEditor().then(function () {
                 window.pgImageEditor.open({
-                    blank: { width: 1080, height: 1080, background: '#ffffff' },
-                    fileName: t('canvas_new'),
+                    blank: presentation ? { width: 1920, height: 1080, background: '#ffffff' } : { width: 1080, height: 1080, background: '#ffffff' },
+                    presentation: !!presentation,
+                    fileName: presentation ? '' : t('canvas_new'),
                     save: { mode: 'url', url: CFG.urls.file_save + '?channel=' + channel.id, label: t('canvas_send'), short: t('canvas_send_short') },
                     send: self.canvasSend(channel),
                     onSave: function () {
@@ -20865,7 +20869,8 @@
                     } },
                     { icon: 'bi-calculator', label: t('insert_calc'), action: function () { self.insertCalc(); } },
                     { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
-                    window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(); } } : null,
+                    window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(false); } } : null,
+                    window.pgImageEditor ? { icon: 'bi-easel', label: t('canvas_new_presentation'), action: function () { self.newCanvas(true); } } : null,
                     self.rich ? { icon: 'bi-code-slash', label: t('insert_code'), action: function () { self.insertCode(); } } : null,
                     BOOT.interact ? { icon: 'bi-bar-chart-line', label: t('start_poll'), action: function () { self.pollForm({}); } } : null,
                     (CFG.approvals && window.PGWsApprovals) ? { icon: 'bi-patch-question', label: t('apv_new'), action: function () {

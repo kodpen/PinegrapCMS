@@ -11,7 +11,7 @@ module: image_editor
 
 ## What does the window show?
 - `designChoose()` in `pg_image_editor_design.js`: the pages as tiles in the file's order, each drawn small with `layerNode()` (`designThumb()`; a picture still `pptx:` is a grey box, `designThumbDoc()`), its number and a tick. A page with something left out or simplified (`designPartial()`) carries the amber dot and the title "Not everything on this page could be brought in.".
-- From Import the tiles are radios, the first picked, button "Add the page". From the New image dialog every page is ticked, the foot says "Open {n} pages as {n} canvases" (or "...as scenes of one canvas"), the tick box "As scenes of one canvas", Open. Open waits with a sentence when nothing is ticked or scenes exceed `M.SCENE_MAX` (50) (`designRoom()`). `truncated` adds "Only the first {n} pages of this file can be opened.".
+- From Import the tiles are radios, the first picked, button "Add the page". From the New image dialog every page is ticked, the foot says "Open {n} pages as {n} canvases" (or "...as scenes of one canvas"), the tick box "As scenes of one canvas" (ticked from a new presentation, `image-editor-new-presentation.md`), Open. Open waits with a sentence when nothing is ticked or scenes exceed `M.SCENE_MAX` (50) (`designRoom()`). `truncated` adds "Only the first {n} pages of this file can be opened.".
 - A file of one page skips the window. Keys stay in it (Escape cancels, Tab goes round). A refusal while opening stays in the window as a sentence.
 - Tiles scroll and the foot stays in view; under 600 px two tiles a row.
 

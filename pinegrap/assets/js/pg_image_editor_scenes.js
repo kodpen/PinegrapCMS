@@ -81,13 +81,15 @@
     };
 
     Editor.prototype.sceneFolded = function () {
-        var kept = this.sceneFoldKept();
+        var kept = this.sceneFoldOpen ? false : this.sceneFoldKept();
 
         return M.sceneStripFolded(M.sceneCount(this.doc) || 1, (kept === null) ? this.sceneFoldNow : kept);
     };
 
     Editor.prototype.toggleSceneFold = function () {
         var folded = !this.sceneFolded();
+
+        this.sceneFoldOpen = false;
 
         try {
             window.localStorage.setItem(FOLD_KEY, folded ? '1' : '0');
@@ -830,6 +832,9 @@
         this.sceneFxState = { el: null, busy: false, want: false };
         this.sceneDragged = false;
         this.sceneFoldNow = null;
+        // A presentation opens with the strip unfolded, whatever the kept
+        // fold, until the person folds it here.
+        this.sceneFoldOpen = M.blankStart(!!this.opts.presentation, 0, 0).scenesOpen;
         this.sceneFoldFocus = false;
     });
 

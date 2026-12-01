@@ -4,7 +4,7 @@ description: Workspace canvas (E16 #4762, E16b): New canvas in a channel or note
 ---
 
 ## Where does "New canvas" start?
-- A channel's composer, Insert menu (`newCanvas()` in `workspace.js`): a 1080 white artboard, the New image dialog first; "Send the canvas" posts it as the person's own message (`?channel=<id>`), the picture showing in the message as any image does.
+- A channel's composer, Insert menu (`newCanvas()` in `workspace.js`): a 1080 white artboard, the New image dialog first; "Send the canvas" posts it as the person's own message (`?channel=<id>`), the picture showing in the message as any image does. "New presentation" under it: `newCanvas(true)` (`image-editor-new-presentation.md`).
 - A note's toolbar, beside the paperclip (`drawCanvas()`): the note is saved first, the canvas kept as the note's file (`?note=<id>`, `ws_note_file_store_bytes()`), linked where the caret was once the editor has closed (the open() promise: while the editor is open the caret is in its dialog and the link was lost).
 - The notes screen prints the editor's loader too (`ws_screen_assets()`, modes channels and notes).
 

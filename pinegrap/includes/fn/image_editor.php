@@ -64,6 +64,8 @@ function pg_image_editor_strings_core()
     return array(
         'dialog'         => lang('Artifact Canvas'),
         'newImage'       => lang('New image'),
+        'newPresentation' => lang('New presentation'),
+        'presentationName' => lang('Untitled presentation'),
         'close'          => lang('Close'),
         'undo'           => lang('Undo'),
         'redo'           => lang('Redo'),

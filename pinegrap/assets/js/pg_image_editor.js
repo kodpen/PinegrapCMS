@@ -13,6 +13,11 @@
  *       clip: { id, name, url },                  with blank: a video from
  *                                                 Files as its one clip, the
  *                                                 canvas at the video's size
+ *       presentation: true,                       with blank: the New image
+ *                                                 dialog as "New presentation"
+ *                                                 (the 16:9 size, its name)
+ *                                                 and the scene strip open;
+ *                                                 the saved canvas is a canvas
  *       save: { mode, folderId, name, url, label },  how Save writes (below)
  *       profile: 'photo' | 'canvas' | 'annotate' | 'optimise',
  *       tools: ['arrow', ...],                    a subset: the mini bar
@@ -486,10 +491,16 @@
         });
     };
 
+    // The name of a blank canvas opened without one: "Untitled presentation"
+    // when opened as a presentation (opts.presentation), else "New image".
+    Editor.prototype.blankName = function () {
+        return t(M.blankStart(!!this.opts.presentation, 0, 0).name);
+    };
+
     Editor.prototype.build = function () {
         var self = this, mini = this.tools.mini;
         var theme = (this.opts.theme === 'dark' || this.opts.theme === 'light') ? this.opts.theme : panelTheme();
-        var name = this.opts.fileName || (this.opts.blank ? t('newImage') : '');
+        var name = this.opts.fileName || (this.opts.blank ? this.blankName() : '');
 
         this.saveBox = el('div', { class: 'pgie-savebox' });
         this.head = this.buildHead(name || t('dialog'));
@@ -2137,7 +2148,7 @@
         }
 
         this.layersReady().then(function () {
-            var a = el('a', { href: self.drawArtboard(), download: M.sendFileName(self.opts.fileName || t('newImage')) });
+            var a = el('a', { href: self.drawArtboard(), download: M.sendFileName(self.opts.fileName || self.blankName()) });
 
             document.body.appendChild(a);
             a.click();
@@ -2327,7 +2338,7 @@
                 body.folder_id = (to && to.folder) ? to.folder.id : ((this.opts.save && this.opts.save.folderId) || 0);
             }
 
-            body.name = (this.opts.save && this.opts.save.name) || this.opts.fileName || '';
+            body.name = (this.opts.save && this.opts.save.name) || this.opts.fileName || (this.opts.presentation ? t('presentationName') : '');
             // The Workspace's file keeps its data layers' frames, no rows.
             body.picture = (this.drawArtboardBare && M.dataSendBare(mode, to)) ? this.drawArtboardBare() : this.drawArtboard();
         } else {

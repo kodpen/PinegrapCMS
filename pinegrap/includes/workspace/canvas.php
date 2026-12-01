@@ -322,6 +322,7 @@ function ws_canvas_js_strings()
 {
     return array(
         'canvas_new'     => lang('New canvas'),
+        'canvas_new_presentation' => lang('New presentation'),
         'canvas_send'    => lang('Send the canvas'),
         // Its words on a narrow phone (under 576 px).
         'canvas_send_short' => lang('Send'),

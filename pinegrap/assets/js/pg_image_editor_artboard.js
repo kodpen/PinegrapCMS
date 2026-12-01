@@ -1000,9 +1000,11 @@
     // Over the editor: the presets (custom shows width and height), the
     // backgrounds, Cancel (the canvas as it was opened) and Create. Its keys
     // stay in it: Tab goes round, Escape cancels, Enter in a size creates.
+    // Opened as a presentation it is "New presentation" with the 16:9 size
+    // chosen (M.blankStart()).
     Editor.prototype.openNewImage = function () {
-        var self = this, a = this.doc.artboard;
-        var s = { preset: M.boardPreset(a.width, a.height), w: a.width, h: a.height, bg: a.background, design: null };
+        var self = this, a = this.doc.artboard, start = M.blankStart(!!this.opts.presentation, a.width, a.height);
+        var s = { preset: start.preset, w: a.width, h: a.height, bg: a.background, design: null };
         var presets = el('div', { class: 'pgie-presets' }), bgs = el('div', { class: 'pgie-bgopts' });
         var w = el('input', { type: 'number', class: 'pgie-input', min: '16', max: '8000', value: String(s.w), 'aria-label': t('width') });
         var h = el('input', { type: 'number', class: 'pgie-input', min: '16', max: '8000', value: String(s.h), 'aria-label': t('height') });
@@ -1106,7 +1108,7 @@
         });
 
         box = el('div', { class: 'pgie-confirm-box pgie-newbox' }, [
-            el('h2', { id: 'pgie-new-title', text: t('newImage') })
+            el('h2', { id: 'pgie-new-title', text: t(start.title) })
         ].concat(heads, [
             presets,
             custom

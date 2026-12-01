@@ -15,7 +15,7 @@ module: image_editor
 - A card is at least 72 px wide, so a tall canvas's card still holds its number and "…".
 
 ## When is it folded?
-- `M.sceneStripFolded(count, kept)`: the person's fold (true or false) wins; else one scene folds and two or more open it.
+- `M.sceneStripFolded(count, kept)`: the person's fold (true or false) wins; else one scene folds and two or more open it. A canvas opened as a presentation (`presentation: true`, `image-editor-new-presentation.md`) starts unfolded over the kept fold (`sceneFoldOpen`) until the person folds it there.
 - The fold is kept in `localStorage` key `pgie-scene-strip-folded` ('1' folded, '0' open), for every canvas in that browser; without storage it lasts for the open editor.
 - Folded, the head alone is one slim row with an "Add a scene" button.
 

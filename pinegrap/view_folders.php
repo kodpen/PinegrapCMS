@@ -297,6 +297,8 @@ $explorer_lang = array(
     'new_image' => lang('New image'),
     'new_image_name' => lang('New image'),
     'new_image_saved' => lang('{var:1} was created.'),
+    'new_presentation' => lang('New presentation'),
+    'new_presentation_name' => lang('Untitled presentation'),
     'rotate_right' => lang('Rotate Right'),
     'image_editor_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
     'saved_named' => lang('The {var:1} has been saved.'),
@@ -1581,6 +1583,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New spreadsheet'); ?></button></li>
                 <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New document'); ?></button></li>
                 <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New image'); ?></button></li>
+                <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-easel me-3"></span><?php echo lang('New presentation'); ?></button></li>
                 <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('Add Page'); ?></button></li>
                 <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
                 <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
@@ -4382,6 +4385,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // A new image is a file in a folder: neither the backups nor the short
         // links have one to put it in.
         document.getElementById('new_image_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
+        // A presentation is a canvas too, made where a new image is.
+        document.getElementById('new_presentation_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
 
         // Taking a backup is offered only where backups live.
         document.getElementById('create_backup_item').classList.toggle('d-none', !backupArea);
@@ -4430,6 +4435,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('create_file_button').classList.toggle('disabled', !actions.file);
         officeNewItems().forEach(function (item) { item.firstChild.classList.toggle('disabled', !actions.file); });
         document.getElementById('new_image_button').classList.toggle('disabled', !actions.image);
+        document.getElementById('new_presentation_button').classList.toggle('disabled', !actions.image);
 
         // Upload opens a window on this screen, so it is a real button and takes a real
         // disabled attribute -- which the keyboard honours by itself.
@@ -8490,6 +8496,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     menuItem('bi-upload', L.upload_file, 'upload_link', !actions.upload) +
                     menuItem('bi-file-earmark-plus', L.create_file, 'create_file_link', !actions.file) +
                     menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image) +
+                    menuItem('bi-easel', L.new_presentation, 'new_presentation_link', !actions.image) +
                     ((state.caps.can_create_pages && canVisualPages) ? menuItem('bi-magic', L.new_visual_page, 'new_visual_page', !actions.page) : '') +
                     (state.caps.can_create_pages ? menuItem('bi-window-plus', canVisualPages ? L.new_page_legacy : L.new_page, 'new_page_link', !actions.page) : '') +
                     (actions.short_link ? menuItem('bi-link-45deg', L.short_link, 'new_short_link') : '');
@@ -8897,6 +8904,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'upload_link': openUploadModal(); break;
             case 'create_file_link': createFile(); break;
             case 'new_image_link': createBlankImage(); break;
+            case 'new_presentation_link': createBlankImage(true); break;
             case 'new_page_link': window.location.href = document.getElementById('new_page_button').href; break;
             case 'new_visual_page': openVisualPageChooser(); break;
             case 'select_all_toggle':
@@ -11687,17 +11695,25 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     //
     // There is nothing to replace: the editor opens an empty white canvas
     // and its save makes a new PNG in the folder.
+    //
+    // "New presentation" is the same canvas opened as a presentation: the
+    // dialog under its own title with the 16:9 size chosen, the scene strip
+    // open. What it saves is a canvas like any other.
     var BLANK_IMAGE_SIZE = 1080;
+    var BLANK_PRESENTATION_SIZE = [1920, 1080];
 
-    function createBlankImage() {
+    function createBlankImage(presentation) {
 
         var folderId = createFileFolderId();
 
         if ((!newActions().image) || (folderId <= 0)) { return; }
 
         window.pgImageEditor.open({
-            blank: { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
-            save: { mode: 'new', folderId: folderId, name: L.new_image_name },
+            blank: presentation
+                ? { width: BLANK_PRESENTATION_SIZE[0], height: BLANK_PRESENTATION_SIZE[1], background: '#ffffff' }
+                : { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
+            presentation: !!presentation,
+            save: { mode: 'new', folderId: folderId, name: presentation ? L.new_presentation_name : L.new_image_name },
             send: canvasSend(),
             // The New image dialog's "Open a design file" writes a canvas a
             // page before the editor closes: the folder shows them now.
@@ -16535,7 +16551,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     officeNewItems().forEach(function (item) {
         item.firstChild.addEventListener('click', function () { createOfficeFile(item.firstChild.getAttribute('data-office-new')); });
     });
-    document.getElementById('new_image_button').addEventListener('click', createBlankImage);
+    document.getElementById('new_image_button').addEventListener('click', function () { createBlankImage(false); });
+    document.getElementById('new_presentation_button').addEventListener('click', function () { createBlankImage(true); });
 
     // Add Page (visual): the design chooser, with the folder on screen as the
     // new page's folder and its design offered first.

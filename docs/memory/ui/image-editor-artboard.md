@@ -5,9 +5,9 @@ module: image_editor
 ---
 
 ## When does the New image dialog open?
-- On every `pgImageEditor.open({ blank })` outside the mini bar, once the empty canvas is ready (`openNewImage()`, `pg_image_editor_artboard.js`). Presets (`M.BOARD_PRESETS`: square 1080, portrait 1080×1350, story 1080×1920, share 1200×630, banner 1920×600), custom; backgrounds white, transparent, black #000000, light blue (`M.BOARD_BACKGROUNDS`). The File Manager's New image opens at the square preset, 1080 (`BLANK_IMAGE_SIZE` in `view_folders.php`).
-- It starts on the caller's size (its preset, else custom) and background. Create sets `doc.artboard` and makes that the opening document: nothing to save, nothing to undo. Cancel or Escape keeps the caller's canvas.
-- Its keys stay in it (its `keydown` listener stops them: no shortcut, no Ctrl+S behind it); Tab goes round, Enter in a size field creates; a paste is stopped too. An empty or out-of-range custom side is marked invalid and Create waits (it became 16 px).
+- On every `pgImageEditor.open({ blank })` outside the mini bar, once the empty canvas is ready (`openNewImage()`). Presets (`M.BOARD_PRESETS`: presentation 1920×1080, square 1080, portrait 1080×1350, story 1080×1920, share 1200×630, banner 1920×600), custom; backgrounds white, transparent, black, light blue (`M.BOARD_BACKGROUNDS`).
+- File Manager's New image opens square, 1080 (`BLANK_IMAGE_SIZE`); opened as a presentation: `image-editor-new-presentation.md`. It starts on the caller's size (its preset, else custom) and background. Create sets `doc.artboard` and makes that the opening document: nothing to save, nothing to undo. Cancel or Escape keeps the caller's canvas.
+- Its keys stay in it (its `keydown` stops them: no Ctrl+S behind it); Tab goes round, Enter in a size field creates; a paste is stopped too. An empty or out-of-range custom side is marked invalid and Create waits (it became 16 px).
 
 ## What does the Canvas tool do?
 - Eight handles on a dashed board over the stage (`renderBoard()`, a view hook), its size above. A drag is `M.boardDrag()`: an edge moves its side, a corner two; Shift keeps the ratio (from an edge the other side grows around its middle), Alt moves the opposite side too (from the centre). Sides 16-8000.
