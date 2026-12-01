@@ -2666,6 +2666,7 @@
     "Set on a quote the customer signed, empty otherwise; show a block with {{#signature}} ... {{/signature}}": "Müşterinin imzaladığı teklifte dolu, aksi hâlde boş; bloğu {{#signature}} ... {{/signature}} ile gösterin",
     "Set out the works from the drawings": "Çizimlerden aplikasyon yapmak",
     "Set out the works, check quality and keep the programme on one of our building sites.": "Şantiyelerimizden birinde aplikasyonu yapın, kaliteyi kontrol edin ve iş programını takip edin.",
+    "Set password link": "Parola belirleme bağlantısı",
     "Set password link (password reset e-mail only)": "Parola belirleme bağlantısı (yalnız parola sıfırlama e-postasında)",
     "Set password link address (only for the person who sent the form)": "Parola belirleme bağlantısının adresi (yalnız formu gönderen kişi için)",
     "Set per variant, under each row.": "Her varyant için ayrı, satırın altında.",

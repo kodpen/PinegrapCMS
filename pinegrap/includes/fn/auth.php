@@ -6173,30 +6173,61 @@ function pg_reset_password_notice($set_password_url, $sent)
 
 /**
  * The notice after a user was created: whether the new account's e-mail was
- * sent (email()'s answer), and the random password only for a user who was
- * not notified, who has no other way in. Not escaped. Pure.
+ * sent (email()'s answer), and for a user who was not notified whether a set
+ * password link was issued for the administrator to pass on. Never a
+ * password, and never the link itself: pg_new_user_notice_link_box() draws
+ * that. Not escaped. Pure.
  *
  * @param bool $notified  "Notify User" was on
  * @param bool $sent  email() returned true
- * @param string $set_password_url  The link the e-mail carried, '' for none
- * @param string $password  The random password the account was given
+ * @param string $set_password_url  The link issued, '' for none
  * @return string
  */
-function pg_new_user_notice($notified, $sent, $set_password_url, $password)
+function pg_new_user_notice($notified, $sent, $set_password_url)
 {
+    $has_link = ((string) $set_password_url !== '');
+
     if (!$notified) {
-        return lang('The user has been created. ') . lang(array('string' => 'The password is \'{var:1}\'. The user has not been notified.', 'vars' => array((string) $password)));
+        if ($has_link) {
+            return lang('The user has been created. ') . lang('The user has not been notified. Pass this link on to set a password; it works once, for 24 hours.');
+        }
+
+        return lang('The user has been created. ') . lang('The user has not been notified and can set a password with "Forgot password" on the sign-in page.');
     }
 
     if (!$sent) {
         return lang('The user has been created, but the e-mail could not be sent. The user can set a password with "Forgot password" on the sign-in page.');
     }
 
-    if ((string) $set_password_url !== '') {
+    if ($has_link) {
         return lang('The user has been created. ') . lang('A link to set a password has been emailed to the user.');
     }
 
     return lang('The user has been created. ') . lang('The user has been emailed and can set a password with "Forgot password" on the sign-in page.');
+}
+
+/**
+ * The set password link of a user who was not notified, in a read-only box
+ * with the look's copy button, for the Create User notice. Inline elements
+ * only: the notice is printed inside a paragraph. '' without a link. HTML.
+ *
+ * @param string $set_password_url
+ * @return string
+ */
+function pg_new_user_notice_link_box($set_password_url)
+{
+    $set_password_url = (string) $set_password_url;
+
+    if ($set_password_url === '') {
+        return '';
+    }
+
+    $label = lang('Set password link');
+
+    return '<span class="d-flex align-items-center gap-2 mt-2">'
+        . '<input type="text" class="form-control form-control-sm" id="pg_new_user_link" value="' . h($set_password_url) . '" readonly aria-label="' . h($label) . '">'
+        . '<span class="pg-copy">' . pg_copy_button($set_password_url, lang('Copy the link'), 'pg_new_user_link') . '</span>'
+        . '</span>';
 }
 
 

@@ -618,6 +618,23 @@ function pg_user_role_cards($selected_role, $editor_role, $disabled = false)
 }
 
 /**
+ * The rights note's title for a role above "user": an administrator carries
+ * every right, a designer and a manager every right in the areas the note
+ * lists (their role cards name a narrower field of work).
+ *
+ * @param int $role
+ * @return string
+ */
+function pg_user_permission_everything_title($role)
+{
+	if (in_array((int) $role, array(1, 2), true)) {
+		return lang('This role carries every right in the areas below.');
+	}
+
+	return lang('This role carries every right.');
+}
+
+/**
  * The notice that replaces the rows for every role above "user": those roles
  * carry all rights, so there is nothing to pick. Naming what is covered is the
  * point - the block used to simply disappear, which read as a bug.
@@ -646,7 +663,7 @@ function pg_user_permission_everything()
 				<div class="pg-perm-everything">
 					<i class="bi bi-shield-fill-check"></i>
 					<div>
-						<b>' . h(lang('This role carries every right.')) . '</b>
+						<b data-pg-title-all="' . h(pg_user_permission_everything_title(0)) . '" data-pg-title-areas="' . h(pg_user_permission_everything_title(1)) . '">' . h(pg_user_permission_everything_title(0)) . '</b>
 						<p class="mb-0 small">' . h(lang('Rights are not picked one by one for this role. To limit them, choose the User role.')) . '</p>
 						<div class="pg-perm-everything-list">' . $output_areas . '</div>
 					</div>

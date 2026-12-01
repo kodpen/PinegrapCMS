@@ -1,6 +1,6 @@
 ---
 name: admin-new-account-email-link
-description: E-mails an administrator triggers for an account (add user, import users, reset password) carry a single-use set password link, never a password (PR #1217, #4093)
+description: Account e-mails an administrator triggers (add, import, reset) carry a set password link, never a password; with Notify User off the Create User notice shows the link
 ---
 
 ## What did the e-mails carry before?
@@ -8,7 +8,9 @@ description: E-mails an administrator triggers for an account (add user, import 
 - `reset_password.php` ("Reset & Send Password") mailed a new 10-letter password without `'secret'`, so a failed send wrote it to the Site Log (`log`, readable by managers) and the delivery-failed notice; the panel notice showed it and said "e-mailed" without checking the send (#4064).
 
 ## What do they carry now?
-- New account: `pg_new_user_email_body()` writes the address, the link (or the "Forgot password" sentence without `ENCRYPTION_KEY`) and the Login lines; sent `'secret' => true`. A notified user's notice shows no password; without notify the administrator still sees it, to hand it over.
+- New account: `pg_new_user_email_body()` writes the address, the link (or the "Forgot password" sentence without `ENCRYPTION_KEY`) and the Login lines; sent `'secret' => true`.
+- No screen prints an account's password; `pg_user_create()` returns only `'id'` (owner 2026-12-01, `workflow/decisions-made-product-134.md`).
+- "Notify User" off: `add_user.php` issues the link all the same; `pg_new_user_notice($notified, $sent, $url)` says "…Pass this link on to set a password; it works once, for 24 hours." and `pg_new_user_notice_link_box($url)` adds the link in a read-only box with `pg_copy_button()`. Without `ENCRYPTION_KEY` the notice points at "Forgot password". The link is written nowhere else (no Site Log, activity line or redirect address); it rides the liveform session to View Users.
 - Reset (#4093): the old password is replaced by a 32-letter random one nobody is told (it only locks the old one out), remembered sessions are revoked, then `pg_set_password_link_issue()` / `pg_set_password_link()` issue the link. `pg_reset_password_email_body()` builds the same shape of body; sent `'secret' => true`. The notice is `pg_reset_password_notice($url, $sent)`: link sent, sent without a link ("Forgot password"), or the send failed. The button and its confirmation read "Reset Password & Send Link".
 - Who may reset whom is unchanged: manager gate, CSRF token, not one's own account, a non-administrator only below their own role.
 - The link is the same single-use HMAC link a form's auto-registration issues: `core/auto-registration-set-password-link.md`.

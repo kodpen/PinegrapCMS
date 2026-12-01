@@ -16,6 +16,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/user_permissions.php');
+
 // The address, the link and the sign-in lines; no password line.
 function test_add_user_email_body_carries_the_link()
 {
@@ -58,4 +60,59 @@ function test_import_users_does_not_mail_the_password()
 	pg_assert_same(0, preg_match('/lang\(\'Password\'\)\s*\.\s*":\s*\$random_password/', $source), 'password line in the e-mail');
 	pg_assert_contains('pg_new_user_email_body(', $source);
 	pg_assert_contains("'secret' => true", $source);
+}
+
+// The notice after Create User follows "Notify User", the send and the link,
+// and never carries a password: the function takes none.
+function test_new_user_notice_never_carries_a_password()
+{
+	$function = new ReflectionFunction('pg_new_user_notice');
+	pg_assert_same(3, $function->getNumberOfParameters(), 'no password parameter');
+
+	$url = 'https://example.com/set-password?k=abc&x=1';
+	$linked = pg_new_user_notice(false, false, $url);
+	$plain = pg_new_user_notice(false, false, '');
+
+	pg_assert_contains('The user has not been notified. Pass this link on to set a password; it works once, for 24 hours.', $linked);
+	pg_assert_contains('can set a password with "Forgot password" on the sign-in page', $plain);
+	pg_assert_contains('A link to set a password has been emailed', pg_new_user_notice(true, true, $url));
+	pg_assert_contains('could not be sent', pg_new_user_notice(true, false, $url));
+	pg_assert_false(strpos($linked . $plain, 'k=abc') !== false, 'the text carries no link; the box does');
+}
+
+// The box shows the link read-only, escaped, with the look's copy button;
+// no link, no box.
+function test_new_user_notice_link_box()
+{
+	$box = pg_new_user_notice_link_box('https://example.com/set-password?k=abc&x="1"');
+
+	pg_assert_contains('readonly', $box);
+	pg_assert_contains('value="https://example.com/set-password?k=abc&amp;x=&quot;1&quot;"', $box);
+	pg_assert_contains('data-pg-copy=', $box);
+	pg_assert_same('', pg_new_user_notice_link_box(''));
+}
+
+// add_user.php issues the link for a user who is not notified too, and
+// pg_user_create() hands back no password.
+function test_add_user_issues_the_link_without_notify()
+{
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_user.php');
+	$write = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
+	pg_assert_contains('pg_set_password_link_issue(', $add);
+	pg_assert_contains('pg_new_user_notice_link_box(', $add);
+	pg_assert_false(strpos($add, "\$created['password']") !== false, 'add_user.php reads no password');
+	pg_assert_false(strpos($write, "'password' => \$random_password") !== false, 'pg_user_create() returns no password');
+}
+
+// A Designer and a Manager carry every right in the areas listed; an
+// administrator every right.
+function test_rights_note_by_role()
+{
+	pg_assert_same('This role carries every right.', pg_user_permission_everything_title(0));
+	pg_assert_same('This role carries every right in the areas below.', pg_user_permission_everything_title(1));
+	pg_assert_same('This role carries every right in the areas below.', pg_user_permission_everything_title(2));
+
+	$note = pg_user_permission_everything();
+	pg_assert_contains('data-pg-title-areas="This role carries every right in the areas below."', $note);
 }
