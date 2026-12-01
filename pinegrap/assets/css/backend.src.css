@@ -9825,6 +9825,19 @@ button.no-popover:focus-visible {
   .pg-toolbar-grow:empty { display: none; }
 }
 
+/* iOS Safari zooms the page in when a field under 16px takes the focus and
+   leaves it zoomed: a list screen's search, its filter selects, the sort
+   menu's select and a quick edit field were 14px (form-control-sm), so one
+   tap on the search box left the whole list zoomed in. On a touch screen
+   every field of a toolbar and of a list is 16px. */
+@media (pointer: coarse) {
+  .pg-toolbar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  #button_bar :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea),
+  .pg-list-table :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea) {
+    font-size: var(--pg-text-field-touch);
+  }
+}
+
 /* All Orders (view_orders.php). The bar: a rule before the period navigator;
    under 1280 px the rule becomes a line break, so the navigator starts the
    bar's second row with the controls after it, in markup order. A sparkline
