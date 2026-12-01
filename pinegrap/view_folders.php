@@ -1091,6 +1091,8 @@ echo
 #explorer_preview_pane { width: 330px; min-width: 330px; overflow: auto; border-left: 1px solid var(--pg-border-color-translucent); padding: 1rem; }
 #explorer_preview_pane iframe { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; background: #fff; }
 #explorer_preview_pane img.preview-media { max-width: 100%; max-height: 280px; border-radius: .6rem; }
+/* The global .table top margin would part the Details heading from its rows. */
+#explorer_preview_pane h6 + .table { margin-top: 0; }
 #explorer_preview_pane .preview-office { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; }
 #explorer_content::-webkit-scrollbar, #explorer_tree_pane::-webkit-scrollbar, #explorer_preview_pane::-webkit-scrollbar { width: 10px; height: 10px; }
 #explorer_content::-webkit-scrollbar-thumb, #explorer_tree_pane::-webkit-scrollbar-thumb, #explorer_preview_pane::-webkit-scrollbar-thumb { background: var(--pg-bg-2); border-radius: 10px; border: 2px solid var(--pg-bg-body); }
