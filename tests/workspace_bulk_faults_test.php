@@ -83,3 +83,13 @@ function test_ws_bulk_start_refuses_generate_without_pinegrap_ai()
 
 	pg_assert_true(($ready !== false) && ($match !== false) && ($ready < $match), 'a generate change is refused at Apply when Pinegrap AI is no longer ready, before any record is taken');
 }
+
+function test_ws_change_fields_label_column_is_capped()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$start = strpos($css, "\n.ws-change-fields {");
+	$rule = ($start === false) ? '' : substr($css, $start, strpos($css, '}', $start) - $start);
+
+	pg_assert_true(strpos($rule, 'max-content') === false, 'a long record name on a bulk card does not take the whole width and squeeze its values to one letter a line');
+	pg_assert_true(strpos($rule, 'fit-content(40%)') !== false, 'the label column stops at 40% and wraps');
+}

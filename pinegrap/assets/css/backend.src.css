@@ -25952,15 +25952,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-fg-2);
   white-space: nowrap;
 }
+/* The label column stops at 40%: a bulk card's sample labels its rows with
+   record names, and a long one must wrap rather than leave the values a
+   column one letter wide. The dt's min-width keeps short labels at 6rem. */
 .ws-change-fields {
   display: grid;
-  grid-template-columns: minmax(6rem, max-content) 1fr;
+  grid-template-columns: fit-content(40%) 1fr;
   gap: .15rem .6rem;
   margin: .35rem 0 0;
 }
 .ws-change-fields dt {
+  min-width: 6rem;
   font-weight: 500;
   color: var(--pg-fg-2);
+  overflow-wrap: anywhere;
 }
 .ws-change-fields dd {
   margin: 0;
