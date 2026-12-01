@@ -2701,6 +2701,9 @@ body:not(.toolbar) .software-content > #footer {
   line-height: 1.4;
   text-align: start;
   color: var(--pg-fg-body);
+  /* The entries carry .btn, whose white-space is nowrap: without this a
+     long name ran past the panel's edge and was cut off mid-word. */
+  white-space: normal;
   overflow-wrap: anywhere;
   cursor: pointer;
 }

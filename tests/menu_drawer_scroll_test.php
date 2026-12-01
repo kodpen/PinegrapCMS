@@ -64,3 +64,14 @@ function test_menu_drawer_keeps_its_scroll()
 	pg_assert_true($below_lg, 'below lg the drawer\'s list contains its overscroll');
 	pg_assert_true((bool) preg_match('/(^|\})\s*\.menu-drawer-only #menu \.menu-body\s*\{[^}]*overscroll-behavior:\s*contain;/m', $css), 'a drawer-only screen\'s drawer contains its overscroll too');
 }
+
+// Panel entries carry Bootstrap's button classes, whose white-space is
+// nowrap: a long name ("Öne Çıkan ve Yeni Öğeleri Düzenle") ran past the
+// panel's edge and was cut off mid-word instead of wrapping beside its icon.
+function test_menu_panel_entry_wraps_a_long_name()
+{
+	$css = menu_drawer_scroll_test_css();
+
+	pg_assert_true((bool) preg_match('/(^|\})\s*#menu \.menu-body \.pg-menu-panel-body > a\s*\{[^}]*white-space:\s*normal;/m', $css), 'a panel entry wraps its name');
+	pg_assert_true((bool) preg_match('/\.pg-menu-panel-body > a \.pg-menu-entry-label\s*\{[^}]*white-space:\s*nowrap;/', $css), 'a System tools entry\'s label still ends in an ellipsis');
+}
