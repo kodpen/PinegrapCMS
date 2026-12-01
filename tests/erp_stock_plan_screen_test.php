@@ -84,9 +84,26 @@ function test_erp_stock_plan_screen_supplier_orders()
 	);
 
 	pg_assert_same(array(
-		1 => array('name' => 'A Ltd', 'quantities' => array(5 => 3)),
-		2 => array('name' => 'B Ltd', 'quantities' => array(4 => 10, 8 => 1)),
+		array('supplier_id' => 1, 'name' => 'A Ltd', 'quantities' => array(5 => 3)),
+		array('supplier_id' => 2, 'name' => 'B Ltd', 'quantities' => array(4 => 10, 8 => 1)),
 	), erp_stock_plan_supplier_orders($rows));
+}
+
+// A purchase order takes at most ERP_MANUAL_MAX_LINES lines and the form
+// drops the rest of a post: a supplier with more products to order gets one
+// press per order's worth, so no product is left out unseen.
+function test_erp_stock_plan_screen_supplier_orders_split()
+{
+	$rows = array();
+	for ($id = 1; $id <= ERP_MANUAL_MAX_LINES + 3; $id++) {
+		$rows[] = array('product_id' => $id, 'supplier_id' => 4, 'supplier_name' => 'C Ltd', 'quantity' => 2);
+	}
+
+	$orders = erp_stock_plan_supplier_orders($rows);
+	pg_assert_same(2, count($orders), 'two presses for one supplier');
+	pg_assert_same(ERP_MANUAL_MAX_LINES, count($orders[0]['quantities']), 'the first is a full order');
+	pg_assert_same(array(ERP_MANUAL_MAX_LINES + 1 => 2, ERP_MANUAL_MAX_LINES + 2 => 2, ERP_MANUAL_MAX_LINES + 3 => 2), $orders[1]['quantities'], 'the second has the rest');
+	pg_assert_same(4, $orders[1]['supplier_id'], 'on the same supplier');
 }
 
 // The plan's quantities arrive by POST: product id => whole units above 0.

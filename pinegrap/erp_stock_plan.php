@@ -169,7 +169,7 @@ $output_toolbar = pg_screen_toolbar(array(
 // a post that only fills the form (add_erp_purchase_order.php).
 $output_orders = '';
 if ($can_order) {
-    foreach (erp_stock_plan_supplier_orders($shown) as $supplier_id => $order) {
+    foreach (erp_stock_plan_supplier_orders($shown) as $order) {
         $inputs = '';
         foreach ($order['quantities'] as $product_id => $quantity) {
             $inputs .= '<input type="hidden" name="quantities[' . (int) $product_id . ']" value="' . (int) $quantity . '" />';
@@ -179,7 +179,7 @@ if ($can_order) {
                         <form method="post" action="add_erp_purchase_order.php" class="d-flex align-items-center gap-3 py-3 border-bottom">
                             ' . get_token_field() . '
                             <input type="hidden" name="plan_fill" value="1" />
-                            <input type="hidden" name="account_id" value="' . (int) $supplier_id . '" />
+                            <input type="hidden" name="account_id" value="' . (int) $order['supplier_id'] . '" />
                             ' . $inputs . '
                             <div class="flex-grow-1 text-break">' . h($order['name']) . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} products', 'vars' => count($order['quantities'])))) . '</div></div>
                             <button type="submit" class="pg-button pg-button-ghost"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . h(lang('New purchase order')) . '</button>
