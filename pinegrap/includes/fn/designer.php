@@ -3444,8 +3444,8 @@ function pg_designer_target_modal()
             <div class="list-group" id="pgDesignTargetList" role="radiogroup" aria-labelledby="pgDesignTargetTitle"></div>
         </div>
         <div class="dialog-footer">
-            <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog">' . lang('Cancel') . '</button>
-            <button type="button" class="pg-button pg-button-fill" id="pgDesignTargetGo" disabled>' . lang('Continue') . '</button>
+            <button type="button" class="btn btn-sm btn-solid theme-secondary" data-bs-dismiss="dialog">' . lang('Cancel') . '</button>
+            <button type="button" class="btn btn-sm btn-solid theme-primary" id="pgDesignTargetGo" disabled>' . lang('Continue') . '</button>
         </div>
     </dialog>
     <script>

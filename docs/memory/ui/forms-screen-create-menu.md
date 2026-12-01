@@ -22,7 +22,7 @@ module: submitted_form_list
 - `add_submitted_form.php`'s title, heading and breadcrumb read "Add a submission" (was "Add Submitted Form").
 
 ## What else did the step change on the screen?
-- The toolbar's Import, Export and Delete All Forms are look A ghost buttons (`pg-button pg-button-ghost`, Delete in `fg-emphasis-danger`); the design chooser's Cancel and Continue are `pg-button-quiet` / `pg-button-fill` on every screen that prints it. The selection bar's "Delete Selected" keeps the classes every list screen's bulk buttons share.
+- The toolbar's Import, Export and Delete All Forms are look A ghost buttons (`pg-button pg-button-ghost`, Delete in `fg-emphasis-danger`). The design chooser's Cancel and Continue stay `btn` buttons: `tools/bs6_switch_texts.txt` pins that dialog's markup (`tests/bs6_switch_test.php`), so they change with every screen that prints it, not here. The selection bar's "Delete Selected" keeps the classes every list screen's bulk buttons share.
 
 Tests: `tests/submitted_form_create_test.php`.
 
