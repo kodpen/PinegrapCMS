@@ -21,7 +21,7 @@ module: office_edit
 
 ## What still loses its result?
 - Every formula that is not simple, and a simple one reading a cell whose value is unknown here: another formula's stripped result, a shared string when the table cannot be read, a `t="d"` or `vm` cell, a non-numeric number cell.
-- Sheets the step did not change are stripped as before (`office-cell-edits.md`); a later row/column shift in the same save strips all sheets again. `fullCalcOnLoad="1"` stays set.
+- Sheets the step did not change are stripped as before (`office-cell-edit-package.md`); a later row/column shift in the same save strips all sheets again. `fullCalcOnLoad="1"` stays set.
 - Past 5000 simple formulas (`PG_OFFICE_EDIT_MAX_FORMULAS`) or 200000 value cells (`PG_OFFICE_EDIT_MAX_FORMULA_CELLS`) a sheet is only stripped.
 
 ## What was checked?

@@ -735,8 +735,13 @@ function pg_office_sheets_add($zip, $book, $workbook, $name, $sheets, &$texts, &
         return htmlspecialchars($value, ENT_QUOTES | ENT_XML1, 'UTF-8');
     };
 
+    // A workbook whose root does not declare the id's prefix (openpyxl, and
+    // so pandas, declares it on each sheet element) gets it on the new one.
+    $root_tag = preg_match('/<' . preg_quote($book['prefix'], '/') . 'workbook(?=[\s>])[^>]*>/', $workbook, $root) ? $root[0] : '';
+    $declare = preg_match('/\sxmlns:' . preg_quote($id_prefix[1], '/') . '\s*=/', $root_tag) ? '' : 'xmlns:' . $id_prefix[1] . '="' . $attr($r_namespace) . '" ';
+
     $tags = $book['tags'];
-    $tags[] = '<' . $book['prefix'] . 'sheet name="' . $attr($name) . '" sheetId="' . $sheet_id . '" ' . $id_prefix[1] . ':id="' . $rid . '"/>';
+    $tags[] = '<' . $book['prefix'] . 'sheet ' . $declare . 'name="' . $attr($name) . '" sheetId="' . $sheet_id . '" ' . $id_prefix[1] . ':id="' . $rid . '"/>';
     $new_part = 'xl/worksheets/sheet' . $number . '.xml';
 
     $texts['xl/workbook.xml'] = substr_replace($workbook, implode('', $tags), $book['start'], $book['length']);

@@ -672,6 +672,47 @@
         return sign + number;
     }
 
+    // A typed percent ("20%") as the number the save stores (0.2), or null:
+    // the twin of pg_office_xlsx_parse_percent(), the point moved in the
+    // digits.
+    function parsePercent(text) {
+        text = phpTrim(text);
+
+        if (text.slice(-1) !== '%') {
+            return null;
+        }
+
+        var number = parseNumber(text.slice(0, -1).replace(/[ \t\n\r\0\x0B]+$/, ''));
+
+        if (number === null || number === '0') {
+            return number;
+        }
+
+        var power = /^(.*)E([+-]?\d+)$/.exec(number);
+
+        if (power) {
+            return power[1] + 'E' + (parseInt(power[2], 10) - 2);
+        }
+
+        var sign = (number.charAt(0) === '-') ? '-' : '';
+        var pieces = number.replace(/^-/, '').split('.');
+        var fraction = pieces[1] || '';
+        var scale = fraction.length + 2;
+        var digits = (pieces[0] + fraction).replace(/^0+/, '');
+        var whole = '0';
+
+        if (digits.length > scale) {
+            whole = digits.slice(0, digits.length - scale);
+            fraction = digits.slice(digits.length - scale);
+        } else {
+            fraction = new Array(scale - digits.length + 1).join('0') + digits;
+        }
+
+        fraction = fraction.replace(/0+$/, '');
+
+        return sign + whole + (fraction !== '' ? '.' + fraction : '');
+    }
+
     // A number written plain, with a point (as the file and the formula
     // twin write it), shown with the panel's decimal mark (`decimal`); other
     // text, a date or a time, as it is.
@@ -707,8 +748,10 @@
             year = parseInt(match[1], 10);
             month = parseInt(match[2], 10);
             day = parseInt(match[3], 10);
-        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+            // Two digits: 00 to 29 in this century, 30 to 99 in the last.
             year = parseInt(match[3], 10);
+            year += (match[3].length === 2) ? ((year < 30) ? 2000 : 1900) : 0;
             month = parseInt(match[2], 10);
             day = parseInt(match[1], 10);
         } else if ((match = /^(\d{1,4}):(\d{2})(?::(\d{2}))?$/.exec(text))) {
@@ -895,7 +938,9 @@
             }
         }
 
-        return parseNumber(value);
+        var number = parseNumber(value);
+
+        return (number === null && numeric) ? parsePercent(value) : number;
     }
 
     // How many of the cells given ({value, typed, was}) hold text the look
@@ -11191,6 +11236,7 @@
             shown: shownNumber,
             fileKind: fileKind,
             stored: storedNumber,
+            parsePercent: parsePercent,
             textCount: formatTextCount,
             recalc: recalcNote
         },

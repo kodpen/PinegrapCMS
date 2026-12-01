@@ -1,6 +1,6 @@
 ---
 name: office-cell-edits
-description: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice, why formula results are worked out or taken out
+description: Excel cells changed in the file window (office_edit.php, PR #656): what may change, how a typed value is stored, the row splice
 ---
 
 ## How is a cell of a workbook changed?
@@ -14,15 +14,13 @@ description: Excel cells changed in the file window (office_edit.php, PR #656): 
 
 ## How is a typed value stored?
 - Only rows with a change are parsed (DOM keeping the root's namespaces), a row the sheet lacks made (#11928); the rest is copied byte for byte. A new cell goes in column order, styled like the row (customFormat) or the column.
+- What else a cell save writes in the package (formula results, the sheet's dimension, the calculation chain): `office-cell-edit-package.md`.
 - Text is an inline string; the shared string table and its counts are never touched.
 - A cell keeps its kind: text stays text; a number or empty cell takes a number (dot, or a lone comma as decimal mark; leading zeros and over 15 digits stay text). A Number/Money/Percent text cell takes a number, a Date one a date (`office-sheet-number-text.md`).
-- A date- or time-styled cell (`pg_office_xlsx_date_styles()`, h/s formats too) takes 2026-10-19 or 19.10.2026, with a time, as a day count (1904 books too), and a time alone (08:45, 8:45:30, 25:30 for [h]) or the preview's day-0 form of a time cell (1899-12-30 08:30, #773) as a day fraction (#1151; before, a time was saved as text and left out of sums).
+- A Number, Money or Percent cell takes `20%` as 0.2 (`pg_office_xlsx_parse_percent()`, twin `parsePercent()`); a General or text cell keeps `20%` as text. Before PR #12625 it was saved as text, which SUM leaves out.
+- A date- or time-styled cell (`pg_office_xlsx_date_styles()`, h/s formats too) takes 2026-10-19, 19.10.2026 or 19.10.26 (two-digit year: 00-29 this century, 30-99 the last, PR #12625; before, text), with a time, as a day count (1904 books too), and a time alone (08:45, 8:45:30, 25:30 for [h]) or the preview's day-0 form of a time cell (1899-12-30 08:30, #773) as a day fraction (#1151; before, a time was saved as text and left out of sums).
 - Yes/no: TRUE/FALSE/DOĞRU/YANLIŞ/1/0.
 - A text-formatted cell is always text: `@` in the format's first section (`pg_office_xlsx_text_format()`; `;` and `@` in quotes, brackets, `\` escapes, `_x`/`*x` are characters), so accounting formats (`…;_-@_-`) and Excel's `d/m/yy;@` dates take numbers and dates (#837, PR #1261); a leading "=" is a simple formula when it reads as one, else text (`office-sheet-formula-save.md`).
-
-## Why are formula results worked out or taken out?
-- On a sheet the save changed, simple formulas get their result worked out again (`office-sheet-formula-save.md`); every other formula and sheet is stripped:
-- LibreOffice trusts a cached result even with `fullCalcOnLoad="1"` but works out a formula that has none; Excel honours the flag. So the save removes the other cached results (`pg_office_xlsx_strip_formula_values()`, `vm` cells kept) and sets `calcPr fullCalcOnLoad="1"`, as openpyxl does. The preview marks such a cell ƒx (`rows[].calc`); readers of cached values (pandas, the importers) see it empty until a spreadsheet saves it.
 
 ## What was checked, and what not?
 - `tests/office_edit_test.php`; openpyxl-, LibreOffice- and Excel-written books edited, read by openpyxl, recalculated by LibreOffice 24.2; the window on a sandbox. Not: Excel, Numbers, Google Sheets. In a channel: `workspace/workspace-office-edits.md`; Word paragraphs: `office-paragraph-edits.md`.
