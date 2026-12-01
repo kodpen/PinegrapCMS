@@ -10,6 +10,8 @@
  * subscription is removed. action=message: the site's worker, woken by an
  * empty push, posts its secret and gets its waiting message (title, body,
  * url), or none.
+ * action=renew with the secret, the endpoint and keys: the worker moves the
+ * subscription to the endpoint its browser was given in place of the old one.
  * action=order with the secret and an order_id makes that browser wait for
  * the order's shipped and delivered moments: only the order this session has
  * just completed or one of the signed-in account's own.
@@ -66,6 +68,17 @@ if ($refusal) {
         } else {
             $reply = array('secret' => $secret);
         }
+    }
+} elseif ($action === 'renew') {
+    // The worker hands over the endpoint and keys its browser was given in
+    // place of the old ones (pushsubscriptionchange).
+    $renewed = pg_site_push_subscription_renew($_POST['secret'] ?? '', $_POST);
+
+    if (is_int($renewed)) {
+        $reply = array('renewed' => 1);
+    } else {
+        $status = ($renewed === 'off') ? 404 : (($renewed === 'save') ? 500 : 400);
+        $reply = array('error' => $renewed);
     }
 } elseif ($action === 'stop') {
     $reply = array('removed' => pg_site_push_subscription_remove($_POST['secret'] ?? '') ? 1 : 0);

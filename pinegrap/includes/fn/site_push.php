@@ -543,6 +543,53 @@ function pg_site_push_subscription_save(array $subscription, $user_id)
 }
 
 /**
+ * Moves the subscription of a secret to the endpoint and keys its browser
+ * gave it in place of the old ones (the worker's pushsubscriptionchange): a
+ * push service may end an endpoint and hand the browser a new one with no
+ * page open. The row keeps its id, secret, language, account and waits (a
+ * stock request, an order), and its waiting queue rows go to the new
+ * endpoint. Not a new yes: nothing goes to the consent log.
+ *
+ * @param string $secret  the subscription's secret
+ * @param array  $post    endpoint, p256dh, auth
+ * @return int|string  1 when moved, or an error code: off, endpoint, keys,
+ *                     subscription (the secret is not known), save
+ */
+function pg_site_push_subscription_renew($secret, array $post)
+{
+    if (!pg_site_push_enabled()) {
+        return 'off';
+    }
+
+    $checked = pg_site_push_subscription_check($post);
+
+    if (!is_array($checked)) {
+        return $checked;
+    }
+
+    $row = pg_site_push_subscription_by_secret($secret);
+
+    if (!$row) {
+        return 'subscription';
+    }
+
+    $saved = db_q("UPDATE site_push_subscription
+        SET endpoint = ?, endpoint_hash = ?, p256dh = ?, auth = ?, service = ?, last_seen_at = ?, fail_count = 0
+        WHERE id = ?",
+        array(
+            $checked['endpoint'],
+            hash('sha256', $checked['endpoint']),
+            $checked['p256dh'],
+            $checked['auth'],
+            $checked['service'],
+            (string) time(),
+            (string) (int) $row['id'],
+        ));
+
+    return $saved ? 1 : 'save';
+}
+
+/**
  * The subscription a secret belongs to, or null.
  *
  * @param string $secret

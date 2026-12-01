@@ -6,7 +6,9 @@
  * and self.pgSitePushWorker set before it: the door's address (site_push.php),
  * the site's name, a short fixed text and the site icon.
  *
- * It handles a push and a click on a notification. A fetch handler is added
+ * It handles a push, a click on a notification and a push subscription the
+ * browser renewed (pushsubscriptionchange: the new endpoint goes to the door
+ * with the secret). A fetch handler is added
  * only in app mode (self.pgSitePushWorker.offline): a page load of the site
  * goes to the network untouched, and only when the network fails is an
  * offline page answered instead; nothing is cached, and the software
@@ -95,6 +97,71 @@
         });
     }
 
+    // Keeps a new secret where the page script reads it too.
+    function writeSecret(idb, value) {
+        return new Promise(function (resolve) {
+            if (!idb) { resolve(false); return; }
+            var open;
+            try { open = idb.open(DB, 1); } catch (e) { resolve(false); return; }
+            open.onupgradeneeded = function () { open.result.createObjectStore(STORE); };
+            open.onerror = function () { resolve(false); };
+            open.onsuccess = function () {
+                var db = open.result;
+                try {
+                    var put = db.transaction(STORE, 'readwrite').objectStore(STORE).put(value, KEY);
+                    put.onsuccess = function () { db.close(); resolve(true); };
+                    put.onerror = function () { db.close(); resolve(false); };
+                } catch (e) {
+                    db.close();
+                    resolve(false);
+                }
+            };
+        });
+    }
+
+    // A subscription's key as base64url without padding, as the door takes it.
+    function b64url(buffer) {
+        var bytes = new Uint8Array(buffer || []), raw = '';
+        for (var i = 0; i < bytes.length; i++) raw += String.fromCharCode(bytes[i]);
+        return btoa(raw).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function post(sw, conf, fields) {
+        var body = new URLSearchParams();
+        Object.keys(fields).forEach(function (k) { body.set(k, fields[k]); });
+        return sw.fetch(conf.door, { method: 'POST', body: body, credentials: 'omit', cache: 'no-store' })
+            .then(function (r) { return r.json().catch(function () { return {}; }); });
+    }
+
+    // The browser ended this site's push subscription and may have made a
+    // new one (pushsubscriptionchange), with no page open: the new endpoint
+    // and keys go to the door with the kept secret, so the subscriber stays
+    // one. Without a new subscription one is made with the old key. A secret
+    // the site no longer knows subscribes anew and keeps the new secret. A
+    // browser that never subscribed on the site asks nothing.
+    function renew(sw, conf, event) {
+        var pm = sw.registration && sw.registration.pushManager;
+        var old = event && event.oldSubscription;
+        var key = old && old.options ? old.options.applicationServerKey : null;
+        var made = (event && event.newSubscription) ? Promise.resolve(event.newSubscription)
+            : (pm ? pm.getSubscription().then(function (sub) {
+                if (sub || !key) return sub;
+                return pm.subscribe({ userVisibleOnly: true, applicationServerKey: key });
+            }) : Promise.resolve(null));
+
+        return Promise.all([readSecret(sw.indexedDB), made]).then(function (got) {
+            var secret = got[0], sub = got[1];
+            if (!secret || !sub || !sub.endpoint || !conf.door) return null;
+            var keys = { endpoint: sub.endpoint, p256dh: b64url(sub.getKey('p256dh')), auth: b64url(sub.getKey('auth')) };
+            return post(sw, conf, { action: 'renew', secret: secret, endpoint: keys.endpoint, p256dh: keys.p256dh, auth: keys.auth }).then(function (j) {
+                if (!j || j.error !== 'subscription') return null;
+                return post(sw, conf, { action: 'subscribe', endpoint: keys.endpoint, p256dh: keys.p256dh, auth: keys.auth }).then(function (k) {
+                    return (k && typeof k.secret === 'string' && k.secret !== '') ? writeSecret(sw.indexedDB, k.secret) : null;
+                });
+            });
+        }).catch(function () { return null; });
+    }
+
     // The waiting message from the door, or null.
     function fetchMessage(sw, conf) {
         return readSecret(sw.indexedDB).then(function (secret) {
@@ -167,6 +234,10 @@
                 var n = notice(message, conf);
                 return sw.registration.showNotification(n.title, n.options);
             }));
+        });
+
+        sw.addEventListener('pushsubscriptionchange', function (event) {
+            event.waitUntil(renew(sw, conf, event));
         });
 
         sw.addEventListener('notificationclick', function (event) {
