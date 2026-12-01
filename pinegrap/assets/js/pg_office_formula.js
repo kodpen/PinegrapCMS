@@ -36,8 +36,9 @@
     // the editor's words (pg_office_formula_view_functions(), define()), so
     // the registry of includes/fn/office_formula.php is the only list.
     var ENGLISH = {
-        SUM: 'SUM', AVERAGE: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', COUNT: 'COUNT',
-        IF: 'IF', IFERROR: 'IFERROR', AND: 'AND', OR: 'OR', NOT: 'NOT'
+        SUM: 'SUM', AVERAGE: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', COUNT: 'COUNT', PRODUCT: 'PRODUCT', MEDIAN: 'MEDIAN',
+        IF: 'IF', IFERROR: 'IFERROR', AND: 'AND', OR: 'OR', NOT: 'NOT',
+        ROUND: 'ROUND', ROUNDUP: 'ROUNDUP', ROUNDDOWN: 'ROUNDDOWN', ABS: 'ABS', SQRT: 'SQRT', POWER: 'POWER', MOD: 'MOD'
     };
     var LOCAL = {};
     var COMPARE = { '=': true, '<>': true, '<': true, '>': true, '<=': true, '>=': true };
@@ -48,8 +49,15 @@
             case 'IF':
                 return [3, 3, false];
             case 'IFERROR':
+            case 'ROUND':
+            case 'ROUNDUP':
+            case 'ROUNDDOWN':
+            case 'POWER':
+            case 'MOD':
                 return [2, 2, false];
             case 'NOT':
+            case 'ABS':
+            case 'SQRT':
                 return [1, 1, false];
         }
 
@@ -961,6 +969,14 @@
             case 'AND':
             case 'OR':
                 return logical(node, sheet);
+            case 'ROUND':
+            case 'ROUNDUP':
+            case 'ROUNDDOWN':
+            case 'ABS':
+            case 'SQRT':
+            case 'POWER':
+            case 'MOD':
+                return arithmetic(node, sheet);
         }
 
         var counting = node.name === 'COUNT';
@@ -1019,9 +1035,129 @@
                 return numbers.reduce(function (best, one) {
                     return (node.name === 'MIN') ? Math.min(best, one) : Math.max(best, one);
                 }, numbers.length ? numbers[0] : 0);
+            case 'PRODUCT':
+                return finite(numbers.reduce(function (product, one) {
+                    return product * one;
+                }, numbers.length ? 1 : 0));
+            case 'MEDIAN':
+                if (!numbers.length) {
+                    return error('#NUM!');
+                }
+
+                numbers.sort(function (a, b) { return a - b; });
+
+                var middle = Math.floor(numbers.length / 2);
+
+                return finite((numbers.length % 2) ? numbers[middle] : (numbers[middle - 1] + numbers[middle]) / 2);
         }
 
         return error('#VALUE!');
+    }
+
+    // A text of decimal digits plus one in its last place ("99" "100").
+    function digitsUp(digits) {
+        var place = digits.length - 1;
+
+        while (place >= 0 && digits.charAt(place) === '9') {
+            place--;
+        }
+
+        if (place < 0) {
+            return '1' + digits.replace(/9/g, '0');
+        }
+
+        return digits.slice(0, place) + String(Number(digits.charAt(place)) + 1) + digits.slice(place + 1).replace(/9/g, '0');
+    }
+
+    // As pg_office_formula_shown_digits(): a positive number's 15 digits as
+    // Excel shows them and the power of ten of the first, read off the
+    // 25-digit text half away from zero on the 16th digit.
+    function shownDigits(value) {
+        var text = value.toExponential(24);
+        var at = text.indexOf('e');
+        var all = text.slice(0, at).replace('.', '');
+        var digits = all.slice(0, 15);
+        var exponent = parseInt(text.slice(at + 1), 10);
+
+        if (Number(all.charAt(15)) >= 5) {
+            digits = digitsUp(digits);
+
+            if (digits.length > 15) {
+                digits = digits.slice(0, 15);
+                exponent++;
+            }
+        }
+
+        return [digits, exponent];
+    }
+
+    // As pg_office_formula_round(): ROUND, ROUNDUP or ROUNDDOWN on the
+    // decimal text of the 15 digits Excel shows, never Math.round().
+    function round(value, digits, name) {
+        digits = Math.max(-400, Math.min(400, digits));
+        digits = (digits < 0) ? Math.ceil(digits) : Math.floor(digits);
+
+        if (value === 0) {
+            return 0;
+        }
+
+        var shown = shownDigits(Math.abs(value));
+        var kept = shown[1] + digits + 1;
+        var text;
+
+        if (kept >= 15) {
+            text = shown[0] + 'E' + (shown[1] - 14);
+        } else {
+            var head = (kept > 0) ? shown[0].slice(0, kept) : '0';
+            var rest = (kept > 0) ? shown[0].slice(kept) : new Array(1 - kept).join('0') + shown[0];
+            var up = (name === 'ROUND') ? Number(rest.charAt(0)) >= 5 : (name === 'ROUNDUP' && /[1-9]/.test(rest));
+
+            text = (up ? digitsUp(head) : head) + 'E' + (-digits);
+        }
+
+        var rounded = parseFloat(text);
+
+        return finite(value < 0 ? -rounded : rounded);
+    }
+
+    // As pg_office_formula_arithmetic(): ROUND, ROUNDUP, ROUNDDOWN, ABS,
+    // SQRT, POWER or MOD over one number an argument.
+    function arithmetic(node, sheet) {
+        var numbers = [];
+
+        for (var index = 0; index < node.arguments.length; index++) {
+            var one = evaluate(node.arguments[index], sheet);
+
+            if (isError(one)) {
+                return one;
+            }
+
+            numbers.push(one);
+        }
+
+        switch (node.name) {
+            case 'ABS':
+                return finite(Math.abs(numbers[0]));
+            case 'SQRT':
+                return (numbers[0] < 0) ? error('#NUM!') : finite(Math.sqrt(numbers[0]));
+            case 'POWER':
+                return power(numbers[0], numbers[1]);
+            case 'MOD':
+                if (numbers[1] === 0) {
+                    return error('#DIV/0!');
+                }
+
+                // % is exact and takes the sign of the number, as fmod().
+                var rest = numbers[0] % numbers[1];
+
+                if (rest !== 0 && (rest < 0) !== (numbers[1] < 0)) {
+                    rest += numbers[1];
+                }
+
+                return finite(rest);
+        }
+
+        return round(numbers[0], numbers[1], node.name);
     }
 
     // A node's value as a number or an error.

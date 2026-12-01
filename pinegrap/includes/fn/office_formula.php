@@ -92,6 +92,18 @@ function pg_office_formula_functions()
             'example' => '=COUNT(B2:B9)',
             'help' => lang('Counts the cells that hold a number.'),
         ),
+        'PRODUCT' => array(
+            'names' => array('tr' => "\xC3\x87ARPIM"),
+            'group' => 'count',
+            'example' => '=PRODUCT(B2:B9)',
+            'help' => lang('Multiplies the numbers.'),
+        ),
+        'MEDIAN' => array(
+            'names' => array('tr' => 'ORTANCA'),
+            'group' => 'count',
+            'example' => '=MEDIAN(B2:B9)',
+            'help' => lang('The middle number.'),
+        ),
         'IF' => array(
             'names' => array('tr' => "E\xC4\x9EER"),
             'group' => 'condition',
@@ -122,14 +134,57 @@ function pg_office_formula_functions()
             'example' => '=IF(NOT(B2>0),0,B2)',
             'help' => lang('True when the condition does not hold.'),
         ),
+        'ROUND' => array(
+            'names' => array('tr' => 'YUVARLA'),
+            'group' => 'number',
+            'example' => '=ROUND(B2/3,2)',
+            'help' => lang('Rounds to the digits given.'),
+        ),
+        'ROUNDUP' => array(
+            'names' => array('tr' => 'YUKARIYUVARLA'),
+            'group' => 'number',
+            'example' => '=ROUNDUP(B2,0)',
+            'help' => lang('Rounds away from zero to the digits given.'),
+        ),
+        'ROUNDDOWN' => array(
+            'names' => array('tr' => "A\xC5\x9EA\xC4\x9EIYUVARLA"),
+            'group' => 'number',
+            'example' => '=ROUNDDOWN(B2,0)',
+            'help' => lang('Rounds toward zero to the digits given.'),
+        ),
+        'ABS' => array(
+            'names' => array('tr' => 'MUTLAK'),
+            'group' => 'number',
+            'example' => '=ABS(B2-C2)',
+            'help' => lang('The number without its sign.'),
+        ),
+        'SQRT' => array(
+            'names' => array('tr' => "KAREK\xC3\x96K"),
+            'group' => 'number',
+            'example' => '=SQRT(B2)',
+            'help' => lang('The square root of the number.'),
+        ),
+        'POWER' => array(
+            'names' => array('tr' => 'KUVVET'),
+            'group' => 'number',
+            'example' => '=POWER(B2,2)',
+            'help' => lang('The number raised to a power.'),
+        ),
+        'MOD' => array(
+            'names' => array('tr' => 'MOD'),
+            'group' => 'number',
+            'example' => '=MOD(B2,2)',
+            'help' => lang('The remainder of a division, with the sign of the divisor.'),
+        ),
     );
 }
 
 /**
  * How many arguments a simple function takes and whether a range may be one
  * of them: [fewest, most, ranges]. IF needs both answers, so that its result
- * is never a truth value; IF, IFERROR and NOT read one value an argument, so
- * a range there (which Excel would intersect or spill) is not simple.
+ * is never a truth value; IF, IFERROR, NOT and the rounding and arithmetic
+ * functions read one value an argument, so a range there (which Excel would
+ * intersect or spill) is not simple.
  *
  * @param string $name English name.
  * @return array
@@ -140,8 +195,15 @@ function pg_office_formula_arity($name)
         case 'IF':
             return array(3, 3, false);
         case 'IFERROR':
+        case 'ROUND':
+        case 'ROUNDUP':
+        case 'ROUNDDOWN':
+        case 'POWER':
+        case 'MOD':
             return array(2, 2, false);
         case 'NOT':
+        case 'ABS':
+        case 'SQRT':
             return array(1, 1, false);
     }
 
@@ -1347,12 +1409,14 @@ function pg_office_formula_target($node, $cells)
  * IF works out its condition and only the answer it chooses, which it gives
  * as it is (a cell as =A1 gives it); IFERROR gives its second argument when
  * the first is an error value; NOT turns a condition round. AND and OR are
- * worked out by pg_office_formula_logical().
+ * worked out by pg_office_formula_logical(), the rounding and arithmetic
+ * functions by pg_office_formula_arithmetic().
  *
- * For the others a reference argument gives its numbers only: text, logical
- * values and empty cells are left out. Any other argument is worked out and
- * counts as one number. An error met is the function's value, but COUNT
- * counts past it.
+ * For the others (SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN) a
+ * reference argument gives its numbers only: text, logical values and empty
+ * cells are left out. Any other argument is worked out and counts as one
+ * number. An error met is the function's value, but COUNT counts past it.
+ * With no number PRODUCT is 0 and MEDIAN #NUM!.
  *
  * @param array $node
  * @param array $cells
@@ -1387,6 +1451,14 @@ function pg_office_formula_call($node, $cells)
         case 'AND':
         case 'OR':
             return pg_office_formula_logical($node, $cells);
+        case 'ROUND':
+        case 'ROUNDUP':
+        case 'ROUNDDOWN':
+        case 'ABS':
+        case 'SQRT':
+        case 'POWER':
+        case 'MOD':
+            return pg_office_formula_arithmetic($node, $cells);
     }
 
     $count = ($node['name'] === 'COUNT');
@@ -1437,9 +1509,174 @@ function pg_office_formula_call($node, $cells)
             return $numbers ? min($numbers) : 0.0;
         case 'MAX':
             return $numbers ? max($numbers) : 0.0;
+        case 'PRODUCT':
+            $product = $numbers ? 1.0 : 0.0;
+
+            foreach ($numbers as $one) {
+                $product *= $one;
+            }
+
+            return pg_office_formula_finite($product);
+        case 'MEDIAN':
+            if (!$numbers) {
+                return pg_office_formula_error('#NUM!');
+            }
+
+            sort($numbers);
+            $middle = (int) floor(count($numbers) / 2);
+
+            return pg_office_formula_finite((count($numbers) % 2) ? $numbers[$middle] : ($numbers[$middle - 1] + $numbers[$middle]) / 2);
     }
 
     return pg_office_formula_error('#VALUE!');
+}
+
+/**
+ * ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER or MOD: each argument worked
+ * out as one number, as arithmetic converts it; the first error met is the
+ * value. SQRT of a negative number is #NUM!; POWER is the value of ^; MOD
+ * takes the divisor's sign (MOD(-7,3) is 2) and a divisor of 0 is #DIV/0!.
+ *
+ * @param array $node
+ * @param array $cells
+ * @return float|array
+ */
+function pg_office_formula_arithmetic($node, $cells)
+{
+    $numbers = array();
+
+    foreach ($node['arguments'] as $argument) {
+        $value = pg_office_formula_evaluate($argument, $cells);
+
+        if (pg_office_formula_is_error($value)) {
+            return $value;
+        }
+
+        $numbers[] = $value;
+    }
+
+    switch ($node['name']) {
+        case 'ABS':
+            return pg_office_formula_finite(abs($numbers[0]));
+        case 'SQRT':
+            return ($numbers[0] < 0) ? pg_office_formula_error('#NUM!') : pg_office_formula_finite(sqrt($numbers[0]));
+        case 'POWER':
+            return pg_office_formula_power($numbers[0], $numbers[1]);
+        case 'MOD':
+            if ($numbers[1] == 0) {
+                return pg_office_formula_error('#DIV/0!');
+            }
+
+            // fmod() is exact and takes the sign of the number; Excel's
+            // remainder takes the divisor's.
+            $rest = fmod($numbers[0], $numbers[1]);
+
+            if (($rest != 0) && (($rest < 0) !== ($numbers[1] < 0))) {
+                $rest += $numbers[1];
+            }
+
+            return pg_office_formula_finite($rest);
+    }
+
+    return pg_office_formula_round($numbers[0], $numbers[1], $node['name']);
+}
+
+/**
+ * A number rounded to a number of digits as Excel rounds it: ROUND half away
+ * from zero, ROUNDUP away from zero, ROUNDDOWN toward zero; negative digits
+ * round left of the point, a fraction of a digit is cut off. Excel rounds
+ * what it shows, the number's 15 significant digits: 2.675 is held a hair
+ * below as a double, yet ROUND(2.675,2) is 2.68.
+ *
+ * The rounding is done on the decimal text of those 15 digits, never by
+ * round(): the browser's twin writes the same text and takes the same steps,
+ * so both give the same double.
+ *
+ * @param float $value
+ * @param float $digits
+ * @param string $name ROUND, ROUNDUP or ROUNDDOWN.
+ * @return float|array
+ */
+function pg_office_formula_round($value, $digits, $name)
+{
+    $digits = max(-400.0, min(400.0, (float) $digits));
+    $digits = (int) (($digits < 0) ? ceil($digits) : floor($digits));
+
+    if ($value == 0) {
+        return 0.0;
+    }
+
+    list($shown, $exponent) = pg_office_formula_shown_digits(abs($value));
+
+    // How many of the 15 digits stand at the place 10^-digits or above.
+    $kept = $exponent + $digits + 1;
+
+    if ($kept >= 15) {
+        $text = $shown . 'E' . ($exponent - 14);
+    } else {
+        $head = ($kept > 0) ? substr($shown, 0, $kept) : '0';
+        $rest = ($kept > 0) ? substr($shown, $kept) : str_repeat('0', -$kept) . $shown;
+
+        if ($name === 'ROUND') {
+            $up = ((int) $rest[0] >= 5);
+        } else {
+            $up = ($name === 'ROUNDUP') && (trim($rest, '0') !== '');
+        }
+
+        $text = ($up ? pg_office_formula_digits_up($head) : $head) . 'E' . (-$digits);
+    }
+
+    $rounded = (float) $text;
+
+    return pg_office_formula_finite(($value < 0) ? -$rounded : $rounded);
+}
+
+/**
+ * A positive number's 15 significant digits as Excel shows them and the
+ * power of ten of the first: 2.675 gives ['267500000000000', 0]. They are
+ * read off the number's 25-digit text, rounded half away from zero on the
+ * 16th digit: sprintf() rounds a tie to even and the browser's
+ * toExponential() away from zero, so neither rounds to 15 digits itself.
+ *
+ * @param float $value Above 0.
+ * @return array [digits, exponent]
+ */
+function pg_office_formula_shown_digits($value)
+{
+    list($mantissa, $exponent) = explode('E', sprintf('%.24E', $value));
+    $all = str_replace('.', '', $mantissa);
+    $digits = substr($all, 0, 15);
+    $exponent = (int) $exponent;
+
+    if ((int) $all[15] >= 5) {
+        $digits = pg_office_formula_digits_up($digits);
+
+        if (strlen($digits) > 15) {
+            $digits = substr($digits, 0, 15);
+            $exponent++;
+        }
+    }
+
+    return array($digits, $exponent);
+}
+
+/**
+ * A text of decimal digits plus one in its last place: "129" gives "130",
+ * "99" gives "100".
+ *
+ * @param string $digits
+ * @return string
+ */
+function pg_office_formula_digits_up($digits)
+{
+    $place = strlen($digits) - 1;
+
+    while (($place >= 0) && ($digits[$place] === '9')) {
+        $digits[$place] = '0';
+        $place--;
+    }
+
+    return ($place < 0) ? '1' . $digits : substr_replace($digits, (string) ((int) $digits[$place] + 1), $place, 1);
 }
 
 /**

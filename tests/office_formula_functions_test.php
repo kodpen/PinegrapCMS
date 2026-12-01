@@ -58,10 +58,22 @@ function test_office_formula_functions_entries_are_complete()
 {
 	$functions = pg_office_formula_functions();
 
-	pg_assert_same(array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'IF', 'IFERROR', 'AND', 'OR', 'NOT'), array_keys($functions), "the functions, in the list's order");
-	pg_assert_same(array('IF', 'IFERROR', 'AND', 'OR', 'NOT'), array_keys(array_filter($functions, function ($entry) {
-		return $entry['group'] === 'condition';
-	})), 'the "Condition" group');
+	pg_assert_same(array(
+		'SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'PRODUCT', 'MEDIAN', 'IF', 'IFERROR', 'AND', 'OR', 'NOT',
+		'ROUND', 'ROUNDUP', 'ROUNDDOWN', 'ABS', 'SQRT', 'POWER', 'MOD',
+	), array_keys($functions), "the functions, in the list's order");
+
+	$groups = array(
+		'count' => array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'PRODUCT', 'MEDIAN'),
+		'condition' => array('IF', 'IFERROR', 'AND', 'OR', 'NOT'),
+		'number' => array('ROUND', 'ROUNDUP', 'ROUNDDOWN', 'ABS', 'SQRT', 'POWER', 'MOD'),
+	);
+
+	foreach ($groups as $group => $names) {
+		pg_assert_same($names, array_keys(array_filter($functions, function ($entry) use ($group) {
+			return $entry['group'] === $group;
+		})), 'the group ' . $group);
+	}
 
 	foreach ($functions as $english => $entry) {
 		pg_assert_true((bool) preg_match('/^[A-Z][A-Z0-9.]*$/', $english), $english . ' is an English name');
@@ -119,16 +131,22 @@ console.log(JSON.stringify(["EĞER", "eğer", "DEĞİL", "şçöü", "KAREKÖK"]
 function test_office_formula_functions_give_the_names()
 {
 	pg_assert_same(array(
-		'SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => "M\xC4\xB0N", 'MAX' => 'MAK', 'COUNT' => 'SAY',
+		'SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => "M\xC4\xB0N", 'MAX' => 'MAK', 'COUNT' => 'SAY', 'PRODUCT' => "\xC3\x87ARPIM", 'MEDIAN' => 'ORTANCA',
 		'IF' => "E\xC4\x9EER", 'IFERROR' => "E\xC4\x9EERHATA", 'AND' => 'VE', 'OR' => 'YADA', 'NOT' => "DE\xC4\x9E\xC4\xB0L",
+		'ROUND' => 'YUVARLA', 'ROUNDUP' => 'YUKARIYUVARLA', 'ROUNDDOWN' => "A\xC5\x9EA\xC4\x9EIYUVARLA", 'ABS' => 'MUTLAK', 'SQRT' => "KAREK\xC3\x96K",
+		'POWER' => 'KUVVET', 'MOD' => 'MOD',
 	), pg_office_formula_names('tr'), 'Turkish names');
-	pg_assert_same(array(
-		'SUM' => 'SUM', 'AVERAGE' => 'AVERAGE', 'MIN' => 'MIN', 'MAX' => 'MAX', 'COUNT' => 'COUNT',
-		'IF' => 'IF', 'IFERROR' => 'IFERROR', 'AND' => 'AND', 'OR' => 'OR', 'NOT' => 'NOT',
-	), pg_office_formula_names('en'), 'English names');
+
+	$english = pg_office_formula_names('en');
+
+	pg_assert_same(array_keys($english), array_values($english), 'English names');
+	pg_assert_same(19, count($english), 'nineteen functions');
 
 	// The calculator's unaccented spellings are read too.
-	foreach (array('EGER' => 'IF', 'eger' => 'IF', 'EGERHATA' => 'IFERROR', 'DEGIL' => 'NOT', "de\xC4\x9Fil" => 'NOT', 've' => 'AND', 'YADA' => 'OR') as $typed => $english) {
+	foreach (array(
+		'EGER' => 'IF', 'eger' => 'IF', 'EGERHATA' => 'IFERROR', 'DEGIL' => 'NOT', "de\xC4\x9Fil" => 'NOT', 've' => 'AND', 'YADA' => 'OR',
+		'KAREKOK' => 'SQRT', 'ASAGIYUVARLA' => 'ROUNDDOWN', 'CARPIM' => 'PRODUCT', 'yukariyuvarla' => 'ROUNDUP', 'mod' => 'MOD',
+	) as $typed => $english) {
 		pg_assert_same($english, pg_office_formula_function($typed, 'tr'), $typed . ' in Turkish');
 	}
 

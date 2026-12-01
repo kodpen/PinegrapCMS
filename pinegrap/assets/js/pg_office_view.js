@@ -4039,6 +4039,23 @@
                 node.style.left = Math.max(0, book.clientWidth - node.offsetWidth) + 'px';
             }
 
+            // The book sits in a box that cuts what overflows it: a long menu
+            // (the "Functions" list on a phone) is made shorter, so it
+            // scrolls to its last row instead of running under that edge.
+            var clip = book.parentNode;
+
+            while (clip && clip.nodeType === 1 && window.getComputedStyle(clip).overflowY === 'visible') {
+                clip = clip.parentNode;
+            }
+
+            if (clip && clip.nodeType === 1) {
+                var room = clip.getBoundingClientRect().bottom - node.getBoundingClientRect().top - 8;
+
+                if (node.offsetHeight > room) {
+                    node.style.maxHeight = Math.max(96, room) + 'px';
+                }
+            }
+
             menu = {
                 node: node,
                 opener: anchor,
