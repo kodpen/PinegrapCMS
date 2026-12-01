@@ -6,6 +6,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 ## What does the screen show? (PR #10693)
 - `erp_stock_plan.php`, Accounting menu "Stock Planning" after "Stock and cost"; `validate_erp_access($user)`, the read-only accountant sees it without the order buttons and the settings link.
 - Rows: `erp_stock_plan_screen_rows()` reads the nightly cache joined to `products`, `erp_accounts.title` and `erp_product_costs.avg_cost`; dead stock and its value are worked out on read (`erp_stock_plan_dead()` with today's stock).
+- Headings use their own keys: "Order by date" (`Order by` is the order report's sort label, Turkish "Sırala") and "Status" (`State` is the address field, "Eyalet/İl").
 - Columns: product, stock, units a day (with "Season ×n" when not 1), days left, runs out, order by, to order, state (+ "Dead stock" pill and value), supplier ("No supplier yet"), lead time (Measured / From the account card). Printed list, sorted in the browser; an unknown run-out or order-by day sorts last (`erp_stock_plan_day_sort_value()`).
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
 - Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
