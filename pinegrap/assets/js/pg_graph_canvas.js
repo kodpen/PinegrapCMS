@@ -92,12 +92,13 @@
         return node;
     }
 
-    // An arrow from (x1, y1) to (x2, y2): its path and its middle, where
-    // its label goes.
+    // An arrow from (x1, y1) to (x2, y2): its path, its middle, where its
+    // label goes, and its end with the way it comes in (ex, ey, ux, uy: a
+    // curve always comes in moving right, into a left edge).
     function curve(x1, y1, x2, y2) {
         var dx = Math.max(48, Math.abs(x2 - x1) / 2);
 
-        return { d: 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2 };
+        return { d: 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2, mx: (x1 + x2) / 2, my: (y1 + y2) / 2, ex: x2, ey: y2, ux: 1, uy: 0 };
     }
 
     // The size { w, h } of a box: the host's size(item) when it gives one,
@@ -678,8 +679,9 @@
     }
 
     // The SVG path of a right-angle way, each turn rounded (at most radius,
-    // at most half of the shorter of its two legs), and its middle: the
-    // point half-way along it ({ d, mx, my }, as curve() gives).
+    // at most half of the shorter of its two legs), its middle: the point
+    // half-way along it, and its end with the way its last leg runs
+    // ({ d, mx, my, ex, ey, ux, uy }, as curve() gives).
     function path(points, radius) {
         var r = (radius === undefined) ? 8 : radius;
         var d = 'M' + points[0].x + ' ' + points[0].y;
@@ -723,7 +725,9 @@
             half -= len;
         }
 
-        return { d: d, mx: mx, my: my };
+        var before = points[points.length - 2] || points[0];
+
+        return { d: d, mx: mx, my: my, ex: end.x, ey: end.y, ux: Math.sign(end.x - before.x), uy: Math.sign(end.y - before.y) };
     }
 
     // Ways (point lists from route(), null kept as null) whose inner legs
@@ -2280,12 +2284,14 @@
         function draw(one, line) {
             one.group.children[0].setAttribute('d', line.d);
             one.group.children[1].setAttribute('d', line.d);
+            one.line = line;
             noteDraw(one);
         }
 
         // An arrow's note (note()): its width on the line, and its words
-        // beside the box it ends on, where the arrow comes in whichever way
-        // it is routed; taken away when it has none.
+        // beside the box it ends on, outside the edge the arrow comes into
+        // as it is drawn now (a routed arrow may come into any edge); taken
+        // away when it has none.
         function noteDraw(one) {
             // An arrow that never had a note is left as edge() drew it.
             if (!one.options.note && !one.noted) {
@@ -2310,14 +2316,31 @@
 
             if (!text) {
                 text = svgEl('text', classes.edge + '-label');
-                text.setAttribute('text-anchor', 'end');
                 one.group.appendChild(text);
             }
 
-            var end = into(one.to, one.options.slot || 0, one.options.slots || 1);
+            var line = (one.line && typeof one.line.ex === 'number') ? one.line : null;
+            var end = line ? { x: line.ex, y: line.ey } : into(one.to, one.options.slot || 0, one.options.slots || 1);
+            var ux = line ? line.ux : 1;
+            var uy = line ? line.uy : 0;
+            var at;
 
-            text.setAttribute('x', String(end.x - 10));
-            text.setAttribute('y', String(end.y - 6));
+            if (uy > 0) {
+                // Down into a top edge: beside the line, above the box.
+                at = { x: end.x + 8, y: end.y - 8, anchor: 'start' };
+            } else if (uy < 0) {
+                // Up into a bottom edge: beside the line, under the box.
+                at = { x: end.x + 8, y: end.y + 16, anchor: 'start' };
+            } else if (ux < 0) {
+                // Left into a right edge: after the edge, above the line.
+                at = { x: end.x + 10, y: end.y - 6, anchor: 'start' };
+            } else {
+                at = { x: end.x - 10, y: end.y - 6, anchor: 'end' };
+            }
+
+            text.setAttribute('text-anchor', at.anchor);
+            text.setAttribute('x', String(at.x));
+            text.setAttribute('y', String(at.y));
             text.textContent = label;
         }
 
@@ -2427,6 +2450,8 @@
             var one = { id: String(id), from: source, to: target, options: options || {}, points: null };
             var line = pathOf(one);
             var group = svgEl('g', classes.edge);
+
+            one.line = line;
             var stroke = svgEl('path', classes.edge + '-line');
             var hit = svgEl('path', classes.edge + '-hit');
 

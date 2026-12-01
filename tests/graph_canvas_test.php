@@ -1512,8 +1512,8 @@ JS
 	pg_assert_same(array(1, array('ok', 'ok', 'ok', 'ok', 'ok', 'ok')), $result['side'], 'out of a side column: clear of every box');
 	pg_assert_true($result['wrapped'][0] > 1, 'the shared column is wrapped');
 	pg_assert_same(array('ok', 'ok', 'ok', 'ok', 'ok', 'ok'), $result['wrapped'][1], 'out of its farthest column: through the gaps, over no box of the columns between');
-	pg_assert_same(array('d' => 'M0 0 L92 0 Q100 0 100 8 L100 48.5 Q100 50 101.5 50 L103 50', 'mx' => 76.5, 'my' => 0), $result['path'], 'turns rounded, at most half of the shorter leg; the middle half-way along');
-	pg_assert_same(array('d' => 'M0 0 L40 0', 'mx' => 20, 'my' => 0), $result['straight'], 'a straight way');
+	pg_assert_same(array('d' => 'M0 0 L92 0 Q100 0 100 8 L100 48.5 Q100 50 101.5 50 L103 50', 'mx' => 76.5, 'my' => 0, 'ex' => 103, 'ey' => 50, 'ux' => 1, 'uy' => 0), $result['path'], 'turns rounded, at most half of the shorter leg; the middle half-way along; the end and the way its last leg runs');
+	pg_assert_same(array('d' => 'M0 0 L40 0', 'mx' => 20, 'my' => 0, 'ex' => 40, 'ey' => 0, 'ux' => 1, 'uy' => 0), $result['straight'], 'a straight way');
 	pg_assert_same(13, $result['lanes'][0][1]['x'], 'the first of two ways down one gap moves 3 left');
 	pg_assert_same(19, $result['lanes'][1][2]['x'], 'the second 3 right');
 	pg_assert_same(array(array('x' => 0, 'y' => 0), array('x' => 40, 'y' => 200)), array($result['lanes'][0][0], $result['lanes'][0][3]), 'the legs at the ports stay');
@@ -1595,6 +1595,72 @@ JS
 	pg_assert_true($result['cb'], 'an arrow out of focus stays a curve');
 	pg_assert_contains('L912 440', $result['moved'], 'a moved box routes its arrow again');
 	pg_assert_true($result['unfocused'], 'hidden again: the curve');
+}
+
+// An arrow's note (note(), the Visitors lens's clicks) stands beside the
+// end of the arrow as it is drawn: a curve ends on the box's left edge, a
+// routed arrow may come into another edge, and the words follow it there,
+// outside the box, when the note was put on before the routing and after.
+function test_graph_canvas_note_at_the_arrow_end()
+{
+	$result = graph_canvas_test_node(graph_canvas_test_dom() . <<<'JS'
+El.prototype.toggle = null;
+var out = {};
+function setup(extra) {
+    var layer = new El('div');
+    ui.layer = layer;
+    ui.boxes = layer.appendChild(new El('div'));
+    ui.svg = layer.appendChild(new El('svg'));
+    ui.temp = ui.svg.appendChild(new El('path'));
+    ui.live = new El('div');
+    ui.viewport.addEventListener = function () {};
+    ui.viewport.removeEventListener = function () {};
+    document.removeEventListener = function () {};
+    var items = { a: { id: 'a', x: 0, y: 0 }, b: { id: 'b', x: 0, y: 400 } };
+    var adapter = {
+        ui: ui,
+        view: function (next) { if (next) { state.view = next; } return state.view; },
+        items: function () { return Object.keys(items).map(function (k) { return items[k]; }); },
+        text: function (key) { return key; },
+        item: function (id) { return items[id] || null; },
+        editable: function () { return false; },
+        select: function () {}
+    };
+    Object.keys(extra).forEach(function (k) { adapter[k] = extra[k]; });
+    var canvas = G.create(adapter);
+    Object.keys(items).forEach(function (k) { ui.boxes.appendChild(canvas.box(items[k], {})); });
+    var group = canvas.edge('ab', items.a, items.b, {}).group;
+    group.classList.toggle = function (name, on) { if (on) { group.classList.add(name); } else { group.classList.remove(name); } };
+    return { canvas: canvas, group: group };
+}
+function end(group) { var m = group.children[0].getAttribute('d').match(/(-?[0-9.]+) (-?[0-9.]+)$/); return [Number(m[1]), Number(m[2])]; }
+function label(group) { var t = group.querySelector('.pgc-edge-label'); return t ? [Number(t.getAttribute('x')), Number(t.getAttribute('y')), t.getAttribute('text-anchor')] : null; }
+var plain = setup({});
+plain.canvas.note('ab', { label: '60 clicks', weight: 4 });
+out.curve = [end(plain.group), label(plain.group)];
+var elbow = setup({ route: 'elbow', focus: true });
+elbow.canvas.note('ab', { label: '60 clicks', weight: 4 });
+Promise.resolve().then(function () {
+    elbow.canvas.focus('a');
+    out.routed = [end(elbow.group), label(elbow.group)];
+    elbow.canvas.note('ab', null);
+    elbow.canvas.note('ab', { label: '61 clicks', weight: 4 });
+    out.again = label(elbow.group);
+    console.log(JSON.stringify(out));
+});
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	list($x, $y) = $result['curve'][0];
+	pg_assert_same(array($x - 10, $y - 6, 'end'), $result['curve'][1], 'a curve: the words before the left edge it comes into, above the line');
+	list($x, $y) = $result['routed'][0];
+	pg_assert_same(array(208, 440), array($x, $y), 'the routed arrow comes into the box below by its right edge');
+	pg_assert_same(array($x + 10, $y - 6, 'start'), $result['routed'][1], 'a routed arrow coming in from the right: the words after the edge it comes into, above the line');
+	pg_assert_same($result['routed'][1], $result['again'], 'a note put on again keeps to the routed end');
 }
 
 // Several boxes (board B2): inRect() gives the boxes a rectangle touches,
