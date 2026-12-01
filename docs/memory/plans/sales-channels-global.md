@@ -9,9 +9,9 @@ priority: 5
 - What the connector base gives and what each marketplace asks: `plans/sales-channels-global-census.md` and its parts.
 
 ## What did the architect settle? (not the owner's words)
-- The order is eBay, Etsy, Amazon, TikTok Shop. Built: `commerce/marketplace-ebay.md`, `commerce/marketplace-etsy.md`. TikTok Shop's steps are written when AZ8 has landed.
+- The order is eBay, Etsy, Amazon, TikTok Shop. Built: `commerce/marketplace-ebay.md`, `commerce/marketplace-etsy.md`, `commerce/marketplace-amazon.md`. TikTok Shop's steps are written when AZ8 has landed.
 - Each site registers its own application (`workflow/decisions-made-panel-14.md`); a price abroad is the base price converted when sent (`commerce/ebay-stock-price.md`).
-- Amazon's settlements of 2026-11-28 (private application, an account a country, no FBA orders, the keep limit as a Privacy centre rule): `plans/sales-channels-global-amazon.md`.
+- Amazon's settlements of 2026-11-28 (private application, an account a country, no FBA orders, the keep limit as a Privacy centre rule): `commerce/marketplace-amazon.md`.
 
 ## Which steps? (M about 1,000 product lines, S under 400; each waits for the one before it)
 - AZ1 (M) Amazon connected.
@@ -28,6 +28,6 @@ priority: 5
 
 ## What does every step keep?
 - n11, Trendyol, eBay, Etsy and Merchant Center work as they do; a base change is an ability a connector may leave out.
-- Built from Amazon's documentation (`sales-channels-global-census-amazon.md` names the pages; a step reads its own again) with recorded answers as fixtures: no session has a seller account and the sandbox gives fixed answers only. The first try on a real account is the owner's.
+- Built from Amazon's documentation (`commerce/marketplace-amazon.md` names where the pages are; a step reads its own again) with recorded answers as fixtures: no session has a seller account and the sandbox gives fixed answers only. The first try on a real account is the owner's.
 - Orders only by the scheduled pull, no notice subscribed. Money in integer minor units; buyers' data only as far as the order needs.
 - Screens in the look; an old screen a step touches is brought over (`workflow/decisions-made-product-118.md`).
