@@ -159,7 +159,7 @@ function pg_email_campaign_message_card($subject_row, $format_row, $extra = '')
 }
 
 /**
- * The 'E-Mail Message From' card: from name, from address, reply-to address.
+ * The 'Sender' card: from name, from address, reply-to address.
  *
  * @param array $values    from_name, from_email_address, reply_email_address
  * @param bool  $readonly
@@ -193,7 +193,7 @@ function pg_email_campaign_from_card($values, $readonly = false)
     };
 
     return pg_email_campaign_card(
-        lang('E-Mail Message From'),
+        lang('Sender'),
         '<div class="col-12 my-3">
             ' . $label('from_name', lang('From Name')) . '
             ' . $fields['from_name'] . '
