@@ -11097,6 +11097,47 @@
         return (CLIP_TYPES.indexOf(ext) >= 0) ? ext : '';
     }
 
+    // What Import makes of a file of this computer, a drop or a paste
+    // ({ type, name }), by its type or else its name: 'svg', 'video' (MP4,
+    // M4V, WebM), 'sound', 'picture', or '' for a file Import refuses. The
+    // name counts where the type is missing or generic (some systems give a
+    // pasted file application/octet-stream).
+    function importKind(f) {
+        var type = String((f && f.type) || '').toLowerCase(), name = (f && f.name) || '';
+
+        if ((type === 'image/svg+xml') || /\.svg$/i.test(name)) {
+            return 'svg';
+        }
+
+        if (/^video\/(mp4|webm|x-m4v)$/.test(type) || (!/^(image|audio)\//.test(type) && clipType(name))) {
+            return 'video';
+        }
+
+        if (/^audio\//.test(type) || (!/^(image|video)\//.test(type) && soundType(name))) {
+            return 'sound';
+        }
+
+        return /^image\//.test(type) ? 'picture' : '';
+    }
+
+    // What a paste on the canvas does with the clipboard's files (each
+    // { type, name }) and the layers copied with Ctrl+C: 'files' hands every
+    // file to Import in the clipboard's order, each with its kind ('' for one
+    // Import refuses); else 'layers', or '' when there is nothing to paste.
+    // Text on the clipboard (a file's path from a screen recorder too) is
+    // never a file, so nothing is fetched for it.
+    function pasteChoice(files, copied) {
+        var list = Array.prototype.slice.call(files || []).filter(Boolean).map(function (f) {
+            return { name: String(f.name || ''), kind: importKind(f) };
+        });
+
+        if (list.length) {
+            return { action: 'files', files: list };
+        }
+
+        return { action: copied ? 'layers' : '', files: [] };
+    }
+
     // ---- timeline editing (V3) ----
 
     // A clip's row on the tracks: clips split from one another share it
@@ -11630,7 +11671,7 @@
 
     var CLIP = {
         CLIP_SPEEDS: CLIP_SPEEDS, CLIP_TYPES: CLIP_TYPES, CLIP_MIN: CLIP_MIN, clipLayer: clipLayer, clipSpan: clipSpan, clipAt: clipAt,
-        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType,
+        clipFit: clipFit, clipCanvas: clipCanvas, clipNew: clipNew, clipReplace: clipReplace, clipEnd: clipEnd, clipSound: clipSound, clipDetach: clipDetach, clipDetachWhy: clipDetachWhy, clipDetachList: clipDetachList, clipType: clipType, importKind: importKind, pasteChoice: pasteChoice,
         clipRowKey: clipRowKey, clipRow: clipRow, clipRipple: clipRipple, clipTrim: clipTrim, clipMove: clipMove, clipSplit: clipSplit, clipSplitPick: clipSplitPick, clipLength: clipLength,
         clipApply: clipApply, clipPart: clipPart, clipJoins: clipJoins, clipMotionNeed: clipMotionNeed, CLIP_STRIP_MAX: CLIP_STRIP_MAX, clipStripTimes: clipStripTimes,
         clipFramesAt: clipFramesAt, CLIP_FX: CLIP_FX, clipFx: clipFx, clipFxOn: clipFxOn, clipFxColor: clipFxColor, clipFxBlur: clipFxBlur,

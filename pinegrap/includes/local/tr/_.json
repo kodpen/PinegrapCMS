@@ -616,6 +616,8 @@
     "{kind} left out: {n}": "Dışarıda bırakılan {kind}: {n}",
     "{km} km": "{km} km",
     "{name} (a new group)": "{name} (yeni bir grup)",
+    "{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.": "{name} içe aktarılamıyor: İçe aktar resimleri, SVG çizimleri, MP4 ya da WebM videoları ve sesleri alır.",
+    "{name} cannot be opened as a picture.": "{name} resim olarak açılamıyor.",
     "{name} collection": "{name} koleksiyonu",
     "{name} is downloaded.": "{name} indirildi.",
     "{name} is saved in Files.": "{name} Dosyalara kaydedildi.",

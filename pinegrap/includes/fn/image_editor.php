@@ -1647,7 +1647,7 @@ function pg_image_editor_strings_layers()
 {
     return array(
         'noLayers'       => lang('No layers yet.'),
-        'hintSelect'     => lang('Click a layer to select it, with Shift to add more, or drag a box over layers. Drag a layer to move it; the handles resize and turn it. Ctrl+V pastes a picture.'),
+        'hintSelect'     => lang('Click a layer to select it, with Shift to add more, or drag a box over layers. Drag a layer to move it; the handles resize and turn it. Ctrl+V pastes a picture or a video.'),
         'selectAll'      => lang('Select all'),
         'layer_image'    => lang('Picture'),
         'rotate'         => lang('Rotate'),
@@ -2997,6 +2997,8 @@ function pg_image_editor_strings_artboard()
         'importComputer'    => lang('From this computer'),
         'importSite'        => lang('From the site'),
         'importError'       => lang('This file cannot be imported.'),
+        'importRefused'     => lang('{name} cannot be imported: Import takes pictures, SVG drawings, MP4 or WebM videos and sounds.'),
+        'importBroken'      => lang('{name} cannot be opened as a picture.'),
         // Import's design file (pg_image_editor_design.js, loaded on use).
         'designImport'      => lang('A design file (.pptx)'),
         'designReading'     => lang('Reading the design file...'),
