@@ -48,8 +48,9 @@ function pg_install_owed_design_note_path()
 // place. Never the administrator's password: the modern hash is stored by
 // the installing request while it holds the form, or by the first sign-in.
 // $site_name: pg_install_site_name_values(); $design: null, or the template's
-// id, name, starters, look and palette. Pure.
-function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_created, $design)
+// id, name, starters, look and palette; $now: when the site was put in place
+// (time() when null).
+function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_created, $design, $now = null)
 {
     $owed_design = null;
 
@@ -60,6 +61,7 @@ function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_cre
             'starters' => isset($design['starters']) ? $design['starters'] : array(),
             'look' => isset($design['look']) ? (string) $design['look'] : '',
             'palette' => isset($design['palette']) ? (string) $design['palette'] : '',
+            'created' => ($now === null) ? time() : (int) $now,
         );
     }
 
@@ -113,6 +115,20 @@ function pg_install_owed_pending($owed)
     }
 
     return $pending;
+}
+
+// Whether the design template an installation owes is too old to install:
+// its request replaces every page and page style the site has, so a site put
+// in place more than a day ago (the limit of the template's own note) may
+// have been worked on since. A state kept before the date was written is not
+// judged. Pure.
+function pg_install_owed_design_expired($owed, $now)
+{
+    if (!is_array($owed) || !isset($owed['design']['created'])) {
+        return false;
+    }
+
+    return ((int) $now - (int) $owed['design']['created']) > 86400;
 }
 
 // Runs one last step on the site's database. Returns array('line' =>
@@ -223,11 +239,11 @@ function pg_install_owed_step($key, array $owed)
 // had not reached. Two doors at once: the second finds the lock held and runs
 // nothing. Without a screen to send the design template's request ($design
 // false) that step stays owed. Returns array('lines' => list of array(label,
-// detail, state), 'design_key' => string, 'pending' => keys still owed,
-// 'busy' => bool).
+// detail, state), 'ran' => keys run by this call (the new dashboard has no
+// line), 'design_key' => string, 'pending' => keys still owed, 'busy' => bool).
 function pg_install_owed_run(array &$state, $save, $design = true)
 {
-    $answer = array('lines' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
+    $answer = array('lines' => array(), 'ran' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
 
     $lock = "CONCAT('pg_install_owed_', LEFT(MD5(DATABASE()), 16))";
 
@@ -249,11 +265,18 @@ function pg_install_owed_run(array &$state, $save, $design = true)
             continue;
         }
 
-        $step = pg_install_owed_step($key, $state['owed']);
+        // Given up, not run: the site stays as it is and the screen says so.
+        if (($key === 'design_template') && pg_install_owed_design_expired($state['owed'], time())) {
+            $step = array('line' => array(lang('The design template was not installed: the installation was started more than a day ago, and the site may have been changed since.'), $state['owed']['design']['name'], 'warning'), 'key' => '');
+        } else {
+            $step = pg_install_owed_step($key, $state['owed']);
+        }
 
         $state['owed']['done'][] = $key;
 
         call_user_func($save);
+
+        $answer['ran'][] = $key;
 
         if ($step['line'] !== null) {
             $answer['lines'][] = $step['line'];
@@ -267,7 +290,7 @@ function pg_install_owed_run(array &$state, $save, $design = true)
     // The template was prepared by a request whose answer never reached a screen (it was
     // cut, or its door had no screen): while its note still waits, a door with a screen
     // writes it again, and only the new key opens it.
-    if ($design && ($answer['design_key'] === '') && isset($state['owed']['design']['template']) && in_array('design_template', (array) $state['owed']['done'], true) && is_file(pg_install_owed_design_note_path())) {
+    if ($design && ($answer['design_key'] === '') && isset($state['owed']['design']['template']) && in_array('design_template', (array) $state['owed']['done'], true) && !pg_install_owed_design_expired($state['owed'], time()) && is_file(pg_install_owed_design_note_path())) {
         $step = pg_install_owed_step('design_template', $state['owed']);
 
         if ($step['key'] !== '') {
@@ -325,13 +348,20 @@ function pg_install_owed_finish($design = true)
     return $answer;
 }
 
+// Whether this run of the owed last steps applied any: a step with a line, or
+// one without (the new dashboard of a restored backup's administrator).
+function pg_install_owed_applied(array $answer)
+{
+    return (count($answer['lines']) > 0) || !empty($answer['ran']);
+}
+
 // Whether the installer opened again shows only the result of the owed last
 // steps it ran: true when it applied one, or has a design template to send;
 // false when another door held the lock or nothing was applied, and the screen
 // stays the existing-site screen.
 function pg_install_owed_is_result(array $answer)
 {
-    return !$answer['busy'] && ((count($answer['lines']) > 0) || ((string) $answer['design_key'] !== ''));
+    return !$answer['busy'] && (pg_install_owed_applied($answer) || ((string) $answer['design_key'] !== ''));
 }
 
 // What the installer opened again says once it has run the last steps an
@@ -344,12 +374,16 @@ function pg_install_owed_notice_html(array $answer, $result = false)
     $items = '';
 
     foreach ($answer['lines'] as $line) {
-        $items .= '<li>' . h($line[0]) . (((string) $line[1] !== '') ? ' <span class="fg-secondary">' . h($line[1]) . '</span>' : '') . '</li>';
+        // A step that could not do its work is marked, not read as one more success.
+        $warning = (isset($line[2]) && ($line[2] === 'warning'));
+
+        $items .= ($warning ? '<li class="fg-warning"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Warning')) . ': </span>' : '<li>')
+            . h($line[0]) . (((string) $line[1] !== '') ? ' <span class="fg-secondary">' . h($line[1]) . '</span>' : '') . '</li>';
     }
 
     if ($answer['busy']) {
         $title = lang('The last steps of the installation are being applied in another window. Refresh this screen in a minute.');
-    } elseif ($items === '') {
+    } elseif (!pg_install_owed_applied($answer)) {
         $title = lang('The installation had nothing left to apply.');
     } else {
         $title = lang('The installation was not finished: its last steps were applied now.');
@@ -359,10 +393,15 @@ function pg_install_owed_notice_html(array $answer, $result = false)
         ? '<div class="d-none" id="pg_design_apply" data-key="' . h($answer['design_key']) . '"></div>'
         : '';
 
+    // While another window holds them nothing is done yet: the notice asks to wait.
+    $look = $answer['busy']
+        ? array('theme-info', 'bi-hourglass-split')
+        : array('theme-success pg-install-done', 'bi-check-circle-fill');
+
     return '
     <div id="pg_install_owed">
-        <div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
-            <i class="bi bi-check-circle-fill"></i>
+        <div class="alert ' . $look[0] . ' d-flex gap-3 align-items-start mt-5 mb-0">
+            <i class="bi ' . $look[1] . '"></i>
             <div class="flex-grow-1">
                 <b>' . h($title) . '</b>
                 ' . (($items !== '') ? '<ul class="small mt-2 mb-0">' . $items . '</ul>' : '') . '

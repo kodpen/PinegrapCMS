@@ -29,7 +29,7 @@ module: install_owed
 - A cut between the swap and phase `upgrade` (charset conversion, config.php) still meets the lock.
 
 ## What do the other doors show?
-- The installer opened again when steps were applied: only the result, the notice and "Go to the control panel" (#12662, `install-existing-site-warning.md`).
+- The installer opened again when steps ran (`ran`, a backup's silent new dashboard too): only the result, its list (warning lines marked) and "Go to the control panel" (#12662, `install-existing-site-warning.md`). A design template is given up after a day (`install-owed-design-day.md`).
 - An update whose upgrade failed: the upgrade screen offers **Roll back the update** (#12636, `update-rollback-installer.md`).
 
 ## What stays as it was?

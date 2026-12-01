@@ -167,3 +167,71 @@ function test_install_owed_notice_leads_to_the_panel_on_the_result_screen()
 
 	pg_assert_false(strpos(pg_install_owed_notice_html($answer), 'welcome.php') !== false, 'the notice beside the wizard has no button of its own');
 }
+
+// A restored backup is owed only the new dashboard of the administrator the
+// installer created, a step with no line of its own: the installer opened
+// again said "nothing left to apply" beside the existing-site warning.
+function test_install_owed_result_screen_when_only_a_silent_step_ran()
+{
+	$silent = array('busy' => false, 'lines' => array(), 'ran' => array('admin_dashboard'), 'pending' => array(), 'design_key' => '');
+	pg_assert_true(pg_install_owed_is_result($silent), 'a step that ran without a line still makes the result screen');
+
+	$html = pg_install_owed_notice_html($silent, true);
+	pg_assert_contains(h(lang('The installation was not finished: its last steps were applied now.')), $html, 'the notice says the last steps were applied');
+	pg_assert_false(strpos($html, h(lang('The installation had nothing left to apply.'))) !== false, 'not that nothing was left');
+
+	$source = install_owed_test_source('includes/fn/install_owed.php');
+	pg_assert_contains("\$answer['ran'][] = \$key;", $source, 'the run lists every step it ran');
+}
+
+// Another window holding the lock has applied nothing yet: the notice asks to
+// wait, so it is no green success with a check mark.
+function test_install_owed_busy_notice_is_not_a_success()
+{
+	$busy = array('busy' => true, 'lines' => array(), 'ran' => array(), 'pending' => array('site_name'), 'design_key' => '');
+
+	$html = pg_install_owed_notice_html($busy);
+	pg_assert_contains(h(lang('The last steps of the installation are being applied in another window. Refresh this screen in a minute.')), $html, 'it says another window applies them');
+	pg_assert_contains('alert theme-info', $html, 'as information');
+	pg_assert_contains('bi-hourglass-split', $html, 'with a waiting mark');
+	pg_assert_false(strpos($html, 'theme-success') !== false, 'not as a success');
+	pg_assert_false(strpos($html, 'bi-check-circle-fill') !== false, 'without the check mark');
+}
+
+// A design template still owed is installed by the template's request, which
+// removes every page and page style the site has as the starter's. A door
+// without a screen (a cron or command-line upgrade) leaves it owed; days
+// later, the installer opened again must not install it over a site that has
+// been worked on. The same day as the note's own limit.
+function test_install_owed_design_template_is_owed_for_a_day_only()
+{
+	$now = 1764590000;
+
+	$owed = pg_install_owed_new('tr', array(), 7, true, install_owed_test_design(), $now);
+	pg_assert_same($now, $owed['design']['created'], 'the design remembers when the site was put in place');
+
+	pg_assert_false(pg_install_owed_design_expired($owed, $now + 3600), 'an hour later it is still owed');
+	pg_assert_false(pg_install_owed_design_expired($owed, $now + 86400), 'up to a day');
+	pg_assert_true(pg_install_owed_design_expired($owed, $now + 86401), 'not after a day');
+
+	$older = $owed;
+	unset($older['design']['created']);
+	pg_assert_false(pg_install_owed_design_expired($older, $now + 86401 * 30), 'a state written before the date was kept is not judged');
+	pg_assert_false(pg_install_owed_design_expired(pg_install_owed_new('tr', array(), 7, true, null, $now), $now + 86401), 'no design template, nothing to expire');
+
+	$source = install_owed_test_source('includes/fn/install_owed.php');
+	pg_assert_contains("if ((\$key === 'design_template') && pg_install_owed_design_expired(\$state['owed'], time())) {", $source, 'the run gives the design template up once it is too old');
+	pg_assert_contains("&& !pg_install_owed_design_expired(\$state['owed'], time()) && is_file(pg_install_owed_design_note_path())", $source, 'and does not write its note again');
+}
+
+// A step that could not do its work ("the note for the design template could
+// not be written", a design template given up) is a warning: in the list of
+// what was applied it is marked, and not read as one more success.
+function test_install_owed_notice_marks_a_warning_line()
+{
+	$answer = array('busy' => false, 'lines' => array(array('Named the site', 'Fırın', 'ok'), array('Not installed', 'Bakery', 'warning')), 'ran' => array('site_name', 'design_template'), 'pending' => array(), 'design_key' => '');
+
+	$html = pg_install_owed_notice_html($answer, true);
+	pg_assert_contains('<li>Named the site <span class="fg-secondary">Fırın</span></li>', $html, 'an applied step as before');
+	pg_assert_contains('<li class="fg-warning"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Warning')) . ': </span>Not installed <span class="fg-secondary">Bakery</span></li>', $html, 'a warning marked as one');
+}
