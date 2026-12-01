@@ -5,7 +5,7 @@ module: editor
 ---
 
 ## Where do the editor's own texts come from?
-- From `assets/lib/ckeditor_4_20/lang/tr.js` (and `en.js`), loaded by `ckeditor.js` for `CKEDITOR.config.language`, not from the panel's `lang()` shards. A wrong text is corrected in that file by hand; `tools/tr_add.php` does not reach it.
+- From `assets/lib/ckeditor_4_20/lang/tr.js` (and `en.js`), loaded by `ckeditor.js` for `CKEDITOR.config.language`, not from the panel's `lang()` shards. A wrong text is corrected in `.github/ckeditor/house-texts.json` and the editor rebuilt (`rich-text-editor-build.md`); `tools/tr_add.php` does not reach it.
 - Words written the same in both languages stay: URL, Form, Normal, IFrame, Link (the Link button's own name, "Link Ekle/Düzenle").
 
 ## What was corrected? (#9120)
@@ -15,6 +15,6 @@ module: editor
 - `tests/ckeditor_turkish_texts_test.php` fails on any text tr.js still shares with en.js outside the list above.
 
 ## Why does the page set CKEDITOR.timestamp?
-- CKEditor adds `?t=<stamp>` to every file it loads after `ckeditor.js` (language file, skin, plugin dialogs), and the bundle's stamp (`M8SC`) never changes, so a browser kept the old `tr.js`. `get_wysiwyg_editor_code()` sets `CKEDITOR.timestamp` to `pg_ckeditor_timestamp()`: the newer modification time of `en.js` and `tr.js` in base 36.
+- CKEditor adds `?t=<stamp>` to every file it loads after `ckeditor.js` (language file, skin, plugin dialogs), and the bundle's stamp is fixed at build time, so a browser kept the old `tr.js`. `get_wysiwyg_editor_code()` sets `CKEDITOR.timestamp` to `pg_ckeditor_timestamp()`: the newer modification time of `en.js` and `tr.js` in base 36.
 
 Related: [[rich-text-editor-names]].

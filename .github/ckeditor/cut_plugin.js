@@ -2,10 +2,11 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Cuts one plugin out of a built CKEditor 4 ckeditor.js and writes it as a
- * plugin.js the builder can take as a source plugin. Used by
- * .github/workflows/ckeditor-build.yml for imageresizerowandcolumn, an add-on
- * whose only download (download.ckeditor.com) no longer answers: its released
- * code is read from the build the package ships.
+ * plugin.js the builder can take as a source plugin. It made
+ * .github/ckeditor/imageresizerowandcolumn/plugin.js from the 4.20.0 build the
+ * package shipped: that add-on's only download (download.ckeditor.com) no
+ * longer answers. The cut works on the online builder's output; a build made
+ * by ckbuilder 2.4.3 wraps the plugin differently.
  *
  * The builder wraps a plugin that has helpers of its own in an immediately
  * invoked function, so the cut is the nearest "(function(){" before the

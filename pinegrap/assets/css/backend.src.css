@@ -40280,3 +40280,31 @@ button.pg-var-chip:focus-visible {
 }
 
 }
+
+/* CKEditor 4 dialogs on a phone: the editor gives each dialog a fixed width
+   (the IFrame, Image and Media Embed dialogs are 440 to 535 px wide), so on a
+   narrow screen they ran past its edges. Below 576 px a dialog takes the
+   screen width less a margin, its rows stack and its title wraps clear of the
+   close button; the dialog container scrolls a tall dialog. The container
+   in the selector outranks the skin's .cke_reset_all * { width: auto }. */
+@media (max-width: 575.98px) {
+    .cke_dialog_container .cke_dialog {
+        width: calc(100vw - 16px);
+    }
+    .cke_dialog .cke_dialog_title {
+        padding-right: 40px;
+        white-space: normal;
+    }
+    .cke_dialog .cke_dialog_contents_body,
+    .cke_dialog .cke_dialog_ui_html {
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_first,
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_child,
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_last {
+        display: block;
+        width: auto !important;
+        padding: 0 0 8px !important;
+    }
+}

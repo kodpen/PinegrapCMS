@@ -11,9 +11,9 @@
 #   - the two add-ons the build config names that the source lacks:
 #       oembed from its author's repository at the last 1.18.1 commit (its
 #       built files match the shipped ones byte for byte);
-#       imageresizerowandcolumn 1.0.0, cut out of the shipped ckeditor.js by
-#       .github/ckeditor/cut_plugin.js, since its only download,
-#       download.ckeditor.com, no longer answers;
+#       imageresizerowandcolumn 1.0.0 from .github/ckeditor/, its released
+#       code cut once out of the 4.20.0 build the package shipped, since its
+#       only download, download.ckeditor.com, no longer answers;
 #   - ckbuilder (CKSource's Java builder, the version the tag's build.sh
 #     names), checked against its SHA-256;
 #   - the shipped build-config.js, which sets the plugins, skin and languages.
@@ -77,9 +77,7 @@ jobs:
           cp -R "$oembed/oembed" "$src/plugins/oembed"
 
           rm -rf "${src:?}/plugins/imageresizerowandcolumn"
-          mkdir -p "$src/plugins/imageresizerowandcolumn"
-          node .github/ckeditor/cut_plugin.js "$SHIPPED/ckeditor.js" \
-            imageresizerowandcolumn "$src/plugins/imageresizerowandcolumn/plugin.js"
+          cp -R .github/ckeditor/imageresizerowandcolumn "$src/plugins/imageresizerowandcolumn"
 
           dl="$RUNNER_TEMP/downloads"
           mkdir -p "$dl"
