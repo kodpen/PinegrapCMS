@@ -1714,7 +1714,57 @@ function pg_office_xlsx_patch_sheet($xml, $changes, $context)
         $position = $finish;
     }
 
-    return array('ok' => true, 'xml' => $out . substr($xml, $copied), 'error' => '', 'cell' => '');
+    return array('ok' => true, 'xml' => pg_office_xlsx_widen_dimension($out . substr($xml, $copied), $changes, $prefix), 'error' => '', 'cell' => '');
+}
+
+/**
+ * A sheet whose dimension (the range its cells fill) is widened over every
+ * cell given a value. Readers that trust it, openpyxl's read-only mode and
+ * so pandas among them, leave out a cell outside it. A sheet with no
+ * dimension, or one that does not read as a range, is left as it is.
+ *
+ * @param string $xml
+ * @param array  $changes row number => [column number => cleaned text]
+ * @param string $prefix  the sheet's namespace prefix, with its colon
+ * @return string
+ */
+function pg_office_xlsx_widen_dimension($xml, $changes, $prefix)
+{
+    $corners = null;
+
+    foreach ($changes as $row => $columns) {
+        foreach ($columns as $column => $text) {
+            if ((string) $text === '') {
+                continue;
+            }
+
+            $corners = ($corners === null)
+                ? array($row, $column, $row, $column)
+                : array(min($corners[0], $row), min($corners[1], $column), max($corners[2], $row), max($corners[3], $column));
+        }
+    }
+
+    $pattern = '/(<' . preg_quote($prefix, '/') . 'dimension(?=[\s\/>])[^>]*?\sref\s*=\s*)(["\'])([^"\']*)\2/';
+
+    if (($corners === null) || !preg_match($pattern, $xml, $match, PREG_OFFSET_CAPTURE)) {
+        return $xml;
+    }
+
+    $range = pg_office_xlsx_range(strtoupper($match[3][0]));
+
+    if ($range === null) {
+        return $xml;
+    }
+
+    $wide = array(min($range[0], $corners[0]), min($range[1], $corners[1]), max($range[2], $corners[2]), max($range[3], $corners[3]));
+
+    if ($wide === $range) {
+        return $xml;
+    }
+
+    $ref = pg_office_xlsx_column_name($wide[1]) . $wide[0] . ':' . pg_office_xlsx_column_name($wide[3]) . $wide[2];
+
+    return substr_replace($xml, $match[1][0] . '"' . $ref . '"', $match[0][1], strlen($match[0][0]));
 }
 
 /**
