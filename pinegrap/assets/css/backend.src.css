@@ -2997,6 +2997,12 @@ body:not(.toolbar) .software-content > #footer {
     text-overflow: ellipsis;
     overflow: hidden;
   }
+
+  /* Scrolled past the end of its list, the open drawer would hand the
+     scroll on to the page under the scrim, which then moved behind it. */
+  #menu .menu-body {
+    overscroll-behavior: contain;
+  }
 }
 
 /* The drawer's scrim, created by backend.src.js when the drawer first opens.
@@ -3176,6 +3182,9 @@ body:not(.toolbar) .software-content > #footer {
 .menu-drawer-only #menu .list-group .list-group-item {
   text-overflow: ellipsis;
   overflow: hidden;
+}
+.menu-drawer-only #menu .menu-body {
+  overscroll-behavior: contain;
 }
 /* The open drawer, below lg and on a drawer-only screen. Outside the query
    and after the rules above: .drawer-open is only ever set in drawer mode
