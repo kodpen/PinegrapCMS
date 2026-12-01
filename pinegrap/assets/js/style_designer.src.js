@@ -82360,7 +82360,7 @@ const StyleDesigner = (function () {
         if (!row.live) {
             two.appendChild(_sdProtoEl('span', 'sd-proto-vis-none', _sdT('Not live yet')));
         } else {
-            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-n', _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))));
+            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-n', row.views === 1 ? _sdT('1 view') : _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))));
             var bar = _sdProtoEl('span', 'sd-proto-vis-bar');
             bar.setAttribute('aria-hidden', 'true');
             var fill = _sdProtoEl('span', 'sd-proto-vis-fill');
@@ -82448,7 +82448,7 @@ const StyleDesigner = (function () {
         _sdProto.layout.edges.forEach(function (e) {
             if (e.from !== sel.frame || !by[e.to]) return;
             var one = by[e.to];
-            var label = labelled[e.to] ? '' : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks));
+            var label = labelled[e.to] ? '' : (one.clicks === 1 ? _sdT('1 click') : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks)));
             labelled[e.to] = true;
             if (canvas.note(e.id, { label: label, weight: one.weight })) _sdProto.vnoted.push(e.id);
         });
