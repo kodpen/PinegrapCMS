@@ -8567,6 +8567,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     menuItem('bi-folder-plus', L.new_folder, 'new_folder', !actions.folder) +
                     menuItem('bi-upload', L.upload_file, 'upload_link', !actions.upload) +
                     menuItem('bi-file-earmark-plus', L.create_file, 'create_file_link', !actions.file) +
+                    menuItem('bi-file-earmark-excel', L.new_name_titles.xlsx, 'new_spreadsheet_link', !actions.file) +
+                    menuItem('bi-file-earmark-word', L.new_name_titles.docx, 'new_document_link', !actions.file) +
                     menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image) +
                     menuItem('bi-file-earmark-slides', L.new_presentation, 'new_presentation_link', !actions.image) +
                     ((state.caps.can_create_pages && canVisualPages) ? menuItem('bi-magic', L.new_visual_page, 'new_visual_page', !actions.page) : '') +
@@ -8975,6 +8977,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'new_folder': createFolder(); break;
             case 'upload_link': openUploadModal(); break;
             case 'create_file_link': createFile(); break;
+            case 'new_spreadsheet_link': createOfficeFile('xlsx'); break;
+            case 'new_document_link': createOfficeFile('docx'); break;
             case 'new_image_link': createBlankImage(); break;
             case 'new_presentation_link': createBlankImage(true); break;
             case 'new_page_link': window.location.href = document.getElementById('new_page_button').href; break;
