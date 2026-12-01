@@ -93,8 +93,11 @@ function test_install_first_sign_in_installer_calls()
 
 	pg_assert_contains("VALUES (?, ?, ?, '0', '0', UNIX_TIMESTAMP())", $source, 'the created administrator has no home page');
 	pg_assert_true(strpos($source, "'294', UNIX_TIMESTAMP()") === false, 'no staff-home start page');
-	pg_assert_contains('pg_dashboard_v2_set_enabled($user_id, true);', $source, 'the new dashboard on');
-	pg_assert_true(strpos($source, 'pg_dashboard_v2_set_enabled($user_id, true);') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made the table');
+	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+
+	pg_assert_contains('pg_dashboard_v2_set_enabled($user_id, true);', $owed, 'the new dashboard on, as a last step');
+	pg_assert_contains("'admin_dashboard' => !empty(\$owed['admin_created'])", $owed, 'for the administrator the installer created');
+	pg_assert_true(strpos($source, 'pg_install_owed_run($install_restore') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made the table');
 	pg_assert_contains("pg_install_first_sign_in_grant(\$user_id, \$install_first_sign_in_key, time())", $source);
 	pg_assert_true(strpos($source, 'pg_install_first_sign_in_grant(') > strpos($source, "install_cli_finish('ok'"), 'never on the command line');
 	pg_assert_same(2, substr_count($source, "' . \$output_install_buttons . '"), 'both last screens');
@@ -157,11 +160,14 @@ function test_install_new_site_installer_calls()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
-	pg_assert_contains("(get_starter_site_language(\$install_directory_path) !== '') && (pg_install_mark_new_site(time()) == true)", $source, 'the marker on a starter site only');
-	pg_assert_true(strpos($source, 'pg_install_mark_new_site(') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made config_text');
-	pg_assert_contains("(get_starter_site_language(\$install_directory_path) !== '') && (\$install_design_key == '')", $source, 'the e-mail here without a design template');
-	pg_assert_true(strpos($source, 'pg_install_order_shipped_mail(') > strpos($source, 'write_install_design_template_note($install_design_template'), 'after the note decides');
-	pg_assert_true(strpos($source, 'pg_install_order_shipped_mail(') > strpos($source, 'pg_install_site_name_values('), 'from the site\'s name');
+	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+
+	pg_assert_contains("'new_site_mark' => \$starter,", $owed, 'the marker on a starter site only');
+	pg_assert_contains('pg_install_mark_new_site(time()) == true', $owed, 'written by the last steps');
+	pg_assert_true(strpos($source, 'pg_install_owed_run($install_restore') > strpos($source, "'deadline' => \$install_versions_deadline"), 'after the upgrades made config_text');
+	pg_assert_contains("'shipping_mail' => \$starter && !\$design,", $owed, 'the e-mail here without a design template');
+	pg_assert_true(strpos($owed, "case 'shipping_mail':") > strpos($owed, "case 'design_template':"), 'after the note decides');
+	pg_assert_true(strpos($owed, "case 'shipping_mail':") > strpos($owed, "case 'site_name':"), 'from the site\'s name');
 
 	$template = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install_design_template.php');
 

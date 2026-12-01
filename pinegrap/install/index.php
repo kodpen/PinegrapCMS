@@ -300,6 +300,9 @@ require (dirname(__FILE__) . '/../functions.php');
 // The "Site name" field of the Administrator step.
 require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');
 
+// The last steps a new installation owes until a door that finishes its versions runs them.
+require_once(dirname(__FILE__) . '/../includes/fn/install_owed.php');
+
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
 // screen, and without these pg_login_throttle_ready() is false and neither of them counts
@@ -885,6 +888,9 @@ $install_progress_running = '';
 
 $install_progress_error = null;
 
+// The id of the installation the screen posts again when a request was cut (see the frame's load).
+$install_progress_restore_id = '';
+
 function start_install_log() {
 
 	global $install_started_at;
@@ -948,7 +954,7 @@ function start_install_progress_file() {
 // Writes everything that has happened so far into that file.
 function write_install_progress_file($done = false) {
 
-	global $install_progress_file, $install_log, $install_expected_steps, $install_progress_running, $install_progress_error;
+	global $install_progress_file, $install_log, $install_expected_steps, $install_progress_running, $install_progress_error, $install_progress_restore_id;
 
 	if ($install_progress_file == '') {
 
@@ -984,7 +990,9 @@ function write_install_progress_file($done = false) {
 		'done' => $done,
 		'running' => (string) $install_progress_running,
 		'error' => $install_progress_error,
-		'notes' => function_exists('install_notes') ? install_notes() : array()
+		'notes' => function_exists('install_notes') ? install_notes() : array(),
+		// the installation's id, which the screen posts again after a request that was cut
+		'restore' => (string) $install_progress_restore_id
 	);
 
 	@file_put_contents($install_progress_file, json_encode($progress), LOCK_EX);
@@ -2101,6 +2109,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	// set when the database already holds a Pinegrap site, so the screen says so before any step
 	$install_site_exists = false;
+
+	// what an installation that was cut before its last steps had applied when it is opened again
+	$output_install_owed = '';
 	$output_submit_button_value = 'Install';
 	$output_submit_button_label = lang('Start the installation');
 	$output_submit_button_icon ='bi-play-fill';
@@ -2168,11 +2179,26 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 				$database_version_key = get_version_key($database_version, $versions);
 
+				// An installation cut before its last steps ran (or before the screen sent its design
+				// template): once its versions are done, the administrator who opens the installer
+				// again gets them, and the screen says which were applied.
+				if (($database_version_key !== false) && ($database_version_key >= $software_version_key) && ($_SERVER['REQUEST_METHOD'] != 'POST')) {
+
+					$install_owed_answer = pg_install_owed_finish(true);
+
+					if ($install_owed_answer !== null) {
+
+						$output_install_owed = pg_install_owed_notice_html($install_owed_answer);
+
+					}
+
+				}
+
 				// An administrator sent here after the software files were updated, with a database
 				// that is already at this version (a release without schema changes): there is
 				// nothing to show, so the update flags are reset and they go straight back to the
 				// control panel, as the automated upgrade always did.
-				if (($install_autostart == true) && ($database_version_key !== false) && ($database_version_key >= $software_version_key)) {
+				if (($install_autostart == true) && ($database_version_key !== false) && ($database_version_key >= $software_version_key) && ($output_install_owed == '')) {
 
 					install_run_upgrades($versions, $database_version_key);
 
@@ -3306,6 +3332,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	' . $liveform->get_warnings() . '
     	  	  	' . $liveform->output_notices() . '
 					' . $output_version_warning . '
+					' . $output_install_owed . '
 					' . $output_existing_site_warning . '
 				<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3" id="pg_install_hero">
 					<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in2') . '</span>
@@ -3966,9 +3993,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// has answered the confirmation waits; when it fails the site is the starter site as it
 		// was installed, and it can be asked again.
 		function pg_install_apply_design() {
-			var holder = $("#pg_run_result #pg_design_apply");
+			var holder = $("#pg_design_apply");
 			if (holder.length === 0) { return; }
-			var done = $("#pg_run_result .pg-install-done");
+			var done = $("#pg_run_result .pg-install-done, #pg_install_owed .pg-install-done");
 			var working = "' . escape_javascript(lang('Installing the design template…')) . '";
 			done.addClass("d-none");
 			holder.removeClass("d-none").html("<div class=\"small fg-secondary mt-5\"><span class=\"spinner-border spinner-border-sm me-3\"></span>" + working + "</div>");
@@ -4010,7 +4037,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		function pg_install_design_failed(message, retry) {
-			var holder = $("#pg_run_result #pg_design_apply");
+			var holder = $("#pg_design_apply");
 			var safe = document.createElement("div");
 			safe.textContent = message;
 			pg_install_stream_step("design_error_" + new Date().getTime(), pg_install_seconds(), "' . escape_javascript(lang('The design template could not be installed.')) . '", message, "error", 100);
@@ -4021,7 +4048,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<div class=\"small mt-1\">' . escape_javascript(lang('The site is installed as the starter site, with its own pages and page styles.')) . '</div>" +
 				(retry ? "<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" : "") +
 				"</div></div>");
-			$("#pg_run_result .pg-install-done").removeClass("d-none");
+			$("#pg_run_result .pg-install-done, #pg_install_owed .pg-install-done").removeClass("d-none");
 			document.getElementById("pg_run_now").textContent = "";
 		}
 
@@ -4035,6 +4062,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				at: new Date().getTime()
 			}, null, "json").done(function(answer) {
 				if ((!answer) || (!answer.steps)) { if (after) { after(null); } return; }
+				if (answer.restore) { $("#restore_id").val(answer.restore); }
 				$.each(answer.steps, function(index, step) {
 					pg_install_stream_step(step.i, step.s, step.l, step.d, step.t, step.p);
 				});
@@ -4263,11 +4291,23 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			}
 			if (answer.done) {
 				pg_upgrade_active = false;
+				// the last steps an installation that was cut still owed, run by this request
+				$.each(answer.owed || [], function(index, line) {
+					pg_upgrade_add_line(line[0], line[1], line[2]);
+				});
 				pg_upgrade_add_line("' . escape_javascript(lang('The upgrade is complete')) . '", pg_upgrade_to, "ok");
 				pg_install_stream_done("' . escape_javascript(lang('The upgrade is complete')) . '");
 				var count = "' . escape_javascript(lang('{var:1} versions were applied')) . '".replace("{var:1}", pg_upgrade_applied);
 				if (pg_upgrade_applied === 0) { count = "' . escape_javascript(lang('the versions were applied by the other run')) . '"; }
-				pg_install_stream_complete(pg_upgrade_success_html.replace("{from}", pg_upgrade_from).replace("{to}", pg_upgrade_to).replace("{count}", count));
+				var success = "<div class=\"pg-install-done\">" + pg_upgrade_success_html.replace("{from}", pg_upgrade_from).replace("{to}", pg_upgrade_to).replace("{count}", count) + "</div>";
+				if (answer.design_key) {
+					var holder = document.createElement("div");
+					holder.id = "pg_design_apply";
+					holder.className = "d-none";
+					holder.setAttribute("data-key", answer.design_key);
+					success += holder.outerHTML;
+				}
+				pg_install_stream_complete(success);
 				return;
 			}
 			pg_upgrade_current = answer.next || "";
@@ -4328,6 +4368,60 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><a class=\"btn btn-solid theme-primary\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise me-1\"></i>' . escape_javascript(lang('Refresh')) . '</a></div>" +
 				"</div></div>");
 			pg_install_focus_result();
+		}
+
+		// A request that ended without its end (the server cut it off) is posted again with the
+		// id of the installation, and goes on from what the requests before it wrote down. Only a cut
+		// at the same point as the one before says that the installation stopped, with a button
+		// that continues.
+		var pg_install_cut_point = null;
+
+		// The server that cut the request may need a moment before it answers again: the
+		// progress file is asked a few times, two seconds apart, before the cut is judged.
+		function pg_install_poll_after_cut(tries) {
+			pg_install_poll(function(answer) {
+				if (pg_install_finished !== false) { return; }
+				if ((!answer) && (tries > 1)) {
+					setTimeout(function() { pg_install_poll_after_cut(tries - 1); }, 2000);
+					return;
+				}
+				if ((!answer) || (!answer.error)) {
+					pg_install_after_cut(answer);
+				}
+			});
+		}
+
+		function pg_install_after_cut(answer) {
+			var id = ((answer) && (answer.restore)) ? answer.restore : $("#restore_id").val();
+			var point = ((answer) && (answer.steps)) ? answer.steps.length : -1;
+			if (id) { $("#restore_id").val(id); }
+			if ((id) && (point !== pg_install_cut_point)) {
+				pg_install_cut_point = point;
+				pg_install_console_rebuild();
+				pg_install_resuming = true;
+				$("#submit").trigger("click");
+				return;
+			}
+			pg_install_cut_point = null;
+			pg_install_stream_failed("<b>' . escape_javascript(lang('The installation stopped before it finished. Please check the server error log.')) . '</b>" +
+				(id ? "<div class=\"small mt-1\">' . escape_javascript(lang('It was started again and stopped at the same point. What was done is kept, and Continue goes on from there.')) . '</div>" +
+				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button></div>" : ""));
+		}
+
+		// The steps the cut request had shown but not written down are not in the state, so
+		// the next request numbers its steps from what was: the console is filled again from
+		// the progress file instead of keeping lines whose numbers come back.
+		function pg_install_console_rebuild() {
+			pg_install_seen_steps = {};
+			$("#pg_run_console").empty();
+		}
+
+		function pg_install_continue_after_cut() {
+			pg_install_console_rebuild();
+			$("#pg_run_result").empty();
+			pg_install_poll_timer = setInterval(pg_install_poll, 700);
+			pg_install_resuming = true;
+			$("#submit").trigger("click");
 		}
 
 		function pg_install_stream_failed(message) {
@@ -4771,6 +4865,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		$(document).ready(function() {
 			upgrade_install_switch();
 
+			// the installer opened again has run the last steps, and the design template waits
+			if ($("#pg_install_owed #pg_design_apply").length > 0) { pg_install_apply_design(); }
+
 			$("input[name=\'install_type\']").on("click focus keydown", function(){
 				upgrade_install_switch();
 				pg_install_update_mode();
@@ -4844,11 +4941,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					return;
 				}
 				if ((pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_poll(function(answer) {
-						if ((pg_install_finished === false) && ((!answer) || (!answer.error))) {
-							pg_install_stream_failed("' . escape_javascript(lang('The installation stopped before it finished. Please check the server error log.')) . '");
-						}
-					});
+					pg_install_poll_after_cut(5);
 				}
 			});
 
@@ -5181,6 +5274,32 @@ else {
 
 		}
 
+		// What an installation that was cut still owes runs once its versions are done. An
+		// upgrade without a screen leaves the design template to a door that has one.
+		$install_owed_answer = pg_install_owed_finish($install_streaming == true);
+
+		$output_install_owed_apply = '';
+
+		if ($install_owed_answer !== null) {
+
+			foreach ($install_owed_answer['lines'] as $install_owed_line) {
+
+				if ($automated_upgrade == false) {
+
+					add_install_step($install_owed_line[0], $install_owed_line[1], $install_owed_line[2]);
+
+				}
+
+			}
+
+			if ($install_owed_answer['design_key'] != '') {
+
+				$output_install_owed_apply = '<div class="d-none" id="pg_design_apply" data-key="' . h($install_owed_answer['design_key']) . '"></div>';
+
+			}
+
+		}
+
 		if ($automated_upgrade == false) {
 
 			add_install_step(lang('The upgrade is complete'), $software_version);
@@ -5195,7 +5314,7 @@ else {
 
 			print '
 			<div id="pg_stream_result">
-				<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0">
+				<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
 					<i class="bi bi-check-circle-fill"></i>
 					<div class="flex-grow-1">
 						<b>' . lang('The upgrade is complete') . '</b> <span class="fg-secondary">' . h($database_version) . ' → ' . h($software_version) . ' · ' . lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)) . '</span>
@@ -5205,6 +5324,7 @@ else {
 						</div>
 					</div>
 				</div>
+				' . $output_install_owed_apply . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();
 
@@ -5665,9 +5785,6 @@ else {
 
 		}
 
-		// from here on the page is sent to the browser step by step
-		start_install_stream();
-
 		// The dump is loaded next to the site, a step at a time, and the loaded tables replace
 		// the site's tables in one rename at the end (includes/fn/backup_restore.php).  A step
 		// that is not the last one ends this request and the screen posts the same form again
@@ -5683,6 +5800,28 @@ else {
 		$install_restore = pg_restore_state_read();
 
 		$install_restore_continues = pg_restore_matches($install_restore, $install_restore_id, $install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host'));
+
+		// The id this installation goes by is fixed before anything is sent, and the session is
+		// written with it right away: a request the server kills never writes its session at
+		// the end, and the screen's next post only gets past the lock of the site this request
+		// may put in place with the id in the session (pg_restore_upgrade_continues()).
+		$install_restore_new_id = ($install_restore_continues == true) ? (string) $install_restore['id'] : bin2hex(random_bytes(8));
+
+		if ($install_cli == false) {
+
+			$_SESSION['software']['install']['continue_id'] = $install_restore_new_id;
+
+			session_write_close();
+
+			@session_start();
+
+		}
+
+		// the screen reads the id from the progress file, so it can post again after a cut
+		$install_progress_restore_id = $install_restore_new_id;
+
+		// from here on the page is sent to the browser step by step
+		start_install_stream();
 
 		// One restore per database at a time: a second window would drop the tables the first
 		// one is loading.  The lock goes with the connection when the request ends.
@@ -5743,7 +5882,7 @@ else {
 
 			add_install_step(lang('Set the character set'), $character_set . '_unicode_ci');
 
-			$install_restore = pg_restore_begin($install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host'));
+			$install_restore = pg_restore_begin($install_directory_path, $liveform->get_field_value('db_database'), $liveform->get_field_value('db_host'), $install_restore_new_id);
 
 			if ($install_restore['dropped'] > 0) {
 
@@ -6572,6 +6711,15 @@ else {
 
 		$install_restore['site'] = array('user_id' => (int) $user_id, 'admin_created' => $install_admin_created, 'admin_message' => $install_admin_message);
 
+		// What the last steps need is owed from here on, whichever door finishes the versions
+		// (includes/fn/install_owed.php). The password stays in the form.
+		$install_restore['owed'] = pg_install_owed_new(
+			get_starter_site_language($install_directory_path),
+			(get_starter_site_language($install_directory_path) !== '') ? pg_install_site_name_values(isset($_POST['site_name']) ? $_POST['site_name'] : null) : array(),
+			$user_id,
+			$install_admin_created,
+			($install_design_template != '') ? array('template' => $install_design_template, 'name' => $install_design_template_row['name'], 'starters' => $install_design_starters, 'look' => $install_design_look, 'palette' => $install_design_palette) : null);
+
 		$install_restore_save();
 
 		if ($install_cli == false) {
@@ -6668,165 +6816,33 @@ else {
 
 		}
 
-		// A Turkish starter site asks for the pre-information form and the distance sales
-		// contract at checkout from its first day (pg_legal_documents_on_for_new_site()). The
-		// upgrade above added the switch off, as it does on every upgraded site, and left the
-		// template columns empty, so the documents read the built-in templates of the site's
-		// language. A restored backup keeps the switch it was taken with.
-		if ((pg_legal_documents_on_for_new_site(get_starter_site_language($install_directory_path))) && (install_column_exists('config', 'ecommerce_legal_documents'))) {
-
-			db("UPDATE config SET ecommerce_legal_documents = 1");
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'));
-
-		}
-
-		// A new site lets search engines show its pictures large from its first day
-		// (max-image-preview:large, pg_page_robots_content()). The upgrade above added
-		// the switch off, as it does on every upgraded site. Only a starter site: a
-		// restored backup keeps the switch it was taken with.
-		if ((get_starter_site_language($install_directory_path) !== '') && (install_column_exists('config', 'max_image_preview_large'))) {
-
-			db("UPDATE config SET max_image_preview_large = 1");
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search Engine Optimization'));
-
-		}
-
-		// The name typed on the Administrator step replaces the starter's title and organization
-		// name. Only a starter site: a restored backup keeps its own.
-		if (get_starter_site_language($install_directory_path) !== '') {
-
-			$install_site_name_values = pg_install_site_name_values(isset($_POST['site_name']) ? $_POST['site_name'] : null);
-
-			if (count($install_site_name_values) > 0) {
-
-				db_q("UPDATE config SET title = ?, organization_name = ?", array($install_site_name_values['title'], $install_site_name_values['organization_name'])) or exit(mysqli_error(db::$con));
-
-				$install_expected_steps++;
-
-				add_install_step(lang('Named the site'), $install_site_name_values['title']);
-
-			}
-
-		}
-
-		// A new site shrinks pictures larger than 2560 px on upload
-		// (pg_image_upload_cap_apply()). The upgrade above added the cap off, as it
-		// does on every upgraded site. Only a starter site: a restored backup keeps
-		// the cap it was taken with.
-		if ((get_starter_site_language($install_directory_path) !== '') && (install_column_exists('config', 'image_upload_max_dimension'))) {
-
-			db("UPDATE config SET image_upload_max_dimension = 2560");
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Pictures larger than 2560 px are shrunk on upload'), lang('Site Settings › Features › Images'));
-
-		}
-
-		// A new site answers a JPEG or PNG with its WebP copy at its own address
-		// (bit 4 of image_derivative_formats, includes/image_negotiation.php),
-		// where WebP is offered. The upgrade above left it off, as it is on every
-		// upgraded site. Only a starter site: a restored backup keeps the switch
-		// it was taken with.
-		if ((get_starter_site_language($install_directory_path) !== '') && (install_column_exists('config', 'image_derivative_formats'))) {
-
-			db("UPDATE config SET image_derivative_formats = image_derivative_formats | 4 WHERE (image_derivative_formats & 1) = 1");
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Pictures are sent as WebP at their own address to browsers that read it'), lang('Site Settings › Features › Images'));
-
-		}
-
-		// A new site runs the search index, the HTML structure check and the
-		// accessibility check through the general job from its first day
-		// (pg_search_audits_new_site_jobs()). The upgrade above added the
-		// dispatch switch off and its list empty, as on every upgraded site.
-		// Only a starter site: a restored backup keeps the switch it was taken
-		// with.
-		if ((get_starter_site_language($install_directory_path) !== '') && (install_column_exists('config', 'job_dispatch_enabled')) && (install_column_exists('config', 'job_dispatch'))) {
-
-			require_once(dirname(__FILE__) . '/../includes/fn/search_audits.php');
-
-			$install_job_dispatch = pg_search_audits_new_site_list((string) db_value("SELECT job_dispatch FROM config"), pg_search_audits_dispatchable());
-
-			db("UPDATE config SET job_dispatch_enabled = 1, job_dispatch = '" . e($install_job_dispatch) . "'");
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Cron Jobs'));
-
-		}
-
 		// The administrator row above was written as MD5 because the starter
 		// template predates user_password_algo. Now that the upgrades have added
 		// the column, store the modern hash right away instead of leaving the
-		// MD5 in place until the first sign-in upgrades it.
+		// MD5 in place until the first sign-in upgrades it. Only this request holds
+		// the password: a door that finishes the installation later leaves it to
+		// the first sign-in.
 		if (function_exists('pg_password_store') && install_column_exists('user', 'user_password_algo')) {
 			pg_password_store($user_id, $liveform->get_field_value('admin_password'));
 		}
 
-		// The administrator the installer created starts on the new dashboard, where "Set up your
-		// site" stands; the switch stays theirs. Written once the upgrades have made the table.
-		if (($install_admin_created == true) && (install_column_exists('dashboard_layout', 'enabled'))) {
+		// The last steps (the site's name, the starter's first-day switches, the new dashboard,
+		// the design template's note, the shipping e-mail), each run once and written down as
+		// done in the state as it runs (includes/fn/install_owed.php). A request cut among them
+		// is posted again and runs only those it had not reached.
+		$install_expected_steps += count(pg_install_owed_pending(isset($install_restore['owed']) ? $install_restore['owed'] : null));
 
-			require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+		$install_owed_result = pg_install_owed_run($install_restore, $install_restore_save, true);
 
-			pg_dashboard_v2_set_enabled($user_id, true);
+		foreach ($install_owed_result['lines'] as $install_owed_line) {
 
-		}
-
-		// Everyone added to a new site starts on the new dashboard too: the marker makes it the
-		// switch of a person without a row of their own (pg_dashboard_v2_enabled()) and of the
-		// row first written for them. Only a starter site: a restored backup and an upgraded
-		// site keep everyone's dashboard as it was.
-		if ((get_starter_site_language($install_directory_path) !== '') && (pg_install_mark_new_site(time()) == true)) {
-
-			$install_expected_steps++;
-
-			add_install_step(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'));
+			add_install_step($install_owed_line[0], $install_owed_line[1], $install_owed_line[2]);
 
 		}
 
 		// The design template is written by the site itself, in a request of its own that the
 		// screen sends as soon as this one has finished (includes/install_design_template.php).
-		$install_design_key = '';
-
-		if ($install_design_template != '') {
-
-			$install_design_key = write_install_design_template_note($install_design_template, get_starter_site_language($install_directory_path), $install_design_starters, $user_id, $install_design_look, $install_design_palette);
-
-			if ($install_design_key == '') {
-
-				add_install_step(lang('The note for the design template could not be written to data/temp. The site is installed as the starter site.'), '', 'warning');
-
-			} else {
-
-				add_install_step(lang('Prepared the design template'), $install_design_template_row['name']);
-
-			}
-
-		}
-
-		// A new site sends the customer the "Order Shipped" e-mail from its first day. With a
-		// design template the template's request does this once the starter's pages are gone.
-		if ((get_starter_site_language($install_directory_path) !== '') && ($install_design_key == '')) {
-
-			if (in_array(pg_install_order_shipped_mail(get_starter_site_language($install_directory_path), $user_id), array('enable', 'add'), true)) {
-
-				$install_expected_steps++;
-
-				add_install_step(lang('Switched on the shipping e-mail'), lang('My Campaign Profiles'));
-
-			}
-
-		}
+		$install_design_key = $install_owed_result['design_key'];
 
 		add_install_step(lang('The installation is complete'), $software_version);
 
@@ -6839,7 +6855,12 @@ else {
 
 		}
 
-		pg_restore_state_clear();
+		// Another door running the last steps right now keeps the state until it is done.
+		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0)) {
+
+			pg_restore_state_clear();
+
+		}
 
 		unset($_SESSION['software']['install']['continue_id']);
 
@@ -7725,6 +7746,10 @@ function output_install_upgrade_step($versions) {
 
 	}
 
+	// The versions of an installation that was cut are done: what it still owes runs now, and
+	// the screen lists it (and sends the design template's request with the key).
+	$owed = ($result['done'] == true) ? pg_install_owed_finish(true) : null;
+
 	print json_encode(array(
 		'ok' => $result['ok'],
 		'locked' => $result['locked'],
@@ -7742,7 +7767,9 @@ function output_install_upgrade_step($versions) {
 		'notes' => install_notes(),
 		'from' => $database_version,
 		'version' => $version_now,
-		'remaining' => $remaining
+		'remaining' => $remaining,
+		'owed' => ($owed === null) ? array() : $owed['lines'],
+		'design_key' => ($owed === null) ? '' : $owed['design_key']
 	));
 
 	exit();

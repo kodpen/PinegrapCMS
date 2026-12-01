@@ -959,9 +959,11 @@ function pg_restore_discard()
  * @param string $folder
  * @param string $database
  * @param string $host
+ * @param string $id       the id the installation fixed before it began (its
+ *                         session holds it); a new one when not 16 hex digits
  * @return array the new state; 'dropped' says how many leftover tables went
  */
-function pg_restore_begin($folder, $database, $host)
+function pg_restore_begin($folder, $database, $host, $id = '')
 {
     $dropped = pg_restore_drop_tables();
 
@@ -981,7 +983,7 @@ function pg_restore_begin($folder, $database, $host)
     }
 
     $state = array(
-        'id' => bin2hex(random_bytes(8)),
+        'id' => (is_string($id) && (preg_match('/^[a-f0-9]{16}$/', $id) === 1)) ? $id : bin2hex(random_bytes(8)),
         'folder' => $folder,
         'archive' => $archive,
         'source_size' => (float) @filesize($file),
