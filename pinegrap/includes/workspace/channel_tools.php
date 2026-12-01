@@ -20,7 +20,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 }
 
 /**
- * The channel's tools. Each: name (how the instructions call it), routes
+ * The channel's tools. Each: name (how the instructions call it), label
+ * (the English key of the tool's name on Claude's settings row), routes
  * (route ids of ws_api_routes()), guide (the route read before using it,
  * '' for none), assistant_tools (names of ws_ai_tool_names()), claude (the
  * lines of Claude's routine instructions, '' when not given), agents (the
@@ -35,6 +36,7 @@ function ws_channel_tools()
     return array(
         'canvas' => array(
             'name'            => 'a canvas',
+            'label'           => 'Canvas',
             'routes'          => array('workspace.canvas.guide', 'workspace.channels.canvases.create', 'workspace.messages.canvas.get', 'workspace.messages.canvas.edit'),
             'guide'           => 'GET /workspace/canvas/guide',
             'assistant_tools' => array('draw_canvas', 'read_canvas', 'edit_canvas'),
@@ -72,6 +74,7 @@ function ws_channel_tools()
         ),
         'page' => array(
             'name'            => 'a live page',
+            'label'           => 'Live page',
             'routes'          => array('workspace.channels.pages.create', 'workspace.messages.page.get', 'workspace.messages.page.edit'),
             'guide'           => '',
             'assistant_tools' => array('make_live_page', 'read_live_page', 'edit_live_page'),
@@ -111,6 +114,7 @@ function ws_channel_tools()
         ),
         'question' => array(
             'name'            => 'an agent question',
+            'label'           => 'Agent question',
             'routes'          => array('workspace.polls.create'),
             'guide'           => '',
             'assistant_tools' => array(),
@@ -145,6 +149,7 @@ function ws_channel_tools()
         ),
         'voice' => array(
             'name'            => 'a voice message',
+            'label'           => 'Voice message',
             'routes'          => array('workspace.messages.voice'),
             'guide'           => '',
             'assistant_tools' => array('send_voice_message'),
@@ -196,6 +201,22 @@ function ws_channel_tools_claude_names()
     $last = array_pop($names);
 
     return ($names === array()) ? (string) $last : implode(', ', $names) . ' and ' . $last;
+}
+
+/**
+ * The one line Claude's settings row gives what Claude makes in a channel,
+ * translated. The labels are keys of the language file
+ * (tests/workspace_channel_tool_list_test.php holds them to it).
+ *
+ * @return string
+ */
+function ws_channel_tools_card_line()
+{
+    $labels = array_values(array_map(function ($tool) {
+        return lang($tool['label']);
+    }, ws_channel_tools_claude()));
+
+    return lang(array('string' => 'In the channel it is asked in, Claude also makes: {var:1|l}.', 'vars' => implode(', ', $labels)));
 }
 
 /**

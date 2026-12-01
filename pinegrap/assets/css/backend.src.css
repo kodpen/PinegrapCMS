@@ -25925,6 +25925,10 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   gap: 10px;
   margin-bottom: 14px;
 }
+/* The line of what Claude makes in a channel, read from ws_channel_tools(). */
+.ws-claude-makes {
+  margin: -8px 0 14px;
+}
 .ws-claude-how-link,
 .ws-claude-last {
   padding: 0;
