@@ -24,9 +24,9 @@ module: sms_codes
 - `pg_sms_code_keep(&$store, $purpose, $subject, $number, $code, $now)`: SHA-256 of purpose, subject (`order:12`, `user:5`), E.164 number and code, never the code; one per purpose, a newer replaces the older. Refuses an unknown purpose, an empty subject or number.
 - `pg_sms_code_check()`: `''` accepted (used up), `code_wrong`, `code_expired` (none, too old, kept in the future, fifth wrong guess, another purpose, subject or number). A check for something else leaves the code as it is, so a changed billing phone needs a new code.
 - Kept in `$_SESSION['software']['sms_code'][<purpose>]` by `pg_sms_code_send()`.
-- Same shape as the e-mailed passkey code (`core/passkey-without-totp.md`), kept apart because it binds a number and has no account for a guest's order.
 
 ## How does it reach the queue?
 - `pg_sms_code_queue_options($purpose, $subject, $now, $nonce)`: a reference per send (`code:<purpose>:<subject>:<time>:<nonce>`, the queue's characters only, at most 64), since the queue dedupes a reference and a code sent again is a new message; `expires_at` at the code's end, so a send the queue could not make in time is dropped (decided in #2432: the normal SMS route, kind `otp`).
+- The number goes in as `pg_sms_dial($number)`: queued bare (until 2026-12-01) a foreign one was refused ("The code could not be sent") and Cuba's 53 5… went to +90 5….
 
 Related: docs/memory/platform/sms-outbox-queue.md, docs/memory/platform/sms-order-messages.md, docs/memory/platform/sms-and-iys-rules.md

@@ -183,3 +183,16 @@ function test_sms_codes_signin_sent()
 
 	$_SESSION = $saved;
 }
+
+// The code goes to the number the session keeps it for: E.164 digits handed
+// to the queue with their plus. Bare, a foreign number is refused (44…) or
+// read as a Turkish mobile (Cuba's 53 5…).
+function test_sms_codes_queued_with_plus()
+{
+	pg_assert_same('', pg_sms_number('447911123456'), 'bare foreign digits are no number');
+	pg_assert_same('905351234567', pg_sms_number('5351234567'), 'bare Cuban digits read as Turkish');
+	pg_assert_same('5351234567', pg_sms_number(pg_sms_dial('5351234567')));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/sms_codes.php');
+	pg_assert_contains('pg_sms_enqueue(pg_sms_dial($number), ', $source);
+}
