@@ -379,3 +379,26 @@ function test_collection_pages_part_dollar_names_kept()
 	pg_assert_same('Made the collection <a href="#" data-open="3">“Rates $$”</a> with 2 fields, the list page <a href="#" data-open="4">“Save $&amp; more”</a> and the detail page <a href="#" data-open="5">“Deal $\'s”</a>.', $res['line'], 'the names as typed');
 	pg_assert_same('Rates $$ collection', $res['title'], 'the collection page title as typed');
 }
+
+// The list starter ends each card with its own "See the Details" link to
+// the item; _ncLinkCards() stretches that link over the card instead of
+// adding a second one. Before, every card on the made list page had the
+// button and an "Open" link beside it (read "Açık", the state, in Turkish).
+function test_collection_pages_part_card_link_once()
+{
+	$res = collection_pages_node(array('_ncLinkCards'),
+		'var S = { host: { node: function (t, p) { return { type: t, props: p, children: [] }; } } };'
+		. 'function card(kids) { return { type: "root", props: {}, children: [{ type: "semantic", props: { cssClass: "card h-100" }, children: [{ type: "semantic", props: { cssClass: "card-body" }, children: kids }] }] }; }'
+		. 'var btn = { type: "content", props: { contentType: "link", text: "See the Details", cssClass: "btn btn-sm btn-primary mt-2", _bindings: { href: "form_item_view" } }, children: [] };'
+		. 'var a = card([{ type: "content", props: { contentType: "heading" }, children: [] }, btn]); _ncLinkCards(a);'
+		. 'var b = card([{ type: "content", props: { contentType: "heading" }, children: [] }]); _ncLinkCards(b);'
+		. 'function links(t) { var o = []; (function w(n) { if (n.props && n.props.contentType === "link") o.push(n.props.cssClass); (n.children || []).forEach(w); })(t); return o; }'
+		. 'console.log(JSON.stringify({ a: links(a), b: links(b) }));');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('btn btn-sm btn-primary mt-2 stretched-link'), $res['a'], 'the starter\'s own link stretched, no second link');
+	pg_assert_same(array('card-link stretched-link small'), $res['b'], 'a card with no link gets one');
+}
