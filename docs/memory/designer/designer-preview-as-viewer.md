@@ -10,7 +10,8 @@ module: designer_preview_render
 - `_pg_acct_signed_in()` and `_pg_member_session_signed_in()` (the "already signed in" branch of login, forgot password, sign-up) answer the viewer's `signed_in` in a Preview.
 
 ## Which renderers read it?
-- Signed in or out: the account family (logout, change password, profile, e-mail preferences, address book, my account and its extras, the login region with its staff and panel links), form list's viewer filter, `pg_sw_submitted_form_visible()`, the search's folder narrowing, comments and recent comments, the menu's and gallery's folder checks, billing, shipping address, express order, cart, booking, catalog's back-in-stock e-mail, folder view's start page, Favourites' `is_signed_in` / `is_signed_out` (`pg_wishlist_widget_signed_in()`; its list stays empty).
+- Signed in or out: the account family (logout, change password, profile, e-mail preferences, address book, my account and its extras, the login region with its staff and panel links), form list's viewer filter, `pg_sw_submitted_form_visible()`, the search's folder narrowing, comments and recent comments, the menu's and gallery's folder checks, billing, shipping address, express order, cart, booking, catalog's back-in-stock e-mail, folder view's start page.
+- Favourites: `is_signed_in` / `is_signed_out` from `pg_wishlist_widget_signed_in()`; its list stays empty (#12762).
 - The login region and the comments widget were drawn signed out in every background render; in a Preview they now draw the chosen visitor, still with no session, token or form state (`audience['session']` stays false).
 
 ## What do the audience conditions read?
