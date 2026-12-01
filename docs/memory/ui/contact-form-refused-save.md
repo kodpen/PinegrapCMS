@@ -10,6 +10,7 @@ description: Create Contact / Edit Contact: an empty contact is refused, every r
 
 ## Where does a refusal go?
 - `pg_contact_form_problem()` answers the first of: an e-mail address that is not one, `pg_contact_form_refusal_at()` (empty, expiration date, commission rate), a role 3 user leaving no group. `pg_contact_form_refuse()` marks it on the screen's liveform (`add_contact`, `edit_contact`), stores the post (`add_fields_to_session()`) and redirects to the screen with its `send_to` (and `id`).
+- The refused box is marked `is-invalid` (`pg_contact_form_mark_invalid()`, pure): the panel puts the message under it and sets `aria-invalid`.
 - The screen prints `output_errors()` above the form, draws from `pg_contact_form_redraw_values()` (pure: posted text over the stored contact, unticked switches off, the picture as posted) and `pg_contact_form_sent_group_states()` (static groups as posted, rule groups as stored), then `remove_form()`. Edit refills only when the stored `id` is the contact opened.
 - Before, each of them drew the error page with "Go back" and the form came back as the browser kept it.
 - Still on the error page: an affiliate code already in use, a missing contact, access denied, a refused delete.

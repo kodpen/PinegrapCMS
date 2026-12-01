@@ -338,3 +338,14 @@ function test_contact_form_markup_fixes()
 	$js = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 	pg_assert_contains('name="image_url"', $js, 'an Unsplash pick goes along as image_url');
 }
+
+// The refused box is marked is-invalid; a name that is no box changes nothing.
+function test_contact_form_mark_invalid()
+{
+	$html = '<input value="" type="text" name="first_name" id="first_name" class="form-control" /><input type="text" name="last_name" id="last_name" class="form-control" />';
+
+	pg_assert_same($html, pg_contact_form_mark_invalid($html, ''), 'nothing refused');
+	pg_assert_same($html, pg_contact_form_mark_invalid($html, 'contact_groups'), 'no such box');
+	pg_assert_same(str_replace('id="first_name" class="form-control"', 'id="first_name" class="form-control is-invalid"', $html), pg_contact_form_mark_invalid($html, 'first_name'), 'only the first name');
+	pg_assert_contains('id="email_address" class="form-control is-invalid"', pg_contact_form_mark_invalid('<input type="text" name="email_address" id="email_address" class="form-control" />', 'email_address'), 'the address box');
+}

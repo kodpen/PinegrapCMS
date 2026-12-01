@@ -51,7 +51,7 @@ if (!$_POST) {
                 <form name="form" action="add_contact.php" method="post">
                     ' . get_token_field() . '
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
-                    ' . pg_contact_form_layout(
+                    ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($values, true) . '
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -77,7 +77,7 @@ if (!$_POST) {
                         pg_contact_form_picture_card(true, ''),
                         '
                                         <button type="submit" id="create_button" name="submit_create" value="Create" class="btn my-1 btn-solid theme-success"><span class="bi bi-plus-circle me-3"></span><span class="pg-btn-label">' . lang(array('string'=>'Create') ) . '</span></button>'
-                    ) . '
+                    ), pg_contact_form_error_field('add_contact')) . '
                 </form>
 
     <script>

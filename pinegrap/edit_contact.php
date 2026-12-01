@@ -318,7 +318,7 @@ if (!$_POST) {
                     ' . get_token_field() . '
                     <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
-                    ' . pg_contact_form_layout(
+                    ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($row, false) . '
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -361,7 +361,7 @@ if (!$_POST) {
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                                         <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>'
-                    ) . '
+                    ), ($sent ? pg_contact_form_error_field('edit_contact') : '')) . '
                     <input type="hidden" name="id" value="' . $id . '">
                 </form>
 

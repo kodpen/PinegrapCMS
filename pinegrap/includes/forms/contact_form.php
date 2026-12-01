@@ -215,6 +215,45 @@ function pg_contact_form_sent_values($form)
 }
 
 /**
+ * The box a refused save was marked on (pg_contact_form_refuse()), '' when
+ * none.
+ *
+ * @param string $form The liveform name (add_contact, edit_contact)
+ * @return string
+ */
+function pg_contact_form_error_field($form)
+{
+    foreach (($_SESSION['software']['liveforms'][$form][0] ?? array()) as $name => $field) {
+        if (is_array($field) && !empty($field['error'])) {
+            return (string) $name;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The form's markup with the refused box marked is-invalid, so the panel
+ * puts the message under it and sets aria-invalid (backend.src.js,
+ * pgInjectAriaAndRequiredMarkers()). A name that is no box of the form
+ * (contact_groups) changes nothing. Pure.
+ *
+ * @param string $html  The form's markup
+ * @param string $field The box's id, '' for none
+ * @return string
+ */
+function pg_contact_form_mark_invalid($html, $field)
+{
+    if ($field === '') {
+        return $html;
+    }
+
+    return preg_replace_callback('/<(input|select|textarea)\s[^>]*\bid="' . preg_quote($field, '/') . '"[^>]*>/', function ($match) {
+        return preg_replace('/\bclass="([^"]*)"/', 'class="$1 is-invalid"', $match[0], 1);
+    }, $html, 1);
+}
+
+/**
  * The values the form is drawn with after a refused save: what was posted
  * over the stored contact (array() on the create screen). The text boxes
  * as typed, an unticked switch off, the picture as posted (file_id, else
