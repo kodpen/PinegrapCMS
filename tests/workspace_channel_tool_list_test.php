@@ -94,12 +94,18 @@ function test_ws_channel_tool_list_in_claude_text()
 	pg_assert_contains('POST /workspace/channels/{channel.id}/canvases', $text, 'draws');
 	pg_assert_contains('GET /workspace/messages/{id}/canvas', $text, 'reads');
 	pg_assert_contains('"operations"', $text, 'and edits');
-	pg_assert_same('a canvas and a voice message', ws_channel_tools_claude_names());
+	pg_assert_contains('POST /workspace/channels/{channel.id}/pages', $text, 'makes a live page');
+	pg_assert_contains('GET /workspace/messages/{id}/page', $text, 'reads it');
+	pg_assert_contains('PATCH /workspace/messages/{id}/page', $text, 'and edits it');
+	pg_assert_contains('POST /workspace/channels/{channel.id}/polls', $text, 'asks an agent question');
+	pg_assert_same('a canvas, a live page, an agent question and a voice message', ws_channel_tools_claude_names());
 
 	// The lines live in the list, not written again in Claude's text.
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
 	pg_assert_true(strpos($source, 'POST /workspace/messages/voice') === false, 'the voice rule comes from the list');
 	pg_assert_true(strpos($source, '/canvases') === false, 'the canvas rule comes from the list');
+	pg_assert_true(strpos($source, '/workspace/channels/{channel.id}/pages') === false, 'the live page rule comes from the list');
+	pg_assert_true(strpos($source, '/polls') === false, 'the agent question rule comes from the list');
 }
 
 // The agents' instructions carry what the list gives them.
@@ -131,7 +137,7 @@ function test_ws_claude_write_hold_rule()
 	pg_assert_same('parent', ws_claude_write_hold_rule(array(12), 0), 'under the message, not loose in the channel');
 }
 
-// The canvas routes and the voice route hold Claude to its request.
+// The canvas, live page, poll and voice routes hold Claude to its request.
 function test_ws_claude_write_hold_is_wired()
 {
 	$body = function ($path, $name) {
@@ -152,6 +158,21 @@ function test_ws_claude_write_hold_is_wired()
 	$voice = $body('includes/workspace/api_resources.php', 'ws_api_messages_voice');
 	$hold = strpos($voice, "ws_api_claude_write_hold(\$channel, \$options['parent_id'], 'reply_to')");
 	pg_assert_true(($hold !== false) && ($hold < strpos($voice, 'api_dry_run_stop(')), 'a voice message answers the request\'s message, checked in a dry run too');
+
+	$page = $body('includes/workspace/api_page.php', 'ws_api_pages_create');
+	$hold = strpos($page, 'ws_api_claude_write_hold($channel, $parent_id)');
+	pg_assert_true(($hold !== false) && ($hold < strpos($page, 'api_dry_run_stop(')), 'a live page answers the request\'s message, checked in a dry run too');
+	pg_assert_contains('ws_api_canvas_agent($channel', $body('includes/workspace/api_page.php', 'ws_api_page_new_version'), 'a page edit is held as a canvas edit');
+
+	$poll = $body('includes/workspace/api_resources.php', 'ws_api_polls_create');
+	$hold = strpos($poll, 'ws_api_claude_write_hold($channel)');
+	pg_assert_true(($hold !== false) && ($hold < strpos($poll, 'api_dry_run_stop(')), 'an agent question is asked only in a request\'s channel, checked in a dry run too');
+
+	foreach (array('ws_api_polls_withdraw', 'ws_api_polls_again') as $name) {
+		$route = $body('includes/workspace/api_resources.php', $name);
+		$hold = strpos($route, "ws_api_claude_write_hold(ws_channel(\$poll['channel_id']))");
+		pg_assert_true(($hold !== false) && ($hold < strpos($route, 'api_dry_run_stop(')), $name . ' holds Claude to a request\'s channel');
+	}
 
 	$guard = $body('includes/workspace/api_claude.php', 'ws_api_claude_write_hold');
 	pg_assert_contains('if (!ws_api_is_claude())', $guard, 'only Claude\'s own key is held');

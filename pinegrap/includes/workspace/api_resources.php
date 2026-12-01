@@ -4482,6 +4482,9 @@ function ws_api_polls_create($params)
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
 
+    // Claude asks only in the channel of a request it works on.
+    ws_api_claude_write_hold($channel);
+
     $options = array();
 
     // A text, or an object with the option's label and its parts.
@@ -4756,6 +4759,10 @@ function ws_api_polls_withdraw($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
     $as_app = ws_api_poll_asker_app($poll);
+
+    // Claude takes a question back only where it works on a request.
+    ws_api_claude_write_hold(ws_channel($poll['channel_id']));
+
     $checked = ws_poll_withdraw_check($viewer, $poll, $as_app);
 
     if (!$checked['ok']) {
@@ -4784,6 +4791,10 @@ function ws_api_polls_again($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
     $as_app = ws_api_poll_asker_app($poll);
+
+    // Claude asks again only where it works on a request.
+    ws_api_claude_write_hold(ws_channel($poll['channel_id']));
+
     $sent = array();
 
     foreach (array('question', 'options', 'multiple', 'anonymous', 'closes_at') as $key) {
