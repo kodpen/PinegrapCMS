@@ -46,7 +46,7 @@ function panel_contrast_ratio($a, $b)
 // Every light dashboard card's header icon on that card's tinted ground.
 function test_panel_contrast_dashboard_header_icons()
 {
-	$css = panel_contrast_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	preg_match_all('/^\.widget\[widget-id="(\d+)"\]\s*\{[^}]*background: (#[0-9a-f]{6})/m', $css, $grounds, PREG_SET_ORDER);
 	preg_match_all('/^\.widget\[widget-id="(\d+)"\]\s*\.card-header i \{ color: (#[0-9a-f]{6})/m', $css, $icons, PREG_SET_ORDER);
@@ -69,7 +69,7 @@ function test_panel_contrast_dashboard_header_icons()
 // The Workspace sidebar's part icons on the active row's tint.
 function test_panel_contrast_workspace_nav_icons()
 {
-	$css = panel_contrast_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	// Each place's row (Today, More's rows) has its own tone.
 	preg_match_all('/^\.ws-channel-link\[data-ws-nav="([a-z_]+)"\] > \.bi \{ color: (#[0-9a-f]{6}); \}/m', $css, $icons, PREG_SET_ORDER);
@@ -88,7 +88,7 @@ function test_panel_contrast_workspace_nav_icons()
 // Off and secondary states keep their colour solid.
 function test_panel_contrast_states_without_opacity()
 {
-	$css = panel_contrast_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$api = panel_contrast_source('api_settings.php');
 
 	pg_assert_true(preg_match('/\.pg-perm\.is-off[^{]*\{[^}]*opacity/', $css) !== 1, 'switched-off permission rows are not faded');
@@ -102,7 +102,7 @@ function test_panel_contrast_states_without_opacity()
 // Coloured figures on tinted grounds use the theme's emphasis inks.
 function test_panel_contrast_dashboard_inks()
 {
-	$css = panel_contrast_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($css, ".pg-brief-ws-item.is-late .pg-brief-ws-label {\n  color: var(--pg-danger-fg-emphasis);") !== false, 'Overdue reads the danger ink');
 	pg_assert_true(strpos($css, ".pg-lanes .pg-filter-count.is-clear {\n  background: none;\n  color: var(--pg-success-fg-emphasis);") !== false, 'a clear lane count reads the success ink');
@@ -134,7 +134,7 @@ function panel_contrast_mix($a, $share, $b)
 // over the menu, for every colour a channel can take.
 function test_panel_contrast_workspace_list_pills_and_tiles()
 {
-	$css = panel_contrast_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($css, ".ws-menu-side .ws-count.ws-count-mention {\n  background: var(--pg-accent);\n  color: var(--pg-on-accent-fill);") !== false, 'the mention pill reads the look\'s accent and its ink');
 

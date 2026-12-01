@@ -779,18 +779,5 @@ function ws_today_look_for($user)
  */
 function ws_today_stylesheets()
 {
-    $bundles = pg_css_bundles();
-    $output = '';
-
-    foreach (array('assets/css/pg_dash.min.css', 'assets/css/ws_today.min.css') as $minified) {
-        $file = $minified;
-
-        if ((defined('ENVIRONMENT_SUFFIX') && (ENVIRONMENT_SUFFIX !== 'min')) || !is_file(PG_FUNCTIONS_DIR . '/' . $minified)) {
-            $file = $bundles[$minified];
-        }
-
-        $output .= '<link rel="stylesheet" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file)) . '">';
-    }
-
-    return $output;
+    return pg_css_bundle_tags('assets/css/pg_dash.min.css') . pg_css_bundle_tags('assets/css/ws_today.min.css');
 }

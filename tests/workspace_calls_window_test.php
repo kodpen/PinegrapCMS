@@ -137,8 +137,8 @@ function test_workspace_calls_window_wiring()
 	pg_assert_contains('mine.pin = -1;', $js, 'a share chosen on the rail or Unpin lets the pin go');
 	pg_assert_true(substr_count($js, "document.removeEventListener('click', mine.onMenuAway);") === 1, 'the menu\'s listener goes with the window');
 
-	foreach (array('assets/css/backend.src.css', 'assets/css/workspace_guest.css') as $sheet) {
-		$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
+	foreach (array('assets/css/backend.min.css', 'assets/css/workspace_guest.css') as $sheet) {
+		$css = isset(pg_css_bundles()[$sheet]) ? pg_css_bundle_text($sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
 		pg_assert_contains('.ws-call-tile.is-pinned', $css, $sheet . ': the pinned tile leaves the rail');
 		pg_assert_contains('.ws-call.is-stage:not(.is-showing) .ws-call-body', $css, $sheet . ': a larger window with nothing shared');
 	}

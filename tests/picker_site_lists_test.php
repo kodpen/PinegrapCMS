@@ -105,5 +105,5 @@ function test_picker_site_lists_refused_mark()
 
 	pg_assert_contains('return item.mark_text || markLabel(item.mark);', $picker, 'the server\'s reason shown as the mark');
 	pg_assert_contains("t('Marked files cannot be chosen.')", $picker, 'the note for files');
-	pg_assert_contains('.pg-picker-mark.is-refused', picker_site_lists_test_source('assets/css/backend.src.css'));
+	pg_assert_contains('.pg-picker-mark.is-refused', pg_css_bundle_text('assets/css/backend.min.css'));
 }

@@ -38,7 +38,7 @@ function test_calendar_availability_icon_panel_names_what_it_means()
 function test_calendar_panel_view_markup()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/calendar.php');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	// A removed instance was drawn like a live one: the class had no rule.
 	pg_assert_contains('.calendar_event_exception,', $css);

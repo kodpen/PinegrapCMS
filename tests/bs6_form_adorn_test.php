@@ -268,7 +268,7 @@ function test_bs6_form_adorn_order_screens_keep_only_compound_groups()
 
 function test_bs6_form_adorn_settings_row_rules_name_the_wrapper()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	// The settings row shape test and the control placement know the wrapper,
 	// or a converted field drops out of the two-column row.

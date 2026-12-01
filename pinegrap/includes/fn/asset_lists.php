@@ -79,25 +79,196 @@ function pg_asset_lists($kind)
 
 /**
  * The stylesheets served minified: each .min.css under assets/css/ and the
- * source it is built from by tools/build_css.php (comments and spare
- * whitespace taken out, see tools/css_minify.php), from the lists under
+ * sources it is built from by tools/build_css.php, joined in their order
+ * (pg_css_bundle_join()) and then minified (comments and spare whitespace
+ * taken out, see tools/css_minify.php), from the lists under
  * includes/asset_lists/css/. After editing a source, run the tool; CI fails
  * a .min.css that no longer matches.
  *
- * @return array .min.css path => source path, both under the software directory
+ * @return array '<name>.min.css' => array('<source>.css', ...), under the software directory
  */
 function pg_css_bundles()
 {
     $bundles = array();
 
     foreach (pg_asset_lists('css') as $name => $sources) {
-        // One source a stylesheet: the first line of its list.
-        if (isset($sources[0])) {
-            $bundles['assets/css/' . $name . '.min.css'] = $sources[0];
-        }
+        $bundles['assets/css/' . $name . '.min.css'] = $sources;
     }
 
     return $bundles;
+}
+
+/**
+ * The text of a stylesheet's sources as one: each in its list's order, a
+ * line break added after one that does not end with it, so the last rule of
+ * a source never runs into the first of the next. tools/build_css.php
+ * minifies this text; with one source it is that file as it is.
+ *
+ * @param array $texts the sources' texts, in order
+ * @return string
+ */
+function pg_css_bundle_join($texts)
+{
+    $out = '';
+
+    foreach ($texts as $text) {
+        $text = (string) $text;
+
+        if (($out !== '') && (substr($out, -1) !== "\n")) {
+            $out .= "\n";
+        }
+
+        $out .= $text;
+    }
+
+    return $out;
+}
+
+/**
+ * The joined text of one stylesheet's sources (pg_css_bundle_join()): what
+ * tools/build_css.php minifies, and what a test or a tool reads to find a
+ * rule wherever its source file is. A missing source reads as empty.
+ *
+ * @param string $bundle a key of pg_css_bundles(), e.g. 'assets/css/backend.min.css'
+ * @return string '' for an unknown stylesheet
+ */
+function pg_css_bundle_text($bundle)
+{
+    $bundles = pg_css_bundles();
+    $texts = array();
+
+    foreach (isset($bundles[$bundle]) ? $bundles[$bundle] : array() as $source) {
+        $text = @file_get_contents(PG_FUNCTIONS_DIR . '/' . $source);
+        $texts[] = ($text === false) ? '' : $text;
+    }
+
+    return pg_css_bundle_join($texts);
+}
+
+/**
+ * The files a page loads for one stylesheet: the .min.css when the site runs
+ * minified (ENVIRONMENT_SUFFIX 'min', the default) and the copy is there,
+ * else its sources one by one, in order, as pg_js_bundle_files() does for
+ * scripts.
+ *
+ * @param string    $bundle   a key of pg_css_bundles()
+ * @param bool|null $minified null to follow ENVIRONMENT_SUFFIX
+ * @return array paths under the software directory
+ */
+function pg_css_bundle_files($bundle, $minified = null)
+{
+    $bundles = pg_css_bundles();
+
+    if (!isset($bundles[$bundle])) {
+        return array();
+    }
+
+    if ($minified === null) {
+        $minified = !defined('ENVIRONMENT_SUFFIX') || (ENVIRONMENT_SUFFIX === 'min');
+    }
+
+    if ($minified && is_file(PG_FUNCTIONS_DIR . '/' . $bundle)) {
+        return array($bundle);
+    }
+
+    return $bundles[$bundle];
+}
+
+/**
+ * The addresses of pg_css_bundle_files(), each versioned by its own
+ * modification time.
+ *
+ * @param string    $bundle   a key of pg_css_bundles()
+ * @param bool|null $minified null to follow ENVIRONMENT_SUFFIX
+ * @return array URLs, in load order
+ */
+function pg_css_bundle_urls($bundle, $minified = null)
+{
+    $urls = array();
+
+    foreach (pg_css_bundle_files($bundle, $minified) as $file) {
+        $urls[] = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    }
+
+    return $urls;
+}
+
+/**
+ * <link> tags for one of pg_css_bundles(), one a file of
+ * pg_css_bundle_files().
+ *
+ * @param string $bundle a key of pg_css_bundles()
+ * @return string
+ */
+function pg_css_bundle_tags($bundle)
+{
+    $tags = '';
+
+    foreach (pg_css_bundle_urls($bundle) as $url) {
+        $tags .= '<link rel="stylesheet" href="' . h($url) . '">';
+    }
+
+    return $tags;
+}
+
+/**
+ * The addresses of the panel's own stylesheet, backend.min.css or in src
+ * mode its sources (pg_css_bundle_files()), as PATH writes them: the first
+ * is pg_default_control_panel_stylesheet_url(), which init.php gives
+ * CONTROL_PANEL_STYLESHEET_URL when config.php names none.
+ *
+ * @return array URLs, in load order, not escaped for HTML
+ */
+function pg_default_control_panel_stylesheet_urls()
+{
+    $urls = array();
+
+    foreach (pg_css_bundle_files('assets/css/backend.min.css') as $file) {
+        $urls[] = PATH . SOFTWARE_DIRECTORY . '/' . $file . '?v=' . @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    }
+
+    return $urls;
+}
+
+/**
+ * The addresses the control panel loads its stylesheet from. A private-label
+ * stylesheet (CONTROL_PANEL_STYLESHEET_URL in config.php) is one address and
+ * replaces the panel's own; when the configured address is the default
+ * (the first of $default_urls), every default address is loaded, in src
+ * mode one a source of backend.min.css.
+ *
+ * @param string $configured   CONTROL_PANEL_STYLESHEET_URL
+ * @param array  $default_urls pg_default_control_panel_stylesheet_urls()
+ * @return array URLs, in load order
+ */
+function pg_control_panel_stylesheet_urls($configured, $default_urls)
+{
+    $configured = (string) $configured;
+    $default_urls = array_values((array) $default_urls);
+
+    if (isset($default_urls[0]) && ($configured === $default_urls[0])) {
+        return $default_urls;
+    }
+
+    return array($configured);
+}
+
+/**
+ * The control panel's stylesheet <link> tags (output_control_panel_header_includes()):
+ * pg_control_panel_stylesheet_urls() for CONTROL_PANEL_STYLESHEET_URL.
+ *
+ * @return string
+ */
+function pg_control_panel_stylesheet_tags()
+{
+    $configured = defined('CONTROL_PANEL_STYLESHEET_URL') ? CONTROL_PANEL_STYLESHEET_URL : pg_default_control_panel_stylesheet_url();
+    $tags = array();
+
+    foreach (pg_control_panel_stylesheet_urls($configured, pg_default_control_panel_stylesheet_urls()) as $url) {
+        $tags[] = '<link rel="stylesheet" type="text/css" href="' . h($url) . '" />';
+    }
+
+    return implode("\n    ", $tags);
 }
 
 /**

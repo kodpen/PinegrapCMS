@@ -89,7 +89,7 @@ function panel_pill_emphasis($theme)
 // unlayered so it beats the weight utilities' layer, and the bundle has it.
 function test_panel_pill_weight_floor()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$min = panel_pill_source('assets/css/backend.min.css');
 
 	$floor = strpos($css, ".badge:is(.fw-lighter, .fw-light) {\n  font-weight: var(--pg-weight-regular);");
@@ -105,7 +105,7 @@ function test_panel_pill_weight_floor()
 // ink on every pastel fill, both themes (the fills do not flip).
 function test_panel_pill_filled_badges()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(preg_match('/--pg-on-accent:\s*(#[0-9a-f]{6});/', $css, $ink) === 1, 'the accent ink is found');
 	pg_assert_true(strpos($css, '--bs-primary-contrast: var(--pg-on-accent);') !== false, 'Bootstrap badges read the accent ink');
@@ -124,7 +124,7 @@ function test_panel_pill_filled_badges()
 // below are what Chromium computes for them.
 function test_panel_pill_subtle_badges()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$fills = array(
 		'primary' => array('light' => array(201, 234, 255), 'dark' => array(0, 28, 61)),
 		'secondary' => array('light' => array(241, 242, 243), 'dark' => array(45, 49, 54)),
@@ -153,7 +153,7 @@ function test_panel_pill_subtle_badges()
 // tone's own tint, over the page and over a card, in both themes.
 function test_panel_pill_status_pill()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(preg_match('/^\.pg-pill \{[^}]*\n  color: color-mix\(in srgb, var\(--pg-tone, var\(--pg-tone-gray\)\) (\d+)%, var\(--pg-fg-emphasis\)\);/m', $css, $mix) === 1, 'the pill text mixes its tone toward the text colour');
 	pg_assert_true(preg_match('/^\.pg-pill \{[^}]*background: color-mix\(in srgb, var\(--pg-tone, var\(--pg-tone-gray\)\) var\(--pg-tint-to\), transparent\);/m', $css) === 1, 'the pill fill is the tone at --pg-tint-to');
@@ -181,7 +181,7 @@ function test_panel_pill_status_pill()
 // 4.5:1 on the page, on a card and on the danger button's own tint.
 function test_panel_pill_rose_text()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(preg_match('/--pg-tone-rose-text: color-mix\(in srgb, var\(--pg-tone-rose\) (\d+)%, var\(--pg-fg-emphasis\)\);/', $css, $mix) === 1, 'the rose text token mixes rose toward the text colour');
 	pg_assert_true(preg_match('/--pg-tone-rose: light-dark\((#[0-9a-f]{6}), (#[0-9a-f]{6})\);/', $css, $rose) === 1, 'the rose tone is found');
@@ -209,7 +209,7 @@ function test_panel_pill_rose_text()
 // gray-500 read 4.0-4.5:1 on the dark dialog surfaces (Settings group names).
 function test_panel_pill_dark_third_text()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('--pg-fg-3: light-dark(var(--bs-gray-600), var(--bs-gray-400));', $css, 'the dark third text is gray-400');
 	pg_assert_true(strpos($css, '--pg-fg-3: var(--bs-fg-3);') === false, 'the third text no longer aliases Bootstrap 6\'s gray-500');
@@ -218,7 +218,7 @@ function test_panel_pill_dark_third_text()
 // A badge's state is never drawn with opacity (panel-content-contrast.md).
 function test_panel_pill_no_opacity_on_badges()
 {
-	$css = panel_pill_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	preg_match_all('/^[^{}\n]*(?:\.badge|\.pg-pill)\b[^{}\n]*\{[^}]*\bopacity:\s*0?\.\d+/m', $css, $faded);
 	pg_assert_true(count($faded[0]) === 0, 'no badge or pill rule fades its text: ' . implode(' | ', array_map('trim', $faded[0])));

@@ -125,7 +125,7 @@ function test_menu_panel_entries_wrap_instead_of_ending_in_an_ellipsis()
 	pg_assert_false(strpos($html, 'text-truncate') !== false, 'the utility that would beat the panel CSS is dropped');
 	pg_assert_contains("class='btn btn-link pg-link-body-emphasis text-start text-decoration-none bi bi-geo bi-me-2'", $html, 'the other classes stay');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("#menu .menu-body .pg-menu-panel-body > a.bi {\n  display: flex;\n  align-items: center;\n}", $css, 'the name wraps beside its icon');
 }
 
@@ -152,7 +152,7 @@ function test_menu_every_category_has_its_tone_in_the_stylesheet()
 {
 	// Every category colours its rows' tiles and its panels' icons; without
 	// a tone line they are drawn without colour.
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$tones = array('top' => 'blue', 'content' => 'teal', 'design' => 'rose', 'ecommerce' => 'amber', 'accounting' => 'lime', 'marketing' => 'violet', 'system' => 'gray');
 
 	foreach (array_keys(pg_menu_categories()) as $key) {
@@ -198,7 +198,7 @@ function test_menu_row_icon_sits_on_its_category_tile()
 	pg_assert_contains("\$output_menu_item_icon = pg_menu_icon_tile(\$output_menu_item_icon, \$menu_row_tone);", $menu, 'every row, its fallback icons too');
 	pg_assert_contains("\$menu_row_tone = pg_menu_category_tone(\$key);", $menu, 'the colour of its category');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("  --pg-menu-tile: 2rem;\n  --pg-menu-icon: 1.2rem;", $css, 'a 32 px tile and an icon of at least 1.2rem');
 	pg_assert_contains("  width: var(--pg-menu-tile);\n  height: var(--pg-menu-tile);\n  border-radius: 0.625rem;", $css, 'the tile');
 	pg_assert_contains("  --pg-mi-tint: 13%;\n  --pg-mi-line: 16%;", $css, 'a tint and an inner line');
@@ -210,7 +210,7 @@ function test_menu_open_row_is_told_by_a_filled_tile()
 	// The open row and a panel's current entry: the tile filled with the
 	// category's tone, the drawing on it, the row the neutral quiet fill.
 	// No blue fill: it read as one more blue tile beside the top rows.
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("  --pg-mi-on: light-dark(var(--bs-white), var(--pg-navbar-bg));", $css, 'white on the tile, the ground in dark');
 	pg_assert_contains(":is(#menu .list-group-item.active, .pg-look-mi-open) .pg-mi-tile {\n  --pg-mi-tint: 100%;\n  --pg-mi-line: 100%;\n  color: var(--pg-mi-on);", $css, 'the open row\'s tile is filled');
@@ -278,7 +278,7 @@ function test_menu_tools_icon_is_a_toolbox_with_a_lid()
 function test_menu_communication_row_draws_a_bubble_with_two_arrows()
 {
 	$svg = pg_menu_icon('communication', '', '');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("\$menu_items[9]['menu_icon'] = 'communication';", pg_test_function_source('output_menu'), 'row 9 names its own drawing');
 	pg_assert_contains('class="pg-mi pg-mi-communication"', $svg, 'its classes');
@@ -333,7 +333,7 @@ function test_menu_tools_markup_in_the_toolbar()
 
 function test_menu_tools_heading_is_drawn()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('#menu .pg-menu-panel-body > .pg-menu-panel-heading {', $css, 'the group heading has its rule');
 }

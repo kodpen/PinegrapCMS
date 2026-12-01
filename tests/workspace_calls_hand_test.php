@@ -153,8 +153,8 @@ function test_workspace_calls_hand_browser_wiring()
 	pg_assert_true(strpos($js, 'track.clone()') !== false && strpos($js, 'mine.hearCopy.stop();') !== false, 'the muted microphone is heard from a copy that is stopped again');
 	pg_assert_true(strpos($js, "notice.appendChild(el('span', '', t('call_muted_talk')));") !== false, '"You are muted" is said in the window');
 
-	foreach (array('backend.src.css', 'workspace_guest.css') as $sheet) {
-		$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
+	foreach (array('backend.min.css', 'workspace_guest.css') as $sheet) {
+		$css = isset(pg_css_bundles()['assets/css/' . $sheet]) ? pg_css_bundle_text('assets/css/' . $sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call-tile-marks {') !== false && strpos($css, '.ws-call-tile-mark[hidden] {') !== false, $sheet . ' draws the tile\'s marks');
 	}

@@ -44,7 +44,7 @@ function test_upload_keyboard_choose_files_button()
 
 function test_upload_keyboard_remove_link_visible_on_focus()
 {
-	$css = upload_keyboard_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.dz-preview:focus-within .dz-remove', $css);
 	pg_assert_contains('.dz-remove:focus-visible', $css);

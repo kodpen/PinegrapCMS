@@ -26,7 +26,7 @@ function look_kv_list_test_source($path)
 
 function look_kv_list_test_block()
 {
-	$css = look_kv_list_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: label and value list.');
 
 	if ($start === false) {

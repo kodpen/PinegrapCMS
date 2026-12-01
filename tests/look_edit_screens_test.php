@@ -65,7 +65,7 @@ function test_shared_forms_title_their_cards_in_the_look()
 
 function test_edit_screen_block_sizes_columns_cards_and_save_bar()
 {
-	$css = (string) file_get_contents(look_edit_screens_test_root() . 'assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: add and edit screens.');
 	$block = ($start === false) ? '' : substr($css, $start);
 

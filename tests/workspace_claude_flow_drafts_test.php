@@ -169,7 +169,7 @@ function test_workspace_claude_flow_drafts_refused_while_unpublishable()
 // scrolls in its pane instead of widening the card and the channel.
 function test_workspace_claude_flow_drafts_card_fits_the_column()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	preg_match('~\n\.ws-drafts \{([^}]*)\}~', $css, $rule);
 
 	pg_assert_contains('grid-template-columns: minmax(0, 1fr);', $rule[1] ?? '', 'the column');

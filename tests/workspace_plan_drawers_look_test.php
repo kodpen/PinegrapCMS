@@ -164,7 +164,7 @@ function test_workspace_plan_drawers_share_the_wording()
 // the meeting row wraps, Repeat every keeps its unit on its line.
 function test_workspace_event_form_fits_a_phone()
 {
-	$css = workspace_plan_drawers_look_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$form = workspace_plan_drawers_look_test_event_form();
 	$drawer = workspace_plan_drawers_look_test_source('assets/js/workspace_my_calendar.js');
 

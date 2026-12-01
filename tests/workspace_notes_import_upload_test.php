@@ -308,7 +308,7 @@ function test_workspace_notes_import_upload_moving_bar_shows_stripes()
 {
 	pg_assert_true(strpos(pg_test_notes_upload_screen(), "'progress-bar progress-bar-striped progress-bar-animated'") !== false, 'the moving bar is striped and animated');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array('.ws-progress .progress-bar {', '.ws-progress.ws-progress-full .progress-bar {') as $selector) {
 		$rule = pg_test_notes_upload_between($css, "\n" . $selector, '}');

@@ -1264,7 +1264,7 @@ function test_ws_flow_card_threads_with_a_fallback()
 // page's own background with no grid, darker than the canvas in dark mode.
 function test_ws_flow_card_pane_looks_like_the_canvas()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$block = function ($selector) use ($css) {
 		return preg_match('/\n' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $match) ? $match[1] : '';
 	};

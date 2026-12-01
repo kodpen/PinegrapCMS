@@ -6,8 +6,9 @@
  * from what is pg_css_bundles() (pinegrap/includes/fn/asset_lists.php, one list
  * file a stylesheet under pinegrap/includes/asset_lists/css/), the same
  * list the panel reads its stylesheet address from. Each .min.css is its
- * source through pg_css_minify() (tools/css_minify.php): no comments and only
- * the whitespace that counts, nothing reordered or rewritten.
+ * sources, joined in order (pg_css_bundle_text()), through pg_css_minify()
+ * (tools/css_minify.php): no comments and only the whitespace that counts,
+ * nothing reordered or rewritten.
  *
  * Usage:  php tools/build_css.php           write every .min.css
  *         php tools/build_css.php --check   compare; nothing is written (CI)
@@ -42,17 +43,24 @@ require_once(__DIR__ . '/css_minify.php');
 $failed = 0;
 $stale = 0;
 
-foreach (pg_css_bundles() as $bundle => $source) {
-	$css = @file_get_contents($software . '/' . $source);
+foreach (pg_css_bundles() as $bundle => $sources) {
+	$missing = array();
 
-	if ($css === false) {
-		echo "FAIL  $bundle: missing source $source\n";
+	foreach ($sources as $source) {
+		if (!is_file($software . '/' . $source)) {
+			$missing[] = $source;
+		}
+	}
+
+	if ($missing || !$sources) {
+		echo "FAIL  $bundle: missing source " . ($missing ? implode(', ', $missing) : '(empty list)') . "\n";
 		$failed++;
 		continue;
 	}
 
-	// One trailing newline, as the editors leave it.
-	$built = pg_css_minify($css) . "\n";
+	// The sources joined in their list's order (pg_css_bundle_join()), then
+	// one trailing newline, as the editors leave it.
+	$built = pg_css_minify(pg_css_bundle_text($bundle)) . "\n";
 	$target = $software . '/' . $bundle;
 
 	if ($check) {

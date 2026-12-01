@@ -23,7 +23,7 @@ function test_panel_min_width_class_bootstrap_6_defines_min_w_0()
 
 	pg_assert_true(strpos($css, '.min-w-0{min-width:0}') !== false, 'Bootstrap 6 draws min-w-0');
 	pg_assert_true(strpos($css, '.min-width-0') === false, 'Bootstrap 6 has no min-width-0');
-	pg_assert_true(strpos((string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'), '.min-width-0') === false, 'the panel sheet has no min-width-0');
+	pg_assert_true(strpos((string) pg_css_bundle_text('assets/css/backend.min.css'), '.min-width-0') === false, 'the panel sheet has no min-width-0');
 }
 
 function test_panel_min_width_class_no_panel_markup_uses_min_width_0()

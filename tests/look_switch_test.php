@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function look_switch_test_css()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 function test_look_switches_share_one_drawing()

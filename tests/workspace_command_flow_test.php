@@ -287,7 +287,7 @@ function test_workspace_command_flow_row_name_comes_first()
 
 	pg_assert_contains("(item.flow ? ' ws-picker-flow-row' : '')", $draw, 'a flow\'s row is marked');
 
-	$css = workspace_command_flow_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '.ws-picker-flow-row .ws-picker-label {');
 
 	pg_assert_true($start !== false, 'the hint of a flow\'s row has its own rule');

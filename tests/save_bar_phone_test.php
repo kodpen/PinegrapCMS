@@ -17,7 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function save_bar_phone_test_block()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	// The phone block that holds the save bar rules, up to the next top-level rule.
 	if (preg_match('/@media \(max-width: 575\.98px\) \{\s*nav\.buttons\.navigation \{(.*?)\n\}/s', $css, $block) !== 1) {

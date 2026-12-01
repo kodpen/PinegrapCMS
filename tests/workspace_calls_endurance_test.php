@@ -178,7 +178,7 @@ function test_workspace_calls_endurance_the_browser_wiring()
 
 function test_workspace_calls_endurance_the_phone_layout()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-call:not\(\.is-stage\) \{[^}]*left: \.5rem;/', $css) === 1, 'on a phone the window spans the width');
 	pg_assert_true(strpos($css, 'max-height: calc(100dvh - ') !== false, 'and never runs off a short screen (landscape)');

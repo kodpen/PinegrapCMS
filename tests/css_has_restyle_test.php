@@ -174,12 +174,12 @@ function test_css_has_restyle_detector()
 function test_panel_stylesheets_have_no_has_then_every_child()
 {
 	$dir = dirname(__DIR__) . '/pinegrap/assets/css/';
-	$files = array('backend.src.css', 'style_designer.css');
+	$files = array('backend.min.css', 'style_designer.css');
 	// Known and accepted: inside the Workspace's phone media query, where the
 	// page is small, and no form of it without the :has() on the strip.
 	$known = array('.ws-strip:has(.ws-catchup) .ws-pin-bar > :not(.ws-pin-text)');
 	foreach ($files as $file) {
-		$css = (string) file_get_contents($dir . $file);
+		$css = isset(pg_css_bundles()['assets/css/' . $file]) ? pg_css_bundle_text('assets/css/' . $file) : (string) file_get_contents($dir . $file);
 		pg_assert_true($css !== '', $file . ' is read');
 		$slow = array();
 		foreach (css_has_restyle_selectors($css) as $selector) {
@@ -195,7 +195,7 @@ function test_bootstrap_6_dist_has_no_has_then_every_child()
 {
 	$dir = dirname(__DIR__) . '/pinegrap/assets/lib/bootstrap-6/css/';
 	foreach (array('bootstrap.css', 'bootstrap.min.css') as $file) {
-		$css = (string) file_get_contents($dir . $file);
+		$css = isset(pg_css_bundles()['assets/css/' . $file]) ? pg_css_bundle_text('assets/css/' . $file) : (string) file_get_contents($dir . $file);
 		pg_assert_true($css !== '', $file . ' is read');
 		$slow = array();
 		foreach (css_has_restyle_selectors($css) as $selector) {
@@ -211,7 +211,7 @@ function test_bootstrap_6_dist_has_no_has_then_every_child()
 
 function test_settings_card_catch_all_keeps_its_rows()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$catch = '.pg-set-card .row > [class] > .form-field:has(> :is(input[type="checkbox"], .switch)) ~ .form-field > * {';
 	$at = strpos($css, $catch);
 	pg_assert_true($at !== false, 'the full-row rule for an unexpected child is there');

@@ -23,7 +23,7 @@ function workspace_calendar_cells_sources()
 	return array(
 		'cells'  => (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calendar_cells.js'),
 		'js'     => (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js'),
-		'css'    => (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'),
+		'css'    => (string) pg_css_bundle_text('assets/css/backend.min.css'),
 		'screen' => (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/screen.php'),
 	);
 }

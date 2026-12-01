@@ -64,8 +64,8 @@ function test_dashboard_v2_stylesheet_variables_are_defined()
 	$css = pg_test_dashboard_v2_look_css();
 	preg_match_all('/var\((--[a-z0-9-]+)/', $css, $used);
 
-	$defined = '';
-	foreach (array('/assets/css/backend.src.css', '/assets/lib/bootstrap-6/css/bootstrap.css', '/assets/css/pg_dash.src.css') as $file) {
+	$defined = pg_css_bundle_text('assets/css/backend.min.css');
+	foreach (array('/assets/lib/bootstrap-6/css/bootstrap.css', '/assets/css/pg_dash.src.css') as $file) {
 		$defined .= (string) file_get_contents(PG_FUNCTIONS_DIR . $file);
 	}
 	preg_match_all('/(--[a-z0-9-]+)\s*:/', $defined, $names);

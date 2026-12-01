@@ -171,7 +171,7 @@ function test_workspace_nav_tools_due_count_follows_the_channel_screen()
 function test_workspace_nav_tools_dock_never_folds()
 {
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($script, "'ws-side-closed', 'tools'") !== false, 'the old fold is not written');
 	pg_assert_false(strpos($script, "group(titles.tools") !== false, 'Tools is no closing section');

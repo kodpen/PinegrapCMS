@@ -41,8 +41,12 @@ function test_asset_lists_files_name_their_bundles()
 		pg_assert_true(strpos($name, 'style_designer') !== 0, "$name: the designer's bundles are worked out in pg_js_bundles(), not listed");
 	}
 
+	// backend.min.css may be built from several sources; the others are
+	// printed as one address by their screens, so they keep one source.
 	foreach (pg_asset_lists('css') as $name => $sources) {
-		pg_assert_same(1, count($sources), "css/$name.txt: one source a stylesheet");
+		if ($name !== 'backend') {
+			pg_assert_same(1, count($sources), "css/$name.txt: one source a stylesheet");
+		}
 	}
 }
 
@@ -55,5 +59,62 @@ function test_asset_lists_build_the_bundles()
 	pg_assert_true(isset($js['assets/js/style_designer.min.js']), 'the designer is added');
 
 	$css = pg_css_bundles();
-	pg_assert_same('assets/css/backend.src.css', $css['assets/css/backend.min.css']);
+	pg_assert_same(pg_asset_lists('css')['backend'], $css['assets/css/backend.min.css'], 'a stylesheet is built from its list');
+	pg_assert_same('assets/css/backend.src.css', $css['assets/css/backend.min.css'][0], 'backend.src.css first');
+}
+
+function test_css_bundle_join_keeps_each_source_apart()
+{
+	pg_assert_same('', pg_css_bundle_join(array()), 'nothing');
+	pg_assert_same(".a { }\n", pg_css_bundle_join(array(".a { }\n")), 'one source is itself');
+	pg_assert_same(".a { }\n.b { }\n", pg_css_bundle_join(array(".a { }\n", ".b { }\n")), 'in order, as they are');
+	pg_assert_same(".a { }\n.b { }", pg_css_bundle_join(array('.a { }', '.b { }')), 'a line break after a source that has none');
+	pg_assert_same(".a { }\n.b { }", pg_css_bundle_join(array('.a { }', '', '.b { }')), 'an empty source adds nothing');
+}
+
+function test_css_bundle_text_is_the_joined_sources()
+{
+	$bundle = 'assets/css/backend.min.css';
+	$texts = array();
+
+	foreach (pg_css_bundles()[$bundle] as $source) {
+		$texts[] = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $source);
+	}
+
+	pg_assert_same(pg_css_bundle_join($texts), pg_css_bundle_text($bundle));
+	pg_assert_contains('.pg-toolbar', pg_css_bundle_text($bundle), 'the panel rules are read');
+	pg_assert_same('', pg_css_bundle_text('assets/css/no_such.min.css'), 'an unknown stylesheet');
+}
+
+// In src mode each source is its own <link>, so none may leave a block open
+// for the next one: braces balance in every source, outside comments and
+// quoted strings.
+function test_css_bundle_sources_are_whole()
+{
+	foreach (pg_css_bundles() as $bundle => $sources) {
+		foreach ($sources as $source) {
+			$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $source);
+			$css = (string) preg_replace('~/\*.*?\*/|"(?:\\\\.|[^"\\\\])*"|\'(?:\\\\.|[^\'\\\\])*\'~s', '', $css);
+			pg_assert_same(substr_count($css, '{'), substr_count($css, '}'), $bundle . ': ' . $source . ' closes every block it opens');
+		}
+	}
+}
+
+function test_css_bundle_files_follow_the_mode()
+{
+	$bundle = 'assets/css/backend.min.css';
+
+	pg_assert_same(pg_css_bundles()[$bundle], pg_css_bundle_files($bundle, false), 'src mode: the sources, in order');
+	pg_assert_same(is_file(PG_FUNCTIONS_DIR . '/' . $bundle) ? array($bundle) : pg_css_bundles()[$bundle], pg_css_bundle_files($bundle, true), 'minified: the built copy when it is there');
+	pg_assert_same(array(), pg_css_bundle_files('assets/css/no_such.min.css', false), 'an unknown stylesheet');
+}
+
+function test_control_panel_stylesheet_urls_keep_a_private_label_sheet()
+{
+	$defaults = array('/pinegrap/assets/css/backend.src.css?v=1', '/pinegrap/assets/css/backend_more.src.css?v=2');
+
+	pg_assert_same($defaults, pg_control_panel_stylesheet_urls($defaults[0], $defaults), 'the default: every source in src mode');
+	pg_assert_same(array('/pinegrap/assets/css/backend.min.css?v=3'), pg_control_panel_stylesheet_urls('/pinegrap/assets/css/backend.min.css?v=3', array('/pinegrap/assets/css/backend.min.css?v=3')), 'minified: one address');
+	pg_assert_same(array('https://cdn.example.com/panel.css'), pg_control_panel_stylesheet_urls('https://cdn.example.com/panel.css', $defaults), 'a private-label stylesheet replaces the panel\'s own');
+	pg_assert_same(array('/x.css'), pg_control_panel_stylesheet_urls('/x.css', array()), 'no default list');
 }

@@ -68,6 +68,6 @@ function test_ws_mail_saved_reply_wiring()
 	pg_assert_contains('R.match(replies || [], semi.word, 8)', $js, 'the same order as the composer');
 	pg_assert_contains("setSelectionRange(start, caret)", $js, 'the pick replaces ;word');
 
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-mail-reply-box .ws-picker', $css, 'the list opens under the answer');
 }

@@ -269,7 +269,7 @@ function test_arrival_date_form_cutoffs_read_the_posted_rows()
 // style: width:100% pushed a 375px page 2px sideways.
 function test_combobox_native_select_size()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = substr($css, strpos($css, '.pg-combobox-native {'), 200);
 
 	pg_assert_contains('width: 1px !important;', $rule, 'width');

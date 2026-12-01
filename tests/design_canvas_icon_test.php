@@ -82,7 +82,7 @@ function test_design_canvas_icon_one_colour_is_the_same_drawing()
 
 function test_design_canvas_icon_one_colour_takes_its_neighbours_colour()
 {
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".pg-mi.pg-dc-icon.pg-dc-mono,\n.pg-mi.pg-dc-icon.pg-dc-mono .pg-mi-a {\n  color: inherit;", $css, 'outline and wave take the text colour around it');
 	pg_assert_contains(".pg-mi.pg-dc-icon.pg-dc-mono .pg-mi-2,\n.pg-mi.pg-dc-icon.pg-dc-mono .pg-mi-at {\n  fill: none;", $css, 'no tint');

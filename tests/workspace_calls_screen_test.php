@@ -315,7 +315,7 @@ JS
 function test_workspace_calls_screen_the_share_stage_wiring()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_calls.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($js, "el('div', 'alert theme-info small ws-call-notice')") !== false, 'b: the notice is a small info alert');
 	pg_assert_true(strpos($js, "makeButton('pg-button pg-button-danger pg-button-sm', t('call_share_stop'), '')") !== false, 'b: with a small danger Stop sharing');

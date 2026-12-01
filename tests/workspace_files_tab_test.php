@@ -49,7 +49,7 @@ function test_workspace_files_tab_row_meta_stays_on_one_line()
 {
 	pg_assert_true(strpos(workspace_files_tab_test_body(), "'fg-secondary ws-grow ws-file-meta'") !== false, 'the sender and time carry the one-line class');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*white-space: nowrap;[^}]*\}/', $css), 'the class keeps one line');
 	pg_assert_true((bool) preg_match('/\.ws-file-row \.ws-file-meta \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'and cuts it short');
 	// The sender and time take only what the name leaves: a long sender
@@ -72,7 +72,7 @@ function test_workspace_files_tab_gallery_is_drawn_a_page_at_a_time()
 	pg_assert_contains("img.decoding = 'async';", $body, 'a picture is decoded off the main thread');
 	pg_assert_contains("img.loading = 'lazy';", $body, 'and loaded when it comes near');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.ws-gallery-tile \{[^}]*aspect-ratio: 4 \/ 3;/', $css), 'a tile keeps its size before its picture arrives');
 
 	$strings = ws_file_edit_js_strings();

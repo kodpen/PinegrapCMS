@@ -72,7 +72,7 @@ function test_workspace_today_card_tells_the_rest_and_keeps_the_badge_apart()
 
 function test_workspace_today_old_overview_rules_gone()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($css, '.ws-home-') !== false, 'no old Overview rule left in the panel stylesheet');
 	pg_assert_true(preg_match('/\n\.ws-home \{[^}]*overflow-y: auto;/', $css) === 1, 'the scroll area keeps its rule');

@@ -344,7 +344,7 @@ function test_workspace_mail_list_follows_pane()
 
 function test_workspace_mail_pane_on_a_phone()
 {
-	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+	$css = str_replace("\r\n", "\n", (string) pg_css_bundle_text('assets/css/backend.min.css'));
 	$script = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_mail.js'));
 	$phone = substr($css, (int) strpos($css, '@media (max-width: 767.98px) {' . "\n" . '  .ws-mail-reading .ws-mail-columns {'));
 

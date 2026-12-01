@@ -29,8 +29,8 @@ function test_chat_launcher_is_printed_nowhere()
 	pg_assert_false(strpos(chat_page_source('includes/designer_screen.php'), 'pg_chat_launcher_html') !== false, 'the visual designer prints no chat launcher');
 	pg_assert_false(strpos(chat_page_source('chat.php'), 'pg-chat-launcher') !== false, 'the chat module draws no launcher');
 	pg_assert_false(strpos(chat_page_source('assets/js/chat_backend.src.js'), 'pg-chat-launcher') !== false, 'the chat script draws no launcher');
-	pg_assert_false(strpos(chat_page_source('assets/css/backend.src.css'), '--pg-chat-clearance') !== false, 'no rule keeps clear of a launcher');
-	pg_assert_false(strpos(chat_page_source('assets/css/backend.src.css'), '#pg-chat-root') !== false, 'the panel stylesheet names no floating chat root');
+	pg_assert_false(strpos(pg_css_bundle_text('assets/css/backend.min.css'), '--pg-chat-clearance') !== false, 'no rule keeps clear of a launcher');
+	pg_assert_false(strpos(pg_css_bundle_text('assets/css/backend.min.css'), '#pg-chat-root') !== false, 'the panel stylesheet names no floating chat root');
 }
 
 function test_chat_page_screen()

@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function workspace_composer_phone_test_css()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 function workspace_composer_phone_test_js()

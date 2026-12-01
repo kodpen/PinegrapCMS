@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function look_recipes_test_block()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: the panel\'s type and recipes.');
 
 	if ($start === false) {

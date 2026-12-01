@@ -144,6 +144,6 @@ function test_bell_filters_search_marks()
 // items.
 function test_bell_filters_hidden_chip_rule()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("#notifications .pg-bell-chips[hidden],\n#notifications .pg-bell-filter[hidden] {\n  display: none;\n}", $css);
 }

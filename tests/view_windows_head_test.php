@@ -139,7 +139,7 @@ function test_preview_grow_names_its_way_back()
 // body's background beneath it.
 function test_preview_fills_a_full_screen_window()
 {
-	$css = view_windows_head_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-preview-modal.dialog-fullscreen > .dialog-body', $css);
 	pg_assert_contains('.ws-preview-modal.lg-down\:dialog-fullscreen > .dialog-body', $css);

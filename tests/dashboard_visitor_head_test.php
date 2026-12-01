@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // The declarations of the first rule whose selector is exactly $selector.
 function dashboard_visitor_head_rule($selector)
 {
-	$css = (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css'));
+	$css = (string) preg_replace('#/\*.*?\*/#s', '', (string) pg_css_bundle_text('assets/css/backend.min.css'));
 
 	if (preg_match('/(?:^|[}\s])' . preg_quote($selector, '/') . '\s*\{([^}]*)\}/', $css, $match)) {
 		return $match[1];

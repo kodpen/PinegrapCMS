@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // backend.src.css with the comments taken out.
 function panel_forced_colors_test_css()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	return preg_replace('~/\*.*?\*/~s', '', $css);
 }
 

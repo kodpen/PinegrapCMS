@@ -23,10 +23,8 @@ priority: 5
 
 ## Which steps? (each waits for the one before it)
 - LF1 and LF2 are built: the census and its proposal (`workflow/large-files-census.md`, `large-files-proposal.md`), the list and the warning (`workflow/large-file-growth-check.md`).
-
-- LF3 (S) after LF2: the bundle lists out of `includes/fn/output.php`. `pg_js_bundles()` and `pg_css_bundles()` read one list file a bundle, one source a line, as `pg_designer_part_files()` reads parts; the image editor's and `pg_dash`'s lines become one source a line. The module is not named `bundles.php` (product bundles). Proof: `build_js.php --check` and `build_css.php --check` build the same bytes.
-
-- LF4 (M) after LF3: `backend.src.css` from several sources in order. The `.min.css` is built from a list as the scripts are; `src` mode prints one `<link>` a source; tests and tools get one reader of the joined text, and the tests that read the path move to it. `private_label.php` compares against the stylesheet's URL and keeps working. Proof: the first build equals today's `backend.min.css` byte for byte, before any rule moves; no rule is moved or changed in this step.
+- LF3 is built: the bundle lists out of `output.php` (`core/asset-list-files.md`, #12675).
+- LF4 is built: `backend.min.css` from the sources `includes/asset_lists/css/backend.txt` lists, `src` mode one `<link>` a source, the reader `pg_css_bundle_text()` for tests and tools; no rule moved, the build byte for byte the same (`core/css-bundles.md`).
 
 - LF5 (S) after LF4: `style_designer.css` the same way, and a designer part may name a stylesheet loaded with it. Close-out: the seams and where a new rule goes into `core/css-bundles.md` and `workflow/large-files-proposal.md`, this plan deleted.
 

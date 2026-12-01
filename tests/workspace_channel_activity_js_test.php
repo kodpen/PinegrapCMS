@@ -396,7 +396,7 @@ function test_workspace_channel_activity_js_block_source()
 	pg_assert_contains('window.PGWsChannelActivity.place(body)', $screen, 'drawInfo() places the block without the tabs');
 	pg_assert_contains('window.PGWsChannelActivity.forget()', $screen, 'closing the panel drops its open rows');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array('.ws-act-agent', '.ws-act-summary-line', '.ws-act-state', '.ws-act-context') as $rule) {
 		pg_assert_same(0, preg_match('/' . preg_quote($rule, '/') . '[\s,{.:]/', $css), 'no ' . $rule . ' rule is left');

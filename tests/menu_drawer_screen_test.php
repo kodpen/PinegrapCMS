@@ -101,7 +101,7 @@ function test_menu_script_opens_the_drawer_at_every_width_on_such_a_screen()
 function test_site_bar_on_a_phone_keeps_the_menu_a_drawer()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	$call = strpos($js, "    pgSiteBarPhoneDrawer();\n    var MENU_DRAWER_ONLY");
 	pg_assert_true($call !== false, 'marked before the drawer-only flag is read');
@@ -194,7 +194,7 @@ function test_menu_drawer_bar_script()
 
 function test_menu_drawer_bar_styles()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".software-container.pg-bar-in-drawer {\n  --pg-navbar-h: 0px;\n  grid-template-rows: 0 minmax(0, 1fr);\n}", $css, 'no row for the bar');
 	pg_assert_true((bool) preg_match('/\[data-pg-menu-drawer-toggle\]\.pg-menu-unread::after \{[^}]*width: 7px;[^}]*height: 7px;/', $css), 'the 7 px dot');

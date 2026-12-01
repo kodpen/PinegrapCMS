@@ -33,7 +33,7 @@ function test_workspace_canvas_phone_card()
 function test_workspace_canvas_phone_data_list()
 {
 	$screen = file_get_contents(PG_FUNCTIONS_DIR . '/workspace_wtables.php');
-	$css = file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos($screen, 'class="pg-button pg-button-fill ws-wt-fab sm:d-none"') !== false, 'New table floats on a phone');
 	pg_assert_true(strpos(file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/wtable_list.php'), 'class="pg-button pg-button-fill d-none sm:d-inline-flex" data-bs-toggle="dialog" data-bs-target="#ws_wt_new"') !== false, 'the bar\'s New table from 576 px');

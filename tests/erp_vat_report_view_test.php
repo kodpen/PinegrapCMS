@@ -117,7 +117,7 @@ function test_erp_vat_report_notes_and_documents()
 	pg_assert_contains("'tax' => erp_tax_label('tax'),", $source, 'the line\'s title names the tax');
 	pg_assert_contains('<span class="pg-report-field ms-auto"><label class="pg-report-label" for="erp_vat_kind">', $source, 'the label with its select');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".pg-report-note {\n  display: flex;", $css);
 	pg_assert_contains("font-size: var(--pg-text-base);", substr($css, (int) strpos($css, '.pg-report-note {'), 200), 'body text size');
 }

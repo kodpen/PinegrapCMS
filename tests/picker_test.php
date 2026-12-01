@@ -554,7 +554,7 @@ function test_picker_field_view_and_markup()
 
 function test_picker_field_box_and_typed_state()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '.pg-pfield-box {');
 	$box = substr($css, $start, strpos($css, '}', $start) - $start);
 	pg_assert_contains('background-color: var(--bs-btn-input-bg);', $box, 'the box has the input background');

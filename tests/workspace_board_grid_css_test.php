@@ -39,7 +39,7 @@ function test_workspace_board_min_width_matches_the_grid_minimum()
 	$minimums = workspace_board_grid_minimums();
 	pg_assert_true($minimums !== null, 'board column template found in workspace.js');
 
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true(preg_match('/\n\.ws-board \{[^}]*min-width:\s*([0-9.]+)rem;/', $css, $match) === 1, '.ws-board min-width found');
 
 	pg_assert_same($minimums[0] + 7 * $minimums[1], (float) $match[1], '.ws-board min-width is the person minimum plus seven day minimums');

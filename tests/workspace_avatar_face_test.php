@@ -62,7 +62,7 @@ function test_workspace_avatar_faces_keep_the_avatar_class()
 
 function test_workspace_checkin_face_sized_by_the_avatar_variable()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/\.ws-checkin-face \{[^}]*--bs-avatar-size:/', $css), 'the check-in answer face is sized through --bs-avatar-size');
 }

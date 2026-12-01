@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function workspace_channel_look_css()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of a method of the screen object in workspace.js.

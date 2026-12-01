@@ -240,7 +240,7 @@ function test_settings_modal_drawer_keeps_the_pane_and_gives_focus_back()
 
 function test_settings_modal_drawer_takes_the_dialogs_width_on_a_phone()
 {
-	$css = settings_modal_drawer_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$at = strpos($css, '@media (max-width: 575.98px) {', (int) strpos($css, '.pg-sm-drawer {'));
 
 	pg_assert_true($at !== false, 'a phone rule after the drawer\'s');

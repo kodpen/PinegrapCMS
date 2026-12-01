@@ -34,7 +34,7 @@ function test_panel_header_loads_no_select2()
 
 function test_panel_sheet_has_no_select2_rule()
 {
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true($css !== false && $css !== '', 'backend.src.css read');
 	pg_assert_false(stripos($css, 'select2') !== false, 'no select2 rule in backend.src.css');
 }

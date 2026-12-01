@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // backend.src.css with the comments taken out and whitespace collapsed.
 function bs6_validation_state_test_code()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$css = preg_replace('~/\*.*?\*/~s', '', $css);
 	return preg_replace('/\s+/', ' ', $css);
 }

@@ -37,7 +37,7 @@ function person_status_screens_test_function($name)
 function test_person_status_screens_kinds()
 {
 	$kinds = ws_person_status_kinds_js();
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(array_keys(pg_person_status_kinds()), array_column($kinds, 'kind'), 'every kind, in its order');
 	pg_assert_same(array_keys(pg_person_status_kinds()), array_keys(ws_person_status_looks()), 'a look for every kind');
@@ -190,7 +190,7 @@ console.log(JSON.stringify([
 function test_person_status_screens_mark_outside_the_cut_name()
 {
 	$source = person_status_screens_test_source();
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(2, substr_count($source, "el('span', 'ws-info-person-label', member.name)"), 'both people lists put the name in its own span');
 	pg_assert_true((bool) preg_match('/\.ws-info-person-label \{[^}]*text-overflow: ellipsis;[^}]*\}/', $css), 'the span is the part cut');

@@ -108,15 +108,10 @@ function pg_dashboard_v2_set_enabled($user_id, $on)
  */
 function pg_dashboard_v2_style_url()
 {
-    $minified = 'assets/css/pg_dash.min.css';
-    $bundles = pg_css_bundles();
-    $file = $minified;
+    // One source (includes/asset_lists/css/pg_dash.txt), so one address.
+    $urls = pg_css_bundle_urls('assets/css/pg_dash.min.css');
 
-    if ((defined('ENVIRONMENT_SUFFIX') && (ENVIRONMENT_SUFFIX !== 'min')) || !is_file(PG_FUNCTIONS_DIR . '/' . $minified)) {
-        $file = $bundles[$minified];
-    }
-
-    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    return isset($urls[0]) ? $urls[0] : '';
 }
 
 /**

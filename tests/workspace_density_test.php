@@ -26,7 +26,7 @@ function workspace_density_test_js()
 // The rule bodies of backend.src.css whose selector names .ws-compact.
 function workspace_density_test_compact_rules()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
 
 	preg_match_all('/([^{}]*\.ws-compact[^{}]*)\{([^{}]*)\}/', $css, $matches, PREG_SET_ORDER);

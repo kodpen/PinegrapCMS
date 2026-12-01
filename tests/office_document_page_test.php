@@ -194,7 +194,7 @@ function test_office_document_page_source()
 	pg_assert_contains('steps.clear();', $body, 'dropping every change empties the list');
 	pg_assert_same(0, preg_match('/\bvar (select|enter|follow|refuse|oneChange|capture|restore|typedRun)\b/', $body), 'no variable hides a function of the view');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('max-width: 816px;', $css, 'the sheet is a page wide at most');
 	pg_assert_same(false, strpos($css, '.office-para-editor'), 'the box\'s rules are gone');

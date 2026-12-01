@@ -86,8 +86,8 @@ function test_workspace_calls_popout_wiring()
 
 	pg_assert_true(strpos($php, "'call_pop_out'") !== false, 'the label is sent to the browser translated');
 
-	foreach (array('assets/css/backend.src.css', 'assets/css/workspace_guest.css') as $sheet) {
-		$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
+	foreach (array('assets/css/backend.min.css', 'assets/css/workspace_guest.css') as $sheet) {
+		$css = isset(pg_css_bundles()[$sheet]) ? pg_css_bundle_text($sheet) : (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $sheet);
 
 		pg_assert_true(strpos($css, '.ws-call.is-popped') !== false, $sheet . ' fills the small window with the call');
 		pg_assert_true(strpos($css, '.ws-call.is-popped .ws-call-not-popped') !== false, $sheet . ' hides what the small window leaves out');
