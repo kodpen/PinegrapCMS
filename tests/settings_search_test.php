@@ -191,6 +191,41 @@ function test_settings_search_card_labels_from_the_drawn_cards()
 	pg_assert_same(array('Image Quality', 'WebP'), $labels['pgset-images'], 'a legend, stops at an id not on the list');
 }
 
+// A card heading that holds a button, a link or a state pill is the card's
+// name: their words are no field of it. Read with them, the hits showed
+// "Calls Off" or "Channel templates New template" under the card, and "off"
+// found every card that was off.
+function test_settings_search_card_labels_leave_a_heading_s_buttons_and_pills()
+{
+	$html = '
+		<div id="pgset-ws-calls" class="pg-set-card"><div class="card">
+			<div class="card-header bg-reset border-0 d-flex">
+				<span class="pg-title-section ws-grow">Calls</span>
+				<span class="pg-pill">Off</span>
+			</div>
+			<div class="card-body"><label for="a">Relay server</label></div>
+		</div></div>
+		<div id="pgset-ws-templates" class="pg-set-card"><div class="card">
+			<div class="card-header d-flex">
+				<span class="pg-title-section">Channel templates</span>
+				<a class="pg-button pg-button-sm" href="x.php">New template</a>
+				<button type="button" class="pg-button">Show all</button>
+			</div>
+			<h4>Archived <span class="pg-pill pg-pill-success">2</span></h4>
+		</div></div>';
+
+	$labels = pg_settings_card_labels($html, array('pgset-ws-calls', 'pgset-ws-templates'));
+
+	pg_assert_same(array('Calls', 'Relay server'), $labels['pgset-ws-calls'], 'the heading without its pill');
+	pg_assert_same(array('Channel templates', 'Archived'), $labels['pgset-ws-templates'], 'the heading without its link and button');
+
+	$index = pg_settings_search_index(
+		array('workspace_channels' => array('label' => 'Channels', 'sections' => array('pgset-ws-calls' => 'Calls'))),
+		array('workspace_channels' => $labels));
+
+	pg_assert_same(array('Relay server'), $index[1]['fields'], 'the card name is not repeated as a field');
+}
+
 function test_settings_search_card_labels_skip_a_sentence()
 {
 	$labels = pg_settings_card_labels('<div id="pgset-x"><label>' . str_repeat('word ', 30) . '</label><label>Short</label></div>', array('pgset-x'));
