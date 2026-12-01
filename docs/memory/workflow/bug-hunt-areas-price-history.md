@@ -16,6 +16,6 @@ description: The bug hunt of price history (2026-12-01, PR #12710): product_pric
 - Window query (newest second at or before the start), coverage by the `initial` row, rounding in minor units, page-since query, manual rule and compare-at bounds, visitor currency on tokens and the legacy line, API paging, `since` parsed to unix time, limit 1 to 250.
 
 ## What was not reached?
-- The screens on a sandbox: see the PR's Screen check.
+- Settings › Ecommerce › Reference price opened clean on a sandbox (1,440 and 390 px, light and dark). The storefront line was not opened: the sandbox has no product with an offer and history rows.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-15.md, docs/memory/commerce/product-price-history.md, docs/memory/commerce/product-reference-price-storefront.md
