@@ -258,14 +258,21 @@ $query =
 $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
 $output_contact_group_rows = '';
+// Counted for the note shown when no group is listed.
+$site_group_count = 0;
+$reachable_group_count = 0;
+$listed_group_count = 0;
 
 // loop through all contact groups
 while ($row = mysqli_fetch_assoc($result)) {
     $id = $row['id'];
     $name = $row['name'];
+    $site_group_count++;
 
     // if user has access to contact group, then include this contact group
     if (validate_contact_group_access($user, $id) == true) {
+        $reachable_group_count++;
+
         // count the contacts with an address and those opted in: both are
         // shown, so a change of purpose needs no reload
         $result_count = db_q(pg_email_campaign_group_count_query($row['email_subscription'] == 1), array((string) $id)) or output_error('Query failed.');
@@ -273,6 +280,8 @@ while ($row = mysqli_fetch_assoc($result)) {
 
         // if contact group has at least one contact with an address
         if ((int) $counts['total'] > 0) {
+            $listed_group_count++;
+
             // The choice posted for the group, ignored when none.
             $choice = $groups[(int) $id] ?? 'ignored';
 
@@ -315,7 +324,15 @@ if ($output_contact_group_rows != '') {
             </table>
         </div>';
 } else {
-    $output_contact_groups = '<div class="alert theme-danger"><p>' . lang('You do not have access to any contact groups with subscribers.') . '</p></div>';
+    // A plain note saying what is missing; the entered address below still
+    // takes the message.
+    $output_contact_groups = pg_email_campaign_recipients_note_html(pg_email_campaign_recipients_note(
+        $site_group_count,
+        $reachable_group_count,
+        $listed_group_count,
+        validate_contacts_access($user, true),
+        ((int) $user['role'] < 3)
+    ));
 }
 
 print
@@ -351,7 +368,7 @@ pg_page_shell(
                         // Making a design is a designer's job (add_system_style.php).
                         'new_design'   => ((int) $user['role'] <= 1),
                     )) . pg_email_campaign_card(
-                        lang('E-Mail Message To My Contact Groups'),
+                        lang('Recipients'),
                         '<div class="col-12 my-3">
                             ' . $output_contact_groups . '
                         </div>

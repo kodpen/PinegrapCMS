@@ -104,3 +104,34 @@ function test_email_campaign_recipients_one_placeholder()
 		}
 	}
 }
+
+function test_email_campaign_recipients_note_cases()
+{
+	pg_assert_same(null, pg_email_campaign_recipients_note(3, 2, 1, true, true), 'a listed group: no note');
+
+	pg_assert_same(array('case' => 'no_group', 'doors' => array('add_contact_group')), pg_email_campaign_recipients_note(0, 0, 0, true, true), 'no group, may add one');
+	pg_assert_same(array('case' => 'no_group', 'doors' => array()), pg_email_campaign_recipients_note(0, 0, 0, true, false), 'no group, may not add one');
+
+	pg_assert_same(array('case' => 'no_access', 'doors' => array()), pg_email_campaign_recipients_note(4, 0, 0, false, false), 'groups the person does not reach');
+
+	pg_assert_same(array('case' => 'no_address', 'doors' => array('add_contact', 'import_contacts')), pg_email_campaign_recipients_note(4, 2, 0, true, false), 'reached groups with no address, may open Contacts');
+	pg_assert_same(array('case' => 'no_address', 'doors' => array()), pg_email_campaign_recipients_note(4, 2, 0, false, false), 'reached groups with no address, no Contacts right');
+}
+
+function test_email_campaign_recipients_note_html()
+{
+	$html = pg_email_campaign_recipients_note_html(array('case' => 'no_address', 'doors' => array('add_contact', 'import_contacts')));
+	pg_assert_contains('No contact group has a contact with an e-mail address yet.', $html, 'what is missing');
+	pg_assert_contains('href="add_contact.php"', $html, 'Create Contact');
+	pg_assert_contains('href="import_contacts.php"', $html, 'Import');
+	pg_assert_contains('You can still send the message to the address below.', $html, 'the address still takes it');
+	pg_assert_false(strpos($html, 'theme-danger') !== false, 'not a red box');
+
+	$html = pg_email_campaign_recipients_note_html(array('case' => 'no_access', 'doors' => array()));
+	pg_assert_contains('Ask an administrator.', $html, 'no access');
+	pg_assert_false(strpos($html, '<a ') !== false, 'no door');
+
+	$html = pg_email_campaign_recipients_note_html(array('case' => 'no_group', 'doors' => array('add_contact_group')));
+	pg_assert_contains('There is no contact group yet.', $html, 'no group');
+	pg_assert_contains('href="add_contact_group.php"', $html, 'Create Contact Group');
+}

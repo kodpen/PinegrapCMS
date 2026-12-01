@@ -137,3 +137,74 @@ function pg_email_campaign_group_label($name, $total, $opted_in)
 
     return h($name) . ' (' . h($counts) . ')';
 }
+
+/**
+ * Why Create Campaign lists no contact group, and what the person may do
+ * about it, from the counts and the rights. Pure.
+ *
+ * Cases: 'no_group' (the site has no contact group), 'no_access' (groups
+ * exist, the person reaches none), 'no_address' (the person reaches groups,
+ * none has a contact with an e-mail address). Doors: 'add_contact_group'
+ * for no_group, 'add_contact' and 'import_contacts' for no_address, each
+ * only with its right.
+ *
+ * @param int  $site_groups      contact groups on the site
+ * @param int  $reachable_groups groups the person reaches
+ * @param int  $listed_groups    reachable groups with a contact with an address
+ * @param bool $may_contacts     may open Contacts (validate_contacts_access())
+ * @param bool $may_add_group    may create a contact group (role < 3)
+ * @return array|null null when a group is listed, else case and doors
+ */
+function pg_email_campaign_recipients_note($site_groups, $reachable_groups, $listed_groups, $may_contacts, $may_add_group)
+{
+    if ((int) $listed_groups > 0) {
+        return null;
+    }
+
+    if ((int) $site_groups <= 0) {
+        return array('case' => 'no_group', 'doors' => $may_add_group ? array('add_contact_group') : array());
+    }
+
+    if ((int) $reachable_groups <= 0) {
+        return array('case' => 'no_access', 'doors' => array());
+    }
+
+    return array('case' => 'no_address', 'doors' => $may_contacts ? array('add_contact', 'import_contacts') : array());
+}
+
+/**
+ * The recipients card's note when no group is listed, as HTML: what is
+ * missing, the doors the person may open, and that the address below still
+ * takes the message.
+ *
+ * @param array $note pg_email_campaign_recipients_note()
+ * @return string
+ */
+function pg_email_campaign_recipients_note_html($note)
+{
+    $texts = array(
+        'no_group'   => lang('There is no contact group yet.'),
+        'no_access'  => lang('You have no contact group to send to. Ask an administrator.'),
+        'no_address' => lang('No contact group has a contact with an e-mail address yet.'),
+    );
+
+    $doors = array(
+        'add_contact_group' => array('add_contact_group.php', 'bi-people', lang('Create Contact Group')),
+        'add_contact'       => array('add_contact.php', 'bi-person-plus', lang('Create Contact')),
+        'import_contacts'   => array('import_contacts.php', 'bi-upload', lang('Import')),
+    );
+
+    $links = '';
+
+    foreach ($note['doors'] as $door) {
+        if (isset($doors[$door])) {
+            $links .= '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($doors[$door][0]) . '"><i class="bi ' . $doors[$door][1] . '" aria-hidden="true"></i>' . h($doors[$door][2]) . '</a>';
+        }
+    }
+
+    return '<div class="pg-campaign-recipients-note" data-pg-recipients-note="' . h($note['case']) . '">'
+        . '<p class="pg-text-2 mb-2">' . h($texts[$note['case']] ?? $texts['no_access']) . '</p>'
+        . (($links !== '') ? '<div class="d-flex flex-wrap gap-2 mb-2">' . $links . '</div>' : '')
+        . '<p class="pg-text-meta mb-0">' . h(lang('You can still send the message to the address below.')) . '</p>'
+        . '</div>';
+}

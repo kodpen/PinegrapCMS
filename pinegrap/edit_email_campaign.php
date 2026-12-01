@@ -367,7 +367,7 @@ if (!$_POST) {
             }
 
             $output_to_rows = pg_email_campaign_card(
-                lang('E-Mail Message To My Contact Groups'),
+                lang('Recipients'),
                 '<div class="col-12 my-3">
                                     <div class="alert theme-primary">
                                         <p>' . lang('Send message to all Subscribers in my selected Contact Groups') . '</p>
