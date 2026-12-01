@@ -1836,6 +1836,23 @@ function ws_calsync_plans_post($user_id)
 }
 
 /**
+ * The name of the calendar the plans switch speaks of: the account's found
+ * for writing, else the stored provider's, so a plans calendar still waiting
+ * for removal while the account is disconnected is named too.
+ *
+ * @param array|null $account ws_calsync_plans_account()
+ * @param array      $state   ws_calsync_state_clean()
+ * @return string
+ */
+function ws_calsync_plans_calendar_name($account, $state)
+{
+    $names = ws_calsync_provider_names();
+    $provider = $account ? (string) $account['provider'] : ($state ? (string) $state['provider'] : '');
+
+    return isset($names[$provider]) ? $names[$provider]['name'] : '';
+}
+
+/**
  * The switch "Write my plans to my calendar", empty when the site offers no
  * provider.
  *
@@ -1852,7 +1869,7 @@ function ws_calsync_plans_card($user_id)
     $state = ws_calsync_state($user_id);
     $on = $state && $state['plans'];
     $account = ws_calsync_plans_account($user_id, $state);
-    $calendar = $account ? $names[$account['provider']]['name'] : '';
+    $calendar = ws_calsync_plans_calendar_name($account, $state);
     $failed = $on && (!$account || ($state['error'] !== ''));
     $link = ' <a href="workspace_calendar_feed.php#ws-calendar-sync">' . h(lang('Calendar subscription')) . '</a>';
     $meta = '<div class="pg-text-meta" id="ws-calsync-plans-text">';
