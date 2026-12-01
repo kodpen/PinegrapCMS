@@ -3,8 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the panel's list screens on a phone: the toolbar's and the
- * list's fields are 16px on a touch screen so iOS does not zoom in on them.
- * Pins assets/css/backend.src.css.
+ * list's fields are 16px on a touch screen so iOS does not zoom in on them,
+ * and a touch outside a title popover's control hides it. Pins
+ * assets/css/backend.src.css and assets/js/backend.src.js.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -76,4 +77,22 @@ function test_list_screen_phone_toolbar_fields_take_16px_on_touch()
 		pg_assert_true($rule !== null, $scope . 'fields have a touch rule');
 		pg_assert_true(strpos((string) $rule, 'font-size: var(--pg-text-field-touch)') !== false, $scope . 'fields are 16px on touch');
 	}
+}
+
+function test_list_screen_phone_touch_outside_hides_a_title_popover()
+{
+	// A hover popover opened by a tap (a list row's SEO score, a row
+	// button's name) has no mouse to leave on a touch screen: it stayed over
+	// the list until another one opened.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($source, 'function pgTouchHidesTitlePopovers(');
+	pg_assert_true($start !== false, 'pgTouchHidesTitlePopovers() is in backend.src.js');
+	$body = substr($source, (int) $start, (int) strpos($source, "\n}\n", (int) $start) - (int) $start);
+
+	pg_assert_true(strpos($body, "aria-describedby~=") !== false, 'it finds the control by the id the popover gave it');
+	pg_assert_true(strpos($body, 'control.contains(target)') !== false, 'a touch on the control itself keeps it');
+	pg_assert_true(strpos($body, 'tip.remove()') !== false, 'a popover whose control was redrawn is removed');
+	pg_assert_true(strpos($body, 'tip.contains(target)') !== false, 'a touch inside the popover keeps it');
+	pg_assert_true(strpos($body, "pgUI.popover.hide(control)") !== false && strpos($body, "pgUI.tooltip.hide(control)") !== false, 'it hides popovers and tooltips through pgUI');
+	pg_assert_true(preg_match("/document\.addEventListener\('touchstart', pgTouchHidesTitlePopovers, \{ capture: true, passive: true \}\)/", $source) === 1, 'it listens to every touch, before the page does');
 }
