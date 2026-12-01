@@ -16,7 +16,7 @@ description: Start file for simple formulas in the Excel editor (SUM, IF, AND, +
 - The reader and calculator, pure functions in `includes/fn/office_formula.php` (SF1, #12192): `office-formula-engine.md`.
 - The save: typed formulas, which formula cells are open, the dependency order, circles, what still loses its result, the formula limits a sheet: `office-sheet-formula-save.md` (SF2, #12207).
 - The grid: typing, the editor in the panel's language, the refusal in the status line, values a waiting change reaches drawn at once by the twin `assets/js/pg_office_formula.js`, fill down and copy of a formula cell: `office-sheet-formula-view.md` (SF3, #12222).
-- Locks of the other formula kinds: `office-cell-locks.md`; results stripped on the other sheets and after a row or column shift: `office-cell-edits.md`, `office-sheet-rows-columns.md`.
+- Locks of the other formula kinds: `office-cell-locks.md`; results stripped on the other sheets and after a row or column shift: `office-cell-edit-package.md`, `office-sheet-rows-columns.md`.
 
 ## What is never built?
 - Other functions, other sheets' references, names, array formulas, moving a formula's references on fill down or paste, charts, pivot tables, page layout (`office-files-scope.md`).
