@@ -3406,7 +3406,7 @@ function connections_contact_page($page, $id, $may_manage) {
    used" leads to the SMS card, which keeps the switch and the provider it
    sends through, and to SMS Messages. */
 
-function connections_sms_page($page, $id, $may_manage) {
+function connections_sms_page($page, $id, $may_manage, $liveform) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
@@ -3425,7 +3425,7 @@ function connections_sms_page($page, $id, $may_manage) {
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="sms_save">
 				<input type="hidden" name="connections_return" value="' . h($id) . '">
-				' . pg_sms_settings_page_fields($id) . '
+				' . pg_sms_settings_page_fields($id, $liveform) . '
 			</form>
 		</section>';
 
@@ -5249,8 +5249,6 @@ if (is_array($back) && !$liveform->check_form_errors()) {
 
 $liveform_messages = $liveform->output_errors() . $liveform->output_notices();
 
-$liveform->remove_form();
-
 $messages = '
 	<div class="row"><div class="col-12">
 		' . $liveform_messages . '
@@ -5505,7 +5503,7 @@ if ($provider_page !== '') {
 
 	// An SMS provider's page: its account and the SMS cards that use it.
 	if (in_array($page_id, array('netgsm', 'iletimerkezi', 'twilio'), true)) {
-		$page = connections_sms_page($page, $page_id, connections_contact_may_manage($user));
+		$page = connections_sms_page($page, $page_id, connections_contact_may_manage($user), $liveform);
 	}
 
 	// Mailchimp's page: its key, list and sync, and the row that shows it.
@@ -5677,6 +5675,10 @@ if ($provider_page !== '') {
 	$back_state = '';
 
 }
+
+// Cleared only now: a service page's fields have read what a refused write
+// kept and marked (the SMS providers' account, Figma's token).
+$liveform->remove_form();
 
 // A Save or a Connect that completes the service returns to the card that
 // led here, with a line saying what was connected (read by the card's

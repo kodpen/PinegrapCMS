@@ -1976,13 +1976,17 @@ function pg_sms_switch_save($decision, $user_id)
 
 /**
  * One provider's account fields, in the look of its page on Connections.
+ * After a refused save the page's liveform holds what was typed (never the
+ * password, pg_sms_account_keep_typed()) and the refused fields, each drawn
+ * marked with its sentence below it.
  *
- * @param string $provider
- * @param array  $definition
- * @param array  $app pg_sms_app()
+ * @param string        $provider
+ * @param array         $definition
+ * @param array         $app      pg_sms_app()
+ * @param liveform|null $liveform the page's form, null for none
  * @return string
  */
-function pg_sms_settings_account_fields($provider, $definition, $app)
+function pg_sms_settings_account_fields($provider, $definition, $app, $liveform = null)
 {
     $name = 'sms_' . $provider . '_';
 
@@ -1996,15 +2000,91 @@ function pg_sms_settings_account_fields($provider, $definition, $app)
 				<p class="pg-field-help mt-0 mb-0">' . $definition['help'] . '</p>
 				<div>
 					<label class="pg-field-label" for="' . h($name) . 'user">' . h($definition['user_label']) . '</label>
-					<input type="text" name="' . h($name) . 'user" id="' . h($name) . 'user" class="pg-input" value="' . h($app['user']) . '" maxlength="255" autocomplete="off">
+					<input type="text" name="' . h($name) . 'user" id="' . h($name) . 'user" class="pg-input' . pg_sms_field_mark($liveform, $name . 'user') . '" value="' . h(pg_sms_field_kept($liveform, $name . 'user', $app['user'])) . '" maxlength="255" autocomplete="off"' . pg_sms_field_described($liveform, $name . 'user') . '>
+					' . pg_sms_field_feedback($liveform, $name . 'user') . '
 				</div>
 				<div>
 					<label class="pg-field-label" for="' . h($name) . 'password">' . h($definition['password_label']) . '</label>
-					<input type="password" name="' . h($name) . 'password" id="' . h($name) . 'password" class="pg-input" value="" maxlength="255" autocomplete="new-password"' . $placeholder . '>
+					<input type="password" name="' . h($name) . 'password" id="' . h($name) . 'password" class="pg-input' . pg_sms_field_mark($liveform, $name . 'password') . '" value="" maxlength="255" autocomplete="new-password"' . $placeholder . pg_sms_field_described($liveform, $name . 'password') . '>
+					' . pg_sms_field_feedback($liveform, $name . 'password') . '
 				</div>
 				<div>
 					<label class="pg-field-label" for="' . h($name) . 'sender">' . h($definition['sender_label']) . '</label>
-					<input type="text" name="' . h($name) . 'sender" id="' . h($name) . 'sender" class="pg-input" value="' . h($app['sender']) . '" maxlength="' . (int) $definition['sender_maxlength'] . '" autocomplete="off">
+					<input type="text" name="' . h($name) . 'sender" id="' . h($name) . 'sender" class="pg-input' . pg_sms_field_mark($liveform, $name . 'sender') . '" value="' . h(pg_sms_field_kept($liveform, $name . 'sender', $app['sender'])) . '" maxlength="' . (int) $definition['sender_maxlength'] . '" autocomplete="off"' . pg_sms_field_described($liveform, $name . 'sender') . '>
+					' . pg_sms_field_feedback($liveform, $name . 'sender') . '
+				</div>';
+}
+
+/**
+ * The value a field of a provider's page shows: what the refused post kept
+ * in the page's form, otherwise $stored.
+ *
+ * @param liveform|null $liveform
+ * @param string        $field
+ * @param string        $stored
+ * @return string
+ */
+function pg_sms_field_kept($liveform, $field, $stored)
+{
+    $kept = $liveform ? $liveform->get_field_value($field) : null;
+
+    return ($kept !== null) ? (string) $kept : (string) $stored;
+}
+
+/**
+ * ' is-invalid' for a field the refused post marked, '' otherwise.
+ *
+ * @param liveform|null $liveform
+ * @param string        $field
+ * @return string
+ */
+function pg_sms_field_mark($liveform, $field)
+{
+    return ($liveform && $liveform->check_field_error($field)) ? ' is-invalid' : '';
+}
+
+/**
+ * A marked field's aria-describedby attribute naming its sentence, '' for
+ * one not marked.
+ *
+ * @param liveform|null $liveform
+ * @param string        $field
+ * @return string
+ */
+function pg_sms_field_described($liveform, $field)
+{
+    return ($liveform && $liveform->check_field_error($field)) ? ' aria-describedby="' . h($field) . '-error"' : '';
+}
+
+/**
+ * The sentence drawn below a marked field, '' for one not marked.
+ *
+ * @param liveform|null $liveform
+ * @param string        $field
+ * @return string
+ */
+function pg_sms_field_feedback($liveform, $field)
+{
+    return $liveform ? $liveform->field_feedback($field, $field . '-error') : '';
+}
+
+/**
+ * Test Number on a provider's page: what the refused post kept, marked when
+ * it was the number that was refused.
+ *
+ * @param liveform|null $liveform
+ * @return string
+ */
+function pg_sms_settings_test_field($liveform = null)
+{
+    $invalid = ($liveform && $liveform->check_field_error('sms_test_to'));
+
+    return '
+				<div>
+					<label class="pg-field-label" for="sms_test_to">' . h(lang('Test Number')) . '</label>
+					<input type="tel" name="sms_test_to" id="sms_test_to" class="pg-input' . ($invalid ? ' is-invalid' : '') . '" value="' . h(pg_sms_field_kept($liveform, 'sms_test_to', '')) . '" maxlength="30" autocomplete="off" inputmode="tel" aria-describedby="sms_test_to-help' . ($invalid ? ' sms_test_to-error' : '') . '">
+					' . pg_sms_field_feedback($liveform, 'sms_test_to') . '
+					<div class="pg-field-help" id="sms_test_to-help">' . h(lang('Save and try checks the account with the provider and, with a mobile number here, sends it a test message at once, which the provider charges.')) . '</div>
 				</div>';
 }
 
@@ -2014,10 +2094,12 @@ function pg_sms_settings_account_fields($provider, $definition, $app)
  * back), the address Twilio posts customers' messages to, the test number,
  * "Save" and "Save and try".
  *
- * @param string $provider
+ * @param string        $provider
+ * @param liveform|null $liveform the page's form: what a refused save kept
+ *                                and marked
  * @return string
  */
-function pg_sms_settings_page_fields($provider)
+function pg_sms_settings_page_fields($provider, $liveform = null)
 {
     $definition = pg_sms_provider_definition($provider);
     $app = pg_sms_app($provider);
@@ -2030,17 +2112,12 @@ function pg_sms_settings_page_fields($provider)
     $html = ($warning !== '') ? '
 				<div class="alert theme-warning small py-3 mb-0 text-break">' . h($warning) . '</div>' : '';
 
-    $html .= pg_sms_settings_account_fields($provider, $definition, $app)
+    $html .= pg_sms_settings_account_fields($provider, $definition, $app, $liveform)
         // The address a provider that posts customers' SMS is given
         // (includes/fn/sms_inbox.php).
         . (function_exists('pg_sms_webhook_field') ? pg_sms_webhook_field($provider) : '');
 
-    $html .= '
-				<div>
-					<label class="pg-field-label" for="sms_test_to">' . h(lang('Test Number')) . '</label>
-					<input type="tel" name="sms_test_to" id="sms_test_to" class="pg-input" value="" maxlength="30" autocomplete="off" inputmode="tel">
-					<div class="pg-field-help">' . h(lang('Save and try checks the account with the provider and, with a mobile number here, sends it a test message at once, which the provider charges.')) . '</div>
-				</div>
+    $html .= pg_sms_settings_test_field($liveform) . '
 				<div class="d-flex flex-wrap align-items-center gap-3">
 					<button type="submit" name="submit_save" value="1" class="pg-button pg-button-sm pg-button-fill">' . h(lang('Save')) . '</button>
 					<button type="submit" name="submit_try" value="1" class="pg-button pg-button-sm pg-button-quiet">' . h(lang('Save and try')) . '</button>
@@ -2183,6 +2260,10 @@ function pg_sms_account_check($post, $provider, $liveform)
     }
 
     if (!$decision['ask'] || $liveform->check_form_errors()) {
+        if ($liveform->check_form_errors()) {
+            pg_sms_account_keep_typed($post, $provider, $liveform);
+        }
+
         return $decision;
     }
 
@@ -2235,7 +2316,29 @@ function pg_sms_account_check($post, $provider, $liveform)
             'vars'   => array(h($check['error']))));
     }
 
+    if ($liveform->check_form_errors()) {
+        pg_sms_account_keep_typed($post, $provider, $liveform);
+    }
+
     return $decision;
+}
+
+/**
+ * Keeps what a refused post of a provider's page typed, for the page drawn
+ * after it: the user, the sender and the test number as typed. The password
+ * is never kept, so it is in no session and drawn back nowhere.
+ *
+ * @param array    $post     $_POST
+ * @param string   $provider a pg_sms_providers() key
+ * @param liveform $liveform
+ */
+function pg_sms_account_keep_typed($post, $provider, $liveform)
+{
+    $name = 'sms_' . $provider . '_';
+
+    foreach (array($name . 'user', $name . 'sender', 'sms_test_to') as $field) {
+        $liveform->assign_field_value($field, pg_sms_post($post, $field));
+    }
 }
 
 /**

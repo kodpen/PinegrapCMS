@@ -1022,3 +1022,112 @@ function test_sms_settings_account_fields_page_look()
 	pg_assert_contains('name="sms_netgsm_password" id="sms_netgsm_password" class="pg-input" value=""', $fields);
 	pg_assert_same(substr_count($fields, '<div'), substr_count($fields, '</div>'), 'every div closed');
 }
+
+// Runs $callback with a real liveform on an empty session and puts the
+// previous session back.
+function sms_test_with_liveform($callback)
+{
+	require_once(PG_FUNCTIONS_DIR . '/liveform.class.php');
+
+	$saved = isset($_SESSION) ? $_SESSION : null;
+	$_SESSION = array();
+
+	try {
+		$callback(new liveform('sms_test'));
+	} finally {
+		if ($saved === null) {
+			unset($_SESSION);
+		} else {
+			$_SESSION = $saved;
+		}
+	}
+}
+
+// A refused "Save and try" keeps the typed account and test number for the
+// page drawn after it, never the Auth Token.
+function test_sms_account_keep_typed_never_keeps_the_password()
+{
+	sms_test_with_liveform(function ($liveform) {
+		pg_sms_account_keep_typed(array(
+			'sms_twilio_user'     => ' ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX ',
+			'sms_twilio_password' => 'secret_auth_token',
+			'sms_twilio_sender'   => 'Shop',
+			'sms_test_to'         => 'abc',
+			'submit_try'          => '1',
+		), 'twilio', $liveform);
+
+		pg_assert_same('ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX', $liveform->get_field_value('sms_twilio_user'));
+		pg_assert_same('Shop', $liveform->get_field_value('sms_twilio_sender'));
+		pg_assert_same('abc', $liveform->get_field_value('sms_test_to'));
+		pg_assert_same(null, $liveform->get_field_value('sms_twilio_password'));
+		pg_assert_false(strpos(serialize($_SESSION), 'secret_auth_token') !== false, 'the token is not in the session');
+	});
+}
+
+// The page after a refused save draws what was typed and marks each refused
+// field with its sentence below it; the password field stays empty.
+function test_sms_settings_account_fields_draw_typed_and_marked()
+{
+	sms_test_with_liveform(function ($liveform) {
+		$providers = pg_sms_providers();
+
+		$liveform->assign_field_value('sms_twilio_user', 'AC<typed>');
+		$liveform->assign_field_value('sms_twilio_sender', 'Shop');
+		$liveform->mark_error('sms_twilio_sender', 'Enter the "From" number or the Messaging Service SID.');
+		$liveform->mark_error('sms_twilio_password', 'Auth Token is required.');
+
+		$fields = pg_sms_settings_account_fields('twilio', $providers['twilio'], sms_test_app(), $liveform);
+
+		pg_assert_contains('id="sms_twilio_user" class="pg-input" value="AC&lt;typed&gt;"', $fields, 'the typed Account SID, escaped, over the stored one');
+		pg_assert_contains('id="sms_twilio_sender" class="pg-input is-invalid" value="Shop"', $fields);
+		pg_assert_contains('aria-describedby="sms_twilio_sender-error"', $fields);
+		pg_assert_contains('<div id="sms_twilio_sender-error" class="invalid-feedback d-block pg-inline-feedback"', $fields);
+		pg_assert_contains('Messaging Service SID', $fields);
+		pg_assert_contains('id="sms_twilio_password" class="pg-input is-invalid" value=""', $fields, 'the token is never drawn back');
+		pg_assert_contains('<div id="sms_twilio_password-error"', $fields);
+		pg_assert_false(strpos($fields, 'p:ss') !== false, 'no stored secret');
+		pg_assert_false(strpos($fields, 'id="sms_twilio_user" class="pg-input is-invalid"') !== false, 'an accepted field is not marked');
+		pg_assert_same(substr_count($fields, '<div'), substr_count($fields, '</div>'), 'every div closed');
+	});
+
+	// With nothing kept, the stored account is drawn as before.
+	sms_test_with_liveform(function ($liveform) {
+		$providers = pg_sms_providers();
+		$fields = pg_sms_settings_account_fields('netgsm', $providers['netgsm'], sms_test_app(), $liveform);
+
+		pg_assert_contains('id="sms_netgsm_user" class="pg-input" value="8501234567"', $fields);
+		pg_assert_contains('id="sms_netgsm_sender" class="pg-input" value="PINEGRAP"', $fields);
+		pg_assert_false(strpos($fields, 'is-invalid') !== false);
+	});
+}
+
+// The test number comes back as typed and marked when it was refused.
+function test_sms_settings_test_field_draws_typed_and_marked()
+{
+	sms_test_with_liveform(function ($liveform) {
+		pg_assert_contains('id="sms_test_to" class="pg-input" value=""', pg_sms_settings_test_field($liveform));
+
+		$liveform->assign_field_value('sms_test_to', 'abc"');
+		$liveform->mark_error('sms_test_to', 'This is not a mobile number an SMS can be sent to.');
+		$field = pg_sms_settings_test_field($liveform);
+
+		pg_assert_contains('id="sms_test_to" class="pg-input is-invalid" value="abc&quot;"', $field);
+		pg_assert_contains('aria-describedby="sms_test_to-help sms_test_to-error"', $field);
+		pg_assert_contains('<div id="sms_test_to-error"', $field);
+	});
+}
+
+// Connections clears its form only after the service page has been drawn,
+// so a page's fields read what the refused post kept and marked.
+function test_sms_connections_clears_the_form_after_the_page()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+
+	pg_assert_same(1, substr_count($source, '$liveform->remove_form();'));
+
+	$cleared = strpos($source, '$liveform->remove_form();');
+	pg_assert_true($cleared > strpos($source, 'connections_sms_page($page, $page_id, connections_contact_may_manage($user), $liveform)'), 'after the SMS page');
+	pg_assert_true($cleared > strpos($source, 'connections_figma_page($page, $is_manager, $can_seal, $liveform)'), 'after the Figma page');
+	pg_assert_true($cleared < strpos($source, 'pg_connections_back_due($back, $back_done, $back_state)'), 'before the return to the card');
+	pg_assert_contains('pg_sms_settings_page_fields($id, $liveform)', $source);
+}
