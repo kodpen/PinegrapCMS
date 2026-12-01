@@ -138,3 +138,32 @@ function test_install_owed_runner_writes_each_step_down_as_it_runs()
 	pg_assert_contains('GET_LOCK(', $source, 'two doors at once do not both run them');
 	pg_assert_false(stripos($source, 'admin_password') !== false, 'the password never reaches the owed steps');
 }
+
+function test_install_owed_result_screen_only_when_something_was_applied()
+{
+	$applied = array('busy' => false, 'lines' => array(array('Site name', 'Fırın', 'ok')), 'pending' => array(), 'design_key' => '');
+	pg_assert_true(pg_install_owed_is_result($applied), 'applied steps make the result screen');
+
+	$design = array('busy' => false, 'lines' => array(), 'pending' => array('design'), 'design_key' => 'abc');
+	pg_assert_true(pg_install_owed_is_result($design), 'a design template still to send makes the result screen');
+
+	$busy = array('busy' => true, 'lines' => array(), 'pending' => array('site_name'), 'design_key' => '');
+	pg_assert_false(pg_install_owed_is_result($busy), 'a lock held by another door leaves the existing-site screen');
+
+	$nothing = array('busy' => false, 'lines' => array(), 'pending' => array(), 'design_key' => '');
+	pg_assert_false(pg_install_owed_is_result($nothing), 'nothing applied leaves the existing-site screen');
+}
+
+function test_install_owed_notice_leads_to_the_panel_on_the_result_screen()
+{
+	$answer = array('busy' => false, 'lines' => array(array('Site name', 'Fırın', 'ok')), 'pending' => array(), 'design_key' => 'k1');
+
+	$result = pg_install_owed_notice_html($answer, true);
+	pg_assert_contains('href="../welcome.php"', $result, 'the main button goes where "Back to the control panel" goes');
+	pg_assert_contains('class="pg-button pg-button-fill"', $result, 'as the primary button');
+	pg_assert_contains(lang('Go to the control panel'), $result, 'labelled "Go to the control panel"');
+	pg_assert_contains('id="pg_design_apply" data-key="k1"', $result, 'a design template still owed keeps its request');
+	pg_assert_contains('<li>Site name <span class="fg-secondary">Fırın</span></li>', $result, 'the list of what was applied');
+
+	pg_assert_false(strpos(pg_install_owed_notice_html($answer), 'welcome.php') !== false, 'the notice beside the wizard has no button of its own');
+}

@@ -1,6 +1,6 @@
 ---
 name: install-existing-site-warning
-description: The installer opened on a database that holds a Pinegrap site says so above the first step, with a way back to the panel; the first step's card is headed "Source" (issue #12596)
+description: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Source" (#12596)
 ---
 
 ## What does the installer show when a site is already installed?
@@ -10,6 +10,13 @@ description: The installer opened on a database that holds a Pinegrap site says 
 
 ## When is it hidden?
 - While an upgrade of the site is offered and chosen: it hides and shows with the hero in `pg_install_update_mode()`, and starts hidden when the form opens on the upgrade.
+
+## What does the run that applies owed last steps show?
+- Architect (2026-12-01): only the result. The success notice listing what was applied and one primary button "Go to the control panel" (`../welcome.php`); no warning, no hero line, no progress row, no wizard.
+- Taken from `pg_install_owed_is_result()` (`includes/fn/install_owed.php`): a step applied or a design template still to send. A design template still owed keeps its line and its request on that screen.
+- A lock held by another door, nothing applied, or a later opening with nothing owed: the existing-site screen as above.
+- Why: issue #12655, the "installation is now complete" notice stood above the offer to replace that same site.
+- Tests: `tests/installer_existing_site_test.php`, `tests/install_owed_test.php`.
 
 ## What is the first step's card called?
 - "Source", the step's own name, in the card heading, its radio group's label and the summary row of the last step; "Installation Folder" is no longer used there.
