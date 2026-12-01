@@ -32,7 +32,7 @@ priority: 6
 - CP4 (M) after CP3c: Present's bar and the play options kept with the canvas. Opened on a sandbox.
 - CP5 (M) after CP4: a canvas of two scenes or more as the Slides view with Present, in the file window, Quick Look and a channel. Opened on a sandbox.
 - CP6 (S) close-out after CP5: the lasting facts to `ui/`; this file and its two steps files deleted.
-- Detail: `canvas-presentations-steps.md` (CP1 to CP3), `-steps-3.md` (CP3b, CP3c), `-steps-2.md` (CP4 to CP6).
+- Detail: `canvas-presentations-steps.md` (CP1 to CP3), `-steps-3.md` (CP3b), `-steps-4.md` (CP3c), `-steps-2.md` (CP4 to CP6).
 - One worker at a time: every step changes the editor's scene parts.
 
 ## What is not covered?

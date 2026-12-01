@@ -1,6 +1,6 @@
 ---
 name: canvas-presentations-steps-3
-description: Plan canvas-presentations, CP3b (a presentation saves as a .pptx, a slide per scene; the scene's PNG under the Save arrow) and CP3c (text and pictures as PowerPoint's own boxes)
+description: Plan canvas-presentations, CP3b: a presentation saves as a .pptx, a slide per scene; the scene's PNG under the Save arrow; names, doors, tests
 ---
 
 ## Where is the plan?
@@ -32,10 +32,4 @@ description: Plan canvas-presentations, CP3b (a presentation saves as a .pptx, a
 - Sandbox: New presentation from the File Manager, three scenes, saved, closed, opened again and changed; the same from a channel; the file downloaded and opened in PowerPoint or LibreOffice (say which in the PR); a .png canvas given a second scene; 1,440 and 390 px, light and dark.
 - Memory: `ui/image-editor-canvas-save.md`, `ui/image-editor-new-presentation.md`, a file for the writer under `platform/`.
 
-## CP3c: PowerPoint's own boxes
-- A scene whose layers are only text, pictures, rectangles and ellipses, unrotated, with no effect, mask, blend or motion the slide cannot say, is written as shapes: text boxes with font, size, colour, weight and alignment, pictures as pictures, in layer order. Any other scene stays one picture, whole: never half of a scene as shapes.
-- The house reader of `platform/office-pptx-design-inheritance.md` must read back what the writer wrote to the same layers; the test is that round trip.
-- Fonts: the family's name only; no font is put into the file.
-- Sandbox: a deck with a plain scene and a rich scene, opened in PowerPoint or LibreOffice: the plain one's text can be typed in, the rich one looks as in the editor.
-
-Related: docs/memory/plans/canvas-presentations.md, docs/memory/plans/canvas-presentations-steps.md
+Related: docs/memory/plans/canvas-presentations.md, docs/memory/plans/canvas-presentations-steps-4.md

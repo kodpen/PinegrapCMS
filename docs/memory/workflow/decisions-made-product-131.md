@@ -16,6 +16,6 @@ description: Decisions made, product part 131 (2026-12-01): a presentation made 
 - Why .pptx and not the PDF the architect proposed: it is the file people know a presentation by, PowerPoint, Keynote and Google Slides open it, and the product already previews and reads it.
 - The architect's part: at first each slide is a picture of its scene; plain scenes become PowerPoint's own text boxes in the step after (CP3c). The canvas's document is kept beside the file, so it opens again with its layers.
 - Running sites: a canvas saved as a .png stays a .png and keeps opening; one with several scenes is offered "Save as a presentation" and the .png is not removed.
-- Plan: `plans/canvas-presentations.md`, steps CP3b and CP3c (`plans/canvas-presentations-steps-3.md`).
+- Plan: `plans/canvas-presentations.md`, steps CP3b and CP3c (`plans/canvas-presentations-steps-3.md`, `-steps-4.md`).
 
 Related: docs/memory/workflow/decisions-made-product-130.md, docs/memory/plans/canvas-presentations.md
