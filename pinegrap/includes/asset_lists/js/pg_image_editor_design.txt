@@ -1,0 +1,4 @@
+# assets/js/pg_image_editor_design.min.js
+# The design file's Import, loaded by the canvas when it is used.
+
+assets/js/pg_image_editor_design.js

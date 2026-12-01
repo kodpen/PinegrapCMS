@@ -1,0 +1,4 @@
+# assets/js/pg_image_editor_subject.min.js
+# Select subject's cut, started as a worker by pg_image_editor_area.js.
+
+assets/js/pg_image_editor_subject.js

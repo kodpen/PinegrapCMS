@@ -1,0 +1,5 @@
+# assets/js/workspace_side.min.js
+# The Workspace list of the main menu, on every panel page of the
+# team: small, and apart from the workspace's own set.
+
+assets/js/workspace_side.js

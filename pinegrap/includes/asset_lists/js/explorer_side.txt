@@ -1,0 +1,4 @@
+# assets/js/explorer_side.min.js
+# The explorer's tree in the File Manager and Catalog Manager panels.
+
+assets/js/explorer_side.js

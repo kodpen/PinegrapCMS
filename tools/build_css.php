@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Builds the minified stylesheets the panel serves. The list of what is built
- * from what is pg_css_bundles() (pinegrap/includes/fn/output.php), the same
+ * from what is pg_css_bundles() (pinegrap/includes/fn/asset_lists.php, one list
+ * file a stylesheet under pinegrap/includes/asset_lists/css/), the same
  * list the panel reads its stylesheet address from. Each .min.css is its
  * source through pg_css_minify() (tools/css_minify.php): no comments and only
  * the whitespace that counts, nothing reordered or rewritten.

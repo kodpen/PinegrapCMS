@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Builds the minified scripts the panel serves. The list of what is built
- * from what is pg_js_bundles() (pinegrap/includes/fn/output.php), the same
+ * from what is pg_js_bundles() (pinegrap/includes/fn/asset_lists.php, one list
+ * file a bundle under pinegrap/includes/asset_lists/js/), the same
  * list the screens read, so a script cannot be served from a bundle this tool
  * does not build. Each .min.js is its sources, in order, through terser with
  * the flags below: compressed, mangled and ASCII only (emoji and other

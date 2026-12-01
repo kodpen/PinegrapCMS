@@ -1,0 +1,5 @@
+# assets/js/pg_report_view.min.js
+# The report screens' figures and chart (view_order_report.php),
+# loaded after pg_dash.min.js, whose drawing they use.
+
+assets/js/pg_report_view.js

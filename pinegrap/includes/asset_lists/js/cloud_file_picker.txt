@@ -1,0 +1,4 @@
+# assets/js/cloud_file_picker.min.js
+# The cloud file picker of the Upload File screen (add_file.php).
+
+assets/js/cloud_file_picker.js

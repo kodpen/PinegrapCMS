@@ -142,7 +142,7 @@ function test_workspace_my_calendar_ways_in()
 	$urls = array_column($groups['tools'], 'url', 'key');
 	pg_assert_same('/pg/workspace_my_calendar.php', $urls['my_calendar'] ?? '', 'the Workspace menu');
 	pg_assert_same('my_calendar', ws_side_screen('/pg/workspace_my_calendar.php'));
-	pg_assert_contains("'assets/js/workspace_my_calendar.js'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'bundled');
+	pg_assert_true(in_array('assets/js/workspace_my_calendar.js', pg_js_bundles()['assets/js/workspace.min.js'], true), 'bundled');
 }
 
 // My calendar's plan drawer and its roadmap build their fields from the

@@ -1,0 +1,47 @@
+# assets/js/workspace.min.js
+# The scripts of every Workspace screen and of a record's Workspace drawer:
+# one file, fetched and compiled once for all of them. workspace.js runs last.
+
+assets/js/workspace_editor.js
+assets/js/workspace_recurrence.js
+assets/js/workspace_events.js
+assets/js/workspace_templates.js
+assets/js/workspace_task_time.js
+assets/js/workspace_task_links.js
+assets/js/workspace_task_delegate.js
+assets/js/workspace_my_tasks.js
+assets/js/workspace_my_tasks_board.js
+assets/js/workspace_task_approval.js
+assets/js/workspace_task_read.js
+assets/js/workspace_approvals.js
+assets/js/workspace_acks.js
+assets/js/workspace_canvas_picture.js
+assets/js/workspace_page_card.js
+assets/js/workspace_mail.js
+assets/js/workspace_status.js
+assets/js/workspace_voice.js
+assets/js/workspace_call_background.js
+assets/js/workspace_calls.js
+assets/js/workspace_customer.js
+assets/js/workspace_flow_flag.js
+assets/js/workspace_note_list.js
+assets/js/workspace_note_groups.js
+assets/js/workspace_note_tabs.js
+assets/js/workspace_note_group_shares.js
+assets/js/workspace_note_lock.js
+assets/js/workspace_note_page.js
+assets/js/workspace_channel_notes.js
+assets/js/workspace_memory.js
+assets/js/workspace_channel_agents.js
+assets/js/workspace_channel_activity.js
+assets/js/workspace_conversation_timeline.js
+assets/js/workspace_calendar_cells.js
+assets/js/workspace_my_calendar_roadmap.js
+assets/js/workspace_my_calendar_week.js
+assets/js/workspace_my_calendar_move.js
+assets/js/workspace_my_calendar.js
+assets/js/workspace_translate.js
+assets/js/workspace_highlights.js
+assets/js/workspace_token_retry.js
+assets/js/workspace_replies.js
+assets/js/workspace.js

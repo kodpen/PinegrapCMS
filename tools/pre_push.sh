@@ -248,7 +248,7 @@ check_commit() {
 				*) code=1 ;;
 			esac
 			case "$path" in
-				pinegrap/assets/js/*|pinegrap/includes/fn/output.php|tools/build_js.php) js=1 ;;
+				pinegrap/assets/js/*|pinegrap/includes/fn/output.php|pinegrap/includes/fn/asset_lists.php|pinegrap/includes/asset_lists/js/*|tools/build_js.php) js=1 ;;
 			esac
 			if [ "$status" != 'D' ]; then
 				case "$path" in

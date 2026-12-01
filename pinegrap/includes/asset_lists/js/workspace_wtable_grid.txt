@@ -1,0 +1,6 @@
+# assets/js/workspace_wtable_grid.min.js
+# A Data table's cells changed in its grid and its rows' order
+# (workspace_wtables.php).
+
+assets/js/workspace_wtable_grid.js
+assets/js/workspace_wtable_order.js

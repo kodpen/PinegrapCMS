@@ -278,7 +278,8 @@ function test_page_clicks_script_who_gets_it()
 	pg_assert_contains("'public' => (\$access_control_type == 'public'),", $page, 'a folder open to everyone');
 	pg_assert_contains("'signed_in' => (bool) USER_LOGGED_IN,", $page, 'no signed-in member');
 
-	pg_assert_contains("'assets/js/pg_clicks.min.js'               => array('assets/js/pg_clicks.src.js'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/output.php'), 'the bundle');
+	$bundles = pg_js_bundles();
+	pg_assert_same(array('assets/js/pg_clicks.src.js'), $bundles['assets/js/pg_clicks.min.js'], 'the bundle');
 }
 
 function test_page_clicks_features_card_uses_the_one_reader_and_saver()

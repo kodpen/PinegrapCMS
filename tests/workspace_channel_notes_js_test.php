@@ -275,13 +275,13 @@ function test_workspace_channel_notes_js_hooks()
 {
 	$script = workspace_channel_notes_js_test_source();
 	$workspace = workspace_channel_notes_js_test_source('assets/js/workspace.js');
-	$output = workspace_channel_notes_js_test_source('includes/fn/output.php');
+	$output = pg_js_bundles()['assets/js/workspace.min.js'];
 	$notes = workspace_channel_notes_js_test_source('includes/workspace/notes.php');
 	$css = workspace_channel_notes_js_test_source('assets/css/backend.src.css');
 
 	pg_assert_contains('window.PGWsChannelNotes = {', $script, 'the script lends card() and write()');
-	pg_assert_contains("'assets/js/workspace_channel_notes.js',", $output, 'the script is in the workspace bundle (pg_js_bundles())');
-	pg_assert_true(strpos($output, "'assets/js/workspace_channel_notes.js'") < strpos($output, "'assets/js/workspace.js',"), 'and printed before workspace.js');
+	pg_assert_true(in_array('assets/js/workspace_channel_notes.js', $output, true), 'the script is in the workspace bundle (pg_js_bundles())');
+	pg_assert_true(array_search('assets/js/workspace_channel_notes.js', $output, true) < array_search('assets/js/workspace.js', $output, true), 'and printed before workspace.js');
 	pg_assert_contains('window.PGWsChannelNotes.card(window.PGWsKit, card, Object.assign(self.noteHooks(), {', $workspace, 'noteCardNode() draws the card through the script');
 	pg_assert_contains("label: t('cn_write')", $workspace, 'the attach menu offers Write a note');
 	pg_assert_contains('!self.isThread && !self.era && !!self.channel && !!self.channel.can_post', $workspace, 'only to who may post in the channel, not in a thread');

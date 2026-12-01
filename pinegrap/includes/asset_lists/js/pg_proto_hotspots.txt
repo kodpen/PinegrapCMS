@@ -1,0 +1,4 @@
+# assets/js/pg_proto_hotspots.min.js
+# The Prototype view's hotspot collector (window.PGProtoHotspots).
+
+assets/js/pg_proto_hotspots.js

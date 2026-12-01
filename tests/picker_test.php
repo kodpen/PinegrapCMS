@@ -407,7 +407,8 @@ function test_picker_dialog_texts_and_script()
 	pg_assert_true(count($found[1]) > 30, 'the script reads its words through t()');
 
 	$module = picker_test_source('includes/fn/picker.php');
-	pg_assert_contains("'assets/js/pg_picker.min.js'              => array('assets/js/pg_picker.js')", picker_test_source('includes/fn/output.php'));
+	$bundles = pg_js_bundles();
+	pg_assert_same(array('assets/js/pg_picker.js'), $bundles['assets/js/pg_picker.min.js']);
 	pg_assert_contains('id="pg_picker_config"', $module);
 	pg_assert_contains('JSON_HEX_TAG', $module, 'the settings cannot close their script tag');
 	pg_assert_contains("pg_picker_field('site_icon', 'site_icon', pg_site_icon_name()", picker_test_source('includes/settings/prep.php'));

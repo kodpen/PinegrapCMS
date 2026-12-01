@@ -189,7 +189,7 @@ function test_workspace_memory_panel_wiring()
 		pg_assert_same(1, substr_count($source('includes/workspace/actions.php'), "case '" . $action . "':"), $action . ' is handled');
 	}
 
-	pg_assert_true(strpos($source('includes/fn/output.php'), "'assets/js/workspace_memory.js',") !== false, 'the tab is in workspace.min.js');
+	pg_assert_true(in_array('assets/js/workspace_memory.js', pg_js_bundles()['assets/js/workspace.min.js'], true), 'the tab is in workspace.min.js');
 	pg_assert_true(strpos($source('assets/js/workspace.min.js'), 'PGWsMemory') !== false, 'the bundle is built');
 }
 

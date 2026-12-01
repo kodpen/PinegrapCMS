@@ -1,0 +1,5 @@
+# assets/js/chat_backend.min.js
+# The panel's chat page (conversations.php, pg_chat_render_page()),
+# which names chat_backend.<ENVIRONMENT_SUFFIX>.js itself.
+
+assets/js/chat_backend.src.js

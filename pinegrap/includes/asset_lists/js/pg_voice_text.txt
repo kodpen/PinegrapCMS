@@ -1,0 +1,5 @@
+# assets/js/pg_voice_text.min.js
+# "Convert to text" under a voice message, loaded before
+# workspace.min.js and beside the chat page's script.
+
+assets/js/pg_voice_text.js

@@ -1,0 +1,5 @@
+# assets/js/pg_image_editor_encode.min.js
+# The image editor's animation encoder, started as a worker (or on the
+# page) by pg_image_editor_render.js.
+
+assets/js/pg_image_editor_encode.js

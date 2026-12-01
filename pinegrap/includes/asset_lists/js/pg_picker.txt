@@ -1,0 +1,5 @@
+# assets/js/pg_picker.min.js
+# The picker dialog (window.pgPicker, includes/fn/picker.php), printed
+# by pg_picker_script() on the screens that open it.
+
+assets/js/pg_picker.js

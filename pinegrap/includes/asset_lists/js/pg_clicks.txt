@@ -1,0 +1,4 @@
+# assets/js/pg_clicks.min.js
+# Clicks and scroll depth of public pages (includes/fn/page_clicks.php).
+
+assets/js/pg_clicks.src.js

@@ -1,0 +1,4 @@
+# assets/js/pg_vitals.min.js
+# The real-user speed beacon of public pages (includes/fn/page_vitals.php).
+
+assets/js/pg_vitals.src.js

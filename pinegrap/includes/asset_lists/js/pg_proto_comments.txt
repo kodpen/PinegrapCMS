@@ -1,0 +1,5 @@
+# assets/js/pg_proto_comments.min.js
+# The comment mode of a share link's prototype viewer
+# (window.PGProtoComments, prototype.php).
+
+assets/js/pg_proto_comments.js

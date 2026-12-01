@@ -1,0 +1,4 @@
+# assets/js/pg_visitors.min.js
+# The Visitors overview (visitors.php): its period bar and charts.
+
+assets/js/pg_visitors.src.js
