@@ -131,7 +131,7 @@
 - indexnow-ping-result.md: The IndexNow ping in update_sitemap_and_ping() logs success only for HTTP 200/202; a refusal (400, 403, 422, 429) logs 'IndexNow ping failed: HTTP <code>'
 - install-command-line.md: php install/index.php install (PR #621): a starter site from PG_INSTALL_* variables without the screen; what it refuses, output and exit status, how the screen's code runs
 - install-design-step.md: The installer's Site Design screen: live-picture tiles, the chosen template's block and tour, pickers set to the template's theme, 1440 px width, designer scripts loaded in order [decision: decisions-made-product-35.md]
-- install-existing-site-warning.md: The installer opened on a database that holds a Pinegrap site says so above the first step, with a way back to the panel; the first step's card is headed "Source" (issue #12596)
+- install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Source" (#12596) [decision: here]
 - install-owed-steps.md: The last steps of a new installation are owed in its restore state and run once by whichever door finishes the versions; a cut request is posted again.
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
@@ -201,6 +201,7 @@
 - office-formula-engine.md: The simple formula reader and calculator (includes/fn/office_formula.php, SF1): what is a simple formula, the tree, cells read, stored text, Turkish names, values as Excel gives them, limits
 - office-formula-functions.md: The sheet's formula function registry (pg_office_formula_functions(), SC1), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
 - office-formula-numbers.md: Number functions of the formula engine and twin: ROUND family on Excel's 15 shown digits, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN, Turkish names, the calculator tie test
+- office-formula-site-figures.md: Sheet formulas typed and shown with the site's figures (SC4): "=B2*1,5" where the decimal is a comma, ";" and ", " part arguments, pg_office_formula_typed() and its twin [decision: here]
 - office-formula-twin-traps.md: Where the formula twins (office_formula.php, pg_office_formula.js) once answered apart or the browser broke, found by the sheet-formulas hunt (#12498), and how a new case is checked
 - office-new-files.md: New spreadsheet and New document (OE5, PR #11119): the File Manager's New menu and a channel's attach menu make an empty .xlsx or .docx with the product's writer and open it for editing
 - office-ods-preview.md: .ods as a workbook in Quick Look, the file window and a channel's Preview (PR #10519): read through the sheet reader, the preview's limits, the cell ceiling, the shared walk, view only
