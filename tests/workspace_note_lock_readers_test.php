@@ -53,6 +53,7 @@ function workspace_note_lock_readers()
 		'includes/workspace/meetings.php'           => 'none: finds the note id; it opens through ws_note_get and is transferred through ws_meeting_transfer, both gated',
 		'includes/workspace/templates.php'          => 'none: copies notes shared in a channel, and a locked note is never shared',
 		'includes/workspace/notify.php'             => 'ws_note_lock_name(',
+		'includes/workspace/notice_places.php'      => 'none: a note id joined to count its notification lines; reads no note',
 		'includes/workspace/changes.php'            => 'none: names the table for a new note',
 		'includes/fn/image.php'                     => 'none: folder ids for image cleanup, no text',
 		'includes/panel/actions.php'                => 'none: action names',

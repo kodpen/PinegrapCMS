@@ -1,20 +1,30 @@
 ---
 name: workspace-notice-places
-description: Where a Workspace notification is counted in the main menu's list: ws_notice_lines/places/apply/count, the `notices` key on channel and discussion rows and the payload's sum
+description: Where a Workspace notification is counted in the main menu's list: on a channel or discussion row, or on a tools dock cell (ws_notice_tool_kinds), what reads a cell's line, the payload's sum
 ---
 
 ## Which functions count notifications by place?
-- `includes/workspace/notice_places.php` (loaded by `bootstrap.php`). `ws_notice_lines($user_id)`: one grouped read of the reader's `ws_inbox` lines with `read_at = 0` and `channel_id > 0`, channel id to count.
-- `ws_notice_places($lines, $channels, $threads, $parents)` is pure: a line of a channel row counts there, of a discussion row there, of a discussion the list does not draw on its parent's row (via `$parents`); any other line is left out. `sum` is only what was placed.
-- `ws_notice_apply($viewer, $channels, $threads)` puts `notices` on every row (0 when none) and gives the sum; it reads `ws_threads` parents in one query, only for ids in neither list.
-- `ws_notice_count($user_id)` (static cache): one `COUNT(*)` for a page that draws no list. A line counts when its channel, or a discussion's parent, is not archived, not a mailbox room, and public or has the reader as a member: the rule of `ws_channels_for()`.
+- `includes/workspace/notice_places.php` (loaded by `bootstrap.php`). `ws_notice_lines($user_id)`: one grouped read of the reader's unread `ws_inbox` lines with `channel_id > 0`, channel id to count.
+- `ws_notice_places($lines, $channels, $threads, $parents, $tools, $cells)` is pure: a line of a channel row counts there, of a discussion row there, of a discussion the list does not draw on its parent's row; a line with no channel on its tool cell (below). `sum` is only what was placed.
+- `ws_notice_apply($viewer, $channels, $threads, $tools)` puts `notices` on every row and every `nav.tools` cell (0 when none) and gives `tool_notices` and the sum.
+- `ws_notice_count($user_id, $viewer)` (static cache): one `SELECT` for a page that draws no list, the channel lines plus the cells' (`ws_notice_tool_count_sql()`). A channel line counts by the rule of `ws_channels_for()`.
+
+## Which cell takes a line with no channel?
+- `ws_notice_tool_kinds()` maps every kind `ws_notify()` writes to a cell key or `''` (bell alone: `mail_*`, `scheduled_message`, …). It lives in `notice_places.php`, not `notify.php`: the menu's slot loads only that file. A kind placed nowhere fails `tests/workspace_notice_places_test.php`.
+- `scheduled_failed` goes on Flows only where Flows lists the reader's scheduled actions (`ws_flows_scheduled()`'s rule). A cell the list does not draw counts nothing.
+- Records, not lines: a task (`task_id`), a note that still exists, the flow of a known `flow_finished` run count 1 however many lines; every other line counts 1.
+
+## What reads a cell's line?
+- The record opened: `ws_task_get` and the API's GET of one task (`ws_inbox_mark_task_read()`); `ws_note_get` with `seen`; `ws_flow_get` and the API's GET of one flow (`ws_notice_flow_read()`). The assistant's API reads read nothing.
+- The cell's screen opened, for a line that names no record (`ws_notice_tool_read($viewer, $key)`, kinds in `ws_notice_tool_read_kinds()`): the flow list (not the composer's runnable list), `ws_notes` with `screen=1` (the first load, never the 30 s poll), `ws_calendar`, `ws_my_calendar`, `workspace_wtables.php`. A line whose note or run is gone is read there too. My Tasks' screen reads nothing.
+- Each answer carries `cell_notices`; the screen calls `PGWsSide.notices(key, count)`, which lowers the cell, the sum and the menu row. Every read goes through `ws_inbox_mark_read()`, so the bell follows.
 
 ## Where is `notices` sent?
-- `ws_side_payload()`: `notices` is the sum; `channels` and `threads` rows carry `notices`. `ws_bootstrap` and the `ws_sync` answer carry the same where they carry `inbox`; a `lean` bootstrap gives `null`.
-- `inbox` and each row's `mentions` stay until the list draws `notices` (plan `workspace-notification-places`, NP3). The bell's `ws_inbox_unread_count()` is unchanged.
+- `ws_side_payload()`: `notices` is the sum; channel, discussion and `nav.tools` entries carry `notices`. `ws_bootstrap` and `ws_sync` carry `notices`, `channels`, `threads`, `tool_notices`; a `lean` bootstrap gives `null`.
 
 ## Which edge cases differ?
-- A discussion listed in "My discussions" counts on its own row in the list; `ws_notice_count()` checks only its parent. They differ only for a listed discussion whose parent the list does not draw (a mailbox room's discussion, a private channel staff read for inspection).
+- A listed discussion whose parent the list does not draw counts in the list, not in `ws_notice_count()`.
+- A note the reader lost access to stays counted until its line is read in the bell.
 - `tests/workspace_mail_room_hidden_test.php` lists `ws_notice_count` as a `ws_channels` reader that leaves the room out.
 
-Related: docs/memory/plans/workspace-notification-places.md, docs/memory/workspace/workspace-menu-list.md
+Related: docs/memory/workspace/workspace-menu-tools.md, docs/memory/ui/notifications-one-inbox.md

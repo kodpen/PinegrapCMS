@@ -181,7 +181,12 @@ function test_notification_bell_delete_panel_actions()
 
 	pg_assert_same(2, substr_count($js, 'pg_bell_notice_count(response);'), 'the bell paints the count after a change and after Delete All');
 	pg_assert_contains('window.PGWsSide.notices(response.notices)', $js, 'through the Workspace list');
-	pg_assert_contains('notices: function (count)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js'), 'the list paints it');
+	// A number is the menu row's count; a cell's key comes with its counts.
+	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$api = substr($side, (int) strpos($side, 'notices: function (count, cellCount, menuCount)'));
+
+	pg_assert_contains('notices: function (count, cellCount, menuCount)', $side, 'the list paints it');
+	pg_assert_contains('paintRowBadge(count);', substr($api, 0, (int) strpos($api, "\n        },")), 'a number paints the menu row');
 }
 
 // The step marks read only unread lines with no workspace bell row addressed

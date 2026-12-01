@@ -407,7 +407,9 @@ function test_workspace_side_payload_carries_the_notices()
 {
 	$payload = pg_test_function_source('ws_side_payload');
 
-	pg_assert_contains('$places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer));', $payload, 'the rows come through ws_notice_apply()');
+	pg_assert_contains('$places = ws_notice_apply($viewer, ws_channels_for($viewer), ws_threads_for($viewer), $nav[\'tools\']);', $payload, 'the rows and the tools dock\'s cells come through ws_notice_apply()');
+	pg_assert_contains("\$nav['tools'] = \$places['tools'];", $payload, 'each cell carries its notices');
+	pg_assert_contains("'nav'      => \$nav,", $payload);
 	pg_assert_contains("'notices'  => \$places['sum'],", $payload, 'the sum');
 	pg_assert_contains("'channels' => \$places['channels'],", $payload);
 	pg_assert_contains("'threads'  => \$places['threads'],", $payload);
@@ -423,6 +425,8 @@ function test_workspace_side_payload_carries_the_notices()
 	pg_assert_contains("'threads'     => !\$workspace ? array() : (\$lean ? null : \$places['threads']),", $boot);
 	pg_assert_contains("\$out['notices'] = \$places['sum'];", $actions, 'the sync answer');
 	pg_assert_contains("\$out['threads'] = \$places['threads'];", $actions);
+	pg_assert_contains("'tool_notices' => !\$workspace ? array() : (\$lean ? null : \$places['tool_notices']),", $boot, 'the cells\' part of the sum');
+	pg_assert_contains("\$out['tool_notices'] = \$places['tool_notices'];", $actions);
 	pg_assert_false(strpos($boot, "'inbox'") !== false, 'the bootstrap carries no inbox count');
 	pg_assert_false(strpos($actions, "\$out['inbox']") !== false, 'nor the sync answer');
 
@@ -434,11 +438,59 @@ function test_workspace_side_payload_carries_the_notices()
 		pg_assert_false(strpos($slot, $call) !== false, 'slot 23 does not call ' . $call);
 	}
 
-	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');\n            \$menu_items[23]['badge'] = ws_notice_count((int) \$user['id']);", $slot, 'the badge is the placed notices, with their file loaded');
+	pg_assert_contains("require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');\n            \$menu_items[23]['badge'] = ws_notice_count((int) \$user['id'], \$ws_menu_rights);", $slot, 'the badge is the placed notices, cells included, with their file loaded');
 
 	// The channel screen keeps the sum as the list does.
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
 	pg_assert_false(strpos($js, 'BOOT.inbox') !== false, 'the channel screen no longer reads BOOT.inbox');
 	pg_assert_contains('notices: BOOT.notices || 0', $js, 'the list gets the sum from the screen');
 	pg_assert_same(2, substr_count($js, "BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));\n                        item.notices = 0;"), 'a channel or a discussion opened lowers the sum at once');
+	pg_assert_contains('tool_notices: BOOT.tool_notices || null', $js, 'the channel screen hands the cells\' counts to the list');
+}
+
+// A tools dock cell shows its notifications in the accent; a due count with
+// no notification stays quiet, and the screen reader hears both.
+function test_workspace_side_cell_shows_its_notifications()
+{
+	$side = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
+	$cell = substr($side, strpos($side, 'function navCell(item, active, count, notices) {'));
+	$cell = substr($cell, 0, strpos($cell, "\n        }\n"));
+
+	pg_assert_contains("node.appendChild(el('span', 'ws-side-cell-count ws-side-cell-notice', noticed));", $cell, 'the notifications in the accent');
+	pg_assert_contains("said.push(t('side_notices', noticed));", $cell);
+	pg_assert_contains("if (!(notices > 0)) {\n                    node.appendChild(el('span', 'ws-side-cell-count', shown));", $cell, 'the due count only when no notification is shown');
+	pg_assert_contains("node.setAttribute('aria-label', item.label + ', ' + said.join(', '));", $cell, 'both are said');
+	pg_assert_false(strpos($side, 'ws-side-cell-due') !== false, 'the due count is no longer the accent');
+	pg_assert_contains("noticed[item.key] || 0", $side, 'the dock hands each cell its count');
+
+	// A screen that read its cell's lines lowers the cell and the sum.
+	pg_assert_contains("if (typeof count === 'string') {\n                setCellNotices(count, cellCount, menuCount);", $side);
+	pg_assert_contains('state.data.notices = sum;', $side);
+	pg_assert_contains('paintRowBadge(sum);', $side, 'the menu row follows');
+	pg_assert_contains("if (!state.data) {\n            if ((typeof menuCount === 'number') && (menuCount >= 0)) {\n                paintRowBadge(menuCount);", $side, 'with the list not loaded, the row takes the menu\'s count');
+
+	$actions = pg_test_function_source('ws_handle_action');
+
+	pg_assert_same(5, substr_count($actions, "'menu_notices' => ws_notice_menu_count(\$viewer, \$cell)"), 'each answer that gives a cell\'s count gives the menu\'s');
+	pg_assert_same(2, substr_count($actions, '+ ws_notice_cell_answer($viewer, '), 'the calendars too');
+	pg_assert_contains('ws_notice_count(', pg_test_function_source('ws_notice_menu_count'));
+
+	$sources = array(
+		'workspace.js' => array("PGWsSide.notices('tasks', data.cell_notices, data.menu_notices)", "PGWsSide.notices('calendar', result.cell_notices, result.menu_notices)", "PGWsSide.notices('notes', data.cell_notices, data.menu_notices)"),
+		'workspace_flow.js' => array("PGWsSide.notices('flows', data.cell_notices, data.menu_notices)"),
+		'workspace_my_calendar.js' => array("PGWsSide.notices('my_calendar', result.cell_notices, result.menu_notices)"),
+	);
+
+	foreach ($sources as $file => $calls) {
+		$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/' . $file);
+
+		foreach ($calls as $call) {
+			pg_assert_contains($call, $code, $file . ' answers its cell');
+		}
+	}
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains('.ws-menu-side .ws-side-cell-count.ws-side-cell-notice', $css);
+	pg_assert_false(strpos($css, 'ws-side-cell-due') !== false);
 }

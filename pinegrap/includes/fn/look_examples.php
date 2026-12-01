@@ -1320,20 +1320,21 @@ function pg_look_examples_slides_pattern($p)
 
 /**
  * The Workspace list's tools dock (boards L1, L2 of plans/workspace-interface):
- * the head line with "⋯", the cells four across with My Tasks' count, and
- * More open as a card over the list.
+ * the head line with "⋯", the cells four across with My Tasks' count of
+ * tasks due (quiet) and the Notes cell's notifications (accent), and More
+ * open as a card over the list.
  *
  * @param string $p the pane's prefix, keeping the ids of the two panes apart
  * @return array id, title, classes, html
  */
 function pg_look_examples_tools_dock_pattern($p)
 {
-    $cell = function ($key, $name, $label, $icon, $active, $count) {
+    $cell = function ($key, $name, $label, $icon, $active, $count, $notice = false) {
         return '<a href="#" class="ws-side-cell' . ($active ? ' active' : '') . '" data-ws-nav="' . $key . '" title="' . h($label) . '"'
             . ($active ? ' aria-current="page"' : '') . '>'
             . '<span class="pg-icon-tile ws-side-cell-tile" aria-hidden="true"><i class="bi ' . $icon . '"></i></span>'
             . '<span class="ws-side-cell-name">' . h($name) . '</span>'
-            . (($count > 0) ? '<span class="ws-side-cell-count ws-side-cell-due">' . (int) $count . '</span>' : '')
+            . (($count > 0) ? '<span class="ws-side-cell-count' . ($notice ? ' ws-side-cell-notice' : '') . '">' . (int) $count . '</span>' : '')
             . '</a>';
     };
     $row = function ($key, $label, $icon) {
@@ -1343,7 +1344,7 @@ function pg_look_examples_tools_dock_pattern($p)
     return array(
         'id'      => 'pattern-tools-dock',
         'title'   => lang('Tools dock'),
-        'classes' => array('.ws-menu-side', '.ws-side-dock', '.ws-side-dock-head', '.pg-icon-button', '.ws-side-more-card', '.ws-side-cells', '.ws-side-cell', '.ws-side-cell-tile', '.ws-side-cell-name', '.ws-side-cell-count', '.ws-side-cell-due'),
+        'classes' => array('.ws-menu-side', '.ws-side-dock', '.ws-side-dock-head', '.pg-icon-button', '.ws-side-more-card', '.ws-side-cells', '.ws-side-cell', '.ws-side-cell-tile', '.ws-side-cell-name', '.ws-side-cell-count', '.ws-side-cell-notice'),
         'html'    => '<div class="ws-menu-side pg-look-ws-list pg-look-ws-dock">'
             . '<div class="ws-side-dock" role="group" aria-label="' . h(lang('Tools')) . '">'
             . '<div class="ws-side-dock-head"><span>' . h(lang('Tools')) . '</span>'
@@ -1356,7 +1357,7 @@ function pg_look_examples_tools_dock_pattern($p)
             . '</div>'
             . '<div class="ws-side-cells">'
             . $cell('tasks', lang('Tasks'), lang('My Tasks'), 'bi-check2-square', true, 3)
-            . $cell('notes', lang('Notes'), lang('My Notes'), 'bi-journal-text', false, 0)
+            . $cell('notes', lang('Notes'), lang('My Notes'), 'bi-journal-text', false, 2, true)
             . $cell('wtables', lang('Data'), lang('Data'), 'bi-table', false, 0)
             . $cell('flows', lang('Flows'), lang('Automation flows'), 'bi-diagram-3', false, 0)
             . $cell('calendar', lang('Calendar'), lang('Work Calendar'), 'bi-calendar3', false, 0)
