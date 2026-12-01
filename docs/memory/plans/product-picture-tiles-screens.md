@@ -1,6 +1,6 @@
 ---
 name: product-picture-tiles-screens
-description: Plan product-picture-tiles: the Pictures card, a tile's states, a picture's menu, the options sheet, the line under the tiles and the variant strip in words, by the drawing's boards
+description: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 ---
 
 ## How is the Pictures card put together? (board 2)
@@ -24,14 +24,14 @@ description: Plan product-picture-tiles: the Pictures card, a tile's states, a p
 - The four file actions are left out for a person who may not edit the file and greyed on a picture kept as an address. On a phone the menu is the phone sheet and adds "Move earlier" and "Move later".
 
 ## What is in the options sheet? (board 5)
-- "Upload options": the switch "Compress and scale down" with one line of help; "Upload to" (today's folder select); the rows "Image settings" (Site Settings where Image Optimization is, for who may open it) and "Template tags" (the dialog of today's code button).
+- "Upload options": the switch "Compress and scale down" with one line of help; "Upload to" (today's select); the rows "Image settings" (Site Settings where Image Optimization is, for who may open it) and "Template tags" (the dialog of today's code button).
 - The switch is on when the screen opens and is saved nowhere; off and greyed with "Turned off in Image settings" when the shop's setting is off.
 
 ## What does the line under the tiles say? (board 6)
 - One sentence about the last thing that happened, until the next: photos uploaded and what compression saved (teal tick); photos under the minimum, with "Show" that rings the tile (amber); a file action's result ("… optimized. 2.8 MB → 640 KB"); "… removed from this product. The file stays in the File Manager." with "Undo".
 - Remove asks nothing; Undo puts the tile back in its place.
 
-## How is a variant's strip drawn? (board 7; the keys of board 8 are in `product-picture-tiles-steps.md`)
+## How is a variant's strip drawn? (board 7)
 - 38 px tiles rounded 9; the cross shows on the tile pointed at; tiles drag within their strip.
 - The plus opens a sheet "Pictures of <variant>": the product's pictures to tick on and off, then "Choose from Files" and "Upload" for a picture the product lacks; one brought there joins the variant only.
 
