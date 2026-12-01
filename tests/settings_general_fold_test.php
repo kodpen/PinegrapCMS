@@ -128,7 +128,7 @@ function test_settings_general_fold_cards()
 	$organization = settings_general_fold_test_card('pgset-organization');
 	$groups = array(
 		strpos($organization, "<h3 class=\"pg-group-label mb-0\">' . lang('Name and address')"),
-		strpos($organization, "<label for=\"setting_email_address\" class=\"pg-group-label d-block mb-0\">' . lang('Support E-mail Address')"),
+		strpos($organization, "<h3 class=\"pg-group-label mb-0\">' . lang('E-mail')"),
 		strpos($organization, "<h3 class=\"pg-group-label mb-0\">' . lang('Seller')"),
 	);
 	pg_assert_true(!in_array(false, $groups, true) && ($groups[0] < $groups[1]) && ($groups[1] < $groups[2]), 'Organization in three groups, in order');
@@ -136,6 +136,14 @@ function test_settings_general_fold_cards()
 	pg_assert_true(strpos($organization, '$output_organization_logo_picker') > $groups[2], 'the logo under Seller');
 	pg_assert_true(strpos($organization, 'name="erp_seller_vkn"') > $groups[2], 'the tax number under Seller');
 	pg_assert_contains("lang('System mail is sent from this address; DKIM signs with its domain when none is set.')", $organization, 'the support address says what it reaches');
+	// The settings grid draws a row (name left, field right, line under) only
+	// for a cell holding its own .form-label beside the field (#12612).
+	pg_assert_true(
+		preg_match('~<div class="pg-f-md">\s*<label for="setting_email_address" class="form-label">\' \. lang\(\'Support E-mail Address\'\) \. \'</label>\s*<input type="text" name="email_address" id="setting_email_address"~', $organization) === 1,
+		'the Support E-mail Address is one settings row: its label and field in one cell'
+	);
+	$pane = settings_general_fold_test_source('includes/settings/general.php');
+	pg_assert_false(preg_match('~<label[^>]*pg-group-label~', $pane) === 1, 'no field label drawn as a group heading');
 
 	$server = settings_general_fold_test_card('pgset-server');
 	pg_assert_false(strpos($server, 'id="ip"') !== false, 'the IP is no box');
