@@ -14,8 +14,13 @@ module: email_campaign_recipients
 
 ## What does the group list show?
 - One query per group (`pg_email_campaign_group_count_query()`) counts contacts with an address (`total`) and those the commercial rule takes (`opted_in`). `pg_email_campaign_group_label()` prints "Orders (23, opted in 3)", or "News (5)" when the two counts are equal, so a change of purpose needs no reload. A group is listed when `total > 0`.
+- With no group listed the card shows a plain note, not a red box: `pg_email_campaign_recipients_note()` picks the case from the site's groups, the groups the person reaches (`validate_contact_group_access()`) and the listed ones.
+- No group on the site: "There is no contact group yet." with "Create Contact Group" for role < 3. Groups but none reached: "You have no contact group to send to. Ask an administrator."
+- Reached groups but no address: "No contact group has a contact with an e-mail address yet." with "Create Contact" and "Import" when `validate_contacts_access($user, true)`.
+- Under each note: "You can still send the message to the address below."; the also-send-to box stays (CC1, plan create-screens-first-use). Before it the red "You do not have access to any contact groups with subscribers." showed in all three cases.
+- The card is headed "Recipients" and the from card "Sender", on Create and Edit Campaign (`pg_email_campaign_from_card()`).
 - The purpose card's transactional help warns: real transaction and relationship notices only; promotional text is sent as commercial.
 
 ## What stays per purpose at sending?
 - The bounce block applies to every purpose (`mail-deliverability.md`); the İYS refusal and the unsubscribe footer stay commercial-only (`send_email_campaign.php`, `email_campaign_job.php`).
-- Tests: `tests/email_campaign_recipients_test.php`. `db_q_campaigns_visitor_report_test.php` skips the builder calls in its placeholder count.
+- Tests: `tests/email_campaign_recipients_test.php` (the note's three cases and a listed group). `db_q_campaigns_visitor_report_test.php` skips the builder calls in its placeholder count.
