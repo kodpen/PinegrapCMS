@@ -102,7 +102,7 @@ function test_designer_palette_keyboard_tip_on_focus()
 
 function test_designer_palette_keyboard_focus_ring()
 {
-	$css = designer_palette_keyboard_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('.sd-drag-item:focus-visible', $css, 'row ring');
 	pg_assert_contains('.sd-category-toggle:focus-visible', $css, 'header ring');

@@ -261,7 +261,7 @@ function test_designer_overview_row_hints()
 // is there to cut.
 function test_designer_overview_hint_cut_before_name()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true((bool) preg_match('/\.sd-tree-hint\s*\{[^}]*text-overflow:\s*ellipsis/', $css), 'the hint is cut with an ellipsis');
 	pg_assert_true((bool) preg_match('/\.sd-tree-lbl \{ flex: 0 0 auto;/', $css), 'the label does not shrink while a hint or a mark can');

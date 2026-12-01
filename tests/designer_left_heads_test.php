@@ -51,7 +51,7 @@ function test_designer_left_heads_palette_head_is_the_tab_holder()
 
 function test_designer_left_heads_palette_tabs_css()
 {
-	$css = designer_left_heads_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	$head = designer_left_heads_rule($css, '.sd-panel-header.sd-pal-head');
 	pg_assert_contains('min-height: 40px;', $head, 'a 40 px row');
@@ -65,7 +65,7 @@ function test_designer_left_heads_palette_tabs_css()
 function test_designer_left_heads_overview_one_row()
 {
 	$js = designer_left_heads_source('assets/js/style_designer.src.js');
-	$css = designer_left_heads_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("'<button type=\"button\" class=\"sd-ov-name\" id=\"sd-ov-name\" aria-expanded=\"true\" aria-controls=\"sd-ov-body\"", $js, 'the name is a button that shuts and opens the Overview');
 	pg_assert_true(strpos($js, "'<div class=\"sd-panel-tabs sd-ov-subtabs\" id=\"sd-ov-subtabs\">'") === false, 'Tree / Notes is no row of its own');
@@ -83,7 +83,7 @@ function test_designer_left_heads_overview_one_row()
 
 function test_designer_left_heads_no_capitals_in_groups()
 {
-	$css = designer_left_heads_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true(strpos(designer_left_heads_rule($css, '.sd-category-header'), 'uppercase') === false, 'a palette group head in sentence case');
 	pg_assert_true(strpos(designer_left_heads_rule($css, '.sd-system-header'), 'uppercase') === false, 'a System list head in sentence case');

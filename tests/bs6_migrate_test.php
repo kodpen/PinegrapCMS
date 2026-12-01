@@ -247,6 +247,7 @@ function test_bs6_scope_kind()
 		'includes/designer_screen.php' => 'editor',
 		'assets/js/pg_style_predict.js' => 'editor',
 		'includes/fn/designer_vocab.php' => 'editor',
+		'assets/css/style_designer_rulers.css' => 'editor',
 		'assets/lib/bootstrap-6/js/bootstrap.js' => 'vendor',
 		'includes/dompdf/src/Dompdf.php' => 'vendor',
 		'assets/js/workspace.min.js' => 'vendor',

@@ -30,7 +30,7 @@ function bs6_designer_toast_source()
 
 function bs6_designer_toast_css()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$start = strpos($css, 'TOAST NOTIFICATIONS');
 	pg_assert_true($start !== false, 'toast section in style_designer.css');
 	$end = strpos($css, '/* =========================', (int) $start + 30);
