@@ -279,7 +279,7 @@ function pg_office_xml($zip, $name, &$status = null, $head = false)
 {
     $status = '';
     $name = (string) $name;
-    $stat = $head ? $zip->statName($name) : false;
+    $stat = ($head && ($name !== '')) ? $zip->statName($name) : false;
     $cut = ($stat !== false) && isset($stat['size'], $stat['index']) && ((float) $stat['size'] > PG_OFFICE_MAX_DOM);
 
     if ($cut) {

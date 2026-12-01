@@ -123,6 +123,8 @@ function test_ws_voice_message_is_wired()
 	pg_assert_contains("case 'send_voice_message':", $ai, 'handled');
 	pg_assert_contains('ws_voice_message_send(', $ai, 'through the shared write');
 
-	pg_assert_contains('POST /workspace/messages/voice', $read('includes/workspace/claude.php'), 'Claude is told the route');
-	pg_assert_contains('voice_unavailable', $read('includes/workspace/claude.php'), 'and what no service answers');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/claude.php');
+	$claude = ws_claude_routine_text('https://example.test/api', '');
+	pg_assert_contains('POST /workspace/messages/voice', $claude, 'Claude is told the route');
+	pg_assert_contains('voice_unavailable', $claude, 'and what no service answers');
 }

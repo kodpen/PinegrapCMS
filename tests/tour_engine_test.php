@@ -149,3 +149,30 @@ function test_tour_engine_tab_ring_takes_step_text_that_scrolls()
 
 	pg_assert_contains("querySelectorAll('[tabindex=\"0\"], button:not([disabled])')", $key, 'Tab walks the step text while it scrolls (tabindex=0 from fitBody()) as well as the buttons');
 }
+
+// A tour that opens on its own after a click or a key reached the page put its
+// click-swallowing layer under that click (#12594): it waits for a later visit.
+function test_tour_engine_auto_start_yields_to_a_first_click()
+{
+	$source = tour_engine_test_source();
+
+	pg_assert_contains("document.addEventListener('pointerdown', noteTouch, true);", $source, 'a press anywhere on the page is noted, in the capture phase');
+	pg_assert_contains("document.addEventListener('keydown', noteTouch, true);", $source, 'a key is noted too');
+
+	$note = tour_engine_test_function('noteTouch');
+
+	pg_assert_contains('if (running) { return; }', $note, 'a press on a running tour is not a press on the screen');
+	pg_assert_contains('Shift|Control|Alt|Meta', $note, 'a modifier key alone does not count');
+
+	$first = tour_engine_test_function('beginFirstUnseen');
+
+	pg_assert_true(strpos($first, 'if (touched) { return; }') !== false, 'the automatic start gives up once the page was touched');
+	pg_assert_true(strpos($first, 'if (touched) { return; }') < strpos($first, 'next.ready()'), 'asked before every wait for ready(), so a click while the screen loads counts');
+
+	$finish = tour_engine_test_function('finish');
+
+	pg_assert_true(strpos($finish, 'touched = false;') !== false, 'presses on a watched tour do not hold back the next one');
+	pg_assert_true(strpos($finish, 'touched = false;') < strpos($finish, 'beginFirstUnseen(0)'), 'cleared before the next one is asked for');
+
+	pg_assert_false(strpos(tour_engine_test_function('begin'), 'touched') !== false, 'start() from the menu plays whatever was clicked before');
+}

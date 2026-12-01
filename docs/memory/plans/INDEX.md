@@ -78,8 +78,6 @@
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - new-site-design-choice.md: Plan (owner 2026-11-30): a new site's design chosen in the panel's New design window, not in the installer's old step; the classic sample site that cannot be cleared; ND1, ND2
-- panel-language-german.md: Plan (owner 2026-11-27, poll 247): the German language pack, 79,407 keys in eight steps side by side by shard; the mechanism has landed and the eight steps are free, DE9 waits for them
-- panel-language-packs.md: Plan (owner 2026-11-27, poll 247): the panel in further languages, first the mechanism (one list of languages, the column's type, the checks, the pack tool); German follows in its own plan
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
@@ -114,7 +112,6 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
-- test-samples-antivirus.md: Plan (architect 2026-11-30, from the owner's report that Windows and OneDrive flag a test file as a virus): no test file holds a whole web shell line, samples are joined when the test runs; TS1
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

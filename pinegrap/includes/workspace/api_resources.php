@@ -1847,8 +1847,9 @@ function ws_api_channel_or_404($viewer, $id)
     $channel = ws_channel((int) $id);
 
     // The room of a mailbox kept in no channel is no channel to an
-    // application either: its mail is read through the mail endpoints.
-    if (!$channel || ws_channel_is_mailbox($channel) || !ws_can_read_channel($viewer, $channel)) {
+    // application either: its mail is read through the mail endpoints. A
+    // direct message is read by its two people only, never through a key.
+    if (!$channel || ws_channel_is_mailbox($channel) || ws_channel_is_direct($channel) || !ws_can_read_channel($viewer, $channel)) {
         api_fail_not_found(lang('Channel'));
     }
 
@@ -2496,6 +2497,9 @@ function ws_api_messages_voice($params)
     if (!$checked['ok']) {
         ws_api_voice_message_refuse($checked);
     }
+
+    // Claude's voice message answers the message of the request it works on.
+    ws_api_claude_write_hold($channel, $options['parent_id'], 'reply_to');
 
     $speech = ws_voice_speech_config();
 
@@ -4479,6 +4483,9 @@ function ws_api_polls_create($params)
         api_fail(403, 'forbidden', lang('You cannot post in that channel.'));
     }
 
+    // Claude asks only in the channel of a request it works on.
+    ws_api_claude_write_hold($channel);
+
     $options = array();
 
     // A text, or an object with the option's label and its parts.
@@ -4753,6 +4760,10 @@ function ws_api_polls_withdraw($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
     $as_app = ws_api_poll_asker_app($poll);
+
+    // Claude takes a question back only where it works on a request.
+    ws_api_claude_write_hold(ws_channel($poll['channel_id']));
+
     $checked = ws_poll_withdraw_check($viewer, $poll, $as_app);
 
     if (!$checked['ok']) {
@@ -4781,6 +4792,10 @@ function ws_api_polls_again($params)
     $viewer = ws_api_viewer();
     $poll = ws_api_poll_or_404($viewer, $params['id']);
     $as_app = ws_api_poll_asker_app($poll);
+
+    // Claude asks again only where it works on a request.
+    ws_api_claude_write_hold(ws_channel($poll['channel_id']));
+
     $sent = array();
 
     foreach (array('question', 'options', 'multiple', 'anonymous', 'closes_at') as $key) {

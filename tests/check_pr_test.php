@@ -121,6 +121,52 @@ function test_check_pr_parse_numstat()
 	pg_assert_same(array(), check_pr_parse_numstat(''));
 }
 
+// Growth is added minus deleted, so a file that shrinks is negative.
+function test_check_pr_parse_growth()
+{
+	$output = "12\t3\tpinegrap/a file.php\0-\t-\tpinegrap/images/x.png\0" . "0\t5\ttools/check_pr.php\0";
+
+	pg_assert_same(array(
+		'pinegrap/a file.php' => 9,
+		'pinegrap/images/x.png' => 0,
+		'tools/check_pr.php' => -5,
+	), check_pr_parse_growth($output));
+
+	pg_assert_same(array(), check_pr_parse_growth(''));
+}
+
+// Only a listed file above the figure warns; exactly the figure does not, and
+// an unlisted file never does, however much it grows.
+function test_check_pr_growth_warnings()
+{
+	$listed = array('pinegrap/assets/js/workspace.js', 'pinegrap/includes/fn/output.php');
+	$warnings = check_pr_growth_warnings(array(
+		'pinegrap/assets/js/workspace.js' => 51,
+		'pinegrap/includes/fn/output.php' => 50,
+		'pinegrap/includes/fn/ecommerce.php' => 900,
+	), $listed, 50);
+
+	pg_assert_same(1, count($warnings));
+	pg_assert_true(strpos($warnings[0], 'pinegrap/assets/js/workspace.js grows by 51 lines, above 50') === 0);
+	pg_assert_true(strpos($warnings[0], 'large-file-growth-check.md') !== false);
+
+	pg_assert_same(array(), check_pr_growth_warnings(array('pinegrap/includes/fn/output.php' => -400), $listed, 50));
+	pg_assert_same(array(), check_pr_growth_warnings(array(), $listed, 50));
+}
+
+// Every listed file exists, so a rename does not silently drop it from the
+// check.
+function test_check_pr_no_growth_files_exist()
+{
+	$root = dirname(__DIR__);
+
+	foreach (check_pr_no_growth_files() as $path) {
+		pg_assert_true(is_file($root . '/' . $path), $path . ' is listed but missing');
+	}
+
+	pg_assert_same(50, PG_CHECK_PR_GROWTH_LIMIT);
+}
+
 // pinegrap/data/config.php fails on every branch, a merge train included;
 // --no-renames makes a rename list both paths, so a rename to or from it
 // counts. pinegrap/changelog.txt fails only on a branch that is not exempt.

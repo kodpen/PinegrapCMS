@@ -320,3 +320,21 @@ function test_order_to_ship_menu_is_wired()
 	pg_assert_contains("pg_order_to_ship_menu_url(\$orders_to_ship['oldest'], time())", $source, 'the entry opens the filtered list');
 	pg_assert_contains("'{var:1} order(s) to ship'", $source, 'the hover sentence');
 }
+
+// The quick filters read as one row in the Turkish panel: every label in
+// sentence case, no word after the first starting with a capital (#12610).
+function test_order_list_quick_labels_share_sentence_case_in_turkish()
+{
+	$english = array('All', 'Awaiting payment', 'To ship', 'Shipped', 'Delivered');
+	foreach ($english as $key) {
+		$file = PG_FUNCTIONS_DIR . '/includes/local/tr/' . strtolower($key[0]) . '.json';
+		$map = json_decode((string) file_get_contents($file), true);
+		$value = (string) ($map[$key] ?? '');
+		pg_assert_true($value !== '', $key . ' has a Turkish text');
+		pg_assert_same(0, preg_match('/\s\p{Lu}/u', $value), $key . ' is in sentence case: ' . $value);
+	}
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_list.php');
+	foreach ($english as $key) {
+		pg_assert_contains("lang('" . $key . "')", $source, 'the quick filter ' . $key . ' is drawn from this key');
+	}
+}

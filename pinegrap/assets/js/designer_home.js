@@ -92,7 +92,21 @@
         return href.slice(0, q) + (rest.length ? '?' + rest.join('&') : '') + hash;
     }
 
-    window.PgDesignerHome = { chipDraft: chipDraft, renameStep: renameStep, nextShown: nextShown, withoutStart: withoutStart };
+    // The places a row of the delete confirmation names: the first `max`,
+    // then `more` ("+{var} more") counting the rest, so a component placed on
+    // a hundred pages still gives one line.
+    function usageLine(where, max, more) {
+        var list = Array.isArray(where) ? where : [];
+        var shown = list.slice(0, max);
+
+        if (list.length > max) {
+            shown.push(String(more).replace('{var}', String(list.length - max)));
+        }
+
+        return shown.join(', ');
+    }
+
+    window.PgDesignerHome = { chipDraft: chipDraft, renameStep: renameStep, nextShown: nextShown, withoutStart: withoutStart, usageLine: usageLine };
 
     var configElement = document.getElementById('sdh-config');
     var menu = document.getElementById('sdh-menu');
@@ -1681,8 +1695,11 @@
 
         var body = document.getElementById('sd-comp-rows');
 
-        // Rows the confirmation names one by one.
+        // Rows the confirmation names one by one, and the pages it names for
+        // each (pg_designer_components_usage_cell() folds the list's cell at
+        // the same count).
         var LISTED = 20;
+        var PAGES_LISTED = 5;
 
         // 'idle' until the first open, 'loading' while asked, 'done' once
         // the rows are in; a failed load goes back to 'idle' so the next
@@ -1759,6 +1776,22 @@
             sync();
         });
 
+        // "+N more" in a row's "Used on" cell shows the rest of its places.
+        panel.addEventListener('click', function (event) {
+            var more = event.target.closest('.sd-comp-more-toggle');
+
+            if (!more) {
+                return;
+            }
+
+            var rest = more.parentNode.querySelector('.sd-comp-more');
+
+            if (rest) {
+                rest.hidden = false;
+            }
+            more.remove();
+        });
+
         panel.addEventListener('change', function (event) {
             if (event.target.classList.contains('sd-comp-pick')) {
                 sync();
@@ -1788,7 +1821,7 @@
                     used++;
                 }
                 if (lines.length < LISTED) {
-                    lines.push('• ' + (row.dataset.name || '') + (where.length ? ' — ' + say('usedOn') + where.join(', ') : ''));
+                    lines.push('• ' + (row.dataset.name || '') + (where.length ? ' — ' + say('usedOn') + usageLine(where, PAGES_LISTED, say('pagesMore')) : ''));
                 }
             });
 

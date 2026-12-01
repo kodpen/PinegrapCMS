@@ -167,7 +167,7 @@ function _pg_sw_order_receipt_email_page_ids()
 function pg_sw_sign_in_url($send_to, $fallback, $legacy_type = 'login', $designed_first = false, $page_id = 0)
 {
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) return $fallback;
-    if (!$designed_first && (int)db_value("SELECT COUNT(*) FROM page WHERE page_type = '" . e($legacy_type) . "'") > 0) return $fallback;
+    if (!$designed_first && pg_page_type_live_row($legacy_type) !== null) return $fallback;
     $style_id = ((int)$page_id > 0) ? (int)db_value("SELECT page_style FROM page WHERE page_id = '" . (int)$page_id . "' LIMIT 1") : 0;
     $name = _pg_sw_open_widget_page_name('login_form', $style_id);
     if ($name === '') return $fallback;
@@ -251,8 +251,8 @@ function _pg_acct_page_url($page_ref, $legacy_type)
     if ($url !== '') return $url;
     $url = pg_sw_page_type_widget_url($legacy_type);
     if ($url !== '') return $url;
-    $name = db_value("SELECT page_name FROM page WHERE page_type = '" . e($legacy_type) . "' LIMIT 1");
-    return $name ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$name) : '';
+    $row = pg_page_type_live_row($legacy_type, 'page_name');
+    return $row ? (defined('PATH') ? PATH : '/') . encode_url_path((string)$row['page_name']) : '';
 }
 
 // ============================================================================
@@ -2459,7 +2459,7 @@ function _render_system_widget_login_region($tree_json, $widget_id, $cfg = array
         // the one in this language (#9052).
         $token = isset($_SESSION['software']['token']) ? (string)$_SESSION['software']['token'] : '';
         $has_logout_page = (pg_sw_page_type_widget_url('logout') !== '')
-                        || ((int)db_value("SELECT COUNT(*) FROM page WHERE page_type = 'logout'") > 0);
+                        || (pg_page_type_live_row('logout') !== null);
         $links['__logout_url'] = pg_tr_script_url($software . '/logout.php?token=' . urlencode($token)
                                . ($has_logout_page ? '' : '&send_to=' . urlencode(defined('PATH') ? PATH : '/')));
 

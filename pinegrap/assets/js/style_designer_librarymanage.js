@@ -73,7 +73,7 @@ StyleDesigner.definePart('librarymanage', function (K) {
 
     function _mgOpen() {
         var el = document.createElement('dialog');
-        el.className = 'dialog pg-dialog-centered dialog-scrollable sd-lib-manage';
+        el.className = 'dialog pg-dialog-centered sd-lib-manage';
         el.tabIndex = -1;
         el.setAttribute('aria-labelledby', 'sd-lib-manage-title');
         el.innerHTML =

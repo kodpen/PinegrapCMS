@@ -69,6 +69,7 @@ function test_mcp_blog_post_form_tools_say_to_read_the_fields()
 		pg_assert_contains('dry_run', $guidance, $route_id . ': a rehearsal first');
 		pg_assert_contains('files_create', $guidance, $route_id . ': a file is uploaded first');
 		pg_assert_contains('file_id', $guidance, $route_id . ': and answered by its id');
+		pg_assert_contains('removed', $guidance, $route_id . ': what the filter took out');
 
 		$tool = pg_mcp_tool_from_route(mcp_blog_post_test_route($route_id));
 

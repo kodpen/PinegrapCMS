@@ -294,10 +294,10 @@ $explorer_lang = array(
     // The Artifact Canvas's icon (SVG) before its name in the menu and the tools.
     'image_editor_icon' => pg_design_canvas_icon_one_colour(),
     'image_export' => lang('Export settings…'),
-    'new_image' => lang('New image'),
+    'new_image' => lang('New Image'),
     'new_image_name' => lang('New image'),
     'new_image_saved' => lang('{var:1} was created.'),
-    'new_presentation' => lang('New presentation'),
+    'new_presentation' => lang('New Presentation'),
     'new_presentation_name' => lang('Untitled presentation'),
     'rotate_right' => lang('Rotate Right'),
     'image_editor_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
@@ -433,6 +433,7 @@ $explorer_lang = array(
     'page_style' => lang('Page Style'),
     'bin_banner' => lang('Items here are deleted permanently after {var:1} days.'),
     'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.'),
+    'open_forms' => lang('Open Forms'),
     'days_left' => lang('{var:1} day(s) left'),
     'sort_by' => lang('Sort by'),
     'view_label' => lang('View'),
@@ -887,12 +888,12 @@ $explorer_lang = array(
 
 // ── The guided tour ─────────────────────────────────────────────────────
 //
-// This screen grew a great deal in one release.  Someone who knew the old
-// folder screen -- a tree that expanded, and little else -- opens this one and
-// has to find out by poking at it that the tree now walks, that half of what
-// they want is behind the right mouse button, and that a delete is no longer
-// final.  The tour says those things once, on the first visit, and then stays
-// out of the way behind the menu.
+// The tour says once, on the first visit, what is not plain from the screen
+// itself: that clicking in the tree opens a folder, that half of what someone
+// wants is behind the right mouse button, and that a delete waits in the
+// Recycle Bin.  It then stays out of the way behind the menu.  It describes
+// this screen only, never an earlier one: whoever reads it may never have seen
+// that.
 //
 // The steps are here rather than in the engine because they need this screen's
 // words and, for the one that points at the right-click menu, this screen's
@@ -913,7 +914,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'tree',
             'title' => lang('The product group tree'),
-            'text' => lang('Every product group in the store is here, in the Catalog Manager panel of the main menu (on the left). Clicking one opens it now, where the old screen only expanded it. Right-click a group to publish or unpublish it, edit it, rename it or send it to the Recycle Bin, and drag one onto another to move it.')),
+            'text' => lang('Every product group in the store is here, in the Catalog Manager panel of the main menu (on the left). Clicking one opens it, and its arrow shows or hides the groups inside it. Right-click a group to publish or unpublish it, edit it, rename it or send it to the Recycle Bin, and drag one onto another to move it.')),
         array(
             'at' => 'tree_menu',
             'title' => lang('The product group menu'),
@@ -950,7 +951,7 @@ $explorer_tour = ($explorer_area == 'catalog')
         array(
             'at' => 'tree',
             'title' => lang('The folder tree'),
-            'text' => lang('Every folder on the site is here, in the File Manager panel of the main menu (on the left). Clicking one opens it now, where the old screen only expanded it. Right-click a folder for its own menu: a new folder, rename, access rules, settings and delete. Dragging one onto another moves it.')),
+            'text' => lang('Every folder on the site is here, in the File Manager panel of the main menu (on the left). Clicking one opens it, and its arrow shows or hides the folders inside it. Right-click a folder for its own menu: a new folder, rename, access rules, settings and delete. Dragging one onto another moves it.')),
         array(
             'at' => 'tree_menu',
             'title' => lang('The folder menu'),
@@ -1093,6 +1094,9 @@ echo
 #explorer_preview_pane { width: 330px; min-width: 330px; overflow: auto; border-left: 1px solid var(--pg-border-color-translucent); padding: 1rem; }
 #explorer_preview_pane iframe { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; background: #fff; }
 #explorer_preview_pane img.preview-media { max-width: 100%; max-height: 280px; border-radius: .6rem; }
+/* The global .table top margin would part the Details heading from its rows. */
+#explorer_preview_pane h6 + .table { margin-top: 0; }
+#explorer_preview_pane .preview-office { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; }
 #explorer_content::-webkit-scrollbar, #explorer_tree_pane::-webkit-scrollbar, #explorer_preview_pane::-webkit-scrollbar { width: 10px; height: 10px; }
 #explorer_content::-webkit-scrollbar-thumb, #explorer_tree_pane::-webkit-scrollbar-thumb, #explorer_preview_pane::-webkit-scrollbar-thumb { background: var(--pg-bg-2); border-radius: 10px; border: 2px solid var(--pg-bg-body); }
 #explorer_content::-webkit-scrollbar-thumb:hover, #explorer_tree_pane::-webkit-scrollbar-thumb:hover, #explorer_preview_pane::-webkit-scrollbar-thumb:hover { background: var(--pg-fg-3); }
@@ -1457,6 +1461,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
    full screen there, gives the editor most of its height so the grid or the
    page keeps room under them. */
 #file_edit_preview:has(> .office-view) { max-height: none; }
+/* On a wide screen the editor takes the window's height but for its head,
+   the folded file details and the edges, never less than before. */
+@media (min-width: 576px) { #file_edit_preview .office-view { height: max(46vh, calc(100dvh - 15rem)); } }
+#file_edit_details { margin-top: 1rem; }
 @media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }
 #file_edit_office:focus { outline: 0; }
 #explorer_quicklook .ql-stage .office-view { width: 100%; height: 100%; border-radius: .5rem; }
@@ -1583,10 +1591,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <li id="new_folder_item"><button type="button" class="menu-item" id="new_folder_button"><span class="bi bi-folder-plus me-3"></span><?php echo lang('New Folder'); ?></button></li>
                 <li id="upload_file_item"><button type="button" class="menu-item" id="upload_file_button"><span class="bi bi-upload me-3"></span><?php echo lang('Upload Files or Folders'); ?></button></li>
                 <li id="create_file_item"><button type="button" class="menu-item" id="create_file_button"><span class="bi bi-file-earmark-plus me-3"></span><?php echo lang('Create File'); ?></button></li>
-                <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New spreadsheet'); ?></button></li>
-                <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New document'); ?></button></li>
-                <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New image'); ?></button></li>
-                <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New presentation'); ?></button></li>
+                <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
+                <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
+                <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
+                <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New Presentation'); ?></button></li>
                 <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('Add Page'); ?></button></li>
                 <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
                 <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
@@ -1939,7 +1947,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      design flag. The document head on top (drawFileEditHead()) holds the
      name, renamed in place, the save state, Save and the actions the file's
      kind allows; there is no foot. -->
-<dialog class="dialog pg-dialog-centered dialog-xl dialog-scrollable" id="file_edit_modal" aria-labelledby="file_edit_modal_label" style="border-radius:.9rem;">
+<dialog class="dialog pg-dialog-centered dialog-xl" id="file_edit_modal" aria-labelledby="file_edit_modal_label" style="border-radius:.9rem;">
             <h2 class="visually-hidden" id="file_edit_modal_label"><?php echo lang('Edit File'); ?></h2>
             <div id="file_edit_head"></div>
             <div class="dialog-body">
@@ -1954,6 +1962,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <!-- The name the head shows and renames; sent with Save. -->
                 <input type="hidden" id="file_edit_name" />
 
+                <!-- The file's own fields, folded under "File details" while the
+                     window holds a workbook or a document so its grid or
+                     page takes the room (showFileEditor() opens the fold for
+                     every other kind). -->
+                <?php
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+                ob_start();
+                ?>
                 <div class="row g-5 mt-0">
                     <div class="col-12">
                         <label class="form-label" for="file_edit_folder"><?php echo lang('Folder'); ?></label>
@@ -1973,12 +1989,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 </div>
 
                 <div class="small fg-secondary mt-5" id="file_edit_facts"></div>
+                <?php echo pg_sub_fold(lang('File details'), '', ob_get_clean(), 'file_edit_details', true); ?>
 
                 <div class="alert theme-danger mt-5 mb-0 d-none" id="file_edit_error"></div>
             </div>
 </dialog>
 
-<dialog class="dialog pg-dialog-centered dialog-lg dialog-scrollable" id="upload_modal" aria-labelledby="upload_modal_label" style="border-radius:.9rem;">
+<dialog class="dialog pg-dialog-centered dialog-lg" id="upload_modal" aria-labelledby="upload_modal_label" style="border-radius:.9rem;">
             <div class="dialog-header">
                 <h5 class="dialog-title" id="upload_modal_label"><span class="bi bi-cloud-arrow-up me-3"></span><?php echo lang('Upload Files or Folders'); ?></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2173,7 +2190,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
      write into, with a filter box, and hands the choice to the same code the
      drop handler runs. In the store it lists product groups and offers the two
      operations separately, because there they mean different things. -->
-<dialog class="dialog pg-dialog-centered dialog-scrollable" id="transfer_modal" aria-labelledby="transfer_modal_label" style="border-radius: 1rem;">
+<dialog class="dialog pg-dialog-centered" id="transfer_modal" aria-labelledby="transfer_modal_label" style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title" id="transfer_modal_label"><span class="bi bi-folder-symlink me-3"></span><span id="transfer_modal_title"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -2198,7 +2215,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 <!-- Sending a file to a Workspace channel: the channels the operator may
      write in, with a filter box, and the words to go beside the file. The
      channel gets a copy (includes/workspace/library.php). -->
-<dialog class="dialog pg-dialog-centered dialog-scrollable" id="ws_send_modal" aria-labelledby="ws_send_modal_label" style="border-radius: 1rem;">
+<dialog class="dialog pg-dialog-centered" id="ws_send_modal" aria-labelledby="ws_send_modal_label" style="border-radius: 1rem;">
             <div class="dialog-header border-0">
                 <h5 class="dialog-title text-truncate" id="ws_send_modal_label"><span class="bi bi-send me-3"></span><span id="ws_send_title"></span></h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="<?php echo lang('Close'); ?>"></button>
@@ -7479,6 +7496,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             media = '<a href="' + esc(imageUrl(item)) + '" target="_blank" draggable="false" aria-label="' + esc(L.open_in_new_tab + ': ' + item.name) + '"><img class="preview-media" draggable="false" src="' + esc(imageUrl(item)) + '" alt="" /></a>';
         } else if (item.kind === 'file' && item.type === 'pdf') {
             media = '<iframe loading="lazy" src="' + esc(item.url) + '" title="' + esc(item.name) + '"></iframe>';
+        } else if (item.kind === 'file' && isOfficePreviewType(item.type)) {
+            // A Word or Excel file (and the other kinds Quick Look reads on
+            // the server) is drawn by the same view, filled once the pane
+            // stands (loadOfficePreview() below).
+            media = '<div class="office-view preview-office" data-role="preview-office"></div>';
         } else if (item.kind === 'file' && PREVIEW_VIDEO_TYPES.indexOf(item.type) !== -1) {
             media = '<video controls preload="metadata" style="width:100%;border-radius:.6rem;" src="' + esc(item.url) + '"></video>';
         } else if (item.kind === 'file' && PREVIEW_AUDIO_TYPES.indexOf(item.type) !== -1) {
@@ -7716,6 +7738,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (usageButton) {
             usageButton.addEventListener('click', function () { loadFileUsage(item, pane.querySelector('#preview_usage')); });
+        }
+
+        var officeBox = pane.querySelector('[data-role="preview-office"]');
+
+        if (officeBox) {
+            loadOfficePreview(officeBox, item.id);
         }
 
         if (item.kind === 'page' && item.seo) {
@@ -11851,7 +11879,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_hard_delete', items: items }, function (response) {
                 done();
-                toast(response.message || L.request_failed, response.status !== 'error');
+                binDeleteToast(response);
                 reload();
             });
         });
@@ -11875,7 +11903,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_hard_delete', items: items }, function (response) {
                 done();
-                toast(response.message || L.request_failed, response.status !== 'error');
+                binDeleteToast(response);
                 reload();
             });
         });
@@ -11899,13 +11927,35 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // The answer of a permanent delete. A page refused for its submitted
+    // forms offers the Forms screen, filtered to that form when there is one,
+    // where those submissions are deleted before the page can go.
+    function binDeleteToast(response, fallback) {
+        var formPages = response.forms_page_ids || [];
+        var action = null;
+
+        if (formPages.length > 0) {
+            action = {
+                label: L.open_forms,
+                run: function () {
+                    window.location.href = 'view_submitted_forms.php?custom_form=' + encodeURIComponent(formPages.length === 1 ? String(formPages[0]) : '[All]');
+                }
+            };
+        }
+
+        // Part deleted and part refused reads as a warning that stays until
+        // closed: the refusal names what is left and why.
+        toast(response.message || fallback || L.request_failed, response.status !== 'error', action,
+            (response.status === 'partial') ? { tone: 'warning', sticky: true } : {});
+    }
+
     function emptyRecycleBin() {
         if (state.recycle.count === 0) { return; }
 
         if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]))) { return; }
 
         api({ type: 'explorer_hard_delete', all: true }, function (response) {
-            toast(response.message || L.request_failed, response.status !== 'error');
+            binDeleteToast(response);
             reload();
         });
     }
@@ -12164,7 +12214,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } else if (response.status === 'success') {
                 toast(L.delete_folder_done);
             } else {
-                toast(response.message || L.delete_folder_partial, false);
+                binDeleteToast(response, L.delete_folder_partial);
             }
 
             // When the folder the user is looking at (or one of its parents)
@@ -15159,18 +15209,28 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // to be offered for editing (editing given); the server answers with what
     // may be changed, and the view drawn is kept on the window so its Save
     // sends the changes (saveFileEditor()).
-    function loadOfficePreview(box, fileId, editing) {
+    //
+    // After a save the window reads the file again (again given): the view
+    // stays on screen until the new one is drawn in its place, on the sheet
+    // and at the scroll it was left at.
+    function loadOfficePreview(box, fileId, editing, again) {
 
         if (!box) { return; }
 
-        box.innerHTML = '<div class="text-center empty-note"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ' + esc(L.loading) + '</div>';
+        if (!again) {
+            box.innerHTML = '<div class="text-center empty-note"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ' + esc(L.loading) + '</div>';
+        }
+
+        function refused(message) {
+            box.innerHTML = '<div class="text-center empty-note"><span class="bi bi-file-earmark-x file-edit-glyph d-block"></span>' + esc(message) + '</div>';
+        }
 
         api({ type: 'explorer_office_preview', id: fileId, edit: editing ? 1 : 0 }, function (response) {
 
             if (!box.isConnected) { return; }
 
             if (!response || response.status !== 'success') {
-                box.innerHTML = '<div class="text-center empty-note"><span class="bi bi-file-earmark-x file-edit-glyph d-block"></span>' + esc((response && response.message) ? response.message : L.no_preview) + '</div>';
+                refused((response && response.message) ? response.message : L.no_preview);
                 return;
             }
 
@@ -15205,7 +15265,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                             if (!fileEdit || !fileEdit.file || (fileEdit.file.id !== fileId)) { return; }
                             if (!fileEdit.headUndo) { fileEdit.headUndo = true; drawFileEditHead(true); }
                             if (fileEditHead) { fileEditHead.setUndo(canUndo, canRedo); }
-                        }
+                        },
+                        sheet: again ? again.sheet : -1
                     };
                 }
 
@@ -15262,8 +15323,32 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 if (editing && fileEdit && fileEdit.file && (fileEdit.file.id === fileId)) {
                     fileEdit.office = view;
                 }
+
+                if (again) {
+                    again.scroll.forEach(function (place) {
+                        var node = box.querySelector(place.selector);
+                        if (node) { node.scrollTop = place.top; node.scrollLeft = place.left; }
+                    });
+                }
             });
+        }, function () {
+            // A failed request says so in the box instead of loading on.
+            if (box.isConnected) { refused(L.request_failed); }
         });
+    }
+
+    // Where a workbook or a document stands in its box (the open sheet, how
+    // far its grid or page is scrolled), for loadOfficePreview() to draw the
+    // file read again after a save at the same place.
+    function officePlace(box, view) {
+
+        return {
+            sheet: (view && (typeof view.sheet === 'function')) ? view.sheet() : -1,
+            scroll: ['.office-pane', '.office-doc'].map(function (selector) {
+                var node = box.querySelector(selector);
+                return { selector: selector, top: node ? node.scrollTop : 0, left: node ? node.scrollLeft : 0 };
+            })
+        };
     }
 
     // false: not asked for yet; an array: being fetched, these are waiting;
@@ -15658,6 +15743,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         document.getElementById('file_edit_preview').innerHTML = filePreviewHtml(file, kind);
 
+        // A workbook's grid or a document's page takes the room: the file's
+        // fields wait folded under "File details".
+        document.getElementById('file_edit_details').open = !document.getElementById('file_edit_office');
+
         // A workbook's cells and a document's paragraphs may be changed in
         // the window; the server decides which, and for whom.
         if ((kind === 'office') && file.on_disk) {
@@ -15886,10 +15975,6 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             // same address.
             if ((file.type === 'svg') && (payload.content !== undefined)) { imageVersions[file.id] = Date.now(); }
 
-            // Closed without the unsaved question: what was typed is saved.
-            if (fileEdit) { fileEdit.saving = false; fileEdit.baseline = fileEditSnapshot(); }
-            if (head) { head.setMain({ disabled: false }); head.setState('saved', { time: Date.now() }); }
-
             // A file name is its address, so a name the server had to change
             // (letters an address cannot carry) is said, as a rename says it.
             if (response.file && response.file.name && (response.file.name !== payload.name.trim())) {
@@ -15897,11 +15982,45 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } else {
                 toast(response.message || fmt(L.saved_named, [payload.name]), true);
             }
-            hideModal(fileEditModal, 'file_edit_modal');
+
+            // The list behind shows the saved name, size and time.
             reload();
+
+            // Save only saves: the window stays open on the saved file, Close
+            // closes it. A window closed or swapped while the server wrote
+            // is left alone.
+            if (!fileEdit || (fileEdit.file !== file)) { return; }
+
+            keepFileEditorOpen(file, response.file, (payload.cells || payload.paragraphs) ? officePlace(document.getElementById('file_edit_office'), fileEdit.office) : null);
+
+            fileEdit.saving = false;
+            fileEdit.baseline = fileEditSnapshot();
+            if (head) { head.setMain({ disabled: false, dirty: false }); head.setState('saved', { time: Date.now() }); }
         }, function () {
             failed(L.request_failed);
         });
+    }
+
+    // The window after a save, still open on the file: the saved row over
+    // the old one (name, folder, size, time), keeping what the listing does
+    // not carry (the text, whether it is on disk), as a turn keeps it. A
+    // workbook or a document is read again, at the place it was left: the
+    // changes are in the file now, and the next save is checked against the
+    // version just written.
+    function keepFileEditorOpen(file, saved, place) {
+
+        if (saved) {
+            Object.keys(saved).forEach(function (key) { file[key] = saved[key]; });
+        }
+
+        document.getElementById('file_edit_name').value = file.name;
+        if (fileEditHead) { fileEditHead.setName(file.name); fileEditHead.setMeta(file.size_label || ''); }
+        renderFileEditFacts(file);
+
+        if (place) {
+            fileEdit.office = null;
+            loadOfficePreview(document.getElementById('file_edit_office'), file.id, true, place);
+        }
     }
 
     // An SVG drawn onto a canvas and saved beside itself as a picture.
@@ -17307,7 +17426,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
     // The tour opens itself only once the grid and the tree have arrived. A
     // tour that starts against a loading screen rings empty boxes and its
-    // right-click step has nothing to right-click.
+    // right-click step has nothing to right-click. It starts the moment they
+    // have, with no pause of its own, and the engine leaves it for a later
+    // visit if a click or a key reached the screen first.
     load(insideCatalog() ? state.groupId : state.folderId, function () {
 
         loadTreeChildren(treeRootList, 0, function () {
@@ -17316,7 +17437,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             tourContentReady = true;
 
-            if (window.PgTour) { PgTour.autoStart(); }
+            if (window.PgTour) { PgTour.autoStart(0); }
         });
 
         // Asked for by the left menu, and done once: the address is rewritten

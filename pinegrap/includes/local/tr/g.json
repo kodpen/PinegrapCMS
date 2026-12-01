@@ -562,6 +562,7 @@
     "Goes to the e-mail address above. Switch it off for a customer who asked not to be written to.": "Yukarıdaki e-posta adresine gider. Yazılmasını istemeyen bir müşteri için kapatın.",
     "Goes to you ({var:1}) and the addresses above; the campaign is saved first. A test is never counted in the campaign.": "Size ({var:1}) ve yukarıdaki adreslere gider; önce kampanya kaydedilir. Deneme kampanyada hiç sayılmaz.",
     "Going live": "Yayına alma",
+    "Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.": "Kuruluma devam ederseniz bu sitenin yerini yenisi alır: sayfaları, içeriği, kullanıcıları ve ayarları silinir. Siteyi korumak için kontrol paneline dönün.",
     "Going on with {name} from {done}.": "{name} yüklemesi {done} noktasından sürüyor.",
     "Gold (gram)": "Gram Altın",
     "Gold Partners": "Altın Sponsorlar",

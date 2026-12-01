@@ -223,7 +223,7 @@ function test_workspace_flows_canvas_list_chips_count_and_filter()
 	pg_assert_true(!empty($chips) && !empty($boxes), 'the chips and start boxes are declared');
 
 	$result = ws_flows_canvas_test_node(
-		array('listCounts', 'listMatches', 'startSentence', 'drawRows', 'flowRow', 'statusBadge'),
+		array('listCounts', 'listMatches', 'startSentence', 'drawRows', 'drawFlowsNone', 'flowRow', 'statusBadge'),
 		($chips[0] ?? '') . "\n" . ($boxes[0] ?? '') . "\n" . <<<'JS'
 var KINDS = { manual: { name: 'fl_kind_manual' }, schedule: { name: 'fl_kind_schedule' }, event: { name: 'fl_kind_event' }, join: { name: 'fl_kind_join' } };
 var LEVELS = { view: 'fl_level_view' };
@@ -245,7 +245,14 @@ function ids(chip, query) { return flows.filter(function (flow) { return listMat
 state = { flows: flows, chip: '', query: '' };
 ui.chips = new FakeNode('div');
 ui.rows = new FakeNode('tbody');
-ui.flowsNone = new FakeNode('p', 'd-none');
+ui.flowsNone = new FakeNode('div');
+ui.flowsTools = new FakeNode('div');
+ui.flowsScroll = new FakeNode('div');
+K.emptyScreen = function (spec) { return el('div', 'ws-empty-screen', [spec.title, spec.text, spec.action ? spec.action.label : ''].join('|')); };
+K.barEmptyFound = function (text, onClear) { var box = el('div', 'ws-empty-screen', 'found|' + text); box.clear = onClear; return box; };
+function singleFlow() { return false; }
+function newFlow() {}
+function drawFlows() { drawRows(); }
 var out = {};
 out.counts = listCounts(flows, '');
 out.searched = listCounts(flows, 'SALES');
@@ -268,7 +275,18 @@ ui.chips.children[5].click();
 out.afterChip = [state.chip, ui.rows.children.length, ui.chips.children[5].getAttribute('aria-pressed'), ui.chips.children[0].getAttribute('aria-pressed')];
 state.query = 'nothing like it';
 drawRows();
-out.none = [ui.rows.children.length, ui.flowsNone.className, ui.flowsNone.textContent];
+out.none = [ui.rows.children.length, textOf(ui.flowsNone), ui.flowsScroll.className, ui.flowsTools.className];
+ui.flowsNone.children[0].clear();
+out.cleared = [state.query, state.chip, ui.rows.children.length, ui.flowsNone.children.length, ui.flowsScroll.className];
+var all = flows.slice();
+flows.length = 0;
+drawRows();
+out.empty = [ui.rows.children.length, textOf(ui.flowsNone), ui.flowsScroll.className, ui.flowsTools.className];
+FL.build = false;
+drawRows();
+out.emptyRun = textOf(ui.flowsNone);
+FL.build = true;
+all.forEach(function (flow) { flows.push(flow); });
 first.children[0].children[0].click();
 out.opened = opened;
 console.log(JSON.stringify(out));
@@ -304,7 +322,10 @@ JS
 	), $result['cells'], 'how it starts, state, last run, home channel, each named for stacked rows');
 	pg_assert_contains('fl_level_view', $result['level'], 'somebody else\'s flow says what the person may do');
 	pg_assert_same(array('draft', 3, 'true', 'false'), $result['afterChip'], 'a chip narrows the rows and is pressed');
-	pg_assert_same(array(0, '', 'fl_list_none_match'), $result['none'], 'nothing found says so');
+	pg_assert_same(array(0, 'found|fl_list_none_match', 'd-none', ''), $result['none'], 'nothing found says so, with Clear, in place of the table');
+	pg_assert_same(array('', '', 5, 0, ''), $result['cleared'], 'Clear brings every flow back');
+	pg_assert_same(array(0, 'fl_none_title|fl_none_build_text|fl_new', 'd-none', 'd-none'), $result['empty'], 'no flow yet: the empty screen with New flow, no head row, no search or chips');
+	pg_assert_same('fl_none_title|fl_none_run_text|', $result['emptyRun'], 'somebody who only runs flows gets no button');
 	pg_assert_same(array(1), $result['opened'], 'the row\'s button opens the flow');
 }
 

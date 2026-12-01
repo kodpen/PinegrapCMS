@@ -3093,8 +3093,8 @@
     /* ------------------------------------------------- unsaved changes */
 
     /* A rich text field's own editor says whether it changed (CKEditor's
-       checkDirty(), the previous editor TinyMCE's isDirty()); its textarea
-       is written back only on submit, so it is left out of pbState(). */
+       checkDirty()); its textarea is written back only on submit, so it is
+       left out of pbState(). */
     function pbRichEditor(id) {
 
         if (!id) {
@@ -3103,13 +3103,6 @@
 
         if (window.CKEDITOR && CKEDITOR.instances && CKEDITOR.instances[id]) {
             return { dirty: function () { return CKEDITOR.instances[id].checkDirty(); } };
-        }
-
-        var mce = window.tinyMCE || window.tinymce;
-        var editor = (mce && mce.get) ? mce.get(id) : null;
-
-        if (editor && editor.isDirty) {
-            return { dirty: function () { return editor.isDirty(); } };
         }
 
         return null;
@@ -3211,13 +3204,6 @@
         var submitRules      = (cartesian(submitDimensions).length > 1) ? collectPriceRules(submitDimensions) : null;
 
         $('#variant_price_rules').val(submitRules ? JSON.stringify(submitRules) : '');
-
-        /* TinyMCE writes back on submit for its own textareas, but the group
-           description is read server-side from $_POST, so make sure the
-           textarea is in sync before the form leaves. */
-        if (window.tinymce) {
-            tinymce.triggerSave();
-        }
 
         return true;
     });

@@ -262,7 +262,7 @@
 
     function applyDialog(channel, helpers) {
         if (!applyModal) {
-            applyModal = el('dialog', 'dialog ws-tpl-modal pg-dialog-centered dialog-scrollable dialog-lg');
+            applyModal = el('dialog', 'dialog ws-tpl-modal pg-dialog-centered dialog-lg');
             applyModal.tabIndex = -1;
             applyModal.innerHTML = '<div class="dialog-header"><h2 class="dialog-title h6" data-ws-tpl-title></h2><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                 + '<div class="dialog-body"><p class="small fg-secondary" data-ws-tpl-help></p><div data-ws-tpl-list></div></div>'

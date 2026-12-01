@@ -93,6 +93,16 @@ function pg_assert_same($expected, $actual, $label = '')
 		'expected ' . var_export($expected, true) . ', got ' . var_export($actual, true));
 }
 
+// A test's sample of a web shell line, joined from its parts when the test
+// runs: the function's name apart from its bracket, "$_" apart from the
+// request variable's name. The detector gets the same text, and the file on
+// disk holds no line an antivirus or the Security Scan's own marks would flag.
+// Plain parts only, never an encoding: hiding a sample is what a shell does.
+function pg_test_join()
+{
+	return implode('', func_get_args());
+}
+
 function pg_assert_true($actual, $label = '')
 {
 	return pg_test_record($actual === true, $label, 'expected true, got ' . var_export($actual, true));

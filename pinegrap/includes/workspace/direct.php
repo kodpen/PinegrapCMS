@@ -1,0 +1,429 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Workspace: direct messages. A talk between two people of the team is a
+ * ws_channels row of kind "direct" whose two members are its people. It has
+ * no name, topic, owner, department or contact; the pair is found through
+ * ws_channel_members, whose rows also keep each side's read cursor and
+ * notify choice.
+ *
+ * Only its two people read it, it is never opened for inspection, and it
+ * takes messages only: nothing that makes an item (a task, a poll, a note,
+ * a discussion, a flow) and nothing that manages a channel. Every action
+ * that takes a channel is classed in ws_direct_action_classes(). No
+ * application reads one: the API and MCP have no direct messages, and no
+ * webhook, flow or agent hears of one.
+ *
+ * Direct messages are on while the chat is on (pg_chat_enabled()), whatever
+ * the Workspace's switch; the team is ws_rights()['member']. The read and
+ * write gates (ws_direct_can_read(), ws_direct_can_post()) and what they
+ * ask live in access.php, which the panel frame loads without the module.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/** The most direct messages ws_directs_for() lists. */
+define('WS_DIRECTS_MAX', 200);
+
+/**
+ * May these two accounts talk in a direct message: two different accounts,
+ * both of the team? Pure.
+ *
+ * @param array $a ws_rights() of one side
+ * @param array $b ws_rights() of the other
+ * @return bool
+ */
+function ws_direct_can_pair($a, $b)
+{
+    $a_id = (int) ($a['id'] ?? 0);
+    $b_id = (int) ($b['id'] ?? 0);
+
+    return ($a_id > 0) && ($b_id > 0) && ($a_id !== $b_id) && !empty($a['member']) && !empty($b['member']);
+}
+
+/**
+ * The direct messages whose members are exactly these two people, oldest
+ * first. One, but for a moment after two were made at once.
+ *
+ * @param int $a
+ * @param int $b
+ * @return int[]
+ */
+function ws_direct_pair_ids($a, $b)
+{
+    return array_map('intval', (array) db_values("SELECT c.id FROM ws_channels c
+        INNER JOIN ws_channel_members ma ON ma.channel_id = c.id AND ma.user_id = '" . (int) $a . "'
+        INNER JOIN ws_channel_members mb ON mb.channel_id = c.id AND mb.user_id = '" . (int) $b . "'
+        WHERE c.kind = 'direct'
+            AND (SELECT COUNT(*) FROM ws_channel_members mc WHERE mc.channel_id = c.id) = 2
+        ORDER BY c.id"));
+}
+
+/**
+ * The direct message between the viewer and one person: found, or made.
+ * It has no name, topic, owner, department or contact; both people are
+ * members with notify "all". Two rows made at once are settled by keeping
+ * the lower id and deleting the other, still empty.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param int   $user_id the other person
+ * @return array ok, error, channel_id
+ */
+function ws_direct_open($viewer, $user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (!ws_direct_on()) {
+        return array('ok' => false, 'error' => lang('Direct messages are not switched on.'), 'channel_id' => 0);
+    }
+
+    if (!ws_direct_can_pair($viewer, ws_rights_for_id($user_id))) {
+        return array('ok' => false, 'error' => lang('You cannot write to this person.'), 'channel_id' => 0);
+    }
+
+    $me = (int) $viewer['id'];
+    $found = ws_direct_pair_ids($me, $user_id);
+
+    if ($found) {
+        return array('ok' => true, 'error' => '', 'channel_id' => $found[0]);
+    }
+
+    $now = time();
+
+    db("INSERT INTO ws_channels (name, kind, topic, owner_user_id, contact_id, department_id, created_by, created_at, last_message_at)
+        VALUES ('', 'direct', '', 0, 0, 0, '" . $me . "', '" . $now . "', '" . $now . "')");
+
+    $channel_id = (int) mysqli_insert_id(db::$con);
+
+    if ($channel_id <= 0) {
+        return array('ok' => false, 'error' => lang('The direct message could not be started.'), 'channel_id' => 0);
+    }
+
+    foreach (array($me, $user_id) as $member) {
+        db("INSERT IGNORE INTO ws_channel_members (channel_id, user_id, role, last_read_id, notify, joined_at)
+            VALUES ('" . $channel_id . "', '" . $member . "', 'member', 0, 'all', '" . $now . "')");
+    }
+
+    ws_channel_membership_forget();
+
+    $keep = ws_direct_pair_ids($me, $user_id)[0] ?? $channel_id;
+
+    if ($keep !== $channel_id) {
+        db("DELETE FROM ws_channels WHERE id = '" . $channel_id . "' AND kind = 'direct' AND last_message_id = 0");
+
+        if (mysqli_affected_rows(db::$con) > 0) {
+            db("DELETE FROM ws_channel_members WHERE channel_id = '" . $channel_id . "'");
+            ws_channel_membership_forget();
+        } else {
+            $keep = $channel_id;
+        }
+    }
+
+    return array('ok' => true, 'error' => '', 'channel_id' => $keep);
+}
+
+/**
+ * The person's direct messages that hold a line, newest line first, each
+ * with the other person's brief (name, picture, presence) and the unread
+ * count.
+ *
+ * @param array $viewer ws_viewer()
+ * @return array[] channel_id, last_message_id, last_message_at, unread, read_only, person
+ */
+function ws_directs_for($viewer)
+{
+    if (empty($viewer['member']) || !ws_direct_on()) {
+        return array();
+    }
+
+    $me = (int) $viewer['id'];
+    $rows = (array) db_items("SELECT c.id, c.last_message_id, c.last_message_at, c.archived_at, o.user_id AS other_id,
+            (SELECT COUNT(*) FROM ws_messages msg
+                WHERE msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
+                AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $me . "')) AS unread
+        FROM ws_channel_members m
+        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct' AND c.last_message_id > 0
+        INNER JOIN ws_channel_members o ON o.channel_id = c.id AND o.user_id <> '" . $me . "'
+        WHERE m.user_id = '" . $me . "'
+        ORDER BY c.last_message_at DESC, c.id DESC
+        LIMIT " . WS_DIRECTS_MAX);
+
+    if (!$rows) {
+        return array();
+    }
+
+    $people = array();
+    $ids = array_values(array_unique(array_map(function ($row) {
+        return (int) $row['other_id'];
+    }, $rows)));
+
+    foreach ((array) db_items(ws_people_select() . " WHERE u.user_id IN (" . implode(',', $ids) . ")") as $person) {
+        $people[(int) $person['id']] = ws_person_brief($person);
+    }
+
+    $out = array();
+
+    foreach ($rows as $row) {
+        $other = (int) $row['other_id'];
+
+        if (!isset($people[$other])) {
+            continue;
+        }
+
+        $out[] = array(
+            'channel_id'      => (int) $row['id'],
+            'last_message_id' => (int) $row['last_message_id'],
+            'last_message_at' => (int) $row['last_message_at'],
+            'unread'          => (int) $row['unread'],
+            'read_only'       => ((int) $row['archived_at'] > 0) || !ws_rights_for_id($other)['member'],
+            'person'          => $people[$other],
+        );
+    }
+
+    return $out;
+}
+
+/**
+ * What a direct message does with every action of ws_handle_action() that
+ * takes a channel: "message" answers; "item" (it makes or reads an item: a
+ * task, a poll, a note, a discussion, a flow, a summary) and "manage" (it
+ * manages the channel) are refused. An action missing here is refused on a
+ * direct message too (ws_direct_refusal()). Pure.
+ *
+ * @return array action => message | item | manage
+ */
+function ws_direct_action_classes()
+{
+    return array(
+        // Messages: send, edit and delete one's own, a reply, a reaction, a
+        // file and a group of files, voice, mark read, the notify choice,
+        // search in the talk, the sync, a call.
+        'ws_channel_get'       => 'message',
+        'ws_channel_open'      => 'message',
+        'ws_messages_before'   => 'message',
+        'ws_sync'              => 'message',
+        'ws_send'              => 'message',
+        'ws_edit'              => 'message',
+        'ws_edit_hold'         => 'message',
+        'ws_delete'            => 'message',
+        'ws_react'             => 'message',
+        'ws_forward'           => 'message',
+        'ws_message_seen'      => 'message',
+        'ws_link_preview_remove' => 'message',
+        'ws_attach'            => 'message',
+        'ws_library_attach'    => 'message',
+        'ws_file_group_done'   => 'message',
+        'ws_file_office'       => 'message',
+        'ws_file_office_save'  => 'message',
+        'ws_file_text'         => 'message',
+        'ws_file_history'      => 'message',
+        'ws_channel_files'     => 'message',
+        'ws_saved_replies'     => 'message',
+        'ws_channel_notify'    => 'message',
+        'ws_search'            => 'message',
+        'ws_palette'           => 'message',
+        'ws_call_start'        => 'message',
+        'ws_call_join'         => 'message',
+        'ws_call_sync'         => 'message',
+
+        // Items: none is made in a direct message, so none is read there.
+        'ws_brief_recap'       => 'item',
+        'ws_mark'              => 'item',
+        'ws_thread_start'      => 'item',
+        'ws_thread_leave'      => 'item',
+        'ws_thread_follow'     => 'item',
+        'ws_note_from_message' => 'item',
+        'ws_note_share'        => 'item',
+        'ws_note_group_share'  => 'item',
+        'ws_note_channel_write' => 'item',
+        'ws_file_office_new'   => 'item',
+        'ws_file_office_copy'  => 'item',
+        'ws_page_source'       => 'item',
+        'ws_canvas_restore'    => 'item',
+        'ws_share_link_make'   => 'item',
+        'ws_share_link_revoke' => 'item',
+        'ws_highlight_set'     => 'item',
+        'ws_check'             => 'item',
+        'ws_check_task'        => 'item',
+        'ws_poll_create'       => 'item',
+        'ws_poll_edit'         => 'item',
+        'ws_poll_again'        => 'item',
+        'ws_poll_close'        => 'item',
+        'ws_approval_create'   => 'item',
+        'ws_approval_guest_resend' => 'item',
+        'ws_approval_close'    => 'item',
+        'ws_ack_request'       => 'item',
+        'ws_ack_people'        => 'item',
+        'ws_task_save'         => 'item',
+        'ws_task_time_unlink'  => 'item',
+        'ws_meeting_transfer'  => 'item',
+        'ws_channel_customer'  => 'item',
+        'ws_channel_customer_history' => 'item',
+        'ws_channel_customer_followup' => 'item',
+        'ws_channel_summary'   => 'item',
+        'ws_conversation_timeline' => 'item',
+        'ws_channel_decisions' => 'item',
+        'ws_channel_notes'     => 'item',
+        'ws_channel_tasks'     => 'item',
+        'ws_channel_board'     => 'item',
+        'ws_command_suggest'   => 'item',
+        'ws_scheduled_message_save' => 'item',
+        'ws_memory_save'       => 'item',
+        'ws_record_create'     => 'item',
+        'ws_record_fields_save' => 'item',
+        'ws_mail_new'          => 'item',
+        'ws_flow_run_start'    => 'item',
+        'ws_flow_quick_setup'  => 'item',
+
+        // Managing a channel: a direct message has no settings, members,
+        // pins, groups, versions, assistants or links of its own.
+        'ws_channel_update'    => 'manage',
+        'ws_channel_archive'   => 'manage',
+        'ws_channel_audit'     => 'manage',
+        'ws_channel_board_rule_set' => 'manage',
+        'ws_channel_share'     => 'manage',
+        'ws_share_end'         => 'manage',
+        'ws_guest_start'       => 'manage',
+        'ws_guest_end'         => 'manage',
+        'ws_template_apply'    => 'manage',
+        'ws_template_from_channel' => 'manage',
+        'ws_channel_members_add' => 'manage',
+        'ws_channel_member_remove' => 'manage',
+        'ws_channel_join'      => 'manage',
+        'ws_channel_leave'     => 'manage',
+        'ws_channel_make_public' => 'manage',
+        'ws_channel_make_private' => 'manage',
+        'ws_pin'               => 'manage',
+        'ws_pin_hide'          => 'manage',
+        'ws_channel_eras'      => 'manage',
+        'ws_channel_clear'     => 'manage',
+        'ws_channel_era_rename' => 'manage',
+        'ws_channel_group'     => 'manage',
+        'ws_channel_pin'       => 'manage',
+        'ws_channel_claude'    => 'manage',
+        'ws_channel_ai'        => 'manage',
+        'ws_channel_voice'     => 'manage',
+        'ws_mcp_disconnect_me' => 'manage',
+    );
+}
+
+/**
+ * The class of one action on a direct message, '' when it is not classed.
+ * Pure.
+ *
+ * @param string $action
+ * @return string message | item | manage | ''
+ */
+function ws_direct_action_class($action)
+{
+    return (string) (ws_direct_action_classes()[(string) $action] ?? '');
+}
+
+/**
+ * Why an action may not touch this channel: '' for any channel but a
+ * direct message, and for an action classed as a message. Pure.
+ *
+ * @param array|null $channel
+ * @param string     $action
+ * @return string
+ */
+function ws_direct_refusal($channel, $action)
+{
+    if (!ws_channel_is_direct($channel) || (ws_direct_action_class($action) === 'message')) {
+        return '';
+    }
+
+    return lang('A direct message takes messages only.');
+}
+
+/**
+ * Why an action that makes an item or manages a channel is refused before
+ * it starts: the channel it names (channel_id), or the channel of the
+ * message it names (message_id), is a direct message. '' otherwise; a
+ * message action reads nothing.
+ *
+ * @param string $action
+ * @param array  $request
+ * @return string
+ */
+function ws_direct_request_refusal($action, $request)
+{
+    if (!in_array(ws_direct_action_class($action), array('item', 'manage'), true)) {
+        return '';
+    }
+
+    $channel_id = (int) ($request['channel_id'] ?? 0);
+
+    if (($channel_id <= 0) && ((int) ($request['message_id'] ?? 0) > 0)) {
+        $channel_id = (int) db_value("SELECT channel_id FROM ws_messages WHERE id = '" . (int) $request['message_id'] . "'");
+    }
+
+    return ($channel_id > 0) ? ws_direct_refusal(ws_channel($channel_id), $action) : '';
+}
+
+/**
+ * The tags a line's notices are sent by: in a direct message the other
+ * person is told as if the line mentioned them (once, whatever the line
+ * says). Pure.
+ *
+ * @param array $tokens   ws_tokens() rows
+ * @param int   $other_id the other person, 0 for any channel but a direct message
+ * @return array
+ */
+function ws_direct_notice_tokens($tokens, $other_id)
+{
+    $tokens = (array) $tokens;
+    $other_id = (int) $other_id;
+
+    if ($other_id <= 0) {
+        return $tokens;
+    }
+
+    foreach ($tokens as $token) {
+        if ((($token['type'] ?? '') === 'user') && ((int) ($token['id'] ?? 0) === $other_id)) {
+            return $tokens;
+        }
+    }
+
+    $tokens[] = array('sigil' => '@', 'type' => 'user', 'id' => $other_id);
+
+    return $tokens;
+}
+
+/**
+ * Is a workspace event about a direct message? Such an event is kept from
+ * every webhook, flow, scheduled action and outside target (pg_announce(),
+ * ws_event()): only its two people hear of a direct message.
+ *
+ * @param string $event
+ * @param array  $payload
+ * @return bool
+ */
+function ws_direct_event_quiet($event, $payload)
+{
+    static $kinds = array();
+
+    if ((strpos((string) $event, 'workspace.') !== 0) && !(function_exists('ws_events_is_own') && ws_events_is_own((string) $event))) {
+        return false;
+    }
+
+    $channel_id = ws_webhook_event_channel_id((array) $payload);
+
+    if ($channel_id <= 0) {
+        return false;
+    }
+
+    if (!array_key_exists($channel_id, $kinds)) {
+        $kinds[$channel_id] = (string) db_value("SELECT kind FROM ws_channels WHERE id = '" . $channel_id . "'");
+    }
+
+    return $kinds[$channel_id] === 'direct';
+}

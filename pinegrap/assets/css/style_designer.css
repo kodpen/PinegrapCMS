@@ -9710,6 +9710,65 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-proto-links { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 0 16px; }
 .sd-proto-comments { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; font-size: .8rem; }
 .sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }
+/* The Flows tab (_sdProtoFlowsDraw()): the list of flows or the open one. */
+.sd-proto-flows { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 8px 0 16px; font-size: .8rem; }
+.sd-proto-flows[hidden] { display: none; }
+.sd-proto-flows-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 32px 20px; text-align: center; }
+.sd-proto-flows-empty-icon { font-size: 1.5rem; color: var(--sd-text-muted); }
+.sd-proto-flows-empty-title { margin: 0; font-weight: 600; }
+.sd-proto-flows-empty-text { margin: 0 0 8px; color: var(--sd-text-muted); }
+.sd-proto-flows-head { display: flex; padding: 0 12px 6px; }
+.sd-proto-flows-head .pg-button { display: inline-flex; align-items: center; gap: 4px; }
+/* The panel's ghost button takes its text from the panel's light or dark
+   scheme; the Prototype view's chrome is always dark, so it reads the
+   editor's own text colours here. */
+.sd-proto .pg-button-ghost { color: var(--sd-text-muted); }
+.sd-proto .pg-button-ghost:hover, .sd-proto .pg-button-ghost:focus-visible { background: color-mix(in srgb, var(--sd-text) 7%, transparent); color: var(--sd-text); }
+.sd-proto-flow-list { margin: 0; padding: 0; list-style: none; }
+.sd-proto-flow-row { display: flex; align-items: center; gap: 2px; padding: 0 6px 0 0; }
+.sd-proto-flow-open {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0;
+    padding: 6px 6px 6px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer;
+}
+.sd-proto-flow-open:hover, .sd-proto-flow-open:focus-visible { background: color-mix(in srgb, var(--sd-text) 7%, transparent); outline: none; }
+.sd-proto-flow-open:focus-visible { box-shadow: inset 0 0 0 1px var(--sd-accent); }
+.sd-proto-flow-icon { flex: none; color: var(--sd-accent); }
+.sd-proto-flow-text { display: flex; flex-direction: column; min-width: 0; }
+.sd-proto-flow-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.sd-proto-flow-count { color: var(--sd-text-muted); }
+.sd-proto-flow-edit { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px; }
+.sd-proto-flow-label { font-weight: 600; }
+.sd-proto-flow-hint, .sd-proto-flow-none { margin: 0; color: var(--sd-text-muted); }
+.sd-proto-flow-steps { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.sd-proto-flow-step { display: flex; flex-direction: column; gap: 4px; padding: 6px; border: 1px solid var(--sd-panel-border); border-radius: 6px; }
+.sd-proto-flow-step.sd-proto-flow-dragging { opacity: .5; }
+.sd-proto-flow-step-top { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.sd-proto-flow-grip { cursor: grab; }
+.sd-proto-flow-n {
+    flex: none; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+    background: var(--sd-accent); color: #fff; font-size: .7rem; font-weight: 600; line-height: 20px; text-align: center;
+}
+.sd-proto-flow-page {
+    flex: 1; min-width: 0; padding: 2px 4px; border: 0; border-radius: 4px; background: none; color: inherit; font: inherit; text-align: left;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.sd-proto-flow-page:hover, .sd-proto-flow-page:focus-visible { background: color-mix(in srgb, var(--sd-text) 7%, transparent); outline: none; }
+.sd-proto-flow-page:focus-visible { box-shadow: inset 0 0 0 1px var(--sd-accent); }
+.sd-proto-flow-note { resize: vertical; min-height: 2.6rem; }
+.sd-proto-flow-note[hidden] { display: none; }
+.sd-proto-flow-foot { display: flex; justify-content: flex-end; padding-top: 6px; }
+/* The open flow on the canvas: a numbered badge at a step's frame corner,
+   the path thick in the accent (the core's flow()). */
+.sd-proto { --pgc-flow: var(--sd-accent); --pgc-marker-flow: url(#sd-proto-arrow-flow); }
+.sd-proto-arrowhead-flow { fill: var(--sd-accent); }
+.sd-proto .pgc-edge.pgc-edge-flow .pgc-edge-line { stroke: var(--sd-accent); stroke-width: 4; stroke-dasharray: none; marker-end: url(#sd-proto-arrow-flow); }
+.sd-proto-flow-badge {
+    position: absolute; top: -11px; left: -11px; z-index: 2;
+    min-width: 22px; height: 22px; padding: 0 6px; border: 2px solid var(--sd-panel-bg); border-radius: 11px;
+    background: var(--sd-accent); color: #fff; font-size: .72rem; font-weight: 700; line-height: 18px; text-align: center;
+    pointer-events: none;
+}
+.sd-proto-frame.sd-proto-flow-in { --pgc-node-accent: var(--sd-accent); }
 @media (max-width: 767.98px) {
     .sd-proto-list { position: absolute; top: 0; right: 0; bottom: 0; z-index: 2; max-width: 85%; box-shadow: -6px 0 18px rgba(0,0,0,.35); }
     .sd-proto-rail { display: none; }

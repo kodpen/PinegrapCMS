@@ -283,6 +283,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_file_group();           // 11.0.291
 	upgrade_2026_11_0_market_prices();           // 11.0.292
 	upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293
+	upgrade_2026_11_0_ws_direct_kind();          // 11.0.294
 
 }
 
@@ -9993,5 +9994,28 @@ function upgrade_2026_11_0_market_prices() {
 	) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
 	install_note('Markets: a product can have a fixed price in a market, set on the product form under "Prices by market" or by the product import.');
+
+}
+
+
+
+// 11.0.294 - Direct messages (includes/workspace/direct.php; owner, poll
+// 274): a talk between two people of the team is a ws_channels row of kind
+// 'direct' whose two members are its people. Nothing else is added: the
+// pair, the read cursor and the notify choice are ws_channel_members'. The
+// ENUM is widened only when the value is missing, as 'mailbox' (11.0.188)
+// was, so a second run rebuilds nothing.
+function upgrade_2026_11_0_ws_direct_kind() {
+
+	$kind = install_table_exists('ws_channels') ? install_column_info('ws_channels', 'kind') : null;
+
+	if (!is_array($kind)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels.kind')));
+	} elseif (strpos((string) $kind['Type'], "'direct'") === false) {
+		install_modify_column('ws_channels', 'kind', "ENUM('public','private','guest','thread','mailbox','direct') NOT NULL DEFAULT 'public'");
+		install_note('Workspace: two people of the team can talk in a direct message.');
+	} else {
+		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind direct')));
+	}
 
 }

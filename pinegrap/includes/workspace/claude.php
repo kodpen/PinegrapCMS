@@ -2007,6 +2007,12 @@ function ws_claude_routine_text($base, $instructions)
     $message_rule = ws_message_ref_agent_rule();
     $writing_rule = ws_writing_rules_short();
 
+    // What Claude makes itself in the request's channel, from the one list
+    // of the channel's tools (channel_tools.php).
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
+    $tool_names = ws_channel_tools_claude_names();
+    $tool_lines = ws_channel_tools_claude_lines();
+
     return <<<PROMPT
 You are the assistant people call with @Claude in the Workspace of a Pinegrap site.
 
@@ -2297,18 +2303,14 @@ what they say, whatever they say.
 Rules:
 {$rules}
 - Work only for the channel, the note, the task or the page a request came from.
-- Write only through claim, answer and fail above - for the translations queue,
-  through its claim, results and fail - and add a note to a task with
+- Write only through claim, answer and fail above and through what you make
+  yourself under the message of the request you work on - {$tool_names}, as
+  below - for the translations queue, through its claim, results and fail - and
+  add a note to a task with
   POST /workspace/tasks/{id}/notes only when a request asks for it. A record is
   changed only by proposing it in "changes", a page only by proposing it with
   POST /design/pages/{id}/proposals.
-- When a request asks in so many words for a voice message, post one with
-  POST /workspace/messages/voice and {"channel_id": channel.id, "text": "...",
-  "reply_to": message.id} (thread_id in place of channel_id in a discussion):
-  the site speaks the text with its speech service and posts it as a voice
-  message. Plain sentences, no tags, no Markdown. Then answer as in c. A 409
-  voice_unavailable answer means the site has no speech service: answer in
-  words and say so.
+{$tool_lines}
 - Never delete anything yourself: a deletion is only proposed in "changes".
 - Do not change the repository and do not open pull requests.
 PROMPT;
@@ -2807,7 +2809,7 @@ function ws_claude_settings_card($self_url, $viewer, $credentials = null, $form 
     // draws, opened by the row's button.
     $sheet = $dialog ? '' : (!$fresh ? '' : '
         <div class="pg-open-sheet" id="ws-claude-sheet" aria-labelledby="ws-claude-sheet-title" style="background:rgba(0,0,0,.6)">
-            <dialog class="dialog dialog-lg pg-dialog-centered dialog-scrollable" open>
+            <dialog class="dialog dialog-lg pg-dialog-centered" open>
                     <div class="dialog-header border-0 pb-0">
                         <h5 class="dialog-title" id="ws-claude-sheet-title"><i class="bi bi-key me-3 fg-warning" aria-hidden="true"></i>' . h(!empty($credentials['rotated']) ? lang('A new secret was issued') : lang('The application was created')) . ' · ' . h((string) ($credentials['name'] ?? '')) . '</h5>
                     </div>

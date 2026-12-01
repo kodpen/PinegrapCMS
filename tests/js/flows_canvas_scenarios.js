@@ -1620,7 +1620,8 @@ module.exports = [
 
             const state = await h.state();
 
-            h.same('it says how to start', await h.page(() => document.querySelector('#ws-root .wsf-flows-none').textContent), h.t('fl_none_build'));
+            h.same('it says how to start', await h.page(() => document.querySelector('#ws-root .wsf-flows-none .ws-empty-screen-text').textContent), h.t('fl_none_build_text'));
+            h.ok('no head row, no search over the empty list', await h.page(() => document.querySelector('#ws-root .wsf-flow-scroll').classList.contains('d-none') && document.querySelector('#ws-root .wsf-flows-tools').classList.contains('d-none')));
             h.ok('no box to add, no flow tools', !state.name && !state.problems && (await h.page(() => !document.querySelector('#ws-root .wsf-palette button'))), state);
             h.ok('New flow offered', !!(await h.probe('find', { text: h.t('fl_new'), within: BAR })));
             h.same('the address names no flow', state.search, '');

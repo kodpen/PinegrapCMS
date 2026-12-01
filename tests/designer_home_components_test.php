@@ -41,3 +41,35 @@ function test_designer_home_components_rows_load_on_open()
 	pg_assert_contains("sub_action: 'home_rows'", $script, 'the script asks for the rows');
 	pg_assert_contains("opener.addEventListener('click', load)", $script, 'on opening the panel');
 }
+
+// The list's "Used on" cell shows five places, the rest behind a "+N more"
+// button the script opens; a binned page keeps its badge.
+function test_designer_home_components_usage_cell_cut()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_true(function_exists('pg_designer_components_usage_cell'), 'the cell has its own function');
+
+	if (!function_exists('pg_designer_components_usage_cell')) {
+		return;
+	}
+
+	$few = pg_designer_components_usage_cell(array(array('line' => 'Home (Main)', 'binned' => false), array('line' => 'Old', 'binned' => true)), 5);
+	pg_assert_same(2, substr_count($few, '<div>'), 'two places, two lines');
+	pg_assert_true(strpos($few, 'sd-comp-more') === false, 'nothing folded');
+	pg_assert_contains('badge', $few, 'the binned page is marked');
+
+	$items = array();
+	for ($i = 1; $i <= 150; $i++) {
+		$items[] = array('line' => 'Page <' . $i . '>', 'binned' => false);
+	}
+	$many = pg_designer_components_usage_cell($items, 5);
+	$fold = strpos($many, '<div class="sd-comp-more" hidden>');
+	pg_assert_true($fold !== false, 'the rest is folded');
+	pg_assert_same(5, substr_count(substr($many, 0, (int) $fold), '<div>'), 'five shown');
+	pg_assert_contains('Page &lt;150&gt;', $many, 'the rest is printed, escaped');
+	pg_assert_contains('class="pg-button pg-button-sm pg-button-ghost sd-comp-more-toggle"', $many, 'the button that opens the rest');
+	pg_assert_contains('+145', $many, 'counts the rest');
+
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/designer_home.js');
+	pg_assert_contains("closest('.sd-comp-more-toggle')", $script, 'the script opens the rest');
+}

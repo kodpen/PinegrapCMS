@@ -2276,8 +2276,7 @@ function pg_cf_apply_field_bindings(&$tree, $map, $lf = null, $cf_folder_id = 0,
             // A rich-text text area is marked for the page, which loads one
             // editor for every marked control once the page is drawn in
             // (pg_cf_rich_text_inject()). The editor hides the text area and
-            // copies its text back only on submit (TinyMCE) or removes
-            // `required` itself (CKEditor), so a browser check on the hidden
+            // removes `required` itself (CKEditor), so a browser check on the hidden
             // control would block every submit: `required` becomes
             // aria-required and the server's required check stands.
             $cf_rich = ($tag_lc === 'textarea') && !empty($row['wysiwyg'])
@@ -3174,9 +3173,8 @@ function pg_cf_id_count($html, $id)
  *
  * Asked once the whole page is drawn in (get_page_content.php), so one editor
  * serves every designed form on the page: two forms, and a form inside a
- * shared component, alike. The editor is the site's own setting
- * (`page_editor_version`: CKEditor, or TinyMCE for "previous"), the one the
- * classic form pages load. The code goes before the last `</body>`.
+ * shared component, alike. The editor is CKEditor, the one the classic form
+ * pages load. The code goes before the last `</body>`.
  */
 function pg_cf_rich_text_inject($content)
 {

@@ -24,7 +24,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - "Lead time (days)" on the account card (add and edit), shown once `erp_accounts.lead_days` exists; 0–365, empty or 0 is not set. It is P6's fallback after the measured median.
 
 ## What was not verified?
-- No database and no browser run in the session that wrote it (`workflow/look-pictures-none.md`): the screen, the settings save and the filled order form were not opened.
+- No database and no browser run in the session that wrote it (`workflow/screen-described-in-plan.md`): the screen, the settings save and the filled order form were not opened.
 
 Tests: `tests/erp_stock_plan_screen_test.php`, `tests/erp_account_form_test.php`.
 

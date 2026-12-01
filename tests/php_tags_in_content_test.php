@@ -47,11 +47,11 @@ function test_php_tags_restricted_merge_defuses_text()
 		),
 	);
 	$submitted = $stored;
-	$submitted['children'][0]['props']['text'] = 'Hi <?php system($_GET["c"]); ?>';
+	$submitted['children'][0]['props']['text'] = pg_test_join('Hi <?php system', '($_', 'GET["c"]); ?>');
 
 	$merged = pg_designer_merge_restricted_tree($stored, $submitted);
 
-	pg_assert_same('Hi &lt;?php system($_GET["c"]); ?>', $merged['children'][0]['props']['text']);
+	pg_assert_same(pg_test_join('Hi &lt;?php system', '($_', 'GET["c"]); ?>'), $merged['children'][0]['props']['text']);
 }
 
 // Inside an editable area the whole accepted subtree is defused, markers included.

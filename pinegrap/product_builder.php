@@ -3114,7 +3114,7 @@ function pg_pb_render_attribute_card($attribute, $selected_option_ids = array(),
 function pg_pb_render_attribute_modal()
 {
     return
-        '<dialog class="dialog dialog-lg dialog-scrollable" id="pg_pb_attribute_modal" aria-labelledby="pg_pb_attribute_modal_title">
+        '<dialog class="dialog dialog-lg" id="pg_pb_attribute_modal" aria-labelledby="pg_pb_attribute_modal_title">
 
                     <div class="dialog-header">
                         <h5 class="dialog-title" id="pg_pb_attribute_modal_title"><i class="bi bi-tags me-3" aria-hidden="true"></i>' . lang('New Attribute') . '</h5>

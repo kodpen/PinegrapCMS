@@ -26,5 +26,5 @@ module: image_editor
 
 ## What does the browser do?
 - `save.mode` replace, copy, new or callback; the default comes from `fileId` (replace) or `blank` with `save.folderId` (new); without `pgImageEditorConfig.api` it is callback (the document to `onSave`, nothing written).
-- A file opens through `open`; Save writes over it and its caret menu has "Save as a copy"; when the server says replace is not allowed, Save is the copy. An unchanged replace closes without writing. Ctrl/Cmd+S saves; Escape closes the menu on the key itself (the dialog's cancel event does not come for every press).
+- A file opens through `open`; Save writes over it and its caret menu has "Save as a copy"; when the server says replace is not allowed, Save is the copy. Save keeps it open (#12607). Ctrl/Cmd+S saves; Escape closes the menu on the key itself (the dialog's cancel event does not come for every press).
 - While a save runs the stage takes no input; a refusal keeps the editor open with the server's sentence in a toast, and the stage takes the focus back so the keys work.

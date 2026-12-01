@@ -21,7 +21,7 @@ if (!defined('PG_TEST_RUNNER')) {
 function explorer_file_window_head_test_markup()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	$start = strpos($source, '<dialog class="dialog pg-dialog-centered dialog-xl dialog-scrollable" id="file_edit_modal"');
+	$start = strpos($source, '<dialog class="dialog pg-dialog-centered dialog-xl" id="file_edit_modal"');
 
 	pg_assert_true($start !== false, 'the file window is in view_folders.php');
 
@@ -77,5 +77,5 @@ function test_file_window_close_question_has_no_empty_body()
 	$start = strpos($js, 'window.pgConfirm = function');
 	$confirm = substr($js, $start, strpos($js, 'document.body.appendChild(modalEl);', $start) - $start);
 
-	pg_assert_contains("((message !== '' || linkHtml !== '') ? '<div class=\"dialog-body\">'", $confirm);
+	pg_assert_contains("((message !== '' || linkHtml !== '') ? '<div class=\"dialog-body pg-confirm-body\">'", $confirm);
 }

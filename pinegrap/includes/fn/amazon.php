@@ -187,6 +187,7 @@ function pg_amazon_provider()
             lang('Press Authorize on the application in Developer Central and copy the refresh token Amazon shows (it begins with Atzr|), then paste it below and press Connect. Authorize once in each region you sell in: North America, Europe or the Far East.'),
             lang('Amazon asks for a new client secret every 180 days: rotate it in Developer Central before it ends and save the new one here.'),
             lang('Amazon\'s Data Protection Policy lets a buyer\'s data be kept at most 30 days after delivery and asks that a leak be reported within 24 hours.'),
+            lang('Switch on the rule Amazon orders in Contacts › Privacy centre › Retention rules: after its dry run and your yes it anonymises the buyer data of each order 30 days after delivery, or after shipping when no delivery is recorded.'),
         ),
     );
 }

@@ -477,7 +477,10 @@ function ws_channel_folder_id($channel, $user_id = 0, $create = true)
         return 0;
     }
 
-    $folder_id = ws_folder_create((string) $channel['name'], $root, $user_id);
+    // A direct message has no name; its folder is named by its number and
+    // is hidden from everybody but its two people (pg_explorer_folder_map()).
+    $folder_name = ((string) ($channel['kind'] ?? '') === 'direct') ? lang('Direct message') . ' ' . (int) $channel['id'] : (string) $channel['name'];
+    $folder_id = ws_folder_create($folder_name, $root, $user_id);
 
     if ($folder_id <= 0) {
         return 0;

@@ -203,7 +203,7 @@
     // A Bootstrap 6 dialog with a header, a body and a footer, added to the
     // page and removed once closed.
     function windowNode(kit, title, iconName) {
-        var node = kit.el('dialog', 'dialog dialog-lg dialog-scrollable md-down:dialog-fullscreen ws-cn-window');
+        var node = kit.el('dialog', 'dialog dialog-lg md-down:dialog-fullscreen ws-cn-window');
         var id = 'ws-cn-window-' + (++seq);
 
         node.tabIndex = -1;
@@ -342,7 +342,7 @@
     // A dialog whose head is the document head (pgDocHead.build()): the
     // head, then the body; no foot. Added to the page, removed once closed.
     function headWindow(kit, head) {
-        var node = kit.el('dialog', 'dialog dialog-lg dialog-scrollable md-down:dialog-fullscreen ws-cn-window ws-cn-head-window');
+        var node = kit.el('dialog', 'dialog dialog-lg md-down:dialog-fullscreen ws-cn-window ws-cn-head-window');
         var body = kit.el('div', 'dialog-body');
 
         node.tabIndex = -1;

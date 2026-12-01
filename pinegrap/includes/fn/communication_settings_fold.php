@@ -87,9 +87,13 @@ function pg_contact_fold_chat($on)
  * @param bool   $chat_on   the Chat switch
  * @param bool   $bubble_on the bubble switch (chat_site_enabled)
  * @param string $operator  the chosen operator's name, '' for none
+ * @param bool   $found     the chosen operator's account still exists: a
+ *                          deleted one keeps the bubble open (the id alone
+ *                          decides it) but chat.php refuses a visitor's
+ *                          first message
  * @return array line, pill, attention
  */
-function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator)
+function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator, $found = true)
 {
     $operator = trim((string) $operator);
 
@@ -103,6 +107,10 @@ function pg_contact_fold_chat_site($chat_on, $bubble_on, $operator)
 
     if ($operator === '') {
         return array('line' => lang('Only signed-in members see the bubble: no one answers visitors'), 'pill' => array(lang('No one answers'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if (!$found) {
+        return array('line' => lang('The chosen operator\'s account is deleted: visitors cannot start a chat'), 'pill' => array(lang('No one answers'), 'pg-tone-amber'), 'attention' => true);
     }
 
     return array(

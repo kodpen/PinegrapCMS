@@ -1,0 +1,133 @@
+# Builds CKEditor 4 the way the package ships it and uploads the release
+# folder, shaped as the package ships it and with the house's texts written
+# in (.github/ckeditor/house-texts.json), as the artifact "ckeditor-<version>".
+# Started by hand (workflow_dispatch, with the version to build); nothing here
+# writes to the repository. The artifact's folder replaces
+# pinegrap/assets/lib/ckeditor_4_20/ as it is
+# (docs/memory/ui/rich-text-editor-build.md has the steps).
+#
+# Inputs of the build:
+#   - the ckeditor/ckeditor4 source at the version's tag;
+#   - the two add-ons the build config names that the source lacks:
+#       oembed from its author's repository at the last 1.18.1 commit (its
+#       built files match the shipped ones byte for byte);
+#       imageresizerowandcolumn 1.0.0 from .github/ckeditor/, its released
+#       code cut once out of the 4.20.0 build the package shipped, since its
+#       only download, download.ckeditor.com, no longer answers;
+#   - ckbuilder (CKSource's Java builder, the version the tag's build.sh
+#     names), checked against its SHA-256;
+#   - the shipped build-config.js, which sets the plugins, skin and languages.
+# ckbuilder needs a JDK of version 15 or lower, so the run uses the runner's
+# JDK 11.
+name: CKEditor build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: CKEditor 4 tag to build (4.20.0 rebuilds the old release to compare)
+        required: true
+        default: "4.22.1"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build CKEditor ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["${{ inputs.version }}"]
+    env:
+      CKEDITOR_VERSION: ${{ matrix.version }}
+      CKBUILDER_VERSION: "2.4.3"
+      CKBUILDER_SHA256: "d664717cf110e22b139ba104b7d498c1bbbd7939607146e9ac8515a190b6d58a"
+      OEMBED_VERSION: "1.18.1"
+      OEMBED_COMMIT: "29166a9e9cd83df65bcabc844d800b7b12ed3a42"
+      SHIPPED: pinegrap/assets/lib/ckeditor_4_20
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the source, the add-ons and the builder
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$CKEDITOR_VERSION" | grep -Eq '^4\.[0-9]+\.[0-9]+$'; then
+            echo "Not a CKEditor 4 version: $CKEDITOR_VERSION" >&2
+            exit 1
+          fi
+          src="$RUNNER_TEMP/ckeditor4"
+          git clone --quiet --depth 1 --branch "$CKEDITOR_VERSION" \
+            https://github.com/ckeditor/ckeditor4.git "$src"
+
+          oembed="$RUNNER_TEMP/oembed"
+          git init --quiet "$oembed"
+          git -C "$oembed" fetch --quiet --depth 1 \
+            https://github.com/w8tcha/CKEditor-oEmbed-Plugin.git "$OEMBED_COMMIT"
+          git -C "$oembed" checkout --quiet FETCH_HEAD
+          grep -q "version: '${OEMBED_VERSION}'" "$oembed/oembed/plugin.js"
+          rm -rf "${src:?}/plugins/oembed"
+          cp -R "$oembed/oembed" "$src/plugins/oembed"
+
+          rm -rf "${src:?}/plugins/imageresizerowandcolumn"
+          cp -R .github/ckeditor/imageresizerowandcolumn "$src/plugins/imageresizerowandcolumn"
+
+          dl="$RUNNER_TEMP/downloads"
+          mkdir -p "$dl"
+          curl -sSfL --retry 3 -o "$dl/ckbuilder.jar" \
+            "https://download.cksource.com/CKBuilder/${CKBUILDER_VERSION}/ckbuilder.jar"
+          echo "$CKBUILDER_SHA256  $dl/ckbuilder.jar" | sha256sum -c -
+
+          cp "$SHIPPED/build-config.js" "$src/dev/builder/build-config.js"
+          echo "CKEDITOR_SRC=$src" >> "$GITHUB_ENV"
+          echo "CKBUILDER_JAR=$dl/ckbuilder.jar" >> "$GITHUB_ENV"
+
+      # --skip-omitted-in-build-config leaves out the plugin folders the
+      # config does not name, as the online builder did.
+      - name: Build
+        run: |
+          set -euo pipefail
+          java="${JAVA_HOME_11_X64:-}/bin/java"
+          if [ ! -x "$java" ]; then java=java; fi
+          "$java" -version
+          cd "$CKEDITOR_SRC/dev/builder"
+          revision="$(git -C "$CKEDITOR_SRC" rev-parse --verify --short HEAD)"
+          "$java" -jar "$CKBUILDER_JAR" --build ../../ release \
+            --version="$CKEDITOR_VERSION" --revision="$revision" \
+            --build-config build-config.js --skip-omitted-in-build-config \
+            --no-zip --no-tar --overwrite
+          out="$CKEDITOR_SRC/dev/builder/release/ckeditor"
+          grep -q 'CKEDITOR.plugins.add("imageresizerowandcolumn"' "$out/ckeditor.js"
+          grep -q 'CKEDITOR.plugins.add("oembed"' "$out/ckeditor.js"
+          echo "CKEDITOR_OUT=$out" >> "$GITHUB_ENV"
+
+      # The folder as the package ships it: no samples, adapters, vendor
+      # files, changelog, config.js (the editor is given customConfig ""),
+      # translation status or unminified oembed library; the build config
+      # kept beside it; the house's texts written into lang/en.js and tr.js.
+      - name: Shape the package folder
+        run: |
+          set -euo pipefail
+          pkg="$RUNNER_TEMP/package/ckeditor_4_20"
+          mkdir -p "$(dirname "$pkg")"
+          cp -R "$CKEDITOR_OUT" "$pkg"
+          rm -rf "${pkg:?}/samples" "$pkg/adapters" "$pkg/vendor" "$pkg/CHANGES.md" \
+            "$pkg/config.js" "$pkg/lang/_translationstatus.txt" \
+            "$pkg/plugins/oembed/libs/jquery.oembed.js"
+          cp "$SHIPPED/build-config.js" "$pkg/build-config.js"
+          python3 -I .github/ckeditor/apply_house_texts.py "$pkg/lang" .github/ckeditor/house-texts.json
+          (cd "$pkg" && find . -type f | sort)
+          echo "CKEDITOR_PKG=$pkg" >> "$GITHUB_ENV"
+
+      - name: Upload the built folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: ckeditor-${{ matrix.version }}
+          path: ${{ env.CKEDITOR_PKG }}
+          if-no-files-found: error
+          retention-days: 14

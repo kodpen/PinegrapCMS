@@ -143,3 +143,39 @@ function test_designer_home_js_address_without_start()
 		'https://x.test/pg/view_system_styles.php?a=1&b=2',
 	), $res);
 }
+
+// The delete confirmation names at most five pages a row, then "+N more":
+// a footer placed on 150 pages stays one line.
+function test_designer_home_js_usage_line_cut()
+{
+	$res = designer_home_js_test_node('var many = []; for (var i = 1; i <= 150; i++) { many.push("P" + i); }'
+		. ' out = typeof H.usageLine !== "function" ? "missing" : ['
+		. ' H.usageLine(["A", "B"], 5, "+{var} more"),'
+		. ' H.usageLine(["A", "B", "C", "D", "E"], 5, "+{var} more"),'
+		. ' H.usageLine(many, 5, "+{var} more"),'
+		. ' H.usageLine([], 5, "+{var} more")];');
+
+	if ($res === null) {
+		return;
+	}
+
+	pg_assert_same(array('A, B', 'A, B, C, D, E', 'P1, P2, P3, P4, P5, +145 more', ''), $res, 'five pages, then the rest counted');
+}
+
+// pgConfirm()'s dialog scrolls its body: its buttons stay on the screen
+// however long the message is, and the message keeps its lines.
+function test_designer_home_confirm_body_scrolls()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+	$start = strpos($js, 'window.pgConfirm = function');
+	pg_assert_true($start !== false, 'pgConfirm is found');
+	$fn = substr($js, $start, 2500);
+
+	// Its body scrolls by the rule every dialog follows
+	// (tests/dialog_tall_content_test.php); no class of its own is needed.
+	pg_assert_contains("'dialog pg-dialog-centered pg-confirm'", $fn, 'the dialog is a plain centred one');
+	pg_assert_contains('class="dialog-body pg-confirm-body"', $fn, 'the body carries its own class');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	pg_assert_true((bool) preg_match('/\.pg-confirm-body\s*\{[^}]*white-space:\s*pre-line/', $css), 'the message keeps its lines');
+}

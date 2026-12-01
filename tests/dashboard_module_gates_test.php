@@ -77,12 +77,14 @@ function test_dashboard_brief_feature_links_follow_their_screens()
 		pg_assert_true(strpos($gate, $condition) !== false, $href . ' line is gated like its screen');
 	}
 
-	// The line with no link names the old dashboard's System Status widget, so
-	// only the old dashboard offers it; a kind left with nothing for the reader
-	// falls back to a closing word.
-	pg_assert_contains("!== 'v2'", dashboard_module_gates_block_condition($brief, "h(lang('You can start a deep database check from the system status widget whenever you like.'))"), 'database check line only on the old dashboard');
-	// welcome.php shows that widget only below the User role (#8995).
-	pg_assert_contains("if (\$user['role'] < 3) {\n            \$greeting_features[] = h(lang('You can start a deep database check", $brief, 'database check line only where the System Status widget is shown');
+	// The deep database check line: the widget's words only on the old
+	// dashboard, the Tools row's on the new one, and nothing for a User, whom
+	// welcome.php does not show the System Status widget (#8995); the behaviour
+	// is pinned in dashboard_v2_brief_test.php.
+	pg_assert_contains("pg_dashboard_brief_deep_check(\n        (int) \$user['role'],", $brief, 'the greeting asks the deep check line with the reader\'s role');
+	pg_assert_same(null, pg_dashboard_brief_deep_check(3, '', 'x'), 'database check line only where the System Status widget is shown');
+	pg_assert_contains('system status widget', pg_dashboard_brief_deep_check(2, '', 'x')['text'], 'the widget is named only on the old dashboard');
+	pg_assert_same(false, strpos(pg_dashboard_brief_deep_check(2, 'v2', 'x')['text'], 'widget'), 'the new dashboard has no widget to name');
 	pg_assert_true(preg_match("/\\\$widget_registry\[2\] = array\(.*?'show'   => \(\\\$user\['role'\] < 3\)\);/s", dashboard_module_gates_source('welcome.php')) === 1, 'the System Status widget keeps the gate the line follows');
 	pg_assert_contains("if (empty(\$greeting_tail_pool)) {\n            \$greeting_tail_pool = \$greeting_closers;", $brief, 'an empty pool falls back to a closing word');
 }

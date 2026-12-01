@@ -594,8 +594,18 @@ StyleDesigner.definePart('bands', function (K) {
     // The first-use line under the canvas bar, once per person.
     // The tips' state is kept by the tour's model, which comes with the part
     // 'tour'; its first use here runs that part (nothing of it is shown).
+    // It speaks of the bands, so it goes with them: hide() takes it out of
+    // the page (the Prototype view, an emptied selection) and the next draw
+    // puts the same line back.
     function _bdTip(host) {
-        if (S.tip || !S.g) return;
+        if (S.tip) {
+            if (!S.tip.isConnected && S.g) {
+                var at = S.g.wrapper.querySelector('#sd-bp-bar');
+                if (at) at.insertAdjacentElement('afterend', S.tip);
+            }
+            return;
+        }
+        if (!S.g) return;
         if (!window.PGDesignerTour) {
             if (S.tipAsked) return;
             S.tipAsked = true;
@@ -619,6 +629,7 @@ StyleDesigner.definePart('bands', function (K) {
         line.querySelector('button').addEventListener('click', function () {
             try { window.localStorage.setItem(key, T.write(T.tipSeen(T.read(window.localStorage.getItem(key)), TIP))); } catch (e) { /* shown again next time */ }
             line.remove();
+            S.tip = null;
         });
         bar.insertAdjacentElement('afterend', line);
         S.tip = line;
@@ -643,6 +654,7 @@ StyleDesigner.definePart('bands', function (K) {
         S.host = null;
         _bdUnlisten();
         if (S.layer) S.layer.hidden = true;
+        if (S.tip) S.tip.remove();
     }
 
     return { draw: draw, hide: hide };

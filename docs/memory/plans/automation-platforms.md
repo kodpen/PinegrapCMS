@@ -29,7 +29,7 @@ priority: 4
 - Nothing of AU1 to AU10 needs an account, a demo site or another repository.
 
 ## Whose look?
-- Every step with a screen or a page: the architect's (agent channel message 2645).
+- Every step with a screen or a page is described in its step and needs nobody's yes; once landed, the owner looks at it, or the architect when the owner assigns it (`workflow/architect-looks-at-landed-screen.md`).
 - The owner's: AU8's sheet, one short question before AU9: a new form and two new controls on a screen he uses.
 
 ## What is left out?

@@ -1139,12 +1139,9 @@ function select_selection_type($selected_selection_type = '')
 }
 function get_registration_entrance_screen()
 {
-    // find if there is a registration entrance page
-    $query = "SELECT page_id FROM page WHERE page_type = 'registration entrance'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
-    // if there is a registration entrance page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    // The site's registration entrance page, if it has one outside the Recycle Bin.
+    $row = pg_page_type_live_row('registration entrance');
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1369,12 +1366,9 @@ function get_forgot_password_screen()
         require_once(PG_FUNCTIONS_DIR . '/get_forgot_password.php');
         return output_header_secure() . get_forgot_password() . output_footer_secure();
     }
-    // find if there is a forgot password page
-    $query = "SELECT page_id FROM page WHERE page_type = 'forgot password'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
-    // if there is a forgot password page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    // The site's forgot password page, if it has one outside the Recycle Bin.
+    $row = pg_page_type_live_row('forgot password');
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1401,12 +1395,9 @@ function get_login_screen()
         require_once(PG_FUNCTIONS_DIR . '/get_login.php');
         return output_header_secure(array('title' => lang('Login'))) . get_login() . output_footer_secure();
     }
-    // find if there is a login page
-    $query = "SELECT page_id FROM page WHERE page_type = 'login'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
-    // if there is a login page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    // The site's login page, if it has one outside the Recycle Bin.
+    $row = pg_page_type_live_row('login');
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));
@@ -1428,12 +1419,9 @@ function get_login_screen()
 }
 function get_logout_screen()
 {
-    // find if there is a logout page
-    $query = "SELECT page_id FROM page WHERE page_type = 'logout'";
-    $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed'));
-    // if there is a logout page
-    if (mysqli_num_rows($result) > 0) {
-        $row = mysqli_fetch_assoc($result);
+    // The site's logout page, if it has one outside the Recycle Bin.
+    $row = pg_page_type_live_row('logout');
+    if ($row !== null) {
         require_once(PG_FUNCTIONS_DIR . '/get_page_content.php');
         // get page content
         $output = get_page_content($row['page_id'], $system_content = '', $extra_system_content = '', $mode = 'preview', $email = false, $dynamic_properties = array(), $toolbar = false, ($_SESSION['software']['device_type'] ?? ''));

@@ -588,10 +588,10 @@
     }
 
     // A cell's text as a formula reads it, as the save stores it: a number
-    // (a typed one with a dot or a lone comma, no leading zero, 15 digits
-    // at most), TRUE/FALSE and an error code as the file shows them, else
-    // text; null for empty.
-    function sheetValue(text, typed) {
+    // (a typed one read with the panel's decimal mark `decimal`, as
+    // parseNumber() does; no leading zero, 15 digits at most), TRUE/FALSE
+    // and an error code as the file shows them, else text; null for empty.
+    function sheetValue(text, typed, decimal) {
         text = String(text);
 
         if (text === '') {
@@ -606,7 +606,15 @@
             return { error: text };
         }
 
-        var plain = typed ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2') : text;
+        var plain = text;
+
+        if (typed) {
+            plain = (decimal === ',')
+                ? text.trim().replace(/^([+-]?\d*),(\d+)$/, '$1.$2')
+                : text.trim().replace(/^([+-]?\d{1,3}(?:,\d{3})+)((?:\.\d+)?(?:[eE][+-]?\d+)?)$/, function (all, whole, rest) {
+                    return whole.replace(/,/g, '') + rest;
+                });
+        }
 
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(plain)) {
             return text;
@@ -627,17 +635,22 @@
     }
 
     // A typed number as the save stores it, or null when the text is not
-    // one: the twin of pg_office_xlsx_parse_number() (a lone comma is the
-    // decimal mark; a leading zero and more than 15 digits stay text).
-    function parseNumber(text) {
-        var match = /^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/.exec(phpTrim(text));
+    // one: the twin of pg_office_xlsx_parse_number(). `decimal` is the
+    // panel's decimal mark: with a comma a lone comma or point is the mark,
+    // with a point a comma only groups thousands ("1,234" is 1234, "20,5"
+    // stays text); a leading zero and more than 15 digits stay text.
+    function parseNumber(text, decimal) {
+        var pattern = (decimal === ',')
+            ? /^([+-]?)(\d*)(?:[.,](\d+))?(?:[eE]([+-]?\d{1,3}))?$/
+            : /^([+-]?)(\d{1,3}(?:,\d{3})+|\d*)(?:\.(\d+))?(?:[eE]([+-]?\d{1,3}))?$/;
+        var match = pattern.exec(phpTrim(text));
 
         if (!match) {
             return null;
         }
 
         var sign = (match[1] === '-') ? '-' : '';
-        var whole = match[2];
+        var whole = match[2].replace(/,/g, '');
         var fraction = match[3] || '';
         var exponent = match[4] || '';
 
@@ -672,6 +685,61 @@
         return sign + number;
     }
 
+    // A typed percent ("20%") as the number the save stores (0.2), or null:
+    // the twin of pg_office_xlsx_parse_percent(), read with the panel's
+    // decimal mark `decimal` as parseNumber() does, the point moved in the
+    // digits.
+    function parsePercent(text, decimal) {
+        text = phpTrim(text);
+
+        if (text.slice(-1) !== '%') {
+            return null;
+        }
+
+        var number = parseNumber(text.slice(0, -1).replace(/[ \t\n\r\0\x0B]+$/, ''), decimal);
+
+        if (number === null || number === '0') {
+            return number;
+        }
+
+        var power = /^(.*)E([+-]?\d+)$/.exec(number);
+
+        if (power) {
+            return power[1] + 'E' + (parseInt(power[2], 10) - 2);
+        }
+
+        var sign = (number.charAt(0) === '-') ? '-' : '';
+        var pieces = number.replace(/^-/, '').split('.');
+        var fraction = pieces[1] || '';
+        var scale = fraction.length + 2;
+        var digits = (pieces[0] + fraction).replace(/^0+/, '');
+        var whole = '0';
+
+        if (digits.length > scale) {
+            whole = digits.slice(0, digits.length - scale);
+            fraction = digits.slice(digits.length - scale);
+        } else {
+            fraction = new Array(scale - digits.length + 1).join('0') + digits;
+        }
+
+        fraction = fraction.replace(/0+$/, '');
+
+        return sign + whole + (fraction !== '' ? '.' + fraction : '');
+    }
+
+    // A number written plain, with a point (as the file and the formula
+    // twin write it), shown with the panel's decimal mark (`decimal`); other
+    // text, a date or a time, as it is.
+    function decimalText(text, decimal) {
+        text = String(text);
+
+        if (!decimal || decimal === '.' || !/^[+-]?\d*\.\d+(?:[eE][+-]?\d+)?$/.test(text)) {
+            return text;
+        }
+
+        return text.replace('.', decimal);
+    }
+
     // A day count with seconds into the day, as a cell stores it: the twin
     // of pg_office_xlsx_day_fraction().
     function dayFraction(days, seconds) {
@@ -694,8 +762,10 @@
             year = parseInt(match[1], 10);
             month = parseInt(match[2], 10);
             day = parseInt(match[3], 10);
-        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+            // Two digits: 00 to 29 in this century, 30 to 99 in the last.
             year = parseInt(match[3], 10);
+            year += (match[3].length === 2) ? ((year < 30) ? 2000 : 1900) : 0;
             month = parseInt(match[2], 10);
             day = parseInt(match[1], 10);
         } else if ((match = /^(\d{1,4}):(\d{2})(?::(\d{2}))?$/.exec(text))) {
@@ -848,7 +918,7 @@
     // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
     // else it is the file's and a format range may turn its text
     // (pg_office_xlsx_format_value()).
-    function storedNumber(value, typed, was, look, date1904) {
+    function storedNumber(value, typed, was, look, date1904, decimal) {
         var kind = (look && look.n) || '';
         var numeric = ['number', 'money', 'percent'].indexOf(kind) !== -1;
 
@@ -863,7 +933,7 @@
                 return null;
             }
 
-            return numeric ? parseNumber(value) : ((kind === 'date') ? parseDate(value, date1904) : null);
+            return numeric ? parseNumber(value, decimal) : ((kind === 'date') ? parseDate(value, date1904) : null);
         }
 
         if (value === '' || value.charAt(0) === '=') {
@@ -882,13 +952,15 @@
             }
         }
 
-        return parseNumber(value);
+        var number = parseNumber(value, decimal);
+
+        return (number === null && numeric) ? parsePercent(value, decimal) : number;
     }
 
     // How many of the cells given ({value, typed, was}) hold text the look
     // chosen does not show: under number, money or percent text that is
     // not a number, under date text that is not a date; 0 for the others.
-    function formatTextCount(cells, look, date1904) {
+    function formatTextCount(cells, look, date1904, decimal) {
         var kind = (look && look.n) || '';
 
         if (['number', 'money', 'percent', 'date'].indexOf(kind) === -1) {
@@ -906,7 +978,7 @@
                 return false;
             }
 
-            return storedNumber(value, cell.typed, cell.was, look, date1904) === null;
+            return storedNumber(value, cell.typed, cell.was, look, date1904, decimal) === null;
         }).length;
     }
 
@@ -2041,7 +2113,11 @@
                 var live = !!drawn && drawn.text !== null;
                 var number = (state && state.number && !live) ? state.number(row.n, column) : null;
 
-                td.textContent = live ? drawn.text : ((number !== null) ? number : ((!edited && row.show && own(row.show, column)) ? row.show[column] : value));
+                // A number of the file with no format text: the panel's
+                // decimal mark, in a sheet only looked at too.
+                var plain = (edited || (row.tx && row.tx.indexOf(column) !== -1)) ? value : decimalText(value, strings.number_decimal);
+
+                td.textContent = live ? drawn.text : ((number !== null) ? number.text : ((!edited && row.show && own(row.show, column)) ? row.show[column] : plain));
 
                 var look = (looks && row.s && own(row.s, column)) ? looks[row.s[column]] : null;
 
@@ -2062,7 +2138,7 @@
                 }
 
                 // Numbers sit to the right, as the sheet shows them.
-                if (live ? drawn.num : (isNumber(value) || (number !== null && number !== String(value)))) {
+                if (live ? drawn.num : (isNumber(value) || (number !== null && number.num))) {
                     td.classList.add('office-num');
                 }
 
@@ -2489,7 +2565,7 @@
             var waiting = (workbook.sets[index][columnName(column) + row] || []).some(function (set) {
                 return own(set, 'number');
             });
-            var stored = waiting ? storedNumber(value, false, was, look, date1904) : null;
+            var stored = waiting ? storedNumber(value, false, was, look, date1904, numberSeparators.decimal) : null;
 
             if (stored === null) {
                 return String(value);
@@ -2506,10 +2582,10 @@
             var look = lookAt(index, row, column);
 
             if (look.n === 'date') {
-                return sheetValue(value, true);
+                return sheetValue(value, true, numberSeparators.decimal);
             }
 
-            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904);
+            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904, numberSeparators.decimal);
 
             return (stored === null) ? String(value) : parseFloat(stored);
         }
@@ -2543,7 +2619,7 @@
                 return { title: title, text: '', num: false, calc: true };
             }
 
-            return { title: title, text: resultText(value, api), num: typeof value === 'number', calc: false };
+            return { title: title, text: decimalText(resultText(value, api), numberSeparators.decimal), num: typeof value === 'number', calc: false };
         }
 
         // The text a cell's editor opens with: the value typed, the file's
@@ -2933,10 +3009,12 @@
             return fileKind(value, look, !!(entry && entry.tx && entry.tx.indexOf(column) !== -1), date1904);
         }
 
-        // The text a cell shows while a number format waits on it or its
-        // value was typed: the number the save stores, written as its
-        // format writes it after the save (row.show), a date as the preview
-        // shows dates. null to draw the cell as before.
+        // How a cell is drawn while a number format waits on it or its value
+        // was typed, or when the file holds a number with no format text
+        // (row.show): {text, num}, text the number the save stores written
+        // as its format writes it after the save (row.show), a date as the
+        // preview shows dates, a general number with the panel's decimal
+        // mark; num when it is a number. null to draw the cell as before.
         function numberDrawn(index, row, column) {
             var address = columnName(column) + row;
             var values = workbook.values[index] || {};
@@ -2944,13 +3022,20 @@
             var waiting = (workbook.sets[index][address] || []).some(function (set) {
                 return own(set, 'number');
             });
-
-            if (!typed && !waiting) {
-                return null;
-            }
-
             var sheet = workbook.sheets[index];
             var entry = rowOf(sheet, row);
+
+            if (!typed && !waiting) {
+                if (!entry || column >= entry.cells.length || (entry.show && own(entry.show, column)) || (entry.tx && entry.tx.indexOf(column) !== -1)) {
+                    return null;
+                }
+
+                var plain = String(entry.cells[column]);
+                var local = decimalText(plain, numberSeparators.decimal);
+
+                return (local !== plain) ? { text: local, num: true } : null;
+            }
+
             var value = typed ? String(values[address]) : ((entry && column < entry.cells.length) ? String(entry.cells[column]) : '');
             var look = lookAt(index, row, column);
             var was = fileCell(index, row, column);
@@ -2958,22 +3043,22 @@
             // Text the save does not turn: a cell kept in step with
             // something else (a merge, a table's header) keeps it.
             if (!typed && was.kind === 'string' && lockOf(sheet, row, column, rangeIndex(sheet))) {
-                return value;
+                return { text: value, num: false };
             }
 
-            var stored = storedNumber(value, typed, was, look, date1904);
+            var stored = storedNumber(value, typed, was, look, date1904, numberSeparators.decimal);
 
             if (stored === null) {
-                return typed ? null : value;
+                return typed ? null : { text: value, num: false };
             }
 
             if (look.n === 'date') {
-                return dateText(stored, date1904);
+                return { text: dateText(stored, date1904), num: true };
             }
 
             var text = shownNumber(stored, look, numberSeparators);
 
-            return (text !== '') ? text : (typed ? null : String(parseFloat(stored)));
+            return { text: (text !== '') ? text : decimalText(String(parseFloat(stored)), numberSeparators.decimal), num: true };
         }
 
         // The line under the sheet when a number format is chosen over
@@ -3000,7 +3085,7 @@
                 });
             });
 
-            var count = formatTextCount(cells, look, date1904);
+            var count = formatTextCount(cells, look, date1904, numberSeparators.decimal);
 
             if (!count) {
                 return '';
@@ -3416,9 +3501,9 @@
             var calc = live ? drawn.calc : (!typed && value === '' && !!entry && !!entry.calc && entry.calc.indexOf(position.column) !== -1);
             var number = live ? null : numberDrawn(shown.index, position.row, position.column);
 
-            td.textContent = live ? drawn.text : ((number !== null) ? number : ((!typed && entry && entry.show && own(entry.show, position.column)) ? entry.show[position.column] : value));
+            td.textContent = live ? drawn.text : ((number !== null) ? number.text : ((!typed && entry && entry.show && own(entry.show, position.column)) ? entry.show[position.column] : value));
             td.classList.toggle('office-edited', typed);
-            td.classList.toggle('office-num', live ? drawn.num : (isNumber(value) || (number !== null && number !== String(value))));
+            td.classList.toggle('office-num', live ? drawn.num : (isNumber(value) || (number !== null && number.num)));
             td.classList.toggle('office-calc', calc);
 
             if (!td.classList.contains('office-locked')) {
@@ -4011,6 +4096,23 @@
             // the view.
             if (node.offsetLeft + node.offsetWidth > book.clientWidth) {
                 node.style.left = Math.max(0, book.clientWidth - node.offsetWidth) + 'px';
+            }
+
+            // The book sits in a box that cuts what overflows it: a long menu
+            // (the "Functions" list on a phone) is made shorter, so it
+            // scrolls to its last row instead of running under that edge.
+            var clip = book.parentNode;
+
+            while (clip && clip.nodeType === 1 && window.getComputedStyle(clip).overflowY === 'visible') {
+                clip = clip.parentNode;
+            }
+
+            if (clip && clip.nodeType === 1) {
+                var room = clip.getBoundingClientRect().bottom - node.getBoundingClientRect().top - 8;
+
+                if (node.offsetHeight > room) {
+                    node.style.maxHeight = Math.max(96, room) + 'px';
+                }
             }
 
             menu = {
@@ -5219,7 +5321,15 @@
 
         drawTabs();
 
-        // The first sheet that is not hidden opens; failing that, the first.
+        // The sheet the window asks for (options.sheet: the one open before
+        // a save read the file again), else the first sheet that is not
+        // hidden; failing that, the first.
+        var asked = (options && (typeof options.sheet === 'number')) ? options.sheet : -1;
+
+        if ((asked >= 0) && (asked < workbook.sheets.length)) {
+            current = asked;
+        }
+
         workbook.sheets.forEach(function (sheet, index) {
             if (current === null && !sheet.hidden) {
                 current = index;
@@ -5346,6 +5456,10 @@
             kind: 'xlsx',
             version: office.version || '',
             count: count,
+            // The sheet on show, for the window to open again after a save.
+            sheet: function () {
+                return shown.index;
+            },
             undo: function () {
                 undoStep(true);
             },
@@ -11159,11 +11273,13 @@
         // show, and whether the recalculation sentence is said.
         sheetNumber: {
             parseNumber: parseNumber,
+            decimalText: decimalText,
             parseDate: parseDate,
             dateText: dateText,
             shown: shownNumber,
             fileKind: fileKind,
             stored: storedNumber,
+            parsePercent: parsePercent,
             textCount: formatTextCount,
             recalc: recalcNote
         },

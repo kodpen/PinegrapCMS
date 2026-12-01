@@ -364,8 +364,8 @@ function test_workspace_flow_quick_js_sent()
 	pg_assert_same(null, $out[1]);
 }
 
-// The Flows list offers the quick setup beside New flow and under the empty
-// list, to whoever builds flows when the catalogue is served, with the
+// The Flows list offers the quick setup beside New flow, once (the empty
+// list does not repeat it), to whoever builds flows when the catalogue is served, with the
 // comparisons' labels, the home channel and the flow it made opened.
 function test_workspace_flow_quick_js_ways_in()
 {
@@ -376,7 +376,8 @@ function test_workspace_flow_quick_js_ways_in()
 	pg_assert_contains("operators: stepLists().operators,", $canvas);
 	pg_assert_contains("onDone: quickMade,", $canvas);
 	pg_assert_true(preg_match('~function newFlowButton\(\) \{.*?quickButton\(.*?\n    \}~s', $canvas) === 1, 'beside New flow');
-	pg_assert_true(preg_match('~ui\.flowsQuick\.appendChild\(quickButton\(~', $canvas) === 1, 'under the empty list');
+	pg_assert_same(1, substr_count($canvas, 'quickButton(BAR_QUIET)'), 'once, in the bar');
+	pg_assert_same(2, substr_count($canvas, 'quickButton('), 'nowhere else: not again under the empty list');
 	pg_assert_true(preg_match('~function quickMade\(result\) \{.*?keepEntry\(result\.flow\);\s*show\(result\.flow\);~s', $canvas) === 1, 'the flow made opens');
 
 	$strings = ws_flow_js_strings();

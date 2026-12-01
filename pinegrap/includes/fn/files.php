@@ -710,6 +710,14 @@ function pg_clean_up_file_list()
         'assets/lib/codemirror',
         'assets/lib/codemirror-5.65.9',
         'assets/lib/ckeditor_4_20/plugins/codemirror',
+        // A third-party skin shipped beside moono-lisa that no editor named.
+        // The CKEditor 4.22.1 build (2026.11.0) leaves it out.
+        'assets/lib/ckeditor_4_20/skins/moono-dark',
+        // TinyMCE 3.5.10, the "Previous" rich text editor, with its PHP list
+        // and upload handlers. One rich text editor (CKEditor) is left; the
+        // Editor version setting went with it. Dropped from the package with
+        // 2026.11.0.
+        'assets/lib/tiny_mce_3_5_10',
         // The jQuery UI timepicker add-on. The panel's and the sites' date and
         // time fields are drawn by assets/js/pg_datetime.js and pg_fields.js, so
         // no page loads it. Dropped from the package with 2026.11.0.
@@ -1932,6 +1940,14 @@ function pg_zip_entry_size($archive, $entry)
 function pg_zip_entry_contents($zip, $entry, $limit, &$error)
 {
     $error = '';
+
+    // statName('') throws a ValueError on PHP 8; no name is no entry.
+    if (!is_int($entry) && ((string) $entry === '')) {
+        $error = 'missing';
+
+        return null;
+    }
+
     $stat = is_int($entry) ? $zip->statIndex($entry) : $zip->statName((string) $entry);
 
     if (($stat === false) || !isset($stat['size'], $stat['index'], $stat['crc'])) {

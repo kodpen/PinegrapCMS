@@ -1,6 +1,6 @@
 ---
 name: screen-description-checks
-description: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins, who looks on dev after landing
+description: What a screen description of a redrawn screen must hold so the result matches it: every part the screen has today placed, countable lines a unit test pins; the look after landing holds it line by line
 ---
 
 ## What happened?
@@ -18,6 +18,6 @@ description: What a screen description of a redrawn screen must hold so the resu
 - A drawing is followed for what it shows: a part drawn with four fields is built with four fields, the rest placed by the description.
 
 ## Who looks at the result?
-- Nobody sends pictures to the owner or the architect (`screen-described-in-plan.md`). After a redrawn screen lands, the architect asks the test coordinator to open it on dev at 1440 and 390 px and to check the description's "seen on dev" line; a miss is a `bug` issue naming the line.
+- Nobody sends pictures to the owner or the architect (`screen-described-in-plan.md`). The look after landing (`architect-looks-at-landed-screen.md`) holds the screen against the description line by line; a miss is a `bug` issue naming the line.
 
-Related: docs/memory/workflow/screen-described-in-plan.md, docs/memory/ui/screen-composition-rules.md, docs/memory/workflow/test-coordinator.md
+Related: docs/memory/workflow/screen-described-in-plan.md, docs/memory/ui/screen-composition-rules.md, docs/memory/workflow/architect-looks-at-landed-screen.md

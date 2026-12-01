@@ -5,13 +5,16 @@
  * The room of a mailbox kept in no channel (a ws_channels row of kind
  * "mailbox", includes/workspace/mail_room.php) is no place among the
  * channels: no channel list, picker or search shows it, nothing is posted
- * into it and nobody manages it as a channel. These tests read every query
- * of the product that reads ws_channels and hold each to what it is listed
- * as in workspace_mail_room_hidden_test_readers(): a query that picks its
- * rows by id, one that names the kinds it reads, one that leaves the room
- * out by name, one that reads by a column the room never fills. A new
- * reader fails the test until it is listed, which is the moment to ask
- * whether it would show the room. The rules that do not live in a query
+ * into it and nobody manages it as a channel. A direct message (kind
+ * "direct", includes/workspace/direct.php) is no place among the channels
+ * either: only its two people read it. These tests read every query of the
+ * product that reads ws_channels and hold each to what it is listed as in
+ * workspace_mail_room_hidden_test_readers(): a query that picks its rows by
+ * id, one that names the kinds it reads, one that leaves both kinds out by
+ * name, one that reads by a column neither fills, one that reads direct
+ * messages by name for their two people. A new reader fails the test until
+ * it is listed, which is the moment to ask whether it would show the room
+ * or a direct message. The rules that do not live in a query
  * (who may post, manage, leave; the two message searches; the API's channel
  * lookup) are held beside them.
  *
@@ -37,10 +40,14 @@ require_once(__DIR__ . '/helpers/source_reader.php');
 // the order they are written, keyed "file::function" ("(file)" outside a
 // function):
 //   id       rows picked by id, or joined to rows that name a channel by id
-//   kinds    names the kinds it reads; mailbox is not one of them
-//   hidden   lists channels and leaves the room out by name
-//   key:<c>  reads by a column the room never fills (a group, a contact) or
-//            fills as any channel does (its folder)
+//   kinds    names the kinds it reads; mailbox and direct are not among them
+//   hidden   lists channels and leaves the room and direct messages out by
+//            name
+//   direct   names the kind direct to read direct messages for their two
+//            people, or to hide their folders from everybody else
+//   key:<c>  reads by a column neither fills (a group, a contact) or fills
+//            as any channel does (its folder: a direct message's opens to its
+//            two people only, pg_ws_channel_file_verdict())
 //   by:<why> anything else, with the reason
 function workspace_mail_room_hidden_test_readers()
 {
@@ -78,6 +85,13 @@ function workspace_mail_room_hidden_test_readers()
 		// Mark all as read: the reader's memberships, the room left out.
 		'includes/workspace/channels.php::ws_read_all'                     => array('hidden', 'hidden'),
 		'includes/workspace/claude.php::ws_claude_latest_requests'         => array('id'),
+		// Deleting the second of two pair rows made at once, by its id; the
+		// pair's row and the person's own list by the kind; an event's
+		// channel by id.
+		'includes/workspace/direct.php::ws_direct_open'                    => array('id'),
+		'includes/workspace/direct.php::ws_direct_pair_ids'                => array('direct'),
+		'includes/workspace/direct.php::ws_directs_for'                    => array('direct'),
+		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
 		'includes/workspace/claude.php::ws_claude_summary_channels'        => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),
@@ -130,6 +144,9 @@ function workspace_mail_room_hidden_test_readers()
 		// A table whose channel_id names no public or private channel stays
 		// its maker's: the room is no home for a table.
 		'includes/workspace/wtables.php::ws_wtable_own_sql'                => array('kinds'),
+		// The File Manager drops the folders of the direct messages the
+		// signed-in account is not one of the two people of.
+		'view_folder_and_files_f.php::pg_explorer_direct_folders_hidden'   => array('direct'),
 	);
 }
 
@@ -193,11 +210,15 @@ function workspace_mail_room_hidden_test_wrong($class, $query)
 	}
 
 	if ($class === 'kinds') {
-		return (preg_match('/\bkind (?:= \'|IN \()/', $query) && (strpos($query, 'mailbox') === false)) ? '' : 'does not name the kinds it reads, or names mailbox';
+		return (preg_match('/\bkind (?:= \'|IN \()/', $query) && (strpos($query, 'mailbox') === false) && (strpos($query, 'direct') === false)) ? '' : 'does not name the kinds it reads, or names mailbox or direct';
 	}
 
 	if ($class === 'hidden') {
-		return preg_match('/\bkind (?:<> \'mailbox\'|NOT IN \(\'thread\', \'mailbox\'\))/', $query) ? '' : 'does not leave the room out';
+		return preg_match('/\bkind NOT IN \((?:\'thread\', )?\'mailbox\', \'direct\'\)/', $query) ? '' : 'does not leave the room and direct messages out';
+	}
+
+	if ($class === 'direct') {
+		return preg_match('/\bkind = \'direct\'/', $query) ? '' : 'does not name the kind direct';
 	}
 
 	if (strpos($class, 'key:') === 0) {
@@ -242,8 +263,13 @@ function test_workspace_mail_room_hidden_the_check_tells_the_classes_apart()
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('id', '"SELECT * FROM ws_channels WHERE folder_id = \'3\' AND m.channel_id = c.id') !== '', 'a folder, and the members joined to the channel, are no id');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('kinds', '"SELECT id FROM ws_channels WHERE kind <> \'thread\'') !== '', 'every kind but one names none');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('kinds', '"SELECT id FROM ws_channels WHERE kind IN (\'private\', \'mailbox\')') !== '', 'the room among the kinds');
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('kinds', '"SELECT id FROM ws_channels WHERE kind IN (\'private\', \'direct\')') !== '', 'a direct message among the kinds');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels WHERE kind <> \'thread\'') !== '', 'a list that forgot the room');
-	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\')'));
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\')') !== '', 'a list that forgot direct messages');
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels c WHERE c.kind NOT IN (\'thread\', \'mailbox\', \'direct\')'));
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('hidden', '"SELECT id FROM ws_channels WHERE kind NOT IN (\'mailbox\', \'direct\')'));
+	pg_assert_same('', workspace_mail_room_hidden_test_wrong('direct', '"SELECT c.id FROM ws_channels c WHERE c.kind = \'direct\''));
+	pg_assert_true(workspace_mail_room_hidden_test_wrong('direct', '"SELECT c.id FROM ws_channels c WHERE c.kind = \'private\'') !== '', 'direct by name');
 	pg_assert_true(workspace_mail_room_hidden_test_wrong('by:', '"SELECT 1 FROM ws_channels') !== '', 'a reason is asked for');
 }
 

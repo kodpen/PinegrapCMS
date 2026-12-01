@@ -31,7 +31,6 @@ function settings_card_names_quoted($text)
 function test_settings_card_radio_groups_have_a_legend()
 {
 	$groups = array(
-		'appearance.php' => array('Editor version'),
 		'features.php' => array('Site Search Type', 'Setup'),
 		'firewall.php' => array('Mode', 'Restriction', 'Content security policy'),
 		'general.php' => array('Date Format', 'Time Format'),

@@ -36,7 +36,7 @@ description: Stock Planning (Accounting › Stock Planning): what it is, the own
 - Sending an order by itself, supplier price lists and pack sizes, a plan per stock location, untracked products, a learned model. Each needs the owner's yes.
 
 ## What was not verified?
-- No database and no browser run in the sessions that built it: the migration steps' double run, the night job on real orders, the screen and the filled order form were not opened (`workflow/look-pictures-none.md`).
+- No database and no browser run in the sessions that built it: the migration steps' double run, the night job on real orders, the screen and the filled order form were not opened (`workflow/screen-described-in-plan.md`).
 
 Tests: `tests/erp_stock_plan_test.php`, `erp_stock_plan_forecast_test.php`, `erp_stock_plan_screen_test.php`, `erp_stock_plan_bell_test.php`.
 

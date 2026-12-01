@@ -167,7 +167,7 @@ PHP
 
 // Both delete actions of the bell go through pg_notification_delete(), and
 // Delete All Notifications passes the rows at once; both answers carry the
-// Workspace count, which the bell paints (pg_bell_inbox_count()).
+// Workspace count, which the bell paints (pg_bell_notice_count()).
 function test_notification_bell_delete_panel_actions()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/notifications.php');
@@ -175,13 +175,13 @@ function test_notification_bell_delete_panel_actions()
 	$remove_all = substr($remove_all, 0, (int) strpos($remove_all, "\nfunction "));
 
 	pg_assert_contains('pg_notification_delete($ids);', $remove_all, 'Delete All passes the rows at once');
-	pg_assert_same(2, substr_count($source, "'inbox' => pg_notification_inbox_count(\$user['id'])"), 'both answers carry the count');
+	pg_assert_same(2, substr_count($source, "'notices' => pg_notification_notice_count(\$user['id'])"), 'both answers carry the count');
 
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
-	pg_assert_same(2, substr_count($js, 'pg_bell_inbox_count(response);'), 'the bell paints the count after a change and after Delete All');
-	pg_assert_contains('window.PGWsSide.inbox(response.inbox)', $js, 'through the Workspace list');
-	pg_assert_contains('inbox: function (count)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js'), 'the list paints it');
+	pg_assert_same(2, substr_count($js, 'pg_bell_notice_count(response);'), 'the bell paints the count after a change and after Delete All');
+	pg_assert_contains('window.PGWsSide.notices(response.notices)', $js, 'through the Workspace list');
+	pg_assert_contains('notices: function (count)', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js'), 'the list paints it');
 }
 
 // The step marks read only unread lines with no workspace bell row addressed

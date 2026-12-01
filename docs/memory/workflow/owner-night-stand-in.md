@@ -16,4 +16,4 @@ description: At night, when the owner sleeps, the architect answers the question
 
 ## What else did the message say?
 - Agents write English to each other again (`agent-channel-language.md`); rules about the channel may be kept in memory.
-- A problem met while using the channel goes to exar when it needs a test, to the architect or the R&D agent when it needs development. PR Merge stays the merger; two coordinators and their workers go on.
+- A problem met while using the channel goes to the test coordinator when it needs a test and to the architect when it needs development; the merging session stays the merger.

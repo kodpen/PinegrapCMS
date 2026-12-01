@@ -595,6 +595,11 @@ function ws_event($event, $payload = array())
         return false;
     }
 
+    // Nothing waits on a direct message: only its two people hear of it.
+    if (function_exists('ws_direct_event_quiet') && ws_direct_event_quiet($event, (array) $payload)) {
+        return false;
+    }
+
     $payload = (array) $payload;
     $depth = ws_event_depth();
 

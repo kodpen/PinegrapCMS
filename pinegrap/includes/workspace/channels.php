@@ -45,7 +45,7 @@ function ws_channels_for($viewer, $archived = false)
         FROM ws_channels c
         LEFT JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . $me . "'
         WHERE c.archived_at " . ($archived ? '> 0' : '= 0') . "
-        AND (c.kind = 'public' OR m.user_id IS NOT NULL) AND c.kind NOT IN ('thread', 'mailbox')
+        AND (c.kind = 'public' OR m.user_id IS NOT NULL) AND c.kind NOT IN ('thread', 'mailbox', 'direct')
         ORDER BY " . ($ordered ? "(m.pinned = 1) DESC, (COALESCE(m.sort, 0) = 0), m.sort, " : '') . "c.name");
 
     // Unread messages and unread mentions for every joined channel, two
@@ -362,7 +362,7 @@ function ws_channel_name_taken($name, $except_id = 0)
     // mailbox kept in no channel after its mailbox: neither is a place to
     // look among the channels.
     return (int) db_value("SELECT COUNT(*) FROM ws_channels
-        WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox') AND LOWER(name) = LOWER('" . e($name) . "') AND id <> '" . (int) $except_id . "'") > 0;
+        WHERE archived_at = 0 AND kind NOT IN ('thread', 'mailbox', 'direct') AND LOWER(name) = LOWER('" . e($name) . "') AND id <> '" . (int) $except_id . "'") > 0;
 }
 
 /**
@@ -1061,7 +1061,8 @@ function ws_channel_mark_read($channel_id, $user_id, $message_id)
  * Which channels "Mark all as read" reads, and up to which message: a
  * membership row whose channel's newest message is past the reader's mark,
  * and a channel the reader holds an unread notification line in, joined or
- * not (last_read_id null). A mailbox room is left out. A channel met twice is
+ * not (last_read_id null). A mailbox room and a direct message are left out.
+ * A channel met twice is
  * read once, up to its newest message (0 when it has none).
  *
  * @param array[] $rows channel_id, last_read_id, newest_id, optional notices (unread lines) and kind
@@ -1076,7 +1077,7 @@ function ws_read_all_marks($rows)
         $newest = (int) ($row['newest_id'] ?? 0);
         $past_mark = ($row['last_read_id'] ?? null) !== null && ($newest > (int) $row['last_read_id']);
 
-        if (($channel_id <= 0) || ((string) ($row['kind'] ?? '') === 'mailbox')) {
+        if (($channel_id <= 0) || in_array((string) ($row['kind'] ?? ''), array('mailbox', 'direct'), true)) {
             continue;
         }
 
@@ -1093,7 +1094,7 @@ function ws_read_all_marks($rows)
  * ones too, each up to its last message, as if each were opened: the read
  * mark and the inbox and bell rows of those messages. A channel the reader
  * holds an unread notification line in is read too, joined or not. Archived
- * channels and mailbox rooms are left alone; nothing else is written (no
+ * channels, mailbox rooms and direct messages are left alone; nothing else is written (no
  * read receipt, no answer).
  *
  * @param array $viewer ws_viewer()
@@ -1108,7 +1109,7 @@ function ws_read_all($viewer)
     $me = (int) $viewer['id'];
     $rows = (array) db_items("SELECT m.channel_id, m.last_read_id, MAX(msg.id) AS newest_id
         FROM ws_channel_members m
-        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.archived_at = 0 AND c.kind <> 'mailbox'
+        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct')
         INNER JOIN ws_messages msg ON msg.channel_id = m.channel_id AND msg.id > m.last_read_id
         WHERE m.user_id = '" . $me . "'
         GROUP BY m.channel_id, m.last_read_id");
@@ -1116,7 +1117,7 @@ function ws_read_all($viewer)
     $notice_rows = (array) db_items("SELECT i.channel_id, c.kind, COUNT(*) AS notices, MAX(m.last_read_id) AS last_read_id,
             (SELECT MAX(msg.id) FROM ws_messages msg WHERE msg.channel_id = i.channel_id) AS newest_id
         FROM ws_inbox i
-        INNER JOIN ws_channels c ON c.id = i.channel_id AND c.archived_at = 0 AND c.kind <> 'mailbox'
+        INNER JOIN ws_channels c ON c.id = i.channel_id AND c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct')
         LEFT JOIN ws_channel_members m ON m.channel_id = i.channel_id AND m.user_id = " . $me . "
         WHERE i.user_id = " . $me . " AND i.read_at = 0 AND i.channel_id > 0
         GROUP BY i.channel_id, c.kind");
@@ -1143,7 +1144,7 @@ function ws_read_all($viewer)
 function ws_ensure_first_channel($viewer)
 {
     // The room of a mailbox kept in no channel is no channel to find.
-    if (!$viewer['member'] || ((int) db_value("SELECT COUNT(*) FROM ws_channels WHERE kind <> 'mailbox'") > 0)) {
+    if (!$viewer['member'] || ((int) db_value("SELECT COUNT(*) FROM ws_channels WHERE kind NOT IN ('mailbox', 'direct')") > 0)) {
         return;
     }
 
@@ -1289,7 +1290,7 @@ function ws_channel_place($viewer, $channel, $place = 0)
     $rows = (array) db_items("SELECT c.id, m.pinned
         FROM ws_channels c
         INNER JOIN ws_channel_members m ON m.channel_id = c.id AND m.user_id = '" . (int) $viewer['id'] . "'
-        WHERE c.archived_at " . (((int) $channel['archived_at'] > 0) ? '> 0' : '= 0') . " AND c.kind NOT IN ('thread', 'mailbox')
+        WHERE c.archived_at " . (((int) $channel['archived_at'] > 0) ? '> 0' : '= 0') . " AND c.kind NOT IN ('thread', 'mailbox', 'direct')
         ORDER BY (m.pinned = 1) DESC, (m.sort = 0), m.sort, c.name");
 
     $ids = array();

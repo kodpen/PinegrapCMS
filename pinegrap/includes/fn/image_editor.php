@@ -92,6 +92,8 @@ function pg_image_editor_strings_core()
         'filesSaved'     => lang('Saved to Files > {folder}'),
         'filesOpen'      => lang('Open in Files'),
         'saving'         => lang('Saving…'),
+        // Save leaves the canvas open: the line over the stage says it.
+        'saved'          => lang('Saved'),
         'saveError'      => lang('The image could not be saved.'),
         'done'           => lang('Done'),
         'cancel'         => lang('Cancel'),
@@ -352,12 +354,15 @@ function pg_image_editor_includes()
     // copy saved from a picture of a page is put in that content
     // (data-pg-image-object, -object-id, -column: action content); then the
     // page is drawn again, past the week the browser may keep a picture.
+    // Save leaves the canvas open: all this waits for Close, with the last
+    // save.
     document.addEventListener("click", function (e) {
         var b = e.target && e.target.closest ? e.target.closest("[data-pg-image-edit]") : null;
         if (!b) { return; }
         e.preventDefault();
         var cfg = window.pgImageEditorConfig, name = b.getAttribute("data-pg-image-edit");
-        window.pgImageEditor.open({ fileName: name, language: b.getAttribute("data-pg-image-language") || "", save: { mode: "replace" }, onSave: function (r) {
+        window.pgImageEditor.open({ fileName: name, language: b.getAttribute("data-pg-image-language") || "", save: { mode: "replace" } }).then(function (r) {
+            if (!r) { return; }
             var f = r.file || {}, object = b.getAttribute("data-pg-image-object"), steps = [];
             if (f.url) {
                 var bare = String(f.url).split("?")[0];
@@ -369,14 +374,14 @@ function pg_image_editor_includes()
                         column: b.getAttribute("data-pg-image-column") || "", from: name, to: f.id }) }).catch(function () {}));
             }
             Promise.all(steps).then(function () { window.location.reload(); });
-        } });
+        });
     });
     // #pg-image-edit=<name>: the address image_editor_edit.php sends to.
     var asked = /^#pg-image-edit=(.+)$/.exec(window.location.hash || "");
     if (asked) {
         if (window.history.replaceState) { window.history.replaceState(null, "", window.location.pathname + window.location.search); }
         try { asked = decodeURIComponent(asked[1]); } catch (err) { asked = ""; }
-        if (asked) { window.pgImageEditor.open({ fileName: asked, save: { mode: "replace" }, onSave: function () { window.location.reload(); } }); }
+        if (asked) { window.pgImageEditor.open({ fileName: asked, save: { mode: "replace" } }).then(function (r) { if (r) { window.location.reload(); } }); }
     }
 })();</script>';
 }

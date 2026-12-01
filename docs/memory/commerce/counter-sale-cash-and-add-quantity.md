@@ -12,5 +12,11 @@ description: Counter sale (add_order.php): cash received short of the total is r
 - The "×" box beside the product box is read by `qtyValue()` like a line's own box: a whole number 1 to 9999, else null; `qtyOk()` shows "The quantity must be a whole number from 1 to 9999." and focuses the box. An empty box is 1. Before, 1.5 became 1 and 10000 became 9999 silently (#5774).
 - The server reads it with `local_sale_qty_input()` (0 refused here) instead of clamping, and `local_sale_add_qty_error($in_cart, $quantity)` refuses an add that takes the product's line past 9999 ("This line can hold at most 9999."): `add_order_item()` adds to the existing line, which the + button then refused.
 
+## Which quick amounts are offered under Received?
+- "Exact" and up to three round notes above the total (`quickAmounts()`, `add_order.js`): the next 50, 100, 500 and 1000 above the total itself. A total with kurus (99.50) got no 100 chip before PR #12615: 100 was compared with the total rounded up.
+
+## What do Arrow Up and Arrow Down do in a line's quantity box?
+- One step from the box's whole number (`qtyStep()`); while the box holds none (emptied to type, a letter) from the line's own quantity. Before PR #12615 an emptied box read as 0: Arrow Down removed the line without a word.
+
 ## Tests?
-- `tests/local_sale_qty_input_test.php`. Not run on a live instance.
+- `tests/local_sale_qty_input_test.php`, `tests/add_order_cash_test.php` (Node). Not run on a live instance.

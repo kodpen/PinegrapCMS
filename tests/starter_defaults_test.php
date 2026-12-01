@@ -83,14 +83,14 @@ function test_starter_defaults_data_step_empties_only_stock_script()
 // index, structure and accessibility jobs; a restored backup keeps its own.
 function test_starter_defaults_install_switches_jobs_on()
 {
-	$source = starter_defaults_source('install/index.php');
+	$source = starter_defaults_source('includes/fn/install_owed.php');
 
 	$start = strpos($source, "install_column_exists('config', 'job_dispatch_enabled')");
 	pg_assert_true($start !== false, 'the installer checks job_dispatch_enabled');
 
 	$block = substr($source, (int) strrpos(substr($source, 0, (int) $start), 'if ('), 1600);
 
-	pg_assert_true(strpos($block, "get_starter_site_language(\$install_directory_path) !== ''") !== false, 'only a starter site');
+	pg_assert_true(strpos($source, "'scheduled_checks' => \$starter,") !== false, 'only a starter site');
 	pg_assert_true(strpos($block, "install_column_exists('config', 'job_dispatch')") !== false, 'the list column is checked');
 	pg_assert_true(strpos($block, 'pg_search_audits_new_site_list(') !== false, 'the list comes from the pure helper');
 	pg_assert_true(strpos($block, 'pg_search_audits_dispatchable()') !== false, 'filtered against the catalogue');

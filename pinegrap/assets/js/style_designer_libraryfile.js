@@ -82,7 +82,7 @@ StyleDesigner.definePart('libraryfile', function (K) {
     // One window for the three states: checking, the report, refused.
     function _lfWindow(fileName) {
         var el = document.createElement('dialog');
-        el.className = 'dialog pg-dialog-centered dialog-scrollable';
+        el.className = 'dialog pg-dialog-centered';
         el.tabIndex = -1;
         el.innerHTML =
             '<div class="dialog-header py-3"><div class="min-w-0">' +

@@ -16,9 +16,10 @@ description: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent
 
 ## How does a free place pick its step?
 - The highest priority that has a free step; at the same priority the plan asked first.
-- Work in hand is never dropped for a higher number: the rule picks the next step. The architect tells both coordinators when it writes a 10 or a 9, and that plan takes the next place that frees.
+- Work in hand is never dropped for a higher number: the rule picks the next step. The architect tells the coordinators when it writes a 10 or a 9, and that plan takes the next place that frees.
 - An open `bug` issue is not a plan: it is taken as before, ahead of a step of priority 6 or lower (CLAUDE.md, Working mode 9).
-- The channel and API plans of `coordinator-channel-first.md` are sixes like the owner's other requests; the panel look steps are twos.
+- The channel and API plans he put first (owner, 2026-11-15, agent channel message 5039: "arayüz geliştirmelerinden önce ajan kanalları ve kanalllarla ilgili özellikleri öne alalım. api taraflarını tamamlayalım.") are sixes like his other requests; the panel look steps are twos.
+- Owner (2026-11-15, poll 48, message 5065, decision line 5091): "Evet, arayüz adımı alsın (Önerilen)". A place is never left empty for the order's sake: with no free step of a higher priority it takes a panel look step.
 - Design templates stay paused (`coordinator-no-plans.md`); 2 is their number once they run again.
 - The pace limits stay: the queue limit, 10 places a coordinator.
 
@@ -28,4 +29,4 @@ description: Every plan carries a priority from 1 to 10 (owner 2026-11-15, agent
 - Without a line anywhere it uses the rule above: 2 for `design-template-*`, `panel-old-screens*`, `report-screens*` or a description saying "low priority"; 6 when the description names the owner and a date; else 4, below the owner's requests and above the look steps, until the architect writes the line.
 - The queue line, the held-by list, the shelved plans and the paused design templates' line are printed as before.
 
-Related: docs/memory/workflow/plan-order-begun-first.md, docs/memory/workflow/coordinator-channel-first.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/coordinator.md
+Related: docs/memory/workflow/plan-order-begun-first.md, docs/memory/workflow/coordinator-no-plans.md, docs/memory/workflow/coordinator.md

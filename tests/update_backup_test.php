@@ -130,6 +130,45 @@ function test_update_backup_prune_list()
 	pg_assert_same(array('pre-update-2026.12.0-20261020090000.zip'), pg_update_backup_prune_list($records, 3, 'pre-update-2026.12.0-29990101000000.zip'));
 }
 
+// A run with a package backed up before today reuses that archive only while
+// its replace never finished: a retry after a replace that failed part-way.
+// Once the package's files were in place, a second repair or a repair after
+// a beta build takes its own backup; the old archive holds the files from
+// before the first run, and undoing the second run with it would put back
+// another state than the one it replaced.
+function test_update_backup_reuse_only_before_the_replace_finished()
+{
+	if (!function_exists('pg_update_backup_reusable')) {
+		pg_assert_true(false, 'pg_update_backup_reusable() exists');
+		return;
+	}
+
+	$package = str_repeat('b', 64);
+	$now = 1800000000;
+	$record = function ($version, $created, $package, $replaced) {
+		return array('sha256' => str_repeat('a', 64), 'version' => $version, 'created' => $created, 'files' => 1, 'added' => 0, 'package' => $package, 'replaced' => $replaced);
+	};
+
+	$name = 'pre-update-2026.11.0-20270115080000.zip';
+
+	pg_assert_same($name, pg_update_backup_reusable(array($name => $record('2026.11.0', $now - 600, $package, 0)), '2026.11.0', $package, $now), 'failed replace: reused');
+	pg_assert_same('', pg_update_backup_reusable(array($name => $record('2026.11.0', $now - 600, $package, $now - 300)), '2026.11.0', $package, $now), 'replace finished');
+	pg_assert_same('', pg_update_backup_reusable(array($name => $record('2026.4.10', $now - 600, $package, 0)), '2026.11.0', $package, $now), 'another version');
+	pg_assert_same('', pg_update_backup_reusable(array($name => $record('2026.11.0', $now - 600, str_repeat('c', 64), 0)), '2026.11.0', $package, $now), 'another package');
+	pg_assert_same('', pg_update_backup_reusable(array($name => $record('2026.11.0', $now - 90000, $package, 0)), '2026.11.0', $package, $now), 'a day old');
+	pg_assert_same('', pg_update_backup_reusable(array($name => $record('2026.11.0', $now - 600, '', 0)), '2026.11.0', '', $now), 'no package hash');
+
+	// The mark the replace step writes is kept by the record.
+	pg_assert_same(array('replaced' => $now), array_intersect_key(pg_update_backup_record_mark(array($name => $record('2026.11.0', $now - 600, $package, 0)), $package, $now)[$name], array('replaced' => 0)));
+	pg_assert_same(0, pg_update_backup_record_mark(array($name => $record('2026.11.0', $now - 600, $package, 0)), str_repeat('c', 64), $now)[$name]['replaced'], 'another package is not marked');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/panel/software.php');
+	$replace = substr($source, strpos($source, "case 'replace':"));
+	$mark = strpos($replace, 'pg_update_backup_mark_replaced(');
+	pg_assert_true($mark !== false, 'the replace step marks the archive');
+	pg_assert_true(($mark > strpos($replace, "if (!\$extract['ok'])")) && ($mark < strpos($replace, 'pg_vendor_update_record_build(')), 'marked once the files are in place');
+}
+
 // The rollback hashes and reads one private copy of the archive, never the
 // file in the backup folder twice.
 function test_update_backup_rollback_reads_its_copy()
@@ -174,4 +213,30 @@ function test_update_backup_build_in_manifest_and_rollback()
 	pg_assert_false(is_file($path));
 
 	@rmdir($folder);
+}
+
+// The installation screen offers only recorded archives of a version the
+// database has reached, newest first: their files match the database again.
+function test_update_rollback_offers()
+{
+	$list = array(
+		array('name' => 'pre-update-2026.11.0-20261201090000.zip', 'version' => '2026.11.0', 'recorded' => true),
+		array('name' => 'pre-update-2026.10.2-20261130090000.zip', 'version' => '2026.10.2', 'recorded' => false),
+		array('name' => 'pre-update-2026.10.2-20261129090000.zip', 'version' => '2026.10.2', 'recorded' => true),
+		array('name' => 'pre-update-2026.9.0-20261001090000.zip', 'version' => '2026.9.0', 'recorded' => true),
+	);
+
+	$names = function ($rows) {
+		return array_map(function ($row) {
+			return $row['name'];
+		}, $rows);
+	};
+
+	pg_assert_same(
+		array('pre-update-2026.10.2-20261129090000.zip', 'pre-update-2026.9.0-20261001090000.zip'),
+		$names(pg_update_rollback_offers($list, '2026.10.2')),
+		'unrecorded and newer than the database left out');
+	pg_assert_same(3, count(pg_update_rollback_offers($list, '2026.11.0')), 'the same version is offered');
+	pg_assert_same(array(), pg_update_rollback_offers($list, ''), 'no database version');
+	pg_assert_same(array(), pg_update_rollback_offers(array(array('name' => 'x', 'recorded' => true)), '2026.11.0'), 'a row without a version');
 }

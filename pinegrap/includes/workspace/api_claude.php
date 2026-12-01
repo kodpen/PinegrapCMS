@@ -308,6 +308,57 @@ function ws_api_is_claude()
 }
 
 /**
+ * The messages of the requests the routine is working on in a channel: a
+ * claimed request asked by a message there, not one an asker's own session
+ * holds.
+ *
+ * @param int $channel_id
+ * @return int[]
+ */
+function ws_claude_running_message_ids($channel_id)
+{
+    if (!ws_claude_schema_ready()) {
+        return array();
+    }
+
+    $own = (function_exists('ws_claude_sessions_ready') && ws_claude_sessions_ready()) ? ' AND claimed_device_id = 0' : '';
+
+    return array_map('intval', (array) db_values("SELECT message_id FROM ws_ai_requests
+        WHERE channel_id = '" . (int) $channel_id . "' AND status = 'running' AND message_id > 0" . $own));
+}
+
+/**
+ * Holds what Claude makes with its own key - a canvas, a live page, an agent
+ * question, a voice message - to
+ * a request it is working on: only in that request's channel or discussion,
+ * and under that request's message when the write answers one. Any other
+ * caller passes. Never returns on a refusal: 403 forbidden without such a
+ * request, 422 on the field naming the answered message otherwise.
+ *
+ * @param array    $channel
+ * @param int|null $parent_id the message the write answers, null for an edit
+ * @param string   $field     the parameter that names it
+ */
+function ws_api_claude_write_hold($channel, $parent_id = null, $field = 'parent_id')
+{
+    if (!ws_api_is_claude()) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
+
+    $refused = ws_claude_write_hold_rule(ws_claude_running_message_ids((int) $channel['id']), $parent_id);
+
+    if ($refused === 'no_request') {
+        api_fail(403, 'forbidden', lang('Claude makes something in a channel only while it works on a request asked there.'));
+    }
+
+    if ($refused === 'parent') {
+        api_fail_validation(lang('Claude posts it only under the message of the request it works on.'), $field);
+    }
+}
+
+/**
  * A message's recording transcript as the assistants' reads give it: one
  * line, no tags (ws_voice_transcript_clean()), '' for none.
  *

@@ -29,6 +29,7 @@ define('WS_AGENT_INSTRUCTIONS_POLL', 15);
 define('WS_AGENT_INSTRUCTIONS_POLL_MIN', 5);
 
 require_once(PG_FUNCTIONS_DIR . '/includes/workspace/writing_rules.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
 
 /**
  * The channels the agent is allowed in, with the rule that wakes it there
@@ -345,6 +346,23 @@ function ws_agent_instructions_request_lines()
 }
 
 /**
+ * The part of the text that says what the agent makes itself in the
+ * channel it was asked in, read from the one list of the channel's tools
+ * (ws_channel_tools()). Pure.
+ *
+ * @return string[]
+ */
+function ws_agent_instructions_make_lines()
+{
+    return array_merge(
+        array(
+            'What you make in a channel: when a request needs more than words, make it yourself, under the message that asked (parent_id or reply_to: the request\'s message.id) and in the request\'s channel only (channel.id; in a discussion that is the discussion). Making it is done, not proposed: then close the request with an answer that points at what you made. A change to a record (a task, an order, a file, a flow, a page\'s design) stays a proposal a person decides.',
+        ),
+        ws_channel_tools_agents_lines()
+    );
+}
+
+/**
  * The part of the text that lists what the agent never does. Pure.
  *
  * @return string[]
@@ -467,6 +485,8 @@ function ws_agent_instructions_text($agent, $channels, $base)
     $lines = array_merge($lines, ws_agent_instructions_writing_lines());
     $lines[] = '';
     $lines = array_merge($lines, ws_agent_instructions_note_lines());
+    $lines[] = '';
+    $lines = array_merge($lines, ws_agent_instructions_make_lines());
     $lines[] = '';
     $lines = array_merge($lines, ws_agent_instructions_people_lines());
     $lines[] = '';

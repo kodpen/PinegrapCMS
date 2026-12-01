@@ -168,15 +168,18 @@ function test_legal_documents_install_switches_on_after_upgrades()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
+	$owed = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+
 	$upgrades = strpos($source, 'install_run_upgrades($versions, $installed_version_key');
-	$seed = strpos($source, 'pg_legal_documents_on_for_new_site(get_starter_site_language($install_directory_path))');
+	$run = strpos($source, 'pg_install_owed_run($install_restore');
 	$done = strpos($source, "add_install_step(lang('The installation is complete')");
+	$seed = strpos($owed, 'pg_legal_documents_on_for_new_site($language)');
 
 	pg_assert_true($upgrades !== false, 'the upgrades of a new site');
 	pg_assert_true($seed !== false, 'the starter language decides');
-	pg_assert_true(($seed > $upgrades) && ($seed < $done), 'after the upgrades, before the end');
-	pg_assert_same(1, substr_count($source, 'UPDATE config SET ecommerce_legal_documents = 1'), 'one write');
-	pg_assert_contains("install_column_exists('config', 'ecommerce_legal_documents')", substr($source, $seed, 400), 'only where the column is');
+	pg_assert_true(($run > $upgrades) && ($run < $done), 'after the upgrades, before the end');
+	pg_assert_same(1, substr_count($source . $owed, 'UPDATE config SET ecommerce_legal_documents = 1'), 'one write');
+	pg_assert_contains("install_column_exists('config', 'ecommerce_legal_documents')", substr($owed, $seed, 400), 'only where the column is');
 }
 
 // Without the setting (constant undefined here) the feature is off.

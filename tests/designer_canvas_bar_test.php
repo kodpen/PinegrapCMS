@@ -357,7 +357,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains("ui.tabComments = sideTab('comments', 'bi-chat-square-text', _sdT('Comments'));", $build, 'a Comments tab');
 	pg_assert_contains("ui.comments = _sdProtoEl('div', 'sd-proto-comments');", $build, 'the Comments pane');
 	$side = designer_canvas_bar_fn($js, '_sdProtoSide');
-	pg_assert_contains("if (tab !== 'comments' || !_sdProto.pc.on) tab = 'links';", $side, 'Comments only while the part runs');
+	pg_assert_contains("if (!(tab === 'comments' && _sdProto.pc.on) && !(tab === 'flows' && _pgTabLayoutReady())) tab = 'links';", $side, 'Comments only while the part runs, Flows once the tab layout is read');
 	pg_assert_contains('one[1].hidden = !on;', $side, 'one pane shown at a time');
 	$show = designer_canvas_bar_fn($js, '_sdProtoListShow');
 	pg_assert_contains("ui.listToggle.setAttribute('aria-expanded', open ? 'true' : 'false');", $show, 'the narrow screen\'s Links says whether the panel is open');
@@ -441,7 +441,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains('ui.tidy.disabled = viewOnly || tree;', designer_canvas_bar_fn($js, '_sdProtoTidyMark'), 'Tidy up off while viewing only');
 
 	$share = designer_canvas_bar_fn($js, '_pgPrototypeShareDialog');
-	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-chrome-dialog';", $share, 'the dialog wears the chrome');
+	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';", $share, 'the dialog wears the chrome');
 	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
 	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
 	foreach (array('.dialog.sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {

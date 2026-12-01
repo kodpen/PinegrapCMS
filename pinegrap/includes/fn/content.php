@@ -4399,16 +4399,32 @@ function render($properties)
     return ob_get_clean();
 }
 
+// The query for the page of a page type meant to have one page (login,
+// logout, forgot password, registration entrance, change password...) that
+// is still on the site. A deleted page goes to the Recycle Bin with its
+// page_type kept, so a lookup by type alone found the deleted legacy login
+// page of an older starter site and drew it as the sign-in screen (#12591).
+// $bin_ids is pg_recycle_bin_folder_ids(). Pure.
+function pg_page_type_live_sql($page_type, $columns, $bin_ids)
+{
+    return "SELECT " . $columns . " FROM page WHERE page_type = '" . e($page_type) . "'"
+        . pg_designer_not_binned_sql_for($bin_ids, 'page_folder')
+        . " ORDER BY page_id LIMIT 1";
+}
+
+// The row ($columns) of that page, or null when the site has none outside
+// the bin.
+function pg_page_type_live_row($page_type, $columns = 'page_id')
+{
+    $row = db_item(pg_page_type_live_sql($page_type, $columns, pg_recycle_bin_folder_ids()));
+    return is_array($row) ? $row : null;
+}
+
 // Gets a URL for a page type that should just have one page (e.g. change password).
 function get_page_type_url($page_type)
 {
-    $page_name = db_value("SELECT page_name
-
-        FROM page
-
-        WHERE page_type = '" . e($page_type) . "'
-
-        LIMIT 1");
+    $row = pg_page_type_live_row($page_type, 'page_name');
+    $page_name = $row ? (string) $row['page_name'] : '';
     if ($page_name != '') {
         return PATH . encode_url_path($page_name);
     }

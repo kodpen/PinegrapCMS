@@ -29,7 +29,7 @@ $select_options = function ($options) {
     return $html;
 };
 ?>
-<dialog class="dialog dialog-lg dialog-scrollable" id="product_modify_dialog" aria-labelledby="product_modify_dialog_title" data-pg-modify-form="<?=h($form_id)?>">
+<dialog class="dialog dialog-lg" id="product_modify_dialog" aria-labelledby="product_modify_dialog_title" data-pg-modify-form="<?=h($form_id)?>">
     <div class="dialog-header">
         <h5 class="dialog-title" id="product_modify_dialog_title"><i class="bi bi-pencil me-5" aria-hidden="true"></i><?=lang(array('string'=>'Modify Products' ))?></h5>
         <button type="button" class="btn-close no-submit" data-bs-dismiss="dialog" aria-label="<?=h(lang('Close'))?>"></button>

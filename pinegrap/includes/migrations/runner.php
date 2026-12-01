@@ -1328,11 +1328,27 @@ function install_describe_error($e) {
 
 }
 
+// Whether a run given a deadline (microtime) has reached it; a deadline of 0 never is.
+function install_run_deadline_passed($deadline, $now = null) {
+
+	if ((float) $deadline <= 0) {
+
+		return false;
+
+	}
+
+	return ((($now === null) ? microtime(true) : (float) $now) >= (float) $deadline);
+
+}
+
 // Applies every version after $from_key, in order.
 //
 // $options:
 //   'stream'  bool  report every applied version with add_install_step()
 //   'one'     bool  apply only the next version and return (the screen drives the loop)
+//   'deadline' float microtime after which no further version is started, and a version
+//                    that pauses ends the run as with 'one' (the installation screen posts
+//                    its form again and the run goes on from config.version); 0 for none
 //
 // Returns array(
 //   'ok'        => bool      false when a version failed
@@ -1347,7 +1363,7 @@ function install_describe_error($e) {
 //   'locked'    => bool      another run held the lock; nothing was done
 //   'last'      => array     what the previous run left behind (see install_last_read()),
 //                            when it stopped at the version this run started with
-//   'paused'    => bool      'one' only: the version paused (InstallPauseException) and was
+//   'paused'    => bool      'one' or a passed 'deadline': the version paused (InstallPauseException) and was
 //                            not written; 'next' is the same version, to be run again
 //   'wait'      => int       seconds to let pass before that request
 //   'paused_note' => string  where the version got to
@@ -1367,6 +1383,8 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 	$stream = !empty($options['stream']);
 
 	$one = !empty($options['one']);
+
+	$deadline = isset($options['deadline']) ? (float) $options['deadline'] : 0.0;
 
 	$result = array(
 		'ok' => true,
@@ -1523,7 +1541,7 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 
 						} catch (InstallPauseException $e) {
 
-							if ($one) {
+							if (($one) || (install_run_deadline_passed($deadline))) {
 
 								$pause = $e;
 
@@ -1663,6 +1681,14 @@ function install_run_upgrades($versions, $from_key, $options = array()) {
 			}
 
 			if ($one) {
+
+				break;
+
+			}
+
+			// Out of time: the version just written stands, and the next request starts
+			// from it.
+			if (($key < $last_key) && (install_run_deadline_passed($deadline))) {
 
 				break;
 

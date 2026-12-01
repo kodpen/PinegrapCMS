@@ -12,7 +12,7 @@ module: office_sheets
 - The sheet tabs' menu that sends it: `office-sheet-tabs.md`.
 
 ## What does each change write?
-- Add: an empty worksheet after the last sheet, as `xl/worksheets/sheetN.xml` (the first free N), with the next sheet id and relationship id, the content type and relationship type and namespaces the workbook's worksheets already have.
+- Add: an empty worksheet after the last sheet, as `xl/worksheets/sheetN.xml` (the first free N), with the next sheet id and relationship id, the content type and relationship type and namespaces the workbook's worksheets already have. The new `<sheet>` declares the id's namespace itself when the workbook root does not: openpyxl and pandas declare it on each sheet element, and Add on their files said "The file could not be saved." before PR #12625.
 - Rename: the sheet's name, and every place that writes it before `!`: cell formulas, validation and conditional formulas, chart series, table column formulas, link locations, defined names, a pivot cache's source sheet. Names in quotes and other workbooks' sheets stay. A new name is quoted when Excel would quote it. Formula results are kept.
 - Delete: the sheet's part, its rels part, its printer settings, its relationship and content type, its local defined names (print area), its calculation chain entries (the chain goes when none is left). Local defined names of later sheets move up a place; when it was the open sheet, the next visible sheet (or the one before) opens and is marked selected.
 - Move: the order in `workbook.xml`; local defined names and the open sheet follow their sheets. No other part changes.

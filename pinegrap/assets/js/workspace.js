@@ -1834,7 +1834,9 @@
     // or paragraphs are saved over the person's own file, the old one kept
     // as an earlier version, or sent as an edited copy of somebody else's
     // (ws_file_office_save), the way a text file is; onSaved hears the
-    // answer.
+    // answer. Save over one's own file keeps the window open on the file
+    // read again (again: the sheet, the scroll, full screen); Send closes
+    // it, the copy being another message.
     var previewModal = null;
     var previewSheets = null;
     var OFFICE_EDIT_NAME = /\.(xlsx|xlsm|xltx|xltm|docx|docm|dotx|dotm)$/i;
@@ -2094,12 +2096,14 @@
             previewHead.setState('failed', { reason: now.failed });
         } else if (now.state && now.state.saving) {
             previewHead.setState('saving');
+        } else if (now.count > 0) {
+            previewHead.setState('unsaved');
         } else {
-            previewHead.setState(now.count > 0 ? 'unsaved' : null);
+            previewHead.setState(now.saved ? 'saved' : null, now.saved ? { time: now.saved } : null);
         }
     }
 
-    function previewFile(file, onSaved) {
+    function previewFile(file, onSaved, again) {
         if ((file.kind || '') === 'image' || file.image) {
             viewImages([{ src: file.url, alt: file.name, caption: file.name }], 0);
             return;
@@ -2146,14 +2150,23 @@
 
         previewSheets = null;
         clear(previewModal.querySelector('.dialog-footer')).classList.add('d-none');
-        previewModal.classList.remove('dialog-fullscreen');
         previewModal.setAttribute('aria-label', file.name || t('preview'));
 
-        var now = previewNow = { file: file, slot: null, undo: false, canUndo: false, canRedo: false, save: null, count: 0, state: null, failed: null, grown: false };
+        if (!again) {
+            previewModal.classList.remove('dialog-fullscreen');
+        }
+
+        var now = previewNow = { file: file, slot: null, undo: !!(again && again.undo), canUndo: false, canRedo: false, save: null, count: 0, state: null, failed: null, grown: !!(again && again.grown), saved: again ? again.saved : 0 };
 
         drawPreviewHead();
 
-        var body = clear(previewModal.querySelector('.dialog-body'));
+        // After a save the view on screen stays until the file read again
+        // is drawn in its place.
+        var body = previewModal.querySelector('.dialog-body');
+
+        if (!again) {
+            clear(body);
+        }
 
         if ((file.kind || '') === 'video') {
             var video = el('video', 'ws-preview-video');
@@ -2165,13 +2178,22 @@
         } else if (file.office && file.message_id) {
             // Read on the server, drawn here (ws_file_office).
             var box = el('div', 'ws-preview-office office-view');
-            box.appendChild(skeleton(3));
-            body.appendChild(box);
+
+            if (!again) {
+                box.appendChild(skeleton(3));
+                body.appendChild(box);
+            }
 
             var editing = OFFICE_EDIT_NAME.test(file.name || '');
 
             Promise.all([api('ws_file_office', { message_id: file.message_id, edit: editing ? 1 : 0 }), loadOfficeView()]).then(function (results) {
-                if (!box.isConnected || previewNow !== now) {
+                if (previewNow !== now) {
+                    return;
+                }
+
+                if (again) {
+                    clear(body).appendChild(box);
+                } else if (!box.isConnected) {
                     return;
                 }
 
@@ -2264,12 +2286,38 @@
                     request[(state.view.kind === 'docx') ? 'paragraphs' : 'cells'] = state.view.edits();
 
                     api('ws_file_office_save', request).then(function (result) {
-                        pgUI.dialog.hide(previewModal);
+                        var fresh = (data.can_replace && result && result.message && result.message.file) ? result.message.file : null;
+
                         toast(data.can_replace ? t('file_replaced') : t('file_copy_sent'), 'success');
 
                         if (typeof onSaved === 'function') {
                             onSaved(result);
                         }
+
+                        if (previewNow !== now) {
+                            return;
+                        }
+
+                        // Save only saves: the window stays open on the file
+                        // read again, where it was left; the next save is
+                        // checked against the version just written. A copy
+                        // sent goes as another message: the window closes.
+                        if (!fresh) {
+                            pgUI.dialog.hide(previewModal);
+                            return;
+                        }
+
+                        previewFile(fresh, onSaved, {
+                            sheet: (typeof state.view.sheet === 'function') ? state.view.sheet() : -1,
+                            scroll: ['.office-pane', '.office-doc'].map(function (selector) {
+                                var node = box.querySelector(selector);
+
+                                return { selector: selector, top: node ? node.scrollTop : 0, left: node ? node.scrollLeft : 0 };
+                            }),
+                            undo: now.undo,
+                            grown: now.grown,
+                            saved: Date.now()
+                        });
                     }).catch(function (error) {
                         state.saving = false;
                         now.failed = (error && error.message) ? error.message : t('error_generic');
@@ -2321,8 +2369,20 @@
                                 return { name: item.file.name, url: item.file.url };
                             });
                         });
-                    }
+                    },
+                    sheet: again ? again.sheet : -1
                 } : null);
+
+                if (again && again.scroll) {
+                    again.scroll.forEach(function (place) {
+                        var node = box.querySelector(place.selector);
+
+                        if (node) {
+                            node.scrollTop = place.top;
+                            node.scrollLeft = place.left;
+                        }
+                    });
+                }
 
                 if (!writable || !state.view) {
                     return;
@@ -2351,7 +2411,9 @@
             body.appendChild(frame);
         }
 
-        pgUI.dialog.show(previewModal);
+        if (!again) {
+            pgUI.dialog.show(previewModal);
+        }
     }
 
     // ── Context menus ──────────────────────────────────────────────────
@@ -10411,7 +10473,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], inbox: BOOT.inbox || 0, tasks_due: BOOT.tasks_due };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tasks_due: BOOT.tasks_due };
                 },
                 current: function () {
                     return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
@@ -12693,13 +12755,16 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
 
-                // Opening a channel reads it; the sidebar says so at once
-                // rather than on the next sync. (An earlier version of its
-                // conversation marks nothing read.)
+                // Opening a channel reads it and its notifications; the sidebar
+                // and the menu's count say so at once rather than on the next
+                // sync. (An earlier version of its conversation marks nothing
+                // read.)
                 (BOOT.channels || []).forEach(function (item) {
                     if (item.id === channelId && !self.era) {
                         item.unread = 0;
                         item.mentions = 0;
+                        BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
+                        item.notices = 0;
                     }
                 });
 
@@ -16712,7 +16777,7 @@
             var self = this;
 
             api('ws_file_text', { message_id: message.id }).then(function (data) {
-                var node = el('dialog', 'dialog ws-text-modal dialog-xl dialog-scrollable md-down:dialog-fullscreen');
+                var node = el('dialog', 'dialog ws-text-modal dialog-xl md-down:dialog-fullscreen');
                 node.tabIndex = -1;
                 node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                     + '<div class="dialog-body"></div><div class="dialog-footer"></div>';
@@ -25685,7 +25750,7 @@
                     BOOT.channels = data.channels;
                     BOOT.groups = data.groups || [];
                     BOOT.threads = data.threads || [];
-                    BOOT.inbox = data.inbox;
+                    BOOT.notices = data.notices;
 
                     if (typeof data.tasks_due === 'number') {
                         BOOT.tasks_due = data.tasks_due;
@@ -25703,7 +25768,7 @@
                     // The channel list is drawn again only when it changed: every
                     // few seconds from scratch it dropped a half-typed search, the
                     // list's scroll and the pointer's hover.
-                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.inbox, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
+                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
 
                     if (!self.dragging && (sideKey !== self.sideKey)) {
                         self.sideKey = sideKey;
@@ -26003,10 +26068,13 @@
                     self.scrollToEnd();
                 }
 
-                // What it was about has been read; the sidebar says so.
+                // What it was about has been read, its notifications too; the
+                // sidebar and the menu's count say so.
                 (BOOT.threads || []).forEach(function (item) {
                     if (item.id === threadId) {
                         item.unread = 0;
+                        BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
+                        item.notices = 0;
                     }
                 });
 
@@ -30638,7 +30706,7 @@
     function openNoteView(noteId) {
         api('ws_note_get', { note_id: noteId }).then(function (data) {
             var note = data.note;
-            var node = el('dialog', 'dialog ws-nb-view dialog-lg dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-view dialog-lg md-down:dialog-fullscreen');
             node.tabIndex = -1;
             node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                 + '<div class="dialog-body"></div><div class="dialog-footer justify-content-start small fg-secondary"></div>';
@@ -31966,7 +32034,7 @@
         // be put back into the writing box, where it is saved as any change
         // and Ctrl+Z takes it back out.
         function showVersions(note) {
-            var node = el('dialog', 'dialog ws-nb-versions dialog-xl dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-versions dialog-xl md-down:dialog-fullscreen');
             node.tabIndex = -1;
             node.innerHTML = '<div class="dialog-header"><h5 class="dialog-title text-truncate"></h5><button type="button" class="btn-close" data-bs-dismiss="dialog"></button></div>'
                 + '<div class="dialog-body"><div class="ws-nb-versions-grid"><div class="list-group ws-nb-versions-list"></div><div class="ws-nb-versions-view"></div></div></div>'
@@ -32073,7 +32141,7 @@
             // upload_max_filesize holds it.
             var partBytes = 1024;
             var kindIcons = { md: 'bi-markdown', markdown: 'bi-markdown', txt: 'bi-file-earmark-text', zip: 'bi-file-earmark-zip', enex: 'bi-journal-text' };
-            var node = el('dialog', 'dialog ws-nb-import dialog-lg dialog-scrollable md-down:dialog-fullscreen');
+            var node = el('dialog', 'dialog ws-nb-import dialog-lg md-down:dialog-fullscreen');
             // Each { file, folder }, kept between the steps: a cancelled or
             // refused upload goes back to the same list.
             var picked = [];
@@ -34833,6 +34901,8 @@
             flowIcon: flowIcon,
             button: button,
             lookButton: lookButton,
+            emptyScreen: emptyScreen,
+            barEmptyFound: barEmptyFound,
             viewBack: viewBack,
             select: select,
             dateField: pgDateField,
@@ -34994,7 +35064,7 @@
                 BOOT.channels = inline.channels || [];
                 BOOT.groups = inline.groups || [];
                 BOOT.threads = inline.threads || [];
-                BOOT.inbox = inline.inbox || 0;
+                BOOT.notices = inline.notices || 0;
                 BOOT.tasks_due = inline.tasks_due || 0;
             }
 

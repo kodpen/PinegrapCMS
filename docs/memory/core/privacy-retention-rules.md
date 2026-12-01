@@ -7,7 +7,7 @@ module: privacy_retention
 ## Which rules are there?
 - `pg_privacy_rules_catalogue()` (`includes/fn/privacy_retention.php`): `contacts` (passive, 3 years, 1-20), `forms` (2 years, 1-20; per form by page id, 0 keeps that form), `carts` (incomplete orders, 90 days, at least 31), `orders` (years the shop types, 1-30; empty is never), `requests` (closed requests, 3 years from `closed_at`, 1-20, own entry, no person skip; `privacy-requests.md`). Also `volunteers`. All off by default; defaults are suggestions, not legal advice.
 - The pass interval: 1 to 183 days (at most six months), default 1 (`pg_privacy_rules_interval_limits()`).
-- `chats` (site chats): `privacy-rule-site-chats.md`.
+- `chats`: `privacy-rule-site-chats.md`; `amazon_orders`: `commerce/amazon-privacy-rule.md`.
 
 ## Where are they kept?
 - `config_text` `privacy_rules` (rules, periods, `approved_at`/`approved_by`, interval) and `privacy_rules_state` (per rule `last_run_at`, a pass under way: `started_at`, `cursor`, counts). Read directly, not through `pg_config_text()`'s cache.
@@ -32,6 +32,6 @@ module: privacy_retention
 - `pg_privacy_retention_run()` deletes with `pg_audit_retention_delete_query()`: `privacy_rule` lines and erasures (`erase` on `person`) stay at least 3 years (`record_years`) whatever `audit_log_retention_years` says (shown on the Audit Trail card).
 
 ## Tests?
-- `tests/privacy_retention_test.php` (bounds, input, role, skips, entries, cart fields, candidates, due, audit, keep); `privacy_new_tables_test.php` (activity).
+- `tests/privacy_retention_test.php` (bounds, input, role, skips, entries, candidates, due, audit, keep); `privacy_new_tables_test.php` (activity).
 
 Related: [[privacy-log-retention]], [[personal-data-erasure]], [[privacy-inventory]]

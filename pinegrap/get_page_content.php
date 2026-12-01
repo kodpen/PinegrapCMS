@@ -1514,8 +1514,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         
         // if the mode is edit, then output the edit region content form and the function call that initializes the dialog box to the bottom of the HTML document
         if ($mode == 'edit') {
-            $page_editor_version = db_value("SELECT page_editor_version FROM config");
-
             include_once('liveform.class.php');
             $liveform_region_content = new liveform('region_content');
             
@@ -2568,38 +2566,20 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // If the mode is edit and the user has edit access to this system region's page,
                 // then add edit button for images and edit button for system region header.
                 if (($mode == 'edit') && ($edit_access == true)) {
-                    if ($page_editor_version == 'latest') {
-                        $inline_editing_region_count++;
+                    $inline_editing_region_count++;
 
-                        // If content is empty, then add some default content so inline editor is not collapsed.
-                        if ($output_system_region_header == '') {
-                            $output_system_region_header = '<p>&nbsp;</p>';
-                        }
-
-                        $output_system_region_header =
-                            '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
-                                <div id="software_inline_editing_region_' . $inline_editing_region_count . '" class="software_system_region_header" title="' . lang('System Region Header') . ': ' . h($system_region_properties['page_name']) . '">
-                                    ' . $output_system_region_header . '
-                                </div>
-                                <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "system_region_header", id: ' . $system_region_properties['page_id'] . ', count: ' . $inline_editing_region_count . '})</script>
-                            </div>';
-
-                    } else {
-                        // If content is empty, then add some default content to resolve spacing issues.
-                        if ($output_system_region_header == '') {
-                            $output_system_region_header = '<div style="padding: 5px">&nbsp;</div>';
-                        }
-
-                        $output_system_region_header = add_edit_button_for_images('system_region_header', $system_region_properties['page_id'], $output_system_region_header);
-
-                        $output_system_region_header =
-                            '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
-                                <a href="javascript:void(0)" onclick="software_open_edit_region_dialog(\'' . $system_region_properties['page_id'] . '\', \'system_region_header\', \'\', \'\')" class="software_pinegrap_inline_edit_button system"  title="' . lang('System Region Header') . ': ' . h($system_region_properties['page_name']) . '">' . $edit_label . '</a>
-                                <div class="software_system_region_header">
-                                    ' . $output_system_region_header . '
-                                </div>
-                            </div>';
+                    // If content is empty, then add some default content so inline editor is not collapsed.
+                    if ($output_system_region_header == '') {
+                        $output_system_region_header = '<p>&nbsp;</p>';
                     }
+
+                    $output_system_region_header =
+                        '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
+                            <div id="software_inline_editing_region_' . $inline_editing_region_count . '" class="software_system_region_header" title="' . lang('System Region Header') . ': ' . h($system_region_properties['page_name']) . '">
+                                ' . $output_system_region_header . '
+                            </div>
+                            <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "system_region_header", id: ' . $system_region_properties['page_id'] . ', count: ' . $inline_editing_region_count . '})</script>
+                        </div>';
 
                 // Otherwise the mode is not edit, so just wrap header with a container.
                 } else {
@@ -5431,38 +5411,20 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 // If the mode is edit and the user has edit access to this system region's page,
                 // then add edit button for images and edit button for system region footer.
                 if (($mode == 'edit') && ($edit_access == true)) {
-                    if ($page_editor_version == 'latest') {
-                        $inline_editing_region_count++;
+                    $inline_editing_region_count++;
 
-                        // If content is empty, then add some default content so inline editor is not collapsed.
-                        if ($output_system_region_footer == '') {
-                            $output_system_region_footer = '<p>&nbsp;</p>';
-                        }
-
-                        $output_system_region_footer =
-                            '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
-                                <div id="software_inline_editing_region_' . $inline_editing_region_count . '" class="software_system_region_footer" title="' . lang('System Region Footer') . ': ' . h($system_region_properties['page_name']) . '">
-                                    ' . $output_system_region_footer . '
-                                </div>
-                                <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "system_region_footer", id: ' . $system_region_properties['page_id'] . ', count: ' . $inline_editing_region_count . '})</script>
-                            </div>';
-
-                    } else {
-                        // If content is empty, then add some default content to resolve spacing issues.
-                        if ($output_system_region_footer == '') {
-                            $output_system_region_footer = '<div style="padding: 5px">&nbsp;</div>';
-                        }
-
-                        $output_system_region_footer = add_edit_button_for_images('system_region_footer', $system_region_properties['page_id'], $output_system_region_footer);
-
-                        $output_system_region_footer =
-                            '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
-                                <a href="javascript:void(0)" onclick="software_open_edit_region_dialog(\'' . $system_region_properties['page_id'] . '\', \'system_region_footer\', \'\', \'\')" class="software_pinegrap_inline_edit_button system"  title="' . lang('System Region Footer') . ': ' . h($system_region_properties['page_name']) . '">' . $edit_label . '</a>
-                                <div class="software_system_region_footer">
-                                    ' . $output_system_region_footer . '
-                                </div>
-                            </div>';
+                    // If content is empty, then add some default content so inline editor is not collapsed.
+                    if ($output_system_region_footer == '') {
+                        $output_system_region_footer = '<p>&nbsp;</p>';
                     }
+
+                    $output_system_region_footer =
+                        '<div class="edit_mode" style="position: relative; outline: 1px dashed black;">
+                            <div id="software_inline_editing_region_' . $inline_editing_region_count . '" class="software_system_region_footer" title="' . lang('System Region Footer') . ': ' . h($system_region_properties['page_name']) . '">
+                                ' . $output_system_region_footer . '
+                            </div>
+                            <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "system_region_footer", id: ' . $system_region_properties['page_id'] . ', count: ' . $inline_editing_region_count . '})</script>
+                        </div>';
 
                 // Otherwise the mode is not edit, so just wrap footer with a container.
                 } else {
@@ -5602,36 +5564,20 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     || (in_array($cregion_id, $common_regions_user_can_edit) == true)
                 )
             ) {
-                if ($page_editor_version == 'latest') {
-                    $inline_editing_region_count++;
+                $inline_editing_region_count++;
 
-                    // If content is empty, then add some default content so inline editor is not collapsed.
-                    if ($cregion_content == '') {
-                        $cregion_content = '<p>&nbsp;</p>';
-                    }
-
-                    $cregion_content =
-                        '<div class="edit_mode" style="position: relative; outline: 1px dashed #c2185b;">
-                            <div id="software_inline_editing_region_' . $inline_editing_region_count . '" title="' . lang('Common Region') . ': ' . h($cregion_name) . '">
-                                '. $cregion_content . '
-                            </div>
-                            <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "common", id: ' . $cregion_id . ', count: ' . $inline_editing_region_count . '})</script>
-                        </div>';
-
-                } else {
-                    // If content is empty, then add some default content to resolve spacing issues.
-                    if ($cregion_content == '') {
-                        $cregion_content = '<div style="padding: 5px">&nbsp;</div>';
-                    }
-
-                    $cregion_content = add_edit_button_for_images('cregion', $cregion_id, $cregion_content);
-
-                    $cregion_content =
-                        '<div class="edit_mode" style="position: relative; outline: 1px dashed #c2185b;">
-                            <a href="javascript:void(0)" onclick="software_open_edit_region_dialog(\'' . $cregion_id . '\', \'cregion\', \'' . h(escape_javascript($cregion_name)) . '\', \'\')" class="software_pinegrap_inline_edit_button design" title="' . lang('Common Region') . ': ' . h($cregion_name) . '">' . $edit_label . '</a>
-                            '. $cregion_content . '
-                        </div>';
+                // If content is empty, then add some default content so inline editor is not collapsed.
+                if ($cregion_content == '') {
+                    $cregion_content = '<p>&nbsp;</p>';
                 }
+
+                $cregion_content =
+                    '<div class="edit_mode" style="position: relative; outline: 1px dashed #c2185b;">
+                        <div id="software_inline_editing_region_' . $inline_editing_region_count . '" title="' . lang('Common Region') . ': ' . h($cregion_name) . '">
+                            '. $cregion_content . '
+                        </div>
+                        <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "common", id: ' . $cregion_id . ', count: ' . $inline_editing_region_count . '})</script>
+                    </div>';
             }
 
             $content = str_replace($region, $cregion_content, $content);
@@ -5666,42 +5612,26 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             
             // if mode is edit, and the user is able to edit the page then add edit button for images and edit button for region
             if ($mode == 'edit') {
-                if ($page_editor_version == 'latest') {
-                    $inline_editing_region_count++;
+                $inline_editing_region_count++;
 
-                    if ($pregion_id == '') {
-                        $output_region_id = '0';
-                    } else {
-                        $output_region_id = $pregion_id;
-                    }
-
-                    // If content is empty, then add some default content so inline editor is not collapsed.
-                    if ($pregion_content == '') {
-                        $pregion_content = '<p>&nbsp;</p>';
-                    }
-
-                    $pregion_content =
-                        '<div class="edit_mode" id="pregion_' . $pregion_id . '" style="position: relative; outline: 1px dashed #4780C5;">
-                            <div id="software_inline_editing_region_' . $inline_editing_region_count . '" title="' . lang('Page Region') . ': #'. $i .'">
-                                '. $pregion_content . '
-                            </div>
-                            <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "page", id: ' . $output_region_id . ', order: ' . $i . ', collection: "' . $collection . '", count: ' . $inline_editing_region_count . '})</script>
-                        </div>';
-
+                if ($pregion_id == '') {
+                    $output_region_id = '0';
                 } else {
-                    // If content is empty, then add some default content to resolve spacing issues.
-                    if ($pregion_content == '') {
-                        $pregion_content = '<div style="padding: 5px">&nbsp;</div>';
-                    }
-
-                    $pregion_content = add_edit_button_for_images('pregion', $pregion_id, $pregion_content);
-
-                    $pregion_content =
-                        '<div class="edit_mode" id="pregion_' . $pregion_id . '" style="position: relative; outline: 1px dashed #4780C5;">
-                            <a href="javascript:void(0)" onclick="software_open_edit_region_dialog(\'' . $pregion_id . '\', \'pregion\', \'\', \'' . $i . '\')" class="software_pinegrap_inline_edit_button page_region" title="' . lang('Page Region') . ': #'. $i .'">' . $edit_label . '</a>
-                            '. $pregion_content . '
-                        </div>';
+                    $output_region_id = $pregion_id;
                 }
+
+                // If content is empty, then add some default content so inline editor is not collapsed.
+                if ($pregion_content == '') {
+                    $pregion_content = '<p>&nbsp;</p>';
+                }
+
+                $pregion_content =
+                    '<div class="edit_mode" id="pregion_' . $pregion_id . '" style="position: relative; outline: 1px dashed #4780C5;">
+                        <div id="software_inline_editing_region_' . $inline_editing_region_count . '" title="' . lang('Page Region') . ': #'. $i .'">
+                            '. $pregion_content . '
+                        </div>
+                        <script>software.inline_editing.init_region({container_id: "software_inline_editing_region_' . $inline_editing_region_count . '", type: "page", id: ' . $output_region_id . ', order: ' . $i . ', collection: "' . $collection . '", count: ' . $inline_editing_region_count . '})</script>
+                    </div>';
             }
             
             $content = preg_replace('/<pregion><\/pregion>/i', pg_regex_replacement($pregion_content), $content, 1);

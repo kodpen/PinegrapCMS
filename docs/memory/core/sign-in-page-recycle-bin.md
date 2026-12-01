@@ -1,0 +1,19 @@
+---
+name: sign-in-page-recycle-bin
+description: A legacy sign-in page type's page (login, logout, forgot password, registration entrance) in the Recycle Bin is not the site's page: pg_page_type_live_row() and the old login screen it fixed (#12591)
+module: content
+---
+
+## Which page draws the sign-in screen at /pinegrap/?
+- `get_login_screen()` (`includes/fn/forms.php`) draws the site's page of type `login` if there is one outside the Recycle Bin; else the designed page carrying the login widget (`pg_sw_screen_page_url('login')`); else the built-in form.
+- Logout, Forgot password and Registration entrance screens read their type the same way.
+
+## Why did an older site show the old "YOUR LOGO / LOGIN" page?
+- The starter site of the earlier installer has a legacy page of type `login`. Deleting a page sends it to the Recycle Bin with its `page_type` kept, and the lookup read the type alone, so the deleted page still drew the sign-in screen (#12591).
+- A site from the current installer has no legacy `login` page, so it never showed it.
+
+## How is a page type's single page looked up now?
+- `pg_page_type_live_row($type, $columns)` (`includes/fn/content.php`), built by the pure `pg_page_type_live_sql()`, leaves out pages in `pg_recycle_bin_folder_ids()`.
+- Its callers: the four `get_*_screen()` functions, `get_page_type_url()`, `pg_sw_sign_in_url()`, `_pg_acct_page_url()`, the account menu's logout link, `forgot_password.php` and `registration_entrance.php`. A new lookup of a single-page type uses it.
+- No data change: a site already installed is fixed by the code; a restored page counts again.
+- Test: `tests/page_type_live_page_test.php`.

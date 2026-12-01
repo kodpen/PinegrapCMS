@@ -46,4 +46,8 @@ function test_office_window_room_file_window()
 	pg_assert_contains('#file_edit_preview:has(> .office-view) { max-height: none; }', $php, 'the preview box does not cut the editor');
 	pg_assert_contains('@media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }', $php, 'a phone gives the editor most of the window');
 	pg_assert_contains("document.getElementById('file_edit_office') : null;", $php, 'the editor takes focus when the window opens');
+	// #12593: at 1440 x 900 the fields under the grid left it seven rows.
+	pg_assert_contains('@media (min-width: 576px) { #file_edit_preview .office-view { height: max(46vh, calc(100dvh - 15rem)); } }', $php, 'on a wide screen the editor takes the window');
+	pg_assert_contains("pg_sub_fold(lang('File details'), '', ob_get_clean(), 'file_edit_details', true)", $php, 'the file fields sit in a fold');
+	pg_assert_contains("document.getElementById('file_edit_details').open = !document.getElementById('file_edit_office');", $php, 'folded while a workbook or a document is open');
 }

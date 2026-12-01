@@ -723,13 +723,8 @@
                 return;
             }
 
-            var result = { file: r, doc: M.clone(self.doc), fileId: r.id };
-
-            if (typeof self.opts.onSave === 'function') {
-                self.opts.onSave(result);
-            }
-
-            self.finish(result);
+            // The canvas stays open on the drawing, as after any save.
+            self.saved({ file: r, doc: M.clone(self.doc), fileId: r.id }, mode);
         }, function () {
             self.setSaving(false);
             self.showMessage(t('saveError'), true);

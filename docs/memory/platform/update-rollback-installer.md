@@ -1,0 +1,23 @@
+---
+name: update-rollback-installer
+description: Rolling back to a pre-update archive from the installer when the upgrade after an update failed and every panel screen goes to install/index.php (#12631)
+module: update
+---
+
+## Why can Repair Software not roll back after a failed upgrade?
+- The update replaced the files, the upgrade on the installer stopped, so `config.version` stays behind the code. `pg_require_current_schema()` then sends every panel screen, Repair Software included, to the installer, and the `software_rollback` call of `api.php` answers 503 (#12631).
+- The gate stays: a screen behind it may assume the current schema (`release/upgrade-bridge-rule.md`). Letting Repair Software through would run it on the older schema, so the rollback is offered on the installer instead.
+
+## What does the installer offer?
+- The upgrade screen ("A new version is ready") shows a **Roll back the update** card under Software upgrade, not on a hosted site (`pg_hosted()`).
+- It lists `pg_update_rollback_offers(pg_update_backup_list(), config.version)` (`includes/fn/update.php`): recorded archives whose version is not newer than the database's, newest first, the first one chosen. No card when there is none.
+
+## What does the button do?
+- It posts `install_action=update_rollback` with `update_rollback_name`; `output_install_update_rollback()` answers it only after the lock (administrator signed in or screen unlocked).
+- Checks: the form token, `install_bridge_open()`, not hosted, the name among the offers; else "That backup cannot be used." back on the installer.
+- Then `pg_update_rollback()` (`update-backup-rollback.md`), one activity log line as on Repair Software, and a redirect to the panel; a failure comes back on the installer as the form's error.
+- The database is not changed; the old files match it again, so the panel opens without the upgrade.
+
+## How was it checked?
+- `tests/update_backup_test.php` (`test_update_rollback_offers`).
+- Sandbox: `config.version` set to 2026.4.10 with a recorded archive; `/pinegrap/` went to the installer, the card showed at 1440 and 390 px, the button wrote the archive's file, logged the line and redirected to the panel.

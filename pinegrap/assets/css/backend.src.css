@@ -539,6 +539,37 @@ select.form-control.form-control-sm:not([multiple], [size]:not([size="1"])) {
 .dialog:not(:modal) {
   position: fixed;
 }
+/* Every open dialog that is not full screen keeps its head and foot in
+   reach: Bootstrap 6 limits an open .dialog's height but leaves it
+   overflow: visible, and a modal dialog sits in the top layer, so the page
+   behind cannot be scrolled to buttons pushed under the screen's edge. The
+   body scrolls instead, as Bootstrap's dialog-scrollable makes it (the
+   class then says nothing), also when a <form> stands between the dialog
+   and its body. :where() keeps the weight of one class, so a screen's own body
+   rule (an inner scroll chain, overflow: hidden) still wins; a dialog whose
+   body hangs an absolute list out of it opts out with pg-dialog-overflow.
+   Floating layers (date pickers, combobox lists) hang off the dialog itself
+   (pgUI.overlayHost()), not off the body, and are not clipped. */
+:where(.dialog[open]:not(.dialog-fullscreen, .pg-dialog-overflow)) .dialog-body {
+  min-height: 0;
+  overflow-y: auto;
+}
+:where(.dialog[open]:not(.dialog-fullscreen, .pg-dialog-overflow)) > form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+/* A foot under a body that scrolls gets its line (pg-dialog-scrolls, set by
+   pgUI while the dialog is open). */
+.dialog.pg-dialog-scrolls > .dialog-footer,
+.dialog.pg-dialog-scrolls > form > .dialog-footer {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+/* pgConfirm(): the message keeps its line breaks. */
+.pg-confirm-body {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
 .pg-open-sheet {
   position: fixed;
   inset: 0;
@@ -26555,7 +26586,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   border-radius: 50%;
   background: var(--pg-fg-3);
 }
-/* The count: unread in a quiet pill, mentions in the accent. */
+/* The count: unread in a quiet pill, the reader's notifications in the
+   accent. */
 .ws-menu-side .ws-count {
   display: inline-grid;
   place-items: center;
@@ -26573,17 +26605,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-count.ws-count-mention {
   background: var(--pg-accent);
   color: var(--pg-on-accent-fill);
-}
-/* The Notifications row's unread count: the menu row's red pill at the
-   row's right edge. */
-.ws-menu-side .ws-side-notify-count {
-  flex: none;
-  margin-left: auto;
-  font-size: var(--pg-text-count);
-  font-weight: var(--pg-weight-title);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  padding: 0.3em 0.55em;
 }
 /* Pointing at a row the screen can pin shows the pin and "⋯" in the place
    of its marks; a pinned channel's pin shows only then too. */
@@ -26706,6 +26727,13 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-side-join-chevron {
   margin-left: auto;
   font-size: var(--pg-text-count);
+}
+/* Shut, the notifications behind it stand before the chevron. */
+.ws-menu-side .ws-side-join .ws-count {
+  margin-left: auto;
+}
+.ws-menu-side .ws-side-join .ws-count + .ws-side-join-chevron {
+  margin-left: 0;
 }
 /* The tools dock (boards L1, L2 of plans/workspace-interface): a head line
    "Tools" with "⋯" (More) at its right, the screens of a working day four
@@ -30516,6 +30544,12 @@ html.ws-flow-layer-on body {
 .pgc-edge.pgc-edge-dashed .pgc-edge-line {
   stroke: var(--pgc-proposed, var(--pg-secondary));
   stroke-dasharray: 6 4;
+}
+/* A path (flow()): thick in --pgc-flow, whatever the focus makes of it. */
+.pgc-edge.pgc-edge-flow .pgc-edge-line {
+  stroke: var(--pgc-flow, var(--pgc-accent, var(--pg-primary)));
+  stroke-width: 4;
+  marker-end: var(--pgc-marker-flow, var(--pgc-marker-on, var(--pgc-marker, none)));
 }
 .pgc-boxes .pgc-dim {
   opacity: var(--pgc-dim, 0.45);
@@ -40279,4 +40313,32 @@ button.pg-var-chip:focus-visible {
   }
 }
 
+}
+
+/* CKEditor 4 dialogs on a phone: the editor gives each dialog a fixed width
+   (the IFrame, Image and Media Embed dialogs are 440 to 535 px wide), so on a
+   narrow screen they ran past its edges. Below 576 px a dialog takes the
+   screen width less a margin, its rows stack and its title wraps clear of the
+   close button; the dialog container scrolls a tall dialog. The container
+   in the selector outranks the skin's .cke_reset_all * { width: auto }. */
+@media (max-width: 575.98px) {
+    .cke_dialog_container .cke_dialog {
+        width: calc(100vw - 16px);
+    }
+    .cke_dialog .cke_dialog_title {
+        padding-right: 40px;
+        white-space: normal;
+    }
+    .cke_dialog .cke_dialog_contents_body,
+    .cke_dialog .cke_dialog_ui_html {
+        width: auto !important;
+        min-width: 0 !important;
+    }
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_first,
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_child,
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_hbox_last {
+        display: block;
+        width: auto !important;
+        padding: 0 0 8px !important;
+    }
 }

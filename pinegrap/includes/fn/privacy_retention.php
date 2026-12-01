@@ -277,6 +277,9 @@ function pg_privacy_rules_catalogue()
         // Volunteers who left, from their leaving: the profile with its
         // documents (and their files), shifts and hours.
         'volunteers' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'volunteers', 'entries' => array('files', 'volunteer_signups', 'volunteer_documents', 'volunteers')),
+        // Orders imported from Amazon, from their delivery: Amazon's data
+        // protection policy keeps buyer data at most 30 days after it.
+        'amazon_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
     );
 }
 
@@ -355,14 +358,23 @@ function pg_privacy_rules_labels()
             'chats'    => lang('Site chats: the conversation, its messages and attachments deleted'),
             'requests' => lang('Closed privacy requests: the person and the texts anonymised'),
             'volunteers' => lang('Volunteers who left: the profile, documents, shifts and hours deleted'),
+            'amazon_orders' => lang('Amazon orders: buyer data anonymised after delivery'),
         ),
         'skips' => array(
             'staff'       => lang('Staff account'),
             'open_order'  => lang('Open order'),
             'open_return' => lang('Open return'),
+            'refund'      => lang('Refund not settled'),
             'balance'     => lang('Gift card or store credit balance'),
             'booking'     => lang('Booking ahead'),
             'active'      => lang('Active within the period'),
+        ),
+        // What the Amazon orders rule counts each order from.
+        'bases' => array(
+            'delivery'     => lang('Counted from delivery'),
+            'shipping'     => lang('Counted from shipping, no delivery recorded'),
+            'cancellation' => lang('Counted from cancellation'),
+            'none'         => lang('No day record'),
         ),
         'errors' => array(
             'period'   => lang('Enter a period within the bounds shown.'),
@@ -792,7 +804,115 @@ function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
         return "(status IN ('answered', 'refused')) AND (closed_at > 0) AND (closed_at < " . $at . ") AND " . $pending;
     }
 
+    if ($key === 'amazon_orders') {
+        $sql = pg_privacy_rule_amazon_sql($now, isset($has['amazon']) ? (array) $has['amazon'] : array());
+
+        return ($sql['scope'] === '') ? '' : $sql['scope'] . " AND " . $pending . " AND (" . $sql['day'] . " < " . $at . ")";
+    }
+
     return '';
+}
+
+/**
+ * The refund states that still owe money back. Pure.
+ *
+ * @return string[]
+ */
+function pg_privacy_rule_refund_open_statuses()
+{
+    return array('pending', 'failed', 'manual_required');
+}
+
+/**
+ * The SQL of the Amazon orders rule over the orders table: which orders
+ * are Amazon's, and the day each is counted from. A cancelled order counts
+ * from its cancellation; any other from its recorded delivery (the latest
+ * parcel's delivered_at, else a ship_tos.delivery_date not after today),
+ * and without one from its ship day (the latest parcel's shipped_at, else a
+ * ship_tos.ship_date not after today). The import records no delivery for
+ * Amazon, so the ship day is often the only day there is; an order with no
+ * day at all is not taken. Pure.
+ *
+ * @param int   $now
+ * @param array $has  map (marketplace tables exist), parcel_dates
+ *                    (shipping_tracking_numbers has delivered_at and
+ *                    shipped_at), cancelled_at (orders has the column)
+ * @return array  scope (Amazon orders a rule may reach, '' when the site has
+ *                no marketplace tables), day (unix time or NULL), base
+ *                (delivery | shipping | cancellation | none)
+ */
+function pg_privacy_rule_amazon_sql($now, array $has)
+{
+    if (empty($has['map'])) {
+        return array('scope' => '', 'day' => 'NULL', 'base' => "'none'");
+    }
+
+    $today = "'" . date('Y-m-d', (int) $now) . "'";
+    $date = function ($column) use ($today) {
+        return "(SELECT UNIX_TIMESTAMP(MAX(s." . $column . ")) FROM ship_tos s WHERE (s.order_id = orders.id) AND (s." . $column . " > '0000-00-00') AND (s." . $column . " <= " . $today . "))";
+    };
+    $parcel = function ($column) {
+        return "(SELECT MAX(t." . $column . ") FROM shipping_tracking_numbers t WHERE (t.order_id = orders.id) AND (t." . $column . " > 0))";
+    };
+
+    $delivery = empty($has['parcel_dates']) ? $date('delivery_date') : "COALESCE(" . $parcel('delivered_at') . ", " . $date('delivery_date') . ")";
+    $shipping = empty($has['parcel_dates']) ? $date('ship_date') : "COALESCE(" . $parcel('shipped_at') . ", " . $date('ship_date') . ")";
+    $cancellation = empty($has['cancelled_at']) ? "NULL" : "NULLIF(orders.cancelled_at, 0)";
+    $cancelled = "(orders.status = 'cancelled')";
+
+    return array(
+        'scope' => "(orders.status IN ('complete', 'exported', 'cancelled'))"
+            . " AND EXISTS (SELECT 1 FROM marketplace_order_map m INNER JOIN marketplace_accounts a ON (a.id = m.account_id) WHERE (m.order_id = orders.id) AND (a.provider = 'amazon'))",
+        'day'   => "(CASE WHEN " . $cancelled . " THEN " . $cancellation . " ELSE COALESCE(" . $delivery . ", " . $shipping . ") END)",
+        'base'  => "(CASE WHEN " . $cancelled . " THEN (CASE WHEN " . $cancellation . " IS NULL THEN 'none' ELSE 'cancellation' END)"
+            . " WHEN " . $delivery . " IS NOT NULL THEN 'delivery' WHEN " . $shipping . " IS NOT NULL THEN 'shipping' ELSE 'none' END)",
+    );
+}
+
+/**
+ * The Amazon orders rule's facts on this site (pg_privacy_rule_amazon_sql()).
+ *
+ * @return array
+ */
+function _pg_privacy_rule_amazon_has()
+{
+    return array(
+        'map'          => pg_schema_has('marketplace_order_map', 'order_id') && pg_schema_has('marketplace_accounts', 'provider'),
+        'parcel_dates' => pg_schema_has('shipping_tracking_numbers', 'delivered_at') && pg_schema_has('shipping_tracking_numbers', 'shipped_at'),
+        'cancelled_at' => pg_schema_has('orders', 'cancelled_at'),
+    );
+}
+
+/**
+ * How many Amazon orders still holding buyer data the rule counts from
+ * delivery, from shipping and from cancellation among those due, and how
+ * many it cannot count at all for want of a day.
+ *
+ * @param array $rule
+ * @param int   $now
+ * @return array  delivery, shipping, cancellation, none (counts)
+ */
+function pg_privacy_rule_amazon_bases(array $rule, $now)
+{
+    $bases = array('delivery' => 0, 'shipping' => 0, 'cancellation' => 0, 'none' => 0);
+    $cutoff = pg_privacy_rule_cutoff('amazon_orders', $rule['period'], $now);
+    $sql = pg_privacy_rule_amazon_sql($now, _pg_privacy_rule_amazon_has());
+    $pending = _pg_privacy_rule_orders_pending();
+
+    if (($cutoff <= 0) || ($sql['scope'] === '') || ($pending === '')) {
+        return $bases;
+    }
+
+    $rows = db_items("SELECT " . $sql['base'] . " AS base, COUNT(*) AS total FROM orders WHERE " . $sql['scope'] . " AND " . $pending
+        . " AND ((" . $sql['day'] . " < '" . (int) $cutoff . "') OR (" . $sql['day'] . " IS NULL)) GROUP BY base");
+
+    foreach ((array) $rows as $row) {
+        if (isset($bases[$row['base']])) {
+            $bases[$row['base']] = (int) $row['total'];
+        }
+    }
+
+    return $bases;
 }
 
 /**
@@ -804,7 +924,7 @@ function pg_privacy_rule_candidate_where($key, array $rule, $now, array $has)
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'open_return', 'balance', 'booking', 'active');
+    return array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'active');
 }
 
 /**
@@ -866,7 +986,7 @@ function pg_privacy_rule_open_order_where($now, $has_refund)
     $open = array("(order_date >= '" . ((int) $now - $days * 86400) . "')");
 
     if ($has_refund) {
-        $open[] = "(refund_status IN ('pending', 'failed', 'manual_required'))";
+        $open[] = "(refund_status IN ('" . implode("', '", pg_privacy_rule_refund_open_statuses()) . "'))";
     }
 
     return "(status IN ('complete', 'exported')) AND (" . implode(' OR ', $open) . ")";
@@ -1000,7 +1120,11 @@ function _pg_privacy_rule_where($key, array $rule, $now)
         return '';
     }
 
-    $has = in_array($key, array('carts', 'orders'), true) ? array('pending' => _pg_privacy_rule_orders_pending()) : array();
+    $has = in_array($key, array('carts', 'orders', 'amazon_orders'), true) ? array('pending' => _pg_privacy_rule_orders_pending()) : array();
+
+    if ($key === 'amazon_orders') {
+        $has['amazon'] = _pg_privacy_rule_amazon_has();
+    }
 
     if ($key === 'requests') {
         $has = array('pending' => pg_privacy_rule_pending_where(pg_privacy_erase_tables()['privacy_requests']['fields']));
@@ -1213,6 +1337,35 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
         return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('volunteer_ids' => array($id), 'file_ids' => _pg_privacy_export_ids($files))), $apply, pg_privacy_rule_entries($key)));
     }
 
+    // An Amazon order owes the shop nothing once delivered (Amazon took the
+    // payment): only its own open return or a refund not settled holds it.
+    // Only the order's fields are anonymised; the buyer's other orders, the
+    // contact and a user account (staff too) stay as they are.
+    if ($key === 'amazon_orders') {
+        $facts = array();
+        $returns = array();
+
+        if (pg_schema_has('order_returns', 'order_id')) {
+            $returns = _pg_privacy_export_ids(db_values("SELECT id FROM order_returns WHERE order_id = '" . $id . "'"));
+
+            if (pg_schema_has('order_returns', 'status') && function_exists('pg_return_open_statuses')) {
+                $facts['open_return'] = (int) db_value("SELECT COUNT(*) FROM order_returns WHERE (order_id = '" . $id . "') AND " . _pg_privacy_export_in('status', pg_return_open_statuses()));
+            }
+        }
+
+        if (pg_schema_has('orders', 'refund_status')) {
+            $facts['refund'] = (int) db_value("SELECT COUNT(*) FROM orders WHERE (id = '" . $id . "') AND " . _pg_privacy_export_in('refund_status', pg_privacy_rule_refund_open_statuses()));
+        }
+
+        $skip = pg_privacy_rule_skip_reason($facts);
+
+        if ($skip !== '') {
+            return array('skip' => $skip, 'tables' => array());
+        }
+
+        return array('skip' => '', 'tables' => pg_privacy_erase_run(_pg_privacy_rule_scope(array('order_ids' => array($id), 'return_ids' => $returns)), $apply, pg_privacy_rule_entries($key)));
+    }
+
     if ($key === 'contacts') {
         $input = array('contact_id' => $id);
     } elseif ($key === 'forms') {
@@ -1270,7 +1423,8 @@ function pg_privacy_rule_one($key, $id, $cutoff, $now, $apply)
  * @param string   $key
  * @param array    $rule  null for the stored rule
  * @param int|null $now
- * @return array  total, counts (pg_privacy_rule_counts()), sample (ids)
+ * @return array  total, counts (pg_privacy_rule_counts()), sample (ids);
+ *                Amazon orders also bases (pg_privacy_rule_amazon_bases())
  */
 function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
 {
@@ -1287,6 +1441,10 @@ function pg_privacy_rule_dry_run($key, $rule = null, $now = null)
     $table = pg_privacy_rules_catalogue()[$key]['table'];
     $cutoff = pg_privacy_rule_cutoff($key, $rule['period'], $now);
     $result['total'] = (int) db_value("SELECT COUNT(*) FROM `" . $table . "` WHERE " . $where);
+
+    if ($key === 'amazon_orders') {
+        $result['bases'] = pg_privacy_rule_amazon_bases($rule, $now);
+    }
 
     foreach (db_values("SELECT id FROM `" . $table . "` WHERE " . $where . " ORDER BY id LIMIT " . (int) $limits['check']) as $id) {
         $one = pg_privacy_rule_one($key, $id, $cutoff, $now, false);

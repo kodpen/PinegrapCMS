@@ -85,7 +85,6 @@ if ($private_label_save) {
         SET
             custom_css = '" . escape(post_value('custom_css')) . "',
             advanced_visual_effects = '" . escape(post_value('advanced_visual_effects')) . "',
-            page_editor_version = '" . escape(post_value('page_editor_version')) . "',
             page_editor_font = '" . escape(post_value('page_editor_font')) . "',
             page_editor_font_size = '" . escape(post_value('page_editor_font_size')) . "',
             page_editor_font_style = '" . escape(post_value('page_editor_font_style')) . "',

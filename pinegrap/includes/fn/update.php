@@ -1492,9 +1492,12 @@ function pg_looks_like_zip($bytes)
  *      (pg_update_safe_entry()); one that is not refuses the whole archive.
  *   2. Every file the archive is about to replace can be replaced. A file that
  *      exists and cannot be written to - left behind by another system user,
- *      or made read-only - is unlinked first, since deleting needs only the
- *      directory; what still cannot go is reported BEFORE anything is
- *      extracted, so the site is left whole rather than half-updated.
+ *      or made read-only - is removed first when its folder takes new files,
+ *      since deleting needs only the directory; but only once no entry is
+ *      left that cannot be replaced, and through pg_extract_archive_clear(),
+ *      which puts every file back when one of them refuses. What cannot go is
+ *      reported BEFORE anything is extracted or deleted, so the site is left
+ *      whole rather than half-updated.
  *   3. extractTo() succeeded.
  *   4. Every entry the archive claims to contain now exists on disk with the
  *      size and CRC-32 the archive recorded for it. Existence alone was the
@@ -1596,12 +1599,19 @@ function pg_extract_archive($archive_path, $destination)
     // opened on the tree. extractTo() opens each target for writing, and a
     // target that refuses - another owner, mode 0444 - stops it partway with
     // no word on which file. Deleting needs only write access to the folder,
-    // so that is tried; a file that survives both is named and nothing is
-    // extracted, because a package applied around one file is the incident
-    // this function exists to prevent.
+    // so a file in a folder that takes new files is removed instead; a file
+    // that can be neither is named and nothing is extracted, because a
+    // package applied around one file is the incident this function exists
+    // to prevent. The removal waits until every entry has been looked at: a
+    // file deleted before a later one is refused would be missing from a
+    // site that is told nothing was changed.
     clearstatcache();
 
     $blocked = array();
+
+    // Entries that exist, refuse writing and sit in a folder that takes new
+    // files: removed before extraction, once nothing is blocked.
+    $remove_first = array();
 
     // whether a file can be created in a directory: the directory, or the
     // nearest ancestor that exists, must be writable. Asked once per directory,
@@ -1644,12 +1654,12 @@ function pg_extract_archive($archive_path, $destination)
             // an existing file that refuses: the mode first, then the folder
             @chmod($target, 0644);
 
+            clearstatcache(true, $target);
+
             if (!is_writable($target)) {
-                @unlink($target);
-
-                clearstatcache(true, $target);
-
-                if (file_exists($target)) {
+                if ($can_create_in(dirname($target))) {
+                    $remove_first[] = $entry;
+                } else {
                     $blocked[] = $entry;
                 }
             }
@@ -1658,6 +1668,10 @@ function pg_extract_archive($archive_path, $destination)
         if (count($blocked) >= 25) {
             break;
         }
+    }
+
+    if (!$blocked && $remove_first) {
+        $blocked = pg_extract_archive_clear($destination, $remove_first);
     }
 
     if ($blocked) {
@@ -1736,6 +1750,46 @@ function pg_extract_archive($archive_path, $destination)
     }
 
     return array('ok' => true, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'files' => $written);
+}
+
+/**
+ * Removes the files pg_extract_archive() may delete but not write, all or
+ * none: each is first renamed aside in its own folder, and when one refuses,
+ * the ones already moved are renamed back, so a refusal leaves the tree as
+ * it was. Only once all are aside are they deleted.
+ *
+ * @param string $destination ends with a slash
+ * @param array  $entries     entry names under it
+ * @return array the entries that could not be removed; empty when all were
+ */
+function pg_extract_archive_clear($destination, array $entries)
+{
+    $moved = array();
+    $suffix = '.pg-replace-' . bin2hex(random_bytes(4));
+
+    foreach ($entries as $entry) {
+        $target = $destination . $entry;
+
+        if (!@rename($target, $target . $suffix)) {
+            foreach ($moved as $back) {
+                @rename($back . $suffix, $back);
+            }
+
+            clearstatcache();
+
+            return array($entry);
+        }
+
+        $moved[] = $target;
+    }
+
+    foreach ($moved as $target) {
+        @unlink($target . $suffix);
+    }
+
+    clearstatcache();
+
+    return array();
 }
 
 // ----------------------------------------------------------------------------
@@ -3648,7 +3702,8 @@ function pg_update_backup_records_path()
 
 /**
  * The record: archive name => array('sha256', 'version', 'created', 'files',
- * 'added', 'package' - the SHA-256 of the package it was taken before).
+ * 'added', 'package' - the SHA-256 of the package it was taken before,
+ * 'replaced' - when that package's files were in place, 0 while not).
  * Entries that are not well formed are left out.
  *
  * @return array
@@ -3672,11 +3727,81 @@ function pg_update_backup_records()
                 'files'   => isset($record['files']) ? (int) $record['files'] : 0,
                 'added'   => isset($record['added']) ? (int) $record['added'] : 0,
                 'package' => (isset($record['package']) && (preg_match('/^[0-9a-f]{64}$/', (string) $record['package']) === 1)) ? (string) $record['package'] : '',
+                'replaced' => isset($record['replaced']) ? (int) $record['replaced'] : 0,
             );
         }
     }
 
     return $records;
+}
+
+/**
+ * The archive a run reuses instead of taking a backup of its own, or ''.
+ *
+ * A retry after a replace that failed part-way: the files on disk may
+ * already be partly the new version's, so a new backup would save a mix under
+ * the old version's name. The archive taken before this same package within
+ * the last day, by the same version, whose replace never finished, holds the
+ * files as they were. Once a run with the package finished, the next one (a
+ * second repair, a repair after a beta build) backs up what is there now:
+ * the old archive holds the files from before the first run, so undoing the
+ * next run with it would put back another state than the one it replaced.
+ *
+ * @param array  $records      pg_update_backup_records()
+ * @param string $version      VERSION
+ * @param string $package_hash SHA-256 of the package
+ * @param int    $now
+ * @return string
+ */
+function pg_update_backup_reusable(array $records, $version, $package_hash, $now)
+{
+    if ((string) $package_hash === '') {
+        return '';
+    }
+
+    foreach ($records as $name => $record) {
+        if (($record['version'] === (string) $version) && ($record['package'] !== '') && hash_equals($record['package'], (string) $package_hash)
+            && (($now - $record['created']) < 86400) && empty($record['replaced'])) {
+            return (string) $name;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The record with every archive taken before a package marked as replaced
+ * at $now.
+ *
+ * @param array  $records      pg_update_backup_records()
+ * @param string $package_hash SHA-256 of the package
+ * @param int    $now
+ * @return array
+ */
+function pg_update_backup_record_mark(array $records, $package_hash, $now)
+{
+    foreach ($records as $name => $record) {
+        if (((string) $package_hash !== '') && ($record['package'] !== '') && hash_equals($record['package'], (string) $package_hash) && empty($record['replaced'])) {
+            $records[$name]['replaced'] = (int) $now;
+        }
+    }
+
+    return $records;
+}
+
+/**
+ * Called by the replace step once a package's files are in place: its
+ * archives are no longer reused by a later run (pg_update_backup_reusable()).
+ *
+ * @param string $package_hash SHA-256 of the package
+ * @return bool
+ */
+function pg_update_backup_mark_replaced($package_hash)
+{
+    $records = pg_update_backup_records();
+    $marked = pg_update_backup_record_mark($records, $package_hash, time());
+
+    return ($marked === $records) ? true : pg_update_backup_records_write($marked);
 }
 
 /**
@@ -3821,6 +3946,43 @@ function pg_update_backup_list()
 }
 
 /**
+ * The archives the installation screen offers to roll back to while the code
+ * is ahead of the database (an update whose upgrade failed).
+ *
+ * Only recorded archives, and only those taken of a version the database has
+ * reached: putting that version's files back brings the code and the database
+ * together again, so the panel opens without the upgrade. Kept in the order
+ * of the list (newest first).
+ *
+ * @param array $list pg_update_backup_list()
+ * @param string $database_version config.version
+ * @return array the offered rows of $list
+ */
+function pg_update_rollback_offers($list, $database_version)
+{
+    $offers = array();
+
+    if (!is_string($database_version) || ($database_version === '')) {
+        return $offers;
+    }
+
+    foreach ((array) $list as $row) {
+
+        if (!is_array($row) || empty($row['recorded']) || !isset($row['version']) || !is_string($row['version']) || ($row['version'] === '')) {
+            continue;
+        }
+
+        if (version_compare($row['version'], $database_version, '>')) {
+            continue;
+        }
+
+        $offers[] = $row;
+    }
+
+    return $offers;
+}
+
+/**
  * Which recorded archives a retention of $keep removes.
  *
  * Ordered by the time the record gives, never by the name: anyone who may
@@ -3947,22 +4109,26 @@ function pg_update_backup_create($package)
     $now = time();
     $package_hash = (string) @hash_file('sha256', $package);
 
-    // A retry after a replace that failed part-way: the files on disk may
-    // already be partly the new version's, so a new backup would save a mix
-    // under the old version's name. The archive taken before this same
-    // package earlier the same day holds the files as they were, and is
-    // used again.
-    foreach (pg_update_backup_records() as $recorded_name => $recorded) {
-        if (($recorded['version'] === (string) VERSION) && ($recorded['package'] !== '') && hash_equals($recorded['package'], $package_hash)
-            && (($now - $recorded['created']) < 86400) && is_file(pg_backup_directory() . '/' . $recorded_name)) {
-            $result['ok'] = true;
-            $result['reused'] = true;
-            $result['name'] = $recorded_name;
-            $result['size'] = (float) @filesize(pg_backup_directory() . '/' . $recorded_name);
-            $result['files'] = $recorded['files'];
-            $result['added'] = $recorded['added'];
-            return $result;
+    // A retry after a replace that failed part-way uses the archive taken
+    // before the first try again (pg_update_backup_reusable()).
+    $recorded_all = pg_update_backup_records();
+
+    foreach ($recorded_all as $recorded_name => $recorded) {
+        if (!is_file(pg_backup_directory() . '/' . $recorded_name)) {
+            unset($recorded_all[$recorded_name]);
         }
+    }
+
+    $recorded_name = pg_update_backup_reusable($recorded_all, (string) VERSION, $package_hash, $now);
+
+    if ($recorded_name !== '') {
+        $result['ok'] = true;
+        $result['reused'] = true;
+        $result['name'] = $recorded_name;
+        $result['size'] = (float) @filesize(pg_backup_directory() . '/' . $recorded_name);
+        $result['files'] = $recorded_all[$recorded_name]['files'];
+        $result['added'] = $recorded_all[$recorded_name]['added'];
+        return $result;
     }
 
     $root = dirname(PG_FUNCTIONS_DIR);
@@ -4053,6 +4219,7 @@ function pg_update_backup_create($package)
         'files'   => count($sources),
         'added'   => count($added),
         'package' => $package_hash,
+        'replaced' => 0,
     );
 
     // Without its record the archive can still be restored as a database

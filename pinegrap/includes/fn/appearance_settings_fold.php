@@ -86,15 +86,16 @@ function pg_appearance_fold_dashboard($style, $refresh)
 }
 
 /**
- * The Rich-text editor row's line: which editor version.
+ * The Rich-text editor row's line: how many of its tool buttons are on.
  *
- * @param string $version latest or previous
+ * @param int $on    the tool switches turned on
+ * @param int $total the tool switches drawn
  * @return array line, pill, attention
  */
-function pg_appearance_fold_editor($version)
+function pg_appearance_fold_editor($on, $total)
 {
     return array(
-        'line'      => ((string) $version === 'previous') ? lang('Previous editor') : lang('Latest editor'),
+        'line'      => lang(array('string' => '{var:1} of {var:2} tool buttons on', 'vars' => array((string) (int) $on, (string) (int) $total))),
         'pill'      => null,
         'attention' => false,
     );

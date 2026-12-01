@@ -19,13 +19,15 @@ module: office_formula
 - The button "Functions" (an italic ƒx mark, `.office-functions`) at the format bar's end, hidden with the bar's other parts where the sheet takes no format. It opens the bar's menu (`openMenu()`, now with `heading` and `detail` items): a heading a group with functions ("Adding and counting", "Condition", "Rounding and arithmetic"), a row a function with its local name over its help line, the group's first row with its example.
 - A press: with an editor open, `NAME(` goes in at its caret (a selection replaced, `=` first when the text is empty), and the editor stays open while the list is (`shown.editor.held`); with none, the chosen cell's editor opens holding `=NAME(`. A locked cell puts its lock title in the status line. The caret stands after the bracket.
 - The insert is `insertFunction(text, start, end, name)`, exported on `window.pgOfficeView` and tested under Node.
+- `openMenu()` shortens a menu taller than the box cutting the book (`.office-view`): at 390 px the 19 rows ran under the window's edge, MOD out of reach (#12634).
 
-## What does it not do yet?
-- SC1 holds today's five functions (all in `count`); SC2 and SC3 of plan `sheet-formulas-calculator` add the rest.
+## Which functions are in it?
+- Nineteen: SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN in `count`; IF, IFERROR, AND, OR, NOT in `condition` (SC2, #12584; examples stand in IF, as a truth value is no cell's result); ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD in `number` (SC3, #12634, `office-formula-numbers.md`). The list is complete.
+- The Turkish names are Excel's (EĞER, EĞERHATA, VE, YADA, DEĞİL, ÇARPIM, KAREKÖK, …); the calculator's unaccented spellings (EGER, KAREKOK) are read too, as the name key folds `ğ ş ç ö ü`.
 - "Functions" is translated "Fonksiyonlar", the key the calculator's list already uses; the drawing's "İşlevler" was not put over it.
 
 ## What checks it?
 - `tests/office_formula_functions_test.php`: entries complete, examples simple, local names apart, names per language, the twin after `define()`, the insert, the view's words.
-- Seen on a sandbox: Budget.xlsx in the file window and a new spreadsheet in a channel's preview, 1440 and 390 px, light and dark.
+- Sandbox: the file window and a channel's preview, 1440 and 390 px, light and dark.
 
 Related: docs/memory/platform/office-sheet-formulas.md, docs/memory/platform/office-sheet-formula-view.md, docs/memory/plans/sheet-formulas-calculator.md

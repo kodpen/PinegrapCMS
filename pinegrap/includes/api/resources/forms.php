@@ -1133,42 +1133,17 @@ function api_form_submission_get($params) {
 
 }
 
-// The field types whose answer is plain text, the ones the submission screen
-// lets staff retype. A choice is tied to the options the form offers and an
-// upload is a file; neither is something to overwrite with a string.
-function api_form_text_field_types() {
-
-	return array('text box', 'text area', 'email address');
-
-}
-
-// Whether an update may write a field's value: a text box, a text area (a
-// rich one takes HTML), an e-mail address, or a choice field that takes one
-// answer (a pick list without multiple picks, a radio button group) - a
-// collection's Status field is one, written as sent among its choices. A
-// check box group, a multiple pick list, a signature and the date and time
-// fields are not; an upload field takes a file_id instead
-// (api_form_upload_answer()).
-function api_form_field_updatable($field) {
-
-	if (in_array($field['type'], api_form_text_field_types(), true)) {
-
-		return true;
-
-	}
-
-	return in_array($field['type'], array('pick list', 'radio button'), true) && !api_form_field_takes_many($field);
-
-}
-
-// Marking a submission complete, or filling in its text answers.
+// Marking a submission complete, or changing its answers.
 //
-// The write the submitted-form screen makes, for the system that handles the
-// enquiry outside the panel: a help desk closing it, a CRM writing the outcome
-// into the office-use fields the visitor never sees. Answers are addressed by
-// the field's name, as they are read, and only the plain-text kinds can be
-// written. A field the visitor left empty gets its row now; one that has a row
-// keeps it, so a submission never ends up with two answers to one field.
+// The write the Edit Submitted Form screen makes, for the system that handles
+// the enquiry outside the panel (a help desk closing it, a CRM writing the
+// outcome into the office-use fields the visitor never sees) and for an
+// assistant correcting a post. Answers are addressed by the field's name, as
+// they are read, and checked by the create's own check
+// (api_form_submission_answers()), so the update takes every field the create
+// takes. Each field sent has its rows replaced, as the screen's save replaces
+// them: a field that takes several gets the choices sent, an empty value
+// clears it.
 function api_form_submission_update($params) {
 
 	$app = api_current_app();
@@ -1177,26 +1152,21 @@ function api_form_submission_update($params) {
 
 	$id = (int)$row['id'];
 
-	$writes = array();
+	// Typed answers: field id => a string, or a list for a field that takes
+	// several. Upload fields answered: field id => file id, null to empty it.
+	$answers = array();
 
-	// Upload fields answered: field id => file id, null to empty the field.
 	$uploads = array();
+
+	$removed = array();
 
 	$fields = array();
 
 	if (array_key_exists('values', $params)) {
 
-		foreach (api_rows("SELECT id, name, type, multiple, wysiwyg, required, upload_folder_id FROM form_fields
-			WHERE page_id = '" . (int)$row['page_id'] . "' AND name <> ''
-			ORDER BY sort_order ASC, id ASC") as $field) {
+		require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
 
-			if (!isset($fields[$field['name']])) {
-
-				$fields[$field['name']] = $field;
-
-			}
-
-		}
+		$fields = pg_submitted_form_fields((int)$row['page_id']);
 
 		$choices = array();
 
@@ -1206,85 +1176,29 @@ function api_form_submission_update($params) {
 
 		}
 
-		foreach ($params['values'] as $item) {
+		$answers = api_form_submission_answers($params['values'], $fields, $choices, null, $uploads, $removed);
 
-			if (!api_form_value_item_ok($item)) {
+		if (!is_array($answers)) {
 
-				api_fail_validation(lang('Each value must be an object of {name, value}, or {name, file_id} for a file upload field.'), 'values');
+			api_fail_validation($answers, 'values');
 
-			}
+		}
 
-			$name = trim((string)$item['name']);
+		// A null file_id empties the field, which the screen allows only on
+		// an optional one.
+		foreach ($fields as $field) {
 
-			if (!isset($fields[$name])) {
+			if (array_key_exists((int)$field['id'], $uploads) && ($uploads[(int)$field['id']] === null) && !empty($field['required'])) {
 
-				api_fail_validation(lang(array('string' => 'This form has no field called {var:1}.', 'vars' => mb_substr($name, 0, 60))), 'values');
-
-			}
-
-			// A file, by the id POST /files gave for this field; null empties
-			// the field, which the screen allows only on an optional one.
-			if (api_form_item_is_upload($fields[$name], $item)) {
-
-				$upload = api_form_upload_answer($fields[$name], $item);
-
-				if (is_string($upload)) {
-
-					api_fail_validation($upload, 'values');
-
-				}
-
-				$field_id = (int)$fields[$name]['id'];
-
-				if (array_key_exists($field_id, $uploads)) {
-
-					api_fail_validation(lang(array('string' => 'The field {var:1} takes one answer and was sent more than once.', 'vars' => $name)), 'values');
-
-				}
-
-				if (($upload['file_id'] === null) && !empty($fields[$name]['required'])) {
-
-					api_fail_validation(lang(array('string' => 'The field {var:1} is required, so its file can be replaced but not removed.', 'vars' => $name)), 'values');
-
-				}
-
-				$uploads[$field_id] = $upload['file_id'];
-
-				continue;
+				api_fail_validation(lang(array('string' => 'The field {var:1} is required, so its file can be replaced but not removed.', 'vars' => (string)$field['name'])), 'values');
 
 			}
-
-			if (!api_form_field_updatable($fields[$name])) {
-
-				api_fail_validation(lang(array('string' => 'The field {var:1} cannot be changed through the API: only text, e-mail address, single-choice and file upload fields can.', 'vars' => $name)), 'values');
-
-			}
-
-			$field_id = (int)$fields[$name]['id'];
-
-			$checked = api_form_answer_check($fields[$name], isset($item['value']) ? (string)$item['value'] : '', isset($choices[$field_id]) ? $choices[$field_id] : array());
-
-			if (is_string($checked)) {
-
-				api_fail_validation($checked, 'values');
-
-			}
-
-			$value = $checked['value'];
-
-			if (($fields[$name]['type'] === 'email address') && ($value !== '') && !validate_email_address($value)) {
-
-				api_fail_validation(lang(array('string' => 'The answer to {var:1} is not an e-mail address.', 'vars' => $name)), 'values');
-
-			}
-
-			$writes[$field_id] = array('name' => $name, 'value' => $value, 'type' => api_form_field_is_rich_text($fields[$name]) ? 'html' : 'standard');
 
 		}
 
 	}
 
-	if (empty($writes) && empty($uploads) && !array_key_exists('complete', $params)) {
+	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
 
@@ -1292,19 +1206,15 @@ function api_form_submission_update($params) {
 
 	// A rows field takes only codes of its child collection's records that
 	// stand in no other record's list (its own list may stay).
-	$rows_answers = array();
+	$field_names = array();
 
-	$rows_names = array();
+	foreach ($fields as $field) {
 
-	foreach ($writes as $field_id => $write) {
-
-		$rows_answers[$field_id] = $write['value'];
-
-		$rows_names[$field_id] = $write['name'];
+		$field_names[(int)$field['id']] = (string)$field['name'];
 
 	}
 
-	$refusal = api_form_rows_refusal($rows_answers, $rows_names, (int)$row['page_id'], $id, $app['owner']);
+	$refusal = api_form_rows_refusal($answers, $field_names, (int)$row['page_id'], $id, $app['owner']);
 
 	if ($refusal !== '') {
 
@@ -1312,28 +1222,30 @@ function api_form_submission_update($params) {
 
 	}
 
-	$given = api_form_upload_files_check($uploads, array_values($fields), $app['owner'], $id);
+	$given = api_form_upload_files_check($uploads, $fields, $app['owner'], $id);
 
-	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($writes) + count($uploads)));
+	api_dry_run_stop('updated', 'form_submission', array('id' => $id, 'values' => count($answers) + count($uploads), 'removed' => $removed));
 
 	// The item as it was, for its revision (collection items only;
 	// includes/fn/record_revisions.php).
 	$revision_before = pg_record_revision_before($id);
 
-	foreach ($writes as $field_id => $write) {
+	foreach ($fields as $field) {
 
-		$kept = (int)api_value("SELECT id FROM form_data
-			WHERE form_id = '" . $id . "' AND form_field_id = '" . $field_id . "'
-			ORDER BY id ASC LIMIT 1");
+		$field_id = (int)$field['id'];
 
-		if ($kept > 0) {
+		if (!array_key_exists($field_id, $answers)) {
 
-			api_exec("UPDATE form_data SET data = '" . escape($write['value']) . "', type = '" . $write['type'] . "' WHERE id = '" . $kept . "' LIMIT 1");
+			continue;
 
-		} else {
+		}
+
+		api_exec("DELETE FROM form_data WHERE form_id = '" . $id . "' AND form_field_id = '" . $field_id . "'");
+
+		foreach (api_form_answer_rows($field, $answers[$field_id]) as $data) {
 
 			api_exec("INSERT INTO form_data (form_id, form_field_id, data, name, type)
-				VALUES ('" . $id . "', '" . $field_id . "', '" . escape($write['value']) . "', '" . escape($write['name']) . "', '" . $write['type'] . "')");
+				VALUES ('" . $id . "', '" . $field_id . "', '" . escape($data['data']) . "', '" . escape($data['name']) . "', '" . escape($data['type']) . "')");
 
 		}
 
@@ -1386,7 +1298,7 @@ function api_form_submission_update($params) {
 
 	// A form with pretty URLs on names its records after their Title field;
 	// a retyped title renames the record, as the submission screen does.
-	if ($writes && check_if_pretty_urls_are_enabled($row['page_id'])) {
+	if ($answers && check_if_pretty_urls_are_enabled($row['page_id'])) {
 
 		update_submitted_form_address_name($id);
 
@@ -1403,7 +1315,7 @@ function api_form_submission_update($params) {
 
 	// A key with forms:write over this form: the record's texts go to the
 	// languages that translate on save.
-	if (($writes || $uploads || array_key_exists('complete', $params)) && !empty($row['complete'])) {
+	if (($answers || $uploads || array_key_exists('complete', $params)) && !empty($row['complete'])) {
 
 		pg_tr_records_saved($row['page_id'], (int)$app['owner']['id']);
 
@@ -1411,7 +1323,12 @@ function api_form_submission_update($params) {
 
 	$values = api_form_submission_values(array($id));
 
-	api_ok(api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$id]) ? $values[$id] : array(), true, $app['owner'])));
+	$out = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[$id]) ? $values[$id] : array(), true, $app['owner']));
+
+	// What the rich text filter took out of the answers sent.
+	$out['removed'] = $removed;
+
+	api_ok($out);
 
 }
 
@@ -1869,10 +1786,11 @@ function api_form_site() {
 // visitor's answer goes through (the visitor profile, as custom_form.php
 // does), then every link and image on the site's own address written with the
 // {path} placeholder, so the record keeps working when the site moves. Pure:
-// $site is api_form_site().
-function api_form_html_answer_in($html, $site) {
+// $site is api_form_site(). $removed is filled with what the sanitiser took
+// out (pg_sanitize_rich_text()).
+function api_form_html_answer_in($html, $site, &$removed = null) {
 
-	$html = pg_sanitize_rich_text((string)$html);
+	$html = pg_sanitize_rich_text((string)$html, 'visitor', $removed);
 
 	foreach ($site['bases'] as $base) {
 
@@ -1886,10 +1804,18 @@ function api_form_html_answer_in($html, $site) {
 
 // One answer to one field, checked and made ready to store: array('value' =>
 // the string to store), or the refusal as a string. The length of the sent
-// text (api_form_answer_max_length()), a choice field's option values, and a
-// rich text answer through api_form_html_answer_in(). Pure apart from reading
-// the site's addresses when $site is null.
-function api_form_answer_check($field, $value, $choices, $site = null) {
+// text (api_form_answer_max_length()), a choice field's option values, an
+// e-mail address, a date, a time or a date and time by the checks of the
+// Add Submitted Form screen (validate_email_address(), validate_date(),
+// validate_time(), validate_date_and_time()), and a rich text answer through
+// api_form_html_answer_in(). Pure apart from reading the site's addresses
+// when $site is null.
+//
+// $removed  set to what the rich text filter took out of the answer
+//           (pg_sanitize_rich_text()), null for any other field
+function api_form_answer_check($field, $value, $choices, $site = null, &$removed = null) {
+
+	$removed = null;
 
 	$name = (string)$field['name'];
 
@@ -1909,9 +1835,17 @@ function api_form_answer_check($field, $value, $choices, $site = null) {
 
 	}
 
+	$refusal = ($value === '') ? '' : api_form_answer_format_refusal($field, $value);
+
+	if ($refusal !== '') {
+
+		return $refusal;
+
+	}
+
 	if (($value !== '') && api_form_field_is_rich_text($field)) {
 
-		$value = trim(api_form_html_answer_in($value, ($site === null) ? api_form_site() : $site));
+		$value = trim(api_form_html_answer_in($value, ($site === null) ? api_form_site() : $site, $removed));
 
 	}
 
@@ -1919,10 +1853,44 @@ function api_form_answer_check($field, $value, $choices, $site = null) {
 
 }
 
-// The answers of a new submission, keyed by field id, from the {name, value}
-// objects sent: a string per field, a list for a field that takes several
-// (its name sent once per choice). Returns the refusal as a string instead
-// when one is not acceptable. Pure: the fields and their choices are given.
+// The refusal of a filled answer that is not what its field's type takes:
+// an e-mail address, a date, a time, a date and time; '' when it is, or
+// when the type takes any text. Pure.
+function api_form_answer_format_refusal($field, $value) {
+
+	$name = (string)$field['name'];
+
+	switch ($field['type']) {
+
+		case 'email address':
+
+			return validate_email_address($value) ? '' : lang(array('string' => 'The answer to {var:1} is not an e-mail address.', 'vars' => $name));
+
+		case 'date':
+
+			return validate_date($value) ? '' : lang(array('string' => 'The answer to {var:1} is not a date: send it as YYYY-MM-DD.', 'vars' => $name));
+
+		case 'time':
+
+			return validate_time($value) ? '' : lang(array('string' => 'The answer to {var:1} is not a time: send it as HH:MM.', 'vars' => $name));
+
+		case 'date and time':
+
+			return validate_date_and_time($value) ? '' : lang(array('string' => 'The answer to {var:1} is not a date and time: send it as YYYY-MM-DD HH:MM.', 'vars' => $name));
+
+	}
+
+	return '';
+
+}
+
+// The answers sent to a new submission or to an update, keyed by field id,
+// from the {name, value} objects sent: a string per field, a list for a field
+// that takes several (its name sent once per choice; a list with nothing in
+// it when only an empty value was sent). Returns the refusal as a string
+// instead when one is not acceptable. The create and the update both check
+// through it, so the two take the same answers. Pure: the fields and their
+// choices are given.
 //
 // $fields   field rows (id, name, type, multiple, wysiwyg), in form order
 // $choices  field id => the option values the field offers
@@ -1932,9 +1900,13 @@ function api_form_answer_check($field, $value, $choices, $site = null) {
 // $uploads  filled with field id => file id for each upload field answered
 //           with file_id (api_form_upload_answer()); the typed answers leave
 //           them out
-function api_form_submission_answers($items, $fields, $choices, $site = null, &$uploads = null) {
+// $removed  filled with what the rich text filter took out, one entry per
+//           field it took something from (api_form_removed_entry())
+function api_form_submission_answers($items, $fields, $choices, $site = null, &$uploads = null, &$removed = null) {
 
 	$uploads = array();
+
+	$removed = array();
 
 	$by_name = array();
 
@@ -1994,7 +1966,7 @@ function api_form_submission_answers($items, $fields, $choices, $site = null, &$
 
 		}
 
-		$value = api_form_answer_check($field, isset($item['value']) ? (string)$item['value'] : '', isset($choices[$key]) ? $choices[$key] : array(), $site);
+		$value = api_form_answer_check($field, isset($item['value']) ? (string)$item['value'] : '', isset($choices[$key]) ? $choices[$key] : array(), $site, $report);
 
 		if (is_string($value)) {
 
@@ -2003,6 +1975,14 @@ function api_form_submission_answers($items, $fields, $choices, $site = null, &$
 		}
 
 		$value = $value['value'];
+
+		$entry = api_form_removed_entry($name, $report);
+
+		if ($entry !== null) {
+
+			$removed[] = $entry;
+
+		}
 
 		if (api_form_field_takes_many($field)) {
 
@@ -2025,6 +2005,77 @@ function api_form_submission_answers($items, $fields, $choices, $site = null, &$
 	}
 
 	return $answers;
+
+}
+
+// One entry of a write's removed list: what the rich text filter took out of
+// a field's answer, as {field, tags, attributes, images} with each tag and
+// attribute named once with its count, never the removed text; null when it
+// took nothing. Pure: $report is pg_sanitize_rich_text()'s.
+function api_form_removed_entry($name, $report) {
+
+	if (!is_array($report)) {
+
+		return null;
+
+	}
+
+	$entry = array('field' => (string)$name, 'tags' => array(), 'attributes' => array(), 'images' => isset($report['images']) ? (int)$report['images'] : 0);
+
+	foreach (array('tags', 'attributes') as $kind) {
+
+		foreach ((isset($report[$kind]) ? (array)$report[$kind] : array()) as $item => $count) {
+
+			$entry[$kind][] = array('name' => (string)$item, 'count' => (int)$count);
+
+		}
+
+	}
+
+	return ($entry['tags'] || $entry['attributes'] || ($entry['images'] > 0)) ? $entry : null;
+
+}
+
+// The form_data rows an answer is stored as, as the submission screens'
+// save writes them (pg_submitted_form_save_value()): one row per choice of a
+// field that takes several, one empty row for an emptied field; a date, a
+// date and time or a time keeps its type and is stored the way the screen
+// stores it (prepare_form_data_for_input()), a rich text area is typed html.
+// Pure apart from the site's date order for a date not sent as YYYY-MM-DD.
+//
+// $answer  api_form_submission_answers()'s answer to the field: a string, or
+//          a list for a field that takes several
+function api_form_answer_rows($field, $answer) {
+
+	$type = 'standard';
+
+	if (in_array($field['type'], array('date', 'date and time', 'time'), true)) {
+
+		$type = (string)$field['type'];
+
+	} elseif (api_form_field_is_rich_text($field)) {
+
+		$type = 'html';
+
+	}
+
+	$values = is_array($answer) ? array_values($answer) : array((string)$answer);
+
+	if (!$values) {
+
+		$values = array('');
+
+	}
+
+	$rows = array();
+
+	foreach ($values as $value) {
+
+		$rows[] = array('data' => (string)prepare_form_data_for_input((string)$value, $field['type']), 'name' => (string)$field['name'], 'type' => $type);
+
+	}
+
+	return $rows;
 
 }
 
@@ -2286,7 +2337,9 @@ function api_form_submission_create($params) {
 
 	$uploads = array();
 
-	$answers = api_form_submission_answers(isset($params['values']) ? $params['values'] : array(), $fields, $choices, null, $uploads);
+	$removed = array();
+
+	$answers = api_form_submission_answers(isset($params['values']) ? $params['values'] : array(), $fields, $choices, null, $uploads, $removed);
 
 	if (!is_array($answers)) {
 
@@ -2383,7 +2436,7 @@ function api_form_submission_create($params) {
 
 	}
 
-	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete));
+	api_dry_run_stop('created', 'form_submission', array('form_id' => $id, 'values' => count($answers) + count($given), 'complete' => $complete, 'removed' => $removed));
 
 	$created = pg_submitted_form_create($liveform, $fields, $id, $complete, $author_id, $office_use_only_access, $pretty_urls, $given, !empty($params['send_notifications']));
 
@@ -2431,7 +2484,12 @@ function api_form_submission_create($params) {
 
 	$values = api_form_submission_values(array($created['id']));
 
-	api_ok(api_form_submission_present($row, api_form_submission_values_out($row, isset($values[(int)$created['id']]) ? $values[(int)$created['id']] : array(), true, $app['owner'])), 201);
+	$out = api_form_submission_present($row, api_form_submission_values_out($row, isset($values[(int)$created['id']]) ? $values[(int)$created['id']] : array(), true, $app['owner']));
+
+	// What the rich text filter took out of the answers sent.
+	$out['removed'] = $removed;
+
+	api_ok($out, 201);
 
 }
 
@@ -2570,6 +2628,22 @@ function api_form_submission_schema() {
 					'value'    => 'string'
 				))
 			))
+		))
+	);
+
+}
+
+// The FormSubmission a create or an update answers with: the record, and
+// what the rich text filter took out of the answers sent, one entry per field
+// (api_form_removed_entry()), empty when nothing was.
+function api_form_submission_written_schema() {
+
+	return api_form_submission_schema() + array(
+		'removed' => array(array(
+			'field'      => 'string',
+			'tags'       => array(array('name' => 'string', 'count' => 'integer')),
+			'attributes' => array(array('name' => 'string', 'count' => 'integer')),
+			'images'     => 'integer'
 		))
 	);
 

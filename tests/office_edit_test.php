@@ -73,7 +73,7 @@ function office_edit_test_book_parts()
 		'xl/sharedStrings.xml' => '<?xml version="1.0"?><sst xmlns="' . $ns . '" count="3" uniqueCount="3"><si><t>Ürün</t></si><si><t>Ad</t></si><si><t>Fiyat</t></si></sst>',
 		'xl/styles.xml' => '<?xml version="1.0"?><styleSheet xmlns="' . $ns . '"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd.mm.yyyy"/></numFmts><cellXfs count="4"><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="49"/><xf numFmtId="0"><protection locked="0"/></xf></cellXfs></styleSheet>',
 		'xl/worksheets/sheet1.xml' => office_edit_test_sheet(
-			'<row r="1" spans="1:5"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>10</v></c><c r="C1"><f>ROUND(B1*2,0)</f><v>20</v></c><c r="D1" t="s"><v>1</v></c><c r="E1" t="s"><v>2</v></c></row>'
+			'<row r="1" spans="1:5"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>10</v></c><c r="C1"><f>TRUNC(B1*2,0)</f><v>20</v></c><c r="D1" t="s"><v>1</v></c><c r="E1" t="s"><v>2</v></c></row>'
 			. '<row r="2" spans="1:5"><c r="A2" s="1"><v>46314</v></c><c r="B2" s="2" t="inlineStr"><is><t>007</t></is></c><c r="D2" t="inlineStr"><is><t>Kalem</t></is></c><c r="E2"><v>5</v></c></row>'
 			. '<row r="3" spans="1:5"><c r="A3" t="b"><v>1</v></c><c r="D3" t="inlineStr"><is><t>Silgi</t></is></c><c r="E3"><v>3</v></c></row>'
 			. '<row r="5"><c r="A5"><v>1</v></c></row>',
@@ -110,6 +110,7 @@ function test_office_edit_addresses()
 
 function test_office_edit_numbers()
 {
+	pg_office_typed_decimal_mark(',');
 	pg_assert_same('12', pg_office_xlsx_parse_number('12'), 'a whole number');
 	pg_assert_same('-12.5', pg_office_xlsx_parse_number('-12.50'), 'a fraction, trailing zero dropped');
 	pg_assert_same('12.5', pg_office_xlsx_parse_number('12,5'), 'a Turkish decimal comma');
@@ -126,6 +127,29 @@ function test_office_edit_numbers()
 	pg_assert_same(null, pg_office_xlsx_parse_number('12 adet'), 'words');
 	pg_assert_same(null, pg_office_xlsx_parse_number(''), 'nothing');
 	pg_assert_same(null, pg_office_xlsx_parse_number('-'), 'a sign alone');
+	pg_office_typed_decimal_mark('');
+}
+
+// A panel whose decimal mark is a point (English) reads a comma as thousands
+// grouping, as a spreadsheet in that language does: "1,234" is 1234, not
+// 1.234 (#12629); a lone comma that is no grouping stays text.
+function test_office_edit_numbers_point_panel()
+{
+	pg_office_typed_decimal_mark('.');
+	pg_assert_same('1234', pg_office_xlsx_parse_number('1,234'), 'a grouped thousand');
+	pg_assert_same('1234.5', pg_office_xlsx_parse_number('1,234.50'), 'grouping and a decimal point');
+	pg_assert_same('-1234567.25', pg_office_xlsx_parse_number('-1,234,567.25'), 'several groups and a sign');
+	pg_assert_same('20.5', pg_office_xlsx_parse_number('20.5'), 'a decimal point');
+	pg_assert_same(null, pg_office_xlsx_parse_number('20,5'), 'a comma that is no grouping stays text');
+	pg_assert_same(null, pg_office_xlsx_parse_number('12,345,6'), 'a short last group stays text');
+	pg_assert_same(null, pg_office_xlsx_parse_number('1234,567'), 'a first group over three digits stays text');
+	pg_assert_same(null, pg_office_xlsx_parse_number('0,123'), 'a leading zero stays text');
+	pg_assert_same(null, pg_office_xlsx_parse_number('1.234,5'), 'the Turkish way stays text');
+	pg_assert_same(array('kind' => 'number', 'value' => '1234'), pg_office_xlsx_typed('1,234', 'empty', '', false), 'typed into an empty cell');
+	pg_assert_same(array('kind' => 'string', 'value' => '20,5'), pg_office_xlsx_typed('20,5', 'empty', '', false), 'typed as text');
+	pg_assert_same('1234', pg_office_xlsx_parse_number('1,234', '.'), 'a mark given wins');
+	pg_assert_same('1.234', pg_office_xlsx_parse_number('1,234', ','), 'and the comma mark reads it as a decimal');
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_edit_dates()
@@ -211,6 +235,7 @@ function test_office_edit_text_format_is_its_first_section()
 
 function test_office_edit_style_kinds_read_sectioned_formats()
 {
+	pg_office_typed_decimal_mark(',');
 	$ns = office_edit_test_ns();
 	$path = office_edit_test_package(array(
 		'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8"?><styleSheet xmlns="' . $ns . '"><numFmts count="4">'
@@ -230,10 +255,12 @@ function test_office_edit_style_kinds_read_sectioned_formats()
 	pg_assert_same('date', isset($kinds['date'][1]) ? $kinds['date'][1] : '', 'd/m/yy;@ is a date');
 	pg_assert_same(array('kind' => 'number', 'value' => '45.5'), pg_office_xlsx_typed('45,5', 'number', '', false), 'a number typed in an accounting cell');
 	pg_assert_same(array('kind' => 'number', 'value' => '39046'), pg_office_xlsx_typed('2006-11-25', 'number', 'date', false), 'a date typed in a d/m/yy;@ cell');
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_edit_patch_sheet_rewrites_only_changed_rows()
 {
+	pg_office_typed_decimal_mark(',');
 	$row1 = '<row r="1" spans="1:3"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>7</v></c></row>';
 	$row2 = '<row r="2" spans="1:3"><c r="A2" s="4"><v>1</v></c><c r="B2" t="inlineStr"><is><t>eski</t></is></c></row>';
 	$row3 = '<row r="3"><c r="A3"><v>9</v></c></row>';
@@ -248,6 +275,7 @@ function test_office_edit_patch_sheet_rewrites_only_changed_rows()
 	pg_assert_contains('<c r="B2" t="inlineStr"><is><t>yeni &amp; &lt;iyi&gt;</t></is></c>', $result['xml'], 'text, escaped');
 	pg_assert_contains('<c r="C2"><v>3.25</v></c></row>', $result['xml'], 'a new cell in its column\'s place, as a number');
 	pg_assert_true(pg_office_xml_well_formed($result['xml']), 'still XML');
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_edit_patch_row_cells()
@@ -424,8 +452,10 @@ function test_office_edit_scan()
 
 function test_office_edit_save_and_read_back()
 {
+	pg_office_typed_decimal_mark(',');
 	if (!pg_office_ready()) {
 		pg_assert_true(true, 'no zip extension here: the save is not run');
+		pg_office_typed_decimal_mark('');
 		return;
 	}
 
@@ -508,7 +538,7 @@ function test_office_edit_save_and_read_back()
 
 	pg_assert_contains('<calcPr fullCalcOnLoad="1"/><extLst>', (string) $zip->getFromName('xl/workbook.xml'), 'the formulas are worked out again on opening');
 	pg_assert_contains('<row r="5"><c r="A5"><v>1</v></c></row></sheetData><mergeCells', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'an unchanged row stays as it was');
-	pg_assert_contains('<c r="C1"><f>ROUND(B1*2,0)</f></c>', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'the formula stays, without its result');
+	pg_assert_contains('<c r="C1"><f>TRUNC(B1*2,0)</f></c>', (string) $zip->getFromName('xl/worksheets/sheet1.xml'), 'the formula stays, without its result');
 	pg_assert_same(count($parts), $zip->numFiles, 'no part added or lost');
 	$zip->close();
 
@@ -521,6 +551,7 @@ function test_office_edit_save_and_read_back()
 
 	@rmdir($directory);
 	unlink($path);
+	pg_office_typed_decimal_mark('');
 }
 
 function test_office_edit_save_refuses_signed_and_bad_requests()

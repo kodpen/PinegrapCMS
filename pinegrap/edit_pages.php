@@ -313,23 +313,20 @@ if (!$_POST) {
                         }
                     }
 
-                    // if this page is a custom form, we need to check if there are submitted forms for this page,
-                    // because software will not allow this page to be deleted if there are submitted forms for this page
-                    if ($page_type == 'custom form') {
-                        $query = "SELECT id FROM forms WHERE page_id = ?";
-                        $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
+                    // A page with submitted forms, a classic custom form or a
+                    // designed page's Form widget, is not deleted: the
+                    // submissions reference it.
+                    $query = "SELECT id FROM forms WHERE page_id = ?";
+                    $result = db_q($query, array((string) $page_id)) or output_error('Query failed.');
 
-                        // if there are submitted forms for this page, remember that
-                        if (mysqli_num_rows($result) > 0) {
-                            $submitted_forms = true;
-                            $submitted_forms_error_exists = true;
-                        } else {
-                            $submitted_forms = false;
-                        }
+                    // if there are submitted forms for this page, remember that
+                    if (mysqli_num_rows($result) > 0) {
+                        $submitted_forms = true;
+                        $submitted_forms_error_exists = true;
                     } else {
                         $submitted_forms = false;
                     }
-                    
+
                     // if user has access to this page and there are no submitted forms, then delete page
                     if (($access_granted == true) && ($submitted_forms == false)) {
                         $query = "DELETE FROM page WHERE page_id = ?";

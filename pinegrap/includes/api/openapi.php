@@ -1190,6 +1190,7 @@ function api_openapi_objects()
         'FormField'      => 'api_form_field_schema',
         'FormHtmlAllowed' => 'api_form_html_allowed_schema',
         'FormSubmission' => 'api_form_submission_schema',
+        'FormSubmissionWritten' => 'api_form_submission_written_schema',
         'FormSubmissionRevision' => 'api_form_revision_schema',
         'FormSubmissionRevisionDetail' => 'api_form_revision_detail_schema',
         'FormSubmissionRestore' => 'api_form_revision_restore_schema',

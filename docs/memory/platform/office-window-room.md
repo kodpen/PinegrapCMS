@@ -5,7 +5,9 @@ module: office
 ---
 
 ## How tall is the editor in the file window?
-- `#file_edit_preview .office-view` is 46vh high on a wide screen and 72vh under 576 px, where the window is full screen (`view_folders.php`). The preview box loses its 46vh ceiling when it holds an office view (`#file_edit_preview:has(> .office-view)`).
+- `#file_edit_preview .office-view` is `max(46vh, calc(100dvh - 15rem))` high on a wide screen and 72vh under 576 px, where the window is full screen (`view_folders.php`). The preview box loses its 46vh ceiling when it holds an office view (`#file_edit_preview:has(> .office-view)`).
+- Folder, File Description / Photo Gallery Caption and Design File sit in the "File details" fold (`pg_sub_fold()`, `#file_edit_details`) under the preview: folded while the window holds a workbook or a document, open for every other kind (`showFileEditor()`).
+- Why (#12593): at 1440 × 900 a 46vh grid showed about seven rows and the three fields took half the window; now about sixteen rows.
 - `.office-pane` (the grid) and `.office-doc` (the page) keep at least 6.5rem under the bars (`backend.src.css`).
 - Why: on a 390 px phone the workbook's tabs, find line and format bar take about 15rem and the help line about 10rem; inside a 46vh box the grid was drawn 0 px high and no cell could be reached, and the document's page was a strip.
 

@@ -101,7 +101,7 @@ StyleDesigner.definePart('document', function (K) {
         loadTexts().then(function (t) {
             if (!win) {
                 var el = document.createElement('dialog');
-                el.className = 'dialog dialog-lg pg-dialog-centered dialog-scrollable sd-doc-win';
+                el.className = 'dialog dialog-lg pg-dialog-centered sd-doc-win';
                 el.setAttribute('aria-labelledby', 'sd-doc-title');
                 el.innerHTML = '<div class="dialog-header"><h2 class="dialog-title fs-lg" id="sd-doc-title"><i class="bi bi-file-earmark-text me-3" aria-hidden="true"></i>' + esc(_sdT('Page from a document')) + '</h2>'
                     + '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + esc(_sdT('Close')) + '"></button></div>'

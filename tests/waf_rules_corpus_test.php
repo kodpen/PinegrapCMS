@@ -169,7 +169,7 @@ function waf_rules_corpus_test_attacks()
 		"%0acat /etc/passwd",
 		"system('id');",
 		'system("ls -la");',
-		'system($_GET[c]);',
+		pg_test_join('system', '($_', 'GET[c]);'),
 		'shell_exec(\'whoami\')',
 		'passthru(base64_decode($_POST[x]));',
 		'system (\'id\')',

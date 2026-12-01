@@ -79,6 +79,24 @@ function ws_action_link_qr($url)
 }
 
 /**
+ * The action ws_handle_action() is answering in this request, for the checks
+ * that hang on it (ws_action_channel()).
+ *
+ * @param string|null $action set it; null to read it
+ * @return string '' outside ws_handle_action()
+ */
+function ws_action_current($action = null)
+{
+    static $current = '';
+
+    if ($action !== null) {
+        $current = (string) $action;
+    }
+
+    return $current;
+}
+
+/**
  * The channel an action is about, checked for what the action needs.
  *
  * @param array  $viewer
@@ -92,6 +110,15 @@ function ws_action_channel($viewer, $request, $need = 'read')
 
     if (!$channel || !ws_can_read_channel($viewer, $channel)) {
         return lang('That channel could not be found.');
+    }
+
+    // A direct message answers only the actions classed as messages
+    // (ws_direct_action_classes()); any other is refused, an action not
+    // classed as well.
+    $direct_refused = function_exists('ws_direct_refusal') ? ws_direct_refusal($channel, ws_action_current()) : '';
+
+    if ($direct_refused !== '') {
+        return $direct_refused;
     }
 
     if (($need === 'post') && !ws_can_post_channel($viewer, $channel)) {
@@ -462,6 +489,7 @@ function ws_action_switch_allows($action, $request, $workspace_on, $flows_on, $m
 function ws_handle_action($action, $request)
 {
     $request = is_array($request) ? $request : array();
+    ws_action_current($action);
 
     // With the Workspace off ws_ready() is still asked: the Flows screen's
     // and Incoming e-mail's actions read the team, the flows and the
@@ -487,6 +515,18 @@ function ws_handle_action($action, $request)
     // An earlier version of a conversation is kept as it was: nothing in it
     // is edited, marked, reacted to, ticked or voted on any more. Deleting a
     // message there for oneself only still hides it from one's own view.
+    // An action that makes an item or manages a channel, named on a direct
+    // message by the channel or by one of its messages, is refused before it
+    // starts; ws_action_channel() holds the actions that resolve their
+    // channel there.
+    if (function_exists('ws_direct_request_refusal')) {
+        $direct_refused = ws_direct_request_refusal($action, $request);
+
+        if ($direct_refused !== '') {
+            return ws_action_error($direct_refused);
+        }
+    }
+
     if (function_exists('ws_message_in_past') && ws_eras_ready()) {
         $touched = null;
 
@@ -2144,7 +2184,7 @@ function ws_handle_action($action, $request)
 
             // A screen that printed the Workspace list's data with the page
             // (ws_side_inline()) already holds the channels, groups,
-            // discussions and inbox count: they are not read twice. With the
+            // discussions and notification counts: they are not read twice. With the
             // Workspace off only the Flows screen asks: none of them.
             $workspace = ws_enabled();
             $lean = !empty($request['lean']);
@@ -2165,7 +2205,6 @@ function ws_handle_action($action, $request)
                 'channels'    => !$workspace ? array() : ($lean ? null : $places['channels']),
                 'groups'      => !$workspace ? array() : ($lean ? null : ws_groups_for($viewer)),
                 'threads'     => !$workspace ? array() : ($lean ? null : $places['threads']),
-                'inbox'       => !$workspace ? 0 : ($lean ? null : ws_inbox_unread_count($viewer['id'])),
                 'notices'     => !$workspace ? 0 : ($lean ? null : $places['sum']),
                 'statuses'    => ws_task_statuses(),
                 'priorities'  => ws_task_priorities(),
@@ -2474,7 +2513,6 @@ function ws_handle_action($action, $request)
                 $out['channels'] = $places['channels'];
                 $out['groups'] = ws_groups_for($viewer);
                 $out['threads'] = $places['threads'];
-                $out['inbox'] = ws_inbox_unread_count($viewer['id']);
                 $out['notices'] = $places['sum'];
 
                 // The count on My Tasks, with the counts the screen asks for

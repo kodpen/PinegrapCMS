@@ -178,7 +178,7 @@ function test_privacy_rules_may_change()
 // a staff member are never removed.
 function test_privacy_rule_skips()
 {
-	pg_assert_same(array('staff', 'open_order', 'open_return', 'balance', 'booking', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
+	pg_assert_same(array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
 	pg_assert_same('', pg_privacy_rule_skip_reason(array()), 'nothing holds the person');
 
 	foreach (pg_privacy_rule_skip_reasons() as $reason) {
@@ -362,4 +362,64 @@ function test_privacy_rule_site_chats()
 		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
 		pg_assert_false(stripos($source, 'chat_retention') !== false, $file . ': no Chat Retention Period');
 	}
+}
+
+// Amazon orders: off by default, 30 days at most from the day each order is
+// counted from (cancellation, recorded delivery, else shipping), only
+// Amazon's orders still holding buyer data, through the order erase entries.
+function test_privacy_rule_amazon_orders()
+{
+	$catalogue = pg_privacy_rules_catalogue();
+	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')), $catalogue['amazon_orders'], 'the rule');
+
+	$rules = pg_privacy_rules_normalise(array());
+	pg_assert_same(false, $rules['amazon_orders']['on'], 'off by default');
+	pg_assert_same(30, $rules['amazon_orders']['period'], '30 days suggested');
+	pg_assert_same(array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), pg_privacy_rule_entries('amazon_orders'), 'the order entries');
+	pg_assert_true(isset(pg_privacy_rules_labels()['rules']['amazon_orders']), 'a name in the Privacy centre');
+	pg_assert_same(array('delivery', 'shipping', 'cancellation', 'none'), array_keys(pg_privacy_rules_labels()['bases']), 'what an order is counted from');
+
+	$out = pg_privacy_rules_from_input(array('amazon_orders' => array('on' => '1', 'period' => '31')), $rules);
+	pg_assert_same(array('amazon_orders' => 'period'), $out['errors'], 'more than Amazon\'s 30 days refused');
+	$out = pg_privacy_rules_from_input(array('amazon_orders' => array('on' => '1', 'period' => '30')), $rules);
+	pg_assert_same(array(), $out['errors'], '30 days taken');
+	pg_assert_same(0, $out['rules']['amazon_orders']['approved_at'], 'a dry run and a yes come first');
+
+	$now = mktime(12, 0, 0, 12, 1, 2026);
+	$has = array('map' => true, 'parcel_dates' => true, 'cancelled_at' => true);
+	$where = pg_privacy_rule_candidate_where('amazon_orders', $rules['amazon_orders'], $now, array('pending' => '(p)', 'amazon' => $has));
+	pg_assert_contains("(orders.status IN ('complete', 'exported', 'cancelled'))", $where, 'finished orders');
+	pg_assert_contains("(m.order_id = orders.id) AND (a.provider = 'amazon')", $where, 'Amazon\'s orders only');
+	pg_assert_contains(' AND (p) AND ', $where, 'still holding buyer data');
+	pg_assert_contains(" < '" . ($now - 30 * 86400) . "')", $where, '30 days back');
+	pg_assert_same('', pg_privacy_rule_candidate_where('amazon_orders', $rules['amazon_orders'], $now, array('pending' => '(p)', 'amazon' => array('map' => false))), 'no marketplace tables: nothing');
+	pg_assert_same('', pg_privacy_rule_candidate_where('amazon_orders', $rules['amazon_orders'], $now, array('pending' => '', 'amazon' => $has)), 'no field set: nothing');
+
+	$sql = pg_privacy_rule_amazon_sql($now, $has);
+	pg_assert_contains("(CASE WHEN (orders.status = 'cancelled') THEN NULLIF(orders.cancelled_at, 0) ELSE COALESCE(COALESCE((SELECT MAX(t.delivered_at)", $sql['day'], 'a cancelled order from its cancellation, else the delivery first');
+	pg_assert_contains("(s.delivery_date > '0000-00-00') AND (s.delivery_date <= '2026-12-01')", $sql['day'], 'a delivery date not after today');
+	pg_assert_contains("(SELECT MAX(t.shipped_at) FROM shipping_tracking_numbers t WHERE (t.order_id = orders.id) AND (t.shipped_at > 0))", $sql['day'], 'then the parcel\'s ship day');
+	pg_assert_contains("(s.ship_date <= '2026-12-01')", $sql['day'], 'then a ship date not after today');
+	pg_assert_true(strpos($sql['day'], 'delivered_at') < strpos($sql['day'], 'shipped_at'), 'delivery before shipping');
+	pg_assert_contains("THEN 'delivery' WHEN ", $sql['base'], 'delivery base');
+	pg_assert_contains("THEN 'shipping' ELSE 'none' END)", $sql['base'], 'shipping base, else no day');
+	pg_assert_contains("IS NULL THEN 'none' ELSE 'cancellation' END)", $sql['base'], 'a cancelled order without its time has no day');
+
+	$old = pg_privacy_rule_amazon_sql($now, array('map' => true));
+	pg_assert_false(strpos($old['day'], 'shipping_tracking_numbers') !== false, 'parcel dates only where the columns are');
+	pg_assert_contains("THEN NULL ELSE", $old['day'], 'no cancelled_at: no cancellation day');
+
+	pg_assert_same('open_return', pg_privacy_rule_skip_reason(array('open_return' => 1, 'refund' => 0)), 'an open return holds it');
+	pg_assert_same('refund', pg_privacy_rule_skip_reason(array('open_return' => 0, 'refund' => 1)), 'a refund not settled holds it');
+	pg_assert_same(array('pending', 'failed', 'manual_required'), pg_privacy_rule_refund_open_statuses(), 'refund states owing money');
+
+	$one = pg_test_function_source('pg_privacy_rule_one');
+	$amazon = substr($one, strpos($one, "if (\$key === 'amazon_orders')"), strpos($one, "if (\$key === 'contacts')") - strpos($one, "if (\$key === 'amazon_orders')"));
+	pg_assert_contains("SELECT COUNT(*) FROM order_returns WHERE (order_id = '\" . \$id . \"')", $amazon, 'the order\'s own returns');
+	pg_assert_contains("_pg_privacy_export_in('refund_status', pg_privacy_rule_refund_open_statuses())", $amazon, 'the order\'s own refund');
+	pg_assert_contains("array('order_ids' => array(\$id), 'return_ids' => \$returns)", $amazon, 'only the order and its returns');
+	pg_assert_false(strpos($amazon, 'pg_privacy_export_find') !== false, 'the buyer\'s other orders, balance, bookings and account are not asked');
+	pg_assert_false(strpos($amazon, 'open_order') !== false, 'no 60-day open order window');
+
+	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now);", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
 }

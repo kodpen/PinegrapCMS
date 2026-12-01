@@ -124,5 +124,5 @@ function test_image_editor_presentation_labels()
 		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key);
 	}
 
-	pg_assert_contains("'new_presentation' => lang('New presentation')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the File Manager\'s label');
+	pg_assert_contains("'new_presentation' => lang('New Presentation')", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the File Manager\'s label');
 }

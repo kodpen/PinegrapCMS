@@ -90,9 +90,10 @@ function pg_dashboard_v2_look_attributes($look)
  *
  * @param array $checks get_system_status_checks()['checks']
  * @param int   $role
+ * @param array $fixes  check key => its Fix (pg_maintenance_tools_fixes())
  * @return string HTML
  */
-function pg_dashboard_v2_status_chips($checks, $role)
+function pg_dashboard_v2_status_chips($checks, $role, $fixes = array())
 {
     $urgent = array();
     $folded = array();
@@ -112,7 +113,7 @@ function pg_dashboard_v2_status_chips($checks, $role)
         }
     }
 
-    $output = pg_system_status_chips($urgent, $role);
+    $output = pg_system_status_chips($urgent, $role, 'system_status_detail_', $fixes);
 
     if (empty($folded)) {
         return $output;
@@ -134,22 +135,27 @@ function pg_dashboard_v2_status_chips($checks, $role)
 
     return $output . '<details class="pg-dash-status-more"><summary' . (($warnings > 0) ? ' data-tone="warn"' : '') . '>'
         . h($summary) . '</summary>'
-        . '<div class="pg-dash-status-more-list">' . pg_system_status_chips($folded, $role, 'system_status_more_') . '</div></details>';
+        . '<div class="pg-dash-status-more-list">' . pg_system_status_chips($folded, $role, 'system_status_more_', $fixes) . '</div></details>';
 }
 
 /**
  * The System Status card, or nothing for a person widget 2 is not drawn for.
  *
  * Every check is a chip here, jobs included: the card has no jobs column,
- * and a job's chip links where its line in widget 2 does.
+ * and a job's chip links where its line in widget 2 does. A check whose way
+ * out is a tool carries that tool's Fix in its panel; the other tools live
+ * in Site Settings > Updates and maintenance > Tools, which "Tools" in the
+ * head opens.
  *
  * @param array      $user   the row validate_user() returned
  * @param array|null $status get_system_status_checks()'s answer; read when null
  * @param bool       $off    the person hid the card: drawn hidden, so the
  *                           edit mode can show it again
+ * @param array|null $tools  pg_maintenance_tools_list() for this person; read
+ *                           when null
  * @return string HTML
  */
-function pg_dashboard_v2_status($user, $status = null, $off = false)
+function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = null)
 {
     if (!isset($user['role']) || ($user['role'] >= 3)) {
         return '';
@@ -162,22 +168,35 @@ function pg_dashboard_v2_status($user, $status = null, $off = false)
     $score = isset($status['score']) ? (int) $status['score'] : 0;
     $checks = (isset($status['checks']) && is_array($status['checks'])) ? $status['checks'] : array();
 
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_tools.php');
+
+    if ($tools === null) {
+        $tools = pg_maintenance_tools_list(pg_maintenance_tools_facts($status), (int) $user['role']);
+    }
+
     $changelog = pg_changelog_dialog();
 
     // The button opens the Release Notes dialog, so it is named for what the
     // dialog lists, the changes, not for the card's own details.
     $details = ($changelog['dialog'] !== '')
-        ? '<button type="button" class="btn btn-link btn-sm pg-dash-status-details" data-bs-toggle="dialog" data-bs-target="#changelog_modal" title="' . h(lang('Release Notes')) . '">' . h(lang('Changes')) . '</button>'
+        ? '<button type="button" class="pg-dash-status-details" data-bs-toggle="dialog" data-bs-target="#changelog_modal" title="' . h(lang('Release Notes')) . '">' . h(lang('Changes')) . '</button>'
         : '';
+
+    // The maintenance tools' home. A real address: the Site Settings dialog
+    // takes the link over and opens at the row; without the dialog it is the
+    // settings screen. Left out for a person the row has no line for.
+    if (pg_maintenance_tools_row_lines($tools)) {
+        $details = '<a class="pg-dash-status-details" href="' . h(pg_settings_link('maintenance', 'pgset-tools')) . '">' . h(lang('Tools')) . '</a>' . $details;
+    }
 
     return '
         <section class="card pg-dash-card pg-dash-status" id="pg_dash_status"' . ($off ? ' data-off="1" hidden' : '') . ' aria-labelledby="pg_dash_status_title">
             <div class="pg-dash-status-head">
                 <h2 class="pg-dash-status-title" id="pg_dash_status_title"><span class="pg-dash-status-icon" aria-hidden="true"><i class="bi bi-activity"></i></span>' . h(lang('System Status')) . '</h2>
-                ' . $details . '
+                ' . (($details !== '') ? '<span class="pg-dash-status-links">' . $details . '</span>' : '') . '
             </div>
             ' . pg_health_gauge($score, 'dash') . '
-            <div class="pg-checks pg-dash-status-checks">' . pg_dashboard_v2_status_chips($checks, $user['role']) . '
+            <div class="pg-checks pg-dash-status-checks">' . pg_dashboard_v2_status_chips($checks, $user['role'], pg_maintenance_tools_fixes($tools)) . '
             </div>
             <script>
                 pgUI.ready(function () {

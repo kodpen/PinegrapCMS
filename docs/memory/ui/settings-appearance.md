@@ -15,7 +15,7 @@ module: appearance_settings_fold
 ## What does each row say and hold?
 - Panel look (`pgset-theme`): line "Acrylic on, panel CSS set" (off / no panel CSS). "Transparent acrylic effect" (`advanced_visual_effects`) with its line for everyone who uses the panel; "Panel CSS" (`custom_css`) in the code editor, its line "Styles the control panel only, never the site." (for an administrator also naming the Private label stylesheet).
 - Dashboard (`pgset-dashboard`): line "Glass cards · refresh every 60 seconds". Group "For everyone": Card style, Panel backdrop, "Reset widgets". Group "Only for you, until you sign out": "Refresh every" (seconds).
-- Rich-text editor (`pgset-editor`): line "Latest editor" / "Previous editor". Editor version a `pg-seg` Latest / Previous (`page_editor_version`), the five tool switches "Font", "Font size", "Font style", "Text colour button", "Background colour button", the spell checker engine a meta line.
+- Rich-text editor (`pgset-editor`): line "3 of 5 tool buttons on" (`pg_appearance_fold_editor($on, $total)`). No Editor version since RE2 (#12641): one editor, `page_editor_version` neither drawn, saved nor read. The five tool switches "Font", "Font size", "Font style", "Text colour button", "Background colour button", the spell checker engine a meta line.
 - Private label branding (`pgset-private-label`): line On / Off. "Use your own branding" (`private_label`), then always drawn "Logo address", "Panel stylesheet address" and "Footer links" as list rows, each edited in its drawer (`ui/settings-appearance-footer-links.md`, #11092).
 
 ## What moved, and why?

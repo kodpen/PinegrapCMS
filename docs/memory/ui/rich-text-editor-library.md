@@ -1,11 +1,12 @@
 ---
 name: rich-text-editor-library
-description: The rich text editor libraries the package ships (CKEditor 4.20.0, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
+description: The rich text editor library the package ships (CKEditor 4.22.1; TinyMCE 3 gone), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
 ---
 
 ## Which libraries ship? (`development`, 2026-11-30)
-- CKEditor 4.20.0, one copy: `assets/lib/ckeditor_4_20/`, a custom build (`build-config.js`) with no sample pages. The editor of rich text fields, and inline on a site page in Edit mode (`frontend.src.js`).
-- TinyMCE 3.5.10 of 2013 (`assets/lib/tiny_mce_3_5_10/`): run when Site Settings › Appearance › Rich-text editor › Editor version is "Previous" (`ai-write-tinymce.md`). What the editor gains (Write with AI, the pickers) is written a second time for it.
+- CKEditor 4.22.1 (#12600), one copy: `assets/lib/ckeditor_4_20/`, a custom build (`build-config.js`) with no sample pages, built by CI (`rich-text-editor-build.md`). The editor of rich text fields, and inline on a site page in Edit mode (`frontend.src.js`).
+- TinyMCE 3.5.10 (the "Previous" editor) left the package with RE2 (#12641): `get_wysiwyg_editor_code()` draws CKEditor whatever `page_editor_version` holds (the column stays, read no more), and a site page in Edit mode always edits its regions inline. Its folder is on the Clean Up list, so the Security Scan reports a copy left on an upgraded site as `file_php_retired`.
+- The old edit-region dialog (`software_open_edit_region_dialog()` in `frontend.src.js`, the `#software_edit_region_dialog` form `get_page_content.php` prints in Edit mode) has no caller left since then; it was kept, not removed, in RE2.
 - CodeMirror 5 left the package with 2026.11.0: Source view and every code box run the code editor (CodeMirror 6, `window.PgCodeEditor`). Its three old folders are on the Clean Up tool's list (`includes/fn/files.php`): an upgraded site holds them until Clean Up is run.
 - The released branch (`main`) holds two CodeMirror 5 folders and CKEditor's codemirror plugin until 2026.11.0 is released: an audit that reads `main` reports "several copies".
 
@@ -20,7 +21,7 @@ description: The rich text editor libraries the package ships (CKEditor 4.20.0, 
 - Free and not taken yet: CVE-2023-28439, fixed in 4.21.0 (the IFrame dialog and Media Embed, an editor on an element that is not a textarea). The build has the `iframe` plugin and inline editors: in reach by its parts, not tried on a screen.
 - Fixed in the paid line only: CVE-2024-24815 (4.24.0; gets around the content filter, which is off here), CVE-2024-24816 (sample pages with the preview plugin; none shipped), CVE-2024-43407 (Code Snippet GeSHi; not shipped), CVE-2024-43411 (the version notice 4.22 added; gone with `versionCheck` off).
 - The boundary is the server, not the editor: its content filter is off (`allowedContent: true`), a visitor's rich text is filtered by `pg_sanitize_rich_text()` when stored and when printed (`designer/custom-form-rich-text.md`), and whoever may edit a page may write markup in Source view.
-- So the debt is the years ahead, no fix for what is found next; TinyMCE 3.5.10, with URL-called PHP files in its folder, is its older part.
+- So the debt is the years ahead, no fix for what is found next.
 
 ## What is planned?
 - `plans/rich-text-editor-update.md`: 4.22.1 (RE1), then the "Previous" editor leaves the package (RE2; owner 2026-11-30, `workflow/decisions-made-product-129.md`).

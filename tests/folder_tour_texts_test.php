@@ -103,3 +103,44 @@ function test_folder_tour_texts_keys_and_targets()
 		pg_assert_contains('id="' . $id . '"', $source, 'tour target in the markup: ' . $id);
 	}
 }
+
+// The tour reads to people who never saw an earlier screen (#12594).
+function test_folder_tour_texts_describe_this_screen_only()
+{
+	$block = folder_tour_texts_block();
+
+	foreach (array('old screen', 'now, where', 'no longer', 'used to') as $phrase) {
+		pg_assert_false(stripos($block, $phrase) !== false, 'no word about an earlier screen: ' . $phrase);
+	}
+
+	pg_assert_contains('its arrow shows or hides the folders inside it', $block, 'the tree step says what the arrow does');
+	pg_assert_contains('its arrow shows or hides the groups inside it', $block, 'and in the Catalog Manager');
+}
+
+// The screen's own tour starts as soon as its content is in (#12594).
+function test_folder_tour_texts_tour_starts_without_a_pause()
+{
+	pg_assert_contains('if (window.PgTour) { PgTour.autoStart(0); }', folder_tour_texts_source(), 'no pause of its own after the grid and the tree arrive');
+}
+
+// The New menu writes its entries in one form (#12594).
+function test_folder_tour_texts_new_menu_in_title_case()
+{
+	$source = folder_tour_texts_source();
+	$start = strpos($source, '<ul class="menu shadow"', (int) strpos($source, 'id="new_menu_wrap"'));
+	$end = strpos($source, '</ul>', (int) $start);
+	pg_assert_true(($start !== false) && ($end !== false), 'New menu found');
+	$menu = substr($source, (int) $start, (int) $end - (int) $start);
+
+	pg_assert_true(preg_match_all("~lang\\('([^']+)'\\)~", $menu, $matches) >= 8, 'New menu entries found');
+	foreach ($matches[1] as $label) {
+		foreach (explode(' ', $label) as $word) {
+			if (in_array($word, array('or', 'and', 'a', 'of'), true)) {
+				continue;
+			}
+			pg_assert_true(mb_strtoupper(mb_substr($word, 0, 1)) === mb_substr($word, 0, 1), 'Title Case: ' . $label);
+		}
+	}
+
+	pg_assert_contains("'new_image' => lang('New Image')", $source, 'the right-click New submenu matches');
+}

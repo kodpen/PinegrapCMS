@@ -17,7 +17,7 @@ priority: 4
 - TS1 (M, done #10133) A fourth feed format, `google_xml`: Google's product data as RSS 2.0, by Google's public specification, from the same items and rules as `google_tsv`.
   - Files: `includes/fn/product_feeds.php` (a writer streaming like the others), the Product Feeds card, `feed.php`, `GET /store/feeds` (a fourth row), `tests/product_feeds_test.php`.
   - The writer escapes through one XML helper; its test feeds it what breaks XML in a product's name and description: `&`, `<`, control bytes, `]]>`.
-  - State in `config.product_feeds` as the other formats: no schema change. The card's new switch is the architect's look.
+  - State in `config.product_feeds` as the other formats: no schema change.
   - It needs no account. A third party states that Cimri reads this format from an address; whether Cimri and Akakçe take it as it is, is TS2's.
 - TS1b (S, done #10527) the store feeds description names google_xml.
 
@@ -28,7 +28,7 @@ priority: 4
 - TS5 (S) after TS2, TS3 and TS4: close-out, the lasting rules into `commerce/`, this plan deleted.
 
 ## Whose look?
-- TS1's switch and TS3's settings card: the architect's (agent channel message 2645).
+- TS1's switch and TS3's card: no yes needed; after landing `workflow/architect-looks-at-landed-screen.md`.
 
 ## What is left out?
 - Hepsiburada: its own plan (`marketplace-trendyol-hepsiburada.md`). Amazon, PttAVM, Çiçeksepeti and Pazarama one by one: they come through an integrator (TS4).

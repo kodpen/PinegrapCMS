@@ -1223,20 +1223,18 @@ if (!$_POST) {
             }
         }
         
-        // if this page is a custom form, we need to check if there are submitted forms for this page,
-        // because software will not allow this page to be deleted if there are submitted forms for this page
-        if ($current_page_type == 'custom form') {
-            $query = "SELECT id FROM forms WHERE page_id = ?";
-            $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
+        // A page with submitted forms, a classic custom form or a designed
+        // page's Form widget, is not deleted: the submissions reference it.
+        $query = "SELECT id FROM forms WHERE page_id = ?";
+        $result = db_q($query, array((string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
 
-            // if there are submitted forms for this page, do not delete page and notify user
-            if (mysqli_num_rows($result) > 0) {
-                $liveform->mark_error('', lang('This page could not be deleted because there are submitted forms for this page. All submitted forms for this page must be deleted before this page is allowed to be deleted. You may disable the custom form on this page by unchecking the Enable Form check box below. You may archive this page by moving it to a private folder.'));
-                
-                // forward user to edit page screen
-                header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));
-                exit();
-            }
+        // if there are submitted forms for this page, do not delete page and notify user
+        if (mysqli_num_rows($result) > 0) {
+            $liveform->mark_error('', lang('This page could not be deleted because there are submitted forms for this page. All submitted forms for this page must be deleted before this page is allowed to be deleted. You may disable the custom form on this page by unchecking the Enable Form check box below. You may archive this page by moving it to a private folder.'));
+            
+            // forward user to edit page screen
+            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_page.php?id=' . $_POST['id'] . '&send_to=' . urlencode($_POST['send_to']));
+            exit();
         }
         
         // if this page was a search results page type, then remove the keywords from the tag cloud

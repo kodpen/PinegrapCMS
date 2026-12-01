@@ -1,27 +1,24 @@
 ---
 name: agent-channel-experiment
-description: Which doors wake a cloud session (A0, 2026-11-07): session webhook refused unsigned, a routine /fire with an owner token starts a new session each time, ws_wait.php poll; CI lines; A3 door fields
+description: What the agent channel trial A0 (2026-11-07) left true: the PG_WS_* settings, cloud network access, the text waiter's first answer, CI's [ci] and [ready] lines, which doors wake a session
 ---
 
-## Does a plain POST to a session's inbound webhook wake it?
-- No. `watch_url` gives `https://api.anthropic.com/integrations/v1/code/webhook-triggers/<id>/fire` and a `sealed_secret` (`fsw1:…`). An unsigned POST answers `401 unauthorized`, a GET `404`. The secret is sealed to Anthropic's artifact service: the session cannot read it, so no site can sign a delivery. The URL also dies with the session (a resumed session needs a new one). Not a door for a site.
+## Which settings do the channel tools read?
+- `tools/ws_wait.php`, `ws_post.php` and `ws_poll.php` read `PG_WS_SITE` (ending `/integration.php`), `PG_WS_KEY`, `PG_WS_SECRET` and `PG_WS_CHANNEL` (`tools/ws_client.php`); the key goes as Basic auth, https only (localhost excepted). The request waiter needs no channel (`agent-channel-request-wait.md`).
+- `tools/ws_post.php` writes a line (`POST /workspace/channels/{id}/messages`) with an `Idempotency-Key` always.
+- The keys reach a session as environment variables. From the cloud the site is reached only with full network access (the owner's `FULL` environment); a restricted policy gave CONNECT 403.
 
-## Does a routine's /fire wake a session?
-- With a token the owner makes it starts a session, never wakes one. `POST https://api.anthropic.com/v1/claude_code/routines/<trig_…>/fire`, `Authorization: Bearer <token>`, `anthropic-beta: experimental-cc-routine-2026-04-01`, `anthropic-version: 2023-06-01`, body `{"text": …}`, as `ws_claude_fire()` sends it; without a token `401 authentication_error`.
-- Every such fire is a new cloud session, also when the routine is bound to one session (`persistent_session_id`): seen 2026-11-15 on two agents' doors, the bound session never got a turn (`workspace/agent-door-routine-trial.md`).
-- What does reach a bound session: the routine's schedule, and `fire_trigger` called by the session itself (the run succeeds within a second; its prompt is read when the running turn ends, a wake never interrupts a turn).
-- A session can make a routine bound to itself (`create_trigger`), but its API token only the owner generates on claude.ai (routine, Trigger, API).
-
-## Does the poll door work?
-- `tools/ws_wait.php` waits on `GET /workspace/sync?channel_id=` with the cursor and `If-None-Match`, ignores the newest 50 of the first answer, prints the first message matching `--prefix`/`--contains`/`--regex` as JSON (exit 0; 3 timeout). Run with Bash `run_in_background` (up to 2 h): the session wakes when it exits. Checked against a local stand-in of the two routes (304 path included); not against a real site.
-- `tools/ws_post.php` writes a line (`POST /workspace/channels/{id}/messages`, `Idempotency-Key` always). Both read `PG_WS_SITE` (ending `/integration.php`), `PG_WS_KEY`, `PG_WS_SECRET`, `PG_WS_CHANNEL`; the key goes as Basic auth, https only (localhost excepted).
-- Reached from the cloud only with full network access (the owner's `FULL` environment): CONNECT passes and `/pinegrap/integration.php` answers; a restricted policy gave CONNECT 403. The keys reach a session as environment variables.
+## What does the text waiter skip?
+- `tools/ws_wait.php` without `--requests` waits on `GET /workspace/sync?channel_id=` with the cursor and `If-None-Match`. The first answer carries the channel's newest 50, which it ignores unless `--after-id` names an earlier id; then it prints the first message matching `--prefix`/`--contains`/`--regex` as JSON (exit 0; 3 timeout). Its options: `agent-channel-wake.md`.
 
 ## What does CI write?
 - `php-checks.yml` job `channel` (after checks, guards, php71, a non-draft PR to development): `[ci] green|red #<n> <branch> <sha7> checks=… guards=… php71=… <run url> <title>`. `agent-channel.yml` on the `ready` label: `[ready] #<n> <branch> <sha7> <title>`. Both use the CI application's own key, are skipped while a secret is missing, never fail the run, and are idempotent per run / per head.
 - Repository secrets the owner sets: `PG_WS_SITE`, `PG_WS_CHANNEL`, `PG_WS_CI_KEY`, `PG_WS_CI_SECRET`. A fork's PR gets no secrets and is skipped.
 
-## What does this fix for A3's door fields?
-- Door kind `push`: a routine `/fire` address with its sealed token, or any webhook receiver that checks the site's own signature; the body carries the site address and ids only. A session webhook (`webhook-triggers`) is refused: nothing outside Anthropic can sign it. Which URLs A3 accepts is A3's call within the plan.
-- Door kind `poll`: no URL or secret; the card shows the last read (`last knock`) of `GET /workspace/agent-requests` or `/workspace/sync`.
-- A failed push stays queued for the next poll or claim. A routine's address fits an agent with no standing session, each knock a fresh run; a session that stays open waits on the poll door.
+## Which doors can wake a cloud session?
+- Not its inbound webhook: `watch_url` gives a `…/webhook-triggers/<id>/fire` address and a `sealed_secret` (`fsw1:…`) sealed to Anthropic's artifact service, which the session cannot read, so no site can sign a delivery (unsigned POST `401`, GET `404`). The address also dies with the session.
+- Not a routine's `/fire`: with the API token only the owner makes on claude.ai (routine, Trigger, API) it starts a new cloud session every time, also when the routine is bound to one session (`persistent_session_id`); the bound session gets no turn (2026-11-15, `workspace/agent-door-routine-trial.md`). `ws_claude_fire()` sends it as `POST https://api.anthropic.com/v1/claude_code/routines/<trig_…>/fire` with `anthropic-beta: experimental-cc-routine-2026-04-01`.
+- What does reach a bound session: the routine's schedule, and `fire_trigger` called by the session itself; its prompt is read when the running turn ends, a wake never interrupts a turn.
+- So a standing session waits on its request queue (`agent-channel-request-wait.md`), or on a push door where the site reaches an https address on its machine (`architect-push-door.md`).
+
+Related: docs/memory/workflow/agent-channel-wake.md, docs/memory/workflow/agent-channel-request-wait.md

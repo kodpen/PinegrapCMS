@@ -1620,6 +1620,7 @@
         ui.chips.setAttribute('aria-label', t('fl_list_filter'));
         tools.appendChild(ui.chips);
         ui.flows.appendChild(tools);
+        ui.flowsTools = tools;
 
         var table = el('table', 'table wsf-flow-table');
         var head = el('tr');
@@ -1637,12 +1638,12 @@
         table.appendChild(ui.rows);
         // The table scrolls in its own box on a narrow main area, so the
         // page never scrolls sideways and the last column stays reachable.
-        ui.flows.appendChild(el('div', 'table-responsive wsf-flow-scroll')).appendChild(table);
-        ui.flowsNone = el('p', 'small fg-secondary wsf-flows-none d-none');
+        ui.flowsScroll = ui.flows.appendChild(el('div', 'table-responsive wsf-flow-scroll'));
+        ui.flowsScroll.appendChild(table);
+        // In place of the table when it would have no row: the look's
+        // empty screen (no flow yet) or "Nothing found" (searched).
+        ui.flowsNone = el('div', 'wsf-flows-none');
         ui.flows.appendChild(ui.flowsNone);
-        // With no flow yet, the quick setup is offered under the words.
-        ui.flowsQuick = el('div', 'wsf-flows-quick mt-2 d-none');
-        ui.flows.appendChild(ui.flowsQuick);
 
         // Staff's scheduled actions the conversion refused (a converted
         // one is a row of the table).
@@ -1712,21 +1713,52 @@
             ui.rows.appendChild(flowRow(flow));
         });
 
-        ui.flowsNone.textContent = state.flows.length ? t('fl_list_none_match') : (FL.build ? t('fl_none_build') : t('fl_none_run'));
-        ui.flowsNone.classList.toggle('d-none', flows.length > 0);
+        drawFlowsNone(flows.length);
+    }
 
-        // With no flow yet, the quick setup under the words (none in a
-        // drawing without the list's box).
-        if (ui.flowsQuick) {
-            var offer = !state.flows.length && quickOffered();
+    // What stands in place of an empty table. No flow yet: no search, no
+    // chips, no head row, but one card with the empty screen; its button is
+    // New flow's (the bar keeps the filled one and Quick setup). A search or
+    // a chip that finds nothing: "Nothing found" with Clear.
+    function drawFlowsNone(shown) {
+        var none = !state.flows.length;
 
-            K.clear(ui.flowsQuick);
-            ui.flowsQuick.classList.toggle('d-none', !offer);
+        K.clear(ui.flowsNone);
 
-            if (offer) {
-                ui.flowsQuick.appendChild(quickButton('pg-button pg-button-quiet pg-button-sm'));
-            }
+        if (ui.flowsTools) {
+            ui.flowsTools.classList.toggle('d-none', none);
         }
+
+        if (ui.flowsScroll) {
+            ui.flowsScroll.classList.toggle('d-none', !shown);
+        }
+
+        if (shown) {
+            return;
+        }
+
+        if (!none) {
+            ui.flowsNone.appendChild(K.barEmptyFound(t('fl_list_none_match'), function () {
+                state.query = '';
+                state.chip = '';
+                state.refocus = 'flows-search';
+                drawFlows();
+                refocus();
+            }));
+
+            return;
+        }
+
+        var card = el('div', 'card pg-card wsf-flows-first');
+
+        card.appendChild(K.emptyScreen({
+            tone: 'violet',
+            icon: 'bi-diagram-3',
+            title: t('fl_none_title'),
+            text: FL.build ? t('fl_none_build_text') : t('fl_none_run_text'),
+            action: (FL.build && !singleFlow()) ? { label: t('fl_new'), icon: 'bi-plus-lg', onClick: newFlow } : null
+        }));
+        ui.flowsNone.appendChild(card);
     }
 
     // One flow of the table: its name (the row's header, a button that
@@ -3095,15 +3127,7 @@
         var create = K.lookButton(BAR_FILL, t('fl_new'), 'bi-plus-lg');
 
         create.setAttribute('data-refocus', 'new');
-        create.addEventListener('click', function () {
-            // With templates or Pinegrap AI to offer, the ways to start
-            // come first.
-            if ((FL.templates || []).length || FL.ai_sketch) {
-                showGallery(null);
-            } else {
-                createFlow();
-            }
-        });
+        create.addEventListener('click', newFlow);
         ui.bar.appendChild(create);
 
         if (quickOffered()) {
@@ -3111,9 +3135,19 @@
         }
     }
 
+    // New flow: with templates or Pinegrap AI to offer, the ways to start
+    // come first.
+    function newFlow() {
+        if ((FL.templates || []).length || FL.ai_sketch) {
+            showGallery(null);
+        } else {
+            createFlow();
+        }
+    }
+
     // "Quick setup" (assets/js/workspace_flow_quick.js): a flow built by
-    // choices, offered to whoever builds flows beside New flow and in the
-    // empty list; the server serves its catalogue as FL.quick.
+    // choices, offered to whoever builds flows beside New flow; the server
+    // serves its catalogue as FL.quick.
     function quickOffered() {
         return !!(FL.build && FL.quick && window.PGWsFlowQuick && !singleFlow());
     }
@@ -14426,7 +14460,7 @@
             return ui.shareModal;
         }
 
-        var modal = el('dialog', 'dialog dialog-scrollable wsf-share-modal');
+        var modal = el('dialog', 'dialog wsf-share-modal');
         var content = modal;
         var head = el('div', 'dialog-header');
         var title = el('h2', 'dialog-title fs-md');

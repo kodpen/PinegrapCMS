@@ -1096,27 +1096,10 @@ function software_initialize_edit_region_dialog()
             software_$('.ui-dialog-titlebar-close').css('display','none');
         },
         close: function() {
-            if (software_editor_version == 'latest') {
-                CKEDITOR.instances['software_edit_region_textarea'].destroy();
-            } else {
-                // destroy the text editor instance
-                tinyMCE.execCommand('mceRemoveControl', false, 'software_edit_region_textarea');
-            }
-            
+            CKEDITOR.instances['software_edit_region_textarea'].destroy();
+
             // clear the content
             document.getElementById('software_edit_region_textarea').value = '';
-        },
-        resize: function() {
-            // Get dialog element, which we will use below to get the width and height.
-            var ui_dialog = software_$('.standard.ui-dialog');
-
-            if (software_editor_version == 'previous') {
-                // Update the width and height for the rich-text editor based on the size of the dialog.
-                software_$('#software_edit_region_dialog #software_edit_region_textarea_ifr').css({
-                    'width': parseInt(ui_dialog.width() - 60),
-                    'height': parseInt(ui_dialog.height() - 240)
-                });
-            }
         }
     });
 }
@@ -1169,30 +1152,10 @@ function software_open_edit_region_dialog(region_id, region_type, region_name, r
         async: false
     }).responseText;
 
-    if (software_editor_version == 'latest') {
-        software_ckeditor_config.height = '400px';
-        software_ckeditor_config.startupFocus = true;
+    software_ckeditor_config.height = '400px';
+    software_ckeditor_config.startupFocus = true;
 
-        CKEDITOR.replace('software_edit_region_textarea', software_ckeditor_config);
-    } else {
-        // initiate the editor
-        tinyMCE.execCommand('mceAddControl', false, 'software_edit_region_textarea');
-    }
-}
-
-// this function is called once the editor is done loading
-// the editor is resized to fit the dialog
-// we have to have this separate function because we have to wait until the mceAddControl is completely done or the resize will not work
-function software_activate_edit_region_dialog()
-{
-    // Get dialog element, which we will use below to get the width and height.
-    var ui_dialog = software_$('.standard.ui-dialog');
-
-    // Update the width and height for the rich-text editor based on the size of the dialog.
-    software_$('#software_edit_region_dialog #software_edit_region_textarea_ifr').css({
-        'width': parseInt(ui_dialog.width() - 60),
-        'height': parseInt(ui_dialog.height() - 240)
-    });
+    CKEDITOR.replace('software_edit_region_textarea', software_ckeditor_config);
 }
 
 // this function initializes the photo gallery
