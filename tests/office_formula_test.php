@@ -96,6 +96,9 @@ function test_office_formula_reads_the_simple_formulas()
 		'=1+2', '1+2', '=A1', '=$A$1', '=A$1*$B2', '=a1+b2', '=SUM(A1:B9)', '=sum(a1:b9)', '=SUM(A1,B2,3)', '=SUM(A1;B2;3)',
 		'=AVERAGE(A1:A3)', '=MIN(A1:A3,0)', '=MAX(A1:A3)', '=COUNT(A1:C3)', '=(A1+B1)*2', '=-A1', '=--A1', '=+A1+B1', '=2*-3',
 		'= A1 + B1 ', '=SUM((A1:B2))', '=SUM(A1:B2)/COUNT(A1:B2)', '=.5*A1', '=1.5E3', '=SUM(SUM(A1:A2),MAX(B1,B2))', '=XFD1048576',
+		'=IF(A1>0,1,2)', '=A1^2', '=A1%', '=-2^2', '=50%%', '=(A1>0)*10', '=-(A1<>B1)', '=IF(A1=B1;C1;D1)', '=IFERROR(A1/B1,0)',
+		'=IF(AND(A1:B2),1,0)', '=IF(OR(A1>0,B1>0),1,0)', '=IF(NOT(A1),1,0)', '=AND(A1:B2)*1', '=SUM(A1>0,B1)', '=IF(A1<=1,IF(A1>=0,1,2),3)',
+		'=IF(1,2,3)+(4<5)', '=IFERROR(IF(A1,B1,C1),0)', '=A1*10%',
 	);
 
 	foreach ($simple as $text) {
@@ -107,7 +110,7 @@ function test_office_formula_leaves_other_formulas_out()
 {
 	$other = array(
 		'', '=', '=A1:B2', '=A1:B2+1', '=Sheet2!A1', "='My sheet'!A1", '=A:A', '=SUM(A:A)', '=SUM(1:1)', '=Total', '=TRUE',
-		'=IF(A1>0,1,2)', '=A1>0', '="a"&"b"', '=A1^2', '=A1%', '=SUM()', '=SUM(A1,)', '=SUM(,A1)', '=SUM(A1 B1)', '=A1 B1',
+		'=A1>0', '="a"&"b"', '=SUM()', '=SUM(A1,)', '=SUM(,A1)', '=SUM(A1 B1)', '=A1 B1',
 		'=(A1', '=A1)', '=1+', '=*2', '={1,2}', '=XFE1', '=A1048577', '=A0', '=_xlfn.SUM(A1)', '=#REF!+1', '=1E400', '=2A',
 		'=SUMA(A1)', '=TOPLA(A1)', '=SUM(A1:B)', '=A1:', '=SUM(A1):B2',
 	);
@@ -123,9 +126,35 @@ function test_office_formula_leaves_other_formulas_out()
 	pg_assert_same(null, pg_office_formula_parse('=SUM(' . implode(',', array_fill(0, 256, '1')) . ')'), '256 arguments');
 }
 
+/**
+ * Formulas whose result would be a truth value or a text, and other texts
+ * with the new operators that no formula reads as.
+ */
+function office_formula_test_truth_texts()
+{
+	return array(
+		'=A1>0', '=(A1>0)', '=+(A1>0)', '=A1=B1', '=A1<>B1', '=A1<=1', '=A1>=1', '=1<2<3', '=AND(A1,B1)', '=OR(A1:B2)', '=NOT(A1)', '=(NOT(A1))',
+		'=IF(A1>0,1)', '=IF(A1,1,2,3)', '=IF(A1)', '=IF(A1,B1>0,1)', '=IF(A1,1,AND(B1))', '=IFERROR(A1>0,1)', '=IFERROR(A1,NOT(B1))',
+		'=IFERROR(A1)', '=NOT(A1,B1)', '=AND()', '=TRUE', '=FALSE', '=TRUE+1', '=IF(A1,TRUE,FALSE)', '=IF(A1="x",1,2)', '="a"',
+		'=IF(A1:A2,1,2)', '=IFERROR(A1:A2,0)', '=NOT(A1:A2)*1', '=IF(1,A1:A2,0)', '=A1:A2>0', '=A1==1', '=A1=<1', '=A1>', '=A1^', '=^2',
+		'=%', '=50%A1', '=IF(A1,1,2)>0', '=SUM(A1:A2)^A1:A2', '=IFERROR(IF(A1,B1>0,C1),0)',
+	);
+}
+
+function test_office_formula_truth_values_and_texts_are_not_simple()
+{
+	// A formula whose result would be a truth value or a text stays locked.
+	foreach (office_formula_test_truth_texts() as $text) {
+		pg_assert_same(null, pg_office_formula_parse($text), var_export($text, true) . ' is not a simple formula');
+	}
+
+	pg_assert_true(pg_office_formula_parse('=1' . str_repeat('%', 64)) !== null, '64 percent signs');
+	pg_assert_same(null, pg_office_formula_parse('=1' . str_repeat('%', 65)), '65 percent signs');
+}
+
 function test_office_formula_names_per_language()
 {
-	pg_assert_same(array('SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => 'MİN', 'MAX' => 'MAK', 'COUNT' => 'SAY'), pg_office_formula_names('tr'), 'Turkish names');
+	pg_assert_same(array('SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => 'MİN', 'MAX' => 'MAK', 'COUNT' => 'SAY'), array_slice(pg_office_formula_names('tr'), 0, 5), 'Turkish names');
 	pg_assert_same('SUM', pg_office_formula_names('de')['SUM'], 'a language without names of its own has the English ones');
 
 	foreach (array('TOPLA' => 'SUM', 'topla' => 'SUM', 'ORTALAMA' => 'AVERAGE', 'MİN' => 'MIN', 'min' => 'MIN', 'mın' => 'MIN', 'MAK' => 'MAX', 'SAY' => 'COUNT', 'Sum' => 'SUM') as $typed => $english) {
@@ -153,10 +182,204 @@ function test_office_formula_text_as_excel_stores_it()
 		'=1E20' => '1E+20',
 		'=0.1234567890123456789' => '0.123456789012346',
 		'=Max(aa10:ab11)' => 'MAX(AA10:AB11)',
+		'= if( a1 >= 2 ; b1 ; 0 )' => 'IF(A1>=2,B1,0)',
+		'=IF(A1<>B1,1,0)+IF(A1<=B1,1,0)' => 'IF(A1<>B1,1,0)+IF(A1<=B1,1,0)',
+		'=50 %+-2 ^ 2' => '50%+-2^2',
+		'=iferror(a1/b1;0)' => 'IFERROR(A1/B1,0)',
+		'=IF(and(A1,B1),1,0)+IF(Or(A1),1,0)+IF(not(A1),1,0)' => 'IF(AND(A1,B1),1,0)+IF(OR(A1),1,0)+IF(NOT(A1),1,0)',
 	);
 
 	foreach ($cases as $typed => $stored) {
 		pg_assert_same($stored, pg_office_formula_text(pg_office_formula_parse($typed)), $typed);
+	}
+
+	$tree = pg_office_formula_parse("=E\xC4\x9EER(VE(A1>0;B1<5);EGERHATA(A1/B1;0);DEGIL(A1)*1)", 'tr');
+	pg_assert_same('IF(AND(A1>0,B1<5),IFERROR(A1/B1,0),NOT(A1)*1)', pg_office_formula_text($tree), 'Turkish names stored in English');
+	pg_assert_same("E\xC4\x9EER(VE(A1>0,B1<5),E\xC4\x9EERHATA(A1/B1,0),DE\xC4\x9E\xC4\xB0L(A1)*1)", pg_office_formula_text($tree, 'tr'), 'shown with the Turkish names as Excel spells them');
+}
+
+function office_formula_test_operator_cases()
+{
+	$cells = array(1 => array(0 => 10.0, 1 => '50%', 2 => 'abc'));
+
+	$cases = array(
+		'=2^3^2' => 64.0,
+		'=-2^2' => 4.0,
+		'=0-2^2' => -4.0,
+		'=2^-1' => 0.5,
+		'=2*3^2' => 18.0,
+		'=(2*3)^2' => 36.0,
+		'=2^3*2' => 16.0,
+		'=(-8)^3' => -512.0,
+		'=4^0.5' => 2.0,
+		'=A1^2' => 100.0,
+		'=50%' => 0.5,
+		'=-50%' => -0.5,
+		'=50%^2' => 0.25,
+		'=200%%' => 0.02,
+		'=A1*10%' => 1.0,
+		'=A1%' => 0.1,
+		'=B1*2' => 1.0,
+		'=(1+2>2)*1' => 1.0,
+		'=(1+2>3)*1' => 0.0,
+		'=1+(2=2)' => 2.0,
+		'=0^0' => array('error' => '#NUM!'),
+		'=0^-1' => array('error' => '#DIV/0!'),
+		'=(-8)^(1/3)' => array('error' => '#NUM!'),
+		'=10^400' => array('error' => '#NUM!'),
+		'=C1^2' => array('error' => '#VALUE!'),
+		'=C1%' => array('error' => '#VALUE!'),
+		'=2^C1' => array('error' => '#VALUE!'),
+		'=1/0^2' => array('error' => '#DIV/0!'),
+	);
+
+	return array($cells, $cases);
+}
+
+function office_formula_test_comparison_cases()
+{
+	// A1 10, B1 "abc", C1 TRUE, D1 empty, E1 "ABC", F1 "5", G1 FALSE, H1 #N/A,
+	// I1 "abd", J1 0.
+	$cells = array(1 => array(0 => 10.0, 1 => 'abc', 2 => true, 4 => 'ABC', 5 => '5', 6 => false, 7 => array('error' => '#N/A'), 8 => 'abd', 9 => 0.0));
+
+	$cases = array(
+		'=(A1=10)*1' => 1.0,
+		'=(A1<>10)*1' => 0.0,
+		'=(A1<B1)*1' => 1.0,
+		'=(B1<C1)*1' => 1.0,
+		'=(A1<C1)*1' => 1.0,
+		'=(C1>A1)*1' => 1.0,
+		'=(A1>=C1)*1' => 0.0,
+		'=(B1=E1)*1' => 1.0,
+		'=(B1<I1)*1' => 1.0,
+		'=(E1<I1)*1' => 1.0,
+		'=(I1<=B1)*1' => 0.0,
+		'=(F1=5)*1' => 0.0,
+		'=(F1>1000)*1' => 1.0,
+		'=(D1=0)*1' => 1.0,
+		'=(D1=J1)*1' => 1.0,
+		'=(D1<A1)*1' => 1.0,
+		'=(D1=G1)*1' => 1.0,
+		'=(D1<C1)*1' => 1.0,
+		'=(D1=Z9)*1' => 1.0,
+		'=(D1<B1)*1' => 1.0,
+		'=(B1>D1)*1' => 1.0,
+		'=(G1<C1)*1' => 1.0,
+		'=(C1=1)*1' => 0.0,
+		'=(0.1+0.2=0.3)*1' => 1.0,
+		'=(0.1+0.2>0.3)*1' => 0.0,
+		'=(1<>2)*1' => 1.0,
+		'=(2<=2)*1' => 1.0,
+		'=(3>=4)*1' => 0.0,
+		'=(H1=1)*1' => array('error' => '#N/A'),
+		'=(1=H1)*1' => array('error' => '#N/A'),
+		'=(1/0=H1)*1' => array('error' => '#DIV/0!'),
+		'=(A1>5)*10' => 10.0,
+		'=(A1>50)+1' => 1.0,
+		'=-(A1>5)' => -1.0,
+		'=SUM(A1>5,1)' => 2.0,
+		'=COUNT(A1>5,G1)' => 1.0,
+	);
+
+	return array($cells, $cases);
+}
+
+function office_formula_test_condition_cases()
+{
+	// A1 10, B1 "abc", C1 TRUE, D1 empty, F1 "5", G1 FALSE, H1 #N/A, J1 0;
+	// row 2 an error value of each kind; A3:F3 TRUE, 1, "x", empty, 0,
+	// #DIV/0!; A4 "x".
+	$cells = array(
+		1 => array(0 => 10.0, 1 => 'abc', 2 => true, 5 => '5', 6 => false, 7 => array('error' => '#N/A'), 9 => 0.0),
+		2 => array(
+			0 => array('error' => '#N/A'), 1 => array('error' => '#DIV/0!'), 2 => array('error' => '#VALUE!'), 3 => array('error' => '#REF!'),
+			4 => array('error' => '#NUM!'), 5 => array('error' => '#NAME?'), 6 => array('error' => '#NULL!'),
+		),
+		3 => array(0 => true, 1 => 1.0, 2 => 'x', 4 => 0.0, 5 => array('error' => '#DIV/0!')),
+		4 => array(0 => 'x'),
+	);
+
+	$cases = array(
+		'=IF(J1=0;0;A1/J1)' => 0.0,
+		'=IF(A1>5,B1,0)' => 'abc',
+		'=IF(A1>5,C1,0)' => true,
+		'=IF(A1>5,D1,1)' => 0.0,
+		'=IF(A1>5,F1,0)' => '5',
+		'=IF(A1>5,B1,0)+1' => array('error' => '#VALUE!'),
+		'=IF(A1,1,2)' => 1.0,
+		'=IF(J1,1,2)' => 2.0,
+		'=IF(D1,1,2)' => 2.0,
+		'=IF(C1,1,2)' => 1.0,
+		'=IF(G1,1,2)' => 2.0,
+		'=IF(B1,1,2)' => array('error' => '#VALUE!'),
+		'=IF(F1,1,2)' => array('error' => '#VALUE!'),
+		'=IF(H1,1,2)' => array('error' => '#N/A'),
+		'=IF(C1,1/0,2)' => array('error' => '#DIV/0!'),
+		'=IF(G1,1/0,2)' => 2.0,
+		'=IF(A1>5,2,H1)' => 2.0,
+		'=IF(A1>5,IF(J1,1,2),3)' => 2.0,
+		'=SUM(IF(A1>5,F1,0),1)' => 1.0,
+		'=SUM(IF(A1>5,2+F1,0),1)' => 8.0,
+		'=IFERROR(A2,0)' => 0.0,
+		'=IFERROR(B2,0)' => 0.0,
+		'=IFERROR(C2,0)' => 0.0,
+		'=IFERROR(D2,0)' => 0.0,
+		'=IFERROR(E2,0)' => 0.0,
+		'=IFERROR(F2,0)' => 0.0,
+		'=IFERROR(G2,0)' => 0.0,
+		'=IFERROR(1/0,5)' => 5.0,
+		'=IFERROR(A1,0)' => 10.0,
+		'=IFERROR(B1,0)' => 'abc',
+		'=IFERROR(D1,1)' => 0.0,
+		'=IFERROR(H1,B2)' => array('error' => '#DIV/0!'),
+		'=IFERROR(B1+1,-1)' => -1.0,
+		'=IFERROR(SUM(A1:A3),-1)' => -1.0,
+		'=IF(AND(A3:E3),1,0)' => 0.0,
+		'=IF(AND(A3:D3),1,0)' => 1.0,
+		'=IF(OR(A3:E3),1,0)' => 1.0,
+		'=IF(OR(E3),1,0)' => 0.0,
+		'=IF(OR(D3:E3,J1),1,0)' => 0.0,
+		'=IF(AND(A4),1,0)' => array('error' => '#VALUE!'),
+		'=IF(AND(B1),1,0)' => array('error' => '#VALUE!'),
+		'=IF(AND(D3:D9),1,0)' => array('error' => '#VALUE!'),
+		'=IF(AND(A3:F3),1,0)' => array('error' => '#DIV/0!'),
+		'=IF(OR(A3,F3),1,0)' => array('error' => '#DIV/0!'),
+		'=IF(AND(E3,H1),1,0)' => array('error' => '#N/A'),
+		'=IF(AND(A1>5,J1=0),1,0)' => 1.0,
+		'=IF(OR(A1>50,J1=1),1,0)' => 0.0,
+		'=IF(AND(A1,C1,1),1,0)' => 1.0,
+		'=IF(AND(IFERROR(B1,0)),1,0)' => array('error' => '#VALUE!'),
+		'=IF(AND(IF(A1>5,A4,0)),1,0)' => array('error' => '#VALUE!'),
+		'=AND(A3:D3)*1' => 1.0,
+		'=OR(G1,J1)+1' => 1.0,
+		'=IF(NOT(A1>5),1,0)' => 0.0,
+		'=IF(NOT(J1),1,0)' => 1.0,
+		'=IF(NOT(D1),1,0)' => 1.0,
+		'=IF(NOT(B1),1,0)' => array('error' => '#VALUE!'),
+		'=IF(NOT(H1),1,0)' => array('error' => '#N/A'),
+		'=NOT(C1)*1' => 0.0,
+	);
+
+	return array($cells, $cases);
+}
+
+/**
+ * The operator, comparison and condition cases: [cells, [text => value]]
+ * each, run here and through the browser's twin.
+ */
+function office_formula_test_value_sheets()
+{
+	return array(office_formula_test_operator_cases(), office_formula_test_comparison_cases(), office_formula_test_condition_cases());
+}
+
+function test_office_formula_operators_comparisons_and_conditions_as_excel()
+{
+	foreach (office_formula_test_value_sheets() as $sheet) {
+		list($cells, $cases) = $sheet;
+
+		foreach ($cases as $text => $expected) {
+			pg_assert_same($expected, office_formula_test_value($text, $cells), $text);
+		}
 	}
 }
 

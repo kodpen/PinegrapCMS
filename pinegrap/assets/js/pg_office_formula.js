@@ -35,8 +35,26 @@
     // The functions worked out here. Their names in a language come from
     // the editor's words (pg_office_formula_view_functions(), define()), so
     // the registry of includes/fn/office_formula.php is the only list.
-    var ENGLISH = { SUM: 'SUM', AVERAGE: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', COUNT: 'COUNT' };
+    var ENGLISH = {
+        SUM: 'SUM', AVERAGE: 'AVERAGE', MIN: 'MIN', MAX: 'MAX', COUNT: 'COUNT',
+        IF: 'IF', IFERROR: 'IFERROR', AND: 'AND', OR: 'OR', NOT: 'NOT'
+    };
     var LOCAL = {};
+    var COMPARE = { '=': true, '<>': true, '<': true, '>': true, '<=': true, '>=': true };
+
+    // As pg_office_formula_arity(): [fewest, most, ranges] arguments.
+    function arity(name) {
+        switch (name) {
+            case 'IF':
+                return [3, 3, false];
+            case 'IFERROR':
+                return [2, 2, false];
+            case 'NOT':
+                return [1, 1, false];
+        }
+
+        return [1, MAX_ARGUMENTS, true];
+    }
 
     function own(object, key) {
         return Object.prototype.hasOwnProperty.call(object, key);
@@ -92,9 +110,14 @@
         LOCAL[language] = local;
     }
 
-    // Upper case, the Turkish dotted and dotless i read as I.
+    // Upper case, the Turkish dotted and dotless i read as I and the other
+    // Turkish letters without their marks ("EGER" is "EĞER").
+    var MARKS = { 'ı': 'I', 'İ': 'I', 'ğ': 'G', 'Ğ': 'G', 'ş': 'S', 'Ş': 'S', 'ç': 'C', 'Ç': 'C', 'ö': 'O', 'Ö': 'O', 'ü': 'U', 'Ü': 'U' };
+
     function nameKey(name) {
-        return String(name).replace(/[ıİ]/g, 'I').replace(/[a-z]/g, function (letter) {
+        return String(name).replace(/[ıİğĞşŞçÇöÖüÜ]/g, function (letter) {
+            return MARKS[letter];
+        }).replace(/[a-z]/g, function (letter) {
             return letter.toUpperCase();
         });
     }
@@ -124,7 +147,10 @@
     function tokens(text) {
         var list = [];
         var at = 0;
-        var kinds = { '+': 'op', '-': 'op', '*': 'op', '/': 'op', '(': 'open', ')': 'close', ':': 'colon', ',': 'separator', ';': 'separator' };
+        var kinds = {
+            '+': 'op', '-': 'op', '*': 'op', '/': 'op', '^': 'op', '=': 'compare', '<': 'compare', '>': 'compare',
+            '%': 'percent', '(': 'open', ')': 'close', ':': 'colon', ',': 'separator', ';': 'separator'
+        };
         var number = /^(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?/;
         var word = /^[A-Za-z_$\u0080-￿][A-Za-z0-9_.$\u0080-￿]*/;
 
@@ -150,6 +176,14 @@
             if (match) {
                 list.push(['word', match[0]]);
                 at += match[0].length;
+                continue;
+            }
+
+            var pair = text.substr(at, 2);
+
+            if (pair === '<>' || pair === '<=' || pair === '>=') {
+                list.push(['compare', pair]);
+                at += 2;
                 continue;
             }
 
@@ -191,6 +225,31 @@
         return (state.position < state.tokens.length) ? state.tokens[state.position] : [null, null];
     }
 
+    // Comparisons, the lowest of all operators, left to right.
+    function parseCompare(state) {
+        var left = parseSum(state);
+
+        while (left !== null) {
+            var token = peek(state);
+
+            if (token[0] !== 'compare') {
+                break;
+            }
+
+            state.position++;
+
+            var right = parseSum(state);
+
+            if (right === null) {
+                return null;
+            }
+
+            left = { type: 'binary', op: token[1], left: left, right: right };
+        }
+
+        return left;
+    }
+
     function parseSum(state) {
         var left = parseProduct(state);
 
@@ -216,12 +275,37 @@
     }
 
     function parseProduct(state) {
-        var left = parseUnary(state);
+        var left = parsePower(state);
 
         while (left !== null) {
             var token = peek(state);
 
             if (token[0] !== 'op' || (token[1] !== '*' && token[1] !== '/')) {
+                break;
+            }
+
+            state.position++;
+
+            var right = parsePower(state);
+
+            if (right === null) {
+                return null;
+            }
+
+            left = { type: 'binary', op: token[1], left: left, right: right };
+        }
+
+        return left;
+    }
+
+    // Powers, left to right as in Excel (2^3^2 is 64).
+    function parsePower(state) {
+        var left = parseUnary(state);
+
+        while (left !== null) {
+            var token = peek(state);
+
+            if (token[0] !== 'op' || token[1] !== '^') {
                 break;
             }
 
@@ -239,7 +323,8 @@
         return left;
     }
 
-    // A leading minus or plus binds closer than * and /, as in Excel.
+    // A leading minus or plus binds closer than ^, * and /, as in Excel
+    // (-2^2 is 4); a percent sign after a value divides it by 100.
     function parseUnary(state) {
         var token = peek(state);
 
@@ -257,7 +342,19 @@
             return (operand === null) ? null : { type: 'unary', op: token[1], operand: operand };
         }
 
-        return parsePrimary(state);
+        var node = parsePrimary(state);
+        var levels = 0;
+
+        while (node !== null && peek(state)[0] === 'percent') {
+            if (state.depth + (++levels) > MAX_DEPTH) {
+                return null;
+            }
+
+            state.position++;
+            node = { type: 'percent', operand: node };
+        }
+
+        return node;
     }
 
     function parsePrimary(state) {
@@ -278,7 +375,7 @@
                 return null;
             }
 
-            var inner = parseSum(state);
+            var inner = parseCompare(state);
 
             state.depth--;
 
@@ -337,11 +434,12 @@
         state.position++;
 
         var list = [];
+        var allowed = arity(english);
 
         while (true) {
-            var argument = parseSum(state);
+            var argument = parseCompare(state);
 
-            if (argument === null || list.length >= MAX_ARGUMENTS) {
+            if (argument === null || list.length >= allowed[1]) {
                 return null;
             }
 
@@ -360,12 +458,17 @@
             }
         }
 
+        if (list.length < allowed[0]) {
+            return null;
+        }
+
         state.depth--;
 
         return { type: 'function', name: english, arguments: list };
     }
 
-    // A range stands only as a function's argument, alone or in brackets.
+    // A range stands only as the argument of a function that takes ranges,
+    // alone or in brackets.
     function rangesPlaced(node, argument) {
         switch (node.type) {
             case 'range':
@@ -373,15 +476,46 @@
             case 'group':
                 return rangesPlaced(node.inner, argument);
             case 'unary':
+            case 'percent':
                 return rangesPlaced(node.operand, false);
             case 'binary':
                 return rangesPlaced(node.left, false) && rangesPlaced(node.right, false);
             case 'function':
+                var ranges = arity(node.name)[2];
+
                 for (var index = 0; index < node.arguments.length; index++) {
-                    if (!rangesPlaced(node.arguments[index], true)) {
+                    if (!rangesPlaced(node.arguments[index], ranges)) {
                         return false;
                     }
                 }
+        }
+
+        return true;
+    }
+
+    // As pg_office_formula_gives_number(): a comparison, AND, OR or NOT at
+    // the top (in brackets, after a leading plus, as an answer of IF or
+    // IFERROR there) would give a truth value.
+    function givesNumber(node) {
+        node = reference(node);
+
+        if (node.type === 'binary') {
+            return !own(COMPARE, node.op);
+        }
+
+        if (node.type !== 'function') {
+            return true;
+        }
+
+        switch (node.name) {
+            case 'AND':
+            case 'OR':
+            case 'NOT':
+                return false;
+            case 'IF':
+                return givesNumber(node.arguments[1]) && givesNumber(node.arguments[2]);
+            case 'IFERROR':
+                return givesNumber(node.arguments[0]) && givesNumber(node.arguments[1]);
         }
 
         return true;
@@ -406,9 +540,9 @@
         }
 
         var state = { tokens: list, position: 0, depth: 0, language: String(language || 'en') };
-        var tree = parseSum(state);
+        var tree = parseCompare(state);
 
-        if (tree === null || state.position !== list.length || !rangesPlaced(tree, false)) {
+        if (tree === null || state.position !== list.length || !rangesPlaced(tree, false) || !givesNumber(tree)) {
             return null;
         }
 
@@ -443,6 +577,7 @@
                     collect(part.inner);
                     return;
                 case 'unary':
+                case 'percent':
                     collect(part.operand);
                     return;
                 case 'binary':
@@ -529,6 +664,8 @@
                 return '(' + text(node.inner, language) + ')';
             case 'unary':
                 return node.op + text(node.operand, language);
+            case 'percent':
+                return text(node.operand, language) + '%';
             case 'binary':
                 return text(node.left, language) + node.op + text(node.right, language);
             case 'function':
@@ -639,17 +776,202 @@
         return list;
     }
 
+    // As pg_office_formula_power(): 0^0 #NUM!, 0 to a negative power
+    // #DIV/0!, no real root or a result too large #NUM!.
+    function power(base, exponent) {
+        if (base === 0) {
+            if (exponent === 0) {
+                return error('#NUM!');
+            }
+
+            if (exponent < 0) {
+                return error('#DIV/0!');
+            }
+        }
+
+        return finite(Math.pow(base, exponent));
+    }
+
+    // A value's place in Excel's order: number (or empty) 0, text 1,
+    // logical value 2.
+    function rank(value) {
+        if (typeof value === 'boolean') {
+            return 2;
+        }
+
+        return (typeof value === 'string') ? 1 : 0;
+    }
+
+    // Texts without regard to the case of A to Z, in the order of their
+    // code points, as PHP's strcmp() orders UTF-8 bytes.
+    function compareTexts(left, right) {
+        var lower = function (letter) { return letter.toLowerCase(); };
+        var a = left.replace(/[A-Z]/g, lower);
+        var b = right.replace(/[A-Z]/g, lower);
+        var length = Math.min(a.length, b.length);
+
+        for (var index = 0; index < length; index++) {
+            var x = a.charCodeAt(index);
+            var y = b.charCodeAt(index);
+
+            if (x !== y) {
+                // A surrogate half (U+D800 to U+DFFF) stands for a code
+                // point above U+FFFF: it sorts after U+E000 to U+FFFF.
+                x += (x >= 0xD800 && x <= 0xDFFF) ? 0x2000 : ((x >= 0xE000) ? -0x800 : 0);
+                y += (y >= 0xD800 && y <= 0xDFFF) ? 0x2000 : ((y >= 0xE000) ? -0x800 : 0);
+
+                return (x < y) ? -1 : 1;
+            }
+        }
+
+        return (a.length === b.length) ? 0 : ((a.length < b.length) ? -1 : 1);
+    }
+
+    // As pg_office_formula_compare(): -1, 0 or 1 in Excel's order; numbers
+    // to 15 significant digits.
+    function compare(left, right) {
+        if (left === null && right === null) {
+            return 0;
+        }
+
+        var blanks = [0, '', false];
+        var leftRank = rank(left);
+        var rightRank = rank(right);
+
+        if (left === null) {
+            left = blanks[rightRank];
+            leftRank = rightRank;
+        } else if (right === null) {
+            right = blanks[leftRank];
+            rightRank = leftRank;
+        }
+
+        if (leftRank !== rightRank) {
+            return (leftRank < rightRank) ? -1 : 1;
+        }
+
+        if (leftRank === 0) {
+            left = parseFloat(Number(left).toPrecision(15));
+            right = parseFloat(Number(right).toPrecision(15));
+        } else if (leftRank === 1) {
+            left = compareTexts(left, right);
+            right = 0;
+        } else {
+            left = left ? 1 : 0;
+            right = right ? 1 : 0;
+        }
+
+        return (left < right) ? -1 : ((left > right) ? 1 : 0);
+    }
+
+    // A value as a condition: a number true unless 0, empty false, a text
+    // #VALUE!.
+    function condition(value) {
+        if (isError(value)) {
+            return value;
+        }
+
+        if (value === null || value === undefined || typeof value === 'boolean') {
+            return !!value;
+        }
+
+        if (typeof value === 'number') {
+            return value !== 0;
+        }
+
+        return error('#VALUE!');
+    }
+
+    // As pg_office_formula_target(): { area } for a reference (one IF
+    // chooses too), else { value }.
+    function target(node, sheet) {
+        node = ungroup(node);
+
+        if (node.type === 'cell') {
+            return { area: [node.row, node.column, node.row, node.column] };
+        }
+
+        if (node.type === 'range') {
+            return { area: area(node) };
+        }
+
+        if (node.type === 'function' && node.name === 'IF') {
+            var holds = condition(result(node.arguments[0], sheet));
+
+            return isError(holds) ? { value: holds } : target(node.arguments[holds ? 1 : 2], sheet);
+        }
+
+        return { value: result(node, sheet) };
+    }
+
+    // As pg_office_formula_logical(): AND or OR.
+    function logical(node, sheet) {
+        var found = [];
+
+        for (var index = 0; index < node.arguments.length; index++) {
+            var part = target(node.arguments[index], sheet);
+            var values = part.area ? areaValues(sheet, part.area) : [part.value];
+
+            for (var spot = 0; spot < values.length; spot++) {
+                var one = values[spot];
+
+                if (isError(one)) {
+                    return one;
+                }
+
+                if (typeof one === 'boolean') {
+                    found.push(one);
+                } else if (typeof one === 'number') {
+                    found.push(one !== 0);
+                } else if (typeof one === 'string' && !part.area) {
+                    return error('#VALUE!');
+                }
+            }
+        }
+
+        if (!found.length) {
+            return error('#VALUE!');
+        }
+
+        return (node.name === 'AND') ? found.indexOf(false) === -1 : found.indexOf(true) !== -1;
+    }
+
     function call(node, sheet) {
+        var list = node.arguments;
+        var found;
+
+        switch (node.name) {
+            case 'IF':
+                found = condition(result(list[0], sheet));
+
+                return isError(found) ? found : result(list[found ? 1 : 2], sheet);
+            case 'IFERROR':
+                found = result(list[0], sheet);
+
+                if (isError(found)) {
+                    found = result(list[1], sheet);
+                }
+
+                // A value, not a reference: an empty cell is 0.
+                return (found === null || found === undefined) ? 0 : found;
+            case 'NOT':
+                found = condition(result(list[0], sheet));
+
+                return isError(found) ? found : !found;
+            case 'AND':
+            case 'OR':
+                return logical(node, sheet);
+        }
+
         var counting = node.name === 'COUNT';
         var numbers = [];
 
-        for (var index = 0; index < node.arguments.length; index++) {
-            var argument = ungroup(node.arguments[index]);
+        for (var index = 0; index < list.length; index++) {
+            var part = target(list[index], sheet);
             var value;
 
-            if (argument.type === 'cell' || argument.type === 'range') {
-                var part = (argument.type === 'cell') ? [argument.row, argument.column, argument.row, argument.column] : area(argument);
-                var values = areaValues(sheet, part);
+            if (part.area) {
+                var values = areaValues(sheet, part.area);
 
                 for (var spot = 0; spot < values.length; spot++) {
                     value = values[spot];
@@ -666,7 +988,7 @@
                 continue;
             }
 
-            value = evaluate(argument, sheet);
+            value = number(part.value);
 
             if (isError(value)) {
                 if (!counting) {
@@ -694,52 +1016,92 @@
             case 'MAX':
                 // A loop, not Math.min.apply(): a large range holds more
                 // numbers than one call takes as arguments.
-                return numbers.reduce(function (found, one) {
-                    return (node.name === 'MIN') ? Math.min(found, one) : Math.max(found, one);
+                return numbers.reduce(function (best, one) {
+                    return (node.name === 'MIN') ? Math.min(best, one) : Math.max(best, one);
                 }, numbers.length ? numbers[0] : 0);
         }
 
         return error('#VALUE!');
     }
 
+    // A node's value as a number or an error.
     function evaluate(node, sheet) {
-        var left;
-        var right;
+        return number(result(node, sheet));
+    }
+
+    // As pg_office_formula_binary(): + - * / ^ over numbers, a comparison
+    // over the values as they are; the first error met is the value.
+    function binary(node, sheet) {
+        var comparing = own(COMPARE, node.op);
+        var left = comparing ? result(node.left, sheet) : evaluate(node.left, sheet);
+
+        if (isError(left)) {
+            return left;
+        }
+
+        var right = comparing ? result(node.right, sheet) : evaluate(node.right, sheet);
+
+        if (isError(right)) {
+            return right;
+        }
+
+        switch (node.op) {
+            case '+':
+                return finite(left + right);
+            case '-':
+                return finite(left - right);
+            case '*':
+                return finite(left * right);
+            case '/':
+                return (right === 0) ? error('#DIV/0!') : finite(left / right);
+            case '^':
+                return power(left, right);
+        }
+
+        var order = compare(left, right);
+
+        switch (node.op) {
+            case '=':
+                return order === 0;
+            case '<>':
+                return order !== 0;
+            case '<':
+                return order < 0;
+            case '>':
+                return order > 0;
+            case '<=':
+                return order <= 0;
+        }
+
+        return order >= 0;
+    }
+
+    // As pg_office_formula_result(): a value as Excel passes it on, null for
+    // an empty cell; a leading plus does nothing.
+    function result(node, sheet) {
+        var operand;
 
         switch (node.type) {
             case 'number':
                 return node.value;
             case 'cell':
-                return number(cellValue(sheet, node.row, node.column));
+                return cellValue(sheet, node.row, node.column);
             case 'group':
-                return evaluate(node.inner, sheet);
+                return result(node.inner, sheet);
             case 'unary':
-                left = evaluate(node.operand, sheet);
+                if (node.op === '+') {
+                    return result(node.operand, sheet);
+                }
 
-                return (isError(left) || node.op === '+') ? left : finite(-left);
+                operand = evaluate(node.operand, sheet);
+
+                return isError(operand) ? operand : finite(-operand);
+            case 'percent':
+                operand = evaluate(node.operand, sheet);
+
+                return isError(operand) ? operand : finite(operand / 100);
             case 'binary':
-                left = evaluate(node.left, sheet);
-
-                if (isError(left)) {
-                    return left;
-                }
-
-                right = evaluate(node.right, sheet);
-
-                if (isError(right)) {
-                    return right;
-                }
-
-                switch (node.op) {
-                    case '+':
-                        return finite(left + right);
-                    case '-':
-                        return finite(left - right);
-                    case '*':
-                        return finite(left * right);
-                }
-
-                return (right === 0) ? error('#DIV/0!') : finite(left / right);
+                return binary(node, sheet);
             case 'function':
                 return call(node, sheet);
         }
@@ -747,22 +1109,16 @@
         return error('#VALUE!');
     }
 
-    // A formula's value; =A1 alone (=(A1), =+A1) gives the cell as it is
-    // (empty is 0).
+    // A formula's value; a cell it gives as it is (=A1, =(A1), =+A1, the
+    // answer IF chooses) stays as it is, an empty one is 0.
     function value(tree, sheet) {
-        var one = reference(tree);
+        var found = result(tree, sheet);
 
-        if (one.type === 'cell') {
-            var found = cellValue(sheet, one.row, one.column);
-
-            if (found === null) {
-                return 0;
-            }
-
-            return (typeof found === 'number') ? finite(found) : found;
+        if (found === null || found === undefined) {
+            return 0;
         }
 
-        return evaluate(tree, sheet);
+        return (typeof found === 'number') ? finite(found) : found;
     }
 
     // A sheet's formulas worked out, dependencies first (Tarjan's strongly

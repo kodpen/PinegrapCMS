@@ -58,7 +58,10 @@ function test_office_formula_functions_entries_are_complete()
 {
 	$functions = pg_office_formula_functions();
 
-	pg_assert_same(array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT'), array_keys($functions), "today's five functions, in the list's order");
+	pg_assert_same(array('SUM', 'AVERAGE', 'MIN', 'MAX', 'COUNT', 'IF', 'IFERROR', 'AND', 'OR', 'NOT'), array_keys($functions), "the functions, in the list's order");
+	pg_assert_same(array('IF', 'IFERROR', 'AND', 'OR', 'NOT'), array_keys(array_filter($functions, function ($entry) {
+		return $entry['group'] === 'condition';
+	})), 'the "Condition" group');
 
 	foreach ($functions as $english => $entry) {
 		pg_assert_true((bool) preg_match('/^[A-Z][A-Z0-9.]*$/', $english), $english . ' is an English name');
@@ -70,7 +73,8 @@ function test_office_formula_functions_entries_are_complete()
 
 		pg_assert_true($tree !== null, $english . "'s example is a simple formula: " . $entry['example']);
 		pg_assert_same('=', substr($entry['example'], 0, 1), $english . "'s example starts with =");
-		pg_assert_true(strpos(pg_office_formula_text($tree), $english . '(') === 0, $english . "'s example calls it");
+		// AND, OR and NOT give a truth value, so their examples stand in IF.
+		pg_assert_true((bool) preg_match('/(^|[^A-Z])' . $english . '\(/', pg_office_formula_text($tree)), $english . "'s example calls it");
 	}
 }
 
@@ -94,10 +98,41 @@ function test_office_formula_functions_local_names_stand_apart()
 	}
 }
 
+function test_office_formula_functions_name_key_folds_turkish_letters()
+{
+	pg_assert_same('EGER', pg_office_formula_name_key("E\xC4\x9EER"), 'ğ reads as G');
+	pg_assert_same('EGER', pg_office_formula_name_key("e\xC4\x9Fer"), 'lower case');
+	pg_assert_same('DEGIL', pg_office_formula_name_key("DE\xC4\x9E\xC4\xB0L"), 'İ reads as I');
+	pg_assert_same('SCOU', pg_office_formula_name_key("\xC5\x9F\xC3\xA7\xC3\xB6\xC3\xBC"), 'ş ç ö ü');
+	pg_assert_same('KAREKOK', pg_office_formula_name_key("KAREK\xC3\x96K"), 'Ö reads as O');
+
+	$result = office_formula_functions_test_node('/assets/js/pg_office_formula.js', 'var F = window.pgOfficeFormula;
+console.log(JSON.stringify(["EĞER", "eğer", "DEĞİL", "şçöü", "KAREKÖK"].map(F.nameKey)));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('EGER', 'EGER', 'DEGIL', 'SCOU', 'KAREKOK'), $result, 'the twin folds as PHP does');
+}
+
 function test_office_formula_functions_give_the_names()
 {
-	pg_assert_same(array('SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => "M\xC4\xB0N", 'MAX' => 'MAK', 'COUNT' => 'SAY'), pg_office_formula_names('tr'), 'Turkish names');
-	pg_assert_same(array('SUM' => 'SUM', 'AVERAGE' => 'AVERAGE', 'MIN' => 'MIN', 'MAX' => 'MAX', 'COUNT' => 'COUNT'), pg_office_formula_names('en'), 'English names');
+	pg_assert_same(array(
+		'SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => "M\xC4\xB0N", 'MAX' => 'MAK', 'COUNT' => 'SAY',
+		'IF' => "E\xC4\x9EER", 'IFERROR' => "E\xC4\x9EERHATA", 'AND' => 'VE', 'OR' => 'YADA', 'NOT' => "DE\xC4\x9E\xC4\xB0L",
+	), pg_office_formula_names('tr'), 'Turkish names');
+	pg_assert_same(array(
+		'SUM' => 'SUM', 'AVERAGE' => 'AVERAGE', 'MIN' => 'MIN', 'MAX' => 'MAX', 'COUNT' => 'COUNT',
+		'IF' => 'IF', 'IFERROR' => 'IFERROR', 'AND' => 'AND', 'OR' => 'OR', 'NOT' => 'NOT',
+	), pg_office_formula_names('en'), 'English names');
+
+	// The calculator's unaccented spellings are read too.
+	foreach (array('EGER' => 'IF', 'eger' => 'IF', 'EGERHATA' => 'IFERROR', 'DEGIL' => 'NOT', "de\xC4\x9Fil" => 'NOT', 've' => 'AND', 'YADA' => 'OR') as $typed => $english) {
+		pg_assert_same($english, pg_office_formula_function($typed, 'tr'), $typed . ' in Turkish');
+	}
+
+	pg_assert_same(null, pg_office_formula_function('EGER', 'en'), 'a Turkish spelling is not read in English');
 	pg_assert_same(pg_office_formula_names('en'), pg_office_formula_names('de'), 'a language without names of its own has the English ones');
 	pg_assert_same(pg_office_formula_names('tr'), pg_office_formula_names('TR'), 'the language is read in any case');
 }
