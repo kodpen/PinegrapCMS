@@ -850,6 +850,21 @@ function erp_order_invoice_currency($order, $base)
 }
 
 /**
+ * An amount of an order for the screen, in the currency the order was
+ * charged in: its amounts are kept in that currency, which its invoice is
+ * written in too (erp_order_invoice_currency()). A home order, and one read
+ * before the columns, in the home currency.
+ *
+ * @param int   $amount  Minor units of the order's currency
+ * @param array $order   orders row: charged_currency (optional)
+ * @return string
+ */
+function erp_order_amount_out($amount, $order)
+{
+    return erp_money_out_currency((int) $amount, erp_order_invoice_currency((array) $order, erp_base_currency())['currency']);
+}
+
+/**
  * The name of an order's invoicing lock, as SQL.
  *
  * GET_LOCK names belong to the whole MySQL server, so the database is part of

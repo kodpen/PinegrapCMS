@@ -7,7 +7,8 @@
  * keeps its amounts in that currency (orders.total, refunded_amount, its
  * invoice's figures), so they are printed with its symbol, never the home
  * currency's. The refund step of the order screen's documents card
- * (erp_order_flow_refund_cover_reason()). Run in a PHP process of its own with a
+ * (erp_order_flow_refund_cover_reason()) and the order picker of Invoice an
+ * Order (erp_order_amount_out()). Run in a PHP process of its own with a
  * fake money formatter, since naming another currency's symbol reads the
  * currencies table.
  *
@@ -94,4 +95,27 @@ function test_erp_order_flow_refund_reason_in_the_invoice_currency()
 
 	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
 	pg_assert_same('EUR 2500 was refunded, and return invoices cover EUR 1000. Choose the lines that came back.', (string) $run['out']);
+}
+
+// The order picker prints an order's total in the currency it was charged
+// in; a home order, or one written before the column, in the home currency.
+function test_erp_order_amount_out_in_the_charged_currency()
+{
+	$cases = array(
+		"erp_order_amount_out(12000, array('charged_currency' => 'USD', 'charged_rate' => '35'))" => 'USD 12000',
+		"erp_order_amount_out(12000, array('charged_currency' => 'TRY', 'charged_rate' => '1'))" => 'TRY 12000',
+		"erp_order_amount_out(12000, array())" => 'TRY 12000',
+	);
+
+	foreach ($cases as $call => $expected) {
+		$run = erp_order_flow_currency_test_run($call);
+
+		if ($run === null) {
+			pg_assert_true(true, 'PHP cannot be started again here');
+			return;
+		}
+
+		pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+		pg_assert_same($expected, (string) $run['out'], $call);
+	}
 }

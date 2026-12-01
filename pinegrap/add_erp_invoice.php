@@ -9,9 +9,9 @@
  * number is taken: a number spent on a refused document is a hole in the
  * series that cannot be explained afterwards.
  *
- * A store order is always billed in the base currency. An invoice typed by
- * hand - a sale outside the shop, a supplier's bill, a foreign-currency
- * document - is add_erp_manual_invoice.php.
+ * A store order is billed in the currency it was charged in, at its own
+ * rate. An invoice typed by hand - a sale outside the shop, a supplier's
+ * bill - is add_erp_manual_invoice.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -48,6 +48,7 @@ if (!$_POST) {
     $open_orders = (array) db_items("SELECT orders.id, orders.order_number, orders.total, orders.order_date,
             orders.billing_first_name, orders.billing_last_name, orders.billing_company,
             orders.status, orders.payment_method, orders.transaction_id, orders.paid_at, orders.type,
+            " . (pg_order_charged_ready() ? 'orders.charged_currency, orders.charged_rate,' : '') . "
             TRIM(CONCAT(COALESCE(contacts.first_name, ''), ' ', COALESCE(contacts.last_name, ''))) AS contact_name,
             COALESCE(contacts.company, '') AS contact_company,
             COALESCE(erp_accounts.title, '') AS account_title
@@ -84,7 +85,7 @@ if (!$_POST) {
         }
 
         // liveform prints option labels as-is and the billing name was typed by the customer.
-        $label = h('#' . $order['order_number'] . ' - ' . $who . ' - ' . erp_money_out((int) $order['total']));
+        $label = h('#' . $order['order_number'] . ' - ' . $who . ' - ' . erp_order_amount_out((int) $order['total'], $order));
 
         if (pg_order_awaiting_payment($order)) {
             $label .= h(' — ' . lang('awaiting payment'));
