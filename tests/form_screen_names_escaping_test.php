@@ -39,8 +39,9 @@ function test_form_screen_custom_form_select_names_escaped()
 
 		pg_assert_same(0, preg_match('/\$custom_form_options\[\$name\]/', $source), $file . ': form name used raw as option label');
 		// The labels come escaped from pg_submitted_form_list_options()
-		// (tests/submitted_form_list_test.php).
-		pg_assert_same(1, preg_match('/pg_submitted_form_list_options\(pg_submitted_form_list_custom_forms\(\)\)/', $source), $file . ': options from the shared, escaping helper');
+		// (tests/submitted_form_list_test.php); Add a submission first
+		// leaves out the binned forms (pg_submitted_form_live_forms()).
+		pg_assert_same(1, preg_match('/pg_submitted_form_list_options\((pg_submitted_form_live_forms\()?pg_submitted_form_list_custom_forms\(\)\)/', $source), $file . ': options from the shared, escaping helper');
 	}
 }
 
