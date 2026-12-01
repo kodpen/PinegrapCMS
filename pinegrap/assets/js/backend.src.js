@@ -131,6 +131,24 @@ window.pgSettingsFoldPick = function (keys, asks) {
     return '';
 };
 
+// The open row of each list of folded rows inside scope, in reading order. A
+// category with tabs (E-mail) holds a list a tab, each with a row of its own
+// open; a list with none open is left out.
+window.pgSettingsFoldOpenKeys = function (scope) {
+    var lists = scope ? scope.querySelectorAll('.pg-set-fold') : [];
+    var keys = [];
+
+    for (var i = 0; i < lists.length; i++) {
+        var open = lists[i].querySelector(':scope > .pg-set-fold-item.is-open');
+
+        if (open) {
+            keys.push(String(open.getAttribute('data-pg-fold') || ''));
+        }
+    }
+
+    return keys;
+};
+
 // The tabs of a settings category (E-mail's Sending and Mailboxes): a tab
 // shows its panel and hides the others, every panel's fields still post. The
 // tab is kept in the address: #settings/<category>/<panel id> in the dialog,
@@ -14201,15 +14219,18 @@ window.pgCodeEditorReady = function (markup, done) {
 
         locate(key);
 
-        // The folded row open before a save stays open; the pane read first
-        // keeps the row the server chose (the first part that needs
-        // attention). reopen() below may open the row of its drawer instead.
+        // The folded row open before a save stays open, in each list of rows
+        // (a tab has its own); the pane read first keeps the row the server
+        // chose (the first part that needs attention). reopen() below may
+        // open the row of its drawer instead.
         if (place) {
-            var folds = $pane.find('.pg-set-fold-item').map(function () {
-                return this.getAttribute('data-pg-fold');
-            }).get();
+            $pane.find('.pg-set-fold').each(function () {
+                var keys = $(this).children('.pg-set-fold-item').map(function () {
+                    return this.getAttribute('data-pg-fold');
+                }).get();
 
-            window.pgSettingsFoldOpenKey($pane[0], window.pgSettingsFoldPick(folds, [place.fold]));
+                window.pgSettingsFoldOpenKey(this, window.pgSettingsFoldPick(keys, place.folds));
+            });
         }
 
         if (place) {
@@ -14451,7 +14472,7 @@ window.pgCodeEditorReady = function (markup, done) {
 
         return {
             scroll: form.scrollTop,
-            fold: window.pgSettingsFoldKey(form),
+            folds: window.pgSettingsFoldOpenKeys(form),
             drawer: keep ? from.id : '',
             drawerScroll: (keep && body) ? body.scrollTop : 0
         };
