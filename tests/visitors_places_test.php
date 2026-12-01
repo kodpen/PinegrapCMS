@@ -57,7 +57,29 @@ function test_visitors_places_known_counts_visits_with_a_value()
 		array('value' => 'TR', 'visits' => 5),
 		array('value' => ' ', 'visits' => 3),
 		array('value' => 'DE', 'visits' => 2),
-	)));
+	), 20));
+}
+
+function test_visitors_places_known_counts_countries_past_the_listed_ones()
+{
+	// Visits from countries the top list does not reach still know a place:
+	// the known count is every visit but the ones without a country.
+	pg_assert_same(85, pg_visitors_places_known(array(
+		array('value' => 'TR', 'visits' => 50),
+		array('value' => '', 'visits' => 15),
+		array('value' => 'DE', 'visits' => 10),
+	), 100));
+
+	pg_assert_same(100, pg_visitors_places_known(array(array('value' => 'TR', 'visits' => 60)), 100), 'no visit without a country');
+	pg_assert_same(0, pg_visitors_places_known(array(array('value' => '', 'visits' => 12)), 10), 'never below none');
+}
+
+function test_visitors_places_reads_every_country()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/visitors/places.php');
+
+	pg_assert_contains("pg_visitor_breakdown('country', \$period['from'], \$period['to'], PG_VISITORS_PLACES_COUNTRY_DEPTH)", $source);
+	pg_assert_true(PG_VISITORS_PLACES_COUNTRY_DEPTH >= 250, 'deeper than the list of country codes');
 }
 
 function test_visitors_places_split_names_parts_and_puts_the_rest_in_unknown()
