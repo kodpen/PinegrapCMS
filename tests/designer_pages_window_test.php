@@ -159,7 +159,7 @@ function test_designer_pages_window_drag_onto_a_group_writes_the_tab_layout()
 		. 'function _pgTabsRender() { rendered++; }' . "\n"
 		. 'var editable = true; function _pgTabLayoutEditable() { return editable; }' . "\n"
 		. 'function _pgApiPost(ep, body) { posts.push([ep, JSON.parse(JSON.stringify(body))]); return Promise.resolve({ status: "success" }); }' . "\n"
-		. 'var _design = { styleId: 7 }, _pgTabProto = {}, _pgTabLayoutTimer = 0;' . "\n"
+		. 'var _design = { styleId: 7 }, _pgTabProto = {}, _pgTabFlows = [], _pgTabLayoutTimer = 0;' . "\n"
 		. 'var _pgTabGroups = { shop: { name: "Shop", color: "green" }, acc: { name: "Account", color: "blue" } };' . "\n"
 		. 'var _pages = [{ key: "a", page_id: 1, tabGroup: "shop" }, { key: "b", page_id: 2, tabGroup: "shop" }, { key: "c", page_id: 3, tabGroup: "acc" }, { key: "d", page_id: 4, tabGroup: "" }];' . "\n"
 		. 'var drop = [];' . "\n"

@@ -357,7 +357,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains("ui.tabComments = sideTab('comments', 'bi-chat-square-text', _sdT('Comments'));", $build, 'a Comments tab');
 	pg_assert_contains("ui.comments = _sdProtoEl('div', 'sd-proto-comments');", $build, 'the Comments pane');
 	$side = designer_canvas_bar_fn($js, '_sdProtoSide');
-	pg_assert_contains("if (tab !== 'comments' || !_sdProto.pc.on) tab = 'links';", $side, 'Comments only while the part runs');
+	pg_assert_contains("if (!(tab === 'comments' && _sdProto.pc.on) && !(tab === 'flows' && _pgTabLayoutReady())) tab = 'links';", $side, 'Comments only while the part runs, Flows once the tab layout is read');
 	pg_assert_contains('one[1].hidden = !on;', $side, 'one pane shown at a time');
 	$show = designer_canvas_bar_fn($js, '_sdProtoListShow');
 	pg_assert_contains("ui.listToggle.setAttribute('aria-expanded', open ? 'true' : 'false');", $show, 'the narrow screen\'s Links says whether the panel is open');
