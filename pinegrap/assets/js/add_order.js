@@ -81,6 +81,7 @@
         results: byId('pg_sale_results'),
         customer: byId('pg_sale_customer'),
         rows: byId('pg_sale_rows'),
+        head: byId('pg_sale_head'),
         count: byId('pg_sale_count'),
         summary: byId('pg_sale_summary'),
         summaryCard: byId('pg_sale_summary_card'),
@@ -447,6 +448,11 @@
         el.summary.innerHTML = cart.summary;
         state.total = Number(cart.total_cents) || 0;
         state.count = Number(cart.count) || 0;
+        // An empty cart is one row across every column: its headings would
+        // stand on widths of their own and jump with the first line.
+        if (el.head) {
+            el.head.hidden = (state.count === 0);
+        }
 
         var flash = el.rows.querySelector('.pg-sale-flash');
         if (flash) {
