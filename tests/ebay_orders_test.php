@@ -135,6 +135,24 @@ function test_ebay_orders_package_of_a_paid_order()
 	pg_assert_same(7979, $totals['total'], 'the total eBay gives');
 }
 
+// An account deletion notice names the buyer by eBay username and finds
+// their orders by the contact's nickname (pg_ebay_buyer_orders()), so the
+// package carries the username and the importer writes it there.
+function test_ebay_orders_package_carries_the_buyer_username()
+{
+	$data = ebay_orders_test_fixture('orders.json');
+	$package = pg_ebay_order_package($data['orders'][0]);
+
+	pg_assert_same('buyer_one', $package['customer']['nickname']);
+	pg_assert_same('buyer_one', mp_order_nickname($package['customer']), 'the contact\'s nickname');
+	pg_assert_same(str_repeat('n', 50), mp_order_nickname(array('nickname' => ' ' . str_repeat('n', 60) . ' ')), 'the column\'s 50 characters, as the notice is matched');
+	pg_assert_same('', mp_order_nickname(array('first_name' => 'Anna')), 'a marketplace that names none');
+
+	$order = $data['orders'][0];
+	unset($order['buyer']);
+	pg_assert_same('', pg_ebay_order_package($order)['customer']['nickname']);
+}
+
 function test_ebay_orders_unpaid_order_is_not_a_package()
 {
 	$data = ebay_orders_test_fixture('orders.json');
