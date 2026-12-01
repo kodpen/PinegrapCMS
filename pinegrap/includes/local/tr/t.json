@@ -10263,6 +10263,7 @@
     "This form has no file upload field called {var:1}.": "Bu formda {var:1} adlı bir dosya yükleme alanı yok.",
     "This form has no media field: its records share the site's default share image.": "Bu formun medya alanı yok: kayıtları sitenin varsayılan paylaşım görselini paylaşıyor.",
     "This form is <strong>orphaned</strong> — the page it belonged to is gone. Move it to this page and it becomes this page's form, edited from here.": "Bu form <strong>öksüz</strong> — ait olduğu sayfa yok. Bu sayfaya taşırsanız artık bu sayfanın formu olur ve buradan düzenlenir.",
+    "This form is in the Recycle Bin. Restore its page first.": "Bu form Geri Dönüşüm Kutusu'nda. Önce sayfasını geri yükleyin.",
     "This form notifies nobody: no notification address and no auto-reply.": "Bu form kimseye bildirim göndermiyor: bildirim adresi yok, otomatik yanıt kapalı.",
     "This form was drawn in the Page Design Studio. Its fields are added, changed and removed there; a change made on this screen would be overwritten by the next design save. A field's variable (^^name^^) puts its value into the form's e-mails.": "Bu form Sayfa Tasarım Stüdyosu'nda çizildi. Alanları orada eklenir, değiştirilir ve silinir; bu ekranda yapılan bir değişiklik bir sonraki tasarım kaydında geri alınır. Bir alanın değişkeni (^^ad^^) o alanın değerini formun e-postalarına yazar.",
     "This form's name in the submission lists and the form pickers.": "Gönderim listelerinde ve form seçicilerinde bu formun adı.",

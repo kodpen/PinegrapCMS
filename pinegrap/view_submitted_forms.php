@@ -680,10 +680,11 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
         }
     }
 
-    // A form whose page is gone or holds no form any more takes no new
-    // submissions: Create opens the custom form picker instead.
+    // A form whose page is gone, holds no form any more or is in the Recycle
+    // Bin takes no new submissions: Create opens the custom form picker
+    // instead.
     foreach ($custom_forms as $custom_form) {
-        if (!empty($custom_form['gone']) && ((string) $custom_form['id'] === (string) $selected_custom_form_page_id)) {
+        if ((!empty($custom_form['gone']) || !empty($custom_form['binned'])) && ((string) $custom_form['id'] === (string) $selected_custom_form_page_id)) {
             $selected_custom_form_page_id = '';
         }
     }
@@ -691,6 +692,17 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     // If a single custom form is selected, then deep link straight to its fields.
     if ($selected_custom_form_page_id != '') {
         $output_add_submitted_form_url .= '?page_id=' . urlencode($selected_custom_form_page_id);
+    }
+
+    // "Create": "New form" opens the design chooser for a person who may
+    // add a visual page (as Pages › Add Page), "Add a submission" the
+    // submission screen; a site with no live form says so in the list.
+    require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+    $may_design = pg_designer_is_full($user);
+    $output_create_button = pg_submitted_form_create_button($may_design, $output_add_submitted_form_url);
+
+    if (!pg_submitted_form_live_forms($custom_forms)) {
+        $list_source['empty'] = pg_submitted_form_list_no_form_empty($may_design);
     }
 
     $output_delete_forms_button = '';
@@ -768,7 +780,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
                 ' . $liveform->get_warnings() . '
                 ' . $liveform->output_notices() . '
                 <nav id="button_bar" class="pg-toolbar navigation" aria-label="' . h(lang('Button Bar')) . '">
-                            <a class="btn btn-sm btn-solid theme-primary m-1" href="' . $output_add_submitted_form_url . '"><span class="bi bi-plus-circle me-3"></span>' . lang(array('string'=>'Create') ) . '</a>
+                            ' . $output_create_button . '
                             ' . pg_place_map_list_tools($selected_custom_form_page_id) . '
                             <form action="view_submitted_forms.php" method="get" class="disable_shortcut d-inline-block">
                                 ' . get_token_field() . '
@@ -866,6 +878,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Forms') || pg_list_excel_asked()) {
     }());
 </script>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . '
+' . ($may_design ? pg_designer_target_modal() : '') . '
 ' .
     output_footer();
     print $output;
