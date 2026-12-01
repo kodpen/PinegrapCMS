@@ -2796,40 +2796,188 @@ function pg_sw_list_record_filter_clause($custom_form_page_id, $list_cfg, $view_
     return pg_sw_record_filter_clause($custom_form_page_id, pg_sw_merge_record_filters($list_cfg, $view_cfg), $detail_page_id, false, $request);
 }
 
-// Whether one record of a form passes a record view's filters. A query of
-// its own: the standard fields' joins use fixed aliases (submitter,
-// submitted_form_info, ...) that the record query may already hold. A failed
-// query, or a filter naming a field the form no longer has or an unknown
-// operator, counts as not passing.
+// How one record of a form stands against a record view's filters: 'pass',
+// 'rows' (the filters apply and the record's rows fail them: a draft, a
+// future date), 'closed' (a filter names a field the form lacks, an unknown
+// operator or a value from the address), 'error' (a failed query) or 'none'
+// (no form or record named). A query of its own: the standard fields' joins
+// use fixed aliases (submitter, submitted_form_info, ...) that the record
+// query may already hold.
 //
 // One request asks the same question up to three times (the pretty address,
 // the head context, the widget), so the answer is kept for the request.
-function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+function pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
 {
     static $cache = array();
     $custom_form_page_id = (int)$custom_form_page_id;
     $form_id             = (int)$form_id;
-    if ($custom_form_page_id <= 0 || $form_id <= 0) return false;
-    if (!is_array($filters) || !$filters) return true;
+    if ($custom_form_page_id <= 0 || $form_id <= 0) return 'none';
+    if (!is_array($filters) || !$filters) return 'pass';
     $key = $custom_form_page_id . '|' . $form_id . '|' . (int)$detail_page_id . '|' . md5(serialize($filters));
     if (isset($cache[$key])) return $cache[$key];
     $clause = pg_sw_record_filter_clause($custom_form_page_id, $filters, $detail_page_id, true);
-    if ($clause['closed']) {
-        $passes = false;
-    } elseif ($clause['where'] === '') {
-        $passes = true;
-    } else {
-        $passes = (int)db_value(
+    $count  = null;
+    if (!$clause['closed'] && $clause['where'] !== '') {
+        $count = db_value(
             "SELECT COUNT(*) FROM forms
              {$clause['join']}
              WHERE forms.id = '" . $form_id . "'
                AND forms.page_id = '" . $custom_form_page_id . "'
                {$clause['where']}"
-        ) > 0;
+        );
     }
     // The search index asks once per record of the site in one process.
     if (count($cache) >= 256) $cache = array();
-    return $cache[$key] = $passes;
+    return $cache[$key] = pg_sw_record_filter_state_of($clause, $count);
+}
+
+// pg_sw_record_filter_state()'s answer from the clause
+// (pg_sw_record_filter_clause(..., true)) and the count its query returned
+// (null or false when it failed or was not run). Pure.
+function pg_sw_record_filter_state_of($clause, $count)
+{
+    if (!is_array($clause) || !empty($clause['closed'])) return 'closed';
+    if (!isset($clause['where']) || $clause['where'] === '') return 'pass';
+    if ($count === null || $count === false || !is_scalar($count)) return 'error';
+    return ((int)$count > 0) ? 'pass' : 'rows';
+}
+
+// Whether one record of a form passes a record view's filters
+// (pg_sw_record_filter_state()). A failed query, or a filter naming a field
+// the form no longer has or an unknown operator, counts as not passing.
+function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $detail_page_id = 0)
+{
+    return pg_sw_record_filter_state($custom_form_page_id, $filters, $form_id, $detail_page_id) === 'pass';
+}
+
+// Whether a record that is not live is drawn on its designed page for the
+// person asking: its rows alone failed the record view's filters ($state
+// 'rows', pg_sw_record_filter_state()), a person is signed in, and that
+// person may edit the form's records (the Submitted Form screen's right).
+// $may_edit is a bool or a callable asked last, so a visitor's request reads
+// nothing more. A page closed for another reason ('closed', 'error') stays
+// closed. Pure.
+function pg_sw_record_staff_preview($state, $signed_in, $may_edit)
+{
+    if ($state !== 'rows' || !$signed_in) return false;
+    return (bool)(is_callable($may_edit) ? call_user_func($may_edit) : $may_edit);
+}
+
+// What a record view answers for one record: 'visible' (the page shows it to
+// anyone the access setting lets in: head tags, comments, watchers) and
+// 'staff_preview' (only the body is drawn, for staff, marked not live).
+// $found: the record exists; $access_visible: the access setting lets this
+// person see it (pg_sw_submitted_form_visible()); $bypass: an e-mail drawn
+// for a record the server named (pg_sw_record_filter_bypass()). Pure.
+function pg_sw_record_view_answer($found, $access_visible, $bypass, $state, $signed_in, $may_edit)
+{
+    $open    = $found && $access_visible;
+    $visible = $open && ($bypass || $state === 'pass');
+    return array(
+        'visible'       => $visible,
+        'staff_preview' => $open && !$visible && !$bypass && pg_sw_record_staff_preview($state, $signed_in, $may_edit),
+    );
+}
+
+// Whether a record view page's pretty address keeps the record its name
+// names: a live record, or one staff with the right see. Pure.
+function pg_sw_record_route_keeps($state, $signed_in, $may_edit)
+{
+    return $state === 'pass' || pg_sw_record_staff_preview($state, $signed_in, $may_edit);
+}
+
+// The record this request draws as a staff view, or, with an id, marks it
+// (the record view widget does, once it draws one). null when none.
+// get_page.php reads it for the headers and the strip.
+function pg_sw_record_staff_preview_shown($form_id = null)
+{
+    static $shown = null;
+    if ($form_id !== null) $shown = ((int)$form_id > 0) ? (int)$form_id : null;
+    return $shown;
+}
+
+// The header lines of a staff view: kept out of every index and every
+// cache. Pure.
+function pg_sw_record_staff_preview_headers()
+{
+    return array('X-Robots-Tag: noindex, nofollow', 'Cache-Control: private, no-store');
+}
+
+// The strip that marks a staff view, at the top of the page body and outside
+// the design's tree: in the page flow (the editor toolbar, fixed above the
+// page, is never covered), its own colours in light and dark whatever the
+// design. The right padding keeps the text clear of the editor's button box
+// (#software_pinegrap_button_container, fixed top right on every width).
+// $edit_url: the panel's edit screen, '' for no link. Pure.
+function pg_sw_record_staff_preview_strip_html($edit_url)
+{
+    $css = '.pg-record-staff-preview{box-sizing:border-box;margin:0;padding:.75rem 9rem .75rem 1rem;background:#fff3cd;color:#523e02;border-bottom:1px solid #e9c46a;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:1rem;line-height:1.5;text-align:center}'
+        . '.pg-record-staff-preview a{color:inherit;font-weight:600;text-decoration:underline;margin-inline-start:.75rem}'
+        . '[data-bs-theme="dark"] .pg-record-staff-preview,.pg-record-staff-preview[data-bs-theme="dark"]{background:#332701;color:#ffe69c;border-bottom-color:#664d03}';
+    $edit_url = (string)$edit_url;
+    return '<style>' . pg_style_tag_css($css) . '</style>'
+        . '<div class="pg-record-staff-preview" role="status">'
+        . h(lang('This record is not live. Only staff who may edit it see this page.'))
+        . ($edit_url !== '' ? '<a href="' . h($edit_url) . '">' . h(lang('Edit record')) . '</a>' : '')
+        . '</div>';
+}
+
+// Puts the strip right after the page's <body> tag, or first in a page
+// without one. Pure.
+function pg_sw_record_staff_preview_insert($content, $html)
+{
+    $content = (string)$content;
+    if ((string)$html === '') return $content;
+    if (preg_match('/<body\b[^>]*>/i', $content, $match, PREG_OFFSET_CAPTURE)) {
+        $at = $match[0][1] + strlen($match[0][0]);
+        return substr($content, 0, $at) . $html . substr($content, $at);
+    }
+    return $html . $content;
+}
+
+// get_page.php: a page that drew a staff view (pg_sw_record_staff_preview_shown())
+// gets the strip, the headers, and is marked drawn for this person, so the
+// page cache neither keeps nor serves it.
+function pg_sw_record_staff_preview_inject($content)
+{
+    $form_id = pg_sw_record_staff_preview_shown();
+    if ($form_id === null) return $content;
+    if (function_exists('pg_page_cache_personal')) pg_page_cache_personal('record_staff_preview');
+    if (!headers_sent()) {
+        foreach (pg_sw_record_staff_preview_headers() as $line) header($line);
+    }
+    return pg_sw_record_staff_preview_insert($content, pg_sw_record_staff_preview_strip_html(pg_sw_backend_edit_url('edit_submitted_form.php', $form_id)));
+}
+
+// The panel's Submitted Form screen: the record's address on its designed
+// record page when the record is not live there and the person may see it
+// as staff (pg_sw_record_staff_preview()), else ''. $row: forms row with id,
+// page_id, complete, reference_code and address_name.
+function pg_sw_record_staff_preview_page_url($row)
+{
+    if (!is_array($row) || (string)($row['reference_code'] ?? '') === '') return '';
+    $form_page_id = (int)($row['page_id'] ?? 0);
+    if ($form_page_id <= 0) return '';
+    if (!function_exists('pg_ap_record_page') && defined('PG_FUNCTIONS_DIR')) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/activitypub_outbox.php');
+    }
+    if (!function_exists('pg_ap_record_page')) return '';
+    $page = pg_ap_record_page($form_page_id);
+    if ($page === null) return '';
+    $state = pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($page['cfg']), (int)$row['id'], (int)$page['page_id']);
+    if (!pg_sw_record_staff_preview($state, true, function () use ($form_page_id) {
+        return pg_sw_can_edit_submitted_forms($form_page_id);
+    })) return '';
+    return pg_sw_record_url($page['page_name'], (string)$row['reference_code'], (string)($row['address_name'] ?? ''), pg_sw_form_pretty_urls($form_page_id));
+}
+
+// The Submitted Form screen's "View on the page" button (new tab), '' for
+// no address. Pure.
+function pg_sw_record_staff_preview_panel_button($url)
+{
+    $url = (string)$url;
+    if ($url === '') return '';
+    return '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h($url) . '" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1" aria-hidden="true"></i>' . h(lang('View on the page')) . '</a>';
 }
 
 /**
@@ -2847,10 +2995,13 @@ function pg_sw_record_passes_filters($custom_form_page_id, $filters, $form_id, $
  * named ($email with $form_id, pg_sw_record_filter_bypass()): a form's
  * confirmation or notification shows the record just submitted, whatever
  * its state. A ?r= record on a page asked for with ?email=true is not one.
+ * Staff who may edit the form's records see such a record's body
+ * (`staff_preview`, pg_sw_record_view_answer()); `visible` stays false, so
+ * the head, comments and watchers stay as for a hidden record.
  *
  * Returns null when the page carries no such widget, otherwise
  * array('custom_form_page_id', 'access_control', 'form' => row or null,
- * 'visible' => bool). The row carries id, page_id, reference_code, user_id,
+ * 'visible' => bool, 'staff_preview' => bool). The row carries id, page_id, reference_code, user_id,
  * form_editor_user_id, form_editor_username and form_editor_email_address.
  */
 function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
@@ -2895,12 +3046,24 @@ function pg_sw_record_comment_context($page_id, $form_id = 0, $email = false)
         if (!is_array($form) || empty($form['id'])) $form = null;
     }
 
+    $found  = ($form !== null);
+    $answer = pg_sw_record_view_answer(
+        $found,
+        $found && pg_sw_submitted_form_visible($form, $access, $page_id),
+        $email,
+        $found ? pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id) : 'none',
+        pg_sw_edit_chips_on(),
+        function () use ($custom_form_page_id) {
+            return pg_sw_can_edit_submitted_forms($custom_form_page_id);
+        }
+    );
+
     return $cache[$key] = array(
         'custom_form_page_id' => $custom_form_page_id,
         'access_control'      => $access,
         'form'                => $form,
-        'visible'             => ($form !== null) && pg_sw_submitted_form_visible($form, $access, $page_id)
-                                 && ($email || pg_sw_record_passes_filters($custom_form_page_id, pg_sw_record_view_filters($cfg), $form['id'], $page_id)),
+        'visible'             => $answer['visible'],
+        'staff_preview'       => $answer['staff_preview'],
     );
 }
 
@@ -3504,7 +3667,16 @@ function pg_sw_route_record_address($page_id, $segment)
         $form_page_id = pg_sw_form_widget_form_page_id($item_view['cfg']);
         if ($form_page_id > 0 && pg_sw_form_pretty_urls($form_page_id)) {
             $record = pg_sw_record_by_address($form_page_id, $segment);
-            if ($record && !pg_sw_record_passes_filters($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id)) {
+            // A record the filters keep out keeps its name only for staff
+            // who may edit it (pg_sw_record_staff_preview()); for everyone
+            // else the name answers like an unknown one.
+            if ($record && !pg_sw_record_route_keeps(
+                pg_sw_record_filter_state($form_page_id, pg_sw_record_view_filters($item_view['cfg']), $record['id'], $page_id),
+                pg_sw_edit_chips_on(),
+                function () use ($form_page_id) {
+                    return pg_sw_can_edit_submitted_forms($form_page_id);
+                }
+            )) {
                 $record = null;
             }
             if (!$record) {
@@ -3673,7 +3845,9 @@ function pg_sw_list_detail_target($detail_page_id, $custom_form_page_id)
 //   title_field, title_suffix — the page's <title> (pg_sw_record_title())
 //   filters               — the list widget's filters: a record outside them
 //                           is not found (pg_sw_record_passes_filters());
-//                           an e-mail page shows its record regardless
+//                           an e-mail page shows its record regardless, and
+//                           staff who may edit it see it marked not live
+//                           (pg_sw_record_staff_preview())
 //   (no key)              — the record shown counts one view on this page,
 //                           in get_page.php (pg_sw_record_view_seen())
 //
@@ -3805,9 +3979,27 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // form's administrators), not by whoever holds the session.
     // A record outside the widget's filters (a draft under a "Status is
     // equal to Published" filter) is not there for the address either.
-    $allowed = !$form_row || ($email_record_id > 0)
-        || (pg_sw_submitted_form_visible($form_row, $access_control, _pg_sw_current_page_id())
-            && pg_sw_record_passes_filters($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id()));
+    // Staff who may edit the form's records see such a record, marked not
+    // live (pg_sw_record_staff_preview(); get_page.php sends the strip and
+    // the headers); it counts no view.
+    $staff_preview = false;
+    if ($form_row && $email_record_id === 0) {
+        $answer = pg_sw_record_view_answer(
+            true,
+            pg_sw_submitted_form_visible($form_row, $access_control, _pg_sw_current_page_id()),
+            false,
+            pg_sw_record_filter_state($custom_form_page_id, pg_sw_record_view_filters($cfg), $form_row['id'], _pg_sw_current_page_id()),
+            pg_sw_edit_chips_on(),
+            function () use ($custom_form_page_id) {
+                return pg_sw_can_edit_submitted_forms($custom_form_page_id);
+            }
+        );
+        $staff_preview = $answer['staff_preview'];
+        $allowed = $answer['visible'] || $staff_preview;
+        if ($staff_preview) pg_sw_record_staff_preview_shown((int)$form_row['id']);
+    } else {
+        $allowed = true;
+    }
     $found_and_allowed = ($form_row && $allowed);
 
     // With pretty URLs on, the segment names the record (the router turned
@@ -3839,7 +4031,7 @@ function _render_system_widget_form_item_view($custom_form_page_id, $tree_json, 
     // background render (search index, SEO pass, canvas preview, e-mail)
     // never counts, and the flags below only say so twice. A record not
     // found, denied or outside the filters is never registered.
-    if ($found_and_allowed && $email_record_id === 0 && empty($sw_ctx['email'])
+    if ($found_and_allowed && !$staff_preview && $email_record_id === 0 && empty($sw_ctx['email'])
         && !(function_exists('pg_seo_rendering') && pg_seo_rendering())
         && !(defined('UPDATE_SEARCH_INDEX') && UPDATE_SEARCH_INDEX === true)) {
         pg_sw_record_view_seen((int)$form_row['id'], _pg_sw_current_page_id());

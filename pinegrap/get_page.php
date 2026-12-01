@@ -3349,6 +3349,13 @@ if (function_exists('pg_course_notice_inject') && $rendered_html_page) {
 	$content = pg_course_notice_inject($content, $page_id);
 }
 
+// A record that is not live, drawn for staff who may edit it
+// (pg_sw_record_staff_preview()): the strip that says so, noindex and no
+// cache. Before the page cache, which then neither keeps nor serves it.
+if (function_exists('pg_sw_record_staff_preview_inject') && $rendered_html_page) {
+	$content = pg_sw_record_staff_preview_inject($content);
+}
+
 // The real-user speed beacon (includes/fn/page_vitals.php): only on the page a
 // visitor sees, never to staff, the panel's preview or a background render.
 // Before the page cache, so the stored copy measures its visits too.

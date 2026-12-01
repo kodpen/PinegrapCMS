@@ -444,6 +444,17 @@ if (!$_POST) {
         $output_workspace_button = ws_record_button($user, 'form', $id, trim($form_name . ' ' . $reference_code));
     }
 
+    // A record that is not live on its designed record page (a draft, a
+    // future date) is opened there for staff who may edit it, marked not
+    // live (pg_sw_record_staff_preview()). A live record has no button.
+    $output_page_button = pg_sw_record_staff_preview_panel_button(pg_sw_record_staff_preview_page_url(array(
+        'id'             => $id,
+        'page_id'        => $custom_form_page_id,
+        'reference_code' => $reference_code,
+        'address_name'   => $old_address_name,
+    )));
+    $output_summary_buttons = trim($output_page_button . ' ' . $output_workspace_button);
+
     // The page a site's Edit button opened this screen from
     // (pg_sw_backend_edit_url()): saving or cancelling goes back there.
     // Only a path on this site.
@@ -505,8 +516,8 @@ if (!$_POST) {
                                 . pg_submitted_form_status_row(lang('Submitted Date'), get_relative_time(array('timestamp' => $submitted_timestamp)) . $submitted_username, false)
                                 . pg_submitted_form_status_row(lang('Last Modified Date'), get_relative_time(array('timestamp' => $last_modified_timestamp)) . $last_modified_username) . '
                                         </dl>'
-                                . (($output_workspace_button !== '') ? '
-                                        <div class="mt-3">' . $output_workspace_button . '</div>' : ''))
+                                . (($output_summary_buttons !== '') ? '
+                                        <div class="mt-3 d-flex flex-wrap gap-2">' . $output_summary_buttons . '</div>' : ''))
                             . $output_reply['card']
                             . $output_application['card']
                             . pg_submitted_form_status_card(lang('Form Editor'), '
