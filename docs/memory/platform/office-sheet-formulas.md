@@ -9,7 +9,7 @@ description: Start file for simple formulas in the Excel editor (SUM, IF, AND, +
 - Owner (2026-11-29, poll 276): the list rises to the calculator's level (`workflow/decisions-made-product-126.md`). Built step by step by plan `plans/sheet-formulas-calculator.md`; what follows is what a cell takes today.
 
 ## What is a simple formula?
-- Numbers, references and ranges of the same sheet, `+ - * / ^`, percent, comparisons, brackets, a leading minus, SUM, AVERAGE, MIN, MAX, COUNT, IF, IFERROR, AND, OR, NOT; English names or the panel's language (Turkish TOPLA, ORTALAMA, MİN, MAK, SAY, EĞER, EĞERHATA, VE, YADA, DEĞİL), arguments parted by `,` or `;`. The exact rules and Excel's limits: `office-formula-engine.md`, `office-formula-conditions.md`.
+- Numbers, references and ranges of the same sheet, `+ - * / ^`, percent, comparisons, brackets, a leading minus, SUM, AVERAGE, MIN, MAX, COUNT, PRODUCT, MEDIAN, IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD; English names or the panel's language (Turkish as Excel's: TOPLA, EĞER, YUVARLA, KAREKÖK and the rest), arguments parted by `,` or `;`. The exact rules and Excel's limits: `office-formula-engine.md`, `office-formula-conditions.md`, `office-formula-numbers.md`.
 - Text and empty cells count as Excel counts them; a division by zero, a text operand or a circle gives the cell `#DIV/0!`, `#VALUE!` or `#REF!`, never a refusal of the save.
 
 ## Which file holds what?
@@ -22,5 +22,5 @@ description: Start file for simple formulas in the Excel editor (SUM, IF, AND, +
 - Other functions, other sheets' references, names, array formulas, moving a formula's references on fill down or paste, charts, pivot tables, page layout (`office-files-scope.md`).
 
 ## How is a new function added?
-- Only by an owner decision. Poll 276 names fourteen more (IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN) with comparisons, `^` and percent; that list is the limit, and the plan's steps add them (the first five and the operators: SC2, #12584).
+- Only by an owner decision. Poll 276 names fourteen more (IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN) with comparisons, `^` and percent; that list is the limit, and the plan's steps add them (the first five and the operators: SC2, #12584; the nine number functions: SC3, #12634); the list is now complete, and `tests/office_formula_calculator_test.php` ties it to the calculator's (`office-formula-numbers.md`).
 - A function goes in the reader, its value rule and the names per language in `office_formula.php`, the same in the twin, with cases in `tests/office_formula_test.php` that `tests/office_formula_twin_test.php` runs through both.

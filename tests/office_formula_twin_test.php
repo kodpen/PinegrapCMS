@@ -98,6 +98,9 @@ function office_formula_twin_test_texts()
 		'=IF(OR(A1>0,B1>0),1,0)', '=IF(NOT(A1),1,0)', '=SUM(A1>0,B1)', '=IF(A1<=1,IF(A1>=0,1,2),3)', '=IF(1,2,3)+(4<5)', '=A1*10%',
 		'= if( a1 >= 2 ; b1 ; 0 )', '=50 %+-2 ^ 2', "=E\xC4\x9EER(VE(A1>0;B1<5);EGERHATA(A1/B1;0);DEGIL(A1)*1)", '=eger(a1;1;2)',
 		'=yada(A1)*1', '=1' . str_repeat('%', 64), '=1' . str_repeat('%', 65), '=SUM(1' . str_repeat('%', 63) . ')',
+		'=ROUND(B2/3,2)', '=ROUND(A1)', '=ROUND(A1:A2,2)', '=ABS(A1,B1)', '=SQRT(A1:A2)', '=PRODUCT()', '=MEDIAN(A1:A9,3)', '=YUVARLA(A1,2)',
+		'=yuvarla(A1;2)+yukar' . "\xC4\xB1" . 'yuvarla(A1;0)+asagiyuvarla(A1;-1)+MUTLAK(A1)+karekok(A1)+KUVVET(A1;2)+mod(A1;3)+carpim(A1:A3)+ORTANCA(A1:A3)',
+		"=A\xC5\x9EA\xC4\x9EIYUVARLA(KAREK\xC3\x96K(\xC3\x87ARPIM(A1:B2));1)", '=PMT(1,2,3)', '=INT(A1)',
 	);
 }
 
