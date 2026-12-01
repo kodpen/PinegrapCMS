@@ -237,3 +237,39 @@ function test_office_xlsx_cell_edit_sheet_added_to_an_openpyxl_book()
 	pg_assert_contains('<sheet xmlns:r="' . $rns . '" name="Yeni" sheetId="4" r:id="rId10"/></sheets>', (string) $out['xl/workbook.xml'], 'the new sheet declares the namespace of its id as the others do');
 	pg_assert_true(pg_office_xml_well_formed((string) $out['xl/workbook.xml']), 'the workbook reads');
 }
+
+function test_office_xlsx_cell_edit_short_year_date()
+{
+	// A Turkish date with a year of two digits, as a spreadsheet takes it:
+	// 00 to 29 in this century, 30 to 99 in the last.
+	$cases = array('19.10.26' => '46314', '19.10.26 08:30' => '46314.3541666667', '1.1.29' => '47119', '1.1.30' => '10959', '31.12.99' => '36525', '30.02.26' => null, '19.10.2026' => '46314', '19.10.6' => null);
+
+	foreach ($cases as $text => $serial) {
+		pg_assert_same($serial, pg_office_xlsx_parse_date($text, false), 'the date ' . $text);
+	}
+
+	pg_assert_same(array('kind' => 'number', 'value' => '46314'), pg_office_xlsx_typed('19.10.26', 'number', 'date', false), 'a date cell keeps a date');
+
+	if (!function_exists('exec')) {
+		return;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return;
+	}
+
+	$file = tempnam(sys_get_temp_dir(), 'pgdt');
+	file_put_contents($file, "var window = {};\n" . file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_office_view.js')
+		. "\nvar N = window.pgOfficeView.sheetNumber;\nvar texts = " . json_encode(array_keys($cases)) . ";\n"
+		. "console.log(JSON.stringify(texts.map(function (text) { return N.parseDate(text, false); })));\n");
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array_values($cases), json_decode(implode("\n", $out), true), 'the grid\'s twin reads them as the save does');
+}
