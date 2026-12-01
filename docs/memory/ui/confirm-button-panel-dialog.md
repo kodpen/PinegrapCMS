@@ -10,10 +10,11 @@ description: A control's data-confirm-content question asked in the panel's dial
 ## What does the dialog show?
 - A short first sentence ending in "?" (under 90 characters) is the title and the rest the line under it; otherwise the control's label is the title and the question the line (`pgConfirmQuestionParts()`).
 - The main button reads the pressed control's own words: its text, an input's value, its aria-label or title, never "OK" (`pgConfirmButtonLabel()`). "Cancel" (quiet) comes before it.
-- A delete is the soft rose `pg-button pg-button-danger`: `theme-danger` on the control, or a name or value with delete, remove, purge, erase or destroy (`pgConfirmButtonDeletes()`). Anything else gets `pg-button-fill`. `pgConfirm({look: 'a'})` draws these; without `look` it keeps the old `btn` buttons.
+- A delete is the soft rose `pg-button pg-button-danger`: `theme-danger` on the control, or a name or value with delete, remove, purge, erase or destroy (`pgConfirmButtonDeletes()`). Anything else gets `pg-button-fill`. `pgConfirm({look: 'a'})` draws these and no close button (Cancel and Esc close it, as the look says); without `look` it keeps the old `btn` buttons and the close button.
 
 ## What happens after a yes or a no?
 - The click is stopped while it asks. A yes waits for the dialog to close (`pgConfirm({afterClose: true})`: an open dialog keeps the page inert and `click()` on an inert control does nothing), then sends `el.click()` again, marked answered for that one click (`window.pgConfirmAnswered(el)`). So a submit button goes out with its name and value, the browser checks the form's fields after the yes as before, a link navigates and `data-confirm-action` still runs.
+- A yes or Cancel pressed while the dialog is still opening waits for it to be shown, then closes it: Bootstrap ignores a `hide()` during the opening, which left the dialog open and a later Cancel read as yes.
 - A no sends nothing and leaves nothing marked: a later Return or Ctrl+S asks again or posts a plain save.
 
 ## What if the panel's dialog is missing?

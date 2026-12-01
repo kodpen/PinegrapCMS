@@ -11143,7 +11143,8 @@ function pg_poll_while_visible(poll, ms) {
             modalEl.innerHTML =
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
-                            '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
+                            // Look A's confirm has no close button: Cancel and Esc close it.
+                            (lookA ? '' : '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>') +
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
@@ -11172,12 +11173,28 @@ function pg_poll_while_visible(poll, ms) {
                 return;
             }
 
+            // A hide asked for while the dialog is still opening is ignored
+            // by Bootstrap, so it waits for the dialog to be shown.
+            var shown = false;
+            var hideWhenShown = false;
+            function close() {
+                if (shown) {
+                    modal.hide();
+                } else {
+                    hideWhenShown = true;
+                }
+            }
+
             modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
                 chosen = true;
                 if (!opts.afterClose) {
                     done(true);
                 }
-                modal.hide();
+                close();
+            });
+            modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
+                chosen = false;
+                close();
             });
             pgUI.dialog.on(modalEl, 'hidden', function () {
                 done(chosen); // dismiss/cancel/escape -> false
@@ -11186,6 +11203,11 @@ function pg_poll_while_visible(poll, ms) {
             modal.show();
             // Move focus to confirm button after show, for keyboard users
             pgUI.dialog.on(modalEl, 'shown', function () {
+                shown = true;
+                if (hideWhenShown) {
+                    modal.hide();
+                    return;
+                }
                 var btn = modalEl.querySelector('[data-pg-action="confirm"]');
                 if (btn) btn.focus();
             });
