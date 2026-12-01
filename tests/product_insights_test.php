@@ -474,3 +474,25 @@ function test_product_insights_card_html_no_sales()
 	pg_assert_contains('312', $html, 'views still shown');
 	pg_assert_contains(lang('Carts and interest'), $html, 'interest still shown');
 }
+
+// The card's counts go through a closure ($count('{var:1} carts', ...)), so
+// the language check, which reads literal lang() calls, never sees them: a
+// phrase without its Turkish line showed "0 carts" on a Turkish panel.
+function test_product_insights_count_phrases_translated()
+{
+    $source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/product_insights.php');
+    preg_match_all("/\\\$count\\('([^']+)'/", $source, $found);
+    $phrases = array_unique($found[1]);
+
+    pg_assert_true(count($phrases) >= 4, 'phrases found');
+
+    $tr = array();
+    foreach (glob(PG_FUNCTIONS_DIR . '/includes/local/tr/*.json') as $shard) {
+        $map = json_decode((string) file_get_contents($shard), true);
+        if (is_array($map)) $tr += $map;
+    }
+
+    foreach ($phrases as $phrase) {
+        pg_assert_true(isset($tr[$phrase]) && $tr[$phrase] !== '', 'Turkish for ' . $phrase);
+    }
+}
