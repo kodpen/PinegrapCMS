@@ -1,0 +1,33 @@
+{
+ "en": [
+  {"key": ["oembed", "pasteUrl"], "from": "Paste a URL (shorted URLs are also supported) from one of the supported sites (e.g. YouTube, Flickr, Qik, Vimeo, Hulu, Viddler, MyOpera, etc.).", "to": "Paste a URL (shorted URLs are also supported) from one of the supported sites (e.g. YouTube, Vimeo, Flickr)."}
+ ],
+ "tr": [
+  {"key": ["table", "cell", "columnHeader"], "from": "Column Header", "to": "Sütun Başlığı"},
+  {"key": ["table", "cell", "rowHeader"], "from": "Row Header", "to": "Satır Başlığı"},
+  {"key": ["oembed", "pasteUrl"], "from": "Desteklenen sitelerden bir URL ekleyin (Kısaltılmış URL de olabilir) (örnek: YouTube, Flickr, Qik, Vimeo, Hulu, Viddler, MyOpera, etc.)...", "to": "Desteklenen sitelerden bir URL ekleyin (Kısaltılmış URL de olabilir) (örnek: YouTube, Vimeo, Flickr vb.)..."},
+  {"key": ["oembed", "embedTitle"], "from": "Title (or aria-label) <span class='oembed-required'>[Required]</span>:", "to": "Başlık (ekran okuyucular için) <span class='oembed-required'>[Zorunlu]</span>:"},
+  {"key": ["oembed", "url"], "from": "URL <span class='oembed-required'>[Required]</span>:", "to": "URL <span class='oembed-required'>[Zorunlu]</span>:"},
+  {"key": ["oembed", "none"], "from": "None", "to": "Yok"},
+  {"key": ["oembed", "noresize"], "from": "Boyutlandırma yapma (default kullan)", "to": "Boyutlandırma yapma (varsayılanı kullan)"},
+  {"key": ["oembed", "titleError"], "from": "Media Title is required to meet accessibility standards.", "to": "Erişilebilirlik için medya başlığı zorunludur."},
+  {"key": ["link", "anchor", "toolbar"], "from": "Bağlantı Ekle/Düzenle", "to": "Çapa Ekle/Düzenle"},
+  {"key": ["link", "anchor", "menu"], "from": "Bağlantı Özellikleri", "to": "Çapayı Düzenle"},
+  {"key": ["link", "anchor", "title"], "from": "Bağlantı Özellikleri", "to": "Çapa Özellikleri"},
+  {"key": ["link", "anchor", "name"], "from": "Bağlantı Adı", "to": "Çapa Adı"},
+  {"key": ["link", "anchor", "errorName"], "from": "Lütfen bağlantı için ad giriniz", "to": "Lütfen çapa için ad giriniz"},
+  {"key": ["link", "anchor", "remove"], "from": "Bağlantıyı Kaldır", "to": "Çapayı Kaldır"},
+  {"key": ["link", "anchorName"], "from": "Bağlantı Adı ile", "to": "Çapa Adı ile"},
+  {"key": ["link", "popupResizable"], "from": "Resizable", "to": "Boyutlandırılabilir"},
+  {"key": ["link", "selectAnchor"], "from": "Bağlantı Seç", "to": "Çapa Seç"},
+  {"key": ["iframe", "tabindex"], "from": "Remove from tabindex", "to": "Sekme sırasından çıkar"},
+  {"key": ["font", "fontSize", "voiceLabel"], "from": "Font Size", "to": "Yazı Boyutu"},
+  {"key": ["font", "voiceLabel"], "from": "Font", "to": "Yazı Tipi"},
+  {"key": ["fakeobjects", "anchor"], "from": "Bağlantı", "to": "Çapa"},
+  {"key": ["colorbutton", "colors", "008080"], "from": "Teal", "to": "Çam Yeşili"},
+  {"key": ["clipboard", "fileFormatNotSupportedNotification"], "from": "The ${formats} file format(s) are not supported.", "to": "${formats} dosya biçimi desteklenmiyor."},
+  {"key": ["clipboard", "fileWithoutFormatNotSupportedNotification"], "from": "The file format is not supported.", "to": "Dosya biçimi desteklenmiyor."},
+  {"key": ["application"], "from": "Rich Text Editor", "to": "Zengin Metin Editörü"},
+  {"key": ["common", "keyboard", "16"], "from": "Üst Karater Tuşu", "to": "Üst Karakter Tuşu"}
+ ]
+}

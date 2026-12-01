@@ -1,8 +1,9 @@
 # Builds CKEditor 4 the way the package ships it and uploads the release
-# folder as the artifact "ckeditor-<version>". Started by hand
-# (workflow_dispatch, with the version to build); nothing here writes to the
-# repository. The built folder is then copied into
-# pinegrap/assets/lib/ckeditor_4_20/ with the house's own files carried over
+# folder, shaped as the package ships it and with the house's texts written
+# in (.github/ckeditor/house-texts.json), as the artifact "ckeditor-<version>".
+# Started by hand (workflow_dispatch, with the version to build); nothing here
+# writes to the repository. The artifact's folder replaces
+# pinegrap/assets/lib/ckeditor_4_20/ as it is
 # (docs/memory/ui/rich-text-editor-build.md has the steps).
 #
 # Inputs of the build:
@@ -41,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["4.22.1", "4.20.0"]
+        version: ["${{ inputs.version || '4.22.1' }}"]
     env:
       CKEDITOR_VERSION: ${{ matrix.version }}
       CKBUILDER_VERSION: "2.4.3"
@@ -107,13 +108,30 @@ jobs:
           out="$CKEDITOR_SRC/dev/builder/release/ckeditor"
           grep -q 'CKEDITOR.plugins.add("imageresizerowandcolumn"' "$out/ckeditor.js"
           grep -q 'CKEDITOR.plugins.add("oembed"' "$out/ckeditor.js"
-          ls "$out" "$out/plugins" "$out/lang"
           echo "CKEDITOR_OUT=$out" >> "$GITHUB_ENV"
+
+      # The folder as the package ships it: no samples, adapters, vendor
+      # files, changelog, config.js (the editor is given customConfig ""),
+      # translation status or unminified oembed library; the build config
+      # kept beside it; the house's texts written into lang/en.js and tr.js.
+      - name: Shape the package folder
+        run: |
+          set -euo pipefail
+          pkg="$RUNNER_TEMP/package/ckeditor_4_20"
+          mkdir -p "$(dirname "$pkg")"
+          cp -R "$CKEDITOR_OUT" "$pkg"
+          rm -rf "${pkg:?}/samples" "$pkg/adapters" "$pkg/vendor" "$pkg/CHANGES.md" \
+            "$pkg/config.js" "$pkg/lang/_translationstatus.txt" \
+            "$pkg/plugins/oembed/libs/jquery.oembed.js"
+          cp "$SHIPPED/build-config.js" "$pkg/build-config.js"
+          python3 -I .github/ckeditor/apply_house_texts.py "$pkg/lang" .github/ckeditor/house-texts.json
+          (cd "$pkg" && find . -type f | sort)
+          echo "CKEDITOR_PKG=$pkg" >> "$GITHUB_ENV"
 
       - name: Upload the built folder
         uses: actions/upload-artifact@v7
         with:
           name: ckeditor-${{ matrix.version }}
-          path: ${{ env.CKEDITOR_OUT }}
+          path: ${{ env.CKEDITOR_PKG }}
           if-no-files-found: error
           retention-days: 14
