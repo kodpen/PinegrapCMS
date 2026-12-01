@@ -1,10 +1,10 @@
 ---
 name: rich-text-editor-library
-description: The rich text editor libraries the package ships (CKEditor 4.20.0, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
+description: The rich text editor libraries the package ships (CKEditor 4.22.1, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
 ---
 
 ## Which libraries ship? (`development`, 2026-11-30)
-- CKEditor 4.20.0, one copy: `assets/lib/ckeditor_4_20/`, a custom build (`build-config.js`) with no sample pages. The editor of rich text fields, and inline on a site page in Edit mode (`frontend.src.js`).
+- CKEditor 4.22.1 (#12600), one copy: `assets/lib/ckeditor_4_20/`, a custom build (`build-config.js`) with no sample pages, built by CI (`rich-text-editor-build.md`). The editor of rich text fields, and inline on a site page in Edit mode (`frontend.src.js`).
 - TinyMCE 3.5.10 of 2013 (`assets/lib/tiny_mce_3_5_10/`): run when Site Settings › Appearance › Rich-text editor › Editor version is "Previous" (`ai-write-tinymce.md`). What the editor gains (Write with AI, the pickers) is written a second time for it.
 - CodeMirror 5 left the package with 2026.11.0: Source view and every code box run the code editor (CodeMirror 6, `window.PgCodeEditor`). Its three old folders are on the Clean Up tool's list (`includes/fn/files.php`): an upgraded site holds them until Clean Up is run.
 - The released branch (`main`) holds two CodeMirror 5 folders and CKEditor's codemirror plugin until 2026.11.0 is released: an audit that reads `main` reports "several copies".

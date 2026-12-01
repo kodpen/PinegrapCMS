@@ -313,6 +313,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
                     removePlugins: "div,pagebreak,smiley,youtube' . $output_remove_sourcedialog_plugin . '",
                     resize_dir: "vertical",
                     title: false,
+                    ' . pg_ckeditor_safety_config() . '
                     toolbar: [
                         ["Maximize"], 
                         ["Find","Cut","PasteText","PasteFromWord"],
@@ -605,6 +606,31 @@ function pg_ckeditor_timestamp()
     }
 
     return ($newest > 0) ? strtoupper(base_convert((string) $newest, 10, 36)) : 'M8SC';
+}
+
+/**
+ * Two CKEditor settings for get_wysiwyg_editor_code()'s config object, each
+ * line ending in a comma. versionCheck: false keeps the editor (4.22+) from
+ * asking CKSource for the newest version and from showing its "not secure"
+ * notice in the panel and on a site page. iframe_attributes: from 4.21 the
+ * editor gives every iframe it loads or the IFrame dialog writes a sandbox,
+ * an empty one by default, which stops a map or video embed from running;
+ * this one lets the embed run its scripts on its own origin, open a popup
+ * (the provider's own page) and go full screen, but not navigate the page.
+ * An iframe that already carries a sandbox keeps it as written. Older
+ * versions ignore both settings.
+ *
+ * @return string
+ */
+function pg_ckeditor_safety_config()
+{
+    return 'versionCheck: false,
+                    iframe_attributes: function (iframe) {
+                        if (iframe.attributes && iframe.attributes.sandbox !== undefined) {
+                            return undefined;
+                        }
+                        return {sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"};
+                    },';
 }
 
 /**
