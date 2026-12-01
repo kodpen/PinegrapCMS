@@ -41,6 +41,6 @@ function test_workspace_thread_names_sources()
 	pg_assert_contains("'{var:1} asked you to say you read a message in a discussion in {var:2}'", $notify);
 	pg_assert_false(strpos($notify, "\$channel_name = \$channel ? '#' . \$channel['name'] : '';") !== false, 'a discussion title is never written as a channel name');
 	pg_assert_contains("'thread_composer_placeholder'", $screen);
-	pg_assert_contains("var placeholder = self.isThread ? t('thread_composer_placeholder') : t('composer_placeholder', self.channel.name);", $js);
+	pg_assert_contains("var placeholder = self.isThread ? t('thread_composer_placeholder')\n                : (self.channel.direct ? t('direct_message_to', self.channel.direct.person.name) : t('composer_placeholder', self.channel.name));", $js);
 	pg_assert_false(strpos($js, "placeholder: t('composer_placeholder', self.channel.name)") !== false, 'the rich box takes the shared placeholder');
 }

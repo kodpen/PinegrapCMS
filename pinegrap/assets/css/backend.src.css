@@ -15598,7 +15598,6 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-side-face {
   --bs-avatar-size: 1.25rem;
   flex: 0 0 auto;
-  font-size: .5rem;
 }
 .ws-head-tags {
   display: flex;

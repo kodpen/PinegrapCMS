@@ -13285,7 +13285,7 @@
         directActions: function (message) {
             var self = this;
             var items = [];
-            var own = (message.sender_kind === 'user') && (message.sender_id === BOOT.me.id);
+            var own = !!message.mine;
 
             if (message.can_react) {
                 items.push({
@@ -21129,10 +21129,13 @@
             // A file from this device, or one of the file manager's; a note
             // written here (workspace_channel_notes.js) for who may post.
             var attach = button('pg-icon-button pg-icon-button-sm', '', 'bi-paperclip', t('attach'));
-            var noteHere = !!CFG.notes && !!window.PGWsChannelNotes && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post;
+            // A direct message takes messages only (direct.php): no note,
+            // new document, checklist, poll, approval or status in it.
+            var direct = !!(self.channel && self.channel.direct);
+            var noteHere = !!CFG.notes && !!window.PGWsChannelNotes && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
             // An empty workbook or document posted here and opened for
             // editing (ws_file_office_new), where the preview can edit it.
-            var officeHere = !!CFG.office && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post;
+            var officeHere = !!CFG.office && !self.isThread && !self.era && !!self.channel && !!self.channel.can_post && !direct;
 
             if (CFG.library || noteHere || officeHere) {
                 menuButton(attach);
@@ -21162,7 +21165,11 @@
 
             var mention = button('pg-icon-button pg-icon-button-sm', '', 'bi-at', t('mention'));
             mention.addEventListener('click', function () { self.insertTrigger('@'); });
-            parts.push(mention);
+
+            // @ names nobody in a direct message.
+            if (!direct) {
+                parts.push(mention);
+            }
 
             var record = button('pg-icon-button pg-icon-button-sm', '', 'bi-hash', t('tag_record'));
             record.addEventListener('click', function () { self.insertTrigger('#'); });
@@ -21199,17 +21206,17 @@
                         self.tablePicker(now.left, now.top - 6);
                     } },
                     { icon: 'bi-calculator', label: t('insert_calc'), action: function () { self.insertCalc(); } },
-                    { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
+                    direct ? null : { icon: 'bi-ui-checks', label: t('insert_checklist'), action: function () { self.insertChecklist(); } },
                     window.pgImageEditor ? { icon: 'pg-design-canvas', label: t('canvas_new'), action: function () { self.newCanvas(); } } : null,
                     self.rich ? { icon: 'bi-code-slash', label: t('insert_code'), action: function () { self.insertCode(); } } : null,
-                    BOOT.interact ? { icon: 'bi-bar-chart-line', label: t('start_poll'), action: function () { self.pollForm({}); } } : null,
-                    (CFG.approvals && window.PGWsApprovals) ? { icon: 'bi-patch-question', label: t('apv_new'), action: function () {
+                    (BOOT.interact && !direct) ? { icon: 'bi-bar-chart-line', label: t('start_poll'), action: function () { self.pollForm({}); } } : null,
+                    (CFG.approvals && window.PGWsApprovals && !direct) ? { icon: 'bi-patch-question', label: t('apv_new'), action: function () {
                         window.PGWsApprovals.form(self, featureHelpers());
                     } } : null,
-                    (CFG.status && window.PGWsStatus && !self.isThread) ? { icon: 'bi-activity', label: t('st_new'), action: function () {
+                    (CFG.status && window.PGWsStatus && !self.isThread && !direct) ? { icon: 'bi-activity', label: t('st_new'), action: function () {
                         window.PGWsStatus.form(self, featureHelpers());
                     } } : null,
-                    (CFG.status && window.PGWsStatus && !self.isThread) ? { icon: 'bi-person-raised-hand', label: t('ci_new'), action: function () {
+                    (CFG.status && window.PGWsStatus && !self.isThread && !direct) ? { icon: 'bi-person-raised-hand', label: t('ci_new'), action: function () {
                         window.PGWsStatus.checkinForm(self, featureHelpers());
                     } } : null,
                     (CFG.saved_replies && window.PGWsReplies && self.rich) ? { icon: 'bi-chat-square-quote', label: t('replies_title'), action: function () {

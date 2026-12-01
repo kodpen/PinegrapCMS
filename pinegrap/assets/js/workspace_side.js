@@ -281,6 +281,10 @@
             img.alt = '';
             img.loading = 'lazy';
             face.appendChild(img);
+        } else if (data.avatar_kind === 'user') {
+            // A login without a name: the grey rounded square.
+            face.classList.add('avatar-subtle', 'theme-secondary', 'pg-avatar-user');
+            face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();
         } else {
             face.classList.add(AVATAR_THEMES[((parseInt(data.tone, 10) || 0) % 8 + 8) % 8]);
             face.textContent = data.initials ? String(data.initials) : String(data.name || '?').charAt(0).toLocaleUpperCase();

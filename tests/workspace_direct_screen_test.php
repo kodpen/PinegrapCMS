@@ -170,6 +170,13 @@ function test_workspace_direct_composer_and_lines()
 	}
 
 	pg_assert_contains('{1}', $strings['dm_start']);
+
+	// The composer's menus offer nothing the server refuses there.
+	pg_assert_contains("var direct = !!(self.channel && self.channel.direct);", $js);
+
+	foreach (array("!!self.channel.can_post && !direct;", "direct ? null : { icon: 'bi-ui-checks'", "(BOOT.interact && !direct)", "(CFG.approvals && window.PGWsApprovals && !direct)") as $part) {
+		pg_assert_contains($part, $js);
+	}
 }
 
 // The doors: a person's Message goes to ?direct=N while direct messages are
