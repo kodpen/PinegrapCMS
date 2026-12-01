@@ -27447,6 +27447,9 @@
         var listBody = el('div', 'card-body p-0');
         // The Board layout's columns (workspace_my_tasks_board.js).
         var boardPane = el('div', 'ws-pane-board ws-mt-board');
+        // The group "With a notification" over the list and the board
+        // (PGWsMyTasks.noticed()); hidden while it holds no task.
+        var noticePane = el('div', 'card ws-mt-noticed');
         // Says how many tasks the list holds after a filter or a search.
         var countLine = el('div', 'visually-hidden');
 
@@ -27607,8 +27610,10 @@
             list.insertBefore(addLine.node, listBody);
         }
 
+        noticePane.hidden = true;
         root.appendChild(filter.tags);
         root.appendChild(countLine);
+        root.appendChild(noticePane);
         root.appendChild(list);
         root.appendChild(boardPane);
 
@@ -27635,6 +27640,7 @@
             boardPane.hidden = !onBoard;
 
             if (state.scope === 'time') {
+                noticePane.hidden = true;
                 countLine.textContent = '';
                 views.count(null);
                 window.PGWsTaskTime.myTime(listBody, partHelpers());
@@ -27650,13 +27656,14 @@
                 if (mine === serial) {
                     var names = data.agent_names || {};
 
-                    data.tasks.forEach(function (task) {
+                    data.tasks.concat(data.noticed || []).forEach(function (task) {
                         task.agent_channel_name = names[task.channel_id] || '';
                     });
                     agents.shown(data.agent_channels || 0);
                     madeByField.off = !data.made_by_ready;
                     filter.refresh();
                     sideDue(data);
+                    drawNoticed(data);
                     views.count(data.tasks.length);
                     countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
 
@@ -27715,6 +27722,7 @@
                             madeByField.off = !data.made_by_ready;
                             filter.refresh();
                             sideDue(data);
+                            drawNoticed(data);
                             views.count(data.tasks.length);
                             countLine.textContent = data.tasks.length ? t('task_count', data.tasks.length) : t('nothing_found');
                         }
@@ -27724,11 +27732,24 @@
                 },
                 openTask: function (taskId) {
                     taskDrawer.open(taskId, null, load);
+
+                    // Opened, its notifications are read: its dots go.
+                    if (window.PGWsMyTasks && window.PGWsMyTasks.read) {
+                        window.PGWsMyTasks.read(taskId);
+                    }
                 },
                 menu: function (item, extra) {
                     return taskMenu({ id: item.id, number: item.number, title: item.title, status: item.status, open: item.open, due_date: item.due_date || '' }, load, extra);
                 }
             });
+        }
+
+        // The tasks that hold a notification, over the list or the board,
+        // with the same row as the list (workspace_my_tasks.js).
+        function drawNoticed(data) {
+            if (window.PGWsMyTasks && window.PGWsMyTasks.noticed) {
+                window.PGWsMyTasks.noticed(noticePane, data.noticed || [], partHelpers(), rowParts, load);
+            }
         }
 
         function drawMyTasks(tasks, fresh) {

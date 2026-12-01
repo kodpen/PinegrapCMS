@@ -20746,6 +20746,20 @@ button.ws-mt-done:focus-visible,
   gap: 4px;
   min-width: 0;
 }
+/* A task that holds a notification: a heavier title and the unread dot
+   after it (the Notes list's mark); the group "With a notification" stands
+   in its own card over the list or the board. */
+.ws-mt-row.is-noticed .ws-mt-name {
+  flex: 0 1 auto;
+  color: var(--pg-fg-emphasis);
+  font-weight: var(--pg-weight-title);
+}
+.ws-mt-row.is-noticed .ws-mt-meta {
+  margin-left: auto;
+}
+.ws-mt-noticed {
+  margin-bottom: 12px;
+}
 @media (max-width: 575.98px) {
   .ws-mt-head {
     flex-wrap: wrap;
@@ -20753,6 +20767,9 @@ button.ws-mt-done:focus-visible,
   }
   .ws-mt-head > .ws-mt-name {
     flex-basis: 100%;
+  }
+  .ws-mt-row.is-noticed .ws-mt-head > .ws-mt-name {
+    flex-basis: calc(100% - 18px);
   }
 }
 /* "Add a task…" above the groups of the Mine view: the field of the
@@ -28620,6 +28637,12 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-cb-card.ws-cb-dragging {
     opacity: .5;
 }
+/* My Tasks' Board: the unread dot after a card's title. */
+.ws-cb-dot {
+    display: inline-block;
+    margin-left: 6px;
+    vertical-align: 1px;
+}
 .ws-cb-closed .ws-cb-title {
     color: var(--pg-fg-2);
 }
@@ -29855,6 +29878,13 @@ html.ws-flow-layer-on body {
 }
 .wsf-flow-name .wsf-list-level {
   display: block;
+}
+/* A flow whose finished run holds a notification: the unread dot after
+   its name. */
+.wsf-flow-dot {
+  display: inline-block;
+  margin-left: 8px;
+  vertical-align: 1px;
 }
 /* The start cell stays a table cell, as tall as its row, so its border
    and the hover band line up with the other columns; its wrapper lays the

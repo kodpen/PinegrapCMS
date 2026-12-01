@@ -1576,7 +1576,8 @@ function ws_tasks_for_person($tasks, $person)
  *                       channels' tasks out: ws_tasks_agent_rule()),
  *                       made_by ('' | people | apps: ws_task_made_by_sql()),
  *                       today (Y-m-d: the reader's day the due labels and
- *                       "overdue" read; the site's day when left out)
+ *                       "overdue" read; the site's day when left out),
+ *                       ids (int[]: these tasks alone; none when empty)
  * @return array[] briefs
  */
 function ws_tasks_list($viewer, $filters)
@@ -1612,6 +1613,11 @@ function ws_tasks_list($viewer, $filters)
         default:
             $join = " INNER JOIN ws_task_assignees a ON a.task_id = t.id AND a.user_id = '" . $me . "'";
             break;
+    }
+
+    if (array_key_exists('ids', $filters)) {
+        $only = array_values(array_filter(array_map('intval', (array) $filters['ids'])));
+        $where[] = empty($only) ? '0 = 1' : "t.id IN (" . implode(',', $only) . ")";
     }
 
     $status = (string) ($filters['status'] ?? 'open');

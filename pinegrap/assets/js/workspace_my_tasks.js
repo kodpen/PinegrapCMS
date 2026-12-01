@@ -145,7 +145,9 @@
     // only what the line cannot say, the agent channel, the application
     // that made it and the checklist's progress.
     function row(task, h, parts, onChange) {
-        var node = h.el('div', 'pg-list-row ws-mt-row' + (task.open ? '' : ' is-read'));
+        // The task's unread notification lines (ws_notice_records()).
+        var notice = parseInt(task.notice, 10) || 0;
+        var node = h.el('div', 'pg-list-row ws-mt-row' + (task.open ? '' : ' is-read') + (notice ? ' is-noticed' : ''));
         var main = h.el('div', 'pg-list-row-main');
         var head = h.el('div', 'ws-mt-head');
         var name = h.el('span', 'pg-list-row-title ws-mt-name');
@@ -161,6 +163,12 @@
         // The line cuts a long title: the whole one shows on hover.
         name.title = task.title;
         head.appendChild(name);
+
+        // A notification about it: the look's unread dot after the title,
+        // named with the number of its lines; it goes when it is opened.
+        if (notice) {
+            head.appendChild(noticeDot(h, h.t('mt_notices', notice), 'ws-mt-dot'));
+        }
 
         if (task.due_date) {
             meta.appendChild(h.el('span', 'ws-mt-due' + (late ? ' is-late' : ''), task.due_label));
@@ -215,6 +223,11 @@
 
         function openTask() {
             h.openTask(task.id, onChange);
+
+            // Opened, its lines are read (ws_task_get): its dots go now.
+            if (notice) {
+                read(task.id);
+            }
         }
 
         node.addEventListener('click', openTask);
@@ -222,6 +235,60 @@
         parts.menu(node, task, onChange);
 
         return node;
+    }
+
+    // The unread dot (.pg-unread-dot), a named image.
+    function noticeDot(h, label, className) {
+        var dot = h.el('span', 'pg-unread-dot ' + className);
+
+        dot.title = label;
+        dot.setAttribute('role', 'img');
+        dot.setAttribute('aria-label', label);
+
+        return dot;
+    }
+
+    // A task was opened, so its notifications were read: its row leaves the
+    // group "With a notification" (the group with its last row), and every
+    // dot of it goes, on a list row and on a Board card.
+    function read(taskId) {
+        var id = String(parseInt(taskId, 10) || 0);
+
+        Array.prototype.forEach.call(document.querySelectorAll('.ws-mt-row[data-ws-task="' + id + '"]'), function (node) {
+            var box = node.closest('[data-ws-due-group="noticed"]');
+
+            if (box) {
+                var rows = box.querySelector('.ws-mt-rows');
+                var count = box.querySelector('.pg-group-label-count');
+
+                node.parentNode.removeChild(node);
+
+                if (count) {
+                    count.textContent = String(rows ? rows.children.length : 0);
+                }
+
+                if (rows && !rows.children.length) {
+                    var pane = box.closest('.ws-mt-noticed');
+
+                    box.parentNode.removeChild(box);
+
+                    if (pane) {
+                        pane.hidden = true;
+                    }
+                }
+
+                return;
+            }
+
+            node.classList.remove('is-noticed');
+            Array.prototype.forEach.call(node.querySelectorAll('.ws-mt-dot'), function (dot) {
+                dot.parentNode.removeChild(dot);
+            });
+        });
+
+        Array.prototype.forEach.call(document.querySelectorAll('[data-ws-cb-card="task:' + id + '"] .ws-cb-dot'), function (dot) {
+            dot.parentNode.removeChild(dot);
+        });
     }
 
     // A group: its label, a button that folds the rows under it, with the
@@ -313,6 +380,24 @@
 
         container.appendChild(box);
         restoreFocus(box);
+    }
+
+    // The group "With a notification" over the list, in List and in Board:
+    // every task the My Tasks cell counts (ws_tasks' noticed), whatever its
+    // state, the view or the filters; it folds as the date groups do and
+    // opens at first. With none, the pane is hidden: no heading, no text.
+    function noticed(pane, tasks, h, parts, onChange) {
+        h.clear(pane);
+        pane.hidden = !(tasks && tasks.length);
+
+        if (pane.hidden) {
+            return;
+        }
+
+        var box = h.el('div', 'ws-mt-list');
+
+        box.appendChild(group('noticed', h.t('mt_noticed'), tasks, h, parts, onChange, !!readFolded().noticed));
+        pane.appendChild(box);
     }
 
     // The line above the groups that adds a task: a title and Enter make a
@@ -433,5 +518,5 @@
         };
     }
 
-    window.PGWsMyTasks = { list: list, addLine: addLine };
+    window.PGWsMyTasks = { list: list, noticed: noticed, read: read, addLine: addLine };
 })();
