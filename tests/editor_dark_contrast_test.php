@@ -46,11 +46,18 @@ function test_editor_dark_code_comment()
 	}
 }
 
-// A dark title bar over the light dialog skin read as two surfaces.
+// A dark title bar over the light dialog skin read as two surfaces: no rule
+// for the dialog title gives it a colour or a background. Its layout (the
+// phone-width rule's padding and wrapping) may be set.
 function test_editor_dark_rich_text_dialog_one_surface()
 {
 	foreach (array('backend.src.css', 'backend.min.css') as $file) {
 		$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/' . $file);
-		pg_assert_false(strpos($css, '.cke_dialog_title') !== false, $file . ' leaves the rich text dialog title in its skin');
+		$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
+		preg_match_all('/([^{}]*\.cke_dialog_title[^{}]*)\{([^}]*)\}/', $css, $rules, PREG_SET_ORDER);
+
+		foreach ($rules as $rule) {
+			pg_assert_false(preg_match('/(^|[;\s])(color|background(-color|-image)?|border(-bottom)?(-color)?)\s*:/i', $rule[2]) === 1, $file . ' leaves the rich text dialog title in its skin: ' . trim($rule[1]));
+		}
 	}
 }
