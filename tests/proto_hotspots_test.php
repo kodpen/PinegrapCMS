@@ -967,6 +967,66 @@ function test_proto_hotspots_shared_places()
 	pg_assert_same($back, $out['places'], 'twin of pg_designer_tab_layout_proto()');
 }
 
+// The design's flows kept in its tab layout: PGProtoHotspots.flows() is the
+// twin of pg_designer_tab_layout_flows(); flowId() and flowPath().
+function test_proto_hotspots_flows_twin()
+{
+	$long = array();
+	for ($i = 1; $i <= 35; $i++) {
+		$long[] = array('p' => $i, 'note' => str_repeat('ğ', 290) . " \n");
+	}
+	$flows = array(
+		array('id' => 'f1', 'name' => "  Buy\na product  ", 'pages' => array(
+			array('p' => 12, 'note' => "Start here.\r\nThen go on."),
+			array('p' => 99, 'note' => 'not of the design'),
+			array('p' => '14', 'note' => "a\ttab\r"),
+			array('p' => 12, 'note' => 'twice'),
+			array('p' => 12.5),
+			array('p' => '014'),
+			array('p' => 0),
+			'junk',
+		)),
+		array('id' => 'f1', 'name' => 'repeated id', 'pages' => array()),
+		array('id' => 'x2', 'name' => 'bad id'),
+		array('id' => 'f0', 'name' => 'bad id'),
+		array('id' => 3, 'name' => 'id not a string'),
+		array('id' => 'f7', 'name' => 42, 'pages' => 'junk'),
+		array('id' => 'f8', 'name' => str_repeat('ş', 70), 'pages' => $long),
+		'junk',
+	);
+	for ($i = 9; $i <= 30; $i++) {
+		$flows[] = array('id' => 'f' . $i, 'name' => 'N' . $i);
+	}
+	$known = range(1, 40);
+	$out = proto_hotspots_test_node('var byId = { "p:p12": {}, "p:p14": {}, "p:p20": {} };'
+		. ' out = { flows: H.flows(' . proto_hotspots_test_js($flows) . ', ' . proto_hotspots_test_js($known) . '),'
+		. ' none: H.flows(null, [12]),'
+		. ' ids: [H.flowId([]), H.flowId([{ id: "f2" }, { id: "f9" }, { id: "x" }])],'
+		. ' path: H.flowPath({ id: "f1", pages: [{ p: 12, note: "a" }, { p: 13, note: "" }, { p: 14, note: "b" }, { p: 20, note: "" }] }, byId) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	$php = pg_designer_tab_layout_normalize(array('flows' => $flows), $known);
+	pg_assert_same($php['flows'], $out['flows'], 'twin of pg_designer_tab_layout_flows()');
+	pg_assert_same(20, count($out['flows']), 'at most 20 flows');
+	pg_assert_same(30, count($out['flows'][2]['pages']), 'at most 30 pages a flow');
+	pg_assert_same(array(), $out['none'], 'no flows');
+	pg_assert_same(array('f1', 'f10'), $out['ids'], 'the next id is one past the highest');
+	pg_assert_same(array(
+		'steps' => array(
+			array('n' => 1, 'frame' => 'p:p12', 'page' => 12, 'note' => 'a'),
+			array('n' => 3, 'frame' => 'p:p14', 'page' => 14, 'note' => 'b'),
+			array('n' => 4, 'frame' => 'p:p20', 'page' => 20, 'note' => ''),
+		),
+		'edges' => array(
+			array('id' => 'flow-1-3', 'from' => 'p:p12', 'to' => 'p:p14'),
+			array('id' => 'flow-3-4', 'from' => 'p:p14', 'to' => 'p:p20'),
+		),
+	), $out['path'], 'the steps keep their numbers; a page with no frame is passed over by the path');
+}
+
 function test_proto_hotspots_layout_takes_shared_places()
 {
 	$out = proto_hotspots_test_node('var d = { pages: [{ key: "p12", name: "home", hotspots: [] }, { key: "p13", name: "about", hotspots: [] }], shared: [] };'
