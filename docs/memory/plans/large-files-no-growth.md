@@ -1,14 +1,13 @@
 ---
 name: large-files-no-growth
-description: Plan (architect 2026-11-30, from a proposal the owner asked to be examined): the few very large source files take no new feature code and shrink where they are touched; LF1 to LF3
+description: Plan (architect 2026-11-30, from a proposal the owner asked to be examined): the few very large source files take no new feature code and shrink where they are touched; LF1 to LF5
 priority: 5
 ---
 
 ## What is asked?
 - A proposal the owner asked to be examined (2026-11-30): "Yeni özellik hızını bir süre düşürüp büyük dosyaları modüllere bölmek".
 - The architect answered: no general slow-down; a file is split where pull requests meet in it, when it is touched; the designer's core after the launch. Owner (2026-11-30, the architect's window): "Önerilerine katılıyorum."
-- Measured that day over the seven days the checkout holds (3,602 commits): `assets/js/style_designer.src.js` (101,387 lines) was changed by 284 commits, `assets/css/backend.src.css` (40,282) by 119, `includes/fn/output.php` (8,652) by 89, most of them in `pg_js_bundles()`, `assets/js/workspace.js` (35,081) by 56.
-- The large PHP screens are quiet: `includes/fn/ecommerce.php` 18, `view_folders.php` 13, `product_builder.php` 5. The architect's first thought, the large PHP files first, was aimed at them and is dropped.
+- Measured that day and by LF1 over a month: `workflow/large-files-census.md`. The large PHP screens are quiet, so the architect's first thought, the large PHP files first, is dropped.
 - So a file's cost is not its length but how many pull requests hold it at once (`workflow/claim-work.md`).
 
 ## Which rule holds after it?
@@ -23,11 +22,15 @@ priority: 5
 - Move code without proof: a moved function or rule is the same text, and a split stylesheet builds the same bundle as before.
 
 ## Which steps? (each waits for the one before it)
-- LF1 (M) census, nothing built: over a month of history, fetched for it, per large file: what entered it (a new feature, a fix), which seam it has, what reads it by name (tests, tools). It proposes the list, the figure and, where a seam is missing, the step that makes one: `backend.src.css` built from several sources in order, the bundle lists moved out of the file every new script edits. Written to `workflow/`.
+- LF1 and LF2 are built: the census and its proposal (`workflow/large-files-census.md`, `large-files-proposal.md`), the list and the warning (`workflow/large-file-growth-check.md`).
 
-- LF2 (S) after LF1: the list and the warning in `tools/check_pr.php` with its tests; the rule into `workflow/working-mode.md`.
+- LF3 (S) after LF2: the bundle lists out of `includes/fn/output.php`. `pg_js_bundles()` and `pg_css_bundles()` read one list file a bundle, one source a line, as `pg_designer_part_files()` reads parts; the image editor's and `pg_dash`'s lines become one source a line. The module is not named `bundles.php` (product bundles). Proof: `build_js.php --check` and `build_css.php --check` build the same bytes.
 
-- LF3 and on: the seam steps LF1 proposed, written here by the architect.
+- LF4 (M) after LF3: `backend.src.css` from several sources in order. The `.min.css` is built from a list as the scripts are; `src` mode prints one `<link>` a source; tests and tools get one reader of the joined text, and the tests that read the path move to it. `private_label.php` compares against the stylesheet's URL and keeps working. Proof: the first build equals today's `backend.min.css` byte for byte, before any rule moves; no rule is moved or changed in this step.
+
+- LF5 (S) after LF4: `style_designer.css` the same way, and a designer part may name a stylesheet loaded with it. Close-out: the seams and where a new rule goes into `core/css-bundles.md` and `workflow/large-files-proposal.md`, this plan deleted.
+
+- Architect (2026-12-01): the main menu rows of `output_menu()` from a list is not a step of this plan; it is looked at again when the menu is next changed by a plan.
 
 ## What is not covered?
 - The designer core's own split: after the launch.
