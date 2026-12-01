@@ -653,9 +653,12 @@ function pg_signature_image_matches($record)
         return false;
     }
 
-    $path = FILE_DIRECTORY_PATH . '/' . $name;
+    // The local file, or for a drawing the object store holds a copy fetched
+    // from it: the move job removes the local file, and a missing local file
+    // is not a replaced drawing.
+    $path = pg_file_reader_path((string) $name);
 
-    if (!is_file($path)) {
+    if (($path === '') || !is_file($path)) {
         return false;
     }
 
@@ -897,7 +900,8 @@ function pg_signature_receipt_html($record)
 
         $checks[] = array(lang('Stamped digest'),
             '<span class="mono">' . h($record['stamp_digest']) . '</span>'
-            . '<br><small>' . h(lang('SHA-256 of the document fingerprint, the signature file fingerprint and the signing time, each on its own line.')) . '</small>');
+            . '<br><small>' . h(lang('SHA-256 of the document fingerprint, the signature file fingerprint and the signing time, each on its own line.'))
+            . '<br>' . h(pg_signature_stamp_time_line($record['signed_at'])) . '</small>');
 
     } else {
         $checks[] = array(lang('Time stamp'), '<span class="muted">' . h(lang('Not obtained')) . '</span>');
@@ -1029,6 +1033,17 @@ define('PG_SIGNATURE_TSA_MAX_REPLY', 262144);
 function pg_signature_stamp_digest($document_hash, $image_hash, $signed_at)
 {
     return hash('sha256', $document_hash . "\n" . $image_hash . "\n" . (int) $signed_at);
+}
+
+// The signing time as the stamp's digest holds it, for the receipt: the
+// digest takes Unix seconds, and the receipt's own date is local time with
+// no zone, so without this line nobody can rebuild the digest. Pure.
+function pg_signature_stamp_time_line($signed_at)
+{
+    return lang(array(
+        'string' => 'Signing time as written into the digest: {var:1} (seconds since 1970-01-01 00:00 UTC)',
+        'vars' => (string) (int) $signed_at,
+    ));
 }
 
 // Where to ask. Empty means the site has not chosen an authority and no stamp

@@ -753,8 +753,9 @@ function get_form_list_view($properties) {
                     ) {
                         $sql_select .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR '||') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $field['id'] . "')) AS field_" . $field['id'];
 
-                    // else if this field is a file upload field, then select file name
-                    } else if ($field['type'] == 'file upload') {
+                    // A file upload or a signature: its file name (a signature's
+                    // row holds only the file id).
+                    } else if (in_array($field['type'], array('file upload', 'signature'), true)) {
                         $sql_select .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $field['id'] . "') LIMIT 1) AS field_" . $field['id'];
 
                     // else this field has any other type, so select field in the default way
@@ -2040,8 +2041,9 @@ function get_form_list_view($properties) {
                 ) {
                     $sql_select .= "(SELECT GROUP_CONCAT(form_data.data ORDER BY form_data.id ASC SEPARATOR ', ') FROM form_data WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "')) AS field_" . $custom_field['id'];
 
-                // else if this custom field is a file upload field, then select file name
-                } else if ($custom_field['type'] == 'file upload') {
+                // A file upload or a signature: its file name (a signature's
+                // row holds only the file id).
+                } else if (in_array($custom_field['type'], array('file upload', 'signature'), true)) {
                     $sql_select .= "(SELECT files.name FROM form_data LEFT JOIN files ON form_data.file_id = files.id WHERE (form_data.form_id = forms.id) AND (form_data.form_field_id = '" . $custom_field['id'] . "') LIMIT 1) AS field_" . $custom_field['id'];
 
                 // else this custom field has any other type, so select field in the default way
