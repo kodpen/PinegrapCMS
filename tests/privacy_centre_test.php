@@ -185,12 +185,38 @@ function test_privacy_centre_dry_run_effects()
 	pg_assert_same(lang('None of them would change.'), $same[1]['text'], 'rows found, nothing to do');
 }
 
+// Amazon orders: what the due orders are counted from, under the total, and
+// the orders with no day at all, last.
+function test_privacy_centre_dry_run_effects_amazon_bases()
+{
+	$labels = pg_privacy_rules_labels();
+	$counts = pg_privacy_rule_counts();
+	$counts['checked'] = 5;
+	$counts['changed'] = 4;
+	$counts['anonymised'] = array('orders' => 4);
+	$counts['skipped'] = array('refund' => 1);
+	$bases = array('delivery' => 2, 'shipping' => 2, 'cancellation' => 1, 'none' => 3);
+	$effects = pg_privacy_centre_dry_run_effects(array('total' => 5, 'counts' => $counts, 'bases' => $bases), $labels['skips'], array(), $labels['bases']);
+
+	pg_assert_same(array('info', 'info', 'info', 'info', 'go', 'keep', 'keep'), array_map(function ($e) { return $e['kind']; }, $effects), 'total, bases, what goes, who stays, no day');
+	pg_assert_same(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($labels['bases']['delivery'], pg_format_number(2, 0)))), $effects[1]['text'], 'from delivery');
+	pg_assert_same(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($labels['bases']['shipping'], pg_format_number(2, 0)))), $effects[2]['text'], 'from shipping');
+	pg_assert_same(lang(array('string' => '{var:1}: {var:2}', 'vars' => array($labels['bases']['cancellation'], pg_format_number(1, 0)))), $effects[3]['text'], 'from cancellation');
+	pg_assert_same(lang(array('string' => '{var:1}: {var:2} left alone', 'vars' => array($labels['skips']['refund'], pg_format_number(1, 0)))), $effects[5]['text'], 'a refund not settled');
+	pg_assert_same(lang(array('string' => '{var:1}: {var:2} not taken', 'vars' => array($labels['bases']['none'], pg_format_number(3, 0)))), $effects[6]['text'], 'no day record');
+
+	$nothing = pg_privacy_centre_dry_run_effects(array('total' => 0, 'counts' => pg_privacy_rule_counts(), 'bases' => array('delivery' => 0, 'shipping' => 0, 'cancellation' => 0, 'none' => 2)), $labels['skips'], array(), $labels['bases']);
+	pg_assert_same(2, count($nothing), 'nothing due, the orders with no day still said');
+	pg_assert_same('keep', $nothing[1]['kind']);
+}
+
 function test_privacy_centre_rule_sample_url()
 {
 	pg_assert_same('edit_contact.php?id=7', pg_privacy_centre_rule_sample_url('contacts', '7'), 'a contact');
 	pg_assert_same('edit_submitted_form.php?id=8', pg_privacy_centre_rule_sample_url('forms', 8), 'a submission');
 	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('carts', 9), 'a cart');
 	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('orders', 9), 'an order');
+	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('amazon_orders', 9), 'an Amazon order');
 	pg_assert_same('privacy_centre.php?view=requests&request=3', pg_privacy_centre_rule_sample_url('requests', 3), 'a request');
 	pg_assert_same('', pg_privacy_centre_rule_sample_url('unknown', 3), 'no screen');
 }

@@ -6367,6 +6367,8 @@
     "Amazon marketplace": "Amazon pazar yeri",
     "Amazon names no marketplace the seller sells in for the regions connected.": "Amazon, bağlı bölgelerde satıcının satış yaptığı bir pazar yeri bildirmiyor.",
     "Amazon needs the parcel's carrier and tracking number. Choose the carrier on the order screen.": "Amazon kargonun taşıyıcısını ve takip numarasını istiyor. Taşıyıcıyı sipariş ekranında seçin.",
+    "Amazon orders: buyer data anonymised after delivery": "Amazon siparişleri: alıcı verisi teslimattan sonra anonimleştirilir",
+    "Amazon orders: only the order's own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.": "Amazon siparişleri: yalnızca siparişin kendi açık iadesi ya da sonuçlanmamış bir para iadesi onu bekletir; yalnızca sipariş anonimleştirilir, kişi ya da hesabı asla.",
     "Amazon returned no product types for this marketplace.": "Amazon bu pazar yeri için ürün türü döndürmedi.",
     "Amazon's Data Protection Policy lets a buyer's data be kept at most 30 days after delivery and asks that a leak be reported within 24 hours.": "Amazon'un Veri Koruma Politikası, alıcı verisinin teslimattan sonra en çok 30 gün saklanmasına izin verir ve bir sızıntının 24 saat içinde bildirilmesini ister.",
     "Amazon's catalogue has no product with the barcode of {var:1}, and its product type {var:2} requires {var:3}, which the Listings view cannot fill in. Create the product in Seller Central.": "Amazon kataloğunda {var:1} barkoduyla bir ürün yok ve {var:2} ürün türü, İlanlar görünümünün dolduramadığı {var:3} alanlarını istiyor. Ürünü Seller Central'da oluşturun.",
