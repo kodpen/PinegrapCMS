@@ -12,6 +12,10 @@ module: file_storage, object_storage
 ## What did it fix? (#12705)
 - Two ticks of the general job moving the same file: the second deleted the object the first had marked, so the file was lost; now one tick at a time and a refused move keeps an object a row names (`platform/object-storage-move-lock.md`).
 - The orphan sweep beside a move could delete an object a row was about to name; it now takes the same lock.
+- The Storage card's group heading over the bucket fields was `lang('Bucket')`, the cash flow report's period key ("Dönem dilimi" in Turkish); now `lang('Storage bucket')` ("Depolama kovası").
+
+## What did the screen check see?
+- The Storage card on the sandbox, light, dark and 390 px, switched off and switched on with the Move files group: no layout shift, no overflow (page width 390), fields stack on the phone; the floating Save bar is the settings screens' own.
 
 ## What became an issue?
 - #12711: switching "Use object storage" off, or changing endpoint, bucket or folder, while files are stored strands them (503 or the store's 404) and hides "Bring back"; the fix is in `maintenance.save.php`, held by #12683 that day.
