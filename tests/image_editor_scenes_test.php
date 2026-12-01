@@ -276,15 +276,82 @@ function test_image_editor_scenes_validate_cap()
 	pg_assert_same('scenes', pg_image_edit_validate($photo)['error'], 'a picture has no scenes');
 }
 
+// "All scenes as a PDF…" is offered on a canvas of two scenes or more
+// where Save animation is; never with one scene, never on a picture.
+function test_image_editor_scenes_pdf_row_offered()
+{
+	$r = image_editor_scenes_node(
+		'var one = board(), two = board(), many = board(), photo = { v: 1, source: { width: 10, height: 10 }, layers: [] };' . "\n"
+		. 'M.sceneAdd(two, false); for (var i = 0; i < 11; i++) { M.sceneAdd(many, false); }' . "\n"
+		. 'console.log(JSON.stringify([M.scenesPdfOffered(one, true), M.scenesPdfOffered(two, true), M.scenesPdfOffered(many, true),'
+		. ' M.scenesPdfOffered(two, false), M.scenesPdfOffered(photo, true), M.scenesPdfOffered(null, true)]));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(false, true, true, false, false, false), $r, 'by scene count and Save animation');
+}
+
+// A still picture of a canvas names the open scene and the count: scene 3
+// of 5 after opening the third; nothing with one scene.
+function test_image_editor_scenes_still_note()
+{
+	$r = image_editor_scenes_node(
+		'var d = board(); for (var i = 0; i < 4; i++) { M.sceneAdd(d, false); }' . "\n"
+		. 'M.sceneOpen(d, d.scenes[2].id); var third = M.sceneStillNote(d);' . "\n"
+		. 'M.sceneOpen(d, d.scenes[0].id); var first = M.sceneStillNote(d);' . "\n"
+		. 'console.log(JSON.stringify({ third: third, first: first, one: M.sceneStillNote(board()), photo: M.sceneStillNote({ v: 1, scenes: [{ id: "a" }, { id: "b" }], scene: "a" }) }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('n' => 3, 'total' => 5), $r['third'], 'scene 3 of 5');
+	pg_assert_same(array('n' => 1, 'total' => 5), $r['first'], 'scene 1 of 5');
+	pg_assert_same(null, $r['one'], 'one scene: no note');
+	pg_assert_same(null, $r['photo'], 'a picture: no note');
+}
+
+// The row opens Save animation with PDF chosen, whatever format the dialog
+// had last; it makes no PDF of its own (pdfJob() is the one writer).
+function test_image_editor_scenes_pdf_row_opens_pdf()
+{
+	$r = image_editor_scenes_node(
+		'var d = board(); M.sceneAdd(d, false); var gif = M.animDefaults(d, "gif", false);' . "\n"
+		. 'console.log(JSON.stringify([M.animSwitch(gif, "pdf").format, M.animDefaults(d, "pdf", false).format]));'
+	);
+
+	if ($r !== null) {
+		pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+		pg_assert_same(array('pdf', 'pdf'), $r, 'switched to PDF, or started on it');
+	}
+
+	$part = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_scenes.js');
+	$render = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor_render.js');
+
+	pg_assert_contains("this.openAnimation('pdf')", $part, 'the row opens Save animation on PDF');
+	pg_assert_contains('M.animSwitch(this.animSet, format)', $render, 'the dialog takes the format it is opened with');
+	pg_assert_false(strpos($part, 'pdfFile(') !== false || strpos($part, 'pdfJob(') !== false, 'no second PDF writer');
+
+	$core = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_image_editor.js');
+	pg_assert_same(3, substr_count($core, 'stillSay();'), 'a save, Save to Files and a download say what the picture took');
+}
+
 // The part's labels.
 function test_image_editor_scenes_labels()
 {
 	$labels = pg_image_editor_strings_scenes();
 
-	foreach (array('scenesRegion', 'sceneName', 'sceneAdd', 'sceneDuration', 'sceneTransition', 'sceneTransitionTime', 'sceneNote', 'scenesHead', 'scenesOne', 'scenesFold', 'scenesUnfold', 'sceneMenu') as $key) {
+	foreach (array('scenesRegion', 'sceneName', 'sceneAdd', 'sceneDuration', 'sceneTransition', 'sceneTransitionTime', 'sceneNote', 'scenesHead', 'scenesOne', 'scenesFold', 'scenesUnfold', 'sceneMenu', 'scenesPdf', 'sceneStill', 'sceneStillAll') as $key) {
 		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key);
 	}
 
 	pg_assert_contains('{n}', $labels['sceneName'], 'the scene\'s number');
 	pg_assert_contains('{n}', $labels['scenesHead'], 'the strip\'s count');
+	pg_assert_contains('{total}', $labels['sceneStill'], 'the note\'s count');
 }

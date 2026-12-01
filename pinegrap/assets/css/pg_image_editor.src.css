@@ -585,6 +585,17 @@
   text-decoration: underline;
 }
 
+/* A toast's last words as a button, read as its link */
+.pgie .pgie-toastlink {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The channels a canvas may be sent to, inside the same menu */
 
 .pgie-menu.pgie-sendmenu {

@@ -445,6 +445,8 @@
     //                             Save) or the save menu, or null
     //   footItems                 [fn()]: an element for the end of the
     //                             footer, or null
+    //   stillNotes                [fn()]: run after a still output of the
+    //                             canvas (stillSay()); may add to the line
     Editor.inits = [];
     Editor.panels = {};
     Editor.headers = {};
@@ -461,6 +463,7 @@
     Editor.topItems = [];
     Editor.menuItems = [];
     Editor.footItems = [];
+    Editor.stillNotes = [];
 
     // The canvas's head of the document family (pgDocHead.build(),
     // assets/js/pg_doc_head.js): the rose tile, the name, "W × H px", the
@@ -2167,6 +2170,8 @@
             if (self.dataStillSay) {
                 self.dataStillSay();
             }
+
+            self.stillSay();
         }, function () {
             self.showMessage(t('saveError'), true);
         });
@@ -2387,6 +2392,7 @@
         if (to && to.folder) {
             this.setSaving(false);
             this.showFilesSaved(to.folder);
+            this.stillSay();
             return;
         }
 
@@ -2477,6 +2483,14 @@
         this.setSaving(false);
         this.settleDirty();
         this.showMessage(t('saved'));
+        this.stillSay();
+    };
+
+    // After a still output of the canvas (a save, Save to Files, a
+    // download): the parts' notes about what it took, in the line just
+    // shown (the scenes part says which scene).
+    Editor.prototype.stillSay = function () {
+        Editor.stillNotes.forEach(function (note) { note.call(this); }, this);
     };
 
     // Close: the editing ends with the last save the canvas made while it

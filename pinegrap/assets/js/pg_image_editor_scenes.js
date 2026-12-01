@@ -820,7 +820,69 @@
         return render.apply(this, arguments);
     };
 
+    // ---- what an output takes ----
+
+    // Whether "All scenes as a PDF…" is offered: two scenes or more where
+    // Save animation, which writes the PDF, is.
+    Editor.prototype.scenesPdfOffered = function () {
+        return M.scenesPdfOffered(this.doc, this.animOffered && this.animOffered());
+    };
+
+    // Save animation with PDF chosen: the one place a PDF is written.
+    Editor.prototype.openScenesPdf = function () {
+        if (this.scenesPdfOffered()) {
+            this.openAnimation('pdf');
+        }
+    };
+
+    // "All scenes as a PDF…" under "Export settings…" in the save menu.
+    Editor.menuItems.push(function () {
+        var self = this;
+
+        if (!this.scenesPdfOffered()) {
+            return null;
+        }
+
+        return el('button', { type: 'button', role: 'menuitem', class: 'pgie-scenespdf', text: t('scenesPdf'), onclick: function () {
+            self.toggleSaveMenu(false);
+            self.openScenesPdf();
+        } });
+    });
+
+    // A still picture of a canvas with two scenes or more says once an
+    // editor, in the line its output shows, which scene it is; the last
+    // words open the PDF of them all.
+    Editor.stillNotes.push(function () {
+        var self = this, note = M.sceneStillNote(this.doc), pdf = this.scenesPdfOffered(), line;
+
+        if (!note || this.sceneStillSaid) {
+            return;
+        }
+
+        this.sceneStillSaid = true;
+        line = t('sceneStill').replace('{n}', note.n).replace('{total}', note.total);
+
+        if (!this.toastEl) {
+            this.showMessage(line);
+        } else {
+            this.toastEl.appendChild(document.createTextNode(' ' + line));
+        }
+
+        if (pdf && this.toastEl) {
+            this.toastEl.appendChild(document.createTextNode(' ' + t('sceneStillAll') + ' '));
+            this.toastEl.appendChild(el('button', { type: 'button', class: 'pgie-toastlink', text: t('scenesPdf').replace(/\u2026$/, '') + '.', onclick: function () {
+                self.hideMessage();
+                self.openScenesPdf();
+            } }));
+        }
+
+        // Long enough to be read and pressed.
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(function () { self.hideMessage(); }, 10000);
+    });
+
     Editor.inits.push(function () {
+        this.sceneStillSaid = false;
         this.sceneFocus = false;
         this.sceneStamp = 0;
         this.sceneThumbs = new WeakMap();
