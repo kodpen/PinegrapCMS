@@ -6,6 +6,7 @@ module: office_new
 
 ## Where are they offered?
 - File Manager, the New menu under Create File: "New spreadsheet" and "New document" (`data-office-new` xlsx / docx in `view_folders.php`). Shown and greyed exactly as Create File (`newActions().file`); not in the store, the backups or the short links.
+- The right-click menu's New submenu holds the same two after Create File (`new_spreadsheet_link`, `new_document_link`), greyed as Create File is (added by the File Manager bug hunt).
 - A channel's writing box, the paperclip's menu: the same two items after "Write a note", for whoever may post (`channel.can_post`), not in a discussion or an earlier era, when the office preview is on (`CFG.office`).
 
 ## What does each door do?

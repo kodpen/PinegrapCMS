@@ -16,4 +16,8 @@ description: File manager list view (view_folders.php): headings sort from a but
 - The Columns submenu shows "Reset column widths" (`columnWidthsReset()`) once any width is remembered; "Show every column" still only brings hidden columns back.
 - Every width goes through `setColumnWidth()`: clamped to `COLUMN_MIN_WIDTH`..`COLUMN_MAX_WIDTH` (48..1200), written on the `<col>` and the grip's value, remembered in `pg_explorer_columns` (forgotten when equal to the default, `listColumnsAll(true)`), then `syncListMinWidth()`.
 
-Test: `tests/explorer_keyboard_test.php` (source pins).
+## How are the headings and the cursor drawn?
+- Every heading is in capitals: `.th-sort` inherits the `th`'s `text-transform` and `letter-spacing`, because the reboot gives a button `text-transform: none` and sortable headings ("Name") stood beside "DESKTOP STYLE". The Flags column's default width is 104 px so its capital heading fits.
+- Moving the cursor brings its row into view up or down only (`revealVertically()`): the table is wider than the pane when its columns overflow, and `scrollIntoView()` used to scroll the pane 12 px sideways on each arrow key, cutting the icons.
+
+Test: `tests/explorer_keyboard_test.php` (source pins), `tests/explorer_file_manager_hunt_test.php`.
