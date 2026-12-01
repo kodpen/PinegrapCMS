@@ -1602,7 +1602,7 @@
                         return;
                     }
 
-                    appendMessages(body, [response.data]);
+                    appendMessages(body, [response.data], true);
                 }, function () {
                     if (attachButton) {
                         attachButton.disabled = false;
@@ -1816,7 +1816,7 @@
                 refreshSendState();
                 refreshCharsLeft();
                 toggleEmoji(false);
-                appendMessages(body, [response.data]);
+                appendMessages(body, [response.data], true);
             }, function () {
                 sendButton.disabled = false;
             });
@@ -2061,12 +2061,36 @@
         }
     }
 
-    function appendMessages(body, messages) {
+    // Where a line belongs: before the first drawn line with a higher id,
+    // so a message the poll brings late still sits in the order it was
+    // written.
+    function lineAfter(body, id) {
+        var next = null;
+        var node = body.lastChild;
+
+        while (node && node.getAttribute && (parseInt(node.getAttribute('data-pg-chat-id'), 10) || 0) > id) {
+            next = node;
+            node = node.previousSibling;
+        }
+
+        return next;
+    }
+
+    // own: the answer of a send or an upload. It draws the sender's line
+    // but leaves the poll's cursor where it was: a message the other side
+    // wrote between the last poll and this send has a lower id, and a
+    // cursor moved past it would never be fetched. The poll brings the own
+    // line again; a drawn id is skipped.
+    function appendMessages(body, messages, own) {
         var shouldScroll = (body.scrollTop + body.clientHeight) >= (body.scrollHeight - 40);
 
         messages.forEach(function (message) {
-            if (message.id > state.conversation.sinceId) {
+            if (!own && message.id > state.conversation.sinceId) {
                 state.conversation.sinceId = message.id;
+            }
+
+            if (message.id && body.querySelector('[data-pg-chat-id="' + message.id + '"]')) {
+                return;
             }
 
             var line = el('div', 'd-flex mb-1');
@@ -2105,7 +2129,12 @@
 
             bubble.title = formatTime(message.created_at);
             line.appendChild(bubble);
-            body.appendChild(line);
+
+            if (message.id) {
+                line.setAttribute('data-pg-chat-id', message.id);
+            }
+
+            body.insertBefore(line, message.id ? lineAfter(body, message.id) : null);
         });
 
         updateTicks(body);
@@ -2198,7 +2227,7 @@
             if (response.status !== 'success') {
                 if (response.code === 'gone') {
                     state.conversation.gone = true;
-                    appendMessages(body, [{ id: state.conversation.sinceId, sender_kind: 'system', sender_user_id: 0, body: response.message || '', created_at: Math.floor(Date.now() / 1000) }]);
+                    appendMessages(body, [{ id: 0, sender_kind: 'system', sender_user_id: 0, body: response.message || '', created_at: Math.floor(Date.now() / 1000) }]);
                     stopTimer('conversation');
                 }
                 return;

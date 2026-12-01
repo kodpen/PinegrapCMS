@@ -1128,7 +1128,7 @@
                     return;
                 }
 
-                appendMessages([response.data]);
+                appendMessages([response.data], true);
             });
         };
 
@@ -1289,7 +1289,31 @@
         return fileLink;
     }
 
-    function appendMessages(list) {
+    // A line already drawn (by its id), and where a line belongs: before
+    // the first drawn line with a higher id, so a message the poll brings
+    // late still sits in the order it was written.
+    function drawnLine(id) {
+        return id ? messagesBox.querySelector('[data-pg-chat-id="' + id + '"]') : null;
+    }
+
+    function lineAfter(id) {
+        var next = null;
+        var node = messagesBox.lastChild;
+
+        while (node && node.getAttribute && (parseInt(node.getAttribute('data-pg-chat-id'), 10) || 0) > id) {
+            next = node;
+            node = node.previousSibling;
+        }
+
+        return next;
+    }
+
+    // own: the answer of a send or an upload. It draws the sender's line
+    // but leaves the poll's cursor where it was: a message the other side
+    // wrote between the last poll and this send has a lower id, and a
+    // cursor moved past it would never fetch it. The poll brings the own
+    // line again; a drawn id is skipped.
+    function appendMessages(list, own) {
         if (!list || !list.length) {
             return;
         }
@@ -1300,8 +1324,12 @@
         for (i = 0; i < list.length; i++) {
             var message = normalizeMessage(list[i]);
 
-            if (message.id > state.sinceId) {
+            if (!own && message.id > state.sinceId) {
                 state.sinceId = message.id;
+            }
+
+            if (drawnLine(message.id)) {
+                continue;
             }
 
             var row = el('div', 'pinegrap-chat-row');
@@ -1337,7 +1365,12 @@
             }
 
             row.appendChild(bubble);
-            messagesBox.appendChild(row);
+
+            if (message.id) {
+                row.setAttribute('data-pg-chat-id', message.id);
+            }
+
+            messagesBox.insertBefore(row, message.id ? lineAfter(message.id) : null);
         }
 
         updateTicks();
@@ -1810,7 +1843,7 @@
             refreshSendState();
             toggleEmoji(false);
             state.conversationId = response.data.conversation_id;
-            appendMessages(response.data.messages || []);
+            appendMessages(response.data.messages || [], true);
             setOperatorOnline(response.data.operator_online);
 
             // The first message is on its way, so there is now a
@@ -2305,7 +2338,7 @@
             autoGrow();
             refreshSendState();
             toggleEmoji(false);
-            appendMessages([response.data]);
+            appendMessages([response.data], true);
             updateConversationHeader();
             schedulePoll();
         });
