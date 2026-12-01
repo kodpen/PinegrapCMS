@@ -146,7 +146,7 @@ function pg_dashboard_v2_card_files($user, $period, $compare, $parts = array())
         'image'    => lang('Images'),
         'document' => lang('Documents'),
         'other'    => lang('Other'),
-        'free'     => lang('Free'),
+        'free'     => lang('Free space'),
     );
 
     $ring_parts = array();

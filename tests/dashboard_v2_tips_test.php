@@ -79,3 +79,15 @@ function test_dashboard_v2_cards_give_the_plural_suffix()
 		}
 	}
 }
+
+// The Ecommerce Summary card's day bars show each day's revenue on hover and
+// keyboard focus, as every dashboard chart does: the server sends one text a
+// bar and the renderer hands them to pgDash.bars().
+function test_dashboard_v2_shop_bars_carry_tips()
+{
+	$card = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/shop.php');
+	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_cards_shop.js');
+
+	pg_assert_true(strpos($card, "'tips'       => \$bar_labels,") !== false, 'the card sends a text a bar');
+	pg_assert_true(strpos($script, 'pgDash.bars(data.bars, data.bars_label, data.tips)') !== false, 'the renderer passes them on');
+}

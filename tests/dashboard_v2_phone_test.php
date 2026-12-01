@@ -64,3 +64,12 @@ function test_dashboard_v2_phone_switch_rests_in_edit_mode()
 	pg_assert_contains('toggle.disabled = hidden;', $js, 'disabled with the edit button hidden, back with it');
 	pg_assert_contains('.pg-dash-switch .switch:has(input:disabled)', $css, 'a resting switch is drawn dim');
 }
+
+// On a phone two tile pickers a row are about 125 px wide and cut a figure's
+// name ("Bugünkü sipar…"): edit mode stacks them one a row there.
+function test_dashboard_v2_phone_tile_pickers_one_a_row()
+{
+	$block = pg_test_dashboard_v2_phone_block();
+
+	pg_assert_true((bool) preg_match('/\.pg-dash-editing \.pg-dash-tiles \{\s*grid-template-columns: minmax\(0, 1fr\);/', $block), 'one picker a row');
+}

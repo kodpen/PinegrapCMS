@@ -15,5 +15,5 @@ description: New dashboard charts show each point's label and figure on hover an
 - Tests: `tests/dashboard_v2_tips_test.php`.
 
 ## Which charts use it?
-- `visitors` line (visits per point, with yesterday / previous period / last year), `engagement` bars (n minutes ago), `firewall` bars (blocked, or "would be blocked" in monitor mode), `files` ring, `ga` sources bar (no longer `aria-hidden`: `role="img"` labelled by its heading).
-- `pgDash.line()` and `pgDash.bars()` take the texts as their last argument. A later chart passes its own `tips` to them, or calls `pgDash.chartTips()` itself. The shop bars (N9) and the pipeline sparklines (N10a) do not pass tips yet.
+- `visitors` line (visits per point, with yesterday / previous period / last year), `engagement` bars (n minutes ago), `shop` day bars ("Tue 1 Dec: ₺0.00", the texts its `bars_label` already joined, sent as `tips`), `firewall` bars (blocked, or "would be blocked" in monitor mode), `files` ring, `ga` sources bar (no longer `aria-hidden`: `role="img"` labelled by its heading).
+- `pgDash.line()` and `pgDash.bars()` take the texts as their last argument. A later chart passes its own `tips` to them, or calls `pgDash.chartTips()` itself. The pipeline sparklines (N10a) and the Currency rates sparklines do not pass tips yet.

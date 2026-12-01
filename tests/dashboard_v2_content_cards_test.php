@@ -117,6 +117,15 @@ function test_dashboard_v2_file_parts()
 	pg_assert_same(500.0, $ring['parts']['free']);
 }
 
+// The ring's free part is the disk's free space: "Free" alone is the price
+// word ("Ücretsiz" in Turkish), so the legend asks for "Free space".
+function test_dashboard_v2_file_ring_names_free_space()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/files.php');
+	pg_assert_true(strpos($source, "'free'     => lang('Free space')") !== false, 'the free part is named Free space');
+	pg_assert_false(strpos($source, "lang('Free')") !== false, 'no price word on the ring');
+}
+
 function test_dashboard_v2_activity_rows()
 {
 	pg_assert_same('content', pg_dashboard_v2_activity_chip('update'));

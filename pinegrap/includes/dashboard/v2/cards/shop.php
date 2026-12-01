@@ -228,6 +228,8 @@ function pg_dashboard_v2_card_shop($user, $period, $compare, $parts = array())
         'bars'       => $bars,
         'days'       => $day_names,
         'bars_label' => lang('Revenue per day, last 7 days, today last') . ' — ' . implode(', ', $bar_labels),
+        // Each bar's day and revenue on hover and keyboard focus.
+        'tips'       => $bar_labels,
         'rows_title' => lang('Best Sellers'),
         'rows'       => $rows,
         'url'        => pg_dashboard_v2_shop_url(
