@@ -1932,6 +1932,18 @@ function erp_stock_plan_supplier_orders(array $rows)
 }
 
 /**
+ * A run-out or order-by day as the screen's list sorts it: an unknown day
+ * last, after every real day, as an unknown days left is. Pure.
+ *
+ * @param string|null $day Y-m-d
+ * @return string
+ */
+function erp_stock_plan_day_sort_value($day)
+{
+    return (($day === null) || ((string) $day === '')) ? '9999-12-31' : (string) $day;
+}
+
+/**
  * Every planned product with its name, stock, supplier and average cost,
  * and its dead-stock reading worked out now (P10).
  *

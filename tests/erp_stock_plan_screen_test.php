@@ -123,3 +123,13 @@ function test_erp_stock_plan_screen_line_quantity()
 	pg_assert_same(8, erp_purchase_order_product_quantity(array(4 => 12), 5, 10, 2));
 	pg_assert_same(1, erp_purchase_order_product_quantity(array(), 5, 0, 2));
 }
+
+// A day not known (no history, no lead time) sorts after every real day,
+// as an unknown days left does: the list's sort puts an empty value first,
+// and sorting by Order by showed every unplanned product above the urgent.
+function test_erp_stock_plan_screen_day_sort_value()
+{
+	pg_assert_same('2026-12-05', erp_stock_plan_day_sort_value('2026-12-05'));
+	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(null));
+	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(''));
+}

@@ -117,8 +117,8 @@ foreach ($all_rows as $row) {
                 . ((abs($season - 1) > 0.001) ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Season ×{var:1}', 'vars' => pg_format_number($season, 2)))) . '</div>' : '')
                 : '<span class="fg-secondary">—</span>', 'align-middle text-end', array('data-pg-sort-value' => (string) $units_day)),
             'days_left' => pg_list_cell(($row['days_left'] === null) ? '<span class="fg-secondary">—</span>' : pg_format_number((int) $row['days_left'], 0), 'align-middle text-end', array('data-pg-sort-value' => ($row['days_left'] === null) ? '999999' : (string) (int) $row['days_left'])),
-            'runout_day' => pg_list_cell($date_out($row['runout_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['runout_day'])),
-            'order_by_day' => pg_list_cell($date_out($row['order_by_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['order_by_day'])),
+            'runout_day' => pg_list_cell($date_out($row['runout_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => erp_stock_plan_day_sort_value($row['runout_day']))),
+            'order_by_day' => pg_list_cell($date_out($row['order_by_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => erp_stock_plan_day_sort_value($row['order_by_day']))),
             'quantity' => pg_list_cell(((int) $row['quantity'] > 0) ? '<span class="fw-semibold">' . pg_format_number((int) $row['quantity'], 0) . '</span>' : '<span class="fg-secondary">0</span>', 'align-middle text-end', array('data-pg-sort-value' => (string) (int) $row['quantity'])),
             'state' => pg_list_cell($state_html, 'align-middle', array('data-pg-sort-value' => (string) array_search($row['state'], array_keys($states), true))),
             'supplier' => pg_list_cell(((int) $row['supplier_id'] > 0) ? h((string) $row['supplier_name']) : '<span class="fg-secondary">' . h(lang('No supplier yet')) . '</span>', 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $row['supplier_name'])),
