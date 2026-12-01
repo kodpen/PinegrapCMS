@@ -2157,6 +2157,37 @@ function pg_regex_replacement($text)
 }
 
 /**
+ * Puts markup once after a page's opening body tag, else after its html tag,
+ * else at the start: the editor toolbar a member of staff sees over a site
+ * page (get_page.php).
+ *
+ * A "<body" or "<html" inside a script or a comment is not a tag and is
+ * skipped. The tag used to be matched everywhere, so a page whose script held
+ * that text got the toolbar twice, one copy written into the script's string.
+ *
+ * @param string $content The page.
+ * @param string $markup  What goes in.
+ * @return string
+ */
+function pg_insert_after_open_tag($content, $markup)
+{
+    $content = (string) $content;
+    $skip = '<script\\b[^>]*>.*?<\\/script>(*SKIP)(*F)|<!--.*?-->(*SKIP)(*F)|';
+
+    foreach (array('body', 'html') as $tag) {
+        $count = 0;
+        $result = preg_replace('/' . $skip . '(<' . $tag . '\\b[^>]*>)/is', '$1' . pg_regex_replacement($markup), $content, 1, $count);
+
+        // null when PCRE gave up (backtrack limit): the next way in is tried.
+        if (is_string($result) && ($count > 0)) {
+            return $result;
+        }
+    }
+
+    return $markup . $content;
+}
+
+/**
  * Where an edit screen sends the operator back to.
  *
  * The screens that open from the File Manager, the store and the user list all

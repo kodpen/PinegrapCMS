@@ -207,10 +207,14 @@ software_$(document).ready(function() {
         var toolbar_enabled = false;
 
         // If the toolbar needs to be expanded when this page first loads
-        // (e.g. theme preview mode was just activated), then do that.
+        // (it was left open on the last page), then do that.
         if (toolbar_button.hasClass('up_button')) {
-            // Once the toolbar DOM is ready, then continue to check when all content is ready.
-            toolbar.on('load', function() {
+            // Polled from here rather than from the frame's load event: this
+            // runs on the page's DOM ready, which waits for the site's own
+            // scripts, and where those took longer than the bar the event had
+            // already fired, so the bar stayed shut. The poll reads the flag
+            // the bar sets once it has loaded, whenever that was.
+            (function() {
                 var count = 0;
 
                 // Keep polling the toolbar on a set time interval,
@@ -259,7 +263,7 @@ software_$(document).ready(function() {
                     }
 
                 }, 25);
-            });
+            })();
             
             // Remember that toolbar was expanded by default,
             // so later we know if the toolbar status has changed.
