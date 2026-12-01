@@ -6502,6 +6502,7 @@
     "The payment service gave no answer.": "Ödeme sağlayıcısı cevap vermedi.",
     "The payment service has not confirmed this refund. If this note stays, check the refund on the service's screen.": "Ödeme hizmeti bu iadeyi henüz onaylamadı. Bu not kalırsa iadeyi hizmetin kendi ekranında kontrol edin.",
     "The payment service's card page could not be opened. Please try again later.": "Ödeme hizmetinin kart sayfası açılamadı. Lütfen daha sonra tekrar deneyin.",
+    "The payment taken was not recorded either: once the invoice is issued, record it on the invoice.": "Alınan ödeme de kaydedilmedi: fatura kesildiğinde ödemeyi faturaya işleyin.",
     "The payment was NOT refunded automatically. Process the refund in your payment provider dashboard.": "Ödeme otomatik olarak iade EDİLMEDİ. İadeyi ödeme sağlayıcınızın panelinden yapın.",
     "The payment was NOT refunded automatically. Send the amount back to the customer by bank transfer.": "Ödeme otomatik olarak iade EDİLMEDİ. Tutarı müşteriye havaleyle geri gönderin.",
     "The payment was already refunded in full. Cancelling the order does not touch it.": "Ödeme zaten tamamen iade edildi. Siparişin iptali ödemeye dokunmaz.",

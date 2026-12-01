@@ -274,6 +274,27 @@ function pg_local_order_pay_method($raw)
 }
 
 /**
+ * What a completed sale says when its invoice failed: the receipts are
+ * written against the invoice, so money taken now was recorded in no till,
+ * and issuing the invoice later records none either. '' when no money was
+ * to be recorded: "Collect later", a sale of nothing, or an operator without
+ * the cash right (told so on the payment card).
+ *
+ * @param string $pay_method the way of paying (pg_local_order_pay_method())
+ * @param bool   $can_cash   local_sale_can_cash() of the operator
+ * @param int    $total      the sale's total, minor units
+ * @return string
+ */
+function pg_local_order_payment_unrecorded_warning($pay_method, $can_cash, $total)
+{
+    if (((string) $pay_method === 'later') || !$can_cash || ((int) $total <= 0)) {
+        return '';
+    }
+
+    return lang('The payment taken was not recorded either: once the invoice is issued, record it on the invoice.');
+}
+
+/**
  * Everything a completion checks before it writes: an order with lines, the
  * stock (another till may have sold the last units since they were added),
  * cash received short of the total, and a split payment's parts. A dry run
@@ -526,6 +547,11 @@ function pg_local_order_complete($user, $order_id, $customer, $input)
 
     if (empty($made['success'])) {
         $result['warnings'][] = lang(array('string' => 'The sale is complete, but the invoice was not issued: {var:1}', 'vars' => array((string) $made['error'])));
+        // The money is recorded against the invoice, so none was recorded.
+        $unrecorded = pg_local_order_payment_unrecorded_warning($pay_method, local_sale_can_cash($user), (int) $totals['gross']);
+        if ($unrecorded !== '') {
+            $result['warnings'][] = $unrecorded;
+        }
         $result['retry_invoice'] = true;
         return local_sale_ok('', array('result' => $result, 'level' => 'warning'));
     }

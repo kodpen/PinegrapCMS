@@ -49,3 +49,20 @@ function test_local_sale_payment_next_method_on_the_screen()
 	$script = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/add_order.js');
 	pg_assert_contains('nextSaleMethod(state.method)', $script, 'showDone() uses it');
 }
+
+// A failed invoice ended the completion before the money was recorded: the
+// cash or card payment taken was in no till and nothing said so, and
+// "Try the invoice again" then issued an invoice left owed on the account.
+function test_local_sale_payment_unrecorded_when_the_invoice_failed()
+{
+	foreach (array('cash', 'card', 'transfer', 'cheque', 'other', 'split') as $method) {
+		pg_assert_true(pg_local_order_payment_unrecorded_warning($method, true, 15281) !== '', $method . ': the payment taken is named as not recorded');
+	}
+
+	pg_assert_same('', pg_local_order_payment_unrecorded_warning('later', true, 15281), 'Collect later takes no money');
+	pg_assert_same('', pg_local_order_payment_unrecorded_warning('cash', false, 15281), 'without the cash right the payment is never recorded here');
+	pg_assert_same('', pg_local_order_payment_unrecorded_warning('cash', true, 0), 'a sale of nothing takes no money');
+
+	$order = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/local_order.php');
+	pg_assert_contains('pg_local_order_payment_unrecorded_warning($pay_method, local_sale_can_cash($user), (int) $totals[\'gross\'])', $order, 'the failed invoice adds it');
+}
