@@ -827,7 +827,7 @@ function pg_restore_matches($state, $id, $folder, $database, $host)
     }
 
     // Once the tables are swapped the file no longer matters.
-    if ($state['phase'] === 'swapped') {
+    if (in_array($state['phase'], array('swapped', 'upgrade'), true)) {
         return true;
     }
 
@@ -841,6 +841,50 @@ function pg_restore_matches($state, $id, $folder, $database, $host)
     $mtime = isset($state['source_mtime']) ? $state['source_mtime'] : $state['mtime'];
 
     return (is_file($file) && ((float) filesize($file) === (float) $size) && ((int) filemtime($file) === (int) $mtime));
+}
+
+
+/**
+ * How long an installation whose site is in place may be continued, in
+ * seconds from the last request that wrote its state.
+ *
+ * @return int
+ */
+function pg_restore_upgrade_window()
+{
+    return 3600;
+}
+
+
+/**
+ * Whether a posted installation form continues the versions of the
+ * installation that put its site in place (phase 'upgrade'): the posted id is
+ * the state's and the one this browser's session was given, and the state was
+ * written within the window. The installer's lock opens for that request only.
+ *
+ * @param array|null $state      pg_restore_state_read()
+ * @param mixed      $posted_id  the form's restore_id
+ * @param mixed      $session_id the id kept in the session
+ * @param int        $now
+ * @return bool
+ */
+function pg_restore_upgrade_continues($state, $posted_id, $session_id, $now)
+{
+    if (!is_array($state) || !isset($state['phase'], $state['id']) || ($state['phase'] !== 'upgrade')) {
+        return false;
+    }
+
+    if (!is_string($posted_id) || !is_string($session_id) || ($posted_id === '') || (preg_match('/^[a-f0-9]{16}$/', $posted_id) !== 1)) {
+        return false;
+    }
+
+    if (($state['id'] !== $posted_id) || !hash_equals($session_id, $posted_id)) {
+        return false;
+    }
+
+    $updated = isset($state['updated']) ? (int) $state['updated'] : 0;
+
+    return ($updated > 0) && (((int) $now - $updated) <= pg_restore_upgrade_window());
 }
 
 

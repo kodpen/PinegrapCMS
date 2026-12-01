@@ -1861,6 +1861,8 @@ $install_site_exists = false;
 
 $install_locked = false;
 
+$install_upgrade_continues = false;
+
 if ($automated_upgrade == false) {
 
 	if (
@@ -1958,9 +1960,25 @@ if ($automated_upgrade == false) {
 
 	}
 
+	// The installation that put this site in place runs its versions over several requests,
+	// and its screen posts the installation form again for each. Only that post, with the id
+	// this session was given, gets past the lock (pg_restore_upgrade_continues()); no other
+	// action, and nothing after the last step or after the window.
+	if (($install_site_exists == true) && ($automated_upgrade == false) && ($install_cli == false)
+		&& ($_SERVER['REQUEST_METHOD'] == 'POST') && (isset($_POST['submit'])) && (isset($_POST['restore_id']))
+		&& (!isset($_REQUEST['install_action'])) && ((!isset($_POST['install_type'])) || ($_POST['install_type'] === 'install') || ($_POST['install_type'] === ''))) {
+
+		$install_upgrade_continues = pg_restore_upgrade_continues(
+			pg_restore_state_read(),
+			$_POST['restore_id'],
+			(isset($_SESSION['software']['install']['continue_id'])) ? $_SESSION['software']['install']['continue_id'] : '',
+			time());
+
+	}
+
 	// A site exists, so the screen stays locked until this session proves that it belongs to
 	// an administrator.  A user who is already logged in to the control panel is never asked.
-	if (($install_site_exists == true) && ($automated_upgrade == false)) {
+	if (($install_site_exists == true) && ($automated_upgrade == false) && ($install_upgrade_continues == false)) {
 
 		if ((check_if_administrator_is_logged_in() == false) && (check_install_unlocked() == false)) {
 
@@ -5305,7 +5323,7 @@ else {
 			// A site already exists in this database, so this request has to come from an administrator.
 			// The install screen only unlocks after an administrator authenticates, and we verify that
 			// again here, because this is the request that replaces the site.
-			if (($software_installed == true) && (check_if_administrator_is_logged_in() == false) && (check_install_unlocked() == false)) {
+			if (($software_installed == true) && ($install_upgrade_continues == false) && (check_if_administrator_is_logged_in() == false) && (check_install_unlocked() == false)) {
 
 				log_activity(lang('access denied to submit installation form because an administrator was not authenticated'), get_install_log_username());
 
@@ -5487,8 +5505,9 @@ else {
 
 					}
 
-					// if software is already installed in new database
-					if ($software_installed == true) {
+					// if software is already installed in new database (the installation's own site,
+					// whose versions this request continues, is not one to confirm again)
+					if (($software_installed == true) && ($install_upgrade_continues == false)) {
 
 						$_SESSION['software']['install']['reinstall'] = true;
 
@@ -5755,6 +5774,23 @@ else {
 			exit();
 
 		};
+
+		// The site is in place and config.php written: an earlier request ran out of time
+		// between two versions. What it set up is not done again; the versions go on from
+		// config.version, and what the last steps need comes from the state.
+		if (($install_restore_continues == true) && ($install_restore['phase'] === 'upgrade')) {
+
+			$user_id = (int) $install_restore['site']['user_id'];
+
+			$install_admin_created = !empty($install_restore['site']['admin_created']);
+
+			$install_admin_message = (string) $install_restore['site']['admin_message'];
+
+			$install_versions_continue = true;
+
+			goto install_versions;
+
+		}
 
 		// An archive is extracted first, in steps of its own; the dump is loaded from the next
 		// request on.
@@ -6503,11 +6539,28 @@ else {
 
 
 
-		// If the installed version is not the most recent version, then update also.
-		// This might happen during development when you install a new site, but it installs
-		// a starter template for an old version, because the starter template has not been
-		// updated yet.
-		
+		// From here on the site is in place: the versions may take more than one request
+		// (each runs inside the pass budget), and the request that continues them comes back
+		// here with what the last steps need. The session's copy of the id is what opens the
+		// installer's lock for that request (pg_restore_upgrade_continues()).
+		$install_restore['phase'] = 'upgrade';
+
+		$install_restore['site'] = array('user_id' => (int) $user_id, 'admin_created' => $install_admin_created, 'admin_message' => $install_admin_message);
+
+		$install_restore_save();
+
+		if ($install_cli == false) {
+
+			$_SESSION['software']['install']['continue_id'] = $install_restore['id'];
+
+		}
+
+		$install_versions_continue = false;
+
+		install_versions:
+
+		// If the installed version is not the most recent version, then update also. The
+		// starter sites are of an old version, so a new site always runs versions here.
 
 		$installed_version = db("SELECT version FROM config");
 
@@ -6527,10 +6580,11 @@ else {
 
 			} else {
 
-				// the versions still to come are reported one by one, so the bar keeps moving
+				// the versions still to come are reported one by one, so the bar keeps moving; a
+				// continuing request has them counted already
 				foreach ($versions as $version_key => $version) {
 
-					if (($version_key > $installed_version_key) && ((install_migration_file($version['number']) != '') || (function_exists(install_upgrade_function($version['number']))))) {
+					if (($install_versions_continue == false) && ($version_key > $installed_version_key) && ((install_migration_file($version['number']) != '') || (function_exists(install_upgrade_function($version['number']))))) {
 
 						$install_expected_steps++;
 
@@ -6538,7 +6592,23 @@ else {
 
 				}
 
-				$upgrade_result = install_run_upgrades($versions, $installed_version_key, array('stream' => true));
+				// No new version is started once this request has used up the pass budget, or
+				// the time a step of the dump was given when that is shorter: a web server
+				// cuts a request off after 60 to 90 seconds whatever PHP allows. The command
+				// line has no such limit and stays one run.
+				$install_versions_deadline = 0;
+
+				if ($install_cli == false) {
+
+					$install_request_started = (isset($_SERVER['REQUEST_TIME_FLOAT'])) ? (float) $_SERVER['REQUEST_TIME_FLOAT'] : microtime(true);
+
+					$install_step_seconds = (isset($install_restore['step_seconds'])) ? (int) $install_restore['step_seconds'] : install_pause_budget();
+
+					$install_versions_deadline = $install_request_started + min(install_pause_budget(), max(4, $install_step_seconds));
+
+				}
+
+				$upgrade_result = install_run_upgrades($versions, $installed_version_key, array('stream' => true, 'deadline' => $install_versions_deadline));
 
 				if ($upgrade_result['ok'] == false) {
 
@@ -6546,7 +6616,26 @@ else {
 					// is the last line and sets the exit status.
 					$install_cli_reported = $install_cli;
 
+					// "Try again" posts the form with the installation's id, so it continues the
+					// versions instead of meeting the lock of the site that is now in place.
+					if ($install_streaming == true) {
+
+						$install_restore_save();
+
+						print '<script>(function () { var host = pg_install_host(); var field = (host) ? host.document.getElementById("restore_id") : null; if (field) { field.value = ' . json_encode($install_restore['id']) . '; } })();</script>';
+
+					}
+
 					output_install_upgrade_failure($upgrade_result, $installed_version, $install_cli, ($install_cli == true) ? 'cli' : '');
+
+				}
+
+				// Out of time between two versions: the next request goes on from config.version.
+				if ($upgrade_result['done'] == false) {
+
+					$install_restore_save();
+
+					$install_restore_continue();
 
 				}
 
@@ -6726,6 +6815,8 @@ else {
 		}
 
 		pg_restore_state_clear();
+
+		unset($_SESSION['software']['install']['continue_id']);
 
 		// If no mail server was entered under the advanced options, then we do not try to send the
 		// confirmation, because there is nothing to send it with and the message would only be
