@@ -26,7 +26,7 @@ priority: 6
 
 ## Which steps?
 - ND1 (census) and ND2 (the deletion faults) are built: `platform/new-site-census-starts.md`, `-leftovers.md`, `-deletes.md`.
-- ND3 to ND8: `plans/new-site-design-choice-steps.md`.
+- ND3 to ND11: `plans/new-site-design-choice-steps.md`; the screen drawn anew (owner 2026-12-01, message 177): `plans/new-site-design-choice-screen.md`.
 
 ## What is not covered?
 - The installation that stops: `install-run-continues.md`.
