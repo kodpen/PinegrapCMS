@@ -28,6 +28,7 @@ module: site_push
 
 ## Is there a known gap?
 - Back in stock (N15) on the page: the server takes `push_secret` (`stock_notify.php`) and sends the push, but the product page's back-in-stock form (`widgets_catalog.php`, the hidden `stock_notify.php` form) has no `push_secret` field and nothing fills it from `window.pgSitePush.secret()`; `pg_site_push.js` is loaded only on a page holding a "Notify me" block or an order button. So no request names a device today. Found at the close-out (VP8); to be planned as its own step.
+- One address, 120 message reads an hour (`PG_SITE_PUSH_READ_LIMIT`): from the 121st subscriber behind a shared address (office, school, carrier) a news push shows the fixed notice instead of the text, and the message counts as delivered. Open question #12740.
 - App mode's manifest exists only while a Site Icon is set (`site-icon.md`); without one, App mode changes only the worker.
 
 ## What was left out?
