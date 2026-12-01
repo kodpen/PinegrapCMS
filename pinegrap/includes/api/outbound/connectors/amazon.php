@@ -423,7 +423,9 @@ function mp_amazon_rate($currency) {
 
 	$rate = pg_currency_rate($currency, date('Y-m-d'));
 
-	return is_array($rate) ? (float)$rate['rate'] : null;
+	// The table holds base units per unit of $currency; the offer needs the
+	// other way round.
+	return is_array($rate) ? pg_amazon_market_rate($rate['rate']) : null;
 
 }
 

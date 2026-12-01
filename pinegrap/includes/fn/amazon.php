@@ -822,6 +822,24 @@ function pg_amazon_currency_digits($currency)
 }
 
 /**
+ * The rate an offer's price is multiplied by, units of the marketplace's
+ * currency per unit of the shop's, from a rate of the dated table
+ * (pg_currency_rate()), which holds base units per unit of the currency;
+ * null when there is none. Pure.
+ *
+ * @param mixed $base_per_unit
+ * @return float|null
+ */
+function pg_amazon_market_rate($base_per_unit)
+{
+    if (!is_numeric($base_per_unit) || ((float) $base_per_unit <= 0)) {
+        return null;
+    }
+
+    return 1 / (float) $base_per_unit;
+}
+
+/**
  * An offer's price in the marketplace's currency: the shop's price (major
  * units) times the rate, rounded half away from zero to the currency's
  * digits, as a number; null when there is none to send. Pure.

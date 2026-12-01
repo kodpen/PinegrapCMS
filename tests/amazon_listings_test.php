@@ -135,6 +135,19 @@ function test_amazon_offer_price_in_the_marketplace_currency()
 	pg_assert_same(null, pg_amazon_offer_price(10, 0, 'EUR'));
 }
 
+// The dated rate table holds base units per unit of the currency (a TRY shop:
+// 1 EUR = 38.5 TRY), the offer multiplies by units of the marketplace's
+// currency per base unit, so the rate is turned round.
+function test_amazon_market_rate_turns_the_ledger_rate_round()
+{
+	pg_assert_same(0.025, pg_amazon_market_rate(40));
+	pg_assert_same(100.0, pg_amazon_offer_price(3850, pg_amazon_market_rate(38.5), 'EUR'), '3,850 TRY at 38.5 TRY a euro is 100 EUR');
+	pg_assert_same(1.0, pg_amazon_market_rate(1));
+	pg_assert_same(null, pg_amazon_market_rate(0));
+	pg_assert_same(null, pg_amazon_market_rate(null));
+	pg_assert_same(null, pg_amazon_market_rate('x'));
+}
+
 function test_amazon_offer_body_is_an_offer_only_listing()
 {
 	$body = pg_amazon_offer_body(amazon_listings_item('KOFFER-55-BLAU', '4006381333931', 99.9, -2),
