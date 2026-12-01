@@ -74,7 +74,7 @@ function test_explorer_pages_view_columns()
 	pg_assert_contains("var pagesColumns = (state.mode === 'all') && (state.allFilter === 'pages');", $source);
 	pg_assert_contains("if (!pagesColumns) columns.push({\n            id: 'size'", $source);
 	pg_assert_contains("if (pagesColumns && (item.kind === 'page') && !item.type_name) { return ''; }", $source);
-	pg_assert_contains("w: (pagesColumns ? 150 : 92)", $source);
+	pg_assert_contains("w: (pagesColumns ? 150 : 104)", $source);
 	pg_assert_contains("columns = rest.slice(0, at).concat(leading, rest.slice(at));", $source);
 	pg_assert_false(strpos($source, "'<div class=\"small fg-secondary\">' + esc(fmt(L.views_label") !== false, 'the views stay on the impact line');
 }
