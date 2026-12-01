@@ -738,7 +738,7 @@
 - return-key-default-button.md: Return in a drawer form or a Site Settings category saves through a hidden first submit button; Enter in the guided tour leaves a focused Skip or Back button alone
 - rich-text-editor-build.md: How CKEditor 4.22.1 is rebuilt (the CKEditor build workflow, its inputs), the house texts in house-texts.json, versionCheck, iframe_attributes, phone-width dialogs [decision: here]
 - rich-text-editor-files.md: Who the rich text editor (CKEditor 4) offers file browsing and uploading to; the upload addresses carry the session token
-- rich-text-editor-library.md: The rich text editor libraries the package ships (CKEditor 4.22.1, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build [decision: decisions-made-product-129.md]
+- rich-text-editor-library.md: The rich text editor library the package ships (CKEditor 4.22.1; TinyMCE 3 gone), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build [decision: decisions-made-product-129.md]
 - rich-text-editor-names.md: The rich text editor (CKEditor 4) named by its field's caption through pgCkeditorReplace(); label click focuses it; Source view names the code editor, says how Tab leaves, passes Alt+F10/Alt+0 on
 - rich-text-editor-own.md: The house's own editor that follows CKEditor 4 (owner 2026-11-30, after the launch): what exists today, the shape the architect proposes, what makes it costly, what comes first [decision: decisions-made-product-129.md]
 - rich-text-editor-turkish.md: CKEditor 4's own Turkish texts (lang/tr.js): the Media Embed dialog, the Anchor (Çapa) button, shortcut tips; the stamp that makes browsers fetch it again

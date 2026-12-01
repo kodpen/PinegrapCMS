@@ -1671,7 +1671,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra)
 - ui/report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left
 - ui/rich-text-editor-build.md: How CKEditor 4.22.1 is rebuilt (the CKEditor build workflow, its inputs), the house texts in house-texts.json, versionCheck, iframe_attributes, phone-width dialogs
-- ui/rich-text-editor-library.md: The rich text editor libraries the package ships (CKEditor 4.22.1, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
+- ui/rich-text-editor-library.md: The rich text editor library the package ships (CKEditor 4.22.1; TinyMCE 3 gone), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
 - ui/rich-text-editor-own.md: The house's own editor that follows CKEditor 4 (owner 2026-11-30, after the launch): what exists today, the shape the architect proposes, what makes it costly, what comes first
 - ui/rich-text-path-placeholder.md: How rich text is stored with the {path} placeholder (prepare_rich_text_editor_content_for_input()): which addresses fold, why a //host address (Media Embed's YouTube player) keeps its two slashes
 - ui/screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first
