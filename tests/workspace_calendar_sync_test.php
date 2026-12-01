@@ -287,3 +287,12 @@ function test_workspace_calendar_sync_plans_on_asks_for_an_old_plans_calendar()
 	pg_assert_false($first['recheck'], 'the first switch on has no old calendar');
 	pg_assert_same('', $first['state']['plans_calendar_id'], 'its calendar is made at the first write');
 }
+
+function test_workspace_calendar_sync_plans_calendar_name()
+{
+	$state = ws_calsync_state_clean(array('provider' => 'microsoft', 'plans' => false, 'plans_calendar_id' => 'old'));
+
+	pg_assert_same('Google Calendar', ws_calsync_plans_calendar_name(array('id' => 4, 'provider' => 'google'), array()), 'the account found names the calendar');
+	pg_assert_same('Outlook', ws_calsync_plans_calendar_name(null, $state), 'with the account disconnected, the calendar still waiting for removal is named by its provider, never left blank');
+	pg_assert_same('', ws_calsync_plans_calendar_name(null, array()), 'no account and nothing written: no name');
+}
