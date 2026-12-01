@@ -11,7 +11,7 @@ module: office_edit
 
 ## Which formula cells are open?
 - `pg_office_xlsx_simple_formula()`: a formula of its own cell (`t` empty or `normal`, no `ref`, no `si`), no `vm` on the cell, text read as simple with the English names. Shared, array and data-table formulas, linked values and every other function stay locked (`office-cell-locks.md`).
-- The grid's scan reads up to 8192 characters of a formula to decide; a longer one, or one past the sheet's formula text budget, stays locked. The formula text still goes to the grid (`formulas`), cut to the label.
+- The grid's scan reads up to 8192 characters of a formula to decide; a longer one, or one past the sheet's formula text budget, stays locked. The formula text still goes to the grid (`formulas`), cut to the 255-character label; an open formula goes whole, as the grid works it out and opens it in the editor (a cut `B2+…+B70` read as `B2+…+B67`).
 - A protected sheet's lock still applies to an open formula cell.
 
 ## How are the results worked out on a save?

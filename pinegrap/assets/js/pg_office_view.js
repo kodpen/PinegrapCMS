@@ -689,6 +689,18 @@
     // the twin of pg_office_xlsx_parse_percent(), read with the panel's
     // decimal mark `decimal` as parseNumber() does, the point moved in the
     // digits.
+    // A typed yes/no as the save stores it in a cell that holds one, or
+    // null: the twin of pg_office_xlsx_parse_bool().
+    function parseBool(text) {
+        text = phpTrim(text).toUpperCase();
+
+        if (text === 'TRUE' || text === 'DOĞRU' || text === '1') {
+            return true;
+        }
+
+        return (text === 'FALSE' || text === 'YANLIŞ' || text === '0') ? false : null;
+    }
+
     function parsePercent(text, decimal) {
         text = phpTrim(text);
 
@@ -1037,6 +1049,34 @@
         }
 
         return String(value);
+    }
+
+    // A worked-out value as a formula cell draws it: a number under the
+    // cell's Number, Money or Percent format as that format shows it
+    // (shownNumber()), as the file shows the result after the save; any
+    // other value as resultText() writes it, with the panel's decimal mark.
+    function resultDrawn(value, formula, look, separators) {
+        if (typeof value === 'number') {
+            var shown = shownNumber(String(value), look, separators);
+
+            if (shown !== '') {
+                return shown;
+            }
+        }
+
+        return decimalText(resultText(value, formula), separators.decimal);
+    }
+
+    // A formula cell's value as Ctrl+C copies it, the way a value cell is
+    // copied (its stored value, not the text its format draws): the result
+    // worked out in the grid (`live`, liveResults()), '' while it is not
+    // known, else the result the file stored (`stored`).
+    function copiedFormulaValue(live, address, stored, formula) {
+        if (!Object.prototype.hasOwnProperty.call(live, address)) {
+            return stored;
+        }
+
+        return (live[address] === null) ? '' : resultText(live[address], formula);
     }
 
     // What a sheet that offers no cell says about itself.
@@ -2587,16 +2627,23 @@
 
         // A typed value as a formula worked out here reads it, as the save
         // stores it (pg_office_xlsx_typed()): a number in a text cell only
-        // under a number, money or percent format. A cell formatted as a
+        // under a number, money or percent format; a yes/no typed into a
+        // cell holding a logical value stays one. A cell formatted as a
         // date reads as before (sheetValue()).
         function liveTypedValue(index, row, column, value) {
             var look = lookAt(index, row, column);
+            var was = fileCell(index, row, column);
+            var bool = (was.kind === 'bool') ? parseBool(value) : null;
+
+            if (bool !== null) {
+                return bool;
+            }
 
             if (look.n === 'date') {
                 return sheetValue(value, true, numberSeparators.decimal);
             }
 
-            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904, numberSeparators.decimal);
+            var stored = storedNumber(value, true, was, look, date1904, numberSeparators.decimal);
 
             return (stored === null) ? String(value) : parseFloat(stored);
         }
@@ -2630,7 +2677,7 @@
                 return { title: title, text: '', num: false, calc: true };
             }
 
-            return { title: title, text: decimalText(resultText(value, api), numberSeparators.decimal), num: typeof value === 'number', calc: false };
+            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators), num: typeof value === 'number', calc: false };
         }
 
         // The text a cell's editor opens with: the value typed, the file's
@@ -3594,13 +3641,23 @@
             }
 
             event.preventDefault();
-            // A formula is copied as the value it shows, as its text would
-            // read other cells where it is pasted.
+            // A formula is copied as its value, as its text would read other
+            // cells where it is pasted; a number as it is stored, not as its
+            // format draws it, which a paste would keep as text.
+            var live = liveResults(shown.index);
+
             event.clipboardData.setData('text/plain', clipText(selectionRows(range).map(function (row) {
                 return row.map(function (td) {
                     var position = cellPosition(td);
+                    var address = columnName(position.column) + position.row;
 
-                    return isFormulaCell(shown.index, columnName(position.column) + position.row) ? td.textContent : shownValue(td);
+                    if (!isFormulaCell(shown.index, address)) {
+                        return shownValue(td);
+                    }
+
+                    return own(workbook.values[shown.index], address)
+                        ? copiedFormulaValue(live, address, '', formulaApi())
+                        : copiedFormulaValue(live, address, original(workbook.sheets[shown.index], position.row, position.column), formulaApi());
                 });
             })));
         }
@@ -11288,9 +11345,11 @@
             parseDate: parseDate,
             dateText: dateText,
             shown: shownNumber,
+            result: resultDrawn,
             fileKind: fileKind,
             stored: storedNumber,
             parsePercent: parsePercent,
+            parseBool: parseBool,
             textCount: formatTextCount,
             recalc: recalcNote
         },
@@ -11300,7 +11359,8 @@
             rows: clipRows,
             text: clipText,
             check: clipCheck,
-            cells: clipCells
+            cells: clipCells,
+            formulaValue: copiedFormulaValue
         },
         // The units a column's width and a row's height are drawn in.
         sheetSizes: {

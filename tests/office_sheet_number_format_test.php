@@ -54,6 +54,34 @@ function office_sheet_number_format_test_node($script)
 	return json_decode(implode("\n", $out), true);
 }
 
+// A text cell that reads like a logical value or an error code is marked
+// as text too: the grid read "TRUE" as TRUE and "#N/A" as an error, so
+// =IF(A1;1;0) drew 1 where the save, reading text, writes #VALUE!.
+function test_office_sheet_number_format_read_marks_logical_text()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here');
+		return;
+	}
+
+	$ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+	$rns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="' . $ns . '" xmlns:r="' . $rns . '"><sheetData>'
+		. '<row r="1"><c r="A1" t="inlineStr"><is><t>TRUE</t></is></c><c r="B1" t="inlineStr"><is><t>FALSE</t></is></c><c r="C1" t="inlineStr"><is><t>#N/A</t></is></c>'
+		. '<c r="D1" t="b"><v>1</v></c><c r="E1" t="e"><v>#DIV/0!</v></c><c r="F1" t="inlineStr"><is><t>True</t></is></c><c r="G1" t="s"><v>0</v></c></row>'
+		. '</sheetData></worksheet>';
+	$parts = office_sheet_number_format_test_parts($sheet);
+	unset($parts['xl/worksheets/_rels/sheet1.xml.rels'], $parts['xl/tables/table1.xml']);
+	$parts['xl/sharedStrings.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><sst xmlns="' . $ns . '" count="1" uniqueCount="1"><si><t>#DIV/0!</t></si></sst>';
+
+	list($path) = office_sheet_number_format_test_save($parts, array());
+	$book = pg_office_read($path, 'liste.xlsx', true);
+	@unlink($path);
+
+	pg_assert_same(array('TRUE', 'FALSE', '#N/A', 'TRUE', '#DIV/0!', 'True', '#DIV/0!'), $book['sheets'][0]['rows'][0]['cells'], 'the cells as the grid gets them');
+	pg_assert_same(array(0, 1, 2, 6), $book['sheets'][0]['rows'][0]['tx'], 'the texts "TRUE", "FALSE", "#N/A" and "#DIV/0!" are text; a logical value, an error and "True" are not marked');
+}
+
 function office_sheet_number_format_test_styles()
 {
 	return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -261,6 +289,32 @@ function test_office_sheet_number_format_read_marks_text()
 	pg_assert_false(isset($book['sheets'][0]['rows'][3]['tx']), 'a number is no text');
 }
 
+// "FALSE" typed into a cell holding a logical value is saved as one
+// (pg_office_xlsx_typed()); the grid's formulas read it as text, so
+// =IF(A1;1;0) drew #VALUE! where the save writes 0. The twin of
+// pg_office_xlsx_parse_bool() reads it as the save does.
+function test_office_sheet_number_format_typed_bool_twin()
+{
+	$texts = array('TRUE', 'false', ' True ', 'DOĞRU', 'doğru', 'YANLIŞ', 'yanlış', '1', '0', 'yes', '', 'TRUE!', "\tFALSE\n");
+	$result = office_sheet_number_format_test_node('var texts = ' . json_encode($texts) . ";\n" . <<<'JS'
+console.log(JSON.stringify({ read: typeof N.parseBool === 'function' ? texts.map(function (text) { return N.parseBool(text); }) : null }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	$php = array_map(function ($text) {
+		$bool = pg_office_xlsx_parse_bool($text);
+
+		return ($bool === null) ? null : ($bool === '1');
+	}, $texts);
+
+	pg_assert_same(array(true, false, true, true, true, false, false, true, false, null, null, null, false), $php, 'the save reads them so');
+	pg_assert_same($php, $result['read'], 'the grid reads a typed yes/no as the save does');
+}
+
 function test_office_sheet_number_format_twins()
 {
 	$numbers = array('1234,5', '1234.50', '-0,5', '.5', '007', '0', '-0', '1e3', '2E-2', '1234567890123456', '123456789012345', 'abc', '', ' 12 ', '1.234,5', '+3', '1e999', '1,234', '-1,234,567.25', '1,23', '12,345,6', '0,123', '1,234e2', ',5');
@@ -424,6 +478,36 @@ JS
 	pg_assert_same(array('27,5', '-0,25', ',5', '1,5E-05', '12', '2026-10-19', '12:30', 'abc', '1.2.3', ''), $result['comma'], 'numbers take the comma, the rest stays');
 	pg_assert_same('27.5', $result['point'], 'a point panel draws a point');
 	pg_assert_same('27.5', $result['none'], 'no separator given: as the file writes it');
+}
+
+// A formula worked out in the grid draws its result in the cell's number
+// format, as the file shows it after the save: before, a Money cell's
+// "1.234,50 ₺" turned into "1234,5" once a cell it reads was changed.
+function test_office_sheet_number_format_formula_result()
+{
+	$result = office_sheet_number_format_test_node(<<<'JS'
+var F = { numberText: function (value) { return String(value); } };
+var turkish = { decimal: ',', thousands: '.' };
+var english = { decimal: '.', thousands: ',' };
+var drawn = typeof N.result === 'function' ? [
+    N.result(1234.5, F, { n: 'money', d: 2, g: 1, y: '₺', p: 'after' }, turkish),
+    N.result(0.125, F, { n: 'percent', d: 1 }, turkish),
+    N.result(10 / 4, F, { n: 'number', d: 0, g: 1 }, english),
+    N.result(1234.5, F, {}, turkish),
+    N.result(1234.5, F, null, english),
+    N.result({ error: '#DIV/0!' }, F, { n: 'money', d: 2, y: '₺' }, turkish),
+    N.result('abc', F, { n: 'number', d: 2 }, turkish),
+    N.result(true, F, { n: 'number', d: 2 }, turkish)
+] : null;
+console.log(JSON.stringify({ drawn: drawn }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('1.234,50 ₺', '12,5%', '3', '1234,5', '1234.5', '#DIV/0!', 'abc', 'TRUE'), $result['drawn'], 'a number in its format, the rest as the twin writes it');
 }
 
 function test_office_sheet_number_format_strings()
