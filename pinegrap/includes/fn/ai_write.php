@@ -1176,8 +1176,10 @@ function pg_ai_write_tidy($format, $text, $max)
         $text = preg_replace('/^[ \t]*-[ \t]+/mu', '', (string) $text);
         $text = trim((string) preg_replace('/\s+/u', ' ', (string) $text));
 
-        // A label the model put in front of the line.
-        $text = preg_replace('/^(?:title|page title|browser title|meta description|description|short description|name|başlık|sayfa başlığı|açıklama|kısa açıklama|ad)\s*:\s*/iu', '', $text);
+        // A label the model put in front of the line: the field's name, as
+        // the screen or the prompt calls it ("Web Browser Title", "SEO Title",
+        // "Meta Açıklaması", "Ürün Adı").
+        $text = preg_replace('/^(?:(?:seo|meta|page|product|short|full|web browser|browser|sayfa|ürün|kısa|web tarayıcı|tarayıcı)\s+)?(?:title|description|name|alt text|başlık|başlığı|açıklama|açıklaması|ad|adı)\s*:\s*/iu', '', $text);
         $text = pg_ai_write_unquote((string) $text);
 
         return pg_ai_write_cut($text, $max);

@@ -807,6 +807,24 @@ function test_ai_write_page_html_fills_regions()
 		'a classic page: its rows');
 }
 
+// The labels a model puts before a browser title, a meta description or a
+// product's name go too: they name the very field the line is written for.
+function test_ai_write_tidy_line_field_labels()
+{
+	$labels = array('SEO Title', 'Meta Title', 'Product Title', 'Product Name', 'Web Browser Title',
+		'SEO Description', 'Meta Description', 'Web Browser Description', 'Page Description',
+		'Short Description', 'Alt Text',
+		'SEO Başlığı', 'Ürün Adı', 'Ürün Başlığı', 'Sayfa Açıklaması', 'Meta Açıklama', 'Meta Açıklaması',
+		'Web Tarayıcı Başlığı', 'Kısa Açıklama');
+
+	foreach ($labels as $label) {
+		pg_assert_same('Linen Shirt for Summer', pg_ai_write_tidy('line', $label . ': Linen Shirt for Summer', 60), $label);
+	}
+
+	pg_assert_same('Adidas: Running Shoe', pg_ai_write_tidy('line', 'Adidas: Running Shoe', 60), 'a brand before a colon stays');
+	pg_assert_same('Product: Linen Shirt', pg_ai_write_tidy('line', 'Product: Linen Shirt', 60), 'a word that names no field stays');
+}
+
 function test_ai_write_table_cells_stay_apart()
 {
 	$table = "<table><tr><th>Renk</th><th>Beden</th></tr>\n<tr><td>Koyu mavi</td> <td>M</td></tr></table>";
