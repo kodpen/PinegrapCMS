@@ -923,12 +923,29 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         return $fail(lang('There is a return against this invoice, so it cannot be cancelled.'));
     }
 
-    $account_id = (int) $invoice['account_id'];
-    $is_return = ((string) $invoice['doc_type'] === 'return');
-
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));
     }
+
+    // Locked, then asked again: two presses of Cancel (two tabs, a resent
+    // form) both passed the checks above before either wrote, and each
+    // posted its own reversal - the account moved back twice and a return's
+    // quantities went back to its invoice twice. A return written meanwhile
+    // locks this row too (erp_invoice_return()), so it is seen here.
+    $invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
+
+    if (!is_array($invoice) || ((string) $invoice['status'] === 'cancelled')) {
+        erp_tx_rollback();
+        return $fail(is_array($invoice) ? lang('That invoice has been cancelled.') : lang('The invoice could not be found.'));
+    }
+
+    if (!empty(erp_invoice_returns($invoice_id))) {
+        erp_tx_rollback();
+        return $fail(lang('There is a return against this invoice, so it cannot be cancelled.'));
+    }
+
+    $account_id = (int) $invoice['account_id'];
+    $is_return = ((string) $invoice['doc_type'] === 'return');
 
     // The entry is reversed, never deleted: the ledger says what happened, and
     // "this was raised and then taken back" is what happened.

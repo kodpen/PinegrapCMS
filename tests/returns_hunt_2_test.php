@@ -49,3 +49,24 @@ function test_returns_hunt_2_erp_return_reads_lines_under_the_parent_lock()
 	pg_assert_true(($lines !== false) && ($lines > $lock), 'what is left is read under the lock');
 	pg_assert_true(($build !== false) && ($build > $lines) && ($insert > $build), 'and the return is built from it before it is written');
 }
+
+// Two presses of Cancel on a return (or on an invoice) both passed the
+// "already cancelled" check made before the transaction: each posted its own
+// reversal, so the account moved back twice, and a return's quantities went
+// back to the invoice twice. The document is now locked inside the
+// transaction and the refusals are asked again under the lock.
+function test_returns_hunt_2_erp_cancel_checks_again_under_the_document_lock()
+{
+	$body = returns_hunt_2_test_body('includes/erp/returns.php', 'erp_invoice_cancel');
+	$begin = strpos($body, 'erp_tx_begin()');
+	$lock = strpos($body, "FROM erp_invoices WHERE id = '\" . \$invoice_id . \"' LIMIT 1 FOR UPDATE");
+	$status = strrpos($body, "=== 'cancelled'");
+	$returns = strrpos($body, 'erp_invoice_returns($invoice_id)');
+	$post = strpos($body, 'erp_account_post(');
+
+	pg_assert_true($begin !== false, 'the cancel is written in a transaction');
+	pg_assert_true(($lock !== false) && ($lock > $begin), 'the document is locked after the transaction starts');
+	pg_assert_true(($status !== false) && ($status > $lock), 'the status is asked again under the lock');
+	pg_assert_true(($returns !== false) && ($returns > $lock), 'and the returns against it');
+	pg_assert_true(($post !== false) && ($post > $status) && ($post > $returns), 'before the reversal is posted');
+}
