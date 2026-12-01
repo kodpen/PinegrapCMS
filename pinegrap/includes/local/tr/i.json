@@ -1595,6 +1595,7 @@
     "It is faulty": "Ürün kusurlu ya da arızalı",
     "It is larger than a tokens file can be.": "Bir token dosyasının olabileceğinden büyük.",
     "It is live in the forum now. Read it; if it breaks the guidelines, set its Status to Hidden in the control panel.": "Konu şu an forumda yayında. Okuyun; yönergelere aykırıysa yönetim panelinde durumunu Gizli yapın.",
+    "It is made in the {var:1} folder.": "{var:1} klasöründe oluşturulur.",
     "It is not a Design Tokens file: no entry in it has a \"$value\".": "Design Tokens dosyası değil: içindeki hiçbir kaydın \"$value\" alanı yok.",
     "It is not a JSON file.": "JSON dosyası değil.",
     "It is not a page: only pages become notes.": "Bu bir sayfa değil: yalnızca sayfalar not olur.",

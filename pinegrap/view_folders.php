@@ -295,7 +295,10 @@ $explorer_lang = array(
     'image_editor_icon' => pg_design_canvas_icon_one_colour(),
     'image_export' => lang('Export settings…'),
     'new_image' => lang('New Image'),
-    'new_image_name' => lang('New image'),
+    // The New menu's name window (askNewFileName()): its title per kind
+    // and the line naming the folder the file is made in.
+    'new_name_titles' => array('docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image')),
+    'new_name_folder' => lang('It is made in the {var:1} folder.'),
     'new_image_saved' => lang('{var:1} was created.'),
     'rotate_right' => lang('Rotate Right'),
     'image_editor_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
@@ -2203,6 +2206,31 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <button type="button" class="btn btn-outline theme-primary d-none" id="transfer_secondary_button" disabled></button>
                 <button type="button" class="btn btn-solid theme-primary" id="transfer_confirm_button" disabled></button>
             </div>
+</dialog>
+
+<!-- The New menu's name window: "New Document", "New Spreadsheet" and "New
+     Image" ask the name before anything is made (askNewFileName()). The
+     extension is shown beside the field, not typed; a refusal (a taken
+     name) is said under it; Cancel makes nothing. -->
+<dialog class="dialog pg-dialog-centered" id="new_file_modal" aria-labelledby="new_file_title" aria-describedby="new_file_folder">
+    <form id="new_file_form" novalidate>
+        <div class="d-flex align-items-start gap-3 p-5 pb-0">
+            <span class="pg-icon-tile pg-icon-tile-lg pg-tone-content" aria-hidden="true"><span class="bi bi-file-earmark-plus" id="new_file_icon"></span></span>
+            <div class="min-w-0">
+                <div class="pg-title-section" id="new_file_title"></div>
+                <p class="pg-card-sub text-break" id="new_file_folder"></p>
+            </div>
+        </div>
+        <div class="p-5">
+            <label class="pg-field-label" for="new_file_name"><?php echo lang('File name'); ?></label>
+            <span class="pg-input"><input type="text" id="new_file_name" autocomplete="off" spellcheck="false" maxlength="95" aria-describedby="new_file_error" autofocus><span id="new_file_ext" class="pg-input-end"></span></span>
+            <div id="new_file_error" class="pg-field-help pg-field-error" aria-live="polite" hidden></div>
+        </div>
+        <div class="border-top p-5 d-flex justify-content-end gap-3">
+            <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
+            <button type="submit" class="pg-button pg-button-fill" id="new_file_create"><?php echo lang('Create'); ?></button>
+        </div>
+    </form>
 </dialog>
 
 <?php if ($explorer_ws_send) { ?>
@@ -11669,12 +11697,124 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // ── The New menu's name window ──────────────────────────────────────
+    //
+    // "New Document", "New Spreadsheet" and "New Image" make nothing until a
+    // name is given. The window opens on the default name (made unique by
+    // the server, as the create used to number it) with the extension
+    // beside the field and the folder on its line; Create asks the server
+    // whether the name is free and says a refusal under the field. Only a
+    // free name reaches made(name), once the window has closed; Cancel,
+    // Escape and the backdrop make nothing.
+    var newNameAsk = null;
+    var newNameModal = null;
+    var NEW_NAME_ICONS = { docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image' };
+
+    function newNameError(message) {
+        var error = document.getElementById('new_file_error');
+        var input = document.getElementById('new_file_name');
+
+        error.textContent = message || '';
+        error.hidden = !message;
+
+        if (message) { input.setAttribute('aria-invalid', 'true'); } else { input.removeAttribute('aria-invalid'); }
+    }
+
+    function submitNewFileName() {
+        var ask = newNameAsk;
+        var input = document.getElementById('new_file_name');
+        var button = document.getElementById('new_file_create');
+
+        if ((!ask) || ask.busy) { return; }
+
+        ask.busy = true;
+        button.disabled = true;
+
+        api({ type: 'explorer_new_name', folder_id: ask.folderId, kind: ask.kind, name: input.value }, function (response) {
+            ask.busy = false;
+            button.disabled = false;
+
+            if (newNameAsk !== ask) { return; }
+
+            if (response.status !== 'success') {
+                newNameError(response.message || L.request_failed);
+                input.focus();
+                return;
+            }
+
+            newNameAsk = null;
+            pgUI.dialog.hide(document.getElementById('new_file_modal')).then(function () { ask.made(response.name); });
+        }, function () {
+            ask.busy = false;
+            button.disabled = false;
+            newNameError(L.request_failed);
+        });
+    }
+
+    function askNewFileName(kind, folderId, made) {
+        var element = document.getElementById('new_file_modal');
+
+        // One window at a time: a second click while it loads or is open
+        // asks nothing more.
+        if ((!element) || newNameAsk) { return; }
+
+        if (!newNameModal) {
+            newNameModal = pgUI.dialog.get(element);
+
+            document.getElementById('new_file_form').addEventListener('submit', function (event) {
+                event.preventDefault();
+                submitNewFileName();
+            });
+
+            document.getElementById('new_file_name').addEventListener('input', function () { newNameError(''); });
+
+            pgUI.dialog.on(element, 'shown', function () {
+                var input = document.getElementById('new_file_name');
+
+                input.focus();
+                input.select();
+            });
+
+            // Closed without a free name (Cancel, Escape, the backdrop).
+            pgUI.dialog.on(element, 'hidden', function () {
+                if (newNameAsk && newNameAsk.shown) { newNameAsk = null; }
+            });
+        }
+
+        var ask = { kind: kind, folderId: folderId, made: made, busy: false, shown: false };
+
+        newNameAsk = ask;
+
+        api({ type: 'explorer_new_name', folder_id: folderId, kind: kind }, function (response) {
+            if (newNameAsk !== ask) { return; }
+
+            if (response.status !== 'success') {
+                newNameAsk = null;
+                toast(response.message || L.request_failed, false);
+                return;
+            }
+
+            document.getElementById('new_file_title').textContent = L.new_name_titles[kind] || '';
+            document.getElementById('new_file_icon').className = 'bi ' + (NEW_NAME_ICONS[kind] || 'bi-file-earmark-plus');
+            document.getElementById('new_file_folder').textContent = fmt(L.new_name_folder, [response.folder || '']);
+            document.getElementById('new_file_ext').textContent = '.' + kind;
+            document.getElementById('new_file_name').value = response.name || '';
+            document.getElementById('new_file_create').disabled = false;
+            newNameError('');
+
+            ask.shown = true;
+            newNameModal.show();
+        }, function () {
+            if (newNameAsk === ask) { newNameAsk = null; }
+            toast(L.request_failed, false);
+        });
+    }
+
     // ── A workbook or document made from nothing ────────────────────────
     //
     // "New spreadsheet" and "New document" write an empty .xlsx or .docx
-    // (pg_office_new_write()) where a new file goes, and open it in the file
-    // window for editing at once; the name is changed there, beside the
-    // cells or the paragraph.
+    // (pg_office_new_write()) under the name the window was given, where a
+    // new file goes, and open it in the file window for editing at once.
     function officeNewItems() {
         return [document.getElementById('new_spreadsheet_item'), document.getElementById('new_document_item')];
     }
@@ -11685,36 +11825,39 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if ((!newActions().file) || (folderId <= 0)) { return; }
 
-        api({ type: 'explorer_create_office', folder_id: folderId, kind: kind }, function (response) {
-            if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
+        askNewFileName(kind, folderId, function (name) {
+            api({ type: 'explorer_create_office', folder_id: folderId, kind: kind, name: name }, function (response) {
+                if (response.status !== 'success') { toast(response.message || L.request_failed, false); return; }
 
-            if (state.recycle.available) {
-                pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
-            }
+                if (state.recycle.available) {
+                    pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
+                }
 
-            var made = { kind: 'file', id: response.file.id, name: response.file.name, can_edit: true };
+                var made = { kind: 'file', id: response.file.id, name: response.file.name, can_edit: true };
 
-            reload(function () {
-                var item = findItem('file', made.id);
+                reload(function () {
+                    var item = findItem('file', made.id);
 
-                if (item) { setSelection([item], item); }
+                    if (item) { setSelection([item], item); }
 
-                openFileEditor(item || made);
+                    openFileEditor(item || made);
+                });
             });
         });
     }
 
     // ── A picture drawn from nothing ────────────────────────────────────
     //
-    // "New image" opens the picture editor on a blank canvas instead of on a
-    // file, so a banner, a placeholder or a quick mock-up can be made here
-    // rather than somewhere else and uploaded. The editor's square preset
-    // (1080) is a working surface rather than a guess at a final size: every
-    // one of its tools resizes and crops, and starting square means neither
-    // dimension is the one that has to be undone.
+    // "New image" asks the name, then opens the picture editor on a blank
+    // canvas instead of on a file, so a banner, a placeholder or a quick
+    // mock-up can be made here rather than somewhere else and uploaded. The
+    // editor's square preset (1080) is a working surface rather than a guess
+    // at a final size: every one of its tools resizes and crops, and
+    // starting square means neither dimension is the one that has to be
+    // undone.
     //
     // There is nothing to replace: the editor opens an empty white canvas
-    // and its save makes a new PNG in the folder.
+    // and its save makes a new PNG in the folder under the name given.
     var BLANK_IMAGE_SIZE = 1080;
 
     function createBlankImage() {
@@ -11723,27 +11866,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if ((!newActions().image) || (folderId <= 0)) { return; }
 
-        window.pgImageEditor.open({
-            blank: { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
-            save: { mode: 'new', folderId: folderId, name: L.new_image_name },
-            send: canvasSend(),
-            // The New image dialog's "Open a design file" writes a canvas a
-            // page before the editor closes: the folder shows them now.
-            onCreated: function () {
-                if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
-            },
-            onSave: function (result) {
+        askNewFileName('png', folderId, function (name) {
+            window.pgImageEditor.open({
+                blank: { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
+                fileName: name + '.png',
+                save: { mode: 'new', folderId: folderId, name: name },
+                send: canvasSend(),
+                // The New image dialog's "Open a design file" writes a canvas a
+                // page before the editor closes: the folder shows them now.
+                onCreated: function () {
+                    if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
+                },
+                onSave: function (result) {
 
-                var response = result.file || {};
+                    var response = result.file || {};
 
-                toast(fmt(L.new_image_saved, [response.name || '']), true);
+                    toast(fmt(L.new_image_saved, [response.name || '']), true);
 
-                // Somewhere other than where the operator is standing --
-                // the flat views create into the top folder -- so the
-                // screen goes to where the picture actually landed.
-                if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
-            }
-        }).catch(function () { toast(L.image_editor_missing, false); });
+                    // Somewhere other than where the operator is standing --
+                    // the flat views create into the top folder -- so the
+                    // screen goes to where the picture actually landed.
+                    if (folderId !== state.folderId) { exitAllFiles(folderId); } else { reload(); }
+                }
+            }).catch(function () { toast(L.image_editor_missing, false); });
+        });
     }
 
     // ── Delete (selection in the content area) ──────────────────────────
