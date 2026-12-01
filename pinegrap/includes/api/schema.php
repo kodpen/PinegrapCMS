@@ -4754,8 +4754,8 @@ function api_schema() {
 			'handler' => 'api_form_submission_update',
 			'dry_run' => true,
 			'returns' => 'FormSubmission',
-			'summary' => 'Mark a submission complete, or fill in its text answers',
-			'description' => 'Staff edits. Writable: text, e-mail, single-choice (pick list, radio group, a collection\'s Status) and upload (file_id) fields; multi-choice, dates and signatures are refused. A form in a folder the owner may not edit is 404.',
+			'summary' => 'Mark a submission complete, or change its answers',
+			'description' => 'Staff edits. Every field the create writes, with its checks: text, e-mail, choices, dates YYYY-MM-DD, times HH:MM, uploads (file_id); a signature is refused. A form in a folder the owner may not edit is 404.',
 			'details' => 'What the submitted-form screen lets staff change, for the system that handles enquiries outside the panel: a help desk closing one, a CRM writing the outcome into the office-use fields the visitor never sees. A rich text answer is reduced to html_allowed and stored as the create stores it. A field the visitor left empty gets its answer now. A rows field keeps its own codes; a row taken off the list is not deleted.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
