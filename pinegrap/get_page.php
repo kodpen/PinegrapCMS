@@ -3126,8 +3126,13 @@ else
 
 		
 		// prepare to add toolbar and buttons below toolbar
+		//
+		// The open bar covers the whole window, its menus and panels included,
+		// so it stands above the site's cookie notice (pg_consent.css,
+		// 2147483000), which otherwise lay over the main menu, the account
+		// menu and the page panel. The notice is back once the bar is shut.
 		$output_toolbar = '
-			<iframe id="software_toolbar" scrolling="no" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/toolbar.php?page_id=' . $page_id . '&amp;style_id=' . STYLE_ID . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" style="position: fixed; top: 0; right: 0; left: 0; z-index: 999999999; padding: 0; margin: 0; width: 100%; display: none; color-scheme: light;" frameborder="0"></iframe>
+			<iframe id="software_toolbar" scrolling="no" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/toolbar.php?page_id=' . $page_id . '&amp;style_id=' . STYLE_ID . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" style="position: fixed; top: 0; right: 0; left: 0; z-index: 2147483100; padding: 0; margin: 0; width: 100%; display: none; color-scheme: light;" frameborder="0"></iframe>
             <div id="software_pinegrap_button_container" role="toolbar" aria-label="' . h(lang('Page editing controls')) . '">
 				' . $output_seo_toolbar['button'] . '
 				' . $output_grid_button . '
