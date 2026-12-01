@@ -108,7 +108,7 @@ function test_workspace_phone_fields_are_16px_on_touch()
 	$css = workspace_phone_touch_test_css();
 	$touch = workspace_phone_touch_test_blocks('(pointer: coarse)');
 
-	foreach (array('.ws-emoji-search', '#ws-poll-form .pg-input', '.pg-input.ws-code-edit', '.pg-input.ws-tip-touch') as $selector) {
+	foreach (array('.pg-input.ws-emoji-search', '.pg-input.ws-bar-search > input', '#ws-poll-form .pg-input', '.pg-input.ws-code-edit', '.pg-input.ws-tip-touch') as $selector) {
 		$rule = workspace_phone_touch_test_rule($touch, $selector);
 		pg_assert_true($rule !== null && strpos($rule, 'font-size: var(--pg-text-field-touch)') !== false, $selector . ' is 16px on touch');
 	}
@@ -132,4 +132,42 @@ function test_mail_pane_channel_pill_is_a_touch_target()
 
 	$base = workspace_phone_touch_test_rule(workspace_phone_touch_test_css(), '.ws-mail-pane-channel');
 	pg_assert_true($base !== null && strpos($base, 'min-height') === false, 'the pill keeps its look under a mouse');
+}
+
+// Specificity of a simple selector as ids * 10000 + classes * 100 + types.
+function workspace_phone_touch_test_weight($selector)
+{
+	$ids = preg_match_all('/#[\w-]+/', $selector);
+	$classes = preg_match_all('/\.[\w-]+|\[[^\]]*\]|:(?!:)[\w-]+/', $selector);
+	$types = preg_match_all('/(?:^|[\s>+~])([a-z][\w-]*)/i', $selector);
+
+	return $ids * 10000 + $classes * 100 + $types;
+}
+
+// The touch rule stands before .pg-input-sm and .pg-input > input in the
+// sheet: each of its selectors has to be heavier than the one that sizes
+// its field, or the 13px size wins (#12699).
+function test_workspace_phone_touch_fields_outrank_the_small_field()
+{
+	$css = workspace_phone_touch_test_css();
+	$small = workspace_phone_touch_test_weight('.pg-input-sm');
+	$inner = workspace_phone_touch_test_weight('.pg-input > input');
+
+	pg_assert_true(workspace_phone_touch_test_rule($css, '.pg-input-sm') !== null, 'the small field rule is there');
+	pg_assert_true(workspace_phone_touch_test_rule($css, '.pg-input > input') !== null, 'the inner input rule is there');
+
+	foreach (array('.pg-input.ws-emoji-search' => $small, '.pg-input.ws-tip-touch' => $small, '.pg-input.ws-bar-search > input' => $inner) as $selector => $against) {
+		pg_assert_true(workspace_phone_touch_test_weight($selector) > $against, $selector . ' outranks the rule that sizes its field');
+	}
+}
+
+// Start a discussion's Title and Channel info's quiet hours take the touch
+// class; the emoji search keeps the class the touch rule names.
+function test_workspace_phone_dialog_fields_take_the_touch_class()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_true((bool) preg_match("/var title = el\('input', 'pg-input ws-tip-touch'\);\s*\n\s*title\.maxLength = 80;/", $js), 'the discussion Title is 16px on touch');
+	pg_assert_same(2, preg_match_all("/pgDateField\(el\('input', 'pg-input pg-input-sm ws-tip-touch'\), 'time'\)/", $js), 'both quiet hours times are 16px on touch');
+	pg_assert_contains("'pg-input pg-input-sm ws-emoji-search'", $js, 'the emoji search is a .pg-input');
 }
