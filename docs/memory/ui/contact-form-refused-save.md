@@ -1,0 +1,28 @@
+---
+name: contact-form-refused-save
+description: Create Contact / Edit Contact: an empty contact is refused, every refusal comes back on the form with what was typed, Create opens with "Opt-In Status" off, Edit's title without a hanging colon
+---
+
+## What does a contact need?
+- At least one of: first name, last name, nickname, company, e-mail address, business, home or mobile phone (`pg_contact_form_identity_fields()`); spaces only count as empty. Else "Enter a name, a company, an e-mail address or a phone number.", marked on First Name (`pg_contact_form_refusal_at()`, pure).
+- Symptom fixed (CT1): Create Contact saved an empty form and announced it to connected apps as a new contact (`pg_announce_contact_created()`).
+- An old empty contact opens as before; its save is refused until one of them is typed. Import, the API, the checkout and the list's quick edit are not checked by it.
+
+## Where does a refusal go?
+- `pg_contact_form_problem()` answers the first of: an e-mail address that is not one, `pg_contact_form_refusal_at()` (empty, expiration date, commission rate), a role 3 user leaving no group. `pg_contact_form_refuse()` marks it on the screen's liveform (`add_contact`, `edit_contact`), stores the post (`add_fields_to_session()`) and redirects to the screen with its `send_to` (and `id`).
+- The refused box is marked `is-invalid` (`pg_contact_form_mark_invalid()`, pure): the panel puts the message under it and sets `aria-invalid`.
+- The screen prints `output_errors()` above the form, draws from `pg_contact_form_redraw_values()` (pure: posted text over the stored contact, unticked switches off, the picture as posted) and `pg_contact_form_sent_group_states()` (static groups as posted, rule groups as stored), then `remove_form()`. Edit refills only when the stored `id` is the contact opened.
+- Before, each of them drew the error page with "Go back" and the form came back as the browser kept it.
+- Still on the error page: an affiliate code already in use, a missing contact, access denied, a refused delete.
+
+## How does "Opt-In Status" start on Create Contact?
+- Off (owner decision `workflow/decisions-made-product-136.md`), with the line "Turn on only for a person who agreed to receive commercial messages." under it. `pg_contact_form_new_opt_in($sent)` (pure): off on a first visit, the posted position after a refused save.
+- Not changed: Edit Contact shows the stored value; the list's opt-in actions, the per-group switches, import, the API, the checkout and the forms keep theirs.
+
+## What is Edit Contact's browser title?
+- `pg_contact_form_edit_title()`: "Edit Contact : name" (`pg_contact_heading_name()`), "Edit Contact" alone when the contact has no name, company or address; it names the stored contact, not what a refused save typed.
+
+## Tests?
+- `tests/contact_form_test.php` (refusal by field, spaces, order, opt-in start, redraw, group states, title); `tests/contact_list_test.php` for the list's empty text and range start.
+
+Related: docs/memory/ui/contact-list-filters.md, docs/memory/workflow/decisions-made-product-136.md, docs/memory/ui/user-screens-refused-save.md

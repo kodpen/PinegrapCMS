@@ -99,35 +99,240 @@ function pg_contact_form_columns($post, $user_id)
 }
 
 /**
- * Why a posted contact cannot be saved, '' when it can: a membership
+ * The fields of which a contact needs at least one: a name, a company, an
+ * e-mail address or a phone number. The rest (salutation, address, notes,
+ * the opt-in switch) does not tell who the contact is.
+ *
+ * @return array
+ */
+function pg_contact_form_identity_fields()
+{
+    return array(
+        'first_name', 'last_name', 'nickname', 'company', 'email_address',
+        'business_phone', 'home_phone', 'mobile_phone',
+    );
+}
+
+/**
+ * Why a posted contact cannot be saved and the box it is marked on, array()
+ * when it can: no name, company, e-mail address or phone (an empty contact
+ * was created and announced to integrations as a new contact), a membership
  * expiration date that is no date (dotted, impossible or with a two-digit
  * year was stored as a lifetime membership or the year 0027), a negative
  * commission rate (its minus was dropped, so -7,5 was saved as 7.50) or one
  * above 100 (the column holds up to 999.99, which would credit the affiliate
- * more than the order is worth).
+ * more than the order is worth). Pure.
+ *
+ * @param array $post
+ * @return array  array('field' => box name, 'message' => text) or array()
+ */
+function pg_contact_form_refusal_at($post)
+{
+    $identified = false;
+
+    foreach (pg_contact_form_identity_fields() as $name) {
+        if (trim(pg_contact_form_posted($post, $name)) !== '') {
+            $identified = true;
+            break;
+        }
+    }
+
+    if (!$identified) {
+        return array('field' => 'first_name', 'message' => lang('Enter a name, a company, an e-mail address or a phone number.'));
+    }
+
+    $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
+
+    if (($expiration !== '') && (pg_date_input_iso($expiration) === '')) {
+        return array('field' => 'expiration_date', 'message' => lang('The membership expiration date is not valid.'));
+    }
+
+    $rate = trim(pg_contact_form_posted($post, 'affiliate_commission_rate'));
+
+    if (strpos($rate, '-') === 0) {
+        return array('field' => 'affiliate_commission_rate', 'message' => lang('The commission rate cannot be negative.'));
+    }
+
+    if (($rate !== '') && ((float) pg_parse_commission_rate($rate) > 100)) {
+        return array('field' => 'affiliate_commission_rate', 'message' => lang('The commission rate cannot be more than 100.'));
+    }
+
+    return array();
+}
+
+/**
+ * Why a posted contact cannot be saved, '' when it can
+ * (pg_contact_form_refusal_at()). Pure.
  *
  * @param array $post
  * @return string
  */
 function pg_contact_form_refusal($post)
 {
-    $expiration = trim(pg_contact_form_posted($post, 'expiration_date'));
+    $refusal = pg_contact_form_refusal_at($post);
 
-    if (($expiration !== '') && (pg_date_input_iso($expiration) === '')) {
-        return lang('The membership expiration date is not valid.');
+    return $refusal ? $refusal['message'] : '';
+}
+
+/**
+ * Whether Create Contact draws its "Opt-In Status" switch on: off on a
+ * first visit, so a person typed in by staff is no campaign recipient
+ * until someone turns it on; after a refused save, the position posted.
+ * Pure.
+ *
+ * @param array $sent The fields of a refused save (pg_contact_form_sent_values()), array() on a first visit
+ * @return bool
+ */
+function pg_contact_form_new_opt_in($sent)
+{
+    return $sent ? (pg_contact_form_posted($sent, 'opt_in') === '1') : false;
+}
+
+/**
+ * The fields a refused save of the form stored in the session
+ * (add_fields_to_session()), array() until a save was refused.
+ *
+ * @param string $form The liveform name (add_contact, edit_contact)
+ * @return array name => value
+ */
+function pg_contact_form_sent_values($form)
+{
+    $fields = $_SESSION['software']['liveforms'][$form][0] ?? array();
+
+    if (!is_array($fields) || (($fields['__prefill'] ?? true) !== false)) {
+        return array();
     }
 
-    $rate = trim(pg_contact_form_posted($post, 'affiliate_commission_rate'));
+    $values = array();
 
-    if (strpos($rate, '-') === 0) {
-        return lang('The commission rate cannot be negative.');
+    foreach ($fields as $name => $field) {
+        if (is_array($field) && array_key_exists('value', $field)) {
+            $values[$name] = $field['value'];
+        }
     }
 
-    if (($rate !== '') && ((float) pg_parse_commission_rate($rate) > 100)) {
-        return lang('The commission rate cannot be more than 100.');
+    return $values;
+}
+
+/**
+ * The box a refused save was marked on (pg_contact_form_refuse()), '' when
+ * none.
+ *
+ * @param string $form The liveform name (add_contact, edit_contact)
+ * @return string
+ */
+function pg_contact_form_error_field($form)
+{
+    foreach (($_SESSION['software']['liveforms'][$form][0] ?? array()) as $name => $field) {
+        if (is_array($field) && !empty($field['error'])) {
+            return (string) $name;
+        }
     }
 
     return '';
+}
+
+/**
+ * The form's markup with the refused box marked is-invalid, so the panel
+ * puts the message under it and sets aria-invalid (backend.src.js,
+ * pgInjectAriaAndRequiredMarkers()). A name that is no box of the form
+ * (contact_groups) changes nothing. Pure.
+ *
+ * @param string $html  The form's markup
+ * @param string $field The box's id, '' for none
+ * @return string
+ */
+function pg_contact_form_mark_invalid($html, $field)
+{
+    if ($field === '') {
+        return $html;
+    }
+
+    return preg_replace_callback('/<(input|select|textarea)\s[^>]*\bid="' . preg_quote($field, '/') . '"[^>]*>/', function ($match) {
+        return preg_replace('/\bclass="([^"]*)"/', 'class="$1 is-invalid"', $match[0], 1);
+    }, $html, 1);
+}
+
+/**
+ * The values the form is drawn with after a refused save: what was posted
+ * over the stored contact (array() on the create screen). The text boxes
+ * as typed, an unticked switch off, the picture as posted (file_id, else
+ * image_url, else none); what the form does not post stays as stored.
+ * Pure.
+ *
+ * @param array $stored The stored contact (raw values), array() for a new one
+ * @param array $sent   pg_contact_form_sent_values(), array() when nothing was refused
+ * @return array
+ */
+function pg_contact_form_redraw_values($stored, $sent)
+{
+    if (!$sent) {
+        return $stored;
+    }
+
+    $values = $stored;
+    $names = array_merge(pg_contact_form_text_columns(), array(
+        'expiration_date', 'tax_number', 'tax_office', 'parasut_contact_id',
+        'affiliate_name', 'affiliate_code', 'affiliate_commission_rate',
+    ));
+
+    foreach ($names as $name) {
+        $values[$name] = pg_contact_form_posted($sent, $name);
+    }
+
+    $values['opt_in'] = pg_contact_form_number_posted($sent, 'opt_in');
+    $values['affiliate_approved'] = pg_contact_form_number_posted($sent, 'affiliate_approved');
+    $values['file_id'] = pg_contact_form_number_posted($sent, 'file_id');
+    $values['image'] = pg_contact_form_posted($sent, 'image_url');
+
+    return $values;
+}
+
+/**
+ * The contact group switches after a refused save: each group the form
+ * printed a switch for as posted, a group filled by rules as stored (it has
+ * no switch). Pure.
+ *
+ * @param array $contact_groups Rows of pg_contact_form_groups()
+ * @param array $stored         pg_contact_form_group_states(), array() for a new contact
+ * @param array $sent           pg_contact_form_sent_values()
+ * @return array group id => array('in' => bool, 'opt_in' => bool)
+ */
+function pg_contact_form_sent_group_states($contact_groups, $stored, $sent)
+{
+    if (!$sent) {
+        return $stored;
+    }
+
+    $states = $stored;
+
+    foreach ($contact_groups as $contact_group) {
+        if (($contact_group['kind'] ?? 'static') === 'dynamic') {
+            continue;
+        }
+
+        $id = (string) $contact_group['id'];
+        $states[$id] = array(
+            'in' => (pg_contact_form_posted($sent, 'contact_group_' . $id) === '1'),
+            'opt_in' => (pg_contact_form_posted($sent, 'contact_group_opt_in_' . $id) === '1'),
+        );
+    }
+
+    return $states;
+}
+
+/**
+ * The edit screen's browser title, escaped: "Edit Contact : name", or
+ * "Edit Contact" alone for a contact with no name, company or address.
+ *
+ * @param array $contact The stored contact
+ * @return string
+ */
+function pg_contact_form_edit_title($contact)
+{
+    $name = pg_contact_heading_name($contact);
+
+    return h(lang('Edit Contact')) . (($name !== '') ? ' : ' . h($name) : '');
 }
 
 /**
@@ -705,21 +910,28 @@ function pg_contact_form_kind_column()
 }
 
 /**
- * Ends the request with an error when the posted contact cannot be saved
- * (pg_contact_form_refusal()) or a user with the user role leaves it in no
- * group they may edit (pg_contact_form_keeps_a_group()).
+ * Why the posted contact cannot be saved and the box it is marked on,
+ * array() when it can: an e-mail address that is not one, a refusal of
+ * pg_contact_form_refusal_at(), or a user with the user role leaving it in
+ * no group they may edit (pg_contact_form_keeps_a_group()).
  *
  * @param array $user           the viewer (validate_user())
  * @param array $contact_groups pg_contact_form_all_groups()'s answer
- * @param array $post
- * @return void
+ * @param array $post           with the e-mail address trimmed (pg_contact_form_email())
+ * @return array  array('field', 'message') or array()
  */
-function pg_contact_form_check($user, $contact_groups, $post)
+function pg_contact_form_problem($user, $contact_groups, $post)
 {
-    $refusal = pg_contact_form_refusal($post);
+    $email_address = pg_contact_form_posted($post, 'email_address');
 
-    if ($refusal !== '') {
-        output_error(h($refusal) . ' <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+    if (($email_address !== '') && (validate_email_address($email_address) == false)) {
+        return array('field' => 'email_address', 'message' => lang('The email address is invalid') . '.');
+    }
+
+    $refusal = pg_contact_form_refusal_at($post);
+
+    if ($refusal) {
+        return $refusal;
     }
 
     $may_edit = function ($group_id) use ($user) {
@@ -727,26 +939,55 @@ function pg_contact_form_check($user, $contact_groups, $post)
     };
 
     if (!pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)) {
-        output_error(lang('Please select at least one contact group for the contact') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
+        return array('field' => 'contact_groups', 'message' => lang('Please select at least one contact group for the contact') . '.');
     }
+
+    return array();
 }
 
 /**
- * The posted e-mail address, trimmed; an invalid one ends the request with
- * an error.
+ * Sends a refused save back to its form: the message marked on its box,
+ * what was posted kept for the redraw (pg_contact_form_sent_values()).
+ * Ends the request.
+ *
+ * @param string $form    The liveform name (add_contact, edit_contact)
+ * @param array  $problem pg_contact_form_problem()'s answer
+ * @param string $url     The screen's address, from the software directory
+ * @return void
+ */
+function pg_contact_form_refuse($form, $problem, $url)
+{
+    $liveform = new liveform($form);
+    $liveform->add_fields_to_session();
+    $liveform->mark_error($problem['field'], h($problem['message']));
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/' . $url);
+    exit();
+}
+
+/**
+ * The send to address a screen was opened with, as the query part of its
+ * own address after a refused save: '' or 'send_to=…'.
+ *
+ * @return string
+ */
+function pg_contact_form_send_to_query()
+{
+    $send_to = (isset($_REQUEST['send_to']) && is_string($_REQUEST['send_to'])) ? $_REQUEST['send_to'] : '';
+
+    return ($send_to !== '') ? 'send_to=' . urlencode($send_to) : '';
+}
+
+/**
+ * The posted e-mail address, trimmed; pg_contact_form_problem() refuses
+ * one that is not an address.
  *
  * @param mixed $email_address
  * @return string
  */
 function pg_contact_form_email($email_address)
 {
-    $email_address = trim(is_scalar($email_address) ? (string) $email_address : '');
-
-    if (($email_address != '') && (validate_email_address($email_address) == false)) {
-        output_error(lang('The email address is invalid') . '. <a href="javascript:history.go(-1);">' . lang('Go back') . '</a>.');
-    }
-
-    return $email_address;
+    return trim(is_scalar($email_address) ? (string) $email_address : '');
 }
 
 /**

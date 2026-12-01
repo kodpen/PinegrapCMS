@@ -422,3 +422,35 @@ pg_assert_contains('pg_contact_list_deleted_groups_label($advanced_filters', $sc
 	pg_assert_contains("log_activity(lang(array('string'=>'{var:1} contact(s) from contact group(s) ({var:2}) were deleted','vars'=>array(pg_format_number(\$number_of_contacts, 0), \$contact_group_list)))", $screen, 'the log line carries the raw names');
 	pg_assert_contains("\$liveform->add_notice(lang(array('string'=>'{var:1} contact(s) from contact group(s) ({var:2}) were deleted','vars'=>array(pg_format_number(\$number_of_contacts, 0), h(\$contact_group_list)))))", $screen, 'the notice carries the escaped names');
 }
+
+// With no contact the range starts on the default month, never at the
+// timestamp 0 ("January 1, 1970"); a contact stamped 0 is a real start.
+function test_contact_list_range_start()
+{
+	pg_assert_same(null, pg_contact_list_range_start(null), 'no contact: the default month');
+	pg_assert_same(null, pg_contact_list_range_start(''), 'no value read');
+	pg_assert_same(1700000000, pg_contact_list_range_start('1700000000'), 'the oldest contact');
+	pg_assert_same(0, pg_contact_list_range_start('0'), 'a contact stamped 0');
+
+	$now = mktime(12, 0, 0, 12, 1, 2026);
+	$state = pg_list_period_state(array(), array(), $now, pg_contact_list_range_start(null));
+	pg_assert_same('2026', $state['start_year'], 'the empty list does not start in 1970');
+	pg_assert_same(date('Y', pg_contact_list_year_start(null, $now)), '2026', 'the year picker starts this year');
+	pg_assert_same(date('Y', pg_contact_list_year_start('1700000000', $now)), '2023', 'the year picker starts with the oldest contact');
+}
+
+// The table's empty text: the doors when the site has no contact, the
+// driver's own line when a filter matches nothing.
+function test_contact_list_empty_text()
+{
+	$none = pg_contact_list_none_empty();
+	pg_assert_contains(h(lang('No contact yet.')), $none, 'the sentence');
+	pg_assert_contains('href="add_contact.php"', $none, 'Create Contact');
+	pg_assert_contains(h(lang('Create Contact')), $none, 'its label');
+	pg_assert_contains('href="import_contacts.php"', $none, 'Import');
+
+	pg_assert_same($none, pg_contact_list_empty_text('all_contacts', false, false), 'no contact on the site');
+	pg_assert_same('', pg_contact_list_empty_text('all_contacts', true, false), 'a filter that matches nothing keeps the driver\'s line');
+	pg_assert_same(pg_contact_list_hot_empty(true), pg_contact_list_empty_text('hot_contacts', true, true), 'the hot view keeps its own line');
+	pg_assert_same(pg_contact_list_hot_empty(false), pg_contact_list_empty_text('hot_contacts', false, false), 'the hot view even with no contact');
+}

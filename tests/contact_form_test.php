@@ -194,23 +194,117 @@ function test_contact_form_screens_use_the_shared_form()
 // saved as a lifetime membership, the year 0027 or a positive rate.
 function test_contact_form_refusal()
 {
-	pg_assert_same('', pg_contact_form_refusal(array()), 'nothing posted');
-	pg_assert_same('', pg_contact_form_refusal(array('expiration_date' => '31.12.2027', 'affiliate_commission_rate' => '7,5')), 'a dotted date and a rate');
+	$named = array('first_name' => 'Ayşe');
+
+	pg_assert_same('', pg_contact_form_refusal($named + array('expiration_date' => '31.12.2027', 'affiliate_commission_rate' => '7,5')), 'a dotted date and a rate');
 
 	foreach (array('32/13/2027', '31/12/27', 'abc') as $bad) {
-		pg_assert_same(lang('The membership expiration date is not valid.'), pg_contact_form_refusal(array('expiration_date' => $bad)), $bad);
+		pg_assert_same(lang('The membership expiration date is not valid.'), pg_contact_form_refusal($named + array('expiration_date' => $bad)), $bad);
 	}
 
-	pg_assert_same(lang('The commission rate cannot be negative.'), pg_contact_form_refusal(array('affiliate_commission_rate' => ' -7,5')), 'a negative rate');
+	pg_assert_same(lang('The commission rate cannot be negative.'), pg_contact_form_refusal($named + array('affiliate_commission_rate' => ' -7,5')), 'a negative rate');
 
 	// A rate above 100 would credit the affiliate more than the order.
 	foreach (array('100', '100,00', '100.00', '99,99', '') as $good) {
-		pg_assert_same('', pg_contact_form_refusal(array('affiliate_commission_rate' => $good)), 'rate ' . $good);
+		pg_assert_same('', pg_contact_form_refusal($named + array('affiliate_commission_rate' => $good)), 'rate ' . $good);
 	}
 
 	foreach (array('150', '100,01', '100.5', '999.99') as $bad) {
-		pg_assert_same(lang('The commission rate cannot be more than 100.'), pg_contact_form_refusal(array('affiliate_commission_rate' => $bad)), 'rate ' . $bad);
+		pg_assert_same(lang('The commission rate cannot be more than 100.'), pg_contact_form_refusal($named + array('affiliate_commission_rate' => $bad)), 'rate ' . $bad);
 	}
+}
+
+// A contact with no name, company, e-mail address or phone is refused, on
+// the first name box; any one of them alone is enough.
+function test_contact_form_refuses_an_empty_contact()
+{
+	$text = lang('Enter a name, a company, an e-mail address or a phone number.');
+
+	pg_assert_same($text, pg_contact_form_refusal(array()), 'nothing posted');
+	pg_assert_same(array('field' => 'first_name', 'message' => $text), pg_contact_form_refusal_at(array()), 'marked on the first name');
+
+	$blank = array(
+		'salutation' => 'Mr', 'suffix' => 'Jr', 'title' => 'Manager', 'website' => 'example.com',
+		'business_city' => 'Ankara', 'description' => 'Met at the fair', 'opt_in' => '1',
+	);
+	pg_assert_same($text, pg_contact_form_refusal($blank), 'other boxes do not make a contact');
+
+	foreach (array('first_name', 'last_name', 'nickname', 'company', 'email_address', 'business_phone', 'home_phone', 'mobile_phone') as $field) {
+		pg_assert_same('', pg_contact_form_refusal(array($field => 'x')), $field . ' alone');
+		pg_assert_same($text, pg_contact_form_refusal(array($field => "  \t ")), $field . ' with spaces only');
+		pg_assert_same($text, pg_contact_form_refusal(array($field => array('x'))), $field . ' posted as a list');
+	}
+
+	// The empty contact is told first, before a bad date.
+	pg_assert_same($text, pg_contact_form_refusal(array('expiration_date' => 'abc')), 'empty before the date');
+	pg_assert_same('expiration_date', pg_contact_form_refusal_at(array('company' => 'Kodpen', 'expiration_date' => 'abc'))['field'], 'the date box is marked');
+	pg_assert_same('affiliate_commission_rate', pg_contact_form_refusal_at(array('company' => 'Kodpen', 'affiliate_commission_rate' => '150'))['field'], 'the rate box is marked');
+	pg_assert_same(array(), pg_contact_form_refusal_at(array('company' => 'Kodpen')), 'nothing to refuse');
+}
+
+// Create Contact opens with the opt-in switch off; a refused save comes
+// back with the position that was posted.
+function test_contact_form_new_opt_in()
+{
+	pg_assert_false(pg_contact_form_new_opt_in(array()), 'first visit: off');
+	pg_assert_true(pg_contact_form_new_opt_in(array('first_name' => '', 'opt_in' => '1')), 'refused with the switch on');
+	pg_assert_false(pg_contact_form_new_opt_in(array('first_name' => '')), 'refused with the switch off');
+
+	$add = (string) file_get_contents(PG_FUNCTIONS_DIR . '/add_contact.php');
+	pg_assert_contains('pg_contact_form_new_opt_in($sent)', $add, 'the screen asks the function');
+	pg_assert_false(strpos($add, 'name="opt_in" value="1" checked="checked"') !== false, 'no fixed checked switch');
+	pg_assert_contains("lang('Turn on only for a person who agreed to receive commercial messages.')", $add, 'the line under the switch');
+}
+
+// A refused save draws the form with what was posted over the stored
+// contact: text as typed, an unticked box off, the picture as posted.
+function test_contact_form_redraw_values()
+{
+	$stored = array('first_name' => 'Ali', 'company' => 'Old', 'opt_in' => '1', 'affiliate_approved' => '1', 'file_id' => '7', 'image' => '', 'user_id' => '3');
+
+	pg_assert_same($stored, pg_contact_form_redraw_values($stored, array()), 'nothing sent: the stored contact');
+
+	$values = pg_contact_form_redraw_values($stored, array('first_name' => 'Veli', 'company' => '', 'expiration_date' => 'abc', 'image_url' => 'https://example.com/a.jpg'));
+	pg_assert_same('Veli', $values['first_name'], 'typed name');
+	pg_assert_same('', $values['company'], 'emptied company');
+	pg_assert_same('abc', $values['expiration_date'], 'the refused date as typed');
+	pg_assert_same('0', $values['opt_in'], 'unticked opt-in');
+	pg_assert_same('0', $values['affiliate_approved'], 'unticked approval');
+	pg_assert_same('0', $values['file_id'], 'picture removed');
+	pg_assert_same('https://example.com/a.jpg', $values['image'], 'picked image address');
+	pg_assert_same('3', $values['user_id'], 'what the form does not post stays');
+
+	$values = pg_contact_form_redraw_values(array(), array('opt_in' => '1', 'file_id' => '12', 'first_name' => array('x')));
+	pg_assert_same('1', $values['opt_in'], 'ticked opt-in');
+	pg_assert_same('12', $values['file_id'], 'picked file');
+	pg_assert_same('', $values['first_name'], 'a list is no text');
+}
+
+// The group switches after a refused save: the static groups as posted,
+// a group filled by rules as stored.
+function test_contact_form_sent_group_states()
+{
+	$groups = array(
+		array('id' => '4', 'kind' => 'static'),
+		array('id' => '5'),
+		array('id' => '6', 'kind' => 'dynamic'),
+	);
+	$stored = array('4' => array('in' => true, 'opt_in' => true), '6' => array('in' => true, 'opt_in' => true));
+
+	pg_assert_same($stored, pg_contact_form_sent_group_states($groups, $stored, array()), 'nothing sent');
+
+	$states = pg_contact_form_sent_group_states($groups, $stored, array('contact_group_5' => '1', 'contact_group_opt_in_5' => '1', 'first_name' => ''));
+	pg_assert_same(array('in' => false, 'opt_in' => false), $states['4'], 'unticked group');
+	pg_assert_same(array('in' => true, 'opt_in' => true), $states['5'], 'ticked group, opted in');
+	pg_assert_same(array('in' => true, 'opt_in' => true), $states['6'], 'a rule group as stored');
+}
+
+// The edit screen's title has no hanging colon for a contact with no name.
+function test_contact_form_edit_title()
+{
+	pg_assert_same(lang('Edit Contact'), pg_contact_form_edit_title(array('first_name' => ' ', 'company' => '')), 'no name');
+	pg_assert_same(lang('Edit Contact') . ' : Ayşe Kaya', pg_contact_form_edit_title(array('first_name' => 'Ayşe', 'last_name' => 'Kaya')), 'a name');
+	pg_assert_same(lang('Edit Contact') . ' : a&amp;b', pg_contact_form_edit_title(array('company' => 'a&b')), 'escaped');
 }
 
 // A role 3 user keeps the contact in a group they may edit, on create and
@@ -226,8 +320,8 @@ function test_contact_form_keeps_a_group()
 	pg_assert_true(pg_contact_form_keeps_a_group(array('role' => 3), $groups, array('contact_group_9' => '1'), $may_edit), 'a group they may edit');
 
 	$root = dirname(__DIR__) . '/pinegrap/';
-	pg_assert_contains('pg_contact_form_check($user, $contact_groups, $_POST);', file_get_contents($root . 'add_contact.php'), 'create checks');
-	pg_assert_contains('pg_contact_form_check($user, pg_contact_form_all_groups(), $_POST);', file_get_contents($root . 'edit_contact.php'), 'edit checks');
+	pg_assert_contains('pg_contact_form_problem($user, $contact_groups, $_POST)', file_get_contents($root . 'add_contact.php'), 'create checks');
+	pg_assert_contains('pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST)', file_get_contents($root . 'edit_contact.php'), 'edit checks');
 }
 
 function test_contact_form_markup_fixes()
@@ -243,4 +337,15 @@ function test_contact_form_markup_fixes()
 
 	$js = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/js/backend.src.js');
 	pg_assert_contains('name="image_url"', $js, 'an Unsplash pick goes along as image_url');
+}
+
+// The refused box is marked is-invalid; a name that is no box changes nothing.
+function test_contact_form_mark_invalid()
+{
+	$html = '<input value="" type="text" name="first_name" id="first_name" class="form-control" /><input type="text" name="last_name" id="last_name" class="form-control" />';
+
+	pg_assert_same($html, pg_contact_form_mark_invalid($html, ''), 'nothing refused');
+	pg_assert_same($html, pg_contact_form_mark_invalid($html, 'contact_groups'), 'no such box');
+	pg_assert_same(str_replace('id="first_name" class="form-control"', 'id="first_name" class="form-control is-invalid"', $html), pg_contact_form_mark_invalid($html, 'first_name'), 'only the first name');
+	pg_assert_contains('id="email_address" class="form-control is-invalid"', pg_contact_form_mark_invalid('<input type="text" name="email_address" id="email_address" class="form-control" />', 'email_address'), 'the address box');
 }
