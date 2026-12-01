@@ -17,6 +17,7 @@ description: How a settings pane, a form drawer and a connect row are put togeth
 - A new thing starts from ready starting points (cards with an icon and one line), not from an empty form of every field. [Starting-point sheet; Choice cards]
 - Steps a person follows somewhere else (another service's console) are numbered steps in their own drawer, opened by one button, never paragraphs inside the form. [Numbered steps drawer]
 - The foot: one filled button (Save), Cancel quiet. Whatever can be added can be removed there: `pg-button-danger` ("Remove", "Disconnect") with a confirm that says what goes with it. [Form drawer, its foot and confirm; Confirm with its effects]
+- A dialog's head and foot stay in reach: a tall body scrolls by one rule (`dialog-tall-content.md`).
 
 ## How much help is written?
 - One line a field or part, saying what the person gets, in plain words with no inner term (owner, 2026-11-15: "kademe kısmı benim tarafımdan bile ne olduğu anlaşılmıyor"). More goes behind "How does this work?". [Settings pane's state lines; Value rows]
