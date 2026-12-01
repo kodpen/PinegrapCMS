@@ -522,7 +522,7 @@ if (!$object_storage_ready) {
     }
 
     $output_object_storage_settings = '
-                    <input type="hidden" name="object_storage_card" value="1"/>' . pg_maintenance_settings_switch('object_storage_enabled', (bool) $object_storage['enabled'], lang('Use object storage'), lang('A bucket on any service with an S3-compatible API. Switched off, nothing is sent there.')) . pg_maintenance_settings_group(lang('Bucket')) . '
+                    <input type="hidden" name="object_storage_card" value="1"/>' . pg_maintenance_settings_switch('object_storage_enabled', (bool) $object_storage['enabled'], lang('Use object storage'), lang('A bucket on any service with an S3-compatible API. Switched off, nothing is sent there.')) . pg_maintenance_settings_group(lang('Storage bucket')) . '
                     <div class="pg-f-lg">
                         <label for="object_storage_endpoint" class="form-label">' . lang('Endpoint address') . '</label>
                         <input type="text" inputmode="url" spellcheck="false" autocapitalize="off" name="object_storage_endpoint" id="object_storage_endpoint" maxlength="255" class="form-control" value="' . h($object_storage['endpoint']) . '" placeholder="https://s3.example.com" aria-describedby="object_storage_endpoint_help" />
