@@ -2287,6 +2287,13 @@
         // beside the box it ends on, where the arrow comes in whichever way
         // it is routed; taken away when it has none.
         function noteDraw(one) {
+            // An arrow that never had a note is left as edge() drew it.
+            if (!one.options.note && !one.noted) {
+                return;
+            }
+
+            one.noted = !!one.options.note;
+
             var label = one.options.note ? String(one.options.note.label || '') : '';
             var weight = one.options.note ? (Number(one.options.note.weight) || 0) : 0;
             var text = one.group.querySelector('.' + classes.edge + '-label');
