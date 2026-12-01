@@ -51,3 +51,19 @@ function test_ws_bulk_count_decrease_may_still_reach_zero()
 
 	pg_assert_same(0, ws_bulk_new_value(array('operation' => 'add', 'value' => -5.0, 'round' => ''), $quantity, array('id' => 1, 'inventory_quantity' => 3)), 'a count is not money: it may end at zero');
 }
+
+function test_ws_bulk_reach_refuses_more_than_one_change_takes()
+{
+	pg_assert_same('', ws_bulk_reach_refusal(1), 'one record fits');
+	pg_assert_same('', ws_bulk_reach_refusal(WS_BULK_MAX), 'the ceiling itself fits');
+	pg_assert_true(strpos(ws_bulk_reach_refusal(WS_BULK_MAX + 1), (string) (WS_BULK_MAX + 1)) !== false, 'one more is refused, naming how many it reaches');
+}
+
+function test_ws_bulk_input_refuses_instead_of_cutting()
+{
+	$code = pg_test_ws_bulk_faults_code('ws_bulk_input');
+
+	pg_assert_true(strpos($code, 'array_slice(array_values(array_unique(') === false, 'a list of ids is not cut silently at the ceiling');
+	pg_assert_true(substr_count($code, 'ws_bulk_reach_refusal(') >= 4, 'both a list of ids and the records matched are laid against the ceiling');
+	pg_assert_true(strpos(pg_test_ws_bulk_faults_code('ws_bulk_guide'), 'WS_BULK_MAX') !== false, 'the assistants are told the ceiling');
+}

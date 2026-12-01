@@ -428,10 +428,14 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         $spec['search'] = $search;
     } elseif ($scope === 'ids') {
         $ids = is_array($bulk['ids'] ?? null) ? $bulk['ids'] : preg_split('/[\s,;]+/', (string) ($bulk['ids'] ?? ''), -1, PREG_SPLIT_NO_EMPTY);
-        $spec['ids'] = array_slice(array_values(array_unique(array_filter(array_map('intval', (array) $ids)))), 0, WS_BULK_MAX);
+        $spec['ids'] = array_values(array_unique(array_filter(array_map('intval', (array) $ids))));
 
         if (empty($spec['ids'])) {
             return $fail(lang('scope ids takes a list of record ids.'));
+        }
+
+        if (ws_bulk_reach_refusal(count($spec['ids'])) !== '') {
+            return $fail(ws_bulk_reach_refusal(count($spec['ids'])));
         }
 
         $spec['scope'] = 'ids';
@@ -558,7 +562,30 @@ function ws_bulk_input($asker, $bulk, $for_proposal = false)
         return $fail(lang('No record matches. Say so in the answer instead of proposing it.'));
     }
 
+    // Applied, only the first WS_BULK_MAX records by id would be reached,
+    // and the same ones again on the next proposal: refused instead.
+    if (ws_bulk_reach_refusal((int) $match['total']) !== '') {
+        return $fail(ws_bulk_reach_refusal((int) $match['total']));
+    }
+
     return array('ok' => true, 'error' => '', 'spec' => $spec, 'matched' => (int) $match['total'], 'sample' => ws_bulk_sample($asker, $spec, $match['ids']));
+}
+
+/**
+ * Why a bulk change that reaches this many records cannot be proposed: one
+ * bulk change takes at most WS_BULK_MAX records, and the card and its
+ * confirmation say how many it reaches, so more is refused rather than cut.
+ *
+ * @param int $total the records it reaches
+ * @return string the refusal, '' when it fits
+ */
+function ws_bulk_reach_refusal($total)
+{
+    if ((int) $total <= WS_BULK_MAX) {
+        return '';
+    }
+
+    return lang(array('string' => 'This reaches {var:1} records; one bulk change takes at most {var:2}. Narrow it (a group, a word of the name, only the empty ones) or propose it in parts.', 'vars' => array((int) $total, WS_BULK_MAX)));
 }
 
 /**
@@ -1402,7 +1429,7 @@ function ws_bulk_guide($asker)
     }
 
     return '- When the request asks to change many records the same way (every product, the products of a group, every page whose meta description is empty, all files), call propose_bulk_change once instead of propose_change for each: kinds ' . implode(', ', $kinds) . '. '
-        . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list). '
+        . 'scope all, group (group_id of a product group, for products), search (a word of the name) or ids (a list); one bulk change reaches at most ' . WS_BULK_MAX . ' records, so narrow the scope or propose it in parts when there are more. '
         . 'operation set (value), percent (value such as 50 or -10), add (value; money in minor units, so 200 TL is 20000), generate (instruction: Pinegrap AI writes the text of field for each record; field may name up to three text fields separated by commas, such as title,meta_description) or values (values: a JSON object of id => new value). '
         . 'only_empty names a text field the records must have empty ("fill in the missing ones"). round whole rounds money to whole units. '
         . (ws_bulk_delete_allowed() ? 'action delete deletes the records reached (they go to the Recycle Bin where there is one). ' : 'Deleting in bulk is switched off on this site: do not propose it, say an administrator can allow it under Site Settings › Assistants and agents › Bulk changes. ')
