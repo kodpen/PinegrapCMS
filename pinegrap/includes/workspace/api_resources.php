@@ -5767,6 +5767,12 @@ function ws_api_tasks_get($params)
     // read per linked task; null when the links table is not there.
     $out['links'] = ws_task_links_detail($viewer, $task, ws_can_edit_task($viewer, $task, $out['assignees']));
 
+    // The person read it: what their inbox said about it is read, as when
+    // the panel opens it; an assistant reading it reads nothing.
+    if (!ws_api_is_assistant()) {
+        ws_inbox_mark_task_read((int) $viewer['id'], (int) $task['id']);
+    }
+
     api_ok($out);
 }
 

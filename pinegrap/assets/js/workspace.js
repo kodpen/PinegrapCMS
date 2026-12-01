@@ -7599,6 +7599,11 @@
 
             if (taskId) {
                 api('ws_task_get', { task_id: taskId }).then(function (data) {
+                    // Opened, the task's lines were read: My Tasks' cell follows.
+                    if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
+                        window.PGWsSide.notices('tasks', data.cell_notices, data.menu_notices);
+                    }
+
                     self.render(data.task, {});
                     showOffcanvas(self.node);
                 }).catch(fail);
@@ -10411,7 +10416,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tasks_due: BOOT.tasks_due };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due };
                 },
                 current: function () {
                     return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
@@ -25685,6 +25690,10 @@
                     BOOT.threads = data.threads || [];
                     BOOT.notices = data.notices;
 
+                    if (data.tool_notices && (typeof data.tool_notices === 'object')) {
+                        BOOT.tool_notices = data.tool_notices;
+                    }
+
                     if (typeof data.tasks_due === 'number') {
                         BOOT.tasks_due = data.tasks_due;
                     }
@@ -25701,7 +25710,7 @@
                     // The channel list is drawn again only when it changed: every
                     // few seconds from scratch it dropped a half-typed search, the
                     // list's scroll and the pointer's hover.
-                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
+                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tool_notices || null, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
 
                     if (!self.dragging && (sideKey !== self.sideKey)) {
                         self.sideKey = sideKey;
@@ -28362,6 +28371,11 @@
 
         function load() {
             api('ws_calendar', { month: state.month, person_id: state.person_id, department_id: state.department_id, agent_channels: state.agents ? 'only' : '' }).then(function (result) {
+                // The calendar read what its cell of the Workspace list counted.
+                if (window.PGWsSide && window.PGWsSide.notices && (typeof result.cell_notices === 'number')) {
+                    window.PGWsSide.notices('calendar', result.cell_notices, result.menu_notices);
+                }
+
                 data = result;
                 state.month = result.month;
                 state.person_id = result.person_id || 0;
@@ -31129,7 +31143,7 @@
                 kit: window.PGWsKit,
                 ctxMenu: ctxMenu,
                 current: function () { return current; },
-                reload: loadList,
+                reload: function () { return loadList(); },
                 // A right PIN: the note asked for opens, or the list shows
                 // the locked groups' notes.
                 opened: function (noteId) {
@@ -31341,8 +31355,14 @@
             keepListPlace(listTop);
         }
 
-        function loadList() {
-            return api('ws_notes', { search: search }).then(function (data) {
+        // The screen's first load (opened) reads what the Notes cell of the
+        // Workspace list counts for the screen alone; its poll reads nothing.
+        function loadList(opened) {
+            return api('ws_notes', { search: search, screen: opened ? 1 : 0 }).then(function (data) {
+                if (opened && window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
+                    window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
+                }
+
                 lists.mine = data.mine || [];
                 lists.shared = data.shared || [];
                 lists.groups = data.groups || [];
@@ -34094,6 +34114,11 @@
             (fresh ? Promise.resolve() : save()).then(function () {
                 return api('ws_note_get', { note_id: noteId, seen: 1 });
             }).then(function (data) {
+                // Opened, the note's lines were read: the Notes cell follows.
+                if (window.PGWsSide && window.PGWsSide.notices && (typeof data.cell_notices === 'number')) {
+                    window.PGWsSide.notices('notes', data.cell_notices, data.menu_notices);
+                }
+
                 current = data.note;
                 current.unread = false;
                 dirty = false;
@@ -34459,7 +34484,7 @@
             }).catch(function () {});
         }
 
-        loadList().then(function () {
+        loadList(true).then(function () {
             var wanted = parseInt(query.note || 0, 10) || 0;
             var wantedGroup = parseInt(query.group || 0, 10) || 0;
 

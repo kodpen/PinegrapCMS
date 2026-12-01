@@ -518,7 +518,15 @@ function ws_api_flows_get($params)
 
     ws_api_flows_ready();
 
-    api_ok(ws_api_flow_answer($viewer, $params['id']));
+    $out = ws_api_flow_answer($viewer, $params['id']);
+
+    // The owner read it: what their inbox said of its finished runs is read,
+    // as when the panel opens it; an assistant reading it reads nothing.
+    if (!ws_api_is_assistant()) {
+        ws_notice_flow_read((int) $viewer['id'], (int) $params['id']);
+    }
+
+    api_ok($out);
 }
 
 function ws_api_flows_create($params)

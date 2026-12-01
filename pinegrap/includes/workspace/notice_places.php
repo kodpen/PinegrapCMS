@@ -6,7 +6,10 @@
  * main menu: a channel's unread notification lines (ws_inbox rows with a
  * channel) on that channel's row, a discussion's on the discussion's row when
  * the reader's "My discussions" lists it, else on its parent channel's row.
- * The sum of what was placed is the count the list and the menu show.
+ * A line with no channel counts on the cell of the tools dock whose screen it
+ * opens (ws_notice_tool_kinds()): a task, a note or a flow as one record
+ * however many lines name it, anything else line by line. The sum of what was
+ * placed is the count the list and the menu show.
  *
  * The bell is not changed by this: ws_inbox_unread_count() keeps counting
  * every line.
@@ -50,20 +53,490 @@ function ws_notice_lines($user_id)
     return $out;
 }
 
+/* ---------------------------------------------------------------------------
+   The tools dock's cells
+   --------------------------------------------------------------------------- */
+
+/**
+ * The cells of the tools dock a notification can count on.
+ *
+ * @return array key => true
+ */
+function ws_notice_tool_cells()
+{
+    return array('tasks' => true, 'notes' => true, 'wtables' => true, 'flows' => true, 'calendar' => true, 'my_calendar' => true);
+}
+
+/**
+ * Every kind of line ws_notify() writes, and the cell of the tools dock its
+ * line counts on when it names no channel: the cell of the screen the line
+ * opens (ws_inbox_describe()). '' is the bell alone: a line about a channel
+ * counts on the channel's row, an e-mail's in Communication, a scheduled
+ * message's on the scheduled screen. A failed scheduled action opens the
+ * flow list when Flows lists the scheduled actions (ws_flows_scheduled()),
+ * else the scheduled screen. Pure.
+ *
+ * @param bool $scheduled_on_flows does the flow list end with the reader's
+ *                                 scheduled actions?
+ * @return array kind => cell key or ''
+ */
+function ws_notice_tool_kinds($scheduled_on_flows = true)
+{
+    return array(
+        // A task's page (workspace_tasks.php?task=…).
+        'assigned'           => 'tasks',
+        'completed'          => 'tasks',
+        'note'               => 'tasks',
+        'unblocked'          => 'tasks',
+        'task_note'          => 'tasks',
+        'task_reminder'      => 'tasks',
+        'task_overdue'       => 'tasks',
+        'task_assistant'     => 'tasks',
+        'calendar_refused'   => 'tasks',
+        // A note, or the notes screen.
+        'note_shared'        => 'notes',
+        'note_updated'       => 'notes',
+        'note_answer'        => 'notes',
+        'note_answer_ai'     => 'notes',
+        'note_group_added'   => 'notes',
+        'note_group_shared'  => 'notes',
+        'wtable_shared'      => 'wtables',
+        // A run on the canvas, or the flow list.
+        'flow_finished'      => 'flows',
+        'flow_shared'        => 'flows',
+        'scheduled_failed'   => $scheduled_on_flows ? 'flows' : '',
+        'meeting_soon'       => 'calendar',
+        'plan_reminder'      => 'my_calendar',
+        // The bell alone.
+        'ack_reminder'       => '',
+        'agent_answer'       => '',
+        'approval_answered'  => '',
+        'approval_decided'   => '',
+        'approval_reminder'  => '',
+        'approval_requested' => '',
+        'canvas_edited'      => '',
+        'guest_message'      => '',
+        'invited'            => '',
+        'mail_assigned'      => '',
+        'mail_customer'      => '',
+        'mail_held'          => '',
+        'mail_no_answer'     => '',
+        'mail_remind'        => '',
+        'mail_unsent'        => '',
+        'mention'            => '',
+        'question_asked'     => '',
+        'scheduled_message'  => '',
+        'scheduled_notice'   => '',
+        'thread'             => '',
+    );
+}
+
+/**
+ * The tables a line's record is read through: a note line's note (gone once
+ * deleted), and a finished run's flow (ws_inbox_flow_run(); gone once binned).
+ *
+ * @return array note (bool), flow (bool)
+ */
+function ws_notice_joins()
+{
+    static $joins = null;
+
+    if ($joins === null) {
+        $joins = array(
+            'note' => pg_schema_has('ws_inbox', 'note_id') && pg_schema_has('ws_notes'),
+            'flow' => pg_schema_has('ws_scheduled_notices', 'inbox_id') && pg_schema_has('ws_flow_runs')
+                && pg_schema_has('ws_flows', 'binned_at'),
+        );
+    }
+
+    return $joins;
+}
+
+/**
+ * The joins of ws_notice_joins() as SQL, on ws_inbox i: nt the note, f the
+ * flow of a flow_finished line. Pure.
+ *
+ * @param array $joins ws_notice_joins()
+ * @return string
+ */
+function ws_notice_join_sql(array $joins)
+{
+    $sql = '';
+
+    if (!empty($joins['note'])) {
+        $sql .= " LEFT JOIN ws_notes nt ON nt.id = i.note_id";
+    }
+
+    if (!empty($joins['flow'])) {
+        $sql .= " LEFT JOIN ws_scheduled_notices sn ON sn.inbox_id = i.id AND sn.action_id > 0 AND i.kind = 'flow_finished'
+        LEFT JOIN ws_flow_runs r ON r.id = sn.action_id
+        LEFT JOIN ws_flows f ON f.id = r.flow_id AND f.binned_at = 0";
+    }
+
+    return $sql;
+}
+
+/**
+ * The reader's unread lines with no channel, grouped by kind and by the
+ * record they name: the task, the note while it is there, the flow of a
+ * finished run while it is there (0 for none).
+ *
+ * @param int $user_id
+ * @return array[] kind, task_id, note_id, flow_id, lines_count
+ */
+function ws_notice_tool_lines($user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || !ws_ready()) {
+        return array();
+    }
+
+    $joins = ws_notice_joins();
+    $note = !empty($joins['note']) ? 'COALESCE(nt.id, 0)' : '0';
+    $flow = !empty($joins['flow']) ? 'COALESCE(f.id, 0)' : '0';
+
+    return (array) db_items("SELECT i.kind, i.task_id, " . $note . " AS note_id, " . $flow . " AS flow_id, COUNT(*) AS lines_count
+        FROM ws_inbox i" . ws_notice_join_sql($joins) . "
+        WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.channel_id = 0
+        GROUP BY i.kind, i.task_id, " . $note . ", " . $flow);
+}
+
+/**
+ * Counts the lines with no channel on the cells drawn. A task counts once
+ * however many lines name it, and a line of a task kind that names none has
+ * no place; a note that is there counts once, and so does the flow of a
+ * finished run; any other line counts one. Pure.
+ *
+ * @param array $tools ws_notice_tool_lines()
+ * @param array $cells the cells drawn: key => true
+ * @param array $kinds ws_notice_tool_kinds()
+ * @return int[] cell key => count (only cells with one)
+ */
+function ws_notice_tool_counts(array $tools, array $cells, array $kinds)
+{
+    $records = array();
+    $plain = array();
+
+    foreach ($tools as $row) {
+        $kind = (string) ($row['kind'] ?? '');
+        $key = (string) ($kinds[$kind] ?? '');
+        $count = (int) ($row['lines_count'] ?? 0);
+
+        if (($key === '') || empty($cells[$key]) || ($count <= 0)) {
+            continue;
+        }
+
+        if ($key === 'tasks') {
+            if ((int) ($row['task_id'] ?? 0) > 0) {
+                $records[$key][(int) $row['task_id']] = true;
+            }
+
+            continue;
+        }
+
+        if (($key === 'notes') && ((int) ($row['note_id'] ?? 0) > 0)) {
+            $records[$key][(int) $row['note_id']] = true;
+
+            continue;
+        }
+
+        if (($key === 'flows') && ($kind === 'flow_finished') && ((int) ($row['flow_id'] ?? 0) > 0)) {
+            $records[$key][(int) $row['flow_id']] = true;
+
+            continue;
+        }
+
+        $plain[$key] = ($plain[$key] ?? 0) + $count;
+    }
+
+    $out = array();
+
+    foreach (array_keys(ws_notice_tool_cells()) as $key) {
+        $count = count($records[$key] ?? array()) + ($plain[$key] ?? 0);
+
+        if ($count > 0) {
+            $out[$key] = $count;
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The cells of the tools dock the reader's list draws (ws_nav_groups()) that
+ * a notification can count on. Off the Workspace screens the modules that
+ * answer for notes, data and flows may not be loaded; then their tables
+ * answer, and for flows that the reader is in the team.
+ *
+ * @param array $viewer ws_rights()
+ * @return array key => true
+ */
+function ws_notice_cells($viewer)
+{
+    $cells = array('tasks' => true, 'calendar' => true, 'my_calendar' => true);
+
+    if (ws_notes_ready()) {
+        $cells['notes'] = true;
+    }
+
+    if (function_exists('ws_wtables_ready') ? ws_wtables_ready() : (pg_schema_has('ws_wtables') && pg_schema_has('ws_wtable_shares'))) {
+        $cells['wtables'] = true;
+    }
+
+    if (function_exists('ws_flows_nav_visible')
+        ? ws_flows_nav_visible($viewer)
+        : (!empty($viewer['member']) && pg_schema_has('ws_flow_run_steps') && pg_schema_has('ws_scheduled_actions', 'flow_id'))) {
+        $cells['flows'] = true;
+    }
+
+    return $cells;
+}
+
+/**
+ * Does the flow list end with the reader's scheduled actions
+ * (ws_flows_scheduled())? Then a failed one counts on Flows.
+ *
+ * @param array $viewer ws_rights()
+ * @param array $cells  ws_notice_cells()
+ * @return bool
+ */
+function ws_notice_scheduled_on_flows($viewer, array $cells)
+{
+    return !empty($cells['flows']) && !empty($viewer['member']) && ((int) ($viewer['role'] ?? 3) < 3)
+        && pg_schema_has('ws_scheduled_actions') && pg_schema_has('ws_scheduled_runs');
+}
+
+/**
+ * One count of the reader's lines with no channel as ws_notice_tool_counts()
+ * places them, for the menu: a SELECT of one value, '' when no cell drawn
+ * takes a kind. Pure.
+ *
+ * @param int   $user_id
+ * @param array $cells the cells drawn: key => true
+ * @param array $kinds ws_notice_tool_kinds()
+ * @param array $joins ws_notice_joins()
+ * @return string
+ */
+function ws_notice_tool_count_sql($user_id, array $cells, array $kinds, array $joins)
+{
+    $by = array();
+
+    foreach ($kinds as $kind => $key) {
+        if (($key !== '') && !empty($cells[$key])) {
+            $by[$key][] = $kind;
+        }
+    }
+
+    if (empty($by)) {
+        return '';
+    }
+
+    $parts = array();
+
+    foreach ($by as $key => $list) {
+        $in = "i.kind IN ('" . implode("', '", $list) . "')";
+
+        if ($key === 'tasks') {
+            $parts[] = "COUNT(DISTINCT IF(" . $in . " AND i.task_id > 0, i.task_id, NULL))";
+        } elseif (($key === 'notes') && !empty($joins['note'])) {
+            $parts[] = "COUNT(DISTINCT IF(" . $in . " AND nt.id IS NOT NULL, nt.id, NULL))";
+            $parts[] = "COALESCE(SUM(" . $in . " AND nt.id IS NULL), 0)";
+        } elseif (($key === 'flows') && !empty($joins['flow']) && in_array('flow_finished', $list, true)) {
+            $parts[] = "COUNT(DISTINCT IF(i.kind = 'flow_finished' AND f.id IS NOT NULL, f.id, NULL))";
+            $parts[] = "COALESCE(SUM(" . $in . " AND f.id IS NULL), 0)";
+        } else {
+            $parts[] = "COALESCE(SUM(" . $in . "), 0)";
+        }
+    }
+
+    return "SELECT " . implode(' + ', $parts) . "
+        FROM ws_inbox i" . ws_notice_join_sql($joins) . "
+        WHERE i.user_id = '" . (int) $user_id . "' AND i.read_at = 0 AND i.channel_id = 0";
+}
+
+/**
+ * The kinds of line a cell's screen reads when it is opened: 'always' are
+ * read by the screen, 'gone' only when the record they name is no longer
+ * there (a note line whose note was deleted, a finished run whose flow was
+ * binned); a task, a note and a flow that are there are read when opened
+ * themselves. My Tasks reads nothing: each task does. Pure.
+ *
+ * @param string $key                a cell key
+ * @param bool   $scheduled_on_flows ws_notice_scheduled_on_flows()
+ * @return array always (kinds), gone (kinds)
+ */
+function ws_notice_tool_read_kinds($key, $scheduled_on_flows = true)
+{
+    switch ((string) $key) {
+        case 'notes':
+            return array('always' => array('note_group_shared'), 'gone' => array('note_shared', 'note_updated', 'note_answer', 'note_answer_ai', 'note_group_added'));
+
+        case 'flows':
+            return array('always' => $scheduled_on_flows ? array('flow_shared', 'scheduled_failed') : array('flow_shared'), 'gone' => array('flow_finished'));
+
+        case 'wtables':
+            return array('always' => array('wtable_shared'), 'gone' => array());
+
+        case 'calendar':
+            return array('always' => array('meeting_soon'), 'gone' => array());
+
+        case 'my_calendar':
+            return array('always' => array('plan_reminder'), 'gone' => array());
+    }
+
+    return array('always' => array(), 'gone' => array());
+}
+
+/**
+ * The reader opened a cell's screen: the lines it reads
+ * (ws_notice_tool_read_kinds()) are read, in the bell as well. Called by the
+ * screen's first load, never by a poll.
+ *
+ * @param array  $viewer ws_viewer()
+ * @param string $key    a cell key
+ */
+function ws_notice_tool_read($viewer, $key)
+{
+    $user_id = (int) ($viewer['id'] ?? 0);
+
+    if (($user_id <= 0) || empty($viewer['member']) || !ws_ready()) {
+        return;
+    }
+
+    $read = ws_notice_tool_read_kinds($key, ws_notice_scheduled_on_flows($viewer, array('flows' => true)));
+    $joins = ws_notice_joins();
+    $gone = ($key === 'notes') ? 'nt' : 'f';
+    $joined = !empty($joins[($key === 'notes') ? 'note' : 'flow']);
+    $where = array();
+
+    if (!empty($read['always'])) {
+        $where[] = "i.kind IN ('" . implode("', '", $read['always']) . "')";
+    }
+
+    // Without the table that tells, every such line is read with the screen.
+    if (!empty($read['gone'])) {
+        $where[] = "(i.kind IN ('" . implode("', '", $read['gone']) . "')" . ($joined ? " AND " . $gone . ".id IS NULL" : '') . ")";
+    }
+
+    if (empty($where)) {
+        return;
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT i.id FROM ws_inbox i" . ws_notice_join_sql($joins) . "
+        WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.channel_id = 0
+        AND (" . implode(' OR ', $where) . ")
+        LIMIT 500"));
+
+    if (!empty($ids)) {
+        ws_inbox_mark_read($user_id, $ids);
+    }
+}
+
+/**
+ * The reader opened a flow: what their inbox said of its finished runs is
+ * read, in the bell as well.
+ *
+ * @param int $user_id
+ * @param int $flow_id
+ */
+function ws_notice_flow_read($user_id, $flow_id)
+{
+    $user_id = (int) $user_id;
+    $flow_id = (int) $flow_id;
+    $joins = ws_notice_joins();
+
+    if (($user_id <= 0) || ($flow_id <= 0) || empty($joins['flow'])) {
+        return;
+    }
+
+    $ids = array_map('intval', (array) db_values("SELECT i.id FROM ws_inbox i
+        JOIN ws_scheduled_notices sn ON sn.inbox_id = i.id AND sn.action_id > 0
+        JOIN ws_flow_runs r ON r.id = sn.action_id
+        WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.kind = 'flow_finished'
+        AND r.flow_id = '" . $flow_id . "'
+        LIMIT 500"));
+
+    if (!empty($ids)) {
+        ws_inbox_mark_read($user_id, $ids);
+    }
+}
+
+/**
+ * One cell's count, for the answer of the screen that read it.
+ *
+ * @param array  $viewer ws_viewer()
+ * @param string $key    a cell key
+ * @return int
+ */
+function ws_notice_cell_count($viewer, $key)
+{
+    if (empty($viewer['member'])) {
+        return 0;
+    }
+
+    $cells = array((string) $key => true);
+    $counts = ws_notice_tool_counts(ws_notice_tool_lines((int) ($viewer['id'] ?? 0)), $cells, ws_notice_tool_kinds(ws_notice_scheduled_on_flows($viewer, array('flows' => true))));
+
+    return (int) ($counts[(string) $key] ?? 0);
+}
+
+/**
+ * The main menu's Workspace count after a screen read its cell's lines, for
+ * a page whose list is not loaded: the row is painted from it alone. Null
+ * when the screen read nothing ($cell null).
+ *
+ * @param array    $viewer ws_rights_for_id()
+ * @param int|null $cell   the cell's count the answer carries
+ * @return int|null
+ */
+function ws_notice_menu_count($viewer, $cell = 0)
+{
+    if ($cell === null) {
+        return null;
+    }
+
+    return ws_notice_count((int) ($viewer['id'] ?? 0), $viewer);
+}
+
+/**
+ * What a screen's answer carries once it read its cell's lines: the cell's
+ * count and the menu's.
+ *
+ * @param array  $viewer ws_rights_for_id()
+ * @param string $key    a ws_notice_tool_cells() key
+ * @return array cell_notices, menu_notices
+ */
+function ws_notice_cell_answer($viewer, $key)
+{
+    $cell = ws_notice_cell_count($viewer, $key);
+
+    return array('cell_notices' => $cell, 'menu_notices' => ws_notice_menu_count($viewer, $cell));
+}
+
+/* ---------------------------------------------------------------------------
+   Placing
+   --------------------------------------------------------------------------- */
+
 /**
  * Places the counted lines on the rows the list draws. A line of a channel
  * row counts there; one of a discussion row there; one of a discussion the
  * list does not draw, on its parent's row when the list draws that; any
- * other line has no place and is left out.
+ * other line has no place and is left out. A line with no channel counts on
+ * its cell (ws_notice_tool_counts()).
  *
- * @param array $lines   ws_notice_lines(): channel id => count
- * @param array $channels the list's channel rows (each with 'id')
- * @param array $threads  the list's discussion rows (each with 'id')
- * @param array $parents  discussion id => parent channel id, for the
- *                        discussions the list does not draw
- * @return array 'channels' (id => count), 'threads' (id => count), 'sum'
+ * @param array      $lines    ws_notice_lines(): channel id => count
+ * @param array      $channels the list's channel rows (each with 'id')
+ * @param array      $threads  the list's discussion rows (each with 'id')
+ * @param array      $parents  discussion id => parent channel id, for the
+ *                             discussions the list does not draw
+ * @param array      $tools    ws_notice_tool_lines(): the lines with no channel
+ * @param array      $cells    the tools dock's cells drawn: key => true
+ * @param array|null $kinds    ws_notice_tool_kinds(); null: its default
+ * @return array 'channels' (id => count), 'threads' (id => count),
+ *               'tools' (cell key => count), 'sum'
  */
-function ws_notice_places(array $lines, array $channels, array $threads, array $parents)
+function ws_notice_places(array $lines, array $channels, array $threads, array $parents, array $tools = array(), array $cells = array(), $kinds = null)
 {
     $channel_ids = array();
     $thread_ids = array();
@@ -76,7 +549,8 @@ function ws_notice_places(array $lines, array $channels, array $threads, array $
         $thread_ids[(int) ($row['id'] ?? 0)] = true;
     }
 
-    $out = array('channels' => array(), 'threads' => array(), 'sum' => 0);
+    $out = array('channels' => array(), 'threads' => array(), 'tools' => ws_notice_tool_counts($tools, $cells, is_array($kinds) ? $kinds : ws_notice_tool_kinds()), 'sum' => 0);
+    $out['sum'] = array_sum($out['tools']);
 
     foreach ($lines as $id => $count) {
         $id = (int) $id;
@@ -105,17 +579,25 @@ function ws_notice_places(array $lines, array $channels, array $threads, array $
 
 /**
  * The list's channel and discussion rows with 'notices' on every row (0 when
- * none) and their sum. The parents are read only for the lines whose channel
- * is neither a channel row nor a discussion row, in one query.
+ * none), the tools dock's cells with theirs, and their sum. The parents are
+ * read only for the lines whose channel is neither a channel row nor a
+ * discussion row, in one query.
  *
- * @param array $viewer   ws_viewer()
- * @param array $channels ws_channels_for()
- * @param array $threads  ws_threads_for()
- * @return array 'channels', 'threads', 'sum'
+ * @param array      $viewer   ws_viewer()
+ * @param array      $channels ws_channels_for()
+ * @param array      $threads  ws_threads_for()
+ * @param array|null $tools    the dock's cells as the list draws them
+ *                             (ws_nav_groups()['tools']); null: the cells
+ *                             ws_notice_cells() gives
+ * @return array 'channels', 'threads', 'tools' (the cells given, each with
+ *               'notices'), 'tool_notices' (cell key => count for every cell
+ *               drawn that can have one), 'sum'
  */
-function ws_notice_apply($viewer, array $channels, array $threads)
+function ws_notice_apply($viewer, array $channels, array $threads, $tools = null)
 {
-    $lines = empty($viewer['member']) ? array() : ws_notice_lines((int) ($viewer['id'] ?? 0));
+    $member = !empty($viewer['member']);
+    $lines = $member ? ws_notice_lines((int) ($viewer['id'] ?? 0)) : array();
+    $tool_lines = $member ? ws_notice_tool_lines((int) ($viewer['id'] ?? 0)) : array();
     $parents = array();
 
     if (!empty($lines)) {
@@ -141,7 +623,18 @@ function ws_notice_apply($viewer, array $channels, array $threads)
         }
     }
 
-    $places = ws_notice_places($lines, $channels, $threads, $parents);
+    $cells = array();
+
+    if (is_array($tools)) {
+        foreach ($tools as $item) {
+            $cells[(string) ($item['key'] ?? '')] = true;
+        }
+    } else {
+        $cells = ws_notice_cells($viewer);
+    }
+
+    $cells = array_intersect_key($cells, ws_notice_tool_cells());
+    $places = ws_notice_places($lines, $channels, $threads, $parents, $tool_lines, $cells, ws_notice_tool_kinds(ws_notice_scheduled_on_flows($viewer, $cells)));
 
     foreach ($channels as $i => $row) {
         $channels[$i]['notices'] = $places['channels'][(int) ($row['id'] ?? 0)] ?? 0;
@@ -151,19 +644,42 @@ function ws_notice_apply($viewer, array $channels, array $threads)
         $threads[$i]['notices'] = $places['threads'][(int) ($row['id'] ?? 0)] ?? 0;
     }
 
-    return array('channels' => $channels, 'threads' => $threads, 'sum' => (int) $places['sum']);
+    $tool_notices = array();
+
+    foreach (array_keys($cells) as $key) {
+        $tool_notices[$key] = $places['tools'][$key] ?? 0;
+    }
+
+    if (is_array($tools)) {
+        foreach ($tools as $i => $item) {
+            $tools[$i]['notices'] = $places['tools'][(string) ($item['key'] ?? '')] ?? 0;
+        }
+    }
+
+    return array(
+        'channels'     => $channels,
+        'threads'      => $threads,
+        'tools'        => is_array($tools) ? $tools : array(),
+        'tool_notices' => $tool_notices,
+        'sum'          => (int) $places['sum'],
+    );
 }
 
 /**
  * The sum of the reader's placed notifications, for a page that draws no
- * list: one COUNT(*). A line counts when its channel, or for a discussion the
- * channel it is about, is not archived, is not a mailbox room, and is public
- * or has the reader as a member - the channels ws_channels_for() gives.
+ * list: one query. A line of a channel counts when its channel, or for a
+ * discussion the channel it is about, is not archived, is not a mailbox room,
+ * and is public or has the reader as a member - the channels
+ * ws_channels_for() gives. A line with no channel counts as the tools dock's
+ * cells count it (ws_notice_tool_count_sql()), on the cells the reader's
+ * rights draw.
  *
- * @param int $user_id
+ * @param int        $user_id
+ * @param array|null $viewer  ws_rights() of that person when the caller has
+ *                            it; null reads it
  * @return int
  */
-function ws_notice_count($user_id)
+function ws_notice_count($user_id, $viewer = null)
 {
     static $cache = array();
 
@@ -184,12 +700,23 @@ function ws_notice_count($user_id)
         INNER JOIN ws_channels p ON p.id = IF(c.kind = 'thread', t.parent_channel_id, c.id)"
         : "INNER JOIN ws_channels p ON p.id = i.channel_id";
 
-    $cache[$user_id] = (int) db_value("SELECT COUNT(*) FROM ws_inbox i
+    if (!is_array($viewer)) {
+        $viewer = function_exists('ws_rights_for_id') ? ws_rights_for_id($user_id) : array('id' => $user_id, 'member' => false);
+    }
+
+    $tools = '';
+
+    if (!empty($viewer['member'])) {
+        $cells = ws_notice_cells($viewer);
+        $tools = ws_notice_tool_count_sql($user_id, $cells, ws_notice_tool_kinds(ws_notice_scheduled_on_flows($viewer, $cells)), ws_notice_joins());
+    }
+
+    $cache[$user_id] = (int) db_value("SELECT (SELECT COUNT(*) FROM ws_inbox i
         " . $place . "
         LEFT JOIN ws_channel_members m ON m.channel_id = p.id AND m.user_id = '" . $user_id . "'
         WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.channel_id > 0
         AND p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox')
-        AND (p.kind = 'public' OR m.user_id IS NOT NULL)");
+        AND (p.kind = 'public' OR m.user_id IS NOT NULL))" . (($tools !== '') ? " + (" . $tools . ")" : ''));
 
     return $cache[$user_id];
 }
