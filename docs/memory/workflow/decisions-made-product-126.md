@@ -10,7 +10,7 @@ description: Decisions made, product part 126 (2026-11-29): Excel editor formula
 - His words before the poll (the architect's window): "sayı diyorum alana metin olsa da bir işe yaramıyor. ayrıca formülleri de kullanmayı düşünebiliriz (excel ayarında olmasada kanaldaki tablo ayarında olur değişkenli kullanım dahil)".
 - Asked with the two levels drawn side by side. Owner: "Hesap makinesi düzeyi". Not chosen: "Beş işlev kalsın".
 - Decided: a simple formula may also hold comparisons, `^`, percent, IF, IFERROR, AND, OR, NOT, ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN. With SUM, AVERAGE, MIN, MAX, COUNT that list is the limit; a further function is a new decision. It widens poll 235's five functions (`decisions-made-product-115.md`).
-- The architect's, not his words: each result equals Excel's and where Excel and the calculator differ the sheet follows Excel; PMT and INSTALLMENT stay the calculator's. Plan: `plans/sheet-formulas-calculator.md`.
+- The architect's, not his words: each result equals Excel's and where Excel and the calculator differ the sheet follows Excel; PMT and INSTALLMENT stay the calculator's. Built: `platform/office-sheet-formulas.md`.
 - His first sentence (a number format does nothing) was a fault, not a choice: issue #12542.
 - Running sites: a formula of a file that is now simple becomes open and is worked out again on the save of a changed sheet; nothing else changes.
 
@@ -28,4 +28,4 @@ description: Decisions made, product part 126 (2026-11-29): Excel editor formula
 - The architect's, told to him in the same window: the rich text filter is not loosened for an API caller; the frame is facts and an address, not a picture of the page; the reply is sent only by a person's connection under a scope of its own, by his rule for mail (2026-11-14, `decisions-made-workspace-26.md`).
 - Running sites: nothing changes until a step lands; no existing key gains the reply.
 
-Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/plans/sheet-formulas-calculator.md, docs/memory/plans/canvas-presentations.md, docs/memory/plans/mcp-form-posting.md
+Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/platform/office-sheet-formulas.md, docs/memory/plans/canvas-presentations.md, docs/memory/plans/mcp-form-posting.md

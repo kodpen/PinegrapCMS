@@ -16,7 +16,8 @@ description: How far the own Word and Excel code goes: what is edited (simple fo
 
 ## What is never built, and why?
 - Charts, pivot tables, tracked changes, comments, page layout.
-- A formula engine beyond simple formulas. Owner (2026-11-26, `workflow/decisions-made-product-115.md`): simple ones (one sheet's references, the operators, the functions of `office-sheet-formulas.md`) are typed, saved and worked out again (`office-sheet-formulas.md`). Every other formula is locked, kept with its last stored result and loses it when its sheet is saved (`office-sheet-formula-save.md`).
+- A formula engine beyond simple formulas. Owner (2026-11-26, `workflow/decisions-made-product-115.md`; widened 2026-11-29, `decisions-made-product-126.md`): simple ones (one sheet's references, the operators, the functions of `office-sheet-formulas.md`) are typed, saved and worked out again.
+- Still locked, kept with its last stored result and losing it when its sheet is saved (`office-sheet-formula-save.md`): any other function, another sheet or a name, and a formula whose result is a truth value or a text (a comparison, AND, OR or NOT at its top, IF with two arguments, `TRUE`, a quoted text).
 - An editor that keeps a document's whole layout: it needs a document server such as OnlyOffice, which shared hosting cannot run.
 
 ## Which rules does every edit keep?

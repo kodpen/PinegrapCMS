@@ -1,6 +1,6 @@
 ---
 name: office-sheet-formula-view
-description: Simple formulas in the workbook grid (SF3): typed with "=", the editor shows the formula, values a change reaches drawn by the twin pg_office_formula.js, refusals
+description: Simple formulas in the workbook grid: typed with "=", the editor shows the formula, the hint, the Functions list, the decimal comma, values drawn by the twin pg_office_formula.js, refusals
 ---
 
 ## What does the grid do with a formula?
@@ -20,3 +20,7 @@ description: Simple formulas in the workbook grid (SF3): typed with "=", the edi
 ## What else changed with it?
 - Fill down (Ctrl+D) leaves every formula column as it was, simple ones too (no reference is moved); Ctrl+C copies a formula cell as the value it shows.
 - The old status text `formula_text` ("Kept as text…") is no longer used by the grid.
+
+## What tells a person a formula can be typed?
+- The status line's hint "For a formula start with =: =TOPLA(B2:B9), =B2*C2. Cells are read by their addresses." when nothing else is on it, and the "Functions" button (ƒx) at the format bar's end, whose list puts `=NAME(` in the editor: `office-formula-functions.md`.
+- On a site whose decimal is a comma a formula is typed and shown with it (`=YUVARLA(B2*1,5; 2)`): editor, title, hint and the list's examples (`office-formula-site-figures.md`).
