@@ -99,3 +99,21 @@ function test_duplicate_product_copies_everything()
 	pg_assert_true(strpos($body, '$is_bundle = !empty($row[\'bundle\']);') < strpos($body, 'while ($row = '),
 		'the bundle switch is read before the zone loop reuses $row');
 }
+
+// A copy of a product out of stock is out of stock too: the copy keeps the
+// tracking and the count, and without the flag it was missing from All Out
+// of Stock Products and the dashboard's count while selling nothing.
+function test_product_copy_extra_sql_out_of_stock()
+{
+	$row = array('inventory' => '1', 'inventory_quantity' => '0', 'out_of_stock' => '1', 'out_of_stock_timestamp' => '1700000000');
+	$extra = pg_product_copy_extra_sql($row, false, 1800000000);
+
+	pg_assert_same('out_of_stock, out_of_stock_timestamp,', $extra['columns']);
+	pg_assert_same("'1', '1800000000',", $extra['values'], 'out of stock since the copy was made');
+
+	$row['inventory_quantity'] = '4';
+	pg_assert_same("'0', '0',", pg_product_copy_extra_sql($row, false, 1800000000)['values'], 'in stock: no flag');
+
+	$row = array('inventory' => '0', 'inventory_quantity' => '0', 'out_of_stock' => '1', 'out_of_stock_timestamp' => '1700000000');
+	pg_assert_same("'0', '0',", pg_product_copy_extra_sql($row, false, 1800000000)['values'], 'not tracked: never out of stock');
+}

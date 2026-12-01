@@ -24,7 +24,7 @@ description: pg_catalog_variant_set_create(): input array, shared check, prices 
 - `POST /product-groups/variant-sets` (`api_product_groups_variant_sets_create()`, products:write, dry_run): 409 `name_taken` for the group name or a SKU, the parent (`api_product_group_parent_or_fail()`, shared with POST /product-groups), images, rows (`api_product_group_variant_rows()`: lengths 100/100/50, a SKU sent twice, option pairs through `api_products_create_attributes()`), stock 0..`API_INVENTORY_QUANTITY_LIMIT`, rule amounts whole ints (`api_product_group_price_rule_amounts_or_fail()`: the normalizer would round or drop them), rules normalized and owned; a row without a price needs rules. It writes `pg_audit_record()` per product itself (the screen's add_product.php does too, so the writer does not). Then the shared check, `api_dry_run_stop()`, the writer with `$app['owner']`, `submit_form` empty, `barcode_auto` false, `price_source` 'api'. Variants start from `api_products_create_defaults()`; the axes are the attributes in the order the rows name them.
 
 ## What does it not do?
-- No `product.created`/`product_group.created`, marketplace call or SEO rescore: the screen never made them, and a new product has no listing. The Workspace's `variant_set` kind scores and announces after it (workspace/workspace-variant-set-change.md).
+- No `product.created`/`product_group.created`, marketplace call or SEO rescore: a new product has no listing. Its callers announce (`commerce/product-created-panel.md`, workspace/workspace-variant-set-change.md).
 
 ## Which test covers it?
 - `tests/catalog_variant_set_test.php` (check, price, one row, callers from the source); `tests/catalog_group_parent_test.php` (the parent).

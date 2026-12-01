@@ -607,7 +607,12 @@ function pg_pb_decimal_from_input($value)
         return 0.0;
     }
 
-    $pos = max(strrpos($value, '.'), strrpos($value, ','));
+    // The later of the two; strrpos() answers false for one not there, which
+    // max() kept over a separator at position 0 (",5").
+    $dot   = strrpos($value, '.');
+    $comma = strrpos($value, ',');
+    $pos   = ($dot === false) ? $comma : (($comma === false) ? $dot : max($dot, $comma));
+
     if ($pos === false) {
         return (float) $value;
     }
@@ -2614,6 +2619,12 @@ function pg_pb_delete_product($product_id)
     // Guarded: a product can be deleted before the upgrade that adds the table.
     if (pg_schema_has('product_bins')) {
         db("DELETE FROM product_bins WHERE product_id = '$product_id'");
+    }
+
+    // Its units by stock location: a product given this id again would find
+    // the rows there, skip its seed from its own total and hold these units.
+    if (pg_schema_has('product_stock')) {
+        db("DELETE FROM product_stock WHERE product_id = '$product_id'");
     }
 
     // MySQL 5.7 may give the id to a new product after a restart, which must

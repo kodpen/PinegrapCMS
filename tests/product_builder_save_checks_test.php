@@ -166,3 +166,16 @@ function test_product_builder_posted_stock_quantity_reads_groups()
 
 	$_POST = $saved;
 }
+
+// A weight or a size typed with the separator first (",5", ".75") is the
+// fraction: max() of strrpos() kept the "not found" false over position 0,
+// so ",5" kg was stored as 0 and the product shipped weightless.
+function test_product_builder_decimal_reads_leading_separator()
+{
+	pg_assert_same(0.5, pg_pb_decimal_from_input(',5'), 'Turkish half');
+	pg_assert_same(0.75, pg_pb_decimal_from_input('.75'), 'English three quarters');
+	pg_assert_same(12.5, pg_pb_decimal_from_input('12,5'));
+	pg_assert_same(1234.56, pg_pb_decimal_from_input('1.234,56'));
+	pg_assert_same(7.0, pg_pb_decimal_from_input('7'));
+	pg_assert_same(0.0, pg_pb_decimal_from_input(''));
+}

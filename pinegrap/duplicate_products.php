@@ -1602,6 +1602,8 @@ if (!$_POST) {
         }
 
         pg_audit_record('create', 'products', (int) $new_product_id);
+
+        pg_product_announce_created(array($new_product_id));
     
         return $new_product_id;
     }

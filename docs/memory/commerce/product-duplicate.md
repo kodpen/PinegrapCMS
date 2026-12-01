@@ -10,6 +10,7 @@ description: What a product copy (duplicate_product() and the bulk duplicate_pro
 ## What does the copy keep?
 - The fixed column list, zones, form fields and options, submit-form fields, attributes, group links, a price history of its own.
 - Columns later versions added, each only where the `SELECT *` row has it: `compare_at_price`, `hs_code`/`origin_country` (`pg_product_customs_copy_sql()`), and through `pg_product_copy_extra_sql()` (pure, tested in `tests/product_duplicate_test.php`) `ai_fields` (`pg_ai_fields_copy()`, the texts copied unchanged keep their marks), `vat_exemption_code` (the ERP's zero-rated line code), `bundle`, `bundle_pricing` (anything but `sum` is `fixed`), `bundle_discount_bp` (outside 0–10000 is 0).
+- The out-of-stock flag: `out_of_stock` and `out_of_stock_timestamp` (`pg_product_copy_extra_sql()`), by the rule of `pg_pb_apply_stock_flag()` (tracked with nothing left), stamped at the copy's time: unflagged, a sold-out copy was missing from All Out of Stock Products and the dashboard's count (bug hunt product-editing).
 - The gallery: `products_images_xref` rows of the original (non-empty `file_name`) in read order; the table has no order column. `image_name` is the cover.
 - A bundle: after the INSERT, `pg_bundle_items_save()` with `pg_bundle_items()` of the original, then `pg_bundle_refresh()` derives the copy's stock and price, behind `pg_bundles_ready()`. `$is_bundle` is read before the zone loop reuses `$row`.
 
