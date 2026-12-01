@@ -242,6 +242,11 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-126.md: What may a connected assistant do with a form? (owner, 2026-11-29, the architect's window)
 - decisions-made-product-127.md: Where are the rules and the earlier parts?
 - decisions-made-product-127.md: May a site give its AI features to another assistant? (owner, 2026-11-29, agent channel poll 277, message 16056)
+- decisions-made-product-128.md: Where are the rules and the earlier parts?
+- decisions-made-product-128.md: How far does GitHub go in a channel, and when? (owner, 2026-11-29, agent channel poll 278, message 16120)
+- decisions-made-product-129.md: Where are the rules and the earlier parts?
+- decisions-made-product-129.md: Does the "Previous" rich text editor stay? (owner, 2026-11-30, in the architect's window)
+- decisions-made-product-129.md: What follows CKEditor 4? (owner, 2026-11-30, in the architect's window)
 - decisions-made-product-13.md: Where are the rules and the earlier parts?
 - decisions-made-product-13.md: Does the Site Settings list get group headings? (#3879)
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
@@ -1664,6 +1669,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/picker-overview.md: The one picker for a file or a page as a whole: what it is, the decisions that bind it, its two faces and bridges, which file holds each part, what stays outside it, how a new kind is added
 - ui/picker-pages.md: Pages in the picker dialog (kind page, PK4): rows with address and type, the page type chips, archived and binned marks that cannot be chosen, a caller's own entries (extra)
 - ui/report-screens-look-review.md: Look review of the order, visitor, shipping and ERP VAT report screens (2026-11-15): the architect's answer, what RS8a-RS8c changed, the pictures, what was left
+- ui/rich-text-editor-library.md: The rich text editor libraries the package ships (CKEditor 4.20.0, TinyMCE 3.5.10), why CKEditor 5 was not taken, what the end of CKEditor 4's free support means for this build
+- ui/rich-text-editor-own.md: The house's own editor that follows CKEditor 4 (owner 2026-11-30, after the launch): what exists today, the shape the architect proposes, what makes it costly, what comes first
 - ui/rich-text-path-placeholder.md: How rich text is stored with the {path} placeholder (prepare_rich_text_editor_content_for_input()): which addresses fold, why a //host address (Media Embed's YouTube player) keeps its two slashes
 - ui/screen-composition-nesting.md: Frames and field sizes inside a settings pane's opened row: no card in a card, one frame at most, one field height, unit suffixes, selects that show their value; ask the architect first
 - ui/screen-composition-rules.md: How a settings pane, a form drawer and a connect row are put together in look A: folded rows, one line of help, tabs, a remove button, one state everywhere; each rule's pattern
@@ -1798,6 +1805,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/design-template-owner-line.md: Owner (2026-11-11): during the template pause his own line polishes the shipped templates, bolder and with motion, appstudio and dealership first; two workers of one more coordinator take the rest
 - workflow/design-work-session.md: Where a screen's look is designed: in a design session of its own while one runs (2026-11-23); since 2026-11-25 none runs and the architect draws the designer plans' sheets; keeping the cost down
 - workflow/designer-faults-first.md: Owner 2026-11-26: the Page Design Studio's faults come first; its open bug issues are given out ahead of plan steps
+- workflow/dev-site-reset.md: The dev site was reset on 2026-11-30: the agent channel, its messages, polls and application keys are gone; what a session does until the owner sets a channel up again
 - workflow/git-branches-and-shared-files.md: Branch policy (development vs main), who does git, commit author, the PR footer (pointer), shared files without conflicts, generated files a PR leaves out, API vs ERP files
 - workflow/held-file-allowed-2.md: Held files, what the architect allowed from 2026-11-20 on: auth.php, image_editor.php and custom_form.php beside their holders; one call line in a root script's top-level code
 - workflow/held-file-bundled-sources.md: A script or stylesheet under assets/ (backend.src.js, backend.src.css, style_designer.src.js, style_designer.css) is held by the functions and rule blocks a PR changes, not as a whole file
