@@ -9876,15 +9876,17 @@ button.no-popover:focus-visible {
    max-width. */
 .pg-orders-bar-end #status { max-width: 200px; }
 /* On a phone Sort, the status select, the type select and the filters button
-   share one row, the status select taking the free width; Sort stays first
-   in its markup place, so Tab follows the rows. */
+   share one row where they fit, the status select taking the free width;
+   Sort stays first in its markup place, so Tab follows the rows. The status
+   select keeps a readable width and the row wraps where a longer Sort label
+   (German "Sortieren nach") leaves it none. */
 @media (max-width: 575.98px) {
   .pg-orders-bar-end {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     width: 100%;
   }
   .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {
-    flex: 1 1 0;
+    flex: 1 1 5rem;
     min-width: 0;
   }
   .pg-orders-bar-end #status {
