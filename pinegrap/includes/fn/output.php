@@ -5013,9 +5013,13 @@ function output_menu($properties = false)
             $ws_side_screen = ($toolbar == true) ? '' : ws_side_screen($_SERVER['SCRIPT_NAME'] ?? '');
 
             // The Flows screen lights its own row and leaves the list shut;
-            // the list keeps its link to it. With the Workspace off only the
-            // channel screen holds the talks.
-            if ((($ws_side_screen === 'flows') && ($menu_flows !== null)) || ($ws_menu_talks && ($ws_side_screen !== 'channels'))) {
+            // the list keeps its link to it.
+            if (($ws_side_screen === 'flows') && ($menu_flows !== null)) {
+                $ws_side_screen = '';
+            }
+
+            // With the Workspace off only the channel screen holds the talks.
+            if ($ws_menu_talks && ($ws_side_screen !== 'channels')) {
                 $ws_side_screen = '';
             }
 
