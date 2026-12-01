@@ -279,7 +279,8 @@ function pg_ai_write_plain($value, $max)
     $text = preg_replace('#<(script|style)\b[^>]*>.*?</\1\s*>#isu', '', $text);
     $text = preg_replace('#<li\b[^>]*>#iu', "\n- ", (string) $text);
     $text = preg_replace('#</li\s*>#iu', '', (string) $text);
-    $text = preg_replace('#<br\s*/?>|</(p|div|h[1-6]|tr|blockquote|ul|ol)\s*>#iu', "\n", (string) $text);
+    $text = pg_ai_write_table_breaks((string) $text);
+    $text = preg_replace('#<br\s*/?>|</(p|div|h[1-6]|blockquote|ul|ol)\s*>#iu', "\n", (string) $text);
     $text = pg_ai_write_strip_markup((string) $text);
     $text = html_entity_decode($text, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = str_replace("\xC2\xA0", ' ', $text);
@@ -288,6 +289,22 @@ function pg_ai_write_plain($value, $max)
     $text = trim((string) preg_replace("/\n{3,}/u", "\n\n", (string) $text));
 
     return pg_ai_write_cut(pg_ai_write_join_lists($text), (int) $max);
+}
+
+/**
+ * A table's cells as text: a bar between the cells of a row, a line break
+ * after each row. Without it a spec table ("Colour | Navy") reaches the model
+ * as one word ("ColourNavy").
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_ai_write_table_breaks($html)
+{
+    $html = preg_replace('#</t[dh]\s*>(?=\s*<t[dh]\b)#iu', ' | ', (string) $html);
+    $html = preg_replace('#</t[dh]\s*>#iu', ' ', (string) $html);
+
+    return (string) preg_replace('#</tr\s*>\s*#iu', "\n", (string) $html);
 }
 
 /**
@@ -406,6 +423,7 @@ function pg_ai_write_html_text($html, $max)
 
     $html = preg_replace('#<(script|style|noscript|template|svg|head)\b[^>]*>.*?</\1\s*>#isu', ' ', $html);
     $html = preg_replace('#<\?(?:php|=)?.*?(?:\?>|$)#isu', ' ', (string) $html);
+    $html = pg_ai_write_table_breaks((string) $html);
     $html = preg_replace('#<br\s*/?>|</?(p|div|li|ul|ol|h[1-6]|tr|table|section|article|header|footer|nav|blockquote|figure|figcaption)\b[^>]*>#iu', "\n", (string) $html);
     $text = html_entity_decode(strip_tags((string) $html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $text = str_replace("\xC2\xA0", ' ', $text);

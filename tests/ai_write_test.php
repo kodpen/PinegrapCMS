@@ -806,3 +806,15 @@ function test_ai_write_page_html_fills_regions()
 		pg_ai_write_page_html('  ', array('<p>A</p>', '<p>B</p>')),
 		'a classic page: its rows');
 }
+
+function test_ai_write_table_cells_stay_apart()
+{
+	$table = "<table><tr><th>Renk</th><th>Beden</th></tr>\n<tr><td>Koyu mavi</td> <td>M</td></tr></table>";
+
+	pg_assert_same("Renk | Beden\nKoyu mavi | M", pg_ai_write_plain($table, 500),
+		'a description\'s table: its cells apart, its rows on lines');
+	pg_assert_same("Renk | Beden\nKoyu mavi | M", pg_ai_write_html_text($table, 500),
+		'a page\'s table: the same');
+	pg_assert_same("Fabric\ncotton", pg_ai_write_plain('<table><tr><td>Fabric</td></tr></table>cotton', 500),
+		'the last cell of a row takes no bar');
+}
