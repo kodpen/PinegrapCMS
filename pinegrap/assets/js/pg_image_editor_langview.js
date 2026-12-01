@@ -41,7 +41,8 @@
     };
 
     // "Correct by hand" on a row: a language is corrected on the saved
-    // document, so unsaved changes are saved first (Save closes the canvas).
+    // document, so unsaved changes are saved first (the canvas stays open
+    // after the save; the row then opens the language).
     Editor.prototype.correctLanguage = function (lang) {
         var self = this;
 

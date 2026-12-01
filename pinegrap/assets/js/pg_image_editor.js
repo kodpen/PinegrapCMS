@@ -432,6 +432,10 @@
     //                             tool's own state before the selection)
     //   views                     [fn()]: run by every redraw of the stage
     //   saveHooks                 [fn(body, mode)]: add to a save request
+    //   keptHooks                 [fn(result, mode)]: run after a save that
+    //                             leaves the canvas open (keepOpen()); one
+    //                             still asking the server sets keepPending
+    //                             and ends it with keptDone()
     //   topItems, menuItems       [fn()]: an element for the top bar (before
     //                             Save) or the save menu, or null
     //   footItems                 [fn()]: an element for the end of the
@@ -448,6 +452,7 @@
     Editor.escapes = [];
     Editor.views = [];
     Editor.saveHooks = [];
+    Editor.keptHooks = [];
     Editor.topItems = [];
     Editor.menuItems = [];
     Editor.footItems = [];
@@ -1491,10 +1496,15 @@
     };
 
     // The head's state: "Saving…" while a save or a send runs, "Unsaved
-    // changes" once the document differs from the one opened, else none.
+    // changes" once the document differs from the one opened or saved,
+    // "Saved" with the time after a save, else none.
     Editor.prototype.showState = function () {
         if (this.head) {
-            this.head.setState(this.saving ? 'saving' : (this.dirty ? 'unsaved' : null));
+            if (this.saving || this.dirty || !this.savedAt) {
+                this.head.setState(this.saving ? 'saving' : (this.dirty ? 'unsaved' : null));
+            } else {
+                this.head.setState('saved', { time: this.savedAt });
+            }
         }
     };
 
@@ -2263,9 +2273,13 @@
         }
 
         // Nothing changed is nothing to write over; export settings are a
-        // change (the export part).
+        // change (the export part). Save over a file leaves the canvas open
+        // as it is; a canvas posted elsewhere (url) closes.
         if (((mode === 'replace') || (mode === 'url')) && !this.dirty && !(this.exportRequest && this.exportRequest())) {
-            this.finish(null);
+            if (mode === 'url') {
+                this.finish(null);
+            }
+
             return;
         }
 
@@ -2297,7 +2311,7 @@
         }
 
         this.request(body, to ? (to.url || '') : ((mode === 'url') ? this.opts.save.url : '')).then(function (r) {
-            self.sent(r, to);
+            self.sent(r, to, mode);
         }, function () {
             self.setSaving(false);
             self.showMessage(t('saveError'), true);
@@ -2352,7 +2366,7 @@
     // The server's answer to send(). A copy sent elsewhere (to) leaves the
     // open document as it is: its pictures are not pointed at the files
     // written there, and the editor stays open.
-    Editor.prototype.sent = function (r, to) {
+    Editor.prototype.sent = function (r, to, mode) {
         if (!r || (r.status !== 'success')) {
             this.setSaving(false);
             this.showMessage((r && r.message) || t((to && to.url) ? 'sendError' : 'saveError'), true);
@@ -2381,24 +2395,90 @@
             this.takePictures(r.pictures);
         }
 
-        var result = { file: r, doc: M.clone(this.doc), fileId: r.id };
+        this.saved({ file: r, doc: M.clone(this.doc), fileId: r.id }, mode);
+    };
 
+    // A save written: the caller hears it (onSave). Save into Files only
+    // saves: the canvas stays open, the unsaved mark clears and a line says
+    // it was saved; Close closes it and still hands over the last save. A
+    // canvas posted elsewhere (url) or handed back (callback) closes.
+    Editor.prototype.saved = function (result, mode) {
         if (typeof this.opts.onSave === 'function') {
             this.opts.onSave(result);
+        }
+
+        mode = mode || this.saveMode;
+
+        if (Editor.keepsOpen(mode)) {
+            this.keepOpen(result, mode);
+            return;
         }
 
         this.finish(result);
     };
 
+    // The saves that leave the canvas open: over its file, as a copy beside
+    // it, as a new file in Files.
+    Editor.keepsOpen = function (mode) {
+        return (mode === 'replace') || (mode === 'copy') || (mode === 'new');
+    };
+
+    // The canvas after a save, still open: what was saved is the new
+    // opening, so a change from here on is the next unsaved one. A new file
+    // is the canvas's own file from now on: Save writes over it.
+    Editor.prototype.keepOpen = function (result, mode) {
+        var file = result.file || {};
+
+        this.savedResult = result;
+        this.savedAt = Date.now();
+        this.opening = M.clone(this.doc);
+
+        if ((mode === 'new') && file.id) {
+            this.opts.fileId = file.id;
+            this.opts.fileName = file.name || this.opts.fileName;
+            this.opts.save = Object.assign({}, this.opts.save || {}, { mode: 'replace', name: file.name || '' });
+            this.saveMode = 'replace';
+            this.file = { id: file.id, name: file.name, url: file.url, replace: true };
+
+            if (this.doc.source) {
+                this.doc.source.fileId = file.id;
+            }
+
+            if (file.name) {
+                this.head.setName(file.name);
+                this.dialog.setAttribute('aria-label', t('dialog') + ': ' + file.name);
+            }
+
+            this.renderSave();
+        }
+
+        this.keepPending = false;
+        Editor.keptHooks.forEach(function (hook) { hook.call(this, result, mode); }, this);
+
+        if (!this.keepPending) {
+            this.keptDone();
+        }
+    };
+
+    // The save over: Save at hand again, the state and the line.
+    Editor.prototype.keptDone = function () {
+        this.keepPending = false;
+        this.setSaving(false);
+        this.settleDirty();
+        this.showMessage(t('saved'));
+    };
+
+    // Close: the editing ends with the last save the canvas made while it
+    // was open (the caller's promise hears it), or as unsaved.
     Editor.prototype.requestClose = function () {
         if (!this.dirty) {
-            this.finish(null);
+            this.finish(this.savedResult || null);
             return;
         }
 
         var self = this;
         var keep = el('button', { type: 'button', class: 'pgie-btn', text: t('keepEditing'), onclick: function () { self.closeConfirm(); } });
-        var drop = el('button', { type: 'button', class: 'pgie-btn pgie-danger', text: t('discard'), onclick: function () { self.finish(null); } });
+        var drop = el('button', { type: 'button', class: 'pgie-btn pgie-danger', text: t('discard'), onclick: function () { self.finish(self.savedResult || null); } });
 
         this.confirmBox = el('div', { class: 'pgie-confirm', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': 'pgie-confirm-title', 'aria-describedby': 'pgie-confirm-text' }, [
             el('div', { class: 'pgie-confirm-box' }, [
@@ -2441,7 +2521,7 @@
         try {
             this.dialog.showModal();
         } catch (err) {
-            this.finish(null);
+            this.finish(this.savedResult || null);
             return;
         }
 

@@ -127,6 +127,66 @@
         }
     });
 
+    // A photo saved over its file with the canvas left open: a save drawn on
+    // the file itself (base 0) kept the pixels it wrote over as a version,
+    // and the file holds the edits now, so the next save is drawn on that
+    // version (the server's open answer names it), else the edits would go
+    // in twice. Without one (no versions kept) the saved file opens afresh.
+    // A save drawn on a version stays on it.
+    Editor.keptHooks.push(function (result, mode) {
+        var self = this;
+
+        this.restoredFile = null;
+
+        // The save is a version more: the count and the drawer follow.
+        if ((mode === 'replace') && this.versionCountEl && this.hasVersions()) {
+            this.loadVersions();
+        }
+
+        if ((mode !== 'replace') || this.versionBase || this.doc.artboard || this.svgFileId || this.opts.src || !this.hasVersions()) {
+            return;
+        }
+
+        this.keepPending = true;
+        this.request({ action: 'open', file_id: this.opts.fileId }).then(function (r) {
+            if (self.finished) {
+                return;
+            }
+
+            if (r && (r.status === 'success') && Number(r.base) && r.doc) {
+                self.versionBase = Number(r.base);
+                self.versionCount = Number(r.versions) || 0;
+                self.renderVersionCount();
+                self.keptDone();
+                return;
+            }
+
+            self.keptReopen(r);
+        }, function () {
+            self.keptReopen(null);
+        });
+    });
+
+    // The saved file opened afresh: its pixels, a new history.
+    Editor.prototype.keptReopen = function (r) {
+        if (this.finished) {
+            return;
+        }
+
+        this.keepPending = false;
+        this.setSaving(false);
+
+        if (r && (r.status === 'success') && r.file) {
+            this.reopen({ url: r.file.url, versions: r.versions, doc: r.doc, base: r.base });
+            this.showMessage(t('saved'));
+            return;
+        }
+
+        // Not read again: the canvas closes on the save rather than draw
+        // the edits twice.
+        this.finish(this.savedResult);
+    };
+
     Editor.prototype.toggleVersions = function (open) {
         open = (open === undefined) ? !this.versionsOpen : open;
         this.versionsOpen = open;
@@ -324,7 +384,10 @@
                 return;
             }
 
+            // The restore is the file now: Close hands it over, not an
+            // earlier save.
             self.restoredFile = r.file;
+            self.savedResult = null;
             self.reopen(r);
             self.showMessage(M.versionText(t('versionRestoredMsg'), r.no));
             self.loadVersions();

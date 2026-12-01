@@ -5245,7 +5245,15 @@
 
         drawTabs();
 
-        // The first sheet that is not hidden opens; failing that, the first.
+        // The sheet the window asks for (options.sheet: the one open before
+        // a save read the file again), else the first sheet that is not
+        // hidden; failing that, the first.
+        var asked = (options && (typeof options.sheet === 'number')) ? options.sheet : -1;
+
+        if ((asked >= 0) && (asked < workbook.sheets.length)) {
+            current = asked;
+        }
+
         workbook.sheets.forEach(function (sheet, index) {
             if (current === null && !sheet.hidden) {
                 current = index;
@@ -5372,6 +5380,10 @@
             kind: 'xlsx',
             version: office.version || '',
             count: count,
+            // The sheet on show, for the window to open again after a save.
+            sheet: function () {
+                return shown.index;
+            },
             undo: function () {
                 undoStep(true);
             },

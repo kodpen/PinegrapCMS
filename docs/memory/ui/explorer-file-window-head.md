@@ -19,7 +19,7 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 ## How do Save and the state work?
 - Save is the head's main button, filled, at 45 % strength until something changed (`gate`); Ctrl+S in the code editor or an Office file still saves.
 - `refreshFileEditState()` compares the window's snapshot with the one taken when the folder list came in (`fileEditDirty()`): "Unsaved changes" while they differ, nothing otherwise. It runs on input and change in the window, the code editor's `onChange`, the Office view's `onChange` and a rename.
-- While saving: "Saving…" and Save disabled. A refusal: "Could not save", the reason as tooltip, the error line in the body as before, until the next change. Success closes the window with the toast as before.
+- While saving: "Saving…" and Save disabled. A refusal: "Could not save", the reason as tooltip, the error line in the body as before, until the next change. Success keeps the window open since #12607 (`ui/editor-save-keeps-window.md`): the toast, "Saved" with the time, the list behind reloaded.
 
 ## What does Close do with unsaved changes?
 - Asks in the panel's confirm dialog (`pgConfirm`, amber): "You have unsaved changes." with "Close without saving" and "Cancel". The question is the title alone: `pgConfirm()` draws no body when it has no message or link (#12462). Before DH5 the foot showed that line and a red "Close without saving" button. Escape and a click beside the window still do nothing.

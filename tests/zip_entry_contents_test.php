@@ -219,6 +219,18 @@ function test_zip_entry_contents_empty_entries_of_any_writer()
 
 	pg_assert_same('', pg_zip_entry_contents($zip, $zip->locateName('css/go-empty.css'), 1000, $error), 'by its index');
 
+	// No name is a missing part (a workbook without a styles part asks for
+	// ''), where ZipArchive::statName('') throws on PHP 8.
+	$error = 'unset';
+	pg_assert_same(null, pg_zip_entry_contents($zip, '', 1000, $error), 'no name');
+	pg_assert_same('missing', $error, 'no name: missing');
+
+	if (function_exists('pg_office_xml')) {
+		$status = 'unset';
+		pg_assert_same(null, pg_office_xml($zip, '', $status, true), 'no part name, read from its head');
+		pg_assert_same('missing', $status, 'no part name: missing');
+	}
+
 	foreach (array('hidden.txt', 'two-letters.txt', 'garbage.txt') as $name) {
 		$error = 'unset';
 		pg_assert_same(null, pg_zip_entry_contents($zip, $name, 1000, $error), $name);
