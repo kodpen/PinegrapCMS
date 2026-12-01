@@ -19,7 +19,7 @@ description: File Manager New Document, Spreadsheet, Image and Presentation ask 
 
 ## What happens after Create?
 - Document or spreadsheet: `explorer_create_office` with `name`, which checks it again and refuses a taken name instead of numbering it; then the file window opens as before (`platform/office-new-files.md`).
-- Presentation: kind `presentation` (extension png); the name is the title, empty is "Untitled presentation", a taken name is not refused (`image-editor-new-presentation.md`).
+- Presentation: kind `presentation` (extension pptx since CP3b, #12794); the name is the title, empty is "Untitled presentation", a taken name is not refused (`image-editor-new-presentation.md`).
 - Image: the editor opens on the blank canvas with `fileName` and `save.name` set to the name; its save (`pg_image_editor_save_canvas()`) still numbers the name if someone took it in the meantime.
 - The folder is `createFileFolderId()`: the open folder, the top folder in the flat views.
 

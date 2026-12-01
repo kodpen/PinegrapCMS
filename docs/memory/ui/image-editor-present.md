@@ -20,7 +20,7 @@ module: image_editor
 - The estimate encodes the middle scene's page and multiplies. Save to Files needs no server change: action `animation` already tells a PDF by `%PDF-` and keeps it under `.pdf`.
 
 ## What does an output say it took? (CP3)
-- "All scenes as a PDF…" in the save menu, under "Export settings…" (bundle order: export, render, scenes), on a canvas of two scenes or more where Save animation is (`M.scenesPdfOffered()`): it opens Save animation with PDF chosen (`openAnimation('pdf')`, `M.animSwitch()`); `pdfJob()` stays the only PDF writer.
+- "All scenes as a PDF…" in the save menu, before "Export settings…" (menu order 40, `image-editor-canvas-save.md`), on a canvas of two scenes or more where Save animation is (`M.scenesPdfOffered()`): it opens Save animation with PDF chosen (`openAnimation('pdf')`, `M.animSwitch()`); `pdfJob()` stays the only PDF writer.
 - The sound part's wrapper hands the format on (`openAnimation.apply(this, arguments)`). The chevron is drawn when only a part offers an item (`partsMenu()`: a new canvas not yet saved) and again when the count crosses one. A channel's menu keeps to its own.
 - A still picture of such a canvas (Save, Save a copy, Save to Files, Download; `Editor.stillNotes` through `stillSay()`) adds once an editor, on a line of its own under the line it shows: "The picture is scene {n} of {total}. For all of them: All scenes as a PDF." (`M.sceneStillNote()`), the last words a button to the row's action, the line kept 10 s. Without Save animation only the first sentence. One scene: no row, no note.
 

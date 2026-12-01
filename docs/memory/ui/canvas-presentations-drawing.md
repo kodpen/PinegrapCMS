@@ -19,7 +19,7 @@ description: The drawing of presentations in the Artifact Canvas (2026-11-29), b
 - Start, two cards: "Empty presentation" ("Starts with one scene; more are added from the strip.") and "Open a design file" (.pptx, .fig, .pdf) with its box "As scenes of one canvas" ticked. Cancel, Create.
 
 ## Board P3: what an output takes
-- The Save menu: "Export settings…", then the new row "All scenes as a PDF…", then "Save animation…".
+- The Save menu as built: `image-editor-presentation-save.md` (owner, 2026-12-01).
 - The export's result with five scenes: the file's line and the note "The picture is scene 3 of 5. For all of them: All scenes as a PDF."
 - A table "Which output takes what": Picture (PNG, JPEG, WebP), the open scene; PDF, every scene, a page a scene; Video and GIF, every scene with the transitions; Present, every scene.
 
