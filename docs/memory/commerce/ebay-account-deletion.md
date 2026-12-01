@@ -18,7 +18,7 @@ module: ebay
 - `pg_ebay_signature_valid()` checks the raw body first, then the body re-encoded without escaped slashes; SHA1 by default, SHA256 when the key says so.
 
 ## What is recorded?
-- eBay sends every closed account to every application, so only a buyer of this shop is kept. `pg_ebay_buyer_orders()` finds orders imported by an `ebay` marketplace account whose contact's `nickname` is the eBay username (first 50 characters); the order import of a later step writes it there.
+- eBay sends every closed account to every application, so only a buyer of this shop is kept. `pg_ebay_buyer_orders()` finds orders imported by an `ebay` marketplace account whose contact's `nickname` is the eBay username (first 50 characters), which the order import writes there (`ebay-orders.md`).
 - With orders and an address: a privacy request (`core/privacy-requests.md`), kind erasure, source `marketplace`, the address of the latest order, name the username, message naming the order numbers; once per username. A bell line `privacy_request` with `order_total = 'marketplace'` reads "An eBay buyer closed their eBay account" (managers and up).
 - Nothing else is kept: a notice about someone who never bought here is answered 204 and dropped. Erasing stays the shop's job with the request's Answer tab and the erase tool.
 
