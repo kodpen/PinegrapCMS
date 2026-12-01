@@ -90,7 +90,7 @@ foreach ($engines as $key => $engine) {
 $output_notes = '';
 
 if (!defined('JOB_DISPATCH_ENABLED') || !JOB_DISPATCH_ENABLED) {
-    $output_notes .= '<p class="small fg-secondary">' . h(lang('Run Cron Jobs Automatically is off, so no engine runs on a schedule: switch it on in Site Settings › Updates and maintenance › Cron Jobs, or use Run now.')) . '</p>';
+    $output_notes .= '<p class="small fg-secondary">' . h(lang('Run the jobs with the general job is off, so no engine runs on a schedule: switch it on in Site Settings › Updates and maintenance › Scheduled jobs, or use Run now.')) . '</p>';
 }
 
 if (!isset($engines['index'])) {

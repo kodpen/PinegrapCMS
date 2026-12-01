@@ -157,7 +157,7 @@ function pg_install_owed_step($key, array $owed)
         case 'image_preview':
             if (install_column_exists('config', 'max_image_preview_large')) {
                 db("UPDATE config SET max_image_preview_large = 1");
-                $answer['line'] = array(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search Engine Optimization'), 'ok');
+                $answer['line'] = array(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search engines'), 'ok');
             }
             break;
 
@@ -192,7 +192,7 @@ function pg_install_owed_step($key, array $owed)
                 require_once(PG_FUNCTIONS_DIR . '/includes/fn/search_audits.php');
                 $list = pg_search_audits_new_site_list((string) db_value("SELECT job_dispatch FROM config"), pg_search_audits_dispatchable());
                 db("UPDATE config SET job_dispatch_enabled = 1, job_dispatch = '" . e($list) . "'");
-                $answer['line'] = array(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Cron Jobs'), 'ok');
+                $answer['line'] = array(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Scheduled jobs'), 'ok');
             }
             break;
 

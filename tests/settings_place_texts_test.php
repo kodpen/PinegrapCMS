@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The texts that send an operator to a Site Settings card name the card's
- * place today: Update Channel, Alerts and Maintenance Mode under Updates and
- * maintenance, Visitor Tracking and Legal Documents under Visitors and
- * privacy, Google Reviews and the Application API under Integrations.
+ * place today: Update Channel, Operations alerts and Maintenance Mode under
+ * Updates and maintenance, How long we keep data and Legal Documents under
+ * Visitors and privacy, Google Reviews and the Application API under Integrations.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -57,7 +57,7 @@ function test_settings_place_texts_translate_the_new_places()
 	$cases = array(
 		'Site Settings › Integrations › Application API' => 'Site Ayarları › Entegrasyonlar › Uygulama API\'si',
 		'Site Settings › Visitors and privacy › Legal Documents' => 'Site Ayarları › Ziyaretçiler ve Gizlilik › Yasal Belgeler',
-		'Site Settings › SEO › Search Engine Optimization' => 'Site Ayarları › SEO › Arama Motoru Optimizasyonu',
+		'Site Settings › SEO › Search engines' => 'Site Ayarları › SEO › Arama motorları',
 	);
 
 	foreach ($cases as $english => $turkish) {
@@ -65,8 +65,8 @@ function test_settings_place_texts_translate_the_new_places()
 	}
 
 	$checks = array(
-		'Visitor records are kept without a limit. Set a period under Site Settings › Visitors and privacy › Visitor Tracking.' => 'Ziyaretçiler ve Gizlilik › Ziyaretçi Takibi',
-		'The same alert is sent at most once a day while the problem lasts. Alerts are set under Site Settings › Updates and maintenance › Alerts.' => 'Güncellemeler ve Bakım › Uyarılar',
+		'Visitor records are kept without a limit. Set a period under Site Settings › Visitors and privacy › How long we keep data.' => 'Ziyaretçiler ve Gizlilik › Verileri ne kadar saklıyoruz',
+		'The same alert is sent at most once a day while the problem lasts. Alerts are set under Site Settings › Updates and maintenance › Operations alerts.' => 'Güncellemeler ve Bakım › Operasyon uyarıları',
 		'The Places API key and the Place ID are set in Site Settings › Integrations › Google Reviews. Without them the widget shows nothing on the site.' => 'Entegrasyonlar › Google Yorumları',
 	);
 

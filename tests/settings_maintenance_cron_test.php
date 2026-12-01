@@ -110,7 +110,9 @@ function test_settings_maintenance_cron_list_markup()
 	pg_assert_contains('data-pg-cron-switch class="d-none', $html, 'the switch hidden while the master is off');
 	pg_assert_same(false, strpos($html, 'disabled="'), 'never disabled: the selection stays posted');
 	pg_assert_contains('Email &lt;Campaigns&gt;', $html, 'names escaped');
-	pg_assert_contains('disabled in config.php', $html, 'a job config.php has switched off says so');
+	pg_assert_same(false, strpos($html, 'config.php'), 'a job switched off is not sent to config.php: its switch is in Site Settings');
+	pg_assert_contains('href="' . h(pg_settings_link('email', 'pgset-mail-campaign')) . '"', $html, 'the campaign job links the card holding its switch');
+	pg_assert_contains('Off under E-mail › Campaign mail', $html, 'and names it');
 	pg_assert_same(false, strpos($html, '&middot;'), 'the note sits beside the name, not on a line of its own that starts with a dot');
 	pg_assert_contains('data-bs-target="#pgset-cron-seo-score-job-guide"', $html, 'How to schedule it opens its drawer');
 	pg_assert_same(false, strpos(pg_maintenance_cron_list_html($rows, true), 'data-pg-cron-switch class="d-none'), 'shown while the master is on');

@@ -2668,6 +2668,7 @@
     "Run the database upgrade steps again": "Veritabanı yükseltme adımlarını yeniden çalıştır",
     "Run the installer and follow the steps on the screen.": "Kurulum dosyasını çalıştırın ve ekrandaki adımları izleyin.",
     "Run the jobs with the general job": "İşleri genel işle birlikte çalıştır",
+    "Run the jobs with the general job is off, so no engine runs on a schedule: switch it on in Site Settings › Updates and maintenance › Scheduled jobs, or use Run now.": "İşleri genel işle birlikte çalıştır kapalı, bu yüzden hiçbir tarama zamanlamayla çalışmıyor: Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler bölümünden açın ya da Şimdi çalıştır'ı kullanın.",
     "Run the live version of this flow": "Bu akışın yayındaki sürümünü çalıştır",
     "Run the rules every": "Kuralları şu sıklıkla çalıştır",
     "Run the rules every {var:1} to {var:2} days.": "Kuralları {var:1} ile {var:2} gün arasında bir aralıkla çalıştırın.",
