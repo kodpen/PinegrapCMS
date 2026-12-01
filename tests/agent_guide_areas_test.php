@@ -89,12 +89,12 @@ function test_agent_guide_areas_values_follow_their_registries()
 
 	$forms = (string)agent_guide_areas_test_text('forms');
 
-	foreach (api_form_text_field_types() as $type) {
-		pg_assert_contains($type, $forms, 'forms: the update writes ' . $type);
-	}
-
-	pg_assert_true(api_form_field_updatable(array('type' => 'radio button', 'multiple' => 0)), 'a radio button takes an update');
-	pg_assert_false(api_form_field_updatable(array('type' => 'check box', 'multiple' => 0)), 'a check box group does not');
+	// The update checks through the create's own function, so the guide says
+	// it writes what the create writes.
+	pg_assert_contains('writes every field the create writes', $forms, 'forms: the update writes what the create writes');
+	$update = new ReflectionFunction('api_form_submission_update');
+	$lines = file($update->getFileName());
+	pg_assert_contains('api_form_submission_answers(', implode('', array_slice($lines, $update->getStartLine() - 1, $update->getEndLine() - $update->getStartLine() + 1)), 'the update checks as the create does');
 
 	$store = (string)agent_guide_areas_test_text('store');
 

@@ -7,12 +7,12 @@ module: agent_guide_content, agent_guide_forms, agent_guide_store
 ## What do the three topics hold?
 - Each declares four sections: `records` (the area's records, a line each), `jobs` (the tool for each job), `writes` (what a write needs first), `mistakes` (frequent mistakes). The engine and its rules: `agent-guide-engine.md`.
 - content (`pages.`, `folders.`, `files.`): page settings vs layout (a page's text is the designer topic's), folder access rules, upload types, a new page is `design_pages_create` in the drafts folder, `access_widening_refused`, recycle bin and `permanent`.
-- forms (`forms.`): form = page, field by name, submission, collection; read `forms_fields` first; which field types an update writes; pictures through `files_create` with `form_id`; `send_notifications` only when asked.
+- forms (`forms.`): form = page, field by name, submission, collection; read `forms_fields` first; the update writes what the create writes; `removed` names what html_allowed dropped; pictures through `files_create` with `form_id`; `send_notifications` only when asked.
 - store (`products.`, `product_groups.`, `inventory.`, `orders.`, `store.`): SKU name, minor units, stock only through `inventory_write`/`inventory_bulk`, order statuses and types, Idempotency-Key, lists that replace.
 - Built in AG3 of plan ai-guide, PR #10722.
 
 ## Which values must follow code?
-- The text carries lists other code owns; `tests/agent_guide_areas_test.php` compares them, so a changed list fails the test: folder access rules = `api_folder_access_ranks()` keys in order; upload types = `api_files_allowed_types()`; the update's field types = `api_form_text_field_types()` plus single-answer pick list and radio button (`api_form_field_updatable()`); order statuses = `api_order_statuses()`.
+- The text carries lists other code owns; `tests/agent_guide_areas_test.php` compares them, so a changed list fails the test: folder access rules = `api_folder_access_ranks()` keys in order; upload types = `api_files_allowed_types()`; the forms topic says the update "writes every field the create writes", held to `api_form_submission_update()` checking through `api_form_submission_answers()` (#12583); order statuses = `api_order_statuses()`.
 - Every offered route under a topic's prefixes marked `moves_money` must be named in that topic: today `orders_create` and `orders_labels_create`, in the store topic's line telling the agent to ask the person before each call.
 
 ## Why does store list five prefixes?
