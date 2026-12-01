@@ -11,7 +11,7 @@ module: sms_inbox
 - `pg_sms_inbox_job()` in `job.php` after the SMS queue: only while the site's provider is a polled one, the Workspace on, the `sms` box on and its settings naming that provider; never on a demo site. Every 120 s (`PG_SMS_INBOX_EVERY`), reaching two days back (`PG_SMS_INBOX_REACH`); what was kept is a duplicate. The last ask is noted in the `connect_apps` row `sms_inbox` (checked, ok, logged); a failure logs one activity line an hour.
 - Netgsm: `GET /sms/rest/v2/inbox?startdate=&stopdate=` (`ddMMyyyy`, Basic auth); code 40 is an empty inbox. Dates always sent: without them a message is handed out once, and a failed run would lose it. No message id: the hash of sender, time and text stands for it (`pg_sms_netgsm_inbox_parse()`).
 - İleti Merkezi: `POST /v1/get-inbox/json`, `inbox.filter` start/end `Y-m-d H:i:s` (10 days at most), 1000 a page, five pages at most; id `iletimerkezi-<id>`; its `action` UNSUBSCRIBE counts as a stop word (`stop`).
-- From `@netgsm/sms` 1.1.11 and İleti Merkezi's page (2026-11-14). Sandbox: live Netgsm answered 30 to fake credentials.
+- From `@netgsm/sms` 1.1.11 and İleti Merkezi's page (2026-11-14).
 
 ## How does Twilio's message arrive?
 - `sms_webhook.php?provider=twilio` (root, no session), set as the number's "A message comes in" webhook (HTTP POST). Shown read-only under "Address for customers' messages" on Twilio's page of Connections (`pg_sms_webhook_url()`).
@@ -25,6 +25,7 @@ module: sms_inbox
 ## What does a stop word do?
 - The whole message alone (STOP, STOPALL, UNSUBSCRIBE, CANCEL, END, QUIT, IPTAL, RET, DUR; any case, Turkish letters folded, a closing dot or ! ignored): `pg_sms_stop_refusal()` writes an `sms`/`marketing`/`refused` consent row with source `message` for each contact of the number; the İYS push sends it on. A number no contact has records nothing (the log needs a person).
 - The conversation still opens. The refusal is written after the ingest and not for a duplicate, so a message the provider sends again is refused once.
+- No row for a contact already refused or who answered after the message's `at` (`pg_sms_stop_due()`): a polled stop the channel did not keep (held, archived) is read on every ask for two days and wrote a refusal each time (fixed 2026-12-01).
 
 ## How was it verified?
-- `tests/sms_inbox_test.php` (providers, stop words, signature, message, box values, field, poll window, both inbox requests and answers, wiring), `waf_subjects_test.php`. On the sandbox (MySQL): a message stored as a conversation, "İptal" from a contact's number wrote one refusal, its retry none; the settings field and the card shot. No Twilio account: no real signed post was received.
+- `tests/sms_inbox_test.php`, `waf_subjects_test.php`. Sandbox: a stored message, one refusal for "İptal"; no real Twilio post.

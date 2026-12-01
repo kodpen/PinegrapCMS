@@ -165,3 +165,20 @@ function test_sms_inbox_iletimerkezi()
 	pg_assert_true(pg_sms_iletimerkezi_inbox_parse(200, str_replace('"count":2', '"count":2500', $answer), '', 1)['more'], 'more pages follow');
 	pg_assert_false(pg_sms_iletimerkezi_inbox_parse(200, '{"response":{"status":{"code":458,"message":"Tarih aralığı hatalı."}}}')['ok'], 'a bad range');
 }
+
+function test_sms_inbox_stop_written_once()
+{
+	// No answer yet, or a yes: the stop is the newer answer.
+	pg_assert_true(pg_sms_stop_due(null, 1000));
+	pg_assert_true(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 900), 1000));
+	pg_assert_true(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 900), 0), 'a webhook message is now');
+
+	// A polled inbox hands the same message out on every ask for two days:
+	// one that was not kept (held, no channel) must not write a refusal on
+	// top of the one it already wrote.
+	pg_assert_false(pg_sms_stop_due(array('status' => 'refused', 'created_at' => 1100), 1000), 'already refused');
+
+	// A yes given on the site after the stop was sent is not undone when
+	// the old message is read again.
+	pg_assert_false(pg_sms_stop_due(array('status' => 'granted', 'created_at' => 1100), 1000), 'answered after the message');
+}
