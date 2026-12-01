@@ -39613,6 +39613,10 @@ button.pg-var-chip:focus-visible {
   .connections-row-side {
     order: 3;
     flex-basis: 100%;
+  }
+  /* The side moves under the name: past the icon tile when the row has one,
+     at the row's edge when it has none (a page's "Used in" rows). */
+  .connections-row > .pg-icon-tile ~ .connections-row-side {
     padding-left: 47px;
   }
 }
