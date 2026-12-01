@@ -19,6 +19,6 @@ module: asset_lists
 - A test checks a bundle through `pg_js_bundles()` / `pg_css_bundles()`, never by reading a PHP or list file's text.
 
 ## How was the move proved?
-- The lists moved out of `output.php` with every bundle's sources and order unchanged (compared as data before and after), and `build_js.php --check` and `build_css.php --check` built the same bytes. Only the order of the map's keys changed (list files by name, then the designer's), which no reader uses.
+- The lists moved out of `output.php` in #12675 with every bundle's sources and order unchanged (compared as data before and after), and `build_js.php --check` and `build_css.php --check` built the same bytes. Only the order of the map's keys changed (list files by name, then the designer's), which no reader uses.
 
 Related: docs/memory/core/js-bundles.md, docs/memory/core/css-bundles.md, docs/memory/plans/large-files-no-growth.md
