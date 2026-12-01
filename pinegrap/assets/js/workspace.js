@@ -34834,6 +34834,8 @@
             flowIcon: flowIcon,
             button: button,
             lookButton: lookButton,
+            emptyScreen: emptyScreen,
+            barEmptyFound: barEmptyFound,
             viewBack: viewBack,
             select: select,
             dateField: pgDateField,
