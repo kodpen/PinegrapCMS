@@ -7504,6 +7504,7 @@
     "Application API": "Uygulama API'si",
     "Application Access": "Uygulama Erişimi",
     "Application Access Method is a required field!": "Uygulama Erişim Yöntemi zorunlu bir alandır!",
+    "Application Access: an application can be allowed to send Workspace e-mail by itself, from chosen mailboxes and up to a daily limit. No application is allowed until an administrator turns it on.": "Uygulama Erişimi: bir uygulamanın seçilen posta kutularından, günlük bir sınıra kadar kendi başına Workspace e-postası göndermesine izin verilebilir. Bir yönetici açana kadar hiçbir uygulamaya izin verilmez.",
     "Application Card": "Başvuru Kartı",
     "Application Form": "Başvuru Formu",
     "Application Icon": "Uygulama Simgesi",

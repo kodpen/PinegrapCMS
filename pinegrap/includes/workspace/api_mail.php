@@ -903,10 +903,9 @@ function ws_api_mail_reply_refusal($error)
 function ws_api_mail_conversations_reply($params)
 {
     $viewer = ws_api_viewer();
-
-    ws_api_mail_send_gate();
-
     $conversation = ws_api_mail_conversation_or_404($viewer, $params['id']);
+
+    ws_api_mail_send_gate((int) $conversation['box_id']);
     $html = (string) ($params['html'] ?? '');
     $file_ids = (array) ($params['file_ids'] ?? array());
     $text = ws_mail_text_or_html((string) ($params['text'] ?? ''), $html);
@@ -936,6 +935,8 @@ function ws_api_mail_conversations_reply($params)
     api_dry_run_stop('created', 'workspace_mail', array('conversation_id' => (int) $conversation['id'], 'to' => (string) $conversation['customer_email']));
 
     $sent = ws_mail_reply_send($viewer, (int) $conversation['id'], $text);
+
+    ws_api_mail_mark_sent_app((int) ($sent['item_id'] ?? 0));
 
     if (!$sent['ok']) {
         $refusal = ws_api_mail_reply_refusal($sent['error']);
@@ -1134,7 +1135,7 @@ function ws_api_mail_messages_send($params)
 {
     $viewer = ws_api_viewer();
 
-    ws_api_mail_send_gate();
+    ws_api_mail_send_gate((int) ($params['box_id'] ?? 0));
 
     if (!ws_mail_send_ready()) {
         api_fail(503, 'service_unavailable', lang('The database has to be updated first.'));
@@ -1192,6 +1193,8 @@ function ws_api_mail_send_checked($viewer, $mail)
 
     $sent = ws_mail_send($viewer, $mail);
 
+    ws_api_mail_mark_sent_app((int) ($sent['item_id'] ?? 0));
+
     if (!$sent['ok']) {
         $refusal = ws_api_mail_send_refusal($sent['error']);
         api_fail($refusal['status'], $refusal['code'], ws_mail_send_error_text($sent['error'], $sent['detail']), $refusal['field']);
@@ -1203,12 +1206,79 @@ function ws_api_mail_send_checked($viewer, $mail)
 }
 
 /**
- * Sending in the person's name: a device session, the person's own or an
- * OAuth connection they allowed to send (the route's scope,
- * workspace:mail_send). An application key never sends, whatever its scopes
- * say: an assistant working on its own keeps a draft.
+ * Sending from a mailbox: a device session, the person's own or an OAuth
+ * connection they allowed to send (the route's scope, workspace:mail_send),
+ * passes as before. An application key sends by itself only when Application
+ * Access allowed it to send from this mailbox and the day's mails are under
+ * its daily limit (pg_app_mail_send_verdict()); otherwise it keeps a draft.
+ * A WhatsApp or SMS answer stays the person's. The checks of the person the
+ * key acts for (ws_mail_send_check(), ws_mail_reply_check()) still follow.
+ *
+ * @param int $box_id the mailbox the mail leaves from
  */
-function ws_api_mail_send_gate()
+function ws_api_mail_send_gate($box_id = 0)
 {
-    ws_api_person_only(lang('Only the person, signed in on a device or through an application they allowed to send e-mail, can send it; an application key keeps a draft instead (POST /workspace/mail/drafts).'));
+    $refusal = lang('Only the person, signed in on a device or through an application they allowed to send e-mail, can send it; an application key keeps a draft instead (POST /workspace/mail/drafts).');
+
+    if (function_exists('api_current_device') && (api_current_device() !== null)) {
+        return;
+    }
+
+    $app = function_exists('api_current_app') ? api_current_app() : null;
+    $app_id = is_array($app) ? (int) ($app['id'] ?? 0) : 0;
+    $box_id = (int) $box_id;
+
+    if (($app_id <= 0) || (($box_id > 0) && (ws_mail_transport_kind(ws_api_mail_box_transports()[$box_id] ?? '') !== 'email'))) {
+        api_fail(403, 'forbidden', $refusal);
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/app_mail_send.php');
+
+    // The two columns arrive with the 2026.11.0 upgrade; before it the read
+    // fails and the key is not allowed.
+    $allowed = db_item("SELECT mail_send_boxes, mail_send_daily FROM api_apps WHERE id = '" . $app_id . "'");
+    $allowed = is_array($allowed) ? $allowed : array();
+    $verdict = pg_app_mail_send_verdict($allowed, $box_id, $allowed ? ws_api_mail_app_sent_today($app_id) : 0);
+
+    if ($verdict === 'not_allowed') {
+        api_fail(403, 'forbidden', lang('This application is not allowed to send e-mail from this mailbox by itself; keep a draft, or ask an administrator to allow it in Application Access.'));
+    }
+
+    if ($verdict === 'daily') {
+        api_fail(429, 'rate_limited', lang(array('string' => 'This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow.',
+            'vars' => (int) ($allowed['mail_send_daily'] ?? 0))));
+    }
+}
+
+/**
+ * The out items an application sent on the site's calendar day, failed ones
+ * included.
+ *
+ * @param int $app_id
+ * @return int
+ */
+function ws_api_mail_app_sent_today($app_id)
+{
+    return (int) db_value("SELECT COUNT(*) FROM ws_mail_items WHERE sent_app_id = '" . (int) $app_id . "' AND direction = 'out' AND created_at >= '" . (int) strtotime('today') . "'");
+}
+
+/**
+ * Marks an out item as sent by the calling application key, which the day's
+ * count reads. A device session or an OAuth connection sends as the person
+ * and leaves it 0.
+ *
+ * @param int $item_id
+ */
+function ws_api_mail_mark_sent_app($item_id)
+{
+    if (((int) $item_id <= 0) || (function_exists('api_current_device') && (api_current_device() !== null))) {
+        return;
+    }
+
+    $app = function_exists('api_current_app') ? api_current_app() : null;
+    $app_id = is_array($app) ? (int) ($app['id'] ?? 0) : 0;
+
+    if ($app_id > 0) {
+        db("UPDATE ws_mail_items SET sent_app_id = '" . $app_id . "' WHERE id = '" . (int) $item_id . "'");
+    }
 }

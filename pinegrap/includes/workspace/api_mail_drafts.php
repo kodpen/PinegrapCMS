@@ -438,10 +438,10 @@ function ws_api_mail_draft_mail($draft, $params, $files = array())
 
 function ws_api_mail_drafts_send($params)
 {
-    ws_api_mail_send_gate();
-
     $viewer = ws_api_viewer();
     $draft = ws_api_mail_draft_or_404($viewer, $params['id'], true);
+
+    ws_api_mail_send_gate((int) $draft['box_id']);
     // The sender's right to each kept file is checked again now: a file may
     // have moved, or the draft been kept by someone else.
     $files = ws_api_mail_files_or_fail($viewer, ws_mail_draft_file_ids($draft), 'file_ids');
