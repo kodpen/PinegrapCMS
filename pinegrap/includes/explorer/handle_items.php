@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The file manager's tree sidebar, new folder, new file, new spreadsheet or
- * document, rename and move sub-actions. Each handler answers through
+ * The file manager's tree sidebar, new folder, new file, the New menu's name
+ * window, new spreadsheet or document, rename and move sub-actions. Each handler answers through
  * respond(), which ends the request.
  * Called by pg_explorer_handle() and loaded by view_folder_and_files_f.php.
  *
@@ -26,6 +26,102 @@ function pg_explorer_new_file_name($name)
     }
 
     return $name;
+}
+
+// The file name a name typed in the New menu's name window gives: the
+// kind's extension added (the person does not type it), a copy of it typed
+// at the end not doubled; '' for a blank name or a kind not made there.
+function pg_explorer_new_kind_file_name($kind, $typed)
+{
+    if (!in_array($kind, array('docx', 'xlsx', 'png'), true) || !is_string($typed)) {
+        return '';
+    }
+
+    $base = trim($typed);
+    $extension = '.' . $kind;
+    $length = mb_strlen($extension);
+
+    if ((mb_strlen($base) >= $length) && (mb_strtolower(mb_substr($base, -$length)) === $extension)) {
+        $base = trim(mb_substr($base, 0, -$length));
+    }
+
+    return ($base === '') ? '' : $base . $extension;
+}
+
+// The name the New menu's name window opens with: the one each entry made
+// at once before it asked. '' for a kind not made there.
+function pg_explorer_new_kind_default($kind)
+{
+    if ($kind === 'png') {
+        return lang('New image') . '.png';
+    }
+
+    return pg_office_new_name($kind);
+}
+
+// A typed name as it will be stored, or the sentence that refuses it. File
+// names are addresses, so a name is taken when any file or page has it.
+//
+// @return array('name' => the stored file name, 'message' => '' or the refusal)
+function pg_explorer_new_name_check($kind, $typed)
+{
+    $name = pg_explorer_new_kind_file_name($kind, $typed);
+
+    if ($name === '') {
+        return array('name' => '', 'message' => lang('Please enter a name.'));
+    }
+
+    $name = prepare_file_name($name);
+
+    if (pg_upload_name_blocked($name)) {
+        return array('name' => '', 'message' => pg_upload_blocked_message($name));
+    }
+
+    if (check_name_availability(array('name' => $name)) == false) {
+        return array('name' => '', 'message' => lang('That name is already in use. Please choose a different name.'));
+    }
+
+    return array('name' => $name, 'message' => '');
+}
+
+// The New menu's name window: without a name, the default it opens with,
+// made unique as the create made it; with one, the check of that name.
+// Either way the folder's name for the window's line. Writes nothing.
+function pg_explorer_handle_new_name($type, $request, $user)
+{
+    pg_explorer_release_session();
+
+    $parent_id = (int) (isset($request['folder_id']) ? $request['folder_id'] : 0);
+    $kind = (string) (isset($request['kind']) ? $request['kind'] : '');
+
+    if (($parent_id <= 0) || (check_edit_access($parent_id) == false) || pg_recycle_is_inside($parent_id)) {
+        respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    if (pg_explorer_new_kind_default($kind) === '') {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    $folder = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . e($parent_id) . "'");
+
+    if (!isset($request['name'])) {
+        $name = get_unique_name(array('name' => prepare_file_name(pg_explorer_new_kind_default($kind)), 'type' => 'file'));
+    } else {
+        $check = pg_explorer_new_name_check($kind, $request['name']);
+
+        if ($check['message'] !== '') {
+            respond(array('status' => 'error', 'request' => $type, 'message' => $check['message'], 'folder' => $folder));
+        }
+
+        $name = $check['name'];
+    }
+
+    respond(array(
+        'status' => 'success',
+        'request' => $type,
+        'name' => mb_substr($name, 0, -(strlen($kind) + 1)),
+        'file_name' => $name,
+        'folder' => $folder));
 }
 
 // A move's answer: success when nothing failed, partial when some items
@@ -217,7 +313,20 @@ function pg_explorer_handle_create_office($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Only a spreadsheet or a document is made here.')));
     }
 
-    $name = get_unique_name(array('name' => prepare_file_name(pg_office_new_name($kind)), 'type' => 'file'));
+    // The name the window asked for (pg_explorer_handle_new_name()) is made
+    // as typed or refused when taken; without one the default is numbered.
+    if (isset($request['name'])) {
+        $check = pg_explorer_new_name_check($kind, $request['name']);
+
+        if ($check['message'] !== '') {
+            respond(array('status' => 'error', 'message' => $check['message']));
+        }
+
+        $name = $check['name'];
+    } else {
+        $name = get_unique_name(array('name' => prepare_file_name(pg_office_new_name($kind)), 'type' => 'file'));
+    }
+
     $file_path = FILE_DIRECTORY_PATH . '/' . $name;
 
     if (!pg_office_new_write($kind, $file_path)) {
