@@ -1259,7 +1259,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
  *
  * The store can narrow it further (erp_auto_invoice_filters()): to orders
  * from an amount up - the whole sale the invoice states, a gift card
- * included - and to buyers with a tax number. Any number counts (a VKN, a
+ * included, at the order's own rate in the home currency - and to buyers with a tax number. Any number counts (a VKN, a
  * TCKN, a VAT id abroad) except the final consumer's 11111111111, which an
  * e-Archive invoice carries for a buyer who gave none
  * (erp_edoc_final_consumer_tckn()).
@@ -1331,6 +1331,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
     // which only says "not yet".
     $min_total = (int) ($filters['min_total'] ?? 0);
     $sale = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0);
+
+    // The minimum is kept in the home currency, while an order's amounts are
+    // in the currency it was charged in: weighed at the order's own rate.
+    if (function_exists('pg_order_base_amount')) {
+        $sale = pg_order_base_amount($sale, $order);
+    }
 
     if (($min_total > 0) && ($sale < $min_total)) {
         return 'below_minimum';

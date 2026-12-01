@@ -18,7 +18,7 @@ description: An order's invoice issued on its own once it is paid or shipped (co
 ## Who decides?
 - `erp_auto_invoice_decision()` (pure, `includes/erp/order_bridge.php`, `tests/erp_auto_invoice_test.php`) answers '' or a reason: off, trigger, status (not complete/exported), counter_sale (`type = local`, invoiced at the till), marketplace (unless its switch is on), invoiced, cancelled_before (left to the operator), below_minimum, no_tax_number, unpaid, tax_number_differs (held, bell: erp-order-tax-number-difference.md). A filtered order gets no bell row.
 - Paid is `paid_at > 0`, `erp_on_account = 1` or `total <= 0` (a gift card or discount covered it). Shipped asks for no payment.
-- The minimum compares the whole sale (`total + gift_card_discount`); the tax number is the invoice's (`erp_auto_invoice_buyer_tax_number()`): the order's account, else the contact's, else the contact (the order keeps none). Empty or 11111111111 does not count.
+- The minimum compares the whole sale (`total + gift_card_discount`) in the home currency: an order charged in another is converted at its own rate (`pg_order_base_amount()`; before the order-to-invoice hunt a 10.00 USD order was weighed as 10.00 at home); the tax number is the invoice's (`erp_auto_invoice_buyer_tax_number()`): the order's account, else the contact's, else the contact (the order keeps none). Empty or 11111111111 does not count.
 
 ## What does it write?
 - `erp_auto_invoice_for_order()` runs the order card's own step: `erp_order_flow_state()` must offer `invoice`, then `erp_order_flow_run($id, 'invoice', 0)`. Same gates (the provider's fields on the account the invoice goes to or opens, #1363/#1369; nobody to bill), the waybill tie-back, `created_by = 0`, a log line.
