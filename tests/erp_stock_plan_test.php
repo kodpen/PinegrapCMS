@@ -170,6 +170,13 @@ function test_erp_stock_plan_rows_are_sparse()
 
 	$unknown = erp_stock_plan_rows(array(1 => 2, 2 => 0), null);
 	pg_assert_same(array(array('product_id' => 1, 'sold' => 2, 'stock' => null)), $unknown, 'without stock (the fill) only sales, stock unknown');
+
+	$first = erp_stock_plan_rows(array(1 => 3), array(1 => 10, 5 => 7, 6 => 4, 7 => 0), array(5, 7, 8));
+	pg_assert_same(array(
+		array('product_id' => 1, 'sold' => 3, 'stock' => 10),
+		array('product_id' => 5, 'sold' => 0, 'stock' => 7),
+		array('product_id' => 7, 'sold' => 0, 'stock' => 0),
+	), $first, 'a product new to the record gets its first night\'s row, in stock or not');
 }
 
 function test_erp_stock_plan_recount_keeps_stock()
@@ -185,6 +192,9 @@ function test_erp_stock_plan_recount_keeps_stock()
 	$plan = erp_stock_plan_recount($existing, array(1 => 4, 4 => 5, 6 => 2));
 	pg_assert_same(array(1 => 4, 2 => 0, 6 => 2), $plan['set'], 'only the sold units change');
 	pg_assert_same(array(3, 5), $plan['delete'], 'a row with no sale and stock above 0 goes');
+
+	$first = erp_stock_plan_recount(array(7 => array('sold' => 0, 'stock' => 5)), array());
+	pg_assert_same(array('set' => array(), 'delete' => array()), $first, 'a first night\'s row (no sale, in stock) stays');
 	pg_assert_false(isset($plan['stock']), 'the recount names no stock');
 	pg_assert_contains('stock = stock', erp_stock_plan_upsert_sql('2026-11-10', array(array('product_id' => 1, 'sold' => 4, 'stock' => null)), false), 'the recount writes leave stock as it was');
 	pg_assert_contains('stock = IF(stock IS NULL, VALUES(stock), stock)', erp_stock_plan_upsert_sql('2026-11-19', array(array('product_id' => 1, 'sold' => 4, 'stock' => 3)), true), 'the night\'s row fills only an unknown stock');

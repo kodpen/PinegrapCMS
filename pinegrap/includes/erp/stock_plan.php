@@ -210,14 +210,18 @@ function erp_stock_plan_count_units(array $lines, array $tracked, array $bundles
 
 /**
  * A day's rows: only a product that sold or whose stock was 0. Without a
- * stock map (the fill) only the sales, stock unknown. Pure.
+ * stock map (the fill) only the sales, stock unknown. A product in $first
+ * (new to the record tonight) also gets a row in stock, the night dead stock
+ * counts from when it never sells. Pure.
  *
  * @param array<int,int> $units product id => units sold
  * @param array<int,int>|null $stock product id => stock now
+ * @param int[] $first product ids seen by the record for the first time
  * @return array<int,array{product_id:int,sold:int,stock:int|null}>
  */
-function erp_stock_plan_rows(array $units, $stock)
+function erp_stock_plan_rows(array $units, $stock, array $first = array())
 {
+    $first = array_flip(array_map('intval', $first));
     $ids = array_keys($units);
 
     if (is_array($stock)) {
@@ -234,7 +238,7 @@ function erp_stock_plan_rows(array $units, $stock)
         $sold = max(0, (int) ($units[$id] ?? 0));
         $level = (is_array($stock) && isset($stock[$id])) ? max(0, (int) $stock[$id]) : null;
 
-        if (($sold > 0) || ($level === 0)) {
+        if (($sold > 0) || ($level === 0) || (($level !== null) && isset($first[$id]))) {
             $rows[] = array('product_id' => $id, 'sold' => $sold, 'stock' => $level);
         }
     }
@@ -244,7 +248,9 @@ function erp_stock_plan_rows(array $units, $stock)
 
 /**
  * What a recount changes in a day's rows: the units it now finds, a row
- * that sold nothing kept only for a stock of 0. Stock is never named. Pure.
+ * that sold nothing kept only for a stock of 0 or as a product's first night
+ * (no sale, in stock: no other row has that shape). Stock is never named.
+ * Pure.
  *
  * @param array<int,array{sold:int,stock:int|null}> $existing product id => row
  * @param array<int,int> $units product id => units now
@@ -274,6 +280,8 @@ function erp_stock_plan_recount(array $existing, array $units)
             if ((int) $row['sold'] !== 0) {
                 $set[(int) $id] = 0;
             }
+        } elseif (($row['stock'] !== null) && ((int) $row['sold'] === 0)) {
+            continue;
         } else {
             $delete[] = (int) $id;
         }
@@ -693,12 +701,16 @@ function erp_stock_plan_write($day, array $rows, $night)
 
 /**
  * Yesterday's row: its units and the stock read now, for every tracked
- * product that sold or has none left.
+ * product that sold or has none left. With $first, a tracked product the
+ * plan does not hold yet (new, or just set to track stock) also gets a row
+ * in stock: the first night the record shows it. Off until the plan has
+ * been built once, or every product would look new.
  *
  * @param string $day
+ * @param bool $first
  * @return bool
  */
-function erp_stock_plan_record_day($day)
+function erp_stock_plan_record_day($day, $first = false)
 {
     $units = erp_stock_plan_units($day, $day);
 
@@ -724,7 +736,25 @@ function erp_stock_plan_record_day($day)
         $stock[(int) $row['id']] = (int) $row['inventory_quantity'];
     }
 
-    return erp_stock_plan_write($day, erp_stock_plan_rows($sold, $stock), true);
+    $new = array();
+
+    if ($first) {
+
+        $fresh = erp_stock_plan_select("SELECT p.id, p.inventory_quantity FROM products p
+            LEFT JOIN erp_stock_plan sp ON sp.product_id = p.id
+            WHERE p.inventory = 1" . (pg_bundles_ready() ? ' AND p.bundle = 0' : '') . " AND sp.product_id IS NULL");
+
+        if ($fresh === false) {
+            return false;
+        }
+
+        foreach ($fresh as $row) {
+            $stock[(int) $row['id']] = (int) $row['inventory_quantity'];
+            $new[] = (int) $row['id'];
+        }
+    }
+
+    return erp_stock_plan_write($day, erp_stock_plan_rows($sold, $stock, $new), true);
 }
 
 /**
@@ -895,7 +925,7 @@ function erp_stock_plan_run($erp_on = null, $time_left = null, $now = null)
 
         $recount = erp_stock_plan_recount_range($today);
 
-        if (!erp_stock_plan_record_day($yesterday)
+        if (!erp_stock_plan_record_day($yesterday, ($marks['planned'] !== '') && erp_stock_plan_cache_ready())
             || !erp_stock_plan_recount_days($recount[0], $recount[1])
             || (db_q("DELETE FROM erp_stock_days WHERE day < ?", array(erp_stock_plan_shift_day($today, -ERP_STOCK_PLAN_KEEP_DAYS))) === false)
             || !erp_stock_plan_mark_set(ERP_STOCK_PLAN_MARK_DAY, erp_stock_plan_day_mark($yesterday))) {
@@ -1287,10 +1317,13 @@ function erp_stock_plan_forecast(array $in, array $settings)
 }
 
 /**
- * (P10) Dead stock: in stock and no sale for the dead-stock days (counted
- * from the last sale, or from the first day the record holds when it never
- * sold). Its value is units times the average cost, in minor units; null
- * when no cost is known. Pure.
+ * (P10) Dead stock: in stock and no sale for more than the dead-stock days,
+ * counting only days in stock. The count starts at the last sale; for a
+ * product never sold, at the first night the record holds it when that came
+ * after the record began, else at the first day the record holds (days
+ * before the record began count as in stock). The days at stock 0 since the
+ * start are taken off. Its value is units times the average cost, in minor
+ * units; null when no cost is known. Pure.
  *
  * @param int $stock
  * @param string|null $last_sale Y-m-d
@@ -1298,20 +1331,94 @@ function erp_stock_plan_forecast(array $in, array $settings)
  * @param string $today
  * @param int $dead_days
  * @param int|null $avg_cost Minor units; null or 0 = not known.
+ * @param array $record first: the product's first day in erp_stock_days,
+ *                      out: its days at stock 0 since the start, began: the
+ *                      day the record began (erp_stock_plan_dead_records())
  * @return array{dead:bool,value:int|null}
  */
-function erp_stock_plan_dead($stock, $last_sale, $history_from, $today, $dead_days, $avg_cost)
+function erp_stock_plan_dead($stock, $last_sale, $history_from, $today, $dead_days, $avg_cost, array $record = array())
 {
-    $since = (($last_sale !== null) && ($last_sale !== '')) ? (string) $last_sale : (string) $history_from;
+    $first = (string) ($record['first'] ?? '');
+    $began = (string) ($record['began'] ?? '');
+
+    if (($last_sale !== null) && ($last_sale !== '')) {
+        $since = (string) $last_sale;
+    } elseif (($first !== '') && ($began !== '') && ($first > $began)) {
+        $since = $first;
+    } else {
+        $since = (string) $history_from;
+    }
+
     $stock = (int) $stock;
 
-    if (($stock <= 0) || ($since === '') || (erp_stock_plan_days_between($since, $today) <= (int) $dead_days)) {
+    if (($stock <= 0) || ($since === '')
+        || ((erp_stock_plan_days_between($since, $today) - max(0, (int) ($record['out'] ?? 0))) <= (int) $dead_days)) {
         return array('dead' => false, 'value' => null);
     }
 
     $known = ($avg_cost !== null) && ((int) $avg_cost > 0);
 
     return array('dead' => true, 'value' => $known ? (int) round($stock * (int) $avg_cost) : null);
+}
+
+/**
+ * The read behind dead stock for these products: the first day the record
+ * holds each, and its days at stock 0 since the last sale the plan holds
+ * (all of them when it never sold). '' without a product. Pure.
+ *
+ * @param array $product_ids
+ * @return string
+ */
+function erp_stock_plan_dead_records_sql(array $product_ids)
+{
+    $ids = array_values(array_unique(array_filter(array_map('intval', $product_ids))));
+
+    if (empty($ids)) {
+        return '';
+    }
+
+    return "SELECT d.product_id, MIN(d.day) AS first_day,
+            SUM(CASE WHEN d.stock = 0 AND (sp.last_sale IS NULL OR d.day >= sp.last_sale) THEN 1 ELSE 0 END) AS out_days
+        FROM erp_stock_days d
+        INNER JOIN erp_stock_plan sp ON sp.product_id = d.product_id
+        WHERE d.product_id IN (" . implode(',', $ids) . ")
+        GROUP BY d.product_id";
+}
+
+/**
+ * What erp_stock_plan_dead() reads from the record for these products (only
+ * those in stock need it), in chunks of 500.
+ *
+ * @param array $product_ids
+ * @param string $began The day the record began.
+ * @return array<int,array{first:string,out:int,began:string}> product id =>
+ *         record; a product without rows is left out
+ */
+function erp_stock_plan_dead_records(array $product_ids, $began)
+{
+    $records = array();
+
+    foreach (array_chunk(array_values(array_unique(array_map('intval', $product_ids))), 500) as $chunk) {
+
+        $sql = erp_stock_plan_dead_records_sql($chunk);
+        $rows = ($sql === '') ? array() : erp_stock_plan_select($sql);
+
+        // A failed read leaves the products without a record: counted as
+        // before, from the last sale or the record's first day.
+        if ($rows === false) {
+            continue;
+        }
+
+        foreach ($rows as $row) {
+            $records[(int) $row['product_id']] = array(
+                'first' => (string) $row['first_day'],
+                'out'   => (int) $row['out_days'],
+                'began' => (string) $began,
+            );
+        }
+    }
+
+    return $records;
 }
 
 /**
@@ -1950,9 +2057,10 @@ function erp_stock_plan_day_sort_value($day)
  * @param string $today
  * @param string $history_from
  * @param int $dead_days
+ * @param string $began The day the record began.
  * @return array
  */
-function erp_stock_plan_screen_rows($today, $history_from, $dead_days)
+function erp_stock_plan_screen_rows($today, $history_from, $dead_days, $began = '')
 {
     if (!erp_stock_plan_cache_ready()) {
         return array();
@@ -1972,8 +2080,19 @@ function erp_stock_plan_screen_rows($today, $history_from, $dead_days)
         return array();
     }
 
+    $in_stock = array();
+
+    foreach ($rows as $row) {
+        if ((int) $row['inventory_quantity'] > 0) {
+            $in_stock[] = (int) $row['product_id'];
+        }
+    }
+
+    $records = erp_stock_plan_dead_records($in_stock, $began);
+
     foreach ($rows as $i => $row) {
-        $dead = erp_stock_plan_dead((int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, (int) $row['avg_cost']);
+        $dead = erp_stock_plan_dead((int) $row['inventory_quantity'], $row['last_sale'], $history_from, $today, $dead_days, (int) $row['avg_cost'],
+            $records[(int) $row['product_id']] ?? array());
         $rows[$i]['dead'] = $dead['dead'];
         $rows[$i]['dead_value'] = $dead['value'];
     }

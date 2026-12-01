@@ -41,7 +41,7 @@ if (!$ready) {
 $marks = $ready ? erp_stock_plan_marks() : false;
 $marks = is_array($marks) ? $marks : array('began' => '', 'fill' => '', 'filled' => false, 'day' => '', 'planned' => '');
 $history_from = erp_stock_plan_history_from($marks, $today);
-$all_rows = $ready ? erp_stock_plan_screen_rows($today, $history_from, $settings['dead']) : array();
+$all_rows = $ready ? erp_stock_plan_screen_rows($today, $history_from, $settings['dead'], $marks['began']) : array();
 
 $can_order = !$readonly && function_exists('erp_purchase_orders_ready') && erp_purchase_orders_ready();
 

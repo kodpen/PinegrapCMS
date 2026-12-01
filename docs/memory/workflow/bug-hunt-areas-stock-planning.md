@@ -14,7 +14,7 @@ description: The second bug hunt of Stock Planning (2026-12-01, #12709): the scr
 - In Turkish the Order by column read "Sırala" (Sort) and the State column and filter "Eyalet/İl" (province): shared keys of other screens. Now "Order by date" and "Status".
 
 ## Which issue did it open?
-- #12713: dead stock counts from the history start for a product that never sold and counts days at stock 0, so a new or just restocked product is dead stock; needs a decision.
+- #12713: dead stock counted from the history start for a product that never sold and counted days at stock 0, so a new or just restocked product was dead stock; fixed in PR #12757 (`erp/erp-stock-plan-dead-stock.md`).
 
 ## What was read clean?
 - The job script's gate, lock and results; the API's filters, paging and fields; the screen's filters, counts, dead stock value and read-only gate; the settings parse and refusals; the night pass's marks and rebuild cursor.
