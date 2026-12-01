@@ -20,7 +20,7 @@ description: How the upgrade runner reacts to failing statements, locks and fata
 - Without JS, form submit falls back to the old single-request flow.
 - A new installation (starter or backup) runs its versions with the `deadline` option: no version starts once the request has used `install_pause_budget()` (or the dump's shorter step time), a pausing version ends the request, and the screen posts the form again.
 - Its restore state is then in phase `upgrade` with the administrator's id. That post alone passes the installer's lock (`pg_restore_upgrade_continues()`: the id posted and in the session, state under an hour old) and jumps to the versions; the last steps run in the request that writes the last version.
-- A request the server cuts is not posted again yet (`plans/install-run-continues.md`, IR2).
+- A request the server cuts is posted again by the screen with the id from the progress file; the session holds that id from before the stream starts. The last steps are owed in the state and run by every door (`platform/install-owed-steps.md`).
 - A new version that rewrites a big table: add `'<version>' => array('<table>')` to the `install_heavy_tables()` map; the preflight card builds its row-count / size warning from it. Preflight warns, never blocks.
 ## What does the runner write to config when the last version is done?
 - `software_update_available = '0'` and `last_software_update_check_timestamp = 0`, so the next update check starts from a clean slate. Both columns are integers: never write `''` into them (MariaDB warning 1366 under the session's non-strict sql_mode, a failed statement under a strict one). Fixed in bug #11122; `tests/upgrade_end_config_reset_test.php` scans `runner.php` for it.

@@ -4346,7 +4346,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		// A request that ended without its end (the server cut it off) is posted again with the
-		// installation's id, and goes on from what the requests before it wrote down. Only a cut
+		// id of the installation, and goes on from what the requests before it wrote down. Only a cut
 		// at the same point as the one before says that the installation stopped, with a button
 		// that continues.
 		var pg_install_cut_point = null;

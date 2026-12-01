@@ -164,8 +164,9 @@ function test_seo_page_robots_large_image_preview_setting()
 	pg_assert_contains("upgrade_2026_11_0_max_image_preview();", $migration);
 	pg_assert_contains("install_add_column('config', 'max_image_preview_large', \"TINYINT(1) UNSIGNED NOT NULL DEFAULT 0\");", $migration);
 
-	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
-	pg_assert_contains("if ((get_starter_site_language(\$install_directory_path) !== '') && (install_column_exists('config', 'max_image_preview_large'))) {", $install);
+	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+	pg_assert_contains("'image_preview' => \$starter,", $install);
+	pg_assert_contains("if (install_column_exists('config', 'max_image_preview_large')) {", $install);
 	pg_assert_contains('db("UPDATE config SET max_image_preview_large = 1");', $install);
 }
 
