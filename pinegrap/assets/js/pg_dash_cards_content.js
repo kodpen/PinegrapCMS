@@ -248,23 +248,26 @@
 
         var list = el("ul", "pg-dash-items");
         part.rows.forEach(function (row) {
+            // The same link row as the last uploads, so both lists line up;
+            // the optimize button sits beside it, outside the link.
             var item = el("li", "pg-dash-item");
+            var open = el("a", "pg-dash-item-link");
+            open.href = row.url;
+            open.title = row.text;
             var tag = el("span", "pg-dash-item-tag", row.type);
             tag.setAttribute("aria-hidden", "true");
             tag.setAttribute("data-type", String(row.type || "").toLowerCase());
-            item.appendChild(tag);
+            open.appendChild(tag);
 
             var main = el("span", "pg-dash-item-main");
-            var name = el("a", "pg-dash-item-text", row.text);
-            name.href = row.url;
-            name.title = row.text;
-            main.appendChild(name);
+            main.appendChild(el("span", "pg-dash-item-text", row.text));
             var note = el("span", "pg-dash-item-note", row.note);
             if (row.tone) {
                 note.setAttribute("data-tone", row.tone);
             }
             main.appendChild(note);
-            item.appendChild(main);
+            open.appendChild(main);
+            item.appendChild(open);
 
             if (row.optimize) {
                 var run = el("a", "pg-icon-button pg-icon-button-sm pg-dash-item-action pg-dash-files-run");

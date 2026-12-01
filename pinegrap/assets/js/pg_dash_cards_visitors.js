@@ -350,7 +350,6 @@
         var box = el("div", "pg-dash-ga-pages");
         var title = el("h3", "pg-dash-rows-title pg-dash-part-title");
         title.appendChild(el("span", "", part.title));
-        title.appendChild(el("span", "", part.aside));
         box.appendChild(title);
 
         if (!(part.rows || []).length) {
@@ -358,6 +357,9 @@
             body.appendChild(box);
             return;
         }
+
+        // The column's name only over figures: an empty list has none.
+        title.appendChild(el("span", "", part.aside));
 
         var list = el("ul", "pg-dash-items");
         part.rows.forEach(function (row) {
