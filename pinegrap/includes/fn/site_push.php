@@ -52,11 +52,19 @@ define('PG_SITE_PUSH_APP_SWITCH', 'site_push_app');
 define('PG_SITE_PUSH_WRITE_LIMIT', 10);
 define('PG_SITE_PUSH_WRITE_WINDOW', 3600);
 /**
- * Message reads one address may make in the window: a worker asks once a
- * push, so this only stops a script guessing secrets.
+ * Message reads in the window: of one subscription with a valid secret (a
+ * worker asks once a push, so this holds a leaked or looping key), and of
+ * one address with an unknown secret (a script guessing secrets). A valid
+ * secret never counts against its address, or every subscriber behind one
+ * shared address past this number got the fixed notice instead of the news.
  */
 define('PG_SITE_PUSH_READ_LIMIT', 120);
 define('PG_SITE_PUSH_READ_WINDOW', 3600);
+/**
+ * The rate scope a valid secret's reads are counted in, per subscription.
+ * waf_rate.bucket_key holds a 40-character hash, '|' and the scope in 64.
+ */
+define('PG_SITE_PUSH_READ_KEY_SCOPE', 'site_push_key');
 /**
  * A message is read within this many seconds of its push, or never.
  */
@@ -399,31 +407,39 @@ function pg_site_push_secret_hash($secret)
 }
 
 /**
- * Whether this request's address is over a limit of the door. The
+ * Whether this request is over a limit of the door, counting it. The
  * same-origin check stops other sites' pages, not scripts, and the
  * firewall's own limits refuse nothing while it is off or in monitor mode,
- * so the door counts for itself.
+ * so the door counts for itself. A write is counted per address; a read per
+ * subscription when its secret is valid, else per address
+ * (pg_site_push_read_over()).
  *
- * @param string $kind  write | read
+ * @param string $kind    write | read
+ * @param mixed  $secret  the posted secret, for a read
  * @return bool
  */
-function pg_site_push_throttled($kind)
+function pg_site_push_throttled($kind, $secret = '')
 {
     if (!function_exists('waf_rate_exceeded') || !function_exists('waf_client_ip') || !function_exists('waf_ip_subject')) {
         return false;
     }
 
     $ip = (string) waf_client_ip();
-
-    if ($ip === '') {
-        return false;
-    }
-
+    $subject = ($ip === '') ? '' : (string) waf_ip_subject($ip);
     $read = ($kind === 'read');
     $limit = $read ? PG_SITE_PUSH_READ_LIMIT : PG_SITE_PUSH_WRITE_LIMIT;
     $window = $read ? PG_SITE_PUSH_READ_WINDOW : PG_SITE_PUSH_WRITE_WINDOW;
 
-    if (!waf_rate_exceeded(waf_ip_subject($ip), $read ? 'site_push_read' : 'site_push_write', $limit, $window)) {
+    if ($read) {
+        $subscription = pg_site_push_subscription_by_secret($secret);
+        $over = pg_site_push_read_over($subscription ? (int) $subscription['id'] : 0, $subject, function ($bucket, $scope) use ($limit, $window) {
+            return waf_rate_exceeded($bucket, $scope, $limit, $window);
+        });
+    } else {
+        $over = ($subject !== '') && waf_rate_exceeded($subject, 'site_push_write', $limit, $window);
+    }
+
+    if (!$over) {
         return false;
     }
 
@@ -432,6 +448,32 @@ function pg_site_push_throttled($kind)
     }
 
     return true;
+}
+
+/**
+ * Whether a message read is over its limit, counting it in one bucket: the
+ * subscription's own when the secret named one, else the address's. A
+ * valid secret never touches the address's count, so subscribers behind
+ * one shared address (an office, a school, a carrier) all get the news,
+ * while unknown secrets from one address are refused past the limit. Pure:
+ * the caller passes the counter.
+ *
+ * @param int      $subscription_id  the secret's subscription, 0 for none
+ * @param string   $ip_subject       waf_ip_subject() of the address, or ''
+ * @param callable $exceeded         function (subject, scope): bool, counts
+ * @return bool
+ */
+function pg_site_push_read_over($subscription_id, $ip_subject, $exceeded)
+{
+    if ((int) $subscription_id > 0) {
+        return (bool) $exceeded('site_push:' . (int) $subscription_id, PG_SITE_PUSH_READ_KEY_SCOPE);
+    }
+
+    if ((string) $ip_subject === '') {
+        return false;
+    }
+
+    return (bool) $exceeded((string) $ip_subject, 'site_push_read');
 }
 
 /**
