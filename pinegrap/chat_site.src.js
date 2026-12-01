@@ -82,6 +82,7 @@
         unread: 0,         // bubble badge count (server-side count)
         peerReadId: 0,     // the peer's read cursor (single/double tick)
         closed: false,     // operator closed: compose stays hidden
+        offlineLine: false, // the thread shows the offline note as a line
         pendingBody: ''
     };
 
@@ -1212,7 +1213,10 @@
     function setOperatorOnline(online) {
         state.operatorOnline = !!online;
         status.textContent = STR.subtitle + ' · ' + (state.operatorOnline ? STR.online : STR.offline);
-        setStyle(offlineNote, 'display', state.operatorOnline ? 'none' : 'block');
+        // The strip under the head says it until the thread does: the
+        // first message sent while nobody is online gets the same words as
+        // a line of the conversation, and the two are not shown together.
+        setStyle(offlineNote, 'display', (state.operatorOnline || state.offlineLine) ? 'none' : 'block');
     }
 
     // Messages arrive in two shapes: the site endpoints already say whose
@@ -1337,6 +1341,11 @@
 
             if (message.kind === 'system') {
                 cls += 'pinegrap-chat-system';
+
+                if (STR.offline_note && message.body === STR.offline_note) {
+                    state.offlineLine = true;
+                    setStyle(offlineNote, 'display', 'none');
+                }
             } else if (message.mine) {
                 cls += 'pinegrap-chat-mine';
             } else {
@@ -1455,9 +1464,11 @@
         state.sinceId = 0;
         state.peerReadId = 0;
         state.unread = 0;
+        state.offlineLine = false;
         closedNote = null;
 
         messagesBox.textContent = '';
+        setOperatorOnline(state.operatorOnline);
         setStyle(compose, 'display', '');
         setStyle(typingLine, 'display', 'none');
         updateBadge();
