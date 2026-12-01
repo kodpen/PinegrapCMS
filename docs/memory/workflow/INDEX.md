@@ -350,6 +350,8 @@
 - decisions-made-product-134.md: Decisions made, product part 134 (2026-12-01): the Create User notice shows a set password link, never the password, when "Notify User" is off
 - decisions-made-product-135.md: Decisions made, product part 135 (2026-12-01): a product's "Short Description" is called "Product Name" and comes first; a files-only move to the Recycle Bin asks without the typed word
 - decisions-made-product-136.md: Decisions made, product part 136 (2026-12-01): Create Contact opens with "Opt-In Status" off; a contact typed in by staff is not a campaign recipient until the switch is turned on
+- decisions-made-product-137.md: Decisions made, product part 137 (2026-12-01): a new installation starts with structured data (JSON-LD) on; running sites and restored backups keep their value
+- decisions-made-product-138.md: Decisions made, product part 138 (2026-12-01): a page that carries several lists announces a feed for each list under the list's own name; its ?rss=true address keeps answering as before
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
@@ -501,6 +503,7 @@
 - decisions-made-schema-59.md: Decisions made, schema part 59 (2026-11-29): team talks are stored as Workspace messages, a visitor's and a customer's talk stay in the chat tables (poll 274); it turns "no DM type in the Workspace"
 - decisions-made-schema-6.md: Decisions list, schema part 6 (2026-10-30 midday on): district and plate_code, iys_sms_status, form_fields.rules, the marketplace auto-invoice switch, erp_quote_links, erp_quote_templates
 - decisions-made-schema-60.md: Decisions made, schema part 60 (2026-12-01): a site-wide choice of units (kilograms and centimetres, or pounds and inches) kept in one new config column
+- decisions-made-schema-61.md: Decisions made, schema part 61 (2026-12-01): a form field may take the RSS role "content" and go into the feed as the item's full text; form_fields.rss_field gains the value
 - decisions-made-schema-7.md: Decisions list, schema part 7 (2026-10-31 on): SMS campaign tables; image versions table in principle; ws_file_edits.redacted for a redacted Workspace replace
 - decisions-made-schema-8.md: Decisions list, schema part 8 (2026-11-02 on): tables and columns of the 2026-11 feature plans (#5032-#5042) and the Assistant card summary columns (#5014, #5227)
 - decisions-made-schema-9.md: Decisions list, schema part 9 (2026-11-03 on): columns of the external API coverage steps, the designer form fee, the booking slot key, the disabled user stamp

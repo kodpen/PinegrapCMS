@@ -269,6 +269,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-135.md: When does a move to the Recycle Bin ask for the typed word? (owner, 2026-12-01, agent channel poll 15, message 256)
 - decisions-made-product-136.md: Where are the rules and the earlier parts?
 - decisions-made-product-136.md: Does a contact added by hand start opted in? (owner, 2026-12-01, agent channel poll 16, message 263)
+- decisions-made-product-137.md: Where are the rules and the earlier parts?
+- decisions-made-product-137.md: Does a new installation start with structured data on? (owner, 2026-12-01, agent channel poll 17, message 275)
+- decisions-made-product-138.md: Where are the rules and the earlier parts?
+- decisions-made-product-138.md: Which feeds does a page with several lists announce? (owner, 2026-12-01, agent channel poll 19, message 277)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)
@@ -888,6 +892,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-6.md: A marker column on `log` for the e-mail-a-friend limit? (#3802)
 - decisions-made-schema-60.md: Where are the rules and the earlier parts?
 - decisions-made-schema-60.md: Does the site get a choice of units? (owner, 2026-12-01, agent channel poll 14, message 255)
+- decisions-made-schema-61.md: Where are the rules and the earlier parts?
+- decisions-made-schema-61.md: May a feed carry a record's full text? (owner, 2026-12-01, agent channel poll 18, message 276)
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)

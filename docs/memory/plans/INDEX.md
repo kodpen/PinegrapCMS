@@ -45,6 +45,10 @@
 - create-screens-first-use-steps-2.md: Steps CT1 (Contacts: empty contact, empty list), CC1 (Create Campaign's recipients card) and NM1 (a Workspace picture whose file is gone) of the plan create-screens-first-use
 - create-screens-first-use-steps.md: Steps CE1 (the panel's calendar and the event form) and FD1 (the Forms screen's Create menu) of the plan create-screens-first-use: what each does, its tests and its screen check
 - create-screens-first-use.md: Plan (owner 2026-12-01): what a first record meets on the calendar, forms, contacts, campaign and notes screens; five steps that share no file, CE1, FD1, CT1, CC1, NM1
+- dashboard-card-gallery-cards.md: Plan dashboard-card-gallery: the eight new cards of steps DG6-DG9: each card's id, category, width, period, sketch, the functions and tables it reads, its gate and what it must not do
+- dashboard-card-gallery-screens.md: Plan dashboard-card-gallery: its parts in words, board by board: sketches, card styles, a card's menu and settings, the bar and side panel that stay, the eight cards
+- dashboard-card-gallery-steps.md: Plan dashboard-card-gallery: what each step DG1-DG5 changes, where, and what it leaves to the next; the card steps DG6-DG9 are in dashboard-card-gallery-cards.md
+- dashboard-card-gallery.md: Plan (owner 2026-12-01): the new dashboard's sketches as one set with a world map, four card styles, one menu behind a card's three dots, an edit bar that stays, eight new cards; steps DG1-DG9
 - design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
@@ -87,6 +91,9 @@
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
+- product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
+- product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
+- product-picture-tiles.md: Plan (owner 2026-12-01): the Pictures card of the product and product group screens and the variant strip on one part, picture tiles, with a picture's menu and upload options; steps PT1-PT7
 - prototype-features-steps-2.md: Plan prototype-features, PF3 and PF4: the Status lens, its pills, filter and the read prototype_status; flows made in the Flows tab and kept in the tab layout; where each breaks, the tests
 - prototype-features-steps-3.md: Plan prototype-features, PF5 and PF6: a flow played in the viewer and shared by an address with its id; the Visitors lens with views a page and clicks a link; where each breaks, the tests
 - prototype-features-steps-4.md: Plan prototype-features, PF7 and PF8 and what waits: Export site map as a printed sheet and a CSV, the View and More menus at the end, the close-out's files, pages opened on a share link
@@ -115,6 +122,9 @@
 - storefront-api-routes-cart.md: Storefront API design note: the cart routes (create, read, add/update/remove line, coupon, shipping choice), their scopes and the cart code each one calls instead of copying it
 - storefront-api-routes-checkout.md: Storefront API design note: checkout routes (create from cart, totals, payment intent through the payment driver layer, confirm), the totals functions they call, guest checkout
 - storefront-api-routes-customer.md: Storefront API design note: customer routes (sign-in, sign-up, refresh, sign-out, password reset, profile, orders, addresses, returns) with scopes, limits and the website code each one calls
+- structured-data-feed-quality-steps-2.md: Steps RF1 to RF3, IM1 and TP1 of the plan structured-data-feed-quality: the feed channel, feed pictures, full text, the share picture's size, the built-in templates' record types and sample photos
+- structured-data-feed-quality-steps.md: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home page's WebSite block, the ItemPage record type, the product page's blocks, the list pages' ItemList, the new-install default
+- structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF3, IM1, TP1
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
