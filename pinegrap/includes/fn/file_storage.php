@@ -1170,8 +1170,37 @@ function pg_file_storage_orphan_sweep()
         return 0;
     }
 
+    // Never beside a move (pg_file_move_run()): a key read here as named by
+    // no row may be named a moment later, when a tick sends a replaced or
+    // brought-back file again under the same key, and the delete below
+    // would take the bytes the row then points at. A held lock leaves the
+    // day's pass to a later tick.
+    if (function_exists('pg_cron_claim')) {
+        if (!pg_cron_claim('object_storage_move', 3600)) {
+            return 0;
+        }
+
+        register_shutdown_function('pg_cron_release', 'object_storage_move');
+    }
+
     pg_config_text_save('object_storage_orphan_sweep', (string) time());
 
+    $deleted = pg_file_storage_orphan_sweep_window($config);
+
+    pg_file_move_release();
+
+    return $deleted;
+}
+
+
+/**
+ * One window of the orphan sweep, under the move job's lock.
+ *
+ * @param array $config pg_os_settings()
+ * @return int objects deleted
+ */
+function pg_file_storage_orphan_sweep_window(array $config)
+{
     $after = pg_config_text('object_storage_orphan_sweep_after');
     $listing = pg_os_list($config, 'files/', array('limit' => 5000, 'start_after' => $after));
 
