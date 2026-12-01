@@ -17,7 +17,12 @@ description: Bug hunt of the order and cart screens (visitor cart and checkout, 
 - `cart_action.php`: quantity, donation, product form, gift card, recurring and offline-payment saves; the coupon, pending offer, quick add, save for later; the `send_to` and checkout redirect.
 - `remove_item_from_cart.php`, `update_order.php` and `pg_order_update_request_error()`, the list's quick filters against the pills (`pg_order_list_quick_sql()`, `pg_order_view_states()`), the previous period, the row states and the money of the list and the view.
 
+## What did the sandbox show? (owner 2026-12-01: a hunt also looks at its screens)
+- View Order (`tools/screenshots/shoot.js --only=view_order`), All Orders, the cart and the express order (`/cart`, `/express-order` of the `turkish_default` starter with a line in the cart), 1440 and 390 px, light and dark for the panel: no PHP warning, no script error, no broken drawing.
+- The list names an incomplete order by its billing name in the Order Number column: stated in the code, not a fault.
+
 ## What was left?
+- An incomplete order with an address shows "Not shipped" in the list's Shipping column, while its payment pill is hidden; hiding it also changes the quick filters' SQL (`pg_order_list_quick_sql()`), so it was not done in a hunt.
 - The designer cart's recurring total counts only rows charged later, so a subscription starting today shows no recurring total while the payment periods table lists it; the code comment calls it intended, so it was not changed.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/commerce/cart-save-for-later.md, docs/memory/commerce/product-form-upload-field.md
