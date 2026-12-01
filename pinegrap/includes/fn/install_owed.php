@@ -374,7 +374,11 @@ function pg_install_owed_notice_html(array $answer, $result = false)
     $items = '';
 
     foreach ($answer['lines'] as $line) {
-        $items .= '<li>' . h($line[0]) . (((string) $line[1] !== '') ? ' <span class="fg-secondary">' . h($line[1]) . '</span>' : '') . '</li>';
+        // A step that could not do its work is marked, not read as one more success.
+        $warning = (isset($line[2]) && ($line[2] === 'warning'));
+
+        $items .= ($warning ? '<li class="fg-warning"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Warning')) . ': </span>' : '<li>')
+            . h($line[0]) . (((string) $line[1] !== '') ? ' <span class="fg-secondary">' . h($line[1]) . '</span>' : '') . '</li>';
     }
 
     if ($answer['busy']) {

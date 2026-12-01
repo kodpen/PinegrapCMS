@@ -223,3 +223,15 @@ function test_install_owed_design_template_is_owed_for_a_day_only()
 	pg_assert_contains("if ((\$key === 'design_template') && pg_install_owed_design_expired(\$state['owed'], time())) {", $source, 'the run gives the design template up once it is too old');
 	pg_assert_contains("&& !pg_install_owed_design_expired(\$state['owed'], time()) && is_file(pg_install_owed_design_note_path())", $source, 'and does not write its note again');
 }
+
+// A step that could not do its work ("the note for the design template could
+// not be written", a design template given up) is a warning: in the list of
+// what was applied it is marked, and not read as one more success.
+function test_install_owed_notice_marks_a_warning_line()
+{
+	$answer = array('busy' => false, 'lines' => array(array('Named the site', 'Fırın', 'ok'), array('Not installed', 'Bakery', 'warning')), 'ran' => array('site_name', 'design_template'), 'pending' => array(), 'design_key' => '');
+
+	$html = pg_install_owed_notice_html($answer, true);
+	pg_assert_contains('<li>Named the site <span class="fg-secondary">Fırın</span></li>', $html, 'an applied step as before');
+	pg_assert_contains('<li class="fg-warning"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Warning')) . ': </span>Not installed <span class="fg-secondary">Bakery</span></li>', $html, 'a warning marked as one');
+}
