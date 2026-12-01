@@ -274,3 +274,28 @@ function ws_claude_write_hold_rule($message_ids, $parent_id)
 
     return '';
 }
+
+/**
+ * The application agent that may make a canvas or a live page in a channel:
+ * its row among those that reach the channel (ws_agent_reach_rows()), so an
+ * agent woken in a discussion through the channel it is about may answer
+ * there with what it makes. Pure.
+ *
+ * @param array[] $rows   ws_agent_reach_rows(): id, kind, app_id, handle
+ * @param int     $app_id the calling application, 0 for none
+ * @return array|null id, kind, handle
+ */
+function ws_channel_tools_agent_of($rows, $app_id)
+{
+    if ((int) $app_id <= 0) {
+        return null;
+    }
+
+    foreach ((array) $rows as $row) {
+        if (((string) ($row['kind'] ?? '') === 'app') && ((int) ($row['app_id'] ?? 0) === (int) $app_id)) {
+            return array('id' => (int) $row['id'], 'kind' => 'app', 'handle' => (string) $row['handle']);
+        }
+    }
+
+    return null;
+}
