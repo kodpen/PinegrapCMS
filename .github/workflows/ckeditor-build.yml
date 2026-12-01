@@ -1,0 +1,101 @@
+# Builds CKEditor 4 the way the package ships it and uploads the release
+# folder as the artifact "ckeditor-build". Started by hand (workflow_dispatch);
+# nothing here writes to the repository. The built folder is then copied into
+# pinegrap/assets/lib/ckeditor_4_20/ with the house's own files carried over
+# (docs/memory/ui/rich-text-editor-build.md has the steps).
+#
+# Inputs of the build:
+#   - the ckeditor/ckeditor4 source at the tag CKEDITOR_VERSION;
+#   - the two add-ons the build config names that the source lacks (oembed,
+#     imageresizerowandcolumn), from CKSource's download site, checked against
+#     their SHA-256;
+#   - ckbuilder (CKSource's Java builder, the version the tag's build.sh
+#     names), checked against its SHA-256;
+#   - the shipped build-config.js, which sets the plugins, skin and languages.
+# ckbuilder needs a JDK of version 15 or lower, so the run uses the runner's
+# JDK 11. A version change edits the values below together.
+name: CKEditor build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [plan-re1-ckeditor-4221]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build CKEditor 4
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CKEDITOR_VERSION: "4.22.1"
+      CKBUILDER_VERSION: "2.4.3"
+      CKBUILDER_SHA256: "d664717cf110e22b139ba104b7d498c1bbbd7939607146e9ac8515a190b6d58a"
+      OEMBED_VERSION: "1.18.1"
+      OEMBED_SHA256: "PENDING"
+      IMAGERESIZE_VERSION: "1.0.0"
+      IMAGERESIZE_SHA256: "PENDING"
+      BUILD_CONFIG: pinegrap/assets/lib/ckeditor_4_20/build-config.js
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Fetch the source, the add-ons and the builder
+        run: |
+          set -euo pipefail
+          src="$RUNNER_TEMP/ckeditor4"
+          git clone --quiet --depth 1 --branch "$CKEDITOR_VERSION" \
+            https://github.com/ckeditor/ckeditor4.git "$src"
+          dl="$RUNNER_TEMP/downloads"
+          mkdir -p "$dl"
+          curl -sSfL --retry 3 -o "$dl/ckbuilder.jar" \
+            "https://download.cksource.com/CKBuilder/${CKBUILDER_VERSION}/ckbuilder.jar"
+          curl -sSfL --retry 3 -o "$dl/oembed.zip" \
+            "https://download.ckeditor.com/oembed/releases/oembed_${OEMBED_VERSION}.zip"
+          curl -sSfL --retry 3 -o "$dl/imageresizerowandcolumn.zip" \
+            "https://download.ckeditor.com/imageresizerowandcolumn/releases/imageresizerowandcolumn_${IMAGERESIZE_VERSION}.zip"
+          sha256sum "$dl"/*
+          {
+            echo "$CKBUILDER_SHA256  $dl/ckbuilder.jar"
+            echo "$OEMBED_SHA256  $dl/oembed.zip"
+            echo "$IMAGERESIZE_SHA256  $dl/imageresizerowandcolumn.zip"
+          } | sha256sum -c -
+          for name in oembed imageresizerowandcolumn; do
+            rm -rf "${src:?}/plugins/$name"
+            unzip -q "$dl/$name.zip" -d "$src/plugins"
+            test -f "$src/plugins/$name/plugin.js"
+          done
+          cp "$BUILD_CONFIG" "$src/dev/builder/build-config.js"
+          echo "CKEDITOR_SRC=$src" >> "$GITHUB_ENV"
+          echo "CKBUILDER_JAR=$dl/ckbuilder.jar" >> "$GITHUB_ENV"
+
+      # --skip-omitted-in-build-config leaves out the plugin folders the
+      # config does not name, as the online builder did.
+      - name: Build
+        run: |
+          set -euo pipefail
+          java="${JAVA_HOME_11_X64:-}/bin/java"
+          if [ ! -x "$java" ]; then java=java; fi
+          "$java" -version
+          cd "$CKEDITOR_SRC/dev/builder"
+          revision="$(git -C "$CKEDITOR_SRC" rev-parse --verify --short HEAD)"
+          "$java" -jar "$CKBUILDER_JAR" --build ../../ release \
+            --version="$CKEDITOR_VERSION" --revision="$revision" \
+            --build-config build-config.js --skip-omitted-in-build-config \
+            --no-zip --no-tar --overwrite
+          out="$CKEDITOR_SRC/dev/builder/release/ckeditor"
+          test -f "$out/ckeditor.js"
+          ls "$out" "$out/plugins" "$out/lang"
+          echo "CKEDITOR_OUT=$out" >> "$GITHUB_ENV"
+
+      - name: Upload the built folder
+        uses: actions/upload-artifact@v7
+        with:
+          name: ckeditor-build
+          path: ${{ env.CKEDITOR_OUT }}
+          if-no-files-found: error
+          retention-days: 14
