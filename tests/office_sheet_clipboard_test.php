@@ -168,3 +168,29 @@ JS
 	pg_assert_same(array('B2=one', 'insert', 'A3=new'), $result['moved'], 'past a row change a cell holding the value already keeps the earlier entry and makes none');
 	pg_assert_same(array('B3' => 'one', 'A3' => 'new'), $result['book'], 'the workbook the list leaves holds every value');
 }
+
+// Ctrl+C on a formula cell copies its value as a value cell is copied, not
+// the text its number format draws: "1.234,50 ₺" pasted read as text, so a
+// sum left it out.
+function test_office_sheet_clipboard_formula_value()
+{
+	$result = office_sheet_clipboard_test_node(<<<'JS'
+var F = { numberText: function (value) { return String(value); } };
+var live = { C1: 1234.5, C2: null, C3: { error: '#DIV/0!' }, C4: true };
+var out = typeof C.formulaValue === 'function' ? [
+    C.formulaValue(live, 'C1', '1000', F),
+    C.formulaValue(live, 'C2', '7', F),
+    C.formulaValue(live, 'C3', '7', F),
+    C.formulaValue(live, 'C4', '7', F),
+    C.formulaValue(live, 'C5', '987.25', F)
+] : null;
+console.log(JSON.stringify({ out: out }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('1234.5', '', '#DIV/0!', 'TRUE', '987.25'), $result['out'], 'the result worked out here, nothing while unknown, else the file\'s stored result');
+}

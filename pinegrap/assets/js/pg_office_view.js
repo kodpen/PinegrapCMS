@@ -1055,6 +1055,18 @@
         return decimalText(resultText(value, formula), separators.decimal);
     }
 
+    // A formula cell's value as Ctrl+C copies it, the way a value cell is
+    // copied (its stored value, not the text its format draws): the result
+    // worked out in the grid (`live`, liveResults()), '' while it is not
+    // known, else the result the file stored (`stored`).
+    function copiedFormulaValue(live, address, stored, formula) {
+        if (!Object.prototype.hasOwnProperty.call(live, address)) {
+            return stored;
+        }
+
+        return (live[address] === null) ? '' : resultText(live[address], formula);
+    }
+
     // What a sheet that offers no cell says about itself.
     function sheetNote(edit, strings) {
         if (!edit) {
@@ -3610,13 +3622,23 @@
             }
 
             event.preventDefault();
-            // A formula is copied as the value it shows, as its text would
-            // read other cells where it is pasted.
+            // A formula is copied as its value, as its text would read other
+            // cells where it is pasted; a number as it is stored, not as its
+            // format draws it, which a paste would keep as text.
+            var live = liveResults(shown.index);
+
             event.clipboardData.setData('text/plain', clipText(selectionRows(range).map(function (row) {
                 return row.map(function (td) {
                     var position = cellPosition(td);
+                    var address = columnName(position.column) + position.row;
 
-                    return isFormulaCell(shown.index, columnName(position.column) + position.row) ? td.textContent : shownValue(td);
+                    if (!isFormulaCell(shown.index, address)) {
+                        return shownValue(td);
+                    }
+
+                    return own(workbook.values[shown.index], address)
+                        ? copiedFormulaValue(live, address, '', formulaApi())
+                        : copiedFormulaValue(live, address, original(workbook.sheets[shown.index], position.row, position.column), formulaApi());
                 });
             })));
         }
@@ -11317,7 +11339,8 @@
             rows: clipRows,
             text: clipText,
             check: clipCheck,
-            cells: clipCells
+            cells: clipCells,
+            formulaValue: copiedFormulaValue
         },
         // The units a column's width and a row's height are drawn in.
         sheetSizes: {
