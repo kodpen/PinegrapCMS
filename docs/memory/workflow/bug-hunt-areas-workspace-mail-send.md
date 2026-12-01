@@ -14,6 +14,6 @@ description: The bug hunt of sending Workspace e-mail through the mail queue (ma
 ## What read clean?
 - The input checks (20 addresses, each once in its first field, subject, text, 10 files of 20 MB), the bounce list and the hourly limit, the unknown-domain warning and Send anyway, the field a refusal marks.
 - An answer's subject and threading headers, the outcome handler's rules, the orphan run, Send again's one press, the badge and the `mail_unsent` line.
-- Not run: a sandbox (the Ubuntu mirror answered 503), a mail server.
+- On a sandbox: New e-mail light, dark and 390 px drew clean (no overflow, no script error); a pasted "Ali Veli <ali@example.com>" was kept as the address; a mailbox switched off before an Undo send mail's time failed it with the reason and told the writer. Not run: a mail server.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/workspace/mail-send.md, docs/memory/workspace/mail-send-outcome.md
