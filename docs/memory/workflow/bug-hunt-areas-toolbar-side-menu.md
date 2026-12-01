@@ -7,7 +7,7 @@ description: Bug hunt of the panel's top bar and main menu (2026-12-01): menus o
 - The panel's top bar (`#header`, `output_header()`) and the main menu (rail, open, hidden, phone drawer, panels), with two points from the architect: menus or panels that open by themselves (on load, on hover, after a redraw) and the phone at 390 px (reach, overflow, closing, touch targets).
 - On a `setup_sandbox.sh` instance with Playwright at 1,440 and 390 px, light and dark, and at 360 to 1,280 px for the bar; then `backend.src.js` (the drawer, the states, the panels, `pgMenu`) and the menu CSS.
 
-## What did it fix?
+## What did it fix? (PR #12698)
 - On a phone, a scroll past the end of the open drawer's list moved the page under the scrim (scroll chaining): `#menu .menu-body` now has `overscroll-behavior: contain` below lg and on drawer-only screens (`ui/main-menu-drawer-focus.md`).
 - Panel entries with a long name ("Öne Çıkan ve Yeni Öğeleri Düzenle", "Ürün Envanter Miktarı Azaltma") were cut off mid-word at the panel's edge: they carry `.btn`, whose `white-space` is nowrap. The entry rule sets `white-space: normal`, so they wrap beside the icon as meant (`ui/main-menu-panels.md`). Both in `tests/menu_drawer_scroll_test.php`.
 
