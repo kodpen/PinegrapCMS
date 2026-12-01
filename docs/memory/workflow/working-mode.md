@@ -19,6 +19,7 @@ description: Working rules (2026-10-25) for every session: why, one open PR, no 
 
 ## How big is a PR?
 - About 1,000 product lines or fewer: changed lines in files under `pinegrap/`, `.min.js` bundles and language files not counted; tests, tools and memory never count. A plan's steps are cut to it when the plan is written. A finished PR over it still lands, at most one in a train; the split is asked of the next step.
+- Six very large files take no new feature; `check_pr.php` warns past 50 lines (`large-file-growth-check.md`).
 
 ## When may nobody start a task?
 - While more than 25 PRs are open, drafts and `merge-train/*` PRs not counted (command: `CLAUDE.md`, Working mode 8). Checked before the claiming draft PR; finished work is still marked ready.
@@ -29,12 +30,12 @@ description: Working rules (2026-10-25) for every session: why, one open PR, no 
 - A PR does not edit it. The Changelog section of its body names the `[NEW]` line, the `[SCHEME]` item or "none"; the merging session writes it when it lands the PR (`merge-train.md`).
 
 ## Where does a new `includes/fn/` module get listed?
-- In the `module:` field of the memory file that describes it; `tools/memory_index.php` generates `core/fn-modules.md` from those fields. The hand-written list it replaced was an append-only file every module PR edited, so trains kept settling conflicts in it (PR #2029).
+- In the `module:` field of the memory file that describes it; `tools/memory_index.php` generates `core/fn-modules.md` from those fields. It replaced an append-only list every module PR edited, a conflict in every train (PR #2029).
 
 ## Which PRs skip the train?
-- A PR that changes only `docs/`, `CLAUDE.md` or `.github/`: the merging session lands it alone as soon as it is green, so every new session starts under the current rules. When a train is already waiting and both regenerate the same index, it rides that train instead, so `development` does not move under it.
+- A PR that changes only `docs/`, `CLAUDE.md` or `.github/`: the merging session lands it alone as soon as it is green, so every new session starts under the current rules; with a train already waiting on the same index, it rides that train.
 
 ## When do long-running sessions re-read the rules?
-- A merging, coordinator or architect session runs for hours while the rules change under it: on 2026-10-27 the merging session asked the owner a question the architect had decided an hour before. At every tick such a session runs `git fetch -q origin development && git log -1 --format=%H origin/development -- CLAUDE.md docs/memory/workflow`; a new hash: re-read `CLAUDE.md` and its role file before acting, and change its tick prompt where the rules changed what a tick does.
+- A merging, coordinator or architect session runs for hours while the rules change under it: on 2026-10-27 the merging session asked the owner what the architect had decided an hour before. At every tick such a session runs `git fetch -q origin development && git log -1 --format=%H origin/development -- CLAUDE.md docs/memory/workflow`; a new hash: re-read `CLAUDE.md` and its role file before acting, and change its tick prompt where the rules changed what a tick does.
 
 Related: docs/memory/workflow/session-lifecycle.md, docs/memory/workflow/session-checks.md, docs/memory/workflow/merge-train.md, docs/memory/workflow/coordinator.md
