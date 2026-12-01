@@ -1412,7 +1412,10 @@
 
     var closedNote = null;
 
-    function markConversationClosed() {
+    // lineShown: the poll that saw the close also drew the server's own
+    // closing line ("Conversation closed."), so a second note saying the
+    // same is left out; only the new-chat button follows it.
+    function markConversationClosed(lineShown) {
         state.conversationId = 0;
         state.sinceId = 0;
         state.closed = true;
@@ -1430,7 +1433,11 @@
 
         if (!closedNote) {
             closedNote = el('div', 'pinegrap-chat-row');
-            closedNote.appendChild(el('div', 'pinegrap-chat-msg pinegrap-chat-system', STR.closed));
+
+            if (!lineShown) {
+                closedNote.appendChild(el('div', 'pinegrap-chat-msg pinegrap-chat-system', STR.closed));
+            }
+
             messagesBox.appendChild(closedNote);
 
             var newChatButton = el('button', 'pinegrap-chat-newchat', STR.new_chat);
@@ -1719,7 +1726,11 @@
             if (response.data.status === 'closed') {
                 // Operator closed: the compose area is hidden permanently; a
                 // new conversation starts only through the new-chat button.
-                markConversationClosed();
+                // The closing line is the conversation's last message, so a
+                // poll that brought it ends on a system line.
+                var fetched = response.data.messages || [];
+
+                markConversationClosed(fetched.length > 0 && fetched[fetched.length - 1].kind === 'system');
             }
         });
     }
