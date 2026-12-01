@@ -76,6 +76,18 @@ function pg_commission_list_statuses()
 }
 
 /**
+ * A stored commission status as the visitor or the operator reads it, in
+ * their language; '' for a value that is not one of the four.
+ *
+ * @param mixed $status
+ * @return string plain text
+ */
+function pg_commission_status_label($status)
+{
+    return pg_commission_list_statuses()[(string) $status] ?? '';
+}
+
+/**
  * A posted commission status when it is one of the stored values, else ''.
  * The status column is an enum and the site runs a non-strict sql_mode, so
  * an unknown value would be stored as '' and the commission would drop out

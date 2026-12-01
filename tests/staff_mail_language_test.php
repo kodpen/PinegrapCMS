@@ -47,7 +47,7 @@ function test_staff_mail_comment_moderator()
 // The affiliate approval e-mail.
 function test_staff_mail_affiliate_approval()
 {
-	$part = staff_mail_language_part('affiliate_sign_up_form.php', 'else automatic approval is not on', "remove_form('affiliate_sign_up_form')");
+	$part = staff_mail_language_part('affiliate_sign_up_form.php', 'the request waits for the staff', "remove_form('affiliate_sign_up_form')");
 
 	pg_assert_true($part !== '', 'the approval e-mail is found');
 	pg_assert_contains('pg_staff_lang(function ()', $part, 'built in the software language');

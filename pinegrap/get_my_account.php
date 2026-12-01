@@ -220,10 +220,12 @@ function get_my_account($properties) {
                 WHERE affiliate_code = '" . e($affiliate_code) . "'
                 ORDER BY created_timestamp DESC");
 
-            // Loop through the commissions in order to prepare a status label,
-            // which is a propercased version of the status.
+            // The status label in the visitor's language, as the panel list
+            // prints it.
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/commission_list.php');
+
             foreach ($commissions as $key => $commission) {
-                $commission['status_label'] = ucwords($commission['status']);
+                $commission['status_label'] = pg_commission_status_label($commission['status']);
 
                 $commissions[$key] = $commission;
             }

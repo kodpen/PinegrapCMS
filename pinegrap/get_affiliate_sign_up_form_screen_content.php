@@ -59,7 +59,9 @@ function get_affiliate_sign_up_form_screen_content($properties)
                     business_fax,
                     email_address,
                     company,
-                    website
+                    website,
+                    affiliate_code,
+                    affiliate_approved
                  FROM contacts
                  WHERE id = ?";
         $result = db_q($query, array((string) $contact_id)) or output_error('Query failed.');
@@ -82,7 +84,9 @@ function get_affiliate_sign_up_form_screen_content($properties)
                 'business_fax',
                 'email_address',
                 'company',
-                'website'), null);
+                'website',
+                'affiliate_code',
+                'affiliate_approved'), null);
         }
         
         // assign form values
@@ -98,6 +102,8 @@ function get_affiliate_sign_up_form_screen_content($properties)
         $liveform->assign_field_value('fax_number', $row['business_fax']);
         $liveform->assign_field_value('email_address', $row['email_address']);
         $liveform->assign_field_value('affiliate_name', $row['company']);
+        // An approved affiliate sees the code it keeps (pg_aff_kept_code()).
+        $liveform->assign_field_value('affiliate_code', pg_aff_kept_code('', $row['affiliate_code'], $row['affiliate_approved']));
         
         if ($row['website']) {
             $liveform->assign_field_value('affiliate_website', $row['website']);

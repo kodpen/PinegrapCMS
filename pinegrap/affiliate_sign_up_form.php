@@ -42,7 +42,8 @@ if (!isset($_POST['submit'])) {
             user.user_id,
             user.user_email,
             contacts.id as contact_id,
-            contacts.affiliate_approved
+            contacts.affiliate_approved,
+            contacts.affiliate_code
         FROM user
         LEFT JOIN contacts ON user.user_contact = contacts.id
         WHERE user.user_username = ?";
@@ -52,6 +53,7 @@ if (!isset($_POST['submit'])) {
     $current_email_address = $row['user_email'];
     $contact_id = $row['contact_id'];
     $existing_affiliate_approved = $row['affiliate_approved'];
+    $existing_affiliate_code = $row['affiliate_code'];
 
     $liveform->add_fields_to_session();
 
@@ -60,6 +62,10 @@ if (!isset($_POST['submit'])) {
         'current_page_id', 'next_page_id', 'first_name', 'last_name', 'address_1', 'address_2',
         'city', 'state', 'zip_code', 'country', 'phone_number', 'fax_number', 'email_address',
         'affiliate_name', 'affiliate_website', 'affiliate_code', 'terms_and_conditions'));
+
+    // An approved affiliate keeps its code whatever the form posts: its
+    // links, key code and commissions carry it.
+    $liveform->assign_field_value('affiliate_code', pg_aff_kept_code($liveform->get_field_value('affiliate_code'), $existing_affiliate_code, $existing_affiliate_approved));
 
     // The page the form names to come back to; it can be left out, and only
     // a string can name one. The page to go on to is the one that page's
@@ -385,8 +391,11 @@ if (!isset($_POST['submit'])) {
             'format' => 'html',
             'body' => $body));
 
-        // if automatic approval is on, send welcome e-mail to affiliate
-        if (AFFILIATE_AUTOMATIC_APPROVAL == true) {
+        // A new affiliate is welcomed (automatic approval) or put to the
+        // staff; an approved one who sent the form again gets neither.
+        $second_mail = pg_aff_sign_up_mail(AFFILIATE_AUTOMATIC_APPROVAL == true, $existing_affiliate_approved);
+
+        if ($second_mail === 'welcome') {
             // store values in session, so they are accessible on affiliate welcome screen
             $_SESSION['software']['affiliate_welcome']['affiliate_code'] = $liveform->get_field_value('affiliate_code');
             
@@ -399,8 +408,8 @@ if (!isset($_POST['submit'])) {
                 'format' => 'html',
                 'body' => get_affiliate_welcome_screen()));
             
-        // else automatic approval is not on, so send approval e-mail to admin
-        } else {
+        // else the request waits for the staff's approval
+        } elseif ($second_mail === 'approval') {
 
             // In the past we would set the from info to the submitter's address (if one existed),
             // however this caused issues with mail providers using DMARC (e.g. Yahoo, AOL),
