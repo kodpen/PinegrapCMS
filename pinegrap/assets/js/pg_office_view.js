@@ -1039,6 +1039,22 @@
         return String(value);
     }
 
+    // A worked-out value as a formula cell draws it: a number under the
+    // cell's Number, Money or Percent format as that format shows it
+    // (shownNumber()), as the file shows the result after the save; any
+    // other value as resultText() writes it, with the panel's decimal mark.
+    function resultDrawn(value, formula, look, separators) {
+        if (typeof value === 'number') {
+            var shown = shownNumber(String(value), look, separators);
+
+            if (shown !== '') {
+                return shown;
+            }
+        }
+
+        return decimalText(resultText(value, formula), separators.decimal);
+    }
+
     // What a sheet that offers no cell says about itself.
     function sheetNote(edit, strings) {
         if (!edit) {
@@ -2630,7 +2646,7 @@
                 return { title: title, text: '', num: false, calc: true };
             }
 
-            return { title: title, text: decimalText(resultText(value, api), numberSeparators.decimal), num: typeof value === 'number', calc: false };
+            return { title: title, text: resultDrawn(value, api, lookAt(index, row, column), numberSeparators), num: typeof value === 'number', calc: false };
         }
 
         // The text a cell's editor opens with: the value typed, the file's
@@ -11288,6 +11304,7 @@
             parseDate: parseDate,
             dateText: dateText,
             shown: shownNumber,
+            result: resultDrawn,
             fileKind: fileKind,
             stored: storedNumber,
             parsePercent: parsePercent,

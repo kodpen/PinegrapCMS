@@ -426,6 +426,36 @@ JS
 	pg_assert_same('27.5', $result['none'], 'no separator given: as the file writes it');
 }
 
+// A formula worked out in the grid draws its result in the cell's number
+// format, as the file shows it after the save: before, a Money cell's
+// "1.234,50 ₺" turned into "1234,5" once a cell it reads was changed.
+function test_office_sheet_number_format_formula_result()
+{
+	$result = office_sheet_number_format_test_node(<<<'JS'
+var F = { numberText: function (value) { return String(value); } };
+var turkish = { decimal: ',', thousands: '.' };
+var english = { decimal: '.', thousands: ',' };
+var drawn = typeof N.result === 'function' ? [
+    N.result(1234.5, F, { n: 'money', d: 2, g: 1, y: '₺', p: 'after' }, turkish),
+    N.result(0.125, F, { n: 'percent', d: 1 }, turkish),
+    N.result(10 / 4, F, { n: 'number', d: 0, g: 1 }, english),
+    N.result(1234.5, F, {}, turkish),
+    N.result(1234.5, F, null, english),
+    N.result({ error: '#DIV/0!' }, F, { n: 'money', d: 2, y: '₺' }, turkish),
+    N.result('abc', F, { n: 'number', d: 2 }, turkish),
+    N.result(true, F, { n: 'number', d: 2 }, turkish)
+] : null;
+console.log(JSON.stringify({ drawn: drawn }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('1.234,50 ₺', '12,5%', '3', '1234,5', '1234.5', '#DIV/0!', 'abc', 'TRUE'), $result['drawn'], 'a number in its format, the rest as the twin writes it');
+}
+
 function test_office_sheet_number_format_strings()
 {
 	$strings = pg_office_view_strings() + pg_office_format_view_strings();
