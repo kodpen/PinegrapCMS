@@ -50,6 +50,7 @@
 - bug-hunt-areas-agent-requests.md: The bug hunt in the agents' request queue and wakes (architect, 2026-11-26, request 3016): what was fixed, what was read clean, what is asked and left [decision: here]
 - bug-hunt-areas-ai-connections.md: The bug hunt in the AI provider connections (agent channel message 10241, area b, #10616): the faults fixed, the issues opened and what was read clean
 - bug-hunt-areas-ai-writing.md: The bug hunt of "Write with AI" (product descriptions, browser title and description), 2026-12-01: the area, what it fixed, what read clean [decision: here]
+- bug-hunt-areas-amazon-connector.md: Bug hunt of the Amazon marketplace connector (2026-12-01, PR #12695): what was read, the three faults fixed, the two issues opened, what read clean
 - bug-hunt-areas-api-new-routes.md: The bug hunt of the API routes and MCP tools new in 2026.11.0 (VS8, WQ8, LJ6, SJ6, DV6, share links; PR of 2026-11-24): the two queue faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-api-shared-layer.md: The bug hunt of the external API's shared layer (fault, manners, response, router, preconditions, idempotency; channel message 10241, area c, PR #10615): three faults fixed, what was read clean
 - bug-hunt-areas-application-review.md: Bug hunt of the application review desk (Forms › Application programmes, named by the architect 2026-11-26, request 3016): five faults fixed in #11757, what was read clean, what was left [decision: here]
@@ -104,6 +105,7 @@
 - bug-hunt-areas-erp-quotes-purchase-orders.md: The bug hunt in ERP sales quotes and purchase orders (k2, 2026-11-26): the guest link, a quote invoiced twice, an order received twice, rights; two faults fixed, what was read clean, what is left [decision: here]
 - bug-hunt-areas-figma-canva-starts.md: The bug hunt of the Figma and Canva starts of the New design window (hunt 57, 2026-11-25): what was given, what was found and fixed, what read clean, issues opened
 - bug-hunt-areas-file-manager-permissions.md: Bug hunt 53, File Manager permissions (2026-11-24, PR #11492): who sees, moves, renames and deletes a file or folder, the Recycle Bin, design files, path checks; three faults fixed
+- bug-hunt-areas-file-manager.md: Bug hunt of the File Manager screen (2026-12-01): toolbar and New menu, right-click menu and its New submenu, list and grid, selection, search, preview; three faults fixed, what read clean
 - bug-hunt-areas-first-sign-in.md: Code hunt of a new site's first day (2026-11-29): the "Set up your site" sign-in request and the first-day module read clean; the one fault was #12421's
 - bug-hunt-areas-flow-loops-templates.md: Bug hunt of the flow loops, templates, saved templates and anchors (bug-hunt-areas-13.md, 2026-11-29): what was read, the two faults fixed, what was found clean
 - bug-hunt-areas-flow-waits.md: The bug hunt in Workspace flows that wait, the run side (architect 2026-11-26, request 3068): one fault fixed (the claim time a waiting box counts from), what was read clean, what was left [decision: here]
@@ -160,6 +162,7 @@
 - bug-hunt-areas-privacy-new-tables.md: Bug hunt of erasure, export, inventory, merge and keep periods over the 2026.11.0 tables (area 11, #11381): three faults fixed, what was read clean
 - bug-hunt-areas-privacy-requests.md: Bug hunt of the Privacy centre's request side (#11779: proof link, public form, 30 days, Send, download link, API): four faults fixed, two asked, what was read clean
 - bug-hunt-areas-private-content-access.md: The bug hunt in private content access (area 26, #11408): pages, folders and files for members or groups; the faults fixed and what was read clean
+- bug-hunt-areas-product-editing.md: The bug hunt of product editing in the panel (2026-12-01): four faults fixed, what was read clean, what earlier hunts had read
 - bug-hunt-areas-product-feeds.md: Bug hunt of the product feeds (2026-11-29): restricted GTINs and stopped builds' work files fixed, what was read clean, what is left (VAT, variant attributes)
 - bug-hunt-areas-product-form-uploads.md: The bug hunt of product form file uploads (#10782, 2026-11-20): the two faults fixed, the issue opened, what was read clean [decision: here]
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean
