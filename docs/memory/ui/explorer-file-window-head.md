@@ -22,7 +22,9 @@ description: The File Manager file window (#file_edit_modal) under the shared do
 - While saving: "Saving…" and Save disabled. A refusal: "Could not save", the reason as tooltip, the error line in the body as before, until the next change. Success keeps the window open since #12607 (`ui/editor-save-keeps-window.md`): the toast, "Saved" with the time, the list behind reloaded.
 
 ## What does Close do with unsaved changes?
-- Asks in the panel's confirm dialog (`pgConfirm`, amber): "You have unsaved changes." with "Close without saving" and "Cancel". The question is the title alone: `pgConfirm()` draws no body when it has no message or link (#12462). Before DH5 the foot showed that line and a red "Close without saving" button. Escape and a click beside the window still do nothing.
+- Asks the close question (`#file_close_modal`, `requestCloseFileEditor()`, #12793): "Your changes to {name} are not saved." with "Save and close" (the one filled button, focused), "Close without saving" and "Cancel". The same for a text file, a document and a workbook.
+- Save and close saves as Save does (`saveFileEditor(closed)`) and closes only once the save answered; a refused save keeps the window and says why in it ("Could not save", the error line). While a save is on its way Close asks nothing.
+- Before #12793: `pgConfirm`, two buttons. Escape and a click beside the file window still do nothing; Escape on the question is Cancel (`ui/explorer-row-tips-redraw.md`).
 
 ## How do Undo and Redo reach the head?
 - The window passes `history(canUndo, canRedo)` to `pgOfficeView.render()`. A workbook or a document read for editing then draws no pair on its bar, calls `history` whenever the pair would be drawn, and offers `view.undo()` / `view.redo()`. The first call redraws the head with Undo and Redo. The keys (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) are unchanged.

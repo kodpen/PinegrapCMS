@@ -1,10 +1,11 @@
 ---
 name: explorer-new-file-name
-description: File Manager New Document, Spreadsheet, Image and Presentation ask the name in a small window before anything is made (#12606): the window, the explorer_new_name check, a taken name refused
+description: File Manager New File, Document, Spreadsheet, Image, Presentation ask the name in a small window first (#12606, #12793): the window, the explorer_new_name check, a taken name refused
 ---
 
 ## What does the owner want?
 - Owner (2026-12-01): "Ad sorulsun". Before "New Document", "New Spreadsheet" or "New Image" makes a file, a small window asks its name, filled with the present default; the folder stays the one that is open; Cancel makes nothing; the extension is not typed; a name already taken is said in the window.
+- New File asks in the same window since #12793, kind `txt` (`ui/explorer-new-menu.md`).
 - Why: each entry used to make `Yeni_belge.docx`, `Yeni_tablo.xlsx` or `Yeni_Gorsel.png` straight away; in a public folder the unnamed draft was at a public address from that moment.
 
 ## What does the window look like?

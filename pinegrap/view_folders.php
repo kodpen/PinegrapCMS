@@ -5620,6 +5620,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // A flat view spans every folder, so a drop there cannot promise "this
         // folder": the window that opens on it asks which one.
         html += '<div id="explorer_upload_overlay"><div class="text-center fw-bold fg-primary"><span class="bi bi-cloud-arrow-up fs-4xl d-block"></span>' + esc((state.mode === 'all') ? L.drop_to_pick_folder : L.drop_to_upload) + '</div></div>';
+        hideRowTips(container);
         container.innerHTML = html;
 
         // The tiles just drawn carry their address in data-src; hand them to
@@ -11760,8 +11761,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
                 }
 
-                createdNotice(notice);
-                openMadeFile(response.file);
+                openMadeFile(response.file, notice);
             });
         });
     }
@@ -11773,8 +11773,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     }
 
     // A file just made from the New menu, selected in the list and opened
-    // in the file window.
-    function openMadeFile(file) {
+    // in the file window. The notice is said once the window is open: on a
+    // phone the window covers the page, and a toast under it is never seen.
+    function openMadeFile(file, notice) {
         var made = { kind: 'file', id: file.id, name: file.name, can_edit: true };
 
         reload(function () {
@@ -11783,6 +11784,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             if (item) { setSelection([item], item); }
 
             openFileEditor(item || made);
+
+            if (notice) {
+                pgUI.dialog.on(document.getElementById('file_edit_modal'), 'shown', function () { createdNotice(notice); }, { once: true });
+            }
         });
     }
 
@@ -11944,8 +11949,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     pushUndo({ undo: { type: 'bin', items: [{ kind: 'file', id: response.file.id }] }, redo: null });
                 }
 
-                createdNotice(notice);
-                openMadeFile(response.file);
+                openMadeFile(response.file, notice);
             });
         });
     }
@@ -13552,6 +13556,20 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (on) { row.setAttribute('aria-current', 'page'); } else { row.removeAttribute('aria-current'); }
     }
 
+    // A row's title shows as a popover while the pointer is on it. Rows
+    // redrawn under the pointer (a reload after a save or a new file) take
+    // their trigger away and the popover stays at the top of the page for
+    // good, taking the first Escape too; it is hidden before the redraw.
+    function hideRowTips(scope) {
+        if (!scope || !window.pgUI) { return; }
+
+        scope.querySelectorAll('[title], [data-bs-original-title]').forEach(function (el) {
+            var tip = pgUI.popover.find(el) || pgUI.tooltip.find(el);
+
+            if (tip) { tip.hide(); }
+        });
+    }
+
     function loadTreeChildren(listElement, nodeId, done) {
 
         if (insideCatalog()) { loadCatalogTreeChildren(listElement, nodeId, done); return; }
@@ -13559,6 +13577,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         api({ type: 'explorer_tree', node_id: nodeId }, function (response) {
             if (response.status !== 'success') { if (done) { done(); } return; }
 
+            hideRowTips(listElement);
             listElement.innerHTML = '';
 
             response.children.forEach(function (node) {
@@ -13593,6 +13612,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             if (response.status !== 'success') { if (done) { done(); } return; }
 
+            hideRowTips(listElement);
             listElement.innerHTML = '';
 
             response.children.forEach(function (node) {
@@ -16173,6 +16193,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 });
             });
         }
+
+        // A tip left shown takes the first Escape (Bootstrap's capture
+        // handler hides it and stops the key), so Escape would not answer
+        // Cancel. An item's popover is left so when the list is redrawn
+        // under the pointer (a save reloads it): its row is gone and it
+        // never hides. A tip no longer in the page lets the key through.
+        document.querySelectorAll('.popover.show, .tooltip.show').forEach(function (tip) { tip.remove(); });
 
         document.getElementById('file_close_title').textContent = fmt(L.changes_not_saved, [document.getElementById('file_edit_name').value || fileEdit.file.name]);
         fileCloseModal.show();

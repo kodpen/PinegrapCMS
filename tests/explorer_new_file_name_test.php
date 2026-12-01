@@ -162,7 +162,7 @@ function test_explorer_new_menu_rows()
 
 	pg_assert_contains("askNewFileName('txt', folderId, function (name, notice)", $file, 'New File asks the name first');
 	pg_assert_contains("type: 'explorer_create_file', folder_id: folderId, name: name", $file, 'and is made under it');
-	pg_assert_contains('openMadeFile(response.file);', $file, 'and opened in the file window');
+	pg_assert_contains('openMadeFile(response.file, notice);', $file, 'and opened in the file window, the notice said there');
 	pg_assert_false(strpos($file, 'pendingRename') !== false, 'no longer named in place');
 	pg_assert_contains("var name = (ask.kind === 'txt') ? response.file_name : response.name;", $folders, 'a typed ending is kept');
 	pg_assert_contains("ending.hidden = !!typed;", $folders, '".txt" is shown until an ending is typed');
