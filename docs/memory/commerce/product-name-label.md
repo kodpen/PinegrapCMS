@@ -20,5 +20,5 @@ description: In the panel a product's short_description is "Product Name" (Turki
 
 ## What stays "Short Description"?
 - A product group's, a page's and a calendar event's field; printed orders, e-mails, template variables, the CSV import heading `Short Description`.
-- Nothing stored or in the API changes. The two product routes' `short_description` parameter says it is the name customers see and `name` is the SKU; the MCP tools take the text from the schema (`commerce/api-product-name-and-dimensions.md`).
+- Nothing stored or in the API changes. The create route's (`POST /products`) `short_description` parameter says it is the name customers see and `name` is the SKU; the MCP tools take the text from the schema (`commerce/api-product-name-and-dimensions.md`); the update tool is at its size budget (`tests/mcp_tool_budget_test.php`).
 - Test: `tests/product_name_label_test.php`.
