@@ -251,7 +251,12 @@ function pg_amazon_token_expired($result)
         return false;
     }
 
-    return stripos(pg_amazon_error_text($result), 'expired') !== false;
+    // The reason usually comes in details, beside the general "Access to
+    // requested resource is denied." message.
+    $details = (isset($result['data']['errors'][0]['details']) && is_string($result['data']['errors'][0]['details']))
+        ? $result['data']['errors'][0]['details'] : '';
+
+    return (stripos(pg_amazon_error_text($result), 'expired') !== false) || (stripos($details, 'expired') !== false);
 }
 
 /**

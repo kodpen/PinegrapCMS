@@ -156,6 +156,14 @@ function test_amazon_error_text_and_retry()
 
 	pg_assert_true(pg_amazon_token_expired(array('status' => 403, 'data' => amazon_test_fixture('token-expired.json'))));
 	pg_assert_false(pg_amazon_token_expired(array('status' => 403, 'data' => amazon_test_fixture('unauthorized.json'))));
+
+	// SP-API's usual shape: the general refusal as the message, the reason
+	// in details.
+	pg_assert_true(pg_amazon_token_expired(array('status' => 403, 'data' => array('errors' => array(array(
+		'code' => 'Unauthorized', 'message' => 'Access to requested resource is denied.',
+		'details' => 'The access token you provided has expired.'))))), 'expired named in details');
+	pg_assert_false(pg_amazon_token_expired(array('status' => 400, 'data' => array('errors' => array(array(
+		'code' => 'InvalidInput', 'message' => 'Bad', 'details' => 'The access token you provided has expired.'))))));
 }
 
 /* ------------------------------------------------------- the pasted token */
