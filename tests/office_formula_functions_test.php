@@ -94,6 +94,24 @@ function test_office_formula_functions_local_names_stand_apart()
 	}
 }
 
+function test_office_formula_functions_name_key_folds_turkish_letters()
+{
+	pg_assert_same('EGER', pg_office_formula_name_key("E\xC4\x9EER"), 'ğ reads as G');
+	pg_assert_same('EGER', pg_office_formula_name_key("e\xC4\x9Fer"), 'lower case');
+	pg_assert_same('DEGIL', pg_office_formula_name_key("DE\xC4\x9E\xC4\xB0L"), 'İ reads as I');
+	pg_assert_same('SCOU', pg_office_formula_name_key("\xC5\x9F\xC3\xA7\xC3\xB6\xC3\xBC"), 'ş ç ö ü');
+	pg_assert_same('KAREKOK', pg_office_formula_name_key("KAREK\xC3\x96K"), 'Ö reads as O');
+
+	$result = office_formula_functions_test_node('/assets/js/pg_office_formula.js', 'var F = window.pgOfficeFormula;
+console.log(JSON.stringify(["EĞER", "eğer", "DEĞİL", "şçöü", "KAREKÖK"].map(F.nameKey)));');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('EGER', 'EGER', 'DEGIL', 'SCOU', 'KAREKOK'), $result, 'the twin folds as PHP does');
+}
+
 function test_office_formula_functions_give_the_names()
 {
 	pg_assert_same(array('SUM' => 'TOPLA', 'AVERAGE' => 'ORTALAMA', 'MIN' => "M\xC4\xB0N", 'MAX' => 'MAK', 'COUNT' => 'SAY'), pg_office_formula_names('tr'), 'Turkish names');

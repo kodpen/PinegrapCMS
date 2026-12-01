@@ -146,15 +146,21 @@ function pg_office_formula_view_functions($language)
 }
 
 /**
- * A typed function name folded for comparison: upper case, and the Turkish
- * dotted and dotless i read as I, so "min", "MİN" and "mın" are one name.
+ * A typed function name folded for comparison: upper case, the Turkish dotted
+ * and dotless i read as I, so "min", "MİN" and "mın" are one name, and the
+ * other Turkish letters read without their marks (ğ G, ş S, ç C, ö O, ü U),
+ * so the calculator's unaccented spelling "EGER" is "EĞER".
  *
  * @param string $name
  * @return string
  */
 function pg_office_formula_name_key($name)
 {
-    $name = str_replace(array("\xC4\xB1", "\xC4\xB0"), 'I', (string) $name);
+    $name = str_replace(
+        array("\xC4\xB1", "\xC4\xB0", "\xC4\x9F", "\xC4\x9E", "\xC5\x9F", "\xC5\x9E", "\xC3\xA7", "\xC3\x87", "\xC3\xB6", "\xC3\x96", "\xC3\xBC", "\xC3\x9C"),
+        array('I', 'I', 'G', 'G', 'S', 'S', 'C', 'C', 'O', 'O', 'U', 'U'),
+        (string) $name
+    );
 
     return strtoupper($name);
 }

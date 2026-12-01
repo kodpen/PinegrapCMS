@@ -92,9 +92,14 @@
         LOCAL[language] = local;
     }
 
-    // Upper case, the Turkish dotted and dotless i read as I.
+    // Upper case, the Turkish dotted and dotless i read as I and the other
+    // Turkish letters without their marks ("EGER" is "EĞER").
+    var MARKS = { 'ı': 'I', 'İ': 'I', 'ğ': 'G', 'Ğ': 'G', 'ş': 'S', 'Ş': 'S', 'ç': 'C', 'Ç': 'C', 'ö': 'O', 'Ö': 'O', 'ü': 'U', 'Ü': 'U' };
+
     function nameKey(name) {
-        return String(name).replace(/[ıİ]/g, 'I').replace(/[a-z]/g, function (letter) {
+        return String(name).replace(/[ıİğĞşŞçÇöÖüÜ]/g, function (letter) {
+            return MARKS[letter];
+        }).replace(/[a-z]/g, function (letter) {
             return letter.toUpperCase();
         });
     }
