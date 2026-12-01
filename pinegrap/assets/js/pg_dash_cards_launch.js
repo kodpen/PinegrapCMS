@@ -70,6 +70,15 @@
         }
     }
 
+    // Another dialog keeps the question back: Site Settings opened from a
+    // #settings address (open, or its fragment still loading) or any other
+    // open dialog. Closing Site Settings redraws the card, which asks then.
+    function dialogInTheWay() {
+        var hash = String(window.location.hash || "");
+        return (hash === "#settings") || (hash.indexOf("#settings/") === 0)
+            || !!(pgUI.anyOpen && pgUI.anyOpen("dialog"));
+    }
+
     // "What is this site for?": eight choice cards (the Design examples'
     // radio group: ring and mark on the chosen one), two a row (one on a
     // phone), "Choose" the fill and "Later" quiet.
@@ -720,7 +729,7 @@
             body.appendChild(foot);
         }
 
-        if (data.ask && !asked && window.pgUI) {
+        if (data.ask && !asked && window.pgUI && !dialogInTheWay()) {
             asked = true;
             purposeDialog(data);
         } else if (!summaryOpened && window.pgUI && window.location.hash === "#launch-summary") {
