@@ -413,3 +413,15 @@ function test_collection_pages_phone_keeps_buttons()
 	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-pw-foot:not\(\.sd-nc-foot\)[^{]*\{[^}]*display:\s*none/', $css), 'the sheet hides the key hints only');
 	pg_assert_true(!preg_match('/\.sd-pw-sheet \.sd-pw-foot[,\s{]/', $css), 'no sheet rule hides every .sd-pw-foot');
 }
+
+// On a phone a field's kind button keeps its name and arrow inside its
+// column (before, "Option set" and "Rich text" were cut at 390 px with the
+// arrow out of sight), and the footer's note takes its own line so Back and
+// Create stay side by side.
+function test_collection_pages_phone_fields_fit()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-field \{[^}]*grid-template-columns:\s*14px 1fr 1fr 26px/', $css), 'the kind column is as wide as the name on a phone');
+	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-kind \{[^}]*font-size:\s*14px/', $css), 'the kind button text is 14 px on a phone');
+	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-nc-note \{[^}]*flex:\s*1 0 100%/', $css), 'the note takes its own line on a phone');
+}
