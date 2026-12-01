@@ -1136,12 +1136,25 @@ function local_sale_complete($user, $input)
     unset($_SESSION['ecommerce']['local_sale_customer']);
 
     // What the operator picked is remembered for the next sale: the till and
-    // the way people pay rarely change between two customers. A split is
-    // this sale's; the next one starts from the till's usual way.
+    // the way people pay rarely change between two customers.
     $pay_method = (string) $res['result']['method'];
-    $_SESSION['ecommerce']['local_sale_payment'] = array('method' => ($pay_method === 'split') ? 'cash' : $pay_method, 'till' => (int) ($input['pay_till'] ?? 0));
+    $_SESSION['ecommerce']['local_sale_payment'] = array('method' => local_sale_next_method($pay_method), 'till' => (int) ($input['pay_till'] ?? 0));
 
     return $res;
+}
+
+/**
+ * The way of paying the next sale starts from. A split and "Collect later"
+ * belong to this buyer (the amount left owed on their account), and the next
+ * sale starts with no customer: it starts from cash instead, so a walk-in
+ * buyer's money is not left unrecorded and owed by the walk-in account.
+ *
+ * @param string $method the way this sale was paid
+ * @return string
+ */
+function local_sale_next_method($method)
+{
+    return in_array((string) $method, array('split', 'later'), true) ? 'cash' : (string) $method;
 }
 
 /**

@@ -479,6 +479,13 @@
 
     /* ── Done / new sale ──────────────────────────────────────────────── */
 
+    // The way of paying the next sale starts from: a split and "Collect
+    // later" are this buyer's (the next sale has no customer yet), so they
+    // fall back to cash, as the server remembers it (local_sale_next_method()).
+    function nextSaleMethod(method) {
+        return ((method === 'split') || (method === 'later')) ? 'cash' : method;
+    }
+
     function showDone(result) {
         el.done.innerHTML = result.html;
         el.done.hidden = false;
@@ -493,7 +500,9 @@
         }
         if (state.method === 'split') {
             resetSplit();
-            setMethod('cash', false);
+        }
+        if (nextSaleMethod(state.method) !== state.method) {
+            setMethod(nextSaleMethod(state.method), false);
         }
         refreshChange();
         refreshSavebar();
