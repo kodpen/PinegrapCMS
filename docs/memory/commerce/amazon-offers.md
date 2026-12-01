@@ -6,7 +6,7 @@ module: amazon
 
 ## How does an article reach Amazon?
 - `mp_amazon_create_listings()` (`connectors/amazon.php`, entry `create_listings`) puts an offer on a product Amazon's catalogue already has. A product the catalogue lacks is created as a new product (`amazon-new-products.md`).
-- Each product is its own listing, SKU = the product's code (`products.name`, at most 40). Calls: `GET /catalog/2022-04-01/items` (searchCatalogItems, 20 barcodes a call, one identifier type a call, includedData identifiers, productTypes, summaries); then a product's `PUT /listings/2021-08-01/items/{seller}/{sku}` with `mode=VALIDATION_PREVIEW`, and only when the preview passes the same body without it.
+- Each product is its own listing, SKU = the product's code (`products.name`, at most 40). Calls: `GET /catalog/2022-04-01/items` (searchCatalogItems, 20 barcodes a call, one identifier type a call, includedData identifiers, productTypes, summaries, every page by its `nextToken`, ten at most, since #12695); then a product's `PUT /listings/2021-08-01/items/{seller}/{sku}` with `mode=VALIDATION_PREVIEW`, and only when the preview passes the same body without it.
 
 ## How is the barcode matched?
 - `pg_amazon_identifier()`: the product's first barcode, spaces and dashes taken out, must be 8, 12, 13 or 14 digits with a correct check digit (`pg_amazon_gtin_valid()`). 12 digits search as UPC, 14 as GTIN, the others as EAN (JAN on amazon.co.jp).
@@ -15,7 +15,7 @@ module: amazon
 ## What is in the offer? (`pg_amazon_offer_body()`)
 - `requirements` LISTING_OFFER_ONLY; `productType` the catalogue product's type in the marketplace, else the article's paired type.
 - Attributes: `condition_type` new_new, `merchant_suggested_asin`, `purchasable_offer` with the marketplace's currency and `our_price[0].schedule[0].value_with_tax`, `fulfillment_availability` channel DEFAULT with the article's quantity (never below 0).
-- Price: `pg_amazon_offer_price()`, the checkout's tax-inclusive price in hundredths times the rate from the base currency (`mp_amazon_rate()`, `pg_currency_rate()` of today), rounded half away from zero; whole yen for JPY.
+- Price: `pg_amazon_offer_price()`, the checkout's tax-inclusive price in hundredths times `mp_amazon_rate()`, rounded half away from zero; whole yen for JPY. The rate is `1 / pg_currency_rate()` of today (`pg_amazon_market_rate()`): the table holds base units per unit of the currency. Before #12695 it was used unturned: prices about 38 times too high from a TRY shop on amazon.de (eBay, Etsy: #12687).
 
 ## What is refused, and where does it show?
 - The whole article, before any call (the article's row): no marketplace, a seller id of the wrong shape, no rate, an item with no price, or no item with a barcode Amazon can be searched by (the first reason given).
@@ -28,4 +28,4 @@ module: amazon
 - The create verdict carries no `content_id`, so the job's listing state pass reads the ASIN once Amazon has processed the submission.
 
 ## What is not verified?
-- Built in AZ3 from Amazon's documentation; fixtures `tests/fixtures/amazon/catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. A 429 on a listing call retries the article; stock and price are paced by the answers' limits (`amazon-stock-price.md`). Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.
+- Built in AZ3 from Amazon's documentation; fixtures `catalog-search.json`, `listing-*.json`; tests `tests/amazon_listings_test.php`. A 429 on a listing call retries the article. Whether a 400 of putListingsItem carries `issues`, and whether amazon.co.jp needs JAN rather than EAN, show on the owner's first try.

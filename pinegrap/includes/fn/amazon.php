@@ -251,7 +251,12 @@ function pg_amazon_token_expired($result)
         return false;
     }
 
-    return stripos(pg_amazon_error_text($result), 'expired') !== false;
+    // The reason usually comes in details, beside the general "Access to
+    // requested resource is denied." message.
+    $details = (isset($result['data']['errors'][0]['details']) && is_string($result['data']['errors'][0]['details']))
+        ? $result['data']['errors'][0]['details'] : '';
+
+    return (stripos(pg_amazon_error_text($result), 'expired') !== false) || (stripos($details, 'expired') !== false);
 }
 
 /**
@@ -819,6 +824,24 @@ function pg_amazon_catalog_matches($data, $marketplace_id)
 function pg_amazon_currency_digits($currency)
 {
     return (strtoupper((string) $currency) === 'JPY') ? 0 : 2;
+}
+
+/**
+ * The rate an offer's price is multiplied by, units of the marketplace's
+ * currency per unit of the shop's, from a rate of the dated table
+ * (pg_currency_rate()), which holds base units per unit of the currency;
+ * null when there is none. Pure.
+ *
+ * @param mixed $base_per_unit
+ * @return float|null
+ */
+function pg_amazon_market_rate($base_per_unit)
+{
+    if (!is_numeric($base_per_unit) || ((float) $base_per_unit <= 0)) {
+        return null;
+    }
+
+    return 1 / (float) $base_per_unit;
 }
 
 /**

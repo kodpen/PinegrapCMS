@@ -135,6 +135,19 @@ function test_amazon_offer_price_in_the_marketplace_currency()
 	pg_assert_same(null, pg_amazon_offer_price(10, 0, 'EUR'));
 }
 
+// The dated rate table holds base units per unit of the currency (a TRY shop:
+// 1 EUR = 38.5 TRY), the offer multiplies by units of the marketplace's
+// currency per base unit, so the rate is turned round.
+function test_amazon_market_rate_turns_the_ledger_rate_round()
+{
+	pg_assert_same(0.025, pg_amazon_market_rate(40));
+	pg_assert_same(100.0, pg_amazon_offer_price(3850, pg_amazon_market_rate(38.5), 'EUR'), '3,850 TRY at 38.5 TRY a euro is 100 EUR');
+	pg_assert_same(1.0, pg_amazon_market_rate(1));
+	pg_assert_same(null, pg_amazon_market_rate(0));
+	pg_assert_same(null, pg_amazon_market_rate(null));
+	pg_assert_same(null, pg_amazon_market_rate('x'));
+}
+
 function test_amazon_offer_body_is_an_offer_only_listing()
 {
 	$body = pg_amazon_offer_body(amazon_listings_item('KOFFER-55-BLAU', '4006381333931', 99.9, -2),
@@ -374,6 +387,36 @@ function test_amazon_create_listings_several_asins_and_retry()
 	$call = amazon_listings_call(array(AMAZON_LISTINGS_SEARCH_EAN => array(503, 'unauthorized.json')), $calls);
 	$result = mp_amazon_create_listings(amazon_listings_account(), array(amazon_listings_item('KOFFER-55-BLAU', '4006381333931')), $call, 1.0);
 	pg_assert_true($result['retry']);
+}
+
+// Twenty barcodes can match more than twenty catalogue products: the search
+// walks the pages by their token, so a second product of a barcode on the
+// next page is still seen and the offer is not guessed.
+function test_amazon_create_listings_reads_every_catalogue_page()
+{
+	$first = amazon_listings_fixture('catalog-search.json');
+	$second = $first;
+	$first['items'] = array($first['items'][0]);
+	$first['pagination'] = array('nextToken' => 'page/2+');
+	$second['items'] = array($second['items'][1]);
+	$second['items'][0]['identifiers'][0]['identifiers'][] = array('identifierType' => 'EAN', 'identifier' => '4006381333931');
+	$paths = array();
+	$call = function ($region, $path, $max_body = 1048576, $method = 'GET', $body = null) use ($first, $second, &$paths) {
+		$paths[] = $method . ' ' . $path;
+
+		if ($method !== 'GET') {
+			return array('ok' => true, 'status' => 200, 'data' => amazon_listings_fixture('listing-accepted.json'), 'error' => '');
+		}
+
+		return array('ok' => true, 'status' => 200, 'data' => (strpos($path, 'pageToken=') !== false) ? $second : $first, 'error' => '');
+	};
+
+	$result = mp_amazon_create_listings(amazon_listings_account(), array(amazon_listings_item('KOFFER-55-BLAU', '4006381333931')), $call, 1.0);
+
+	pg_assert_true($result['ok']);
+	pg_assert_contains('B07N4M94X4, B0CXYZ1234', $result['data']['results']['KOFFER-55-BLAU']['error']);
+	pg_assert_same(2, count($paths), 'two pages read, no offer sent');
+	pg_assert_contains('&pageToken=page%2F2%2B', $paths[1]);
 }
 
 /* --------------------------------------------------------- listing_status */

@@ -423,7 +423,9 @@ function mp_amazon_rate($currency) {
 
 	$rate = pg_currency_rate($currency, date('Y-m-d'));
 
-	return is_array($rate) ? (float)$rate['rate'] : null;
+	// The table holds base units per unit of $currency; the offer needs the
+	// other way round.
+	return is_array($rate) ? pg_amazon_market_rate($rate['rate']) : null;
 
 }
 
@@ -473,27 +475,47 @@ function mp_amazon_catalog_search($call, $marketplace, $identifiers) {
 
 		foreach (array_chunk(array_values(array_unique($values)), 20) as $chunk) {
 
-			$answer = call_user_func($call, $region, '/catalog/2022-04-01/items?identifiers=' . rawurlencode(implode(',', $chunk))
-				. '&identifiersType=' . rawurlencode($type) . '&marketplaceIds=' . rawurlencode($marketplace)
-				. '&includedData=identifiers,productTypes,summaries&pageSize=20');
+			// A barcode can belong to several products, so twenty barcodes
+			// can match more than the twenty a page holds: the pages are
+			// walked by their token, or a product on the next one would be
+			// missed and an offer guessed, or a new product made, for a
+			// barcode Amazon has twice.
+			$token = '';
 
-			if (!$answer['ok']) {
+			for ($page = 0; $page < 10; $page++) {
 
-				return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
+				$answer = call_user_func($call, $region, '/catalog/2022-04-01/items?identifiers=' . rawurlencode(implode(',', $chunk))
+					. '&identifiersType=' . rawurlencode($type) . '&marketplaceIds=' . rawurlencode($marketplace)
+					. '&includedData=identifiers,productTypes,summaries&pageSize=20'
+					. (($token !== '') ? '&pageToken=' . rawurlencode($token) : ''));
 
-			}
+				if (!$answer['ok']) {
 
-			foreach (pg_amazon_catalog_matches($answer['data'], $marketplace) as $key => $found) {
+					return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer));
 
-				$matches[$key] = isset($matches[$key]) ? $matches[$key] : array();
+				}
 
-				foreach ($found as $one) {
+				foreach (pg_amazon_catalog_matches($answer['data'], $marketplace) as $key => $found) {
 
-					if (!in_array($one['asin'], array_column($matches[$key], 'asin'), true)) {
+					$matches[$key] = isset($matches[$key]) ? $matches[$key] : array();
 
-						$matches[$key][] = $one;
+					foreach ($found as $one) {
+
+						if (!in_array($one['asin'], array_column($matches[$key], 'asin'), true)) {
+
+							$matches[$key][] = $one;
+
+						}
 
 					}
+
+				}
+
+				$token = isset($answer['data']['pagination']) ? pg_amazon_text($answer['data']['pagination'], 'nextToken') : '';
+
+				if ($token === '') {
+
+					break;
 
 				}
 
