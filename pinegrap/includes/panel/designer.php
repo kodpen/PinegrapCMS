@@ -229,6 +229,9 @@ function pg_panel_designer($request, $action)
         // The "Clicks" layer's figures: the sub action asks the Visitors
         // right itself.
         $content_ok[] = 'page_clicks';
+        // The Prototype view's Visitors lens: the same right, asked by the
+        // sub action; pages hidden from the operator are left out.
+        $content_ok[] = 'prototype_visitors';
         // My library: the content roles see the items and add a copy; the
         // calls check pg_library_may() themselves.
         $content_ok[] = 'library_list';
@@ -1648,6 +1651,13 @@ function pg_panel_designer($request, $action)
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_status.php');
             respond(pg_proto_status($request, $user));
+            break;
+
+        // The Visitors lens's views a live page (includes/fn/prototype_visitors.php):
+        // read-only, for whoever may open Visitors as the Clicks layer.
+        case 'prototype_visitors':
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_visitors.php');
+            respond(pg_proto_visitors($request, $user));
             break;
 
         case 'prototype_links':
