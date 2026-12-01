@@ -409,6 +409,14 @@ function pg_booking_pay_charge($method, $token, $now)
         $lines[] = $row;
     }
 
+    // A service that posts the visitor back (Pay With iyzico, a 3-D Secure
+    // page) sends a cross-site POST to booking_slots.php, which a Lax session
+    // cookie does not follow: the return would find no open deposit, and the
+    // new session's cookie would replace the visitor's. As the checkout does.
+    if ($return_mode !== '') {
+        pg_session_cookie_allow_cross_site();
+    }
+
     $total = (int) $order['total'];
     $answer = pg_payment_call($key, 'authorize', array($order, $total, array(
         'token'         => (string) $token,

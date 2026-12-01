@@ -153,6 +153,10 @@ function test_booking_deposit_pay_wiring()
 	pg_assert_contains("pg_booking_confirm(\$booking, 'requested', \$now)", $pay, 'paid on arrival is a request');
 	pg_assert_contains("'/booking_slots.php?mode='", $pay, 'a payment page comes back to booking_slots.php');
 	pg_assert_contains('get_token_field()', $pay);
+	$charge = substr($pay, strpos($pay, 'function pg_booking_pay_charge'));
+	$cookie = strpos($charge, 'pg_session_cookie_allow_cross_site();');
+	pg_assert_true(($cookie !== false) && ($cookie < strpos($charge, "pg_payment_call(\$key, 'authorize'")), 'the session cookie is re-issued for a gateway that posts back cross-site before the visitor is sent there');
+	pg_assert_contains("if (\$return_mode !== '') {\n        pg_session_cookie_allow_cross_site();", $charge, 'only for a driver that comes back');
 
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_booking.js');
 	pg_assert_contains("answer.status === 'pay'", $script);
