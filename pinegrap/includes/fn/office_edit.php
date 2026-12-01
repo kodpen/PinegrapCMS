@@ -518,8 +518,10 @@ function pg_office_xlsx_typed($text, $was, $format, $date1904)
  * The formula a typed text becomes, as Excel stores it (English names,
  * commas, no leading "="), or null when the text is not one: it must start
  * with "=" and be a simple formula (pg_office_formula_parse()), typed with
- * the English function names or those of the panel's language. A cell
- * formatted as text (@) takes the text as it is, as in Excel.
+ * the English function names or those of the panel's language, its figures
+ * the way the site writes them (pg_office_formula_typed(): "=B2*1,5" where
+ * the decimal is a comma). A cell formatted as text (@) takes the text as it
+ * is, as in Excel.
  *
  * @param string $text     the cleaned text
  * @param string $format   the cell's number format kind: date, text or ''
@@ -534,7 +536,7 @@ function pg_office_xlsx_typed_formula($text, $format, $language)
         return null;
     }
 
-    $tree = pg_office_formula_parse($text, (string) $language);
+    $tree = pg_office_formula_parse(pg_office_formula_typed($text, pg_office_typed_decimal_mark() === ','), (string) $language);
 
     return ($tree === null) ? null : pg_office_formula_text($tree);
 }

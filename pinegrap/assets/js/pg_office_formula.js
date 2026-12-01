@@ -151,6 +151,46 @@
         return null;
     }
 
+    // As pg_office_formula_typed(): a typed formula read the site's way. Where
+    // the decimal is a comma, a comma between two digits of a figure is its
+    // decimal comma ("B2*1,5" is "B2*1.5"); any other comma, ";" and a comma
+    // followed by a space part arguments; a digit inside a word starts no
+    // figure.
+    function typed(value, decimalComma) {
+        value = String(value === null || value === undefined ? '' : value);
+
+        if (!decimalComma || value.indexOf(',') < 0) {
+            return value;
+        }
+
+        var out = '';
+        var at = 0;
+        var before = /[A-Za-z0-9_.$\u0080-\uFFFF]/;
+        var figure = /^([0-9]+),(?=[0-9])/;
+
+        while (at < value.length) {
+            var character = value.charAt(at);
+            var match = (character >= '0' && character <= '9' && !(at > 0 && before.test(value.charAt(at - 1))))
+                ? figure.exec(value.slice(at)) : null;
+
+            if (match) {
+                out += match[1] + '.';
+                at += match[0].length;
+
+                var digits = /^[0-9]*/.exec(value.slice(at))[0];
+
+                out += digits;
+                at += digits.length;
+                continue;
+            }
+
+            out += character;
+            at++;
+        }
+
+        return out;
+    }
+
     // [kind, text] tokens, or null for a character no simple formula holds.
     function tokens(text) {
         var list = [];
@@ -659,27 +699,28 @@
     }
 
     // A tree as text without "=": Excel's stored form, or with the
-    // language's function names for showing.
-    function text(node, language) {
+    // language's function names for showing; with decimalComma a figure
+    // takes the decimal comma and arguments are parted by "; ".
+    function text(node, language, decimalComma) {
         switch (node.type) {
             case 'number':
-                return numberText(node.value);
+                return decimalComma ? numberText(node.value).replace('.', ',') : numberText(node.value);
             case 'cell':
                 return (node.absolute_column ? '$' : '') + columnName(node.column) + (node.absolute_row ? '$' : '') + node.row;
             case 'range':
-                return text(node.from, language) + ':' + text(node.to, language);
+                return text(node.from, language, decimalComma) + ':' + text(node.to, language, decimalComma);
             case 'group':
-                return '(' + text(node.inner, language) + ')';
+                return '(' + text(node.inner, language, decimalComma) + ')';
             case 'unary':
-                return node.op + text(node.operand, language);
+                return node.op + text(node.operand, language, decimalComma);
             case 'percent':
-                return text(node.operand, language) + '%';
+                return text(node.operand, language, decimalComma) + '%';
             case 'binary':
-                return text(node.left, language) + node.op + text(node.right, language);
+                return text(node.left, language, decimalComma) + node.op + text(node.right, language, decimalComma);
             case 'function':
                 return names(language)[node.name] + '(' + node.arguments.map(function (child) {
-                    return text(child, language);
-                }).join(',') + ')';
+                    return text(child, language, decimalComma);
+                }).join(decimalComma ? '; ' : ',') + ')';
         }
 
         return '';
@@ -1401,6 +1442,7 @@
         names: names,
         nameKey: nameKey,
         functionName: functionName,
+        typed: typed,
         tokens: tokens,
         parse: parse,
         cells: cells,
