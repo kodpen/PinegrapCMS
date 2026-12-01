@@ -574,6 +574,7 @@
 - screen-follows-drawing.md: A screen with a drawing is built as drawn: button order, sentences, pills, links; a words-only description beside it gives way (owner, 2026-11-21) [decision: here]
 - screen-step-fixes-what-it-meets.md: Working rule (owner 2026-11-29): a step that changes an old screen fixes what it meets on it in the same PR, a part not yet in the look or a fault; what does not fit is named, never passed in silence [decision: here]
 - screen-step-opens-screen.md: Working rule (owner 2026-11-29): a step that changes a panel or Workspace screen opens it on a sandbox before the ready label; the PR's "Screen check" names the widths and states [decision: here]
+- second-dev-machine.md: The owner's second Windows PC: no site, tools under C:\dev\tools (PHP 8.5, MySQL 8.0, gh, Playwright), the clone kept LF, the test memory limit, sandboxes there
 - session-checks.md: Working rule (2026-10-25): what a session checks before its PR: its area's tests and what the change touches, its own analysis cache, a sandbox with a reason (always a screen step), no review chains
 - session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft [decision: here]
 - share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data [decision: here]
