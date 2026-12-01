@@ -61,6 +61,20 @@ function test_affiliate_sign_up_kept_code()
 	pg_assert_contains('pg_aff_kept_code(', $classic, 'the classic screen opens with the kept code');
 }
 
+// The second mail of a sign-up: the welcome when the program approves by
+// itself, the staff's approval request otherwise; an affiliate approved
+// before the form was sent again (a changed address) gets neither.
+function test_affiliate_sign_up_second_mail()
+{
+	pg_assert_same('welcome', pg_aff_sign_up_mail(true, 0), 'automatic approval welcomes a new affiliate');
+	pg_assert_same('approval', pg_aff_sign_up_mail(false, null), 'staff approve a new request');
+	pg_assert_same('approval', pg_aff_sign_up_mail(false, '0'), 'a pending request asks again');
+	pg_assert_same('', pg_aff_sign_up_mail(true, 1), 'no second welcome');
+	pg_assert_same('', pg_aff_sign_up_mail(false, '1'), 'no approval request for an approved affiliate');
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/affiliate_sign_up_form.php');
+	pg_assert_contains('pg_aff_sign_up_mail(', $source, 'the handler asks it');
+}
+
 function test_affiliate_sign_up_widget_flags()
 {
 	pg_assert_same(array('has_terms' => true, 'no_terms' => false), pg_aff_flags(true), 'a terms page');
