@@ -14,9 +14,10 @@
  * Usage:  php tools/build_js.php           write every .min.js
  *         php tools/build_js.php --check   build into a temporary folder and
  *                                          compare; nothing is written (CI)
- * Needs:  Node.js with npx on the PATH. terser is fetched by npx at the
- *         version pinned in TERSER below, so every machine writes the same
- *         bytes; change it only together with a rebuild of every .min.js.
+ * Needs:  Node.js with npm on the PATH. terser is installed by npm, once a
+ *         run, into the temporary folder at the version pinned in TERSER
+ *         below, so every machine writes the same bytes; change it only
+ *         together with a rebuild of every .min.js.
  * Exit:   0 when every .min.js was written, or is current; 1 when a build
  *         failed or, with --check, a .min.js differs from its sources.
  *
@@ -54,6 +55,43 @@ if (!is_dir($work) && !mkdir($work, 0700, true)) {
 	exit(1);
 }
 
+// Removes the work folder and everything in it.
+function build_js_remove($folder)
+{
+	if (!is_dir($folder)) {
+		return;
+	}
+
+	$items = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($folder, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+
+	foreach ($items as $item) {
+		if ($item->isDir() && !$item->isLink()) {
+			@rmdir($item->getPathname());
+		} else {
+			@unlink($item->getPathname());
+		}
+	}
+
+	@rmdir($folder);
+}
+
+// terser is installed once and run with node for each bundle: npx resolved
+// it again from the registry for every bundle, minutes each when the
+// registry was slow.
+$tools = $work . '/terser';
+$lines = array();
+exec('npm install --no-save --no-package-lock --no-audit --no-fund --loglevel=error --prefix ' . escapeshellarg($tools) . ' ' . TERSER . ' 2>&1', $lines, $status);
+$terser = $tools . '/node_modules/terser/bin/terser';
+
+if (($status !== 0) || !is_file($terser)) {
+	echo 'FAIL  npm could not install ' . TERSER . " (exit $status)
+" . implode("
+", $lines) . "
+";
+	build_js_remove($work);
+	exit(1);
+}
+
 $failed = 0;
 $stale = 0;
 
@@ -79,7 +117,7 @@ foreach (pg_js_bundles() as $bundle => $sources) {
 	$output = $work . '/' . basename($bundle);
 	@unlink($output);
 
-	$command = 'npx --yes ' . TERSER . ' ' . implode(' ', array_map('escapeshellarg', $inputs))
+	$command = 'node ' . escapeshellarg($terser) . ' ' . implode(' ', array_map('escapeshellarg', $inputs))
 		. ' ' . TERSER_FLAGS . ' --output ' . escapeshellarg($output) . ' 2>&1';
 
 	$lines = array();
@@ -112,8 +150,7 @@ foreach (pg_js_bundles() as $bundle => $sources) {
 	echo 'wrote ' . $bundle . ' (' . number_format(strlen($built)) . " bytes)\n";
 }
 
-array_map('unlink', glob($work . '/*'));
-@rmdir($work);
+build_js_remove($work);
 
 if ($failed || $stale) {
 	echo "\n" . ($failed ? "$failed build(s) failed. " : '') . ($stale ? "$stale .min.js file(s) out of date." : '') . "\n";

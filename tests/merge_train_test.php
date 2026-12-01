@@ -314,13 +314,13 @@ function test_merge_train_order_caps_the_train()
 {
 	$prs = array();
 
-	for ($i = 1; $i <= 14; $i++) {
+	for ($i = 1; $i <= MERGE_TRAIN_MAX_PRS + 2; $i++) {
 		$prs[] = array('number' => 2000 + $i, 'product_lines' => $i, 'docs_only' => false);
 	}
 
 	$order = merge_train_order($prs);
-	pg_assert_same(12, count($order['train']));
-	pg_assert_same(array(2013, 2014), $order['later']);
+	pg_assert_same(MERGE_TRAIN_MAX_PRS, count($order['train']));
+	pg_assert_same(array(2001 + MERGE_TRAIN_MAX_PRS, 2002 + MERGE_TRAIN_MAX_PRS), $order['later']);
 }
 
 // PRs within the limit ride longest-waiting first, so a large one under the
@@ -340,16 +340,17 @@ function test_merge_train_order_small_longest_waiting_first()
 
 	pg_assert_same(array('alone' => array(), 'train' => array(1935, 1931, 1930, 1934, 1932), 'later' => array(1933)), merge_train_order($prs));
 
-	// The cap keeps the longest-waiting twelve.
+	// The cap keeps the longest-waiting MERGE_TRAIN_MAX_PRS.
 	$prs = array();
+	$count = MERGE_TRAIN_MAX_PRS + 2;
 
-	for ($i = 1; $i <= 14; $i++) {
-		$prs[] = array('number' => 2100 + $i, 'product_lines' => 15 - $i, 'docs_only' => false, 'eligible_since' => $now - (1000 * $i));
+	for ($i = 1; $i <= $count; $i++) {
+		$prs[] = array('number' => 2100 + $i, 'product_lines' => $count + 1 - $i, 'docs_only' => false, 'eligible_since' => $now - (1000 * $i));
 	}
 
 	$order = merge_train_order($prs);
-	pg_assert_same(array(2114, 2113, 2112), array_slice($order['train'], 0, 3));
-	pg_assert_same(12, count($order['train']));
+	pg_assert_same(array(2100 + $count, 2099 + $count, 2098 + $count), array_slice($order['train'], 0, 3));
+	pg_assert_same(MERGE_TRAIN_MAX_PRS, count($order['train']));
 	pg_assert_same(array(2102, 2101), $order['later']);
 }
 
