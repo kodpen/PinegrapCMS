@@ -137,7 +137,10 @@ function test_list_period_navigator_recognises_its_own_weeks()
 	}
 
 	pg_assert_true(in_array(pg_list_period_week_first_day(), array(0, 1), true), 'first day is Sunday or Monday');
-	pg_assert_same((lang(array('info' => '')) === 'tr') ? 1 : 0, pg_list_period_week_first_day(), 'Monday in Turkish');
+	pg_assert_same(pg_software_language_first_day(lang(array('info' => ''))), pg_list_period_week_first_day(), 'the panel language\'s first day');
+	pg_assert_same(1, pg_list_period_week_first_day('tr'), 'Monday in Turkish');
+	pg_assert_same(1, pg_list_period_week_first_day('de'), 'Monday in German');
+	pg_assert_same(0, pg_list_period_week_first_day('en'), 'Sunday in English');
 }
 
 function test_list_period_heading_follows_the_date_order()
