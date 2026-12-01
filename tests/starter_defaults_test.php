@@ -95,6 +95,6 @@ function test_starter_defaults_install_switches_jobs_on()
 	pg_assert_true(strpos($block, 'pg_search_audits_new_site_list(') !== false, 'the list comes from the pure helper');
 	pg_assert_true(strpos($block, 'pg_search_audits_dispatchable()') !== false, 'filtered against the catalogue');
 	pg_assert_true(strpos($block, 'job_dispatch_enabled = 1') !== false, 'the master switch goes on');
-	pg_assert_true(strpos($block, "lang('Site Settings › Updates and maintenance › Cron Jobs')") !== false, 'the step names where the switch is');
+	pg_assert_true(strpos($block, "lang('Site Settings › Updates and maintenance › Scheduled jobs')") !== false, 'the step names where the switch is');
 	pg_assert_true(strpos($source, "includes/fn/search_audits.php") !== false, 'the installer loads the helper module');
 }

@@ -3211,6 +3211,7 @@
     "Not scanned yet": "Henüz taranmadı",
     "Not scheduled": "Zamanlanmadı",
     "Not scheduled: Run Cron Jobs Automatically is off in Site Settings › Updates and maintenance › Cron Jobs.": "Zamanlanmamış: Site Ayarları › Güncellemeler ve Bakım › Cron işleri bölümünde Cron İşlerini Otomatik Yürüt kapalı.",
+    "Not scheduled: Run the jobs with the general job is off in Site Settings › Updates and maintenance › Scheduled jobs.": "Zamanlanmamış: Site Ayarları › Güncellemeler ve Bakım › Zamanlanmış görevler bölümünde İşleri genel işle birlikte çalıştır kapalı.",
     "Not scheduled: it runs only when Run now is pressed.": "Zamanlanmamış: yalnızca Şimdi çalıştır'a basıldığında çalışır.",
     "Not scheduled: nothing runs on its own": "Zamanlanmadı: hiçbir şey kendiliğinden çalışmıyor",
     "Not scored": "Puanlanmadı",

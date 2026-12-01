@@ -197,7 +197,7 @@ function pg_maintenance_cron_notes($name)
         case 'membership_job':
             return array(array(
                 'title' => lang('Expiry warnings'),
-                'text'  => lang('Switch them on under Accounts and sign-in › Registration & Membership.'),
+                'text'  => lang('Switch them on under Accounts and sign-in › Registration and membership.'),
             ));
         case 'update_exchange_rates':
             return array(array(

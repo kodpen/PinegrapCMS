@@ -1140,6 +1140,7 @@
     "Messages are read in opening hours. For anything urgent, call us; in an emergency, call 112.": "Mesajlar çalışma saatlerinde okunur. Acil bir konu için bizi arayın; acil durumda 112'yi arayın.",
     "Messages are read in opening hours. Running late for a booking today? Call us instead.": "Mesajlar çalışma saatlerinde okunur. Bugünkü randevunuza geç mi kalıyorsunuz? Bizi arayın.",
     "Messages are sent by the Webhook delivery job, which has to be selected under Cron Jobs. The test button sends at once.": "Mesajları Webhook gönderimi görevi gönderir; bu görev Cron işleri altında seçili olmalıdır. Test düğmesi hemen gönderir.",
+    "Messages are sent by the Webhook delivery job, which has to be selected under Scheduled jobs. The test button sends at once.": "Mesajları Webhook gönderimi görevi gönderir; bu görev Zamanlanmış görevler altında seçili olmalıdır. Test düğmesi hemen gönderir.",
     "Messages cannot be forwarded into a room with a guest.": "Misafirin bulunduğu odaya mesaj iletilemez.",
     "Messages from #{var:1}": "#{var:1} kanalından mesajlar",
     "Messages from {var:1} on": "{var:1} tarihinden itibaren mesajlar",
