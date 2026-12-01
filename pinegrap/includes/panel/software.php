@@ -632,6 +632,14 @@ function pg_panel_software_update($request, $action)
                 exit();
             }
 
+            // The package's files are in place: its archive is not reused by
+            // the next run with it (a second repair takes its own backup of
+            // what is installed now). Not fatal; an unmarked archive only
+            // keeps the reuse it had.
+            if (!pg_update_backup_mark_replaced(strtolower((string) $pin['sha256']))) {
+                log_activity(lang(array('string' => '{var:1} could not be written to disk.', 'vars' => array('data/update_backups.json'))));
+            }
+
             pg_vendor_update_forget();
 
             // The bytecode cache still holds the OLD files; dropped here, not

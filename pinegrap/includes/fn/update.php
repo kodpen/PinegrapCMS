@@ -3702,7 +3702,8 @@ function pg_update_backup_records_path()
 
 /**
  * The record: archive name => array('sha256', 'version', 'created', 'files',
- * 'added', 'package' - the SHA-256 of the package it was taken before).
+ * 'added', 'package' - the SHA-256 of the package it was taken before,
+ * 'replaced' - when that package's files were in place, 0 while not).
  * Entries that are not well formed are left out.
  *
  * @return array
@@ -3726,11 +3727,81 @@ function pg_update_backup_records()
                 'files'   => isset($record['files']) ? (int) $record['files'] : 0,
                 'added'   => isset($record['added']) ? (int) $record['added'] : 0,
                 'package' => (isset($record['package']) && (preg_match('/^[0-9a-f]{64}$/', (string) $record['package']) === 1)) ? (string) $record['package'] : '',
+                'replaced' => isset($record['replaced']) ? (int) $record['replaced'] : 0,
             );
         }
     }
 
     return $records;
+}
+
+/**
+ * The archive a run reuses instead of taking a backup of its own, or ''.
+ *
+ * A retry after a replace that failed part-way: the files on disk may
+ * already be partly the new version's, so a new backup would save a mix under
+ * the old version's name. The archive taken before this same package within
+ * the last day, by the same version, whose replace never finished, holds the
+ * files as they were. Once a run with the package finished, the next one (a
+ * second repair, a repair after a beta build) backs up what is there now:
+ * the old archive holds the files from before the first run, so undoing the
+ * next run with it would put back another state than the one it replaced.
+ *
+ * @param array  $records      pg_update_backup_records()
+ * @param string $version      VERSION
+ * @param string $package_hash SHA-256 of the package
+ * @param int    $now
+ * @return string
+ */
+function pg_update_backup_reusable(array $records, $version, $package_hash, $now)
+{
+    if ((string) $package_hash === '') {
+        return '';
+    }
+
+    foreach ($records as $name => $record) {
+        if (($record['version'] === (string) $version) && ($record['package'] !== '') && hash_equals($record['package'], (string) $package_hash)
+            && (($now - $record['created']) < 86400) && empty($record['replaced'])) {
+            return (string) $name;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * The record with every archive taken before a package marked as replaced
+ * at $now.
+ *
+ * @param array  $records      pg_update_backup_records()
+ * @param string $package_hash SHA-256 of the package
+ * @param int    $now
+ * @return array
+ */
+function pg_update_backup_record_mark(array $records, $package_hash, $now)
+{
+    foreach ($records as $name => $record) {
+        if (((string) $package_hash !== '') && ($record['package'] !== '') && hash_equals($record['package'], (string) $package_hash) && empty($record['replaced'])) {
+            $records[$name]['replaced'] = (int) $now;
+        }
+    }
+
+    return $records;
+}
+
+/**
+ * Called by the replace step once a package's files are in place: its
+ * archives are no longer reused by a later run (pg_update_backup_reusable()).
+ *
+ * @param string $package_hash SHA-256 of the package
+ * @return bool
+ */
+function pg_update_backup_mark_replaced($package_hash)
+{
+    $records = pg_update_backup_records();
+    $marked = pg_update_backup_record_mark($records, $package_hash, time());
+
+    return ($marked === $records) ? true : pg_update_backup_records_write($marked);
 }
 
 /**
@@ -4001,22 +4072,26 @@ function pg_update_backup_create($package)
     $now = time();
     $package_hash = (string) @hash_file('sha256', $package);
 
-    // A retry after a replace that failed part-way: the files on disk may
-    // already be partly the new version's, so a new backup would save a mix
-    // under the old version's name. The archive taken before this same
-    // package earlier the same day holds the files as they were, and is
-    // used again.
-    foreach (pg_update_backup_records() as $recorded_name => $recorded) {
-        if (($recorded['version'] === (string) VERSION) && ($recorded['package'] !== '') && hash_equals($recorded['package'], $package_hash)
-            && (($now - $recorded['created']) < 86400) && is_file(pg_backup_directory() . '/' . $recorded_name)) {
-            $result['ok'] = true;
-            $result['reused'] = true;
-            $result['name'] = $recorded_name;
-            $result['size'] = (float) @filesize(pg_backup_directory() . '/' . $recorded_name);
-            $result['files'] = $recorded['files'];
-            $result['added'] = $recorded['added'];
-            return $result;
+    // A retry after a replace that failed part-way uses the archive taken
+    // before the first try again (pg_update_backup_reusable()).
+    $recorded_all = pg_update_backup_records();
+
+    foreach ($recorded_all as $recorded_name => $recorded) {
+        if (!is_file(pg_backup_directory() . '/' . $recorded_name)) {
+            unset($recorded_all[$recorded_name]);
         }
+    }
+
+    $recorded_name = pg_update_backup_reusable($recorded_all, (string) VERSION, $package_hash, $now);
+
+    if ($recorded_name !== '') {
+        $result['ok'] = true;
+        $result['reused'] = true;
+        $result['name'] = $recorded_name;
+        $result['size'] = (float) @filesize(pg_backup_directory() . '/' . $recorded_name);
+        $result['files'] = $recorded_all[$recorded_name]['files'];
+        $result['added'] = $recorded_all[$recorded_name]['added'];
+        return $result;
     }
 
     $root = dirname(PG_FUNCTIONS_DIR);
@@ -4107,6 +4182,7 @@ function pg_update_backup_create($package)
         'files'   => count($sources),
         'added'   => count($added),
         'package' => $package_hash,
+        'replaced' => 0,
     );
 
     // Without its record the archive can still be restored as a database
