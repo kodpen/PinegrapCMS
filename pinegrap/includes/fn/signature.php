@@ -553,9 +553,136 @@ function pg_signature_document_matches($record)
         return null;
     }
 
-    return hash_equals(
-        (string) $record['document_hash'],
-        pg_signature_stored_document_hash($record['page_id'], $record['form_id'], $record['form_field_id'], $record['consent_text']));
+    $source = pg_signature_document_source($record['page_id'], $record['form_id']);
+
+    // The folder name an office-use field takes as its default value is the
+    // folder of the page the form was shown on; the form's own page is the
+    // one that can still be read.
+    $folder_name = '';
+
+    foreach ($source['fields'] as $field) {
+        if (!empty($field['office_use_only']) && !empty($field['use_folder_name_for_default_value'])) {
+            $folder_name = (string) db_value("SELECT folder.folder_name
+                FROM page
+                LEFT JOIN folder ON page.page_folder = folder.folder_id
+                WHERE page.page_id = '" . e((int) $record['page_id']) . "'");
+            break;
+        }
+    }
+
+    return pg_signature_document_hash_matches(
+        $record['document_hash'],
+        $record['page_id'],
+        $source['fields'],
+        pg_signature_document_values($source['rows'], $record['form_field_id']),
+        $record['consent_text'],
+        $folder_name);
+}
+
+// The fields of the signed document: the ones a visitor sees. An office-use-only
+// field is filled by staff after the fact, so neither its definition nor its
+// answers are part of what was signed. The hash and the receipt both take
+// their field set from here. Pure.
+function pg_signature_signed_fields($fields)
+{
+    $signed = array();
+
+    foreach ((array) $fields as $field) {
+        if (is_array($field) && empty($field['office_use_only'])) {
+            $signed[] = $field;
+        }
+    }
+
+    return $signed;
+}
+
+// The ids of the office-use-only fields among $fields. Pure.
+function pg_signature_office_field_ids($fields)
+{
+    $ids = array();
+
+    foreach ((array) $fields as $field) {
+        if (is_array($field) && isset($field['id']) && !empty($field['office_use_only'])) {
+            $ids[(int) $field['id']] = true;
+        }
+    }
+
+    return $ids;
+}
+
+// The document hash a signature is taken with: the signed fields and only
+// their answers (pg_signature_signed_fields()). Pure.
+function pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text)
+{
+    $office = pg_signature_office_field_ids($fields);
+    $signed_values = array();
+
+    foreach ((array) $values as $field_id => $value) {
+        if (!isset($office[(int) $field_id])) {
+            $signed_values[$field_id] = $value;
+        }
+    }
+
+    return pg_signature_document_hash($page_id, pg_signature_signed_fields($fields), $signed_values, $consent_text);
+}
+
+// What the site form stores for an office-use-only field the visitor does not
+// see: the field's default value, or the folder name when the field takes it,
+// in the shape the field loop of custom_form.php writes it.
+function pg_signature_office_site_value($field, $folder_name)
+{
+    $value = !empty($field['use_folder_name_for_default_value'])
+        ? (string) $folder_name
+        : (isset($field['default_value']) ? (string) $field['default_value'] : '');
+
+    $type = isset($field['type']) ? (string) $field['type'] : '';
+
+    if (($type === 'text area') && !empty($field['wysiwyg'])) {
+        $value = prepare_rich_text_editor_content_for_input(pg_sanitize_rich_text($value));
+    }
+
+    return (string) prepare_form_data_for_input($value, $type);
+}
+
+// Whether a stored document hash is the document as it stands. Records hashed
+// before office-use fields were left out are not rewritten (the hash is inside
+// the seal, the stamped digest and receipts already handed out), so three
+// readings are tried, and equality with the stored hash is the proof in each:
+// the recipe of today; the recipe until now, every field and answer; and the
+// recipe until now with each office-use answer put back to what the site form
+// stored for it (pg_signature_office_site_value()). A changed visible field,
+// answer, information text or consent sentence fails all three. Pure.
+function pg_signature_document_hash_matches($stored_hash, $page_id, $fields, $values, $consent_text, $folder_name)
+{
+    $stored_hash = (string) $stored_hash;
+
+    if ($stored_hash === '') {
+        return false;
+    }
+
+    if (hash_equals($stored_hash, pg_signature_signed_document_hash($page_id, $fields, $values, $consent_text))) {
+        return true;
+    }
+
+    if (hash_equals($stored_hash, pg_signature_document_hash($page_id, $fields, $values, $consent_text))) {
+        return true;
+    }
+
+    $office = pg_signature_office_field_ids($fields);
+
+    if (!$office) {
+        return false;
+    }
+
+    $site_values = (array) $values;
+
+    foreach ((array) $fields as $field) {
+        if (is_array($field) && isset($field['id']) && isset($office[(int) $field['id']])) {
+            $site_values[(int) $field['id']] = pg_signature_office_site_value($field, $folder_name);
+        }
+    }
+
+    return hash_equals($stored_hash, pg_signature_document_hash($page_id, $fields, $site_values, $consent_text));
 }
 
 // The answers of a submission as its form_data rows hold them, field id =>
@@ -588,24 +715,34 @@ function pg_signature_document_values($rows, $own_field_id)
     return $values;
 }
 
-// The document hash of a stored submission: the page's fields as they stand
-// and the answers as the form_data rows hold them. The hash taken when the
-// form is signed is this one too (pg_signature_store_pending()), so a check
-// later reads exactly what was hashed: a posted date, a ticked box or a rich
-// text answer is stored in another shape than it was posted in.
-function pg_signature_stored_document_hash($page_id, $form_id, $form_field_id, $consent_text)
+// The fields of a form's page, in the order they are shown, and the form_data
+// rows of a submission: what the document hash and the receipt are read from.
+function pg_signature_document_source($page_id, $form_id)
 {
-    $fields = db_items("SELECT id, name, label, type, required, information
+    $fields = db_items("SELECT id, name, label, type, required, information,
+            office_use_only, default_value, use_folder_name_for_default_value, wysiwyg
         FROM form_fields
         WHERE page_id = '" . e((int) $page_id) . "'
         ORDER BY sort_order ASC");
 
-    $rows = db_items("SELECT form_field_id, data
+    $rows = db_items("SELECT form_field_id, data, type
         FROM form_data
         WHERE form_id = '" . e((int) $form_id) . "'
         ORDER BY id ASC");
 
-    return pg_signature_document_hash($page_id, $fields, pg_signature_document_values($rows, $form_field_id), $consent_text);
+    return array('fields' => (array) $fields, 'rows' => (array) $rows);
+}
+
+// The document hash of a stored submission: the page's signed fields as they
+// stand and their answers as the form_data rows hold them. The hash taken when
+// the form is signed is this one (pg_signature_store_pending()), so a check
+// later reads exactly what was hashed: a posted date, a ticked box or a rich
+// text answer is stored in another shape than it was posted in.
+function pg_signature_stored_document_hash($page_id, $form_id, $form_field_id, $consent_text)
+{
+    $source = pg_signature_document_source($page_id, $form_id);
+
+    return pg_signature_signed_document_hash($page_id, $source['fields'], pg_signature_document_values($source['rows'], $form_field_id), $consent_text);
 }
 
 // Stores the signatures of a submission once all of its form_data rows are
@@ -745,24 +882,22 @@ function pg_signature_display($record, $options = array())
 // The signed document, as it can be read back: the fields in the order they
 // were shown, and the answers that were given.
 //
-// This is the same set the hash covers, which is the point - the receipt shows
-// what was hashed and nothing else, so "unchanged" means what it says.
+// This is the same set the hash covers (pg_signature_signed_fields()), which is
+// the point - the receipt shows what was hashed and nothing else, so
+// "unchanged" means what it says. Office-use-only fields are not printed.
 function pg_signature_document_parts($record)
 {
-    $fields = db_items("SELECT id, name, label, type, required, information
-        FROM form_fields
-        WHERE page_id = '" . e((int) $record['page_id']) . "'
-        ORDER BY sort_order ASC");
-
-    $rows = db_items("SELECT form_field_id, data, type
-        FROM form_data
-        WHERE form_id = '" . e((int) $record['form_id']) . "'
-        ORDER BY id ASC");
+    $source = pg_signature_document_source($record['page_id'], $record['form_id']);
+    $office = pg_signature_office_field_ids($source['fields']);
 
     $answers = array();
 
-    foreach ((array) $rows as $row) {
+    foreach ($source['rows'] as $row) {
         $field_id = (int) $row['form_field_id'];
+
+        if (isset($office[$field_id])) {
+            continue;
+        }
 
         if (!isset($answers[$field_id])) {
             $answers[$field_id] = array('values' => array(), 'html' => ($row['type'] === 'html'));
@@ -771,7 +906,7 @@ function pg_signature_document_parts($record)
         $answers[$field_id]['values'][] = (string) $row['data'];
     }
 
-    return array('fields' => (array) $fields, 'answers' => $answers);
+    return array('fields' => pg_signature_signed_fields($source['fields']), 'answers' => $answers);
 }
 
 // The receipt: one printable page carrying the signature, the document it was
