@@ -52,3 +52,17 @@ function test_workspace_mail_send_hunt_unreadable_file_stops_the_mail()
 	pg_assert_contains("if (\$files['missing']) {", $source, 'a missing file fails the send rather than dropping the file');
 	pg_assert_contains("'file_unreadable'", $source, 'with its own reason');
 }
+
+function test_workspace_mail_send_hunt_box_switched_off_sends_nothing()
+{
+	pg_assert_false(ws_mail_send_box_on(null), 'a deleted mailbox');
+	pg_assert_false(ws_mail_send_box_on(array('id' => 3, 'enabled' => 0)), 'a mailbox switched off');
+	pg_assert_true(ws_mail_send_box_on(array('id' => 3, 'enabled' => 1)), 'an open mailbox');
+	pg_assert_same(ws_mail_reply_error_text('no_box'), ws_mail_send_error_text('box_off'), 'the reason an answer gives');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_send.php');
+	$dispatch = substr($source, strpos($source, 'function ws_mail_send_dispatch('), 1200);
+	pg_assert_contains("if (!ws_mail_send_box_on(\$box)) {", $dispatch, 'Send later, Undo send and Send again leave only from an open mailbox');
+	$resend = substr($source, strpos($source, 'function ws_mail_resend('));
+	pg_assert_true(strpos($resend, "return \$refuse('box_off');") < strpos($resend, "SET send_state = 'queued'"), 'Send again is refused before the mail is queued again');
+}

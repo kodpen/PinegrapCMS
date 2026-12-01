@@ -928,6 +928,14 @@ function ws_mail_send_dispatch($item, $previous)
     $route = $box ? ws_mail_reply_route($box, ws_mail_reply_site_domain()) : array('ok' => false);
     $ref = ws_mail_send_ref((int) $item['id'], (int) $previous);
 
+    // A mailbox deleted or switched off since the mail was written sends
+    // nothing in its name: a mail waiting for its time or for Undo send.
+    if (!ws_mail_send_box_on($box)) {
+        ws_mail_send_outcome(0, 'failed', $ref, ws_mail_send_error_text('box_off'), '');
+
+        return 'failed';
+    }
+
     if (!$route['ok']) {
         ws_mail_send_outcome(0, 'failed', $ref, ws_mail_send_error_text($box ? $route['error'] : 'no_box'), '');
 
@@ -964,6 +972,18 @@ function ws_mail_send_dispatch($item, $previous)
     ws_mail_send_outcome(0, $sent ? 'sent' : 'failed', $ref, $sent ? '' : (string) pg_mail_last_error(), $sent ? (string) pg_mail_last_sent_mime() : '');
 
     return $sent ? 'sent' : 'failed';
+}
+
+/**
+ * Whether a mailbox may send: it exists and is switched on, as an answer
+ * asks of it (ws_mail_reply_blocked()). Pure.
+ *
+ * @param array|null $box ws_mail_boxes row
+ * @return bool
+ */
+function ws_mail_send_box_on($box)
+{
+    return is_array($box) && ((int) ($box['enabled'] ?? 0) === 1);
 }
 
 /**
@@ -1258,6 +1278,11 @@ function ws_mail_resend($viewer, $item_id)
 
     if (!$channel || empty($viewer['member']) || !ws_mail_can_answer($viewer, $channel)) {
         return $refuse('no_access');
+    }
+
+    // Refused while the mail still reads Not sent, rather than failed again.
+    if (!ws_mail_send_box_on(ws_mail_box((int) $item['box_id']))) {
+        return $refuse('box_off');
     }
 
     $addresses = array_merge(ws_mail_send_addresses((string) $item['to_list']), ws_mail_send_addresses((string) $item['cc_list']),
