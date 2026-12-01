@@ -98,8 +98,9 @@ $general_parts['organization'] = array('html' => '
                         <label for="organization_country" class="form-label">' . lang('Organization Country') . '</label>
                         <input type="text" name="organization_country" id="organization_country" class="form-control" value="' . h($organization_country) . '"/>
                     </div>
-                    <div class="col-12"><label for="setting_email_address" class="pg-group-label d-block mb-0">' . lang('Support E-mail Address') . '</label></div>
+                    <div class="col-12"><h3 class="pg-group-label mb-0">' . lang('E-mail') . '</h3></div>
                     <div class="pg-f-md">
+                        <label for="setting_email_address" class="form-label">' . lang('Support E-mail Address') . '</label>
                         <input type="text" name="email_address" id="setting_email_address" autocomplete="off" class="form-control" value="' . h($email_address) . '" inputmode="email" aria-describedby="setting_email_address_help"/>
                         <div class="form-text" id="setting_email_address_help">' . h(lang('System mail is sent from this address; DKIM signs with its domain when none is set.')) . '</div>
                     </div>
