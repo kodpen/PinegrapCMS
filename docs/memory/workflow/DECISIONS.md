@@ -252,6 +252,9 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-13.md: Do Workspace notes get a read-only secret-address feed? (#3880)
 - decisions-made-product-13.md: Does the forgot-password form still show the password hint? (#4044)
 - decisions-made-product-13.md: IIS answers CORS preflights itself: does Pinegrap change the server configuration? (#4045)
+- decisions-made-product-130.md: Where are the rules and the earlier parts?
+- decisions-made-product-130.md: May an application key send e-mail without approval? (owner, 2026-12-01, agent channel poll 8, message 207)
+- decisions-made-product-130.md: Is there one switch that lets an application do everything without approval? (owner asked, 2026-12-01, agent channel message 205; architect)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)

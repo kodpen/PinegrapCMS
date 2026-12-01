@@ -186,6 +186,7 @@
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
+- bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
@@ -304,6 +305,7 @@
 - decisions-made-product-128.md: Decisions made, product part 128 (2026-11-29): GitHub in a channel: tracking first (one card a pull request, its updates under it), acting from the channel after the launch (poll 278)
 - decisions-made-product-129.md: Decisions made, product part 129 (2026-11-30): the "Previous" rich text editor (TinyMCE 3) leaves; after CKEditor 4 the house writes its own editor, after the launch, beside CKEditor
 - decisions-made-product-13.md: Decisions list, product part 13 (2026-10-31 on): Site Settings group headings, no notes secret feed, no hint on forgot password, IIS preflight nudge
+- decisions-made-product-130.md: Decisions made, product part 130 (2026-12-01): an application key may send e-mail by itself under a permission of its own, to any address; no general "without approval" switch
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video

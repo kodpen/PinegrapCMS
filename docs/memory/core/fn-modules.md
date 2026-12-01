@@ -90,7 +90,7 @@ description: Generated from the module field of the memory files: each includes/
 - `campaign_test_send`: [[campaign-test-send]]
 - `canva_start`: [[canva-start]], [[start-abandoned-cleanup]]
 - `canvas_templates`: [[agent-canvas-templates]]
-- `carrier_api`: [[carrier-api-rates-and-tokens]], [[connections-shipping-services-page]]
+- `carrier_api`: [[bug-hunt-areas-shipping-carriers]], [[carrier-api-rates-and-tokens]], [[connections-shipping-services-page]]
 - `carrier_labels`: [[carrier-label-drivers]], [[carrier-label-overview]], [[carrier-label-rate]], [[carrier-label-text-cuts]], [[carrier-label-track-not-scanned]], [[connections-shipping-services-page]], [[erp-order-profit-label-price]]
 - `carrier_webhook`: [[carrier-webhook]], [[carrier-webhook-basitkargo]], [[carrier-webhook-drivers]]
 - `cart_link_owner`: [[cart-link-order-owner]]
