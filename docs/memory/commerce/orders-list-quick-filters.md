@@ -24,4 +24,7 @@ module: order_list
 - `pg_order_to_ship_menu_count()` runs `pg_order_to_ship_menu_sql()` (the same `pg_order_list_quick_sql('to_ship', …)`, never a copy) once a page and keeps it in the session for 60 seconds: it reads every complete order.
 - The entry opens `pg_order_to_ship_menu_url()`: `view_orders.php?reset=true&quick=to_ship`, plus a start date on the oldest order to ship when that is older than the default month, so the list shows what the menu counted.
 
+## How are the labels written in Turkish?
+- Sentence case, as the panel's other tab rows: Tümü, Ödeme bekleyen, Gönderilecek, Sevk edildi, Teslim edildi. The shared key "Delivered" was "Teslim Edildi" and broke the row (#12610); a test in `tests/order_list_quick_test.php` keeps all five in sentence case.
+
 Related: docs/memory/commerce/orders-list-columns.md, docs/memory/commerce/orders-list-figure-strip.md, docs/memory/commerce/order-screen-head.md
