@@ -268,3 +268,22 @@ function test_workspace_calendar_sync_forget_plans_calendar()
 	pg_assert_same(array('pgtask' => 'h1'), $forgot['written'], 'the tasks part is untouched');
 	pg_assert_same(true, $forgot['plans'], 'the switch is untouched');
 }
+
+function test_workspace_calendar_sync_plans_on_asks_for_an_old_plans_calendar()
+{
+	$account = array('id' => 12, 'provider' => 'google', 'status' => 'active');
+	$off = ws_calsync_state_clean(array('provider' => 'google', 'calendar_id' => '', 'plans' => false, 'plans_calendar_id' => 'old', 'plans_written' => array('pgplan' => 'h')));
+	$on = ws_calsync_plans_on($off, $account);
+
+	pg_assert_true($on['recheck'], 'switched off and on again before the job removed the old plans calendar: the account is asked whether it is still there');
+	pg_assert_same(true, $on['state']['plans'], 'the switch is on');
+	pg_assert_same('old', $on['state']['plans_calendar_id'], 'the old calendar is kept until the account says it is gone');
+	pg_assert_same(12, $on['state']['connection_id'], 'written with the account found');
+
+	$again = ws_calsync_plans_on(ws_calsync_state_clean(array('provider' => 'google', 'plans' => true, 'plans_calendar_id' => 'live')), $account);
+	pg_assert_false($again['recheck'], 'already on: its calendar is the one being written, nothing to ask');
+
+	$first = ws_calsync_plans_on(array(), $account);
+	pg_assert_false($first['recheck'], 'the first switch on has no old calendar');
+	pg_assert_same('', $first['state']['plans_calendar_id'], 'its calendar is made at the first write');
+}
