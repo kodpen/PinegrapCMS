@@ -3194,6 +3194,72 @@ function waf_rate_clear($subject, $scope)
 }
 
 /**
+ * Start a hold on a subject now: a lockout that lasts its full length from
+ * this moment.
+ *
+ * A counter window starts on the clock (now - now % length), so a lockout
+ * kept as one ended at the next boundary: an hour's lock opened at 10:59
+ * ended at 11:00. The hold's row records the moment it opened instead; a
+ * later hold on the same subject starts it again.
+ */
+function waf_rate_hold($subject, $scope)
+{
+    $now = time();
+
+    @mysqli_query(
+        db::$con,
+        "INSERT INTO waf_rate (bucket_key, hits, window_start)
+         VALUES ('" . waf_escape(waf_rate_key($subject, $scope)) . "', 1, " . $now . ")
+         ON DUPLICATE KEY UPDATE hits = 1, window_start = " . $now
+    );
+}
+
+/**
+ * Whether a hold opened at $start still holds at $now for $seconds. Pure.
+ *
+ * @param int $start   the hold's window_start (0 when there is none)
+ * @param int $now
+ * @param int $seconds the hold's length
+ * @return bool
+ */
+function waf_rate_hold_active($start, $now, $seconds)
+{
+    $start   = (int) $start;
+    $seconds = (int) $seconds;
+
+    return ($start > 0) && ($seconds > 0) && ($start + $seconds > (int) $now);
+}
+
+/**
+ * A hold's row while it holds: hits 1 and the moment it opened, or zeros.
+ * A row written as a clock-aligned window by an earlier version reads from
+ * its window start, so it ends no later than it did. Fails open.
+ */
+function waf_rate_hold_state($subject, $scope, $seconds)
+{
+    $empty = array('hits' => 0, 'window_start' => 0);
+
+    $result = @mysqli_query(
+        db::$con,
+        "SELECT hits, window_start FROM waf_rate
+         WHERE bucket_key = '" . waf_escape(waf_rate_key($subject, $scope)) . "'
+         LIMIT 1"
+    );
+
+    if (!$result || !@mysqli_num_rows($result)) {
+        return $empty;
+    }
+
+    $row = @mysqli_fetch_assoc($result);
+
+    if (!$row || ((int) $row['hits'] < 1) || !waf_rate_hold_active($row['window_start'], time(), $seconds)) {
+        return $empty;
+    }
+
+    return array('hits' => (int) $row['hits'], 'window_start' => (int) $row['window_start']);
+}
+
+/**
  * Fixed-window counter, one row per subject per scope.
  *
  * Counting and testing happen together here: every call is an event. Callers
