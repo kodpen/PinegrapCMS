@@ -260,5 +260,5 @@ function test_custom_style_form_wide_layout()
 		pg_assert_contains('pg_custom_style_form_layout(', $source, $file . ' uses the shared layout');
 	}
 	$edit_source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_custom_style.php');
-	pg_assert_contains('pg_custom_style_form_edit_status_rows($folders_using_style, $pages_using_style,', $edit_source, 'the edit screen fills the Summary');
+	pg_assert_contains("pg_custom_style_form_edit_status_rows(\$style_holders['folders'], \$style_holders['pages'],", $edit_source, 'the edit screen fills the Summary');
 }

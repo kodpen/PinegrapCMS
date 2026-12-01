@@ -241,8 +241,8 @@ function pg_delete_file_record($file)
 // Delete one page with the full cleanup the pages screen performs. This is
 // a faithful port of the delete branch in edit_pages.php so the recycle bin
 // purge can run without a browser round trip; the submitted-forms refusal
-// is preserved — a custom form page with stored submissions is never
-// deleted from here.
+// is preserved — a page with stored submissions is never deleted from
+// here.
 //
 // Returns array('status' => 'success'|'error', 'message' => ...).
 function pg_delete_page_record($page_id, $user)
@@ -278,14 +278,16 @@ function pg_delete_page_record($page_id, $user)
     $page_type = $page['page_type'];
     $page_name = $page['page_name'];
 
-    // A custom form page with stored submissions must keep its page row;
-    // the submissions reference it.
-    if ($page_type == 'custom form') {
-        if (db_value("SELECT COUNT(*) FROM forms WHERE page_id = '" . e($page_id) . "'") > 0) {
-            return array('status' => 'error', 'message' => lang(array(
-                'string' => 'These pages contain submitted forms and cannot be deleted: {var:1}',
-                'vars' => $page_name)));
-        }
+    // A page with stored submissions must keep its page row; the
+    // submissions reference it. A designed page's Form widget stores them as
+    // a classic custom form does, so the page type does not matter.
+    $submissions = (int) db_value("SELECT COUNT(*) FROM forms WHERE page_id = '" . e($page_id) . "'");
+
+    if ($submissions > 0) {
+        return array(
+            'status' => 'error',
+            'message' => pg_recycle_submissions_refusal($page_name, $page_id, $submissions),
+            'forms_page_id' => (int) $page_id);
     }
 
     $audit_before = pg_audit_fetch('page', $page_id);
@@ -381,14 +383,16 @@ function pg_delete_page_record($page_id, $user)
 // Permanently delete a folder with everything below it, deepest first.
 // Collects errors instead of stopping: a refused page (submitted forms)
 // leaves its folder chain in place and everything else still goes.
-function pg_delete_folder_recursive($folder_id, $user, &$errors)
+// $removed counts the folders, pages and files deleted; $forms_page_ids
+// gathers the pages refused for their submitted forms.
+function pg_delete_folder_recursive($folder_id, $user, &$errors, &$removed = 0, &$forms_page_ids = array())
 {
     // Children first.
     $children = db_values("SELECT folder_id FROM folder WHERE folder_parent = '" . e($folder_id) . "'");
 
     if ($children) {
         foreach ($children as $child_id) {
-            pg_delete_folder_recursive($child_id, $user, $errors);
+            pg_delete_folder_recursive($child_id, $user, $errors, $removed, $forms_page_ids);
         }
     }
 
@@ -402,6 +406,7 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors)
                 continue;
             }
             pg_delete_file_record($file);
+            $removed++;
         }
     }
 
@@ -414,6 +419,12 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors)
 
             if ($result['status'] != 'success') {
                 $errors[] = $result['message'];
+
+                if (isset($result['forms_page_id'])) {
+                    $forms_page_ids[] = (int) $result['forms_page_id'];
+                }
+            } else {
+                $removed++;
             }
         }
     }
@@ -428,6 +439,7 @@ function pg_delete_folder_recursive($folder_id, $user, &$errors)
     if ($still_has_children == 0) {
         db("DELETE FROM aclfolder WHERE aclfolder_folder = '" . e($folder_id) . "'");
         db("DELETE FROM folder WHERE folder_id = '" . e($folder_id) . "'");
+        $removed++;
 
         if (pg_recycle_ready()) {
             db("DELETE FROM recycle_bin WHERE (item_type = 'folder') AND (item_id = '" . e($folder_id) . "')");
@@ -531,10 +543,18 @@ function pg_recycle_hard_delete_item($item_kind, $item_id, $user)
             }
 
             $errors = array();
-            pg_delete_folder_recursive($item_id, $user, $errors);
+            $removed = 0;
+            $forms_page_ids = array();
+            pg_delete_folder_recursive($item_id, $user, $errors, $removed, $forms_page_ids);
 
+            // What a refused page kept stays in the bin with its folder
+            // chain; the rest is gone, and the answer says so.
             if (count($errors) > 0) {
-                return array('status' => 'error', 'message' => implode(' ', array_unique($errors)));
+                return array(
+                    'status' => ($removed > 0) ? 'partial' : 'error',
+                    'message' => implode(' ', array_unique($errors)),
+                    'removed' => $removed,
+                    'forms_page_ids' => $forms_page_ids);
             }
 
             log_activity(lang(array('string' => 'folder ({var:1}) was deleted', 'vars' => array($folder['folder_name']))), $_SESSION['sessionusername']);

@@ -112,34 +112,16 @@ if (!$_POST) {
     }
 
     
-    // Find if style is being used by a folder
-    $query =
-        "SELECT
-            COUNT(folder_id)
-        FROM folder
-        WHERE
-            (folder_style = ?)
-            OR (mobile_style_id = ?)";
-    $result = db_q($query, array((string) $style_id, (string) $style_id)) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $folders_using_style = $row[0];
-    
-    // Find if style is being used by a page
-    $query =
-        "SELECT
-            COUNT(page_id)
-        FROM page
-        WHERE
-            (page_style = ?)
-            OR (mobile_style_id = ?)";
-    $result = db_q($query, array((string) $style_id, (string) $style_id)) or output_error('Query failed.');
-    $row = mysqli_fetch_row($result);
-    $pages_using_style = $row[0];
+    // What holds the style, read by the rule the post deletes by: a page in
+    // the bin built on it does not hold it once the bin keeps styles.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
+    $style_holders = pg_style_holders((int) $style_id);
 
     // if style is being used by either a folder or a page
-    if (($folders_using_style > 0) || ($pages_using_style > 0)) {
-        // output delete button with alert
-        $output_delete_button = '<button type="button" value="Delete" class="btn my-1 btn-solid theme-danger "  data-confirm-content="' . lang('You may not delete this page style because it is being used by at least one folder or page.') . '" title="' . lang('You may not delete this page style because it is being used by at least one folder or page.') . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>';
+    if ($style_holders['total'] > 0) {
+        // output delete button with alert naming what holds the style
+        $style_holders_message = h(pg_style_holders_message($style_holders['names'], $style_holders['total']));
+        $output_delete_button = '<button type="button" value="Delete" class="btn my-1 btn-solid theme-danger "  data-confirm-content="' . $style_holders_message . '" title="' . $style_holders_message . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label" >' . lang(array('string'=>'Delete') ) . '</span></button>';
        
     } else {
         // output regular delete button
@@ -157,8 +139,8 @@ if (!$_POST) {
     if ((int) $user['role'] <= 1) {
         $output_designer_notice = '
             <div class="pg-card pg-card-inner-row my-5"><span class="pg-icon-tile pg-tone-blue" aria-hidden="true"><span class="bi bi-magic"></span></span>
-                <div class="pg-look-grow"><div class="pg-field-help mb-0">' . h(lang('To edit this style in the Page Design Studio, move it: the dry run shows what becomes editable and what stays code before anything is written.')) . '</div></div>
-                <a class="pg-button pg-button-quiet pg-button-sm" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/legacy_to_designer.php?style=' . (int) $style_id . '#ltd-dry-run">' . h(lang('Open in the Page Design Studio')) . '</a>
+                <div class="pg-look-grow"><div class="pg-field-help mb-3">' . h(lang('To edit this style in the Page Design Studio, move it: the dry run shows what becomes editable and what stays code before anything is written.')) . '</div>
+                <a class="pg-button pg-button-quiet pg-button-sm" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/legacy_to_designer.php?style=' . (int) $style_id . '#ltd-dry-run">' . h(lang('Open in the Page Design Studio')) . '</a></div>
             </div>';
     }
 
@@ -179,7 +161,7 @@ if (!$_POST) {
                         $style,
                         SOCIAL_NETWORKING == TRUE,
                         $name_error,
-                        pg_custom_style_form_edit_status_rows($folders_using_style, $pages_using_style, get_relative_time(array('timestamp' => $style_timestamp)) . ' ' . h($user_username))
+                        pg_custom_style_form_edit_status_rows($style_holders['folders'], $style_holders['pages'], get_relative_time(array('timestamp' => $style_timestamp)) . ' ' . h($user_username))
                     ),
                     '
                                         <button type="submit" id="submit_save_and_return" name="submit_save_and_return" value="Save & Return" class="btn my-1 btn-solid theme-primary"><span class="material-icons me-3">arrow_backsave</span><span class="pg-btn-label">' . lang(array('string'=>'Save & Return') ) . '</span></button>
@@ -201,34 +183,17 @@ else
     // if style was selected for delete
     if (($_POST['submit_delete'] ?? '') == 'Delete') {
         
-        // Find if style is being used by a folder
-        $query =
-            "SELECT
-                COUNT(folder_id)
-            FROM folder
-            WHERE
-                (folder_style = ?)
-                OR (mobile_style_id = ?)";
-        $result = db_q($query, array((string) ($_POST['id'] ?? ''), (string) ($_POST['id'] ?? ''))) or output_error('Query failed.');
-        $row = mysqli_fetch_row($result);
-        $folders_using_style = $row[0];
-        
-        // Find if style is being used by a page; a page in the bin no
-        // longer holds it once the bin keeps styles (pg_style_pages_holding_sql()).
+        // What holds the style: every folder that uses it, and the pages by
+        // pg_style_pages_holding_sql() (a page in the bin no longer holds it
+        // once the bin keeps styles), as the screen drew its Delete.
         require_once(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
-        // The condition carries the id cast to an integer, so no value is bound.
-        $result = db_q(
-            "SELECT COUNT(page_id)
-            FROM page
-            WHERE " . pg_style_pages_holding_where((int) ($_POST['id'] ?? 0))) or output_error('Query failed.');
-        $row = mysqli_fetch_row($result);
-        $pages_using_style = (int) $row[0];
+        $style_holders = pg_style_holders((int) ($_POST['id'] ?? 0));
 
         // if style is being used by either a folder or a page
-        if (($folders_using_style > 0) || ($pages_using_style > 0)) {
+        if ($style_holders['total'] > 0) {
             
-            // output error
-            output_error(lang('You may not delete this page style because it is being used by at least one folder or page.'));
+            // output error naming what holds the style
+            output_error(h(pg_style_holders_message($style_holders['names'], $style_holders['total'])));
         
         // else delete the style: to the Recycle Bin once it holds styles,
         // where it can be restored from the file manager

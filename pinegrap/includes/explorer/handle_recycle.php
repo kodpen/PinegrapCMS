@@ -105,20 +105,19 @@ function pg_explorer_handle_delete_check($type, $request, $user)
         $blockers[] = lang('You do not have access to delete pages.');
     }
 
-    // Custom form pages that have submitted forms are refused by the
-    // page delete handler; surface them before anything is touched.
-    $custom_form_page_ids = array();
+    // Pages that have submitted forms, a classic custom form or a designed
+    // page's Form widget, are refused by the page delete handler; surface
+    // them before anything is touched.
+    $form_page_ids = array();
     foreach ($pages as $page) {
-        if ($page['page_type'] == 'custom form') {
-            $custom_form_page_ids[] = (int) $page['page_id'];
-        }
+        $form_page_ids[] = (int) $page['page_id'];
     }
 
-    if (count($custom_form_page_ids) > 0) {
+    if (count($form_page_ids) > 0) {
         $blocked_page_ids = db_values(
             "SELECT DISTINCT page_id
             FROM forms
-            WHERE page_id IN (" . implode(',', $custom_form_page_ids) . ")");
+            WHERE page_id IN (" . implode(',', $form_page_ids) . ")");
 
         if ($blocked_page_ids) {
             $blocked_names = array();
@@ -754,6 +753,9 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
 
     $deleted = 0;
     $errors = array();
+    // Pages refused for their submitted forms: the explorer offers the Forms
+    // screen, where those submissions are deleted.
+    $forms_page_ids = array();
 
     foreach ($items as $item) {
 
@@ -769,7 +771,20 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         if ($result['status'] == 'success') {
             $deleted++;
         } else {
+            // A folder partly deleted counts what went out of it.
+            if ($result['status'] == 'partial') {
+                $deleted += (int) $result['removed'];
+            }
+
             $errors[] = $result['message'];
+        }
+
+        if (isset($result['forms_page_id'])) {
+            $forms_page_ids[] = (int) $result['forms_page_id'];
+        }
+
+        if (isset($result['forms_page_ids'])) {
+            $forms_page_ids = array_merge($forms_page_ids, $result['forms_page_ids']);
         }
     }
 
@@ -782,7 +797,23 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'request' => $type,
         'deleted' => $deleted,
         'errors' => array_values(array_unique($errors)),
-        'message' => (count($errors) > 0)
-            ? implode(' ', array_unique($errors))
-            : lang(array('string' => '{var:1} item(s) were permanently deleted', 'vars' => $deleted))));
+        'forms_page_ids' => array_values(array_unique($forms_page_ids)),
+        'message' => pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)));
+}
+
+// The answer of a permanent delete: how many items went, then what was
+// refused. A folder partly refused is not reported as nothing deleted; pages
+// refused for their submitted forms are followed, once, by where those are
+// deleted.
+function pg_explorer_hard_delete_message($deleted, $errors, $forms_refused = false)
+{
+    $errors = array_values(array_unique($errors));
+    $done = lang(array('string' => '{var:1} item(s) were permanently deleted', 'vars' => (int) $deleted));
+
+    if (count($errors) == 0) {
+        return $done;
+    }
+
+    return (((int) $deleted > 0) ? $done . '. ' : '') . implode(' ', $errors)
+        . ($forms_refused ? ' ' . lang('Delete their submitted forms on the Forms screen first.') : '');
 }

@@ -556,6 +556,8 @@
     "You may not create this kind of record.": "Bu türde kayıt oluşturamazsınız.",
     "You may not delete pages.": "Sayfa silme yetkiniz yok.",
     "You may not delete this page style because it is being used by at least one folder or page.": "En az bir klasör veya sayfa tarafından kullanıldığı için bu sayfa stilini silemezsiniz.",
+    "You may not delete this page style because it is used by: {var:1} and {var:2} more.": "Bu sayfa stili şunlar tarafından kullanıldığı için silinemez: {var:1} ve {var:2} tane daha.",
+    "You may not delete this page style because it is used by: {var:1}.": "Bu sayfa stili şunlar tarafından kullanıldığı için silinemez: {var:1}.",
     "You may not edit a completed campaign.": "Tamamlanmış bir kampanyayı düzenleyemezsiniz.",
     "You may not edit that folder.": "O klasörü düzenleme yetkiniz yok.",
     "You may not erase this person: they hold a role equal to or above yours.": "Bu kişiyi silemezsiniz: sizinkiyle aynı veya daha yüksek bir rolü var.",

@@ -126,3 +126,76 @@ function pg_style_pages_holding_where($style_id)
 
     return pg_style_pages_holding_sql($style_id, pg_recycle_style_ready() ? pg_recycle_bin_folder_ids() : array());
 }
+
+/**
+ * Edit Page Style's refusal to delete a style, naming what holds it: at most
+ * five names, then how many more. '' when nothing holds it. Pure.
+ *
+ * @param array $names the folders' and pages' names, folders first
+ * @param int   $total how many folders and pages hold the style
+ * @return string
+ */
+function pg_style_holders_message($names, $total)
+{
+    $total = (int)$total;
+
+    if ($total <= 0) {
+        return '';
+    }
+
+    $shown = array_slice(array_values((array)$names), 0, 5);
+    $list = implode(', ', $shown);
+    $more = $total - count($shown);
+
+    if ($more > 0) {
+        return lang(array('string' => 'You may not delete this page style because it is used by: {var:1} and {var:2} more.', 'vars' => array($list, $more)));
+    }
+
+    return lang(array('string' => 'You may not delete this page style because it is used by: {var:1}.', 'vars' => array($list)));
+}
+
+/**
+ * What holds a style from being deleted (Edit Page Style's Delete and its
+ * post read the same): every folder that uses it, and the pages by
+ * pg_style_pages_holding_where(), so a page in the bin built on the style
+ * holds it on neither side once the bin keeps styles. A parked name of a
+ * binned row is shown as the row's own name.
+ *
+ * @param int $style_id
+ * @return array array('names' => up to six names, 'folders' => count,
+ *               'pages' => count, 'total' => both)
+ */
+function pg_style_holders($style_id)
+{
+    $id = (int)$style_id;
+    $condition = "(folder_style = '$id') OR (mobile_style_id = '$id')";
+    $folders = (int)db_value("SELECT COUNT(*) FROM folder WHERE $condition");
+    $names = array();
+
+    foreach ((array)db_items("SELECT folder_id AS id, folder_name AS name FROM folder WHERE $condition ORDER BY folder_name LIMIT 6") as $row) {
+        $names[] = pg_style_holder_name($row);
+    }
+
+    $page_condition = pg_style_pages_holding_where($id);
+    $pages = (int)db_value("SELECT COUNT(*) FROM page WHERE $page_condition");
+
+    foreach ((array)db_items("SELECT page_id AS id, page_name AS name FROM page WHERE $page_condition ORDER BY page_name LIMIT 6") as $row) {
+        $names[] = pg_style_holder_name($row);
+    }
+
+    return array('names' => array_slice($names, 0, 6), 'folders' => $folders, 'pages' => $pages, 'total' => $folders + $pages);
+}
+
+/**
+ * A holder's name as the person knows it: unparked when it sits in the bin.
+ *
+ * @param array $row id, name
+ * @return string
+ */
+function pg_style_holder_name($row)
+{
+    $name = (string)$row['name'];
+    $original = function_exists('pg_recycle_parked_original') ? pg_recycle_parked_original($name, $row['id']) : '';
+
+    return ($original !== '') ? $original : $name;
+}
