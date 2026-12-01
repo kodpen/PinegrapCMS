@@ -28,6 +28,19 @@ if ($ws_mail_room_url !== '') {
     go($ws_mail_room_url);
 }
 
+// ?direct=N: the direct message with that person, found or made
+// (direct.php), opened as its channel. The person card's Message, the
+// palette's person and the chat's doors lead here.
+if (isset($_GET['direct'])) {
+    $ws_direct = ws_direct_open($viewer, (int) $_GET['direct']);
+
+    if (!$ws_direct['ok']) {
+        output_error(h($ws_direct['error']));
+    }
+
+    go(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?channel=' . (int) $ws_direct['channel_id']);
+}
+
 // A team that has never used the workspace starts with one channel everybody
 // is in, rather than an empty screen.
 ws_ensure_first_channel($viewer);

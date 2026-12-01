@@ -311,7 +311,33 @@ function ws_side_payload($viewer, $screen)
         'channels' => $places['channels'],
         'groups'   => ws_groups_for($viewer),
         'threads'  => $places['threads'],
+        // The person's direct messages (direct.php), newest line first;
+        // empty while they are off.
+        'directs'  => ws_direct_side(function_exists('ws_directs_for') ? ws_directs_for($viewer) : array()),
+        'chat'     => ws_side_chat(),
         'strings'  => ws_side_js_strings(),
+    );
+}
+
+/**
+ * The list's "Site visitors" row: the chat's page and its unread count,
+ * while the chat is on; null otherwise.
+ *
+ * @return array|null url, unread
+ */
+function ws_side_chat()
+{
+    if (!function_exists('pg_chat_enabled')) {
+        require_once(PG_FUNCTIONS_DIR . '/chat.php');
+    }
+
+    if (!pg_chat_enabled()) {
+        return null;
+    }
+
+    return array(
+        'url'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/conversations.php',
+        'unread' => (int) pg_chat_unread_total(),
     );
 }
 

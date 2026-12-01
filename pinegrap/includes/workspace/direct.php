@@ -191,6 +191,131 @@ function ws_directs_for($viewer)
     return $out;
 }
 
+/** The direct messages the Workspace list shows before "Show all (n)". */
+define('WS_DIRECTS_SHOWN', 20);
+
+/**
+ * A person as a direct message shows them: the brief, and under the name
+ * "Online" or when they were last seen, in the chat's words
+ * (pg_chat_last_seen_label()).
+ *
+ * @param array $row a ws_people_select() row
+ * @return array ws_person_brief() with last_seen, last_seen_exact
+ */
+function ws_direct_person($row)
+{
+    $seen = (int) ($row['online_timestamp'] ?? 0);
+
+    return ws_person_brief($row) + array(
+        'last_seen'       => function_exists('pg_chat_last_seen_label') ? pg_chat_last_seen_label($seen) : '',
+        'last_seen_exact' => function_exists('pg_chat_last_seen_exact') ? pg_chat_last_seen_exact($seen) : '',
+    );
+}
+
+/**
+ * What the channel view draws of a direct message for one of its people:
+ * the other person (picture, name, presence or last seen), whether they are
+ * still of the team, and whether the talk is read only.
+ *
+ * @param array $viewer  ws_viewer()
+ * @param array $channel ws_channels row of kind direct
+ * @return array|null null for any other channel
+ */
+function ws_direct_present($viewer, $channel)
+{
+    if (!ws_channel_is_direct($channel)) {
+        return null;
+    }
+
+    $other = ws_direct_other_id($channel, (int) $viewer['id']);
+    $row = ($other > 0) ? db_item(ws_people_select() . " WHERE u.user_id = '" . $other . "'") : null;
+    $team = ($other > 0) && ws_rights_for_id($other)['member'];
+
+    return array(
+        'person'    => is_array($row) ? ws_direct_person($row) : array('id' => $other, 'name' => lang('Former user'), 'avatar' => '', 'presence' => 'offline', 'last_seen' => '', 'last_seen_exact' => ''),
+        'gone'      => !$team,
+        'read_only' => !ws_can_post_channel($viewer, $channel),
+    );
+}
+
+/**
+ * The people "New direct message" offers: the team but the reader, those
+ * online first, then away, then the rest, each part in the order given
+ * (by name). Pure.
+ *
+ * @param array[] $people ws_direct_person() rows
+ * @param int     $me     the reader
+ * @return array[]
+ */
+function ws_direct_people_order($people, $me)
+{
+    $rank = array('online' => 0, 'away' => 1);
+    $rows = array();
+
+    foreach (array_values((array) $people) as $index => $person) {
+        if ((int) ($person['id'] ?? 0) === (int) $me) {
+            continue;
+        }
+
+        $rows[] = array($rank[$person['presence'] ?? ''] ?? 2, $index, $person);
+    }
+
+    usort($rows, function ($a, $b) {
+        return ($a[0] - $b[0]) ?: ($a[1] - $b[1]);
+    });
+
+    return array_map(function ($row) {
+        return $row[2];
+    }, $rows);
+}
+
+/**
+ * The people "New direct message" offers the reader (ws_direct_people_order()).
+ *
+ * @param array $viewer ws_viewer()
+ * @return array[]
+ */
+function ws_direct_people($viewer)
+{
+    if (empty($viewer['member']) || !ws_direct_on()) {
+        return array();
+    }
+
+    $rows = (array) db_items(ws_people_select() . "
+        WHERE " . ws_team_condition() . "
+        ORDER BY c.first_name, c.last_name, u.user_username
+        LIMIT 1000");
+
+    return ws_direct_people_order(array_map('ws_direct_person', $rows), (int) $viewer['id']);
+}
+
+/**
+ * The Workspace list's "Direct messages": the rows of ws_directs_for() as
+ * the list draws them, and their unread sum, which the Workspace row's
+ * count adds. Pure.
+ *
+ * @param array[] $directs ws_directs_for()
+ * @return array rows, unread, shown (how many show before "Show all (n)")
+ */
+function ws_direct_side($directs)
+{
+    $rows = array();
+    $unread = 0;
+
+    foreach ((array) $directs as $direct) {
+        $person = (array) ($direct['person'] ?? array());
+        $rows[] = array(
+            'id'        => (int) $direct['channel_id'],
+            'unread'    => (int) $direct['unread'],
+            'read_only' => !empty($direct['read_only']),
+            'person'    => $person,
+        );
+        $unread += (int) $direct['unread'];
+    }
+
+    return array('rows' => $rows, 'unread' => $unread, 'shown' => WS_DIRECTS_SHOWN);
+}
+
 /**
  * What a direct message does with every action of ws_handle_action() that
  * takes a channel: "message" answers; "item" (it makes or reads an item: a
