@@ -677,6 +677,13 @@ function ws_bulk_new_value($spec, $field, $record)
 
             if ($field[0] === 'money') {
                 $number = ($spec['round'] === 'whole') ? round($number / 100) * 100 : round($number);
+
+                // A lowered amount of money that would end at or below zero
+                // keeps its value, as the panel's bulk price changes do
+                // (pg_bulk_price_change()): no product is made free by it.
+                if (($spec['value'] < 0) && ($number <= 0)) {
+                    return null;
+                }
             }
 
             if (in_array($field[0], array('money', 'int'), true)) {

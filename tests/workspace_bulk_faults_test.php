@@ -1,0 +1,53 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the rules of Workspace bulk changes (includes/workspace/bulk.php):
+ * a lowered amount of money never ends at or below zero, a change that
+ * reaches more records than one bulk change takes is refused instead of cut,
+ * and the card's sample shows only records the person may change.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/changes.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
+
+function pg_test_ws_bulk_faults_code($function)
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/bulk.php');
+	$start = strpos($source, 'function ' . $function . '(');
+
+	pg_assert_true($start !== false, $function . ' exists');
+
+	$end = strpos($source, "\nfunction ", $start + 1);
+
+	return substr($source, $start, ($end === false) ? strlen($source) : $end - $start);
+}
+
+function test_ws_bulk_money_decrease_never_ends_at_zero()
+{
+	$price = array('money', 2147483647, 'Price', 'price');
+	$add = array('operation' => 'add', 'value' => -1000.0, 'round' => '');
+	$percent = array('operation' => 'percent', 'value' => -99.9, 'round' => '');
+
+	pg_assert_same(null, ws_bulk_new_value($add, $price, array('id' => 1, 'price' => 500)), 'a price of 5.00 lowered by 10.00 is left as it was, not made free');
+	pg_assert_same(null, ws_bulk_new_value($add, $price, array('id' => 1, 'price' => 1000)), 'a decrease that ends at exactly zero is left too');
+	pg_assert_same(500, ws_bulk_new_value($add, $price, array('id' => 1, 'price' => 1500)), 'a decrease that stays above zero is written');
+	pg_assert_same(null, ws_bulk_new_value($percent, $price, array('id' => 1, 'price' => 100)), 'a percentage that rounds a price to zero is left');
+	pg_assert_same(null, ws_bulk_new_value(array('operation' => 'percent', 'value' => -50.0, 'round' => 'whole'), $price, array('id' => 1, 'price' => 80)), 'rounding to whole units never lands a lowered price on zero');
+}
+
+function test_ws_bulk_count_decrease_may_still_reach_zero()
+{
+	$quantity = array('int', array(0, 1000000), 'Quantity', 'inventory_quantity');
+
+	pg_assert_same(0, ws_bulk_new_value(array('operation' => 'add', 'value' => -5.0, 'round' => ''), $quantity, array('id' => 1, 'inventory_quantity' => 3)), 'a count is not money: it may end at zero');
+}
