@@ -1799,6 +1799,11 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
   body[data-size="phone"] .pg-proto-frame { width: 390px; }
 }
 .pg-proto-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; text-align: center; }
+/* The page follows the system\'s scheme with no data-bs-theme, and
+   Bootstrap gives the chooser its light arrow only under that attribute. */
+@media (prefers-color-scheme: dark) {
+  select.form-control { background-image: var(--bs-control-select-bg-dark); }
+}
 ' . (($comments !== null) ? pg_proto_shell_comment_css() : '') . '
 @media (max-width: 575.98px) {
   .pg-proto-bar { padding: .375rem .75rem; }

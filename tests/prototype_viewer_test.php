@@ -1096,6 +1096,16 @@ function test_prototype_shell_flow_bar_keeps_its_steps_together_on_a_phone()
 	pg_assert_false(strpos($plain, 'pg-proto-where') !== false && strpos($plain, '<span class="pg-proto-where">') !== false, 'no group without a flow');
 }
 
+// The viewer follows the system's colour scheme with no data-bs-theme, and
+// Bootstrap draws the chooser's light arrow only under data-bs-theme="dark":
+// the shell gives it in a dark scheme, or the arrow is dark on dark.
+function test_prototype_shell_chooser_arrow_shows_in_a_dark_scheme()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_view());
+
+	pg_assert_contains('@media (prefers-color-scheme: dark) {' . "\n" . '  select.form-control { background-image: var(--bs-control-select-bg-dark); }', $html);
+}
+
 function test_prototype_shell_offers_no_flow_without_a_page_to_show()
 {
 	$view = prototype_viewer_test_view();
