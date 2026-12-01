@@ -57,12 +57,13 @@ function pg_dashboard_v2_visitor_dates($period, $compare, $now)
 
 /**
  * The plotted series from the rollup rows: one point an hour for a single
- * day (up to $upto_hour), else one point a day.
+ * day (up to $upto_hour), else one point a day (the last day up to
+ * $upto_hour).
  *
  * @param array $stats     date => hour => array(visitors, page_views)
  * @param array $dates
  * @param bool  $hourly
- * @param int   $upto_hour the last hour drawn, 23 for a whole day
+ * @param int   $upto_hour the last hour counted, 23 for a whole day
  * @return array visits (points), views (total)
  */
 function pg_dashboard_v2_visitor_series($stats, $dates, $hourly, $upto_hour = 23)
@@ -86,10 +87,18 @@ function pg_dashboard_v2_visitor_series($stats, $dates, $hourly, $upto_hour = 23
         return array('visits' => $points, 'views' => $views);
     }
 
+    $last = (string) end($dates);
+
     foreach ($dates as $date) {
         $sum = 0;
 
-        foreach ((array) ($stats[$date] ?? array()) as $values) {
+        foreach ((array) ($stats[$date] ?? array()) as $hour => $values) {
+            // Only the last day is cut at $upto_hour: the earlier period's
+            // last day set against today, which has not ended yet.
+            if (((string) $date === $last) && ((int) $hour > (int) $upto_hour)) {
+                continue;
+            }
+
             $sum += (int) $values['visitors'];
             $views += (int) $values['page_views'];
         }
@@ -128,9 +137,11 @@ function pg_dashboard_v2_card_visitors($user, $period, $compare)
 
     $current = pg_dashboard_v2_visitor_series(pg_dashboard_v2_visitor_stats($range['dates']), $range['dates'], $range['hourly'], $upto);
 
-    // The change compares like with like: today up to this hour with the
-    // day before up to the same hour.
-    $before = pg_dashboard_v2_visitor_series(pg_dashboard_v2_visitor_stats($range['before']), $range['before'], $range['hourly'], $upto);
+    // The change compares like with like: a period ending today, whose last
+    // day runs up to this hour, with the period before it whose last day
+    // stops at the same hour (a whole day there read every morning as a
+    // fall).
+    $before = pg_dashboard_v2_visitor_series(pg_dashboard_v2_visitor_stats($range['before']), $range['before'], $range['hourly'], $hour);
 
     $compare_line = null;
 

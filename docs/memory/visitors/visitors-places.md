@@ -5,7 +5,7 @@ description: The places and devices section of the Visitors overview (includes/v
 
 ## What does the section show?
 - Countries and cities: the top 10 values of `pg_visitor_breakdown('country' | 'city', …)` with visits and their share of all the period's visits (not of the visits that know a place). An empty value is never listed.
-- Under the lists one line: a place is known for N of M visits (the sum of the country rows with a value).
+- Under the lists one line: a place is known for N of M visits: every visit but those with an empty country (`pg_visitors_places_known($rows, $total)`). The country breakdown is read `PG_VISITORS_PLACES_COUNTRY_DEPTH` (300) deep, past every country code; it once read 11 rows and added up the valued ones, so a site with visits from many countries showed far too few known (bug hunt 2026-12-01).
 - Devices: one bar of segments desktop, mobile, tablet and unknown, with a legend of visits and share; first and return visits likewise (`first_visit` values `1` and `0`).
 - No visit in the period: the section frame with `pg_visitors_empty()`. An unknown dimension (`pg_visitor_breakdown()` false for `device`) draws nothing.
 

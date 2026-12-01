@@ -149,6 +149,18 @@ function test_dashboard_v2_visitor_series()
 
 	pg_assert_same(array('visits' => array(11, 4, 0), 'views' => 19),
 		pg_dashboard_v2_visitor_series($stats, array('2026-03-09', '2026-03-10', '2026-03-11'), false), 'daily');
+
+	// The earlier days of a period ending today: the last one stops at the
+	// hour today has reached, so a morning is not set against a whole day.
+	pg_assert_same(array('visits' => array(11, 3), 'views' => 18),
+		pg_dashboard_v2_visitor_series($stats, array('2026-03-09', '2026-03-10'), false, 1), 'daily, the last day up to an hour');
+}
+
+function test_dashboard_v2_card_visitors_cuts_the_earlier_period_at_this_hour()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/cards/visitors.php');
+
+	pg_assert_contains("\$before = pg_dashboard_v2_visitor_series(pg_dashboard_v2_visitor_stats(\$range['before']), \$range['before'], \$range['hourly'], \$hour);", $source);
 }
 
 function test_dashboard_v2_minute_bars()

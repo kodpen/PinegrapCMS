@@ -22,6 +22,14 @@ if (!defined('PG_VISITORS_SCREEN')) {
 }
 
 /**
+ * How many countries the section reads: more than there are country codes,
+ * so every country with a visit is among them.
+ */
+if (!defined('PG_VISITORS_PLACES_COUNTRY_DEPTH')) {
+    define('PG_VISITORS_PLACES_COUNTRY_DEPTH', 300);
+}
+
+/**
  * The places and devices section.
  *
  * @param array $period pg_visitor_period()
@@ -44,7 +52,9 @@ function pg_visitors_section_places(array $period, array $user)
         return pg_visitors_section('places', $title, pg_visitors_empty());
     }
 
-    $countries = pg_visitor_breakdown('country', $period['from'], $period['to'], 11);
+    // Every country, not the listed ten: the line under the lists counts
+    // the visits that know a place from it.
+    $countries = pg_visitor_breakdown('country', $period['from'], $period['to'], PG_VISITORS_PLACES_COUNTRY_DEPTH);
     $cities = pg_visitor_breakdown('city', $period['from'], $period['to'], 11);
     $first = pg_visitor_breakdown('first_visit', $period['from'], $period['to'], 5);
 
@@ -62,7 +72,7 @@ function pg_visitors_section_places(array $period, array $user)
         '0' => lang('Return Visit'),
     ));
 
-    $known = pg_visitors_places_known(($countries !== false) ? $countries['rows'] : array());
+    $known = pg_visitors_places_known(($countries !== false) ? $countries['rows'] : array(), $total);
 
     $body = '
         <div class="pg-visitors-places-lists">
@@ -131,22 +141,26 @@ function pg_visitors_places_top(array $rows, $total, $limit, $label = null)
 }
 
 /**
- * Visits of a breakdown that carry a value. Pure.
+ * Visits that carry a value: all the period's visits but those of the empty
+ * value. Taken from the empty rows rather than added up from the valued
+ * ones, so a value past the rows read, or in the summary's rest row, still
+ * counts as known. Pure.
  *
- * @param array $rows pg_visitor_breakdown() rows
+ * @param array $rows  pg_visitor_breakdown() rows
+ * @param int   $total the period's visits
  * @return int
  */
-function pg_visitors_places_known(array $rows)
+function pg_visitors_places_known(array $rows, $total)
 {
-    $known = 0;
+    $unknown = 0;
 
     foreach ($rows as $row) {
-        if (trim((string) $row['value']) !== '') {
-            $known += (int) $row['visits'];
+        if (trim((string) $row['value']) === '') {
+            $unknown += (int) $row['visits'];
         }
     }
 
-    return $known;
+    return max(0, (int) $total - $unknown);
 }
 
 /**
