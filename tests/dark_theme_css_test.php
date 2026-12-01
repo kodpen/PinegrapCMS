@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function dark_theme_css_source()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The body of the first rule whose selector is exactly $selector.

@@ -243,7 +243,7 @@ function test_bell_row_short_titles_say_what_happened()
 function test_bell_row_tile_tone_names_the_module()
 {
 	$tile = bell_row_function('assets/js/backend.src.js', 'pg_bell_tile');
-	$css = bell_row_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("{ shop: 'teal', erp: 'amber', content: 'rose', team: 'blue', system: 'gray' }", $tile, 'the look\'s module tones');
 	pg_assert_contains('class="pg-icon-tile pg-tone-', $tile, 'the recipe\'s tile');
@@ -288,7 +288,7 @@ function test_bell_row_script_draws_the_row()
 	pg_assert_contains("lang('Show {var:1} more')", $fold, 'Show N more');
 	pg_assert_contains('pg-gather-toggle', $fold, 'the recipe\'s toggle');
 
-	$css = bell_row_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$at = strpos($css, "\n#notifications .pg-bell-excerpt {");
 	$excerpt = ($at === false) ? '' : substr($css, $at, strpos($css, '}', $at) - $at);
 	pg_assert_contains('overflow-wrap: anywhere;', $excerpt, 'the text wraps a long word');
@@ -318,7 +318,7 @@ function test_bell_row_short_time_tint_and_sticky_days()
 	$row = bell_row_function('assets/js/backend.src.js', 'pg_bell_row');
 	$run = bell_row_function('assets/js/backend.src.js', 'pg_bell_run');
 	$time = bell_row_function('assets/js/backend.src.js', 'pg_bell_time');
-	$css = bell_row_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	// The endpoint sends the short time, the full one and the moment.
 	pg_assert_contains("'time' => pg_notification_short_time(", $endpoint, 'the short time');

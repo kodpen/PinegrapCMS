@@ -33,7 +33,7 @@ function test_workspace_priority_badge_shared_in_js()
 
 function test_workspace_priority_badge_colours()
 {
-	$css = workspace_priority_badge_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(1, preg_match('/\n\.ws-priority\s*\{[^}]*--pg-warning/', $css), 'high priority is drawn in the warning colour');
 	pg_assert_same(1, preg_match('/\n\.ws-priority-urgent\s*\{[^}]*--pg-danger/', $css), 'urgent priority is drawn in the danger colour');
 }

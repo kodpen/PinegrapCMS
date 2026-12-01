@@ -100,7 +100,7 @@ function test_bs6_jquery_ui_panel_css_styles_no_ui_class()
 {
 	// Comments may still name jQuery UI; only selectors count. A selector is
 	// the text before a "{", so property values (url(), var()) are skipped.
-	$css = bs6_jquery_ui_panel_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
 	preg_match_all('/(?:^|[{};])\s*([^{};]+)\{/', $css, $selectors);
 	$found = array();

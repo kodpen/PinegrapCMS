@@ -578,13 +578,8 @@ function pg_visitors_period_text(array $period)
  */
 function pg_visitors_style_url()
 {
-    $minified = 'assets/css/pg_visitors.min.css';
-    $bundles = pg_css_bundles();
-    $file = $minified;
+    // One source (includes/asset_lists/css/pg_visitors.txt), so one address.
+    $urls = pg_css_bundle_urls('assets/css/pg_visitors.min.css');
 
-    if ((defined('ENVIRONMENT_SUFFIX') && (ENVIRONMENT_SUFFIX !== 'min')) || !is_file(PG_FUNCTIONS_DIR . '/' . $minified)) {
-        $file = $bundles[$minified];
-    }
-
-    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    return isset($urls[0]) ? $urls[0] : '';
 }

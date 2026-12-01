@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // The concatenated bodies of every "@media (pointer: coarse)" block.
 function panel_tap_targets_coarse_css()
 {
-	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$source = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$source = preg_replace('~/\*.*?\*/~s', '', $source);
 	$bodies = '';
 	$offset = 0;

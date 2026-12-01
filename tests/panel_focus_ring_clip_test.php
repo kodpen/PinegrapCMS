@@ -23,7 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // The panel stylesheet with the comments taken out.
 function panel_focus_ring_clip_css()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	return preg_replace('~/\*.*?\*/~s', '', $css);
 }
 

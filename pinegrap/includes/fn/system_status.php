@@ -964,14 +964,18 @@ function pg_purge_caches()
 
     // Touch backend CSS / JS. The backend header includes these as
     // "?v=filemtime(...)" query strings, so a new timestamp does reach the
-    // browser. Four files, bounded cost.
+    // browser. The minified copies, the script source and every source of
+    // the stylesheet (pg_css_bundles()): a few files, bounded cost.
     $backend_dir   = PG_FUNCTIONS_DIR . '/assets/';
     $backend_files = array(
-        $backend_dir . 'css/backend.src.css',
         $backend_dir . 'css/backend.min.css',
         $backend_dir . 'js/backend.src.js',
         $backend_dir . 'js/backend.min.js',
     );
+    $css_bundles = pg_css_bundles();
+    foreach ($css_bundles['assets/css/backend.min.css'] ?? array() as $css_source) {
+        $backend_files[] = PG_FUNCTIONS_DIR . '/' . $css_source;
+    }
     $backend_touched = 0;
     foreach ($backend_files as $f) {
         if (file_exists($f) && @touch($f)) {

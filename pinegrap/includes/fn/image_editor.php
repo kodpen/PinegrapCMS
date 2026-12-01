@@ -168,15 +168,10 @@ function pg_image_editor_strings_core()
  */
 function pg_image_editor_style_url()
 {
-    $minified = 'assets/css/pg_image_editor.min.css';
-    $bundles = pg_css_bundles();
-    $file = $minified;
+    // One source (includes/asset_lists/css/pg_image_editor.txt), so one address.
+    $urls = pg_css_bundle_urls('assets/css/pg_image_editor.min.css');
 
-    if ((defined('ENVIRONMENT_SUFFIX') && (ENVIRONMENT_SUFFIX !== 'min')) || !is_file(PG_FUNCTIONS_DIR . '/' . $minified)) {
-        $file = $bundles[$minified];
-    }
-
-    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $file . '?v=' . (int) @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    return isset($urls[0]) ? $urls[0] : '';
 }
 
 function pg_image_editor_decimal()

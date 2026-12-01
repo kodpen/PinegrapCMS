@@ -66,7 +66,7 @@ function test_bs6_btn_ghost_swap_workspace_and_erp()
 	}
 
 	// The rich tool rows' pressed and disabled looks follow their buttons.
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(0, preg_match_all('/\.ws-rich-tools \.btn-ghost/', $css), 'no .ws-rich-tools .btn-ghost rule is left');
 	// The screen rule only: the forced-colours block repeats the selector.
 	$screen = (string) strstr($css, '@media (forced-colors: active)', true);
@@ -106,7 +106,7 @@ function test_bs6_btn_ghost_swap_whole_panel()
 	pg_assert_same(array(), $found, 'no panel file carries .btn-ghost');
 
 	// The button chain no longer excludes it, and no rule styles it.
-	$css = (string) file_get_contents($root . 'assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(0, preg_match_all('/\.btn-ghost(?![\w-])/', $css), 'no .btn-ghost selector is left');
 	pg_assert_same(1, preg_match_all('/\.btn-text\.theme-secondary\.active \{/', $css), 'the view switch rule keeps its own selector');
 }

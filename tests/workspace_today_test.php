@@ -44,7 +44,7 @@ function test_workspace_today_stylesheets()
 {
 	$bundles = pg_css_bundles();
 
-	pg_assert_same('assets/css/ws_today.src.css', $bundles['assets/css/ws_today.min.css'] ?? '', 'Today\'s stylesheet is built');
+	pg_assert_same(array('assets/css/ws_today.src.css'), $bundles['assets/css/ws_today.min.css'] ?? array(), 'Today\'s stylesheet is built');
 
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
 	pg_assert_contains("'head' => ws_today_stylesheets(),", $page, 'the screen links the stylesheets');

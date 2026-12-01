@@ -23,7 +23,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/look_examples.php');
 
 function menu_icon_motion_test_css()
 {
-	return (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+	return (string) preg_replace('#/\*.*?\*/#s', '', (string) pg_css_bundle_text('assets/css/backend.min.css'));
 }
 
 // Whether the rule at $offset sits in a prefers-reduced-motion: no-preference

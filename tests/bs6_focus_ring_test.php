@@ -20,6 +20,10 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function bs6_focus_ring_test_css($path)
 {
+	if (isset(pg_css_bundles()['assets/css/' . $path])) {
+		return pg_css_bundle_text('assets/css/' . $path);
+	}
+
 	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/' . $path);
 }
 
@@ -31,7 +35,7 @@ function bs6_focus_ring_test_code($path)
 
 function test_bs6_focus_ring_tokens_declared()
 {
-	$css = bs6_focus_ring_test_code('backend.src.css');
+	$css = bs6_focus_ring_test_code('backend.min.css');
 
 	pg_assert_same(1, preg_match_all('/--pg-focus-ring-width:\s*var\(--bs-focus-ring-width\);/', $css), 'width alias');
 	pg_assert_same(1, preg_match_all('/--pg-focus-ring-offset:\s*1px;/', $css), 'offset is Bootstrap 6\'s 1px, declared once');
@@ -43,7 +47,7 @@ function test_bs6_focus_ring_tokens_declared()
 
 function test_bs6_focus_ring_rules_read_pg_tokens()
 {
-	foreach (array('backend.src.css', 'designer_home.css') as $path) {
+	foreach (array('backend.min.css', 'designer_home.css') as $path) {
 		$css = bs6_focus_ring_test_code($path);
 		// Only the bridge line may name the Bootstrap ring variables.
 		$css = preg_replace('/^\s*--bs-focus-ring-color:\s*var\(--pg-focus-ring-color\);$/m', '', $css);
@@ -51,7 +55,7 @@ function test_bs6_focus_ring_rules_read_pg_tokens()
 		pg_assert_same(0, preg_match_all('/var\(--bs-focus-ring-(color|width|offset)\b/', $css), $path . ' reads no --bs-focus-ring-* in a rule');
 	}
 
-	$css = bs6_focus_ring_test_code('backend.src.css');
+	$css = bs6_focus_ring_test_code('backend.min.css');
 	pg_assert_same(0, preg_match_all('/0 0 0 0\.2rem rgba\(var\(--pg-primary-rgb\)/', $css), 'the global ring has no -rgb colour');
 }
 
@@ -80,7 +84,7 @@ function bs6_focus_ring_test_assert_ring($css, $selector, $color, $label)
 
 function test_bs6_focus_ring_panel_rings_on_bootstrap_6_shape()
 {
-	$css = bs6_focus_ring_test_code('backend.src.css');
+	$css = bs6_focus_ring_test_code('backend.min.css');
 
 	bs6_focus_ring_test_assert_ring($css, 'a:focus-visible,
 button:focus-visible,
@@ -117,7 +121,7 @@ button.no-popover:focus-visible', 'var(--pg-primary-ink)', 'no-popover links');
 // takes only the system focus colour.
 function test_bs6_focus_ring_role_card_forced_colors()
 {
-	$css = bs6_focus_ring_test_code('backend.src.css');
+	$css = bs6_focus_ring_test_code('backend.min.css');
 
 	pg_assert_true(preg_match('/\.btn-check:focus-visible \+ \.pg-role-card\s*\{\s*outline-color:\s*Highlight;\s*\}/', $css) === 1, 'forced colours: Highlight ring colour only');
 	pg_assert_same(0, preg_match('/\.btn-check:focus-visible \+ \.pg-role-card,\s*\.pg-chips:focus-within/', $css), 'role card out of the shadow-only list');

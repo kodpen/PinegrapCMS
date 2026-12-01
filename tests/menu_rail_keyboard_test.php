@@ -18,7 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function menu_rail_keyboard_test_css()
 {
-	return (string) preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+	return (string) preg_replace('#/\*.*?\*/#s', '', (string) pg_css_bundle_text('assets/css/backend.min.css'));
 }
 
 function menu_rail_keyboard_test_js()

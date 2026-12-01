@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function settings_card_rows_css()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The declarations of the first rule whose selector list contains $selector.

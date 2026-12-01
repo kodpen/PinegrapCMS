@@ -59,7 +59,7 @@ function test_a_change_while_open_redraws_both()
 
 function test_the_open_bar_and_the_button_have_their_look()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-share-bar-open {', $css, 'the open row has its edge');
 	pg_assert_contains('.ws-head-share {', $css, 'the head button its colour');

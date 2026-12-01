@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function toolbar_narrow_order_test_shared_block()
 {
-	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$source = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$anchor = strpos($source, '.btn-text.theme-secondary.active {');
 	$start = $anchor === false ? false : strpos($source, '@media (max-width: 767.98px) {', $anchor);
 

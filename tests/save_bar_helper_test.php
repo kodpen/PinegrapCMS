@@ -47,7 +47,7 @@ function test_save_bar_helper_options()
 
 function test_save_bar_helper_frame_rules_exist()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (array(
 		'.pg-savebar > nav.buttons.navigation,',

@@ -17,7 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function pg_scroll_padding_css()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 /** The declarations of every rule whose selector list names $selector, joined. */

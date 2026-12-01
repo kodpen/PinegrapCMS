@@ -25,7 +25,7 @@ function look_report_screens_test_source($path)
 
 function look_report_screens_test_block()
 {
-	$css = look_report_screens_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: report screens.');
 
 	return ($start === false) ? '' : substr($css, $start);
@@ -103,7 +103,7 @@ function test_report_screens_block_numbers()
 // length in calc(), so a bare 0 drops the knob; the width carries a unit.
 function test_settings_card_switch_keeps_its_knob()
 {
-	$css = look_report_screens_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("  --bs-switch-border-width: 0px;\n", $css, 'the width with a unit');
 	pg_assert_false(strpos($css, '--bs-switch-border-width: 0;') !== false, 'never a bare 0');

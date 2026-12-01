@@ -119,7 +119,7 @@ function test_menu_script_keeps_a_navigator_screen_open_or_narrowed()
 
 function test_menu_widening_never_animates_the_page_grid()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
 
 	pg_assert_same(0, preg_match('/transition:[^;]*grid-template-columns\s+0?\.\d+s/', $css), 'an animated grid column lays the whole page out on every frame');

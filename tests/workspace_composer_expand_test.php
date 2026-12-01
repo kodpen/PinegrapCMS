@@ -85,6 +85,6 @@ function test_workspace_composer_expand_wiring()
 		pg_assert_contains("'" . $key . "'", $screen, $key . ' is sent to the editor');
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.ws-composer-tools.is-expanded .ws-composer-format', $css, 'the expanded row shows every tool');
 }

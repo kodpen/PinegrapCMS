@@ -33,7 +33,7 @@ function test_contact_group_list_sorts_on_shown_values()
 
 function test_contact_group_form_required_message_hidden_beside_server_message()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains(".pg-inline-feedback ~ .invalid-feedback:not(.pg-inline-feedback) {\n  display: none;\n}", $css, 'a fixed message after a liveform message is hidden');
 }

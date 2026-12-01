@@ -316,7 +316,7 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Inputmask-5.x/jquery.inputmask.min.js"></script>
     <script type="text/javascript" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/Inputmask-5.x/bindings/inputmask.binding.js"></script>
     <script>window.pgCodeEditorConfig = ' . pg_code_editor_json(pg_code_editor_urls()) . ';</script>
-    <link rel="stylesheet" type="text/css" href="' . h(CONTROL_PANEL_STYLESHEET_URL) . '" />
+    ' . pg_control_panel_stylesheet_tags() . '
     ' . $assistant_snippet . '
     ' . pg_js_bundle_tags('assets/js/backend.min.js', false) . '
     <style>' . pg_style_tag_css(CUSTOM_CSS) . '</style>';
@@ -2473,17 +2473,14 @@ function pg_widget_empty($icon, $message, $tone = '', $action_label = '', $actio
 // compares against it to tell a private-label stylesheet from the default.
 //
 // The minified copy (pg_css_bundles()) when the site runs minified
-// (ENVIRONMENT_SUFFIX 'min', the default) and the copy is there; the source in
-// src mode, and when an update left the copy out.
+// (ENVIRONMENT_SUFFIX 'min', the default) and the copy is there; the first
+// source in src mode, and when an update left the copy out
+// (pg_default_control_panel_stylesheet_urls() has them all).
 function pg_default_control_panel_stylesheet_url()
 {
-    $file = 'assets/css/backend.src.css';
+    $urls = pg_default_control_panel_stylesheet_urls();
 
-    if ((!defined('ENVIRONMENT_SUFFIX') || (ENVIRONMENT_SUFFIX === 'min')) && is_file(PG_FUNCTIONS_DIR . '/assets/css/backend.min.css')) {
-        $file = 'assets/css/backend.min.css';
-    }
-
-    return PATH . SOFTWARE_DIRECTORY . '/' . $file . '?v=' . @filemtime(PG_FUNCTIONS_DIR . '/' . $file);
+    return isset($urls[0]) ? $urls[0] : '';
 }
 
 // Cloudflare's Email Address Obfuscation rewrites every address in an HTML

@@ -18,7 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function table_tone_rows_test_code()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$css = preg_replace('~/\*.*?\*/~s', '', $css);
 	return preg_replace('/\s+/', ' ', $css);
 }

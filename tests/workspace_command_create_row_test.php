@@ -198,7 +198,7 @@ function test_workspace_command_create_row_strip_and_refusal()
 	pg_assert_contains("} else if (column.type === 'text') {", $draw, 'a text column has a case of its own');
 	pg_assert_contains("input = el('textarea', 'pg-input ws-row-text');", $draw, 'a text column draws a text box');
 	pg_assert_contains("var card = el('div', 'ws-preview ws-row-card');", $draw, 'the card carries its placing class');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = substr($css, (int) strpos($css, '.ws-row-card textarea.pg-input.ws-row-text {'), 400);
 	pg_assert_contains('max-height: calc(8lh + 20px);', $rule, 'up to eight lines');
 	pg_assert_contains('padding-block: calc((36px - 1lh - 2px) / 2);', $rule, 'one field high at rest');

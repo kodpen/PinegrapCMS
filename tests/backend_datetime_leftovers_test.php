@@ -44,7 +44,7 @@ function test_backend_shipping_cutoff_row_escapes_its_value()
 
 function test_backend_css_drops_the_old_date_and_time_group()
 {
-	$css = backend_datetime_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_same(0, preg_match('/\.pg-datetime\b(?!-box)|\.pg-time\b(?!-box)|\.pg-datetime-date\b/', $css), 'no rule of the old .pg-datetime / .pg-time group is left');
 }

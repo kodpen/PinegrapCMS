@@ -60,7 +60,7 @@ function workspace_narrow_container($css, $prelude)
 
 function workspace_narrow_css()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 function test_workspace_narrow_message_head_wraps()

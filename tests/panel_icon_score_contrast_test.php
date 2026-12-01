@@ -99,7 +99,7 @@ function test_panel_seo_list_score_orange_figure()
 // Icons drawn in a pastel fill take the theme's ink.
 function test_panel_icons_read_three_to_one()
 {
-	$css = panel_icon_score_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(strpos(panel_icon_score_rule($css, '.ws-nb-item-head > .ws-nb-item-pin'), 'color: var(--pg-primary-ink);') !== false, 'the note pin reads the primary ink');
 	pg_assert_true(strpos(panel_icon_score_rule($css, '.pg-settings-toggle-icon'), 'color: var(--pg-primary-ink);') !== false, 'the section toggle icon reads the primary ink');

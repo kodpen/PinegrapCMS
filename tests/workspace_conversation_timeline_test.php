@@ -469,7 +469,7 @@ console.log(JSON.stringify({
 function test_workspace_conversation_timeline_screen_hooks()
 {
 	$screen = workspace_conversation_timeline_test_source('assets/js/workspace.js');
-	$css = workspace_conversation_timeline_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'head'", $screen, 'the tabs row holds the strip');
 	pg_assert_contains("window.PGWsConversationTimeline.mount(timelineHolder, channel, 'info'", $screen, 'Channel info holds it at its foot');

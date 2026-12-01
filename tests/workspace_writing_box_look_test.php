@@ -48,7 +48,7 @@ function test_workspace_writing_box_look_toolbar_and_seg()
 	pg_assert_contains("h.el('div', 'pg-seg pg-seg-wrap')", $highlights);
 	pg_assert_contains("h.button('pg-seg-item', h.t(option[1]))", $highlights);
 
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$at = strpos($css, '.ws-rich-tools .pg-icon-button[aria-pressed="true"] {');
 
 	pg_assert_true($at !== false, 'pressed tool rule found');

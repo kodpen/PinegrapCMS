@@ -162,7 +162,7 @@ function test_workspace_file_card_preview_card_and_row_draw()
 	pg_assert_contains("var node = el(file ? 'a' : 'button', 'pg-button pg-button-quiet pg-button-sm ws-file-act');", $js, 'both quiet and small');
 	pg_assert_contains("node.appendChild(el('span', 'pg-btn-label', label));", $js, 'the word in its own span');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/@media \(max-width: 575\.98px\) \{\s*\.ws-file-act \.pg-btn-label \{[^}]*clip-path: inset\(50%\);/', $css),
 		'under 576 px the word is kept for a screen reader only');
 }

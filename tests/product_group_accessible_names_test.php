@@ -67,7 +67,7 @@ function test_product_group_accessible_names_option_label_and_default_option()
 	pg_assert_contains('<div class="input-group pg-attribute-default">', $group);
 
 	// Below 576px the add-on hides so the select keeps its width (#4448).
-	$css = product_group_accessible_names_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".pg-attribute-default > .pg-attribute-default-label {\n    display: none;", $css);
 }
 

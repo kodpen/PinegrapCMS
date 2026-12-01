@@ -57,7 +57,7 @@ function test_dashboard_drag_delay_on_touch_only()
 function test_dashboard_drag_grip_pinned_right()
 {
 	$welcome = dashboard_drag_source('welcome.php');
-	$css = dashboard_drag_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false((bool) preg_match('/\.pg-widget-handle\s*\{[^}]*cursor:\s*grab/', $welcome . $css), 'the header carries no grab cursor');
 	pg_assert_true((bool) preg_match('/\.pg-widget-move\s*\{[^}]*position:\s*absolute;[^}]*right:/s', $css), 'the grip is pinned to the right of the header');

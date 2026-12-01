@@ -20,7 +20,7 @@ if (!defined('PG_TEST_RUNNER')) {
 // The body of backend.src.css's @layer custom block, braces matched.
 function bs6_button_alignment_custom_layer()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '@layer custom {');
 	if ($start === false) {
 		return '';

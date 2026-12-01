@@ -464,7 +464,7 @@ function test_workspace_flows_canvas_add_rail_and_strip()
 	pg_assert_true(strpos($source, 'ui.strip.appendChild(ui.undo)') !== false, 'Undo is on the strip');
 	pg_assert_true(strpos($source, 'ui.main.appendChild(ui.palette)') !== false, 'the rail floats over the canvas, not in a column');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_false(strpos($css, 'wsf-palette-folded') !== false, 'no folded column left in the stylesheet');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app \{\n  position: relative;\n  display: grid;\n  grid-template-columns: minmax\(0, 1fr\);/', $css), 'the canvas runs from edge to edge');
 
@@ -516,7 +516,7 @@ function test_workspace_flows_canvas_side_card_and_windows()
 	pg_assert_false(strpos($source, 'ui.problemButton.disabled') !== false, '"No problems" opens its list too');
 	pg_assert_contains("'fl_key_windows'", ws_flows_canvas_test_strings_source());
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app:not\(\.wsf-side-open\) \.wsf-side \{\n  display: none;\n\}/', $css), 'the card is closed with nothing chosen');
 
 	$result = ws_flows_canvas_test_node(array('clearOfCard'), <<<'JS'
@@ -1693,7 +1693,7 @@ JS
 	), $result, 'one thread per value and field, from the box that gives it');
 
 	// Drawn red and dashed (goneThread()).
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.wsf-thread-gone \{[^}]*stroke: var\(--pg-danger\);[^}]*stroke-dasharray:/', $css), 'a gone thread is red and dashed');
 	pg_assert_true(strpos($source, "'wsf-thread wsf-thread-gone'") !== false, 'the gone thread is drawn with its class');
 }
@@ -2587,7 +2587,7 @@ JS
 // and the card too.
 function test_workspace_flows_canvas_group_colours()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	foreach (ws_flows_canvas_test_groups() as $group => $entry) {
 		pg_assert_true((bool) preg_match('/\n\.wsf-group-' . $group . ' \{ --wsf-kind: (#[0-9a-f]{6}); \}/', $css, $light), $group . ' has a light colour');
@@ -2730,7 +2730,7 @@ JS
 // an 8 px icon, the row 14 px high.
 function test_workspace_flows_canvas_dots_are_small_with_a_large_target()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		pg_assert_true((bool) preg_match('/\n' . preg_quote($selector, '/') . ' \{([^}]*)\}/', $css, $found), $selector . ' is styled');
 
@@ -2761,7 +2761,7 @@ function test_workspace_flows_canvas_dots_are_small_with_a_large_target()
 // and the panel never scrolls sideways.
 function test_workspace_flows_canvas_next_row_fits_the_panel()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_true((bool) preg_match('/\n\.wsf-side \{[^}]*overflow-x: hidden;/', $css), 'the side panel does not scroll sideways');
@@ -2994,7 +2994,7 @@ JS
 	pg_assert_same(array('class' => 'ws-flow-icon me-1', 'viewBox' => '0 0 16 16', 'width' => '16', 'height' => '16', 'aria-hidden' => 'true', 'focusable' => 'false'), $result['made']['attrs']);
 	pg_assert_same($result['paths']['approval'], $result['made']['paths'], 'its paths drawn');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\n\.ws-flow-icon \{[^}]*width: 16px;[^}]*stroke: currentColor;[^}]*stroke-width: 1\.5;/', $css), 'drawn 16 px with a 1.5 px stroke in the colour around it');
 }
 
@@ -3967,7 +3967,7 @@ function test_workspace_flows_canvas_layer_wiring()
 	pg_assert_contains('state.mounted.onShow({ id: flow.id, name: flow.name })', ws_flows_canvas_test_script_function($flow, 'shownFlow'), 'the editor tells the flow it shows');
 	pg_assert_contains('shownFlow(flow);', ws_flows_canvas_test_script_function($flow, 'show'), 'as each flow is shown');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_true((bool) preg_match('/\.ws-flow-layer \{[^}]*position: fixed;[^}]*inset: 0;/', $css), 'full screen on every width');
 	pg_assert_contains("'fl_layer_screen'", ws_flows_canvas_test_strings_source(), 'its text handed over');
 }
@@ -4038,7 +4038,7 @@ function test_workspace_flows_canvas_layer_new_flow()
 // not only hidden, at every width the grid has a side column.
 function test_workspace_flows_canvas_nothing_open_takes_the_whole_width()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/\n\.wsf-app\.wsf-no-palette\.wsf-nothing \{\n  grid-template-columns: minmax\(0, 1fr\);\n\}/', $css), 'one column with no flow open');
 	pg_assert_true((bool) preg_match('/\n\.wsf-app\.wsf-nothing \.wsf-side \{\n  display: none;\n\}/', $css), 'the side panel leaves the grid');

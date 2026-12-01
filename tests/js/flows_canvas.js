@@ -225,7 +225,7 @@ function screenPage(base, setup, store) {
         + '<style>@import url("' + base + '/pinegrap/assets/fonts/bootstrap-icons/bootstrap-icons.min.css") layer(vendor);</style>\n'
         + '<script type="module" src="' + base + '/pinegrap/assets/js/pg_bs6_bridge.js"></script>\n'
         + '<script src="' + base + '/pinegrap/assets/js/pg_ui.js"></script>\n'
-        + '<link rel="stylesheet" href="' + base + '/pinegrap/assets/css/backend.src.css">\n'
+        + (MIN ? ['assets/css/backend.min.css'] : setup.styles['assets/css/backend.min.css']).map((file) => '<link rel="stylesheet" href="' + base + '/pinegrap/' + file + '">\n').join('')
         + '<script src="' + base + '/harness/page.js"></script>\n'
         + '</head>\n<body class="workspace workspace_flows">\n'
         + '<main id="content" class="container-fluid p-0"><div class="ws-shell"><div class="ws-shell-main"><div class="row"><div class="col-12">'

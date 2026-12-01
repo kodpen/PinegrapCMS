@@ -119,7 +119,7 @@ function test_workspace_recurrence_end_date_box()
 function test_workspace_timeline_dates_are_named_and_fit()
 {
 	$src = workspace_datetime_source('assets/js/workspace.js');
-	$css = workspace_datetime_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("var dates = el('div', 'd-flex gap-1 ws-tl-dates');", $src);
 	pg_assert_contains('input.placeholder = label;', $src, 'the label is the placeholder too');

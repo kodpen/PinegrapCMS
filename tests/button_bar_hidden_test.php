@@ -24,7 +24,7 @@ if (!defined('PG_TEST_RUNNER')) {
  */
 function button_bar_hidden_test_keep_list()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	if (!preg_match('/#button_bar:not\(:has\((.+?)\)\)\s*\{\s*display:\s*none;?\s*\}/s', $css, $m)) {
 		return null;
 	}
@@ -33,7 +33,7 @@ function button_bar_hidden_test_keep_list()
 
 function test_button_bar_hidden_rule_exists_once()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_same(1, preg_match_all('/#button_bar:not\(:has\(/', $css), 'one hiding rule');
 	pg_assert_true(button_bar_hidden_test_keep_list() !== null, 'the rule hides with display: none');
 }

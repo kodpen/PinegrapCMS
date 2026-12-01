@@ -4,11 +4,12 @@
  *
  * What the Flows canvas harness (tests/js/flows_canvas.js) takes from the
  * product's PHP, which needs no database for it: the texts the flows screen
- * carries, the script bundles (pg_js_bundles()), the parts of the canvas's
+ * carries, the script bundles (pg_js_bundles()) and the stylesheets' sources
+ * (pg_css_bundles()), the parts of the canvas's
  * settings that are not read from the database (ws_flow_js_config()), and
  * the graph rules its stand-in for api.php answers with.
  *
- * It prints one JSON line (texts, bundles, config), then answers each JSON
+ * It prints one JSON line (texts, bundles, styles, config), then answers each JSON
  * line of standard input, {"id": n, "graph": {...}}, with one line: the graph
  * as the store keeps it (ws_flow_graph_normalize(), presented as
  * ws_flow_detail() presents it) and what ws_flow_graph_check() finds in it,
@@ -90,7 +91,7 @@ $config = array(
 	'limits'    => array('nodes' => WS_FLOW_MAX_NODES, 'notes' => WS_FLOW_MAX_NOTES, 'coord' => WS_FLOW_COORD_MAX, 'constants' => defined('WS_FLOW_CONSTANTS_MAX') ? WS_FLOW_CONSTANTS_MAX : 20),
 );
 
-echo json_encode(array('texts' => $texts, 'bundles' => pg_js_bundles(), 'config' => $config), $json_flags), "\n";
+echo json_encode(array('texts' => $texts, 'bundles' => pg_js_bundles(), 'styles' => pg_css_bundles(), 'config' => $config), $json_flags), "\n";
 flush();
 
 while (($line = fgets(STDIN)) !== false) {

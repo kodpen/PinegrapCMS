@@ -17,7 +17,8 @@ description: What the large-files census proposes: the files listed for no growt
 - Image editor: a `pg_image_editor_<feature>.js` in its bundle; the model gets the call.
 - Designer: a part (`includes/designer_parts/<name>.php`, loaded on first use) or a block family file; the core gets the stub that calls it (`designer/designer-parts-on-demand.md`).
 - Workspace: a `workspace_<feature>.js` setting a `window.PGWs*` hook; `workspace.js` gets the call.
-- Panel stylesheet and designer stylesheet: a file of its own once LF4 / LF5 give them sources; until then the rules go where they are and the warning is expected.
+- Panel stylesheet: an `assets/css/backend_<topic>.src.css` and one line in `includes/asset_lists/css/backend.txt` (LF4, `core/css-bundles.md`).
+- Designer stylesheet: a file of its own once LF5 gives it sources; until then the rules go where they are and the warning is expected.
 - PHP: an `includes/fn/<module>.php` (`CLAUDE.md`, Fixed rules 4); `output.php` gets the call.
 
 ## Which seam steps are proposed?

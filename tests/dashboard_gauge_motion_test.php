@@ -34,7 +34,7 @@ function dashboard_gauge_svgs()
 // The CSS with its comments removed, so a word in a note never counts as a rule.
 function dashboard_gauge_css()
 {
-	return (string) preg_replace('#/\*.*?\*/#s', '', dashboard_gauge_source('assets/css/backend.src.css'));
+	return (string) preg_replace('#/\*.*?\*/#s', '', pg_css_bundle_text('assets/css/backend.min.css'));
 }
 
 // The body of the @media block that opens at $offset, braces balanced.

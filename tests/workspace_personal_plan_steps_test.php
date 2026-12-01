@@ -106,7 +106,7 @@ function test_workspace_personal_plan_steps_are_read_through_the_gate()
 // own row, and the step's date box says what it is.
 function test_workspace_personal_plan_drawer_fits_a_phone()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_my_calendar_roadmap.js');
 
 	pg_assert_same(1, preg_match('/\.pg-field-native\.pg-field-native \{[^}]*width: 1px;/', $css), 'the hidden field beats .pg-input');

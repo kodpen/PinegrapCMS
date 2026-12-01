@@ -76,7 +76,7 @@ function test_panel_leftovers_from_to_name_people_only()
 function test_panel_leftovers_work_calendar_today_dark()
 {
 	// White on the dark theme's lilac accent read at 2.4:1.
-	$css = panel_leftovers_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/html\[data-bs-theme="dark"\] \.ws-cal-today \.ws-cal-num \{\s*color: var\(--pg-on-accent\);/', $css), 'the dark theme prints today in the accent ink');
 }

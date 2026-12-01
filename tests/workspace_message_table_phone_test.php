@@ -23,7 +23,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function workspace_message_table_phone_test_css()
 {
-	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 // The inner text of every @media block opened by $head.

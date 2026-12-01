@@ -302,7 +302,7 @@ function test_workspace_mail_blocks_wiring()
 	$card = workspace_mail_blocks_test_source('includes/workspace/mail_settings.php');
 	pg_assert_true(strpos($card, 'ws_mail_blocks_html($blocks, $form)') > strpos($card, 'ws_mail_account_row($viewer, $provider'), 'the list is a row of the pane, after the accounts\' row');
 
-	$css = workspace_mail_blocks_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".ws-mail-block .pg-seg-item {\n  height: auto;", $css, 'a choice wraps on a phone');
 	pg_assert_contains(".ws-mail-blocks .pg-list-row-title {\n  white-space: normal;", $css, 'a blocked value breaks onto a second line');
 	pg_assert_true(ws_mail_ingest_message(array('status' => 'blocked', 'reason' => ''))['notice'], 'an .eml of a blocked sender is told');

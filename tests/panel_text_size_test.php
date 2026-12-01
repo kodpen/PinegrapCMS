@@ -117,7 +117,7 @@ function panel_text_size_test_rule($css, $selector)
 
 function test_panel_text_size_dashboard_cards_in_rem()
 {
-	$css = panel_text_size_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '/* Dashboard list row');
 	$end = strpos($css, '/* ══ Dashboard welcome card');
 	pg_assert_true($start !== false && $end !== false && $end > $start, 'the dashboard block is there');
@@ -148,7 +148,7 @@ function test_panel_text_size_dashboard_cards_in_rem()
 
 function test_panel_text_size_calendar_card_bell_and_sales_map_in_rem()
 {
-	$css = panel_text_size_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	preg_match_all('/\n\.widget table\.monthly_calendar[^{]*\{[^}]*\}/', $css, $calendar);
 	pg_assert_true(count($calendar[0]) >= 5, 'the calendar card rules are there');
@@ -215,7 +215,7 @@ function test_panel_text_size_api_console_page_in_rem()
 
 function test_panel_text_size_calendars_grid_in_rem()
 {
-	$css = panel_text_size_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	// The Calendars screen's own rules, not the .widget calendar card overrides.
 	preg_match_all('/\ntable\.monthly_calendar[^{]*\{[^}]*\}/', $css, $grid);

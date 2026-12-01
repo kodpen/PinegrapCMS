@@ -226,7 +226,7 @@ function test_workspace_command_picker_js_wiring()
 
 	pg_assert_contains("'command_groups' => array_keys(ws_command_group_labels()),", $actions, 'BOOT carries the groups\' order');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-picker-group {', $css, 'the header has its rule');
 }

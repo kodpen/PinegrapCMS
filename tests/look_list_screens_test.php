@@ -27,7 +27,7 @@ function look_list_screens_test_source($path)
 /** The driver's own rules in backend.src.css, from its banner to the next. */
 function look_list_screens_test_block()
 {
-	$css = look_list_screens_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, '/* List table driver (assets/js/pg_list_table.js');
 	$end = ($start === false) ? false : strpos($css, '/* Bookings week', $start);
 

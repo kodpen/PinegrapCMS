@@ -26,8 +26,7 @@ function panel_narrow_layout_test_source($file)
 
 function test_panel_narrow_layout_toolbar_filter_is_capped_by_the_bar()
 {
-	foreach (array('assets/css/backend.src.css', 'assets/css/backend.min.css') as $file) {
-		$css = panel_narrow_layout_test_source($file);
+	foreach (array('the sources' => pg_css_bundle_text('assets/css/backend.min.css'), 'assets/css/backend.min.css' => panel_narrow_layout_test_source('assets/css/backend.min.css')) as $file => $css) {
 
 		pg_assert_true(preg_match('/\.pg-toolbar-filter\s*,\s*\.pg-toolbar-filter\s*>\s*\.input-group\s*,\s*\.pg-toolbar-filter\s+select\s*\{[^}]*min-width:\s*0[^}]*max-width:\s*100%/', $css) === 1, $file . ': filter form, group and select shrink to the bar');
 	}
@@ -78,8 +77,7 @@ function test_panel_narrow_layout_scrolling_table_holds_hidden_text()
 	// containing block has to be the scroll box itself, or the box's overflow
 	// does not clip it and the page scrolls sideways (#9079: Edit User's store
 	// credit cards, Visitors' landing pages).
-	foreach (array('assets/css/backend.src.css', 'assets/css/backend.min.css') as $file) {
-		$css = panel_narrow_layout_test_source($file);
+	foreach (array('the sources' => pg_css_bundle_text('assets/css/backend.min.css'), 'assets/css/backend.min.css' => panel_narrow_layout_test_source('assets/css/backend.min.css')) as $file => $css) {
 
 		pg_assert_true(preg_match('/(^|[{}\s])\.table-responsive\s*\{[^}]*position:\s*relative/', $css) === 1, $file . ': every scrolling table is positioned');
 		pg_assert_true(strpos($css, '.table-responsive:has(') === false, $file . ': not only the tables holding a combobox');

@@ -47,7 +47,7 @@ function panel_header_phone_test_media_bodies($css, $query)
 
 function test_panel_header_phone_keeps_the_mascot()
 {
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$narrow = false;
 	$tiny = false;
 
@@ -84,7 +84,7 @@ function test_panel_header_phone_brand_item_markup()
 function test_panel_header_nothing_over_the_logo()
 {
 	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($php, 'pinegrap-version') !== false, 'no version pill in the header');
 	pg_assert_false(strpos($css, '.pinegrap-version') !== false, 'no rule left for it');
@@ -94,7 +94,7 @@ function test_panel_header_nothing_over_the_logo()
 // phone's bar (#11187).
 function test_panel_header_phone_quick_note_gives_way()
 {
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$notes = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/workspace/frame.php');
 	$hidden = false;
 
@@ -113,7 +113,7 @@ function test_panel_header_phone_quick_note_gives_way()
 // reach them there.
 function test_panel_header_phone_rules_skip_the_drawer()
 {
-	$css = file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$php = file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/output.php');
 
 	pg_assert_true((bool) preg_match('/\.pg-bar-in-drawer #header \.pg-quick-note-nav,\s*\.pg-bar-in-drawer #header \.pinegrap-logo-word\s*\{[^}]*display: flex;/', $css), 'the quick note and the wordmark show in the drawer at every width');

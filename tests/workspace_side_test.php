@@ -299,7 +299,7 @@ function test_workspace_side_discussions_come_in_one_order()
 // was drawn as an upright oval against the menu's edge.
 function test_workspace_side_head_tools_are_round()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/#menu \.pg-menu-panel-head \.ws-side-head-tools \.ws-side-tool \{[^}]*width: 1\.75rem;[^}]*height: 1\.75rem;[^}]*\}/', $css), 'the head buttons are squares');
 	pg_assert_false((bool) preg_match('/\.ws-side-head-tools \.ws-side-tool \{[^}]*width: 1\.625rem;/', $css), 'no narrowed, taller-than-wide button');
@@ -323,7 +323,7 @@ function test_workspace_side_new_group_keeps_its_place()
 function test_workspace_side_rows_carry_their_marks()
 {
 	$script = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_side.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('span', 'pg-icon-tile ws-side-ch-tile'", $script, 'channelIcon() draws the look\'s icon tile');
 	pg_assert_true((bool) preg_match('/\.ws-menu-side \.ws-side-ch-tile \{[^}]*width: 18px;[^}]*height: 18px;/', $css), 'an 18 px tile');
@@ -490,7 +490,7 @@ function test_workspace_side_cell_shows_its_notifications()
 		}
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('.ws-menu-side .ws-side-cell-count.ws-side-cell-notice', $css);
 	pg_assert_false(strpos($css, 'ws-side-cell-due') !== false);

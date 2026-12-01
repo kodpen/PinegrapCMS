@@ -119,7 +119,7 @@ function test_workspace_flow_derived_offer_wiring()
 // flow list's filter chips keep their one line.
 function test_workspace_flow_value_chip_wraps()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	preg_match('~\n\.wsf-values \.wsf-chip \{([^}]*)\}~', $css, $rule);
 
 	pg_assert_true(!empty($rule), 'a rule of its own');

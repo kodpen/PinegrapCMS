@@ -23,21 +23,34 @@ if (!defined('PG_TEST_RUNNER') && (PHP_SAPI !== 'cli')) {
 }
 
 /**
- * The panel stylesheets the check reads, relative to pinegrap/.
+ * The panel stylesheets the check reads, relative to pinegrap/: every source
+ * of backend.min.css as its list file names them
+ * (includes/asset_lists/css/backend.txt, read as pg_asset_list_parse() does,
+ * without loading functions.php), then the others.
  *
  * @return array
  */
 function pg_look_stylesheets()
 {
-	return array(
-		'assets/css/backend.src.css',
+	$backend = array();
+	$list = @file_get_contents(dirname(__DIR__) . '/pinegrap/includes/asset_lists/css/backend.txt');
+
+	foreach (preg_split('/\r\n|\r|\n/', (string) $list) as $line) {
+		$line = trim($line);
+
+		if (($line !== '') && ($line[0] !== '#')) {
+			$backend[] = $line;
+		}
+	}
+
+	return array_merge($backend ? $backend : array('assets/css/backend.src.css'), array(
 		'assets/css/pg_dash.src.css',
 		'assets/css/pg_visitors.src.css',
 		'assets/css/ws_today.src.css',
 		'assets/css/pg_image_editor.src.css',
 		'assets/css/pg_tour.css',
 		'assets/css/pg_datetime.css',
-	);
+	));
 }
 
 /**

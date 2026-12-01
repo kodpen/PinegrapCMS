@@ -228,7 +228,7 @@ function test_workspace_picker_place_wiring()
 	$rich = substr($source, (int) strpos($source, "\n    function richField("), 6000);
 	pg_assert_contains('caretPicker: true', $rich, 'richField() boxes open the list at the caret');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, "\n.ws-picker.ws-picker-caret {");
 	pg_assert_true($start !== false, 'the caret list has its rule');
 	$rule = substr($css, (int) $start, (int) strpos($css, '}', (int) $start) - (int) $start);

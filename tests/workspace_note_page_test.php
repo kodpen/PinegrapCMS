@@ -185,7 +185,7 @@ function test_workspace_note_page_scope_is_my_notes_only()
 // shared rules of the row, the writing box and a channel's note stay.
 function test_workspace_note_page_rules_are_scoped()
 {
-	$css = workspace_note_page_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$scoped = 0;
 
 	foreach (workspace_note_page_test_rules($css) as $rule) {

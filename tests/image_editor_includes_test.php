@@ -122,7 +122,7 @@ function test_image_editor_bundles_run_the_model_first()
 	foreach (array_slice($editor, 4) as $file) {
 		pg_assert_true((bool) preg_match('#^assets/js/pg_image_editor_[a-z]+\.js$#', $file) && is_file(PG_FUNCTIONS_DIR . '/' . $file), $file . ' is a tool file');
 	}
-	pg_assert_same('assets/css/pg_image_editor.src.css', $styles['assets/css/pg_image_editor.min.css'], 'the stylesheet source');
+	pg_assert_same(array('assets/css/pg_image_editor.src.css'), $styles['assets/css/pg_image_editor.min.css'], 'the stylesheet source');
 }
 
 // Every tool the model accepts has a label, and no label is empty.

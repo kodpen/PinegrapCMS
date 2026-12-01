@@ -185,7 +185,7 @@ function test_bell_drawer_open_and_close()
 // Only the list scrolls; the drawer is 30rem, the whole width on a phone.
 function test_bell_drawer_only_the_list_scrolls()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		$at = strpos($css, "\n" . $selector . ' {');
 		pg_assert_true($at !== false, $selector . ' rule is there');
@@ -205,7 +205,7 @@ function test_bell_drawer_only_the_list_scrolls()
 // the panel's thin one.
 function test_bell_drawer_head_title_size_and_bar()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$rule = function ($selector) use ($css) {
 		$at = strpos($css, "\n" . $selector . ' {');
 		pg_assert_true($at !== false, $selector . ' rule is there');

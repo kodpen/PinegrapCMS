@@ -80,5 +80,5 @@ function test_erp_drawer_has_no_style_block()
 	$drawer = look_erp_documents_test_read('includes/erp/drawer.php');
 	pg_assert_same(false, strpos($drawer, '<style'), 'the drawer prints no style block');
 	pg_assert_contains('<h6 class="pg-group-label mb-3">', $drawer, 'a drawer section is titled with the group label');
-	pg_assert_contains('.pg-erp-drawer { --pg-drawer-width: min(560px, 100vw); }', look_erp_documents_test_read('assets/css/backend.src.css'), 'the stylesheet sizes the drawer');
+	pg_assert_contains('.pg-erp-drawer { --pg-drawer-width: min(560px, 100vw); }', pg_css_bundle_text('assets/css/backend.min.css'), 'the stylesheet sizes the drawer');
 }

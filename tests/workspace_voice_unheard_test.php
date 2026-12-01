@@ -117,7 +117,7 @@ function test_ws_voice_unheard_is_wired()
 
 	$voice = ws_voice_unheard_test_source('assets/js/workspace_voice.js');
 	pg_assert_contains('unheardHint(options.unheard, h)', $voice, 'the recorder draws the hint');
-	pg_assert_contains('ws-voice-rec-hint', ws_voice_unheard_test_source('assets/css/backend.src.css'), 'the hint has its style');
+	pg_assert_contains('ws-voice-rec-hint', pg_css_bundle_text('assets/css/backend.min.css'), 'the hint has its style');
 
 	$tr = pg_test_language_map();
 

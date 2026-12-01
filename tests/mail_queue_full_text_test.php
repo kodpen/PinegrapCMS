@@ -22,7 +22,7 @@ function test_bell_notification_title_one_line()
 
 	$start = strpos($source, 'function pg_bell_row(');
 	$row = ($start === false) ? '' : substr($source, $start, strpos($source, "\n}\n", $start) - $start);
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 
 	// Look A: the title is one line with the time at its right; it is short
 	// ("New order #1044") and the text under it carries the rest. The recipe

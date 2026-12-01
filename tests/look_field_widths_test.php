@@ -47,7 +47,7 @@ function look_field_widths_test_column($source, $id)
 
 function test_field_grid_has_sixteen_pixel_gaps()
 {
-	$css = look_field_widths_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true((bool) preg_match('/body\.pg-measure-edit \.order-1 \.card-body \.row \{\s*--bs-gutter-x: 16px;/', $css), 'the field grid of an edit screen card has 16 px gaps');
 

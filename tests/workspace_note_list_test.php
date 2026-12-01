@@ -154,7 +154,7 @@ function test_workspace_note_list_screen_opens_on_a_note()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$notes = workspace_note_list_test_source('includes/workspace/notes.php');
-	$css = workspace_note_list_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_false(strpos($main, 'placeholder()') !== false, 'no empty pane with its own New note');
 	pg_assert_false(strpos($main, 'ws-nb-placeholder') !== false, 'no placeholder class drawn');
@@ -175,7 +175,7 @@ function test_workspace_note_list_screen_opens_on_a_note()
 function test_workspace_note_list_row_is_a_list_row()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
-	$css = workspace_note_list_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('div', 'pg-list-row ws-nb-item' + (open ? ' is-chosen' : '')", $main);
 	pg_assert_contains("el('span', 'pg-list-row-quick')", $main, 'the ⋯ sits in the quick actions');
@@ -246,7 +246,7 @@ function test_workspace_note_list_is_a_card_beside_the_note()
 {
 	$main = workspace_note_list_test_source('assets/js/workspace.js');
 	$groups = workspace_note_list_test_source('assets/js/workspace_note_groups.js');
-	$css = workspace_note_list_test_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains("el('section', 'pg-card ws-nb-list-card')", $main, 'the list is the look\'s card');
 	pg_assert_contains("el('h2', 'ws-nb-list-title', t('notes_list_head'))", $main, 'the head names it');

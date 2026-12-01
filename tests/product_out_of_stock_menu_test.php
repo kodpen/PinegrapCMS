@@ -70,7 +70,7 @@ function test_product_out_of_stock_menu_is_wired()
 	pg_assert_contains("\$menu_items[11]['live_tone'] = 'warning';", $output, 'the quiet tone');
 	pg_assert_contains("view_products.php?filter=out_of_stock_products", $output, 'the Out of stock entry');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-menu-live.pg-menu-live-warning::before', $css, 'the warning dot');
 }
 

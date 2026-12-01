@@ -39,7 +39,7 @@ function workspace_look_regressions_rule($css, $selector)
 
 function test_workspace_look_disabled_icon_button_and_segment()
 {
-	$rule = workspace_look_regressions_rule(workspace_look_regressions_source('assets/css/backend.src.css'), '.pg-seg-item:has(> input:disabled)');
+	$rule = workspace_look_regressions_rule(pg_css_bundle_text('assets/css/backend.min.css'), '.pg-seg-item:has(> input:disabled)');
 
 	pg_assert_true($rule !== '', 'the disabled rule is found');
 
@@ -50,7 +50,7 @@ function test_workspace_look_disabled_icon_button_and_segment()
 
 function test_workspace_look_palette_scope_fits()
 {
-	$css = workspace_look_regressions_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_contains('min-width: 0;', workspace_look_regressions_rule($css, '.ws-palette-scope > .pg-seg-item'));
 	pg_assert_contains('max-width: 100%;', workspace_look_regressions_rule($css, '.ws-palette-scope'));
@@ -88,7 +88,7 @@ function test_workspace_look_send_split_button()
 	pg_assert_contains('parts.push(send);', $parts[1]);
 	pg_assert_same(false, strpos($parts[1], 'pg-button-split'), 'a lone Send is a plain button');
 
-	$css = workspace_look_regressions_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	$main = workspace_look_regressions_rule($css, '.pg-button-split > .pg-button:first-child');
 	$more = workspace_look_regressions_rule($css, '.pg-button-split > .pg-button-split-more');
 

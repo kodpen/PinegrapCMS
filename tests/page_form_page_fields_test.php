@@ -70,7 +70,7 @@ function test_page_form_page_fields_binned_pages_of_the_kind_types()
 
 function test_page_form_page_fields_width()
 {
-	$css = str_replace("\r\n", "\n", page_form_page_fields_test_source('assets/css/backend.src.css'));
+	$css = str_replace("\r\n", "\n", pg_css_bundle_text('assets/css/backend.min.css'));
 
 	pg_assert_contains("container-type: inline-size;\n  contain-intrinsic-inline-size: 20rem;", $css, 'a size container keeps a width inside a box sized to its content');
 	pg_assert_contains('@container (max-width: 18rem)', $css, 'a narrow field\'s match list grows');

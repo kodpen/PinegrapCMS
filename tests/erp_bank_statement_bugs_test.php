@@ -61,6 +61,6 @@ function test_erp_bank_statement_unmatch()
 
 function test_erp_bank_statement_combobox_in_scrolling_table()
 {
-	$css = erp_bank_statement_bugs_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains(".table-responsive {\n  position: relative;\n}", $css, 'scroll box holds the hidden select');
 }

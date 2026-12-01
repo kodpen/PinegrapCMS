@@ -42,7 +42,7 @@ function test_bs6_collapse_switcher_toggles_show_with_display()
 
 function test_bs6_collapse_switcher_callout_is_not_clipped()
 {
-	$css = bs6_collapse_switcher_source('assets/css/backend.src.css');
+	$css = pg_css_bundle_text('assets/css/backend.min.css');
 
 	pg_assert_true(
 		(bool) preg_match('/\n\.collapse\.popover \{[^}]*overflow: visible !important;[^}]*transition: none !important;[^}]*\}/', $css),

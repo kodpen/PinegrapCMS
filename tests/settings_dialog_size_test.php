@@ -19,7 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 
 function settings_dialog_size_css()
 {
-	return (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	return (string) pg_css_bundle_text('assets/css/backend.min.css');
 }
 
 function test_settings_dialog_width_leaves_the_screen_at_both_sides()

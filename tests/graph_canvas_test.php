@@ -63,7 +63,7 @@ function test_graph_canvas_flow_canvas_keeps_no_copy()
 function test_graph_canvas_css_on_pgc_tokens()
 {
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
-	$css = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css'));
+	$css = str_replace("\r\n", "\n", (string) pg_css_bundle_text('assets/css/backend.min.css'));
 	$flow = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
 
 	pg_assert_true((bool) preg_match('/var CLASSES = \{(.*?)\};/s', $core, $block), 'the core names its classes');

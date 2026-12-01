@@ -20,7 +20,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/forms/product_group_form.php');
 
 function look_embedded_table_css_block()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	$start = strpos($css, 'Look A: a list table inside an edit screen.');
 	pg_assert_true($start !== false, 'the block is in backend.src.css');
 	$end = strpos($css, '/* ====', $start + 10);

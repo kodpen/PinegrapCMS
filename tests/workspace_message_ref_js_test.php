@@ -149,7 +149,7 @@ function test_workspace_message_ref_js_card()
 	pg_assert_contains("touched = (event.pointerType === 'touch');", $hook_frame, 'a tap is told apart');
 	pg_assert_contains('if (!touched) {', $hook_frame, 'leaving closes only a hover\'s card');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('.pg-card.ws-agent-card.ws-msgref-card', $css, 'the float frame of the agent card');
 	pg_assert_contains('.ws-msgref-text.ws-msgref-cut', $css);
 

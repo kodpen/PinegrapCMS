@@ -32,7 +32,7 @@ function office_window_room_rule($css, $selector)
 
 function test_office_window_room_grid_and_page_keep_height()
 {
-	$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.src.css');
+	$css = (string) pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-pane'), 'the grid keeps rows under the bars');
 	pg_assert_contains('min-height: 6.5rem;', office_window_room_rule($css, '.office-doc'), 'the page keeps lines under the bars');
 	pg_assert_contains('flex: 0 0 auto;', office_window_room_rule($css, '.office-tabs'), 'the sheet tabs, a scroll box, are not squeezed');

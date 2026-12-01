@@ -51,8 +51,7 @@ function test_editor_dark_code_comment()
 // phone-width rule's padding and wrapping) may be set.
 function test_editor_dark_rich_text_dialog_one_surface()
 {
-	foreach (array('backend.src.css', 'backend.min.css') as $file) {
-		$css = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/' . $file);
+	foreach (array('the sources' => pg_css_bundle_text('assets/css/backend.min.css'), 'backend.min.css' => (string) file_get_contents(dirname(__DIR__) . '/pinegrap/assets/css/backend.min.css')) as $file => $css) {
 		$css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
 		preg_match_all('/([^{}]*\.cke_dialog_title[^{}]*)\{([^}]*)\}/', $css, $rules, PREG_SET_ORDER);
 
