@@ -615,7 +615,7 @@
 - notice-button-names.md: A notice, hint or dialog names the control it means by its label, never "OK", "the button", a colour or a direction
 - notification-links.md: Bell, banner and System Status link only to screens the reader may use: Repair Software for role 0 off hosting; form submissions for the folder's editors
 - notifications-menu.md: The bell's drawer #notifications at the right edge: opened by the bell, Ctrl+Q, pgBellOpen(); head, events, focus; only the list scrolls; the poll redraws when the count moves [decision: decisions-made-panel-4.md]
-- notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded and drawn as gathered lines, pgBellOpen() for the Workspace list's Notifications row, the Workspace count [decision: decisions-made-panel-4.md, decisions-made-workspace-5.md]
+- notifications-one-inbox.md: The bell as the one inbox (#3817): filters in bell-filters.md, a flow's runs folded, pgBellOpen(), the bell's count and the menu's Workspace count [decision: decisions-made-panel-4.md, decisions-made-workspace-5.md]
 - offer-code-key-codes.md: A saved offer's code change moves its key codes to the new code (unless another offer keeps the old one); the editor warns while the code changes; All Key Codes names an orphan
 - offer-editor.md: Offer editor (edit_offer.php, offer_editor.js) rules: single JSON save, auto names, copy shared rows, two-sided type registry, write order, currency entity.
 - offers-list-chips.md: Offers list (view_offers.php) Flow chips and status filter chips: gift only when free, both usage limits, optional chips drawn hidden and shown by recount(), the offer-only 'Shipping {var:1}' key
@@ -812,7 +812,8 @@
 - settings-mail.md: Site Settings › E-mail as a whole (plan mail-settings-one, EM1 to EM6): the two tabs, what each holds, the architect's eight answers, the approved drawing, which file holds each part [decision: decisions-made-panel-14.md]
 - settings-maintenance-cron.md: Site Settings › Updates and maintenance, the Scheduled jobs row opened: the general job's command line, one row a job with its switch, a numbered steps drawer a job
 - settings-maintenance-open-rows.md: Updates and maintenance, the rows but Scheduled jobs opened (SM3): pg-switch rows, channel and Sensitivity as pg-seg, group labels, thresholds two a row, Move files, radio ids
-- settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the eight rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save) [decision: here]
+- settings-maintenance-tools.md: The maintenance tools as one list read by the old System Status widget and Site Settings' Tools row; who may press what, the row's lines, its closed line, its own ids
+- settings-maintenance.md: Site Settings › Updates and maintenance as folded rows: the nine rows in order, each row's line of state and pill, the Sales watch card of its own, what stayed (ids, names, the save) [decision: here]
 - settings-modal-architecture.md: Site Settings dialog: file map, the 20 categories under 5 headings, where moved cards went, moving a card, adding a category. [decision: decisions-made-product-14.md]
 - settings-modal-autofill-lock.md: Settings dialog autofill prevention: readonly latch/unlatch of text fields, stamped autocomplete attributes, no fake password field in the dialog.
 - settings-modal-autofill-restore.md: Settings dialog defence against password-manager fills: hold()/review() restore, gesture-clock ownership, patrol() polling, three-restore limit.

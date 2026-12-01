@@ -134,6 +134,7 @@
 - bug-hunt-areas-multi-language-pages.md: Bug hunt 32, multi-language pages (#11423): the language lost on a payment's return and in the form sender's subject, what was read clean, what needs an order language column
 - bug-hunt-areas-my-library.md: Bug hunt of the designer's My library (2026-11-26): an item saved, inserted as a copy, managed, exported and imported as a file; what was fixed, what read clean, what was left [decision: here]
 - bug-hunt-areas-my-notes.md: The bug hunt in My Notes after its redraw (NR1 to NR3, night of 2026-11-29): the two folder faults fixed during a search, what was read clean
+- bug-hunt-areas-notes-export.md: Bug hunt in the Workspace notes export (2026-12-01, PR #12613): zip file names, the print page's last editor, time for a large vault, shared_by in a single download; fixed
 - bug-hunt-areas-notes-import.md: The bug hunt of the notes import (zip, Evernote, Keep, web page, Notion, OneNote), 2026-11-29, PR #12495: three faults fixed (tags made by a file, OneNote page size, YAML escapes); what read clean
 - bug-hunt-areas-notes-lock.md: Bug hunt in the notes lock (2026-11-29, PR #12492): locked notes named by their first line, table headers in the import picker, the notes import compare; fixed
 - bug-hunt-areas-notifications-bell.md: The bug hunt of the panel's bell and the mails it sends (2026-11-24, #11438): the seven faults fixed, what was read clean, what was judged decided [decision: here]
@@ -534,6 +535,7 @@
 - held-file-registry-rows.md: What a PR may change in a file a draft PR holds: its own registry rows, or a function the holder does not touch; the terms; the architect allows each holder (#3824, #10025, #10077) [decision: here]
 - install-check-filter.md: When install-check.yml runs its six-database matrix (#1985): the changes job, the paths it reads, always on merge trains and pushes, why plain git, a skipped job blocks nothing
 - issue-hand-out-first-reply.md: When a note in the agent channel offers an issue to the coordinators, the first reply under it holds the work; how a double claim was settled twice on 2026-11-16 [decision: here]
+- large-file-growth-check.md: The no-growth rule for the six very large files many PRs hold at once: a new feature goes to a file of its own; tools/check_pr.php warns above 50 added-minus-deleted lines (PR LF2)
 - large-files-census.md: Census of the largest source files over November 2026 (style_designer.src.js, backend.src.css, style_designer.css, workspace.js, output.php): pull requests, growth, open at once, seams, readers
 - large-files-proposal.md: What the large-files census proposes: the files listed for no growth, the 50-line warning figure for tools/check_pr.php, where a new feature goes instead, the seam steps LF3 and on
 - logic-walk.md: A logic walk (owner 2026-11-29): one screen opened on a sandbox with seeded data and walked as a person's task, held against six questions; areas named by the architect; the first four on Welcome [decision: here]

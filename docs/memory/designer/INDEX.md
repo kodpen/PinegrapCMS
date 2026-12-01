@@ -392,6 +392,7 @@
 - designer-bottom-panel-heads.md: The Page Design Studio bottom panel heads (30 px, one chevron at the right end, tags, "No element selected", the narrow Styles head) and the status bar line, Help and Validate
 - designer-canvas-absolute-position.md: Where the designer canvas places an absolutely positioned element (sd-fx-abs, sd-fx-unpos), which wrappers stop the walk, and how the chrome of see-through wrappers is placed.
 - designer-canvas-bands-drag-start.md: Canvas spacing bands fixes: handles take a drag (#11921: late PGSpacingBox, hit areas, auto start), back after Prototype, hidden once the selection empties (#11939, #12004)
+- designer-canvas-bands-tip-line.md: The spacing bands' first-use line ("Drag the edge of a tinted band…") goes and comes back with the bands: not on the Prototype tab, not with no selection (#12595)
 - designer-canvas-bar-prototype.md: The canvas bar's Prototype mode (DP24 #10507, rebuilt PM2 #12425): its zones left to right, Problems, View, More, Play and Share, where each old control went, zoom per mode, keys, folding [decision: decisions-made-product-124.md]
 - designer-canvas-bar.md: The canvas bar above the Page Design Studio's canvas (DP22, #10205): the Design | Prototype switch, screen sizes and zoom, the View menu (Shared parts…) and badge, Find and History; its measures
 - designer-canvas-chrome-placement.md: Designer chrome that must not move or cover the canvas: the context bar's reserved row, the toolbar spot above/below/inside (_sdTbSpot), the page root's name tag at the bottom-left, the size badge.
