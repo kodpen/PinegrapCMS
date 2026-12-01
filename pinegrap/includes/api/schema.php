@@ -4738,7 +4738,7 @@ function api_schema() {
 			'handler' => 'api_form_submission_get',
 			'returns' => 'FormSubmission',
 			'summary' => 'One submission',
-			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
+			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). preview_url opens the record: preview_kind page is its public page (live), panel the panel\'s record screen, staff sign-in. The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
