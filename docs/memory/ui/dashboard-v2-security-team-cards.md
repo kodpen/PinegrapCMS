@@ -15,3 +15,6 @@ description: New dashboard cards firewall, team, mytasks, waiting, week, calenda
 
 ## Why are the widget queries not shared?
 - The widgets build HTML around the same readers (`ws_*` functions), which both call; the firewall card's three queries differ from widget 21/22 (period, bars), so only the source names were copied (`pg_dashboard_v2_waf_source()`).
+
+## Which part does Team Pulse have?
+- `overloaded` ("Overloaded", off at first): people with more planned today than the day holds (planned minutes over capacity, above 100%), at most 5, heaviest first; nothing over draws nothing.
