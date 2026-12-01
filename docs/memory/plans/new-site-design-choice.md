@@ -1,6 +1,6 @@
 ---
 name: new-site-design-choice
-description: Plan (owner 2026-11-30): a new site's design chosen in the panel's New design window, not in the installer's old step; the classic sample site that cannot be cleared; ND1, ND2
+description: Plan (owner 2026-11-30, 2026-12-01): a new site's design chosen in the installer's five steps and in the panel's New design window; steps in new-site-design-choice-steps.md
 priority: 6
 ---
 
@@ -11,26 +11,22 @@ priority: 6
 - The step also asks too early: "What is this site for?" comes on the first day (`ui/launch-journey.md`), after the template was picked.
 - He had said it on 2026-11-28 (poll 263, `workflow/decisions-made-product-122.md`): "install dan boş gelip sora panelden seçlse mantklı olurdu".
 
-## What does the architect propose? (2026-11-30, not decided)
-- The design leaves the installer: five steps, a site without sample pages. On the first day, after "What is this site for?", the set-up card's first step "Choose your design" opens the New design window, the templates of that purpose first. One place for every start, so the installer cannot fall behind again.
-- Not proposed: building the starts into the installer (each start twice, most of them impossible there), or keeping the step and adding a "change design" door (two places stay, and one template's pages stay behind when another is chosen).
-
-## Which answers are the owner's? (his word in the architect's window, or a poll once an agent channel is set up)
-- Does the design choice move from the installer to the first day? Proposed: yes.
-- Is a new site closed to visitors ("being set up") until its first design is on the site? Proposed: yes, his own condition of 2026-11-28; poll 263 said no while the installer chose the design.
-- Does "Standard installation" leave new installations? Proposed: yes; classic styles stay in the panel for running sites and restored backups.
+## What did the owner decide? (2026-12-01, agent channel)
+- Owner (2026-12-01, message 161): "tasarım stüdyosunda da kalsın, ek olarak kurulumda çıksın. seçilecek kurulum türü english default, turkish default daha az önemli olsun artık eski sürüm kurulumu ön planda olmasın, şablondan ve kullanıcı seçimleri ön plana çıksın." So the design choice stays in the installer and in the panel's New design window; the architect's proposal of 2026-11-30 to move it out is dropped.
+- Same message: starting from the classic sample site is "2. planda teknik bilgisi olan biri tarafından … küçük bir düğmeyle bu da opsiyon gibi"; a person restoring a backup need not be asked the design; how the starter data is made ready without the two "default" choices is the architect's call.
+- Owner (2026-12-01, agent question, message 170): the installer is five steps, Language, Database, Administrator, Design, Summary ("Evet, bu akış").
+- Owner (2026-12-01, agent question): a new site stays closed to visitors until its first design is on the site ("Evet, kapalı olsun"); it applies to the person who leaves the design for later.
+- Owner (2026-12-01, agent question): "Standard installation" stays as a choice ("Hayır, seçenek olarak kalsın").
+- Architect (2026-12-01): the language chosen in step 1 is the panel's language and the starter content's; Turkish takes `turkish_default`, every other language `english_default`; the folder names are not shown.
 
 ## What must it never do?
 - Touch a running site, a restored backup or the command line installation before the owner's word on it.
 - Leave a new site without the pages its features need (sign-in, account, cart, checkout, search, the e-mails), whichever start is chosen: ND1 finds where each comes from.
 - Add a template or change a template file: template plans are paused (`workflow/coordinator-no-plans.md`).
 
-## Which steps? (each waits for the one before it)
-- ND1 (M) census on a sandbox, nothing built: a starter site with its pages removed as a template installation removes them (`pg_idt_remove_starter()`): what each start leaves it without; what a second template leaves behind of the first; what the classic sample site cannot delete from its own screens (a classic design, a blog post with a form, whatever else is met), each with its cause. Written to `platform/` with the steps it proposes.
-
-- ND2 (M) after ND1: the deletion faults the census found, each fixed in its own screen's code, tests red first. Needs no answer.
-
-- The steps after them: written by the architect from the census and the three answers.
+## Which steps?
+- ND1 (census) and ND2 (the deletion faults) are built: `platform/new-site-census-starts.md`, `-leftovers.md`, `-deletes.md`.
+- ND3 to ND8: `plans/new-site-design-choice-steps.md`.
 
 ## What is not covered?
 - The installation that stops: `install-run-continues.md`.
