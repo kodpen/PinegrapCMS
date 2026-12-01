@@ -30517,6 +30517,12 @@ html.ws-flow-layer-on body {
   stroke: var(--pgc-proposed, var(--pg-secondary));
   stroke-dasharray: 6 4;
 }
+/* A path (flow()): thick in --pgc-flow, whatever the focus makes of it. */
+.pgc-edge.pgc-edge-flow .pgc-edge-line {
+  stroke: var(--pgc-flow, var(--pgc-accent, var(--pg-primary)));
+  stroke-width: 4;
+  marker-end: var(--pgc-marker-flow, var(--pgc-marker-on, var(--pgc-marker, none)));
+}
 .pgc-boxes .pgc-dim {
   opacity: var(--pgc-dim, 0.45);
 }
