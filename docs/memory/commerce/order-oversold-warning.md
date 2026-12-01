@@ -11,6 +11,7 @@ module: stock_sales
 ## When is it raised?
 - After the takers ran: `pg_stock_oversold_warn()` (`includes/fn/stock_sales.php`), called at the end of `pg_order_complete_lines()` (checkout and counter sale) and after `mp_order_take_stock()` in the marketplace import.
 - It reads the order's `order_items` and `order_item_components` rows with `stock_taken` recorded (`order-stock-taken.md`); a component row asks per-bundle × bundles sold.
+- It reads them with `db_items()`. Until PR #12722 it walked the answer of `db()` with `mysqli_fetch_assoc()`, but `db()` returns the row or a list of rows: a TypeError once a line had taken stock, so every completed sale of a tracked product (checkout, counter sale, marketplace import) ended in "An unexpected error occurred." after the stock was taken, before the invoice and payment.
 - `pg_stock_oversold_products()` (pure) keeps a row whose `stock_taken` is below what it asked (`pg_stock_taken_short()`) and whose product has `products.backorder = 0`. Back orders on raise nothing; nothing recorded (untracked, older order) raises nothing.
 
 ## What is the bell line?

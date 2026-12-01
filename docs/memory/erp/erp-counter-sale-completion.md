@@ -10,6 +10,7 @@ module: local_order
 - Order of work: the check (stock again since another till may have sold the last units) → the order claimed with `UPDATE … SET status = 'complete', type = 'local' WHERE status = 'incomplete'` (a double click or a second tab gets "already completed") → order number (`local_sale_next_order_number()`, the `next_order_number` lock) → line VAT into `order_items.tax_total` (`tax = 0`) and the totals into `orders` →
 - … each line's site checkout stages, `pg_order_complete_lines()`, for the buyer's account (counter-sale-site-line-stages) → `order.created` announced → with the ERP on, the invoice and the money.
 - Once claimed the sale stays completed: a failed invoice or receipt comes back as a warning on a completed sale, never as a sale undone. A failed invoice is retried with the `issue_invoice` action (`local_sale_issue_invoice()`).
+- A failed invoice records no payment either (receipts go against the invoice): the done card says so with a second warning, `pg_local_order_payment_unrecorded_warning()` (not for Collect later, a total of 0 or an operator without the cash right); the retry issues the invoice only (PR #12722).
 
 ## When is the invoice issued?
 - With the ERP on (`local_sale_erp_on()`), for every counter sale, whoever rings it up: `erp_invoice_from_order()`. A sale with no customer is billed to the walk-in account (erp-local-sale).
@@ -18,7 +19,7 @@ module: local_order
 ## How is the money recorded?
 - `cash`, `card`, `transfer`, `cheque`, `other` post one receipt for the invoice's total into the chosen till (`erp_post_receipt()` with `invoice_id`); `later` records nothing and the amount stays owed on the account; `split` posts up to two parts (`local_sale_split_parts()`, checked before the sale is claimed), each closing its share, the rest stays open.
 - Recording money needs the cash right: `local_sale_can_cash()` = the ERP right without the read-only right (`local_sale_can_erp()`) plus `manage_erp_cash` (role < 3 always). Without it the payment card says the ERP manager records the payment, and the server answers with a warning; a split needs it too. No till set up: the invoice stays open.
-- The method and till are remembered for the next sale in `$_SESSION['ecommerce']['local_sale_payment']` (a split falls back to cash).
+- The method and till are remembered for the next sale in `$_SESSION['ecommerce']['local_sale_payment']`; a split and Collect later fall back to cash (`local_sale_next_method()`, and `nextSaleMethod()` on the done card), since the next sale starts with no customer. Before PR #12722 Collect later stuck: a walk-in buyer's cash went unrecorded, owed by the walk-in account.
 - The amount received only works out the change; it is never stored.
 
 Related: docs/memory/erp/erp-local-sale.md
