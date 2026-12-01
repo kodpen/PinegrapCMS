@@ -32,4 +32,4 @@ description: Direct messages on the server: the channel kind direct (step 11.0.2
 - The Privacy centre's inventory and a person's export name no Workspace messages, so no direct messages either.
 
 ## What is not covered yet?
-- Screens: `direct-messages-screen.md`; the Workspace's switch until CD4; no API or MCP.
+- Screens: `direct-messages-screen.md`, `direct-messages-workspace-off.md`. No API or MCP.

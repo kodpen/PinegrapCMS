@@ -26921,6 +26921,52 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   min-height: 32px;
 }
 
+/* The talks-only list (the Workspace off): its search field is a real
+   field filtering the rows, and its foot a card that the Workspace gives
+   more, sticky as the dock. */
+#ws-menu-side .ws-side-talk-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pg-fg-1);
+  font: inherit;
+  outline: 0;
+}
+#ws-menu-side .ws-side-talk-find:focus-within {
+  outline: 2px solid var(--ws-accent);
+  outline-offset: 1px;
+}
+.ws-menu-side .ws-side-none {
+  padding: 4px 8px;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+.ws-menu-side .ws-side-talk-card {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 8px -2px 0;
+  padding: 8px 10px 10px;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-navbar-bg);
+}
+.ws-menu-side .ws-side-talk-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ws-menu-side .ws-side-talk-card-title {
+  font-weight: var(--pg-weight-strong);
+}
+.ws-menu-side .ws-side-talk-card-text {
+  margin: 4px 0 8px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-meta);
+}
+
 /* The Design examples screen draws the rows at the menu panel's width. */
 .pg-look-ws-list {
   width: 250px;

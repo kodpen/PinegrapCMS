@@ -517,7 +517,7 @@ function ws_talk_actions_without_workspace()
     $actions = ws_talk_actions_without_channel();
 
     foreach (ws_direct_action_classes() as $action => $class) {
-        if (($class === 'message') && !in_array($action, array('ws_forward', 'ws_palette'), true)) {
+        if (($class === 'message') && !in_array($action, array('ws_forward', 'ws_palette'), true) && !in_array($action, $actions, true)) {
             $actions[] = $action;
         }
     }

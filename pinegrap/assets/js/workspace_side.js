@@ -181,7 +181,9 @@
         // A key pressed before the list's data had come (load()).
         pendingStep: null,
         // "Mark all as read" on its way.
-        reading: false
+        reading: false,
+        // The talks-only list's search field: its words, kept across draws.
+        find: ''
     };
 
     var FILTER_KEY = 'ws-side-filter';
@@ -702,7 +704,10 @@
         var fragment = document.createDocumentFragment();
         // Unread: only the channels and discussions holding something new,
         // and the open one; Today stays.
-        var unreadOnly = readFilter() === 'unread';
+        // The Workspace off (ws_side_talks_payload()): talks only, the
+        // search field filtering the rows, the card at the foot.
+        var talksOnly = !!state.data.talks;
+        var unreadOnly = !talksOnly && (readFilter() === 'unread');
         var unreadRows = data.channels.filter(function (channel) { return sideUnread(channel, false); }).length
             + data.threads.filter(function (thread) { return sideUnread(thread, true); }).length
             + (data.directs ? data.directs.rows.filter(function (row) { return row.unread > 0; }).length : 0);
@@ -721,8 +726,11 @@
 
         // The workspace search (workspace_palette.js) finds channels,
         // people, messages, decisions, tasks, notes and files; a page
-        // without it goes to the overview, which opens it.
-        if (typeof hooks.palette === 'function') {
+        // without it goes to the overview, which opens it. The talks-only
+        // list has a field filtering its rows instead.
+        if (talksOnly) {
+            find = talkFind();
+        } else if (typeof hooks.palette === 'function') {
             find = button('ws-side-find no-popover', '', '', '');
             find.title = t('pal_shortcut');
             find.addEventListener('click', function () {
@@ -742,21 +750,25 @@
 
         // The field's words say both ways it serves: a search, and going to
         // a channel or a screen by its name.
-        find.setAttribute('aria-label', t('side_find'));
-        find.setAttribute('data-ws-side-key', 'palette');
-        find.appendChild(icon('bi-search'));
-        find.appendChild(el('span', 'ws-side-find-text', t('side_find')));
+        if (!talksOnly) {
+            find.setAttribute('aria-label', t('side_find'));
+            find.setAttribute('data-ws-side-key', 'palette');
+            find.appendChild(icon('bi-search'));
+            find.appendChild(el('span', 'ws-side-find-text', t('side_find')));
+        }
 
         // Its key where Ctrl+K opens it; a touch screen has none to show.
-        if (typeof hooks.palette === 'function') {
+        if (!talksOnly && (typeof hooks.palette === 'function')) {
             find.appendChild(el('kbd', 'ws-side-find-key', /Mac|iPhone|iPad/.test(navigator.platform || '') ? '\u2318K' : 'Ctrl K'));
         }
 
         head.appendChild(find);
 
-        var add;
+        var add = null;
 
-        if (typeof hooks.newChannel === 'function') {
+        if (talksOnly) {
+            // No channel to make: New direct message is the section's "+".
+        } else if (typeof hooks.newChannel === 'function') {
             add = button('pg-icon-button pg-icon-button-sm ws-side-tool', '', 'bi-plus-lg', t('new_channel'));
             add.addEventListener('click', function () {
                 if (menu()) {
@@ -773,8 +785,10 @@
             add.appendChild(icon('bi-plus-lg'));
         }
 
-        add.setAttribute('data-ws-side-key', 'new');
-        tools.appendChild(add);
+        if (add) {
+            add.setAttribute('data-ws-side-key', 'new');
+            tools.appendChild(add);
+        }
 
         // Workspace Settings, for whoever holds the right (ws_nav_groups()).
         (nav.head || []).forEach(function (item) {
@@ -791,7 +805,7 @@
             }
 
             inPlace(gear, navHooks[item.key]);
-            tools.insertBefore(gear, add);
+            tools.insertBefore(gear, add || null);
         });
 
         // In the panel's head when there is one, the tool that had the
@@ -855,7 +869,9 @@
             filter.appendChild(item);
         });
 
-        fragment.appendChild(filter);
+        if (!talksOnly) {
+            fragment.appendChild(filter);
+        }
 
         var scroll = el('div', 'ws-side-scroll');
 
@@ -1389,7 +1405,9 @@
             }
         }
 
-        scroll.appendChild(channelsBox);
+        if (!talksOnly) {
+            scroll.appendChild(channelsBox);
+        }
 
         // ── My discussions: the open discussions the person is in
         // (threads.php); none, no section. The open one and those of the
@@ -1495,8 +1513,10 @@
             var directs = el('div', 'ws-side-section ws-side-directs');
             var directsHead = el('div', 'ws-side-title');
             var directsShut = !!closedParts.directs;
+            var finding = talksOnly ? state.find.trim().toLowerCase() : '';
             var directRows = data.directs.rows.filter(function (row) {
-                return !unreadOnly || (now.channel === row.id) || (row.unread > 0);
+                return (!unreadOnly || (now.channel === row.id) || (row.unread > 0))
+                    && (!finding || (String((row.person || {}).name || '').toLowerCase().indexOf(finding) !== -1));
             });
             var directsShown = directsShut ? directRows.filter(function (row) { return now.channel === row.id; })
                 : (state.directsAll ? directRows : directRows.slice(0, data.directs.shown || 20));
@@ -1515,7 +1535,8 @@
                     hooks.newDirect();
                 });
             } else {
-                newDirect = link('pg-icon-button pg-icon-button-sm ws-side-section-add no-popover', workspaceUrl('view=home&new=direct'));
+                // The Workspace off, the screen opens no view by address.
+                newDirect = link('pg-icon-button pg-icon-button-sm ws-side-section-add no-popover', talksOnly ? workspaceUrl('new=direct') : workspaceUrl('view=home&new=direct'));
                 newDirect.title = t('dm_new');
                 newDirect.setAttribute('aria-label', newDirect.title);
                 newDirect.setAttribute('data-pg-menu-skip', '');
@@ -1576,8 +1597,12 @@
                 directs.appendChild(directsMore);
             }
 
+            if (finding && !directRows.length) {
+                directs.appendChild(el('div', 'ws-side-none', t('talk_none')));
+            }
+
             // The chat's talks with visitors, on its own page for now.
-            if (data.chat) {
+            if (data.chat && (!finding || (t('dm_visitors').toLowerCase().indexOf(finding) !== -1))) {
                 var visitors = link('ws-channel-link ws-side-visitors no-popover', data.chat.url);
 
                 visitors.setAttribute('data-ws-side-key', 'visitors');
@@ -1593,6 +1618,14 @@
             }
 
             scroll.appendChild(directs);
+        }
+
+        // ── The talks-only list's foot: the Workspace gives more, with the
+        // way to its switch for a person who may change it; closed per
+        // person (ws_talks_card()) ──
+
+        if (talksOnly && state.data.card) {
+            fragment.appendChild(talkCard(state.data.card));
         }
 
         // ── Tools: a dock at the list's foot that stays, never folded: the
@@ -1715,6 +1748,76 @@
         if (menu()) {
             menu().refreshCurrent();
         }
+    }
+
+    // The talks-only list's search field: it filters the drawn rows by the
+    // person's name as it is typed, the caret kept across the draw.
+    function talkFind() {
+        var box = el('label', 'ws-side-find ws-side-talk-find');
+        var field = el('input', 'ws-side-talk-input');
+
+        field.type = 'search';
+        field.value = state.find;
+        field.placeholder = t('talk_find');
+        field.setAttribute('aria-label', t('talk_find'));
+        field.setAttribute('data-ws-side-key', 'talk-find');
+        field.addEventListener('input', function () {
+            var caret = field.selectionStart;
+
+            state.find = field.value;
+            draw();
+
+            var again = root.querySelector('.ws-side-talk-input');
+
+            if (again) {
+                again.focus({ preventScroll: true });
+                again.setSelectionRange(caret, caret);
+            }
+        });
+        box.appendChild(icon('bi-search'));
+        box.appendChild(field);
+
+        return box;
+    }
+
+    // The card at the talks-only list's foot. Close marks its key as a
+    // closed hint (the panel's tour_seen) and takes it away at once.
+    function talkCard(card) {
+        var box = el('div', 'ws-side-talk-card');
+        var head = el('div', 'ws-side-talk-card-head');
+        var close = button('pg-icon-button pg-icon-button-sm ws-side-talk-card-close', '', 'bi-x-lg', t('talk_card_close'));
+
+        box.setAttribute('role', 'note');
+        box.setAttribute('data-pg-menu-hold', '');
+        head.appendChild(el('span', 'ws-side-talk-card-title', t('talk_card_title')));
+        close.setAttribute('data-ws-side-key', 'talk-card-close');
+        close.addEventListener('click', function () {
+            state.data.card = null;
+            draw();
+
+            if (API_URL) {
+                fetch(API_URL, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'tour_seen', key: card.key, token: (typeof window.software_token !== 'undefined') ? window.software_token : '' })
+                }).catch(function () {});
+            }
+        });
+        head.appendChild(close);
+        box.appendChild(head);
+        box.appendChild(el('p', 'ws-side-talk-card-text', t('talk_card_text')));
+
+        if (card.url) {
+            var on = link('pg-button pg-button-primary pg-button-sm ws-side-talk-card-on no-popover', card.url);
+
+            on.setAttribute('data-pg-menu-skip', '');
+            on.setAttribute('data-ws-side-key', 'talk-card-on');
+            on.appendChild(el('span', 'pg-btn-label', t('talk_card_on')));
+            box.appendChild(on);
+        }
+
+        return box;
     }
 
     // The list could not be read: what happened, and the way to ask again.

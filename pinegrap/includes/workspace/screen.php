@@ -1106,7 +1106,7 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // theirs, and the list's "+" offers a new one.
         'direct'       => function_exists('ws_direct_on') && ws_direct_on(),
         // The Workspace off: the screen holds direct messages only.
-        'talks'        => !ws_enabled(),
+        'talks'        => !ws_enabled() && ($mode === 'channels'),
         'talk_empty'   => lang('Choose a conversation or start one.'),
         // The longest message body the server takes (the composer's meter).
         'message_max'  => WS_MESSAGE_MAX,

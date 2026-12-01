@@ -4979,61 +4979,29 @@ function output_menu($properties = false)
 
         $ws_menu_rights = ws_ready() ? ws_rights($user) : null;
 
-        if ($ws_menu_rights && $ws_menu_rights['member'] && !$ws_menu_on && ws_direct_on()) {
-            $menu_chat = pg_chat_menu_row();
-            $ws_menu_chat_in = true;
+        $ws_menu_talks = !$ws_menu_on && $ws_menu_rights && $ws_menu_rights['member'] && ws_direct_on();
+
+        if (($ws_menu_on || $ws_menu_talks) && $ws_menu_rights && $ws_menu_rights['member']) {
 
             $menu_items[23]['id'] = 23;
             $menu_items[23]['href'] = 'workspace.php';
-            $menu_items[23]['menu_icon'] = 'chat';
+            $menu_items[23]['menu_icon'] = $ws_menu_talks ? 'chat' : 'workspace';
             $menu_items[23]['color_class'] = 'workspace-color';
-            $menu_items[23]['title'] = 'Chat';
-            $menu_items[23]['context'] = true;
-            $menu_items[23]['badge'] = ws_direct_unread_count((int) $user['id']) + (($menu_chat !== null) ? (int) $menu_chat['badge'] : 0);
-            $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
-            $menu_items[23]['panel'] = true;
-            $ws_side_screen = (($toolbar == true) ? '' : ws_side_screen($_SERVER['SCRIPT_NAME'] ?? '')) === 'channels' ? 'channels' : '';
-
-            if ($ws_side_screen !== '') {
-                pg_menu_navigator(true);
-            }
-
-            $menu_items[23]['data-bs-content'] = ws_side_markup(array(
-                'api'     => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/api.php',
-                'target'  => ($toolbar == true) ? '_parent' : '',
-                'auto'    => ($ws_side_screen !== ''),
-                'loading' => lang('Loading…'),
-                'error'   => lang('Something went wrong. Please try again.'),
-                'retry'   => lang('Try again'),
-            ));
-
-            if ($ws_side_screen !== '') {
-                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
-                $menu_tail .= ws_side_inline(ws_side_payload(ws_viewer($user), $ws_side_screen));
-            }
-
-            $menu_tail .= pg_js_bundle_tags('assets/js/workspace_side.min.js');
-        }
-
-        if ($ws_menu_on && $ws_menu_rights && $ws_menu_rights['member']) {
-
-            $menu_items[23]['id'] = 23;
-            $menu_items[23]['href'] = 'workspace.php';
-            $menu_items[23]['menu_icon'] = 'workspace';
-            $menu_items[23]['color_class'] = 'workspace-color';
-            $menu_items[23]['title'] = 'Workspace';
+            $menu_items[23]['title'] = $ws_menu_talks ? 'Chat' : 'Workspace';
             $menu_items[23]['context'] = true;
             // The notifications the Workspace list places on its rows and
             // its tools dock's cells, their sum: one bounded count, as this
             // row draws on every panel page.
-            require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+            if (!$ws_menu_talks) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
+            }
             // With them the unread lines of the person's direct messages
             // and the chat's unread conversations: the list holds both
             // ("Direct messages", "Site visitors"), and the chat's own row
-            // is not drawn for a team member while the Workspace is on.
+            // is not drawn for a team member while slot 23 is.
             $menu_chat = pg_chat_menu_row();
             $ws_menu_chat_in = true;
-            $menu_items[23]['badge'] = ws_notice_count((int) $user['id'], $ws_menu_rights) + ws_direct_unread_count((int) $user['id'])
+            $menu_items[23]['badge'] = ($ws_menu_talks ? 0 : ws_notice_count((int) $user['id'], $ws_menu_rights)) + ws_direct_unread_count((int) $user['id'])
                 + (($menu_chat !== null) ? (int) $menu_chat['badge'] : 0);
             $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
             // The panel holds the Workspace list - the channels, discussions,
@@ -5045,8 +5013,9 @@ function output_menu($properties = false)
             $ws_side_screen = ($toolbar == true) ? '' : ws_side_screen($_SERVER['SCRIPT_NAME'] ?? '');
 
             // The Flows screen lights its own row and leaves the list shut;
-            // the list keeps its link to it.
-            if (($ws_side_screen === 'flows') && ($menu_flows !== null)) {
+            // the list keeps its link to it. With the Workspace off only the
+            // channel screen holds the talks.
+            if ((($ws_side_screen === 'flows') && ($menu_flows !== null)) || ($ws_menu_talks && ($ws_side_screen !== 'channels'))) {
                 $ws_side_screen = '';
             }
 
@@ -5085,7 +5054,7 @@ function output_menu($properties = false)
             // the notes are one of the places, so the menu shows the
             // workspace whichever of the two rows was used. The row keeps
             // its address, so a new tab still opens the notes.
-            if (function_exists('ws_notes_ready') && ws_notes_ready()
+            if (!$ws_menu_talks && function_exists('ws_notes_ready') && ws_notes_ready()
                 && function_exists('ws_notes_menu_pinned') && ws_notes_menu_pinned((int) $user['id'])) {
                 $menu_items[24]['id'] = 24;
                 $menu_items[24]['href'] = 'workspace_notes.php';
