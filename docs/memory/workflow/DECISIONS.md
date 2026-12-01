@@ -255,6 +255,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-130.md: Where are the rules and the earlier parts?
 - decisions-made-product-130.md: May an application key send e-mail without approval? (owner, 2026-12-01, agent channel poll 8, message 207)
 - decisions-made-product-130.md: Is there one switch that lets an application do everything without approval? (owner asked, 2026-12-01, agent channel message 205; architect)
+- decisions-made-product-130.md: Does the download assistant check the package's signature? (owner, 2026-12-01, #12682)
 - decisions-made-product-131.md: Where are the rules and the earlier parts?
 - decisions-made-product-131.md: Which file is a presentation saved as? (owner, 2026-12-01, agent channel messages 213 and poll 9, message 217)
 - decisions-made-product-132.md: Where are the rules and the earlier parts?
@@ -1398,6 +1399,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - designer/designer-prototype-comments-door.md: Prototype comments (prototype_comments): what a row keeps, the guest's door prototype_comment.php and its gates, the limits, plain text, delete with the design
 - designer/designer-prototype-comments-list.md: The designer's side of prototype comments: pins on the canvas, the list's threads and actions, numbers as the customer sees them, the presence stamp, the endpoints, the bell line
 - designer/designer-prototype-comments-rules.md: Prototype comments: what a later change must keep (a deleted link takes its comments, a deleted page's comments stay, personal data erase), and the architect's schema answer
+- designer/designer-prototype-overview.md: Start file of the designer-prototype-* cluster: the prototype viewer (prototype.php), its share links and the comments on them; which file holds which part
 - designer/designer-publish-overview.md: Start file of the visual designer's Publish sheet and its Publish check: what they are, the decisions that bind them, their parts by label, which file holds each part
 - designer/designer-publish-sheet-held-row.md: The Publish sheet's held row: where the hold comes from (an open experiment's variant, a release bundle's draft, a draft waiting for a prototype link's approval), the labels and texts, Publish anyway
 - designer/designer-right-column.md: The designer's right column (Options and Design tabs, 336 px default, kept width, narrow form under 300 px) and the bottom panel's closed strip and remembered state
