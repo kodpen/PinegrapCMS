@@ -653,9 +653,12 @@ function pg_signature_image_matches($record)
         return false;
     }
 
-    $path = FILE_DIRECTORY_PATH . '/' . $name;
+    // The local file, or for a drawing the object store holds a copy fetched
+    // from it: the move job removes the local file, and a missing local file
+    // is not a replaced drawing.
+    $path = pg_file_reader_path((string) $name);
 
-    if (!is_file($path)) {
+    if (($path === '') || !is_file($path)) {
         return false;
     }
 
