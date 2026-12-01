@@ -643,7 +643,7 @@ function pg_explorer_handle_backup_rename_copy_delete($type, $request, $user)
 
         log_activity(lang(array('string' => '{var:1} ({var:2}) was duplicated', 'vars' => array(lang('file'), basename($path)))), $_SESSION['sessionusername']);
 
-        respond(array('status' => 'success', 'request' => $type, 'name' => $copy_name, 'message' => lang('The name was changed.')));
+        respond(array('status' => 'success', 'request' => $type, 'name' => $copy_name, 'message' => lang(array('string' => '{var:1} was copied as {var:2}.', 'vars' => array(basename($path), $copy_name)))));
     }
 
     // Delete. There is no recycle bin out here - the bin is a folder

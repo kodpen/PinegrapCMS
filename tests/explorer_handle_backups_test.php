@@ -81,3 +81,15 @@ function test_explorer_backup_entry_segments()
 	pg_assert_same(array(), pg_explorer_backup_entry_segments('a/../../b'), 'zip-slip in the middle');
 	pg_assert_same(array(), pg_explorer_backup_entry_segments('./'), 'nothing left');
 }
+
+// Duplicate answers with what it did, not with Rename's sentence: the File
+// Manager shows the answer as its toast.
+function test_explorer_backup_copy_says_it_copied()
+{
+	$handlers = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_backups.php');
+	$copy = substr($handlers, strpos($handlers, "if (\$type == 'explorer_backup_copy')"));
+	$copy = substr($copy, 0, strpos($copy, '// Delete.'));
+
+	pg_assert_same(false, strpos($copy, "lang('The name was changed.')"), 'no rename sentence');
+	pg_assert_contains("'string' => '{var:1} was copied as {var:2}.'", $copy, 'names the copy');
+}
