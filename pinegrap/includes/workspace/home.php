@@ -582,7 +582,9 @@ function ws_home_talk($viewer, $limit = 5)
 
         if (!array_key_exists($channel_id, $channels)) {
             $channel = ws_channel($channel_id);
-            $channels[$channel_id] = ($channel && ws_can_read_channel($viewer, $channel)) ? $channel : null;
+            // A direct message's lines are told as mentions but stay out of
+            // Today: they are read in the talk itself.
+            $channels[$channel_id] = ($channel && !ws_channel_is_direct($channel) && ws_can_read_channel($viewer, $channel)) ? $channel : null;
         }
 
         if ($channels[$channel_id] === null) {

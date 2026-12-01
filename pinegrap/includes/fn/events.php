@@ -35,6 +35,13 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 // rows queued (one per subscription).
 function pg_announce($event, $data = array(), $options = array())
 {
+    // A Workspace event about a direct message reaches nobody but its two
+    // people: no webhook, flow, scheduled action or outside target hears it
+    // (includes/workspace/direct.php).
+    if (function_exists('ws_direct_event_quiet') && ws_direct_event_quiet($event, (array) $data)) {
+        return 0;
+    }
+
     // The workspace hears about it first, and whether or not the API is here:
     // a site with no webhooks still wants the new order in its channel.
     pg_event_record($event, (array) $data);

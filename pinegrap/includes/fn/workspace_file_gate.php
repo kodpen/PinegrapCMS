@@ -27,7 +27,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * What get_file.php does with a file of a channel's folder.
  *
- * @param string $kind       the channel's kind: public, private, guest, mailbox
+ * @param string $kind       the channel's kind: public, private, guest, mailbox, direct
  * @param int    $role       the visitor's role (3 when not signed in)
  * @param bool   $ws_member  the visitor is in the team (the Workspace right,
  *                           not "Not in the team")
@@ -43,10 +43,11 @@ function pg_ws_channel_file_verdict($kind, $role, $ws_member, $in_channel, $audi
 
     // Whoever reads the channel: the team a public one, its members any
     // other, staff a private channel or guest room opened for inspection
-    // (never a mailbox's room). Asked by membership, not by the folder: the
+    // (never a mailbox's room or a direct message, whose two people alone
+    // open its files). Asked by membership, not by the folder: the
     // folder's view right is given to users only, so a manager made a user
     // stays in their channels without one.
-    if ($ws_member && (($kind === 'public') || $in_channel || ($audit_open && ((int) $role < 3) && ($kind !== 'mailbox')))) {
+    if ($ws_member && (($kind === 'public') || $in_channel || ($audit_open && ((int) $role < 3) && !in_array($kind, array('mailbox', 'direct'), true)))) {
         return 'open';
     }
 

@@ -20,7 +20,7 @@ description: A mailbox kept in no channel (WM13, #8985): its room of kind mailbo
 
 ## Where does the room never show?
 - Channel lists, the sidebar, pickers and `#` references, timeline, calendar, the two message searches, the API's channel lookup (`ws_api_channel_or_404()` answers not found), "Open channel" (refused), the first-channel check, the name-taken check.
-- `tests/workspace_mail_room_hidden_test.php` lists every reader of `FROM|JOIN ws_channels` (file::function) with how it treats the kind: a new reader fails the test until it is classed.
+- `tests/workspace_mail_room_hidden_test.php` lists every reader of `FROM|JOIN ws_channels` (file::function) with how it treats the kind, and the kind `direct` too (`direct-messages.md`): a new reader fails the test until it is classed.
 
 ## What is its face?
 - The E-mails screen. `workspace.php?channel=<room>` redirects there (`ws_mail_room_redirect()`); notices lead to the conversation (`ws_mail_notice_url()`); the settings line says "Kept in the mailbox itself" and opens the box's list (`ws_mail_room_url()`). MA10b moves the list: change those two helpers.

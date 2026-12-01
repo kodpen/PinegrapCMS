@@ -388,6 +388,12 @@ function ws_can_read_channel($rights, $channel)
         return (bool) ws_channel_membership($channel['id'], $rights['id']);
     }
 
+    // A direct message (direct.php) is read by its two people while direct
+    // messages are on; it is never opened for inspection.
+    if ($channel['kind'] === 'direct') {
+        return function_exists('ws_direct_can_read') && ws_direct_can_read($rights, $channel);
+    }
+
     if (ws_channel_membership($channel['id'], $rights['id'])) {
         return true;
     }
@@ -419,6 +425,12 @@ function ws_can_post_channel($rights, $channel)
         return false;
     }
 
+    // A direct message turns read only once the other person has left the
+    // team (direct.php).
+    if ($channel['kind'] === 'direct') {
+        return ws_direct_can_post($rights, $channel);
+    }
+
     // Nothing is written in a discussion of an archived channel.
     if (($channel['kind'] === 'thread') && ((int) (ws_thread_parent_channel($channel)['archived_at'] ?? 1) > 0)) {
         return false;
@@ -445,6 +457,12 @@ function ws_can_manage_channel($rights, $channel)
     // A mailbox's own room is renamed with the mailbox and takes its members
     // from the mailbox's settings: nobody manages it as a channel.
     if ($channel['kind'] === 'mailbox') {
+        return false;
+    }
+
+    // A direct message is its two people's and takes messages only: it has
+    // no settings, members or tools to manage.
+    if ($channel['kind'] === 'direct') {
         return false;
     }
 

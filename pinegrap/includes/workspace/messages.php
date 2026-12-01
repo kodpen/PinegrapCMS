@@ -1048,7 +1048,12 @@ function ws_message_send($viewer, $channel, $body, $options = array())
         ws_blocks_index('message', $message_id, $body, ($app_id > 0) ? 0 : (int) $viewer['id'], (int) $channel['id']);
     }
     if ($group === 0) {
-        ws_message_notify_mentions($viewer, $channel, $message_id, $tokens, $app_id, ws_message_everyone($body));
+        // A line of a direct message tells the other person as a mention
+        // does: by their notify choice, quiet hours and status (direct.php).
+        $notice_tokens = (function_exists('ws_channel_is_direct') && ws_channel_is_direct($channel))
+            ? ws_direct_notice_tokens($tokens, ws_direct_other_id($channel, (int) $viewer['id'])) : $tokens;
+
+        ws_message_notify_mentions($viewer, $channel, $message_id, $notice_tokens, $app_id, ws_message_everyone($body));
     }
 
     // An application asking with a checklist rings the people it asks

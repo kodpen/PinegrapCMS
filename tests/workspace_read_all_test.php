@@ -45,14 +45,14 @@ function test_workspace_read_all_marks_compare_numbers()
 	pg_assert_same(array(2 => 1000), ws_read_all_marks(array(array('channel_id' => 2, 'last_read_id' => '999', 'newest_id' => '1000'))));
 }
 
-// Every membership of the reader, muted ones too, archived channels and
-// mailbox rooms left out; each through ws_channel_mark_read() under the
+// Every membership of the reader, muted ones too, archived channels,
+// mailbox rooms and direct messages left out; each through ws_channel_mark_read() under the
 // access check, nothing else written.
 function test_workspace_read_all_reads_through_the_channel_mark()
 {
 	$source = pg_test_function_source('ws_read_all');
 
-	pg_assert_contains("c.archived_at = 0 AND c.kind <> 'mailbox'", $source, 'archived channels and mailbox rooms stay');
+	pg_assert_contains("c.archived_at = 0 AND c.kind NOT IN ('mailbox', 'direct')", $source, 'archived channels, mailbox rooms and direct messages stay');
 	pg_assert_contains("WHERE m.user_id = '\" . \$me . \"'", $source, 'the reader\'s own memberships');
 	pg_assert_false(strpos($source, 'notify') !== false, 'muted channels are read too');
 	pg_assert_contains('ws_can_read_channel($viewer, ws_channel($channel_id))', $source);
@@ -75,7 +75,8 @@ function test_workspace_read_all_is_a_panel_action()
 }
 
 // A channel the reader holds an unread line in is read with it: joined with
-// nothing past the mark, or not joined; a mailbox room is left out.
+// nothing past the mark, or not joined; a mailbox room and a direct message
+// are left out.
 function test_workspace_read_all_marks_take_the_channels_with_a_notification()
 {
 	$marks = ws_read_all_marks(array(
@@ -85,6 +86,7 @@ function test_workspace_read_all_marks_take_the_channels_with_a_notification()
 		array('channel_id' => 8, 'last_read_id' => null, 'newest_id' => null, 'notices' => 1),
 		array('channel_id' => 11, 'last_read_id' => null, 'newest_id' => 70, 'notices' => 3, 'kind' => 'mailbox'),
 		array('channel_id' => 12, 'last_read_id' => 50, 'newest_id' => 70, 'notices' => 0, 'kind' => 'mailbox'),
+		array('channel_id' => 13, 'last_read_id' => 50, 'newest_id' => 70, 'notices' => 1, 'kind' => 'direct'),
 	));
 
 	pg_assert_same(array(4 => 157, 5 => 90, 8 => 0), $marks);

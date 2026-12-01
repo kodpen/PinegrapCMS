@@ -188,7 +188,7 @@ function ws_notice_count($user_id)
         " . $place . "
         LEFT JOIN ws_channel_members m ON m.channel_id = p.id AND m.user_id = '" . $user_id . "'
         WHERE i.user_id = '" . $user_id . "' AND i.read_at = 0 AND i.channel_id > 0
-        AND p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox')
+        AND p.archived_at = 0 AND p.kind NOT IN ('thread', 'mailbox', 'direct')
         AND (p.kind = 'public' OR m.user_id IS NOT NULL)");
 
     return $cache[$user_id];
