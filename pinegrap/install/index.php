@@ -2098,6 +2098,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	// shown when the version in the database cannot be matched to this package
 	$output_version_warning = '';
+
+	// set when the database already holds a Pinegrap site, so the screen says so before any step
+	$install_site_exists = false;
 	$output_submit_button_value = 'Install';
 	$output_submit_button_label = lang('Start the installation');
 	$output_submit_button_icon ='bi-play-fill';
@@ -2148,6 +2151,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		// if software is already installed, then check if upgrade option should be given
 		if ($software_installed == true) {
+
+			$install_site_exists = true;
 
 			$database_version = get_database_version();
 
@@ -3001,6 +3006,24 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	}
 
+	// A Pinegrap site in this database is said first, before any step: going on deletes it. It is
+	// hidden with the hero while the upgrade of that site is the chosen action.
+	$output_existing_site_warning = '';
+
+	if ($install_site_exists == true) {
+
+		$output_existing_site_warning = '
+					<div class="alert theme-warning d-flex gap-3 mt-5' . ((($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install')) ? ' d-none' : '') . '" id="pg_existing_site_warning" role="note">
+						<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+						<div class="flex-grow-1">
+							<b>' . lang('A site is already installed in this database.') . '</b>
+							<div class="small">' . lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.') . '</div>
+							<a class="pg-button pg-button-sm pg-button-quiet mt-3" href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Back to the control panel') . '</a>
+						</div>
+					</div>';
+
+	}
+
 	// prepare the server checks
 	$output_system_checks = '';
 
@@ -3283,11 +3306,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	' . $liveform->get_warnings() . '
     	  	  	' . $liveform->output_notices() . '
 					' . $output_version_warning . '
+					' . $output_existing_site_warning . '
 				<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3" id="pg_install_hero">
 					<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in2') . '</span>
 					<div class="flex-grow-1" style="min-width:16rem;">
 						<h1 class="h3 mb-1" title="' . lang('Installation') . '">' . lang('Pinegrap installation') . '</h1>
-						<p class="fg-secondary mb-0">' . lang('Your site will be online in six short steps. If you already have a backup, you can restore it from the same wizard.') . '</p>
+						<p class="fg-secondary mb-0">' . (($install_site_exists == true) ? lang('A new installation replaces the site in this database.') : lang('Your site will be online in six short steps. If you already have a backup, you can restore it from the same wizard.')) . '</p>
 					</div>
 					' . $output_unlock_notice . '
 					' . (($upgrade_option == true) ? '<button type="button" class="btn btn-sm btn-outline theme-secondary" id="pg_back_to_upgrade"><i class="bi bi-arrow-left me-1"></i>' . lang('Software upgrade') . '</button>' : '') . '
@@ -3339,7 +3363,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							<div class="pg-step-panel active" data-panel="1">
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-box-seam me-3"></i>' . lang('Installation Folder') . '
+										<i class="bi bi-box-seam me-3"></i>' . lang('Source') . '
 									</div>
 									<div class="card-body">
 										<p class="fg-secondary">' . lang('What should the site be built from? Choose one of the ready made starter sites for a new site.') . '</p>
@@ -3348,7 +3372,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 										'id' => 'install_from_folder',
 										'name' => 'install_from_folder'
 										)) . '
-										' . $output_restore_unfinished . $output_source_warning . '<div role="radiogroup" aria-label="' . h(lang('Installation Folder')) . '">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area . '
+										' . $output_restore_unfinished . $output_source_warning . '<div role="radiogroup" aria-label="' . h(lang('Source')) . '">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area . '
 										<div class="text-end mt-5"><button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button></div>
 									</div>
 								</div>
@@ -3763,7 +3787,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 									<div class="card-body">
 										<p class="fg-secondary">' . lang('Everything is ready. Please do not close this window while the installation runs.') . '</p>
 										<div class="pg-review small">
-											<div><span class="fg-secondary">' . lang('Installation Folder') . '</span><b id="pg_review_folder">-</b></div>
+											<div><span class="fg-secondary">' . lang('Source') . '</span><b id="pg_review_folder">-</b></div>
 											<div><span class="fg-secondary">' . lang('Software Language') . '</span><b id="pg_review_language">-</b></div>
 											<div><span class="fg-secondary">' . lang('Site Design') . '</span><b id="pg_review_design">-</b></div>
 											<div><span class="fg-secondary">' . lang('MySQL Database') . '</span><b id="pg_review_database">-</b></div>
@@ -4731,6 +4755,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#install_fields").css("display", "").toggleClass("d-none", upgrading);
 			$("#pg_progress_row").toggleClass("d-none", upgrading);
 			$("#pg_install_hero").toggleClass("d-none", upgrading);
+			$("#pg_existing_site_warning").toggleClass("d-none", upgrading);
 			$("#pg_upgrade_panel").css("display", "").toggleClass("d-none", !upgrading);
 			$("#pg_install_mode_card").toggleClass("selected", !upgrading);
 			if (upgrading) {
