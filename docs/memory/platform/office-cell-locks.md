@@ -4,7 +4,7 @@ description: Which workbook cells the file window never changes (formulas that a
 ---
 
 ## What is never changed?
-- Formula cells that are not simple (shared, array, other functions, other sheets; a simple one is open: `office-sheet-formula-save.md`), `vm` cells (IMAGE(), data types), `t="d"` cells, cells under a merge (its top left cell is open), table header and totals rows (Excel repairs a changed header), pivot table areas, array formula and What-If data table (`t="dataTable"`, #7708) ranges, locked cells of a protected sheet.
+- Formula cells that are not simple (shared, array, other functions, other sheets, a truth value or text result: `office-sheet-formulas.md`; a simple one is open), `vm` cells (IMAGE(), data types), `t="d"` cells, cells under a merge (its top left cell is open), table header and totals rows (Excel repairs a changed header), pivot table areas, array formula and What-If data table (`t="dataTable"`, #7708) ranges, locked cells of a protected sheet.
 - Whole sheets: chart, dialog and macro sheets, rows or cells without an address, comments, CDATA, DOCTYPE, PIs or a non-UTF-8 part, a part over 32 MB, over 10000 merges and array ranges or 1000 tables (`large`).
 - Not at all: a signed package (`_xmlsignatures/`, `signed`) and a workbook with a password to modify (`fileSharing` with `hashValue`/`reservationPassword` in xl/workbook.xml, `password`, #1139; read-only recommended alone is open).
 - `pg_office_xlsx_write_reserved()` skips the attributes before the password one quoted value at a time, so a raw `>` in an earlier value (`userName="a>b"`, allowed by XML) no longer hides it (#1160), and a password name inside another value does not count; a PCRE limit error on a huge start tag counts as reserved.

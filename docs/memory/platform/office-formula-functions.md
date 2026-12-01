@@ -1,6 +1,6 @@
 ---
 name: office-formula-functions
-description: The sheet's formula function registry (pg_office_formula_functions(), SC1), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
+description: The sheet's formula function registry (pg_office_formula_functions()), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
 module: office_formula
 ---
 
@@ -30,4 +30,4 @@ module: office_formula
 - `tests/office_formula_functions_test.php`: entries complete, examples simple, local names apart, names per language, the twin after `define()`, the insert, the view's words.
 - Sandbox: the file window and a channel's preview, 1440 and 390 px, light and dark.
 
-Related: docs/memory/platform/office-sheet-formulas.md, docs/memory/platform/office-sheet-formula-view.md, docs/memory/plans/sheet-formulas-calculator.md
+Related: docs/memory/platform/office-sheet-formulas.md, docs/memory/platform/office-sheet-formula-view.md, docs/memory/platform/office-formula-site-figures.md
