@@ -37,7 +37,7 @@ $action = isset($_POST['action']) && is_string($_POST['action']) ? $_POST['actio
 $kind = ($action === 'message') ? 'read' : 'write';
 $enabled = ($method === 'POST') && pg_consent_answer_same_origin($_SERVER) && pg_site_push_enabled();
 
-$refusal = pg_site_push_door_refusal($method, $_SERVER, $enabled, $enabled && pg_site_push_throttled($kind));
+$refusal = pg_site_push_door_refusal($method, $_SERVER, $enabled, $enabled && pg_site_push_throttled($kind, $_POST['secret'] ?? ''));
 $status = 200;
 $reply = array();
 

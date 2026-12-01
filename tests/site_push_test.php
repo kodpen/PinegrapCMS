@@ -108,7 +108,7 @@ function test_site_push_door_origin_and_rate()
 
 	$door = file_get_contents(PG_FUNCTIONS_DIR . '/site_push.php');
 	pg_assert_contains('pg_site_push_door_refusal(', $door, 'the door asks the refusal first');
-	pg_assert_contains('pg_site_push_throttled($kind)', $door, 'the door counts its rate');
+	pg_assert_contains('pg_site_push_throttled($kind, ', $door, 'the door counts its rate');
 	pg_assert_true(strpos($door, 'pg_site_push_door_refusal(') < strpos($door, 'pg_site_push_subscription_save('), 'refused before anything is saved');
 }
 

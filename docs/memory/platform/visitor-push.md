@@ -24,11 +24,11 @@ module: site_push
 ## What did the architect decide?
 - Architect (2026-11-16, agent channel message 5763): roles 0 to 2 send, as the Channels tab; no topics in the first version; a fixed short notification named after the site when the message cannot be read, because a browser punishes a silent push.
 - Architect (2026-11-16, agent channel message 6528): the columns, message kinds 0 to 3 and the queue's tidy-up (`visitor-push-rules.md`, `visitor-push-sender.md`). A stock notice goes beside the mail or SMS, never instead.
+- Architect (2026-12-01, #12740): a read with a valid secret counts per subscription, never per address (`visitor-push-read-limit.md`).
 - A visitor's subscription never goes into the panel's `push_subscriptions` / `push_queue`: that queue deletes the rows of an account it cannot wake (`core/push-disabled-account.md`).
 
 ## Is there a known gap?
 - Back in stock (N15) on the page: the server takes `push_secret` (`stock_notify.php`) and sends the push, but the product page's back-in-stock form (`widgets_catalog.php`, the hidden `stock_notify.php` form) has no `push_secret` field and nothing fills it from `window.pgSitePush.secret()`; `pg_site_push.js` is loaded only on a page holding a "Notify me" block or an order button. So no request names a device today. Found at the close-out (VP8); to be planned as its own step.
-- One address, 120 message reads an hour (`PG_SITE_PUSH_READ_LIMIT`): from the 121st subscriber behind a shared address (office, school, carrier) a news push shows the fixed notice instead of the text, and the message counts as delivered. Open question #12740.
 - App mode's manifest exists only while a Site Icon is set (`site-icon.md`); without one, App mode changes only the worker.
 
 ## What was left out?
