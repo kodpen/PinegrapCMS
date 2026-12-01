@@ -1813,6 +1813,7 @@
     "{var:1} of {var:2} pages done": "{var:2} sayfanın {var:1} tanesi bitti",
     "{var:1} of {var:2} pages fully editable": "{var:2} sayfadan {var:1} tamamen düzenlenebilir",
     "{var:1} of {var:2} pages made": "{var:2} sayfadan {var:1} tanesi yapıldı",
+    "{var:1} of {var:2} pages opened": "{var:2} sayfanın {var:1} tanesi açıldı",
     "{var:1} of {var:2} picked": "{var:1} / {var:2} toplandı",
     "{var:1} of {var:2} products read": "{var:2} üründen {var:1} okundu",
     "{var:1} of {var:2} published pages checked": "{var:2} yayın sayfasından {var:1} tanesi denetlendi",

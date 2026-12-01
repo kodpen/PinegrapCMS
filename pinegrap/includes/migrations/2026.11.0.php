@@ -284,6 +284,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_prices();           // 11.0.292
 	upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293
 	upgrade_2026_11_0_ws_direct_kind();          // 11.0.294
+	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
 
 }
 
@@ -10017,5 +10018,23 @@ function upgrade_2026_11_0_ws_direct_kind() {
 	} else {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind direct')));
 	}
+
+}
+
+// The pages opened through a share link (2026.11.0, 11.0.296;
+// includes/fn/prototype_links.php, prototype.php, the Share prototype
+// dialog's "12 of 37 pages opened"). prototype_links.pages_opened keeps
+// "<page id>:<unix time>," pairs in the order of first opening, at most 200;
+// NULL while nothing was opened through the link. No index (read with its
+// row only), no backfill: older links show no count until a page is opened.
+function upgrade_2026_11_0_prototype_link_pages() {
+
+	if (!install_table_exists('prototype_links')) {
+
+		return;
+
+	}
+
+	install_add_column('prototype_links', 'pages_opened', "TEXT NULL");
 
 }
