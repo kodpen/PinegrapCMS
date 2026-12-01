@@ -212,3 +212,28 @@ function test_office_xlsx_cell_edit_percent_typed()
 	pg_assert_same(array_values($cases), $result['percent'], 'the twin reads a percent as the save does');
 	pg_assert_same(array('0.2', '0.125', null, null), $result['stored'], 'and a cell stores it only under a number format');
 }
+
+function test_office_xlsx_cell_edit_sheet_added_to_an_openpyxl_book()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	// openpyxl (and so pandas) declares the relationships namespace on each
+	// sheet element, not on the workbook.
+	$rns = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+	$parts = office_xlsx_cell_edit_test_parts('<c r="B3" i="1"/>');
+	$parts['xl/workbook.xml'] = '<workbook xmlns="' . office_xlsx_cell_edit_test_ns() . '"><workbookPr/><sheets>'
+		. '<sheet xmlns:r="' . $rns . '" name="Satış" sheetId="1" state="visible" r:id="rId1"/><sheet xmlns:r="' . $rns . '" name="Özet" sheetId="3" state="visible" r:id="rId2"/>'
+		. '</sheets><definedNames/><calcPr calcId="124519" fullCalcOnLoad="1"/></workbook>';
+	$parts['[Content_Types].xml'] = str_replace('<Override PartName="/xl/calcChain.xml"', '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/calcChain.xml"', $parts['[Content_Types].xml']);
+
+	$out = office_xlsx_cell_edit_test_save($parts, array(
+		array('op' => 'sheet_add', 'to' => 'Yeni'),
+		array('sheet' => 2, 'name' => 'Yeni', 'cell' => 'A1', 'value' => '5'),
+	), $result);
+	pg_assert_true($result['ok'], 'a sheet added and a cell typed in it: ' . $result['error']);
+	pg_assert_contains('<sheet xmlns:r="' . $rns . '" name="Yeni" sheetId="4" r:id="rId10"/></sheets>', (string) $out['xl/workbook.xml'], 'the new sheet declares the namespace of its id as the others do');
+	pg_assert_true(pg_office_xml_well_formed((string) $out['xl/workbook.xml']), 'the workbook reads');
+}
