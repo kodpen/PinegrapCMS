@@ -183,3 +183,17 @@ function test_install_owed_result_screen_when_only_a_silent_step_ran()
 	$source = install_owed_test_source('includes/fn/install_owed.php');
 	pg_assert_contains("\$answer['ran'][] = \$key;", $source, 'the run lists every step it ran');
 }
+
+// Another window holding the lock has applied nothing yet: the notice asks to
+// wait, so it is no green success with a check mark.
+function test_install_owed_busy_notice_is_not_a_success()
+{
+	$busy = array('busy' => true, 'lines' => array(), 'ran' => array(), 'pending' => array('site_name'), 'design_key' => '');
+
+	$html = pg_install_owed_notice_html($busy);
+	pg_assert_contains(h(lang('The last steps of the installation are being applied in another window. Refresh this screen in a minute.')), $html, 'it says another window applies them');
+	pg_assert_contains('alert theme-info', $html, 'as information');
+	pg_assert_contains('bi-hourglass-split', $html, 'with a waiting mark');
+	pg_assert_false(strpos($html, 'theme-success') !== false, 'not as a success');
+	pg_assert_false(strpos($html, 'bi-check-circle-fill') !== false, 'without the check mark');
+}

@@ -368,10 +368,15 @@ function pg_install_owed_notice_html(array $answer, $result = false)
         ? '<div class="d-none" id="pg_design_apply" data-key="' . h($answer['design_key']) . '"></div>'
         : '';
 
+    // While another window holds them nothing is done yet: the notice asks to wait.
+    $look = $answer['busy']
+        ? array('theme-info', 'bi-hourglass-split')
+        : array('theme-success pg-install-done', 'bi-check-circle-fill');
+
     return '
     <div id="pg_install_owed">
-        <div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
-            <i class="bi bi-check-circle-fill"></i>
+        <div class="alert ' . $look[0] . ' d-flex gap-3 align-items-start mt-5 mb-0">
+            <i class="bi ' . $look[1] . '"></i>
             <div class="flex-grow-1">
                 <b>' . h($title) . '</b>
                 ' . (($items !== '') ? '<ul class="small mt-2 mb-0">' . $items . '</ul>' : '') . '
