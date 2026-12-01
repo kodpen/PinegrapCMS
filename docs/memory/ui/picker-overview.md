@@ -25,7 +25,7 @@ module: picker
 ## What stays outside it?
 - The short link list's quick edit File cell searches `file_picker_search.php` (`file-picker-search.md`); list quick edit keeps its own page lists (`picker-page-fields-screens.md`).
 - Folders: `select_folder()` stays a select of the folder tree (`settings-folder-pickers.md`); a `folder` kind waits for the owner.
-- TinyMCE 3 keeps its own lists (#8835). Upload File's cloud picker stays an upload source (`platform/cloud-file-picker.md`); both Uploads store through `pg_file_store_upload()`.
+- Upload File's cloud picker stays an upload source (`platform/cloud-file-picker.md`); both Uploads store through `pg_file_store_upload()`.
 - Record searches (users, quote products and contacts, audience rules) stay server-search comboboxes until a kind takes them.
 
 ## Does a screen outside it print an id?

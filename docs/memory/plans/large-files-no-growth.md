@@ -31,6 +31,6 @@ priority: 5
 
 ## What is not covered?
 - The designer core's own split: after the launch.
-- The editor libraries: `rich-text-editor-update.md`.
+- The editor libraries: `ui/rich-text-editor-library.md`.
 
 Related: docs/memory/workflow/working-mode.md, docs/memory/workflow/claim-work.md, docs/memory/workflow/after-launch-roadmap.md

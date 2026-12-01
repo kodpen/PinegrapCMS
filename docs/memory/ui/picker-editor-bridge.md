@@ -9,7 +9,6 @@ module: editor, picker
 - The Image dialog: Browse Server is labelled Picture… and opens kind `image`, on the picture already in the field; an Unsplash… button beside it opens the Unsplash dialog when the site has an Unsplash key.
 - The Artifact Canvas's Import opens the same dialog with `photo: true`, answered with `pgUnsplash.pure.photo()` (`image-editor-unsplash.md`).
 - The Upload tabs stay CKEditor's own (`editor_add_file.php`, `rich-text-editor-files.md`).
-- The previous editor (TinyMCE 3) keeps its own lists (#8835).
 
 ## Where is it?
 - `assets/js/pg_ckeditor_picker.js` (window.pgCkeditorPicker, and window.pgEditorPicker for the designer) and `assets/js/pg_unsplash.js` (window.pgUnsplash), one bundle `assets/js/pg_editor_bridge.min.js`.
