@@ -37,10 +37,6 @@
 - chat-direct-messages.md: Plan (owner 2026-11-29, poll 274): the panel chat leaves the corner for the Workspace's frame; the team's talks become direct messages (channel kind direct), visitors stay in chat; CD1 to CD7
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
-- dashboard-card-parts-steps-2.md: Plan dashboard-card-parts, DP1 part two: the Users part of the Online Engagement card: who is listed, the one read, the rows, the chat button, where it breaks, tests, screen check
-- dashboard-card-parts-steps-3.md: Plan dashboard-card-parts, DP2 to DP5: the parts Stock (Ecommerce Summary), Needs optimizing (File Management), Top pages (Google Analytics), Overloaded (Team Pulse), the Firewall link, close-out
-- dashboard-card-parts-steps.md: Plan dashboard-card-parts, DP1 part one, the parts mechanism: the registry, parts in a layout entry and a card request, a card function's fourth argument, the "Parts" group of the settings
-- dashboard-card-parts.md: Plan (owner 2026-11-29): a new dashboard card holds parts switched in its settings; the old dashboard's missing parts come back as parts (users, stock, more); DP1 to DP5
 - design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps
@@ -51,7 +47,6 @@
 - erp-parasut-open-work.md: Paraşüt work left after the staging round of 2026-11-27 and its six fixes: what staging could not try, the decisions #2440-#2442, the queue worker, incoming e-invoices; where to start
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
-- install-run-continues.md: Plan (owner 2026-11-30): a new installation the server cuts off continues where it stopped and still runs its last steps (site name, template, new dashboard); IR1 to IR3
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
 - integrations-census-connectors.md: Census (2026-11-17) of AI assistants' connector directories for a site's own MCP server: Claude's URL pattern and install link, the MCP Registry, the ecosystem's size, what may be claimed
 - integrations-census-machinery.md: Census (2026-11-17) of what an outside program can do with a site: API size, webhooks as REST hooks, the OAuth and MCP servers, no address shared by all sites, what an automation app would miss
@@ -74,7 +69,8 @@
 - mcp-form-posting.md: Plan (owner 2026-11-29): an assistant connected by MCP posts a form whole (a blog post with its cover) and replies to a submission: uploads, field facts, the record's frame; FP1 to FP7
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
-- new-site-design-choice-steps.md: Plan part (architect 2026-12-01): steps ND3 to ND8 of the new site's design choice: the installer's five steps, the design step, design later, the feature pages, the leftovers
+- new-site-design-choice-screen.md: Plan part (owner 2026-12-01): the installer's screen drawn anew in the panel's look with Bootstrap 6: its frame, each step's fields, the progress and result, what leaves the old screen
+- new-site-design-choice-steps.md: Plan part (architect 2026-12-01): steps ND3 to ND11: the installer's five steps, its screen drawn anew in the panel's look, the design step, design later, feature pages, leftovers
 - new-site-design-choice.md: Plan (owner 2026-11-30, 2026-12-01): a new site's design chosen in the installer's five steps and in the panel's New design window; steps in new-site-design-choice-steps.md
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
@@ -95,10 +91,6 @@
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
 - settings-tidy-census.md: Survey of the Site Settings categories (owner 2026-11-21: tidy every settings screen): the contradictions and scattered settings still open, with the plan that takes each
-- sheet-formulas-calculator-steps-2.md: Plan sheet-formulas-calculator, SC2: truth values, comparisons, ^, percent, IF, IFERROR, AND, OR, NOT in the formula engine and its twin; what stays not simple; values as Excel gives them
-- sheet-formulas-calculator-steps-3.md: Plan sheet-formulas-calculator, SC3 (ROUND, ROUNDUP, ROUNDDOWN, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN; the list tied to the calculator's), SC4 (figures typed the site's way), SC5 (close-out)
-- sheet-formulas-calculator-steps.md: Plan sheet-formulas-calculator, SC1: the function registry, the hint in the status line, the "Functions" list of the format bar, its tests and screen check
-- sheet-formulas-calculator.md: Plan (owner 2026-11-29, poll 276): the Excel editor's formulas rise to the calculator's level (IF, ROUND and twelve more, comparisons, ^, %) and become visible (hint line, Functions list); SC1 to SC5
 - storefront-api-acp-ucp.md: Storefront API design note: OpenAI ACP checkout_sessions mapped onto the storefront routes, the UCP manifest after checkout exists, MCP tools under the customer's consent, WAF agent verification
 - storefront-api-agentic-commerce.md: Plan (approved 2026-10-19; design note first, code after 2026.11.0 ships, #3798): public storefront API (cart, checkout, customer auth), base for OpenAI ACP and Google UCP bindings
 - storefront-api-callers.md: Storefront API design note: who calls it (application key + optional cart or customer token), the storefront:* scopes, rate buckets, Idempotency-Key and dry-run rules shared by every route
