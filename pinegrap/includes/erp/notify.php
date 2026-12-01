@@ -853,7 +853,7 @@ function erp_overdue_sms_queue($by_account, $now)
             'total'   => erp_money_out(erp_overdue_notify_total($documents), false),
         );
 
-        if (pg_sms_message_queue('erp_overdue', $decision['number'], $fields, erp_overdue_sms_reference($account_id, $stage, $now))) {
+        if (pg_sms_message_queue('erp_overdue', pg_sms_dial($decision['number']), $fields, erp_overdue_sms_reference($account_id, $stage, $now))) {
             $texted++;
         }
     }

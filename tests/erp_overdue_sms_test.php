@@ -76,3 +76,16 @@ function test_erp_overdue_sms_references()
 	pg_assert_same(array(), erp_overdue_sms_references(9, 0, 0));
 	pg_assert_same(array(), erp_overdue_sms_references(0, $now, 0));
 }
+
+// The account's number goes to the queue with its plus: bare E.164 digits
+// are read again as a national number, so a foreign one was refused and
+// Cuba's 53 5… went to a Turkish mobile.
+function test_erp_overdue_sms_queued_with_plus()
+{
+	$decision = erp_overdue_sms_decide(array('account_phone' => '+44 7911 123456', 'customer_wanted' => true), true, true);
+	pg_assert_same('447911123456', $decision['number']);
+	pg_assert_same('447911123456', pg_sms_number(pg_sms_dial($decision['number'])));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/erp/notify.php');
+	pg_assert_contains("pg_sms_message_queue('erp_overdue', pg_sms_dial(\$decision['number']), ", $source);
+}
