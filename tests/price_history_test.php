@@ -610,6 +610,28 @@ function test_price_history_reference_before_reduction()
 	pg_assert_same(array('price' => 700, 'kind' => 'lowest', 'days' => 30), pg_price_history_reference($rows, 700, 'lowest_30d', $now), 'a window ending now holds the offer');
 }
 
+// A reduced price the history does not hold yet (an offer made deeper, or a
+// new offer straight after another, before the hourly pass writes its row)
+// began after the newest row: its window ends now, so the earlier offer's
+// price is in it and the shop never shows a reference above it.
+function test_price_history_reference_window_end_price_not_recorded_yet()
+{
+	$now = 1760000000;
+	$day = 86400;
+	$rows = array(
+		price_history_test_row(1, $now - 60 * $day, 1000, 'initial'),
+		price_history_test_row(2, $now - 10 * $day, 800, 'offer'),
+	);
+
+	pg_assert_same($now, pg_price_history_reference_window_end($rows, $now, 700), 'the shown price is not the newest row');
+	pg_assert_same($now - 10 * $day, pg_price_history_reference_window_end($rows, $now, 800), 'the shown price is the newest row');
+	pg_assert_same($now - 10 * $day, pg_price_history_reference_window_end($rows, $now), 'no shown price given');
+
+	$end = pg_price_history_reference_window_end($rows, $now, 700);
+
+	pg_assert_same(array('price' => 800, 'kind' => 'lowest', 'days' => 30), pg_price_history_reference($rows, 700, 'lowest_30d', $end));
+}
+
 // The page's oldest current price, which the one window query reads from.
 function test_price_history_page_since_sql()
 {

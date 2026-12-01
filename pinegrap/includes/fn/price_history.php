@@ -1580,11 +1580,18 @@ function pg_price_history_row_before($a, $b)
  * (changed_at, then id); it is a reduction when the row before it holds a
  * higher price, and then the window ends at that newest row's changed_at.
  *
- * @param array $rows the product's history rows (id, changed_at, price), any order
- * @param int   $now  unix time
+ * A price shown that is not the newest row's began after it: offer rows are
+ * written up to an hour late, so an offer made deeper, or a new one straight
+ * after another, is not in the history yet. Its window ends now. Ending at
+ * the earlier reduction's start would leave that reduction's price out and
+ * show a reference above what visitors paid in the period.
+ *
+ * @param array    $rows    the product's history rows (id, changed_at, price), any order
+ * @param int      $now     unix time
+ * @param int|null $current the price shown now (minor units); null to read the rows alone
  * @return int unix time
  */
-function pg_price_history_reference_window_end($rows, $now)
+function pg_price_history_reference_window_end($rows, $now, $current = null)
 {
     $now = (int) $now;
     $newest = null;
@@ -1613,6 +1620,12 @@ function pg_price_history_reference_window_end($rows, $now)
         } elseif (($before === null) || pg_price_history_row_before($before, $row)) {
             $before = $row;
         }
+    }
+
+    $current = ($current === null) ? null : pg_price_history_minor_units($current);
+
+    if (($current !== null) && ($newest !== null) && ($newest['price'] !== $current)) {
+        return $now;
     }
 
     if (($newest !== null) && ($before !== null) && ($newest['price'] < $before['price'])) {
@@ -1732,7 +1745,7 @@ function pg_price_reference_page($items, $now = null)
 
     foreach ($reduced as $id) {
         $rows = isset($by_product[$id]) ? $by_product[$id] : array();
-        $end = pg_price_history_reference_window_end($rows, $now);
+        $end = pg_price_history_reference_window_end($rows, $now, $items[$id]['price']);
         $reference = pg_price_history_reference($rows, $items[$id]['price'], $rule, $end);
 
         if ($reference['kind'] !== 'none') {
