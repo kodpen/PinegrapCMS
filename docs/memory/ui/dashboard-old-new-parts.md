@@ -1,6 +1,6 @@
 ---
 name: dashboard-old-new-parts
-description: What the old dashboard's widgets show that the new dashboard's cards do not (compared 2026-11-29): the missing parts by card, where out-of-stock products are, what is left out on purpose
+description: The old dashboard's widgets against the new dashboard's cards (compared 2026-11-29): the parts that came back and where, where out-of-stock products are, what is left out on purpose
 ---
 
 ## How was it compared?
@@ -10,16 +10,16 @@ description: What the old dashboard's widgets show that the new dashboard's card
 ## Where are out-of-stock products on the new dashboard?
 - The Operations Desk card (`ops`): the lane "Out of stock" with up to 3 products, "N more out of stock" and "N running low" (`cards/ops.php`).
 - The Next up card (`queue`): the row "N products out of stock" with "Add stock".
-- Both are in the Ecommerce preset. The Ecommerce Summary card (`shop`) lacks the old widget 3's stock line: stock value, products, pieces, "N out of stock".
+- Both are in the Ecommerce preset. The Ecommerce Summary card (`shop`) shows them in its Stock part.
 
-## Which parts are missing, and what brings them?
-- Online Engagement (`engagement`, old widget 4): the list of users (online, away, offline with last seen) and the count of online users. Plan `dashboard-card-parts`, DP1.
-- Ecommerce Summary (`shop`, old widget 3): the stock line. DP2. Its "Average order", "Last order" and "All Time" figures are not brought: the card's period and the sales report hold them.
-- File Management (`files`, old widget 18): "Needs optimizing" with the one-click "Optimize this image". DP3. "Largest files" is not brought: the file list sorts by size.
-- Google Analytics (`ga`, old widget 32): "Top pages". DP3. "Top sources" is the card's "Traffic sources" bar; "Key events" is not brought.
-- Team Pulse (`team`, old widget 30): "Overloaded". DP4.
-- Firewall (`firewall`, old widget 21): the "Turn on the firewall" link while it is off. DP4.
-- System Status (old widget 2): the "Maintenance and tools" column (table scan, cache clear, CA bundle update, Storage, Clean Up, the Fix buttons). Found by the owner on 2026-11-30; brought as Site Settings' Tools row, the card's "Tools" link and the Fix in its chips (#12604, #12637, `ui/settings-maintenance-tools.md`), not as a part: the card stands outside the grid.
+## Which missing parts came back, and where?
+- All came back as parts of their card (`dashboard-v2-card-parts.md`); nothing found missing in that comparison is still open.
+- Online Engagement (`engagement`, old widget 4): the Users part (`dashboard-v2-engagement-users.md`).
+- Ecommerce Summary (`shop`, old widget 3): the Stock part (`dashboard-v2-shop-stock-part.md`). "Average order", "Last order" and "All Time" are not brought: the card's period and the sales report hold them.
+- File Management (`files`, old widget 18): "Needs optimizing" with "Optimize this image" (`dashboard-v2-content-cards.md`). "Largest files" is not brought: the file list sorts by size.
+- Google Analytics (`ga`, old widget 32): "Top pages" (`dashboard-v2-content-cards.md`). "Top sources" is the card's "Traffic sources" bar; "Key events" is not brought.
+- Team Pulse (`team`, old widget 30): "Overloaded"; Firewall (`firewall`, old widget 21): the "Turn on the firewall" link while it is off, not a part (`dashboard-v2-security-team-cards.md`).
+- System Status (old widget 2): the "Maintenance and tools" column, found by the owner on 2026-11-30; brought as Site Settings' Tools row, the card's "Tools" link and the Fix in its chips (#12604, #12637, `settings-maintenance-tools.md`), not as a part: the card stands outside the grid.
 
 ## What is left as it is?
 - Online Engagement's "Waiting for a reply" chats: the chat's own count shows them; where the chat opens from is the chat plan's (poll 274, `ui/chat-entry-drawing.md`).
@@ -29,6 +29,6 @@ description: What the old dashboard's widgets show that the new dashboard's card
 
 ## What does a later comparison do?
 - It reads the greeting and the System Status card too: they are drawn outside the grid (`includes/dashboard/v2/page_greeting.php`, `page_status.php`).
-- A part found missing is added as a part of its card (`plans/dashboard-card-parts.md` while it runs, `ui/dashboard-v2-edit-mode.md` after), not as a new card and not on the card's face without a switch.
+- A part found missing is added as a part of its card (`ui/dashboard-v2-card-parts.md`), not as a new card and not on the card's face without a switch.
 
-Related: docs/memory/plans/dashboard-card-parts.md, docs/memory/ui/dashboard-v2-overview.md, docs/memory/ui/dashboard-v2-shop-cards.md
+Related: docs/memory/ui/dashboard-v2-card-parts.md, docs/memory/ui/dashboard-v2-overview.md, docs/memory/ui/dashboard-v2-shop-cards.md
