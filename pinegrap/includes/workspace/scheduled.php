@@ -2546,6 +2546,28 @@ function ws_scheduled_name($id)
 }
 
 /**
+ * A name as ws_scheduled_name() gives it, without its quotes. Cut by whole
+ * characters: trim() with the quote characters as its list cuts bytes, and
+ * took the last byte of a name ending in an emoji or a capital Ü. Pure.
+ *
+ * @param string $text
+ * @return string
+ */
+function ws_scheduled_unquote($text)
+{
+    $text = (string) $text;
+    $open = '“';
+    $close = '”';
+
+    if ((strlen($text) >= strlen($open) + strlen($close)) && (strpos($text, $open) === 0)
+        && (substr($text, -strlen($close)) === $close)) {
+        return (string) substr($text, strlen($open), -strlen($close));
+    }
+
+    return $text;
+}
+
+/**
  * An action in words.
  *
  * @param array $viewer
@@ -2817,7 +2839,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $follow = array();
     // The name of the action a step starts, as the card's starters have it.
     $target_name = function ($action) {
-        return ((($action['type'] ?? '') === 'trigger')) ? trim(ws_scheduled_name($action['target_id']), '“”') : '';
+        return ((($action['type'] ?? '') === 'trigger')) ? ws_scheduled_unquote(ws_scheduled_name($action['target_id'])) : '';
     };
 
     foreach ((array) $row['follow'] as $item) {
@@ -2833,7 +2855,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
     $starters = array();
 
     foreach (ws_scheduled_starters()[(int) $row['id']] ?? array() as $source_id) {
-        $starters[] = array('id' => (int) $source_id, 'name' => trim(ws_scheduled_name($source_id), '“”'));
+        $starters[] = array('id' => (int) $source_id, 'name' => ws_scheduled_unquote(ws_scheduled_name($source_id)));
     }
 
     $out += array(
@@ -2876,7 +2898,7 @@ function ws_scheduled_present($viewer, $row, $full = false)
                 'time'    => ws_scheduled_moment($run['finished_at'] ?: $run['started_at']),
                 'text'    => ws_scheduled_run_summary($run),
                 'by_hand' => !empty($run['by_hand']),
-                'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? trim(ws_scheduled_name($run['source_action_id']), '“”') : '',
+                'source'  => ((int) ($run['source_action_id'] ?? 0) > 0) ? ws_scheduled_unquote(ws_scheduled_name($run['source_action_id'])) : '',
             );
         }
     }
@@ -3734,7 +3756,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     $fill = array('row' => $row, 'viewer' => $viewer, 'depth' => $context['depth'], 'source' => '', 'source_result' => '');
 
     if ($triggered && ((int) ($context['source_action_id'] ?? 0) > 0)) {
-        $fill['source'] = trim(ws_scheduled_name($context['source_action_id']), '“”');
+        $fill['source'] = ws_scheduled_unquote(ws_scheduled_name($context['source_action_id']));
         $source_run = ((int) ($context['source_run_id'] ?? 0) > 0) ? db_item("SELECT status, detail FROM ws_scheduled_runs WHERE id = '" . (int) $context['source_run_id'] . "'") : null;
         $fill['source_result'] = is_array($source_run) ? ws_scheduled_run_summary($source_run) : '';
         $steps[] = array('step' => 'source', 'ok' => true, 'text' => lang(array('string' => 'started by {var:1}', 'vars' => ws_scheduled_name($context['source_action_id']))));
@@ -3855,9 +3877,7 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
         $next = 0;
     }
 
-    db("UPDATE ws_scheduled_actions SET status = '" . e($new_status) . "', next_run_at = '" . (int) $next . "',
-            last_run_at = '" . $finished . "', run_count = run_count + 1, running_at = 0
-        WHERE id = '" . (int) $row['id'] . "'");
+    db(ws_scheduled_finish_sql($row, $new_status, $next, $finished));
 
     // A converted anchor that started its flow tells how it went once the
     // flow's run ends (ws_flow_anchor_run_ended()).
@@ -3866,6 +3886,35 @@ function ws_scheduled_execute($id, $by_hand = false, $context = array())
     }
 
     return ($status === 'done') ? 'ran' : $status;
+}
+
+/**
+ * The write that ends a run: the action's next status and time, worked out
+ * from the row the run read, and the run counted. A Pause or Cancel pressed
+ * while it ran, or a flow switched off or published again in that time,
+ * wrote the row as well: the status and the next time are the run's only
+ * while the row still has the status and change time it read, so that
+ * write is kept. Pure.
+ *
+ * @param array  $row        the action as the run read it: id, status, updated_at
+ * @param string $new_status active | paused | done | failed
+ * @param int    $next       the next time, 0 for none
+ * @param int    $finished
+ * @return string
+ */
+function ws_scheduled_finish_sql($row, $new_status, $next, $finished)
+{
+    $states = array('active', 'paused', 'done', 'failed', 'cancelled');
+    $read = in_array((string) ($row['status'] ?? ''), $states, true) ? (string) $row['status'] : '';
+    $unchanged = "(status = '" . $read . "' AND updated_at = '" . (int) ($row['updated_at'] ?? 0) . "')";
+    $status = in_array((string) $new_status, $states, true) ? "'" . $new_status . "'" : 'status';
+
+    // MySQL sets the columns from left to right: the next time is compared
+    // with the status before the status is written.
+    return "UPDATE ws_scheduled_actions SET next_run_at = IF(" . $unchanged . ", '" . max(0, (int) $next) . "', next_run_at),
+            status = IF(" . $unchanged . ", " . $status . ", status),
+            last_run_at = '" . (int) $finished . "', run_count = run_count + 1, running_at = 0
+        WHERE id = '" . (int) $row['id'] . "'";
 }
 
 /**
