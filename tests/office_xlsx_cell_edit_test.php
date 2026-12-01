@@ -93,6 +93,51 @@ function office_xlsx_cell_edit_test_save($parts, $changes, &$result = null)
 	return $out;
 }
 
+function test_office_xlsx_cell_edit_chain_drops_a_formula_typed_over()
+{
+	if (!pg_office_ready()) {
+		pg_assert_true(true, 'no zip extension here: the save is not run');
+		return;
+	}
+
+	$parts = office_xlsx_cell_edit_test_parts('<c r="B3" i="1"/><c r="C3"/><c r="A1" i="3"/>');
+
+	// A value typed over a simple formula: Excel refuses a chain entry for a
+	// cell without a formula and repairs the file on opening.
+	$out = office_xlsx_cell_edit_test_save($parts, array(array('sheet' => 0, 'name' => 'Satış', 'cell' => 'B3', 'value' => '7')), $result);
+	pg_assert_true($result['ok'], 'saved: ' . $result['error']);
+	pg_assert_contains('<c r="B3"><v>7</v></c>', (string) $out['xl/worksheets/sheet1.xml'], 'the value took the formula\'s place');
+	pg_assert_same('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><calcChain xmlns="' . office_xlsx_cell_edit_test_ns() . '"><c r="C3" i="1"/><c r="A1" i="3"/></calcChain>', $out['xl/calcChain.xml'], 'the chain loses the cell and the next entry names its sheet');
+
+	// Emptied with Delete: the same.
+	$out = office_xlsx_cell_edit_test_save($parts, array(array('sheet' => 0, 'name' => 'Satış', 'cell' => 'C3', 'value' => '')), $result);
+	pg_assert_true($result['ok'], 'emptied: ' . $result['error']);
+	pg_assert_same('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><calcChain xmlns="' . office_xlsx_cell_edit_test_ns() . '"><c r="B3" i="1"/><c r="A1" i="3"/></calcChain>', $out['xl/calcChain.xml'], 'an emptied formula cell leaves the chain');
+
+	// A formula changed for another one stays in the chain.
+	$out = office_xlsx_cell_edit_test_save($parts, array(array('sheet' => 0, 'name' => 'Satış', 'cell' => 'B3', 'value' => '=B1*2')), $result);
+	pg_assert_true($result['ok'], 'a formula changed: ' . $result['error']);
+	pg_assert_same($parts['xl/calcChain.xml'], $out['xl/calcChain.xml'], 'a cell still holding a formula keeps its entry');
+
+	// The same address on another sheet is not touched.
+	$out = office_xlsx_cell_edit_test_save(office_xlsx_cell_edit_test_parts('<c r="A1" i="3"/><c r="B3" i="1"/><c r="C3"/>'), array(array('sheet' => 0, 'name' => 'Satış', 'cell' => 'A1', 'value' => '5')), $result);
+	pg_assert_true($result['ok'], 'a value cell: ' . $result['error']);
+	pg_assert_same('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><calcChain xmlns="' . office_xlsx_cell_edit_test_ns() . '"><c r="A1" i="3"/><c r="B3" i="1"/><c r="C3"/></calcChain>', $out['xl/calcChain.xml'], 'Özet!A1 keeps its entry');
+
+	// The last formulas of the chain gone: the chain goes with its
+	// relationship and its content type, as a book without formulas has none.
+	$parts = office_xlsx_cell_edit_test_parts('<c r="B3" i="1"/><c r="C3"/>');
+	$out = office_xlsx_cell_edit_test_save($parts, array(
+		array('sheet' => 0, 'name' => 'Satış', 'cell' => 'B3', 'value' => ''),
+		array('sheet' => 0, 'name' => 'Satış', 'cell' => 'C3', 'value' => 'metin'),
+	), $result);
+	pg_assert_true($result['ok'], 'both formulas gone: ' . $result['error']);
+	pg_assert_same(false, $out['xl/calcChain.xml'], 'no chain is left');
+	pg_assert_false(strpos((string) $out['xl/_rels/workbook.xml.rels'], 'calcChain') !== false, 'nor its relationship');
+	pg_assert_false(strpos((string) $out['[Content_Types].xml'], 'calcChain') !== false, 'nor its content type');
+	pg_assert_contains('/xl/workbook.xml', (string) $out['[Content_Types].xml'], 'the other content types stay');
+}
+
 function test_office_xlsx_cell_edit_dimension_covers_new_cells()
 {
 	$sheet = function ($dimension) {
