@@ -260,6 +260,51 @@ function pg_office_xlsx_parse_number($text)
 }
 
 /**
+ * A typed percent ("20%", "12,5 %") as the number the sheet stores (0.2,
+ * 0.125), or null when the text is not one. The point is moved in the
+ * digits, so the number is exact.
+ *
+ * @param string $text
+ * @return string|null
+ */
+function pg_office_xlsx_parse_percent($text)
+{
+    $text = trim((string) $text);
+
+    if (substr($text, -1) !== '%') {
+        return null;
+    }
+
+    $number = pg_office_xlsx_parse_number(rtrim(substr($text, 0, -1)));
+
+    if (($number === null) || ($number === '0')) {
+        return $number;
+    }
+
+    if (preg_match('/^(.*)E([+-]?\d+)$/', $number, $parts)) {
+        return $parts[1] . 'E' . ((int) $parts[2] - 2);
+    }
+
+    $sign = ($number[0] === '-') ? '-' : '';
+    $pieces = explode('.', ltrim($number, '-'));
+    $fraction = isset($pieces[1]) ? $pieces[1] : '';
+    $scale = strlen($fraction) + 2;
+    $digits = ltrim($pieces[0] . $fraction, '0');
+
+    if (strlen($digits) > $scale) {
+        $whole = substr($digits, 0, -$scale);
+        $fraction = substr($digits, -$scale);
+    } else {
+        $whole = '0';
+        $fraction = str_repeat('0', $scale - strlen($digits)) . $digits;
+    }
+
+    $fraction = rtrim($fraction, '0');
+
+    return $sign . $whole . (($fraction !== '') ? '.' . $fraction : '');
+}
+
+/**
  * A typed date or time as the day count the sheet stores, or null. The
  * forms read are the one the preview shows (2026-10-19, with an optional
  * time), the Turkish one (19.10.2026) and a time alone (08:45, 8:45:30,
@@ -362,7 +407,8 @@ function pg_office_xlsx_parse_bool($text)
  * What a typed text becomes in a cell. A cell keeps the kind it has when the
  * text fits it: a text cell stays text, a yes/no cell stays one for
  * TRUE/FALSE. A cell formatted as a number, money or percent takes a number
- * when the text reads as one, whatever it held before; one formatted as a
+ * when the text reads as one, whatever it held before, a percent ("20%")
+ * as its hundredth, as a spreadsheet takes it; one formatted as a
  * date or a time takes a date or a time (pg_office_xlsx_parse_date()), and
  * a text cell there keeps text that is not one. An empty cell, or one
  * holding a number, takes a number when the text is one. A cell formatted
@@ -406,6 +452,10 @@ function pg_office_xlsx_typed($text, $was, $format, $date1904)
     }
 
     $number = pg_office_xlsx_parse_number($text);
+
+    if (($number === null) && ($format === 'number')) {
+        $number = pg_office_xlsx_parse_percent($text);
+    }
 
     if ($number !== null) {
         return array('kind' => 'number', 'value' => $number);
