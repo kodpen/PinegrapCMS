@@ -1267,7 +1267,9 @@ function pg_mail_parse_dsn($raw)
 
         $status = '';
 
-        if (preg_match('/\b([45]\.\d{1,3}\.\d{1,3})\b/', $text, $match) === 1) {
+        // Not a part of an IP address or version number ("203.4.5.6"), which
+        // these notices print beside the server's words.
+        if (preg_match('/(?<![\w.])([45]\.\d{1,3}\.\d{1,3})(?!\.?\d)/', $text, $match) === 1) {
             $status = $match[1];
         }
 
