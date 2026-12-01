@@ -162,3 +162,15 @@ function test_stock_locations_upgrade_step_is_called_and_idempotent()
 		pg_assert_contains("\t\t'" . $table . "',\n", $install, $table . ' in get_tables()');
 	}
 }
+
+// Deleting a product for good takes its rows by location with it: a product
+// that later gets the same id (MySQL 5.7 after a restart) found rows there
+// already, so it was not seeded from its own total and held the deleted
+// product's units at each location.
+function test_product_delete_forgets_stock_rows()
+{
+	$delete = pg_test_function_source('pg_pb_delete_product');
+
+	pg_assert_contains("pg_schema_has('product_stock')", $delete, 'guarded for a site before the upgrade');
+	pg_assert_contains("DELETE FROM product_stock WHERE product_id = '\$product_id'", $delete);
+}
