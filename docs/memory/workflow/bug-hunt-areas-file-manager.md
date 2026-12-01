@@ -16,7 +16,7 @@ description: Bug hunt of the File Manager screen (2026-12-01): toolbar and New m
 ## What read clean?
 - No page or console error in any state at either width or theme.
 - The name window: the default numbered, a typed extension not doubled, a blank or taken name refused in the window, Cancel and Escape make nothing, one window at a time; Presentation takes a title.
-- New Folder and Create File name in place; Delete sends to the bin with Undo; F2, Space, search's empty state and the status bar count; the phone's toolbar, New menu, name window and More menu.
+- New Folder names in place (New File asks its name first since #12793); Delete sends to the bin with Undo; F2, Space, search's empty state and the status bar count; the phone's toolbar, New menu, name window and More menu.
 
 ## What was left?
 - At 1,440 px with the tree and the preview pane open the list's columns overflow the pane and scroll sideways: the columns appear by viewport width (`listBreakpointMet()`), not the pane's; a layout question, not changed here.

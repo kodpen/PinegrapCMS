@@ -855,6 +855,7 @@
     "Your change to \"{var:1}\" was dismissed. Reason: {var:2}": "\"{var:1}\" sayfasındaki değişikliğiniz reddedildi. Sebep: {var:2}",
     "Your change to this page waits for a designer's approval. Visitors see the page as it was until it is applied.": "Bu sayfadaki değişikliğiniz bir tasarımcının onayını bekliyor. Uygulanana kadar ziyaretçiler sayfayı eski hâliyle görür.",
     "Your changes to this image will be lost.": "Bu görseldeki değişiklikler kaybolacak.",
+    "Your changes to {var:1} are not saved.": "{var:1} dosyasındaki değişiklikleriniz kaydedilmedi.",
     "Your charter": "Kiralamanız",
     "Your charter enquiries": "Kiralama talepleriniz",
     "Your charter enquiries, their status and the charter desk's offers, newest first.": "Kiralama talepleriniz, durumları ve kiralama masasının teklifleri, en yenisi önce.",

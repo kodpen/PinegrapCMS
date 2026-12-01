@@ -17,26 +17,29 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
-// The name a new file is created under: a bare name gets a text extension,
-// the way desktop file managers create "New file.txt".
-function pg_explorer_new_file_name($name)
-{
-    if (mb_strrpos($name, '.') === false) {
-        $name .= '.txt';
-    }
-
-    return $name;
-}
-
 // The extension a kind of the New menu's name window makes: a presentation
-// is saved as a canvas PNG; '' for a kind not made there.
+// is saved as a canvas PNG, a text file ("New File") as .txt unless an
+// ending is typed; '' for a kind not made there.
 function pg_explorer_new_kind_extension($kind)
 {
     if ($kind === 'presentation') {
         return 'png';
     }
 
-    return in_array($kind, array('docx', 'xlsx', 'png'), true) ? $kind : '';
+    return in_array($kind, array('txt', 'docx', 'xlsx', 'png'), true) ? $kind : '';
+}
+
+// The ending typed at the end of a "New File" name ("md" of "notes.md"),
+// '' when none: letters and digits after the last dot, starting with a
+// letter, so "Plan v1.2" has none and becomes "Plan v1.2.txt". Whether the
+// ending may be made is the upload rule's to say (pg_upload_name_blocked()).
+function pg_explorer_new_typed_ending($typed)
+{
+    if (!is_string($typed) || !preg_match('/[^.\s]\.([A-Za-z][A-Za-z0-9]{0,9})$/', trim($typed), $match)) {
+        return '';
+    }
+
+    return $match[1];
 }
 
 // The file name a name typed in the New menu's name window gives: the
@@ -51,6 +54,12 @@ function pg_explorer_new_kind_file_name($kind, $typed)
     }
 
     $base = trim($typed);
+
+    // A text file keeps an ending typed for it: "notes.md" is made as is.
+    if (($kind === 'txt') && (pg_explorer_new_typed_ending($base) !== '')) {
+        return $base;
+    }
+
     $extension = '.' . $extension;
     $length = mb_strlen($extension);
 
@@ -71,6 +80,10 @@ function pg_explorer_new_kind_default($kind)
 
     if ($kind === 'presentation') {
         return lang('Untitled presentation') . '.png';
+    }
+
+    if ($kind === 'txt') {
+        return lang('New file') . '.txt';
     }
 
     return pg_office_new_name($kind);
@@ -110,6 +123,20 @@ function pg_explorer_new_name_check($kind, $typed)
     }
 
     return array('name' => $name, 'message' => '');
+}
+
+// What the person is told when the name a file is stored under is not the
+// one typed: a file name is its address, so prepare_file_name() turns
+// "Toplantı notları.txt" into "Toplanti_notlari.txt". '' when they are
+// the same; $typed is the typed name with its ending
+// (pg_explorer_new_kind_file_name()).
+function pg_explorer_new_created_notice($typed, $stored)
+{
+    if (!is_string($typed) || !is_string($stored) || ($stored === '') || (trim($typed) === $stored)) {
+        return '';
+    }
+
+    return lang(array('string' => 'Created as {var:1}.', 'vars' => array($stored)));
 }
 
 // The New menu's name window: without a name, the default it opens with,
@@ -156,11 +183,17 @@ function pg_explorer_handle_new_name($type, $request, $user)
         $name = $check['name'];
     }
 
+    // The field opens on the name without the ending shown beside it; a
+    // text file typed with its own ending ("notes.md") answers it whole.
+    $ending = '.' . $kind;
+    $shown = (mb_strtolower(mb_substr($name, -mb_strlen($ending))) === $ending) ? mb_substr($name, 0, -mb_strlen($ending)) : $name;
+
     respond(array(
         'status' => 'success',
         'request' => $type,
-        'name' => mb_substr($name, 0, -(strlen($kind) + 1)),
+        'name' => $shown,
         'file_name' => $name,
+        'notice' => isset($request['name']) ? pg_explorer_new_created_notice(pg_explorer_new_kind_file_name($kind, $request['name']), $name) : '',
         'folder' => $folder));
 }
 
@@ -271,7 +304,10 @@ function pg_explorer_handle_create_folder($type, $request, $user)
         'message' => lang('The folder was created successfully.')));
 }
 
-// An empty file, named in place and edited later.
+// "New File": an empty text file under the name the New menu's name window
+// asked for (pg_explorer_handle_new_name()), ".txt" unless another ending
+// was typed; a taken name is refused, not numbered. The screen opens it in
+// the file window.
 function pg_explorer_handle_create_file($type, $request, $user)
 {
     $parent_id = (int) (isset($request['folder_id']) ? $request['folder_id'] : 0);
@@ -280,21 +316,15 @@ function pg_explorer_handle_create_file($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Access denied')));
     }
 
-    $name = trim(isset($request['name']) ? $request['name'] : '');
+    // Creating "shell.php" is uploading it with an extra step: the check
+    // asks the upload rule as well as whether the name is free.
+    $check = pg_explorer_new_name_check('txt', isset($request['name']) ? $request['name'] : '');
 
-    if ($name == '') {
-        respond(array('status' => 'error', 'message' => lang('Please enter a name.')));
+    if ($check['message'] !== '') {
+        respond(array('status' => 'error', 'message' => $check['message']));
     }
 
-    $name = pg_explorer_new_file_name($name);
-
-    // Creating "shell.php" is uploading it with an extra step.
-    if (pg_upload_name_blocked($name)) {
-        respond(array('status' => 'error', 'message' => pg_upload_blocked_message($name)));
-    }
-
-    $name = prepare_file_name($name);
-    $name = get_unique_name(array('name' => $name, 'type' => 'file'));
+    $name = $check['name'];
 
     $file_path = FILE_DIRECTORY_PATH . '/' . $name;
 

@@ -5,12 +5,12 @@ module: office_new
 ---
 
 ## Where are they offered?
-- File Manager, the New menu under Create File: "New spreadsheet" and "New document" (`data-office-new` xlsx / docx in `view_folders.php`). Shown and greyed exactly as Create File (`newActions().file`); not in the store, the backups or the short links.
-- The right-click menu's New submenu holds the same two after Create File (`new_spreadsheet_link`, `new_document_link`), greyed as Create File is (added by the File Manager bug hunt).
+- File Manager, the New menu under New File: "New Spreadsheet" and "New Document" (`data-office-new` xlsx / docx in `view_folders.php`; rows and notice: `ui/explorer-new-menu.md`). Shown and greyed exactly as New File (`newActions().file`); not in the store, the backups or the short links.
+- The right-click menu's New submenu holds the same two after New File (`new_spreadsheet_link`, `new_document_link`), greyed as New File is.
 - A channel's writing box, the paperclip's menu: the same two items after "Write a note", for whoever may post (`channel.can_post`), not in a discussion or an earlier era, when the office preview is on (`CFG.office`).
 
 ## What does each door do?
-- File Manager: the name window asks the name first (`ui/explorer-new-file-name.md`, #12606), then `explorer_create_office` (folder_id, kind, name) → `pg_explorer_handle_create_office()` in `includes/explorer/handle_items.php`. Same rule as Create File: a folder the person may edit, outside the recycle bin.
+- File Manager: the name window asks the name first (`ui/explorer-new-file-name.md`, #12606), then `explorer_create_office` (folder_id, kind, name) → `pg_explorer_handle_create_office()` in `includes/explorer/handle_items.php`. Same rule as New File: a folder the person may edit, outside the recycle bin.
 - A taken name is refused, not numbered; without `name` it is "New spreadsheet.xlsx" / "New document.docx" in the person's language, numbered by `get_unique_name()`. The screen reloads and opens the file window (`openFileEditor()`). Undo bins it. Marks the page cache dirty.
 - Channel: `ws_file_office_new` (channel_id, kind) posts the file as the person's message through `ws_message_send_file_bytes()` (the upload checks of any file) and answers the message; the screen opens it in the preview window (`previewFile()`), where Save puts the edited file in its place as for any own file.
 - Any other kind: "Only a spreadsheet or a document is made here."
