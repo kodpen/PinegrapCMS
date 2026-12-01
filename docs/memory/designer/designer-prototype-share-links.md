@@ -12,6 +12,7 @@ module: prototype_links
 ## Who makes, lists and revokes them?
 - Roles 0-1: tab menu "Share prototype" (`_pgPrototypeShareDialog()`); designer sub-actions `prototype_link*` (not in `$content_ok`); API `GET|POST /design/designs/{id}/prototype-links`, `POST …/{link_id}/revoke` (designer owner, dry run, `'mcp' => false`). The API gives the address on create (and its replay) only; the password untrimmed (`api_design_prototype_link_password()`). A list, boolean, NUL byte or spaces alone are refused.
 - Site Log names a link `#id (hint…)`, never the token.
+- "Links open": `prototype-flow-viewer.md`; "N of M pages opened": `designer-prototype-share-link-pages.md`.
 
 ## Who opens one?
 - `anyone`: no sign-in, expiry required (at most 90 days). `team`: signed-in role 0-2, expiry optional; signed-out go to sign-in, role 3 gets 403.
@@ -33,4 +34,4 @@ module: prototype_links
 - `uses`, `last_used_at` on a human GET (`waf_classify_bot()`) of the shared address, once per session; never HEAD, a bot or the password form.
 - Not on a move inside (frame click, bar's list, previous/next: `page` named, `pg_proto_link_counts_use()`): each is a new GET, and with cookies refused every one counted. A copied `?link=…&page=N` counts nothing. `&flow=` alone counts (`prototype-flow-viewer.md`).
 
-Related: docs/memory/designer/designer-prototype-share-link-frame.md, docs/memory/designer/designer-prototype-viewer.md
+Related: docs/memory/designer/designer-prototype-share-link-frame.md

@@ -6,8 +6,8 @@ module: link_resolve, prototype
 
 ## What does the viewer show?
 - A design's drafts (`pg_proto_page_set()`: Drafts folder, scheduled until live, not binned) in tab order. Opened from a draft tab's menu ("Preview as prototype", `_pgPrototypeUrl()`: saved tabs of this design; '' for role 3) or `prototype.php?page=<id>` / `?style=<id>`; another page starts at the first draft with a notice.
-- The bar: name, pages, previous/next, review, comment, hotspots, the device switch, close. Its buttons are the page's own `pg-proto-btn` (`pg-proto-icon` square), the look's outlined button drawn from the page's `--pg-*` token layer, since the page loads no panel stylesheet (PF1). The review box's choices copy it; it outweighs the `btn-solid` / `btn-outline` they toggle.
-- The device switch "Desktop", "Tablet", "Phone" (before Close; words from 1,100 px, icons with tips below, hidden under 768 px) sets `body[data-size]`: Tablet draws the frame 768 px wide, Phone 390, centred with a hairline. Kept in `localStorage` `pg_proto_size`. Drawn only with a frame (no error, a page). Comment pins and the boxes place themselves by the frame's rectangle, so they follow it.
+- The bar: name, pages (a group "Flows" above "Pages" when the design has flows), previous/next, review, comment, hotspots, the device switch, close. Its buttons are the page's own `pg-proto-btn` (`pg-proto-icon` square), the look's outlined button drawn from the page's `--pg-*` tokens (`prototype-viewer-sizes.md`).
+- The device switch "Desktop", "Tablet", "Phone" sizes the frame (`prototype-viewer-sizes.md`). With `?flow=f<n>` the bar walks a flow: "Page 2 of 5", the "Note" strip, "Off the path", "Leave the flow" (`prototype-flow-viewer.md`).
 
 - A click on nothing clickable flashes the page's links for a moment (designer/prototype-viewer-missed-click.md).
 

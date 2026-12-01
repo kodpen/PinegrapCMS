@@ -22,4 +22,4 @@ module: prototype_links
 ## How is a new part added?
 - A column on `prototype_links` is a step of the open version behind `install_table_exists()`, read behind `pg_schema_has()`; pure helpers in `includes/fn/prototype_links.php` with a test in `tests/prototype_links_test.php`; the dialog in `_pgPrototypeShareDialog()` (`assets/js/style_designer.src.js`).
 
-Related: docs/memory/plans/prototype-features.md
+Related: docs/memory/designer/prototype-overview.md

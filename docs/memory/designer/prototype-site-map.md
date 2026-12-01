@@ -32,4 +32,4 @@ description: The Prototype view's site map arrangement (PF2): View › Arrange b
 - `test_graph_canvas_tree_and_its_levels`, the `fixed` drag in `test_graph_canvas_boxes_and_arrows`; `test_proto_hotspots_layout_as_a_site_map`, `_view_site_map`; `designer_canvas_bar_test.php` (the View menu).
 - Opened on the sandbox's Clinic template (41 pages) at 1,440 and 390 px (PR #12539). Fit on a map too large starts at its "Start" heading (`fitStart()`): at 390 px the centred start cut the tree's left off.
 
-Related: docs/memory/designer/prototype-arrangement.md, docs/memory/designer/prototype-shortest-path.md, docs/memory/designer/prototype-far-and-states.md, docs/memory/plans/prototype-features.md
+Related: docs/memory/designer/prototype-arrangement.md, docs/memory/designer/prototype-shortest-path.md, docs/memory/designer/prototype-far-and-states.md

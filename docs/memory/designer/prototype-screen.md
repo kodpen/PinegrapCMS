@@ -15,7 +15,7 @@ description: The Prototype view's screen (#12402, #12425): body.sd-proto-on hide
 ## How is the side panel sized?
 - `aside.sd-proto-list`: 320 px from 1,100 px, 280 px from 768, a drawer over the map's right side below 768 (85% at most).
 - Its head ends with the icon button "Hide the panel" (`.sd-proto-side-hide`, `bi-chevron-bar-right`). Hidden, `.sd-rail.sd-proto-rail` (32 px, the editor's rail) stays at the right edge with "Show the panel" (back at the tab last shown) and, once the comments part runs, the Comments button with the same badge as the bar's (`_sdProtoCommentsDraw()`). No rail under 768 px.
-- Its head's tabs "Links" and "Comments" (`.sd-rcol-tab`; Comments with its badge `.sd-proto-tab-count`, shown once the comments part runs). The bar's Links and Comments buttons left in PM2; under 768 px the bar's "Links" (`.sd-proto-links-btn`) opens the drawer.
+- Its head's tabs "Links", "Comments" and "Flows" (designer/prototype-flows.md; `.sd-rcol-tab`; Comments with its badge `.sd-proto-tab-count`, shown once the comments part runs). The bar's Links and Comments buttons left in PM2; under 768 px the bar's "Links" (`.sd-proto-links-btn`) opens the drawer.
 - Open by default from 768 px, closed below; Hide, Show and "Links" keep the choice in `pg_proto_list`.
 
 ## What trap was met?

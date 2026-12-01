@@ -12,9 +12,9 @@ description: The canvas bar's Prototype mode (DP24 #10507, rebuilt PM2 #12425): 
 - `_sdProtoProblemsMark()`: quiet "No problems" with a tick; amber "Problems · N"; red when a link is broken. It opens the one list (designer/prototype-problems.md).
 
 ## What are View and More?
-- Menu buttons with menus on the overlay host (`_sdProtoBarMenu()`), rows as the Design mode's View menu: a switch keeps the menu open, an action closes it.
-- View: "All arrows" (`pg_proto_all_edges`, designer/prototype-focus.md), "Shared parts" (`pg_proto_shared`, designer/prototype-widget-in-page.md), "E-mail pages" (`pg_proto_emails`), "Map legend" (`pg_proto_legend`, designer/prototype-far-and-states.md).
-- More: "Tidy up" (asks first, designer/prototype-arrangement.md), "Read the links again" (`_sdProtoLoad()`), "Shortest path…" (designer/prototype-shortest-path.md).
+- Menus on the overlay host (`_sdProtoBarMenu()`): a switch keeps the menu open, an action closes it.
+- View: "Arrange by" (prototype-site-map.md), "Show on pages" (prototype-status-lens.md), "All arrows" (`pg_proto_all_edges`, designer/prototype-focus.md), "Shared parts" (`pg_proto_shared`, designer/prototype-widget-in-page.md), "E-mail pages" (`pg_proto_emails`), "Map legend" (`pg_proto_legend`, designer/prototype-far-and-states.md).
+- More: "Tidy up" (asks first, designer/prototype-arrangement.md), "Read the links again" (`_sdProtoLoad()`), "Shortest path…" (designer/prototype-shortest-path.md), "Export site map…" (prototype-export.md).
 - `_sdProtoBarMenuKey()` runs first while a menu is open: Escape closes the menu, never the view; the arrows move between rows.
 
 ## What are Play and Share?

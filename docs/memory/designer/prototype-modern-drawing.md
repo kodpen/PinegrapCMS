@@ -5,7 +5,7 @@ description: The drawing of the Prototype view made clear (owner 2026-11-29): wh
 
 ## Where is the drawing?
 - `designer/prototype-modern-drawing/`: `screen.html` on the folder's `drawing.css`, with `screen-dark.jpg` and `screen-light.jpg`: boards S1 to S9 below, built by PM1 to PM5 (#12402 to #12511; the plan closed in PM6).
-- In the same folder `features.html` (with `features.css`), `features-dark.jpg` and `features-light.jpg`: the plan `plans/prototype-features.md`, boards F1 to F9 in `prototype-modern-drawing-features.md`.
+- In the same folder `features.html` (with `features.css`), `features-dark.jpg` and `features-light.jpg`: the features (plan closed in PF8), boards F1 to F9 in `prototype-modern-drawing-features.md`.
 - The site drawn: the sandbox's design of 37 pages and 83 links. The chrome is always dark (`designer-chrome-tokens.md`); only the sheet follows the theme.
 - The screen as built: `prototype-screen.md`, `designer-canvas-bar-prototype.md`, `prototype-far-and-states.md`. What neither the sheet nor memory says is asked of the architect (`workflow/architect-draws-new-part.md`).
 
@@ -22,7 +22,7 @@ description: The drawing of the Prototype view made clear (owner 2026-11-29): wh
 
 ## What does a step do with its board?
 - It builds the board with the parts of the Design examples screen (`design_examples.php`) and the look's tokens; the sheet's own CSS is a drawing, never copied into the product.
-- It opens its screen on a sandbox at 1,440 and 390 px, light and dark, beside the board, and says in its PR where it left the sheet and why. The close-out (PM6, PF8) writes those places here.
+- It opens its screen on a sandbox at 1,440 and 390 px, light and dark, beside the board, and says in its PR where it left the sheet and why. Those places: below (PM6), `prototype-modern-drawing-features.md` (PF8).
 
 ## Where did the built screen leave the sheet "screen"?
 - S1, S2: the panel opens by default from 768 px. The bar's Links and Comments buttons are gone: the panel's tabs carry them, the Comments badge on its tab and rail; under 768 px a "Links" button opens the drawer.

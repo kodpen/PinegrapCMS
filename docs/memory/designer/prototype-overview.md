@@ -1,6 +1,6 @@
 ---
 name: prototype-overview
-description: The designer's Prototype view, the cluster's start file: one line per memory file (the screen, the bar, the map, links, problems, sketch, places, viewer, comments, approval)
+description: The designer's Prototype view, the cluster's start file: one line per memory file (the screen, the bar, the map, links, problems, sketch, places, the features, viewer, comments, approval)
 ---
 
 ## Where do I start?
@@ -24,6 +24,15 @@ description: The designer's Prototype view, the cluster's start file: one line p
 - `prototype-drawing.md`, `prototype-row-drag.md`, `prototype-back-key.md`: drawing an arrow, a row dragged, P in the editor.
 - `prototype-problems.md`: the Problems list. `prototype-problems-what-counts.md`: what is no problem. `prototype-suggest.md`: Suggest targets.
 - `prototype-search.md`, `prototype-shortest-path.md`: search and the click path.
+
+## The features (View's "Arrange by" and "Show on pages", Flows, export, share)?
+- `prototype-site-map.md`: View › Arrange by › "Site map", rows by clicks from Start, folded branches.
+- `prototype-status-lens.md`: View › Show on pages › "Status", pills, review marks, filter chips; the read `prototype_status`.
+- `prototype-visitors-lens.md`: "Visitors", views a page and clicks on arrows; the read `prototype_visitors`.
+- `prototype-flows.md`: the side panel's "Flows" tab; `prototype-flow-viewer.md`: a flow played and shared.
+- `prototype-export.md`: More › "Export site map…", print and CSV.
+- `prototype-viewer-sizes.md`: the viewer's "Desktop", "Tablet", "Phone"; `designer-prototype-share-link-pages.md`: "12 of 37 pages opened".
+- The menus once all landed: View: Arrange by (Flow, Site map), Show on pages (Nothing, Status, Visitors), the switches; More: Tidy up, Read the links again, Shortest path…, Export site map…; tabs Links, Comments, Flows. A new part adds its own row.
 
 ## Sketch?
 - `prototype-sketch-tool.md`, `prototype-sketch-keys.md`, `prototype-sketch-picture.md`.

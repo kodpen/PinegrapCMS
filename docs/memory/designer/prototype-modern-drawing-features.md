@@ -1,12 +1,12 @@
 ---
 name: prototype-modern-drawing-features
-description: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step of plan prototype-features each belongs to
+description: The drawing of the Prototype view's features (owner 2026-11-29): the sheet "features", boards F1 to F9 with the step (PF1 to PF9) each belongs to, and where the built features left the sheet
 ---
 
 ## Where is the drawing?
 - `designer/prototype-modern-drawing/features.html` on the folder's `drawing.css` and `features.css`, with `features-dark.jpg` and `features-light.jpg`. The folder and the sheet `screen`: `prototype-modern-drawing.md`.
 - It is drawn on the screen of the sheet `screen`: the bar, the side panel and the map are as `designer/prototype-screen.md` and `designer-canvas-bar-prototype.md` say.
-- Each feature's words: `plans/prototype-features-steps.md` (PF1, PF2), `plans/prototype-features-steps-2.md` (PF3, PF4), `plans/prototype-features-steps-3.md` (PF5, PF6), `plans/prototype-features-steps-4.md` (PF7, the menus), `plans/prototype-features-steps-5.md` (PF9). Where a board and those words differ the drawing wins; what neither says is asked of the architect.
+- Each feature as built: the files named in `prototype-overview.md` (The features). What neither the sheet nor memory says is asked of the architect.
 
 ## Which board belongs to which step?
 - F1 device sizes while playing: the viewer's bar with the switch "Desktop", "Tablet", "Phone" before "Close", the page at Desktop and at Phone (390 px, centred). PF1.
@@ -19,4 +19,11 @@ description: The drawing of the Prototype view's features (owner 2026-11-29): th
 - F8 pages opened on a share link: a link's row with "12 of 37 pages opened", "Show pages" and the design's pages, each with a tick and when it was first opened, or a dash. PF9.
 - F9 where each feature lives: a table (feature, where, step) and the "View" menu whole as it reads once every step has landed. Each step adds its own row only.
 
-Related: docs/memory/plans/prototype-features.md, docs/memory/designer/prototype-modern-drawing.md, docs/memory/designer/prototype-modern-research.md
+## Where did the built features leave the sheet?
+- F1: as drawn (PF1); under 768 px no switch.
+- F2: the shared column, chips and e-mail pages are not drawn, View disables their switches; Fit on a large map starts at "Start" (#12539).
+- F3: as drawn; at 390 px the chip row scrolls sideways under the bar (#12563).
+- F4: a long name is cut with an ellipsis, its tip whole; Duplicate's "(copy)" wins over the name's end (#12585).
+- F5, F6, F8: as drawn (#12648, #12669, #12746); F7: three boxes a row on an A4 sheet (#12686).
+
+Related: docs/memory/designer/prototype-modern-drawing.md, docs/memory/designer/prototype-modern-research.md

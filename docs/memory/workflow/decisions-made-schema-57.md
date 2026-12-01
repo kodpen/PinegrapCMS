@@ -21,4 +21,4 @@ description: Decisions made, schema part 57 (2026-11-28 on): a person's own stat
 - One column: `prototype_links.pages_opened` TEXT NULL, added by a step of the open version with the idempotent helpers. NULL is nothing opened; no index, no backfill.
 - His yes covers that column and what the question named: page ids, each with the time it was first opened. No person, session or address; no table, no history of openings.
 - Running sites: a link made before the step shows no count until a page is opened through it.
-- The architect's, not his words: the text's shape, the limit of 200 pages, when a page counts, and that a phone preview's and a release bundle's link record nothing (`plans/prototype-features-steps-5.md`).
+- The architect's, not his words: the text's shape, the limit of 200 pages, when a page counts, and that a phone preview's and a release bundle's link record nothing (`designer/designer-prototype-share-link-pages.md`).
