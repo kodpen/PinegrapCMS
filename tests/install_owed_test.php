@@ -167,3 +167,19 @@ function test_install_owed_notice_leads_to_the_panel_on_the_result_screen()
 
 	pg_assert_false(strpos(pg_install_owed_notice_html($answer), 'welcome.php') !== false, 'the notice beside the wizard has no button of its own');
 }
+
+// A restored backup is owed only the new dashboard of the administrator the
+// installer created, a step with no line of its own: the installer opened
+// again said "nothing left to apply" beside the existing-site warning.
+function test_install_owed_result_screen_when_only_a_silent_step_ran()
+{
+	$silent = array('busy' => false, 'lines' => array(), 'ran' => array('admin_dashboard'), 'pending' => array(), 'design_key' => '');
+	pg_assert_true(pg_install_owed_is_result($silent), 'a step that ran without a line still makes the result screen');
+
+	$html = pg_install_owed_notice_html($silent, true);
+	pg_assert_contains(h(lang('The installation was not finished: its last steps were applied now.')), $html, 'the notice says the last steps were applied');
+	pg_assert_false(strpos($html, h(lang('The installation had nothing left to apply.'))) !== false, 'not that nothing was left');
+
+	$source = install_owed_test_source('includes/fn/install_owed.php');
+	pg_assert_contains("\$answer['ran'][] = \$key;", $source, 'the run lists every step it ran');
+}

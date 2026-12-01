@@ -223,11 +223,11 @@ function pg_install_owed_step($key, array $owed)
 // had not reached. Two doors at once: the second finds the lock held and runs
 // nothing. Without a screen to send the design template's request ($design
 // false) that step stays owed. Returns array('lines' => list of array(label,
-// detail, state), 'design_key' => string, 'pending' => keys still owed,
-// 'busy' => bool).
+// detail, state), 'ran' => keys run by this call (the new dashboard has no
+// line), 'design_key' => string, 'pending' => keys still owed, 'busy' => bool).
 function pg_install_owed_run(array &$state, $save, $design = true)
 {
-    $answer = array('lines' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
+    $answer = array('lines' => array(), 'ran' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
 
     $lock = "CONCAT('pg_install_owed_', LEFT(MD5(DATABASE()), 16))";
 
@@ -254,6 +254,8 @@ function pg_install_owed_run(array &$state, $save, $design = true)
         $state['owed']['done'][] = $key;
 
         call_user_func($save);
+
+        $answer['ran'][] = $key;
 
         if ($step['line'] !== null) {
             $answer['lines'][] = $step['line'];
@@ -325,13 +327,20 @@ function pg_install_owed_finish($design = true)
     return $answer;
 }
 
+// Whether this run of the owed last steps applied any: a step with a line, or
+// one without (the new dashboard of a restored backup's administrator).
+function pg_install_owed_applied(array $answer)
+{
+    return (count($answer['lines']) > 0) || !empty($answer['ran']);
+}
+
 // Whether the installer opened again shows only the result of the owed last
 // steps it ran: true when it applied one, or has a design template to send;
 // false when another door held the lock or nothing was applied, and the screen
 // stays the existing-site screen.
 function pg_install_owed_is_result(array $answer)
 {
-    return !$answer['busy'] && ((count($answer['lines']) > 0) || ((string) $answer['design_key'] !== ''));
+    return !$answer['busy'] && (pg_install_owed_applied($answer) || ((string) $answer['design_key'] !== ''));
 }
 
 // What the installer opened again says once it has run the last steps an
@@ -349,7 +358,7 @@ function pg_install_owed_notice_html(array $answer, $result = false)
 
     if ($answer['busy']) {
         $title = lang('The last steps of the installation are being applied in another window. Refresh this screen in a minute.');
-    } elseif ($items === '') {
+    } elseif (!pg_install_owed_applied($answer)) {
         $title = lang('The installation had nothing left to apply.');
     } else {
         $title = lang('The installation was not finished: its last steps were applied now.');
