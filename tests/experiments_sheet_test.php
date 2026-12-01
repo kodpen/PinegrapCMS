@@ -131,3 +131,14 @@ function test_experiment_sheet_bundle_refusal()
 	pg_assert_same('', pg_experiment_sheet_bundle_refusal(886, array()), 'no open bundle');
 	pg_assert_same('', pg_experiment_sheet_bundle_refusal(0, $items), 'no page');
 }
+
+// A page goal naming the tested page itself is refused: the visit that
+// draws the variant would count as its conversion, so every version reads
+// close to 100 %. Another page, and the other goal kinds, pass.
+function test_experiment_sheet_goal_on_own_page()
+{
+	pg_assert_true(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'page', 'goal_target' => '886'), 886), 'the page itself');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'page', 'goal_target' => '900'), 886), 'another page');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'form', 'goal_target' => ''), 886), 'a form goal');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'click', 'goal_target' => '886'), 886), 'a click goal named 886');
+}

@@ -520,6 +520,22 @@ function pg_experiment_sheet_variant_choices($live)
 }
 
 /**
+ * Whether a page goal names the tested page itself: get_page.php counts the
+ * page goal right after the visit drew the variant, so every first visit of
+ * the day would convert. Pure.
+ *
+ * @param array $values       pg_experiment_sheet_clean() values
+ * @param int   $live_page_id
+ * @return bool
+ */
+function pg_experiment_sheet_goal_is_own_page(array $values, $live_page_id)
+{
+    return ((string) ($values['goal_kind'] ?? '') === 'page')
+        && ((int) ($values['goal_target'] ?? 0) > 0)
+        && ((int) $values['goal_target'] === (int) $live_page_id);
+}
+
+/**
  * The refusal for setting up an experiment on a live page whose replacement
  * waits in an open release bundle (a new version is one): the bundle's
  * publish would write over variant A while the test runs. A bundle already
@@ -583,6 +599,10 @@ function pg_experiment_sheet_create($live, $values, $user, $draft_page_id = 0)
     // A draft or a binned page is never reached by a visitor, so it is no goal.
     if (($values['goal_kind'] === 'page') && !pg_experiment_goal_page($values['goal_target'])) {
         return $fail(lang('The goal page was not found.'), 'goal_target');
+    }
+
+    if (pg_experiment_sheet_goal_is_own_page($values, $live_id)) {
+        return $fail(lang('The goal page must be another page: every visit to the tested page would count as a conversion.'), 'goal_target');
     }
 
     $draft_page_id = (int) $draft_page_id;
