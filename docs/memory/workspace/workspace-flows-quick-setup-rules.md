@@ -19,6 +19,6 @@ description: Flows quick setup's lasting rules (owner 2026-11-12, #8950; built Q
 - Of the drawn steps with no box: Send an SMS (`workspace-flows-sms-box.md`, #9290) and Add to or take out of a contact group (`workspace-flows-contact-group-box.md`, #9291) were added; the order's status is the change box on the run's record (`change.id` `{{trigger.record_id}}`, #9223). Give an offer code waits for an owner question (offers have no single-use code per person); its step stays hidden.
 
 ## Where does it open?
-- The Flows list: "Quick setup" beside "New flow" in the bar and under the empty list's words, for whoever builds flows (`FL.quick` served, not a single-flow layer): `quickOffered()` in `workspace_flow.js` (#9333).
+- The Flows list: "Quick setup" beside "New flow" in the bar, once (the empty list no longer repeats it, #12611), for whoever builds flows (`FL.quick` served, not a single-flow layer): `quickOffered()` in `workspace_flow.js` (#9333).
 - The made flow opens on the canvas (`quickMade()`: `keepEntry()`, `show()`), with a toast that it works or why it stayed a draft (`publish_error`).
 - The address `workspace_flows.php?quick=1` opens it over the list, `?quick=<recipe key>` on that recipe's steps (`recipe` option of `PGWsFlowQuick.open()`); Communication › Automatic sends links there (`ui/messages-area-automatic-tab.md`, MA8).
