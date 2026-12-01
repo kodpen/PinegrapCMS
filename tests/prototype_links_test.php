@@ -212,6 +212,22 @@ function test_prototype_links_start_page_falls_back_to_the_first_draft()
 	pg_assert_same(array('id' => 0, 'fallback' => false), pg_proto_link_start(array(), 12, 12));
 }
 
+// An address with a flow opens on the flow's first page that is a draft;
+// a page moved to inside the prototype still wins, and a flow page that is
+// no draft any more leaves the link's own start.
+function test_prototype_links_start_page_with_a_flow_is_its_first_page()
+{
+	$pages = array(array('id' => 11), array('id' => 12), array('id' => 15));
+
+	pg_assert_same(array('id' => 15, 'fallback' => false), pg_proto_link_start($pages, 12, 0, 15), 'the flow\'s first page');
+	pg_assert_same(array('id' => 11, 'fallback' => false), pg_proto_link_start($pages, 12, 11, 15), 'a page moved to');
+	pg_assert_same(array('id' => 12, 'fallback' => false), pg_proto_link_start($pages, 12, 0, 99), 'a flow page no longer a draft');
+	pg_assert_same(array('id' => 12, 'fallback' => false), pg_proto_link_start($pages, 12, 0, 0), 'no flow');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	pg_assert_contains("pg_proto_link_start(\$pg_proto_pages, \$pg_proto_link['start_page_id'], \$pg_proto_page_id, \$pg_proto_flow_first)", $source);
+}
+
 function test_prototype_links_password_locks_at_ten_failures_for_fifteen_minutes()
 {
 	$now = 1900000000;
@@ -603,6 +619,36 @@ function test_prototype_links_share_dialog_drops_the_new_address_once_revoked()
 	pg_assert_contains("madeEl.removeAttribute('data-ps-made-id');", $dialog);
 }
 
+// "Links open" chooses the start page or a flow; the addresses fetched and
+// the new link's box then carry that flow, and a flow's Share comes with it
+// chosen.
+function test_prototype_links_share_dialog_offers_the_flows()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($source, 'function _pgPrototypeShareDialog(');
+	$end = strpos($source, 'function _pgTabsSyncViewButton(');
+	$dialog = (($start !== false) && ($end !== false)) ? substr($source, $start, $end - $start) : '';
+
+	pg_assert_contains('function _pgPrototypeShareDialog(startPageId, flowId) {', $dialog);
+	pg_assert_contains("<label class=\"form-label mb-1\" for=\"ps-flow\">' + esc(_sdT('Links open')) + '</label>'", $dialog);
+	pg_assert_contains("'<option value=\"\">' + esc(_sdT('The start page')) + '</option>'", $dialog);
+	pg_assert_contains("var kept = flowEl.options.length ? flowEl.value : (flowId || '');", $dialog);
+	// Only the flows with a step among the link's pages.
+	pg_assert_contains('var shown = f.pages.some(function (r) { return known[r.p]; });', $dialog);
+	pg_assert_contains("el.querySelector('[data-ps-flow-field]').classList.toggle('d-none', !any);", $dialog);
+	pg_assert_contains("'flow=' + encodeURIComponent(f)", $dialog);
+	pg_assert_contains('return withFlow(res.url);', $dialog);
+	pg_assert_contains('addressBox(withFlow(res.url))', $dialog);
+	pg_assert_contains('addressBox(withFlow(madeUrl))', $dialog);
+
+	// The Flows tab's rows: Play opens the viewer on the flow, Share the
+	// dialog with it chosen.
+	pg_assert_contains("_sdProtoListButton('sd-proto-li-act sd-proto-flow-play', 'bi-play', _sdT('Play the flow'),", $source);
+	pg_assert_contains("_sdProtoListButton('sd-proto-li-act sd-proto-flow-share', 'bi-share', _sdT('Share the flow'),", $source);
+	pg_assert_contains('_pgPrototypeShareDialog(0, flow.id);', $source);
+	pg_assert_contains("if (url) return url + '&flow=' + encodeURIComponent(flow.id);", $source);
+}
+
 // A plain click on a link to another view of the prototype is handed to the
 // viewer, which opens it on its own address: a share link's viewer holds the
 // token the frame's links never carry, so the way on does not end with the
@@ -721,6 +767,10 @@ function test_prototype_links_use_counts_the_shared_address_not_a_move_inside()
 {
 	pg_assert_false(pg_proto_link_counts_use('GET', 'human', 12), 'a page inside the prototype');
 	pg_assert_false(pg_proto_link_counts_use('GET', 'human', 1), 'any page named');
+
+	// An address with a flow alone (?link=…&flow=f2) names no page: a use.
+	// Walking the flow names its pages: no use.
+	pg_assert_true(pg_proto_link_counts_use('GET', 'human', 0), 'a flow alone');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
 	pg_assert_contains("pg_proto_link_counts_use(\$pg_proto_method, \$pg_proto_client['class'], \$pg_proto_page_id)", $source);
