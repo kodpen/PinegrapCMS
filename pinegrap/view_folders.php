@@ -1091,6 +1091,9 @@ echo
 #explorer_preview_pane { width: 330px; min-width: 330px; overflow: auto; border-left: 1px solid var(--pg-border-color-translucent); padding: 1rem; }
 #explorer_preview_pane iframe { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; background: #fff; }
 #explorer_preview_pane img.preview-media { max-width: 100%; max-height: 280px; border-radius: .6rem; }
+/* The global .table top margin would part the Details heading from its rows. */
+#explorer_preview_pane h6 + .table { margin-top: 0; }
+#explorer_preview_pane .preview-office { width: 100%; height: 280px; border: 1px solid var(--pg-border-color-translucent); border-radius: .6rem; }
 #explorer_content::-webkit-scrollbar, #explorer_tree_pane::-webkit-scrollbar, #explorer_preview_pane::-webkit-scrollbar { width: 10px; height: 10px; }
 #explorer_content::-webkit-scrollbar-thumb, #explorer_tree_pane::-webkit-scrollbar-thumb, #explorer_preview_pane::-webkit-scrollbar-thumb { background: var(--pg-bg-2); border-radius: 10px; border: 2px solid var(--pg-bg-body); }
 #explorer_content::-webkit-scrollbar-thumb:hover, #explorer_tree_pane::-webkit-scrollbar-thumb:hover, #explorer_preview_pane::-webkit-scrollbar-thumb:hover { background: var(--pg-fg-3); }
@@ -7470,6 +7473,11 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             media = '<a href="' + esc(imageUrl(item)) + '" target="_blank" draggable="false" aria-label="' + esc(L.open_in_new_tab + ': ' + item.name) + '"><img class="preview-media" draggable="false" src="' + esc(imageUrl(item)) + '" alt="" /></a>';
         } else if (item.kind === 'file' && item.type === 'pdf') {
             media = '<iframe loading="lazy" src="' + esc(item.url) + '" title="' + esc(item.name) + '"></iframe>';
+        } else if (item.kind === 'file' && isOfficePreviewType(item.type)) {
+            // A Word or Excel file (and the other kinds Quick Look reads on
+            // the server) is drawn by the same view, filled once the pane
+            // stands (loadOfficePreview() below).
+            media = '<div class="office-view preview-office" data-role="preview-office"></div>';
         } else if (item.kind === 'file' && PREVIEW_VIDEO_TYPES.indexOf(item.type) !== -1) {
             media = '<video controls preload="metadata" style="width:100%;border-radius:.6rem;" src="' + esc(item.url) + '"></video>';
         } else if (item.kind === 'file' && PREVIEW_AUDIO_TYPES.indexOf(item.type) !== -1) {
@@ -7707,6 +7715,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         if (usageButton) {
             usageButton.addEventListener('click', function () { loadFileUsage(item, pane.querySelector('#preview_usage')); });
+        }
+
+        var officeBox = pane.querySelector('[data-role="preview-office"]');
+
+        if (officeBox) {
+            loadOfficePreview(officeBox, item.id);
         }
 
         if (item.kind === 'page' && item.seo) {
