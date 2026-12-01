@@ -2301,7 +2301,7 @@
 
     // The New image dialog's sizes and the artboard tool's preset chips;
     // custom takes the width and height typed in.
-    var BOARD_PRESETS = [['square', 1080, 1080], ['portrait', 1080, 1350], ['story', 1080, 1920], ['share', 1200, 630], ['banner', 1920, 600]];
+    var BOARD_PRESETS = [['presentation', 1920, 1080], ['square', 1080, 1080], ['portrait', 1080, 1350], ['story', 1080, 1920], ['share', 1200, 630], ['banner', 1920, 600]];
 
     // The New image dialog's backgrounds.
     var BOARD_BACKGROUNDS = [['#ffffff', 'colorWhite'], ['transparent', 'colorTransparent'], ['#000000', 'colorBlack'], ['#e3f2fd', 'boardLightBlue']];
@@ -2319,6 +2319,18 @@
         }
 
         return 'custom';
+    }
+
+    // How a blank canvas starts: the New image dialog's title and chosen
+    // size, the canvas's name (label keys) and whether the scene strip opens
+    // unfolded. A presentation (the open option) is the 16:9 size under its
+    // own title and name; any other blank canvas keeps the size it opened at.
+    function blankStart(presentation, w, h) {
+        if (presentation) {
+            return { title: 'newPresentation', name: 'presentationName', preset: 'presentation', scenesOpen: true };
+        }
+
+        return { title: 'newImage', name: 'newImage', preset: boardPreset(w, h), scenesOpen: false };
     }
 
     // The board of size w, h dragged by handle h (nw, n, ne, e, se, s, sw, w)
@@ -3582,7 +3594,7 @@
         languageCorrectedPut: languageCorrectedPut, languagePast: languagePast, languageCorrectionAt: languageCorrectionAt, languageView: languageView,
         languageViewSettle: languageViewSettle, languageViewCorrections: languageViewCorrections,
         languageRowPlan: languageRowPlan, languageRowStatus: languageRowStatus, languagesWaiting: languagesWaiting,
-        BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset,
+        BOARD_PRESETS: BOARD_PRESETS, BOARD_BACKGROUNDS: BOARD_BACKGROUNDS, boardSide: boardSide, boardPreset: boardPreset, blankStart: blankStart,
         boardDrag: boardDrag, boardAnchored: boardAnchored, boardAround: boardAround, applyBoard: applyBoard,
         canvasBox: canvasBox, FRAME_OUT: FRAME_OUT, frameOutward: frameOutward, framePads: framePads, saveBox: saveBox,
         saveLayout: saveLayout, cropShapePath: cropShapePath, saveSize: saveSize, applyCanvas: applyCanvas,
@@ -14256,8 +14268,8 @@
     // A unit (a layer, or an outermost group as one) spans a side of the
     // board when its box covers RESIZE_SPAN of it. A text drawn under
     // RESIZE_FLOOR px after a resize, when it was not before, is named. At
-    // most RESIZE_MAX sizes at a time: the five presets and a custom one.
-    var RESIZE_SPAN = 0.9, RESIZE_FLOOR = 12, RESIZE_MAX = 6;
+    // most RESIZE_MAX sizes at a time: every preset and a custom one.
+    var RESIZE_SPAN = 0.9, RESIZE_FLOOR = 12, RESIZE_MAX = BOARD_PRESETS.length + 1;
 
     // Layer types whose drawing follows their box, so a bar or a
     // background of them may stretch; a picture, a text or an icon never

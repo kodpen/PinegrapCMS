@@ -383,6 +383,8 @@
                 ]));
             });
 
+            // A new presentation's pages start as the scenes of one canvas.
+            asScenes.checked = many && !!self.opts.presentation;
             asScenes.addEventListener('change', refresh);
             cancel.addEventListener('click', close);
             go.addEventListener('click', function () {

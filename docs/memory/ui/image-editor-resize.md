@@ -5,7 +5,7 @@ module: image_editor
 ---
 
 ## What does a person see?
-- In the Canvas tool on a canvas (not a photo's canvas), under Canvas size, the button "Resize to other sizes". Opened: the five presets as tick rows ("Square · 1080 × 1080"), "Custom size" with width × height (typing a side ticks it), a note, then "Make {n} sizes" (or "Make 1 size").
+- In the Canvas tool on a canvas (not a photo's canvas), under Canvas size, the button "Resize to other sizes". Opened: every preset as a tick row ("Square · 1080 × 1080"), "Custom size" with width × height (typing a side ticks it), a note, then "Make {n} sizes" (or "Make 1 size").
 - Make waits with a sentence when nothing is ticked, and where Files cannot be reached (a channel's or a caller's canvas): "Save this canvas in Files to make other sizes.".
 - After Make a line under the button: "{n} sizes made in Files." (or "{done} of {n} sizes were made." when one failed), then "Text smaller than 12 px: ..." naming the texts, with Show switching to Select and selecting those on the open scene. Each text is named from its own scene's layers (`resizeTextOf()`); before the 2026-11-29 hunt an id alone named it, and a duplicated scene, which keeps its layers' ids, could put the other scene's words in the line.
 
@@ -19,7 +19,7 @@ module: image_editor
 - A unit scales by k. Its place on each side (`resizeAxis()`): middle in the first third keeps its distance from that edge times k, in the last third from the far edge, between keeps its middle at the same share of the side.
 - A unit spanning 90 % of a side (`RESIZE_SPAN`): a rect, ellipse or svg layer, alone and not turned (`RESIZE_STRETCH`), stretches that side with the board (a bar; both sides, a background). Anything else spanning both sides covers the new board by the larger ratio, centred; a picture or text never stretches.
 - Text size, stroke, a rect's corners scale by the smaller axis scale; motion keys' x and y by each axis's scale, a layer's own and its groups' (`gfx`). A text's hand corrections per language (`core/picture-text-fit-correct.md`) go where the text goes, width and size scaled as it is (both since the 2026-11-29 hunt; before, a resized copy drew a corrected translation at the old board's place). Every scene's layers are resized; the background stays.
-- A text at 12 px or more that falls under 12 px (`RESIZE_FLOOR`) is listed `{ id, scene }`. At most six sizes (`RESIZE_MAX`), a size twice once, custom sides whole numbers of 16-8000 (`resizeSizes()`).
+- A text at 12 px or more that falls under 12 px (`RESIZE_FLOOR`) is listed `{ id, scene }`. At most every preset and a custom one (`RESIZE_MAX`, 7), a size twice once, custom sides whole numbers of 16-8000 (`resizeSizes()`).
 
 ## Why not "As new scenes"?
 - The plan's screen offered "As new scenes" too, but a canvas's scenes share one board size (`image-editor-scenes.md`); the step asked the architect in its PR.

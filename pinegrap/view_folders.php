@@ -297,9 +297,13 @@ $explorer_lang = array(
     'new_image' => lang('New Image'),
     // The New menu's name window (askNewFileName()): its title per kind
     // and the line naming the folder the file is made in.
-    'new_name_titles' => array('docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image')),
+    'new_name_titles' => array('docx' => lang('New Document'), 'xlsx' => lang('New Spreadsheet'), 'png' => lang('New Image'), 'presentation' => lang('New Presentation')),
+    // The field names the file, or a presentation's title (the file name
+    // is derived from it when it is saved).
+    'new_name_labels' => array('file' => lang('File name'), 'presentation' => lang('Presentation name')),
     'new_name_folder' => lang('It is made in the {var:1} folder.'),
     'new_image_saved' => lang('{var:1} was created.'),
+    'new_presentation' => lang('New Presentation'),
     'rotate_right' => lang('Rotate Right'),
     'image_editor_missing' => lang('The Artifact Canvas is not loaded on this screen.'),
     'saved_named' => lang('The {var:1} has been saved.'),
@@ -1390,6 +1394,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #explorer_menu:focus { outline: none; }
 #explorer_menu .menu-item { cursor: pointer; border-radius: .45rem; padding: .32rem .7rem; }
 #explorer_menu .menu-item .bi, #explorer_menu .menu-item .pg-dc-mono { width: 1.35rem; display: inline-block; }
+/* The toolbar's New menu lists the same entries: the same icon box, so the
+   canvas icon (wider than a glyph) does not push New image's label out. */
+#new_menu_wrap .menu-item .bi, #new_menu_wrap .menu-item .pg-dc-mono { width: 1.35rem; display: inline-block; }
 #explorer_menu { padding: .35rem; }
 /* The upload window's drop area. Dashed rather than solid so it reads as a
    place to put something rather than a box that already holds something. */
@@ -1592,6 +1599,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <li id="new_spreadsheet_item"><button type="button" class="menu-item" id="new_spreadsheet_button" data-office-new="xlsx"><span class="bi bi-file-earmark-excel me-3"></span><?php echo lang('New Spreadsheet'); ?></button></li>
                 <li id="new_document_item"><button type="button" class="menu-item" id="new_document_button" data-office-new="docx"><span class="bi bi-file-earmark-word me-3"></span><?php echo lang('New Document'); ?></button></li>
                 <li id="new_image_item"><button type="button" class="menu-item" id="new_image_button"><?php echo pg_design_canvas_icon_one_colour('me-3') . lang('New Image'); ?></button></li>
+                <li id="new_presentation_item"><button type="button" class="menu-item" id="new_presentation_button"><span class="bi bi-file-earmark-slides me-3"></span><?php echo lang('New Presentation'); ?></button></li>
                 <li id="new_visual_page_item" class="d-none"><button type="button" class="menu-item" id="new_visual_page_button"><span class="bi bi-magic me-3"></span><?php echo lang('Add Page'); ?></button></li>
                 <li id="new_page_item" class="d-none"><a class="menu-item" id="new_page_button" href="add_page.php"><span class="bi bi-window-plus me-3"></span><?php echo lang('New Page'); ?></a></li>
                 <li id="new_short_link_item" class="d-none"><button type="button" class="menu-item" id="new_short_link_button"><span class="bi bi-link-45deg me-3"></span><?php echo lang('Short Link'); ?></button></li>
@@ -2208,8 +2216,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             </div>
 </dialog>
 
-<!-- The New menu's name window: "New Document", "New Spreadsheet" and "New
-     Image" ask the name before anything is made (askNewFileName()). The
+<!-- The New menu's name window: "New Document", "New Spreadsheet", "New
+     Image" and "New Presentation" ask the name before anything is made
+     (askNewFileName()). The
      extension is shown beside the field, not typed; a refusal (a taken
      name) is said under it; Cancel makes nothing. -->
 <dialog class="dialog pg-dialog-centered" id="new_file_modal" aria-labelledby="new_file_title" aria-describedby="new_file_folder">
@@ -2222,7 +2231,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             </div>
         </div>
         <div class="p-5">
-            <label class="pg-field-label" for="new_file_name"><?php echo lang('File name'); ?></label>
+            <label class="pg-field-label" for="new_file_name" id="new_file_label"><?php echo lang('File name'); ?></label>
             <span class="pg-input"><input type="text" id="new_file_name" autocomplete="off" spellcheck="false" maxlength="95" aria-describedby="new_file_error" autofocus><span id="new_file_ext" class="pg-input-end"></span></span>
             <div id="new_file_error" class="pg-field-help pg-field-error" aria-live="polite" hidden></div>
         </div>
@@ -4427,6 +4436,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // A new image is a file in a folder: neither the backups nor the short
         // links have one to put it in.
         document.getElementById('new_image_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
+        // A presentation is a canvas too, made where a new image is.
+        document.getElementById('new_presentation_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());
 
         // Taking a backup is offered only where backups live.
         document.getElementById('create_backup_item').classList.toggle('d-none', !backupArea);
@@ -4475,6 +4486,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         document.getElementById('create_file_button').classList.toggle('disabled', !actions.file);
         officeNewItems().forEach(function (item) { item.firstChild.classList.toggle('disabled', !actions.file); });
         document.getElementById('new_image_button').classList.toggle('disabled', !actions.image);
+        document.getElementById('new_presentation_button').classList.toggle('disabled', !actions.image);
 
         // Upload opens a window on this screen, so it is a real button and takes a real
         // disabled attribute -- which the keyboard honours by itself.
@@ -8019,14 +8031,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (li.classList.contains('open')) { return; }
 
         li.classList.add('open');
+        placeSubmenu(li);
+    }
 
-        // Flip left when the flyout would leave the viewport.
+    // Keeps an open flyout inside the viewport: flipped left when it would
+    // leave the right edge, lifted when it would run past the bottom (the
+    // New submenu of a menu opened low in the window), never above the top.
+    function placeSubmenu(li) {
         var flyout = li.querySelector('.pg-submenu');
-        if (flyout) {
-            li.classList.remove('submenu-left');
-            var rect = flyout.getBoundingClientRect();
-            if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
-        }
+        if (!flyout) { return; }
+
+        li.classList.remove('submenu-left');
+        flyout.style.top = '';
+
+        var rect = flyout.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
+
+        var lift = Math.min(rect.bottom - (window.innerHeight - 8), rect.top - 8);
+        if (lift > 0) { flyout.style.top = (flyout.offsetTop - lift) + 'px'; }
     }
 
     // The ContextMenu key and Shift+F10: the same menu a right click opens,
@@ -8546,6 +8568,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                     menuItem('bi-upload', L.upload_file, 'upload_link', !actions.upload) +
                     menuItem('bi-file-earmark-plus', L.create_file, 'create_file_link', !actions.file) +
                     menuItem(L.image_editor_icon, L.new_image, 'new_image_link', !actions.image) +
+                    menuItem('bi-file-earmark-slides', L.new_presentation, 'new_presentation_link', !actions.image) +
                     ((state.caps.can_create_pages && canVisualPages) ? menuItem('bi-magic', L.new_visual_page, 'new_visual_page', !actions.page) : '') +
                     (state.caps.can_create_pages ? menuItem('bi-window-plus', canVisualPages ? L.new_page_legacy : L.new_page, 'new_page_link', !actions.page) : '') +
                     (actions.short_link ? menuItem('bi-link-45deg', L.short_link, 'new_short_link') : '');
@@ -8953,6 +8976,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             case 'upload_link': openUploadModal(); break;
             case 'create_file_link': createFile(); break;
             case 'new_image_link': createBlankImage(); break;
+            case 'new_presentation_link': createBlankImage(true); break;
             case 'new_page_link': window.location.href = document.getElementById('new_page_button').href; break;
             case 'new_visual_page': openVisualPageChooser(); break;
             case 'select_all_toggle':
@@ -11705,10 +11729,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // beside the field and the folder on its line; Create asks the server
     // whether the name is free and says a refusal under the field. Only a
     // free name reaches made(name), once the window has closed; Cancel,
-    // Escape and the backdrop make nothing.
+    // Escape and the backdrop make nothing. "New Presentation" asks a title
+    // instead: an empty one is "Untitled presentation", a taken file name
+    // is no refusal, the canvas save numbers it.
     var newNameAsk = null;
     var newNameModal = null;
-    var NEW_NAME_ICONS = { docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image' };
+    var NEW_NAME_ICONS = { docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image', presentation: 'bi-file-earmark-slides' };
+    // A presentation is saved as a canvas PNG.
+    var NEW_NAME_EXTENSIONS = { presentation: 'png' };
 
     function newNameError(message) {
         var error = document.getElementById('new_file_error');
@@ -11797,7 +11825,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             document.getElementById('new_file_title').textContent = L.new_name_titles[kind] || '';
             document.getElementById('new_file_icon').className = 'bi ' + (NEW_NAME_ICONS[kind] || 'bi-file-earmark-plus');
             document.getElementById('new_file_folder').textContent = fmt(L.new_name_folder, [response.folder || '']);
-            document.getElementById('new_file_ext').textContent = '.' + kind;
+            document.getElementById('new_file_ext').textContent = '.' + (NEW_NAME_EXTENSIONS[kind] || kind);
+            document.getElementById('new_file_label').textContent = L.new_name_labels[kind] || L.new_name_labels.file;
             document.getElementById('new_file_name').value = response.name || '';
             document.getElementById('new_file_create').disabled = false;
             newNameError('');
@@ -11858,18 +11887,28 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     //
     // There is nothing to replace: the editor opens an empty white canvas
     // and its save makes a new PNG in the folder under the name given.
+    //
+    // "New presentation" is the same canvas opened as a presentation: the
+    // name window asks its title (kind "presentation"), then the dialog
+    // opens under its own title with the 16:9 size chosen, the scene strip
+    // open. The save derives the file name from the title, numbered when
+    // taken. What it saves is a canvas like any other.
     var BLANK_IMAGE_SIZE = 1080;
+    var BLANK_PRESENTATION_SIZE = [1920, 1080];
 
-    function createBlankImage() {
+    function createBlankImage(presentation) {
 
         var folderId = createFileFolderId();
 
         if ((!newActions().image) || (folderId <= 0)) { return; }
 
-        askNewFileName('png', folderId, function (name) {
+        askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name) {
             window.pgImageEditor.open({
-                blank: { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
-                fileName: name + '.png',
+                blank: presentation
+                    ? { width: BLANK_PRESENTATION_SIZE[0], height: BLANK_PRESENTATION_SIZE[1], background: '#ffffff' }
+                    : { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },
+                presentation: !!presentation,
+                fileName: presentation ? name : name + '.png',
                 save: { mode: 'new', folderId: folderId, name: name },
                 send: canvasSend(),
                 // The New image dialog's "Open a design file" writes a canvas a
@@ -16681,14 +16720,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             });
 
             li.classList.toggle('open');
-
-            // Flip left when the flyout would leave the viewport.
-            var flyout = li.querySelector('.pg-submenu');
-            if (flyout && li.classList.contains('open')) {
-                li.classList.remove('submenu-left');
-                var rect = flyout.getBoundingClientRect();
-                if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
-            }
+            if (li.classList.contains('open')) { placeSubmenu(li); }
             return;
         }
 
@@ -16800,7 +16832,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     officeNewItems().forEach(function (item) {
         item.firstChild.addEventListener('click', function () { createOfficeFile(item.firstChild.getAttribute('data-office-new')); });
     });
-    document.getElementById('new_image_button').addEventListener('click', createBlankImage);
+    document.getElementById('new_image_button').addEventListener('click', function () { createBlankImage(false); });
+    document.getElementById('new_presentation_button').addEventListener('click', function () { createBlankImage(true); });
 
     // Add Page (visual): the design chooser, with the folder on screen as the
     // new page's folder and its design offered first.

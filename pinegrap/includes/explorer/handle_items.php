@@ -28,17 +28,30 @@ function pg_explorer_new_file_name($name)
     return $name;
 }
 
+// The extension a kind of the New menu's name window makes: a presentation
+// is saved as a canvas PNG; '' for a kind not made there.
+function pg_explorer_new_kind_extension($kind)
+{
+    if ($kind === 'presentation') {
+        return 'png';
+    }
+
+    return in_array($kind, array('docx', 'xlsx', 'png'), true) ? $kind : '';
+}
+
 // The file name a name typed in the New menu's name window gives: the
 // kind's extension added (the person does not type it), a copy of it typed
 // at the end not doubled; '' for a blank name or a kind not made there.
 function pg_explorer_new_kind_file_name($kind, $typed)
 {
-    if (!in_array($kind, array('docx', 'xlsx', 'png'), true) || !is_string($typed)) {
+    $extension = pg_explorer_new_kind_extension($kind);
+
+    if (($extension === '') || !is_string($typed)) {
         return '';
     }
 
     $base = trim($typed);
-    $extension = '.' . $kind;
+    $extension = '.' . $extension;
     $length = mb_strlen($extension);
 
     if ((mb_strlen($base) >= $length) && (mb_strtolower(mb_substr($base, -$length)) === $extension)) {
@@ -56,7 +69,22 @@ function pg_explorer_new_kind_default($kind)
         return lang('New image') . '.png';
     }
 
+    if ($kind === 'presentation') {
+        return lang('Untitled presentation') . '.png';
+    }
+
     return pg_office_new_name($kind);
+}
+
+// A presentation's title from the name typed in the window: the name
+// without a typed ".png", "Untitled presentation" when it is blank. The
+// file name is derived from the title by the canvas save, which numbers a
+// taken one, so a title is never refused for being taken.
+function pg_explorer_new_presentation_title($typed)
+{
+    $name = pg_explorer_new_kind_file_name('presentation', is_string($typed) ? $typed : '');
+
+    return ($name === '') ? lang('Untitled presentation') : mb_substr($name, 0, -4);
 }
 
 // A typed name as it will be stored, or the sentence that refuses it. File
@@ -86,7 +114,8 @@ function pg_explorer_new_name_check($kind, $typed)
 
 // The New menu's name window: without a name, the default it opens with,
 // made unique as the create made it; with one, the check of that name.
-// Either way the folder's name for the window's line. Writes nothing.
+// Either way the folder's name for the window's line. A presentation answers
+// its title (pg_explorer_new_presentation_title()). Writes nothing.
 function pg_explorer_handle_new_name($type, $request, $user)
 {
     pg_explorer_release_session();
@@ -103,6 +132,17 @@ function pg_explorer_handle_new_name($type, $request, $user)
     }
 
     $folder = (string) db_value("SELECT folder_name FROM folder WHERE folder_id = '" . e($parent_id) . "'");
+
+    if ($kind === 'presentation') {
+        $title = pg_explorer_new_presentation_title(isset($request['name']) ? $request['name'] : '');
+        $file_name = prepare_file_name($title . '.png');
+
+        if (pg_upload_name_blocked($file_name)) {
+            respond(array('status' => 'error', 'request' => $type, 'message' => pg_upload_blocked_message($file_name), 'folder' => $folder));
+        }
+
+        respond(array('status' => 'success', 'request' => $type, 'name' => $title, 'file_name' => $file_name, 'folder' => $folder));
+    }
 
     if (!isset($request['name'])) {
         $name = get_unique_name(array('name' => prepare_file_name(pg_explorer_new_kind_default($kind)), 'type' => 'file'));

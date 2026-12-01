@@ -156,7 +156,9 @@
         var tiles = el('div', { class: 'pgie-sttiles', role: 'group', 'aria-label': t('startRow') });
         var body = el('div', { class: 'pgie-startbody' }, [chips, tiles]);
 
-        if (this.tools.mini) {
+        // The designs are post, story and banner sizes: a new presentation
+        // starts empty or from a design file instead.
+        if (this.tools.mini || this.opts.presentation) {
             return null;
         }
 

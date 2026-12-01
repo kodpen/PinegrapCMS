@@ -3,9 +3,9 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the File Manager's name window before "New document", "New
- * spreadsheet" and "New image" make a file: the name a typed name gives
- * (the extension fixed by the kind), the default the window opens with,
- * the server door that checks a name, the named create that refuses a
+ * spreadsheet", "New image" and "New presentation" make a file: the name a
+ * typed name gives (the extension fixed by the kind), the default the window
+ * opens with, a presentation's title, the server door that checks a name, the named create that refuses a
  * taken name instead of numbering it, and the window on the screen.
  *
  * @author      Erdal Güral (Kodpen)
@@ -35,6 +35,37 @@ function test_explorer_new_kind_file_name()
 	pg_assert_same('', pg_explorer_new_kind_file_name('png', '.png'), 'only the extension');
 	pg_assert_same('', pg_explorer_new_kind_file_name('pdf', 'Report'), 'a kind not made here');
 	pg_assert_same('', pg_explorer_new_kind_file_name('docx', array('x')), 'not text');
+	pg_assert_same('Talk.png', pg_explorer_new_kind_file_name('presentation', 'Talk'), 'a presentation is a PNG');
+	pg_assert_same('Talk.png', pg_explorer_new_kind_file_name('presentation', 'Talk.png'), 'its typed extension not doubled');
+}
+
+// A presentation's window asks its title: blank is "Untitled presentation",
+// a typed ".png" is not part of it, a taken name is not refused (the canvas
+// save numbers the file name it derives).
+function test_explorer_new_presentation_title()
+{
+	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('  Q4 review '), 'typed, trimmed');
+	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('Q4 review.PNG'), 'typed extension dropped');
+	pg_assert_same('Yıl sonu', pg_explorer_new_presentation_title('Yıl sonu'), 'multibyte title');
+	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title(''), 'blank');
+	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title('   '), 'spaces');
+	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title(array('x')), 'not text');
+	pg_assert_same(lang('Untitled presentation') . '.png', pg_explorer_new_kind_default('presentation'), 'the default');
+	pg_assert_same('png', pg_explorer_new_kind_extension('presentation'), 'saved as a PNG');
+	pg_assert_same('', pg_explorer_new_kind_extension('pdf'), 'a kind not made here');
+
+	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');
+	$door = substr($handler, (int) strpos($handler, "if (\$kind === 'presentation') {\n        \$title"), 900);
+
+	pg_assert_contains('pg_explorer_new_presentation_title(', $door, 'the door answers the title');
+	pg_assert_true(strpos($door, 'check_name_availability(') === false, 'a taken name is not refused');
+
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+	$image = substr($folders, (int) strpos($folders, 'function createBlankImage('), 1500);
+
+	pg_assert_contains("fileName: presentation ? name : name + '.png',", $image, 'the title heads the canvas');
+	pg_assert_contains("'presentation' => lang('New Presentation')", $folders, 'the window\'s title');
+	pg_assert_contains("presentation: 'bi-file-earmark-slides'", $folders, 'and its glyph');
 }
 
 // The window opens on the name each entry used to make at once.
@@ -85,7 +116,7 @@ function test_explorer_new_name_window()
 
 	pg_assert_contains("askNewFileName(kind, folderId, function (name)", $office, 'a document or spreadsheet asks first');
 	pg_assert_contains("type: 'explorer_create_office', folder_id: folderId, kind: kind, name: name", $office, 'and is made under that name');
-	pg_assert_contains("askNewFileName('png', folderId, function (name)", $image, 'an image asks first');
+	pg_assert_contains("askNewFileName(presentation ? 'presentation' : 'png', folderId, function (name)", $image, 'an image or a presentation asks first');
 	pg_assert_contains('save: { mode: \'new\', folderId: folderId, name: name }', $image, 'and is saved under that name');
 	pg_assert_contains("type: 'explorer_new_name'", $folders, 'the window checks the name');
 }

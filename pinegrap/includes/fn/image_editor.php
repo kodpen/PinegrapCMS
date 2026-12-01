@@ -64,6 +64,8 @@ function pg_image_editor_strings_core()
     return array(
         'dialog'         => lang('Artifact Canvas'),
         'newImage'       => lang('New image'),
+        'newPresentation' => lang('New presentation'),
+        'presentationName' => lang('Untitled presentation'),
         'close'          => lang('Close'),
         'undo'           => lang('Undo'),
         'redo'           => lang('Redo'),
@@ -2957,6 +2959,7 @@ function pg_image_editor_strings_artboard()
         'templateRemove'    => lang('Remove from templates'),
         'templateSaved'     => lang('Saved as a template: agents can make canvases from it.'),
         'templateRemoved'   => lang('No longer a template.'),
+        'preset_presentation' => lang('Presentation (16:9)'),
         'preset_square'     => lang('Square post'),
         'preset_portrait'   => lang('Portrait post'),
         'preset_story'      => lang('Story'),

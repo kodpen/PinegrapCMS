@@ -49,7 +49,7 @@ function image_editor_resize_node($script)
 }
 
 // The ticked presets in their order, the custom size only whole and in
-// range, a size twice once, six at most; the name of a made canvas.
+// range, a size twice once, every preset and a custom one; the name of a made canvas.
 function test_image_editor_resize_sizes()
 {
 	$r = image_editor_resize_node(
@@ -59,7 +59,7 @@ function test_image_editor_resize_sizes()
 		. ' off: M.resizeSizes([], { on: false, w: 800, h: 400 }),'
 		. ' bad: [M.resizeSizes([], { on: true, w: "", h: 400 }), M.resizeSizes([], { on: true, w: 10, h: 400 }), M.resizeSizes([], { on: true, w: 800.5, h: 400 }), M.resizeSizes([], { on: true, w: 9000, h: 400 })],'
 		. ' twice: M.resizeSizes(["square"], { on: true, w: 1080, h: 1080 }),'
-		. ' all: M.resizeSizes(["square", "portrait", "story", "share", "banner"], { on: true, w: 500, h: 500 }).length,'
+		. ' all: M.resizeSizes(["presentation", "square", "portrait", "story", "share", "banner"], { on: true, w: 500, h: 500 }).length,'
 		. ' names: [M.resizeName("Poster.png", 1080, 1920), M.resizeName("folder/Sale card", 1200, 630), M.resizeName("", 16, 16)]'
 		. ' }));'
 	);
@@ -74,7 +74,7 @@ function test_image_editor_resize_sizes()
 	pg_assert_same(array(), $r['off'], 'an unticked custom size is not made');
 	pg_assert_same(array(array(), array(), array(), array()), $r['bad'], 'empty, too small, broken or too large sides are not made');
 	pg_assert_same(array(array('square', 1080, 1080)), $r['twice'], 'a size twice once');
-	pg_assert_same(6, $r['all'], 'six sizes at most');
+	pg_assert_same(7, $r['all'], 'every preset and a custom size');
 	pg_assert_same(array('Poster 1080x1920', 'Sale card 1200x630', '16x16'), $r['names'], 'the name and the size');
 }
 

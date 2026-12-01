@@ -4,7 +4,7 @@ description: An agent sizes a canvas and makes scenes (canvas_board.php): size b
 ---
 
 ## Which board operations does an edit take?
-- `size`: `preset` square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630, banner 1920 x 600 (`ws_canvas_board_presets()`, the New image dialog's `M.BOARD_PRESETS`), or `width` and `height`, whole numbers 16 to 8000. Both, neither or another value: 422 (`size`).
+- `size`: `preset` square 1080 x 1080, portrait 1080 x 1350, story 1080 x 1920, share 1200 x 630, banner 1920 x 600 (`ws_canvas_board_presets()`, the New image dialog's `M.BOARD_PRESETS` but its first, presentation 1920 x 1080), or `width` and `height`, whole numbers 16 to 8000. Both, neither or another value: 422 (`size`).
 - The board keeps its middle (the Canvas tool's centre anchor, `M.boardAnchored()` with 0.5, 0.5): the shift is rounded as JavaScript rounds (`ws_canvas_board_round()`, a half goes up, also below zero) and every layer of every scene moves the other way (`ws_canvas_board_shift()`, the twin of `M.mapLayer()` for a move: a line's ends, `pts`, `nodes`, a box around its centre, a turned box's `rot` written in -180 to 180).
 - The editor's own Canvas tool (`Editor.prototype.setBoard()`) moves only the open scene's layers; the server moves all of them, so a presentation stays centred in every scene.
 - `background`: the open scene's, `#rrggbb` (written lower case) or `transparent`. Built in #9167.
