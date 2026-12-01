@@ -1492,9 +1492,12 @@ function pg_looks_like_zip($bytes)
  *      (pg_update_safe_entry()); one that is not refuses the whole archive.
  *   2. Every file the archive is about to replace can be replaced. A file that
  *      exists and cannot be written to - left behind by another system user,
- *      or made read-only - is unlinked first, since deleting needs only the
- *      directory; what still cannot go is reported BEFORE anything is
- *      extracted, so the site is left whole rather than half-updated.
+ *      or made read-only - is removed first when its folder takes new files,
+ *      since deleting needs only the directory; but only once no entry is
+ *      left that cannot be replaced, and through pg_extract_archive_clear(),
+ *      which puts every file back when one of them refuses. What cannot go is
+ *      reported BEFORE anything is extracted or deleted, so the site is left
+ *      whole rather than half-updated.
  *   3. extractTo() succeeded.
  *   4. Every entry the archive claims to contain now exists on disk with the
  *      size and CRC-32 the archive recorded for it. Existence alone was the
@@ -1596,12 +1599,19 @@ function pg_extract_archive($archive_path, $destination)
     // opened on the tree. extractTo() opens each target for writing, and a
     // target that refuses - another owner, mode 0444 - stops it partway with
     // no word on which file. Deleting needs only write access to the folder,
-    // so that is tried; a file that survives both is named and nothing is
-    // extracted, because a package applied around one file is the incident
-    // this function exists to prevent.
+    // so a file in a folder that takes new files is removed instead; a file
+    // that can be neither is named and nothing is extracted, because a
+    // package applied around one file is the incident this function exists
+    // to prevent. The removal waits until every entry has been looked at: a
+    // file deleted before a later one is refused would be missing from a
+    // site that is told nothing was changed.
     clearstatcache();
 
     $blocked = array();
+
+    // Entries that exist, refuse writing and sit in a folder that takes new
+    // files: removed before extraction, once nothing is blocked.
+    $remove_first = array();
 
     // whether a file can be created in a directory: the directory, or the
     // nearest ancestor that exists, must be writable. Asked once per directory,
@@ -1644,12 +1654,12 @@ function pg_extract_archive($archive_path, $destination)
             // an existing file that refuses: the mode first, then the folder
             @chmod($target, 0644);
 
+            clearstatcache(true, $target);
+
             if (!is_writable($target)) {
-                @unlink($target);
-
-                clearstatcache(true, $target);
-
-                if (file_exists($target)) {
+                if ($can_create_in(dirname($target))) {
+                    $remove_first[] = $entry;
+                } else {
                     $blocked[] = $entry;
                 }
             }
@@ -1658,6 +1668,10 @@ function pg_extract_archive($archive_path, $destination)
         if (count($blocked) >= 25) {
             break;
         }
+    }
+
+    if (!$blocked && $remove_first) {
+        $blocked = pg_extract_archive_clear($destination, $remove_first);
     }
 
     if ($blocked) {
@@ -1736,6 +1750,46 @@ function pg_extract_archive($archive_path, $destination)
     }
 
     return array('ok' => true, 'message' => '', 'missing' => array(), 'stale' => array(), 'blocked' => array(), 'files' => $written);
+}
+
+/**
+ * Removes the files pg_extract_archive() may delete but not write, all or
+ * none: each is first renamed aside in its own folder, and when one refuses,
+ * the ones already moved are renamed back, so a refusal leaves the tree as
+ * it was. Only once all are aside are they deleted.
+ *
+ * @param string $destination ends with a slash
+ * @param array  $entries     entry names under it
+ * @return array the entries that could not be removed; empty when all were
+ */
+function pg_extract_archive_clear($destination, array $entries)
+{
+    $moved = array();
+    $suffix = '.pg-replace-' . bin2hex(random_bytes(4));
+
+    foreach ($entries as $entry) {
+        $target = $destination . $entry;
+
+        if (!@rename($target, $target . $suffix)) {
+            foreach ($moved as $back) {
+                @rename($back . $suffix, $back);
+            }
+
+            clearstatcache();
+
+            return array($entry);
+        }
+
+        $moved[] = $target;
+    }
+
+    foreach ($moved as $target) {
+        @unlink($target . $suffix);
+    }
+
+    clearstatcache();
+
+    return array();
 }
 
 // ----------------------------------------------------------------------------
