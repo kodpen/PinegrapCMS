@@ -2069,6 +2069,7 @@
     "{var:1} refused the label of order {var:2}: {var:3}": "{var:1} hat das Etikett der Bestellung {var:2} abgelehnt: {var:3}",
     "{var:1} refused the label: {var:2}": "{var:1} hat das Etikett abgelehnt: {var:2}",
     "{var:1} refused this site's CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected in the Security settings": "{var:1} hat die CAPTCHA-Schlüssel dieser Website abgelehnt ({var:2}), daher werden Formulareinsendungen abgelehnt, bis die Schlüssel in den Sicherheitseinstellungen korrigiert sind",
+    "{var:1} refused this site's CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected on its page of Connections": "{var:1} hat die CAPTCHA-Schlüssel dieser Website abgelehnt ({var:2}), daher werden Formulareinsendungen abgelehnt, bis die Schlüssel auf der zugehörigen Seite unter Verbindungen korrigiert sind",
     "{var:1} regions,": "{var:1} Bereiche,",
     "{var:1} region{suffix:1}": "{var:1} Bereich(e)",
     "{var:1} removed": "{var:1} entfernt",

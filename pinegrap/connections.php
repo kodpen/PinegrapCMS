@@ -3201,7 +3201,7 @@ function connections_captcha_page($page, $id, $may_manage, $can_seal) {
 		<section class="pg-card p-5 mb-6" id="connections-details" aria-labelledby="connections-page-details">
 			<h2 class="pg-title-section mb-1" id="connections-page-details">' . h(lang('Connection details')) . '</h2>
 			<p class="pg-card-sub mb-4">' . lang(array(
-				'string' => 'Enter the site key and secret key of a {var:1} widget made for this site\'s domain. Which check forms use is chosen in Site Settings › Accounts and sign-in › Spam Protection.',
+				'string' => 'Enter the site key and secret key of a {var:1} widget made for this site\'s domain. Which check forms use is chosen in Site Settings › Accounts and sign-in › Forms and spam.',
 				'vars'   => array('<a href="' . h($definition['portal']) . '" target="_blank" rel="noopener">' . h($definition['label']) . '</a>'))) . '</p>
 			' . (($refusal === '') ? '' : '<div class="alert theme-warning py-3 small mb-4">' . h($refusal) . '</div>') . '
 			<form method="post" action="connections.php" class="connections-app-form">
@@ -3243,7 +3243,7 @@ function connections_captcha_page($page, $id, $may_manage, $can_seal) {
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('security', 'pgset-captcha')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('A check on forms against bots')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Accounts and sign-in')) . ' › ' . h(lang('Spam Protection')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Accounts and sign-in')) . ' › ' . h(lang('Forms and spam')) . '</span>
 						<span class="pg-text-meta d-block">' . h($in_use ? lang('Forms use it now.') : lang('Forms do not use it now.')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($app['site_key'] !== '' && $app['secret'] !== '') ? 'connected' : 'not_connected') . '</span>

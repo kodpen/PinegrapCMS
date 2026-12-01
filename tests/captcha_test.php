@@ -431,3 +431,19 @@ function test_captcha_in_use_follows_the_switch()
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
 	pg_assert_contains("pg_captcha_in_use(\$id, defined('CAPTCHA') && CAPTCHA, pg_captcha_provider())", $screen, 'the page asks with the switch');
 }
+
+// A provider's page of Connections leads to the card where forms' check is
+// chosen by that card's name, Forms and spam (the Spam Protection card is
+// gone).
+function test_captcha_connections_page_names_the_card()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/connections.php');
+	$start = strpos($screen, 'function connections_captcha_page(');
+	pg_assert_true($start !== false, 'the page is there');
+	$page = substr($screen, $start, strpos($screen, "\n}\n", $start) - $start);
+
+	pg_assert_false(strpos($page, 'Spam Protection') !== false, 'no card of that name');
+	pg_assert_contains('Accounts and sign-in › Forms and spam', $page, 'the help names the card');
+	pg_assert_contains("h(lang('Forms and spam'))", $page, 'and so does the row to it');
+	pg_assert_contains("'pgset-captcha'    => lang('Forms and spam'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php'), 'the card\'s name in the settings');
+}
