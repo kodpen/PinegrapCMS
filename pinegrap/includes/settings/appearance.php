@@ -194,6 +194,7 @@ if ($dashboard_card_shown) {
 // ── Rich-text editor ──
 // The five tool switches, each a button of the editor's toolbar.
 $editor_tools = '';
+$editor_tools_on = 0;
 
 foreach (array(
     'page_editor_font'             => array($page_editor_font_checked, lang('Font')),
@@ -202,6 +203,7 @@ foreach (array(
     'page_editor_font_color'       => array($page_editor_font_color_checked, lang('Text colour button')),
     'page_editor_background_color' => array($page_editor_background_color_checked, lang('Background colour button')),
 ) as $editor_tool => $editor_tool_face) {
+    $editor_tools_on += ($editor_tool_face[0] !== '') ? 1 : 0;
     $editor_tools .= '
                                         <div class="col-12">
                                             <div class="d-flex align-items-center gap-3">
@@ -219,21 +221,14 @@ $appearance_parts['editor'] = array('html' => '
                                 </div>
                                 <div class="card-body">
                                    <div class="row gy-5">
-                                        <div class="col-12">
-                                            <fieldset><legend class="form-label pg-field-label">'. lang('Editor version') . '</legend>
-                                            <div class="pg-seg flex-wrap">
-                                                <label class="pg-seg-item" for="page_editor_version_latest"><input value="latest" class="visually-hidden" type="radio" id="page_editor_version_latest" name="page_editor_version" ' . $page_editor_version_latest_checked . '>'. lang('Latest') . '</label>
-                                                <label class="pg-seg-item" for="page_editor_version_previous"><input value="previous" class="visually-hidden" type="radio" id="page_editor_version_previous" name="page_editor_version" ' . $page_editor_version_previous_checked . '>'. lang('Previous') . '</label>
-                                            </div>
-                                            </fieldset>
-                                        </div>' . $editor_tools . '
+                                        ' . $editor_tools . '
                                         <div class="col-12">
                                             <div class="pg-text-meta">' . h(lang(array('string' => 'Spell checker: {var:1}', 'vars' => $spell_checker_engine_info['name']))) . '</div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_appearance_fold_editor($page_editor_version_previous_checked !== '' ? 'previous' : 'latest');
+                        </div>') + pg_appearance_fold_editor($editor_tools_on, 5);
 
 // ── Private label branding ──
 // The panel's own logo, stylesheet and footer links, kept in data/config.php

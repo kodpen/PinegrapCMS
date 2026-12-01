@@ -230,13 +230,6 @@ function pg_security_php_shipped_outside_reference()
         'data/config.php',
         'data/config(default).php',
         'install/index.php',
-        'assets/lib/tiny_mce_3_5_10/get_file_list.php',
-        'assets/lib/tiny_mce_3_5_10/get_folder_list.php',
-        'assets/lib/tiny_mce_3_5_10/get_image_list.php',
-        'assets/lib/tiny_mce_3_5_10/get_media_list.php',
-        'assets/lib/tiny_mce_3_5_10/get_page_list.php',
-        'assets/lib/tiny_mce_3_5_10/plugins/advimage/add_file.php',
-        'assets/lib/tiny_mce_3_5_10/plugins/advlink/add_file.php',
     );
 }
 

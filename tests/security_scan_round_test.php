@@ -107,6 +107,7 @@ function test_security_scan_round_each_file_rule_fires_on_its_case_only()
 		'data/.htaccess' => "Order deny,allow\nDeny from all\n",
 		'data/temp/lang_tr.php' => '<?php return array();',
 		'data/config.php' => '<?php define("DB_HOST", "x");',
+		// A file of an earlier release, on the Clean Up list.
 		'assets/lib/tiny_mce_3_5_10/get_file_list.php' => '<?php echo 1;',
 		// Planted
 		'wp-shell.php' => '<?php echo "hello";',
@@ -134,6 +135,7 @@ function test_security_scan_round_each_file_rule_fires_on_its_case_only()
 	$scan = _test_scan_round_scan($roots, $reference, $baseline);
 
 	pg_assert_same(array(
+		'file_php_retired assets/lib/tiny_mce_3_5_10/get_file_list.php' => PG_SECURITY_SEVERITY_MEDIUM,
 		'file_php_unknown includes/fn/cache.php' => PG_SECURITY_SEVERITY_HIGH,
 		'file_php_unknown wp-shell.php' => PG_SECURITY_SEVERITY_HIGH,
 		'file_picture_php data/files/logo.gif' => PG_SECURITY_SEVERITY_HIGH,
@@ -147,11 +149,12 @@ function test_security_scan_round_each_file_rule_fires_on_its_case_only()
 	// The same site without a reference: only the rules that need none.
 	$scan = _test_scan_round_scan($roots, null, $baseline);
 	pg_assert_same(array(
+		'file_php_retired assets/lib/tiny_mce_3_5_10/get_file_list.php',
 		'file_picture_php data/files/logo.gif',
 		'file_server_config .htaccess',
 		'file_upload_executable data/files/avatar.php.jpg',
 		'file_upload_executable data/layouts/x.php',
-	), array_keys($scan['found']), 'root and includes/ PHP files are not judged without a reference');
+	), array_keys($scan['found']), 'root and includes/ PHP files are not judged without a reference; a retired place outside them is');
 	pg_assert_false(isset($scan['found']['file_shell_mark includes/fn/cache.php']), 'a file in the reference scope is not read without a reference');
 
 	_test_scan_round_remove($site);

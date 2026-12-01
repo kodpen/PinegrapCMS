@@ -17,14 +17,16 @@
 if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
-// get the javascript code for initializing tiny_mce wysiwyg editors
+// The script that starts the rich text editor (CKEditor 4) on the given
+// textareas. The "Previous" editor (TinyMCE 3) left the package: the
+// page_editor_version column is no longer read, and a site that chose it
+// gets this editor too.
 // You can pass a $style_theme_name in order to override the activated theme that is loaded for the rich-text editor.
 // If a theme is currently being previewed, then that will be used instead of the style theme.
 function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_id = 0, $edit_region_dialog = false, $style_theme_name = '')
 {
     // get values for page editor buttons from config table so that we will know which buttons to output
     $query = "SELECT
-            page_editor_version,
             page_editor_font,
             page_editor_font_size,
             page_editor_font_style,
@@ -33,559 +35,303 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
         FROM config";
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
-    $page_editor_version = $row['page_editor_version'];
     $page_editor_font_style = $row['page_editor_font_style'];
     $page_editor_font = $row['page_editor_font'];
     $page_editor_font_size = $row['page_editor_font_size'];
     $page_editor_font_color = $row['page_editor_font_color'];
     $page_editor_background_color = $row['page_editor_background_color'];
 
-    if ($page_editor_version == 'latest') {
-        // if editor version is latest entegrate ckeditor 4
-        $theme_name = '';
-        // If the visitor is previewing a theme, then use that theme.
-        if (isset($_SESSION['software']['preview_theme_id']) == true) {
-            // If the visitor has selected a theme to preview, then use that theme.
-            // This check is necessary because a user might have selected the none theme in the previous pick list.
-            if ($_SESSION['software']['preview_theme_id'] != '') {
-                $theme_name = db_value("SELECT name FROM files WHERE id = '" . escape($_SESSION['software']['preview_theme_id']) . "'");
-            }
-            // Otherwise if there is a style theme name, then use that.
-        } else if ($style_theme_name != '') {
-            $theme_name = $style_theme_name;
-            // Otherwise use activated theme.
-        } else {
-            // get theme name differently based on the device type (i.e. desktop or mobile)
-            switch (isset($_SESSION['software']['device_type']) ? $_SESSION['software']['device_type'] : 'desktop') {
-                // if the device type is desktop then get the activated desktop theme name
-                case 'desktop':
-                default:
+    $theme_name = '';
+    // If the visitor is previewing a theme, then use that theme.
+    if (isset($_SESSION['software']['preview_theme_id']) == true) {
+        // If the visitor has selected a theme to preview, then use that theme.
+        // This check is necessary because a user might have selected the none theme in the previous pick list.
+        if ($_SESSION['software']['preview_theme_id'] != '') {
+            $theme_name = db_value("SELECT name FROM files WHERE id = '" . escape($_SESSION['software']['preview_theme_id']) . "'");
+        }
+        // Otherwise if there is a style theme name, then use that.
+    } else if ($style_theme_name != '') {
+        $theme_name = $style_theme_name;
+        // Otherwise use activated theme.
+    } else {
+        // get theme name differently based on the device type (i.e. desktop or mobile)
+        switch (isset($_SESSION['software']['device_type']) ? $_SESSION['software']['device_type'] : 'desktop') {
+            // if the device type is desktop then get the activated desktop theme name
+            case 'desktop':
+            default:
+                $theme_name = db_value("SELECT name FROM files WHERE activated_desktop_theme = '1'");
+                break;
+            // if the device type is mobile, then get the activated mobile theme name
+            // and fall back to the activated desktop theme if necessary
+            case 'mobile':
+                $theme_name = db_value("SELECT name FROM files WHERE activated_mobile_theme = '1'");
+                // if an activated mobile theme could not be found, then get activated desktop theme name
+                if ($theme_name == '') {
                     $theme_name = db_value("SELECT name FROM files WHERE activated_desktop_theme = '1'");
-                    break;
-                // if the device type is mobile, then get the activated mobile theme name
-                // and fall back to the activated desktop theme if necessary
-                case 'mobile':
-                    $theme_name = db_value("SELECT name FROM files WHERE activated_mobile_theme = '1'");
-                    // if an activated mobile theme could not be found, then get activated desktop theme name
-                    if ($theme_name == '') {
-                        $theme_name = db_value("SELECT name FROM files WHERE activated_desktop_theme = '1'");
-                    }
-                    break;
-            }
-        }
-        $output_custom_format_toolbar_property = '';
-        $output_editor_properties = '';
-        $custom_formats_found = false;
-        // If a theme was found and the theme file exists, then use stylesheet for editor.
-        if (($theme_name != '') && (file_exists(FILE_DIRECTORY_PATH . '/' . $theme_name) == true)) {
-            $output_editor_properties .= 'contentsCss: ["' . PATH . h($theme_name) . '", "' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/contents.css"]';
-            $output_custom_formats = '';
-            $custom_formats = get_custom_formats($theme_name);
-            // if there is at least one custom format, then loop through all custom formats in order to prepare lists for editor
-            if (count($custom_formats) > 0) {
-                $output_custom_format_toolbar_property = '["Styles"],';
-                // loop through the custom formats in order to prepare list of data
-                foreach ($custom_formats as $custom_format) {
-                    $output_class_name = escape_javascript($custom_format['name']);
-                    // if this is not the first custom format, then add separation
-                    if ($output_custom_formats != '') {
-                        $output_custom_formats .= ',';
-                    }
-                    // prepare style format for this custom format differently based on its class name
-                    // we do special things for the default custom formats
-                    switch ($custom_format['name']) {
-                        case 'heading-primary':
-                        case 'heading-secondary':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: ["h1", "h2", "h3", "h4", "h5", "h6"], attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'image-primary':
-                        case 'image-secondary':
-                        case 'image-left-primary':
-                        case 'image-left-secondary':
-                        case 'image-right-primary':
-                        case 'image-right-secondary':
-                        case 'image-mobile-hide':
-                        case 'image-desktop-hide':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "img", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'link-button-primary-large':
-                        case 'link-button-primary-small':
-                        case 'link-button-secondary-large':
-                        case 'link-button-secondary-small':
-                        case 'link-content-more':
-                        case 'link-menu-item':
-                        case 'link-mobile-hide':
-                        case 'link-desktop-hide':
-                        case 'list-accordion-expanded':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "a", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'list-accordion':
-                        case 'list-tabs':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: ["ul", "ol"], attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'paragraph-indent':
-                        case 'paragraph-box-example':
-                        case 'paragraph-box-notice':
-                        case 'paragraph-box-primary':
-                        case 'paragraph-box-secondary':
-                        case 'paragraph-box-warning':
-                        case 'paragraph-no-margin':
-                        case 'paragraph-no-margin-top':
-                        case 'paragraph-no-margin-bottom':
-                        case 'paragraph-mobile-hide':
-                        case 'paragraph-desktop-hide':
-                        case 'video-primary':
-                        case 'video-secondary':
-                        case 'video-left-primary':
-                        case 'video-left-secondary':
-                        case 'video-right-primary':
-                        case 'video-right-secondary':
-                        case 'video-mobile-hide':
-                        case 'video-desktop-hide':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "p", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-primary':
-                        case 'table-secondary':
-                        case 'table-left':
-                        case 'table-right':
-                        case 'table-center':
-                        case 'table-mobile-hide':
-                        case 'table-desktop-hide':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "table", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-row-header':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "thead", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-row-body':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "tbody", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-row-footer':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "tfoot", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-cell-header':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "th", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        case 'table-cell-data':
-                        case 'table-cell-mobile-fill':
-                        case 'table-cell-mobile-wrap':
-                        case 'table-cell-mobile-hide':
-                        case 'table-cell-desktop-hide':
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "td", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                        default:
-                            // If an element was supplied with the custom format, then use that.
-                            if ($custom_format['element']) {
-                                $element = escape_javascript($custom_format['element']);
-                                // Otherwise use span element.
-                            } else {
-                                $element = 'span';
-                            }
-                            $output_custom_formats .= '{name: "' . $output_class_name . '", element: "' . $element . '", attributes: {"class": "' . $output_class_name . '"}}';
-                            break;
-                    }
                 }
-                if ($output_editor_properties != '') {
-                    $output_editor_properties .= ',';
-                }
-                $output_editor_properties .= 'stylesSet: [' . $output_custom_formats . ']';
-                $custom_formats_found = true;
-            }
-        } else {
-            $output_editor_properties .= 'contentsCss: "' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/contents.css"';
+                break;
         }
-        if ($custom_formats_found == false) {
+    }
+    $output_custom_format_toolbar_property = '';
+    $output_editor_properties = '';
+    $custom_formats_found = false;
+    // If a theme was found and the theme file exists, then use stylesheet for editor.
+    if (($theme_name != '') && (file_exists(FILE_DIRECTORY_PATH . '/' . $theme_name) == true)) {
+        $output_editor_properties .= 'contentsCss: ["' . PATH . h($theme_name) . '", "' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/contents.css"]';
+        $output_custom_formats = '';
+        $custom_formats = get_custom_formats($theme_name);
+        // if there is at least one custom format, then loop through all custom formats in order to prepare lists for editor
+        if (count($custom_formats) > 0) {
+            $output_custom_format_toolbar_property = '["Styles"],';
+            // loop through the custom formats in order to prepare list of data
+            foreach ($custom_formats as $custom_format) {
+                $output_class_name = escape_javascript($custom_format['name']);
+                // if this is not the first custom format, then add separation
+                if ($output_custom_formats != '') {
+                    $output_custom_formats .= ',';
+                }
+                // prepare style format for this custom format differently based on its class name
+                // we do special things for the default custom formats
+                switch ($custom_format['name']) {
+                    case 'heading-primary':
+                    case 'heading-secondary':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: ["h1", "h2", "h3", "h4", "h5", "h6"], attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'image-primary':
+                    case 'image-secondary':
+                    case 'image-left-primary':
+                    case 'image-left-secondary':
+                    case 'image-right-primary':
+                    case 'image-right-secondary':
+                    case 'image-mobile-hide':
+                    case 'image-desktop-hide':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "img", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'link-button-primary-large':
+                    case 'link-button-primary-small':
+                    case 'link-button-secondary-large':
+                    case 'link-button-secondary-small':
+                    case 'link-content-more':
+                    case 'link-menu-item':
+                    case 'link-mobile-hide':
+                    case 'link-desktop-hide':
+                    case 'list-accordion-expanded':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "a", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'list-accordion':
+                    case 'list-tabs':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: ["ul", "ol"], attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'paragraph-indent':
+                    case 'paragraph-box-example':
+                    case 'paragraph-box-notice':
+                    case 'paragraph-box-primary':
+                    case 'paragraph-box-secondary':
+                    case 'paragraph-box-warning':
+                    case 'paragraph-no-margin':
+                    case 'paragraph-no-margin-top':
+                    case 'paragraph-no-margin-bottom':
+                    case 'paragraph-mobile-hide':
+                    case 'paragraph-desktop-hide':
+                    case 'video-primary':
+                    case 'video-secondary':
+                    case 'video-left-primary':
+                    case 'video-left-secondary':
+                    case 'video-right-primary':
+                    case 'video-right-secondary':
+                    case 'video-mobile-hide':
+                    case 'video-desktop-hide':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "p", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-primary':
+                    case 'table-secondary':
+                    case 'table-left':
+                    case 'table-right':
+                    case 'table-center':
+                    case 'table-mobile-hide':
+                    case 'table-desktop-hide':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "table", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-row-header':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "thead", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-row-body':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "tbody", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-row-footer':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "tfoot", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-cell-header':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "th", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    case 'table-cell-data':
+                    case 'table-cell-mobile-fill':
+                    case 'table-cell-mobile-wrap':
+                    case 'table-cell-mobile-hide':
+                    case 'table-cell-desktop-hide':
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "td", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                    default:
+                        // If an element was supplied with the custom format, then use that.
+                        if ($custom_format['element']) {
+                            $element = escape_javascript($custom_format['element']);
+                            // Otherwise use span element.
+                        } else {
+                            $element = 'span';
+                        }
+                        $output_custom_formats .= '{name: "' . $output_class_name . '", element: "' . $element . '", attributes: {"class": "' . $output_class_name . '"}}';
+                        break;
+                }
+            }
             if ($output_editor_properties != '') {
                 $output_editor_properties .= ',';
             }
-            $output_editor_properties .= 'stylesSet: []';
+            $output_editor_properties .= 'stylesSet: [' . $output_custom_formats . ']';
+            $custom_formats_found = true;
         }
-        // Browsing and uploading are offered only to someone the upload
-        // endpoint accepts: a visitor on a form with a rich-text field got an
-        // Upload tab that could only refuse, and the page carried the
-        // session token in its upload addresses.
-        $files_allowed = (USER_LOGGED_IN == true) && ((USER_ROLE < 3) || (no_acl_check(USER_ID) == true));
-        $output_filebrowser_properties = _pg_wysiwyg_file_properties(
-            $files_allowed,
-            OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY,
-            $_SESSION['software']['token'] ?? '',
-            $folder_id
-        );
-        // The Link and Image dialogs choose through the picker, behind the
-        // same gate (pg_editor_bridge_script()).
-        $output_picker_bridge = $files_allowed ? pg_editor_bridge_script() : '';
-        $output_include_source_plugin = '';
-        $output_remove_sourcedialog_plugin = '';
-        $output_editor_initialization = '';
-        if ($edit_region_dialog == true) {
-            // do nothing
-        } else {
-            $output_include_source_plugin = ',"Source"';
-            $output_remove_sourcedialog_plugin = ',sourcedialog';
-            foreach ($editor_ids as $editor_id) {
-                // Each editor named by its field's caption (pg_ckeditor_source.js).
-                $output_editor_initialization .= 'pgCkeditorReplace("' . $editor_id . '", software_ckeditor_config);';
-            }
-            $output_editor_initialization = 'if (typeof(software_$) != "undefined") {
-                    software_$(document).ready(function() {
-                        ' . $output_editor_initialization . '
-                    });
-                } else {
-                    $(document).ready(function() {
-                        ' . $output_editor_initialization . '
-                    });
-                }';
-        }
-        $output_font_style_toolbar_property = '';
-        if ($page_editor_font_style == 1) {
-            $output_font_style_toolbar_property = '["Format"],';
-        }
-        $output_font_toolbar_property = '';
-        if ($page_editor_font == 1) {
-            $output_font_toolbar_property = '["Font"], ';
-        }
-        $output_font_size_toolbar_property = '';
-        if ($page_editor_font_size == 1) {
-            $output_font_size_toolbar_property = '["FontSize"], ';
-        }
-        $output_font_color_toolbar_property = '';
-        if ($page_editor_font_color == 1) {
-            $output_font_color_toolbar_property = '["TextColor"], ';
-        }
-        $output_background_color_toolbar_property = '';
-        if ($page_editor_background_color == 1) {
-            $output_background_color_toolbar_property = '["BGColor"],';
-        }
-
-        // We have to remove the various plugins listed by removePlugins,
-        // because we were using those plugins at one point during testing
-        // and we told ckbuilder to add them to the bundled ckeditor.js file.
-        // We are no longer using those plugins in production.
-        // We don't want to bother having to run ckbuilder again for now, so we are just
-        // dynamically telling ckeditor to remove them.  We have to tell ckeditor
-        // to remove them, because we have since deleted their directories
-        // so a JavaScript error would appear otherwise.  When we update ckeditor
-        // in the future, then tell ckbuilder next time, that we don't want those plugins,
-        // and then we can remove them from the list below.
-        // Setting customConfig to an empty string is necessary so that CKEditor
-        // does not try to load the non-existent config.js file in the ckeditor directory.
-        // We load a dynamic config object and do not use the external config.js feature.
-        // This avoids slow load-speed and browser generating 404 errors.
-        return
-            '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/ckeditor.js"></script>
-            ' . pg_code_editor_includes() . '
-            <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_ckeditor_source.js?v=' . pg_code_editor_asset_version('/assets/js/pg_ckeditor_source.js') . '"></script>
-            ' . $output_picker_bridge . '
-            <script>
-                var software_editor_version = "' . $page_editor_version . '";
-                CKEDITOR.config.language = "' . lang(array('info' => '')) . '";
-                // The stamp CKEditor puts on the files it loads (its
-                // language file, skin and dialogs), so a corrected
-                // language file is fetched again.
-                CKEDITOR.timestamp = "' . pg_ckeditor_timestamp() . '";
-                // A property of CKEDITOR itself, read when the page is ready:
-                // without it every contenteditable element, such as a code
-                // editor .cm-content, became an inline editor that asked
-                // for the missing config.js.
-                CKEDITOR.disableAutoInline = true;
-                CKEDITOR.config.toolbarCanCollapse = true;
-                
-
-                
-                var software_ckeditor_config = {
-                    allowedContent: true,
-                    autoGrow_onStartup: true,
-                    customConfig: "",
-                    dialogFieldsDefaultValues: {
-                        table: {
-                            info: {
-                                txtWidth: "100%",
-                                txtBorder: "0",
-                                txtCellSpace: "",
-                                txtCellPad: ""
-                            }
-                        }
-                    },
-                    disableNativeSpellChecker: false,
-                    ' . $output_filebrowser_properties . '
-                    image_previewText: " ",
-                    removeButtons: "addFile,addImage",
-                    removeDialogTabs: "image:Link",
-                    removePlugins: "div,pagebreak,smiley,youtube' . $output_remove_sourcedialog_plugin . '",
-                    resize_dir: "vertical",
-                    title: false,
-                    ' . pg_ckeditor_safety_config() . '
-                    toolbar: [
-                        ["Maximize"], 
-                        ["Find","Cut","PasteText","PasteFromWord"],
-                        ' . $output_font_style_toolbar_property . $output_custom_format_toolbar_property . $output_font_toolbar_property . $output_font_size_toolbar_property . $output_font_color_toolbar_property . $output_background_color_toolbar_property . '
-                        ["Bold", "Italic", "Underline", "Strike"],
-                        ["JustifyLeft", "JustifyCenter", "JustifyRight", "RemoveFormat"],
-                        [ "NumberedList","BulletedList","Outdent","Indent"],
-                        ["Link", "Image", "oembed","Table", "HorizontalRule", "Blockquote", "Anchor", "SpecialChar"], 
-                        ["ShowBlocks"' . $output_include_source_plugin . ', "Sourcedialog"]
-                    ],
-                    ' . $output_editor_properties . '
-                };
-                CKEDITOR.config.skin = "moono-lisa";
-                // Source mode and the Source dialog show the HTML in the code
-                // editor every other code field uses (pg_ckeditor_source.js).
-                CKEDITOR.config.extraPlugins = "sourcedialog,pgcodeeditor";
-                ' . $output_editor_initialization . '
-
-            </script>';
-
-    } else if ($page_editor_version == 'previous') {
-        // else if set the version path to the older version
-        $page_editor_font = '';
-        if ($row['page_editor_font'] == 1) {
-            $page_editor_font = "fontselect,";
-        }
-        $page_editor_font_size = '';
-        if ($row['page_editor_font_size'] == 1) {
-            $page_editor_font_size = "fontsizeselect,";
-        }
-        $page_editor_font_style = '';
-        if ($row['page_editor_font_style'] == 1) {
-            $page_editor_font_style = "formatselect,";
-        }
-        $page_editor_font_color = '';
-        if ($row['page_editor_font_color'] == 1) {
-            $page_editor_font_color = "forecolor,";
-        }
-        $page_editor_background_color = '';
-        if ($row['page_editor_background_color'] == 1) {
-            $page_editor_background_color = "backcolor,|,";
-        }
-        $page_editor_style_select = '';
-        $page_editor_style_sheet = '';
-        $output_theme_advanced_styles = '';
-        $output_style_formats = '';
-        $theme_name = '';
-        // If the visitor is previewing a theme, then use that theme.
-        if (isset($_SESSION['software']['preview_theme_id']) == true) {
-            // If the visitor has selected a theme to preview, then use that theme.
-            // This check is necessary because a user might have selected the none theme in the previous pick list.
-            if ($_SESSION['software']['preview_theme_id'] != '') {
-                $theme_name = db_value("SELECT name FROM files WHERE id = '" . escape($_SESSION['software']['preview_theme_id']) . "'");
-            }
-            // Otherwise if there is a style theme name, then use that.
-        } else if ($style_theme_name != '') {
-            $theme_name = $style_theme_name;
-            // Otherwise use activated theme.
-        } else {
-            // get theme name differently based on the device type (i.e. desktop or mobile)
-            switch (isset($_SESSION['software']['device_type']) ? $_SESSION['software']['device_type'] : 'desktop') {
-                // if the device type is desktop then get the activated desktop theme name
-                case 'desktop':
-                default:
-                    $theme_name = db_value("SELECT name FROM files WHERE activated_desktop_theme = '1'");
-                    break;
-                // if the device type is mobile, then get the activated mobile theme name
-                // and fall back to the activated desktop theme if necessary
-                case 'mobile':
-                    $theme_name = db_value("SELECT name FROM files WHERE activated_mobile_theme = '1'");
-                    // if an activated mobile theme could not be found, then get activated desktop theme name
-                    if ($theme_name == '') {
-                        $theme_name = db_value("SELECT name FROM files WHERE activated_desktop_theme = '1'");
-                    }
-                    break;
-            }
-        }
-        // if a theme was found and the theme file exists, then use stylesheet for editor and get custom formats
-        if (($theme_name != '') && (file_exists(FILE_DIRECTORY_PATH . '/' . $theme_name) == true)) {
-            $page_editor_style_sheet = 'content_css : "' . PATH . h($theme_name) . '",';
-            $custom_formats = get_custom_formats($theme_name);
-            // if there is at least one custom format, then loop through all custom formats in order to prepare lists for TinyMCE
-            // we still use theme_advanced_styles so that pick lists in dialog windows contain the correct list of classes
-            if (count($custom_formats) > 0) {
-                $page_editor_style_select = 'styleselect,';
-                // loop through the custom formats in order to prepare list of data
-                foreach ($custom_formats as $custom_format) {
-                    $output_class_name = escape_javascript($custom_format['name']);
-                    // if this is not the first custom format, then add separation
-                    if ($output_theme_advanced_styles != '') {
-                        $output_theme_advanced_styles .= ';';
-                    }
-                    $output_theme_advanced_styles .= $output_class_name . '=' . $output_class_name;
-                    // if this is not the first custom format, then add separation
-                    if ($output_style_formats != '') {
-                        $output_style_formats .= ',';
-                    }
-                    // prepare style format for this custom format differently based on its class name
-                    // we do special things for the default custom formats
-                    switch ($custom_format['name']) {
-                        case 'heading-primary':
-                        case 'heading-secondary':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'h1,h2,h3,h4,h5,h6\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'image-primary':
-                        case 'image-secondary':
-                        case 'image-left-primary':
-                        case 'image-left-secondary':
-                        case 'image-right-primary':
-                        case 'image-right-secondary':
-                        case 'image-mobile-hide':
-                        case 'image-desktop-hide':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'img\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'link-button-primary-large':
-                        case 'link-button-primary-small':
-                        case 'link-button-secondary-large':
-                        case 'link-button-secondary-small':
-                        case 'link-content-more':
-                        case 'link-menu-item':
-                        case 'link-mobile-hide':
-                        case 'link-desktop-hide':
-                        case 'list-accordion-expanded':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'a\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'list-accordion':
-                        case 'list-tabs':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'ul, ol\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'paragraph-indent':
-                        case 'paragraph-box-example':
-                        case 'paragraph-box-notice':
-                        case 'paragraph-box-primary':
-                        case 'paragraph-box-secondary':
-                        case 'paragraph-box-warning':
-                        case 'paragraph-no-margin':
-                        case 'paragraph-no-margin-top':
-                        case 'paragraph-no-margin-bottom':
-                        case 'paragraph-mobile-hide':
-                        case 'paragraph-desktop-hide':
-                        case 'video-primary':
-                        case 'video-secondary':
-                        case 'video-left-primary':
-                        case 'video-left-secondary':
-                        case 'video-right-primary':
-                        case 'video-right-secondary':
-                        case 'video-mobile-hide':
-                        case 'video-desktop-hide':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', block: \'p\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-primary':
-                        case 'table-secondary':
-                        case 'table-left':
-                        case 'table-right':
-                        case 'table-center':
-                        case 'table-mobile-hide':
-                        case 'table-desktop-hide':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'table\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-row-header':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'thead\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-row-body':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'tbody\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-row-footer':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'tfoot\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-cell-header':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'th\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        case 'table-cell-data':
-                        case 'table-cell-mobile-fill':
-                        case 'table-cell-mobile-wrap':
-                        case 'table-cell-mobile-hide':
-                        case 'table-cell-desktop-hide':
-                            $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'td\', classes: \'' . $output_class_name . '\'}';
-                            break;
-                        default:
-                            // If an element was supplied with the custom format, then use that.
-                            if ($custom_format['element']) {
-                                $output_style_formats .= '{title: \'' . $output_class_name . '\', selector: \'' . escape_javascript($custom_format['element']) . '\', classes: \'' . $output_class_name . '\'}';
-                                // Otherwise use span element.
-                            } else {
-                                $output_style_formats .= '{title: \'' . $output_class_name . '\', inline: \'span\', classes: \'' . $output_class_name . '\'}';
-                            }
-                            break;
-                    }
-                }
-                $output_theme_advanced_styles = 'theme_advanced_styles: "' . $output_theme_advanced_styles . '",';
-                $output_style_formats = 'style_formats: [' . $output_style_formats . '],';
-            }
-        }
-        $output_editor_initialization = 'elements : "';
-        foreach ($editor_ids as $editor_id) {
-            $output_editor_initialization .= $editor_id . ',';
-        }
-        $output_editor_initialization = mb_substr($output_editor_initialization, 0, -1);
-        $output_editor_initialization .= '",';
-        $output_editor_activation = '';
-        if ($activate_editors == true) {
-            $output_editor_activation = 'mode : "exact",';
-        } else {
-            $output_editor_activation = 'mode : "none",';
-        }
-        $version_path = '3_5_10';
-        $output_plugins = 'lists,';
-        $output_spellchecker_button = '';
-        $output_browser_spellcheck = 'browser_spellcheck: true,';
-        $output_edit_region_dialog_properties = '';
-        // if this is for the edit region dialog, then output properties for it
-        if ($edit_region_dialog == true) {
-            $output_theme_advanced_resizing = 'false';
-            // init_instance_callback is used in order to call a function to resize the editor after it is fully loaded
-            // auto_focus is used in order to place the cursor in the editor.
-            // the following function causes the cursor to sometimes be hidden in Firefox, so don't use it instead.
-            // tinyMCE.execCommand('mceFocus', false, 'software_edit_region_textarea')
-            $output_edit_region_dialog_properties = 'init_instance_callback: function() {software_activate_edit_region_dialog();},
-
-                auto_focus: "software_edit_region_textarea",';
-        } else {
-            $output_theme_advanced_resizing = 'true';
-        }
-        // Assume that CDN is disabled until we find out otherwise.
-        // We pass the CDN value so we know which jQuery location to use for plugin pages in the rich-text editor.
-        $cdn = 'false';
-        // if CDN is enabled, then use Google CDN for jQuery for performance reasons
-        if ((defined('CDN') == false) || (CDN == true)) {
-            $cdn = 'true';
-        }
-        // we removed shape from the list of allowed attributes for an anchor in extended_valid_elements below
-        // in order to workaround a bug with IE 9 where updates would not be saved if a link existed in the content
-        // "media_strict: false" was added in order to prevent TinyMCE from removing embed tag (using extended_valid_elements did not work),
-        // which resulted in Flash movies not working in IE 9 (64 bit).  Not sure if this affected IE 9 (32 bit).
-        return '<script language="javascript"  src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/tiny_mce.js"></script>
-            <script language="javascript" >
-                var software_editor_version = "' . $page_editor_version . '";
-                tinyMCE.init({
-                    ' . $output_editor_activation . '
-                    ' . $output_editor_initialization . '
-                    ' . $output_edit_region_dialog_properties . '
-                    theme: "advanced",
-                    skin: "cirkuit",
-                    plugins: "advimage,advlink,' . $output_plugins . 'contextmenu,fullscreen,inlinepopups,media,paste,searchreplace,tabfocus,table",
-                    theme_advanced_buttons1: "' . $page_editor_font_style . $page_editor_style_select . $page_editor_font . $page_editor_font_size . $page_editor_font_color . $page_editor_background_color . 'bold,italic,underline,strikethrough,blockquote' . $output_spellchecker_button . '",
-                    theme_advanced_buttons2: "' . 'cut,copy,paste,pastetext,pasteword,selectall,newdocument,|,sub,sup,|,justifyleft,justifycenter,justifyright,justifyfull,|,bullist,numlist,outdent,indent,|,hr,link,unlink,anchor,image,media",
-                    theme_advanced_buttons3: "tablecontrols,|,visualaid,|,charmap,|,removeformat,cleanup,|,search,replace,|,undo,redo,|,fullscreen,code",
-                    theme_advanced_toolbar_location: "top",
-                    theme_advanced_toolbar_align: "left",
-                    theme_advanced_path_location: "bottom",
-                    media_strict: false,
-                    ' . $page_editor_style_sheet . '
-                    ' . $output_theme_advanced_styles . '
-                    ' . $output_style_formats . '
-                    extended_valid_elements: "#p[id|class|align|style],-div[id|class|align|style],span[id|class|align|style],a[accesskey|align|charset|class|coords|dir|href|hreflang|id|lang|name|onblur|onclick|ondblclick|onfocus|onkeydown|onkeypress|onkeyup|onmousedown|onmousemove|onmouseout|onmouseover|onmouseup|rel|rev|style|tabindex|title|target|type],-ul[type|class|compact|align],-ol[type|class|compact|align],iframe[align|class|frameborder|height|id|longdesc|marginheight|marginwidth|name|scrolling|src|style|title|width]",
-                    external_link_list_url: "' . PATH . SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/get_page_list.php",
-                    external_files_list_url: "' . PATH . SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/get_file_list.php",
-                    external_folder_list_url: "' . PATH . SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/get_folder_list.php",
-                    external_image_list_url: "' . PATH . SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/get_image_list.php",
-                    media_external_list_url: "' . PATH . SOFTWARE_DIRECTORY . '/assets/lib/tiny_mce_' . $version_path . '/get_media_list.php",
-                    width: \'100%\',
-                    theme_advanced_resizing: ' . $output_theme_advanced_resizing . ',
-                    theme_advanced_resizing_use_cookie: false,
-                    convert_urls: false,
-                    ' . $output_browser_spellcheck . '
-                    remove_script_host: false,
-                    folder_id: "' . $folder_id . '",
-                    environment_suffix: "' . ENVIRONMENT_SUFFIX . '",
-                    cdn: ' . $cdn . '
-                });
-            </script>';
+    } else {
+        $output_editor_properties .= 'contentsCss: "' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/contents.css"';
     }
+    if ($custom_formats_found == false) {
+        if ($output_editor_properties != '') {
+            $output_editor_properties .= ',';
+        }
+        $output_editor_properties .= 'stylesSet: []';
+    }
+    // Browsing and uploading are offered only to someone the upload
+    // endpoint accepts: a visitor on a form with a rich-text field got an
+    // Upload tab that could only refuse, and the page carried the
+    // session token in its upload addresses.
+    $files_allowed = (USER_LOGGED_IN == true) && ((USER_ROLE < 3) || (no_acl_check(USER_ID) == true));
+    $output_filebrowser_properties = _pg_wysiwyg_file_properties(
+        $files_allowed,
+        OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY,
+        $_SESSION['software']['token'] ?? '',
+        $folder_id
+    );
+    // The Link and Image dialogs choose through the picker, behind the
+    // same gate (pg_editor_bridge_script()).
+    $output_picker_bridge = $files_allowed ? pg_editor_bridge_script() : '';
+    $output_include_source_plugin = '';
+    $output_remove_sourcedialog_plugin = '';
+    $output_editor_initialization = '';
+    if ($edit_region_dialog == true) {
+        // do nothing
+    } else {
+        $output_include_source_plugin = ',"Source"';
+        $output_remove_sourcedialog_plugin = ',sourcedialog';
+        foreach ($editor_ids as $editor_id) {
+            // Each editor named by its field's caption (pg_ckeditor_source.js).
+            $output_editor_initialization .= 'pgCkeditorReplace("' . $editor_id . '", software_ckeditor_config);';
+        }
+        $output_editor_initialization = 'if (typeof(software_$) != "undefined") {
+                software_$(document).ready(function() {
+                    ' . $output_editor_initialization . '
+                });
+            } else {
+                $(document).ready(function() {
+                    ' . $output_editor_initialization . '
+                });
+            }';
+    }
+    $output_font_style_toolbar_property = '';
+    if ($page_editor_font_style == 1) {
+        $output_font_style_toolbar_property = '["Format"],';
+    }
+    $output_font_toolbar_property = '';
+    if ($page_editor_font == 1) {
+        $output_font_toolbar_property = '["Font"], ';
+    }
+    $output_font_size_toolbar_property = '';
+    if ($page_editor_font_size == 1) {
+        $output_font_size_toolbar_property = '["FontSize"], ';
+    }
+    $output_font_color_toolbar_property = '';
+    if ($page_editor_font_color == 1) {
+        $output_font_color_toolbar_property = '["TextColor"], ';
+    }
+    $output_background_color_toolbar_property = '';
+    if ($page_editor_background_color == 1) {
+        $output_background_color_toolbar_property = '["BGColor"],';
+    }
+
+    // We have to remove the various plugins listed by removePlugins,
+    // because we were using those plugins at one point during testing
+    // and we told ckbuilder to add them to the bundled ckeditor.js file.
+    // We are no longer using those plugins in production.
+    // We don't want to bother having to run ckbuilder again for now, so we are just
+    // dynamically telling ckeditor to remove them.  We have to tell ckeditor
+    // to remove them, because we have since deleted their directories
+    // so a JavaScript error would appear otherwise.  When we update ckeditor
+    // in the future, then tell ckbuilder next time, that we don't want those plugins,
+    // and then we can remove them from the list below.
+    // Setting customConfig to an empty string is necessary so that CKEditor
+    // does not try to load the non-existent config.js file in the ckeditor directory.
+    // We load a dynamic config object and do not use the external config.js feature.
+    // This avoids slow load-speed and browser generating 404 errors.
+    return
+        '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/lib/ckeditor_4_20/ckeditor.js"></script>
+        ' . pg_code_editor_includes() . '
+        <script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_ckeditor_source.js?v=' . pg_code_editor_asset_version('/assets/js/pg_ckeditor_source.js') . '"></script>
+        ' . $output_picker_bridge . '
+        <script>
+            CKEDITOR.config.language = "' . lang(array('info' => '')) . '";
+            // The stamp CKEditor puts on the files it loads (its
+            // language file, skin and dialogs), so a corrected
+            // language file is fetched again.
+            CKEDITOR.timestamp = "' . pg_ckeditor_timestamp() . '";
+            // A property of CKEDITOR itself, read when the page is ready:
+            // without it every contenteditable element, such as a code
+            // editor .cm-content, became an inline editor that asked
+            // for the missing config.js.
+            CKEDITOR.disableAutoInline = true;
+            CKEDITOR.config.toolbarCanCollapse = true;
+            
+
+            
+            var software_ckeditor_config = {
+                allowedContent: true,
+                autoGrow_onStartup: true,
+                customConfig: "",
+                dialogFieldsDefaultValues: {
+                    table: {
+                        info: {
+                            txtWidth: "100%",
+                            txtBorder: "0",
+                            txtCellSpace: "",
+                            txtCellPad: ""
+                        }
+                    }
+                },
+                disableNativeSpellChecker: false,
+                ' . $output_filebrowser_properties . '
+                image_previewText: " ",
+                removeButtons: "addFile,addImage",
+                removeDialogTabs: "image:Link",
+                removePlugins: "div,pagebreak,smiley,youtube' . $output_remove_sourcedialog_plugin . '",
+                resize_dir: "vertical",
+                title: false,
+                ' . pg_ckeditor_safety_config() . '
+                toolbar: [
+                    ["Maximize"], 
+                    ["Find","Cut","PasteText","PasteFromWord"],
+                    ' . $output_font_style_toolbar_property . $output_custom_format_toolbar_property . $output_font_toolbar_property . $output_font_size_toolbar_property . $output_font_color_toolbar_property . $output_background_color_toolbar_property . '
+                    ["Bold", "Italic", "Underline", "Strike"],
+                    ["JustifyLeft", "JustifyCenter", "JustifyRight", "RemoveFormat"],
+                    [ "NumberedList","BulletedList","Outdent","Indent"],
+                    ["Link", "Image", "oembed","Table", "HorizontalRule", "Blockquote", "Anchor", "SpecialChar"], 
+                    ["ShowBlocks"' . $output_include_source_plugin . ', "Sourcedialog"]
+                ],
+                ' . $output_editor_properties . '
+            };
+            CKEDITOR.config.skin = "moono-lisa";
+            // Source mode and the Source dialog show the HTML in the code
+            // editor every other code field uses (pg_ckeditor_source.js).
+            CKEDITOR.config.extraPlugins = "sourcedialog,pgcodeeditor";
+            ' . $output_editor_initialization . '
+
+        </script>';
+
 }
 
 /**

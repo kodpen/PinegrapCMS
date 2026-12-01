@@ -1820,6 +1820,7 @@
     "{var:1} of {var:2} styles done": "{var:2} stilden {var:1} tanesi bitti",
     "{var:1} of {var:2} texts set": "{var:1}/{var:2} metin girildi",
     "{var:1} of {var:2} tokens": "{var:1} / {var:2} token",
+    "{var:1} of {var:2} tool buttons on": "{var:1} / {var:2} araç düğmesi açık",
     "{var:1} of {var:2} tools on": "{var:2} araçtan {var:1} açık",
     "{var:1} of {var:2} units": "{var:1} / {var:2} adet",
     "{var:1} of {var:2} units in the box; the address waits for the rest.": "{var:2} adetten {var:1} adedi kutuda; adres kalanını bekliyor.",

@@ -6778,9 +6778,6 @@ function change_field_type($field_type) {
             $('#position_row').addClass('show');
             $('#spacing_row').addClass('show');
             $('#office_use_only_row').addClass('show');
-            if ((typeof tinyMCE !== 'undefined') && (tinyMCE.getInstanceById('information') == null)) {
-                tinyMCE.execCommand('mceAddControl', false, 'information');
-            }
             break;
 
         case 'time':

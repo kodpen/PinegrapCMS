@@ -29,8 +29,6 @@ function db_q_tail_test_files()
 	return array(
 		'install/index.php' => array(22, 83),
 		'includes/panel/designer.php' => array(1, 0),
-		'assets/lib/tiny_mce_3_5_10/plugins/advimage/add_file.php' => array(4, 0),
-		'assets/lib/tiny_mce_3_5_10/plugins/advlink/add_file.php' => array(4, 0),
 		'includes/workspace/flows.php' => array(1, 0),
 		'includes/workspace/flow_shares.php' => array(1, 0),
 		'includes/workspace/flow_runs.php' => array(2, 0),
@@ -172,13 +170,6 @@ function test_db_q_tail_value_queries_use_db_q()
 
 		pg_assert_true($db_q >= $limits[0], $path . ' runs ' . $db_q . ' queries through db_q()');
 		pg_assert_true($raw <= $limits[1], $path . ' has ' . $raw . ' raw mysqli_query() calls');
-	}
-
-	// The pickers no longer escape a value into any SQL text.
-	foreach (array('assets/lib/tiny_mce_3_5_10/plugins/advimage/add_file.php', 'assets/lib/tiny_mce_3_5_10/plugins/advlink/add_file.php') as $path) {
-		pg_assert_false(
-			(bool) preg_match('/"\s*\.\s*escape\(\$(file_name|_POST|file_extension|file_size)/', file_get_contents(PG_FUNCTIONS_DIR . '/' . $path)),
-			$path . ' escapes an upload value for SQL text');
 	}
 }
 
