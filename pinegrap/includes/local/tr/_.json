@@ -2128,6 +2128,7 @@
     "{var:1} refused the label of order {var:2}: {var:3}": "{var:1}, {var:2} numaralı siparişin etiketini reddetti: {var:3}",
     "{var:1} refused the label: {var:2}": "{var:1} etiketi reddetti: {var:2}",
     "{var:1} refused this site's CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected in the Security settings": "{var:1} bu sitenin CAPTCHA anahtarlarını kabul etmedi ({var:2}); anahtarlar Güvenlik ayarlarında düzeltilene kadar form gönderimleri reddediliyor",
+    "{var:1} refused this site's CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected on its page of Connections": "{var:1} bu sitenin CAPTCHA anahtarlarını kabul etmedi ({var:2}); anahtarlar Bağlantılar'daki sayfasında düzeltilene kadar form gönderimleri reddediliyor",
     "{var:1} regions,": "{var:1} bölge,",
     "{var:1} region{suffix:1}": "{var:1} bölge",
     "{var:1} removed": "{var:1} kaldırıldı",
