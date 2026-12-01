@@ -341,11 +341,18 @@ if (!$_POST) {
     $created = pg_user_create($_POST, $user['id']);
     $user_id = $created['id'];
 
-    // If the user checked to notify the user, then send email to user.
-    if (($_POST['notify_user'] ?? '') == 1) {
+    $notify_user = (($_POST['notify_user'] ?? '') == 1);
+    $sent = false;
+
+    // A notified user is mailed the set password link; for one who is not,
+    // the link is issued all the same and shown only in the notice below,
+    // for the administrator to pass on. It is written nowhere else.
+    if ($notify_user) {
         $mail = pg_user_new_account_mail($user_id, $_POST);
         $sent = $mail['sent'];
         $set_password_url = $mail['set_password_url'];
+    } else {
+        $set_password_url = pg_set_password_link_issue($user_id) ? pg_set_password_link($user_id) : '';
     }
 
     log_activity(lang(array('string'=>'user ({var:1}) was created','vars'=>$_POST['username'])), $_SESSION['sessionusername']);
@@ -354,8 +361,11 @@ if (!$_POST) {
     $liveform_view_users = new liveform('view_users');
     // A mail that was not sent leaves an account nobody can sign in to yet,
     // so it is a warning the operator acts on, not a confirmation.
-    $notify_user = (($_POST['notify_user'] ?? '') == 1);
-    $new_user_notice = h(pg_new_user_notice($notify_user, $sent ?? false, $set_password_url ?? '', $created['password']));
+    $new_user_notice = h(pg_new_user_notice($notify_user, $sent, $set_password_url));
+
+    if (!$notify_user) {
+        $new_user_notice .= pg_new_user_notice_link_box($set_password_url);
+    }
 
     if ($notify_user && empty($sent)) {
         $liveform_view_users->add_warning($new_user_notice);

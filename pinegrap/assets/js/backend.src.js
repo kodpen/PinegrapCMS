@@ -11942,6 +11942,15 @@ function pgUserPermissionRole(role) {
     block.classList.toggle('d-none', !limited);
     notice.classList.toggle('d-none', limited);
 
+    // A designer and a manager carry every right in the areas listed; an
+    // administrator every right (pg_user_permission_everything_title()).
+    var title = notice.querySelector('[data-pg-title-all]');
+
+    if (title) {
+        var areas = (String(role) === '1') || (String(role) === '2');
+        title.textContent = title.getAttribute(areas ? 'data-pg-title-areas' : 'data-pg-title-all');
+    }
+
     return true;
 }
 

@@ -199,7 +199,7 @@ function pg_user_is_last_admin($user_id)
  *
  * @param array $fields
  * @param int $editor_id  The account that creates it
- * @return array  'id' => the new account, 'password' => the random password
+ * @return array  'id' => the new account
  */
 function pg_user_create($fields, $editor_id)
 {
@@ -321,7 +321,7 @@ function pg_user_create($fields, $editor_id)
 
     pg_audit_record('create', 'user', $user_id);
 
-    return array('id' => $user_id, 'password' => $random_password);
+    return array('id' => $user_id);
 }
 
 /**

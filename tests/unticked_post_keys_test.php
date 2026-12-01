@@ -25,7 +25,7 @@ function test_unticked_add_user_checkboxes()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/add_user.php');
 
 	pg_assert_same(0, substr_count($source, "\$_POST['notify_user'] =="), 'Notify User read without a default');
-	pg_assert_same(2, substr_count($source, "(\$_POST['notify_user'] ?? '') == 1"), 'Notify User read with a default');
+	pg_assert_same(1, substr_count($source, "(\$_POST['notify_user'] ?? '') == 1"), 'Notify User read with a default');
 	foreach (array('manage_calendars', 'manage_forms', 'manage_visitors', 'manage_contacts', 'manage_emails', 'manage_ecommerce', 'manage_ecommerce_reports') as $key) {
 		pg_assert_same(0, preg_match("/\\\$_POST\['" . $key . "'\](?! \?\?)/", $source), $key . ' read without a default');
 	}
