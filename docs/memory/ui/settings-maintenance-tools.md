@@ -4,6 +4,10 @@ description: The maintenance tools as one list read by the old System Status wid
 module: maintenance_tools
 ---
 
+## Why do the tools live in Site Settings?
+- Owner (2026-11-30): the old System Status widget's "Maintenance and tools" column had no place on the new dashboard, so people on it could not use them. Built in #12604 (list and row) and #12637 (card).
+- Architect (2026-11-30): not on the card, whose face shows only failed checks (`workflow/decisions-made-product-41.md`); a tool living only on a dashboard is lost with the next one, while Site Settings is searched and opens over every screen.
+
 ## Where is the list?
 - `includes/fn/maintenance_tools.php`: `pg_maintenance_tools_facts()` reads, `pg_maintenance_tools_list($facts, $role)` builds the lines in the widget's order (failed check, warnings, tools, healthy checks, Storage, Notifications on this device). Test: `tests/maintenance_tools_test.php`.
 - The widget (`includes/dashboard/widgets/widget_2.php`) draws it with `pg_maintenance_tools_widget_html()`, unchanged to the eye. A tool added to the list shows in both places.
@@ -27,4 +31,4 @@ module: maintenance_tools
 - One delegated handler in `backend.src.js` runs any `[data-pg-tool]` button; `pg_health_job()` finds the parts from the pressed button's id, then redraws the widget if it is on the page. The notification line is painted by class (`.pg-push-row`, `.pg-push-note`).
 - The row's buttons are `type="button"` with `no-submit`: nothing posts with the pane's Save.
 
-Related: docs/memory/ui/settings-maintenance.md, docs/memory/plans/maintenance-tools-home.md
+Related: docs/memory/ui/settings-maintenance.md, docs/memory/ui/dashboard-old-new-parts.md

@@ -9793,6 +9793,8 @@ body.sd-proto-on #sd-dock-backdrop { display: none !important; }
 .sd-proto-li-acts { display: flex; flex: none; gap: 2px; padding-top: 3px; }
 .sd-proto-li-act { width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--sd-text-muted); cursor: pointer; }
 .sd-proto-li-act:hover, .sd-proto-li-act:focus-visible { background: rgba(255,255,255,.08); color: var(--sd-text); outline: none; }
+.sd-proto-li-act:disabled { opacity: .45; cursor: default; background: none; color: var(--sd-text-muted); }
+.sd-proto-flow-row .sd-proto-li-act { flex: none; }
 /* An outgoing row's target: a box with a caret under the label, opening
    the target menu; it takes the row's width beside the mark's indent and
    cuts a long name, so nothing passes the panel's right edge. */

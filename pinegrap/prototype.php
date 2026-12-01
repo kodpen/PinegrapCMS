@@ -415,6 +415,14 @@ if ($pg_proto_frame) {
 // The viewer itself (the frame never gets here).
 header('X-Frame-Options: DENY');
 
+// A flow played (?flow=f<n>) and the step a page outside it was reached
+// from (?step=): an id of another shape, or one the design does not have,
+// is ignored and the viewer opens as without it.
+$pg_proto_flow_asked = pg_proto_flow_id(isset($_GET['flow']) ? $_GET['flow'] : '');
+$pg_proto_step_asked = (isset($_GET['step']) && is_string($_GET['step']) && ctype_digit($_GET['step']) && (strlen($_GET['step']) <= 2)) ? (int) $_GET['step'] : 0;
+$pg_proto_flows = array();
+$pg_proto_flow = null;
+
 if (!$pg_proto_link_mode) {
     $user = validate_user();
     validate_area_access($user, 'manager');
@@ -513,7 +521,16 @@ if (!$pg_proto_link_mode) {
 
     $pg_proto_design = (string) db_value("SELECT style_name FROM style WHERE style_id = '" . $pg_proto_style_id . "'");
     $pg_proto_pages = pg_proto_design_pages($pg_proto_style_id);
-    $pg_proto_start = pg_proto_start_page($pg_proto_pages, $pg_proto_page_id);
+    $pg_proto_flows = pg_proto_design_flows($pg_proto_style_id, $pg_proto_pages);
+
+    foreach ($pg_proto_flows as $flow) {
+        if ($flow['id'] === $pg_proto_flow_asked) {
+            $pg_proto_flow = $flow;
+        }
+    }
+
+    // A flow with no page named opens on its first step.
+    $pg_proto_start = pg_proto_start_page($pg_proto_pages, ($pg_proto_page_id > 0) ? $pg_proto_page_id : pg_proto_flow_first($pg_proto_flow));
 
     // The item a pretty address or a record link named, and the section it
     // opens at, go with the page they were asked for, not with the one the
@@ -566,6 +583,9 @@ if (!$pg_proto_link_mode) {
         'software' => PATH . SOFTWARE_DIRECTORY,
         'lang' => lang(array('info' => '')),
         'error' => $pg_proto_error,
+        'flows' => $pg_proto_flows,
+        'flow' => $pg_proto_flow,
+        'flow_step' => $pg_proto_step_asked,
     ));
     exit;
 }
@@ -648,7 +668,10 @@ if ($pg_proto_state !== 'ok') {
 // by its id only where the token cannot be read back.
 $pg_proto_base = ($pg_proto_token !== '') ? pg_proto_link_viewer_base($pg_proto_viewer, $pg_proto_token) : pg_proto_link_frame_base($pg_proto_viewer, $pg_proto_link['id']);
 $pg_proto_page_id = (isset($_GET['page']) && is_string($_GET['page']) && ctype_digit($_GET['page'])) ? (int) $_GET['page'] : 0;
-$pg_proto_here = ($pg_proto_page_id > 0) ? pg_proto_viewer_url($pg_proto_base, $pg_proto_page_id) : $pg_proto_base;
+// The address this request asked for, the flow kept: where a password
+// form and a team link's sign-in come back to.
+$pg_proto_flow_here = pg_proto_flow_base($pg_proto_base, $pg_proto_flow_asked, $pg_proto_step_asked);
+$pg_proto_here = ($pg_proto_page_id > 0) ? pg_proto_viewer_url($pg_proto_flow_here, $pg_proto_page_id) : $pg_proto_flow_here;
 
 // A team link: a signed-in administrator, designer or manager. The
 // signed-out go to sign-in and come back to the same address (built here:
@@ -751,7 +774,20 @@ if (pg_proto_link_counts_use($pg_proto_method, $pg_proto_client['class'], $pg_pr
     pg_proto_link_record_use($pg_proto_link, $pg_proto_now);
 }
 
-$pg_proto_start = pg_proto_link_start($pg_proto_pages, $pg_proto_link['start_page_id'], $pg_proto_page_id);
+// A design's flows; a bundle's link offers none. An address with a flow and
+// no page opens on the flow's first step.
+if ($pg_proto_link_bundle <= 0) {
+    $pg_proto_flows = pg_proto_design_flows($pg_proto_link['style_id'], $pg_proto_pages);
+
+    foreach ($pg_proto_flows as $flow) {
+        if ($flow['id'] === $pg_proto_flow_asked) {
+            $pg_proto_flow = $flow;
+        }
+    }
+}
+
+$pg_proto_flow_first = pg_proto_flow_first($pg_proto_flow);
+$pg_proto_start = pg_proto_link_start($pg_proto_pages, $pg_proto_link['start_page_id'], $pg_proto_page_id, $pg_proto_flow_first);
 $pg_proto_sub = '';
 $pg_proto_record = '';
 $pg_proto_anchor = '';
@@ -897,4 +933,7 @@ echo pg_proto_shell_html(array(
     // comments of this link.
     'comments' => $pg_proto_comment_view,
     'review_states' => $pg_proto_review_states,
+    'flows' => $pg_proto_flows,
+    'flow' => $pg_proto_flow,
+    'flow_step' => $pg_proto_step_asked,
 ));

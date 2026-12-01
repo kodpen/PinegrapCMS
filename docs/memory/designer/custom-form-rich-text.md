@@ -11,11 +11,11 @@ description: Rich-text text areas on designed forms: three-state _cf.wysiwyg, on
 ## When and how does the page load the editor?
 - `pg_cf_apply_field_bindings()` marks a rich textarea `data-pg-rich-text`. `get_page_content.php` then calls `pg_cf_rich_text_inject()` once the page is drawn: one `get_wysiwyg_editor_code($ids)` for every marked textarea (two forms, shared components), before the last `</body>`.
 - Not in an e-mail, under `pg_seo_rendering()` (SEO pass, designer Preview) or with `UPDATE_SEARCH_INDEX`. The canvas and the DB-less template preview show a plain textarea (panel hint).
-- Editor follows `page_editor_version` (CKEditor 4.20, or TinyMCE 3 for "previous"). `pg_cf_rich_text_ids()` keeps only ids matching `^[A-Za-z][A-Za-z0-9_:.-]*$` (written into JS unescaped) that no other element carries (an editor takes the first element with the id).
+- The editor is CKEditor 4.22.1 on every site (`page_editor_version` is read no more, `ui/rich-text-editor-library.md`). `pg_cf_rich_text_ids()` keeps only ids matching `^[A-Za-z][A-Za-z0-9_:.-]*$` (written into JS unescaped) that no other element carries (an editor takes the first element with the id).
 - Symptom fixed: "the designed form showed a plain textarea".
 
 ## What happens to `required` and pre-filled values?
-- A rich textarea loses `required` and gets `aria-required="true"`: TinyMCE syncs only on submit, so `pg_cf_validation_script()` blocked it. The server's required check (`custom_form.php`) stays.
+- A rich textarea loses `required` and gets `aria-required="true"`: the editor writes the textarea only on submit, so `pg_cf_validation_script()` blocked it. The server's required check (`custom_form.php`) stays.
 - The starting value (from any source) goes through `pg_sanitize_rich_text()` (visitor profile, `rich-text-profiles.md`) before it becomes the textarea text, because the editor parses it as HTML.
 
 ## How is a rich value stored and printed?

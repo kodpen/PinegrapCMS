@@ -12,6 +12,9 @@ description: Dashboard greeting and card links open their list on the period and
 - New dashboard: the Orders today tile, the "Orders · N" shortcut and the "N new orders" / "N new forms" chips through `pg_dashboard_v2_counted_list_url()` (`includes/dashboard/v2/figures.php`): orders `reset=true&type=any`, forms every filter reset; "N tasks done" opens My Tasks with `status=closed` (`dashboard-v2-walk-head.md`).
 - Left as they are: the baskets link (its list is only wider) and the welcome card.
 
+## Which screen does a named shortcut open?
+- The screen it names: Page Design Studio (`visual_editor` in `pg_dashboard_v2_shortcuts()`, `figures.php`) opens `view_system_styles.php`, the designs home; it opened `view_styles.php`, the old All Page Styles list (#12590).
+
 ## How are dashboard day windows stepped?
 - `pg_dashboard_days_back($midnight, $days)` = `strtotime('-N days', $midnight)`, never `$midnight - N * 86400`: across a clock change a day is 23 or 25 hours, so the window started at 23:00 the day before or 01:00. Visitor Summaries (`widget_5.php`) steps "yesterday" and its seven chart dates with `strtotime()` too; the day after the spring change its "Yesterday" chart plotted Saturday.
 - `brief.php`'s `$greeting_week_start` and `widget_3.php`'s `$from_week` stay the same expression (`dashboard-card-figures.md`).

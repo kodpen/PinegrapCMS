@@ -22,7 +22,7 @@ module: maintenance_settings_fold
 
 ## Why was it redrawn?
 - Owner (2026-11-21, 2026-11-26): the old settings screens made modern (`plans/settings-tidy-census.md`). The survey left three things here: the cron card's long Setup Instructions, two sets of S3 fields, the sales watch hidden inside Alerts (K2).
-- Built in the plan settings-maintenance-tidy: the fold and the Sales watch card #11876, Scheduled jobs #11891, the other rows opened #11910.
+- Built in the plan settings-maintenance-tidy: the fold and the Sales watch card #11876, Scheduled jobs #11891, the other rows opened #11910; the Tools row #12604.
 
 ## Why is the sales watch a card of its own?
 - The survey found it hidden inside Alerts (K2). Its behaviour stays: it stops with Operations alerts (`workflow/decisions-made-product-84.md`). It is drawn, and listed in the registry (chips, search), only with the shop on (#12036). Its fields still hide with that switch; a note and the button Open Operations alerts (`data-pg-set-goto="pgset-alerts"`) show instead.

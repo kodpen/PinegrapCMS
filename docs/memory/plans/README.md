@@ -20,7 +20,7 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `chat-direct-*`: 8 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `prototype-features-*`: 6 files; start at `prototype-features.md`.
-- `sales-channels-*`: 8 files.
+- `sales-channels-*`: 7 files.
 - `storefront-api-*`: 9 files.
 - `workspace-notification-*`: 8 files.
 

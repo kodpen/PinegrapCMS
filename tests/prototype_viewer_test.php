@@ -931,3 +931,182 @@ function test_prototype_frame_inject_copes_without_head_or_body()
 	pg_assert_contains('<p>bare</p>', $out);
 	pg_assert_contains('<script id="pg-proto-frame">', $out);
 }
+
+// A layout with three flows over the fixture rows: f1 walks 12, the live
+// page 13 and 11; f2 holds the live page only; f3 a foreign page and 15.
+function prototype_viewer_test_flow_layout()
+{
+	return json_encode(array(
+		'v' => 1,
+		'tabs' => array(),
+		'flows' => array(
+			array('id' => 'f1', 'name' => 'Buying <a> product', 'pages' => array(
+				array('p' => 12, 'note' => "Pick any product.\nThen go on."),
+				array('p' => 13, 'note' => 'Live, not drawn.'),
+				array('p' => 11, 'note' => ''),
+			)),
+			array('id' => 'f2', 'name' => 'Spring campaign', 'pages' => array(array('p' => 13, 'note' => ''))),
+			array('id' => 'f3', 'name' => '', 'pages' => array(array('p' => 99, 'note' => ''), array('p' => 15, 'note' => 'Write to us.'))),
+		),
+	));
+}
+
+function test_prototype_flow_id_takes_only_the_flow_shape()
+{
+	pg_assert_same('f1', pg_proto_flow_id('f1'));
+	pg_assert_same('f204', pg_proto_flow_id('f204'));
+	pg_assert_same('', pg_proto_flow_id('f0'), 'no flow zero');
+	pg_assert_same('', pg_proto_flow_id('F1'));
+	pg_assert_same('', pg_proto_flow_id('f1 '));
+	pg_assert_same('', pg_proto_flow_id('f1234567'), 'longer than an id');
+	pg_assert_same('', pg_proto_flow_id(array('f1')));
+	pg_assert_same('', pg_proto_flow_id(null));
+}
+
+function test_prototype_flow_pick_keeps_the_flow_drafts_in_order()
+{
+	$pages = pg_proto_page_set(prototype_viewer_test_rows(), 50, array(60), '');
+	$flow = pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'f1', $pages);
+
+	pg_assert_same('f1', $flow['id']);
+	pg_assert_same('Buying <a> product', $flow['name']);
+	// The live page 13 is no draft: left out, the order kept.
+	pg_assert_same(array(array('id' => 12, 'note' => "Pick any product.\nThen go on."), array('id' => 11, 'note' => '')), $flow['steps']);
+
+	// A flow none of whose pages is a draft stands without steps.
+	$none = pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'f2', $pages);
+	pg_assert_same(array(), $none['steps']);
+
+	// A foreign page goes, an unnamed flow keeps its empty name.
+	$third = pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'f3', $pages);
+	pg_assert_same(array(array('id' => 15, 'note' => 'Write to us.')), $third['steps']);
+	pg_assert_same('', $third['name']);
+
+	// Unknown, badly shaped or on no layout: no flow.
+	pg_assert_same(null, pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'f9', $pages));
+	pg_assert_same(null, pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'x1', $pages));
+	pg_assert_same(null, pg_proto_flow_pick('', 'f1', $pages));
+	pg_assert_same(null, pg_proto_flow_pick('{broken', 'f1', $pages));
+	pg_assert_same(null, pg_proto_flow_pick(prototype_viewer_test_flow_layout(), 'f1', array()));
+}
+
+function test_prototype_flow_list_reads_every_flow()
+{
+	$pages = pg_proto_page_set(prototype_viewer_test_rows(), 50, array(60), '');
+	$list = pg_proto_flow_list(prototype_viewer_test_flow_layout(), $pages);
+
+	pg_assert_same(array('f1', 'f2', 'f3'), array_map(function ($flow) { return $flow['id']; }, $list));
+	pg_assert_same(2, count($list[0]['steps']));
+	pg_assert_same(array(), pg_proto_flow_list('', $pages));
+}
+
+function test_prototype_flow_base_adds_the_flow_and_the_step()
+{
+	pg_assert_same('/p.php?flow=f2', pg_proto_flow_base('/p.php', 'f2', 1));
+	pg_assert_same('/p.php?link=abc&flow=f2&step=3', pg_proto_flow_base('/p.php?link=abc', 'f2', 3));
+	pg_assert_same('/p.php?link=abc', pg_proto_flow_base('/p.php?link=abc', '', 3), 'no flow');
+	pg_assert_same('/p.php?flow=f2&page=12', pg_proto_viewer_url(pg_proto_flow_base('/p.php', 'f2', 0), 12));
+}
+
+function prototype_viewer_test_flow_view($current, $step = 0)
+{
+	$view = prototype_viewer_test_view();
+	$view['flows'] = pg_proto_flow_list(prototype_viewer_test_flow_layout(), $view['pages']);
+	$view['flow'] = $view['flows'][0];
+	$view['flow_step'] = $step;
+	$view['current'] = $current;
+
+	return $view;
+}
+
+function test_prototype_shell_plays_a_flow()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_flow_view(12));
+
+	// The bar's select shows the flow, under the group "Flows".
+	pg_assert_contains('<optgroup label="Flows">', $html);
+	pg_assert_contains('<option value="/pinegrap/prototype.php?flow=f1&amp;page=12" selected>Buying &lt;a&gt; product</option>', $html);
+	pg_assert_contains('<optgroup label="Pages">', $html);
+	pg_assert_false(strpos($html, '<option value="/pinegrap/prototype.php?page=12" selected>') !== false, 'the page is not the one selected');
+	pg_assert_contains('Page 1 of 2', $html);
+
+	// Previous and next walk the flow, not the tabs.
+	pg_assert_contains('href="/pinegrap/prototype.php?flow=f1&amp;page=11" title="Next page"', $html);
+	pg_assert_contains('aria-disabled="true" title="Previous page"', $html);
+
+	// The note, escaped plain text, its line breaks kept by the strip.
+	pg_assert_contains('id="pg-proto-note"', $html);
+	pg_assert_contains("Pick any product.\nThen go on.", $html);
+	pg_assert_contains('white-space: pre-line', $html);
+
+	// "Leave the flow" goes back to all pages, on the same page.
+	pg_assert_contains('id="pg-proto-leave" href="/pinegrap/prototype.php?page=12"', $html);
+
+	// Clicks in the frame keep the flow and the step they leave from.
+	pg_assert_contains('var viewer = "/pinegrap/prototype.php?flow=f1";', $html);
+}
+
+function test_prototype_shell_shows_no_note_strip_for_a_page_without_one()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_flow_view(11));
+
+	pg_assert_contains('Page 2 of 2', $html);
+	pg_assert_false(strpos($html, 'id="pg-proto-note"') !== false);
+	pg_assert_contains('href="/pinegrap/prototype.php?flow=f1&amp;page=12" title="Previous page"', $html);
+	pg_assert_contains('var viewer = "/pinegrap/prototype.php?flow=f1\u0026step=2";', $html);
+}
+
+function test_prototype_shell_off_the_path_leads_back()
+{
+	// Page 15 is a draft outside the flow, left from step 2.
+	$html = pg_proto_shell_html(prototype_viewer_test_flow_view(15, 2));
+
+	pg_assert_contains('Off the path', $html);
+	pg_assert_contains('id="pg-proto-back" href="/pinegrap/prototype.php?flow=f1&amp;page=11"', $html);
+	pg_assert_contains('Back to page 2', $html);
+	pg_assert_false(strpos($html, 'Page 2 of 2') !== false);
+	pg_assert_false(strpos($html, 'id="pg-proto-note"') !== false);
+	pg_assert_contains('var viewer = "/pinegrap/prototype.php?flow=f1\u0026step=2";', $html);
+
+	// A step out of range is held to the flow.
+	$far = pg_proto_shell_html(prototype_viewer_test_flow_view(15, 40));
+	pg_assert_contains('Back to page 2', $far);
+	$none = pg_proto_shell_html(prototype_viewer_test_flow_view(15, 0));
+	pg_assert_contains('Back to page 1', $none);
+}
+
+function test_prototype_shell_offers_no_flow_without_a_page_to_show()
+{
+	$view = prototype_viewer_test_view();
+	$view['flows'] = pg_proto_flow_list(prototype_viewer_test_flow_layout(), $view['pages']);
+	$html = pg_proto_shell_html($view);
+
+	pg_assert_contains('<option value="/pinegrap/prototype.php?flow=f1&amp;page=12">Buying &lt;a&gt; product</option>', $html);
+	pg_assert_contains('<option disabled>Spring campaign · This flow has no page to show.</option>', $html);
+	// An unnamed flow is named as the editor names it.
+	pg_assert_contains('>Untitled flow</option>', $html);
+	// Not playing: the page is the one selected, the count as before.
+	pg_assert_contains('<option value="/pinegrap/prototype.php?page=12" selected>', $html);
+	pg_assert_false(strpos($html, 'id="pg-proto-leave"') !== false);
+
+	// A flow without steps is never played.
+	$view['flow'] = $view['flows'][1];
+	pg_assert_false(strpos(pg_proto_shell_html($view), 'id="pg-proto-leave"') !== false);
+}
+
+function test_prototype_shell_without_flows_draws_no_groups()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_view());
+
+	pg_assert_false(strpos($html, '<optgroup') !== false);
+}
+
+function test_prototype_php_reads_the_flow_beside_the_page()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+
+	pg_assert_contains("pg_proto_flow_id(isset(\$_GET['flow']) ? \$_GET['flow'] : '')", $source);
+	pg_assert_contains('pg_proto_design_flows(', $source);
+	// A password link's form and a team link's sign-in keep the flow.
+	pg_assert_contains('pg_proto_flow_base($pg_proto_base, $pg_proto_flow_asked, $pg_proto_step_asked)', $source);
+}

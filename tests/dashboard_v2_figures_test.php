@@ -182,6 +182,10 @@ function test_dashboard_v2_shortcuts_pool_and_pick()
 		pg_assert_true(in_array($shortcut['gate'], pg_dashboard_v2_figure_gates(), true), $key . ' gate');
 	}
 
+	// Page Design Studio opens the screen the main menu's entry opens, not
+	// the old "All Page Styles" list.
+	pg_assert_same('view_system_styles.php', $pool['visual_editor']['url']);
+
 	pg_assert_same(array('new_page', 'forms'),
 		pg_dashboard_v2_shortcuts_pick(array('new_page', 'orders', 'forms', 'new_page'), array('new_page', 'forms')));
 	pg_assert_same(6, count(pg_dashboard_v2_shortcuts_pick(array_keys($pool), array_keys($pool))));

@@ -5000,10 +5000,11 @@ function output_menu($properties = false)
             $menu_items[23]['color_class'] = 'workspace-color';
             $menu_items[23]['title'] = 'Workspace';
             $menu_items[23]['context'] = true;
-            // The notifications the Workspace list places on its rows, their
-            // sum: one bounded count, as this row draws on every panel page.
+            // The notifications the Workspace list places on its rows and
+            // its tools dock's cells, their sum: one bounded count, as this
+            // row draws on every panel page.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
-            $menu_items[23]['badge'] = ws_notice_count((int) $user['id']);
+            $menu_items[23]['badge'] = ws_notice_count((int) $user['id'], $ws_menu_rights);
             $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
             // The panel holds the Workspace list - the channels, discussions,
             // groups and the workspace's screens - drawn by

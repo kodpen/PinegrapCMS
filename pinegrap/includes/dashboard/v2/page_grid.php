@@ -216,6 +216,7 @@ function pg_dashboard_v2_edit_strings()
         'move'        => lang('Move {var:1}'),
         'moved'       => lang('Moved to place {var:1} of {var:2}'),
         'edit_card'   => lang('Edit {var:1}'),
+        'card_settings' => lang('Card settings'),
         'width'       => lang('Width'),
         'narrow'      => lang('Narrow'),
         'medium'      => lang('Medium'),
