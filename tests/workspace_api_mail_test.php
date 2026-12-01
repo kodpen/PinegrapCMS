@@ -115,10 +115,13 @@ function test_ws_api_mail_mcp_tools()
 	}
 
 	foreach (array('ws_api_mail_conversations_reply', 'ws_api_mail_messages_send') as $handler) {
-		pg_assert_contains('ws_api_mail_send_gate()', ws_api_mail_test_source($handler), $handler . ' refuses a key');
+		pg_assert_contains('ws_api_mail_send_gate(', ws_api_mail_test_source($handler), $handler . ' refuses a key not allowed');
 	}
 
-	pg_assert_contains('ws_api_person_only(', ws_api_mail_test_source('ws_api_mail_send_gate'), 'a device session or an OAuth connection, never a key');
+	$gate = ws_api_mail_test_source('ws_api_mail_send_gate');
+	pg_assert_contains('api_current_device() !== null', $gate, 'a device session or an OAuth connection passes as before');
+	pg_assert_contains('pg_app_mail_send_verdict(', $gate, 'a key passes only on the rule of Application Access');
+	pg_assert_contains("!== 'email'", $gate, 'a WhatsApp or SMS answer stays closed to a key');
 }
 
 function test_ws_api_mail_writes_check_before_the_rehearsal()

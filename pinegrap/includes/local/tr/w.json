@@ -3908,5 +3908,6 @@
     "writers": "yazarlar",
     "writers, reporters, columnists, staff writers": "yazarlar, muhabirler, köşe yazarları, kadrolu yazarlar",
     "written in #{var:1}": "#{var:1} kanalına yazıldı",
-    "written {var:1} time(s)": "{var:1} kez yazıldı"
+    "written {var:1} time(s)": "{var:1} kez yazıldı",
+    "ws_mail_items: the sending application is being added; {var:1} follows in the next pass": "ws_mail_items: gönderen uygulama ekleniyor; {var:1} sonraki geçişte gelecek"
 }

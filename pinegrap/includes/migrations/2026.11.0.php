@@ -284,6 +284,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_prices();           // 11.0.292
 	upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293
 	upgrade_2026_11_0_ws_direct_kind();          // 11.0.294
+	upgrade_2026_11_0_app_mail_send();           // 11.0.295
 
 }
 
@@ -10017,5 +10018,60 @@ function upgrade_2026_11_0_ws_direct_kind() {
 	} else {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind direct')));
 	}
+
+}
+
+
+
+// 11.0.295 - An application key that may send Workspace e-mail by itself
+// (includes/fn/app_mail_send.php): api_apps.mail_send_boxes lists the
+// mailboxes it may send from (ws_mail_boxes ids, comma separated; empty: not
+// allowed, a key keeps drafts as before) and api_apps.mail_send_daily its
+// limit of mails a day. ws_mail_items.sent_app_id names the application an
+// outgoing mail was sent by, which the day's count reads. Every existing
+// application stays not allowed; the step runs twice without a change.
+function upgrade_2026_11_0_app_mail_send() {
+
+	if (!install_table_exists('api_apps')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'api_apps')));
+
+	} else {
+
+		install_add_column('api_apps', 'mail_send_boxes', 'TEXT NOT NULL');
+
+		install_add_column('api_apps', 'mail_send_daily', 'INT UNSIGNED NOT NULL DEFAULT 0');
+
+	}
+
+	if (!install_table_exists('ws_mail_items')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_mail_items')));
+
+	} else {
+
+		$columns = array(
+			'sent_app_id' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+		);
+
+		if (!install_add_columns_instant('ws_mail_items', $columns)) {
+
+			foreach ($columns as $column => $definition) {
+
+				if (install_pass_spent() && !install_column_exists('ws_mail_items', $column)) {
+
+					install_pause(lang(array('string' => 'ws_mail_items: the sending application is being added; {var:1} follows in the next pass', 'vars' => $column)));
+
+				}
+
+				install_add_column('ws_mail_items', $column, $definition);
+
+			}
+
+		}
+
+	}
+
+	install_note('Application Access: an application can be allowed to send Workspace e-mail by itself, from chosen mailboxes and up to a daily limit. No application is allowed until an administrator turns it on.');
 
 }
