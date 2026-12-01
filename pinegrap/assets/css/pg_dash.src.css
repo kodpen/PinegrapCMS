@@ -3500,7 +3500,8 @@
 
   /* The Users part of Online Engagement: the kicker with its count at the
      end, in the good tone. */
-  .pg-dash-users-title {
+  .pg-dash-users-title,
+  .pg-dash-part-title {
     display: flex;
     justify-content: space-between;
     gap: .5rem;
@@ -3508,6 +3509,21 @@
 
   .pg-dash-users-count {
     color: var(--pgd-good);
+  }
+
+  /* A part with nothing to do says so in the good tone ("Every image is
+     optimized."). */
+  .pg-dash-item-none[data-tone="good"] {
+    color: var(--pgd-good);
+  }
+
+  /* The Needs optimizing part's "Optimize this image": a 44 px target on a
+     phone, as the Users part's "Start Chat". */
+  @media (max-width: 639.98px) {
+    .pg-dash-files-run {
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
   }
 
   @media (max-width: 639.98px) {

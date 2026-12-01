@@ -211,6 +211,12 @@ function pg_dashboard_v2_card_parts()
         'shop' => array(
             'stock' => array('label' => lang('Stock'), 'default' => 1, 'every' => 0),
         ),
+        'files' => array(
+            'optimize' => array('label' => lang('Needs optimizing'), 'default' => 0, 'every' => 0),
+        ),
+        'ga' => array(
+            'pages' => array('label' => lang('Top pages'), 'default' => 0, 'every' => 0),
+        ),
     );
 }
 

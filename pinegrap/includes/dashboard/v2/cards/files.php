@@ -4,7 +4,8 @@
  *
  * The File management card: the room the files take as a ring (images,
  * documents, other, and the disk's free space where the host tells it) and
- * the last uploads. Scoped by widget 18's condition
+ * the last uploads, and the Needs optimizing part (widget 18's list, off at
+ * first). Scoped by widget 18's condition
  * (pg_dashboard_files_where()), so a person never sees a file they could
  * not open from the files screen.
  *
@@ -64,7 +65,57 @@ function pg_dashboard_v2_file_parts($sizes, $free)
     return array('used' => $used, 'parts' => $parts);
 }
 
-function pg_dashboard_v2_card_files($user, $period, $compare)
+/**
+ * The Needs optimizing part: at most five images, largest first, each with
+ * its size (in the warning tone above the size ceiling) and the one-click
+ * "Optimize this image" link where widget 18 draws it, then "N more" to the
+ * images list while more are waiting. With none, one line in the good tone.
+ * Pure.
+ *
+ * @param array  $items     rows of pg_dashboard_files_needs_optimizing()
+ * @param int    $total     every image that needs optimizing
+ * @param bool   $available an image optimizer runs on the server
+ * @param string $token     the CSRF token for optimize.php
+ * @return array title, rows (type, text, note, tone, url, optimize), more,
+ *               more_url, none, optimize_label
+ */
+function pg_dashboard_v2_files_optimize($items, $total, $available, $token)
+{
+    $large = pg_dashboard_files_large_image_bytes();
+    $items = array_slice(array_values((array) $items), 0, 5);
+    $rows = array();
+
+    foreach ($items as $file) {
+        $size = (int) ($file['size'] ?? 0);
+        $id = (int) ($file['id'] ?? 0);
+
+        // send_to is a fixed keyword optimize.php turns into the dashboard's
+        // address, never a URL taken from the query string.
+        $rows[] = array(
+            'type'     => strtoupper(mb_substr((string) ($file['type'] ?? ''), 0, 4)),
+            'text'     => (string) ($file['name'] ?? ''),
+            'note'     => convert_bytes_to_string($size, 'auto'),
+            'tone'     => ($size > $large) ? 'warn' : '',
+            'url'      => 'edit_file.php?id=' . $id,
+            'optimize' => pg_dashboard_files_can_optimize($file, $available)
+                ? 'optimize.php?id=' . $id . '&token=' . rawurlencode((string) $token) . '&send_to=welcome'
+                : '',
+        );
+    }
+
+    $more = max(0, (int) $total - count($rows));
+
+    return array(
+        'title'          => lang('Needs optimizing'),
+        'rows'           => $rows,
+        'more'           => ($more > 0) ? lang(array('string' => '{var:1} more', 'vars' => pg_format_number($more, 0))) : '',
+        'more_url'       => ($more > 0) ? 'view_folders.php?view=images' : '',
+        'none'           => $rows ? '' : lang('Every image is optimized.'),
+        'optimize_label' => lang('Optimize this image'),
+    );
+}
+
+function pg_dashboard_v2_card_files($user, $period, $compare, $parts = array())
 {
     if (((int) $user['role'] >= 3) && !no_acl_check($user['id'])) {
         return array('status' => 'denied');
@@ -98,10 +149,10 @@ function pg_dashboard_v2_card_files($user, $period, $compare)
         'free'     => lang('Free'),
     );
 
-    $parts = array();
+    $ring_parts = array();
 
     foreach ($ring['parts'] as $key => $bytes) {
-        $parts[] = array(
+        $ring_parts[] = array(
             'key'   => $key,
             'label' => $names[$key],
             'value' => $bytes,
@@ -128,17 +179,25 @@ function pg_dashboard_v2_card_files($user, $period, $compare)
 
     $total = $ring['used'] + ($ring['parts']['free'] ?? 0);
 
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'used'       => convert_bytes_to_string($ring['used'], 'auto'),
         'used_note'  => isset($ring['parts']['free']) && ($total > 0)
             ? lang(array('string' => '{var:1}% full', 'vars' => pg_format_number(($ring['used'] / $total) * 100, 0)))
             : lang('in files'),
         'ring_label' => lang('Storage used by files'),
-        'parts'      => $parts,
+        'parts'      => $ring_parts,
         'rows_title' => lang('Last uploads'),
         'rows'       => $rows,
         'empty'      => (empty($rows) && ($ring['used'] <= 0)) ? lang('No files yet.') : '',
         'url'        => 'view_folders.php?view=files',
         'link'       => lang('Go to files'),
-    ));
+    );
+
+    // The Needs optimizing part, only on a card that holds files.
+    if (!empty($parts['optimize']) && ($data['empty'] === '')) {
+        $needs = pg_dashboard_files_needs_optimizing($user, 5);
+        $data['optimize'] = pg_dashboard_v2_files_optimize($needs['items'], $needs['total'], extension_loaded('imagick') || extension_loaded('gd'), $_SESSION['software']['token'] ?? '');
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }

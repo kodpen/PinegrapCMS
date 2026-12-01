@@ -339,6 +339,41 @@
         }
     };
 
+    // The Top pages part, under the sources bar while it is on: the kicker
+    // with "Views" at its end, then a ruled row a page, its views at the end.
+    function topPages(body, part) {
+        if (!part) {
+            return;
+        }
+
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-ga-pages");
+        var title = el("h3", "pg-dash-rows-title pg-dash-part-title");
+        title.appendChild(el("span", "", part.title));
+        title.appendChild(el("span", "", part.aside));
+        box.appendChild(title);
+
+        if (!(part.rows || []).length) {
+            box.appendChild(el("p", "pg-dash-item-none", part.none));
+            body.appendChild(box);
+            return;
+        }
+
+        var list = el("ul", "pg-dash-items");
+        part.rows.forEach(function (row) {
+            var item = el("li", "pg-dash-item");
+            var main = el("span", "pg-dash-item-main");
+            var text = el("span", "pg-dash-item-text", row.text);
+            text.title = row.text;
+            main.appendChild(text);
+            item.appendChild(main);
+            item.appendChild(el("span", "pg-dash-item-value", row.value));
+            list.appendChild(item);
+        });
+        box.appendChild(list);
+        body.appendChild(box);
+    }
+
     // Traffic sources as one stacked bar; the legend carries every share
     // as text, so the colours are never the only place they are.
     pgDash.renderers.ga = function (body, data) {
@@ -373,6 +408,8 @@
             body.appendChild(keys);
             pgDash.chartTips(bar, tips, {parts: parts});
         }
+
+        topPages(body, data.pages);
 
         if (data.url && data.link) {
             var link = el("a", "pg-dash-card-more", data.link);

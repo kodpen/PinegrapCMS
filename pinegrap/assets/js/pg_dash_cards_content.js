@@ -222,8 +222,71 @@
             });
             body.appendChild(list);
         }
+        optimize(body, data.optimize);
         link(body, data.url, data.link);
     };
+
+    // The Needs optimizing part, after the last uploads while it is on: the
+    // largest images first, each with its size and, where the optimizer
+    // takes it, "Optimize this image"; then "N more" to the images list.
+    function optimize(body, part) {
+        if (!part) {
+            return;
+        }
+
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-files-optimize");
+        box.appendChild(el("h3", "pg-dash-rows-title", part.title));
+
+        if (!(part.rows || []).length) {
+            var none = el("p", "pg-dash-item-none", part.none);
+            none.setAttribute("data-tone", "good");
+            box.appendChild(none);
+            body.appendChild(box);
+            return;
+        }
+
+        var list = el("ul", "pg-dash-items");
+        part.rows.forEach(function (row) {
+            var item = el("li", "pg-dash-item");
+            var tag = el("span", "pg-dash-item-tag", row.type);
+            tag.setAttribute("aria-hidden", "true");
+            tag.setAttribute("data-type", String(row.type || "").toLowerCase());
+            item.appendChild(tag);
+
+            var main = el("span", "pg-dash-item-main");
+            var name = el("a", "pg-dash-item-text", row.text);
+            name.href = row.url;
+            name.title = row.text;
+            main.appendChild(name);
+            var note = el("span", "pg-dash-item-note", row.note);
+            if (row.tone) {
+                note.setAttribute("data-tone", row.tone);
+            }
+            main.appendChild(note);
+            item.appendChild(main);
+
+            if (row.optimize) {
+                var run = el("a", "pg-icon-button pg-icon-button-sm pg-dash-item-action pg-dash-files-run");
+                run.href = row.optimize;
+                run.title = part.optimize_label;
+                run.setAttribute("aria-label", part.optimize_label + ": " + row.text);
+                var glyph = el("i", "bi bi-fast-forward-circle");
+                glyph.setAttribute("aria-hidden", "true");
+                run.appendChild(glyph);
+                item.appendChild(run);
+            }
+            list.appendChild(item);
+        });
+        box.appendChild(list);
+
+        if (part.more && part.more_url) {
+            var more = el("a", "pg-dash-card-more", part.more);
+            more.href = part.more_url;
+            box.appendChild(more);
+        }
+        body.appendChild(box);
+    }
 
     // ── Activity ───────────────────────────────────────────────────────────
 
