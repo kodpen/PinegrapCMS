@@ -989,14 +989,20 @@ function pg_office_xlsx_scan($reader, $until_row, $open_styles, $column_styles =
                     $over = false;
                     $formula = ($reader->isEmptyElement || ($formula_text >= PG_OFFICE_EDIT_FORMULA_TEXT)) ? '' : pg_office_reader_text($reader, PG_OFFICE_FORMULA_MAX_LENGTH * 4, $over);
 
+                    // A simple formula is worked out again by the save and
+                    // may be changed like a value; any other stays locked.
+                    $simple = !$over && ($formula !== '') && (pg_office_xlsx_simple_formula($formula, $kind, $spread, $linked) !== null);
+
+                    // A locked formula's text is only the cell's label; an
+                    // open one goes whole, as the grid works it out and opens
+                    // it in the cell's editor, where a cut text would read as
+                    // another formula.
                     if ($formula !== '') {
-                        $out['formulas'][$cell] = mb_substr($formula, 0, PG_OFFICE_EDIT_FORMULA_LABEL, 'UTF-8');
+                        $out['formulas'][$cell] = $simple ? $formula : mb_substr($formula, 0, PG_OFFICE_EDIT_FORMULA_LABEL, 'UTF-8');
                         $formula_text += strlen($out['formulas'][$cell]);
                     }
 
-                    // A simple formula is worked out again by the save and
-                    // may be changed like a value; any other stays locked.
-                    if ($over || ($formula === '') || (pg_office_xlsx_simple_formula($formula, $kind, $spread, $linked) === null)) {
+                    if (!$simple) {
                         $out['locked'][$cell] = 'formula';
                         unset($out['open'][$cell], $out['closed'][$cell]);
                     }
