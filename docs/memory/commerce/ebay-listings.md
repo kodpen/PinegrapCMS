@@ -16,7 +16,7 @@ module: ebay
 - `pg_ebay_identifier()`: 12 digits UPC; 8, 13, 14 digits EAN; else the site's text (`pg_ebay_does_not_apply()`: "Does not apply", DE/AT/CH "Nicht zutreffend", FR "Non applicable", IT "Non applicabile", ES "No aplicable", NL/BE "Niet van toepassing", PL "Nie dotyczy") under UPC on EBAY_US/EBAY_CA, EAN elsewhere. The barcode is the product's first (`mp_listing_items()` now fills `barcode` for every provider, refusing none for it outside barcode-keyed ones).
 
 ## How is the price worked out?
-- `pg_ebay_offer_price($price_major, $rate)`: price in hundredths, times the rate from the shop's currency (`mp_ebay_rate()`, `pg_currency_rate()` of today, 1 for the same currency), `round()` to the cent. No rate refuses the article naming both currencies. SC5's stock and price send reuses it.
+- `pg_ebay_offer_price($price_major, $rate)`: price in hundredths, times the rate from the shop's currency (`mp_ebay_rate()`, 1 for the same currency), `round()` to the cent. The rate is `1 / pg_currency_rate()` of today (`pg_ebay_market_rate()`): the table holds base units per unit of the currency. Before #12687's fix it was used unturned: prices about 38 times too high from a TRY shop on eBay.de. No rate refuses the article naming both currencies. SC5's stock and price send reuses it.
 
 ## What is refused before any call?
 - No location or policy chosen; no rate; SKU empty or over 50; title empty or over 80 (never cut); a picture not on https; no price. Written on the article row by `mp_sync_send_listings()`.

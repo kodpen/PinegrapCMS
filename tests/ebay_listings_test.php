@@ -143,6 +143,19 @@ function test_ebay_offer_price_is_converted_and_rounded_to_the_cent()
 	pg_assert_same('', pg_ebay_offer_price(0, 1.0));
 }
 
+function test_ebay_market_rate_turns_the_stored_rate_round()
+{
+	// The rates table holds base units per one unit of the currency: 38.5
+	// TRY per EUR is 1 / 38.5 EUR per TRY.
+	pg_assert_same(0.04, round(pg_ebay_market_rate(25), 10));
+	pg_assert_same(1.0, pg_ebay_market_rate('1'));
+	pg_assert_same('100.00', pg_ebay_offer_price(3850, pg_ebay_market_rate(38.5)), '3,850 TRY on eBay.de is 100 EUR');
+	pg_assert_same('3850.00', pg_ebay_offer_price(100, pg_ebay_market_rate(1 / 38.5)), '100 EUR on a TRY site is 3,850');
+	pg_assert_same(null, pg_ebay_market_rate(0));
+	pg_assert_same(null, pg_ebay_market_rate(-2));
+	pg_assert_same(null, pg_ebay_market_rate('x'));
+}
+
 function test_ebay_group_key_is_the_group_name_or_a_stable_one()
 {
 	pg_assert_same('CHAIR', pg_ebay_group_key('CHAIR'));

@@ -465,6 +465,23 @@ function pg_etsy_quantity_max()
 }
 
 /**
+ * The rate from the base currency to the Etsy shop's, from the rates table's: the table holds base units per
+ * one unit of the currency, a price is multiplied by the other way round.
+ * null when the stored rate is missing or not positive. Pure.
+ *
+ * @param float|string|null $base_per_unit  pg_currency_rate()['rate']
+ * @return float|null
+ */
+function pg_etsy_market_rate($base_per_unit)
+{
+    if (!is_numeric($base_per_unit) || ((float) $base_per_unit <= 0)) {
+        return null;
+    }
+
+    return 1 / (float) $base_per_unit;
+}
+
+/**
  * The price a listing is sent at, in the shop's currency: the shop's price
  * (price_major) times the rate from the base currency, rounded half away
  * from zero to the cent. '' when there is no price or no rate. Pure.
