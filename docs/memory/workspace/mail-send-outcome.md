@@ -1,6 +1,6 @@
 ---
 name: mail-send-outcome
-description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outcome(), #8646): sent is final, only the current attempt fails it, the unwritten row id race, a deleted queue row
+description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outcome(), #8646): sent is final, the current attempt, an off box or unreadable file, Send again, a deleted queue row
 ---
 
 ## What does ws_mail_send_outcome() do?
@@ -13,6 +13,13 @@ description: How the queue's outcome reaches a Workspace mail (ws_mail_send_outc
 ## Why these rules?
 - The queue may send a row and call the handler before `ws_mail_send_dispatch()` writes the row's id on the item (`pg_mail_enqueue()` writes `send_after = 0`), so the reference carries the row the item named before (`<item>:<previous row>`).
 - Retry on the Mail queue screen can bring `sent` after `failed`, and an old row after Send again: `core/mail-queue-outcome.md`. The send path: `mail-send.md`.
+
+## What fails a mail before it leaves?
+- `ws_mail_send_dispatch()`: a box deleted or switched off (`ws_mail_send_box_on()`, as `ws_mail_reply_blocked()`), so a mail waiting for Undo send or Send later never leaves from it; Send again is refused then.
+- A file of its messages that cannot be read now (`ws_mail_send_files()`: Files row deleted, object store silent): `email()` would skip it and the mail leave without it (#12706). Reason "The file … could not be read, so the e-mail was not sent.", Send again.
+
+## Who may press Send again?
+- Action `ws_mail_resend`: anyone who may send from the item's channel (`ws_mail_can_answer()`, team only), the same rule as sending; the conversation is the channel's. Hourly limit and the bounce list again. One press counts: `failed` → `queued` only where the row still reads failed. Refused while the box is switched off.
 
 ## And a mail whose queue row is gone?
 - Delete on the Mail queue screen tells the handler `failed` (`core/mail-queue-outcome.md`), so the card reads Not sent with "It was deleted from the mail queue before it was sent.", Send again and the writer's `mail_unsent`.
