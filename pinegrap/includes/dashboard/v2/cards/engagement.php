@@ -265,7 +265,9 @@ function pg_dashboard_v2_people($user)
             'title'   => function_exists('get_absolute_time')
                 ? get_absolute_time(array('timestamp' => $seen, 'timezone_type' => 'site', 'format' => 'plain_text'))
                 : '',
-            'chat_ok' => $chat && pg_chat_can_pair($user['role'], $person['user_role'], (int) $user['id'], (int) $person['id']),
+            // Two people of the team open their direct message instead.
+            'chat_ok' => $chat && (pg_chat_can_pair($user['role'], $person['user_role'], (int) $user['id'], (int) $person['id'])
+                || pg_chat_pair_is_direct((int) $user['id'], (int) $person['id'])),
         );
     }
 
