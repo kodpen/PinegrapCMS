@@ -7,7 +7,7 @@ description: A throwaway Pinegrap install on the owner's Windows machine without
 - When a path needs a database and dev's database must not be written (`dev-machine-testing.md`). `tools/setup_sandbox.sh` is Linux only (apt, sudo); this does the same by hand from the session's scratch folder in about five minutes (2026-11-10). Say in the PR why a unit test could not reach the path.
 
 ## How is the database made?
-- The machine's MySQL 8.0 binaries (`C:\Program Files\MySQL\MySQL Server 8.0\bin`) run a second server; the `MySQL80` service on 3306 is dev's and is never used. `mysqld --no-defaults --initialize-insecure --basedir=… --datadir=<scratch>/mysql/data`, then start it in the background with `--port=33917 --bind-address=127.0.0.1 --mysqlx=OFF --skip-log-bin`.
+- The machine's MySQL 8.0 binaries (`C:\Program Files\MySQL\MySQL Server 8.0\bin`; on the second PC `C:\dev\tools\mysql\bin`, `second-dev-machine.md`) run a second server; the `MySQL80` service on 3306 is dev's and is never used. `mysqld --no-defaults --initialize-insecure --basedir=… --datadir=<scratch>/mysql/data`, then start it in the background with `--port=33917 --bind-address=127.0.0.1 --mysqlx=OFF --skip-log-bin`.
 - Create the database and a `mysql_native_password` user through `mysql --no-defaults -h 127.0.0.1 -P 33917 -u root`. A user that exists only there cannot write dev by mistake.
 - The product calls `mysqli_connect(DB_HOST, …)` with no port, and mysqli does not read `host:port`: give every PHP that should reach the sandbox `-d mysqli.default_port=33917`, the built-in server and CLI scripts alike.
 
