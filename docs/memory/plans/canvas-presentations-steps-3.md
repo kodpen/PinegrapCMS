@@ -16,8 +16,9 @@ description: Plan canvas-presentations, CP3b: a presentation saves as a .pptx, a
 - Opened again: the document while the file still holds those bytes; a .pptx changed outside opens as a design file (`ui/image-editor-design-file.md`), scenes of one canvas.
 
 ## CP3b: the Save button (the document head's split button)
-- On a presentation: "Save" writes the .pptx. Under the arrow, in this order: "Save a copy", "Save this scene as a picture (PNG)", "All scenes as a PDF…" (CP3's row), "Export settings…".
-- On a canvas of one scene that is no presentation: as today.
+- On a presentation: "Save" writes the .pptx. Under the arrow, in this order: "Save a copy", "Save this scene as a picture (PNG)", "Save as a video…", "Save as an animated picture (GIF)…", "All scenes as a PDF…" (CP3's row), "Export settings…".
+- Owner (2026-12-01, channel message 218): the top bar's "Save animation" button leaves; its two rows under the arrow open the Save animation dialog on MP4 and on GIF, every scene taken as today. The dialog keeps its other formats.
+- On a canvas of one scene that is no presentation: "Save" as today, the same two rows under its arrow.
 - A canvas kept as a .png that has gained a second scene: "Save" still writes its .png (a replace keeps its type), a notice says once "This canvas has {n} scenes. Save it as a presentation to keep them in one file." with the button "Save as a presentation", which writes the .pptx beside it and goes on in that file. The .png stays.
 - CP3's note "The picture is scene {n} of {total}" stays on the picture row's result.
 
