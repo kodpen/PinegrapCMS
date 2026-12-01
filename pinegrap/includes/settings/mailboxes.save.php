@@ -11,7 +11,8 @@
  * incoming mail rule's Add rule (ws_mail_rule_add, the fields ws_mail_rule_*)
  * and Delete (ws_mail_rule_delete, value "<box id>:<rule id>"), or a
  * mailbox's Remove (ws_mail_remove, value its id) and Turn off or on
- * (ws_mail_switch, "<id>:off" or "<id>:on"), from its row's menu.
+ * (ws_mail_switch, "<id>:off" or "<id>:on"), from its row's menu, or the
+ * Discard of a box Add a mailbox left before Finish (ws_mail_add_discard).
  *
  * Runs in the scope of includes/settings/screen.php or of
  * pg_settings_apply(), after the token check and after post_value() is
@@ -49,6 +50,15 @@ if ((post_value('ws_mail_add_test') !== null) && ws_mail_ready()) {
     }
 
     $liveform->add_notice(lang('Connection tested: the inbox is read.') . ' ' . lang('The mailbox is not saved yet: finish the last step.'));
+    return;
+}
+
+// Discard on the list's row of a box Add a mailbox left before Finish:
+// what its test or sign-in kept in the session goes; no table is written.
+if (post_value('ws_mail_add_discard') !== null) {
+    pg_settings_stored_nothing(true);
+    ws_mail_add_pending(false);
+    $liveform->add_notice(lang('The mailbox that waited for its last step was discarded.'));
     return;
 }
 

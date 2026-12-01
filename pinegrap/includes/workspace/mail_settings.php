@@ -2138,8 +2138,10 @@ function ws_mail_settings_card($self_url, $viewer, $form = null)
 
     if ($form !== null) {
         // The list's rows, or its empty state (the Design examples' "A
-        // list's empty state").
-        $rows = $boxes ? '<div class="pg-card-inner ws-agset-list">' . $rows . '</div>'
+        // list's empty state"); a box Add a mailbox left before Finish
+        // first (ws_mail_add_waiting_row()).
+        $waiting = (function_exists('ws_mail_add_waiting_row') && empty($_GET['search'])) ? ws_mail_add_waiting_row(ws_mail_add_pending(), $form) : '';
+        $rows = ($boxes || ($waiting !== '')) ? '<div class="pg-card-inner ws-agset-list">' . $waiting . ($boxes ? $rows : '') . '</div>'
             : '<div class="pg-card-inner"><div class="ws-empty py-5"><i class="bi bi-inbox" aria-hidden="true"></i>' . h(lang('No mailbox yet.')) . '</div></div>';
 
         return pg_settings_fold(ws_mail_settings_rows($viewer, $boxes, $rows, $form)) . ws_mail_settings_script();

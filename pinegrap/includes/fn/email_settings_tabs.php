@@ -139,14 +139,15 @@ function pg_email_tab_panel_html($key, $tab, $cards, $tabbed, $shown)
  * The Mailboxes tab's own buttons, by their posted name: Finish of Add a
  * mailbox and a box drawer's save, Test connection (the sheet's and a
  * box's), Turn off or on, Remove, Bring in an .eml file, Allow again, and
- * the incoming mail rules' Add rule and Delete. Pure.
+ * the incoming mail rules' Add rule and Delete, and Discard of a box Add a
+ * mailbox left before Finish. Pure.
  *
  * @return string[]
  */
 function pg_email_mailbox_actions()
 {
     return array('ws_mail_box_save', 'ws_mail_add_test', 'ws_mail_test', 'ws_mail_switch', 'ws_mail_remove',
-        'ws_mail_eml', 'ws_mail_allow', 'ws_mail_rule_add', 'ws_mail_rule_delete');
+        'ws_mail_eml', 'ws_mail_allow', 'ws_mail_rule_add', 'ws_mail_rule_delete', 'ws_mail_add_discard');
 }
 
 /**

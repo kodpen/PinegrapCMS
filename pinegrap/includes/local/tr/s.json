@@ -3765,6 +3765,7 @@
     "Signed in with the address you sent it from, open it from My Account: its page shows the status and our messages.": "Gönderdiğiniz adresle oturum açıp Hesabım'dan açın: sayfası durumu ve mesajlarımızı gösterir.",
     "Signed in with the passkey": "Oturumun açıldığı geçiş anahtarı:",
     "Signed in with the passkey {var:1}": "{var:1} geçiş anahtarıyla oturum açıldı",
+    "Signed in. Finish stores it.": "Giriş yapıldı. Bitir ile kaydedilir.",
     "Signed on {var:1}": "{var:1} tarihinde imzalandı",
     "Signed out": "Oturum kapalı",
     "Signed up": "Kaydoldu",

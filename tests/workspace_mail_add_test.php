@@ -201,3 +201,20 @@ function test_workspace_mail_add_wiring()
 		pg_assert_contains($part, $script);
 	}
 }
+
+// A passed test left without Finish: the Mailboxes list shows a row with
+// Continue (opens the sheet where it left) and Discard (drops what waits).
+function test_workspace_mail_add_waiting_row()
+{
+	pg_assert_same('', ws_mail_add_waiting_row(null, 'f'), 'nothing waits: no row');
+	pg_assert_same('', ws_mail_add_waiting_row(array('step' => 'signin', 'result' => array('ok' => false, 'title' => 'x')), 'f'), 'a refused sign-in is no half-made box');
+
+	$row = ws_mail_add_waiting_row(array('step' => 'details', 'fields' => array('user' => 'info@example.com', 'host' => 'imap.example.com', 'address' => ''), 'result' => array('ok' => true, 'title' => 't')), 'pg_form');
+
+	pg_assert_contains(h(lang('A mailbox is waiting for its last step')), $row);
+	pg_assert_contains('info@example.com', $row, 'names what was tested');
+	pg_assert_contains(h(lang('Not saved yet')), $row, 'its pill');
+	pg_assert_contains('<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-mail-add-continue>' . h(lang('Continue')) . '</button>', $row);
+	pg_assert_contains('<button type="submit" name="ws_mail_add_discard" value="1" form="pg_form" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Discard')) . '</button>', $row);
+	pg_assert_contains("'ws_mail_add_discard'", file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php'), 'Discard is a Mailboxes action: no sending save');
+}
