@@ -81816,7 +81816,7 @@ const StyleDesigner = (function () {
             '.date { margin: 2px 0 16px; color: #59636e; }' +
             'h2 { margin: 16px 0 8px; font-size: 12pt; border-bottom: 1px solid #d1d9e0; padding-bottom: 4px; break-after: avoid; }' +
             '.level { display: flex; flex-wrap: wrap; gap: 8px; }' +
-            '.box { width: 56mm; border: 1px solid #d1d9e0; border-radius: 6px; padding: 6px 8px; break-inside: avoid; page-break-inside: avoid; }' +
+            '.box { width: 54mm; border: 1px solid #d1d9e0; border-radius: 6px; padding: 6px 8px; break-inside: avoid; page-break-inside: avoid; }' +
             '.name { font-weight: 600; overflow-wrap: anywhere; }' +
             '.title, .under { color: #59636e; font-size: 9pt; overflow-wrap: anywhere; }' +
             '.status { margin-top: 4px; font-size: 9pt; }';
