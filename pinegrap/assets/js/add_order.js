@@ -734,7 +734,9 @@
         var out = [];
         [50, 100, 500, 1000].forEach(function (step) {
             var value = Math.ceil(lira / step) * step;
-            if ((value > lira) && (out.indexOf(value) === -1) && (out.length < 3)) {
+            // Above the total itself: 100 covers 99.50 though 99.50 rounds
+            // up to 100.
+            if (((value * 100) > total) && (out.indexOf(value) === -1) && (out.length < 3)) {
                 out.push(value);
             }
         });
