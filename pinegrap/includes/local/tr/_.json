@@ -448,6 +448,7 @@
     "/mystatus out 18:00 At the dentist": "/durumum dışarıda 18:00 Dişçideyim",
     "/note Accounts contact: Selin, ext. 204": "/not Muhasebe irtibatı: Selin, dahili 204",
     "/notify mentions": "/bildirim anma",
+    "/notify never": "/bildirim hiç",
     "/plan @ayse": "/plan @ayse",
     "/poll Which day for the launch? | Tuesday | Wednesday": "/oylama Lansman hangi gün? | Salı | Çarşamba",
     "/postpone T-42 +2d": "/ertele G-42 +2g",

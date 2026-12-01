@@ -15630,6 +15630,15 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-direct-pick-name {
   font-weight: 600;
 }
+/* The list's "Direct messages are off. Turn on Chat": the whole sentence,
+   on two lines in a narrow list rather than cut. */
+.ws-side-direct-door {
+  align-items: flex-start;
+}
+.ws-side-direct-door .ws-channel-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 /* The list's "Direct messages": a face in the row's icon place. */
 .ws-side-face {
   --bs-avatar-size: 1.25rem;
@@ -20153,6 +20162,20 @@ a.ws-chip-message:hover,
   .ws-picker-flow-row .ws-picker-meta {
     display: none;
   }
+}
+/* A command of a direct message: its description goes under the command,
+   whole, on as many lines as it needs. */
+.ws-picker-item.ws-picker-wrap {
+  flex-wrap: wrap;
+  row-gap: .125rem;
+}
+.ws-picker-item.ws-picker-wrap .ws-picker-meta {
+  flex: 1 0 100%;
+  max-width: none;
+  padding-left: 2rem;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
 }
 /* A label with a second line under it (a slash command and its example). */
 .ws-picker-item .ws-picker-text {

@@ -216,7 +216,7 @@ function test_workspace_command_picker_js_wiring()
 	// The composer passes whether it is a discussion's, and groups only an
 	// untyped list longer than it shows.
 	pg_assert_contains("var inThread = !!self.isThread || !!(self.channel && (self.channel.kind === 'thread'));", $source, 'the list knows a discussion\'s box');
-	pg_assert_contains("}) : BOOT.commands;", $source, 'a channel offers every command; a direct message its own (ws_direct_commands())');
+	pg_assert_contains("var offered = direct ? directCommandRows(BOOT.commands, direct) : BOOT.commands;", $source, 'a channel offers every command; a direct message its own (ws_direct_commands())');
 	pg_assert_contains("commandPickerRows(offered, query, inThread, !inThread && !!(self.briefing && self.briefing.catchup && self.briefing.recap), flowsHere, hereIds)", $source, 'and where the catch-up line sums up');
 	pg_assert_contains("if ((query === '') && shown && (shown.scrollHeight > shown.clientHeight + 1)) {", $source, 'headers only when nothing is typed and the list is longer than it shows');
 	pg_assert_contains('commandPickerGroups(commands, BOOT.command_groups)', $source, 'the groups in the server\'s order');

@@ -2050,6 +2050,7 @@
     "Opens the purchase order form with the listed products and quantities; nothing is saved or sent until you save it.": "Satın alma siparişi formunu listelenen ürün ve miktarlarla açar; siz kaydedene kadar hiçbir şey kaydedilmez ya da gönderilmez.",
     "Opens the same document through this panel, with your own session instead of a key.": "Aynı belgeyi bu panel üzerinden, anahtar yerine kendi oturumunuzla açar.",
     "Opens the search on this channel with the words. Nothing is posted.": "Bu kanalda aramayı yazılan kelimelerle açar. Hiçbir şey gönderilmez.",
+    "Opens the search on this conversation with the words. Nothing is posted.": "Bu konuşmada aramayı bu kelimelerle açar. Hiçbir şey gönderilmez.",
     "Opens the site every 15 minutes and tells you when it does not answer.": "Siteyi 15 dakikada bir açar ve yanıt vermediğinde size haber verir.",
     "Opens the task “{var:1}” and waits until it is done or cancelled, at most {var:2} hours.": "“{var:1}” görevini açar ve en fazla {var:2} saat, görev bitene ya da iptal edilene kadar bekler.",
     "Opens the task “{var:1}” and waits until it is done or cancelled.": "“{var:1}” görevini açar ve görev bitene ya da iptal edilene kadar bekler.",

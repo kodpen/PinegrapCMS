@@ -58,7 +58,7 @@ $contact_parts['chat'] = array('html' => '
                                     ' . lang('Chat') . '
                                 </div>
                                 <div class="card-body">
-                                   <div class="row gy-12">' . $contact_switch('chat_enabled', $chat_enabled_checked, lang('Chat'), h(lang('Team members chat with each other in the panel, and visitors on the site when the bubble is on. Off, no chat shows anywhere.'))) . '
+                                   <div class="row gy-12">' . $contact_switch('chat_enabled', $chat_enabled_checked, lang('Chat'), h(lang('Team members write each other direct messages, and visitors chat on the site when the bubble is on. Off, no chat and no direct message shows anywhere.'))) . '
                                         <div class="col-12">
                                             <label for="chat_upload_folder_id" class="form-label">' . lang('Folder for chat attachments') . '</label>
                                             <select name="chat_upload_folder_id" id="chat_upload_folder_id" class="form-control" aria-describedby="chat_upload_folder_id_help">' . select_folder($chat_upload_folder_id, 0) . '</select>

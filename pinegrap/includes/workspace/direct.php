@@ -240,6 +240,7 @@ function ws_direct_present($viewer, $channel)
         'gone'      => !$team,
         'read_only' => !ws_can_post_channel($viewer, $channel),
         'commands'  => array_keys(ws_direct_commands()),
+        'command_texts' => ws_direct_command_texts(),
     );
 }
 
@@ -648,6 +649,95 @@ function ws_talks_card($user)
 }
 
 /**
+ * The way to the Chat switch in Site Settings (Communication › Chat) for a
+ * person who may open that screen; '' for anybody else.
+ *
+ * @param array $user validate_user()
+ * @return string
+ */
+function ws_direct_switch_url($user)
+{
+    if (!defined('PG_SETTINGS_MENU')) {
+        define('PG_SETTINGS_MENU', true);
+    }
+
+    include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+
+    if (!function_exists('pg_settings_may_open') || !pg_settings_may_open('contact', $user)) {
+        return '';
+    }
+
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . pg_settings_return_url('contact', 'pgset-chat');
+}
+
+/**
+ * The Workspace list's "Direct messages are off. Turn on Chat" row: the
+ * switch's address while the Workspace is on, direct messages are off and
+ * the reader may open the switch ($switch_url not ''); '' otherwise, when
+ * the list draws no section for them. Pure.
+ *
+ * @param bool   $workspace_on ws_enabled()
+ * @param bool   $direct_on    ws_direct_on()
+ * @param string $switch_url   ws_direct_switch_url()
+ * @return string
+ */
+function ws_direct_door($workspace_on, $direct_on, $switch_url)
+{
+    return ($workspace_on && !$direct_on) ? (string) $switch_url : '';
+}
+
+/**
+ * What "New direct message" says when the team has nobody else: the text
+ * and, for a person who may add users (a role above Editor), the way to
+ * Create User. Null while somebody else is there; a search without a match
+ * keeps "Nobody found.". Pure.
+ *
+ * @param int    $people   the people offered (ws_direct_people())
+ * @param int    $role     the reader's role
+ * @param string $add_url  the Create User screen
+ * @return array|null text, add_label, add_url ('' without the link)
+ */
+function ws_direct_picker_empty($people, $role, $add_url)
+{
+    if ((int) $people > 0) {
+        return null;
+    }
+
+    $may_add = ((int) $role < 3);
+
+    return array(
+        'text'      => lang('There is nobody else in the team yet.'),
+        'add_label' => $may_add ? lang('Add a user') : '',
+        'add_url'   => $may_add ? (string) $add_url : '',
+    );
+}
+
+/**
+ * The bell menu of a direct message: every message or never. The other
+ * person is told of every line as if it named them
+ * (ws_direct_notice_tokens()), so "Only when I am mentioned" works there as
+ * every message and is not offered. Pure.
+ *
+ * @return string[]
+ */
+function ws_direct_notify_choices()
+{
+    return array('all', 'none');
+}
+
+/**
+ * The choice the bell menu of a direct message marks: a kept "mentions"
+ * is drawn as "all", the one it behaves as there. Pure.
+ *
+ * @param string $notify ws_channel_members.notify
+ * @return string all | none
+ */
+function ws_direct_notify_shown($notify)
+{
+    return ((string) $notify === 'none') ? 'none' : 'all';
+}
+
+/**
  * The tags a line's notices are sent by: in a direct message the other
  * person is told as if the line mentioned them (once, whatever the line
  * says). Pure.
@@ -719,6 +809,31 @@ function ws_direct_commands()
         'search' => 'ws_search',
         'notify' => 'ws_channel_notify',
         'help'   => '',
+    );
+}
+
+/**
+ * The "/" list's words for the commands of a direct message, which says
+ * "this conversation" where a channel's say "this channel". Pure but for
+ * lang().
+ *
+ * @return array command key => description, example
+ */
+function ws_direct_command_texts()
+{
+    return array(
+        'search' => array(
+            'description' => lang('Opens the search on this conversation with the words. Nothing is posted.'),
+            'example'     => lang('/search invoice March'),
+        ),
+        'notify' => array(
+            'description' => lang('Sets your notifications of this conversation: all or never. Without a word it says the one in force.'),
+            'example'     => lang('/notify never'),
+        ),
+        'help'   => array(
+            'description' => lang('Lists the commands of this conversation and what they do.'),
+            'example'     => lang('/help'),
+        ),
     );
 }
 

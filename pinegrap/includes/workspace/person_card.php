@@ -246,6 +246,11 @@ function ws_person_card($viewer, $channel, $user_id, $now)
  */
 function ws_person_card_action($action, $request)
 {
+    // Answered before ws_handle_action(), which names the action for the
+    // channel's checks: unnamed, a direct message refused the card as an
+    // action it does not class (ws_direct_refusal()).
+    ws_action_current($action);
+
     // With the Workspace off a card opens only from a direct message's head.
     if (!ws_enabled() && !(ws_direct_on() && (ws_talk_request_refusal($action, is_array($request) ? $request : array()) === ''))) {
         return ws_action_error(lang('The workspace is not switched on.'));
