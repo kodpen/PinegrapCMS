@@ -28637,11 +28637,18 @@ html[data-bs-theme="dark"] .ws-cb-chip.active {
 .ws-cb-card.ws-cb-dragging {
     opacity: .5;
 }
-/* My Tasks' Board: the unread dot after a card's title. */
+/* My Tasks' Board: the unread dot after a card's title, beside it. */
+.ws-cb-title-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+}
+.ws-cb-title-row > .ws-cb-title {
+    flex: 0 1 auto;
+    min-width: 0;
+}
 .ws-cb-dot {
-    display: inline-block;
-    margin-left: 6px;
-    vertical-align: 1px;
+    margin-top: .4em;
 }
 .ws-cb-closed .ws-cb-title {
     color: var(--pg-fg-2);
@@ -29881,7 +29888,7 @@ html.ws-flow-layer-on body {
 }
 /* A flow whose finished run holds a notification: the unread dot after
    its name. */
-.wsf-flow-dot {
+.wsf-flow-name > .wsf-flow-dot {
   display: inline-block;
   margin-left: 8px;
   vertical-align: 1px;

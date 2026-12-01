@@ -19,4 +19,7 @@ description: A flow run's inbox line opens that run (?flow=&run=), a failed run'
 ## What does a cancelled run write on its boxes? (#3373 item 5)
 - `ws_flow_cancel_result($effect, $name)`: `task:<id>` → its task stays as it is; `approval:<id>` → its approval request stays open (`workspace-flows-approval-box.md`); anything else (a delay, a box not carried out) → only "Cancelled with the run by …". It used to give the task sentence to every box with an effect (`effect <> ''`), waits and approvals too.
 - The dialog (`askCancel()`) says approval requests stay open; its way out reads "Keep running" (Vazgeç), relabelled after `K.ask()` fills the shared dialog, so workspace.js is untouched.
+
+## Which flow row carries the unread dot?
+- A flow whose finished run holds an unread line the Flows cell counts: `notice` on the flow in the `ws_flow_list` answer and the unread dot after its name in `flowRow()`; opening the flow reads the lines and clears it (`workspace-my-tasks-noticed.md`).
 - Tests `tests/workspace_flow_run_notice_test.php`, `workspace_flows_canvas_test.php` (`…_address_opens_a_run`, `…_live_hint_and_cancel_dialog`, `…_titles_name_their_values`).
