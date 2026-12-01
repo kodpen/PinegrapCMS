@@ -21,7 +21,8 @@ module: office_formula
 - The insert is `insertFunction(text, start, end, name)`, exported on `window.pgOfficeView` and tested under Node.
 
 ## What does it not do yet?
-- SC1 holds today's five functions (all in `count`); SC2 and SC3 of plan `sheet-formulas-calculator` add the rest.
+- Ten functions: SUM, AVERAGE, MIN, MAX, COUNT in `count`; IF, IFERROR, AND, OR, NOT in `condition` (SC2, #12584; their examples stand in IF, `=IF(AND(B2>0,C2>0),1,0)`, as a truth value is no cell's result). SC3 of plan `sheet-formulas-calculator` adds the `number` group.
+- The Turkish names are Excel's (EĞER, EĞERHATA, VE, YADA, DEĞİL); the calculator's unaccented spellings (EGER, DEGIL) are read too, as the name key folds `ğ ş ç ö ü`.
 - "Functions" is translated "Fonksiyonlar", the key the calculator's list already uses; the drawing's "İşlevler" was not put over it.
 
 ## What checks it?

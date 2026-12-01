@@ -6,13 +6,17 @@
  * out. Pure functions: no file, no database, no request.
  *
  * A simple formula holds numbers, cell references and ranges of its own sheet
- * ("A1", "$A$1", "A1:B9"), the operators + - * /, brackets, a leading minus
- * or plus, and the functions SUM, AVERAGE, MIN, MAX and COUNT with one or more
- * arguments. A function may be typed with its English name or, for a panel
- * language that has them, its local name; arguments are parted by "," or ";".
- * Anything else (another function, another sheet, a name, a text constant, a
- * comparison, a whole column, an array formula) is not a simple formula: the
- * reader answers null and the caller keeps the formula as it is.
+ * ("A1", "$A$1", "A1:B9"), the operators + - * / ^, the comparisons
+ * = <> < > <= >=, a percent sign after a value, brackets, a leading minus or
+ * plus, and the functions of pg_office_formula_functions() with the number of
+ * arguments pg_office_formula_arity() allows. A function may be typed with its
+ * English name or, for a panel language that has them, its local name;
+ * arguments are parted by "," or ";". Its result is a number, or a cell's
+ * value as it is: a formula whose result would be a truth value (a comparison,
+ * AND, OR or NOT at its top) is not simple. Anything else (another function,
+ * another sheet, a name, TRUE, FALSE, a text constant, a whole column, an
+ * array formula) is not a simple formula either: the reader answers null and
+ * the caller keeps the formula as it is.
  *
  * The reader gives a tree; from the tree come the cells the formula reads,
  * its text as Excel stores it (English names, commas, no leading "=") and its
@@ -88,7 +92,60 @@ function pg_office_formula_functions()
             'example' => '=COUNT(B2:B9)',
             'help' => lang('Counts the cells that hold a number.'),
         ),
+        'IF' => array(
+            'names' => array('tr' => "E\xC4\x9EER"),
+            'group' => 'condition',
+            'example' => '=IF(B2>100,B2*0.9,B2)',
+            'help' => lang('One value when the condition holds, another when it does not.'),
+        ),
+        'IFERROR' => array(
+            'names' => array('tr' => "E\xC4\x9EERHATA"),
+            'group' => 'condition',
+            'example' => '=IFERROR(B2/C2,0)',
+            'help' => lang('The value, or the second value when the first is an error.'),
+        ),
+        'AND' => array(
+            'names' => array('tr' => 'VE'),
+            'group' => 'condition',
+            'example' => '=IF(AND(B2>0,C2>0),1,0)',
+            'help' => lang('True when every condition holds.'),
+        ),
+        'OR' => array(
+            'names' => array('tr' => 'YADA'),
+            'group' => 'condition',
+            'example' => '=IF(OR(B2>0,C2>0),1,0)',
+            'help' => lang('True when one of the conditions holds.'),
+        ),
+        'NOT' => array(
+            'names' => array('tr' => "DE\xC4\x9E\xC4\xB0L"),
+            'group' => 'condition',
+            'example' => '=IF(NOT(B2>0),0,B2)',
+            'help' => lang('True when the condition does not hold.'),
+        ),
     );
+}
+
+/**
+ * How many arguments a simple function takes and whether a range may be one
+ * of them: [fewest, most, ranges]. IF needs both answers, so that its result
+ * is never a truth value; IF, IFERROR and NOT read one value an argument, so
+ * a range there (which Excel would intersect or spill) is not simple.
+ *
+ * @param string $name English name.
+ * @return array
+ */
+function pg_office_formula_arity($name)
+{
+    switch ($name) {
+        case 'IF':
+            return array(3, 3, false);
+        case 'IFERROR':
+            return array(2, 2, false);
+        case 'NOT':
+            return array(1, 1, false);
+    }
+
+    return array(1, PG_OFFICE_FORMULA_MAX_ARGUMENTS, true);
 }
 
 /**
@@ -199,7 +256,8 @@ function pg_office_formula_function($name, $language = 'en')
 /**
  * A formula's text as tokens, or null when it holds a character or a word no
  * simple formula holds. Each token is [kind, text]: number, word, op
- * (+ - * /), open, close, colon, separator (, or ;).
+ * (+ - * / ^), compare (= <> < > <= >=), percent, open, close, colon,
+ * separator (, or ;).
  *
  * @param string $text
  * @return array|null
@@ -230,7 +288,16 @@ function pg_office_formula_tokens($text)
             continue;
         }
 
-        $kinds = array('+' => 'op', '-' => 'op', '*' => 'op', '/' => 'op', '(' => 'open', ')' => 'close', ':' => 'colon', ',' => 'separator', ';' => 'separator');
+        if (preg_match('/\G(?:<>|<=|>=)/', $text, $match, 0, $position)) {
+            $tokens[] = array('compare', $match[0]);
+            $position += 2;
+            continue;
+        }
+
+        $kinds = array(
+            '+' => 'op', '-' => 'op', '*' => 'op', '/' => 'op', '^' => 'op', '=' => 'compare', '<' => 'compare', '>' => 'compare',
+            '%' => 'percent', '(' => 'open', ')' => 'close', ':' => 'colon', ',' => 'separator', ';' => 'separator',
+        );
 
         if (!isset($kinds[$character])) {
             return null;
@@ -311,17 +378,51 @@ function pg_office_formula_parse($text, $language = 'en')
     }
 
     $state = array('tokens' => $tokens, 'position' => 0, 'depth' => 0, 'language' => (string) $language);
-    $tree = pg_office_formula_parse_sum($state);
+    $tree = pg_office_formula_parse_compare($state);
 
     if (($tree === null) || ($state['position'] !== count($tokens))) {
         return null;
     }
 
-    if (!pg_office_formula_ranges_placed($tree, false)) {
+    if (!pg_office_formula_ranges_placed($tree, false) || !pg_office_formula_gives_number($tree)) {
         return null;
     }
 
     return $tree;
+}
+
+/**
+ * Whether a tree's result is a number or a cell's value, not a truth value:
+ * a comparison, AND, OR or NOT at its top (also in brackets, after a leading
+ * plus, or as an answer of IF or IFERROR there) would give TRUE or FALSE.
+ *
+ * @param array $node
+ * @return bool
+ */
+function pg_office_formula_gives_number($node)
+{
+    $node = pg_office_formula_reference($node);
+
+    if ($node['type'] === 'binary') {
+        return !in_array($node['op'], array('=', '<>', '<', '>', '<=', '>='), true);
+    }
+
+    if ($node['type'] !== 'function') {
+        return true;
+    }
+
+    switch ($node['name']) {
+        case 'AND':
+        case 'OR':
+        case 'NOT':
+            return false;
+        case 'IF':
+            return pg_office_formula_gives_number($node['arguments'][1]) && pg_office_formula_gives_number($node['arguments'][2]);
+        case 'IFERROR':
+            return pg_office_formula_gives_number($node['arguments'][0]) && pg_office_formula_gives_number($node['arguments'][1]);
+    }
+
+    return true;
 }
 
 /**
@@ -333,6 +434,36 @@ function pg_office_formula_parse($text, $language = 'en')
 function pg_office_formula_peek($state)
 {
     return isset($state['tokens'][$state['position']]) ? $state['tokens'][$state['position']] : array(null, null);
+}
+
+/**
+ * Comparisons, the lowest of all operators, left to right.
+ *
+ * @param array $state
+ * @return array|null
+ */
+function pg_office_formula_parse_compare(&$state)
+{
+    $left = pg_office_formula_parse_sum($state);
+
+    while ($left !== null) {
+        list($kind, $text) = pg_office_formula_peek($state);
+
+        if ($kind !== 'compare') {
+            break;
+        }
+
+        $state['position']++;
+        $right = pg_office_formula_parse_sum($state);
+
+        if ($right === null) {
+            return null;
+        }
+
+        $left = array('type' => 'binary', 'op' => $text, 'left' => $left, 'right' => $right);
+    }
+
+    return $left;
 }
 
 /**
@@ -373,12 +504,43 @@ function pg_office_formula_parse_sum(&$state)
  */
 function pg_office_formula_parse_product(&$state)
 {
-    $left = pg_office_formula_parse_unary($state);
+    $left = pg_office_formula_parse_power($state);
 
     while ($left !== null) {
         list($kind, $text) = pg_office_formula_peek($state);
 
         if (($kind !== 'op') || (($text !== '*') && ($text !== '/'))) {
+            break;
+        }
+
+        $state['position']++;
+        $right = pg_office_formula_parse_power($state);
+
+        if ($right === null) {
+            return null;
+        }
+
+        $left = array('type' => 'binary', 'op' => $text, 'left' => $left, 'right' => $right);
+    }
+
+    return $left;
+}
+
+/**
+ * Powers, left to right as in Excel (2^3^2 is 64); a leading minus binds
+ * closer than ^ (-2^2 is 4).
+ *
+ * @param array $state
+ * @return array|null
+ */
+function pg_office_formula_parse_power(&$state)
+{
+    $left = pg_office_formula_parse_unary($state);
+
+    while ($left !== null) {
+        list($kind, $text) = pg_office_formula_peek($state);
+
+        if (($kind !== 'op') || ($text !== '^')) {
             break;
         }
 
@@ -396,7 +558,7 @@ function pg_office_formula_parse_product(&$state)
 }
 
 /**
- * A leading minus or plus, which in Excel binds closer than * and /.
+ * A leading minus or plus, which in Excel binds closer than ^, * and /.
  *
  * @param array $state
  * @return array|null
@@ -418,7 +580,28 @@ function pg_office_formula_parse_unary(&$state)
         return ($operand === null) ? null : array('type' => 'unary', 'op' => $text, 'operand' => $operand);
     }
 
-    return pg_office_formula_parse_primary($state);
+    $node = pg_office_formula_parse_primary($state);
+
+    // A percent sign after a value divides it by 100 (50% is 0.5); it may
+    // stand more than once (50%% is 0.005), each a level of the tree.
+    $levels = 0;
+
+    while ($node !== null) {
+        list($kind) = pg_office_formula_peek($state);
+
+        if ($kind !== 'percent') {
+            break;
+        }
+
+        if ($state['depth'] + (++$levels) > PG_OFFICE_FORMULA_MAX_DEPTH) {
+            return null;
+        }
+
+        $state['position']++;
+        $node = array('type' => 'percent', 'operand' => $node);
+    }
+
+    return $node;
 }
 
 /**
@@ -445,7 +628,7 @@ function pg_office_formula_parse_primary(&$state)
             return null;
         }
 
-        $inner = pg_office_formula_parse_sum($state);
+        $inner = pg_office_formula_parse_compare($state);
         $state['depth']--;
         list($kind) = pg_office_formula_peek($state);
 
@@ -510,10 +693,12 @@ function pg_office_formula_parse_call(&$state, $name)
     $state['position']++;
     $arguments = array();
 
-    while (true) {
-        $argument = pg_office_formula_parse_sum($state);
+    list($fewest, $most) = pg_office_formula_arity($english);
 
-        if (($argument === null) || (count($arguments) >= PG_OFFICE_FORMULA_MAX_ARGUMENTS)) {
+    while (true) {
+        $argument = pg_office_formula_parse_compare($state);
+
+        if (($argument === null) || (count($arguments) >= $most)) {
             return null;
         }
 
@@ -530,17 +715,22 @@ function pg_office_formula_parse_call(&$state, $name)
         }
     }
 
+    if (count($arguments) < $fewest) {
+        return null;
+    }
+
     $state['depth']--;
 
     return array('type' => 'function', 'name' => $english, 'arguments' => $arguments);
 }
 
 /**
- * Whether every range of a tree stands as a function's argument, alone or in
- * brackets: elsewhere Excel would intersect it or spill it.
+ * Whether every range of a tree stands as the argument of a function that
+ * takes ranges (pg_office_formula_arity()), alone or in brackets: elsewhere
+ * Excel would intersect it or spill it.
  *
  * @param array $node
- * @param bool $argument Whether the node is a function's argument.
+ * @param bool $argument Whether the node is an argument that may be a range.
  * @return bool
  */
 function pg_office_formula_ranges_placed($node, $argument)
@@ -551,12 +741,15 @@ function pg_office_formula_ranges_placed($node, $argument)
         case 'group':
             return pg_office_formula_ranges_placed($node['inner'], $argument);
         case 'unary':
+        case 'percent':
             return pg_office_formula_ranges_placed($node['operand'], false);
         case 'binary':
             return pg_office_formula_ranges_placed($node['left'], false) && pg_office_formula_ranges_placed($node['right'], false);
         case 'function':
+            list(, , $ranges) = pg_office_formula_arity($node['name']);
+
             foreach ($node['arguments'] as $child) {
-                if (!pg_office_formula_ranges_placed($child, true)) {
+                if (!pg_office_formula_ranges_placed($child, $ranges)) {
                     return false;
                 }
             }
@@ -605,6 +798,7 @@ function pg_office_formula_collect_cells($node, &$areas)
             pg_office_formula_collect_cells($node['inner'], $areas);
             return;
         case 'unary':
+        case 'percent':
             pg_office_formula_collect_cells($node['operand'], $areas);
             return;
         case 'binary':
@@ -710,6 +904,8 @@ function pg_office_formula_text($node, $language = 'en')
             return '(' . pg_office_formula_text($node['inner'], $language) . ')';
         case 'unary':
             return $node['op'] . pg_office_formula_text($node['operand'], $language);
+        case 'percent':
+            return pg_office_formula_text($node['operand'], $language) . '%';
         case 'binary':
             return pg_office_formula_text($node['left'], $language) . $node['op'] . pg_office_formula_text($node['right'], $language);
         case 'function':
@@ -761,8 +957,9 @@ function pg_office_formula_is_error($value)
  * with the value it was worked out to.
  *
  * The value is a number (float), or, for a formula that is one reference
- * (=A1, also in brackets or after a leading plus), that cell's text or logical value as it is (an empty cell is 0), or
- * an error value: #VALUE! for a text that does not read as a number in
+ * (=A1, also in brackets or after a leading plus) or whose IF or IFERROR
+ * gives one, that cell's text or logical value as it is (an empty cell is 0),
+ * or an error value: #VALUE! for a text that does not read as a number in
  * arithmetic, #DIV/0! for a division by zero or an AVERAGE of no numbers,
  * #NUM! for a result too large for a number, or the first error met in a
  * cell read.
@@ -773,19 +970,13 @@ function pg_office_formula_is_error($value)
  */
 function pg_office_formula_value($tree, $cells)
 {
-    $reference = pg_office_formula_reference($tree);
+    $value = pg_office_formula_result($tree, $cells);
 
-    if ($reference['type'] === 'cell') {
-        $value = pg_office_formula_cell_value($cells, $reference['row'], $reference['column']);
-
-        if ($value === null) {
-            return 0.0;
-        }
-
-        return (is_int($value) || is_float($value)) ? pg_office_formula_finite((float) $value) : $value;
+    if ($value === null) {
+        return 0.0;
     }
 
-    return pg_office_formula_evaluate($tree, $cells);
+    return (is_int($value) || is_float($value)) ? pg_office_formula_finite((float) $value) : $value;
 }
 
 /**
@@ -902,48 +1093,43 @@ function pg_office_formula_number($value)
  */
 function pg_office_formula_evaluate($node, $cells)
 {
+    return pg_office_formula_number(pg_office_formula_result($node, $cells));
+}
+
+/**
+ * A node's value as Excel passes it on: a number, a text, a logical value, an
+ * error value, or null for a reference to an empty cell. A cell gives its
+ * value as it is and a leading plus does nothing, as in Excel; arithmetic,
+ * a leading minus and the percent sign give a number, a comparison a logical
+ * value.
+ *
+ * @param array $node
+ * @param array $cells
+ * @return float|string|bool|array|null
+ */
+function pg_office_formula_result($node, $cells)
+{
     switch ($node['type']) {
         case 'number':
             return (float) $node['value'];
         case 'cell':
-            return pg_office_formula_number(pg_office_formula_cell_value($cells, $node['row'], $node['column']));
+            return pg_office_formula_cell_value($cells, $node['row'], $node['column']);
         case 'group':
-            return pg_office_formula_evaluate($node['inner'], $cells);
+            return pg_office_formula_result($node['inner'], $cells);
         case 'unary':
+            if ($node['op'] === '+') {
+                return pg_office_formula_result($node['operand'], $cells);
+            }
+
             $operand = pg_office_formula_evaluate($node['operand'], $cells);
 
-            if (pg_office_formula_is_error($operand) || ($node['op'] === '+')) {
-                return $operand;
-            }
+            return pg_office_formula_is_error($operand) ? $operand : pg_office_formula_finite(-$operand);
+        case 'percent':
+            $operand = pg_office_formula_evaluate($node['operand'], $cells);
 
-            return pg_office_formula_finite(-$operand);
+            return pg_office_formula_is_error($operand) ? $operand : pg_office_formula_finite($operand / 100);
         case 'binary':
-            $left = pg_office_formula_evaluate($node['left'], $cells);
-
-            if (pg_office_formula_is_error($left)) {
-                return $left;
-            }
-
-            $right = pg_office_formula_evaluate($node['right'], $cells);
-
-            if (pg_office_formula_is_error($right)) {
-                return $right;
-            }
-
-            switch ($node['op']) {
-                case '+':
-                    return pg_office_formula_finite($left + $right);
-                case '-':
-                    return pg_office_formula_finite($left - $right);
-                case '*':
-                    return pg_office_formula_finite($left * $right);
-            }
-
-            if ($right == 0) {
-                return pg_office_formula_error('#DIV/0!');
-            }
-
-            return pg_office_formula_finite($left / $right);
+            return pg_office_formula_binary($node, $cells);
         case 'function':
             return pg_office_formula_call($node, $cells);
     }
@@ -953,29 +1139,264 @@ function pg_office_formula_evaluate($node, $cells)
 }
 
 /**
- * A function's value. A reference argument (a cell or a range, bracketed or
- * not) gives its numbers only: text, logical values and empty cells are left
- * out. Any other argument is worked out and counts as one number. An error
- * met is the function's value, but COUNT counts past it.
+ * An operator's value: + - * / ^ over numbers, a comparison over the values
+ * as they are. The first error met, left to right, is the value.
  *
  * @param array $node
  * @param array $cells
+ * @return float|bool|array
+ */
+function pg_office_formula_binary($node, $cells)
+{
+    $compare = in_array($node['op'], array('=', '<>', '<', '>', '<=', '>='), true);
+    $left = $compare ? pg_office_formula_result($node['left'], $cells) : pg_office_formula_evaluate($node['left'], $cells);
+
+    if (pg_office_formula_is_error($left)) {
+        return $left;
+    }
+
+    $right = $compare ? pg_office_formula_result($node['right'], $cells) : pg_office_formula_evaluate($node['right'], $cells);
+
+    if (pg_office_formula_is_error($right)) {
+        return $right;
+    }
+
+    switch ($node['op']) {
+        case '+':
+            return pg_office_formula_finite($left + $right);
+        case '-':
+            return pg_office_formula_finite($left - $right);
+        case '*':
+            return pg_office_formula_finite($left * $right);
+        case '/':
+            return ($right == 0) ? pg_office_formula_error('#DIV/0!') : pg_office_formula_finite($left / $right);
+        case '^':
+            return pg_office_formula_power($left, $right);
+    }
+
+    $order = pg_office_formula_compare($left, $right);
+
+    switch ($node['op']) {
+        case '=':
+            return $order === 0;
+        case '<>':
+            return $order !== 0;
+        case '<':
+            return $order < 0;
+        case '>':
+            return $order > 0;
+        case '<=':
+            return $order <= 0;
+    }
+
+    return $order >= 0;
+}
+
+/**
+ * A power as Excel gives it: 0^0 is #NUM!, 0 to a negative power #DIV/0!, a
+ * negative base to a fraction (no real root) or a result too large #NUM!.
+ *
+ * @param float $base
+ * @param float $exponent
  * @return float|array
+ */
+function pg_office_formula_power($base, $exponent)
+{
+    if ($base == 0) {
+        if ($exponent == 0) {
+            return pg_office_formula_error('#NUM!');
+        }
+
+        if ($exponent < 0) {
+            return pg_office_formula_error('#DIV/0!');
+        }
+    }
+
+    $value = pow((float) $base, (float) $exponent);
+
+    return is_nan($value) ? pg_office_formula_error('#NUM!') : pg_office_formula_finite($value);
+}
+
+/**
+ * Two values in Excel's order: -1, 0 or 1. Numbers come before texts and
+ * texts before logical values; an empty cell is 0 beside a number, the empty
+ * text beside a text and FALSE beside a logical value. Numbers are compared
+ * as Excel shows them, to 15 significant digits (0.1+0.2 equals 0.3); texts
+ * without regard to the case of the letters A to Z.
+ *
+ * @param mixed $left Not an error value.
+ * @param mixed $right Not an error value.
+ * @return int
+ */
+function pg_office_formula_compare($left, $right)
+{
+    if (($left === null) && ($right === null)) {
+        return 0;
+    }
+
+    $blanks = array(0 => 0.0, 1 => '', 2 => false);
+    $left_rank = pg_office_formula_compare_rank($left);
+    $right_rank = pg_office_formula_compare_rank($right);
+
+    if ($left === null) {
+        $left = $blanks[$right_rank];
+        $left_rank = $right_rank;
+    } elseif ($right === null) {
+        $right = $blanks[$left_rank];
+        $right_rank = $left_rank;
+    }
+
+    if ($left_rank !== $right_rank) {
+        return ($left_rank < $right_rank) ? -1 : 1;
+    }
+
+    if ($left_rank === 0) {
+        $left = (float) sprintf('%.15G', (float) $left);
+        $right = (float) sprintf('%.15G', (float) $right);
+    } elseif ($left_rank === 1) {
+        $upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        $lower = 'abcdefghijklmnopqrstuvwxyz';
+        $left = strcmp(strtr($left, $upper, $lower), strtr($right, $upper, $lower));
+        $right = 0;
+    } else {
+        $left = (int) $left;
+        $right = (int) $right;
+    }
+
+    return ($left < $right) ? -1 : (($left > $right) ? 1 : 0);
+}
+
+/**
+ * A value's place in Excel's order of kinds: 0 a number (or an empty cell),
+ * 1 a text, 2 a logical value.
+ *
+ * @param mixed $value
+ * @return int
+ */
+function pg_office_formula_compare_rank($value)
+{
+    if (is_bool($value)) {
+        return 2;
+    }
+
+    return is_string($value) ? 1 : 0;
+}
+
+/**
+ * A value as a condition: a number is true unless 0, an empty cell false, a
+ * logical value itself; a text is #VALUE! and an error stays the error.
+ *
+ * @param mixed $value
+ * @return bool|array
+ */
+function pg_office_formula_condition($value)
+{
+    if (pg_office_formula_is_error($value)) {
+        return $value;
+    }
+
+    if (($value === null) || is_bool($value)) {
+        return (bool) $value;
+    }
+
+    if (is_int($value) || is_float($value)) {
+        return $value != 0;
+    }
+
+    return pg_office_formula_error('#VALUE!');
+}
+
+/**
+ * What a function's argument hands over: the area of a reference (a cell or
+ * a range, bracketed or not, or the one IF chooses, as Excel's IF passes a
+ * reference on) as [area => [first row, first column, last row, last column]],
+ * or any other argument's value as [value => value].
+ *
+ * @param array $node
+ * @param array $cells
+ * @return array
+ */
+function pg_office_formula_target($node, $cells)
+{
+    $node = pg_office_formula_ungroup($node);
+
+    if ($node['type'] === 'cell') {
+        return array('area' => array($node['row'], $node['column'], $node['row'], $node['column']));
+    }
+
+    if ($node['type'] === 'range') {
+        return array('area' => pg_office_formula_area($node));
+    }
+
+    if (($node['type'] === 'function') && ($node['name'] === 'IF')) {
+        $condition = pg_office_formula_condition(pg_office_formula_result($node['arguments'][0], $cells));
+
+        if (pg_office_formula_is_error($condition)) {
+            return array('value' => $condition);
+        }
+
+        return pg_office_formula_target($node['arguments'][$condition ? 1 : 2], $cells);
+    }
+
+    return array('value' => pg_office_formula_result($node, $cells));
+}
+
+/**
+ * A function's value.
+ *
+ * IF works out its condition and only the answer it chooses, which it gives
+ * as it is (a cell as =A1 gives it); IFERROR gives its second argument when
+ * the first is an error value; NOT turns a condition round. AND and OR are
+ * worked out by pg_office_formula_logical().
+ *
+ * For the others a reference argument gives its numbers only: text, logical
+ * values and empty cells are left out. Any other argument is worked out and
+ * counts as one number. An error met is the function's value, but COUNT
+ * counts past it.
+ *
+ * @param array $node
+ * @param array $cells
+ * @return float|string|bool|array|null
  */
 function pg_office_formula_call($node, $cells)
 {
+    $arguments = $node['arguments'];
+
+    switch ($node['name']) {
+        case 'IF':
+            $condition = pg_office_formula_condition(pg_office_formula_result($arguments[0], $cells));
+
+            if (pg_office_formula_is_error($condition)) {
+                return $condition;
+            }
+
+            return pg_office_formula_result($arguments[$condition ? 1 : 2], $cells);
+        case 'IFERROR':
+            $value = pg_office_formula_result($arguments[0], $cells);
+
+            if (pg_office_formula_is_error($value)) {
+                $value = pg_office_formula_result($arguments[1], $cells);
+            }
+
+            // Its result is a value, not a reference: an empty cell is 0.
+            return ($value === null) ? 0.0 : $value;
+        case 'NOT':
+            $condition = pg_office_formula_condition(pg_office_formula_result($arguments[0], $cells));
+
+            return pg_office_formula_is_error($condition) ? $condition : !$condition;
+        case 'AND':
+        case 'OR':
+            return pg_office_formula_logical($node, $cells);
+    }
+
     $count = ($node['name'] === 'COUNT');
     $numbers = array();
 
-    foreach ($node['arguments'] as $argument) {
-        $argument = pg_office_formula_ungroup($argument);
+    foreach ($arguments as $argument) {
+        $target = pg_office_formula_target($argument, $cells);
 
-        if (($argument['type'] === 'cell') || ($argument['type'] === 'range')) {
-            $area = ($argument['type'] === 'cell')
-                ? array($argument['row'], $argument['column'], $argument['row'], $argument['column'])
-                : pg_office_formula_area($argument);
-
-            foreach (pg_office_formula_area_values($cells, $area) as $value) {
+        if (isset($target['area'])) {
+            foreach (pg_office_formula_area_values($cells, $target['area']) as $value) {
                 if (pg_office_formula_is_error($value)) {
                     if (!$count) {
                         return $value;
@@ -988,7 +1409,7 @@ function pg_office_formula_call($node, $cells)
             continue;
         }
 
-        $value = pg_office_formula_evaluate($argument, $cells);
+        $value = pg_office_formula_number($target['value']);
 
         if (pg_office_formula_is_error($value)) {
             if (!$count) {
@@ -1019,6 +1440,46 @@ function pg_office_formula_call($node, $cells)
     }
 
     return pg_office_formula_error('#VALUE!');
+}
+
+/**
+ * AND (every condition holds) or OR (one holds). A reference argument gives
+ * its logical values and numbers (true unless 0), its texts and empty cells
+ * left out; any other argument is one condition, a text there #VALUE!. With
+ * no condition at all the value is #VALUE!; an error met is the value.
+ *
+ * @param array $node
+ * @param array $cells
+ * @return bool|array
+ */
+function pg_office_formula_logical($node, $cells)
+{
+    $found = array();
+
+    foreach ($node['arguments'] as $argument) {
+        $target = pg_office_formula_target($argument, $cells);
+        $values = isset($target['area']) ? pg_office_formula_area_values($cells, $target['area']) : array($target['value']);
+
+        foreach ($values as $value) {
+            if (pg_office_formula_is_error($value)) {
+                return $value;
+            }
+
+            if (is_bool($value)) {
+                $found[] = $value;
+            } elseif (is_int($value) || is_float($value)) {
+                $found[] = ($value != 0);
+            } elseif (is_string($value) && !isset($target['area'])) {
+                return pg_office_formula_error('#VALUE!');
+            }
+        }
+    }
+
+    if (!$found) {
+        return pg_office_formula_error('#VALUE!');
+    }
+
+    return ($node['name'] === 'AND') ? !in_array(false, $found, true) : in_array(true, $found, true);
 }
 
 /**

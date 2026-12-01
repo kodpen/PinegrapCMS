@@ -94,6 +94,10 @@ function office_formula_twin_test_texts()
 		'=Max(aa10:ab11)', '=SUM(B3:A1,$A$1:$B$3)', '=A1+$A$1', "=A1\xC3\xA9", "=\xC3\xA9", '=A1/0', '=1/0+C1', '=C1+1/0', '=-0',
 		'=' . str_repeat('1+', 4096) . '1', '=' . str_repeat('(', 64) . '1' . str_repeat(')', 64), '=' . str_repeat('(', 65) . '1' . str_repeat(')', 65),
 		'=SUM(' . implode(',', array_fill(0, 255, '1')) . ')', '=SUM(' . implode(',', array_fill(0, 256, '1')) . ')',
+		'=-2^2', '=50%%', '=(A1>0)*10', '=-(A1<>B1)', '=IF(A1=B1;C1;D1)', '=IFERROR(A1/B1,0)', '=IF(AND(A1:B2),1,0)', '=AND(A1:B2)*1',
+		'=IF(OR(A1>0,B1>0),1,0)', '=IF(NOT(A1),1,0)', '=SUM(A1>0,B1)', '=IF(A1<=1,IF(A1>=0,1,2),3)', '=IF(1,2,3)+(4<5)', '=A1*10%',
+		'= if( a1 >= 2 ; b1 ; 0 )', '=50 %+-2 ^ 2', "=E\xC4\x9EER(VE(A1>0;B1<5);EGERHATA(A1/B1;0);DEGIL(A1)*1)", '=eger(a1;1;2)',
+		'=yada(A1)*1', '=1' . str_repeat('%', 64), '=1' . str_repeat('%', 65), '=SUM(1' . str_repeat('%', 63) . ')',
 	);
 }
 
@@ -132,9 +136,28 @@ function office_formula_twin_test_sheets()
 	);
 }
 
+// The operator, comparison and condition sheets of
+// tests/office_formula_test.php, in the shape of the sheets above.
+function office_formula_twin_test_value_sheets()
+{
+	$sheets = array();
+
+	foreach (office_formula_test_value_sheets() as $sheet) {
+		$sheets[] = array('cells' => $sheet[0], 'texts' => array_keys($sheet[1]));
+	}
+
+	return $sheets;
+}
+
 function test_office_formula_twin_reads_as_php()
 {
 	$texts = office_formula_twin_test_texts();
+
+	foreach (office_formula_twin_test_value_sheets() as $sheet) {
+		$texts = array_merge($texts, $sheet['texts']);
+	}
+
+	$texts = array_merge($texts, office_formula_test_truth_texts());
 	$result = office_formula_twin_test_node($texts, <<<'JS'
 var out = CASES.map(function (text) {
     var row = {};
@@ -169,7 +192,7 @@ JS
 
 function test_office_formula_twin_values_as_php()
 {
-	$sheets = office_formula_twin_test_sheets();
+	$sheets = array_merge(office_formula_twin_test_sheets(), office_formula_twin_test_value_sheets());
 	$result = office_formula_twin_test_node($sheets, <<<'JS'
 var out = CASES.map(function (sheet) {
     return sheet.texts.map(function (text) {
@@ -266,6 +289,9 @@ function test_office_formula_twin_sheet_as_the_save()
 		'E4' => array(4, 4, '=E4+1'),
 		'G1' => array(1, 6, '=A2'),
 		'G2' => array(2, 6, '=A2+1'),
+		'H1' => array(1, 7, '=IF(A1>0,0,H2)'),
+		'H2' => array(2, 7, '=H1+1'),
+		'H3' => array(3, 7, '=IF(A2=0,1,IFERROR(C1,7))'),
 	);
 	$values = array(1 => array(0 => 2.0), 2 => array(0 => 'x'));
 	$unknown = array(1 => array(5 => true));
@@ -298,4 +324,7 @@ JS
 	pg_assert_same(array('error' => '#REF!'), $result['C1'], 'a circle is #REF!');
 	pg_assert_same(null, $result['E2'], 'a formula reading an unknown result has none');
 	pg_assert_same('x', $result['G1'], 'a text by reference');
+	pg_assert_same(array('error' => '#REF!'), $result['H1'], 'a circle through an answer IF does not take is still #REF!');
+	pg_assert_same(array('error' => '#REF!'), $result['H2'], 'each cell of that circle');
+	pg_assert_same(7.0, (float) $result['H3'], 'IFERROR over a cell of a circle');
 }
