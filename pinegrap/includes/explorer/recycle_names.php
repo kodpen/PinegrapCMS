@@ -62,6 +62,18 @@ function pg_recycle_binned_message($name, $item_id)
     return lang(array('string' => '{var:1} is in the Recycle Bin. Restore it first.', 'vars' => ($original !== '') ? $original : (string) $name));
 }
 
+// The refusal for a page whose submitted forms keep it: named as the
+// operator knows it, not by its parked name, with the screen where the
+// submissions are deleted (the explorer offers the Forms screen with it).
+function pg_recycle_submissions_refusal($name, $page_id, $count)
+{
+    $original = pg_recycle_parked_original($name, $page_id);
+
+    return lang(array(
+        'string' => '{var:1} holds {var:2} submitted form(s) and cannot be deleted. Delete them on the Forms screen first.',
+        'vars' => array(($original !== '') ? $original : (string) $name, (int) $count)));
+}
+
 // A page in the bin is not the home page any more.
 //
 // The site root is served by any page carrying page_home = 'yes', picked at

@@ -1323,6 +1323,7 @@
     "{var:1} holds at most {var:2} lines.": "{var:1} en fazla {var:2} satır alır.",
     "{var:1} holds more than the {var:2} items accepted in one request.": "{var:1}, tek istekte kabul edilen {var:2} kalemden fazlasını içeriyor.",
     "{var:1} holds {var:2} of free space ({var:3} %); OPTIMIZE TABLE gives it back": "{var:1} içinde {var:2} boş alan var (% {var:3}); OPTIMIZE TABLE bu alanı geri kazandırır",
+    "{var:1} holds {var:2} submitted form(s) and cannot be deleted. Delete them on the Forms screen first.": "{var:1} sayfasında {var:2} gönderilmiş form var, bu yüzden silinemez. Önce Formlar ekranında bunları silin.",
     "{var:1} hour(s) before": "{var:1} saat önce",
     "{var:1} hours": "{var:1} saat",
     "{var:1} hours a day": "Günde {var:1} saat",

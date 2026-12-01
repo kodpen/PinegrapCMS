@@ -431,6 +431,7 @@ $explorer_lang = array(
     'page_style' => lang('Page Style'),
     'bin_banner' => lang('Items here are deleted permanently after {var:1} days.'),
     'bin_confirm_empty' => lang('WARNING: {var:1} item(s) in the recycle bin will be permanently deleted.'),
+    'open_forms' => lang('Open Forms'),
     'days_left' => lang('{var:1} day(s) left'),
     'sort_by' => lang('Sort by'),
     'view_label' => lang('View'),
@@ -11822,7 +11823,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_hard_delete', items: items }, function (response) {
                 done();
-                toast(response.message || L.request_failed, response.status !== 'error');
+                binDeleteToast(response);
                 reload();
             });
         });
@@ -11846,7 +11847,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
             api({ type: 'explorer_hard_delete', items: items }, function (response) {
                 done();
-                toast(response.message || L.request_failed, response.status !== 'error');
+                binDeleteToast(response);
                 reload();
             });
         });
@@ -11870,13 +11871,35 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // The answer of a permanent delete. A page refused for its submitted
+    // forms offers the Forms screen, filtered to that form when there is one,
+    // where those submissions are deleted before the page can go.
+    function binDeleteToast(response, fallback) {
+        var formPages = response.forms_page_ids || [];
+        var action = null;
+
+        if (formPages.length > 0) {
+            action = {
+                label: L.open_forms,
+                run: function () {
+                    window.location.href = 'view_submitted_forms.php?custom_form=' + encodeURIComponent(formPages.length === 1 ? String(formPages[0]) : '[All]');
+                }
+            };
+        }
+
+        // Part deleted and part refused reads as a warning that stays until
+        // closed: the refusal names what is left and why.
+        toast(response.message || fallback || L.request_failed, response.status !== 'error', action,
+            (response.status === 'partial') ? { tone: 'warning', sticky: true } : {});
+    }
+
     function emptyRecycleBin() {
         if (state.recycle.count === 0) { return; }
 
         if (!window.confirm(fmt(L.bin_confirm_empty, [state.recycle.count]))) { return; }
 
         api({ type: 'explorer_hard_delete', all: true }, function (response) {
-            toast(response.message || L.request_failed, response.status !== 'error');
+            binDeleteToast(response);
             reload();
         });
     }
@@ -12135,7 +12158,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             } else if (response.status === 'success') {
                 toast(L.delete_folder_done);
             } else {
-                toast(response.message || L.delete_folder_partial, false);
+                binDeleteToast(response, L.delete_folder_partial);
             }
 
             // When the folder the user is looking at (or one of its parents)
