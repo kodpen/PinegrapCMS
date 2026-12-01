@@ -81719,7 +81719,10 @@ const StyleDesigner = (function () {
         if (old) old.remove();
         var el = document.createElement('dialog');
         el.id = 'sd-proto-export';
-        el.className = 'dialog sd-proto-export';
+        // Centred and drawn dark on the chrome's tokens, as Share prototype
+        // beside it in the bar (style_designer.css, .sd-chrome-dialog).
+        el.className = 'dialog pg-dialog-centered sd-chrome-dialog sd-proto-export';
+        el.setAttribute('data-bs-theme', 'dark');
         el.setAttribute('aria-labelledby', 'sd-proto-export-title');
         el.innerHTML =
             '<div class="dialog-header py-3"><h6 class="dialog-title mb-0" id="sd-proto-export-title">' + esc(_sdT('Export site map')) + '</h6>' +

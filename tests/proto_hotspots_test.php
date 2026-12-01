@@ -3447,6 +3447,8 @@ function test_proto_hotspots_view_export_site_map()
 		"win.print();" => 'printed from the frame',
 		"window.PGProtoHotspots.siteMapCsv(rows, {" => 'the CSV',
 		"a.download = base + '-site-map.csv';" => 'the file\'s name',
+		"el.className = 'dialog pg-dialog-centered sd-chrome-dialog sd-proto-export';" => 'centred and drawn on the chrome\'s dark tokens, as Share prototype beside it',
+		"el.setAttribute('data-bs-theme', 'dark');" => 'Bootstrap\'s dark controls in it',
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}
