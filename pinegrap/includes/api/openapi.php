@@ -1189,6 +1189,8 @@ function api_openapi_objects()
         'ApplicationReview'    => 'api_application_review_schema',
         'FormField'      => 'api_form_field_schema',
         'FormHtmlAllowed' => 'api_form_html_allowed_schema',
+        'FormFieldKindTarget' => 'api_form_field_kind_target_schema',
+        'FormFieldUpload' => 'api_form_field_upload_schema',
         'FormSubmission' => 'api_form_submission_schema',
         'FormSubmissionWritten' => 'api_form_submission_written_schema',
         'FormSubmissionRevision' => 'api_form_revision_schema',

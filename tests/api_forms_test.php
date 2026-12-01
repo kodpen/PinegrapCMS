@@ -23,6 +23,7 @@ if (!defined('PG_API_PANEL')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/files.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/application_programs.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
@@ -270,6 +271,113 @@ function test_api_forms_rich_text_field_facts()
 	pg_assert_same(null, $plain['html_allowed'], 'no html_allowed');
 	pg_assert_same(null, $plain['max_length'], 'no max_length');
 	pg_assert_same($options, $plain['options'], 'the choices stay');
+}
+
+// Each kind of field gives its facts: the format its answer is checked
+// against, how many answers it takes, what a reference, product or page
+// answer names, the files an upload field takes, its information text, and
+// whether the API writes it.
+function test_api_forms_field_facts_by_kind()
+{
+	$facts = function ($type, $extra = array()) {
+		return api_form_field_present(array_merge(api_forms_test_field_row($type, 0), $extra));
+	};
+
+	pg_assert_same('YYYY-MM-DD', $facts('date')['format'], 'date');
+	pg_assert_same('HH:MM', $facts('time')['format'], 'time');
+	pg_assert_same('YYYY-MM-DD HH:MM', $facts('date and time')['format'], 'date and time');
+	pg_assert_same('email', $facts('email address')['format'], 'e-mail');
+	pg_assert_same('decimal', $facts('text box', array('kind' => 'number'))['format'], 'number kind');
+	pg_assert_same(null, $facts('text box')['format'], 'any text');
+
+	// Every type the write refuses a malformed answer for names its format.
+	foreach (array('date', 'time', 'date and time', 'email address') as $type) {
+		pg_assert_true(api_form_answer_format_refusal(array('name' => 'x', 'type' => $type), 'not it') !== '', 'refused: ' . $type);
+		pg_assert_true(api_form_field_format(array('type' => $type)) !== null, 'format: ' . $type);
+	}
+
+	pg_assert_true($facts('check box')['multiple'], 'a check box group takes several');
+	pg_assert_true($facts('pick list', array('multiple' => 1))['multiple'], 'a multiple pick list');
+	pg_assert_false($facts('radio button')['multiple'], 'a radio button takes one');
+
+	$reference = $facts('pick list', array('kind' => 'reference', 'child_form_id' => 31, 'target_name' => 'authors'));
+	pg_assert_same(array('form_id' => 31, 'name' => 'authors', 'answer' => 'reference_code'), $reference['kind_target'], 'reference');
+	pg_assert_same(null, $reference['child_form_id'], 'child_form_id stays for rows only');
+	pg_assert_same(array('form_id' => null, 'name' => null, 'answer' => 'product_id'), $facts('pick list', array('kind' => 'product'))['kind_target'], 'product');
+	pg_assert_same(array('form_id' => null, 'name' => null, 'answer' => 'page_id'), $facts('pick list', array('kind' => 'page'))['kind_target'], 'page');
+	pg_assert_same(null, $facts('text box', array('kind' => 'rows', 'child_form_id' => 8))['kind_target'], 'rows');
+	pg_assert_same(null, $facts('text box')['kind_target'], 'plain field');
+
+	$image = $facts('file upload', array('kind' => 'image'))['upload'];
+	pg_assert_true($image['image_only'], 'image field');
+	pg_assert_same(api_files_picture_types(), $image['types'], 'image types');
+	pg_assert_same(api_files_size_limit(), $image['max_bytes'], 'size limit');
+	$file = $facts('file upload')['upload'];
+	pg_assert_false($file['image_only'], 'any upload');
+	pg_assert_same(api_files_allowed_types(), $file['types'], 'upload types');
+	pg_assert_same(null, $facts('text box')['upload'], 'no upload');
+
+	pg_assert_same('Read the rules first.', $facts('information', array('information' => '<p>Read the <b>rules</b>&nbsp;first.</p>'))['help'], 'help, tags stripped');
+	pg_assert_same(null, $facts('text box', array('information' => ''))['help'], 'no help');
+
+	pg_assert_same(array('create' => true, 'update' => true), $facts('text box', array('office_use_only' => 1))['writable'], 'office use only');
+	pg_assert_same(array('create' => false, 'update' => false), $facts('signature')['writable'], 'signature');
+	pg_assert_same(array('create' => false, 'update' => false), $facts('information')['writable'], 'information');
+	pg_assert_same(null, $facts('text box')['role'], 'no role given');
+}
+
+// A collection's roles come from its own settings: the RSS roles, the share
+// picture's field, the address name kind, and the choice field its record
+// view keeps to one value; a label decides nothing.
+function test_api_forms_field_roles()
+{
+	$fields = array(
+		array('id' => 1, 'name' => 'title', 'type' => 'text box', 'rss_field' => 'title'),
+		array('id' => 2, 'name' => 'summary', 'type' => 'text area', 'rss_field' => 'description'),
+		array('id' => 3, 'name' => 'thumb', 'type' => 'file upload', 'rss_field' => 'media'),
+		array('id' => 4, 'name' => 'cover_image', 'type' => 'file upload', 'rss_field' => ''),
+		array('id' => 5, 'name' => 'address', 'type' => 'text box', 'rss_field' => '', 'kind' => 'slug'),
+		array('id' => 6, 'name' => 'status', 'type' => 'pick list', 'rss_field' => ''),
+		array('id' => 7, 'name' => 'section', 'type' => 'pick list', 'rss_field' => 'category'),
+		array('id' => 8, 'name' => 'content', 'type' => 'text area', 'rss_field' => ''),
+	);
+	$filters = array(
+		array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date'),
+		array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Live', 'dynamic_value' => ''),
+	);
+
+	pg_assert_same(
+		array(4 => 'cover', 1 => 'title', 2 => 'summary', 5 => 'slug', 7 => 'category', 6 => 'status'),
+		api_form_field_roles($fields, 4, $filters),
+		'the share picture is the cover'
+	);
+	$roles = api_form_field_roles($fields, 0, array());
+	pg_assert_same('cover', $roles[3], 'else the media field');
+	pg_assert_false(isset($roles[6]), 'no status without a filter');
+	pg_assert_false(isset($roles[8]), 'a body is not stored');
+
+	pg_assert_same('Live', api_form_live_value('status', $filters), 'live value');
+	pg_assert_same(null, api_form_live_value('publish_date', $filters), 'a date filter names no value');
+	pg_assert_same(null, api_form_live_value('status', array(array('field' => 'status', 'operator' => 'is not equal to', 'value' => 'Draft'))), 'only is equal to');
+}
+
+// GET /forms/{id}/fields: a classic form gets no roles, and only a Status
+// field's options say which value publishes.
+function test_api_forms_fields_present_reads_roles_for_collections_only()
+{
+	$source = api_forms_test_function_source('api_form_fields_present');
+	pg_assert_true(strpos($source, '$collection ? api_form_field_roles(') !== false, 'roles only for a collection');
+	pg_assert_true(strpos($source, "(\$field_row['role'] === 'status')") !== false, 'publishes only on the status field');
+
+	$settings = api_forms_test_function_source('api_form_collection_settings');
+	pg_assert_true(strpos($settings, "(int)\$custom['collection'] !== 1") !== false, 'a classic form is no collection');
+	pg_assert_true(strpos($settings, 'pg_sw_record_view_filters(') !== false, 'the record view filters');
+
+	$schema = api_form_field_schema();
+	foreach (array('format', 'kind_target', 'upload', 'help', 'role', 'writable', 'multiple', 'default_value', 'child_form_id') as $key) {
+		pg_assert_true(isset($schema[$key]), 'schema: ' . $key);
+	}
+	pg_assert_same('boolean?', $schema['options'][0]['publishes'], 'option publishes');
 }
 
 // html_allowed is the sanitiser's own list under the visitor profile: class
