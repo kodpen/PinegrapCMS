@@ -166,7 +166,7 @@ function pg_coll_pages_page_fields($name, $title, $folder, $tree, $draft)
  * not in the recycle bin, else 0. Pure.
  *
  * @param array  $rows   folder_id, folder_name, folder_parent, folder_access_control_type
- * @param string $name   the folder's name (lang('Collections'))
+ * @param string $name   the folder's name (lang('Content collections'))
  * @param int    $root   the top folder's id
  * @param array  $binned folder ids in the recycle bin
  * @return int
@@ -192,11 +192,60 @@ function pg_coll_pages_folder_pick($rows, $name, $root, $binned)
 }
 
 /**
- * The private folder "Collections" directly under the top folder, where a
- * collection made here keeps its page: visitors never open it, staff add the
- * items. Found by its name and access, made on first use the way the Drafts
- * folder is (pg_page_draft_folder_id()); nothing in config names it, so a
- * site whose language changed gets a second one, which harms nothing.
+ * The English name of the folder made for collections' pages. Not
+ * "Collections": that is the ERP's word for payments received, and its
+ * translations say so.
+ *
+ * @return string
+ */
+function pg_coll_pages_folder_name_key()
+{
+    return 'Content collections';
+}
+
+/**
+ * The folder the site's collection pages already sit in, from the folders
+ * directly under the top folder: the private one, not in the recycle bin,
+ * holding the most collection pages (a tie goes to the older folder), else
+ * 0. Its name does not count, so a site whose folder was made under an
+ * older name, in another language or renamed by hand keeps one folder. Pure.
+ *
+ * @param array $rows   folder_id, folder_parent, folder_access_control_type,
+ *                      collection_pages (how many collection pages it holds)
+ * @param int   $root   the top folder's id
+ * @param array $binned folder ids in the recycle bin
+ * @return int
+ */
+function pg_coll_pages_folder_by_pages($rows, $root, $binned)
+{
+    $found = 0;
+    $most = 0;
+
+    foreach ((array) $rows as $row) {
+        $id = (int) $row['folder_id'];
+        $count = (int) $row['collection_pages'];
+
+        if ((int) $row['folder_parent'] !== (int) $root || (string) $row['folder_access_control_type'] !== 'private'
+            || $count <= 0 || in_array($id, (array) $binned, true)) {
+            continue;
+        }
+
+        if ($count > $most || ($count === $most && $id < $found)) {
+            $found = $id;
+            $most = $count;
+        }
+    }
+
+    return $found;
+}
+
+/**
+ * The private folder directly under the top folder where a collection made
+ * here keeps its page: visitors never open it, staff add the items. First
+ * the folder the site's collection pages already sit in, whatever its name;
+ * else the private "Content collections" folder; else one is made by that
+ * name the way the Drafts folder is (pg_page_draft_folder_id()). No folder
+ * is ever renamed, and nothing in config names it.
  *
  * @return int 0 when it could not be made
  */
@@ -208,10 +257,27 @@ function pg_coll_pages_folder_id()
         return 0;
     }
 
-    $name = lang('Collections');
+    $binned = pg_recycle_bin_folder_ids();
+
+    if (pg_coll_ready()) {
+        $rows = db_items("SELECT folder.folder_id, folder.folder_parent, folder.folder_access_control_type,
+                COUNT(DISTINCT page.page_id) AS collection_pages
+            FROM folder
+            INNER JOIN page ON page.page_folder = folder.folder_id
+            INNER JOIN custom_form_pages ON custom_form_pages.page_id = page.page_id AND custom_form_pages.collection = 1
+            WHERE folder.folder_parent = '$root' AND folder.folder_access_control_type = 'private'
+            GROUP BY folder.folder_id, folder.folder_parent, folder.folder_access_control_type");
+        $id = pg_coll_pages_folder_by_pages($rows, $root, $binned);
+
+        if ($id > 0) {
+            return $id;
+        }
+    }
+
+    $name = lang('Content collections');
     $rows = db_items("SELECT folder_id, folder_name, folder_parent, folder_access_control_type FROM folder
         WHERE folder_parent = '$root' AND folder_name = '" . e($name) . "' AND folder_access_control_type = 'private'");
-    $id = pg_coll_pages_folder_pick($rows, $name, $root, pg_recycle_bin_folder_ids());
+    $id = pg_coll_pages_folder_pick($rows, $name, $root, $binned);
 
     if ($id > 0) {
         return $id;
@@ -408,7 +474,7 @@ function pg_coll_pages_make($req, $user)
     }
 
     $style_id = isset($req['style_id']) ? (int) $req['style_id'] : 0;
-    // The collection's page is closed to visitors in the Collections folder
+    // The collection's page is closed to visitors in the collections' folder
     // and is no draft: it is never on the site, and staff add items at
     // once. The two pages are drafts where "Add Page" makes drafts, in the
     // folder it gives (0: the top folder), where the uploads go as well.

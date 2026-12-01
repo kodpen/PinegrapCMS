@@ -17,7 +17,8 @@ module: collection_pages
 - `_ncFieldDefs()`: the Title is a text box with `rss_field` 'title' (the record's name and address); image = file upload + kind image; rich = text area + wysiwyg; number = text box + kind number; option set = pick list with the typed options; reference = pick list + kind reference + `reference_page_id` (none chosen: plain text). The form tree is `_cfBuildFromFields()`'s, the list and detail trees `_buildStarterTree()`'s: nothing new is drawn by hand.
 
 ## How is it checked?
-- `tests/collection_pages_test.php`: the make request's checks, the page tree and fields, the endpoint closed to content roles, the Collections folder chooser and the upload folder, and under Node the addresses, step 1's refusals, the field defs, the closing line.
+- `tests/collection_pages_test.php`: the make request's checks, the page tree and fields, the endpoint closed to content roles, the folder chooser by name and the upload folder, and under Node the addresses, step 1's refusals, the field defs, the closing line.
+- `tests/collection_pages_folder_test.php`: the folder found by its collection pages and the "Content collections" name with its Turkish.
 - Sizes (#PR of DO23): core `style_designer.min.js` +1,584 bytes (+586 gzipped), `pages` part +755, the new part 26,094 (8,455 gzipped), loaded only when the row is chosen.
 
 Related: docs/memory/designer/collection-pages-made.md, docs/memory/designer/designer-options-collection-drawing.md, docs/memory/designer/designer-pages-window.md, docs/memory/designer/collection-fields.md
