@@ -1481,13 +1481,18 @@
     // marked `folded` (withoutFolded()). No saved place is applied. Adds
     // `arrange` and `tree`: { lines, stacks, folded, under, parent } from
     // the core's tree() and arrangeTree().
-    function treeLayout(frames, chips, edges, byId, pageIds, start, opts) {
-        var G = window.PGGraphCanvas;
+    // The links from page to page the site map reads: a page's own, a
+    // shared part's for each page placing it, and the pages a system
+    // widget's settings lead to (`reaches`) from the pages placing it.
+    function pageLinks(frames, edges) {
+        var byId = {};
         var placing = {};
         var byPage = {};
         var links = [];
 
         frames.forEach(function (frame) {
+            byId[frame.id] = frame;
+
             if (frame.kind !== 'page') {
                 return;
             }
@@ -1512,18 +1517,27 @@
         }
 
         edges.forEach(function (edge) {
-            if (has(byId, edge.to) && byId[edge.to].kind === 'page') {
+            if (has(byId, edge.to) && has(byId, edge.from) && byId[edge.to].kind === 'page') {
                 lead(edge.from, edge.to);
             }
         });
         frames.forEach(function (frame) {
-            frame.reaches.forEach(function (id) {
+            (Array.isArray(frame.reaches) ? frame.reaches : []).forEach(function (id) {
                 if (has(byPage, String(id))) {
                     lead(frame.id, byPage[String(id)]);
                 }
             });
         });
 
+        return links;
+    }
+
+    // The site map (opts.arrange 'tree'): rows by clicks from the start
+    // page over pageLinks(), the e-mail pages left out but a start that is
+    // one.
+    function treeLayout(frames, chips, edges, byId, pageIds, start, opts) {
+        var G = window.PGGraphCanvas;
+        var links = pageLinks(frames, edges);
         var ids = pageIds.filter(function (id) { return id === start || byId[id].email !== true; });
         var t = G.tree(ids, links, start);
         var arr = G.arrangeTree(t, {
@@ -3505,7 +3519,125 @@
         return { total: total, frames: list };
     }
 
+    // "Export site map…" (board F7): the rows the printed sheet and the
+    // CSV are built from, one a page frame of a laid map (either
+    // arrangement; the whole layout, folded pages included). Ordered as the
+    // site map lays them: by clicks from the start page, each level in the
+    // order of the pages it hangs under (the core's tree()), the pages no
+    // link from the start leads to last, in the strip's order. An e-mail
+    // page is left out as the site map leaves it, unless it is the start.
+    // `status` gives a page's facts from its tab, by frame id or as a
+    // function of the frame: { saved, draft, scheduled, changed } for
+    // statusOf(), `address` and `title`. `out` and `in` count links as
+    // tabCounts() does; `problems` is the page's links without a target,
+    // its broken links and 1 when no link leads to it (problemsOf()).
+    function siteMapRows(laid, status) {
+        var frames = (laid && Array.isArray(laid.frames)) ? laid.frames : [];
+        var edges = (laid && Array.isArray(laid.edges)) ? laid.edges : [];
+        var start = str(laid && laid.start);
+        var byId = {};
+        var ids = [];
+
+        frames.forEach(function (frame) {
+            byId[frame.id] = frame;
+
+            if (frame.kind === 'page' && (frame.id === start || frame.email !== true)) {
+                ids.push(frame.id);
+            }
+        });
+
+        if (!ids.length) {
+            return [];
+        }
+
+        var t = window.PGGraphCanvas.tree(ids, pageLinks(frames, edges), start);
+        var order = [];
+        var level = t.start ? [t.start] : [];
+
+        while (level.length) {
+            order = order.concat(level);
+            level = Array.prototype.concat.apply([], level.map(function (id) { return t.children[id] || []; }));
+        }
+
+        t.ids.forEach(function (id) {
+            if (order.indexOf(id) < 0) {
+                order.push(id);
+            }
+        });
+
+        var into = {};
+
+        edges.forEach(function (edge) {
+            if (edge.from !== edge.to && has(byId, edge.from)) {
+                into[edge.to] = (into[edge.to] || 0) + 1;
+            }
+        });
+
+        var problems = problemsOf(laid);
+
+        return order.map(function (id) {
+            var frame = byId[id];
+            var facts = (typeof status === 'function') ? status(frame) : (isObject(status) && has(status, id) ? status[id] : null);
+            var depth = t.depth[id];
+
+            facts = isObject(facts) ? facts : {};
+
+            return {
+                id: id,
+                name: str(frame.name),
+                address: str(facts.address),
+                title: str(facts.title),
+                status: statusOf(facts),
+                clicks: (typeof depth === 'number') ? depth : null,
+                out: (frame.rows || []).length,
+                'in': into[id] || 0,
+                problems: (problems.empty.count[id] || 0) + (problems.broken.count[id] || 0) + (problems.unreached.indexOf(id) >= 0 ? 1 : 0)
+            };
+        });
+    }
+
+    // One CSV cell: a cell that a spreadsheet would read as a formula
+    // (starting with =, +, - or @) gets a leading apostrophe; one holding a
+    // comma, a quote or a line break is quoted, its quotes doubled.
+    function csvCell(value) {
+        var text = (value === null || value === undefined) ? '' : String(value);
+
+        if (/^[=+\-@]/.test(text)) {
+            text = "'" + text;
+        }
+
+        if (/[",\r\n]/.test(text)) {
+            text = '"' + text.replace(/"/g, '""') + '"';
+        }
+
+        return text;
+    }
+
+    // The site map as a CSV file's text: UTF-8's byte order mark (so a
+    // spreadsheet reads the names' letters right), the heads of
+    // words.head, then a row a page of siteMapRows(), CRLF after each line.
+    // words.status names each status; the clicks are empty for a page no
+    // link leads to.
+    function siteMapCsv(rows, words) {
+        words = isObject(words) ? words : {};
+
+        var names = isObject(words.status) ? words.status : {};
+        var lines = [(Array.isArray(words.head) ? words.head : []).map(csvCell).join(',')];
+
+        (Array.isArray(rows) ? rows : []).forEach(function (row) {
+            lines.push([
+                row.name, row.address, row.title, has(names, row.status) ? names[row.status] : row.status,
+                row.clicks, row.out, row['in'], row.problems
+            ].map(csvCell).join(','));
+        });
+
+        return '﻿' + lines.join('\r\n') + '\r\n';
+    }
+
     window.PGProtoHotspots = {
+        siteMapRows: siteMapRows,
+        siteMapCsv: siteMapCsv,
+        csvCell: csvCell,
         visitorEdges: visitorEdges,
         statusOf: statusOf,
         statusChips: statusChips,
