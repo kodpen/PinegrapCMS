@@ -16,7 +16,7 @@ description: The order screen's documents card (includes/erp/order_flow.php): th
 - `next` is the first unfinished step that can run; a blocked step stops the chain. A document waiting for GİB does not hold the delivery note back (the answer can take hours). Nothing runs by itself; every step is a click (the automatic invoice reuses the invoice step: erp-auto-invoice.md).
 - The invoice step warns, and stays offered, when the contact card's tax number is not the account's (erp-order-tax-number-difference.md).
 - The invoice step is blocked before a number is spent when the provider would refuse the buyer (`erp_edoc_account_missing()` on the account the invoice goes to or would open, see below); the e-document step shows missing fields, the send gate or the date order and links to the repair on the invoice (`#edoc_fix`, `#edoc_date`; erp-edoc-send-readiness.md).
-- A delivery note written before the invoice is tied to it when the invoice is issued, and its ship date and carrier fill the invoice's empty fields (`erp_waybill_write_back()`).
+- A delivery note written before the invoice is tied to it when the invoice is issued, and its ship date and carrier fill the invoice's empty fields: the invoice writer does it (`erp_order_invoice_take_waybill()` in `erp_invoice_from_order()`), so Invoice an Order, the API and the till tie it too; until PR #12714 only this card did, and the note read not invoiced (`tests/erp_order_invoice_waybill_test.php`).
 - No driver sends e-Delivery Notes yet, so with a provider that step reads unavailable.
 
 ## Which account does the invoice step check?

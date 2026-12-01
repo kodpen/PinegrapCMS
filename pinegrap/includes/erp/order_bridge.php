@@ -957,7 +957,8 @@ function erp_invoice_from_order($order_id, $options = array())
  *
  * @param int   $order_id
  * @param array $options  created_by, series, issue_date
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *                'written_back' => array (on success: erp_order_invoice_take_waybill())]
  */
 function erp_invoice_from_order_locked($order_id, $options = array())
 {
@@ -1246,7 +1247,67 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     erp_event_invoice($invoice_id, 'erp.invoice.created');
 
-    return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '');
+    // Still under the order's lock: a note written before the invoice.
+    $written_back = erp_order_invoice_take_waybill($order_id, $invoice_id);
+
+    return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
+}
+
+/**
+ * Whether the order's delivery note is tied to a newly written invoice: one
+ * tied to none, or to an invoice since cancelled, is not invoiced.
+ *
+ * @param int         $invoice_id  The note's invoice_id
+ * @param string|null $status      That invoice's status, null when missing
+ * @return bool
+ */
+function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
+{
+    return ((int) $invoice_id <= 0) || ($status === null) || ($status === false) || ((string) $status === 'cancelled');
+}
+
+/**
+ * Tie the order's delivery note to the invoice just written for the order,
+ * and put what the note knows (ship date, carrier) onto the invoice where it
+ * is still empty (erp_waybill_write_back()).
+ *
+ * A note written before the invoice names none, or an invoice since
+ * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
+ * writer, so every way an order is invoiced - the order screen's card,
+ * Invoice an Order, the API, the till - ties it, not the card alone. A note
+ * tied to a live invoice is left as it is.
+ *
+ * @param int $order_id
+ * @param int $invoice_id  The order's new invoice
+ * @return array  What went onto the invoice (erp_waybill_write_back()); empty when nothing
+ */
+function erp_order_invoice_take_waybill($order_id, $invoice_id)
+{
+    if (!function_exists('erp_waybill_write_back')) {
+        return array();
+    }
+
+    $waybill = db_item("SELECT id, invoice_id FROM erp_waybills
+        WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled'
+        ORDER BY id ASC LIMIT 1");
+
+    if (!is_array($waybill)) {
+        return array();
+    }
+
+    $old_invoice_id = (int) $waybill['invoice_id'];
+    $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
+
+    if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+        return array();
+    }
+
+    if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
+        WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
+        return array();
+    }
+
+    return (array) erp_waybill_write_back((int) $waybill['id']);
 }
 
 /* ------------------------------------------------- invoicing on its own */
