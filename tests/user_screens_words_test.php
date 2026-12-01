@@ -58,7 +58,7 @@ function test_user_screens_contact_heading_name_falls_back_to_email()
 	pg_assert_same('', pg_contact_heading_name(array()));
 
 	$source = user_screens_words_test_source('edit_contact.php');
-	pg_assert_contains("h(pg_contact_heading_name(\$row))", $source, 'Edit Contact titles the contact by its heading name');
+	pg_assert_contains('$page_title = pg_contact_form_edit_title($row);', $source, 'Edit Contact titles the contact by its heading name (pg_contact_form_edit_title())');
 }
 
 function test_user_screens_role_labels_match_their_conditions()
