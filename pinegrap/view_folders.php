@@ -1455,6 +1455,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
    full screen there, gives the editor most of its height so the grid or the
    page keeps room under them. */
 #file_edit_preview:has(> .office-view) { max-height: none; }
+/* On a wide screen the editor takes the window's height but for its head,
+   the folded file details and the edges, never less than before. */
+@media (min-width: 576px) { #file_edit_preview .office-view { height: max(46vh, calc(100dvh - 15rem)); } }
+#file_edit_details { margin-top: 1rem; }
 @media (max-width: 575.98px) { #file_edit_preview .office-view { height: 72vh; } }
 #file_edit_office:focus { outline: 0; }
 #explorer_quicklook .ql-stage .office-view { width: 100%; height: 100%; border-radius: .5rem; }
@@ -1951,6 +1955,14 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 <!-- The name the head shows and renames; sent with Save. -->
                 <input type="hidden" id="file_edit_name" />
 
+                <!-- The file's own fields, folded under "File details" while the
+                     window holds a workbook or a document so its grid or
+                     page takes the room (showFileEditor() opens the fold for
+                     every other kind). -->
+                <?php
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+                ob_start();
+                ?>
                 <div class="row g-5 mt-0">
                     <div class="col-12">
                         <label class="form-label" for="file_edit_folder"><?php echo lang('Folder'); ?></label>
@@ -1970,6 +1982,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 </div>
 
                 <div class="small fg-secondary mt-5" id="file_edit_facts"></div>
+                <?php echo pg_sub_fold(lang('File details'), '', ob_get_clean(), 'file_edit_details', true); ?>
 
                 <div class="alert theme-danger mt-5 mb-0 d-none" id="file_edit_error"></div>
             </div>
@@ -15642,6 +15655,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         fileEdit = { item: item, file: file, kind: kind, editor: null, host: null, baseline: null, office: null, headUndo: false, saving: false, failed: null };
 
         document.getElementById('file_edit_preview').innerHTML = filePreviewHtml(file, kind);
+
+        // A workbook's grid or a document's page takes the room: the file's
+        // fields wait folded under "File details".
+        document.getElementById('file_edit_details').open = !document.getElementById('file_edit_office');
 
         // A workbook's cells and a document's paragraphs may be changed in
         // the window; the server decides which, and for whom.

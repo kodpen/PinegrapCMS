@@ -386,6 +386,32 @@ JS
 	pg_assert_same(array(false, false, true, false, true, false), $result['recalc'], 'the recalculation sentence only for a formula the save does not work out');
 }
 
+// A Turkish panel (#12593): "20,5" typed into an empty cell is the number
+// 20.5 at once, and a number written with a point (the file's, a formula's
+// result) is drawn with the panel's decimal mark; dates, times and words
+// stay as they are, and a point panel draws as before.
+function test_office_sheet_number_format_decimal_mark()
+{
+	$result = office_sheet_number_format_test_node(<<<'JS'
+var out = {};
+out.typed = [N.stored('20,5', true, { kind: 'empty' }, {}, false), N.stored('20,5', true, N.fileKind('1', null, false, false), {}, false), N.stored('20,5', true, { kind: 'string' }, {}, false)];
+out.comma = ['27.5', '-0.25', '.5', '1.5E-05', '12', '2026-10-19', '12:30', 'abc', '1.2.3', ''].map(function (text) { return N.decimalText(text, ','); });
+out.point = N.decimalText('27.5', '.');
+out.none = N.decimalText('27.5', '');
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('20.5', '20.5', null), $result['typed'], 'a comma decimal typed into an empty or number cell is a number; a text cell keeps text');
+	pg_assert_same(array('27,5', '-0,25', ',5', '1,5E-05', '12', '2026-10-19', '12:30', 'abc', '1.2.3', ''), $result['comma'], 'numbers take the comma, the rest stays');
+	pg_assert_same('27.5', $result['point'], 'a point panel draws a point');
+	pg_assert_same('27.5', $result['none'], 'no separator given: as the file writes it');
+}
+
 function test_office_sheet_number_format_strings()
 {
 	$strings = pg_office_view_strings() + pg_office_format_view_strings();
