@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-wishlist-2
-description: Second bug hunt of the wishlist (Favourites), 2026-12-01: the parts the first hunt left (My Account link, cart's shop link, account delete, kiosk, product insights) and the Favourites page on a sandbox; what it fixed and read clean
+description: Second wishlist (Favourites) bug hunt, 2026-12-01: the parts the first left and the Favourites page on a sandbox; what it fixed and read clean
 ---
 
 ## What was the area?
