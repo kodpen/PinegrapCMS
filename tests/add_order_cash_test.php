@@ -3,7 +3,8 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests for the cash part of the counter sale screen (assets/js/add_order.js):
- * the quick amounts offered under Received, run in Node.
+ * the quick amounts offered under Received and the arrow keys of a line's
+ * quantity box, run in Node.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -67,4 +68,19 @@ function test_add_order_cash_quick_amounts()
 	pg_assert_same(array(50, 100, 500), $chips[2], '49.99');
 	pg_assert_same(array(150, 200, 500), $chips[3], '123.45');
 	pg_assert_same(array(50, 100, 500), $chips[4], '0.01');
+}
+
+// Arrow Up / Down in a line's quantity box step from the line's quantity
+// when the box holds no whole number: an emptied box read as 0, so Arrow
+// Down sent 0 and removed the line without a word, and Arrow Up set it to 1.
+function test_add_order_cash_quantity_arrow_step()
+{
+	$steps = add_order_cash_test_run(array('qtyStep'),
+		'[qtyStep({value: "", defaultValue: "4"}, -1), qtyStep({value: "abc", defaultValue: "4"}, 1), qtyStep({value: " 7 ", defaultValue: "4"}, 1), qtyStep({value: "1", defaultValue: "4"}, -1), qtyStep({value: "0", defaultValue: "4"}, -1)]');
+
+	if ($steps === null) {
+		return;
+	}
+
+	pg_assert_same(array(3, 5, 8, 0, 0), $steps);
 }

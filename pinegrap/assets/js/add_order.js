@@ -1044,6 +1044,15 @@
         send('set_qty', { item_id: input.getAttribute('data-sale-qty'), quantity: value });
     }
 
+    // The quantity one step up or down from the box: from the line's own
+    // quantity while the box holds no whole number (emptied to type, a
+    // letter), so a stray Arrow Down never reads it as 0 and removes the line.
+    function qtyStep(input, delta) {
+        var value = String(input.value).trim();
+        var base = /^\d{1,4}$/.test(value) ? parseInt(value, 10) : (parseInt(input.defaultValue, 10) || 0);
+        return Math.max(0, base + delta);
+    }
+
     el.rows.addEventListener('change', function (event) {
         var input = event.target.closest('[data-sale-qty]');
         // Enter already sent this value.
@@ -1068,8 +1077,7 @@
             }
         } else if ((event.key === 'ArrowUp') || (event.key === 'ArrowDown')) {
             event.preventDefault();
-            var value = Math.max(0, (parseInt(input.value, 10) || 0) + ((event.key === 'ArrowUp') ? 1 : -1));
-            send('set_qty', { item_id: input.getAttribute('data-sale-qty'), quantity: value });
+            send('set_qty', { item_id: input.getAttribute('data-sale-qty'), quantity: qtyStep(input, (event.key === 'ArrowUp') ? 1 : -1) });
         }
     });
 
