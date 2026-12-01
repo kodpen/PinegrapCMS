@@ -2045,6 +2045,12 @@ if ((isset($_POST['install_action'])) && ($_POST['install_action'] == 'restore_d
 
 }
 
+if ((isset($_POST['install_action'])) && ($_POST['install_action'] == 'update_rollback') && ($automated_upgrade == false) && ($install_site_exists == true)) {
+
+	output_install_update_rollback();
+
+}
+
 if ((isset($_POST['install_action'])) && ($_POST['install_action'] == 'backup_database') && ($automated_upgrade == false)) {
 
 	output_install_database_backup($versions);
@@ -2478,6 +2484,45 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 					}
 
+					// An update whose upgrade failed leaves the code ahead of the database, and every
+					// panel screen, Repair Software included, sends the administrator here. The
+					// archive the update took of the old files is offered here, so the old version
+					// can be put back without the panel (output_install_update_rollback()).
+					$output_upgrade_rollback = '';
+
+					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version);
+
+					if ($upgrade_rollback_offers) {
+
+						$output_upgrade_rollback_rows = '';
+
+						foreach ($upgrade_rollback_offers as $upgrade_rollback_index => $upgrade_rollback_offer) {
+
+							$output_upgrade_rollback_rows .= '
+										<label class="pg-source pg-mode-card mb-3" for="update_rollback_' . $upgrade_rollback_index . '">
+											<input type="radio" class="radio mt-1" name="update_rollback_name" id="update_rollback_' . $upgrade_rollback_index . '" value="' . h($upgrade_rollback_offer['name']) . '"' . (($upgrade_rollback_index == 0) ? ' checked' : '') . '>
+											<div class="flex-grow-1">
+												<div class="fw-semibold">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($upgrade_rollback_offer['version'])))) . '</div>
+												<div class="small fg-secondary">' . h(date('d.m.Y H:i', (int) $upgrade_rollback_offer['created'])) . ' · ' . h($upgrade_rollback_offer['name']) . '</div>
+											</div>
+										</label>';
+
+						}
+
+						$output_upgrade_rollback = '
+								<div class="card mb-7" id="pg_update_rollback">
+									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
+										<i class="bi bi-arrow-counterclockwise me-3"></i>' . lang('Roll back the update') . '
+									</div>
+									<div class="card-body">
+										<p class="fg-secondary">' . lang('The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.') . '</p>
+										' . $output_upgrade_rollback_rows . '
+										<button type="submit" class="btn btn-outline theme-primary mt-2" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise me-1"></i>' . lang('Roll back the update') . '</button>
+									</div>
+								</div>';
+
+					}
+
 					$output_upgrade ='
 					<div class="col-12" id="pg_upgrade_panel">
 						<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3">
@@ -2515,6 +2560,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 										)) . '
 									</div>
 								</div>
+								' . $output_upgrade_rollback . '
 								<div class="card mb-7">
 									<div class="card-header bg-reset border-0 text-uppercase h5 fg-danger fw-bold">
 										<i class="bi bi-exclamation-triangle me-3"></i>' . lang('If you want to reinstall instead') . '
@@ -7726,6 +7772,80 @@ function output_install_upgrade_step($versions) {
 
 // Writes a copy of the database into data/backups before the upgrade starts.  Prints a json
 // answer and never returns.
+// Puts back the files of an archive an update took before it replaced them
+// (pg_update_rollback()), while the code is ahead of the database: the panel sends
+// every screen here then, so this is the one place the rollback can be reached.
+// Only answered after the lock; only an archive this screen offers is accepted.
+// This function never returns.
+function output_install_update_rollback() {
+
+	global $liveform;
+
+	$install_url = URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/install/';
+
+	if ((!isset($_SESSION['software']['token'])) || ($_SESSION['software']['token'] == '') || (!isset($_POST['token'])) || ($_POST['token'] !== $_SESSION['software']['token'])) {
+
+		exit(lang('Sorry, we could not accept your request because it appears that your session expired.'));
+
+	}
+
+	$name = ((isset($_POST['update_rollback_name'])) && (is_string($_POST['update_rollback_name']))) ? $_POST['update_rollback_name'] : '';
+
+	$offered = false;
+
+	if ((pg_hosted() == false) && (install_bridge_open() == true)) {
+
+		foreach (pg_update_rollback_offers(pg_update_backup_list(), get_database_version()) as $offer) {
+
+			if ($offer['name'] === $name) {
+
+				$offered = true;
+
+			}
+
+		}
+
+	}
+
+	if ($offered == false) {
+
+		$liveform->mark_error('', lang('That backup cannot be used.'));
+
+		header('Location: ' . $install_url);
+
+		exit();
+
+	}
+
+	ini_set('max_execution_time', '9999');
+
+	$rollback = pg_update_rollback($name);
+
+	log_activity(
+		$rollback['ok']
+			? lang(array('string' => 'Software rolled back to {var:1} from {var:2}.', 'vars' => array($rollback['version'], $name)))
+			: lang(array('string' => 'The software could not be rolled back from {var:1}: {var:2}', 'vars' => array($name, $rollback['message']))),
+		get_install_log_username());
+
+	if ($rollback['ok'] == false) {
+
+		$liveform->mark_error('', h($rollback['message']));
+
+		header('Location: ' . $install_url);
+
+		exit();
+
+	}
+
+	// The old files are back and match the database, so the panel opens again.
+	$liveform->remove_form('install');
+
+	header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/');
+
+	exit();
+
+}
+
 function output_install_database_backup($versions) {
 
 	header('Content-Type: application/json; charset=utf-8');

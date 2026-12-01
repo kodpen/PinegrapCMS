@@ -8735,6 +8735,7 @@
     "The update server did not offer a version for this channel, so the software cannot be repaired now.": "Güncelleme sunucusu bu kanal için bir sürüm vermedi, bu yüzden yazılım şimdi onarılamaz.",
     "The update server offers {var:1}, which is older than this installation ({var:2}). The software cannot be repaired until the server carries this version or a newer one.": "Güncelleme sunucusu {var:1} sürümünü veriyor; bu, kurulu sürümden ({var:2}) eski. Sunucu bu sürümü ya da daha yenisini sunana kadar yazılım onarılamaz.",
     "The update server returned HTTP {var:1} instead of the update package.": "Güncelleme sunucusu güncelleme paketi yerine HTTP {var:1} döndürdü.",
+    "The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.": "Güncelleme, değiştirdiği dosyaların bir kopyasını aldı. Yükseltme başarısız olursa bu dosyaları geri koyun; site önceki sürümüyle yeniden çalışır. Veritabanı değiştirilmez.",
     "The update was not checked in this session. Start the update again.": "Güncelleme bu oturumda denetlenmedi. Güncellemeyi yeniden başlatın.",
     "The update was stopped.": "Güncelleme durduruldu.",
     "The upgrade is complete": "Yükseltme tamamlandı",
