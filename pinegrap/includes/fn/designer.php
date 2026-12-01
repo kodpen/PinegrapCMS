@@ -1370,7 +1370,7 @@ function _expand_system_widgets($html, $mode = 'preview', $email = false)
                 pg_sw_finish_close();
             }
             $out = $email ? pg_sw_finish_widget_html($out, $scope)
-                : pg_img_responsive_html(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope)));
+                : pg_img_responsive_html(pg_img_empty_src_fallback(pg_img_fluid_alias(pg_sw_finish_widget_html($out, $scope))));
             if (isset($away[$sid])) $away_spans += pg_sw_away_take($out, array_keys($away[$sid]));
             return $out;
         },
@@ -5526,6 +5526,19 @@ function _render_tree_node($node, $indent = 0, $depth = 0)
             } elseif ($tag_lc === 'img') {
                 if (!empty($props['src'])) { $attrs .= ' src="' . h($props['src']) . '"'; $builtin_attrs_emitted['src'] = true; }
                 if (!empty($props['alt'])) { $attrs .= ' alt="' . h($props['alt']) . '"'; $builtin_attrs_emitted['alt'] = true; }
+                // A picture bound to a record's field (a cart line's image)
+                // gets the no-image fallback pair of the designer image: an
+                // address filled in empty is answered with the placeholder
+                // in the widget's output (pg_img_empty_src_fallback()), one
+                // that fails to load by the handler. Its srcset comes after
+                // the token is filled in, so the handler drops it first. An
+                // onerror written in the Attributes panel stays the author's.
+                if (!empty($props['src']) && strpos((string)$props['src'], '^^') !== false
+                    && !in_array('onerror', _pg_attr_names($props), true)) {
+                    $attrs .= ' data-pg-fallback="' . h(pg_img_no_image_url()) . '" onerror="' . h(pg_img_fallback_handler(true)) . '"';
+                    $builtin_attrs_emitted['data-pg-fallback'] = true;
+                    $builtin_attrs_emitted['onerror'] = true;
+                }
             } else {
                 // A player's address (a video's poster too) bound to a record
                 // field. Only a binding prints it: an unbound player keeps its

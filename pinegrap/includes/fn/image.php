@@ -849,6 +849,61 @@ function pg_img_dimension($value)
 
 
 /**
+ * The address of the no-image placeholder (assets/images/no-image.svg), the
+ * picture a missing or failed image shows on the page.
+ *
+ * @return string
+ */
+function pg_img_no_image_url()
+{
+    return (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
+        . (defined('OUTPUT_SOFTWARE_DIRECTORY') ? OUTPUT_SOFTWARE_DIRECTORY : 'software')
+        . '/assets/images/no-image.svg';
+}
+
+
+/**
+ * Give every <img> of a piece of HTML whose src is empty and which carries
+ * a data-pg-fallback its fallback as the address. A bound picture's token
+ * is filled in after the page is drawn; a cart line of a product with no
+ * image fills it in empty, and an empty src showed the browser's broken
+ * glyph. The used data-pg-fallback is removed, so the handler does not try
+ * it a second time.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_img_empty_src_fallback($html)
+{
+    if (!is_string($html) || (strpos($html, 'data-pg-fallback') === false)) {
+        return $html;
+    }
+
+    return preg_replace_callback('~<img\b[^>]*>~i', function ($match) {
+
+        $tag = $match[0];
+
+        if (!pg_img_tag_quotes_closed($tag) || !preg_match('~\ssrc\s*=\s*(?:""|\'\')~i', $tag)) {
+            return $tag;
+        }
+
+        if (!preg_match('~\sdata-pg-fallback\s*=\s*"([^"]+)"~i', $tag, $fallback)) {
+            return $tag;
+        }
+
+        $tag = str_replace($fallback[0], '', $tag);
+
+        $address = $fallback[1];
+
+        return preg_replace_callback('~(\ssrc\s*=\s*)(?:""|\'\')~i', function ($src) use ($address) {
+            return $src[1] . '"' . $address . '"';
+        }, $tag, 1);
+
+    }, $html);
+}
+
+
+/**
  * The onerror code of a designer image: it swaps the image to the address
  * in its data-pg-fallback attribute (the no-image placeholder) and
  * removes that attribute first, so a placeholder that fails as well is not
