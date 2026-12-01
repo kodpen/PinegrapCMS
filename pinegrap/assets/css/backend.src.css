@@ -15405,6 +15405,9 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-media-missing .bi {
   color: var(--pg-fg-2);
 }
+.ws-rich-block-view .ws-media-missing {
+  border: 0;
+}
 .ws-rich-block-media:has(.ws-media-gone) [data-ws-media-action] {
   display: none;
 }
