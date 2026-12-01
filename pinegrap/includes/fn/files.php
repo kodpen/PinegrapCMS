@@ -710,6 +710,9 @@ function pg_clean_up_file_list()
         'assets/lib/codemirror',
         'assets/lib/codemirror-5.65.9',
         'assets/lib/ckeditor_4_20/plugins/codemirror',
+        // A third-party skin shipped beside moono-lisa that no editor named.
+        // The CKEditor 4.22.1 build (2026.11.0) leaves it out.
+        'assets/lib/ckeditor_4_20/skins/moono-dark',
         // The jQuery UI timepicker add-on. The panel's and the sites' date and
         // time fields are drawn by assets/js/pg_datetime.js and pg_fields.js, so
         // no page loads it. Dropped from the package with 2026.11.0.
