@@ -6,7 +6,7 @@ description: The one list of what an agent makes in a channel (ws_channel_tools(
 ## What is the list?
 - `ws_channel_tools()` in `includes/workspace/channel_tools.php`: per tool its `name`, `routes` (ids of `ws_api_routes()`), `guide` (the route read first), `assistant_tools` (names in `ws_ai_tool_names()`), `claude` (lines of the routine instructions), `agents` (lines of a channel agent's instructions) and `not_for` (who is not given it, with the reason).
 - Tools now: `canvas` (guide, draw, read, edit) and `voice`. Both are given to Claude and the assistants; the channel agents are not given them yet (`not_for.agents`).
-- Why: @Claude kept saying it could not draw, though the canvas route took its key: the routine's text never named the canvas.
+- Why: @Claude kept saying it could not draw, though the canvas route took its key: the routine's text never named the canvas (#12599).
 
 ## How does Claude's text use it?
 - `ws_claude_routine_text()` puts `ws_channel_tools_claude_lines()` into its Rules and names `ws_channel_tools_claude_names()` ("a canvas and a voice message") in the "Write only through" rule. No tool line is written in `claude.php` itself.
