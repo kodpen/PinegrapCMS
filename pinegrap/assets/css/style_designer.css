@@ -9288,6 +9288,24 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 .sd-proto-legend-status { margin-top: 6px; padding-top: 6px; border-top: 1px solid #3a4049; }
 .sd-proto-legend-status[hidden] { display: none; }
 .sd-proto-st-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--sd-st); }
+/* The Visitors lens (_sdProtoVisitorsPaint()): under a live page's name
+   its views and a thin bar against the most viewed page; the selected
+   page's arrows carry their clicks (the core's note()), and the legend
+   card its window and states. */
+.sd-proto-vis { gap: 8px; }
+.sd-proto-vis-n { flex: none; font-weight: 600; color: var(--sd-text); }
+.sd-proto-vis-none { flex: none; font-style: italic; }
+.sd-proto-vis-bar { flex: 1 1 auto; min-width: 24px; max-width: 96px; height: 4px; border-radius: 2px; background: #3a4049; overflow: hidden; }
+.sd-proto-vis-fill { display: block; height: 100%; border-radius: 2px; background: var(--sd-accent); }
+.sd-proto .pgc-edge.pgc-edge-noted .pgc-edge-line { marker-end: url(#sd-proto-arrow-vis); }
+.sd-proto .pgc-edge-label {
+    font-size: 11px; font-weight: 600; fill: var(--sd-text);
+    paint-order: stroke; stroke: #1b1e22; stroke-width: 3px; pointer-events: none;
+}
+.sd-proto-vis-note { margin: 4px 0 0; color: var(--sd-text-muted); line-height: 1.35; }
+.sd-proto-vis-link { display: inline-block; margin-top: 4px; color: var(--sd-accent); font-weight: 600; }
+.sd-proto-vis-link:hover { color: var(--sd-text); }
+.sd-proto-vis-link:focus-visible { outline: 2px solid var(--sd-accent); outline-offset: 1px; border-radius: 2px; }
 /* "View · Status": the View button in the accent while a lens is on. */
 .sd-vb-btn.sd-proto-lens-on { color: var(--sd-accent); border-color: var(--sd-accent-line); background: var(--sd-accent-soft); }
 .sd-vb-btn.sd-proto-lens-on > .bi { color: var(--sd-accent); }

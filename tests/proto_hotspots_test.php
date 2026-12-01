@@ -3241,6 +3241,74 @@ function test_proto_hotspots_status_of()
 	pg_assert_same(array(true, true, true, false, true, true), $out['match'], 'a chip keeps its pages lit; no chip or All keeps every page');
 }
 
+// The Visitors lens's arrows (board F6): each element's address resolved
+// as a link of the map, its clicks summed by the tab frame it opens; an
+// address that opens no tab (a site page not in the design, a draft not a
+// tab, an outside address, a button without one) is drawn nowhere but
+// counts in the total with "other".
+function test_proto_hotspots_visitor_edges()
+{
+	$tabs = array(
+		array('key' => 'p1', 'page_id' => 1, 'page_name' => 'home'),
+		array('key' => 'p2', 'page_id' => 3, 'page_name' => 'shop'),
+	);
+	$page = array('other' => 40, 'elements' => array(
+		array('url' => '/shop', 'label' => 'Shop', 'clicks' => 20),
+		array('url' => '/', 'label' => 'Logo', 'clicks' => 50),
+		array('url' => '/home', 'label' => 'Home', 'clicks' => 30),
+		array('url' => '/about', 'label' => 'About', 'clicks' => 5),
+		array('url' => '/draft-page', 'label' => 'Soon', 'clicks' => 5),
+		array('url' => '//other.org/', 'label' => 'Partner', 'clicks' => 5),
+		array('url' => '', 'label' => 'Menu', 'clicks' => 5),
+		array('url' => '/shop', 'label' => 'Buy', 'clicks' => 0),
+	));
+	$out = proto_hotspots_test_node('var read = ' . proto_hotspots_test_js(proto_hotspots_test_read()) . ', tabs = ' . proto_hotspots_test_js($tabs) . ';'
+		. 'out = { one: H.visitorEdges(' . proto_hotspots_test_js($page) . ', read, tabs), none: H.visitorEdges(null, read, tabs) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(160, $out['one']['total'], 'every click counts in the total, other included');
+	pg_assert_same(array(
+		array('frame' => 'p:p1', 'clicks' => 80, 'share' => 0.5, 'weight' => 5),
+		array('frame' => 'p:p2', 'clicks' => 20, 'share' => 0.125, 'weight' => 3),
+	), $out['one']['frames'], 'the clicks summed by the tab frame each address opens, most first');
+	pg_assert_same(array('total' => 0, 'frames' => array()), $out['none'], 'no read: nothing');
+}
+
+// The view's side of the Visitors lens: the row only where it is offered,
+// the views read and the selected page's clicks, the line under a page's
+// name, the arrows' notes through the canvas core, the legend's states.
+function test_proto_hotspots_view_visitors_lens()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"_sdProtoMenuRow('bi-people', _sdT('Visitors'), false" => 'the row',
+		"ui.lensVisitors.hidden = !_sdProtoVisitorsOffered();" => 'offered only with sdDesign.protoVisitors',
+		"_pgApiPost('prototype_visitors', { style_id: _design.styleId })" => 'the views read',
+		"_pgApiPost('page_clicks', { page_id: row.id })" => 'the selected page\'s clicks',
+		"window.PGProtoHotspots.visitorEdges(sel.page, _sdProto.read, _sdProto.readTabs)" => 'clicks by the frame they open',
+		"canvas.note(e.id, { label: label, weight: one.weight })" => 'the arrow carries its clicks',
+		"_sdT('{var:1} views', _sdProtoVisitorsNum(row.views))" => 'views under the name',
+		"_sdT('Not live yet')" => 'a page not live',
+		"_sdT('Last 30 days')" => 'the window',
+		"_sdT('No live pages yet.')" => 'no live page',
+		"_sdT('No visits in the last 30 days.')" => 'no visit',
+		"_sdT('Turn on Clicks and scrolling to see which links visitors press.')" => 'the switch off',
+		"_sdT('Open Features')" => 'the link for whoever may turn it on',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	pg_assert_contains('note: note,', $core, 'the core puts a note on an arrow');
+	pg_assert_contains('noteDraw(one);', $core, 'the note follows the arrow when it is drawn again');
+	foreach (array('.sd-proto-vis-bar {', '.sd-proto-vis-fill {', '.sd-proto-vis-note {', '.sd-proto .pgc-edge-label {') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
+}
+
 // The view's side of the Status lens: View › Show on pages with Nothing
 // and Status kept in this browser, the button's words, the review read
 // for an operator who may share, the pills, marks and bubbles painted on
@@ -3255,8 +3323,8 @@ function test_proto_hotspots_view_status_lens()
 		"_sdT('Show on pages')" => 'the menu\'s title',
 		"_sdProtoMenuRow('bi-slash-circle', _sdT('Nothing'), false" => 'Nothing',
 		"_sdProtoMenuRow('bi-flag', _sdT('Status'), false" => 'Status',
-		"window.localStorage.getItem('pg_proto_lens') === 'status'" => 'kept in this browser',
-		"_sdT('View · {var:1}', _sdT('Status'))" => 'the button reads View · Status',
+		"(kept === 'status' || (kept === 'visitors' && _sdProtoVisitorsOffered())) ? kept : ''" => 'kept in this browser',
+		"_sdT('View · {var:1}', lens === 'visitors' ? _sdT('Visitors') : _sdT('Status'))" => 'the button reads View · Status or View · Visitors',
 		"if (_sdProtoLensOn() !== 'status' || !_pgPrototypeShareReady()) return;" => 'the review read only for an operator who may share',
 		"_pgApiPost('prototype_status', { style_id: _design.styleId })" => 'the read',
 		"window.PGProtoHotspots.statusOf({" => 'the publish state from the tab',

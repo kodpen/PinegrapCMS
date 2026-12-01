@@ -2280,6 +2280,54 @@
         function draw(one, line) {
             one.group.children[0].setAttribute('d', line.d);
             one.group.children[1].setAttribute('d', line.d);
+            noteDraw(one);
+        }
+
+        // An arrow's note (note()): its width on the line, and its words
+        // beside the box it ends on, where the arrow comes in whichever way
+        // it is routed; taken away when it has none.
+        function noteDraw(one) {
+            var label = one.options.note ? String(one.options.note.label || '') : '';
+            var weight = one.options.note ? (Number(one.options.note.weight) || 0) : 0;
+            var text = one.group.querySelector('.' + classes.edge + '-label');
+
+            one.group.children[0].style.strokeWidth = (weight > 0) ? weight + 'px' : '';
+            one.group.classList.toggle(classes.edge + '-noted', weight > 0);
+
+            if (label === '') {
+                if (text) {
+                    text.parentNode.removeChild(text);
+                }
+                return;
+            }
+
+            if (!text) {
+                text = svgEl('text', classes.edge + '-label');
+                text.setAttribute('text-anchor', 'end');
+                one.group.appendChild(text);
+            }
+
+            var end = into(one.to, one.options.slot || 0, one.options.slots || 1);
+
+            text.setAttribute('x', String(end.x - 10));
+            text.setAttribute('y', String(end.y - 6));
+            text.textContent = label;
+        }
+
+        // Puts a note on a drawn arrow, { label, weight } (a width in px),
+        // or takes it away (null); it stays while the arrow is redrawn.
+        // Answers whether the arrow is drawn.
+        function note(id, value) {
+            var one = drawn[String(id)];
+
+            if (!one) {
+                return false;
+            }
+
+            one.options.note = value || null;
+            noteDraw(one);
+
+            return true;
         }
 
         // ── Right-angle arrows (adapter.route 'elbow') ──
@@ -3364,6 +3412,7 @@
             box: box,
             place: place,
             edge: edge,
+            note: note,
             dashed: dashed,
             flow: flow,
             reroute: reroute,

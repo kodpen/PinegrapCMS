@@ -80298,6 +80298,11 @@ const StyleDesigner = (function () {
         // read (page id => mark, null until read), the read's sequence, the
         // filter chip pressed ('' none; not kept), the frames drawn by id.
         review: null, reviewSeq: 0, statusFilter: '', frameNodes: {},
+        // The Visitors lens (_sdProtoVisitorsLoad()): prototype_visitors's
+        // answer (null until read, false when it failed), its sequence,
+        // the page_clicks read of each selected page by id, the arrows
+        // carrying a note; the map read and the tabs it was asked with.
+        visitors: null, visitorsSeq: 0, vclicks: {}, vnoted: [], read: null, readTabs: [],
         pics: { gen: 0, io: null, boxes: {}, near: {}, live: {}, wait: [], loading: 0, cache: {}, rects: {}, partH: {}, pageH: {}, full: null, settle: 0, refill: 0 } };
 
     // Pictures (_sdProtoPicMake()): at most this many loading at once, the
@@ -80600,7 +80605,11 @@ const StyleDesigner = (function () {
         lensTitle.setAttribute('aria-hidden', 'true');
         ui.lensNone = _sdProtoMenuRow('bi-slash-circle', _sdT('Nothing'), false, function () { _sdProtoLens(''); });
         ui.lensStatus = _sdProtoMenuRow('bi-flag', _sdT('Status'), false, function () { _sdProtoLens('status'); });
-        [ui.lensNone, ui.lensStatus].forEach(function (row) {
+        // Visitors: only for whoever may open Visitors, on a site with the
+        // visitor rollup (sdDesign.protoVisitors).
+        ui.lensVisitors = _sdProtoMenuRow('bi-people', _sdT('Visitors'), false, function () { _sdProtoLens('visitors'); });
+        ui.lensVisitors.hidden = !_sdProtoVisitorsOffered();
+        [ui.lensNone, ui.lensStatus, ui.lensVisitors].forEach(function (row) {
             row.setAttribute('role', 'menuitemradio');
             var tick = _sdProtoEl('span', 'bi bi-check2 sd-vb-row-tick');
             tick.setAttribute('aria-hidden', 'true');
@@ -80608,7 +80617,7 @@ const StyleDesigner = (function () {
         });
         var lensLine = _sdProtoEl('div', 'sd-vb-menu-line');
         lensLine.setAttribute('role', 'separator');
-        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, lensTitle, ui.lensNone, ui.lensStatus, lensLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
+        ui.viewMenu = _sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, lensTitle, ui.lensNone, ui.lensStatus, ui.lensVisitors, lensLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);
         view.appendChild(ui.viewBtn);
 
         // Sketch, a switch: boxes drawn in the sketch pages; "New page"
@@ -80723,6 +80732,8 @@ const StyleDesigner = (function () {
             '<marker id="sd-proto-arrow-broken" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="sd-proto-arrowhead-broken" d="M0 0L10 5L0 10z"/></marker>' +
             '<marker id="sd-proto-arrow-path" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="sd-proto-arrowhead-path" d="M0 0L10 5L0 10z"/></marker>' +
             '<marker id="sd-proto-arrow-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path class="sd-proto-arrowhead-flow" d="M0 0L10 5L0 10z"/></marker>' +
+            // An arrow the Visitors lens draws thicker keeps a head of one size.
+            '<marker id="sd-proto-arrow-vis" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="14" markerHeight="14" orient="auto-start-reverse"><path class="pgc-arrowhead-on" d="M0 0L10 5L0 10z"/></marker>' +
             '</defs>';
         ui.temp = G.svgEl('path', 'pgc-edge-temp pgc-hidden');
         ui.svg.appendChild(ui.temp);
@@ -81316,7 +81327,10 @@ const StyleDesigner = (function () {
                     return;
                 }
                 _sdProto.env = read.env || {};
+                _sdProto.read = read;
+                _sdProto.readTabs = tabs;
                 _sdProtoReviewLoad();
+                _sdProtoVisitorsLoad();
                 _sdProtoDraw(H.mark(designed, read, tabs));
             }, function () {
                 if (seq !== _sdProto.seq) return;
@@ -81918,7 +81932,9 @@ const StyleDesigner = (function () {
     // lens is kept in this browser (pg_proto_lens); the filter is not.
     function _sdProtoLensOn() {
         if (_sdProto.lens === undefined) {
-            try { _sdProto.lens = window.localStorage.getItem('pg_proto_lens') === 'status' ? 'status' : ''; } catch (e) { _sdProto.lens = ''; }
+            var kept = '';
+            try { kept = window.localStorage.getItem('pg_proto_lens') || ''; } catch (e) { kept = ''; }
+            _sdProto.lens = (kept === 'status' || (kept === 'visitors' && _sdProtoVisitorsOffered())) ? kept : '';
         }
         return _sdProto.lens;
     }
@@ -81933,7 +81949,9 @@ const StyleDesigner = (function () {
         } catch (e) {}
         _sdProtoLensMark();
         if (name === 'status' && _sdProto.review === null) _sdProtoReviewLoad();
+        if (name === 'visitors' && !_sdProto.visitors) _sdProtoVisitorsLoad();
         _sdProtoStatusPaint();
+        _sdProtoVisitorsClicks();
     }
 
     // The View menu's lens rows and the button's words: "View · Status"
@@ -81946,7 +81964,9 @@ const StyleDesigner = (function () {
         ui.lensNone.classList.toggle('active', !lens);
         ui.lensStatus.setAttribute('aria-checked', lens === 'status' ? 'true' : 'false');
         ui.lensStatus.classList.toggle('active', lens === 'status');
-        var words = lens === 'status' ? _sdT('View · {var:1}', _sdT('Status')) : _sdT('View');
+        ui.lensVisitors.setAttribute('aria-checked', lens === 'visitors' ? 'true' : 'false');
+        ui.lensVisitors.classList.toggle('active', lens === 'visitors');
+        var words = lens ? _sdT('View · {var:1}', lens === 'visitors' ? _sdT('Visitors') : _sdT('Status')) : _sdT('View');
         var txt = ui.viewBtn.querySelector('.sd-vb-txt');
         if (txt) txt.textContent = words;
         ui.viewBtn.title = words;
@@ -82024,6 +82044,7 @@ const StyleDesigner = (function () {
         });
         _sdProtoStatusChips(chips);
         if (ui.legendStatus) ui.legendStatus.hidden = !on;
+        _sdProtoVisitorsPaint();
     }
 
     // One frame: its colour, the head's second row (pill, review mark,
@@ -82084,6 +82105,178 @@ const StyleDesigner = (function () {
                 if (again) again.focus();
             });
             ui.filter.appendChild(b);
+        });
+    }
+
+    // ── The Visitors lens (board F6) ──
+    // View › "Show on pages" › "Visitors": under each live page's name its
+    // views of the last 30 days and a thin bar against the most viewed
+    // page (prototype_visitors, includes/fn/prototype_visitors.php, from
+    // the visitor rollup by page id); the selected page's arrows carry its
+    // clicks (the Clicks layer's page_clicks read, PH.visitorEdges()) and
+    // are drawn thicker by their share. Only totals: no visitor is shown.
+    function _sdProtoVisitorsOffered() {
+        return !!(_design && _design.protoVisitors);
+    }
+
+    function _sdProtoVisitorsLoad() {
+        if (_sdProtoLensOn() !== 'visitors') return;
+        var seq = ++_sdProto.visitorsSeq;
+        _sdProto.vclicks = {};
+        _pgApiPost('prototype_visitors', { style_id: _design.styleId }).then(function (res) {
+            if (seq !== _sdProto.visitorsSeq) return;
+            _sdProto.visitors = (res && res.status === 'success' && res.pages && typeof res.pages === 'object') ? res : false;
+            _sdProtoVisitorsPaint();
+            _sdProtoVisitorsClicks();
+        }, function () {
+            if (seq !== _sdProto.visitorsSeq) return;
+            _sdProto.visitors = false;
+            _sdProtoVisitorsPaint();
+        });
+    }
+
+    function _sdProtoVisitorsNum(n) {
+        return (Number(n) || 0).toLocaleString(_sdLocale());
+    }
+
+    // A page frame's figure: { live: false } for a page not on the site
+    // yet (never saved, or a draft), else { live: true, id, views }. Null
+    // for a shared part, a sketch or a tab gone.
+    function _sdProtoVisitorsRow(item) {
+        if (!item || item.kind !== 'page') return null;
+        var p = _pgPageByKey(item.key);
+        if (!p) return null;
+        var id = parseInt(p.page_id, 10) || 0;
+        if (id <= 0 || p.pickedPending || (_pgDraftsReady() && p.page_draft)) return { live: false };
+        var pages = _sdProto.visitors ? _sdProto.visitors.pages : {};
+        return { live: true, id: id, views: parseInt(pages[String(id)], 10) || 0 };
+    }
+
+    // Every drawn page frame's line under its name, and the legend.
+    function _sdProtoVisitorsPaint() {
+        var ui = _sdProto.ui;
+        if (!ui || !_sdProto.layout) return;
+        var on = _sdProtoLensOn() === 'visitors' && !!_sdProto.visitors;
+        var rows = {};
+        var most = 0;
+        Object.keys(_sdProto.frameNodes).forEach(function (id) {
+            var row = on ? _sdProtoVisitorsRow(_sdProto.byId[id]) : null;
+            rows[id] = row;
+            if (row && row.live && row.views > most) most = row.views;
+        });
+        Object.keys(_sdProto.frameNodes).forEach(function (id) {
+            _sdProtoVisitorsFrame(_sdProto.frameNodes[id], rows[id], most);
+        });
+        _sdProtoVisitorsLegend();
+        if (!on) _sdProtoVisitorsEdges(null);
+    }
+
+    // One frame: "1,240 views" and its bar, or "Not live yet".
+    function _sdProtoVisitorsFrame(node, row, most) {
+        var head = node.querySelector('.sd-proto-head');
+        var old = node.querySelector('.sd-proto-head2.sd-proto-vis');
+        if (old) old.parentNode.removeChild(old);
+        if (!head) return;
+        if (!row) {
+            if (!node.querySelector('.sd-proto-head2')) head.classList.remove('sd-proto-head-two');
+            return;
+        }
+        head.classList.add('sd-proto-head-two');
+        var two = _sdProtoEl('div', 'sd-proto-head2 sd-proto-vis');
+        if (!row.live) {
+            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-none', _sdT('Not live yet')));
+        } else {
+            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-n', _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))));
+            var bar = _sdProtoEl('span', 'sd-proto-vis-bar');
+            bar.setAttribute('aria-hidden', 'true');
+            var fill = _sdProtoEl('span', 'sd-proto-vis-fill');
+            fill.style.width = (most > 0 ? Math.round(row.views / most * 100) : 0) + '%';
+            bar.appendChild(fill);
+            two.appendChild(bar);
+        }
+        head.appendChild(two);
+    }
+
+    // The legend card: "Last 30 days", then what keeps figures away: no
+    // live page, no visit, or Clicks and scrolling off (with "Open
+    // Features" for whoever may turn it on).
+    function _sdProtoVisitorsLegend() {
+        var ui = _sdProto.ui;
+        var box = ui ? ui.legendVisitors : null;
+        if (!box) return;
+        var v = _sdProto.visitors;
+        box.hidden = !(_sdProtoLensOn() === 'visitors' && v);
+        box.innerHTML = '';
+        if (box.hidden) return;
+        var head = _sdProtoEl('div', 'sd-proto-legend-row');
+        var icon = _sdProtoEl('span', 'sd-proto-legend-mark bi bi-calendar3');
+        icon.setAttribute('aria-hidden', 'true');
+        head.appendChild(icon);
+        head.appendChild(_sdProtoEl('span', 'sd-proto-legend-text', _sdT('Last 30 days')));
+        box.appendChild(head);
+        var ids = Object.keys(v.pages || {});
+        var seen = ids.some(function (id) { return (parseInt(v.pages[id], 10) || 0) > 0; });
+        if (!ids.length) box.appendChild(_sdProtoEl('p', 'sd-proto-vis-note', _sdT('No live pages yet.')));
+        else if (!seen) box.appendChild(_sdProtoEl('p', 'sd-proto-vis-note', _sdT('No visits in the last 30 days.')));
+        if (ids.length && !v.on) {
+            box.appendChild(_sdProtoEl('p', 'sd-proto-vis-note', _sdT('Turn on Clicks and scrolling to see which links visitors press.')));
+            var url = _design.protoVisitors ? String(_design.protoVisitors.features || '') : '';
+            if (url) {
+                var a = _sdProtoEl('a', 'sd-proto-vis-link', _sdT('Open Features'));
+                a.href = url;
+                a.target = '_blank';
+                a.rel = 'noopener';
+                box.appendChild(a);
+            }
+        }
+    }
+
+    // The selected live page's clicks, read once a page while the lens is
+    // on and Clicks and scrolling counts, then put on its arrows.
+    function _sdProtoVisitorsClicks() {
+        var v = _sdProto.visitors;
+        var canvas = _sdProto.canvas;
+        var id = canvas ? canvas.focused() : null;
+        var row = (id !== null && _sdProtoLensOn() === 'visitors' && v && v.on) ? _sdProtoVisitorsRow(_sdProto.byId[id]) : null;
+        if (!row || !row.live) {
+            _sdProtoVisitorsEdges(null);
+            return;
+        }
+        var got = _sdProto.vclicks[row.id];
+        if (got === undefined) {
+            _sdProto.vclicks[row.id] = null;
+            var seq = _sdProto.visitorsSeq;
+            _pgApiPost('page_clicks', { page_id: row.id }).then(function (res) {
+                if (seq !== _sdProto.visitorsSeq) return;
+                _sdProto.vclicks[row.id] = (res && res.status === 'success' && res.page) ? res.page : { elements: [], other: 0 };
+                _sdProtoVisitorsClicks();
+            }, function () {
+                if (seq !== _sdProto.visitorsSeq) return;
+                _sdProto.vclicks[row.id] = { elements: [], other: 0 };
+            });
+        }
+        _sdProtoVisitorsEdges(got ? { frame: String(id), page: got } : null);
+    }
+
+    // Notes on the selected page's arrows ("214 clicks" beside the first
+    // arrow into each page, every one of them drawn by its share), the
+    // earlier ones taken away; null takes them all away.
+    function _sdProtoVisitorsEdges(sel) {
+        var canvas = _sdProto.canvas;
+        if (!canvas || !canvas.note) return;
+        _sdProto.vnoted.forEach(function (eid) { canvas.note(eid, null); });
+        _sdProto.vnoted = [];
+        if (!sel || !_sdProto.layout) return;
+        var got = window.PGProtoHotspots.visitorEdges(sel.page, _sdProto.read, _sdProto.readTabs);
+        var by = {};
+        got.frames.forEach(function (one) { by[one.frame] = one; });
+        var labelled = {};
+        _sdProto.layout.edges.forEach(function (e) {
+            if (e.from !== sel.frame || !by[e.to]) return;
+            var one = by[e.to];
+            var label = labelled[e.to] ? '' : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks));
+            labelled[e.to] = true;
+            if (canvas.note(e.id, { label: label, weight: one.weight })) _sdProto.vnoted.push(e.id);
         });
     }
 
@@ -82151,6 +82344,10 @@ const StyleDesigner = (function () {
             ui.legendStatus.appendChild(row);
         });
         ui.legend.appendChild(ui.legendStatus);
+        // The Visitors lens's window and states (_sdProtoVisitorsLegend()).
+        ui.legendVisitors = _sdProtoEl('div', 'sd-proto-legend-status sd-proto-legend-vis');
+        ui.legendVisitors.hidden = true;
+        ui.legend.appendChild(ui.legendVisitors);
         ui.legend.hidden = !_sdProtoLegendOn();
         return ui.legend;
     }
@@ -84742,6 +84939,7 @@ const StyleDesigner = (function () {
         _sdProtoSearchMark();
         _sdProtoPlayState();
         if (_sdProto.suggest) _sdProtoSuggestArrows();
+        _sdProtoVisitorsClicks();
     }
 
     // One link picked (F16) by its frame and port, from a row of the panel
