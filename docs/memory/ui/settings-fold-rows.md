@@ -8,14 +8,14 @@ description: Folded rows of a Site Settings pane (Assistants and agents, AT1): p
 - Why: owner (2026-11-20) asked the tab gathered, its parts seen at a glance and Claude's long guide out of the pane (`workflow/decisions-made-panel-11.md`); he said yes to the drawing in poll 190 (`workflow/decisions-made-panel-12.md`).
 - Helper: `pg_settings_fold($rows)` in `includes/settings/fold.php`; a row is key, name, icon, tone, line, pill, attention, html. Row ids start with `pg-fold-`, never `pgset-`: a `pgset-` id ends the card before it in the search index (`pg_settings_card_labels()`).
 - Style: the "Folded rows of a settings pane" block of `backend.src.css`, after `.pg-set-drawer`. Inside a row a card loses its frame and its heading; a heading holding a button or link (Add an agent, Add a server) keeps the button.
-- The card's body loses its inner-card look too (`.pg-set-fold-body > .pg-set-card > .card > .card-body`: no background, no inset line): its side padding is gone in a row, so the line sat flush against the fields on every folded pane (owner 2026-11-21, a picture of Claude's row).
+- The card's body loses its inner-card look too (`.pg-set-fold-body > .pg-set-card > .card > .card-body`): no background, no inset line, as the line sat flush against the fields (owner 2026-11-21).
 
 ## What stays as it was?
 - Every card is still drawn by its own function (`ws_claude_settings_card()` and the rest) with its id (`pgset-ws-claude`…), fields, button names and values, and drawers. The save module, the registry, the anchors and the search index read them unchanged (`workspace/workspace-settings-row-names.md`).
 
 ## Which row opens?
 - The pane arrives with the first part that needs attention open, else the first row: `pg_settings_fold_pick()`.
-- On the client (`backend.src.js`): a click on a head; `pgSettingsFoldReveal(el)` opens the row an element sits in. `jump()` calls it (an anchor `#settings/<pane>/<card>` or a search hit), so do `refused()` (the first field a save marked), `reopen()` (a drawer a save opens again), `initSettingsAnchors()` and the page rail.
+- On the client (`backend.src.js`): a click on a head, which keeps its place on screen as the row above folds (#12729); `pgSettingsFoldReveal(el)` opens the row an element sits in. `jump()` calls it (an anchor `#settings/<pane>/<card>` or a search hit), so do `refused()` (the first field a save marked), `reopen()` (a drawer a save opens again), `initSettingsAnchors()` and the page rail.
 - After a save `spot()` notes the open row and `paint()` opens it again; `pgSettingsFoldPick(keys, asks)` takes the first asked row of the pane. Test: `tests/settings_assistants_fold_test.php`.
 
 ## What does each row of Assistants and agents say?
