@@ -2616,6 +2616,12 @@ function pg_pb_delete_product($product_id)
         db("DELETE FROM product_bins WHERE product_id = '$product_id'");
     }
 
+    // Its units by stock location: a product given this id again would find
+    // the rows there, skip its seed from its own total and hold these units.
+    if (pg_schema_has('product_stock')) {
+        db("DELETE FROM product_stock WHERE product_id = '$product_id'");
+    }
+
     // MySQL 5.7 may give the id to a new product after a restart, which must
     // not inherit this one's prices, its place in visitors' favourites, nor
     // the requests to be told when it is back in stock.
