@@ -8,6 +8,7 @@ Three things at once; if one is missing it is a bug:
 - Emits `<meta name="robots" content="noindex, follow">` at the start of the `$meta_tags` block in `get_page_content.php`.
   On an indexed page the same tag carries noarchive / max-snippet instead (`pg_page_robots_content()`).
 - Sends the same noindex as an `X-Robots-Tag` header (`pg_page_robots_header()`, #11459), so the page's PDF and a page answering JSON or XML stay out too; not during the SEO pass.
+- A record page drawn for staff while the record is not live sends `X-Robots-Tag: noindex, nofollow` of its own (`designer/record-view-staff-preview.md`).
 - Adds `Disallow` lines to `robots.txt`: `pg_build_robots_disallow_rules()` (`includes/fn/seo.php`) -> `get_robots.txt.php`.
 - Drops the page from the sitemap: `get_sitemap_info.php` + `sitemap = 0` forced on the save side.
 

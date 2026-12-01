@@ -284,7 +284,7 @@ function test_designer_search_index_bounded_caches()
 {
 	$source = _designer_search_index_source('includes/fn/widgets.php');
 	pg_assert_contains('count($cache) >=', _designer_search_index_function_body($source, 'pg_sw_record_comment_context'));
-	pg_assert_contains('count($cache) >=', _designer_search_index_function_body($source, 'pg_sw_record_passes_filters'));
+	pg_assert_contains('count($cache) >=', _designer_search_index_function_body($source, 'pg_sw_record_filter_state'));
 }
 
 // An index run reads records as an anonymous visitor, even from the panel

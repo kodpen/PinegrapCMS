@@ -5747,12 +5747,19 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // the widget resolves (?r=, or the form id passed in), and only when the
     // widget's access setting lets this visitor see it.
     $pg_sw_form_item = null;
+    $pg_sw_form_item_staff = false;
     if (($page_type == 'standard') && function_exists('pg_sw_record_comment_context')) {
         $pg_sw_form_item_record_id = !empty($dynamic_properties['form_id']) ? (int) $dynamic_properties['form_id'] : 0;
         // The record view's filters are lifted only for an e-mail drawn for
         // the record the server named, never for ?email=true on an address.
         $pg_sw_form_item_context = pg_sw_record_comment_context($page_id, $pg_sw_form_item_record_id, (bool) $email && ($pg_sw_form_item_record_id > 0));
         if (is_array($pg_sw_form_item_context) && !empty($pg_sw_form_item_context['visible'])) {
+            $pg_sw_form_item = $pg_sw_form_item_context['form'];
+        }
+        // A record that is not live, drawn for staff who may edit it: the
+        // page takes the record's title, and nothing else of the head.
+        $pg_sw_form_item_staff = is_array($pg_sw_form_item_context) && !empty($pg_sw_form_item_context['staff_preview']);
+        if ($pg_sw_form_item_staff) {
             $pg_sw_form_item = $pg_sw_form_item_context['form'];
         }
     }
@@ -5855,7 +5862,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 $page_title = $combined_title;
             }
 
-            $description = db_item(
+            // The description and the article facts are left out of a staff
+            // view of a record that is not live: its head says no more than a
+            // hidden record's.
+            $description = $pg_sw_form_item_staff ? null : db_item(
                 "SELECT
                     form_data.data,
                     form_data.type
@@ -5882,7 +5892,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // Facts for the Open Graph article tags and the BlogPosting block
             // further below: when the post was written, when it changed, who
             // wrote it, and its share picture from the RSS media field.
-            $pg_blog_form = db_item(
+            $pg_blog_form = $pg_sw_form_item_staff ? null : db_item(
                 "SELECT page_id, submitted_timestamp, last_modified_timestamp
                 FROM forms
                 WHERE id = '" . e($submitted_form['id']) . "'");
@@ -6058,9 +6068,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         pg_page_own_url(($canonical_link_url !== $canonical_url) ? $canonical_url : '');
     }
 
-    // If open graph tags are not disabled, then prepare them.
+    // If open graph tags are not disabled, then prepare them. Not for a
+    // record that is not live, drawn for staff who may edit it: its head
+    // says no more than a hidden record's.
 
-    if (!defined('OPEN_GRAPH') or OPEN_GRAPH) {
+    if ((!defined('OPEN_GRAPH') or OPEN_GRAPH) && !$pg_sw_form_item_staff) {
 
         $open_graph ='        <meta property="og:title" content="' . h($page_title) . '">' . "\n" .
             '        <meta property="og:type" content="' . $og_type . '">' . "\n" .
@@ -6112,7 +6124,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // If Twitter Card is not disabled, then prepare it.  We don't have to include the other Twitter
     // tags, because Twitter will use the Open Graph tags.
 
-    if (!defined('TWITTER_CARD') or TWITTER_CARD) {
+    if ((!defined('TWITTER_CARD') or TWITTER_CARD) && !$pg_sw_form_item_staff) {
         // A page with a share picture gets the large card. The one exception
         // is a picture we KNOW is too narrow for it (the format asks for
         // 600px); an unmeasured picture gets the benefit of the doubt.
@@ -6153,15 +6165,18 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
     // (page.max_snippet); both apply to every address the page draws, the
     // items it shows included (pg_page_robots_content()).
     $pg_item_missing = function_exists('pg_sw_item_missing') && pg_sw_item_missing();
+    // A record that is not live, drawn for staff who may edit it, is kept
+    // out of the index and has no canonical address either.
+    $pg_head_closed = $pg_item_missing || $pg_sw_form_item_staff;
 
     if ($email != TRUE) {
         // A list page whose address value found nothing, or was compared
         // other than "is equal to", stays out of the index as well
         // (pg_sw_url_filter_noindex()).
         $robots_content = pg_page_robots_content(
-            ($page_noindex == 1) || $pg_item_missing
+            ($page_noindex == 1) || $pg_head_closed
                 || (function_exists('pg_sw_url_filter_noindex') && pg_sw_url_filter_noindex(pg_sw_url_filter_state())),
-            ($page_nofollow == 1),
+            ($page_nofollow == 1) || $pg_sw_form_item_staff,
             ($page_noarchive == 1),
             $page_max_snippet);
 
@@ -6211,7 +6226,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $twitter_card,
             $custom_meta_tags) .
         pg_meta_tags_html($custom_meta_tags) .
-        ($pg_item_missing ? '' : '        <link rel="canonical" href="' . h($canonical_link_url) . '">');
+        ($pg_head_closed ? '' : '        <link rel="canonical" href="' . h($canonical_link_url) . '">');
 
     // The placeholder is written into every style the software creates, but a
     // designer editing raw style code can delete it, and then none of this block

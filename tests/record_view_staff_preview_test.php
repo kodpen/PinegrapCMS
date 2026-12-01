@@ -162,7 +162,7 @@ function test_staff_preview_route_keeps_name_only_for_staff()
 {
 	$source = _staff_preview_source('pg_sw_route_record_address');
 	$branch = (string) substr($source, 0, (int) strpos($source, 'foreach ($lists as $w)'));
-	pg_assert_contains('pg_sw_record_staff_preview_open(', $branch, 'the record view branch asks the staff view');
+	pg_assert_contains('pg_sw_record_route_keeps(', $branch, 'the record view branch asks the staff view');
 	// The list branch's 301 is unchanged: it never asks the staff view.
 	$list_branch = (string) substr($source, (int) strpos($source, 'foreach ($lists as $w)'));
 	pg_assert_false(strpos($list_branch, 'staff_preview') !== false, 'no staff view in the list redirect');
@@ -240,4 +240,19 @@ function test_staff_preview_page_sends_mark()
 	$inject = strpos($source, 'pg_sw_record_staff_preview_inject(');
 	$cache  = strpos($source, 'pg_page_cache_apply(');
 	pg_assert_true($inject !== false && $cache !== false && $inject < $cache, 'before the page cache decides');
+}
+
+// The head of a staff view: noindex, nofollow, no canonical, no Open Graph
+// or Twitter card, no description or article facts; the title is the record's.
+function test_staff_preview_head_closed()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page_content.php');
+	pg_assert_contains("\$pg_sw_form_item_staff = is_array(\$pg_sw_form_item_context) && !empty(\$pg_sw_form_item_context['staff_preview']);", $source);
+	pg_assert_contains('$pg_head_closed = $pg_item_missing || $pg_sw_form_item_staff;', $source);
+	pg_assert_contains("(\$pg_head_closed ? '' : '        <link rel=\"canonical\"", $source);
+	pg_assert_contains("((!defined('OPEN_GRAPH') or OPEN_GRAPH) && !\$pg_sw_form_item_staff)", $source);
+	pg_assert_contains("((!defined('TWITTER_CARD') or TWITTER_CARD) && !\$pg_sw_form_item_staff)", $source);
+	pg_assert_contains('($page_nofollow == 1) || $pg_sw_form_item_staff', $source);
+	pg_assert_contains('$description = $pg_sw_form_item_staff ? null : db_item(', $source);
+	pg_assert_contains('$pg_blog_form = $pg_sw_form_item_staff ? null : db_item(', $source);
 }
