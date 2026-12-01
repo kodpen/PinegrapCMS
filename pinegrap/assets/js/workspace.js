@@ -10569,6 +10569,11 @@
                 data: function () {
                     return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tool_notices: BOOT.tool_notices || null, tasks_due: BOOT.tasks_due, directs: BOOT.directs || null };
                 },
+                // The list's sum after a screen read what a tools dock cell
+                // counted (PGWsSide.notices(key, count)), until the next sync.
+                notices: function (count) {
+                    BOOT.notices = count;
+                },
                 current: function () {
                     return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
                 },
