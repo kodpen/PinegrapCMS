@@ -583,6 +583,7 @@
 - static-analysis-kept-apis.md: Removed PHP APIs kept on purpose (mcrypt, pfpro): phpcs:ignore marker or baseline entry; libxml_disable_entity_loader gone; the brace-less foreach false positive [decision: decisions-made-product-3.md]
 - static-analysis.md: CI's PHPStan level 0 and PHPCompatibility (PHP 7.1+) checks: what they catch, baselines and how they shrink, guarded newer APIs, pinned tools, running them in a session
 - test-coordinator.md: Test coordinator (2026-10-31): starts no workers, tests and opens `bug` issues, which coordinators give to workers like plan steps; the merging session closes a fixed one
+- test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so [decision: here]
 - tools-git-without-shell.md: Why tools/free_work.php and its test run git through free_work_git() (proc_open, no shell) and never with >/dev/null, inline GIT_* variables or rm -rf; the Windows push that it unblocked (#11616)
 - trial-merge-check.md: Checking whether a branch or an open PR still merges into development without touching a checkout: git merge-tree --write-tree lists the conflicts; the merged tree's memory index from an export
 - unit-test-database-exit.md: A unit test statement that reaches db() ends the whole tools/test.php run with exit code 0 through output_error(); make it throw with pg_error_throws(true), or keep the tested part free of queries

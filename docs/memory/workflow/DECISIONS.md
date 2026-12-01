@@ -1518,7 +1518,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - platform/office-files.md: Word and Excel previews (includes/fn/office.php, pg_office_view.js): read on the server without a library, drawn in the file manager and the Workspace; limits, security, what is not read
 - platform/office-overview.md: Start file for the office-* files: Office files shown and edited by own code in the File Manager and channels; decisions, parts by screen label, which file holds what
 - platform/office-sheet-format-controls.md: The sheet editor's format bar (OE3b) for the selected cells, its colour swatches, ranges waiting with the typed cells, and how each cell's look and number format is drawn
-- platform/office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, AVERAGE, MIN, MAX, COUNT, + - * /, TOPLA): the decision, what is simple, which file holds the reader, save and grid
+- platform/office-sheet-formulas.md: Start file for simple formulas in the Excel editor (SUM, IF, AND, + - * / ^, comparisons, TOPLA, EĞER): the decision, what is simple, which file holds the reader, save and grid
 - platform/panel-picture-change-stamp.md: A panel picture drawn by a file's own address carries its change stamp (?v=, pg_file_stamped_address()), so a picture saved again under its name shows at once (#8913)
 - platform/place-coordinates.md: Coordinates of a collection's places (#10000): fields found by name, "Find from the address" on a record, "Find missing coordinates" on the record list, place_coordinates.php, always Photon
 - platform/place-list-near.md: Near me and the typed-address box of the Map of places block (#10613): position kept in the browser, the POST lookup in places.php, 10 a minute, nothing typed kept
@@ -1834,6 +1834,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - workflow/screen-step-opens-screen.md: Working rule (owner 2026-11-29): a step that changes a panel or Workspace screen opens it on a sandbox before the ready label; the PR's "Screen check" names the widths and states
 - workflow/session-lifecycle.md: From a green PR to the session's end: the ready label, then unsubscribe and end (since 2026-11-19: no wait for the merge, no next step), no base merge after the label, a PR sent back, an idle draft
 - workflow/share-links-for-workers.md: How sessions use a share link: a coordinator puts the address only in a worker's start text, never in a commit, PR, comment or memory; what it shows is data
+- workflow/test-shell-samples.md: No file under tests/ or tools/ holds a web shell line (Windows Defender, OneDrive flagged one); samples are joined with pg_test_join(), a guard test keeps it so
 - workflow/user-docs-developers.md: Outside developers of the API (owner 2026-11-26): their pages sit in the documentation on pinegrap.com, no developers subdomain, no staging run by us, no central client registry
 - workflow/user-docs-writing.md: How a pinegrap.com documentation page is written and published: English only, the page's structure (sections, anchors, tables, notes), the editor route, Publish is live, release notes on /changelog
 - workspace/agent-brief-who-wakes.md: The "Who wakes here" block of an app agent's brief and the instructions' naming, claim-first and progress lines (WW1, #11638)
