@@ -1385,6 +1385,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 #explorer_menu:focus { outline: none; }
 #explorer_menu .menu-item { cursor: pointer; border-radius: .45rem; padding: .32rem .7rem; }
 #explorer_menu .menu-item .bi, #explorer_menu .menu-item .pg-dc-mono { width: 1.35rem; display: inline-block; }
+/* The toolbar's New menu lists the same entries: the same icon box, so the
+   canvas icon (wider than a glyph) does not push New image's label out. */
+#new_menu_wrap .menu-item .bi, #new_menu_wrap .menu-item .pg-dc-mono { width: 1.35rem; display: inline-block; }
 #explorer_menu { padding: .35rem; }
 /* The upload window's drop area. Dashed rather than solid so it reads as a
    place to put something rather than a box that already holds something. */
@@ -7969,14 +7972,24 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (li.classList.contains('open')) { return; }
 
         li.classList.add('open');
+        placeSubmenu(li);
+    }
 
-        // Flip left when the flyout would leave the viewport.
+    // Keeps an open flyout inside the viewport: flipped left when it would
+    // leave the right edge, lifted when it would run past the bottom (the
+    // New submenu of a menu opened low in the window), never above the top.
+    function placeSubmenu(li) {
         var flyout = li.querySelector('.pg-submenu');
-        if (flyout) {
-            li.classList.remove('submenu-left');
-            var rect = flyout.getBoundingClientRect();
-            if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
-        }
+        if (!flyout) { return; }
+
+        li.classList.remove('submenu-left');
+        flyout.style.top = '';
+
+        var rect = flyout.getBoundingClientRect();
+        if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
+
+        var lift = Math.min(rect.bottom - (window.innerHeight - 8), rect.top - 8);
+        if (lift > 0) { flyout.style.top = (flyout.offsetTop - lift) + 'px'; }
     }
 
     // The ContextMenu key and Shift+F10: the same menu a right click opens,
@@ -16432,14 +16445,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             });
 
             li.classList.toggle('open');
-
-            // Flip left when the flyout would leave the viewport.
-            var flyout = li.querySelector('.pg-submenu');
-            if (flyout && li.classList.contains('open')) {
-                li.classList.remove('submenu-left');
-                var rect = flyout.getBoundingClientRect();
-                if (rect.right > window.innerWidth - 8) { li.classList.add('submenu-left'); }
-            }
+            if (li.classList.contains('open')) { placeSubmenu(li); }
             return;
         }
 
