@@ -11,8 +11,8 @@ description: The owner's order of 2026-11-29 for the end of the work: hunts besi
 - Plan steps and open `bug` issues go out first, the Prototype view's two plans among them.
 - A place of the coordinator's ten that no step or issue fills may take a hunt from the lists while the work goes on; these are not counted.
 - When `php tools/free_work.php` lists no step that can be given out and none runs, one round of 30 hunts starts inside the ten places: areas no hunt has read, the screens of `bug-hunt-areas-11.md` first. A hunt that ends is not replaced beyond the 30; a step that becomes free goes out before the next area.
-- With fewer areas left than the round needs, the coordinator asks the architect for more.
-- It holds until the sessions end; the limits of `bug-hunt.md` are back when work starts again.
+- With fewer areas left than the round needs, the coordinator picks more itself (`bug-hunt.md`).
+- The round holds until the sessions end; hunts beside the work follow `bug-hunt.md`.
 
 ## How does it end?
 - The coordinator, when the 30 have ended and none of its workers runs, removes its timers and waiters, says so in the channel naming the architect and the merging session, and ends.

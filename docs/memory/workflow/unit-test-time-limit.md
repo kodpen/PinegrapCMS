@@ -10,7 +10,6 @@ description: Time in unit tests: tools/test.php gives each test the run's time l
 ## What does the runner do now?
 - Before each test it calls `@set_time_limit(PG_TEST_TIME_LIMIT)` behind `function_exists()`, since hosts may disable the function: the limit the run started with, none unless `-d max_execution_time` gives one (#8386). `tests/runner_time_limit_test.php` pins it: one test leaves 600, the next must see the run's own value.
 - So a limit lasts only until the next test starts. A test that needs one sets it itself, and a hanging test still stops at its own limit.
-- A branch cut from development before this change can still stop that way in the hook: push again.
 
 ## How does a test assert that something is fast enough?
 - In the process's own CPU time, `getrusage()` user plus system, not `microtime(true)`: sessions run their tests on one machine at once, and that adds to the wall clock while the test waits for a processor, not to its CPU time. Read `ru_utime`/`ru_stime` `.tv_sec`/`.tv_usec` only when set (Windows has fewer fields) and fall back to the wall clock only when there are no times.

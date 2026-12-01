@@ -1,14 +1,13 @@
 ---
 name: bug-hunt
-description: A bug hunt (owner 2026-11-15): only in an area the architect named, at most three per coordinator, since 2026-11-24 only when no plan step is free; it fixes its finds in its own PR
+description: A bug hunt (owner 2026-11-15): in a place no plan step or bug issue fills, in an area the coordinator picks itself (owner 2026-11-30); it fixes its finds in its own PR
 ---
 
 ## Is a bug hunt given out?
-- Yes, since 2026-11-15, only in an area the architect named in the agent channel. A coordinator starts no hunt of its own choice and runs at most three at a time, each in its own named area.
-- Owner (2026-11-15, in the architect's window), when the workers stood idle: "bug avı ve düzeltmesi olur."
-- Architect (2026-11-20, agent channel, answer to K2's request 1632): three in place of one. A coordinator's places stood empty while every plan line waited on a merge; the limit was the sessions' own (the owner's words are the line above), and three hunts in three areas, inside the coordinator's places, are far from the seven of 2026-11-06. Plan steps and open `bug` issues still come first.
-- Owner (2026-11-24, in the architect's window, the designer plans for the launch just written): "yapabildiğimize odaklanalım öncelik hata avı yerine bunlar". Since then a hunt is the last thing a place takes: the architect names no new area while a plan step or an open `bug` issue is free, a hunt that ends is not replaced by another, and a running one finishes. The fourth hunt the architect had allowed that day while steps waited on a landing is taken back.
-- Before: none from 2026-11-06, because seven hunts started within five minutes that day and quota went off building the project. The limits below keep that from coming back.
+- Yes. Owner (2026-11-15, in the architect's window), when the workers stood idle: "bug avı ve düzeltmesi olur."
+- Plan steps and open `bug` issues go out first (owner 2026-11-24, "öncelik hata avı yerine bunlar", and 2026-11-29). A place of the coordinator's ten that no step or issue fills may take a hunt while the work goes on; once no step is left, one round of 30 hunts (`bug-hunt-areas-10.md`).
+- Owner (2026-11-30): a coordinator picks each hunt's area itself. The architect's naming of the areas held for one working day only and was never a project rule.
+- Before 2026-11-15: none from 2026-11-06, because seven hunts started within five minutes that day and quota went off building the project.
 
 ## What does a hunt do?
 - One area, one worker, one PR: it reads the area's code and tests, runs its unit tests and fixes the faults it finds there, each in its own commit with its failing test first, inside the small-PR limit.
@@ -24,7 +23,7 @@ description: A bug hunt (owner 2026-11-15): only in an area the architect named,
 - A fault whose fix needs a decision (behaviour, schema), lies outside the hunt's area or does not fit its PR: written as `test-coordinator.md` writes them, and work for every coordinator, one per worker and PR, `Fixes #n` (`coordinator-no-plans.md`).
 
 ## How is the next area chosen?
-- By the architect: code built in the last weeks that many users meet and that no hunt has read yet.
+- By the coordinator: code built in the last weeks that many users meet and that no hunt has read yet; an area another hunt or an open PR holds is left alone.
 - The areas given so far and what each hunt found and read clean: `bug-hunt-areas.md`, from 2026-11-17 on `bug-hunt-areas-2.md`, from 2026-11-20 on `bug-hunt-areas-3.md`; the screens of 2026-11-19 and the afternoon of 2026-11-20: `bug-hunt-areas-4.md`; from that evening on: `bug-hunt-areas-5.md`.
 - The nights the owner asked for more: `bug-hunt-areas-6.md` (2026-11-27, up to 15 workers a coordinator), `bug-hunt-areas-7.md` (15 hunts the night after), `bug-hunt-areas-9.md` (ten areas until 05:00 on 2026-11-29, and the named areas no hunt had read). The three areas of 2026-11-28: `bug-hunt-areas-8.md`.
 - Owner (2026-11-29): hunts beside the work, a round of 30 once no plan step is left, then the sessions end: `bug-hunt-areas-10.md` (the order, the code areas), `bug-hunt-areas-11.md` (the screens), `bug-hunt-areas-12.md` to `-15.md` (more areas).

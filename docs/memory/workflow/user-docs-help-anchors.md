@@ -5,7 +5,7 @@ description: Help anchors of get_help_url.php on pinegrap.com: commerce-cont#mar
 
 ## What is a missing help anchor?
 - A panel screen's help button opens `page#anchor` on pinegrap.com (`get_help_url.php`, `ui/panel-help-links.md`). Where the page has no element with that id, the reader lands on the top of the page. Such a row is allowed: it names a section still to be written.
-- The table holds 288 `page#anchor` addresses on 26 pages, each counted once and the ones a list filter opens included. 25 of them were missing on the live pages on 2026-11-10, in English and under `/tr/` alike. `/installation` and `/chat` have no row.
+- 25 of the table's `page#anchor` addresses were missing on the live pages on 2026-11-10, in English and under `/tr/` alike. `/installation` and `/chat` have no row.
 
 ## Which sections are still to write?
 - `commerce-cont#markets`: the Markets screen (`view_markets.php`, 11.0.286), new and not written yet.

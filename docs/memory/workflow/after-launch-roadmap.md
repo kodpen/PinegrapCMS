@@ -16,5 +16,4 @@ description: Roadmap: the work the owner put after the launch (aimed at 1 Januar
 - Claude plugin bundle: CB3 (the bundle in the plugin's repository) and CB5 (close-out) of `plans/claude-plugin-bundle.md`. Owner (2026-11-24): the directory asks for a demo.
 
 ## What is held for another reason?
-- `plans/agent-memory-search.md` (MS1 to MS4): held until the owner opens it; not tied to the launch.
 - Design template plans: paused (`coordinator-no-plans.md`).

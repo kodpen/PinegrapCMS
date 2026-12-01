@@ -27,7 +27,7 @@ module: widgets_referral
 - The section in the my account section list "Refer a friend (shop sites; hidden while the referral programme is off)"; its canvas sample `_sdAccountReferralHtml()` (a member who can refer, one reward kept and one taken back) with its note; the two flags; `__referral_url` under Account Pages (href).
 
 ## What was not checked?
-- Built without a browser or database run (pictures stopped, `workflow/look-pictures-none.md`): the Copy button, the share links on a phone and the part on a live site.
+- Built without a browser or database run (pictures stopped, `workflow/screen-described-in-plan.md`): the Copy button, the share links on a phone and the part on a live site.
 
 ## Tests?
 - `tests/referral_test.php` (`test_referral_account_*`).

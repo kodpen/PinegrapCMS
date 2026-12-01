@@ -25,7 +25,7 @@ description: Start file for the look-* files: look A and its sheet, the design-l
 
 ## What binds a change of look?
 - Owner (2026-11-15): old screens move to the modern look ("eski sayfaları yeni modern tasarıma geçirme olur").
-- No pictures go for approval since 2026-11-19: the owner looks on dev (`workflow/look-pictures-none.md`); a new design goes to the owner.
+- No pictures go for approval since 2026-11-19: the owner looks on dev (`workflow/screen-described-in-plan.md`); a new design goes to the owner.
 - A move copies the recipes value for value and changes no behaviour, field or text; where the sheet is silent `look-sheet-silent.md`. Left out: the classic page screens (`look-field-widths.md`), the visual designer, the dashboard; in the Workspace, badges, list rows, cards, menus, messages and side panels (`look-workspace-recipes.md`).
 
 ## What is still open?

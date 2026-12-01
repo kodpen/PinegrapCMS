@@ -5,7 +5,7 @@ description: The three bug-hunt areas of 2026-11-28 (k1, request 3610): help cen
 
 ## Why were areas named?
 - k1 (2026-11-28, agent channel, request 3610): five of its eight places stood free, `php tools/free_work.php` listed only blocked steps and steps being worked on, no `bug` issue was free, and the hunts of `bug-hunt-areas-7.md` had run.
-- The limits of `bug-hunt.md` hold again: at most three hunts a coordinator, a plan step or an open `bug` issue goes out before a hunt, a hunt that ends is not replaced.
+- A plan step or an open `bug` issue went out before these hunts (`bug-hunt.md`).
 
 ## Which areas?
 - `help-centre` (HC1 to HC9): the public doors `support_request.php`, `kb_vote.php`, `article_suggest.php`; `includes/fn/support_requests.php`, `support_forms.php`, `kb_votes.php`, `widgets_support_requests.php`; `assets/js/pg_kb_vote.js`; on the mail side `includes/workspace/mail_priority.php` and the resolve-by time.

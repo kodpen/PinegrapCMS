@@ -17,7 +17,7 @@ description: The code editor's minimap: @replit/codemirror-minimap in the lazy b
 - A panel code field (`pg_code_editor_attach()`): every field gets the `.pg-code-field-tools` row with a small "Minimap" toggle (`pg-code-field-minimap`); off at the start. The row goes with `destroy()`.
 - But a read-only field of one line (a cron command under Site Settings › Updates and maintenance) gets no row: a minimap of one line shows nothing. The help under it keeps .5rem from the field (`.pg-code-field-ro ~ .form-text`).
 - The row keeps its buttons at their own height when the hint beside them wraps (`align-items: flex-start` on `.pg-code-field-tools`): on a phone the three-line hint stretched them into tall boxes (Appearance › Panel CSS, SEO's robots fields).
-- The designer's bottom code view (`style_designer.js`) has no toggle; the minimap is always on there.
+- The designer's bottom code view (`assets/js/style_designer.src.js`) has no toggle; the minimap is always on there.
 
 ## How is it drawn?
 - `_minimapExtension(cm, on)` gives the facet `showMinimap` with `displayText: 'blocks'` (cheaper than characters on a long page) and `showOverlay: 'mouse-over'` (the viewport box only while the pointer is over it). The host element has the class `pg-ce-minimap`. It draws on a canvas, so jsdom cannot show it; a Chromium run did.
