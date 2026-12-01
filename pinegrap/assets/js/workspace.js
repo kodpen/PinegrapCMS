@@ -6668,8 +6668,10 @@
         var grid = el('div', 'row g-3');
         var fromCell = el('div', 'col-6');
         var toCell = el('div', 'col-6');
-        var from = pgDateField(el('input', 'pg-input pg-input-sm'), 'time');
-        var to = pgDateField(el('input', 'pg-input pg-input-sm'), 'time');
+        // ws-tip-touch is 16px on a touch screen only (pointer: coarse), so
+        // iOS does not zoom in; the drawn time box copies the classes.
+        var from = pgDateField(el('input', 'pg-input pg-input-sm ws-tip-touch'), 'time');
+        var to = pgDateField(el('input', 'pg-input pg-input-sm ws-tip-touch'), 'time');
         var off = el('div', 'form-field mb-0 ws-info-check');
         var offBox = el('input', 'check');
         var offLabel = el('label', '', t('qh_off_days'));
@@ -12636,7 +12638,8 @@
         startThread: function (message) {
             var self = this;
             var box = el('div');
-            var title = el('input', 'pg-input');
+            // 16px on a touch screen (.pg-input.ws-tip-touch), so iOS does not zoom in.
+            var title = el('input', 'pg-input ws-tip-touch');
 
             title.maxLength = 80;
             title.placeholder = self.plain(message.html).slice(0, 80);

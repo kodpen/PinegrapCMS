@@ -19488,11 +19488,15 @@ a.ws-chip-message:hover,
   resize: vertical;
 }
 /* iOS Safari zooms the page in when a field under 16px takes the focus and
-   leaves it zoomed: on a touch screen the emoji search, the poll window's
-   fields and the code and calculation areas are 16px. After .ws-code-edit,
-   whose own size it has to outrank. */
+   leaves it zoomed: on a touch screen the emoji search, every Workspace
+   bar's search, the poll window's fields, the tip fields (Start a
+   discussion's Title, Channel info's quiet hours) and the code and
+   calculation areas are 16px. After .ws-code-edit, whose own size it has to
+   outrank; each selector is heavier than .pg-input-sm and .pg-input > input,
+   which stand later in the sheet. */
 @media (pointer: coarse) {
-  .ws-emoji-search,
+  .pg-input.ws-emoji-search,
+  .pg-input.ws-bar-search > input,
   #ws-poll-form .pg-input,
   .pg-input.ws-code-edit,
   .pg-input.ws-tip-touch {
