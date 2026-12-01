@@ -186,7 +186,7 @@ function test_notification_bell_delete_panel_actions()
 	$api = substr($side, (int) strpos($side, 'notices: function (count, cellCount, menuCount)'));
 
 	pg_assert_contains('notices: function (count, cellCount, menuCount)', $side, 'the list paints it');
-	pg_assert_contains('paintRowBadge(count);', substr($api, 0, (int) strpos($api, "\n        },")), 'a number paints the menu row');
+	pg_assert_contains('paintRowBadge(count + (state.data ? rowSum(current()) - (current().notices || 0) : 0));', substr($api, 0, (int) strpos($api, "\n        },")), 'a number paints the menu row, the direct messages and the chat kept');
 }
 
 // The step marks read only unread lines with no workspace bell row addressed
