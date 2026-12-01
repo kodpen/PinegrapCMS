@@ -25,6 +25,6 @@ module: editor
 - The sandbox is written into the iframe's markup when an editor loads it, so a page saved after 4.21 stores it.
 
 ## What happened to RE1's build?
-- The session's permission check refused running the downloaded ckbuilder jar, so RE1 (#PR) carries the settings and this list, and the folder stays 4.20.0 until a session or the owner runs the steps above (`plans/rich-text-editor-update.md`).
+- The session's permission check refused running the downloaded ckbuilder jar, so RE1 (#12600) carries the settings and this list, and the folder stays 4.20.0 until a session or the owner runs the steps above (`plans/rich-text-editor-update.md`).
 
 Related: docs/memory/ui/rich-text-editor-library.md, docs/memory/ui/rich-text-editor-turkish.md
