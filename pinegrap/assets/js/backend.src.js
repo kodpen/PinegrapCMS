@@ -324,6 +324,20 @@ window.pgSettingsFoldPick = function (keys, asks) {
         }
     };
 
+    // The nearest box that may scroll: the dialog's pane, or none on a
+    // screen of its own (the page scrolls). Whether it overflows is not
+    // asked: a pane that no longer does must not hand the shift to the page
+    // behind the dialog.
+    function scroller(el) {
+        for (var node = el.parentElement; node && (node !== document.body); node = node.parentElement) {
+            if (/(auto|scroll)/.test(window.getComputedStyle(node).overflowY)) {
+                return node;
+            }
+        }
+
+        return null;
+    }
+
     document.addEventListener('click', function (event) {
         var head = event.target.closest ? event.target.closest('.pg-set-fold-head') : null;
         var item = head ? head.parentNode : null;
@@ -332,10 +346,27 @@ window.pgSettingsFoldPick = function (keys, asks) {
             return;
         }
 
+        // Opening a row folds the open one; when that one stood above, its
+        // body leaves and the clicked head would be carried up out of view.
+        // The head stays where it was clicked.
+        var top = head.getBoundingClientRect().top;
+
         if (item.classList.contains('is-open')) {
             setOpen(item, false);
         } else {
             window.pgSettingsFoldOpen(item);
+        }
+
+        var shift = head.getBoundingClientRect().top - top;
+
+        if (Math.abs(shift) >= 1) {
+            var box = scroller(head);
+
+            if (box) {
+                box.scrollTop += shift;
+            } else {
+                window.scrollBy(0, shift);
+            }
         }
     });
 })();
