@@ -395,3 +395,22 @@ function test_workspace_notes_io_file_name_windows_accepts()
 
 	pg_assert_false(substr($cut, -1) === '.', 'no dot left at the end after the cut: ' . $cut);
 }
+
+// The print page named the person behind an application's key as the last
+// to change a note (or nobody, when that was its author) after the
+// application or Claude saved it; the note's card names the application.
+function test_workspace_notes_io_print_meta_names_the_application()
+{
+	pg_assert_true(function_exists('ws_note_export_print_meta'), 'the meta line is built in one place');
+
+	if (!function_exists('ws_note_export_print_meta')) {
+		return;
+	}
+
+	$claude = array('name' => 'Claude', 'username' => '', 'app' => true);
+
+	pg_assert_same(array('Ayşe', '01.12.2026 10:00'), ws_note_export_print_meta('Ayşe', 'Ayşe', null, '01.12.2026 10:00'), 'the author changed it last: named once');
+	pg_assert_same(array('Ayşe', lang(array('string' => 'last changed by {var:1}', 'vars' => 'Ali'))), array_slice(ws_note_export_print_meta('Ayşe', 'Ali', null, 'x'), 0, 2), 'another person');
+	pg_assert_same(array('Ayşe', lang(array('string' => 'last changed by {var:1}', 'vars' => 'Claude')), 'x'), ws_note_export_print_meta('Ayşe', 'Ayşe', $claude, 'x'), 'an application that saved is named, not its key owner');
+	pg_assert_same(array('x'), ws_note_export_print_meta('', '', null, 'x'), 'nobody known: the date alone');
+}

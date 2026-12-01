@@ -118,20 +118,14 @@ if (empty($_GET['print'])) {
 // time, and the words are drawn exactly as the note screen draws them
 // (ws_render_body()), only with the page's own type and table rules.
 
-$author = ws_person_name((int) $note['user_id']);
-$changed = ws_person_name((int) $note['updated_by']);
-$when = date('d.m.Y H:i', (int) $note['updated_at']);
-$meta = array();
-
-if ($author !== '') {
-    $meta[] = $author;
-}
-
-if (($changed !== '') && ($changed !== $author)) {
-    $meta[] = lang(array('string' => 'last changed by {var:1}', 'vars' => $changed));
-}
-
-$meta[] = $when;
+// An application that saved last is named, not the person its key is of.
+$app_id = (int) ($note['updated_app_id'] ?? 0);
+$meta = ws_note_export_print_meta(
+    ws_person_name((int) $note['user_id']),
+    ws_person_name((int) $note['updated_by']),
+    (($app_id > 0) && function_exists('ws_app_sender')) ? ws_app_sender($app_id) : null,
+    date('d.m.Y H:i', (int) $note['updated_at'])
+);
 
 header('Content-Type: text/html; charset=utf-8');
 header('X-Robots-Tag: noindex');

@@ -218,6 +218,36 @@ function ws_note_export_markdown($viewer, $note, $refs, $attachments = array(), 
 }
 
 /**
+ * The line under the print page's title: the author, who changed the note
+ * last when that was someone else (the application by its name when its key
+ * saved, as the note's card names it), and when. Pure.
+ *
+ * @param string     $author the owner's name, '' when unknown
+ * @param string     $person the name of the person who saved last
+ * @param array|null $app    ws_app_sender() entry when an application saved
+ * @param string     $when   the time of the change, written out
+ * @return string[]
+ */
+function ws_note_export_print_meta($author, $person, $app, $when)
+{
+    $meta = array();
+    $author = (string) $author;
+    $changed = is_array($app) ? trim((string) ($app['name'] ?? '')) : (string) $person;
+
+    if ($author !== '') {
+        $meta[] = $author;
+    }
+
+    if (($changed !== '') && (is_array($app) || ($changed !== $author))) {
+        $meta[] = lang(array('string' => 'last changed by {var:1}', 'vars' => $changed));
+    }
+
+    $meta[] = (string) $when;
+
+    return $meta;
+}
+
+/**
  * Where a note came from, for the front matter: the channel it was kept
  * from, when the reader may still read that channel.
  *
