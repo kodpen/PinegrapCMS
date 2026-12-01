@@ -92,7 +92,7 @@
         body.appendChild(headline(data));
 
         var chart = el("figure", "pg-dash-chart pg-dash-shop-days");
-        var bars = pgDash.bars(data.bars, data.bars_label);
+        var bars = pgDash.bars(data.bars, data.bars_label, data.tips);
         if (bars.lastChild) {
             bars.lastChild.setAttribute("class", "is-today");
         }
