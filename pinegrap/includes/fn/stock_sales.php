@@ -262,27 +262,22 @@ function pg_stock_oversold_warn($order_id, $actor = '', $order_number = '')
         return array();
     }
 
-    $rows = array();
-    $result = db("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder
+    // db_items(): db() answers with the row itself (or a list of rows), never
+    // a result to walk.
+    $rows = (array) db_items("SELECT order_items.product_id, order_items.quantity AS asked, order_items.stock_taken AS taken, products.backorder
         FROM order_items
         INNER JOIN products ON products.id = order_items.product_id
         WHERE order_items.order_id = '" . $order_id . "' AND order_items.stock_taken IS NOT NULL");
 
-    while ($result && ($row = mysqli_fetch_assoc($result))) {
-        $rows[] = $row;
-    }
-
     // A bundle line asks its components for per-bundle x bundles sold.
     if (pg_stock_taken_ready('order_item_components')) {
-        $result = db("SELECT order_item_components.product_id, (order_item_components.quantity * order_items.quantity) AS asked, order_item_components.stock_taken AS taken, products.backorder
+        $components = db_items("SELECT order_item_components.product_id, (order_item_components.quantity * order_items.quantity) AS asked, order_item_components.stock_taken AS taken, products.backorder
             FROM order_item_components
             INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
             INNER JOIN products ON products.id = order_item_components.product_id
             WHERE order_item_components.order_id = '" . $order_id . "' AND order_item_components.stock_taken IS NOT NULL");
 
-        while ($result && ($row = mysqli_fetch_assoc($result))) {
-            $rows[] = $row;
-        }
+        $rows = array_merge($rows, (array) $components);
     }
 
     $products = pg_stock_oversold_products($rows);
