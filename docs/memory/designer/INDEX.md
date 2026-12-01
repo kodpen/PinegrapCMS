@@ -666,6 +666,7 @@
 - designer-start-import-drawing-home-line.md: The line a Figma import puts on the design's card of the designs home, as drawn (figma.html, B11 and B12, ST5b): four states, "Continue", the dialog "Stop" opens, "Report"
 - designer-start-import-drawing.md: The drawing of the Figma and Canva starts (`designer-start-import.md`, built in ST3, ST5 and ST6): the three sheets, where each part is described, and which board belongs to which step
 - designer-start-import.md: The Figma and Canva starts of the New design window (2026-11): what the owner asked, where each part is written, and what was left unbuilt [decision: decisions-made-product-105.md, decisions-made-product-106.md]
+- designer-start-place-form.md: The start value place=form of the design chooser's link: the editor's new page tab starts with a Custom Form widget placed (the Forms screen's New form)
 - designer-sticky-panel-layout.md: Designer panel docking (docked drawer vs in-flow, 32px rail, sd-dock-* classes, _SD_DOCK_BP 992px, one layer at a time, three-strip bottom panel, rail icons) and the bottom panel edge drag. [decision: here]
 - designer-style-guide-blocks-drawing.md: The drawing of the Style guide's blocks Type, Spacing, Shape, Controls and Components, a name's click through to its variable or component, and the print sheet (boards G2 to G4, G6)
 - designer-style-guide-drawing.md: The drawing of the designer's Style guide: the Preview menu row, the window with its head and strip, the Colours block, dark, a design with no variables, a phone's width (boards G1, G5, G7)
@@ -979,6 +980,7 @@
 - shipping-address-widget.md: The Shipping Address and Arrival widget (first step of the classic multi-step checkout): handler, page row, recipient gate, controls by name, state switch, arrival date rows, what is left out.
 - shipping-method-widget.md: The Shipping Method widget (second step of the classic multi-step checkout): handler, next page, methods from get_shipping_methods(), the chosen method, items section, what is left out.
 - shop-starters-narrow-widths.md: Shop starters at tablet width: catalog card buttons wrap, Add to Cart no longer sticks out (#9089); the cart link count badge sits inside the bag button (#9101)
+- signature-document-readings.md: Signed form document hash: office-use-only fields are outside it, and the three readings that keep older records (hashed with them) unchanged. [decision: here]
 - signature-field-evidence.md: Signature form field (form_fields.type 'signature'): legal status, seal vs document hash, and the immutable capture and storage rules.
 - signature-receipt-and-output.md: Signature evidence receipt, the ^^field^^ token output, the h() ampersand pitfall, and why 'signature' was added to the form_fields.type enum.
 - signature-record-outside-text.md: A sealed signature record cleans its outside text (browser string, authority) before the seal; stamp nonce is minimal DER; stamp time read only from a real GeneralizedTime
