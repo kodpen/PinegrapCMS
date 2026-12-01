@@ -635,16 +635,8 @@ function erp_stock_plan_units($from, $to)
         }
     }
 
-    foreach ($order_parts + $invoice_parts as $parts) {
-        foreach ($parts as $id => $quantity) {
-            $ids[(int) $id] = true;
-        }
-    }
-
-    foreach ($bundles as $parts) {
-        foreach ($parts as $id => $quantity) {
-            $ids[(int) $id] = true;
-        }
+    foreach (erp_stock_plan_part_ids(array($order_parts, $invoice_parts, $bundles)) as $id) {
+        $ids[$id] = true;
     }
 
     $stock = erp_stock_plan_tracked(array_keys($ids));
@@ -654,6 +646,30 @@ function erp_stock_plan_units($from, $to)
     }
 
     return erp_stock_plan_count_units($lines, array_fill_keys(array_keys($stock), true), $bundles);
+}
+
+/**
+ * The component ids of several maps of line or bundle id => component =>
+ * units. Each map is read on its own: order lines and invoice lines are
+ * numbered in two tables, so one id can stand in both, and a union of the
+ * maps by key would drop one of them. Pure.
+ *
+ * @param array<int,array<int,array<int,int>>> $maps
+ * @return int[]
+ */
+function erp_stock_plan_part_ids(array $maps)
+{
+    $ids = array();
+
+    foreach ($maps as $map) {
+        foreach ($map as $parts) {
+            foreach ($parts as $id => $quantity) {
+                $ids[(int) $id] = true;
+            }
+        }
+    }
+
+    return array_keys($ids);
 }
 
 /**
@@ -1875,14 +1891,16 @@ function erp_stock_plan_row_matches(array $row, array $filters)
 /**
  * Per supplier, the products the plan would order and how many: what one
  * press of New purchase order sends. A product with no supplier or nothing
- * to order is left out. Pure.
+ * to order is left out. A supplier with more products than one purchase
+ * order holds (ERP_MANUAL_MAX_LINES) gets one press per order's worth, as
+ * the form keeps only that many lines. Sorted by supplier id. Pure.
  *
  * @param array $rows
- * @return array<int,array{name:string,quantities:array<int,int>}>
+ * @return array<int,array{supplier_id:int,name:string,quantities:array<int,int>}>
  */
 function erp_stock_plan_supplier_orders(array $rows)
 {
-    $orders = array();
+    $by_supplier = array();
 
     foreach ($rows as $row) {
         $supplier = (int) $row['supplier_id'];
@@ -1892,16 +1910,37 @@ function erp_stock_plan_supplier_orders(array $rows)
             continue;
         }
 
-        if (!isset($orders[$supplier])) {
-            $orders[$supplier] = array('name' => (string) $row['supplier_name'], 'quantities' => array());
+        if (!isset($by_supplier[$supplier])) {
+            $by_supplier[$supplier] = array('name' => (string) $row['supplier_name'], 'quantities' => array());
         }
 
-        $orders[$supplier]['quantities'][(int) $row['product_id']] = $quantity;
+        $by_supplier[$supplier]['quantities'][(int) $row['product_id']] = $quantity;
     }
 
-    ksort($orders);
+    ksort($by_supplier);
+
+    $max = defined('ERP_MANUAL_MAX_LINES') ? (int) ERP_MANUAL_MAX_LINES : 200;
+    $orders = array();
+
+    foreach ($by_supplier as $supplier => $order) {
+        foreach (array_chunk($order['quantities'], $max, true) as $quantities) {
+            $orders[] = array('supplier_id' => (int) $supplier, 'name' => $order['name'], 'quantities' => $quantities);
+        }
+    }
 
     return $orders;
+}
+
+/**
+ * A run-out or order-by day as the screen's list sorts it: an unknown day
+ * last, after every real day, as an unknown days left is. Pure.
+ *
+ * @param string|null $day Y-m-d
+ * @return string
+ */
+function erp_stock_plan_day_sort_value($day)
+{
+    return (($day === null) || ((string) $day === '')) ? '9999-12-31' : (string) $day;
 }
 
 /**

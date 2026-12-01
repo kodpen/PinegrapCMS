@@ -84,9 +84,26 @@ function test_erp_stock_plan_screen_supplier_orders()
 	);
 
 	pg_assert_same(array(
-		1 => array('name' => 'A Ltd', 'quantities' => array(5 => 3)),
-		2 => array('name' => 'B Ltd', 'quantities' => array(4 => 10, 8 => 1)),
+		array('supplier_id' => 1, 'name' => 'A Ltd', 'quantities' => array(5 => 3)),
+		array('supplier_id' => 2, 'name' => 'B Ltd', 'quantities' => array(4 => 10, 8 => 1)),
 	), erp_stock_plan_supplier_orders($rows));
+}
+
+// A purchase order takes at most ERP_MANUAL_MAX_LINES lines and the form
+// drops the rest of a post: a supplier with more products to order gets one
+// press per order's worth, so no product is left out unseen.
+function test_erp_stock_plan_screen_supplier_orders_split()
+{
+	$rows = array();
+	for ($id = 1; $id <= ERP_MANUAL_MAX_LINES + 3; $id++) {
+		$rows[] = array('product_id' => $id, 'supplier_id' => 4, 'supplier_name' => 'C Ltd', 'quantity' => 2);
+	}
+
+	$orders = erp_stock_plan_supplier_orders($rows);
+	pg_assert_same(2, count($orders), 'two presses for one supplier');
+	pg_assert_same(ERP_MANUAL_MAX_LINES, count($orders[0]['quantities']), 'the first is a full order');
+	pg_assert_same(array(ERP_MANUAL_MAX_LINES + 1 => 2, ERP_MANUAL_MAX_LINES + 2 => 2, ERP_MANUAL_MAX_LINES + 3 => 2), $orders[1]['quantities'], 'the second has the rest');
+	pg_assert_same(4, $orders[1]['supplier_id'], 'on the same supplier');
 }
 
 // The plan's quantities arrive by POST: product id => whole units above 0.
@@ -105,4 +122,26 @@ function test_erp_stock_plan_screen_line_quantity()
 	pg_assert_same(12, erp_purchase_order_product_quantity(array(4 => 12), 4, 10, 2));
 	pg_assert_same(8, erp_purchase_order_product_quantity(array(4 => 12), 5, 10, 2));
 	pg_assert_same(1, erp_purchase_order_product_quantity(array(), 5, 0, 2));
+}
+
+// A day not known (no history, no lead time) sorts after every real day,
+// as an unknown days left does: the list's sort puts an empty value first,
+// and sorting by Order by showed every unplanned product above the urgent.
+function test_erp_stock_plan_screen_day_sort_value()
+{
+	pg_assert_same('2026-12-05', erp_stock_plan_day_sort_value('2026-12-05'));
+	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(null));
+	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(''));
+}
+
+// The order-by column has its own key: 'Order by' is the order report's
+// sort label ("Sırala") and read as "Sort" over the column of dates.
+function test_erp_stock_plan_screen_order_by_heading()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_plan.php');
+	pg_assert_contains("'heading' => lang('Order by date')", $source, 'the column names a day');
+	pg_assert_false(strpos($source, "lang('Order by')") !== false, 'not the sort label');
+	// 'State' is the address field ("Eyalet/İl"): the plan's state is a status.
+	pg_assert_false(strpos($source, "lang('State')") !== false, 'the state column and filter are not the province');
+	pg_assert_contains("'heading' => lang('Status')", $source, 'the column reads Status');
 }

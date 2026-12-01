@@ -117,8 +117,8 @@ foreach ($all_rows as $row) {
                 . ((abs($season - 1) > 0.001) ? '<div class="pg-text-meta">' . h(lang(array('string' => 'Season ×{var:1}', 'vars' => pg_format_number($season, 2)))) . '</div>' : '')
                 : '<span class="fg-secondary">—</span>', 'align-middle text-end', array('data-pg-sort-value' => (string) $units_day)),
             'days_left' => pg_list_cell(($row['days_left'] === null) ? '<span class="fg-secondary">—</span>' : pg_format_number((int) $row['days_left'], 0), 'align-middle text-end', array('data-pg-sort-value' => ($row['days_left'] === null) ? '999999' : (string) (int) $row['days_left'])),
-            'runout_day' => pg_list_cell($date_out($row['runout_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['runout_day'])),
-            'order_by_day' => pg_list_cell($date_out($row['order_by_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => (string) $row['order_by_day'])),
+            'runout_day' => pg_list_cell($date_out($row['runout_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => erp_stock_plan_day_sort_value($row['runout_day']))),
+            'order_by_day' => pg_list_cell($date_out($row['order_by_day']), 'align-middle text-nowrap', array('data-pg-sort-value' => erp_stock_plan_day_sort_value($row['order_by_day']))),
             'quantity' => pg_list_cell(((int) $row['quantity'] > 0) ? '<span class="fw-semibold">' . pg_format_number((int) $row['quantity'], 0) . '</span>' : '<span class="fg-secondary">0</span>', 'align-middle text-end', array('data-pg-sort-value' => (string) (int) $row['quantity'])),
             'state' => pg_list_cell($state_html, 'align-middle', array('data-pg-sort-value' => (string) array_search($row['state'], array_keys($states), true))),
             'supplier' => pg_list_cell(((int) $row['supplier_id'] > 0) ? h((string) $row['supplier_name']) : '<span class="fg-secondary">' . h(lang('No supplier yet')) . '</span>', 'align-middle text-wrap text-break', array('data-pg-sort-value' => (string) $row['supplier_name'])),
@@ -137,9 +137,9 @@ $list = pg_list_table_printed(array(
         'units_day' => array('heading' => lang('Units a day'), 'kind' => 'number'),
         'days_left' => array('heading' => lang('Days left'), 'kind' => 'number'),
         'runout_day' => array('heading' => lang('Runs out'), 'kind' => 'text'),
-        'order_by_day' => array('heading' => lang('Order by'), 'kind' => 'text'),
+        'order_by_day' => array('heading' => lang('Order by date'), 'kind' => 'text'),
         'quantity' => array('heading' => lang('To order'), 'kind' => 'number'),
-        'state' => array('heading' => lang('State'), 'kind' => 'text'),
+        'state' => array('heading' => lang('Status'), 'kind' => 'text'),
         'supplier' => array('heading' => lang('Supplier'), 'kind' => 'text'),
         'lead' => array('heading' => lang('Lead time'), 'kind' => 'text'),
     ), array_fill_keys(array('product', 'stock', 'units_day', 'days_left', 'runout_day', 'order_by_day', 'quantity', 'state', 'supplier', 'lead'), 1), array()),
@@ -160,7 +160,7 @@ $output_toolbar = pg_screen_toolbar(array(
     'secondary' => array('label' => lang('Minimum stock'), 'url' => 'erp_stock_minimums.php', 'icon' => 'bi-sliders'),
     'grow' => ($marks['began'] !== '') ? '<span class="pg-text-meta">' . h(lang(array('string' => 'Daily record since {var:1}', 'vars' => prepare_form_data_for_output($marks['began'], 'date')))) . '</span>' : '',
     'search' => array(
-        pg_filter_select('state', $state_options, $filters['state'], array('label' => lang('State'), 'icon' => 'funnel', 'action' => 'erp_stock_plan.php', 'keep' => array('supplier'))),
+        pg_filter_select('state', $state_options, $filters['state'], array('label' => lang('Status'), 'icon' => 'funnel', 'action' => 'erp_stock_plan.php', 'keep' => array('supplier'))),
         (count($supplier_options) > 1) ? pg_filter_select('supplier', $supplier_options, (string) $filters['supplier'], array('label' => lang('Supplier'), 'icon' => 'truck', 'action' => 'erp_stock_plan.php', 'keep' => array('state'))) : '',
     ),
 ));
@@ -169,7 +169,7 @@ $output_toolbar = pg_screen_toolbar(array(
 // a post that only fills the form (add_erp_purchase_order.php).
 $output_orders = '';
 if ($can_order) {
-    foreach (erp_stock_plan_supplier_orders($shown) as $supplier_id => $order) {
+    foreach (erp_stock_plan_supplier_orders($shown) as $order) {
         $inputs = '';
         foreach ($order['quantities'] as $product_id => $quantity) {
             $inputs .= '<input type="hidden" name="quantities[' . (int) $product_id . ']" value="' . (int) $quantity . '" />';
@@ -179,7 +179,7 @@ if ($can_order) {
                         <form method="post" action="add_erp_purchase_order.php" class="d-flex align-items-center gap-3 py-3 border-bottom">
                             ' . get_token_field() . '
                             <input type="hidden" name="plan_fill" value="1" />
-                            <input type="hidden" name="account_id" value="' . (int) $supplier_id . '" />
+                            <input type="hidden" name="account_id" value="' . (int) $order['supplier_id'] . '" />
                             ' . $inputs . '
                             <div class="flex-grow-1 text-break">' . h($order['name']) . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} products', 'vars' => count($order['quantities'])))) . '</div></div>
                             <button type="submit" class="pg-button pg-button-ghost"><i class="bi bi-cart-plus" aria-hidden="true"></i>' . h(lang('New purchase order')) . '</button>
