@@ -2586,6 +2586,7 @@
     "Extracting": "Çıkartılıyor",
     "Extracting the archive": "Arşiv açılıyor",
     "Extracting the archive: {var:1}": "Arşiv açılıyor: {var:1}",
+    "Extraction failed. Check that the web server can write to this directory and that the disk is not full.": "Arşiv açılamadı. Web sunucusunun bu dizine yazabildiğini ve diskin dolu olmadığını kontrol edin.",
     "Extraction failed. The web server may not have write permission for the software directory, or the disk may be full.": "Arşiv açılamadı. Web sunucusunun yazılım klasörüne yazma izni olmayabilir ya da disk dolu olabilir.",
     "Extras": "Ek Hizmetler",
     "Extras are confirmed with your booking and paid at the desk": "Ek hizmetler rezervasyonunuzla onaylanır ve ofiste ödenir",
