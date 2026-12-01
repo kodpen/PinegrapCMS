@@ -16,7 +16,7 @@ description: "Send a voice message" from a text (VA5): POST /workspace/messages/
 
 ## Who offers it?
 - Pinegrap AI: tool `send_voice_message` (`text`, optional `voice`) in `ws_ai_tools()`, only for a channel request while `ws_voice_speech_ready()`; handled in `ws_ai_tool_run()` through `ws_voice_message_send()` with the assistant's writer (`ws_assistant_writer()`), the application's `app_id` and the request's message as `parent_id`. Its description asks for it only when the request asks for a voice message in so many words, and for a text answer still.
-- Claude's routine instructions (`ws_claude_routine_prompt()`, the Rules): the route with `channel_id`/`thread_id`, `text` and `reply_to`, plain sentences, then the answer as usual; a 409 `voice_unavailable` means no speech service, then words. The bootstrap version is unchanged (the routine text is served by the site).
+- Claude's routine instructions (`ws_claude_routine_prompt()`, the Rules): the route with `channel_id`/`thread_id`, `text` and `reply_to`, plain sentences, then the answer as usual; a 409 `voice_unavailable` means no speech service, then words. Its lines and Claude's hold to its request: `channel-tools-list.md`.
 
 ## What was checked?
 - tests/workspace_voice_message_test.php: the route and its tool arguments, the target rule, the statuses, the handler's order (check, stop, write), the shared write, Pinegrap AI's tool named/offered/handled, Claude's rule. Not run against a speech service, and no connector or routine tried it live.
