@@ -116,9 +116,11 @@ function pg_mail_way_now($facts)
  * @param array $system   pg_mail_way_now() of system e-mail
  * @param array $campaign pg_mail_way_now() of campaigns
  * @param bool  $ready    pg_mail_settings_ready()
+ * @param string $missing pg_mail_settings_missing(): "password" names the
+ *                        password a stored server lacks
  * @return array line, pill, attention
  */
-function pg_mail_sending_fold_leaves($system, $campaign, $ready)
+function pg_mail_sending_fold_leaves($system, $campaign, $ready, $missing = '')
 {
     if ($system['short'] === '') {
         $line = lang('No way to send is set up');
@@ -130,6 +132,10 @@ function pg_mail_sending_fold_leaves($system, $campaign, $ready)
 
     if ($system['ask'] || $campaign['ask']) {
         return array('line' => $line, 'pill' => array(lang('Sign-in needed'), 'pg-tone-amber'), 'attention' => true);
+    }
+
+    if (!$ready && ($missing === 'password')) {
+        return array('line' => $line, 'pill' => array(lang('Password missing'), 'pg-tone-amber'), 'attention' => true);
     }
 
     if (!$ready || !$system['ok']) {

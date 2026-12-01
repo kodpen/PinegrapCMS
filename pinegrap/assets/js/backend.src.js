@@ -212,11 +212,25 @@ window.pgSettingsFoldPick = function (keys, asks) {
         }
     };
 
+    // The page's notice of the last save ("The Site Settings have been
+    // saved.") is about the tab it was made from: a person's change of tab
+    // takes it away, so it is never read as the other tab's. The dialog says
+    // a save in a toast of its own.
+    function choose(tab) {
+        if ((tab.getAttribute('aria-selected') !== 'true') && !tab.closest('#pg_settings_modal')) {
+            document.querySelectorAll('#content .software_notice').forEach(function (notice) {
+                notice.remove();
+            });
+        }
+
+        show(tab);
+    }
+
     document.addEventListener('click', function (event) {
         var tab = event.target.closest ? event.target.closest('[data-pg-set-tab]') : null;
 
         if (tab) {
-            show(tab);
+            choose(tab);
         }
     });
 
@@ -232,7 +246,7 @@ window.pgSettingsFoldPick = function (keys, asks) {
         var next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
 
         event.preventDefault();
-        show(next);
+        choose(next);
         next.focus();
     });
 })();

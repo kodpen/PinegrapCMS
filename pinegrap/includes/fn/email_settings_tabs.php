@@ -22,15 +22,20 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  * is wrong or missing, else Ready. A lookup that could not run says nothing
  * against the domain.
  *
- * @param bool  $ready  pg_mail_settings_ready()
- * @param array $health pg_mail_domain_health(): spf, dkim, dmarc, each with
- *                      its state (ok, warning, error, unknown)
+ * A server stored without its password says so (Password missing) instead.
+ *
+ * @param bool   $ready   pg_mail_settings_ready()
+ * @param array  $health  pg_mail_domain_health(): spf, dkim, dmarc, each
+ *                        with its state (ok, warning, error, unknown)
+ * @param string $missing pg_mail_settings_missing()
  * @return array words, tone (a pg-tone- class)
  */
-function pg_email_tab_sending_state($ready, $health)
+function pg_email_tab_sending_state($ready, $health, $missing = '')
 {
     if (!$ready) {
-        return array('words' => lang('Not set up'), 'tone' => 'pg-tone-gray');
+        return ($missing === 'password')
+            ? array('words' => lang('Password missing'), 'tone' => 'pg-tone-amber')
+            : array('words' => lang('Not set up'), 'tone' => 'pg-tone-gray');
     }
 
     foreach (array('spf', 'dkim', 'dmarc') as $record) {
