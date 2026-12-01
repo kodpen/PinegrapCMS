@@ -14859,11 +14859,13 @@ window.pgCodeEditorReady = function (markup, done) {
         var file = hit[1] ? hit[1].toLowerCase() : '';
         var card = hit[2] ? hit[2].toLowerCase() : '';
 
+        // Named apart from the moved map: a var here would shadow it for the
+        // whole function, and the tab lookup below would read undefined.
         if (card && anchors[card]) {
 
-            var moved = String(anchors[card]).split('|');
+            var cardAt = String(anchors[card]).split('|');
 
-            return { pane: moved[0], section: moved[1] || '' };
+            return { pane: cardAt[0], section: cardAt[1] || '' };
         }
 
         // The page of a category that became a tab opens that tab.

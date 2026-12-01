@@ -14,6 +14,7 @@ module: maintenance_tools
 
 ## How does the new dashboard reach them?
 - The System Status card's head (`includes/dashboard/v2/page_status.php`) reads "Tools" beside "Changes": a link to `settings_maintenance.php#pgset-tools`, which the Site Settings dialog takes over. Left out when the row has no line for the person.
+- Until #12637 `fromUrl()` in `backend.src.js` declared a local `var moved` that shadowed the moved map, so every `settings_<pane>.php` link without an old card anchor threw and opened the settings page instead of the dialog; `tests/settings_email_tabs_test.php` pins it.
 - A check whose way out is a tool (Web Server Rules, Write Permissions) carries its Fix at the foot of its chip's panel, from `pg_maintenance_tools_fixes()`; a chip with a Fix opens a panel even without detail rows. Widget 2 passes no fixes, so its chips are unchanged.
 - The Fix ids start with `pg_dash_tool_`; the answer opens under the button, the card is not redrawn (`pgHealthReload()` redraws widget 2 only).
 - The greeting's deep database check line (`pg_dashboard_brief_deep_check()` in `includes/dashboard/brief.php`): on the new dashboard it names Tools in Updates and maintenance and offers the link; on the old one it still names the widget, with no link.
