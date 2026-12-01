@@ -1754,7 +1754,7 @@ function pg_designer_components_rows()
         // Where it is placed: page (design), the recycle bin marked. The
         // confirmation reads the same lines from data-usage.
         $usage_lines  = array();
-        $usage_cell   = '';
+        $usage_items  = array();
         $region_drawn = false;
         foreach ((isset($comp_usage[$sid]) ? $comp_usage[$sid] : array()) as $u) {
             // A binned page of a deleted design has no design name left: the
@@ -1769,10 +1769,9 @@ function pg_designer_components_rows()
                 $region_drawn = true;
             }
             $usage_lines[] = $line;
-            $usage_cell .= '<div>' . h($line)
-                . (!empty($u['binned']) ? ' <span class="badge theme-secondary">' . h(lang('Recycle Bin')) . '</span>' : '')
-                . '</div>';
+            $usage_items[] = array('line' => $line, 'binned' => !empty($u['binned']));
         }
+        $usage_cell = pg_designer_components_usage_cell($usage_items, 5);
         if ($region_drawn) {
             $usage_cell .= '<div class="small fg-secondary">' . h(lang('It draws the common region wherever its tag stands; deleting it brings back the region\'s earlier content on those pages.')) . '</div>';
         }
@@ -1792,6 +1791,39 @@ function pg_designer_components_rows()
     }
 
     return array('total' => count($comp_rows), 'html' => $comp_output_rows);
+}
+
+/**
+ * A row's "Used on" cell in the shared components panel: the first $limit
+ * places, the rest in a hidden box behind a "+N more" button that
+ * assets/js/designer_home.js opens (the delete confirmation names the same
+ * count). A place in the Recycle Bin carries its badge. Pure but for lang().
+ *
+ * @param array $items array of array('line' => string, 'binned' => bool)
+ * @param int   $limit places shown before the fold
+ * @return string the cell's HTML, '' for no places
+ */
+function pg_designer_components_usage_cell($items, $limit)
+{
+    $shown = '';
+    $rest  = '';
+    foreach (array_values($items) as $i => $item) {
+        $div = '<div>' . h((string)$item['line'])
+            . (!empty($item['binned']) ? ' <span class="badge theme-secondary">' . h(lang('Recycle Bin')) . '</span>' : '')
+            . '</div>';
+        if ($i < $limit) {
+            $shown .= $div;
+        } else {
+            $rest .= $div;
+        }
+    }
+    $more = count($items) - $limit;
+    if ($more > 0) {
+        $shown .= '<div class="sd-comp-more" hidden>' . $rest . '</div>'
+            . '<button type="button" class="pg-button pg-button-sm pg-button-ghost sd-comp-more-toggle">'
+            . h(lang(array('string' => '+{var:1} more', 'vars' => $more))) . '</button>';
+    }
+    return $shown;
 }
 
 /**
