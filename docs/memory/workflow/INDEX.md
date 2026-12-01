@@ -66,8 +66,10 @@
 - bug-hunt-areas-blog-feeds.md: Bug hunt of posts, categories, tags and RSS feeds (area 39, 2026-11-24): two faults fixed in the hunt's PR, two issues, what was read clean [decision: decisions-made-product-109.md, decisions-made-schema-52.md]
 - bug-hunt-areas-booking-visitor.md: The bug hunt of bookings on the visitor's side (2026-11-20): the widget's endpoint, the slot engine, hold and confirm, the manage page, the deposit payment; what it fixed and what read clean
 - bug-hunt-areas-calendar-events.md: Bug hunt 29 of calendar events, repeats and the calendar feeds (.ics, Workspace subscription): four faults fixed, what was read clean, what was left
+- bug-hunt-areas-calendar-sync.md: Bug hunt of calendar sync (2026-12-01): tasks and plans written to a person's Google or Outlook calendar; three faults fixed, what was read clean, what was left
 - bug-hunt-areas-canvas-data-views.md: The bug hunt of the Artifact Canvas data views (DV1-DV6, #11353, 2026-11-24): the four faults fixed, what was read clean, what was not run [decision: here]
 - bug-hunt-areas-canvas-guides.md: Bug hunt of the designer's spacing handles, bands and canvas guides (2026-11-26, PR #12003): six faults fixed, one bug issue, what was read clean
+- bug-hunt-areas-captcha-providers.md: The bug hunt of the CAPTCHA providers (2026-12-01): three faults fixed on the Connections pages and the log, what was read clean
 - bug-hunt-areas-channel-board.md: Bug hunt of a channel's Board tab (2026-11-26, PR #11743): who sees and moves a card, the four figures against the lists, moves, the board's rules, the kept view and ?view=board/list
 - bug-hunt-areas-channel-file-groups.md: Bug hunt of files sent together in a channel (area 9, 2026-11-29, PR #12370): six faults fixed, one issue opened for the guest page, what read clean
 - bug-hunt-areas-channel-memory.md: Bug hunt of the channel memory (2026-11-26, PR #11790): who reads and writes, Claude's application and the general memory, a Turkish tag, the brief's size bound; what read clean and what is asked [decision: decisions-made-workspace-9.md]
@@ -121,6 +123,7 @@
 - bug-hunt-areas-grid-move-mirror.md: The bug hunt of the designer's grid, move and mirror parts (#12021): the seven faults it fixed, the one it opened as an issue, what it read clean
 - bug-hunt-areas-help-centre.md: Bug hunt of the help centre (HC1–HC9, architect 2026-11-28): faults fixed, what was read clean, what was left [decision: here]
 - bug-hunt-areas-image-pipeline.md: The bug hunt of the image pipeline (2026-11-24, #11449): the two faults fixed, the finding left for a decision, what was read clean
+- bug-hunt-areas-incoming-mail-parse.md: Bug hunt of incoming mail parsing (2026-12-01): pg_mail_parse() and the socket IMAP client pg_imap_*(); what was fixed, what read clean
 - bug-hunt-areas-invoices-pdf-documents.md: The bug hunt of order documents made as PDF or print pages (area 38, #11434, 2026-11-24): four faults fixed, what was read clean, what was left
 - bug-hunt-areas-launch-journey.md: The bug hunt of the site set-up journey (SJ1a to SJ5, 2026.11.0): the facts reader, the set-up card, "Go live", First week and Start here, the agency summary [decision: here]
 - bug-hunt-areas-layout-convert.md: The bug hunt in the layout converters (2026-11-29, #12482): a switch losing the rest of a layout, echo statements dropped, a one-option check box drawn inside its old label; what was read clean
@@ -155,6 +158,7 @@
 - bug-hunt-areas-order-to-invoice.md: The bug hunt of an order turned into an invoice and walked on to its delivery note (order_bridge.php, order_flow.php, PR #12714): the four faults fixed, what was read clean, what was left
 - bug-hunt-areas-orders-cart-screens.md: Bug hunt of the order and cart screens (visitor cart and checkout, panel order list and view): five faults fixed in #12685, what was read clean and left [decision: here]
 - bug-hunt-areas-overrides.md: Bug hunt of "Can change per place" (2026-11-28, PR #12241): the three faults fixed in style_designer_overrides.js and component_overrides.php, and what was read clean
+- bug-hunt-areas-page-experiments.md: The bug hunt of page experiments (2026-12-01, page-experiments of bug-hunt-areas-15): the five faults fixed in #12745, what was read clean, the screens on a sandbox
 - bug-hunt-areas-page-versions-publish.md: The bug hunt of page drafts, scheduled publishing and revisions (2026-11-24, hunt 35): the three faults fixed, the finding left as an issue, what was read clean
 - bug-hunt-areas-parasut-devhub-connect.md: The bug hunt in Paraşüt through a Developer Portal client (agent channel request 3016, 2026-11-26, #11741): the faults fixed, what was read clean and what was left
 - bug-hunt-areas-passkeys.md: Bug hunt area passkeys (2026-11-29, PR #12571): includes/fn/passkeys.php read for the challenge, the origin, the counter and whose key it is; one fault fixed, the rest read clean
@@ -198,8 +202,10 @@
 - bug-hunt-areas-seo-meta-output.md: Bug hunt of what a page puts in its head (area 47, 2026-11-24): six faults fixed in the hunt's PR (#11459), what was read clean, what is left as it is
 - bug-hunt-areas-settings-ecommerce-accounting.md: Bug hunt of Site Settings › Ecommerce and › Accounting after their tidy rounds (2026-11-27, PR #12037): what was read, the two faults fixed, what read clean
 - bug-hunt-areas-settings-save.md: The owner's backend sweep of 2026-11-22: every Site Settings pane saved unchanged on the sandbox; what an unchanged save rewrites and why that is no fault; the one fault it found
+- bug-hunt-areas-settings-search.md: Bug hunt of Site Settings' search box and folded rows (2026-12-01, PR #12729): every hit clicked on a sandbox, the three faults fixed, what read clean, issue #12719
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
+- bug-hunt-areas-signature-fields.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
 - bug-hunt-areas-site-search.md: Bug hunt of the visitor site search (area 20, 2026-11-24): four faults fixed in the hunt's PR, what was read clean, and the noindex question left as it is
@@ -216,6 +222,7 @@
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean
 - bug-hunt-areas-two-step-sign-in.md: Bug hunt area 45, two-step sign-in (2026-11-24, PR #11452): the two faults fixed, what read clean, issue #11454, two questions for the architect
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
+- bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean
 - bug-hunt-areas-waf-rate-limits.md: The bug hunt in the WAF and rate limits (2026-12-01, PR #12691): the two faults fixed, what was read clean and what was seen and left

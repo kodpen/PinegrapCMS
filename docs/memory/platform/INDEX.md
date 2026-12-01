@@ -135,6 +135,7 @@
 - install-existing-site-warning.md: The installer on a database that holds a Pinegrap site warns above the first step, not on the run that applies owed last steps (#12655); first card "Language" [decision: here]
 - install-five-steps.md: The installer in five steps (#12678): Language with a new site or a backup, Database, Administrator, Design, Summary; a backup skips Design; no starter folder shown [decision: here]
 - install-owed-steps.md: The last steps of a new installation are owed in its restore state and run once by whichever door finishes the versions; a cut request is posted again (#12603, #12632, #12662) [decision: here]
+- install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
 - iys-settings-card.md: The İYS account's fields (on İYS's page of Connections since CX11d, includes/iys/settings.php): save decision, brand check, cursor keys kept, iys_job switched on, what was not verified
@@ -338,6 +339,7 @@
 - visitor-push-app-mode.md: Visitor notifications' App mode (VP7, N17): its own switch, the manifest's standalone display, the worker's offline page for a lost page load [decision: here]
 - visitor-push-block.md: Visitor notifications on the site (VP3, #10288): the Features switch, the "Notify me" block, its script pg_site_push.js, the worker site_push_sw.php, where the secret is kept for other forms
 - visitor-push-order.md: Visitor notifications for an order (kind 3, VP6, VP6b): the button "Notify me on this device", the door's order action, who may follow, shipped and delivered sent once, text and link
+- visitor-push-renew.md: Visitor notifications when the browser renews its push subscription: the site worker's pushsubscriptionchange, the door's renew action, the row kept in place
 - visitor-push-rules.md: Visitor notifications (11.0.227, #9947): the site_push tables, the switch, endpoints and keys taken, the door site_push.php, the secret, consent log, export and erasure [decision: decisions-made-schema-24.md]
 - visitor-push-sender.md: Visitor notifications' sender (#9957): message writer, queue batches, the pass under one lock, held services, retries, refused subscriptions removed, a day's limit, tidy-up, counts [decision: here]
 - visitor-push-stock.md: Back-in-stock notice to a subscribed browser (VP5, #9975): push_secret on the request, a site_push_watch row (kind 2), the push beside the mail, once, the forget hooks
