@@ -17,7 +17,7 @@ description: Why a stale migration file survived a zip upload (0555 folders) and
 - `software_update.php` scans before download; lists closed folders, **Güncelle** disabled, admin gets the button "Dosya izinlerini ayarla" (`api.php` `write_permissions_repair`) -> repair -> page reloads -> normal flow.
 - System status card "Yazma İzinleri" (weight 12, `server`): red + path/mode list in the panel if a folder is closed, yellow if only a file is; the **Onar** button hits the same endpoint.
 - Repair `pg_write_permission_repair()`: folder 0777, file 0666 (two users apply updates: panel = web server, FTP/file manager = hosting account). `chmod` works only for the owner; entries owned by someone else are reported by name.
-- Extraction `pg_extract_archive()`: before extracting, unwritable targets get `chmod`/`unlink`; if any remain or the folder is unwritable, it stops with nothing extracted; after extraction it verifies size + CRC-32 (`stale`).
+- Extraction `pg_extract_archive()`: before extracting, unwritable targets get `chmod`, then are removed when their folder is writable (`update-package-extraction.md`); if one cannot be, it stops with nothing extracted or deleted; after extraction it verifies size + CRC-32 (`stale`).
 - Schema-behind must not 500: `get_system_status_checks()` probes `api_webhooks` with `SHOW TABLES LIKE` instead of querying; `settings.php` writes `waf_rate_limit_api` behind a `waf_table_has_column()` gate.
 
 ## What are the symptoms and the first move?
