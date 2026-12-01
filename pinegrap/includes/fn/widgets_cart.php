@@ -2149,7 +2149,7 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
         '__cart_surcharge'             => $fmt_money($surcharge_cents),
         '__cart_discount'              => $fmt_money($discount_cents),
         '__cart_shipping'              => $fmt_money($shipping_cents),
-        '__cart_total'                 => $fmt_money($total_cents > 0 ? $total_cents : ($sub_cents + $tax_cents + $surcharge_cents + $shipping_cents - $discount_cents)),
+        '__cart_total'                 => $fmt_money($total_cents),
         '__cart_count'                 => (string)$cart_count,
         '__has_shippable_item'         => $has_shippable_item ? '1' : '0',
 
