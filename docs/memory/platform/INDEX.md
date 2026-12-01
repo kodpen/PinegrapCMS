@@ -200,6 +200,7 @@
 - office-formula-conditions.md: Order of operations, ^ and percent, comparisons, truth values and IF, IFERROR, AND, OR, NOT in the simple formula engine and its twin (SC2), and where Excel is not followed
 - office-formula-engine.md: The simple formula reader and calculator (includes/fn/office_formula.php, SF1): what is a simple formula, the tree, cells read, stored text, Turkish names, values as Excel gives them, limits
 - office-formula-functions.md: The sheet's formula function registry (pg_office_formula_functions(), SC1), the status line's formula hint and the format bar's Functions list drawn from it, the twin's names
+- office-formula-numbers.md: Number functions of the formula engine and twin: ROUND family on Excel's 15 shown digits, ABS, SQRT, POWER, MOD, PRODUCT, MEDIAN, Turkish names, the calculator tie test
 - office-formula-twin-traps.md: Where the formula twins (office_formula.php, pg_office_formula.js) once answered apart or the browser broke, found by the sheet-formulas hunt (#12498), and how a new case is checked
 - office-new-files.md: New spreadsheet and New document (OE5, PR #11119): the File Manager's New menu and a channel's attach menu make an empty .xlsx or .docx with the product's writer and open it for editing
 - office-ods-preview.md: .ods as a workbook in Quick Look, the file window and a channel's Preview (PR #10519): read through the sheet reader, the preview's limits, the cell ceiling, the shared walk, view only
