@@ -663,7 +663,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         }
     } elseif ($refunded > $returned) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
-        $step['reason'] = lang(array('string' => '{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.', 'vars' => array(erp_money_out($refunded), erp_money_out($returned))));
+        $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');
@@ -711,6 +711,24 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $steps['money'] = $step;
 
     return $steps;
+}
+
+/**
+ * What the reverse step says of a refund the return invoices do not cover
+ * yet. Both amounts are in the order's currency, which is its invoice's
+ * (erp_order_invoice_currency()): printed with the home currency's symbol, a
+ * refund of 25.00 EUR read as 25.00 in the home currency.
+ *
+ * @param int    $refunded  orders.refunded_amount
+ * @param int    $returned  What the invoice's returns give back (erp_invoice_returned_total())
+ * @param string $currency  The invoice's currency
+ * @return string
+ */
+function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
+{
+    $currency = strtoupper(trim((string) $currency));
+
+    return lang(array('string' => '{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.', 'vars' => array(erp_money_out_currency((int) $refunded, $currency), erp_money_out_currency((int) $returned, $currency))));
 }
 
 /**
