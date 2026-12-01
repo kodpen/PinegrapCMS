@@ -289,6 +289,32 @@ function test_office_sheet_number_format_read_marks_text()
 	pg_assert_false(isset($book['sheets'][0]['rows'][3]['tx']), 'a number is no text');
 }
 
+// "FALSE" typed into a cell holding a logical value is saved as one
+// (pg_office_xlsx_typed()); the grid's formulas read it as text, so
+// =IF(A1;1;0) drew #VALUE! where the save writes 0. The twin of
+// pg_office_xlsx_parse_bool() reads it as the save does.
+function test_office_sheet_number_format_typed_bool_twin()
+{
+	$texts = array('TRUE', 'false', ' True ', 'DOĞRU', 'doğru', 'YANLIŞ', 'yanlış', '1', '0', 'yes', '', 'TRUE!', "\tFALSE\n");
+	$result = office_sheet_number_format_test_node('var texts = ' . json_encode($texts) . ";\n" . <<<'JS'
+console.log(JSON.stringify({ read: typeof N.parseBool === 'function' ? texts.map(function (text) { return N.parseBool(text); }) : null }));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	$php = array_map(function ($text) {
+		$bool = pg_office_xlsx_parse_bool($text);
+
+		return ($bool === null) ? null : ($bool === '1');
+	}, $texts);
+
+	pg_assert_same(array(true, false, true, true, true, false, false, true, false, null, null, null, false), $php, 'the save reads them so');
+	pg_assert_same($php, $result['read'], 'the grid reads a typed yes/no as the save does');
+}
+
 function test_office_sheet_number_format_twins()
 {
 	$numbers = array('1234,5', '1234.50', '-0,5', '.5', '007', '0', '-0', '1e3', '2E-2', '1234567890123456', '123456789012345', 'abc', '', ' 12 ', '1.234,5', '+3', '1e999', '1,234', '-1,234,567.25', '1,23', '12,345,6', '0,123', '1,234e2', ',5');

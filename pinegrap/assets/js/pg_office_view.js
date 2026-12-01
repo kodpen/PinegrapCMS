@@ -689,6 +689,18 @@
     // the twin of pg_office_xlsx_parse_percent(), read with the panel's
     // decimal mark `decimal` as parseNumber() does, the point moved in the
     // digits.
+    // A typed yes/no as the save stores it in a cell that holds one, or
+    // null: the twin of pg_office_xlsx_parse_bool().
+    function parseBool(text) {
+        text = phpTrim(text).toUpperCase();
+
+        if (text === 'TRUE' || text === 'DOĞRU' || text === '1') {
+            return true;
+        }
+
+        return (text === 'FALSE' || text === 'YANLIŞ' || text === '0') ? false : null;
+    }
+
     function parsePercent(text, decimal) {
         text = phpTrim(text);
 
@@ -2615,16 +2627,23 @@
 
         // A typed value as a formula worked out here reads it, as the save
         // stores it (pg_office_xlsx_typed()): a number in a text cell only
-        // under a number, money or percent format. A cell formatted as a
+        // under a number, money or percent format; a yes/no typed into a
+        // cell holding a logical value stays one. A cell formatted as a
         // date reads as before (sheetValue()).
         function liveTypedValue(index, row, column, value) {
             var look = lookAt(index, row, column);
+            var was = fileCell(index, row, column);
+            var bool = (was.kind === 'bool') ? parseBool(value) : null;
+
+            if (bool !== null) {
+                return bool;
+            }
 
             if (look.n === 'date') {
                 return sheetValue(value, true, numberSeparators.decimal);
             }
 
-            var stored = storedNumber(value, true, fileCell(index, row, column), look, date1904, numberSeparators.decimal);
+            var stored = storedNumber(value, true, was, look, date1904, numberSeparators.decimal);
 
             return (stored === null) ? String(value) : parseFloat(stored);
         }
@@ -11330,6 +11349,7 @@
             fileKind: fileKind,
             stored: storedNumber,
             parsePercent: parsePercent,
+            parseBool: parseBool,
             textCount: formatTextCount,
             recalc: recalcNote
         },
