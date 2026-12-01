@@ -1,0 +1,86 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for a control's data-confirm-content question asked in the panel's
+ * own dialog: the main button's label, the delete's soft rose button, where
+ * the question goes, and the three handlers that ask through it.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function confirm_button_dialog_js()
+{
+	return (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/backend.src.js');
+}
+
+function confirm_button_dialog_part($js, $start)
+{
+	$at = strpos($js, $start);
+	pg_assert_true($at !== false, $start . ' is there');
+
+	return (string) substr($js, (int) $at, (int) strpos($js, "\n}", (int) $at) - (int) $at) . "\n}";
+}
+
+// The pure parts, run in node when it is there.
+function test_confirm_button_dialog_pure_parts()
+{
+	$js = confirm_button_dialog_js();
+	$fns = confirm_button_dialog_part($js, 'function pgConfirmButtonLabel(') . "\n"
+		. confirm_button_dialog_part($js, 'function pgConfirmButtonDeletes(') . "\n"
+		. confirm_button_dialog_part($js, 'function pgConfirmQuestionParts(');
+	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
+
+	if ($node === '') {
+		pg_assert_contains("/delete|remove|purge|erase|destroy/i", $fns);
+		return;
+	}
+
+	$cases = "console.log(JSON.stringify(["
+		. "pgConfirmButtonLabel('\\n  Delete \\n user ', '', ''), pgConfirmButtonLabel('', 'Remove', ''), pgConfirmButtonLabel(' ', '', 'Purge cache'), pgConfirmButtonLabel('', null, null),"
+		. "pgConfirmButtonDeletes('btn btn-solid theme-danger', '', ''), pgConfirmButtonDeletes('pg-button', 'submit_delete', 'Delete'), pgConfirmButtonDeletes('pg-button pg-button-danger', '', ''),"
+		. "pgConfirmButtonDeletes('btn theme-primary', 'submit_send', 'Send'), pgConfirmButtonDeletes('pg-job-btn', '', ''),"
+		. "pgConfirmQuestionParts('Delete this user? It cannot be undone.', 'Delete'), pgConfirmQuestionParts('Are you sure?', 'Delete'),"
+		. "pgConfirmQuestionParts('This will empty the cache.', 'Purge')]));";
+	$file = tempnam(sys_get_temp_dir(), 'pgconfirm');
+	file_put_contents($file, $fns . "\n" . $cases);
+	$out = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file)));
+	unlink($file);
+
+	pg_assert_same(
+		'["Delete user","Remove","Purge cache","",true,true,true,false,false,'
+		. '{"title":"Delete this user?","message":"It cannot be undone."},{"title":"Are you sure?","message":""},'
+		. '{"title":"Purge","message":"This will empty the cache."}]',
+		$out
+	);
+}
+
+// The three handlers ask through pgConfirmClick(), not the browser's box.
+function test_confirm_button_dialog_handlers_use_the_panel_dialog()
+{
+	$js = confirm_button_dialog_js();
+
+	foreach (array(
+		"'.pg-list-table button.no-submit[data-confirm-content]', function (event) {\n        window.pgConfirmClick(this, event);",
+		"'.pg-job-btn[data-confirm-content], [data-pg-tool][data-confirm-content]', function (event) {\n        window.pgConfirmClick(this, event);",
+		"} else if (result != true && typeof window.pgConfirm === 'function') {\n                window.pgConfirmClick(this, event);",
+	) as $needle) {
+		pg_assert_contains($needle, $js);
+	}
+
+	$click = confirm_button_dialog_part($js, 'window.pgConfirmClick = function');
+	pg_assert_contains("look: 'a'", $click, 'look A buttons');
+	pg_assert_contains('afterClose: true', $click, 'answered once the dialog has closed');
+	pg_assert_contains('el.click();', $click, 'a yes sends the click again');
+	pg_assert_false(strpos($click, "lang('OK')") !== false, 'the main button never reads OK');
+
+	$confirm = confirm_button_dialog_part($js, '    window.pgConfirm = function');
+	pg_assert_contains("'pg-button pg-button-danger'", $confirm, 'a delete is the soft rose button');
+}
