@@ -5,8 +5,9 @@
  * Tests for the panel's list screens on a phone: the toolbar's and the
  * list's fields are 16px on a touch screen so iOS does not zoom in on them,
  * a touch outside a title popover's control hides it and the bulk buttons
- * of a selection keep one line. Pins
- * assets/css/backend.src.css and assets/js/backend.src.js.
+ * of a selection keep one line, and All Orders' status select is not cut to
+ * the same few letters. Pins assets/css/backend.src.css and
+ * assets/js/backend.src.js.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -110,4 +111,17 @@ function test_list_screen_phone_bulk_buttons_keep_one_line()
 	pg_assert_true(strpos($rule, 'min-width: 0') !== false, 'the strip shrinks to the bar');
 	pg_assert_true(preg_match('/flex:\s*1 1 \d/', $rule) === 1, 'the strip takes the rest of the first line');
 	pg_assert_true(strpos((string) list_screen_phone_test_rule($phone, '.pg-list-table-actions > *'), 'flex: 0 0 auto') !== false, 'a button keeps its width in the strip');
+}
+
+function test_list_screen_phone_orders_status_select_is_readable()
+{
+	// All Orders on a 390 px phone: Sort, the status select, the type select
+	// and the filters button shared one row, which left the status select
+	// 66 px and cut Incomplete and Complete to the same "Tamaml…".
+	$phone = list_screen_phone_test_blocks('(max-width: 575.98px)');
+	$bar = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end');
+	pg_assert_true(strpos($bar, 'flex-wrap: nowrap') === false, 'the controls may take a second row');
+
+	$status = (string) list_screen_phone_test_rule($phone, '.pg-orders-bar-end > .pg-toolbar-filter:has(#status)');
+	pg_assert_true(preg_match('/flex:\s*1 1 (\d+(?:\.\d+)?)rem/', $status, $m) === 1 && (float) $m[1] >= 10, 'the status select keeps room for its longest word');
 }
