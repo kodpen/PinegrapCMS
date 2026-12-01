@@ -425,10 +425,19 @@ StyleDesigner.definePart('collection', function (K) {
         return req;
     }
 
-    // Each card of the list opens its item: a link over the whole card.
+    // Each card of the list opens its item: a link over the whole card. The
+    // starter's own link to the item is stretched; a card without one gets
+    // one, so a card never shows two.
     function _ncLinkCards(tree) {
         (function walk(n) {
             if (n.props && n.props.cssClass === 'card-body') {
+                var own = (n.children || []).filter(function (c) {
+                    return c.props && c.props.contentType === 'link' && c.props._bindings && c.props._bindings.href === 'form_item_view';
+                })[0];
+                if (own) {
+                    own.props.cssClass = String(own.props.cssClass || '').trim() + ' stretched-link';
+                    return;
+                }
                 n.children.push(S.host.node('content', { contentType: 'link', text: _sdT('Open'), href: '#',
                     cssClass: 'card-link stretched-link small', customName: _sdT('Open'), _bindings: { href: 'form_item_view' } }));
                 return;
