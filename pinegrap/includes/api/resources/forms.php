@@ -696,6 +696,8 @@ function api_form_submission_present($row, $values) {
 
 	$state = pg_form_payment_state($row);
 
+	$preview = api_form_submission_preview(isset($row['record_url']) ? $row['record_url'] : null, !empty($row['record_visible']), $row['id']);
+
 	return array(
 		'id'                => (int)$row['id'],
 		'form_id'           => (int)$row['page_id'],
@@ -722,8 +724,36 @@ function api_form_submission_present($row, $values) {
 		// live_when (api_form_visible_ids()), set by the handler beside the
 		// row.
 		'visible'           => !empty($row['record_visible']),
+		// Always an address: the record page when the record is live, the
+		// panel's record screen otherwise (api_form_submission_preview()).
+		'preview_url'       => $preview['url'],
+		'preview_kind'      => $preview['kind'],
 		'values'            => $values
 	);
+
+}
+
+// Where a person can look at a record now, and what that link opens: the
+// public record page ('page') when the record is live and a page shows it,
+// else the panel's record screen ('panel'), which asks for a sign-in and lets
+// only staff who may read the form's records past its own checks. Nothing
+// here opens a hidden record without signing in. $panel_base is the panel
+// folder's absolute address with its trailing slash; null reads the site's.
+function api_form_submission_preview($record_url, $visible, $id, $panel_base = null) {
+
+	if ($visible && ($record_url !== null) && ((string)$record_url !== '')) {
+
+		return array('url' => (string)$record_url, 'kind' => 'page');
+
+	}
+
+	if ($panel_base === null) {
+
+		$panel_base = (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : '') . '/';
+
+	}
+
+	return array('url' => $panel_base . 'view_submitted_form.php?id=' . (int)$id, 'kind' => 'panel');
 
 }
 
@@ -2942,6 +2972,8 @@ function api_form_submission_schema() {
 		'paid'              => 'boolean?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
+		'preview_url'       => 'string',
+		'preview_kind'      => 'string',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',
