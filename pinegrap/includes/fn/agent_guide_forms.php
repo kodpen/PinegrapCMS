@@ -5,9 +5,9 @@
  * The guide's forms topic (includes/fn/agent_guide.php): forms, their
  * submissions and collections - the records, the tool for each job, what a
  * write needs first and the frequent mistakes. Tools are named as
- * {tool:route.id}; the field types an update writes are the ones
- * api_form_field_updatable() takes, which tests/agent_guide_areas_test.php
- * compares.
+ * {tool:route.id}; the update takes what the create takes, through the one
+ * check api_form_submission_answers(), which tests/agent_guide_areas_test.php
+ * holds the text to.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -41,7 +41,7 @@ function pg_agent_guide_forms_sections() {
 				'Find the form: {tool:forms.list}; read its facts with {tool:forms.get} (is_collection, record_url_pattern, framework) and its fields with {tool:forms.fields}.',
 				'Read what came in: {tool:forms.submissions} (cursor paged, oldest first), one with {tool:forms.submission_get}.',
 				'A new submission or collection record: {tool:forms.submission_create}.',
-				'Change one: {tool:forms.submission_update} writes text box, text area and email address answers, and a single-answer pick list or radio button (a collection\'s Status field) with one of its option values.',
+				'Change one: {tool:forms.submission_update} writes every field the create writes, with the same checks; a check box group or multiple pick list keeps only the choices sent, an empty value clears a field.',
 				'A picture for a record: {tool:files.create} with form_id, then its url in an <img> of the rich text answer.',
 				'A record\'s history: {tool:forms.submission_revisions}, {tool:forms.submission_revision_get}; put one back with {tool:forms.submission_revision_restore}.',
 				'Remove one: {tool:forms.submission_delete}; it cannot be undone.'
@@ -65,8 +65,8 @@ function pg_agent_guide_forms_sections() {
 			'lines'   => array(
 				'Addressing an answer by its label, or a choice by its text instead of its option value.',
 				'Sending a check box group as one joined value: send its name once per choice.',
-				'Rich text with class attributes, framework classes or pictures from another site: html_allowed drops them.',
-				'Sending a file upload or signature answer: refused; dates, check box groups and uploads are also refused on an update.'
+				'Rich text with class attributes, framework classes or pictures from another site: html_allowed drops them, and the answer\'s removed names what went.',
+				'Sending a file upload answer as a value: upload it with {tool:files.create} (form_id, field), then send {name, file_id}; a signature is refused.'
 			)
 		)
 

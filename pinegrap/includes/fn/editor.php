@@ -982,10 +982,18 @@ function pg_rich_text_allow_list()
  * not plain text formatting, images outside the site, and it marks links as
  * user content (rel="nofollow ugc noopener"). An unknown profile is treated
  * as 'visitor'.
+ *
+ * $removed, when passed, is filled with what was taken out, by name and
+ * count, never the removed text itself: 'tags' (tag => count: dropped with
+ * their content or unwrapped), 'attributes' (attribute => count; a style
+ * that lost some of its declarations counts as style) and 'images' (the
+ * images outside the site). A link's rel is replaced, not counted.
  */
-function pg_sanitize_rich_text($content, $profile = 'visitor')
+function pg_sanitize_rich_text($content, $profile = 'visitor', &$removed = null)
 {
     $content = (string) $content;
+
+    $removed = array('tags' => array(), 'attributes' => array(), 'images' => 0);
 
     if (trim($content) === '') {
         return $content;
@@ -1013,7 +1021,7 @@ function pg_sanitize_rich_text($content, $profile = 'visitor')
     }
 
     $wrapper = $body->firstChild;
-    _pg_sanitize_rich_text_children($body, $profile !== 'staff');
+    _pg_sanitize_rich_text_children($body, $profile !== 'staff', $removed);
 
     // A stray closing tag in the input ends the wrapper early and leaves the
     // rest as siblings of it; both parts are kept.
@@ -1038,9 +1046,13 @@ function pg_sanitize_rich_text($content, $profile = 'visitor')
 
 // Walk one level of the tree for pg_sanitize_rich_text() and recurse into the
 // elements that stay. $visitor applies the visitor profile on top of the
-// shared allow-list.
-function _pg_sanitize_rich_text_children($parent, $visitor = true)
+// shared allow-list. $removed counts what goes (pg_sanitize_rich_text()).
+function _pg_sanitize_rich_text_children($parent, $visitor = true, &$removed = null)
 {
+    if (!is_array($removed)) {
+        $removed = array('tags' => array(), 'attributes' => array(), 'images' => 0);
+    }
+
     static $rules = null;
 
     if ($rules === null) {
@@ -1071,12 +1083,14 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true)
         $tag = strtolower($child->nodeName);
 
         if (isset($dropped_tags[$tag])) {
+            $removed['tags'][$tag] = (isset($removed['tags'][$tag]) ? $removed['tags'][$tag] : 0) + 1;
             $parent->removeChild($child);
             continue;
         }
 
         if (!isset($allowed_tags[$tag])) {
-            _pg_sanitize_rich_text_children($child, $visitor);
+            $removed['tags'][$tag] = (isset($removed['tags'][$tag]) ? $removed['tags'][$tag] : 0) + 1;
+            _pg_sanitize_rich_text_children($child, $visitor, $removed);
 
             while ($child->firstChild) {
                 $parent->insertBefore($child->firstChild, $child);
@@ -1089,6 +1103,7 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true)
         // An outside image tells another server who read the text and when.
         if ($visitor && ($tag == 'img')
             && !_pg_rich_text_image_is_local($child->getAttribute('src'), defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '')) {
+            $removed['images']++;
             $parent->removeChild($child);
             continue;
         }
@@ -1103,15 +1118,23 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true)
             $name = strtolower($attribute->name);
             $value = (string) $attribute->value;
             $keep = false;
+            // A link's rel is replaced below rather than lost.
+            $counted = !(($name == 'rel') && ($tag == 'a') && $visitor);
 
             if ($visitor && (($name == 'class') || (($name == 'rel') && ($tag == 'a')))) {
                 $keep = false;
             } elseif ($visitor && ($name == 'style')) {
+                $sent = _pg_rich_text_declaration_count($value);
                 $value = _pg_rich_text_style_is_safe($value) ? _pg_rich_text_visitor_style($value) : '';
                 $keep = ($value !== '');
 
                 if ($keep) {
                     $attribute->value = $value;
+
+                    // Some declarations went: the style counts as narrowed.
+                    if (_pg_rich_text_declaration_count($value) < $sent) {
+                        $removed['attributes']['style'] = (isset($removed['attributes']['style']) ? $removed['attributes']['style'] : 0) + 1;
+                    }
                 }
             } elseif (isset($allowed_attributes[$name])) {
                 $keep = ($name != 'style') || _pg_rich_text_style_is_safe($value);
@@ -1120,6 +1143,10 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true)
             }
 
             if (!$keep) {
+                if ($counted) {
+                    $removed['attributes'][$name] = (isset($removed['attributes'][$name]) ? $removed['attributes'][$name] : 0) + 1;
+                }
+
                 $child->removeAttributeNode($attribute);
             }
         }
@@ -1128,8 +1155,24 @@ function _pg_sanitize_rich_text_children($parent, $visitor = true)
             $child->setAttribute('rel', 'nofollow ugc noopener');
         }
 
-        _pg_sanitize_rich_text_children($child, $visitor);
+        _pg_sanitize_rich_text_children($child, $visitor, $removed);
     }
+}
+
+// The declarations of a style attribute that have a property and a value.
+function _pg_rich_text_declaration_count($style)
+{
+    $count = 0;
+
+    foreach (explode(';', preg_replace('/\/\*.*?\*\//s', '', (string) $style)) as $declaration) {
+        $colon = strpos($declaration, ':');
+
+        if (($colon !== false) && (trim(substr($declaration, 0, $colon)) !== '') && (trim(substr($declaration, $colon + 1)) !== '')) {
+            $count++;
+        }
+    }
+
+    return $count;
 }
 
 // The style declarations a visitor's text keeps: text formatting and the

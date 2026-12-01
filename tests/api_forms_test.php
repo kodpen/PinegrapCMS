@@ -405,23 +405,134 @@ function test_api_forms_submission_answers_rich_text()
 	pg_assert_false(strpos($answers[7], 'onerror') !== false, 'filtered');
 }
 
-// An update writes text, e-mail and single-choice fields (a Status field);
-// a field with several answers, a date or an upload stays refused.
-function test_api_forms_update_writable_fields()
+// The fields of a post, as pg_submitted_form_fields() reads them.
+function api_forms_test_post_fields()
 {
-	foreach (array('text box', 'text area', 'email address', 'pick list', 'radio button') as $type) {
-		pg_assert_true(api_form_field_updatable(array('type' => $type, 'multiple' => 0)), $type);
+	return array(
+		array('id' => 11, 'name' => 'categories', 'type' => 'check box', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 12, 'name' => 'labels', 'type' => 'pick list', 'multiple' => 1, 'wysiwyg' => 0),
+		array('id' => 13, 'name' => 'day', 'type' => 'date', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 14, 'name' => 'hour', 'type' => 'time', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 15, 'name' => 'starts', 'type' => 'date and time', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 16, 'name' => 'status', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0),
+		array('id' => 17, 'name' => 'body', 'type' => 'text area', 'multiple' => 0, 'wysiwyg' => 1),
+		array('id' => 18, 'name' => 'summary', 'type' => 'text area', 'multiple' => 0, 'wysiwyg' => 1),
+		array('id' => 19, 'name' => 'email', 'type' => 'email address', 'multiple' => 0, 'wysiwyg' => 0),
+	);
+}
+
+// The update checks through the create's own function, so it takes every
+// field the create takes: choices of a field that takes several, dates,
+// times, a Status field as sent.
+function test_api_forms_update_takes_what_the_create_takes()
+{
+	pg_assert_false(function_exists('api_form_field_updatable'), 'no list of the update\'s own');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_contains('pg_submitted_form_fields(', $update, 'the create\'s fields');
+	pg_assert_contains('api_form_submission_answers(', $update, 'the create\'s check');
+	pg_assert_contains('api_form_answer_rows(', $update, 'rows as the screen writes them');
+	pg_assert_true(strpos($update, 'DELETE FROM form_data') < strpos($update, 'INSERT INTO form_data'), 'a field\'s rows are replaced');
+
+	$choices = array(11 => array('news', 'guides'), 12 => array('a', 'b'), 16 => array('Draft', 'Published'));
+	$fields = api_forms_test_post_fields();
+
+	$answers = api_form_submission_answers(array(
+		array('name' => 'categories', 'value' => 'news'),
+		array('name' => 'categories', 'value' => 'guides'),
+		array('name' => 'labels', 'value' => ''),
+		array('name' => 'day', 'value' => '2026-12-01'),
+		array('name' => 'hour', 'value' => '9:05'),
+		array('name' => 'starts', 'value' => '2026-12-01 09:30'),
+		array('name' => 'status', 'value' => 'Published'),
+	), $fields, $choices, api_forms_test_site());
+
+	pg_assert_same(array(11 => array('news', 'guides'), 12 => array(), 13 => '2026-12-01', 14 => '9:05', 15 => '2026-12-01 09:30', 16 => 'Published'), $answers, 'answers');
+
+	$refused = array(
+		'not a choice'      => array('name' => 'categories', 'value' => 'sport'),
+		'no such day'       => array('name' => 'day', 'value' => '2026-02-30'),
+		'a word for a date' => array('name' => 'day', 'value' => 'tomorrow'),
+		'no such hour'      => array('name' => 'hour', 'value' => '25:00'),
+		'a date alone'      => array('name' => 'starts', 'value' => '2026-12-01'),
+		'not an address'    => array('name' => 'email', 'value' => 'ada at example'),
+		'status not offered' => array('name' => 'status', 'value' => 'Live'),
+	);
+
+	foreach ($refused as $label => $item) {
+		pg_assert_true(is_string(api_form_submission_answers(array($item), $fields, $choices, api_forms_test_site())), $label);
 	}
 
-	foreach (array('check box', 'date', 'date and time', 'time', 'file upload', 'signature') as $type) {
-		pg_assert_false(api_form_field_updatable(array('type' => $type, 'multiple' => 0)), $type);
+	pg_assert_same('', api_form_answer_format_refusal(array('name' => 'note', 'type' => 'text box'), 'anything'), 'a text box takes any text');
+}
+
+// An answer is stored as the screen's save stores it: a row per choice, one
+// empty row for a cleared field, a date or time in the stored form and type.
+function test_api_forms_answer_rows()
+{
+	$fields = array();
+
+	foreach (api_forms_test_post_fields() as $field) {
+		$fields[$field['name']] = $field;
 	}
 
-	pg_assert_false(api_form_field_updatable(array('type' => 'pick list', 'multiple' => 1)), 'multiple pick list');
+	pg_assert_same(array(
+		array('data' => 'news', 'name' => 'categories', 'type' => 'standard'),
+		array('data' => 'guides', 'name' => 'categories', 'type' => 'standard'),
+	), api_form_answer_rows($fields['categories'], array('news', 'guides')), 'a row per choice');
+	pg_assert_same(array(array('data' => '', 'name' => 'labels', 'type' => 'standard')), api_form_answer_rows($fields['labels'], array()), 'cleared');
+	pg_assert_same(array(array('data' => '2026-12-01', 'name' => 'day', 'type' => 'date')), api_form_answer_rows($fields['day'], '2026-12-1'), 'a date');
+	pg_assert_same(array(array('data' => '09:05', 'name' => 'hour', 'type' => 'time')), api_form_answer_rows($fields['hour'], '9:05'), 'a time');
+	pg_assert_same(array(array('data' => '2026-12-01 09:30', 'name' => 'starts', 'type' => 'date and time')), api_form_answer_rows($fields['starts'], '2026-12-01T09:30'), 'a date and time');
+	pg_assert_same(array(array('data' => '<p>x</p>', 'name' => 'body', 'type' => 'html')), api_form_answer_rows($fields['body'], '<p>x</p>'), 'rich text');
+	pg_assert_same(array(array('data' => 'Published', 'name' => 'status', 'type' => 'standard')), api_form_answer_rows($fields['status'], 'Published'), 'a choice');
+}
 
-	$status = array('id' => 9, 'name' => 'status', 'type' => 'pick list', 'multiple' => 0, 'wysiwyg' => 0);
-	pg_assert_same(array('value' => 'Published'), api_form_answer_check($status, 'Published', array('Draft', 'Published'), api_forms_test_site()), 'written as sent');
-	pg_assert_true(is_string(api_form_answer_check($status, 'Live', array('Draft', 'Published'), api_forms_test_site())), 'not one of its choices');
+// What the rich text filter took out is named by field, counted, never
+// quoted; a clean answer adds nothing.
+function test_api_forms_removed_names_what_the_filter_took()
+{
+	$removed = null;
+	$uploads = null;
+
+	$answers = api_form_submission_answers(array(
+		array('name' => 'body', 'value' => '<p class="lead" onclick="steal()">Hi</p><script>secret()</script><img src="https://other.example.org/a.png"><img src="/site/b.png"><a href="/x" rel="me">x</a>'),
+		array('name' => 'summary', 'value' => '<p>Clean <strong>text</strong></p>'),
+	), api_forms_test_post_fields(), array(), api_forms_test_site(), $uploads, $removed);
+
+	pg_assert_true(is_array($answers), 'accepted');
+	pg_assert_same(array(array(
+		'field'      => 'body',
+		'tags'       => array(array('name' => 'script', 'count' => 1)),
+		'attributes' => array(array('name' => 'class', 'count' => 1), array('name' => 'onclick', 'count' => 1)),
+		'images'     => 1,
+	)), $removed, 'by field');
+	pg_assert_false(strpos(json_encode($removed), 'secret') !== false, 'never the removed text');
+
+	api_form_submission_answers(array(array('name' => 'summary', 'value' => '<p>Clean</p>')), api_forms_test_post_fields(), array(), api_forms_test_site(), $uploads, $removed);
+	pg_assert_same(array(), $removed, 'nothing removed');
+
+	pg_sanitize_rich_text('<span style="color:red; position:absolute">x</span><b style="color:red">y</b><custom>z</custom>', 'visitor', $report);
+	pg_assert_same(array('custom' => 1), $report['tags'], 'an unwrapped tag');
+	pg_assert_same(array('style' => 1), $report['attributes'], 'a narrowed style, the whole one kept is not');
+	pg_assert_same(null, api_form_removed_entry('x', array('tags' => array(), 'attributes' => array(), 'images' => 0)), 'an empty report');
+}
+
+// The rehearsal carries the same list, and both writes answer with it.
+function test_api_forms_writes_answer_removed()
+{
+	foreach (array('api_form_submission_create', 'api_form_submission_update') as $handler) {
+		$source = api_forms_test_function_source($handler);
+		$stop = strpos($source, 'api_dry_run_stop(');
+		pg_assert_contains("'removed' => \$removed", substr($source, $stop, 300), $handler . ': in the rehearsal');
+		pg_assert_contains("\$out['removed'] = \$removed;", $source, $handler . ': in the answer');
+	}
+
+	$schema = api_form_submission_written_schema();
+	pg_assert_same('string', $schema['removed'][0]['field'], 'declared');
+	pg_assert_same('integer', $schema['removed'][0]['tags'][0]['count'], 'counted');
+	pg_assert_same('integer', $schema['removed'][0]['images'], 'images');
+	pg_assert_same(api_form_submission_schema()['values'], $schema['values'], 'the record');
 }
 
 // The author is staff who may work with forms: a role below User, or the
@@ -612,7 +723,7 @@ function test_api_forms_upload_goes_the_screen_path()
 	pg_assert_contains('$given', $create, 'the files go to the screen\'s write');
 
 	$update = api_forms_test_function_source('api_form_submission_update');
-	pg_assert_contains('api_form_upload_answer(', $update, 'the update takes a file');
+	pg_assert_contains('api_form_submission_answers(', $update, 'the update takes a file through the create\'s check');
 	pg_assert_contains('pg_submitted_form_set_upload(', $update, 'and writes it by the screen\'s path');
 	pg_assert_true(strpos($update, 'api_form_upload_files_check(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stop');
 
