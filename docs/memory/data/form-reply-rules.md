@@ -1,6 +1,6 @@
 ---
 name: form-reply-rules
-description: A panel reply to a form submission is a comments row with page_id 0: its mark, its one writer, what it must never do, every reader of comments sorted, the guard test
+description: A reply to a form submission (Reply card or API reply route) is a comments row with page_id 0: its mark, its one writer, what it must never do, every comments reader sorted, the guard test
 module: form_reply
 ---
 
@@ -10,11 +10,11 @@ module: form_reply
 - The address a reply went to is not kept: the card shows the submission's address.
 
 ## Who writes one?
-- Only `pg_form_reply_write()`, once the mailer took the e-mail (`ui/submitted-form-reply-card.md`). It writes the row and nothing else: no `submitted_form_info` row (keyed by page), no notification, no comment e-mail, no comment event.
+- Only `pg_form_reply_write()`, once the mailer took the e-mail, called by `pg_form_reply_send()` alone: the Reply card (`ui/submitted-form-reply-card.md`) and `POST /forms/{id}/submissions/{sid}/reply` (`api/api-form-reply.md`). It writes the row and nothing else: no `submitted_form_info` row (keyed by page), no notification, no comment e-mail, no comment event.
 - The six other INSERTs (`add_comment.php`, `order_completion.php`, `includes/import/write_comment.php`, `activitypub_comments.php`, `product_questions.php`, `duplicate_page_f.php`) all take a page that exists.
 
 ## What must a reply never do?
-- Show anywhere but the panel's submission screens and the e-mail: not on the site, in Comments or through the API.
+- Show anywhere but the panel's submission screens, the e-mail and the API's reply routes: not on the site, in Comments or through the comments routes (`GET /comments`, a comment by id).
 - Change the site's conversation, a form's e-mails, a comment counter, or what unread means.
 
 ## Which readers never meet a reply?
@@ -29,9 +29,10 @@ module: form_reply
 ## Which readers meet a reply on purpose?
 - `pg_comment_delete_record_thread()`: deleting the submission deletes its replies (`data/submitted-form-delete-thread.md`).
 - The privacy export: a reply is in its writer's export. The Reply card and the condition "answered".
+- The API's reply routes (`includes/api/resources/form_reply.php`): `GET …/replies` through `pg_form_reply_rows()`, FormSubmission's `answered` through `pg_form_answered_sql()`; no query of their own on comments.
 
 ## How is a later reader kept in line?
-- `tests/form_reply_test.php` lists every PHP file with `FROM comments` or `JOIN comments`, each with its class; a new file fails until sorted, a file that stops querying fails until taken off.
+- `tests/form_reply_test.php` lists every PHP file with `FROM comments` or `JOIN comments`, each with its class; a new file fails until sorted, a file that stops querying fails until taken off. It also holds that the API's reply routes read and send only through the helpers.
 
 ## What was not verified?
 - An old comment with `page_id` 0 on a submission on a running site: no writer makes one; it would show as a reply and leave Comments.

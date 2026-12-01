@@ -280,34 +280,33 @@ function pg_form_reply_conversation_url($submitted_form_id)
 }
 
 /**
- * E-mail a reply to the person who sent the submission, at once, and keep
- * it once the mailer took it. Plain text; From the site's address,
- * Reply-To the person who answers.
+ * What keeps a reply from going, checked before any mail: the text, the
+ * address, a conversation on the site, the submission itself. The Reply card
+ * and the API's reply route refuse with the same words.
  *
  * @param int    $submitted_form_id
- * @param int    $user_id  the person who answers
- * @param string $message  the text as typed
- * @return string '' when sent and kept, else the text to show
+ * @param string $message  pg_form_reply_message()'s answer
+ * @return array code ('' when it may go; message, no_address, conversation,
+ *               not_found), text (the refusal), to (the address), subject
  */
-function pg_form_reply_send($submitted_form_id, $user_id, $message)
+function pg_form_reply_check($submitted_form_id, $message)
 {
     $submitted_form_id = (int) $submitted_form_id;
-    $user_id = (int) $user_id;
-    $message = pg_form_reply_message($message);
+    $out = array('code' => '', 'text' => '', 'to' => '', 'subject' => '');
     $error = pg_form_reply_message_error($message);
 
     if ($error !== '') {
-        return $error;
+        return array('code' => 'message', 'text' => $error) + $out;
     }
 
     $to = (string) get_submitter_email_address($submitted_form_id);
 
     if (!validate_email_address($to)) {
-        return lang('This submission has no e-mail address.');
+        return array('code' => 'no_address', 'text' => lang('This submission has no e-mail address.')) + $out;
     }
 
     if (pg_form_reply_conversation_url($submitted_form_id) !== '') {
-        return lang('This submission has a conversation on the site; answer it there.');
+        return array('code' => 'conversation', 'text' => lang('This submission has a conversation on the site; answer it there.')) + $out;
     }
 
     $form = db_item(
@@ -318,17 +317,44 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message)
     );
 
     if (!is_array($form)) {
-        return lang('Record not found.');
+        return array('code' => 'not_found', 'text' => lang('Record not found.')) + $out;
+    }
+
+    return array('to' => $to, 'subject' => pg_form_reply_subject($form['form_name'], $form['reference_code'])) + $out;
+}
+
+/**
+ * E-mail a reply to the person who sent the submission, at once, and keep
+ * it once the mailer took it. Plain text; From the site's address,
+ * Reply-To the person who answers.
+ *
+ * @param int    $submitted_form_id
+ * @param int    $user_id  the person who answers
+ * @param string $message  the text as typed
+ * @param array  $outcome  set to code (pg_form_reply_check()'s, or
+ *                         not_sent, not_kept, '' when kept) and id (the row)
+ * @return string '' when sent and kept, else the text to show
+ */
+function pg_form_reply_send($submitted_form_id, $user_id, $message, &$outcome = null)
+{
+    $submitted_form_id = (int) $submitted_form_id;
+    $user_id = (int) $user_id;
+    $message = pg_form_reply_message($message);
+    $check = pg_form_reply_check($submitted_form_id, $message);
+    $outcome = array('code' => $check['code'], 'id' => 0);
+
+    if ($check['code'] !== '') {
+        return $check['text'];
     }
 
     $reply_to = (string) db_value("SELECT user_email FROM user WHERE user_id = '" . $user_id . "'");
 
     $sent = email(array(
-        'to'                 => $to,
+        'to'                 => $check['to'],
         'from_name'          => ORGANIZATION_NAME,
         'from_email_address' => EMAIL_ADDRESS,
         'reply_to'           => validate_email_address($reply_to) ? $reply_to : '',
-        'subject'            => pg_form_reply_subject($form['form_name'], $form['reference_code']),
+        'subject'            => $check['subject'],
         'format'             => 'plain_text',
         'body'               => $message,
         'type'               => 'system',
@@ -336,11 +362,16 @@ function pg_form_reply_send($submitted_form_id, $user_id, $message)
 
     if (!$sent) {
         $reason = function_exists('pg_mail_last_error') ? trim((string) pg_mail_last_error()) : '';
+        $outcome['code'] = 'not_sent';
 
         return trim(lang('The reply could not be sent.') . ' ' . $reason);
     }
 
-    if (pg_form_reply_write($submitted_form_id, $user_id, $message) < 1) {
+    $outcome['id'] = pg_form_reply_write($submitted_form_id, $user_id, $message);
+
+    if ($outcome['id'] < 1) {
+        $outcome['code'] = 'not_kept';
+
         return lang('The reply was sent but could not be kept under the submission.');
     }
 

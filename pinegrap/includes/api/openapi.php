@@ -1201,6 +1201,7 @@ function api_openapi_objects()
         'FormSubmissionRevision' => 'api_form_revision_schema',
         'FormSubmissionRevisionDetail' => 'api_form_revision_detail_schema',
         'FormSubmissionRestore' => 'api_form_revision_restore_schema',
+        'FormSubmissionReply' => 'api_form_reply_schema',
         'SeoIssue'       => 'api_seo_issue_schema',
         'SeoNotFound'    => 'api_seo_not_found_schema',
         'ContentReviewItem' => 'api_content_review_schema',
