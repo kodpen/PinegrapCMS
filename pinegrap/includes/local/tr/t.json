@@ -10538,6 +10538,8 @@
     "This order's sales invoice in Paraşüt (ID: {var:1}) carries the shipment: its goods left stock with it, so a shipment document would count them out a second time. A separate e-waybill needs the invoice issued without shipment. No shipment document was created.": "Bu siparişin Paraşüt'teki satış faturası (ID: {var:1}) irsaliyeli: mallar bu faturayla stoktan çıktı, ayrı bir irsaliye onları ikinci kez stoktan düşerdi. Ayrı bir e-irsaliye için faturanın irsaliyesiz kesilmesi gerekir. İrsaliye oluşturulmadı.",
     "This pack carries the till sheets: downloading or sending it needs the right to see the tills.": "Bu paket kasa sayfalarını taşıyor: indirmek ya da göndermek için kasaları görme yetkisi gerekir.",
     "This pack is closed already.": "Bu paket zaten kapatıldı.",
+    "This package carries a signature, but the openssl PHP extension that verifies it is not available on this server. Enable it and run it again.": "Bu paket imzalı, ancak imzayı doğrulayan openssl PHP eklentisi bu sunucuda yok. Eklentiyi etkinleştirip yeniden çalıştırın.",
+    "This package carries no signature: it is trusted by the certificate of kodpen.com alone.": "Bu paket imzasız: yalnızca kodpen.com sertifikasına güvenilerek alınır.",
     "This page": "Bu sayfa",
     "This page already has a new version. It was opened; your changes stay on the page's own tab.": "Bu sayfanın zaten yeni bir sürümü var. O açıldı; değişiklikleriniz sayfanın kendi sekmesinde duruyor.",
     "This page already has a replacement in the release bundle \"{var:1}\".": "Bu sayfanın \"{var:1}\" yayın paketinde zaten bir yenisi var.",
