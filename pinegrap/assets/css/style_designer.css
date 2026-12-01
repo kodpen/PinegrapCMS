@@ -617,7 +617,7 @@
 .sd-pw-sheet .sd-pw-menu-item { height: 44px; }
 .sd-pw-sheet .sd-pw-rest { height: 44px; }
 .sd-pw-sheet .sd-nc-input, .sd-pw-sheet .sd-nc-kind, .sd-pw-sheet .sd-nc-btn { height: 40px; font-size: 16px; }
-.sd-pw-sheet .sd-pw-foot, .sd-pw-sheet .sd-pw-kbd, .sd-pw-sheet .sd-pw-row .sd-pw-enter { display: none !important; }
+.sd-pw-sheet .sd-pw-foot:not(.sd-nc-foot), .sd-pw-sheet .sd-pw-kbd, .sd-pw-sheet .sd-pw-row .sd-pw-enter { display: none !important; }
 
 /* Settings modal: see SETTINGS MODAL further below. */
 
