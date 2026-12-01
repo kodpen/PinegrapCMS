@@ -41,6 +41,10 @@
 - chat-direct-messages.md: Plan (owner 2026-11-29, poll 274): the panel chat leaves the corner for the Workspace's frame; the team's talks become direct messages (channel kind direct), visitors stay in chat; CD1 to CD7
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
+- contact-opt-in-default.md: Plan (owner 2026-12-01): Create Contact opens with "Opt-In Status" off; one step, OD1, done with CT1 of create-screens-first-use on the same screen
+- create-screens-first-use-steps-2.md: Steps CT1 (Contacts: empty contact, empty list), CC1 (Create Campaign's recipients card) and NM1 (a Workspace picture whose file is gone) of the plan create-screens-first-use
+- create-screens-first-use-steps.md: Steps CE1 (the panel's calendar and the event form) and FD1 (the Forms screen's Create menu) of the plan create-screens-first-use: what each does, its tests and its screen check
+- create-screens-first-use.md: Plan (owner 2026-12-01): what a first record meets on the calendar, forms, contacts, campaign and notes screens; five steps that share no file, CE1, FD1, CT1, CC1, NM1
 - design-examples-patterns-mail.md: Step DX2b of the Design examples plan: the parts of the approved e-mail settings drawing as patterns (tabs with a state, choice cards, provider sign-in, effects confirm), before EM1
 - design-template-bikeshop-design.md: Design of plans/design-template-bikeshop.md: the shipped features the Bike Shop template reuses, what it does not build, its look and Turkish words
 - design-template-bikeshop.md: Plan: the Bike Shop design template (pinegrap-bikeshop): bikes and parts catalog, repair and service requests, bike fitting, group rides calendar, news; small steps

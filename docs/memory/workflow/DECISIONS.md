@@ -267,6 +267,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-135.md: Where are the rules and the earlier parts?
 - decisions-made-product-135.md: What is the product screen's name box called? (owner, 2026-12-01, agent channel poll 13, message 254)
 - decisions-made-product-135.md: When does a move to the Recycle Bin ask for the typed word? (owner, 2026-12-01, agent channel poll 15, message 256)
+- decisions-made-product-136.md: Where are the rules and the earlier parts?
+- decisions-made-product-136.md: Does a contact added by hand start opted in? (owner, 2026-12-01, agent channel poll 16, message 263)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)

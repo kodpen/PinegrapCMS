@@ -344,6 +344,7 @@
 - decisions-made-product-133.md: Decisions made, product part 133 (2026-12-01): the add-on system's addons table and its steps AH4 to AH8 wait until 2026.11.0 has shipped
 - decisions-made-product-134.md: Decisions made, product part 134 (2026-12-01): the Create User notice shows a set password link, never the password, when "Notify User" is off
 - decisions-made-product-135.md: Decisions made, product part 135 (2026-12-01): a product's "Short Description" is called "Product Name" and comes first; a files-only move to the Recycle Bin asks without the typed word
+- decisions-made-product-136.md: Decisions made, product part 136 (2026-12-01): Create Contact opens with "Opt-In Status" off; a contact typed in by staff is not a campaign recipient until the switch is turned on
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
