@@ -22,12 +22,13 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
-// Runs $call in a fresh PHP with the fakes below. $case names what the fake
-// world does: 'moved_by_other' (another run marks the row and deletes the
-// local file while this one sends it), 'changed' (the file is rewritten
-// while it is sent, no row names the key) or 'locked' (another tick holds
-// the move job's lock). Returns the calls made to the store, or null when
-// PHP cannot be started again.
+// Runs the move job in a fresh PHP with the fakes below. $case names what
+// the fake world does: 'moved_by_other' (another run marks the row and
+// deletes the local file while this one sends it), 'changed' (the file is
+// rewritten while it is sent, no row names the key), 'locked' (another tick
+// holds the move job's lock) or 'sweep_locked' (the orphan sweep runs while
+// another tick holds it). Returns the calls made, or null when PHP cannot be
+// started again.
 function object_storage_move_race_test_run($case)
 {
 	if (!function_exists('exec') || !defined('PHP_BINARY') || (PHP_BINARY === '')) {
@@ -63,7 +64,7 @@ function pg_config_text_save($name, $value) { $GLOBALS['calls'][] = 'state'; }
 function pg_os_settings() { return array('enabled' => true); }
 function pg_os_ready($config) { return true; }
 function pg_os_fail($code, $message) { return array('ok' => false, 'code' => $code, 'message' => $message); }
-function pg_cron_claim($name, $seconds = null) { $GLOBALS['calls'][] = 'claim'; return $GLOBALS['case'] !== 'locked'; }
+function pg_cron_claim($name, $seconds = null) { $GLOBALS['calls'][] = 'claim'; return !in_array($GLOBALS['case'], array('locked', 'sweep_locked'), true); }
 function pg_cron_release($name) { $GLOBALS['calls'][] = 'release'; }
 
 function pg_os_put($config, $key, $file, $options = array())
@@ -99,6 +100,14 @@ function db_value($sql)
 function db_q($sql, $params = array()) { throw new Exception('unexpected db_q: ' . $sql); }
 
 require $pg_dir . '/includes/fn/file_storage.php';
+
+function pg_os_list($config, $prefix, $options = array()) { $GLOBALS['calls'][] = 'list'; return array('ok' => true, 'items' => array(), 'truncated' => false); }
+
+if ($GLOBALS['case'] === 'sweep_locked') {
+	pg_file_storage_orphan_sweep();
+	echo json_encode(array('calls' => $GLOBALS['calls'], 'failed' => 0));
+	exit;
+}
 
 $outcome = pg_file_move_run(20, 20);
 
@@ -173,4 +182,20 @@ function test_object_storage_move_race_one_tick_at_a_time()
 	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
 	pg_assert_true(in_array('claim', $run['calls'], true), 'the lock is asked for');
 	pg_assert_same(array('claim'), $run['calls'], 'nothing sent while another tick holds it');
+}
+
+// The orphan sweep deletes what no row names; while a tick moves files it
+// waits, as a key it read as unnamed may be named a moment later by the
+// move, and its daily stamp is left for the next tick.
+function test_object_storage_move_race_sweep_waits_for_the_move()
+{
+	$run = object_storage_move_race_test_run('sweep_locked');
+
+	if ($run === null) {
+		pg_assert_true(true, 'PHP cannot be started again here');
+		return;
+	}
+
+	pg_assert_false(isset($run['error']), isset($run['error']) ? $run['error'] : '');
+	pg_assert_same(array('claim'), $run['calls'], 'no listing, no stamp while the move runs');
 }
