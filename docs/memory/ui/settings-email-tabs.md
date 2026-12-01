@@ -16,7 +16,7 @@ module: email_settings_tabs
 
 ## How is it drawn?
 - `includes/settings/email.php` includes each open tab's module, then the tab control (`pg_email_tabs_html()`, the Design examples' "Tabs with a state", `.pg-seg.pg-seg-tall`) with each tab's pill, and each tab's cards in `div.pg-settings-body#pgset-email-<tab>[data-pg-set-tabpanel]` (`pg_email_tab_panel_html()`), with a hidden `email_<tab>_tab`.
-- Pills: Sending (`pg_email_tab_sending_state()`): Not set up (no way to send), Check the domain (SPF, DKIM or DMARC warning or error, from the Sending domain card's lookup, `$mail_domain_health`), Ready. Mailboxes (`pg_email_tab_mailboxes_state()`): No box, Error, Sign-in needed, "{n} reading", Off.
+- Pills: Sending (`pg_email_tab_sending_state()`): Not set up (no way to send), Password missing (server and user stored without it), Check the domain (SPF, DKIM or DMARC warning or error, from the Sending domain card's lookup, `$mail_domain_health`), Ready. Mailboxes (`pg_email_tab_mailboxes_state()`): No box, Error, Sign-in needed, "{n} reading", Off.
 - The tabs and the reveal live in `backend.src.js` (`[data-pg-set-tab]`, `pgSettingsTabReveal()`, `pgSettingsTabsInit()`); `pgSettingsFoldReveal()` reveals the tab first, so every way into a card (anchor, search hit, refused field) opens its tab.
 
 ## How is the tab kept in the address?
@@ -25,7 +25,7 @@ module: email_settings_tabs
 - Old keys in the dialog: `data-pgmoved` (`modal.php`); `open()` and `fromUrl()` turn `mail_sending` / `mailboxes`, their pages and `#settings/<old>/…` into `email` on the tab. Old anchors (`pgset-campaigns`, `mail_transport_card`, `mail_domain_card`, `ws-mail`) point at `email`; `pgset-mailchimp` opens Mailchimp's page of Connections (`data-pgaway`, `connections-mailchimp-page.md`). The registry's mail rows name `#settings/email/…`.
 
 ## What does a save write?
-- `email.save.php`: `mail_sending.save.php` only when the reader opens the Sending tab and `email_sending_tab` was posted (it writes every field of its cards; Bring in an .eml file posts its own form to the Mailboxes page), then `mailboxes.save.php` (acts only on what it finds) unless the first refused. The audit line is `email`; old `mail_sending` / `mailboxes` lines are named "E-mail › <tab>" (`pg_audit_view_settings_names()`).
+- `email.save.php` runs one tab's save per post (`pg_email_save_parts()`, `settings-email-save-parts.md`). The audit line is `email`; old `mail_sending` / `mailboxes` lines are named "E-mail › <tab>" (`pg_audit_view_settings_names()`).
 
 Tests: `tests/settings_email_tabs_test.php`, `tests/settings_workspace_gate_test.php`.
 
