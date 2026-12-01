@@ -3392,7 +3392,7 @@ function test_proto_hotspots_site_map_rows()
 		. ' var one = H.siteMapRows(H.layout({ pages: [m.pages[4]], shared: [] }, {}, {}), function (f) { return { saved: true, address: "/contact" }; });'
 		. ' out = { rows: rows, same: JSON.stringify(H.siteMapRows(tree, st)) === JSON.stringify(rows), one: one, none: H.siteMapRows(null, null),'
 		. ' csv: H.siteMapCsv(rows, ' . proto_hotspots_test_js($words) . '),'
-		. ' cells: ["=1+2", "+x", "-y", "@z", "a,b", "say \"hi\"", "two\nlines", "plain", 12, null, "-", " =no"].map(H.csvCell) };');
+		. ' cells: ["=1+2", "+x", "-y", "@z", "a,b", "say \"hi\"", "two\nlines", "plain", 12, null, "-", " =no", "\t=1+2", "\r=1+2"].map(H.csvCell) };');
 
 	if ($out === null) {
 		return;
@@ -3413,7 +3413,7 @@ function test_proto_hotspots_site_map_rows()
 	pg_assert_true($out['same'], 'the same rows from either arrangement');
 	pg_assert_same(array($row('p:p5', 'Contact', '/contact', '', 'live', 0, 0, 0, 0)), $out['one'], 'a design of one page: its start, the facts from a function');
 	pg_assert_same(array(), $out['none'], 'no layout: no rows');
-	pg_assert_same(array("'=1+2", "'+x", "'-y", "'@z", '"a,b"', '"say ""hi"""', "\"two\nlines\"", 'plain', '12', '', "'-", ' =no'), $out['cells'], 'a cell starting a formula gets an apostrophe; a comma, a quote or a line break is quoted');
+	pg_assert_same(array("'=1+2", "'+x", "'-y", "'@z", '"a,b"', '"say ""hi"""', "\"two\nlines\"", 'plain', '12', '', "'-", ' =no', "'\t=1+2", "\"'\r=1+2\""), $out['cells'], 'a cell starting a formula (a leading tab or CR too) gets an apostrophe; a comma, a quote or a line break is quoted');
 	pg_assert_same("\xEF\xBB\xBF" . implode("\r\n", array(
 		'Page,Address,Title,Status,Clicks from Start,Links out,Links in,Problems',
 		"'=Home,/,Welcome,Live,0,4,1,0",
