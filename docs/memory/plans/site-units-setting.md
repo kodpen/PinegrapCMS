@@ -17,7 +17,7 @@ priority: 6
 - The API, import and export, the carriers' requests and the site's templates keep pounds and inches. The stored figures of running sites.
 
 ## Which steps?
-- UN1 (M) the column, the choice in Site Settings and the product screen following it. Opened on a sandbox.
+- UN1 (M) the column, the choice in Site Settings and the product screen following it. After PN1 of `product-name-field.md` has landed (both change `product_builder.php`). Opened on a sandbox.
 - UN2 (S) the shipping containers' form and list follow the choice. After UN1. Opened on a sandbox.
 
 ## UN1: what does it do?
