@@ -7,7 +7,7 @@ description: Daily stock record behind Stock Planning (erp_stock_days, 11.0.249)
 - `erp_stock_days` (`product_id`, `day` DATE, `sold`, `stock` NULL = unknown; PRIMARY (`product_id`, `day`), `idx_day`), step 11.0.249 `upgrade_2026_11_0_erp_stock_days()`.
 - Per stock-tracked product (`inventory = 1`, not a bundle) and site day, a row only when it sold or its stock was 0 at the night pass. A day with no row after the record began was in stock and sold nothing.
 - Units: `orders` at `status IN ('complete','exported')` of every `type` by `order_date`, and sales invoices (`direction = 'sales'`, `doc_type = 'invoice'`, issued/partially paid/paid) with `order_id = 0` by `issue_date`. An order's own invoice is the order. Carts, cancelled orders, drafts and cancelled invoices never count; a return is not taken off.
-- A bundle line counts as its components: the snapshot in `order_item_components` / `erp_invoice_item_components` (units per bundle), else the bundle's contents today. The bundle has no row.
+- A bundle line counts as its components: the snapshot in `order_item_components` / `erp_invoice_item_components` (units per bundle), else the bundle's contents today. The bundle has no row. The order and invoice snapshots are read apart (`erp_stock_plan_part_ids()`): their line ids come from two tables and can be equal.
 - The day is the site's (PHP's zone, set by `init.php`); `erp_stock_plan_day_bounds()` takes a 23- or 25-hour day across a clock change.
 
 ## What does the night pass do?

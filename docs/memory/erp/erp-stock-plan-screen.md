@@ -6,7 +6,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 ## What does the screen show? (PR #10693)
 - `erp_stock_plan.php`, Accounting menu "Stock Planning" after "Stock and cost"; `validate_erp_access($user)`, the read-only accountant sees it without the order buttons and the settings link.
 - Rows: `erp_stock_plan_screen_rows()` reads the nightly cache joined to `products`, `erp_accounts.title` and `erp_product_costs.avg_cost`; dead stock and its value are worked out on read (`erp_stock_plan_dead()` with today's stock).
-- Columns: product, stock, units a day (with "Season ×n" when not 1), days left, runs out, order by, to order, state (+ "Dead stock" pill and value), supplier ("No supplier yet"), lead time (Measured / From the account card). Printed list, sorted in the browser.
+- Columns: product, stock, units a day (with "Season ×n" when not 1), days left, runs out, order by, to order, state (+ "Dead stock" pill and value), supplier ("No supplier yet"), lead time (Measured / From the account card). Printed list, sorted in the browser; an unknown run-out or order-by day sorts last (`erp_stock_plan_day_sort_value()`).
 - Toolbar: "Minimum stock", the day the record began in the grow slot, a State filter (counts; Dead stock is a filter value) and a Supplier filter (`erp_stock_plan_filters()`, `erp_stock_plan_row_matches()`).
 - Summary: counts of Runs out / Order now / Soon, the dead stock value over every planned product (products with no cost are counted apart), the three settings and a link to their card.
 
@@ -16,7 +16,7 @@ description: Stock Planning screen (erp_stock_plan.php, #10693): filters, column
 - Drawn only once `erp_stock_plan` exists.
 
 ## How does New purchase order work?
-- The side card "Order per supplier" has one form per supplier with products in the shown list whose quantity is above 0 (`erp_stock_plan_supplier_orders()`): POST to `add_erp_purchase_order.php` with the token, `plan_fill=1`, `account_id` and `quantities[<product id>]`.
+- The side card "Order per supplier" has one form per supplier with products in the shown list whose quantity is above 0, one more form per 200 products (`ERP_MANUAL_MAX_LINES`, what one order holds; `erp_stock_plan_supplier_orders()`): POST to `add_erp_purchase_order.php` with the token, `plan_fill=1`, `account_id` and `quantities[<product id>]`.
 - That post only fills the form: the editor opens on the supplier with one line per product at the plan's quantity and the last purchase price (`erp_purchase_order_plan_quantities()`, `erp_purchase_order_rows_for_products($ids, $quantities)`); nothing is saved or sent until the person saves it. A form left in the session is replaced.
 - The minimum stock screen keeps its GET `products[]`, quantities back to the minimum.
 
