@@ -1662,11 +1662,11 @@ function pg_designer_components_card($user)
     $comp_panel = '
         <dialog class="drawer drawer-end" id="sd-comp-offcanvas" aria-labelledby="sd-comp-offcanvas-title">
             <div class="drawer-header border-bottom">
-                <h2 class="drawer-title text-uppercase h5 fg-primary fw-bold mb-0" id="sd-comp-offcanvas-title">' . h(lang('Shared components and system widgets')) . '</h2>
+                <h2 class="drawer-title h5 mb-0" id="sd-comp-offcanvas-title">' . h(lang('Shared components and system widgets')) . '</h2>
                 <button type="button" class="btn-close" data-bs-dismiss="drawer" aria-label="' . h(lang('Close')) . '"></button>
             </div>
             <div class="d-flex justify-content-end px-5 py-3 border-bottom">
-                <button type="button" class="btn btn-sm btn-outline theme-warning" id="sd-comp-delete" disabled><i class="bi bi-trash me-1" aria-hidden="true"></i>' . h(lang('Delete selected')) . ' (<span id="sd-comp-count">0</span>)</button>
+                <button type="button" class="pg-button pg-button-sm pg-button-danger" id="sd-comp-delete" disabled><i class="bi bi-trash" aria-hidden="true"></i><span class="pg-btn-label">' . h(lang('Delete selected')) . ' (<span id="sd-comp-count">0</span>)</span></button>
             </div>
             <div class="drawer-body p-0">
                 <p class="small fg-secondary px-5 pt-5 mb-5">' . h(lang('These do not belong to a single design: they stay when a design is deleted, and a template opened later gives its own a numbered name. Delete the ones you no longer need here; they are edited in the editor.')) . '</p>
