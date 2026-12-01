@@ -2548,7 +2548,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 									<div class="card-body">
 										<p class="fg-secondary">' . lang('The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.') . '</p>
 										' . $output_upgrade_rollback_rows . '
-										<button type="submit" class="btn btn-outline theme-primary mt-2" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise me-1"></i>' . lang('Roll back the update') . '</button>
+										<button type="submit" class="pg-button mt-2" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise me-1"></i>' . lang('Roll back the update') . '</button>
 									</div>
 								</div>';
 
@@ -4451,7 +4451,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_cut_point = null;
 			pg_install_stream_failed("<b>' . escape_javascript(lang('The installation stopped before it finished. Please check the server error log.')) . '</b>" +
 				(id ? "<div class=\"small mt-1\">' . escape_javascript(lang('It was started again and stopped at the same point. What was done is kept, and Continue goes on from there.')) . '</div>" +
-				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button></div>" : ""));
+				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button></div>" : ""));
 		}
 
 		// The steps the cut request had shown but not written down are not in the state, so
