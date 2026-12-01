@@ -272,6 +272,27 @@ function pg_maintenance_cron_steps($name, $job, $family, $command)
 }
 
 /**
+ * The note beside a job its own switch has turned off. The switch is a Site
+ * Settings field (it writes a define into config.php), so the note links the
+ * card that draws it rather than sending the operator to edit the file.
+ *
+ * @param string $name a key of pg_cron_jobs()
+ * @return string HTML
+ */
+function pg_maintenance_cron_off_note($name)
+{
+    $places = array(
+        'email_campaign_job' => array('email', 'pgset-mail-campaign', lang('Off under E-mail › Campaign mail')),
+    );
+
+    if (!isset($places[$name])) {
+        return '<span class="pg-text-meta fg-emphasis-warning">' . h(lang('Switched off')) . '</span>';
+    }
+
+    return '<a class="pg-text-meta fg-emphasis-warning" href="' . h(pg_settings_link($places[$name][0], $places[$name][1])) . '">' . h($places[$name][2]) . '</a>';
+}
+
+/**
  * The list of jobs, one row a job. Each switch keeps the name and id the
  * save reads and is only hidden, never disabled, while the master is off: the
  * selection stays posted, so switching the master off and saving does not
@@ -288,7 +309,7 @@ function pg_maintenance_cron_list_html($rows, $master_on)
     foreach ($rows as $name => $row) {
         $id = 'job_dispatch_job_' . $name;
         $guide = pg_maintenance_cron_guide_id($name);
-        $off = empty($row['active']) ? '<span class="pg-text-meta fg-emphasis-warning">' . h(lang('disabled in config.php')) . '</span>' : '';
+        $off = empty($row['active']) ? pg_maintenance_cron_off_note($name) : '';
 
         $items .= '
                 <li class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
