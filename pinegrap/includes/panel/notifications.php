@@ -133,7 +133,7 @@ function pg_panel_edit_notifications($request, $action)
         'message' => 'Delete Notification Success',
         // The Workspace count after the change: a read or a delete of a
         // workspace row moves it, and the menu repaints it from here.
-        'inbox' => pg_notification_inbox_count($user['id'])
+        'notices' => pg_notification_notice_count($user['id'])
     );
     echo encode_json($response);
     exit();
@@ -261,7 +261,7 @@ function pg_panel_remove_notifications($request, $action)
         'status' => 'success',
         'data' => $array,
         'message' => 'Delete Notifications Success',
-        'inbox' => pg_notification_inbox_count($user['id'])
+        'notices' => pg_notification_notice_count($user['id'])
     );
     echo encode_json($response);
     exit();

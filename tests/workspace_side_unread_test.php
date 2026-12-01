@@ -54,7 +54,7 @@ function workspace_side_unread_test_run($steps)
 
 	$script = "'use strict';\n";
 
-	foreach (array('sideUnread', 'sideStep') as $name) {
+	foreach (array('sideUnread', 'sideSum', 'sideStep') as $name) {
 		$part = workspace_side_unread_test_function($name);
 		pg_assert_true($part !== '', $name . ' is found in workspace_side.js');
 		$script .= $part;
@@ -63,6 +63,7 @@ function workspace_side_unread_test_run($steps)
 	$script .= "\nvar steps = " . json_encode($steps) . ";\n"
 		. "console.log(JSON.stringify(steps.map(function (step) {\n"
 		. "  if (step[0] === 'unread') { return sideUnread(step[1], step[2]); }\n"
+		. "  if (step[0] === 'sum') { return sideSum(step[1], step[2]); }\n"
 		. "  if (step[0] === 'step') { return sideStep(step[1], step[2], step[3], step[4]); }\n"
 		. "  return null;\n"
 		. "})));\n";
@@ -81,8 +82,10 @@ function workspace_side_unread_test_run($steps)
 	return is_array($answer) ? $answer : array();
 }
 
-// A joined channel or a discussion with an unread count; a muted channel
-// only when it mentions the reader; a channel not joined never.
+// A joined channel or a discussion with an unread count; a row holding a
+// notice always, joined or not, muted or not; a muted channel's unread
+// messages alone never (a mention counts as a notice); a channel not joined
+// never for its messages.
 function test_workspace_side_unread_rows_the_filter_keeps()
 {
 	$answer = workspace_side_unread_test_run(array(
@@ -95,13 +98,47 @@ function test_workspace_side_unread_rows_the_filter_keeps()
 		array('unread', array('unread' => 1), true),
 		array('unread', array('unread' => 0), true),
 		array('unread', null, false),
+		array('unread', array('joined' => false, 'unread' => 0, 'notices' => 2), false),
+		array('unread', array('joined' => true, 'unread' => 4, 'notify' => 'none', 'notices' => 1), false),
+		array('unread', array('unread' => 0, 'notices' => '3'), true),
+		array('unread', array('joined' => true, 'unread' => 0, 'notices' => 0), false),
 	));
 
 	if ($answer === null) {
 		return;
 	}
 
-	pg_assert_same(array(true, false, false, true, true, false, true, false, false), $answer);
+	pg_assert_same(array(true, false, false, false, true, false, true, false, false, true, true, true, false), $answer);
+}
+
+// A fold's sum: every row's notices; the unread of joined, not muted rows
+// only (of every discussion); strings read as numbers; nothing for no rows.
+function test_workspace_side_unread_sum_of_a_fold()
+{
+	$rows = array(
+		array('joined' => true, 'unread' => 3, 'notify' => 'all', 'notices' => 1),
+		array('joined' => true, 'unread' => 5, 'notify' => 'none', 'notices' => '2'),
+		array('joined' => false, 'unread' => 7, 'notices' => 4),
+		array('joined' => true, 'unread' => '2', 'notify' => 'mentions'),
+		null,
+	);
+	$answer = workspace_side_unread_test_run(array(
+		array('sum', $rows, false),
+		array('sum', $rows, true),
+		array('sum', array(), false),
+		array('sum', null, false),
+	));
+
+	if ($answer === null) {
+		return;
+	}
+
+	pg_assert_same(array(
+		array('notices' => 7, 'unread' => 5),
+		array('notices' => 7, 'unread' => 17),
+		array('notices' => 0, 'unread' => 0),
+		array('notices' => 0, 'unread' => 0),
+	), $answer);
 }
 
 function workspace_side_unread_test_rows()

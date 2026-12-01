@@ -1379,17 +1379,18 @@ function pg_notification_inbox_lines($rows)
 }
 
 // The person's Workspace count after a bell change, for the bell's answer, so
-// the menu's Workspace row and the Workspace list's Notifications row follow
-// without a reload. Null where the Workspace keeps no count.
-function pg_notification_inbox_count($user_id)
+// the menu's Workspace row and the Workspace list's rows follow without a
+// reload: the notifications the list places (ws_notice_count()). Null where
+// the Workspace keeps no count.
+function pg_notification_notice_count($user_id)
 {
 	if (!defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
 		return null;
 	}
 
-	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
 
-	return ws_ready() ? ws_inbox_unread_count((int) $user_id) : null;
+	return ws_ready() ? ws_notice_count((int) $user_id) : null;
 }
 
 // A new account starts with the history already read. Without this the first

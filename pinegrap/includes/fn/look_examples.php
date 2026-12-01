@@ -933,8 +933,15 @@ function pg_look_examples_ws_list_row_pattern($p)
                 . '<span class="no-popover" aria-hidden="true" title="' . h(lang('More')) . '"><i class="bi bi-three-dots"></i></span></span>' : '')
             . '</a>';
     };
-    $pill = function ($count, $mention) {
-        return '<span class="ws-count' . ($mention ? ' ws-count-mention' : '') . '">' . (int) $count . '</span>';
+    // The quiet count is the unread messages; the accent one the reader's
+    // notifications, read out with its word.
+    $pill = function ($count, $notice) {
+        if (!$notice) {
+            return '<span class="ws-count">' . (int) $count . '</span>';
+        }
+
+        return '<span class="ws-count ws-count-mention"><span aria-hidden="true">' . (int) $count . '</span>'
+            . '<span class="visually-hidden">' . h(lang(array('string' => '{var:1} notification(s)', 'vars' => (int) $count))) . '</span></span>';
     };
 
     return array(

@@ -10411,7 +10411,7 @@
 
             return {
                 data: function () {
-                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], inbox: BOOT.inbox || 0, tasks_due: BOOT.tasks_due };
+                    return { channels: BOOT.channels || [], groups: BOOT.groups || [], threads: BOOT.threads || [], notices: BOOT.notices || 0, tasks_due: BOOT.tasks_due };
                 },
                 current: function () {
                     return { view: self.view || '', channel: self.channel ? self.channel.id : 0, thread: self.openThreadId() };
@@ -12693,13 +12693,16 @@
                 self.briefing = data.briefing || null;
                 self.openItems = data.open_items || [];
 
-                // Opening a channel reads it; the sidebar says so at once
-                // rather than on the next sync. (An earlier version of its
-                // conversation marks nothing read.)
+                // Opening a channel reads it and its notifications; the sidebar
+                // and the menu's count say so at once rather than on the next
+                // sync. (An earlier version of its conversation marks nothing
+                // read.)
                 (BOOT.channels || []).forEach(function (item) {
                     if (item.id === channelId && !self.era) {
                         item.unread = 0;
                         item.mentions = 0;
+                        BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
+                        item.notices = 0;
                     }
                 });
 
@@ -25680,7 +25683,7 @@
                     BOOT.channels = data.channels;
                     BOOT.groups = data.groups || [];
                     BOOT.threads = data.threads || [];
-                    BOOT.inbox = data.inbox;
+                    BOOT.notices = data.notices;
 
                     if (typeof data.tasks_due === 'number') {
                         BOOT.tasks_due = data.tasks_due;
@@ -25698,7 +25701,7 @@
                     // The channel list is drawn again only when it changed: every
                     // few seconds from scratch it dropped a half-typed search, the
                     // list's scroll and the pointer's hover.
-                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.inbox, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
+                    var sideKey = JSON.stringify([data.channels, data.groups || [], data.threads || [], data.notices, BOOT.tasks_due, self.channel ? self.channel.id : 0, self.openThreadId()]);
 
                     if (!self.dragging && (sideKey !== self.sideKey)) {
                         self.sideKey = sideKey;
@@ -25998,10 +26001,13 @@
                     self.scrollToEnd();
                 }
 
-                // What it was about has been read; the sidebar says so.
+                // What it was about has been read, its notifications too; the
+                // sidebar and the menu's count say so.
                 (BOOT.threads || []).forEach(function (item) {
                     if (item.id === threadId) {
                         item.unread = 0;
+                        BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
+                        item.notices = 0;
                     }
                 });
 
@@ -34989,7 +34995,7 @@
                 BOOT.channels = inline.channels || [];
                 BOOT.groups = inline.groups || [];
                 BOOT.threads = inline.threads || [];
-                BOOT.inbox = inline.inbox || 0;
+                BOOT.notices = inline.notices || 0;
                 BOOT.tasks_due = inline.tasks_due || 0;
             }
 

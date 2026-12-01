@@ -2165,7 +2165,6 @@ function ws_handle_action($action, $request)
                 'channels'    => !$workspace ? array() : ($lean ? null : $places['channels']),
                 'groups'      => !$workspace ? array() : ($lean ? null : ws_groups_for($viewer)),
                 'threads'     => !$workspace ? array() : ($lean ? null : $places['threads']),
-                'inbox'       => !$workspace ? 0 : ($lean ? null : ws_inbox_unread_count($viewer['id'])),
                 'notices'     => !$workspace ? 0 : ($lean ? null : $places['sum']),
                 'statuses'    => ws_task_statuses(),
                 'priorities'  => ws_task_priorities(),
@@ -2474,7 +2473,6 @@ function ws_handle_action($action, $request)
                 $out['channels'] = $places['channels'];
                 $out['groups'] = ws_groups_for($viewer);
                 $out['threads'] = $places['threads'];
-                $out['inbox'] = ws_inbox_unread_count($viewer['id']);
                 $out['notices'] = $places['sum'];
 
                 // The count on My Tasks, with the counts the screen asks for

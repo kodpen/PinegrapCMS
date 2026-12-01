@@ -26555,7 +26555,8 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   border-radius: 50%;
   background: var(--pg-fg-3);
 }
-/* The count: unread in a quiet pill, mentions in the accent. */
+/* The count: unread in a quiet pill, the reader's notifications in the
+   accent. */
 .ws-menu-side .ws-count {
   display: inline-grid;
   place-items: center;
@@ -26573,17 +26574,6 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-count.ws-count-mention {
   background: var(--pg-accent);
   color: var(--pg-on-accent-fill);
-}
-/* The Notifications row's unread count: the menu row's red pill at the
-   row's right edge. */
-.ws-menu-side .ws-side-notify-count {
-  flex: none;
-  margin-left: auto;
-  font-size: var(--pg-text-count);
-  font-weight: var(--pg-weight-title);
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-  padding: 0.3em 0.55em;
 }
 /* Pointing at a row the screen can pin shows the pin and "⋯" in the place
    of its marks; a pinned channel's pin shows only then too. */
@@ -26706,6 +26696,13 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
 .ws-menu-side .ws-side-join-chevron {
   margin-left: auto;
   font-size: var(--pg-text-count);
+}
+/* Shut, the notifications behind it stand before the chevron. */
+.ws-menu-side .ws-side-join .ws-count {
+  margin-left: auto;
+}
+.ws-menu-side .ws-side-join .ws-count + .ws-side-join-chevron {
+  margin-left: 0;
 }
 /* The tools dock (boards L1, L2 of plans/workspace-interface): a head line
    "Tools" with "⋯" (More) at its right, the screens of a working day four
