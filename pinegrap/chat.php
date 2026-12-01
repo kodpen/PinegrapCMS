@@ -2564,7 +2564,9 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
                 'reply_to' => $reply_to,
                 'subject' => lang('New site chat message'),
-                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php'
+                // The conversation itself on the chat page, as the push
+                // banners lead (pg_chat_unread_for_push()).
+                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id']
             ));
         }
     }
