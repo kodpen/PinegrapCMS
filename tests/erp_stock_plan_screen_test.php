@@ -133,3 +133,15 @@ function test_erp_stock_plan_screen_day_sort_value()
 	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(null));
 	pg_assert_same('9999-12-31', erp_stock_plan_day_sort_value(''));
 }
+
+// The order-by column has its own key: 'Order by' is the order report's
+// sort label ("Sırala") and read as "Sort" over the column of dates.
+function test_erp_stock_plan_screen_order_by_heading()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/erp_stock_plan.php');
+	pg_assert_contains("'heading' => lang('Order by date')", $source, 'the column names a day');
+	pg_assert_false(strpos($source, "lang('Order by')") !== false, 'not the sort label');
+	// 'State' is the address field ("Eyalet/İl"): the plan's state is a status.
+	pg_assert_false(strpos($source, "lang('State')") !== false, 'the state column and filter are not the province');
+	pg_assert_contains("'heading' => lang('Status')", $source, 'the column reads Status');
+}

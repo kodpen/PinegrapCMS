@@ -137,9 +137,9 @@ $list = pg_list_table_printed(array(
         'units_day' => array('heading' => lang('Units a day'), 'kind' => 'number'),
         'days_left' => array('heading' => lang('Days left'), 'kind' => 'number'),
         'runout_day' => array('heading' => lang('Runs out'), 'kind' => 'text'),
-        'order_by_day' => array('heading' => lang('Order by'), 'kind' => 'text'),
+        'order_by_day' => array('heading' => lang('Order by date'), 'kind' => 'text'),
         'quantity' => array('heading' => lang('To order'), 'kind' => 'number'),
-        'state' => array('heading' => lang('State'), 'kind' => 'text'),
+        'state' => array('heading' => lang('Status'), 'kind' => 'text'),
         'supplier' => array('heading' => lang('Supplier'), 'kind' => 'text'),
         'lead' => array('heading' => lang('Lead time'), 'kind' => 'text'),
     ), array_fill_keys(array('product', 'stock', 'units_day', 'days_left', 'runout_day', 'order_by_day', 'quantity', 'state', 'supplier', 'lead'), 1), array()),
@@ -160,7 +160,7 @@ $output_toolbar = pg_screen_toolbar(array(
     'secondary' => array('label' => lang('Minimum stock'), 'url' => 'erp_stock_minimums.php', 'icon' => 'bi-sliders'),
     'grow' => ($marks['began'] !== '') ? '<span class="pg-text-meta">' . h(lang(array('string' => 'Daily record since {var:1}', 'vars' => prepare_form_data_for_output($marks['began'], 'date')))) . '</span>' : '',
     'search' => array(
-        pg_filter_select('state', $state_options, $filters['state'], array('label' => lang('State'), 'icon' => 'funnel', 'action' => 'erp_stock_plan.php', 'keep' => array('supplier'))),
+        pg_filter_select('state', $state_options, $filters['state'], array('label' => lang('Status'), 'icon' => 'funnel', 'action' => 'erp_stock_plan.php', 'keep' => array('supplier'))),
         (count($supplier_options) > 1) ? pg_filter_select('supplier', $supplier_options, (string) $filters['supplier'], array('label' => lang('Supplier'), 'icon' => 'truck', 'action' => 'erp_stock_plan.php', 'keep' => array('state'))) : '',
     ),
 ));
