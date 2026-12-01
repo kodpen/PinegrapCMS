@@ -338,6 +338,20 @@ window.pgSettingsFoldPick = function (keys, asks) {
         }
     };
 
+    // The nearest box that may scroll: the dialog's pane, or none on a
+    // screen of its own (the page scrolls). Whether it overflows is not
+    // asked: a pane that no longer does must not hand the shift to the page
+    // behind the dialog.
+    function scroller(el) {
+        for (var node = el.parentElement; node && (node !== document.body); node = node.parentElement) {
+            if (/(auto|scroll)/.test(window.getComputedStyle(node).overflowY)) {
+                return node;
+            }
+        }
+
+        return null;
+    }
+
     document.addEventListener('click', function (event) {
         var head = event.target.closest ? event.target.closest('.pg-set-fold-head') : null;
         var item = head ? head.parentNode : null;
@@ -346,10 +360,27 @@ window.pgSettingsFoldPick = function (keys, asks) {
             return;
         }
 
+        // Opening a row folds the open one; when that one stood above, its
+        // body leaves and the clicked head would be carried up out of view.
+        // The head stays where it was clicked.
+        var top = head.getBoundingClientRect().top;
+
         if (item.classList.contains('is-open')) {
             setOpen(item, false);
         } else {
             window.pgSettingsFoldOpen(item);
+        }
+
+        var shift = head.getBoundingClientRect().top - top;
+
+        if (Math.abs(shift) >= 1) {
+            var box = scroller(head);
+
+            if (box) {
+                box.scrollTop += shift;
+            } else {
+                window.scrollBy(0, shift);
+            }
         }
     });
 })();
@@ -12902,6 +12933,7 @@ var pgSettingsModal = (function () {
     // card the reader may open, with its keywords and the labels it draws.
     var index = null;           // the rows, once in
     var indexing = null;        // the request on its way
+    var seek = null;            // {card, field} of the hit clicked last, for jump()
 
     // Case and Turkish letters folded, so "ŞİFRE", "sifre" and "şifre" meet.
     function fold(text) {
@@ -13015,6 +13047,59 @@ var pgSettingsModal = (function () {
         return { rank: -1, field: '', fit: 0 };
     }
 
+    // A label's text as pg_settings_card_labels() keeps it: spaces folded,
+    // no trailing colon or star; then case and Turkish letters folded.
+    function labelText(text) {
+
+        return fold(String(text || '').replace(/\s+/g, ' ').trim().replace(/[\s:*]+$/, ''));
+    }
+
+    // Which of a card's label texts is the field a hit named: its place in
+    // the list, -1 for none.
+    function labelAt(texts, field) {
+
+        var want = labelText(field);
+
+        if (want === '') {
+            return -1;
+        }
+
+        for (var i = 0; i < texts.length; i++) {
+            if (labelText(texts[i]) === want) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // The label, legend or heading inside a card that a hit named, or null.
+    function fieldIn(card, field) {
+
+        var nodes = card.querySelectorAll('label, legend, h2, h3, h4, h5, h6');
+        var at = labelAt(Array.prototype.map.call(nodes, function (node) { return node.textContent; }), field);
+
+        return (at < 0) ? null : nodes[at];
+    }
+
+    // What shows the found field: the label, or for a label only a screen
+    // reader reads (a code field's), the head of its sub-fold or the field.
+    function markOf(spot) {
+
+        if (!spot.classList.contains('visually-hidden')) {
+            return spot;
+        }
+
+        var fold = spot.closest('details');
+        var head = fold ? fold.querySelector(':scope > summary') : null;
+
+        if (head) {
+            return head;
+        }
+
+        return (spot.control && spot.control.getClientRects().length) ? spot.control : spot;
+    }
+
     // The rows that answer the query, best first: by rank, then by fit, then
     // in the order of the list.
     function rankHits(rows, q) {
@@ -13091,7 +13176,8 @@ var pgSettingsModal = (function () {
             }
 
             return '<button type="button" class="pg-sm-link pg-sm-hit"'
-                + ' data-hit-pane="' + escapeText(hit.row.pane) + '" data-hit-card="' + escapeText(hit.row.card) + '">'
+                + ' data-hit-pane="' + escapeText(hit.row.pane) + '" data-hit-card="' + escapeText(hit.row.card) + '"'
+                + (hit.field ? ' data-hit-field="' + escapeText(hit.field) + '"' : '') + '>'
                 + '<i class="bi ' + (hit.row.card ? 'bi-card-heading' : 'bi-folder2') + '" aria-hidden="true"></i>'
                 + text + '</button>';
         }).join('');
@@ -13190,9 +13276,13 @@ var pgSettingsModal = (function () {
         // #settings/<category>/<card> link does; the hits stay up, so the
         // next one is a click away. A tool's hit is a plain link and is
         // followed as one.
+        // A hit found by a field's label brings that field into view.
         $(el).on('click', 'button.pg-sm-hit', function () {
+            var card = this.getAttribute('data-hit-card') || '';
+
+            seek = card ? { card: card, field: this.getAttribute('data-hit-field') || '' } : null;
             drawer(false);
-            open(this.getAttribute('data-hit-pane'), this.getAttribute('data-hit-card') || '');
+            open(this.getAttribute('data-hit-pane'), card);
         });
     }
 
@@ -13852,6 +13942,34 @@ var pgSettingsModal = (function () {
             window.pgSettingsFoldReveal(card);
 
             form.scrollTop += card.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
+
+            // A search hit that named a field: the field, out of a shut
+            // sub-fold, scrolled to and marked, as a long card would leave
+            // it below the pane. A field a switch keeps hidden stays at the
+            // card's top.
+            var spot = (seek && (seek.card === section) && seek.field) ? fieldIn(card, seek.field) : null;
+
+            seek = null;
+
+            if (spot) {
+                window.pgSettingsUnfold(spot, card);
+
+                if (spot.getClientRects().length) {
+                    var box = form.getBoundingClientRect();
+
+                    // Moved only when it is not in view below the card's top.
+                    if (spot.getBoundingClientRect().bottom > box.bottom - 16) {
+                        form.scrollTop += spot.getBoundingClientRect().top - box.top - 48;
+                    }
+
+                    var mark = markOf(spot);
+
+                    mark.classList.remove('pg-sm-found');
+                    void mark.offsetWidth;
+                    mark.classList.add('pg-sm-found');
+                    window.setTimeout(function () { mark.classList.remove('pg-sm-found'); }, 2000);
+                }
+            }
         });
     }
 

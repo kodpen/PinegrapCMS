@@ -191,6 +191,41 @@ function test_settings_search_card_labels_from_the_drawn_cards()
 	pg_assert_same(array('Image Quality', 'WebP'), $labels['pgset-images'], 'a legend, stops at an id not on the list');
 }
 
+// A card heading that holds a button, a link or a state pill is the card's
+// name: their words are no field of it. Read with them, the hits showed
+// "Calls Off" or "Channel templates New template" under the card, and "off"
+// found every card that was off.
+function test_settings_search_card_labels_leave_a_heading_s_buttons_and_pills()
+{
+	$html = '
+		<div id="pgset-ws-calls" class="pg-set-card"><div class="card">
+			<div class="card-header bg-reset border-0 d-flex">
+				<span class="pg-title-section ws-grow">Calls</span>
+				<span class="pg-pill">Off</span>
+			</div>
+			<div class="card-body"><label for="a">Relay server</label></div>
+		</div></div>
+		<div id="pgset-ws-templates" class="pg-set-card"><div class="card">
+			<div class="card-header d-flex">
+				<span class="pg-title-section">Channel templates</span>
+				<a class="pg-button pg-button-sm" href="x.php">New template</a>
+				<button type="button" class="pg-button">Show all</button>
+			</div>
+			<h4>Archived <span class="pg-pill pg-pill-success">2</span></h4>
+		</div></div>';
+
+	$labels = pg_settings_card_labels($html, array('pgset-ws-calls', 'pgset-ws-templates'));
+
+	pg_assert_same(array('Calls', 'Relay server'), $labels['pgset-ws-calls'], 'the heading without its pill');
+	pg_assert_same(array('Channel templates', 'Archived'), $labels['pgset-ws-templates'], 'the heading without its link and button');
+
+	$index = pg_settings_search_index(
+		array('workspace_channels' => array('label' => 'Channels', 'sections' => array('pgset-ws-calls' => 'Calls'))),
+		array('workspace_channels' => $labels));
+
+	pg_assert_same(array('Relay server'), $index[1]['fields'], 'the card name is not repeated as a field');
+}
+
 function test_settings_search_card_labels_skip_a_sentence()
 {
 	$labels = pg_settings_card_labels('<div id="pgset-x"><label>' . str_repeat('word ', 30) . '</label><label>Short</label></div>', array('pgset-x'));
@@ -626,4 +661,51 @@ function test_settings_search_service_names_keep_every_earlier_hit()
 	}
 
 	pg_assert_same(array(), $lost, 'the palette keeps every earlier hit');
+}
+
+// A hit found by a field's label names that label; the dialog finds it among
+// the card's labels the way pg_settings_card_labels() read them (spaces
+// folded, no trailing colon or star, case and Turkish letters folded), so it
+// can bring that field into view instead of leaving it below the card's top.
+function test_settings_search_hit_finds_its_field_label_in_the_card()
+{
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+	if ($code !== 0) {
+		return;
+	}
+
+	$js = settings_search_test_source('assets/js/backend.src.js');
+	$code_js = '';
+
+	foreach (array('fold', 'labelText', 'labelAt') as $name) {
+		$start = strpos($js, "\n    function " . $name . '(');
+		$end = ($start === false) ? false : strpos($js, "\n    }\n", $start);
+		if (!pg_assert_true(($start !== false) && ($end !== false), 'backend.src.js has ' . $name . '()')) {
+			return;
+		}
+		$code_js .= substr($js, $start, $end - $start + 6) . "\n";
+	}
+
+	$texts = array("Ad ve adres", "Kuruluş  Adı", "Kuruluş Posta\n Kodu:", "IBAN *", "İzleme kodu");
+	$cases = array(
+		array('Kuruluş Posta Kodu', 2),
+		array('kurulus adi', 1),
+		array('IBAN', 3),
+		array('izleme kodu', 4),
+		array('Posta Kodu', -1),
+		array('', -1),
+	);
+
+	$code_js .= 'var texts = ' . json_encode($texts) . ';' . "\n"
+		. 'console.log(JSON.stringify(' . json_encode(array_column($cases, 0)) . '.map(function (f) { return labelAt(texts, f); })));';
+
+	$file = tempnam(sys_get_temp_dir(), 'pgssf');
+	file_put_contents($file, $code_js);
+	$out = array();
+	exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	unlink($file);
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+	pg_assert_same(array_column($cases, 1), json_decode(implode("\n", $out), true), 'each field finds its own label, a part of one finds none');
 }
