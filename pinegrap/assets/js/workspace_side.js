@@ -614,6 +614,15 @@
         });
 
         state.data.notices = sum;
+
+        // On a Workspace screen the list draws the channel screen's data
+        // (hooks.data()): the sum goes back there too, else the draw below
+        // paints the menu row from the old one, and the next cell read
+        // lowers that old one.
+        if (live && state.hooks && (typeof state.hooks.notices === 'function')) {
+            state.hooks.notices(sum);
+        }
+
         // The direct messages and the chat keep their part of the row.
         paintRowBadge(sum + rowSum(now) - (now.notices || 0));
         draw();
