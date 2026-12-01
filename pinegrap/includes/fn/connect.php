@@ -445,6 +445,13 @@ function pg_connect_revoke_url($provider, $app)
  */
 function pg_connect_authorize_url($provider, $app, $request)
 {
+    // A provider whose authorize page takes parameters of its own, not
+    // OAuth's (TikTok Shop: its service ID and the state), builds it itself;
+    // '' while the application lacks what the page needs.
+    if (!empty($provider['authorize_builder']) && is_string($provider['authorize_builder']) && function_exists($provider['authorize_builder'])) {
+        return (string) call_user_func($provider['authorize_builder'], $provider, $app, $request);
+    }
+
     $params = array(
         'response_type'         => 'code',
         'client_id'             => (string) $app['client_id'],
@@ -1318,6 +1325,14 @@ function pg_connect_app_headers($provider, $app)
  */
 function pg_connect_token_request($provider, $app, $params)
 {
+    // A provider whose token address is not OAuth's (TikTok Shop: a GET with
+    // the application in the query, the answer inside {code, data}) makes
+    // the request itself and answers in this function's shape, the data
+    // under the standard names.
+    if (!empty($provider['token_request']) && is_string($provider['token_request']) && function_exists($provider['token_request'])) {
+        return call_user_func($provider['token_request'], $provider, $app, $params);
+    }
+
     require_once(PG_FUNCTIONS_DIR . '/includes/api/outbound/http.php');
 
     $headers = array('Content-Type: application/x-www-form-urlencoded', 'Accept: application/json');
@@ -1777,20 +1792,24 @@ function pg_connect_start($provider_key, $purpose_key, $owner, $user, $return, $
         'started'  => time(),
     );
 
+    $url = pg_connect_authorize_url($provider, $app, array(
+        'redirect_uri' => pg_connect_provider_redirect($provider, $app),
+        'scopes'       => pg_connect_scope_list($scopes),
+        'state'        => $state,
+        'challenge'    => $pkce['challenge'],
+        'nonce'        => $nonce,
+        'login_hint'   => $login_hint,
+    ));
+
+    if ($url === '') {
+        return $fail(lang(array(
+            'string' => 'The {var:1} application is not set up yet. Enter it on Connected accounts first.',
+            'vars'   => $provider['label'])));
+    }
+
     $_SESSION['software']['connect'] = $pending;
 
-    return array(
-        'ok'    => true,
-        'url'   => pg_connect_authorize_url($provider, $app, array(
-            'redirect_uri' => pg_connect_provider_redirect($provider, $app),
-            'scopes'       => pg_connect_scope_list($scopes),
-            'state'        => $state,
-            'challenge'    => $pkce['challenge'],
-            'nonce'        => $nonce,
-            'login_hint'   => $login_hint,
-        )),
-        'error' => '',
-    );
+    return array('ok' => true, 'url' => $url, 'error' => '');
 }
 
 /**
@@ -1962,7 +1981,8 @@ function pg_connect_finish($query, $user)
     if (isset($query['error'])) {
         $error = is_string($query['error']) ? $query['error'] : '';
 
-        return $fail(($error === 'access_denied')
+        // TikTok Shop names a refusal auth_denied.
+        return $fail(in_array($error, array('access_denied', 'auth_denied'), true)
             ? lang('The permission was not given, so nothing was connected.')
             : lang(array('string' => '{var:1} did not connect the account: {var:2}', 'vars' => array(
                 $provider['label'],

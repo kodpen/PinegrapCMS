@@ -1324,6 +1324,7 @@
     "Lists the page in sitemap.xml, the list search engines read to find the pages of the site. A page closed to search engines is never listed.": "Sayfayı, arama motorlarının sitenin sayfalarını bulmak için okuduğu sitemap.xml listesine ekler. Arama motorlarına kapalı bir sayfa bu listeye hiç girmez.",
     "Lists the shop's products on Amazon and brings in the Amazon orders the shop ships itself.": "Mağazanın ürünlerini Amazon'da listeler ve mağazanın kendi gönderdiği Amazon siparişlerini içeri alır.",
     "Lists the shop's products on Etsy and brings its Etsy orders in.": "Mağazanın ürünlerini Etsy'de listeler ve Etsy siparişlerini içeri alır.",
+    "Lists the shop's products on TikTok Shop and brings its TikTok Shop orders in.": "Mağazanın ürünlerini TikTok Shop'ta listeler ve TikTok Shop siparişlerini içeri alır.",
     "Lists the shop's products on eBay and brings its eBay orders in.": "Mağazanın ürünlerini eBay'de listeler ve eBay siparişlerini içeri alır.",
     "Literature and poetry": "Edebiyat ve şiir",
     "Lithuanian": "Litvanca",
