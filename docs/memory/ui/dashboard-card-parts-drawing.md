@@ -5,7 +5,7 @@ description: The drawing of the new dashboard's card parts (2026-11-29): boards 
 
 ## Where is it?
 - `docs/memory/ui/dashboard-card-parts-drawing/parts.html` with `parts-dark.jpg` and `parts-light.jpg`. Its labels are Turkish as the owner reads them; this file names them in English as the code does.
-- It is the composition of plan `dashboard-card-parts`. The look is the dashboard's own (`ui/dashboard-v2-drawn-look.md`): a step builds each part from the dashboard's existing classes, not from the sheet's.
+- It is the composition the card parts were built from (`ui/dashboard-v2-card-parts.md`). The look is the dashboard's own (`ui/dashboard-v2-drawn-look.md`): a step builds each part from the dashboard's existing classes, not from the sheet's.
 - Not posted in the agent channel: it carries no decision of the owner's (`workflow/architect-draws-new-part.md`). The dashed frame on a board marks what is new.
 
 ## Board P1: the Users part of Online Engagement
@@ -25,4 +25,4 @@ description: The drawing of the new dashboard's card parts (2026-11-29): boards 
 ## The table on the sheet
 - What the old dashboard shows that a new card does not, and how it comes back: Users and Stock on from the start, Needs optimizing, Top pages and Overloaded off, the Firewall link a fix. The same in words: `ui/dashboard-old-new-parts.md`.
 
-Related: docs/memory/plans/dashboard-card-parts.md, docs/memory/ui/dashboard-old-new-parts.md, docs/memory/ui/dashboard-v2-drawn-look.md
+Related: docs/memory/ui/dashboard-v2-card-parts.md, docs/memory/ui/dashboard-old-new-parts.md, docs/memory/ui/dashboard-v2-drawn-look.md
