@@ -12,6 +12,7 @@ module: order_report
 - `pg_order_report_order()` (`includes/fn/order_report.php`) builds every order's figures; `pg_order_report_bucket()` and `pg_order_report_add()` sum them into each group and the grand total, the same way with no summarize-by and with one to three.
 - A placed order reads its `orders.*` columns; `orders.total` is read, never recomputed.
 - A cart (incomplete order) reads its active lines (`pg_order_item_active_sql()`), as the orders list's Cart total does: subtotal, tax and shipping from the lines, the discount from `orders.discount` (written only when the cart was sent to pay), Total = subtotal - discount + tax + shipping, the gift card and charges 0. A cart with no active line reads 0.
+- Every figure is in base minor units: a placed order's and a market cart's (priced in `charged_currency`) go through `pg_order_base_amount()`; before the 2026-12-01 hunt a market cart was summed in its own currency.
 - The cart query always runs; the report's own filters leave no cart when they exclude carts.
 
 ## What was wrong before?

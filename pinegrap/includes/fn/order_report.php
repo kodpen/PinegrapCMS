@@ -67,11 +67,13 @@ function pg_order_report_order($row, $cart = null)
     }
 
     // A discount is written on a cart only when it was sent to pay; the
-    // gift card and the charges are settled when the order is placed.
-    $order['subtotal'] = (int) round((float) ($cart['subtotal'] ?? 0));
-    $order['discount'] = (int) round((float) ($row['discount'] ?? 0));
-    $order['tax'] = (int) round((float) ($cart['tax'] ?? 0));
-    $order['shipping'] = (int) round((float) ($cart['shipping'] ?? 0));
+    // gift card and the charges are settled when the order is placed. A
+    // market's cart is priced in its own currency (charged_currency), so
+    // each figure is brought to base as a placed order's is.
+    $order['subtotal'] = pg_order_base_amount((int) round((float) ($cart['subtotal'] ?? 0)), $row);
+    $order['discount'] = pg_order_base_amount((int) round((float) ($row['discount'] ?? 0)), $row);
+    $order['tax'] = pg_order_base_amount((int) round((float) ($cart['tax'] ?? 0)), $row);
+    $order['shipping'] = pg_order_base_amount((int) round((float) ($cart['shipping'] ?? 0)), $row);
     $order['total'] = $order['subtotal'] - $order['discount'] + $order['tax'] + $order['shipping'];
 
     return $order;
