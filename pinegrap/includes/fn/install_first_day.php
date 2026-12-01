@@ -35,6 +35,30 @@ function pg_install_starter_for_language($language, $available)
     return in_array($folder, $available, true) ? $folder : (string) reset($available);
 }
 
+// The installation screen asks the administrator's e-mail address and
+// password once (with show/hide); the server's checks compare each with its
+// confirm field. A post without a confirm field takes the value it confirms,
+// so the checks hold; one that sends both (the command line) is unchanged.
+function pg_install_fill_confirm_fields($post)
+{
+    if (!is_array($post)) {
+        return array();
+    }
+
+    $pairs = array(
+        'admin_confirm_email_address' => 'admin_email_address',
+        'admin_confirm_password' => 'admin_password',
+    );
+
+    foreach ($pairs as $confirm => $field) {
+        if (!array_key_exists($confirm, $post) && array_key_exists($field, $post)) {
+            $post[$confirm] = $post[$field];
+        }
+    }
+
+    return $post;
+}
+
 // The longest site name, in characters: config.organization_name is
 // varchar(100), the narrower of the two columns the name is written to.
 function pg_install_site_name_max_length()

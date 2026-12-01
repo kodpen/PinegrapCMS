@@ -40514,3 +40514,178 @@ button.pg-var-chip:focus-visible {
         padding: 0 0 8px !important;
     }
 }
+
+/* The installer's frame (install/index.php, includes/install/): a top bar,
+   the step line, one column of 720 px (the Design step 1440 px) with the
+   step's heading, purpose line, fields and a foot of Back and Continue that
+   stays at the screen's bottom on a phone. Only places look A's parts. */
+@layer custom {
+.pg-install-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.pg-install-top .pg-install-logo {
+  display: inline-flex;
+  --pg-logo-h: 32px;
+}
+.pg-install-top-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.pg-install-top-language {
+  position: relative;
+}
+.pg-install-column {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.pg-install-column.pg-wide-step {
+  max-width: 1440px;
+}
+.pg-install-steps-bar {
+  margin: 8px 0 24px;
+}
+.pg-install-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.pg-install-step:disabled {
+  cursor: default;
+}
+.pg-install-stepper .stepper-item.is-done .pg-install-step:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pg-install-phone-step {
+  display: none;
+}
+.pg-install-phone-line {
+  margin-bottom: 6px;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-install-progress {
+  height: 6px;
+}
+@media (max-width: 575.98px) {
+  .pg-install-stepper {
+    display: none !important;
+  }
+  .pg-install-phone-step {
+    display: block;
+  }
+}
+.pg-install-heading {
+  margin: 0 0 4px;
+  font-size: var(--pg-text-screen-title);
+  font-weight: var(--pg-weight-title);
+}
+.pg-install-heading:focus {
+  outline: none;
+}
+.pg-install-lead {
+  margin: 0 0 20px;
+  color: var(--pg-fg-2);
+}
+.pg-install-body {
+  display: grid;
+  gap: 16px;
+}
+.pg-install-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 576px) {
+  .pg-install-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pg-install-field .pg-field-help + .pg-field-error {
+  margin-top: 2px;
+}
+.pg-install-password > input {
+  min-width: 0;
+}
+.pg-install-strength {
+  margin-top: 8px;
+}
+.pg-install-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 12px 0;
+}
+@media (max-width: 575.98px) {
+  .pg-install-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--pg-border-color-translucent);
+    background: var(--pg-bg-body);
+  }
+}
+.pg-install-checks summary {
+  cursor: pointer;
+}
+.pg-install-checks-ready > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pg-tone-teal);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-install-checks-failing > details > summary {
+  margin-top: 8px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-install-check-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-install-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+}
+.pg-install-check + .pg-install-check {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-install-check-text {
+  flex: 1;
+  min-width: 0;
+}
+.pg-install-check-ok > .bi {
+  color: var(--pg-tone-teal);
+}
+.pg-install-check-warning > .bi {
+  color: var(--pg-tone-amber);
+}
+.pg-install-check-error > .bi {
+  color: var(--pg-tone-rose);
+}
+.pg-install-restore-toggle {
+  justify-self: start;
+}
+.pg-install-reset-note {
+  margin: 0;
+}
+}

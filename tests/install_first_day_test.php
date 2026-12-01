@@ -32,6 +32,14 @@ function test_install_starter_for_language()
 	pg_assert_same('', pg_install_starter_for_language('tr', null));
 }
 
+function test_install_fill_confirm_fields()
+{
+	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12', 'admin_confirm_email_address' => 'a@example.test', 'admin_confirm_password' => 'secret-12'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_password' => 'secret-12')), 'the screen asks once: the confirm values are the asked ones');
+	pg_assert_same(array('admin_email_address' => 'a@example.test', 'admin_confirm_email_address' => 'b@example.test'), pg_install_fill_confirm_fields(array('admin_email_address' => 'a@example.test', 'admin_confirm_email_address' => 'b@example.test')), 'a posted confirm value is kept, so the server still compares');
+	pg_assert_same(array('db_host' => 'localhost'), pg_install_fill_confirm_fields(array('db_host' => 'localhost')), 'nothing is added for a field not posted');
+	pg_assert_same(array(), pg_install_fill_confirm_fields('x'), 'not an array');
+}
+
 function test_install_site_name_clean()
 {
 	pg_assert_same('Corner Bakery', pg_install_site_name_clean('  Corner   Bakery '));
@@ -66,7 +74,7 @@ function test_install_site_name_installer_calls()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 
 	pg_assert_contains("require_once(dirname(__FILE__) . '/../includes/fn/install_first_day.php');", $source);
-	pg_assert_contains("'name' => 'site_name',", $source, 'the field');
+	pg_assert_contains("'name' => 'site_name',", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/administrator.php'), 'the field');
 	pg_assert_contains("pg_install_site_name_refusal(", $source, 'its check');
 	pg_assert_contains("pg_install_site_name_values(", $source, 'its values');
 	pg_assert_true(strpos($source, 'pg_install_site_name_values(') > strpos($source, 'pg_schema_cache_clear();'), 'written after the starter is loaded');

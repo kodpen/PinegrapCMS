@@ -1,0 +1,5 @@
+# assets/js/pg_install.min.js
+# The installer's frame: field faults, show/hide, the language choice and
+# the way to a backup (install/index.php, includes/install/).
+
+assets/js/pg_install.js
