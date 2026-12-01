@@ -798,12 +798,14 @@ function pg_explorer_handle_hard_delete($type, $request, $user)
         'deleted' => $deleted,
         'errors' => array_values(array_unique($errors)),
         'forms_page_ids' => array_values(array_unique($forms_page_ids)),
-        'message' => pg_explorer_hard_delete_message($deleted, $errors)));
+        'message' => pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)));
 }
 
 // The answer of a permanent delete: how many items went, then what was
-// refused. A folder partly refused is not reported as nothing deleted.
-function pg_explorer_hard_delete_message($deleted, $errors)
+// refused. A folder partly refused is not reported as nothing deleted; pages
+// refused for their submitted forms are followed, once, by where those are
+// deleted.
+function pg_explorer_hard_delete_message($deleted, $errors, $forms_refused = false)
 {
     $errors = array_values(array_unique($errors));
     $done = lang(array('string' => '{var:1} item(s) were permanently deleted', 'vars' => (int) $deleted));
@@ -812,5 +814,6 @@ function pg_explorer_hard_delete_message($deleted, $errors)
         return $done;
     }
 
-    return (((int) $deleted > 0) ? $done . '. ' : '') . implode(' ', $errors);
+    return (((int) $deleted > 0) ? $done . '. ' : '') . implode(' ', $errors)
+        . ($forms_refused ? ' ' . lang('Delete their submitted forms on the Forms screen first.') : '');
 }

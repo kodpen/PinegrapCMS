@@ -31,16 +31,15 @@ function deletion_refusals_test_body($file, $start, $end)
 	return ($to === false) ? substr($source, $from) : substr($source, $from, $to - $from);
 }
 
-// The refusal names the page by its own name, not the bin's parked one, and
-// says where its submissions are deleted.
+// The refusal names the page by its own name, not the bin's parked one.
 function test_deletion_refusals_submissions_message()
 {
 	pg_assert_same(
-		'Blog holds 8 submitted form(s) and cannot be deleted. Delete them on the Forms screen first.',
+		'Blog holds 8 submitted form(s) and cannot be deleted.',
 		pg_recycle_submissions_refusal('pgbin_41_Blog', 41, 8),
 		'parked name');
 	pg_assert_same(
-		'Contact holds 1 submitted form(s) and cannot be deleted. Delete them on the Forms screen first.',
+		'Contact holds 1 submitted form(s) and cannot be deleted.',
 		pg_recycle_submissions_refusal('Contact', 9, 1),
 		'live name');
 }
@@ -72,6 +71,8 @@ function test_deletion_refusals_partial_folder_reports_what_went()
 	pg_assert_same('3 item(s) were permanently deleted', pg_explorer_hard_delete_message(3, array()), 'all went');
 	pg_assert_same('15 item(s) were permanently deleted. A refused.', pg_explorer_hard_delete_message(15, array('A refused.')), 'part refused');
 	pg_assert_same('A refused. B refused.', pg_explorer_hard_delete_message(0, array('A refused.', 'B refused.', 'A refused.')), 'nothing went');
+	pg_assert_same('2 item(s) were permanently deleted. A holds forms. B holds forms. Delete their submitted forms on the Forms screen first.',
+		pg_explorer_hard_delete_message(2, array('A holds forms.', 'B holds forms.'), true), 'the Forms screen named once');
 
 	$folder = deletion_refusals_test_body('includes/explorer/recycle_bin.php', "case 'folder':", "case 'product_group':");
 	pg_assert_contains('($removed > 0) ? \'partial\' : \'error\'', $folder, 'a partly deleted folder is partial');
@@ -79,7 +80,7 @@ function test_deletion_refusals_partial_folder_reports_what_went()
 
 	$handler = deletion_refusals_test_body('includes/explorer/handle_recycle.php', 'function pg_explorer_handle_hard_delete(', '');
 	pg_assert_contains("\$result['status'] == 'partial'", $handler, 'handler counts a partial folder');
-	pg_assert_contains('pg_explorer_hard_delete_message($deleted, $errors)', $handler, 'answer says what went');
+	pg_assert_contains('pg_explorer_hard_delete_message($deleted, $errors, count($forms_page_ids) > 0)', $handler, 'answer says what went');
 	pg_assert_contains("'forms_page_ids' =>", $handler, 'answer carries the refused form pages');
 
 	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
@@ -109,6 +110,8 @@ function test_deletion_refusals_style_screen_and_post_agree()
 
 	pg_assert_false(strpos($source, "(page_style = ?)\n            OR (mobile_style_id = ?)") !== false, 'no plain page_style count');
 	pg_assert_same(2, substr_count($source, 'pg_style_holders('), 'screen and post read the same holders');
+	pg_assert_contains("pg_custom_style_form_edit_status_rows(\$style_holders['folders'], \$style_holders['pages'],", $source, 'Summary counts the same holders');
+	pg_assert_false(strpos($source, '$folders_using_style') !== false, 'no count left from the old queries');
 
 	$usage = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/style_usage.php');
 	$holders = substr($usage, (int) strpos($usage, 'function pg_style_holders('));

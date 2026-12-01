@@ -162,13 +162,14 @@ function pg_style_holders_message($names, $total)
  * binned row is shown as the row's own name.
  *
  * @param int $style_id
- * @return array array('names' => up to six names, 'total' => count)
+ * @return array array('names' => up to six names, 'folders' => count,
+ *               'pages' => count, 'total' => both)
  */
 function pg_style_holders($style_id)
 {
     $id = (int)$style_id;
     $condition = "(folder_style = '$id') OR (mobile_style_id = '$id')";
-    $total = (int)db_value("SELECT COUNT(*) FROM folder WHERE $condition");
+    $folders = (int)db_value("SELECT COUNT(*) FROM folder WHERE $condition");
     $names = array();
 
     foreach ((array)db_items("SELECT folder_id AS id, folder_name AS name FROM folder WHERE $condition ORDER BY folder_name LIMIT 6") as $row) {
@@ -176,13 +177,13 @@ function pg_style_holders($style_id)
     }
 
     $page_condition = pg_style_pages_holding_where($id);
-    $total += (int)db_value("SELECT COUNT(*) FROM page WHERE $page_condition");
+    $pages = (int)db_value("SELECT COUNT(*) FROM page WHERE $page_condition");
 
     foreach ((array)db_items("SELECT page_id AS id, page_name AS name FROM page WHERE $page_condition ORDER BY page_name LIMIT 6") as $row) {
         $names[] = pg_style_holder_name($row);
     }
 
-    return array('names' => array_slice($names, 0, 6), 'total' => $total);
+    return array('names' => array_slice($names, 0, 6), 'folders' => $folders, 'pages' => $pages, 'total' => $folders + $pages);
 }
 
 /**
