@@ -644,20 +644,6 @@ function erp_invoice_return($data)
         return $fail($built['error']);
     }
 
-    // Nothing has come back before and everything is coming back now, so the
-    // return has to cancel the invoice to the kurus - which means copying its
-    // figures rather than deriving them a second time.
-    if ($built['is_full']) {
-        $built['totals'] = array(
-            'subtotal' => (int) $parent['subtotal'],
-            'discount_total' => (int) $parent['discount_total'],
-            'tax_total' => (int) $parent['tax_total'],
-            'tax2_total' => (int) ($parent['tax2_total'] ?? 0),
-            'withholding_total' => (int) $parent['withholding_total'],
-            'grand_total' => (int) $parent['grand_total'],
-        );
-    }
-
     $account_id = (int) $parent['account_id'];
     $issue_date = (string) ($data['issue_date'] ?? date('Y-m-d'));
     $issue_year = (int) substr($issue_date, 0, 4);
@@ -678,6 +664,41 @@ function erp_invoice_return($data)
 
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));
+    }
+
+    // Locked, then read and built again: two presses at once (a double
+    // click, two tabs) both read what was left before either wrote, and each
+    // gave the same goods back - the account credited twice, the stock back
+    // twice. The second press now waits here and sees the first one's
+    // returned quantities.
+    $parent = db_item("SELECT * FROM erp_invoices WHERE id = '" . $parent_id . "' LIMIT 1 FOR UPDATE");
+    $refusal = is_array($parent) ? erp_return_refusal($parent) : lang('The invoice could not be found.');
+
+    if ($refusal !== '') {
+        erp_tx_rollback();
+        return $fail($refusal);
+    }
+
+    $parent_lines = erp_returnable_lines($parent_id);
+    $built = erp_return_build($parent_lines, (array) ($data['quantities'] ?? array()));
+
+    if ($built['error'] !== '') {
+        erp_tx_rollback();
+        return $fail($built['error']);
+    }
+
+    // Nothing has come back before and everything is coming back now, so the
+    // return has to cancel the invoice to the kurus - which means copying its
+    // figures rather than deriving them a second time.
+    if ($built['is_full']) {
+        $built['totals'] = array(
+            'subtotal' => (int) $parent['subtotal'],
+            'discount_total' => (int) $parent['discount_total'],
+            'tax_total' => (int) $parent['tax_total'],
+            'tax2_total' => (int) ($parent['tax2_total'] ?? 0),
+            'withholding_total' => (int) $parent['withholding_total'],
+            'grand_total' => (int) $parent['grand_total'],
+        );
     }
 
     $numbered = erp_next_number($series, 'sales_return', $issue_year);
@@ -902,12 +923,29 @@ function erp_invoice_cancel($invoice_id, $created_by = 0)
         return $fail(lang('There is a return against this invoice, so it cannot be cancelled.'));
     }
 
-    $account_id = (int) $invoice['account_id'];
-    $is_return = ((string) $invoice['doc_type'] === 'return');
-
     if (!erp_tx_begin()) {
         return $fail(lang('Could not start a database transaction.'));
     }
+
+    // Locked, then asked again: two presses of Cancel (two tabs, a resent
+    // form) both passed the checks above before either wrote, and each
+    // posted its own reversal - the account moved back twice and a return's
+    // quantities went back to its invoice twice. A return written meanwhile
+    // locks this row too (erp_invoice_return()), so it is seen here.
+    $invoice = db_item("SELECT * FROM erp_invoices WHERE id = '" . $invoice_id . "' LIMIT 1 FOR UPDATE");
+
+    if (!is_array($invoice) || ((string) $invoice['status'] === 'cancelled')) {
+        erp_tx_rollback();
+        return $fail(is_array($invoice) ? lang('That invoice has been cancelled.') : lang('The invoice could not be found.'));
+    }
+
+    if (!empty(erp_invoice_returns($invoice_id))) {
+        erp_tx_rollback();
+        return $fail(lang('There is a return against this invoice, so it cannot be cancelled.'));
+    }
+
+    $account_id = (int) $invoice['account_id'];
+    $is_return = ((string) $invoice['doc_type'] === 'return');
 
     // The entry is reversed, never deleted: the ledger says what happened, and
     // "this was raised and then taken back" is what happened.
