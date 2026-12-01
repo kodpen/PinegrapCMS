@@ -1094,6 +1094,30 @@ function pg_backup_ftp_password_kept(array $posted, array $stored)
 
 
 /**
+ * The config columns a save of the Backups card writes, as the SET list of
+ * an UPDATE, each followed by a comma.
+ *
+ * A destination that changed starts without the previous one's status: its
+ * error and the time of its last copy belong to where the copies went
+ * before, and "The last remote copy was sent ..." on the card would claim a
+ * copy the new destination never received.
+ *
+ * @param int $keep weeks to keep
+ * @param string $type pg_backup_remote_type()
+ * @param string $blob pg_backup_remote_encode(), '' for none
+ * @param bool $changed whether the destination or its settings changed
+ * @return string
+ */
+function pg_backup_settings_sql($keep, $type, $blob, $changed)
+{
+    return "backup_keep = '" . (int) $keep . "',
+             backup_remote_type = '" . escape((string) $type) . "',
+             backup_remote_settings = '" . escape((string) $blob) . "',"
+        . ($changed ? " backup_remote_error = '', backup_remote_sent_at = '0'," : '');
+}
+
+
+/**
  * Encrypt the remote settings for config.backup_remote_settings.
  *
  * @param array $values remote type => that destination's settings

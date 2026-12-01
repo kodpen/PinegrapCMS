@@ -118,3 +118,18 @@ function test_backup_rows_name_their_backup_and_times_follow_the_user()
 		pg_assert_false(strpos(update_screen_names_source($path), "date('d.m.Y H:i'") !== false, $path . ' no fixed time format');
 	}
 }
+
+// A backup's kind and the Incomplete mark stand before its name: the list
+// cuts a long name with an ellipsis at the cell's width, and what followed
+// the name went with it, so an incomplete backup showed no reason for its
+// missing Download button.
+function test_backup_row_badges_come_before_the_name()
+{
+	$source = update_screen_names_source('backups.php');
+	$cell = substr($source, strpos($source, "'name' => pg_list_cell("));
+	$cell = substr($cell, 0, strpos($cell, "'last_modified' =>"));
+
+	pg_assert_true(strpos($cell, "lang('Incomplete')") !== false, 'the cell carries the mark');
+	pg_assert_true(strpos($cell, "lang('Incomplete')") < strpos($cell, 'h($backup_folder)'), 'Incomplete before the name');
+	pg_assert_true(strpos($cell, "lang('Archive')") < strpos($cell, 'h($backup_folder)'), 'kind before the name');
+}

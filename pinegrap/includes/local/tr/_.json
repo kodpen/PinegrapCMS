@@ -2440,6 +2440,7 @@
     "{var:1} was changed.": "{var:1} değiştirildi.",
     "{var:1} was changed. {var:2}": "{var:1} değiştirildi. {var:2}",
     "{var:1} was compressed": "{var:1} sıkıştırıldı",
+    "{var:1} was copied as {var:2}.": "{var:1}, {var:2} adıyla kopyalandı.",
     "{var:1} was created successfully": "{var:1} başarıyla oluşturuldu",
     "{var:1} was created.": "{var:1} oluşturuldu.",
     "{var:1} was deleted by the scheduled action “{var:2}”.": "{var:1}, “{var:2}” programlanmış işlemiyle silindi.",

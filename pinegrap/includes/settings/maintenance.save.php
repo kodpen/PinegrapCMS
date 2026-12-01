@@ -221,11 +221,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         $backup_changed = ($backup_type_value !== pg_backup_remote_type($row['backup_remote_type']))
             || (($backup_type_value !== '') && ($backup_values !== $backup_stored));
 
-        $sql_backup_settings =
-            "backup_keep = '" . (int) $backup_keep_value . "',
-             backup_remote_type = '" . escape($backup_type_value) . "',
-             backup_remote_settings = '" . escape($backup_blob_value) . "',"
-            . ($backup_changed ? " backup_remote_error = ''," : '');
+        $sql_backup_settings = pg_backup_settings_sql($backup_keep_value, $backup_type_value, $backup_blob_value, $backup_changed);
     }
 
     // ── Alerts ───────────────────────────────────────────────────────────
