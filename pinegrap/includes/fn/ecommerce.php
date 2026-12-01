@@ -11034,13 +11034,16 @@ function pg_assign_product_barcode($product_id, $barcode = '', $type = '')
  * (pg_ai_fields_copy()), the VAT exemption code a zero-rated ERP line reads,
  * the VAT rate class,
  * and a bundle's switch, pricing, discount and back order choice, without
- * which a copied bundle would sell its cached stock as its own.
+ * which a copied bundle would sell its cached stock as its own. The
+ * out-of-stock flag follows the copied tracking and count, stamped at $now:
+ * a copy left unflagged was missing from All Out of Stock Products.
  *
  * @param array $row the source product row
  * @param mixed $ai_fields pg_ai_fields_copy(): false names no ai_fields column
+ * @param int|null $now the copy's time, time() when null
  * @return array columns and values, each list ending with a comma or empty
  */
-function pg_product_copy_extra_sql($row, $ai_fields)
+function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
 {
     $columns = '';
     $values = '';
@@ -11078,6 +11081,16 @@ function pg_product_copy_extra_sql($row, $ai_fields)
             $columns .= 'bundle_backorder,';
             $values .= "'" . (((string) $row['bundle_backorder'] === '1') ? 1 : 0) . "',";
         }
+    }
+
+    // The rule pg_pb_apply_stock_flag() writes on every save: tracked with
+    // nothing left is out of stock. A bundle's flag is set again by
+    // pg_bundle_refresh() once its contents are copied.
+    if (array_key_exists('out_of_stock', $row) && array_key_exists('inventory', $row) && array_key_exists('inventory_quantity', $row)) {
+        $out = (((string) $row['inventory'] === '1') && ((int) $row['inventory_quantity'] <= 0));
+
+        $columns .= 'out_of_stock, out_of_stock_timestamp,';
+        $values .= "'" . ($out ? 1 : 0) . "', '" . ($out ? (int) (($now === null) ? time() : $now) : 0) . "',";
     }
 
     return array('columns' => $columns, 'values' => $values);
