@@ -1903,7 +1903,7 @@ function ws_calsync_plans_card($user_id)
             <input type="hidden" name="my_calendar_action" value="calsync_plans">
             <div class="pg-card-inner-row">
                 <span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><span class="bi bi-calendar-check"></span></span>
-                <div class="ws-calsync-plans-text"><strong class="pg-list-row-title">' . h($title) . '</strong>' . $meta . '</div>
+                <div class="ws-calsync-plans-text"><strong class="connections-row-name">' . h($title) . '</strong>' . $meta . '</div>
                 <input type="checkbox" class="pg-switch" name="plans_on" value="1" id="ws-calsync-plans-on" aria-label="' . h($title) . '" aria-describedby="ws-calsync-plans-text"'
                     . ($on ? ' checked' : '') . ((!$account && !$on) ? ' disabled' : '') . '>
             </div>
