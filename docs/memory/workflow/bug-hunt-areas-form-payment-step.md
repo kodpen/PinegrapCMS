@@ -21,5 +21,5 @@ module: form_payment_step
 - A refusal keeps the order and shows the reason once; a retry charges the same order; a choice not offered is refused again on the server.
 
 ## What is left?
-- The booking deposit (`includes/fn/booking_deposit_pay.php`) sends the visitor to the same gateways without `pg_session_cookie_allow_cross_site()`: a `bug` issue, outside this area.
+- The booking deposit had the same cross-site return fault; fixed outside this area (issue #12570, PR #12588, `commerce/booking-deposit-gateway-return.md`).
 - After a refused 3-D Secure return the order keeps the payment id the redirect wrote, so the payment alone also shows "If you have just paid…". Clearing the id could lose a late success the service's message would still complete, so it stays.

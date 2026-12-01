@@ -6,7 +6,8 @@ module: auth
 
 ## Why do token-less JSON endpoints check where the request came from?
 - api.php's public site actions (`add_to_cart`, `get_shipping_methods`, the `site_chat_*` actions, …) and booking_slots.php's JSON actions (`hold`, `confirm`, `release`, `payment`) check no form token. They leaned on the Lax session cookie, which a cross-site POST does not carry.
-- `pg_session_cookie_allow_cross_site()` re-issues the session cookie as `SameSite=None` on the checkout screens (and before an Apple `form_post` sign-in) for the gateway's return. It stays None until the id changes, so for the rest of that visit a page on another site could post a `text/plain` body (a form with `enctype="text/plain"` or a no-cors fetch) that decodes as an action: fill the visitor's cart, release or confirm their booking hold, write in their chat.
+- `pg_session_cookie_allow_cross_site()` re-issues the session cookie as `SameSite=None` on the checkout screens, before a designed form's fee or a booking deposit goes to a gateway that posts back (and before an Apple `form_post` sign-in), for the return.
+- It stays None until the id changes, so for the rest of that visit a page on another site could post a `text/plain` body (a form with `enctype="text/plain"` or a no-cors fetch) that decodes as an action: fill the visitor's cart, release or confirm their booking hold, write in their chat.
 
 ## What is refused?
 - `pg_request_cross_site($_SERVER)` (`includes/fn/auth.php`): `Sec-Fetch-Site: cross-site` when the browser sends the header (`same-site`, a sibling subdomain, passes); otherwise an `Origin` whose host and port differ from `Host`, or the opaque `null`. No header at all is not cross-site (server-to-server clients).

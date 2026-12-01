@@ -23,7 +23,7 @@ module: booking_deposit_pay
 - Agenda: `pg_booking_deposit_badge()` beside the status in day/week cards and the list; `edit_booking.php` fact "Deposit" with the time and the order (link for roles 0-2 or `manage_ecommerce`). Manage page fact and My bookings line. API Booking: `order_id`, `order_number`, `paid_at` (null without).
 
 ## Tested?
-- `tests/booking_deposit_pay_test.php`: the view, badge, return page, offline line, API fields, wiring. No browser, Stripe test key or dev database run.
+- `tests/booking_deposit_pay_test.php`: the view, badge, return page, offline line, API fields, wiring; gateway return: [[booking-deposit-gateway-return]]. No browser, card key or dev DB run.
 
 Related: docs/memory/commerce/booking-deposits.md, docs/memory/designer/custom-form-payment-step.md, docs/memory/designer/booking-widget-confirm.md
 
