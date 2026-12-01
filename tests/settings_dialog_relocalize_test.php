@@ -35,7 +35,8 @@ function test_settings_pane_answers_relocalize()
 
 	pg_assert_contains('pg_software_language_changed(', $pane);
 	pg_assert_contains("'relocalize'", $pane, 'the save answer carries the flag');
-	pg_assert_contains("'language' => \$relocalize", $pane, 'the saved notice speaks the new language');
+	pg_assert_contains('pg_settings_saved_line($relocalize)', $pane, 'the saved notice speaks the new language');
+	pg_assert_contains("'language' => \$language", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php'), 'in pg_settings_saved_line()');
 }
 
 function test_settings_dialog_reloads_on_relocalize()

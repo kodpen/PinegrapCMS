@@ -11,7 +11,8 @@
  * incoming mail rule's Add rule (ws_mail_rule_add, the fields ws_mail_rule_*)
  * and Delete (ws_mail_rule_delete, value "<box id>:<rule id>"), or a
  * mailbox's Remove (ws_mail_remove, value its id) and Turn off or on
- * (ws_mail_switch, "<id>:off" or "<id>:on"), from its row's menu.
+ * (ws_mail_switch, "<id>:off" or "<id>:on"), from its row's menu, or the
+ * Discard of a box Add a mailbox left before Finish (ws_mail_add_discard).
  *
  * Runs in the scope of includes/settings/screen.php or of
  * pg_settings_apply(), after the token check and after post_value() is
@@ -38,7 +39,9 @@ $ws_warn = function ($sentence) use ($liveform) {
 
 // Test connection on Add a mailbox's Sign in step: the typed server is tried
 // before anything is stored; passed, Details opens (ws_mail_add_pending()).
+// Nothing is stored, so the answer says only what was tested.
 if ((post_value('ws_mail_add_test') !== null) && ws_mail_ready()) {
+    pg_settings_stored_nothing(true);
     $ws_tested = ws_mail_add_test_run(ws_mail_settings_dialog_input($_POST, 0));
 
     if (!$ws_tested['ok']) {
@@ -46,7 +49,16 @@ if ((post_value('ws_mail_add_test') !== null) && ws_mail_ready()) {
         return;
     }
 
-    $liveform->add_notice(lang('Connection tested: the inbox is read.'));
+    $liveform->add_notice(lang('Connection tested: the inbox is read.') . ' ' . lang('The mailbox is not saved yet: finish the last step.'));
+    return;
+}
+
+// Discard on the list's row of a box Add a mailbox left before Finish:
+// what its test or sign-in kept in the session goes; no table is written.
+if (post_value('ws_mail_add_discard') !== null) {
+    pg_settings_stored_nothing(true);
+    ws_mail_add_pending(false);
+    $liveform->add_notice(lang('The mailbox that waited for its last step was discarded.'));
     return;
 }
 
@@ -100,6 +112,12 @@ if ($ws_box_checked !== null) {
 $ws_value = post_value('ws_mail_test');
 
 if (($ws_value !== null) && is_scalar($ws_value)) {
+    // A stored box's Test connection keeps only its result on the box; the
+    // drawer's typed fields are not saved, so no "saved" line is said.
+    if ($ws_box_checked === null) {
+        pg_settings_stored_nothing(true);
+    }
+
     ws_mail_settings_post($ws_viewer, 'mail_test', $liveform, array('box_id' => (int) $ws_value), null, $ws_warn);
 }
 

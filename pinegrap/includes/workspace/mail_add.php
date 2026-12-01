@@ -324,6 +324,42 @@ function ws_mail_add_fill($pending)
 }
 
 /**
+ * A passed test or sign-in left without Finish (ws_mail_add_pending()): a
+ * row at the top of the Mailboxes list while it waits, with Continue (the
+ * sheet opens where it left, pgWsMailAdd.resume()) and Discard
+ * (ws_mail_add_discard drops what waits). Nothing else is a half-made box.
+ * Pure but for the words.
+ *
+ * @param array|null $pending ws_mail_add_pending()
+ * @param string     $form    the settings form's id
+ * @return string HTML, '' when nothing waits
+ */
+function ws_mail_add_waiting_row($pending, $form)
+{
+    if (!$pending || empty($pending['result']['ok'])) {
+        return '';
+    }
+
+    $fields = (array) ($pending['fields'] ?? array());
+    $shown = trim((string) ($fields['address'] ?? ''));
+    $shown = ($shown !== '') ? $shown : trim((string) ($fields['user'] ?? ''));
+    $host = trim((string) ($fields['host'] ?? ''));
+
+    return '<div class="ws-agset-row ws-mail-box-row" data-ws-mail-add-waiting>'
+        . '<span class="pg-icon-tile ws-agset-face" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>'
+        . '<div class="ws-agset-main">'
+        . '<div class="ws-agset-name"><strong class="pg-list-row-title">' . h(lang('A mailbox is waiting for its last step')) . '</strong>'
+        . (($shown !== '') ? '<span class="pg-text-meta">' . h($shown) . '</span>' : '') . '</div>'
+        . '<div class="pg-text-meta ws-agset-summary">' . h(($host !== '') ? lang(array('string' => 'Tested on {var:1}. Finish stores it.', 'vars' => $host)) : lang('Signed in. Finish stores it.')) . '</div>'
+        . '</div>'
+        . '<span class="pg-pill ws-agset-state pg-tone-amber">' . h(lang('Not saved yet')) . '</span>'
+        . '<div class="ws-agset-edit d-flex flex-wrap align-items-center gap-1">'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-ws-mail-add-continue>' . h(lang('Continue')) . '</button>'
+        . '<button type="submit" name="ws_mail_add_discard" value="1" form="' . h($form) . '" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Discard')) . '</button>'
+        . '</div></div>';
+}
+
+/**
  * Add a mailbox's sheet: the step line in the band, the three steps, the
  * foot. Its fields are the box form's (ws_mail_box_form_parts()) under the
  * names a new box posts, ws_mail[0][...]; Choose's and Sign in's cards post
@@ -333,7 +369,8 @@ function ws_mail_add_fill($pending)
  * @param string     $form      the settings form's id
  * @param bool       $in_dialog
  * @param array      $ready     ws_mail_add_signin_html()'s
- * @param array|null $pending   ws_mail_add_pending(), opened once
+ * @param array|null $pending   ws_mail_add_pending(), with reopen (bool):
+ *                              opened by itself once, else by Continue
  * @return string HTML
  */
 function ws_mail_add_sheet($viewer, $form, $in_dialog, $ready, $pending = null)
@@ -384,9 +421,10 @@ function ws_mail_add_sheet($viewer, $form, $in_dialog, $ready, $pending = null)
         $body = str_replace('data-bs-toggle="drawer"', 'data-pgdrawer="open"', $body);
     }
 
-    // A sign-in or a test came back: the sheet opens again where it left.
+    // A sign-in or a test came back: the sheet opens again where it left,
+    // once (reopen); later only the waiting row's Continue opens it there.
     // On the page it waits for the panel's scripts, which open drawers.
-    $body .= ($open !== '') ? '<script>(function again(n) { if (window.pgWsMailAdd && (document.readyState === \'complete\')) { window.setTimeout(window.pgWsMailAdd.resume, 0); } else if (n < 200) { window.setTimeout(function () { again(n + 1); }, 50); } })(0);</script>' : '';
+    $body .= (($open !== '') && !empty($pending['reopen'])) ? '<script>(function again(n) { if (window.pgWsMailAdd && (document.readyState === \'complete\')) { window.setTimeout(window.pgWsMailAdd.resume, 0); } else if (n < 200) { window.setTimeout(function () { again(n + 1); }, 50); } })(0);</script>' : '';
 
     return pg_settings_drawer('pgset-ws-mail-0', h(lang('Add a mailbox')), $body . ws_mail_add_script(), $in_dialog, ws_mail_add_foot($form, $in_dialog), '', ws_mail_add_steps_html(1));
 }
@@ -637,9 +675,12 @@ function ws_mail_add_script()
                 var first = (step === \'details\') ? field(root, \'channel_id\') : null;
 
                 first = (first && first.offsetParent) ? first : (pane ? pane.querySelector(\'input:not([type="hidden"]), select, button\') : null);
+                // Without preventScroll a drawer of the settings dialog still
+                // sliding in from outside it scrolled the dialog sideways
+                // (its list and pane out of view, the sheet cut off).
                 window.setTimeout(function () {
                     if (first && first.offsetParent) {
-                        first.focus();
+                        first.focus({preventScroll: true});
                     }
                 }, 120);
             }
@@ -654,6 +695,12 @@ function ws_mail_add_script()
                 var target = event.target.closest ? event.target : null;
 
                 if (!root || !target) {
+                    return;
+                }
+
+                // The waiting row\'s Continue: the sheet where it was left.
+                if (target.closest(\'[data-ws-mail-add-continue]\')) {
+                    window.pgWsMailAdd.resume();
                     return;
                 }
 
@@ -757,7 +804,6 @@ function ws_mail_add_script()
                         return;
                     }
 
-                    root.removeAttribute(\'data-ws-mail-add-pending\');
                     set(field(root, \'provider\'), fill.fields.provider || \'\');
                     Object.keys(fill.fields).forEach(function (key) {
                         set(field(root, key), fill.fields[key]);
@@ -772,6 +818,12 @@ function ws_mail_add_script()
 
                     if (way) {
                         way.checked = true;
+                    }
+
+                    // In the settings dialog the guard against password
+                    // managers would put back what no hand typed.
+                    if (window.pgSettingsAdopt) {
+                        window.pgSettingsAdopt(root.querySelectorAll(\'[name^="ws_mail[0]"], [data-ws-mail-start], [data-ws-mail-add-google]\'));
                     }
 
                     var opener = document.querySelector(\'[data-bs-target="#pgset-ws-mail-0"]\');

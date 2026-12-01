@@ -6679,6 +6679,10 @@ else {
 		fwrite($handle, $config_data);
 		fclose($handle);
 
+		// This request included the empty config.php; OPcache would serve
+		// that copy to the next request until it revalidates.
+		pg_opcache_forget(CONFIG_FILE_PATH);
+
 		add_install_step(lang('Wrote the configuration'), 'data/config.php');
 
 		// Generate the redirection file if it does not exist — the software does

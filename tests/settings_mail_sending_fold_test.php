@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_sending_rows.php';
+require_once PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php';
 
 function settings_mail_sending_fold_test_account($status = 'active')
 {
@@ -245,4 +246,20 @@ function test_settings_mail_sending_fold_campaign_way_post()
 	pg_assert_same(array('server', ''), array($server['store'], $server['post']['campaign_mail_connection']));
 
 	pg_assert_same(null, pg_mail_campaign_way_post($post, 'system', $accounts)['store'], 'no way posted, nothing stored');
+}
+
+// A server name and a user name stored without a password: the tab's pill
+// and the How e-mail leaves row say what is missing, not "Not set up" as
+// before the save (it read as though the save was lost).
+function test_settings_mail_sending_pill_names_a_missing_password()
+{
+	pg_assert_same('password', pg_mail_settings_smtp_missing('smtp.example.com', 'user@example.com', ''), 'a user name without its password');
+	pg_assert_same('', pg_mail_settings_smtp_missing('smtp.example.com', '', ''), 'a relay that signs in to nothing is complete');
+	pg_assert_same('', pg_mail_settings_smtp_missing('smtp.example.com', 'user@example.com', 'pw'), 'complete');
+	pg_assert_same('', pg_mail_settings_smtp_missing('', 'user@example.com', ''), 'no server: nothing to name');
+
+	$server = pg_mail_way_now(array('host' => 'smtp.example.com', 'mail' => true));
+	pg_assert_same(array('Password missing', 'pg-tone-amber'), pg_mail_sending_fold_leaves($server, $server, false, 'password')['pill'], 'the row');
+	pg_assert_same(array(lang('Password missing'), 'pg-tone-amber'), array_values(pg_email_tab_sending_state(false, array(), 'password')), 'the tab');
+	pg_assert_same(lang('Not set up'), pg_email_tab_sending_state(false, array(), '')['words'], 'nothing typed: Not set up');
 }

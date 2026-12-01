@@ -49,6 +49,8 @@ if (empty($_GET['search'])) {
 }
 
 $mail_ready = pg_mail_settings_ready();
+// A server stored without its password names what is missing.
+$mail_missing = pg_mail_settings_missing();
 $mail_accounts = pg_mail_sending_accounts();
 $mail_providers = pg_mail_settings_providers();
 
@@ -100,7 +102,7 @@ $mail_parts['leaves'] = array('html' => '
                                     <div class="pg-field-help">' . h(lang('System e-mail is order, form, password and notice mail; campaigns are bulk sends.')) . '</div>
                                 </div>
                             </div>
-                        </div>') + pg_mail_sending_fold_leaves($mail_system_way, $mail_campaign_way, $mail_ready);
+                        </div>') + pg_mail_sending_fold_leaves($mail_system_way, $mail_campaign_way, $mail_ready, $mail_missing);
 
 // The ways sheet of system e-mail: four choice cards, then only the chosen
 // way's fields. It sits outside the settings form, so every field is joined

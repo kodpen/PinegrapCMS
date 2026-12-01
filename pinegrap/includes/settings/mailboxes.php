@@ -67,9 +67,19 @@ if ($ws_card !== '') {
     }
 
     // Add a mailbox: what a sign-in or a test left opens it once, where it
-    // left (mail_add.php).
+    // left; a passed one waits for the list row's Continue after that
+    // (mail_add.php).
     $ws_pending = empty($_GET['search']) ? ws_mail_add_pending() : null;
-    $ws_pending = ($ws_pending && empty($ws_pending['shown'])) ? ws_mail_add_pending(array('shown' => true) + $ws_pending) : null;
+
+    if ($ws_pending) {
+        $ws_reopen = empty($ws_pending['shown']);
+
+        if ($ws_reopen) {
+            ws_mail_add_pending(array('shown' => true) + $ws_pending);
+        }
+
+        $ws_pending = ($ws_reopen || !empty($ws_pending['result']['ok'])) ? array('reopen' => $ws_reopen) + $ws_pending : null;
+    }
     $pg_settings_modals[] = ws_settings_mail_drawer(null, $ws_viewer, $ws_form, !empty($pg_settings_in_dialog), $ws_pending);
 
     // Allow reading mail under a box's account select: a sending account

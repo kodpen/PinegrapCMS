@@ -22,7 +22,8 @@ description: Add a mailbox as the three-step sheet (EM5 #11175): Choose, Sign in
 
 ## What was seen, what not?
 - Sandbox, 1440 and 390 px: no application, Google set up, Microsoft set up, the app password with a failed test, another server, No server's Details, a sign-in refused at Google (access_denied).
-- Not run: a real Google or Microsoft consent and the green Details after it (no account in the cloud session); the sheet inside the settings dialog after Test connection (resume clicks the Add button once the pane is painted). No bottom sheet under 576 px: the drawer is full width there.
+- Not run: a real Google or Microsoft consent and the green Details after it (no account in the cloud session). No bottom sheet under 576 px: the drawer is full width there.
+- The return after Test connection, page and dialog, 1440 and 390 px with a local IMAP stub: `mail-add-waiting.md` (#12696).
 
 Tests: `tests/workspace_mail_add_test.php`, `tests/workspace_mail_drawer_test.php`.
 

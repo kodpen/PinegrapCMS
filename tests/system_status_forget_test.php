@@ -93,7 +93,7 @@ function test_system_status_forget_removes_the_cache()
 function test_system_status_forget_after_a_dialog_settings_save()
 {
 	$code = system_status_forget_between(system_status_forget_code('includes/settings/fragment.php'), 'function pg_settings_apply(', 'return isset($url_scheme)');
-	$block = system_status_forget_between($code, 'if (!$liveform->check_form_errors()) {', '}');
+	$block = system_status_forget_between($code, 'if (!$liveform->check_form_errors() && !pg_settings_stored_nothing()) {', '}');
 
 	pg_assert_true($block !== '', 'pg_settings_apply() has its success block');
 	pg_assert_true(strpos($block, 'pg_system_status_forget();') !== false, 'the dialog save drops the System Status cache when it wrote without errors');
@@ -102,7 +102,7 @@ function test_system_status_forget_after_a_dialog_settings_save()
 function test_system_status_forget_after_a_page_settings_save()
 {
 	$code = system_status_forget_code('includes/settings/screen.php');
-	$block = system_status_forget_between($code, 'if (!$liveform->check_form_errors()) {', '$liveform->add_notice(');
+	$block = system_status_forget_between($code, 'if (!$liveform->check_form_errors() && !pg_settings_stored_nothing()) {', '$liveform->add_notice(');
 
 	pg_assert_true($block !== '', 'screen.php has its success block');
 	pg_assert_true(strpos($block, 'pg_system_status_forget();') !== false, 'the page save drops the System Status cache when it wrote without errors');

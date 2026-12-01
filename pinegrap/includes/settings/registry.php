@@ -1183,6 +1183,47 @@ function pg_settings_go($url = null)
 
 
 /**
+ * A save module says its post stored nothing (Add a mailbox's Test
+ * connection tries a server and keeps the result only in the session):
+ * the screen and the dialog then add no "saved" line and write no Site Log
+ * or audit line. Called with a bool to set it, without one to read it.
+ *
+ * @param bool|null $set
+ * @return bool
+ */
+function pg_settings_stored_nothing($set = null)
+{
+    static $nothing = false;
+
+    if ($set !== null) {
+        $nothing = (bool) $set;
+    }
+
+    return $nothing;
+}
+
+
+/**
+ * The general line a finished save is answered with, or '' when the post
+ * stored nothing (pg_settings_stored_nothing()): a test's own notice is then
+ * all that is said.
+ *
+ * @param string $language a panel language to say it in, '' for the current
+ * @return string
+ */
+function pg_settings_saved_line($language = '')
+{
+    if (pg_settings_stored_nothing()) {
+        return '';
+    }
+
+    return ($language !== '')
+        ? lang(array('string' => 'The Site Settings have been saved.', 'language' => $language))
+        : lang('The Site Settings have been saved.');
+}
+
+
+/**
  * The old anchors of a card that left Site Settings for a service's page of
  * Connections: a link to one opens that page, not the dialog. Pure.
  *

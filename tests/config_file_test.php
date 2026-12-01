@@ -264,3 +264,35 @@ function test_config_file_install_content_leaves_out_empty_settings()
 
 	pg_assert_same($tail, substr($with_ca, -strlen($tail)), 'CA line before the closing tag');
 }
+
+// A save of config.php tells OPcache, so the next request includes the new
+// file and not the cached one of before the write (the window in which a
+// second save wrote the old values back).
+function test_config_file_write_asks_opcache_to_forget_the_file()
+{
+	$dir = sys_get_temp_dir() . '/pg_config_write_' . uniqid();
+	mkdir($dir);
+	$file = $dir . '/config.php';
+	file_put_contents($file, "<?php\ndefine('PG_A', 'old');\n?>");
+	$asked = array();
+
+	pg_opcache_forget(null, function ($path) use (&$asked) {
+		$asked[] = $path;
+		return true;
+	});
+
+	try {
+		$written = pg_write_config_file("<?php\ndefine('PG_A', 'new');\n?>", $file);
+		$refused = pg_write_config_file('  ', $file);
+	} finally {
+		pg_opcache_forget(null, false);
+	}
+
+	pg_assert_true($written, 'written');
+	pg_assert_false($refused, 'empty text refused');
+	pg_assert_same(array($file), $asked, 'only the successful write asks');
+	pg_assert_same("<?php\ndefine('PG_A', 'new');\n?>", file_get_contents($file));
+
+	@unlink($file);
+	@rmdir($dir);
+}

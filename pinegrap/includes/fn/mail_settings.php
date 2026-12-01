@@ -70,6 +70,35 @@ function pg_mail_settings_smtp_ready($host, $user, $password)
 }
 
 /**
+ * What the system SMTP server still lacks to send, named for the pills of
+ * E-mail sending: 'password' when a server and a user name are stored
+ * without the password the user name signs in with, else ''. Pure.
+ *
+ * @param string $host
+ * @param string $user
+ * @param string $password
+ * @return string password | ''
+ */
+function pg_mail_settings_smtp_missing($host, $user, $password)
+{
+    return (((string) $host !== '') && ((string) $user !== '') && ((string) $password === '')) ? 'password' : '';
+}
+
+/**
+ * pg_mail_settings_smtp_missing() of the stored system settings.
+ *
+ * @return string
+ */
+function pg_mail_settings_missing()
+{
+    return pg_mail_settings_smtp_missing(
+        defined('SYSTEM_SMTP_HOSTNAME') ? (string) SYSTEM_SMTP_HOSTNAME : '',
+        defined('SYSTEM_SMTP_USERNAME') ? (string) SYSTEM_SMTP_USERNAME : '',
+        defined('SYSTEM_SMTP_PASSWORD') ? (string) SYSTEM_SMTP_PASSWORD : ''
+    );
+}
+
+/**
  * The providers a site account for sending e-mail can be connected with:
  * those whose application is set up on Connections.
  *

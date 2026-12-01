@@ -10,7 +10,7 @@ module: mail_sending_rows
 
 ## What does How e-mail leaves say?
 - A value row a kind of mail (Design examples' Value rows): "System e-mail" and "Campaigns", each one sentence of what happens today (`pg_mail_way_read()` → `pg_mail_way_now()`), in `email()`'s order: the account chosen for the kind, the sending service switched on, the kind's own server, PHP mail(), else "Cannot leave". Campaigns may follow system e-mail (`core/mail-campaign-way.md`).
-- The head: "System e-mail through X · campaigns the same way" (or "· campaigns through Y"); pill Ready, Not set up (no `pg_mail_settings_ready()`, as the tab's pill), Sign-in needed (an account to connect again).
+- The head: "System e-mail through X · campaigns the same way" (or "· campaigns through Y"); pill Ready, Not set up (no `pg_mail_settings_ready()`, as the tab's pill), Password missing, Sign-in needed (an account to connect again).
 - System e-mail's Change opens the drawer `pgset-mail-way`; Campaigns' Change opens `pgset-mail-campaign-way` (EM3).
 
 ## What is the ways sheet?

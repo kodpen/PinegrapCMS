@@ -212,11 +212,25 @@ window.pgSettingsFoldPick = function (keys, asks) {
         }
     };
 
+    // The page's notice of the last save ("The Site Settings have been
+    // saved.") is about the tab it was made from: a person's change of tab
+    // takes it away, so it is never read as the other tab's. The dialog says
+    // a save in a toast of its own.
+    function choose(tab) {
+        if ((tab.getAttribute('aria-selected') !== 'true') && !tab.closest('#pg_settings_modal')) {
+            document.querySelectorAll('#content .software_notice').forEach(function (notice) {
+                notice.remove();
+            });
+        }
+
+        show(tab);
+    }
+
     document.addEventListener('click', function (event) {
         var tab = event.target.closest ? event.target.closest('[data-pg-set-tab]') : null;
 
         if (tab) {
-            show(tab);
+            choose(tab);
         }
     });
 
@@ -232,7 +246,7 @@ window.pgSettingsFoldPick = function (keys, asks) {
         var next = tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length];
 
         event.preventDefault();
-        show(next);
+        choose(next);
         next.focus();
     });
 })();
@@ -13293,6 +13307,30 @@ var pgSettingsModal = (function () {
 
 
     /**
+     * Values the pane's own script wrote with nobody's hand on the page --
+     * Add a mailbox's sheet filling what its test found, after the save's
+     * answer -- are the pane's, not a fill: they are kept and count as a
+     * change the operator has not saved yet. Without this sweep() put them
+     * back and the sheet's Details came up empty in the dialog.
+     */
+    window.pgSettingsAdopt = function (list) {
+
+        if (!held) {
+            return;
+        }
+
+        Array.prototype.forEach.call(list || [], function (control) {
+            for (var i = 0; i < held.length; i++) {
+                if (held[i][0] === control) {
+                    held[i][1] = valueOf(control);
+                    touched = true;
+                }
+            }
+        });
+    };
+
+
+    /**
      * The form's controls: form.elements, not the form's descendants, as a
      * card's drawer (a target language, a department) sits outside the form
      * and joins its fields to it by their form attribute.
@@ -14645,9 +14683,11 @@ window.pgCodeEditorReady = function (markup, done) {
     /**
      * One toast in the dialog says the save went through: under the head of
      * the pane, or of the drawer the save came from, where the operator is
-     * looking. The endpoint ends every save with the general
-     * confirmation; a card that said something of its own ("The agent was
-     * saved.") is heard instead of it. A toast still up from the last save
+     * looking. The endpoint ends every save that stored something with the
+     * general confirmation; a card that said something of its own ("The
+     * agent was saved.") is heard instead of it. A post that only tested
+     * (Add a mailbox's Test connection) has no general line, and its own
+     * sentences are all kept. A toast still up from the last save
      * goes first, so there is never more than one. A long confirmation (an
      * address to note) stays until it is closed.
      */
@@ -14656,7 +14696,7 @@ window.pgCodeEditorReady = function (markup, done) {
         var host = byId('pg_settings_modal_saved');
         var list = (notices && notices.length) ? notices.slice() : [];
 
-        if (list.length > 1) {
+        if ((list.length > 1) && (list[list.length - 1] === say('saved'))) {
             list.pop();
         }
 
