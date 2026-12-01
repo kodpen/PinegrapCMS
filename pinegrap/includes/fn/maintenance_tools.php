@@ -568,7 +568,7 @@ function pg_maintenance_tools_row_html($tools)
                 . (($a['title'] !== '') ? ' title="' . h($a['title']) . '"' : '') . '>'
                 . '<i class="bi ' . h($a['icon']) . '" aria-hidden="true"></i><span class="pg-btn-label" id="' . h($id) . '_state">' . h($a['label']) . '</span></button>';
             $result = '
-                        <div class="w-100 pg-text-2 d-none" id="' . h($id) . '_result" role="status"><span id="' . h($id) . '_message"></span></div>';
+                            <div class="pg-text-2 mt-2 d-none" id="' . h($id) . '_result" role="status"><span id="' . h($id) . '_message"></span></div>';
         } elseif (is_array($a) && ($a['kind'] === 'link')) {
             $button = '<a href="' . h($a['href']) . '" class="pg-button pg-button-ghost pg-button-sm">' . h($a['label']) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>';
         } elseif (is_array($a) && ($a['kind'] === 'push')) {
@@ -583,13 +583,13 @@ function pg_maintenance_tools_row_html($tools)
 
         $items .= '
                 <li' . (($attrs !== '') ? $attrs : '') . ' data-pg-tool-line="' . h($tool['key']) . '">
-                    <div class="d-flex flex-wrap align-items-center gap-3 py-3 border-bottom">
-                        <i class="bi ' . h($tool['icon']) . ' fg-secondary" aria-hidden="true"></i>
+                    <div class="d-flex align-items-start gap-3 py-3 border-bottom">
+                        <i class="bi ' . h($tool['icon']) . ' fg-secondary flex-shrink-0 mt-1" aria-hidden="true"></i>
                         <div class="flex-grow-1 min-w-0">
                             <div class="d-flex flex-wrap align-items-baseline column-gap-3"><span class="pg-field-label">' . h($tool['name']) . '</span>' . $note . '</div>
-                            <div class="pg-text-2 fg-secondary">' . h($tool['hint']) . '</div>' . $facts . '
-                        </div>
-                        ' . $button . $result . '
+                            <div class="pg-text-2 fg-secondary">' . h($tool['hint']) . '</div>' . $facts . $result . '
+                        </div>' . (($button !== '') ? '
+                        <div class="flex-shrink-0">' . $button . '</div>' : '') . '
                     </div>
                 </li>';
     }
