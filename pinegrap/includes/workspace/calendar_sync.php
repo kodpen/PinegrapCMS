@@ -1157,13 +1157,14 @@ function ws_calsync_plans_switch($user_id, $on)
         return array('ok' => false, 'error' => lang('Connect your account first.'));
     }
 
-    $state = ws_calsync_state_clean(array('plans' => true, 'provider' => $account['provider'], 'connection_id' => (int) $account['id']) + ($state ? $state : array()));
+    $on = ws_calsync_plans_on($state, $account);
+    $state = $on['state'];
 
     // Switched off and on again before the job removed the old plans
     // calendar: when the person deleted it in their account (the error a
     // plans write gives then asks for exactly this), it is forgotten here, or
     // the write would answer 404 again and no new calendar would be made.
-    if (!$state['plans'] && ($state['plans_calendar_id'] !== '')) {
+    if ($on['recheck']) {
         $there = ws_calsync_call($state['provider'], $account['id'], 'GET', '/calendars/' . rawurlencode($state['plans_calendar_id']));
 
         if (in_array((int) $there['status'], array(404, 410), true)) {
@@ -1171,13 +1172,29 @@ function ws_calsync_plans_switch($user_id, $on)
         }
     }
 
-    $state['plans'] = true;
-
     if (!ws_calsync_state_save($user_id, $state)) {
         return array('ok' => false, 'error' => lang('This site has no encryption key, so it cannot keep the connection.'));
     }
 
     return ws_calsync_sync($user_id);
+}
+
+/**
+ * The state the plans switch turned on keeps, and whether the account must
+ * first be asked for the plans calendar of an earlier switch on: the switch
+ * was off while that calendar still waited for the job to remove it. Read
+ * before the switch is set, which is what tells the two apart.
+ *
+ * @param array $state   ws_calsync_state_clean(), array() for none
+ * @param array $account ws_calsync_plans_account()
+ * @return array state, recheck
+ */
+function ws_calsync_plans_on($state, $account)
+{
+    $recheck = $state && !$state['plans'] && ($state['plans_calendar_id'] !== '');
+    $state = ws_calsync_state_clean(array('plans' => true, 'provider' => (string) $account['provider'], 'connection_id' => (int) $account['id']) + ($state ? $state : array()));
+
+    return array('state' => $state, 'recheck' => $recheck);
 }
 
 /**
@@ -1819,6 +1836,23 @@ function ws_calsync_plans_post($user_id)
 }
 
 /**
+ * The name of the calendar the plans switch speaks of: the account's found
+ * for writing, else the stored provider's, so a plans calendar still waiting
+ * for removal while the account is disconnected is named too.
+ *
+ * @param array|null $account ws_calsync_plans_account()
+ * @param array      $state   ws_calsync_state_clean()
+ * @return string
+ */
+function ws_calsync_plans_calendar_name($account, $state)
+{
+    $names = ws_calsync_provider_names();
+    $provider = $account ? (string) $account['provider'] : ($state ? (string) $state['provider'] : '');
+
+    return isset($names[$provider]) ? $names[$provider]['name'] : '';
+}
+
+/**
  * The switch "Write my plans to my calendar", empty when the site offers no
  * provider.
  *
@@ -1835,7 +1869,7 @@ function ws_calsync_plans_card($user_id)
     $state = ws_calsync_state($user_id);
     $on = $state && $state['plans'];
     $account = ws_calsync_plans_account($user_id, $state);
-    $calendar = $account ? $names[$account['provider']]['name'] : '';
+    $calendar = ws_calsync_plans_calendar_name($account, $state);
     $failed = $on && (!$account || ($state['error'] !== ''));
     $link = ' <a href="workspace_calendar_feed.php#ws-calendar-sync">' . h(lang('Calendar subscription')) . '</a>';
     $meta = '<div class="pg-text-meta" id="ws-calsync-plans-text">';
@@ -1869,7 +1903,7 @@ function ws_calsync_plans_card($user_id)
             <input type="hidden" name="my_calendar_action" value="calsync_plans">
             <div class="pg-card-inner-row">
                 <span class="pg-icon-tile pg-icon-tile-lg pg-tone-violet" aria-hidden="true"><span class="bi bi-calendar-check"></span></span>
-                <div class="ws-calsync-plans-text"><strong class="pg-list-row-title">' . h($title) . '</strong>' . $meta . '</div>
+                <div class="ws-calsync-plans-text"><strong class="connections-row-name">' . h($title) . '</strong>' . $meta . '</div>
                 <input type="checkbox" class="pg-switch" name="plans_on" value="1" id="ws-calsync-plans-on" aria-label="' . h($title) . '" aria-describedby="ws-calsync-plans-text"'
                     . ($on ? ' checked' : '') . ((!$account && !$on) ? ' disabled' : '') . '>
             </div>

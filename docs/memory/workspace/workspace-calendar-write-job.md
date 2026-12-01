@@ -20,5 +20,6 @@ description: When a person's tasks and plans are written to their Google or Outl
 - A plans create answered 404: the error asks to switch writing plans off and on again.
 - Switching on while the job has not yet removed the old calendar (off sets `left` 1, the removal waits for a run) asks the account for it (GET `/calendars/{id}`); 404 or 410 forgets it (`ws_calsync_forget_plans_calendar()`, pure, tested: id, `plans_written`, the plan events' Outlook ids) and the write makes a new one.
 - Bug hunt (2026-11-29): before, switching on again at once wrote with the deleted id and the same error came back.
+- Bug hunt (2026-12-01): that check read the switch after it was set on and never ran; `ws_calsync_plans_on()` (pure, tested) now tells it from the state before the switch.
 
 Related: `workspace-calendar-write.md`, `workspace-calendar-write-plans.md`. Test: `tests/workspace_calendar_sync_test.php`.
