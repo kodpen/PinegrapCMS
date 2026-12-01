@@ -528,6 +528,7 @@ function ws_mail_send_error_text($error, $detail = '')
         'too_many_files'  => lang(array('string' => 'An e-mail carries at most {var:1} files.', 'vars' => WS_MAIL_SEND_FILES)),
         'files_too_large' => lang(array('string' => 'The files of an e-mail are at most {var:1} MB together.', 'vars' => (int) (WS_MAIL_SEND_FILES_BYTES / 1048576))),
         'file_refused'    => $detail,
+        'file_unreadable' => lang(array('string' => 'The file {var:1} could not be read, so the e-mail was not sent.', 'vars' => $detail)),
         'unknown_domain'  => $detail,
         'hourly'          => lang(array('string' => 'You have sent {var:1} e-mails in the last hour; try again later.', 'vars' => WS_MAIL_SEND_HOURLY)),
         'not_failed'      => lang('This e-mail is not waiting to be sent again.'),
@@ -798,12 +799,13 @@ function ws_mail_send_headers($item)
  * the mail it answers, and the files of the item's messages by path, read
  * when the mail leaves.
  *
- * @param array $item  ws_mail_items row
- * @param array $box   ws_mail_boxes row
- * @param array $route ws_mail_reply_route()
+ * @param array      $item  ws_mail_items row
+ * @param array      $box   ws_mail_boxes row
+ * @param array      $route ws_mail_reply_route()
+ * @param array|null $files ws_mail_send_files(), read here when null
  * @return array
  */
-function ws_mail_send_properties($item, $box, $route)
+function ws_mail_send_properties($item, $box, $route, $files = null)
 {
     // An answer quotes the mail it answers, read again when it leaves.
     $answered = ((string) ($item['in_reply_to'] ?? '') !== '')
@@ -847,27 +849,67 @@ function ws_mail_send_properties($item, $box, $route)
         $properties['connection'] = (int) $route['connection'];
     }
 
-    if ((int) $item['message_id'] > 0) {
-        $files = db_items("SELECT m.file_id, m.file_name, f.name
-            FROM ws_messages m
-            INNER JOIN files f ON f.id = m.file_id
-            WHERE m.sender_kind = 'mail' AND m.sender_id = '" . (int) $item['id'] . "' AND m.file_id > 0 AND m.deleted_at = 0
-            ORDER BY m.id");
+    $files = is_array($files) ? $files : ws_mail_send_files($item);
 
-        foreach ((array) $files as $file) {
-            // A file moved to the object store is read through its local copy.
-            $path = pg_file_local_copy((int) $file['file_id']);
-
-            if ($path !== '') {
-                $properties['attachments'][] = array(
-                    'path' => $path,
-                    'name' => ((string) $file['file_name'] !== '') ? (string) $file['file_name'] : (string) $file['name'],
-                );
-            }
-        }
+    if ($files['attachments']) {
+        $properties['attachments'] = $files['attachments'];
     }
 
     return $properties;
+}
+
+/**
+ * The files an outgoing item leaves with: the files of its messages that
+ * are not deleted, each by the path of its local copy, and the names of
+ * those that cannot be read now (the Files row deleted, the object store
+ * not answering).
+ *
+ * @param array $item ws_mail_items row
+ * @return array attachments (path, name), missing (names)
+ */
+function ws_mail_send_files($item)
+{
+    if ((int) ($item['message_id'] ?? 0) <= 0) {
+        return array('attachments' => array(), 'missing' => array());
+    }
+
+    $rows = db_items("SELECT m.file_id, m.file_name, f.name
+        FROM ws_messages m
+        LEFT JOIN files f ON f.id = m.file_id
+        WHERE m.sender_kind = 'mail' AND m.sender_id = '" . (int) $item['id'] . "' AND m.file_id > 0 AND m.deleted_at = 0
+        ORDER BY m.id");
+
+    // A file moved to the object store is read through its local copy.
+    return ws_mail_send_attachments((array) $rows, 'pg_file_local_copy');
+}
+
+/**
+ * ws_mail_send_files() without the database: each row's path from the
+ * given local copy, or its name among the missing. email() skips a path it
+ * cannot read, so a file left out here would leave the mail without it
+ * while its card reads sent. Pure.
+ *
+ * @param array[]  $rows       file_id, file_name, name (null when the Files row is gone)
+ * @param callable $local_copy file id => path, '' when it cannot be read
+ * @return array attachments (path, name), missing (names)
+ */
+function ws_mail_send_attachments($rows, $local_copy)
+{
+    $out = array('attachments' => array(), 'missing' => array());
+
+    foreach ((array) $rows as $row) {
+        $name = ((string) ($row['file_name'] ?? '') !== '') ? (string) $row['file_name'] : (string) ($row['name'] ?? '');
+        $path = isset($row['name']) ? (string) call_user_func($local_copy, (int) $row['file_id']) : '';
+
+        if ($path === '') {
+            $out['missing'][] = $name;
+            continue;
+        }
+
+        $out['attachments'][] = array('path' => $path, 'name' => $name);
+    }
+
+    return $out;
 }
 
 /**
@@ -892,7 +934,17 @@ function ws_mail_send_dispatch($item, $previous)
         return 'failed';
     }
 
-    $properties = ws_mail_send_properties($item, $box, $route);
+    // A file that cannot be read now fails the mail, which can be sent
+    // again, rather than letting it leave without the file.
+    $files = ws_mail_send_files($item);
+
+    if ($files['missing']) {
+        ws_mail_send_outcome(0, 'failed', $ref, ws_mail_send_error_text('file_unreadable', implode(', ', $files['missing'])), '');
+
+        return 'failed';
+    }
+
+    $properties = ws_mail_send_properties($item, $box, $route, $files);
 
     if (pg_mail_job_alive()) {
         $outbox_id = pg_mail_enqueue(array_merge($properties, array('on_outcome' => WS_MAIL_SEND_HANDLER, 'outcome_ref' => $ref)));

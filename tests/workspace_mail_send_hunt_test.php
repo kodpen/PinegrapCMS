@@ -32,3 +32,23 @@ function test_workspace_mail_send_hunt_address_with_name()
 	pg_assert_same(array('ali@example.com'), $input['to'], 'To is the address');
 	pg_assert_same(array('can@example.com'), $input['cc'], 'Cc is the address');
 }
+
+function test_workspace_mail_send_hunt_unreadable_file_stops_the_mail()
+{
+	$rows = array(
+		array('file_id' => 4, 'file_name' => 'invoice.pdf', 'name' => 'invoice-4.pdf'),
+		array('file_id' => 5, 'file_name' => '', 'name' => 'photo.jpg'),
+		array('file_id' => 6, 'file_name' => 'gone.pdf', 'name' => null),
+	);
+	$copy = function ($id) {
+		return ($id === 4) ? '/tmp/invoice-4.pdf' : '';
+	};
+	$found = ws_mail_send_attachments($rows, $copy);
+	pg_assert_same(array(array('path' => '/tmp/invoice-4.pdf', 'name' => 'invoice.pdf')), $found['attachments'], 'the file that can be read');
+	pg_assert_same(array('photo.jpg', 'gone.pdf'), $found['missing'], 'one whose bytes cannot be read, one whose Files row is gone');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/mail_send.php');
+	pg_assert_contains('LEFT JOIN files f ON f.id = m.file_id', $source, 'a file deleted from Files is still counted');
+	pg_assert_contains("if (\$files['missing']) {", $source, 'a missing file fails the send rather than dropping the file');
+	pg_assert_contains("'file_unreadable'", $source, 'with its own reason');
+}
