@@ -2,13 +2,13 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Site Settings › E-mail's save: each tab's old save module, for a tab the
- * reader may open. E-mail sending's writes every field of its cards, so it
- * runs only when its cards were posted (the panel's hidden field,
- * pg_email_tab_panel_html()): Bring in an .eml file posts a form of its own
- * to the category's page and must never blank the sending settings.
- * Mailboxes' acts only on the buttons and fields it finds, so it runs
- * whenever its tab may be opened. A refusal of the first stops the second.
+ * Site Settings › E-mail's save: one tab's old save module, for a tab the
+ * reader may open (pg_email_save_parts()). Both tabs are one form: a post
+ * carrying one of the Mailboxes tab's own buttons runs the Mailboxes save
+ * alone, as E-mail sending's writes every field of its cards from whatever
+ * the page held; any other post runs E-mail sending's when its cards were
+ * posted (the panel's hidden field, pg_email_tab_panel_html()). Bring in an
+ * .eml file posts a form of its own, without the sending cards.
  *
  * Runs in the scope of includes/settings/screen.php or of
  * pg_settings_apply(), after the token check and after post_value() is
@@ -24,12 +24,14 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     exit;
 }
 
-$email_save_tabs = pg_settings_tabs_open(pg_settings_category('email'), pg_settings_reader($user));
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_settings_tabs.php');
 
-if (isset($email_save_tabs['sending']) && (post_value('email_sending_tab') !== null)) {
+$email_save_parts = pg_email_save_parts(pg_settings_tabs_open(pg_settings_category('email'), pg_settings_reader($user)), $_POST);
+
+if (in_array('sending', $email_save_parts, true)) {
     include(PG_FUNCTIONS_DIR . '/includes/settings/mail_sending.save.php');
 }
 
-if (isset($email_save_tabs['mailboxes']) && !$liveform->check_form_errors()) {
+if (in_array('mailboxes', $email_save_parts, true)) {
     include(PG_FUNCTIONS_DIR . '/includes/settings/mailboxes.save.php');
 }

@@ -134,3 +134,40 @@ function pg_email_tab_panel_html($key, $tab, $cards, $tabbed, $shown)
         . '<input type="hidden" name="' . h($key . '_' . $tab . '_tab') . '" value="1">'
         . $cards . '</div>';
 }
+
+/**
+ * The Mailboxes tab's own buttons, by their posted name: Finish of Add a
+ * mailbox and a box drawer's save, Test connection (the sheet's and a
+ * box's), Turn off or on, Remove, Bring in an .eml file, Allow again, and
+ * the incoming mail rules' Add rule and Delete. Pure.
+ *
+ * @return string[]
+ */
+function pg_email_mailbox_actions()
+{
+    return array('ws_mail_box_save', 'ws_mail_add_test', 'ws_mail_test', 'ws_mail_switch', 'ws_mail_remove',
+        'ws_mail_eml', 'ws_mail_allow', 'ws_mail_rule_add', 'ws_mail_rule_delete');
+}
+
+/**
+ * Which tab's save a post of Site Settings › E-mail runs (email.save.php).
+ * Both tabs are one form, so a post carries the fields of both: a post that
+ * names a mailbox action runs the Mailboxes save alone, never E-mail
+ * sending's (which writes every field of its cards, from whatever the page
+ * held); any other post runs E-mail sending's when its cards were posted,
+ * and no mailbox action. A tab the reader may not open never runs. Pure.
+ *
+ * @param array $tabs the reader's open tabs (pg_settings_tabs_open())
+ * @param array $post $_POST
+ * @return string[] sending and/or mailboxes, in that order
+ */
+function pg_email_save_parts($tabs, $post)
+{
+    foreach (pg_email_mailbox_actions() as $action) {
+        if (array_key_exists($action, $post)) {
+            return isset($tabs['mailboxes']) ? array('mailboxes') : array();
+        }
+    }
+
+    return (isset($tabs['sending']) && array_key_exists('email_sending_tab', $post)) ? array('sending') : array();
+}
