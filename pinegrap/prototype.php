@@ -838,6 +838,13 @@ if (($pg_proto_start['id'] > 0) && ($pg_proto_link_bundle <= 0)) {
     $pg_proto_start_shown = pg_proto_link_page_shown((string) $pg_proto_link['audience'], pg_proto_link_page_access($pg_proto_start['id']));
 }
 
+// The page drawn counts as opened through the link, a move inside too
+// (pg_proto_link_page_counts()), once the frame is signed: without a key
+// nothing is drawn. A phone preview's link and a bundle's record nothing.
+if (pg_proto_link_page_counts($pg_proto_method, $pg_proto_client['class'], $pg_proto_start['id'], $pg_proto_start['fallback'], $pg_proto_start_shown && ($pg_proto_frame_url !== ''), $pg_proto_link)) {
+    pg_proto_link_record_page($pg_proto_link, $pg_proto_start['id'], $pg_proto_now);
+}
+
 // A phone link ("Preview on a phone"): the page at the phone's own width
 // under one thin line, which asks the changed-since address and draws the
 // page again after a save (includes/fn/prototype_phone_view.php).
