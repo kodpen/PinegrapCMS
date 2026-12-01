@@ -15531,6 +15531,74 @@ html[data-bs-theme="dark"] .ws-group-icon {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* A direct message's head: the other person's picture and name over
+   "Online" or their last seen, one button that opens their card. */
+.ws-direct-who {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.ws-direct-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.ws-direct-heading {
+  min-width: 0;
+  margin: 0;
+}
+.ws-direct-names .ws-head-name {
+  font-weight: 600;
+}
+.ws-direct-seen {
+  font-size: .75rem;
+  color: var(--pg-fg-2);
+}
+/* "New direct message": a search field over the people. */
+.ws-direct-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: .125rem;
+  margin-top: .75rem;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.ws-direct-pick {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  width: 100%;
+  padding: .5rem;
+  border: 0;
+  border-radius: var(--pg-border-radius);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.ws-direct-pick:hover,
+.ws-direct-pick:focus-visible {
+  background: var(--pg-bg-1);
+}
+.ws-direct-pick-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.ws-direct-pick-name {
+  font-weight: 600;
+}
+/* The list's "Direct messages": a face in the row's icon place. */
+.ws-side-face {
+  --bs-avatar-size: 1.25rem;
+  flex: 0 0 auto;
+}
 .ws-head-tags {
   display: flex;
   flex: 0 100 auto;

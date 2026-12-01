@@ -89,6 +89,8 @@ function workspace_mail_room_hidden_test_readers()
 		// pair's row and the person's own list by the kind; an event's
 		// channel by id.
 		'includes/workspace/direct.php::ws_direct_open'                    => array('id'),
+		// The Workspace row's count of unread direct messages, by the kind.
+		'includes/workspace/access.php::ws_direct_unread_count'            => array('direct'),
 		'includes/workspace/direct.php::ws_direct_pair_ids'                => array('direct'),
 		'includes/workspace/direct.php::ws_directs_for'                    => array('direct'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),

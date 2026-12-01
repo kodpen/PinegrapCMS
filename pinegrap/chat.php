@@ -551,6 +551,25 @@ function pg_chat_is_team_member($user_id)
     return $cache[$user_id];
 }
 
+/**
+ * Where a talk between the signed-in person and another account opens when
+ * both are of the team and the Workspace and direct messages are on: their
+ * direct message (workspace.php?direct=N). '' when the chat keeps it.
+ *
+ * @param int $target_user_id
+ * @return string
+ */
+function pg_chat_direct_url($target_user_id)
+{
+    if (((int) $target_user_id <= 0) || !defined('USER_ID') || !defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
+        return '';
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+
+    return ws_direct_url_for((int) USER_ID, (int) $target_user_id);
+}
+
 // ── User presentation helpers ────────────────────────────────────────────
 
 function pg_chat_presence($timestamp)
@@ -1606,6 +1625,15 @@ function pg_chat_handle_backend_action($action, $request)
 
         case 'chat_open':
             $target_user_id = isset($request['target_user_id']) ? (int) $request['target_user_id'] : 0;
+
+            // A talk between two people of the team opens as a direct
+            // message in the Workspace while it is on.
+            $direct_url = pg_chat_direct_url($target_user_id);
+
+            if ($direct_url !== '') {
+                return array('status' => 'success', 'data' => array('direct_url' => $direct_url));
+            }
+
             return pg_chat_open_backend_conversation($target_user_id);
 
         case 'chat_send':

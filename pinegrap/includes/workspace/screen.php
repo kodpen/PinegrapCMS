@@ -935,6 +935,11 @@ function ws_screen_config($viewer, $mode, $extra = array())
     // The writing box and its design windows (assets/js/workspace_editor.js).
     $strings = array_merge($strings, ws_editor_js_strings());
 
+    // Direct messages in the channel view (includes/workspace/direct.php).
+    if (function_exists('ws_direct_js_strings')) {
+        $strings = array_merge($strings, ws_direct_js_strings());
+    }
+
     // The repeat field in the task drawer (assets/js/workspace_recurrence.js).
     if (function_exists('ws_recurrence_js_strings')) {
         $strings = array_merge($strings, ws_recurrence_js_strings());
@@ -1097,6 +1102,9 @@ function ws_screen_config($viewer, $mode, $extra = array())
         // route the browsers ask for, null while the database has no calls.
         'calls'        => ws_calls_on() ? array('ice' => ws_call_ice_servers(), 'ring' => WS_CALL_RING, 'max' => WS_CALL_MAX_MEMBERS, 'background' => ws_call_background_config(ws_calls_settings())) : null,
         'open_channel' => 0,
+        // Direct messages are on (direct.php): a person's Message opens
+        // theirs, and the list's "+" offers a new one.
+        'direct'       => function_exists('ws_direct_on') && ws_direct_on(),
         // The longest message body the server takes (the composer's meter).
         'message_max'  => WS_MESSAGE_MAX,
         // The Design Canvas's icon on New canvas, in one colour like its neighbours.

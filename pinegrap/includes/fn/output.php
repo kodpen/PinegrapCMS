@@ -5004,7 +5004,14 @@ function output_menu($properties = false)
             // its tools dock's cells, their sum: one bounded count, as this
             // row draws on every panel page.
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/notice_places.php');
-            $menu_items[23]['badge'] = ws_notice_count((int) $user['id'], $ws_menu_rights);
+            // With them the unread lines of the person's direct messages
+            // and the chat's unread conversations: the list holds both
+            // ("Direct messages", "Site visitors"), and the chat's own row
+            // is not drawn for a team member while the Workspace is on.
+            $menu_chat = pg_chat_menu_row();
+            $ws_menu_chat_in = true;
+            $menu_items[23]['badge'] = ws_notice_count((int) $user['id'], $ws_menu_rights) + ws_direct_unread_count((int) $user['id'])
+                + (($menu_chat !== null) ? (int) $menu_chat['badge'] : 0);
             $menu_items[23]['badge_title'] = lang(array('string' => '{var:1} new item(s) for you', 'vars' => $menu_items[23]['badge']));
             // The panel holds the Workspace list - the channels, discussions,
             // groups and the workspace's screens - drawn by
@@ -5070,8 +5077,10 @@ function output_menu($properties = false)
     // CHAT. Slot 30, never reused: the chat's own page (conversations.php)
     // for any signed-in panel account while "Chat" is on, drawn right under
     // the Workspace's row, with the conversations not yet read as its count.
-    // backend.src.js asks chat_unread_check again every 60 seconds.
-    $menu_chat = pg_chat_menu_row();
+    // backend.src.js asks chat_unread_check again every 60 seconds. A team
+    // member reaches the chat from the Workspace list's "Site visitors"
+    // while the Workspace row is drawn, so the row is left out for them.
+    $menu_chat = empty($ws_menu_chat_in) ? pg_chat_menu_row() : null;
 
     if ($menu_chat !== null) {
         $menu_items[30] = $menu_chat;

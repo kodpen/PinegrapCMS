@@ -744,3 +744,52 @@ function ws_direct_other_id($channel, $user_id)
         WHERE channel_id = '" . (int) $channel['id'] . "' AND user_id <> '" . (int) $user_id . "'
         ORDER BY user_id LIMIT 1");
 }
+
+/**
+ * The address that opens the direct message between two accounts
+ * (workspace.php?direct=N) while the Workspace and direct messages are on
+ * and both are of the team; '' otherwise, when the chat keeps the talk.
+ * The chat's doors (?with=N, chat_open) ask it, so a talk between two
+ * people of the team opens in the Workspace.
+ *
+ * @param int $viewer_id the signed-in person
+ * @param int $user_id   the other person
+ * @return string
+ */
+function ws_direct_url_for($viewer_id, $user_id)
+{
+    $viewer_id = (int) $viewer_id;
+    $user_id = (int) $user_id;
+
+    if (($viewer_id <= 0) || ($user_id <= 0) || ($viewer_id === $user_id) || !ws_ready() || !ws_enabled() || !ws_direct_on()) {
+        return '';
+    }
+
+    if (!ws_rights_for_id($viewer_id)['member'] || !ws_rights_for_id($user_id)['member']) {
+        return '';
+    }
+
+    return OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?direct=' . $user_id;
+}
+
+/**
+ * The messages of the person's direct messages they have not read, for the
+ * Workspace row's count: one COUNT(*), 0 while direct messages are off.
+ *
+ * @param int $user_id
+ * @return int
+ */
+function ws_direct_unread_count($user_id)
+{
+    $user_id = (int) $user_id;
+
+    if (($user_id <= 0) || !ws_direct_on()) {
+        return 0;
+    }
+
+    return (int) db_value("SELECT COUNT(*) FROM ws_channel_members m
+        INNER JOIN ws_channels c ON c.id = m.channel_id AND c.kind = 'direct'
+        INNER JOIN ws_messages msg ON msg.channel_id = c.id AND msg.id > m.last_read_id AND msg.deleted_at = 0
+            AND msg.sender_kind <> 'system' AND NOT (msg.sender_kind = 'user' AND msg.sender_id = '" . $user_id . "')
+        WHERE m.user_id = '" . $user_id . "'");
+}

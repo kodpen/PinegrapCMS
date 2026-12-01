@@ -3702,7 +3702,9 @@ function pg_chat_doors_init() {
     // conversation on the chat page.
     var requested = parseInt((window.location.search.match(/[?&]chat=(\d+)/) || [])[1], 10);
 
-    if (requested && document.getElementById('menu_item_30')) {
+    // A team member's chat row is the Workspace's while the Workspace is on
+    // (slot 23 holds the chat's "Site visitors"), so either row leads there.
+    if (requested && (document.getElementById('menu_item_30') || document.getElementById('menu_item_23'))) {
         window.location.replace(pg_chat_page_url('chat=' + requested));
         return;
     }

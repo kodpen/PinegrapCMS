@@ -24,6 +24,14 @@ if (!pg_chat_enabled()) {
     output_error(lang('Chat is not available right now.'));
 }
 
+// ?with=N for a person of the team opens their direct message in the
+// Workspace while it is on (pg_chat_direct_url()).
+$pg_chat_direct = pg_chat_direct_url((int) ($_GET['with'] ?? 0));
+
+if ($pg_chat_direct !== '') {
+    go($pg_chat_direct);
+}
+
 echo
 pg_page_shell([
         'title' => lang('Chat'),

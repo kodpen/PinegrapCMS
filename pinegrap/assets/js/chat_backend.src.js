@@ -1121,6 +1121,13 @@
 
             var data = response.data;
 
+            // A person of the team: the talk is their direct message in the
+            // Workspace (pg_chat_direct_url()).
+            if (data.direct_url) {
+                window.location.href = data.direct_url;
+                return;
+            }
+
             openConversationView({
                 id: data.id,
                 title: data.peer ? data.peer.name : '',
