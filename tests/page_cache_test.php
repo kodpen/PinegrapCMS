@@ -138,6 +138,9 @@ function test_page_cache_decide_reasons()
 		'toolbar' => array('toolbar' => true),
 		'access' => array('access_control_type' => 'private'),
 		'mobile' => array('mobile' => true),
+		// An address on the maintenance list sees the site; a shared cache
+		// must not keep that page and hand it to everyone else.
+		'maintenance' => array('maintenance' => true),
 		'marker' => array('cookies' => array('pg_nc' => '1')),
 		'consent' => array('cookies' => array('pg_consent' => '1.a1.m0')),
 		'signed_in' => array('cookies' => array('software' => array('auth' => 'x'))),
