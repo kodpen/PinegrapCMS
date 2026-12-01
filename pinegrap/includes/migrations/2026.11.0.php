@@ -286,6 +286,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_ws_direct_kind();          // 11.0.294
 	upgrade_2026_11_0_app_mail_send();           // 11.0.295
 	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
+	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
 
 }
 
@@ -10094,5 +10095,66 @@ function upgrade_2026_11_0_prototype_link_pages() {
 	}
 
 	install_add_column('prototype_links', 'pages_opened', "TEXT NULL");
+
+}
+
+
+
+// 11.0.297 - The team's chat talks move into direct messages
+// (includes/workspace/direct_move.php; owner, poll 274). Every
+// chat_conversations row of channel 'backend' whose two sides are both of
+// the team now, open or closed, oldest first, is written into the pair's
+// direct message and deleted from the chat tables, one transaction a
+// conversation; a talk with an account outside the team stays the chat's.
+// A rerun finds only what has not moved. No column is added: the step only
+// moves rows, pausing between talks when the pass's time is used up.
+function upgrade_2026_11_0_ws_direct_chat_move() {
+
+	$kind = install_table_exists('ws_channels') ? install_column_info('ws_channels', 'kind') : null;
+
+	if (!install_table_exists('chat_conversations') || !install_table_exists('chat_messages')) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'chat_conversations')));
+
+		return;
+	}
+
+	if (!is_array($kind) || (strpos((string) $kind['Type'], "'direct'") === false)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels.kind direct')));
+
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/direct_move.php');
+
+	if (!ws_ready(true)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_messages')));
+
+		return;
+	}
+
+	$moved = 0;
+	$after = 0;
+
+	while ($rows = ws_direct_move_candidates($after)) {
+		foreach ($rows as $row) {
+			$after = (int) $row['id'];
+
+			if (($moved > 0) && (install_pass_seconds() >= install_pause_budget())) {
+				install_ran(lang(array('string' => 'Workspace: {var:1} chat talks of the team moved to direct messages', 'vars' => $moved)));
+				install_pause(lang('Workspace: the team\'s chat talks are being moved to direct messages; the rest follow in the next pass'));
+			}
+
+			if (ws_direct_move_conversation($row) === 'moved') {
+				$moved++;
+			}
+		}
+	}
+
+	if ($moved > 0) {
+		install_ran(lang(array('string' => 'Workspace: {var:1} chat talks of the team moved to direct messages', 'vars' => $moved)));
+		install_note('Workspace: the chat talks between two people of the team are now their direct messages.');
+	} else {
+		install_skipped(lang('Workspace: no chat talk of the team left to move to direct messages'));
+	}
 
 }
