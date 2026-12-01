@@ -343,6 +343,14 @@
 
         this.saving = false;
         this.saveMenu = null;
+        // A presentation's save: the slides drawn for it, "Save as a
+        // presentation" asked, what the last save wrote and whether the
+        // .png canvas was told it may become one.
+        this.pptxSlides = null;
+        this.asPresentation = false;
+        this.lastSaveKind = '';
+        this.lastSaveTo = false;
+        this.pptxSaid = false;
         this.fxId = 'pgie-fx-' + (++serial);
         // Layers: the selected ids, a drag on the stage, copied layers,
         // loaded pictures by address, and whether the SVG is out of date.
@@ -509,6 +517,11 @@
         var self = this, mini = this.tools.mini;
         var theme = (this.opts.theme === 'dark' || this.opts.theme === 'light') ? this.opts.theme : panelTheme();
         var name = this.opts.fileName || (this.opts.blank ? this.blankName() : '');
+
+        // A new presentation's head names the file Save writes.
+        if (name && this.opts.presentation && !this.opts.fileId && !/\.pptx$/i.test(name)) {
+            name += '.pptx';
+        }
 
         this.saveBox = el('div', { class: 'pgie-savebox' });
         this.head = this.buildHead(name || t('dialog'));
@@ -1897,10 +1910,14 @@
             } });
         });
 
-        // The parts' own items (Export settings, Save as template) after
-        // the main button's; a channel's menu keeps to its own.
+        // The parts' own items after the main button's, in their order
+        // (an item's order, 50 without one): the scene's picture, video,
+        // GIF, the PDF, Export settings, Save as template. A channel's menu
+        // keeps to its own.
         if (!c.channel) {
-            items = items.concat(Editor.menuItems.map(function (item) { return item.call(self); }));
+            items = items.concat(Editor.menuItems.map(function (item, i) {
+                return { item: item, at: ((typeof item.order === 'number') ? item.order : 50) * 1000 + i };
+            }).sort(function (a, b) { return a.at - b.at; }).map(function (row) { return row.item.call(self); }));
         }
 
         this.saveMenu = el('div', { class: 'pgie-menu', role: 'menu', 'aria-label': t('moreSave') }, items);
@@ -2315,11 +2332,32 @@
         this.hideMessage();
         this.setSaving(true);
         this.layersReady().then(function () {
+            // A presentation sends a picture of each scene at rest.
+            return (self.saveKind(mode) === 'pptx') ? self.drawSlides().then(function (slides) { self.pptxSlides = slides; }) : null;
+        }).then(function () {
             self.send(mode);
         }, function () {
+            self.pptxSlides = null;
+            self.asPresentation = false;
             self.setSaving(false);
             self.showMessage(t('saveError'), true);
         });
+    };
+
+    // What a canvas's save writes over, as or beside its file: pptx, a slide
+    // per scene (M.canvasSaveKind(); "Save as a presentation" asks for it on
+    // a .png canvas), or png. A picture's save, a canvas posted elsewhere
+    // (url, the Workspace) and a copy sent away (to) are pictures.
+    Editor.prototype.saveKind = function (mode, to) {
+        if (!this.doc.artboard || to || ((mode !== 'new') && (mode !== 'replace') && (mode !== 'copy'))) {
+            return 'png';
+        }
+
+        if (this.asPresentation) {
+            return 'pptx';
+        }
+
+        return M.canvasSaveKind({ presentation: !!this.opts.presentation, scenes: M.sceneCount(this.doc), file: this.opts.fileId ? (this.opts.fileName || '') : '' });
     };
 
     // to: { url, name } posts the canvas in another channel instead
@@ -2371,8 +2409,15 @@
             }
 
             body.name = (this.opts.save && this.opts.save.name) || this.opts.fileName || (this.opts.presentation ? t('presentationName') : '');
-            // The Workspace's file keeps its data layers' frames, no rows.
-            body.picture = (this.drawArtboardBare && M.dataSendBare(mode, to)) ? this.drawArtboardBare() : this.drawArtboard();
+
+            if ((this.saveKind(mode, to) === 'pptx') && this.pptxSlides) {
+                body.kind = 'pptx';
+                body.slides = this.pptxSlides;
+                this.pptxSlides = null;
+            } else {
+                // The Workspace's file keeps its data layers' frames, no rows.
+                body.picture = (this.drawArtboardBare && M.dataSendBare(mode, to)) ? this.drawArtboardBare() : this.drawArtboard();
+            }
         } else {
             if (mode !== 'url') {
                 body.file_id = this.opts.fileId;
@@ -2396,6 +2441,12 @@
     // open document as it is: its pictures are not pointed at the files
     // written there, and the editor stays open.
     Editor.prototype.sent = function (r, to, mode) {
+        var presentation = !to && this.asPresentation;
+
+        this.asPresentation = false;
+        this.lastSaveKind = (r && r.kind) || 'png';
+        this.lastSaveTo = !!to;
+
         if (!r || (r.status !== 'success')) {
             this.setSaving(false);
             this.showMessage((r && r.message) || t((to && to.url) ? 'sendError' : 'saveError'), true);
@@ -2425,7 +2476,9 @@
             this.takePictures(r.pictures);
         }
 
-        this.saved({ file: r, doc: M.clone(this.doc), fileId: r.id }, mode);
+        // "Save as a presentation" wrote a .pptx beside a .png canvas: the
+        // canvas goes on in that file, as after a new file's first save.
+        this.saved({ file: r, doc: M.clone(this.doc), fileId: r.id }, (presentation && (mode === 'copy')) ? 'new' : mode);
     };
 
     // A save written: the caller hears it (onSave). Save into Files only

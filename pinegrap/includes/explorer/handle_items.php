@@ -29,11 +29,11 @@ function pg_explorer_new_file_name($name)
 }
 
 // The extension a kind of the New menu's name window makes: a presentation
-// is saved as a canvas PNG; '' for a kind not made there.
+// is saved as a .pptx, a slide per scene; '' for a kind not made there.
 function pg_explorer_new_kind_extension($kind)
 {
     if ($kind === 'presentation') {
-        return 'png';
+        return 'pptx';
     }
 
     return in_array($kind, array('docx', 'xlsx', 'png'), true) ? $kind : '';
@@ -70,7 +70,7 @@ function pg_explorer_new_kind_default($kind)
     }
 
     if ($kind === 'presentation') {
-        return lang('Untitled presentation') . '.png';
+        return lang('Untitled presentation') . '.pptx';
     }
 
     return pg_office_new_name($kind);
@@ -82,9 +82,11 @@ function pg_explorer_new_kind_default($kind)
 // taken one, so a title is never refused for being taken.
 function pg_explorer_new_presentation_title($typed)
 {
-    $name = pg_explorer_new_kind_file_name('presentation', is_string($typed) ? $typed : '');
+    // A typed ".png" (the ending the window showed before) is dropped too.
+    $typed = is_string($typed) ? preg_replace('/\.png$/i', '', trim($typed)) : '';
+    $name = pg_explorer_new_kind_file_name('presentation', $typed);
 
-    return ($name === '') ? lang('Untitled presentation') : mb_substr($name, 0, -4);
+    return ($name === '') ? lang('Untitled presentation') : mb_substr($name, 0, -5);
 }
 
 // A typed name as it will be stored, or the sentence that refuses it. File

@@ -868,6 +868,13 @@ function pg_image_editor_open($request, $user)
         return $animation;
     }
 
+    // A presentation the canvas saved opens as its document.
+    $pptx = pg_image_editor_pptx_open($file_id, $user);
+
+    if ($pptx !== null) {
+        return $pptx;
+    }
+
     // An SVG file opens as layers (the SVG part below).
     $svg = pg_image_editor_svg_open($file_id, $user);
 
@@ -2480,7 +2487,7 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
 
     // An animation the editor saved that is no picture (a video, a PDF)
     // is kept under its own extension, without a size.
-    if (!$size && ($animation !== '') && array_key_exists($animation, pg_image_editor_animation_formats()) && ($bytes > 0)) {
+    if (!$size && ($animation !== '') && (array_key_exists($animation, pg_image_editor_animation_formats()) || ($animation === 'pptx')) && ($bytes > 0)) {
         $size = array(0, 0, $animation);
         $formats[$animation] = $animation;
     }
@@ -2729,7 +2736,7 @@ function pg_file_versions_before_save($file_id, $path, $base_id, $user_id)
  *
  * @return bool false when they could not be kept
  */
-function pg_file_versions_keep_current($file_id, $path, $user_id)
+function pg_file_versions_keep_current($file_id, $path, $user_id, $format = '')
 {
     $newest = pg_file_versions_newest($file_id);
 
@@ -2737,7 +2744,7 @@ function pg_file_versions_keep_current($file_id, $path, $user_id)
         return true;
     }
 
-    return (bool) pg_file_versions_add($file_id, $path, '', 'save', $user_id);
+    return (bool) pg_file_versions_add($file_id, $path, '', 'save', $user_id, false, $format);
 }
 
 /**
@@ -3281,11 +3288,186 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
 }
 
 /**
- * A canvas's save (an artboard document): the browser's PNG (picture) at
- * the board's size, written as a new file into folder_id (new), over the
- * canvas file_id (replace) or beside it (copy). The pictures from this
- * computer become files and the document is kept as the file's newest
- * version, so the canvas opens again with its layers.
+ * What a canvas's file is, by its name: pptx (a presentation) or png. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_image_editor_canvas_kind_of($name)
+{
+    return preg_match('/\.pptx$/i', (string) $name) ? 'pptx' : 'png';
+}
+
+/**
+ * The kind a canvas's save writes: pptx when the editor asked for a
+ * presentation (kind), else png. A replace keeps its file's kind and is
+ * refused across kinds (''); a copy keeps the kind asked. Pure.
+ *
+ * @param string $asked  the request's kind
+ * @param string $mode   new, replace or copy
+ * @param string $stored the canvas file's name for a replace
+ * @return string pptx, png, or '' when refused
+ */
+function pg_image_editor_canvas_kind($asked, $mode, $stored = '')
+{
+    $kind = ($asked === 'pptx') ? 'pptx' : 'png';
+
+    if (($mode === 'replace') && (pg_image_editor_canvas_kind_of($stored) !== $kind)) {
+        return '';
+    }
+
+    return $kind;
+}
+
+/**
+ * A canvas's file name from the name typed or kept: its stem, with any
+ * extension the person typed dropped, and the kind's. Pure.
+ *
+ * @param string $name
+ * @param string $kind pptx or png
+ * @param string $fallback when the stem is empty
+ * @return string
+ */
+function pg_image_editor_canvas_file_name($name, $kind, $fallback)
+{
+    $base = preg_replace('/\.[a-z0-9]{2,5}$/i', '', trim((string) $name));
+
+    return (($base !== '') ? $base : (string) $fallback) . '.' . (($kind === 'pptx') ? 'pptx' : 'png');
+}
+
+/**
+ * A presentation's slides from the browser: each scene at rest as a JPEG
+ * at the board's size (slides [{name, data}]), decoded onto the disk.
+ *
+ * @param mixed  $slides
+ * @param array  $board  width, height
+ * @param string $stem   the temporary files' path start
+ * @return array|false [{name, jpeg}], the caller deletes the files
+ */
+function pg_image_editor_take_slides($slides, $board, $stem)
+{
+    if (!is_array($slides) || !$slides || (count($slides) > 50)) {
+        return false;
+    }
+
+    $out = array();
+
+    foreach (array_values($slides) as $index => $slide) {
+        $slide = is_object($slide) ? (array) $slide : $slide;
+        $data = (is_array($slide) && isset($slide['data'])) ? $slide['data'] : '';
+        $path = $stem . '.' . $index . '.jpeg';
+        $size = (is_string($data) && (strncmp($data, 'data:image/jpeg;', 16) === 0)) ? pg_image_editor_take_picture($data, $path) : false;
+
+        if (!$size || ((int) $size[0] !== (int) $board['width']) || ((int) $size[1] !== (int) $board['height'])) {
+            @unlink($path);
+
+            foreach ($out as $done) {
+                @unlink($done['jpeg']);
+            }
+
+            return false;
+        }
+
+        $name = (is_array($slide) && isset($slide['name']) && is_string($slide['name'])) ? trim($slide['name']) : '';
+        $out[] = array('name' => mb_substr(($name !== '') ? $name : str_replace('{n}', (string) ($index + 1), lang('Scene {n}')), 0, 200), 'jpeg' => $path);
+    }
+
+    return $out;
+}
+
+/**
+ * A canvas file for a replace or a copy: a picture through
+ * pg_image_editor_file(), a presentation (.pptx) through the same gates
+ * without reading it as a picture.
+ *
+ * @return array refusal, row, path, type, replace (as pg_image_editor_file())
+ */
+function pg_image_editor_canvas_file($file_id, $user)
+{
+    $file_id = (int) $file_id;
+    $name = ($file_id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . $file_id . "'") : '';
+
+    if (pg_image_editor_canvas_kind_of($name) !== 'pptx') {
+        return pg_image_editor_file($file_id, $user);
+    }
+
+    $row = db_item("SELECT id, name, folder, type, design FROM files WHERE id = '" . $file_id . "' LIMIT 1");
+
+    if (!$row || pg_folder_binned((int) $row['folder'])) {
+        return array('refusal' => pg_image_editor_refusal(lang('Sorry, we could not find the file.')));
+    }
+
+    if (pg_files_include_erp_document(array($row['id']))) {
+        return array('refusal' => pg_image_editor_refusal(lang('ERP documents are read-only in the file manager.'), 403));
+    }
+
+    if (!check_edit_access((int) $row['folder'])) {
+        return array('refusal' => pg_image_editor_refusal(lang('Access denied'), 403));
+    }
+
+    $path = pg_file_local_copy((int) $row['id']);
+
+    return array(
+        'refusal'  => null,
+        'row'      => $row,
+        'path'     => $path,
+        'local'    => FILE_DIRECTORY_PATH . '/' . $row['name'],
+        'type'     => 0,
+        'animated' => false,
+        'replace'  => !(((int) $row['design'] === 1) && ($user['role'] > 1)));
+}
+
+/**
+ * Action open for a presentation the canvas saved (.pptx): its document
+ * while the file still holds the bytes it was saved as; null for a file
+ * that is no .pptx, so the picture's open goes on. A .pptx changed outside
+ * is refused here; the File Manager opens it as a design file instead.
+ *
+ * @return array|null array(payload, HTTP status)
+ */
+function pg_image_editor_pptx_open($file_id, $user)
+{
+    $name = ((int) $file_id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
+
+    if (pg_image_editor_canvas_kind_of($name) !== 'pptx') {
+        return null;
+    }
+
+    $file = pg_image_editor_canvas_file($file_id, $user);
+
+    if ($file['refusal']) {
+        return $file['refusal'];
+    }
+
+    $doc = pg_image_editor_canvas_open_doc((int) $file['row']['id']);
+
+    if (!$doc) {
+        return pg_image_editor_refusal(lang('This file cannot be opened in the Artifact Canvas.'));
+    }
+
+    return array(array(
+        'status'   => 'success',
+        'file'     => array(
+            'id'      => (int) $file['row']['id'],
+            'name'    => (string) $file['row']['name'],
+            'url'     => PATH . encode_url_path($file['row']['name']) . '?v=' . (int) @filemtime($file['path']),
+            'replace' => $file['replace'],
+            'notice'  => ''),
+        'versions' => 0,
+        'doc'      => $doc,
+        'base'     => 0,
+        'canvas'   => true,
+        'template' => false), 200);
+}
+
+/**
+ * A canvas's save (an artboard document), written as a new file into
+ * folder_id (new), over the canvas file_id (replace) or beside it (copy):
+ * the browser's PNG (picture) at the board's size, or for a presentation
+ * (kind pptx) a .pptx of a slide per scene (slides). A replace keeps its
+ * file's kind. The pictures from this computer become files and the
+ * document is kept as the file's newest version, so the canvas opens again
+ * with its layers.
  *
  * @param array $board width and height of pg_image_edit_validate()
  * @return array array(payload, HTTP status)
@@ -3293,6 +3475,7 @@ function pg_image_editor_pictures_saved($record, &$request, $folder, $user)
 function pg_image_editor_save_canvas($request, $board, $mode, $user)
 {
     $row = null;
+    $asked = (isset($request['kind']) && ($request['kind'] === 'pptx')) ? 'pptx' : 'png';
 
     if ($mode === 'new') {
         $folder = isset($request['folder_id']) ? (int) $request['folder_id'] : 0;
@@ -3307,11 +3490,11 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
             return pg_image_editor_refusal(lang('Access denied'), 403);
         }
 
-        $base = preg_replace('/\.[a-z0-9]{2,5}$/i', '', trim(isset($request['name']) ? (string) $request['name'] : ''));
-        $name = get_unique_name(array('name' => prepare_file_name((($base !== '') ? $base : lang('New image')) . '.png'), 'type' => 'file'));
+        $kind = $asked;
+        $name = get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name(isset($request['name']) ? (string) $request['name'] : '', $kind, lang('New image'))), 'type' => 'file'));
 
     } elseif (($mode === 'replace') || ($mode === 'copy')) {
-        $file = pg_image_editor_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
+        $file = pg_image_editor_canvas_file(isset($request['file_id']) ? $request['file_id'] : 0, $user);
 
         if ($file['refusal']) {
             return $file['refusal'];
@@ -3319,7 +3502,7 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
 
         // A canvas is a PNG; a replace writes a PNG over a PNG only. A photo
         // whose picture was deleted (a canvas now) goes beside it as a copy.
-        if (($mode === 'replace') && $file['replace'] && ($file['type'] !== IMAGETYPE_PNG)) {
+        if (($mode === 'replace') && ($asked === 'png') && $file['replace'] && ($file['type'] !== IMAGETYPE_PNG) && ($file['type'] !== 0)) {
             $mode = 'copy';
         }
 
@@ -3328,13 +3511,20 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
         }
 
         $row = $file['row'];
+        $kind = pg_image_editor_canvas_kind($asked, $mode, (string) $row['name']);
+
+        // A presentation is written over a .pptx only, a picture over a PNG.
+        if ($kind === '') {
+            return pg_image_editor_refusal(lang('Invalid request.'));
+        }
+
         $folder = (int) $row['folder'];
         // A copy may be named (copy_name, Resize to other sizes names each
         // size); else it takes the canvas's own name.
-        $copy = preg_replace('/\.[a-z0-9]{2,5}$/i', '', trim(isset($request['copy_name']) ? (string) $request['copy_name'] : ''));
-        $copy = ($copy !== '') ? $copy : preg_replace('/\.[a-z0-9]{2,5}$/i', '', (string) $row['name']);
+        $copy = trim(isset($request['copy_name']) ? (string) $request['copy_name'] : '');
+        $copy = ($copy !== '') ? $copy : (string) $row['name'];
         $name = ($mode === 'replace') ? (string) $row['name']
-            : get_unique_name(array('name' => prepare_file_name($copy . '.png'), 'type' => 'file'));
+            : get_unique_name(array('name' => prepare_file_name(pg_image_editor_canvas_file_name($copy, $kind, lang('New image'))), 'type' => 'file'));
 
     } else {
         return pg_image_editor_refusal(lang('Invalid request.'));
@@ -3347,17 +3537,38 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
     $path = FILE_DIRECTORY_PATH . '/' . $name;
     $temporary = $path . '.' . (function_exists('getmypid') ? getmypid() : uniqid()) . '.tmp';
 
-    if (!pg_image_editor_take_png(isset($request['picture']) ? $request['picture'] : '', $temporary, $board['width'], $board['height'])) {
-        return pg_image_editor_refusal(lang('Invalid request.'));
+    if ($kind === 'pptx') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/office_pptx_write.php');
+
+        $slides = pg_image_editor_take_slides(isset($request['slides']) ? $request['slides'] : null, $board, $temporary);
+
+        if ($slides === false) {
+            return pg_image_editor_refusal(lang('Invalid request.'));
+        }
+
+        $written = pg_pptx_write_slides($temporary, $board['width'], $board['height'], $slides, preg_replace('/\.pptx$/i', '', $name));
+
+        foreach ($slides as $slide) {
+            @unlink($slide['jpeg']);
+        }
+
+        if (!$written) {
+            @unlink($temporary);
+            return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
+        }
+    } else {
+        if (!pg_image_editor_take_png(isset($request['picture']) ? $request['picture'] : '', $temporary, $board['width'], $board['height'])) {
+            return pg_image_editor_refusal(lang('Invalid request.'));
+        }
+
+        // The browser's PNG is recompressed when that makes it smaller.
+        pg_process_image_file($temporary);
     }
 
-    // The browser's PNG is recompressed when that makes it smaller.
-    pg_process_image_file($temporary);
-
-    // A replace keeps the pixels it writes over as a version first, as a
+    // A replace keeps the bytes it writes over as a version first, as a
     // picture's replace does: a PNG photo drawn on as a canvas, or a canvas
     // changed outside the editor, can then be restored.
-    if (($mode === 'replace') && pg_file_versions_ready() && !pg_file_versions_keep_current((int) $row['id'], $file['path'], $user['id'])) {
+    if (($mode === 'replace') && pg_file_versions_ready() && !pg_file_versions_keep_current((int) $row['id'], $file['path'], $user['id'], ($kind === 'pptx') ? 'pptx' : '')) {
         @unlink($temporary);
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
@@ -3367,11 +3578,12 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
         return pg_image_editor_refusal(lang('Sorry, the file could not be saved.'));
     }
 
-    $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, 'png', $row, $user);
+    $record = pg_image_editor_record(($mode === 'replace') ? 'replace' : 'new', $name, $folder, $kind, $row, $user);
     $record = pg_image_editor_pictures_saved($record, $request, $folder, $user);
 
     if ($record[0]['status'] === 'success') {
         $record[0]['mode'] = $mode;
+        $record[0]['kind'] = $kind;
 
         // After the pictures: the kept document points at their files.
         if (pg_image_editor_canvas_keep((int) $record[0]['id'], isset($request['doc_object']) ? $request['doc_object'] : null, $user['id'], ($mode === 'replace') ? 'saved' : 'new', true)
@@ -3438,14 +3650,16 @@ function pg_image_editor_canvas_doc_json($doc)
  * @param string $source
  * @param bool   $words   whether its texts enter the site's translation: a
  *                        canvas in Files; a Workspace canvas's do not
- * @return bool kept
+ * @return bool kept (a .pptx too, under its own format)
  */
 function pg_image_editor_canvas_keep($file_id, $doc, $user_id, $source = 'new', $words = false)
 {
     $json = pg_image_editor_canvas_doc_json($doc);
     $stored = ($json !== '') ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
+    // A presentation's .pptx is kept under its own extension, without a size.
+    $format = (pg_image_editor_canvas_kind_of($stored) === 'pptx') ? 'pptx' : '';
     $kept = ($stored !== '') && pg_file_versions_ready()
-        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id);
+        && (bool) pg_file_versions_add((int) $file_id, FILE_DIRECTORY_PATH . '/' . basename($stored), $json, $source, $user_id, false, $format);
 
     // The texts of the canvas are the kept document's (none when it was not
     // kept: the file holds flat pixels now).
@@ -5286,6 +5500,11 @@ function pg_image_editor_strings_scenes()
         'sceneName'           => lang('Scene {n}'),
         'sceneAdd'            => lang('Add a scene'),
         'scenesPdf'           => lang('All scenes as a PDF…'),
+        'scenePng'            => lang('Save this scene as a picture (PNG)'),
+        'saveAsVideo'         => lang('Save as a video…'),
+        'saveAsGif'           => lang('Save as an animated picture (GIF)…'),
+        'pptxNotice'          => lang('This canvas has {n} scenes. Save it as a presentation to keep them in one file.'),
+        'pptxSaveAs'          => lang('Save as a presentation'),
         'sceneStill'          => lang('The picture is scene {n} of {total}.'),
         'sceneStillAll'       => lang('For all of them:'),
         'sceneMax'            => lang('A canvas holds at most {n} scenes.'),

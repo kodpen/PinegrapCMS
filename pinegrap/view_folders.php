@@ -11755,8 +11755,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     var newNameAsk = null;
     var newNameModal = null;
     var NEW_NAME_ICONS = { docx: 'bi-file-earmark-word', xlsx: 'bi-file-earmark-excel', png: 'bi-image', presentation: 'bi-file-earmark-slides' };
-    // A presentation is saved as a canvas PNG.
-    var NEW_NAME_EXTENSIONS = { presentation: 'png' };
+    // A presentation is saved as a .pptx, a slide per scene.
+    var NEW_NAME_EXTENSIONS = { presentation: 'pptx' };
 
     function newNameError(message) {
         var error = document.getElementById('new_file_error');
@@ -15322,6 +15322,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
     // folder that reads the file through the design_file action, its pages
     // chosen in the canvas's window and made canvases or scenes beside it.
     function openDesignCanvas(source) {
+
+        // A presentation the canvas saved opens as its scenes, Save writing
+        // over it.
+        if (source.document && source.id) {
+            openImageEditorFor({ id: source.id, name: source.name });
+            return;
+        }
 
         window.pgImageEditor.open({
             blank: { width: BLANK_IMAGE_SIZE, height: BLANK_IMAGE_SIZE, background: '#ffffff' },

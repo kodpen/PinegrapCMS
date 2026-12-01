@@ -4133,7 +4133,6 @@ a.pgie-langthumb:focus-visible {
   .pgie-top .pgie-importbtn,
   .pgie-top .pgie-databtn,
   .pgie-top .pgie-langbtn,
-  .pgie-top .pgie-animbtn,
   .pgie-top .pgie-presentbtn {
     flex: none;
     width: 36px;
@@ -4144,7 +4143,6 @@ a.pgie-langthumb:focus-visible {
   .pgie-top .pgie-importbtn .pgie-vlabel,
   .pgie-top .pgie-databtn .pgie-vlabel,
   .pgie-top .pgie-langbtn .pgie-vlabel,
-  .pgie-top .pgie-animbtn .pgie-vlabel,
   .pgie-top .pgie-presentbtn .pgie-vlabel {
     display: none;
   }
@@ -4677,10 +4675,6 @@ button.pgie-sndfile:hover {
 @media (max-width: 599.98px) {
   .pgie-anim-body {
     grid-template-columns: 1fr;
-  }
-
-  .pgie-animbtn .pgie-vlabel {
-    display: none;
   }
 }
 

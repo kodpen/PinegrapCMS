@@ -119,12 +119,15 @@ function pg_explorer_handle_office_preview($type, $request, $user)
 
     // A presentation opens in the Artifact Canvas (its design_file action)
     // for whoever may add a file to its folder, where the canvases are made;
-    // the canvas reads the file's bytes from its address.
+    // the canvas reads the file's bytes from its address. One the canvas
+    // saved, still holding those bytes, opens as its document (document).
     if (($office['kind'] === 'pptx') && !$office_erp && pg_explorer_office_copy_allowed($office_file)) {
         $answer['canvas'] = array(
+            'id'        => (int) $office_file['id'],
             'folder_id' => (int) $office_file['folder'],
             'name'      => (string) $office_file['name'],
             'url'       => PATH . $office_file['name'],
+            'document'  => pg_image_editor_canvas_open_doc((int) $office_file['id']) !== null,
         );
     }
 

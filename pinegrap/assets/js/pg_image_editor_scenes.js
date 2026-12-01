@@ -835,8 +835,42 @@
         }
     };
 
-    // "All scenes as a PDF…" under "Export settings…" in the save menu.
-    Editor.menuItems.push(function () {
+    // The Save arrow's rows of the outputs (M.saveArrowRows()): the open
+    // scene's PNG on a presentation, then the video and the animated GIF
+    // through the Save animation dialog, which every scene goes into.
+    Editor.prototype.saveArrowRows = function () {
+        return M.saveArrowRows({
+            artboard: !!this.doc.artboard,
+            kind: this.saveKind(this.saveMode),
+            files: !!X.config().filesEdit && !!X.config().api,
+            offered: !!(this.animOffered && this.animOffered()),
+            moves: !!(this.animMoves && this.animMoves())
+        });
+    };
+
+    var ARROW_ROWS = {
+        scenePng: function () { this.openFilesPick('picture'); },
+        saveAsVideo: function () { this.openAnimation('mp4'); },
+        saveAsGif: function () { this.openAnimation('gif'); }
+    };
+
+    ['scenePng', 'saveAsVideo', 'saveAsGif'].forEach(function (key, i) {
+        Editor.menuItems.push(Object.assign(function () {
+            var self = this;
+
+            if (this.saveArrowRows().indexOf(key) < 0) {
+                return null;
+            }
+
+            return el('button', { type: 'button', role: 'menuitem', class: 'pgie-saverow', 'data-row': key, text: t(key), onclick: function () {
+                self.toggleSaveMenu(false);
+                ARROW_ROWS[key].call(self);
+            } });
+        }, { order: 10 * (i + 1) }));
+    });
+
+    // "All scenes as a PDF…" after them, before "Export settings…".
+    Editor.menuItems.push(Object.assign(function () {
         var self = this;
 
         if (!this.scenesPdfOffered()) {
@@ -847,13 +881,13 @@
             self.toggleSaveMenu(false);
             self.openScenesPdf();
         } });
-    });
+    }, { order: 40 }));
 
-    // A second scene added or the last but one deleted: the save menu's
-    // chevron is drawn again, as the row may be its only item (a new
-    // canvas not yet saved).
+    // A second scene added, the last but one deleted or something set
+    // moving: the save menu's chevron is drawn again, as its rows may be
+    // its only items (a new canvas not yet saved).
     Editor.views.push(function () {
-        var on = this.scenesPdfOffered();
+        var on = (this.scenesPdfOffered() ? 'pdf' : '') + this.saveArrowRows().join(',');
 
         if ((this.scenesPdfWas !== null) && (on !== this.scenesPdfWas) && this.saveBox && !this.saving) {
             this.renderSave();
@@ -862,11 +896,67 @@
         this.scenesPdfWas = on;
     });
 
+    // ---- a presentation's .pptx ----
+
+    // Every scene at rest at the board's size, on its fill (white where it
+    // is transparent: a JPEG has no alpha), as the slides of a presentation's
+    // save: [{ name, data }] in the strip's order, a JPEG at 0.9 each, as
+    // the PDF's pages.
+    Editor.prototype.drawSlides = function () {
+        var self = this, doc = this.doc, a = doc.artboard, list = M.sceneList(doc);
+        var canvas = document.createElement('canvas'), flat = document.createElement('canvas'), slides = [];
+
+        function slide(i) {
+            if (i >= list.length) {
+                return Promise.resolve(slides);
+            }
+
+            return self.renderFrame(null, a.width, a.height, canvas, M.sceneView(doc, i)).then(function () {
+                var g;
+
+                flat.width = a.width;
+                flat.height = a.height;
+                g = flat.getContext('2d');
+                g.fillStyle = '#ffffff';
+                g.fillRect(0, 0, a.width, a.height);
+                g.drawImage(canvas, 0, 0, a.width, a.height);
+                slides.push({ name: list[i].name || t('sceneName').replace('{n}', i + 1), data: flat.toDataURL('image/jpeg', 0.9) });
+
+                return slide(i + 1);
+            });
+        }
+
+        return slide(0);
+    };
+
+    // "Save as a presentation" from the notice: the .pptx beside the .png
+    // canvas, which goes on in it (sent()).
+    Editor.prototype.saveAsPresentation = function () {
+        if (!this.ready || this.saving || !this.doc.artboard || !this.opts.fileId) {
+            return;
+        }
+
+        this.asPresentation = true;
+        this.save('copy');
+    };
+
     // A still picture of a canvas with two scenes or more says once an
     // editor, in the line its output shows, which scene it is; the last
     // words open the PDF of them all.
     Editor.stillNotes.push(function () {
         var self = this, note = M.sceneStillNote(this.doc), pdf = this.scenesPdfOffered(), line;
+
+        // A presentation's save took every scene; a .png canvas of several
+        // scenes saved over its file is told once it may become one.
+        if (this.lastSaveKind === 'pptx') {
+            return;
+        }
+
+        if (!this.lastSaveTo && this.opts.fileId && M.pptxNoticeDue({ file: this.opts.fileName, scenes: M.sceneCount(this.doc), said: this.pptxSaid })) {
+            this.pptxSaid = true;
+            this.pptxNotice();
+            return;
+        }
 
         if (!note || this.sceneStillSaid) {
             return;
@@ -898,6 +988,28 @@
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(function () { self.hideMessage(); }, 10000);
     });
+
+    // "This canvas has {n} scenes. Save it as a presentation to keep them in
+    // one file." in the saved line, with the button that writes the .pptx.
+    Editor.prototype.pptxNotice = function () {
+        var self = this, line = el('span', { class: 'pgie-toastnote', text: t('pptxNotice').replace('{n}', M.sceneCount(this.doc)) + ' ' });
+
+        if (!this.toastEl) {
+            this.showMessage('');
+        }
+
+        this.toastEl.appendChild(line);
+        line.appendChild(el('button', { type: 'button', class: 'pgie-toastlink', text: t('pptxSaveAs'), onpointerdown: function (e) {
+            e.stopPropagation();
+        }, onclick: function (e) {
+            e.stopPropagation();
+            self.hideMessage();
+            self.saveAsPresentation();
+        } }));
+
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(function () { self.hideMessage(); }, 12000);
+    };
 
     Editor.inits.push(function () {
         this.sceneStillSaid = false;

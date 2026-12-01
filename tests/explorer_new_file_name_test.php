@@ -35,8 +35,8 @@ function test_explorer_new_kind_file_name()
 	pg_assert_same('', pg_explorer_new_kind_file_name('png', '.png'), 'only the extension');
 	pg_assert_same('', pg_explorer_new_kind_file_name('pdf', 'Report'), 'a kind not made here');
 	pg_assert_same('', pg_explorer_new_kind_file_name('docx', array('x')), 'not text');
-	pg_assert_same('Talk.png', pg_explorer_new_kind_file_name('presentation', 'Talk'), 'a presentation is a PNG');
-	pg_assert_same('Talk.png', pg_explorer_new_kind_file_name('presentation', 'Talk.png'), 'its typed extension not doubled');
+	pg_assert_same('Talk.pptx', pg_explorer_new_kind_file_name('presentation', 'Talk'), 'a presentation is a .pptx');
+	pg_assert_same('Talk.pptx', pg_explorer_new_kind_file_name('presentation', 'Talk.pptx'), 'its typed extension not doubled');
 }
 
 // A presentation's window asks its title: blank is "Untitled presentation",
@@ -45,13 +45,15 @@ function test_explorer_new_kind_file_name()
 function test_explorer_new_presentation_title()
 {
 	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('  Q4 review '), 'typed, trimmed');
-	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('Q4 review.PNG'), 'typed extension dropped');
+	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('Q4 review.PNG'), 'a typed .png dropped');
+	pg_assert_same('Q4 review', pg_explorer_new_presentation_title('Q4 review.pptx'), 'a typed .pptx dropped');
 	pg_assert_same('Yıl sonu', pg_explorer_new_presentation_title('Yıl sonu'), 'multibyte title');
 	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title(''), 'blank');
 	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title('   '), 'spaces');
 	pg_assert_same(lang('Untitled presentation'), pg_explorer_new_presentation_title(array('x')), 'not text');
-	pg_assert_same(lang('Untitled presentation') . '.png', pg_explorer_new_kind_default('presentation'), 'the default');
-	pg_assert_same('png', pg_explorer_new_kind_extension('presentation'), 'saved as a PNG');
+	pg_assert_same(lang('Untitled presentation') . '.pptx', pg_explorer_new_kind_default('presentation'), 'the default');
+	pg_assert_same('pptx', pg_explorer_new_kind_extension('presentation'), 'saved as a .pptx');
+	pg_assert_contains("var NEW_NAME_EXTENSIONS = { presentation: 'pptx' };", (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php'), 'the window shows .pptx');
 	pg_assert_same('', pg_explorer_new_kind_extension('pdf'), 'a kind not made here');
 
 	$handler = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/explorer/handle_items.php');

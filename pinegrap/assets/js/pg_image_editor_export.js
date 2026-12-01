@@ -311,8 +311,8 @@
         }
     });
 
-    // "Export settings…" in the save menu.
-    Editor.menuItems.push(function () {
+    // "Export settings…" in the save menu, after the outputs (order 60).
+    Editor.menuItems.push(Object.assign(function () {
         var self = this;
 
         if (!this.exportable()) {
@@ -323,5 +323,5 @@
             self.toggleSaveMenu(false);
             self.openExport();
         } });
-    });
+    }, { order: 60 }));
 }(window.PgImageEditor.parts));
