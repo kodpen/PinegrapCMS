@@ -5,7 +5,7 @@ description: New dashboard card parts: the registry, parts in a layout entry and
 
 ## What is a part?
 - A named piece of one card with its own data, on or off for each person in the card's settings under "Parts". A card with no part shows no "Parts" group. A part off costs nothing: the card function does not read it and the answer has no key for it.
-- The registry is `pg_dashboard_v2_card_parts()` (`includes/dashboard/v2/cards.php`): card id => key => `label`, `default` (0/1), `every` (seconds between two reads on a timed refresh, 0 for every one). Since plan dashboard-card-parts: `engagement` => `people` ("Users", 1, 60), `shop` => `stock` ("Stock", 1, 0), `files` => `optimize` ("Needs optimizing", 0, 0), `ga` => `pages` ("Top pages", 0, 0).
+- The registry is `pg_dashboard_v2_card_parts()` (`includes/dashboard/v2/cards.php`): card id => key => `label`, `default` (0/1), `every` (seconds between two reads on a timed refresh, 0 for every one). Since plan dashboard-card-parts: `engagement` => `people` ("Users", 1, 60), `shop` => `stock` ("Stock", 1, 0), `files` => `optimize` ("Needs optimizing", 0, 0), `ga` => `pages` ("Top pages", 0, 0), `team` => `overloaded` ("Overloaded", 0, 0).
 
 ## How does a layout hold them?
 - An entry carries `parts` only for the keys the person switched: `{"id":"engagement","w":"S","per":0,"cmp":0,"badge":1,"parts":{"people":0}}`. A key not stored follows the default, so a default changed later reaches everyone who did not choose.

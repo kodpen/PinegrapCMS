@@ -7,7 +7,8 @@
  * widget 30 and the planning board decide), each with their presence, how
  * many of them are online, their open and late tasks, and who works on
  * what: a running task timer first, else a task in progress, else where
- * they are when they are out.
+ * they are when they are out. The Overloaded part (off at first) lists who
+ * has more planned today than the day holds, by widget 30's rule.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -72,7 +73,40 @@ function pg_dashboard_v2_team_note($item, $person, $now)
     return $name . ' · ' . (($person['presence'] === 'online') ? lang('online') : lang('offline'));
 }
 
-function pg_dashboard_v2_card_team($user, $period, $compare)
+/**
+ * The Overloaded part: at most five people with more planned today than the
+ * day holds, heaviest first, each with the tasks planned and the load at the
+ * row's end, opening the planning board. Nobody over: no rows, and the part
+ * draws nothing. Pure.
+ *
+ * @param array $over pg_dashboard_team_overloaded()
+ * @return array title, rows (person, text, note, value, url)
+ */
+function pg_dashboard_v2_team_overloaded($over)
+{
+    $rows = array();
+
+    foreach (array_slice(array_values((array) $over), 0, 5) as $item) {
+        $person = pg_dashboard_v2_person($item['person']);
+        $tasks = (int) $item['tasks'];
+
+        $rows[] = array(
+            'person' => $person,
+            'text'   => $person['name'],
+            'note'   => lang(array(
+                'string' => '{var:1} task{suffix:1} planned today',
+                'vars'   => pg_format_number($tasks, 0),
+                'suffix' => array(($tasks === 1) ? '' : 's'),
+            )),
+            'value'  => lang(array('string' => '{var:1}%', 'vars' => (int) $item['load'])),
+            'url'    => 'workspace_board.php',
+        );
+    }
+
+    return array('title' => lang('Overloaded'), 'rows' => $rows);
+}
+
+function pg_dashboard_v2_card_team($user, $period, $compare, $parts = array())
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets.php');
 
@@ -193,7 +227,7 @@ function pg_dashboard_v2_card_team($user, $period, $compare)
     require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/tips.php');
     $open_tasks = (int) ($counts['open_tasks'] ?? 0);
 
-    return array('status' => 'success', 'data' => array(
+    $data = array(
         'people'     => array_values(array_slice($people, 0, 8, true)),
         'more'       => max(0, count($people) - 8),
         'presence'   => array('online' => lang('online'), 'away' => lang('away'), 'offline' => lang('offline')),
@@ -207,5 +241,13 @@ function pg_dashboard_v2_card_team($user, $period, $compare)
         'none'       => lang('Nobody has a task in progress.'),
         'url'        => 'workspace_board.php',
         'url_text'   => lang('Planning board'),
-    ));
+    );
+
+    // The Overloaded part: widget 30's rule over the same day of the board.
+    if (!empty($parts['overloaded'])) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_30.php');
+        $data['overloaded'] = pg_dashboard_v2_team_overloaded(pg_dashboard_team_overloaded($board['rows'], $me));
+    }
+
+    return array('status' => 'success', 'data' => $data);
 }

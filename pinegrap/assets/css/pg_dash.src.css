@@ -3336,6 +3336,19 @@
     color: var(--pgd-muted);
   }
 
+  /* "Turn on the firewall" after the off line, in the accent as the card's
+     other links. */
+  .pg-dash-fw-mode-link {
+    font-weight: 650;
+    color: var(--pgd-accent);
+    text-decoration: none;
+  }
+
+  .pg-dash-fw-mode-link:hover {
+    color: var(--pgd-strong);
+    text-decoration: underline;
+  }
+
   /* Hours well above the rest are red, the rest cyan; the top sources'
      bars are red. */
   .pg-dash-fw-bars rect.is-hot {
@@ -3541,6 +3554,13 @@
       min-width: 2.75rem;
       min-height: 2.75rem;
     }
+  }
+
+  /* The Overloaded part of Team Pulse: the load at a row's end ("135%") in
+     the bad tone, as widget 30 marks it. */
+  .pg-dash-item-value[data-tone="bad"] {
+    font-weight: 650;
+    color: var(--pgd-bad);
   }
 
   .pg-dash-date {

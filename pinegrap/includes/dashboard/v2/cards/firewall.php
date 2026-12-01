@@ -148,6 +148,30 @@ function pg_dashboard_v2_firewall_scan()
     );
 }
 
+/**
+ * The line under the tiles while the firewall is off, and after it the link
+ * "Turn on the firewall" to its setting, as widget 21 offers it, for a reader
+ * who may open the firewall settings. In monitor and block mode: nothing.
+ * Pure.
+ *
+ * @param string $mode     waf_mode(): off, monitor or block
+ * @param bool   $may_open the reader may open the firewall settings
+ *                         (pg_settings_may_open('firewall', $user))
+ * @return array text, link, url ('' each when not drawn)
+ */
+function pg_dashboard_v2_firewall_mode($mode, $may_open)
+{
+    if ($mode !== 'off') {
+        return array('text' => '', 'link' => '', 'url' => '');
+    }
+
+    return array(
+        'text' => lang('The firewall is off: only sign-in lockouts are recorded.'),
+        'link' => $may_open ? lang('Turn on the firewall') : '',
+        'url'  => $may_open ? pg_settings_link('firewall', 'pgset-waf') : '',
+    );
+}
+
 function pg_dashboard_v2_card_firewall($user, $period, $compare)
 {
     if ((int) $user['role'] >= 3) {
@@ -228,13 +252,30 @@ function pg_dashboard_v2_card_firewall($user, $period, $compare)
         );
     }
 
+    // The settings gate is asked only while the line is drawn, from the
+    // registry pg_settings_link() loads the same way.
+    $may_open = false;
+
+    if ($mode === 'off') {
+        if (!defined('PG_SETTINGS_MENU')) {
+            define('PG_SETTINGS_MENU', true);
+        }
+
+        include_once(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
+        $may_open = pg_settings_may_open('firewall', $user);
+    }
+
+    $mode_line = pg_dashboard_v2_firewall_mode($mode, $may_open);
+
     return array('status' => 'success', 'data' => array(
         'tiles' => array(
             array('label' => ($mode === 'monitor') ? lang('Would block') : lang('Blocked'), 'text' => pg_format_number($blocked, 0)),
             array('label' => lang('Bots'), 'text' => pg_format_number($bots, 0)),
             array('label' => lang('Failed sign-ins'), 'text' => pg_format_number($failed, 0), 'tone' => ($failed > 0) ? 'bad' : ''),
         ),
-        'mode'       => ($mode === 'off') ? lang('The firewall is off: only sign-in lockouts are recorded.') : '',
+        'mode'       => $mode_line['text'],
+        'mode_link'  => $mode_line['link'],
+        'mode_url'   => $mode_line['url'],
         'bars'       => $bars,
         'hot'        => pg_dashboard_v2_hot_bars($bars),
         'bars_label' => $bars_label,
