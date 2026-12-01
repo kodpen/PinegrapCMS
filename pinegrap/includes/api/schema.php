@@ -4781,6 +4781,21 @@ function api_schema() {
 		),
 
 		array(
+			'id'      => 'forms.record_view',
+			'method'  => 'GET',
+			'path'    => '/forms/{id}/record-view',
+			'scope'   => 'forms:read',
+			'handler' => 'api_form_record_view',
+			'returns' => 'FormRecordView',
+			'summary' => 'Where a form\'s records are drawn',
+			'description' => 'The frame of a record, read before writing one: page (the public record page and its url_pattern), design (framework, name), parts (the fields the designed record view binds, in drawn order, with role, element, heading_level and a picture\'s width and ratio), body (the body field and its column width), live_when (what a record needs to show) and lists (the public pages listing the records). What the design does not state is null. A form in a folder the owner may not edit is 404.',
+			'details' => 'Read from the stored design, never rendered. A part\'s element is the tag it is drawn as: when the title is h1, the body starts at h2. A width is given only where the design states pixels; a column class is not one. live_when comes from the record view\'s filters, else the filters every public list shares; a filter on the visitor or the address is left out. is: equal, not_equal, contains, not_contains, less_than, at_most, greater_than, at_least, not_in_future, within_days. A classic form gives page and nulls. A submission\'s visible says whether it meets live_when now.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.')
+			)
+		),
+
+		array(
 			'id'      => 'forms.submission_create',
 			'method'  => 'POST',
 			'path'    => '/forms/{id}/submissions',

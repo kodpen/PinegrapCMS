@@ -1,0 +1,244 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for GET /forms/{id}/record-view (includes/api/resources/
+ * form_record_view.php): the bound parts of a designed record view in drawn
+ * order, their roles and widths, live_when from a Status and a date filter,
+ * a form without a designed or public page, a submission's visible, and the
+ * route as an MCP tool.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+if (!defined('PG_API_PANEL')) {
+	define('PG_API_PANEL', true);
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/api/resources/forms.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/openapi.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/api/schema.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/mcp/tools.php');
+
+// A blog post's record view as the editor stores it: a kicker, the title as
+// the page's h1, a summary, a cover in a 720 px column with a 16:9 ratio, the
+// rich text body in a 680 px reading column, a "more posts" list and a
+// placed component that must not count.
+function api_form_record_view_test_tree()
+{
+	$content = function ($kind, $tag, $bindings, $extra = array()) {
+		return array('type' => 'content', 'props' => array_merge(array('contentType' => $kind, 'tag' => $tag, '_bindings' => $bindings), $extra), 'children' => array());
+	};
+
+	return array('type' => 'root', 'props' => array(), 'children' => array(
+		array('type' => 'semantic', 'props' => array('tag' => 'p', '_bindings' => array('eo_visible_if' => 'record_not_found')), 'children' => array()),
+		array('type' => 'semantic', 'props' => array('tag' => 'article'), 'children' => array(
+			array('type' => 'semantic', 'props' => array('tag' => 'span', '_bindings' => array('text' => 'section')), 'children' => array()),
+			$content('heading', 'h1', array('text' => 'title')),
+			$content('paragraph', '', array('text' => 'summary')),
+			$content('text', '', array('text' => 'publish_date')),
+			array('type' => 'semantic', 'props' => array('tag' => 'figure', 'maxWidth' => '720'), 'children' => array(
+				$content('image', '', array('src' => 'cover_image', 'alt' => 'title'), array('aspect' => '16:9')),
+			)),
+			array('type' => 'semantic', 'props' => array('tag' => 'div', 'maxWidth' => '680px'), 'children' => array(
+				array('type' => 'semantic', 'props' => array('tag' => 'div', '_bindings' => array('text' => 'body')), 'children' => array()),
+			)),
+			array('type' => 'loop_area', 'props' => array('source' => 'form_record.files'), 'children' => array(
+				$content('link', '', array('text' => 'title')),
+			)),
+			array('type' => 'shared_ref', 'props' => array('sharedId' => 4), 'children' => array()),
+			$content('link', '', array('href' => '__edit_url')),
+		)),
+	));
+}
+
+function api_form_record_view_test_fields()
+{
+	$out = array();
+	foreach (array('section', 'title', 'summary', 'publish_date', 'cover_image', 'body', 'status') as $name) {
+		$out[$name] = $name;
+	}
+	return $out;
+}
+
+// The blog's live filters: Status is Published, a publication time is set
+// and it has come.
+function api_form_record_view_test_filters()
+{
+	return array(
+		array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Published', 'dynamic_value' => ''),
+		array('field' => 'publish_date', 'operator' => 'is greater than or equal to', 'value' => '2000-01-01 00:00:00', 'dynamic_value' => ''),
+		array('field' => 'publish_date', 'operator' => 'is less than or equal to', 'value' => '', 'dynamic_value' => 'current date and time'),
+	);
+}
+
+// The parts come in drawn order, with the tag each is drawn as; what draws
+// other records (a list with a source, a placed component) and standard
+// tokens are left out.
+function test_api_form_record_view_parts_in_drawn_order()
+{
+	$parts = api_form_view_parts(api_form_record_view_test_tree(), api_form_record_view_test_fields());
+
+	pg_assert_same(array('section', 'title', 'summary', 'publish_date', 'cover_image', 'body'), array_map(function ($p) { return $p['field']; }, $parts), 'drawn order');
+	pg_assert_same('h1', $parts[1]['element'], 'the title is the page\'s h1');
+	pg_assert_same(1, $parts[1]['heading_level'], 'its level');
+	pg_assert_same('p', $parts[2]['element'], 'a paragraph');
+	pg_assert_same(null, $parts[2]['heading_level'], 'no level');
+	pg_assert_same('img', $parts[4]['element'], 'the cover');
+	pg_assert_same(array('width' => 720, 'ratio' => '16 / 9'), $parts[4]['picture'], 'the cover\'s column and ratio');
+	pg_assert_same(null, $parts[1]['picture'], 'no picture on a heading');
+	pg_assert_same(680, $parts[5]['px_width'], 'the body column');
+}
+
+// The body is the one rich text field the view binds; publish_date is the
+// field live_when keeps from the future; the rest keep the form's roles.
+function test_api_form_record_view_roles_and_body()
+{
+	$parts = api_form_view_parts(api_form_record_view_test_tree(), api_form_record_view_test_fields());
+	$live  = api_form_live_when(api_form_record_view_test_filters());
+
+	$frame = api_form_frame_parts($parts, array('title' => 'title', 'summary' => 'summary', 'cover_image' => 'cover'), array('body' => true), $live);
+
+	$roles = array();
+	foreach ($frame['parts'] as $part) {
+		$roles[$part['field']] = $part['role'];
+	}
+
+	pg_assert_same(array('section' => null, 'title' => 'title', 'summary' => 'summary', 'publish_date' => 'publish_date', 'cover_image' => 'cover', 'body' => 'body'), $roles, 'roles');
+	pg_assert_same(array('field' => 'body', 'width' => 680), $frame['body'], 'the body and its column');
+	pg_assert_same(array('field', 'role', 'element', 'heading_level', 'picture'), array_keys($frame['parts'][0]), 'a part\'s keys');
+
+	// Two rich text fields bound: the design does not say which is the body.
+	$two = api_form_frame_parts($parts, array(), array('body' => true, 'summary' => true), array());
+	pg_assert_same(null, $two['body'], 'no body when two rich fields are bound');
+}
+
+// A width only where the design states pixels.
+function test_api_form_record_view_widths_only_in_pixels()
+{
+	pg_assert_same(720, api_form_px('720'), 'bare number');
+	pg_assert_same(720, api_form_px('720px'), 'px');
+	pg_assert_same(null, api_form_px('60%'), 'percent');
+	pg_assert_same(null, api_form_px('40rem'), 'rem');
+	pg_assert_same(null, api_form_px(''), 'nothing');
+	pg_assert_same(null, api_form_node_px_width(array('cssClass' => 'col-lg-8')), 'a column class is no width');
+	pg_assert_same('3 / 2', api_form_node_ratio(array('aspectRatio' => '3x2')), 'the image\'s ratio box');
+	pg_assert_same('400 / 300', api_form_node_ratio(array('width' => '400', 'height' => '300px')), 'width and height');
+	pg_assert_same(null, api_form_node_ratio(array('width' => '400')), 'no ratio');
+}
+
+// live_when for a Status and a date filter, as data and in words; a filter
+// on the visitor or the address is left out.
+function test_api_form_record_view_live_when()
+{
+	$filters = api_form_record_view_test_filters();
+	$filters[] = array('field' => 'byline', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'url parameter', 'dynamic_value_attribute' => 'author');
+	$filters[] = array('field' => 'submitter', 'operator' => 'is equal to', 'value' => '', 'dynamic_value' => 'viewer');
+	$filters[] = array('field' => 'publish_date', 'operator' => 'is greater than or equal to', 'value' => '', 'dynamic_value' => 'days ago', 'dynamic_value_attribute' => '30');
+	$filters[] = array('field' => 'status', 'operator' => 'eşittir', 'value' => 'x', 'dynamic_value' => '');
+
+	$live = api_form_live_when($filters);
+
+	pg_assert_same(array(
+		array('status', 'equal', 'Published', null),
+		array('publish_date', 'at_least', '2000-01-01 00:00:00', null),
+		array('publish_date', 'not_in_future', null, null),
+		array('publish_date', 'within_days', null, 30),
+	), array_map(function ($c) { return array($c['field'], $c['is'], $c['value'], $c['days']); }, $live), 'conditions');
+
+	pg_assert_same('status is Published', $live[0]['text'], 'in words');
+	pg_assert_same('publish_date is not in the future', $live[2]['text'], 'the date');
+	pg_assert_same('publish_date is within the last 30 days', $live[3]['text'], 'days');
+
+	pg_assert_same(4, count(api_form_live_filters($filters, array(), true)), 'the rows checked: the record facts, not the visitor, the address or an unknown operator');
+}
+
+// Without a designed record view, what every public list shares.
+function test_api_form_record_view_live_when_from_the_lists()
+{
+	$status = array('field' => 'status', 'operator' => 'is equal to', 'value' => 'Published', 'dynamic_value' => '');
+	$news   = array('field' => 'section', 'operator' => 'is equal to', 'value' => 'News', 'dynamic_value' => '');
+
+	$lists = array(
+		array('filters' => array($news, $status)),
+		array('filters' => array($status)),
+	);
+
+	pg_assert_same(array($status), api_form_live_filters(array(), $lists, false), 'only the shared row');
+	pg_assert_same(array(), api_form_live_filters(array(), array(), false), 'no list, nothing');
+	pg_assert_same(array(), api_form_live_filters(array(), $lists, true), 'a view without filters shows every record');
+}
+
+// A form no public page shows, and a classic form, answer page and nulls;
+// the answer carries no working key.
+function test_api_form_record_view_without_a_designed_page()
+{
+	$frame = array('page' => null, 'design' => null, 'parts' => array(), 'body' => null, 'live_when' => array(), 'lists' => array(), 'live_filters' => array(), 'shown' => false);
+
+	pg_assert_same(array('page' => null, 'design' => null, 'parts' => array(), 'body' => null, 'live_when' => array(), 'lists' => array()), api_form_record_view_present($frame), 'nulls');
+
+	$schema = api_form_record_view_schema();
+	pg_assert_same(array_keys(api_form_record_view_present($frame)), array_keys($schema), 'the schema names every key');
+	pg_assert_same('FormRecordViewPage?', $schema['page'], 'page may be null');
+
+	$source = api_forms_record_view_test_source('api_form_frame');
+	pg_assert_contains("'page'      => null", $source, 'starts with no page');
+	pg_assert_contains('if ($view !== null)', $source, 'parts only from a designed view');
+	pg_assert_contains('api_form_record_page(', $source, 'the page facts use the record page rule');
+}
+
+// visible: the record meets live_when now, read with the record view's
+// strict rule for complete records on a form a public page shows.
+function test_api_form_record_view_visible_on_a_submission()
+{
+	$row = array(
+		'id' => 5, 'page_id' => 3, 'reference_code' => 'R', 'complete' => 1, 'contact_id' => 0,
+		'quiz_score' => 0, 'submitted_timestamp' => 0, 'last_modified_timestamp' => 0,
+	);
+
+	pg_assert_same(false, api_form_submission_present($row, array())['visible'], 'a draft');
+	$row['record_visible'] = true;
+	pg_assert_same(true, api_form_submission_present($row, array())['visible'], 'a live record');
+	pg_assert_same('boolean', api_form_submission_schema()['visible'], 'declared');
+
+	$source = api_forms_record_view_test_source('api_form_visible_ids');
+	pg_assert_contains("\$frame['live_filters'], ", $source, 'the live filters');
+	pg_assert_contains(', true);', $source, 'strict');
+	pg_assert_contains('forms.complete = 1', $source, 'complete records only');
+	pg_assert_contains("if (!\$frame['shown'])", $source, 'no public page, not visible');
+	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submission_owned'), 'one submission');
+	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submissions'), 'a page of submissions, one read');
+}
+
+// The route is a forms:read route and an MCP tool.
+function test_api_form_record_view_is_a_tool()
+{
+	$found = null;
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'forms.record_view') {
+			$found = $route;
+		}
+	}
+
+	pg_assert_true($found !== null, 'declared');
+	pg_assert_same('/forms/{id}/record-view', $found['path'], 'path');
+	pg_assert_same('forms:read', $found['scope'], 'scope');
+	pg_assert_same('FormRecordView', $found['returns'], 'returns');
+	pg_assert_true(empty($found['mcp']) || ($found['mcp'] !== false), 'offered to MCP');
+	pg_assert_same('forms_record_view', pg_mcp_tool_name($found['id']), 'tool name');
+}
+
+function api_forms_record_view_test_source($name)
+{
+	$function = new ReflectionFunction($name);
+	$lines = file($function->getFileName());
+
+	return implode('', array_slice($lines, $function->getStartLine() - 1, $function->getEndLine() - $function->getStartLine() + 1));
+}
