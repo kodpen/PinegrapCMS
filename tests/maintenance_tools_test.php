@@ -237,3 +237,27 @@ function test_maintenance_tools_push_line_painted_in_the_dialog()
 	pg_assert_contains("\$pane.find('.pg-push-row').length", $after, 'a pane with the notification line is noticed');
 	pg_assert_contains('pg_push_refresh();', $after, 'and painted');
 }
+
+// Write Permissions draws grey ('info') when its scan ran out of time before
+// reaching every folder: nothing it reached refuses. Fix is for a folder or a
+// file that refuses (red or amber), so a grey check offers none, neither in
+// the Tools row nor on the dashboard's chip.
+function test_maintenance_tools_no_permissions_fix_when_nothing_refuses()
+{
+	foreach (array('info', 'ok') as $state) {
+		$facts = maintenance_tools_test_facts();
+		$facts['checks'][3] = maintenance_tools_test_check('Write Permissions', $state);
+		$lines = pg_maintenance_tools_list($facts, 0);
+
+		pg_assert_same(null, maintenance_tools_test_line($lines, 'Write Permissions')['action'], $state . ': no Fix');
+		pg_assert_same(false, in_array('Write Permissions', maintenance_tools_test_keys(pg_maintenance_tools_row_lines($lines)), true), $state . ': no line in the Tools row');
+		pg_assert_same(false, isset(pg_maintenance_tools_fixes($lines)['Write Permissions']), $state . ': no Fix on the chip');
+	}
+
+	foreach (array('warn', 'fail') as $state) {
+		$facts = maintenance_tools_test_facts();
+		$facts['checks'][3] = maintenance_tools_test_check('Write Permissions', $state);
+
+		pg_assert_same('write_permissions_repair', maintenance_tools_test_line(pg_maintenance_tools_list($facts, 0), 'Write Permissions')['action']['action'], $state . ': Fix offered');
+	}
+}
