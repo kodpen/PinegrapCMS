@@ -6446,6 +6446,23 @@ table.monthly_calendar .calendar-event .calendar_event_exception a {
   color: var(--pg-secondary-ink);
 }
 
+/* A day number of the panel's month starts an event on that day
+   (pg_calendar_day_add_link()): drawn as the number it was, underlined
+   when pointed at or focused. */
+table.monthly_calendar .pg-cal-day-add {
+  color: inherit;
+  text-decoration: none;
+}
+table.monthly_calendar .pg-cal-day-add:hover,
+table.monthly_calendar .pg-cal-day-add:focus-visible {
+  text-decoration: underline;
+}
+
+/* The star before an unpublished event's name, inside its link. */
+.pg-cal-unpublished {
+  margin-inline-end: .15em;
+}
+
 /* Weekly list: one card per day. */
 .pg-cal-day .card-body > p:last-child {
   margin-bottom: 0;

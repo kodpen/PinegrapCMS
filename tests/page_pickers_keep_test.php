@@ -57,7 +57,8 @@ function test_calendar_event_next_page_keeps_the_stored_page()
 	pg_assert_contains("pg_picker_field('page', 'next_page_id', \$liveform->get_field_value('next_page_id'))", $form, 'the Next Page field holds the stored page');
 	pg_assert_contains("\$liveform->assign_field_value('next_page_id', \$row['next_page_id']);", $edit, 'edit fills it from the stored event');
 	pg_assert_contains('pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_event_locations, $id)', $edit, 'edit passes its id');
-	pg_assert_contains("pg_calendar_event_form_cards(\$liveform, \$user, \$choices['calendars'], \$choices['calendar_event_locations'])", page_pickers_keep_test_source('add_calendar_event.php'), 'add keeps nothing');
+	// Add passes event id 0 (and only the day picked in the calendar grid).
+	pg_assert_contains("pg_calendar_event_form_cards(\$liveform, \$user, \$choices['calendars'], \$choices['calendar_event_locations'], 0, ", page_pickers_keep_test_source('add_calendar_event.php'), 'add keeps nothing');
 }
 
 function test_select_offer_marks_offers_that_are_not_enabled()

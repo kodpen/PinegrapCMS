@@ -871,7 +871,9 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                 <label class="" for="all_day">' . lang('All Day Event') . '</label>
                                             </div>
                                         </div>
-                                        <div class="col-12 md:col-4 my-3">
+                                        <!-- Half the row each: a third left the date box (min-width 13rem)
+                                             wider than its card between 1100 and 1250 px. -->
+                                        <div class="col-12 md:col-6 my-3">
                                             <div class="border-1 border p-3 my-3 rounded-4">
                                                 <label for="start_time" class="form-label">' . lang('Start Date') . '<span id="start_time_suffix"> ' . lang('& Time') . '</span><span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                 ' . $liveform->output_field($start_time_attributes) . '
@@ -883,7 +885,7 @@ function pg_calendar_event_form_cards($liveform, $user, $calendars, $calendar_ev
                                                 </span>
                                             </div>
                                         </div>
-                                        <div class="col-12 md:col-4 my-3">
+                                        <div class="col-12 md:col-6 my-3">
                                             <div class="border-1 border p-3 my-3 rounded-4">
                                                 <label for="end_time" class="form-label">' . lang('End Date') . '<span id="end_time_suffix"> ' . lang('& Time') . '</span><span class="pg-required-marker fg-danger ms-1" aria-hidden="true">*</span></label>
                                                 ' . $liveform->output_field($end_time_attributes) . '

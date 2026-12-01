@@ -155,12 +155,12 @@ function pg_calendar_day_add_allowed($user, $minimal)
  *
  * @param string $day         YYYY-MM-DD
  * @param string $calendar_id the viewed calendar, '' for All Calendars
- * @param string $date_text   the day in the site's date order, plain text
+ * @param string $day_text   the day in the site's date order, plain text
  * @param string $inner_html  what the link shows (the day number)
  * @param string $class       the link's classes
  * @return string
  */
-function pg_calendar_day_add_link($day, $calendar_id, $date_text, $inner_html, $class = 'pg-cal-day-add')
+function pg_calendar_day_add_link($day, $calendar_id, $day_text, $inner_html, $class = 'pg-cal-day-add')
 {
     $url = 'add_calendar_event.php?date=' . rawurlencode((string) $day);
 
@@ -168,7 +168,7 @@ function pg_calendar_day_add_link($day, $calendar_id, $date_text, $inner_html, $
         $url .= '&calendar_id=' . rawurlencode((string) $calendar_id);
     }
 
-    $label = lang(array('string' => 'Create an event on {var:1}', 'vars' => (string) $date_text));
+    $label = lang(array('string' => 'Create an event on {var:1}', 'vars' => (string) $day_text));
 
     return '<a href="' . h($url) . '" class="' . h($class) . '" aria-label="' . h($label) . '" title="' . h($label) . '">' . $inner_html . '</a>';
 }
@@ -430,22 +430,22 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                 $output_update_calendar_view_form = '
                     <div class="card-header">
                         <div class="calendar_view row my-3">
-                            <div class="col-12 md:col-12 lg:col-5 text-center lg:text-start">
+                            <div class="col-12 xl:col-4 text-center xl:text-start">
                                 ' . $output_date_selection . '
                             </div>
-                            <div class="col-12 md:col-12 lg:col-7 text-center lg:text-start">
+                            <div class="col-12 xl:col-8 text-center xl:text-start">
                                 <form id="form" method="get" class="row justify-content-end">
                                     <input type="hidden" name="date" value="' . h($date) . '">
                                     <div class="col-12 md:col-6 lg:col-5 align-self-center">
                                         ' . $output_calendar_pick_list . '
                                     </div>
-                                    <div class="col-6 md:col-3 lg:col-3 align-self-center">
+                                    <div class="col-12 sm:col-5 md:col-2 lg:col-3 align-self-center">
                                         <select name="view" class="form-control my-1" aria-label="' . h(lang('View')) . '" onchange="submit_form(\'form\')">
                                             <option value="monthly"' . $output_view_monthly_selected . '>' . lang('Monthly') . '</option>
                                             <option value="weekly"' . $output_view_weekly_selected . '>' . lang('Weekly') . '</option>
                                         </select>
                                     </div>
-                                    <div class="col-6 md:col-3 lg:col-4 align-self-center">
+                                    <div class="col-12 sm:col-7 md:col-4 lg:col-4 align-self-center">
                                         <div class="input-group">
                                             <div class="input-group-text my-1">' . lang('Status') . ':</div>
                                             <select name="status" class="form-control my-1" aria-label="' . h(lang('Status')) . '" onchange="submit_form(\'form\')"><option value=""' . $all_selected . '>-' . lang('All') . '-</option><option value="published"' . $published_selected . '>' . lang('Published') . '</option><option value="not_published"' . $not_published_selected . '>' . lang('Not Published') . '</option></select>
@@ -1087,10 +1087,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             }
                             // If there is a page to link and the user has access to the link, then prepare to output the event name with a link
                             if ($link && ($link_access == true)) {
-                                $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . '<strong>' . h($event['name']) . '</strong></a><br>';
+                                $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong></a><br>';
                                 // Else there should not be a link, so prepare to just output the event name
                             } else {
-                                $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong><br>';
+                                $output_link = $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong><br>';
                             }
                             $output_time = '';
                             // If there is a time range, then output it.
@@ -1103,7 +1103,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                             } else {
                                 $output_calendar_data .= '<div class="' . $output_calendar_classes . ' calendar-event" style="margin-bottom: .8em">
                                         ' . $start_strikethrough_tag . '
-                                        ' . $asterisk . $output_link . '
+                                        ' . $output_link . '
                                         ' . $output_time . '
                                         ' . $end_strikethrough_tag . '
                                         ' . $exception_link . '
@@ -1295,10 +1295,10 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
                     }
                     // If there is a page to link and the user has access to the link, then prepare to output the event name with a link
                     if ($link && ($link_access == true)) {
-                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . '<strong>' . h($event['name']) . '</strong></a><br>';
+                        $output_link = '<a href="' . h(escape_url($link)) . '?id=' . h($event['id']) . h($recurring_query_string) . '">' . $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong></a><br>';
                         // Else there should not be a link, so prepare to just output the event name
                     } else {
-                        $output_link = $output_availability_icon . '<strong>' . h($event['name']) . '</strong><br>';
+                        $output_link = $output_availability_icon . $asterisk . '<strong>' . h($event['name']) . '</strong><br>';
                     }
                     $output_time = '';
                     // If there is a time range, then output it.
@@ -1309,7 +1309,7 @@ function get_calendar($calendar_id, $calendars, $view, $status, $user, $date, $l
 
                                 ' . $start_strikethrough_tag . '
 
-                                ' . $asterisk . $output_link . '
+                                ' . $output_link . '
 
                                 ' . $output_time . '
 
