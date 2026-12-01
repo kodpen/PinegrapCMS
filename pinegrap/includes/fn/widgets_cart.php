@@ -799,7 +799,13 @@ function _render_system_widget_shopping_cart($tree_json, $widget_id, $cfg = arra
     // stands: the session's order is the operator's own cart there.
     $_pg_cart_write = pg_preview_as_may_write();
     if ($_pg_cart_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    // The product's minimum and maximum quantity and the calendar event's
+    // places are checked around the stock, as the legacy cart does: left to
+    // the submit, the cart showed and totalled a quantity the payment step
+    // then refused.
+    if ($_pg_cart_write && function_exists('check_quantity') && $_pg_cart_form_lf) check_quantity($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('check_inventory') && $_pg_cart_form_lf) check_inventory($_pg_cart_form_lf);
+    if ($_pg_cart_write && function_exists('check_reservations') && $_pg_cart_form_lf) check_reservations($_pg_cart_form_lf);
     if ($_pg_cart_write && function_exists('update_order_item_prices')) update_order_item_prices();
     // Capture offers result so the cart widget can render upsell banners
     // (e.g. "Spend ₺X more, get free shipping") and an applied-offers
@@ -3109,7 +3115,11 @@ function _render_system_widget_express_order($tree_json, $widget_id, $cfg = arra
     // the page creates none (see the shopping cart widget above). Without
     // an order the cart is empty and the widget shows its empty message.
     if ($_eo_write && function_exists('initialize_order') && !empty($_SESSION['ecommerce']['order_id'])) initialize_order();
+    // Quantity limits and event places as well as the stock, as the legacy
+    // express order page checks them (see the shopping cart widget above).
+    if ($_eo_write && function_exists('check_quantity') && $_eo_lf) check_quantity($_eo_lf);
     if ($_eo_write && function_exists('check_inventory') && $_eo_lf) check_inventory($_eo_lf);
+    if ($_eo_write && function_exists('check_reservations') && $_eo_lf) check_reservations($_eo_lf);
     if ($_eo_write && function_exists('update_order_item_prices')) update_order_item_prices();
     // Capture the offer-processing result so the upsell/applied bindings
     // below can render Bootstrap alerts. apply_offers_to_cart() returns
