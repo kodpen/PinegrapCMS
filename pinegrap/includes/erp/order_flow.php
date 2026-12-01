@@ -663,7 +663,7 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
         }
     } elseif ($refunded > $returned) {
         $step['goto'] = array('label' => lang('Issue the return invoice'), 'url' => $return_url, 'icon' => 'bi-arrow-counterclockwise');
-        $step['reason'] = lang(array('string' => '{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.', 'vars' => array(erp_money_out($refunded), erp_money_out($returned))));
+        $step['reason'] = erp_order_flow_refund_cover_reason($refunded, $returned, $currency);
     } else {
         $step['state'] = 'done';
         $step['title'] = lang('The refunds are covered by return invoices');
@@ -711,6 +711,24 @@ function erp_order_flow_reverse_steps($order, $invoice, $account, $provider_labe
     $steps['money'] = $step;
 
     return $steps;
+}
+
+/**
+ * What the reverse step says of a refund the return invoices do not cover
+ * yet. Both amounts are in the order's currency, which is its invoice's
+ * (erp_order_invoice_currency()): printed with the home currency's symbol, a
+ * refund of 25.00 EUR read as 25.00 in the home currency.
+ *
+ * @param int    $refunded  orders.refunded_amount
+ * @param int    $returned  What the invoice's returns give back (erp_invoice_returned_total())
+ * @param string $currency  The invoice's currency
+ * @return string
+ */
+function erp_order_flow_refund_cover_reason($refunded, $returned, $currency)
+{
+    $currency = strtoupper(trim((string) $currency));
+
+    return lang(array('string' => '{var:1} was refunded, and return invoices cover {var:2}. Choose the lines that came back.', 'vars' => array(erp_money_out_currency((int) $refunded, $currency), erp_money_out_currency((int) $returned, $currency))));
 }
 
 /**
@@ -836,19 +854,6 @@ function erp_order_flow_cancel_confirm($full_number, $manual, $provider_label)
 }
 
 /**
- * Whether the order's delivery note is tied to a newly written invoice: one
- * tied to none, or to an invoice since cancelled, is not invoiced.
- *
- * @param int         $invoice_id  The note's invoice_id
- * @param string|null $status      That invoice's status, null when missing
- * @return bool
- */
-function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
-{
-    return ((int) $invoice_id <= 0) || ($status === null) || ($status === false) || ((string) $status === 'cancelled');
-}
-
-/**
  * The notice for what a delivery note wrote onto its invoice: only what was
  * written (erp_waybill_write_back() writes the date and the carrier apart).
  *
@@ -932,23 +937,12 @@ function erp_order_flow_run($order_id, $action, $user_id = 0)
             log_activity(pg_log_lang(array('string' => 'erp invoice ({var:1}) was created', 'vars' => $result['full_number'])));
             $messages = array(lang(array('string' => 'Invoice {var:1} created.', 'vars' => $result['full_number'])));
 
-            // A delivery note written before the invoice is tied to it now,
-            // and what the note knows (ship date, carrier) goes onto the
-            // invoice where it is still empty - the same write-back a note
-            // written after the invoice does.
-            // A note still tied to a cancelled invoice is not invoiced
-            // (erp_waybill_invoice_state()), so the new invoice takes it over.
-            if (is_array($state['waybill'])) {
-                $old_invoice_id = (int) $state['waybill']['invoice_id'];
-                $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
-                if (erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
-                    erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $result['invoice_id'] . "', updated_at = '" . time() . "'
-                        WHERE id = '" . (int) $state['waybill']['id'] . "' AND invoice_id = '" . $old_invoice_id . "'");
-                    $written = erp_order_flow_written_back_message(erp_waybill_write_back((int) $state['waybill']['id']));
-                    if ($written !== '') {
-                        $messages[] = $written;
-                    }
-                }
+            // A delivery note written before the invoice was tied to it by
+            // the writer (erp_order_invoice_take_waybill()); say what the
+            // note put onto the invoice.
+            $written = erp_order_flow_written_back_message((array) ($result['written_back'] ?? array()));
+            if ($written !== '') {
+                $messages[] = $written;
             }
 
             return array('success' => true, 'error' => '', 'messages' => $messages);

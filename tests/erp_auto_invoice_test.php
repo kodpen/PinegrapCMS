@@ -197,6 +197,23 @@ function test_erp_auto_invoice_minimum_amount()
 	pg_assert_same('below_minimum', erp_auto_invoice_decision('order_paid', 'order_paid', $gift, '', array('min_total' => 12001)));
 }
 
+// The minimum is in the home currency: an order charged in another currency
+// is weighed at the rate it was charged at, not as the same figure at home.
+function test_erp_auto_invoice_minimum_in_the_home_currency()
+{
+	// 10.00 USD at 35: 350.00 at home, above a minimum of 100.00.
+	$usd = erp_auto_invoice_test_order(array('total' => '1000', 'gift_card_discount' => '0',
+		'charged_currency' => 'USD', 'charged_rate' => '35.00000000'));
+
+	pg_assert_same('', erp_auto_invoice_decision('order_paid', 'order_paid', $usd, '', array('min_total' => 10000)));
+	pg_assert_same('below_minimum', erp_auto_invoice_decision('order_paid', 'order_paid', $usd, '', array('min_total' => 35001)), 'just above it');
+
+	// 1,000.00 JPY at 0.22: 220.00 at home, below a minimum of 500.00.
+	$jpy = erp_auto_invoice_test_order(array('total' => '100000', 'charged_currency' => 'JPY', 'charged_rate' => '0.22'));
+
+	pg_assert_same('below_minimum', erp_auto_invoice_decision('order_paid', 'order_paid', $jpy, '', array('min_total' => 50000)));
+}
+
 // Only buyers with a tax number: a VKN or a TCKN counts, spaces aside; no
 // number, or the final consumer's 11111111111, does not.
 function test_erp_auto_invoice_tax_number_only()

@@ -850,6 +850,21 @@ function erp_order_invoice_currency($order, $base)
 }
 
 /**
+ * An amount of an order for the screen, in the currency the order was
+ * charged in: its amounts are kept in that currency, which its invoice is
+ * written in too (erp_order_invoice_currency()). A home order, and one read
+ * before the columns, in the home currency.
+ *
+ * @param int   $amount  Minor units of the order's currency
+ * @param array $order   orders row: charged_currency (optional)
+ * @return string
+ */
+function erp_order_amount_out($amount, $order)
+{
+    return erp_money_out_currency((int) $amount, erp_order_invoice_currency((array) $order, erp_base_currency())['currency']);
+}
+
+/**
  * The name of an order's invoicing lock, as SQL.
  *
  * GET_LOCK names belong to the whole MySQL server, so the database is part of
@@ -942,7 +957,8 @@ function erp_invoice_from_order($order_id, $options = array())
  *
  * @param int   $order_id
  * @param array $options  created_by, series, issue_date
- * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string]
+ * @return array ['success' => bool, 'invoice_id' => int, 'full_number' => string, 'error' => string,
+ *                'written_back' => array (on success: erp_order_invoice_take_waybill())]
  */
 function erp_invoice_from_order_locked($order_id, $options = array())
 {
@@ -1231,7 +1247,67 @@ function erp_invoice_from_order_locked($order_id, $options = array())
 
     erp_event_invoice($invoice_id, 'erp.invoice.created');
 
-    return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '');
+    // Still under the order's lock: a note written before the invoice.
+    $written_back = erp_order_invoice_take_waybill($order_id, $invoice_id);
+
+    return array('success' => true, 'invoice_id' => $invoice_id, 'full_number' => $numbered['full'], 'error' => '', 'written_back' => $written_back);
+}
+
+/**
+ * Whether the order's delivery note is tied to a newly written invoice: one
+ * tied to none, or to an invoice since cancelled, is not invoiced.
+ *
+ * @param int         $invoice_id  The note's invoice_id
+ * @param string|null $status      That invoice's status, null when missing
+ * @return bool
+ */
+function erp_order_flow_waybill_takes_invoice($invoice_id, $status)
+{
+    return ((int) $invoice_id <= 0) || ($status === null) || ($status === false) || ((string) $status === 'cancelled');
+}
+
+/**
+ * Tie the order's delivery note to the invoice just written for the order,
+ * and put what the note knows (ship date, carrier) onto the invoice where it
+ * is still empty (erp_waybill_write_back()).
+ *
+ * A note written before the invoice names none, or an invoice since
+ * cancelled (erp_order_flow_waybill_takes_invoice()). Done by the invoice
+ * writer, so every way an order is invoiced - the order screen's card,
+ * Invoice an Order, the API, the till - ties it, not the card alone. A note
+ * tied to a live invoice is left as it is.
+ *
+ * @param int $order_id
+ * @param int $invoice_id  The order's new invoice
+ * @return array  What went onto the invoice (erp_waybill_write_back()); empty when nothing
+ */
+function erp_order_invoice_take_waybill($order_id, $invoice_id)
+{
+    if (!function_exists('erp_waybill_write_back')) {
+        return array();
+    }
+
+    $waybill = db_item("SELECT id, invoice_id FROM erp_waybills
+        WHERE order_id = '" . (int) $order_id . "' AND status <> 'cancelled'
+        ORDER BY id ASC LIMIT 1");
+
+    if (!is_array($waybill)) {
+        return array();
+    }
+
+    $old_invoice_id = (int) $waybill['invoice_id'];
+    $old_status = ($old_invoice_id > 0) ? db_value("SELECT status FROM erp_invoices WHERE id = '" . $old_invoice_id . "' LIMIT 1") : null;
+
+    if (!erp_order_flow_waybill_takes_invoice($old_invoice_id, $old_status)) {
+        return array();
+    }
+
+    if (erp_query("UPDATE erp_waybills SET invoice_id = '" . (int) $invoice_id . "', updated_at = '" . time() . "'
+        WHERE id = '" . (int) $waybill['id'] . "' AND invoice_id = '" . $old_invoice_id . "'") === false) {
+        return array();
+    }
+
+    return (array) erp_waybill_write_back((int) $waybill['id']);
 }
 
 /* ------------------------------------------------- invoicing on its own */
@@ -1259,7 +1335,7 @@ function erp_invoice_from_order_locked($order_id, $options = array())
  *
  * The store can narrow it further (erp_auto_invoice_filters()): to orders
  * from an amount up - the whole sale the invoice states, a gift card
- * included - and to buyers with a tax number. Any number counts (a VKN, a
+ * included, at the order's own rate in the home currency - and to buyers with a tax number. Any number counts (a VKN, a
  * TCKN, a VAT id abroad) except the final consumer's 11111111111, which an
  * e-Archive invoice carries for a buyer who gave none
  * (erp_edoc_final_consumer_tckn()).
@@ -1331,6 +1407,12 @@ function erp_auto_invoice_decision($setting, $trigger, $order, $invoice_status, 
     // which only says "not yet".
     $min_total = (int) ($filters['min_total'] ?? 0);
     $sale = (int) ($order['total'] ?? 0) + (int) ($order['gift_card_discount'] ?? 0);
+
+    // The minimum is kept in the home currency, while an order's amounts are
+    // in the currency it was charged in: weighed at the order's own rate.
+    if (function_exists('pg_order_base_amount')) {
+        $sale = pg_order_base_amount($sale, $order);
+    }
 
     if (($min_total > 0) && ($sale < $min_total)) {
         return 'below_minimum';
