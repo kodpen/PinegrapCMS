@@ -103,7 +103,7 @@ function test_image_editor_presentation_doors()
 	pg_assert_true(($image !== false) && ($deck !== false) && ($deck > $image), 'New presentation after New image');
 	pg_assert_contains("document.getElementById('new_presentation_item').classList.toggle('d-none', catalogArea || backupArea || insideShortLinks());", $folders, 'shown where New image is');
 	pg_assert_contains("document.getElementById('new_presentation_button').classList.toggle('disabled', !actions.image);", $folders, 'greyed out where New image is');
-	pg_assert_contains("menuItem('bi-easel', L.new_presentation, 'new_presentation_link', !actions.image)", $folders, 'in the right-click New menu too');
+	pg_assert_contains("menuItem('bi-file-earmark-slides', L.new_presentation, 'new_presentation_link', !actions.image)", $folders, 'in the right-click New menu too');
 	pg_assert_contains("case 'new_presentation_link': createBlankImage(true); break;", $folders, 'the right-click door');
 	pg_assert_contains("presentation: !!presentation,", $folders, 'opened as a presentation');
 

@@ -7,7 +7,7 @@ module: image_editor
 ## Where are the doors?
 - File Manager (`view_folders.php`): the New menu's "New presentation" right after "New image", and the right-click New submenu's after its New image. Shown, hidden and greyed exactly as New image (`new_presentation_item`, `actions.image`); both call `createBlankImage(true)`.
 - A channel's composer, Insert menu (`workspace.js`): "New presentation" right after "New canvas", offered where that is (`window.pgImageEditor`); it calls `newCanvas(true)`. A note's toolbar has no presentation door.
-- Icon `bi-easel` on both. Labels: "New presentation" (Yeni sunum), "Untitled presentation" (Adsız sunum), "Presentation (16:9)" (Sunum (16:9)).
+- Icon `bi-file-earmark-slides` on both, as New spreadsheet and New document have theirs: the easel glyph is gone from the File Manager and New canvas since the Artifact Canvas icon (`design-canvas-icon.md`). Labels: "New presentation" (Yeni sunum), "Untitled presentation" (Adsız sunum), "Presentation (16:9)" (Sunum (16:9)).
 
 ## What does a door open?
 - The canvas its neighbour opens, with `blank` at 1920 x 1080 and one more open option, `presentation: true` (documented in `pg_image_editor.js`'s head). The File Manager saves to "Untitled presentation"; the channel passes no `fileName`, so the editor names it.
