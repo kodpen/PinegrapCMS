@@ -453,7 +453,7 @@ echo
                         </div>
                         <div class="table-responsive">
                             <table class="table mb-0 pg-sale-table">
-                                <thead>
+                                <thead id="pg_sale_head"' . (($totals['count'] > 0) ? '' : ' hidden') . '>
                                     <tr>
                                         <th class="pg-sale-c-thumb pg-kasa"><span class="visually-hidden">' . lang('Image') . '</span></th>
                                         <th class="pg-sale-c-no pg-belge">#</th>

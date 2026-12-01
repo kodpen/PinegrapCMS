@@ -91,3 +91,20 @@ function test_stock_oversold_order_screen_note()
 	pg_assert_same('', pg_order_view_stock_taken_fact(3, 3), 'all taken: no note');
 	pg_assert_same('', pg_order_view_stock_taken_fact(null, 3), 'not recorded: no note');
 }
+
+// db() hands back rows as arrays (one row, a list of rows, or ''), never a
+// mysqli result: the oversold check walked it with mysqli_fetch_assoc(), a
+// TypeError as soon as an order's line had taken stock, so every completed
+// sale of a stock-tracked product (the site's checkout, a counter sale, a
+// marketplace import) ended in "An unexpected error occurred." after its
+// stock was taken, before its invoice and payment were written.
+function test_stock_oversold_warn_reads_rows_it_can_walk()
+{
+	$source = stock_oversold_test_source('includes/fn/stock_sales.php');
+	$from = strpos($source, 'function pg_stock_oversold_warn(');
+	pg_assert_true($from !== false, 'pg_stock_oversold_warn() is in stock_sales.php');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+
+	pg_assert_false(strpos($body, 'mysqli_fetch_assoc(') !== false, 'no db() answer is walked as a mysqli result');
+	pg_assert_contains('db_items(', $body, 'the lines are read with db_items()');
+}
