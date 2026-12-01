@@ -10,7 +10,7 @@ module: file_storage
 
 ## How does the move job work?
 - `pg_file_move_run(20, 20)` in `job.php`, direction 'to': local rows, newest id first, state in config_text `object_storage_move` (cursor, failures, rested_at); the cursor passes every row read; a finished pass rests 10 minutes.
-- `pg_file_move_one()`: put, HEAD must give the size, size and mtime unchanged, then `UPDATE … storage, storage_key, size … WHERE id AND name AND storage='local'` must touch one row; only then the local file goes. A refusal deletes the object. 3 failed passes: named once in the Site Log, left local.
+- `pg_file_move_one()`: put, HEAD must give the size, size and mtime unchanged, then `UPDATE … storage, storage_key, size … WHERE id AND name AND storage='local'` must touch one row; only then the local file goes. A refusal deletes the object unless a row names it; one tick at a time (`object-storage-move-lock.md`). 3 failed passes: named once in the Site Log, left local.
 - Never moved (`pg_file_storage_movable()`): design and theme files, `.css`/`.js` (get_file.php rewrites `{path}` in them) and `dkim.key`.
 
 ## How does get_file.php answer a stored file?
@@ -21,7 +21,8 @@ module: file_storage
 
 ## What happens on replace and delete?
 - Replace: `pg_file_storage_reconcile_run(500)` walks stored rows (cursor config_text `object_storage_reconcile`); one with a local file again goes back to 'local', its copy is dropped, the move job sends it again.
-- Delete: no door was touched. `pg_file_storage_orphan_sweep()` once a day (config_text `object_storage_orphan_sweep`) lists a window of 5000 keys of `files/`, starting after the key in config_text `object_storage_orphan_sweep_after` (`pg_file_storage_sweep_cursor()`: past the window, on the last handled orphan when over 200, cleared at the end; before #7171 the first 5000 keys every day, so later orphans stayed), and deletes up to 200 objects whose key no row holds and that are over a day old (`pg_file_storage_orphans()`); rows that cannot be read (`pg_file_storage_referenced_keys()` null, an empty list not confirmed by a count) delete nothing. Runs while a store is set up, switch or not.
+- Delete: no door changed. `pg_file_storage_orphan_sweep()` once a day (config_text `object_storage_orphan_sweep`) lists a window of 5000 keys of `files/`, starting after the key in config_text `object_storage_orphan_sweep_after` (`pg_file_storage_sweep_cursor()`: past the window, on the last handled orphan when over 200, cleared at the end), and deletes up to 200 objects whose key no row holds and that are over a day old (`pg_file_storage_orphans()`).
+- Rows that cannot be read (`pg_file_storage_referenced_keys()` null, an empty list not confirmed by a count) delete nothing. Runs while a store is set up, switch or not.
 
 ## How does a reader get a path?
 - See `file-object-storage-readers.md`: `pg_file_local_copy()`, `pg_file_reader_path()`, `pg_file_make_local()`, `pg_file_present_path()`, the copy's last use.
