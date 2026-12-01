@@ -242,6 +242,9 @@ function pg_designer_screen_render($ctx)
     $sd_ai = pg_design_ai_editor_config($user);
     // The "Clicks" layer's settings, null for whoever may not open Visitors.
     $sd_clicks = pg_page_clicks_designer_config($user, pg_page_clicks_switch_on(), pg_page_clicks_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
+    // The Prototype view's Visitors lens, null while it is not offered.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_visitors.php');
+    $sd_proto_visitors = pg_proto_visitors_config($user, pg_visitor_rollup_ready(), OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY);
 
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
     $sd_proto_share = pg_page_draft_ready() && pg_proto_links_ready();
@@ -392,6 +395,8 @@ function pg_designer_screen_render($ctx)
         // The "Clicks" layer (pg_page_clicks_designer_config()); null hides
         // its toggle.
         'clicks'        => $sd_clicks,
+        // The Prototype view's Visitors lens (pg_proto_visitors_config()).
+        'protoVisitors' => $sd_proto_visitors,
         // The Sketch tool's Pinegrap AI actions (includes/fn/sketch_ai.php):
         // designers, on a site where Pinegrap AI writes the drafts.
         'sketchAi'      => $access === PG_DESIGNER_ACCESS_FULL && pg_ai_write_engine() === 'pinegrap',

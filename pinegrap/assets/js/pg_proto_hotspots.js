@@ -3453,7 +3453,60 @@
         return row.status === key || row.review === key;
     }
 
+    // The Visitors lens (board F6): the selected page's clicks by the frame
+    // each element's address opens. `page` is the page_clicks read's page
+    // ({ elements: [{ url, clicks }], other }); an element is resolved
+    // with the twin as a link of the map (markHref()), and only one that
+    // opens a tab gives a frame ('p:' + its key). `total` is every click of
+    // the page, the elements past the read's 200 ("other") and those
+    // drawn nowhere included; `share` a frame's part of it, `weight` the
+    // arrow's width, 2 to 8. Frames most clicked first.
+    function visitorEdges(page, read, tabs, resolver) {
+        var elements = (page && Array.isArray(page.elements)) ? page.elements : [];
+        var total = Math.max(0, parseInt(page && page.other, 10) || 0);
+        var by = {};
+        var order = [];
+
+        elements.forEach(function (element) {
+            var clicks = Math.max(0, parseInt(element && element.clicks, 10) || 0);
+            var url = str(element && element.url);
+
+            total += clicks;
+
+            if (!clicks || url === '' || emptyHref(url)) {
+                return;
+            }
+
+            var marked = markHref(url, read, tabs, resolver);
+
+            if (marked.mark !== 'tab' || marked.tab === '') {
+                return;
+            }
+
+            var frame = 'p:' + marked.tab;
+
+            if (!has(by, frame)) {
+                by[frame] = 0;
+                order.push(frame);
+            }
+
+            by[frame] += clicks;
+        });
+
+        var list = order.map(function (frame, i) {
+            var share = total ? by[frame] / total : 0;
+
+            return { frame: frame, clicks: by[frame], share: Math.round(share * 1000) / 1000, weight: 2 + Math.round(share * 6), at: i };
+        });
+
+        list.sort(function (a, b) { return (b.clicks - a.clicks) || (a.at - b.at); });
+        list.forEach(function (one) { delete one.at; });
+
+        return { total: total, frames: list };
+    }
+
     window.PGProtoHotspots = {
+        visitorEdges: visitorEdges,
         statusOf: statusOf,
         statusChips: statusChips,
         statusMatch: statusMatch,

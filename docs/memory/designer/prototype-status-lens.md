@@ -5,7 +5,7 @@ module: prototype_status
 ---
 
 ## What does View › "Show on pages" offer?
-- A title and rows one of N (`menuitemradio`, a tick) after "Arrange by": "Nothing" and "Status"; PF6 adds "Visitors". Kept in this browser (`pg_proto_lens` = 'status'); the filter is not kept.
+- A title and rows one of N (`menuitemradio`, a tick) after "Arrange by": "Nothing", "Status" and "Visitors" (`prototype-visitors-lens.md`). Kept in this browser (`pg_proto_lens`); the filter is not kept.
 - With a lens on the button reads "View · Status" (`_sdT('View · {var:1}', …)`) in the accent (`.sd-proto-lens-on`).
 
 ## What does a page frame show?
