@@ -758,7 +758,10 @@ function ws_bulk_sample($asker, $spec, $ids)
     foreach (array_slice($ids, 0, WS_BULK_SAMPLE * 3) as $id) {
         $record = ws_change_record($spec['type'], $id);
 
-        if ($record === null) {
+        // With the user role, a page or file of a folder the person may not
+        // edit, or an event of another calendar, is not shown: applying
+        // leaves it out, and its name and words are not theirs to read.
+        if (($record === null) || !ws_change_allowed($asker, $spec['type'], (int) $id)) {
             continue;
         }
 

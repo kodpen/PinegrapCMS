@@ -67,3 +67,10 @@ function test_ws_bulk_input_refuses_instead_of_cutting()
 	pg_assert_true(substr_count($code, 'ws_bulk_reach_refusal(') >= 4, 'both a list of ids and the records matched are laid against the ceiling');
 	pg_assert_true(strpos(pg_test_ws_bulk_faults_code('ws_bulk_guide'), 'WS_BULK_MAX') !== false, 'the assistants are told the ceiling');
 }
+
+function test_ws_bulk_sample_shows_only_records_the_person_may_change()
+{
+	$code = pg_test_ws_bulk_faults_code('ws_bulk_sample');
+
+	pg_assert_true(strpos($code, 'ws_change_allowed($asker, $spec[\'type\'], (int) $id)') !== false, 'a page, file or event out of the person\'s reach is not shown on the card');
+}
