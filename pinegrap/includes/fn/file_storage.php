@@ -407,7 +407,7 @@ function pg_file_move_one(array $config, array $row)
     }
 
     if ((int) $head['size'] !== (int) $size) {
-        pg_os_delete($config, $key);
+        pg_file_move_undo($config, $key);
 
         return pg_os_fail('size_mismatch', lang(array('string' => 'The stored copy of {var:1} does not have the size of the file.', 'vars' => array($name))));
     }
@@ -415,7 +415,7 @@ function pg_file_move_one(array $config, array $row)
     clearstatcache(true, $path);
 
     if ((@filesize($path) !== $size) || (@filemtime($path) !== $mtime)) {
-        pg_os_delete($config, $key);
+        pg_file_move_undo($config, $key);
 
         return pg_os_fail('changed', lang(array('string' => 'The file {var:1} changed while it was sent.', 'vars' => array($name))));
     }
@@ -428,7 +428,7 @@ function pg_file_move_one(array $config, array $row)
     );
 
     if (!$marked || ((int) mysqli_affected_rows(db::$con) !== 1)) {
-        pg_os_delete($config, $key);
+        pg_file_move_undo($config, $key);
 
         return pg_os_fail('changed', lang(array('string' => 'The file {var:1} changed while it was sent.', 'vars' => array($name))));
     }
@@ -443,6 +443,45 @@ function pg_file_move_one(array $config, array $row)
     }
 
     return array('ok' => true, 'bytes' => (int) $size);
+}
+
+
+/**
+ * Gives back the move job's lock (pg_file_move_run()) once its state is
+ * saved, so the next tick need not wait for this process to end.
+ *
+ * @return void
+ */
+function pg_file_move_release()
+{
+    if (function_exists('pg_cron_release')) {
+        pg_cron_release('object_storage_move');
+    }
+}
+
+
+/**
+ * Deletes the object a refused move sent, unless a stored row names its key:
+ * another run of the job (a tick that ran past the next one) sent the same
+ * file under the same key, marked the row and deleted the local bytes, so
+ * this run finds the file gone and its object is the one the row names now.
+ *
+ * @param array $config pg_os_settings()
+ * @param string $key below the prefix
+ * @return bool whether the object was deleted
+ */
+function pg_file_move_undo(array $config, $key)
+{
+    $held = db_value("SELECT COUNT(*) FROM files WHERE storage = 's3' AND storage_key = '" . e($key) . "'");
+
+    // An unread count keeps the object: an orphan is the daily sweep's.
+    if (($held === false) || ($held === null) || ((int) $held !== 0)) {
+        return false;
+    }
+
+    pg_os_delete($config, $key);
+
+    return true;
 }
 
 
@@ -521,6 +560,21 @@ function pg_file_move_run($limit = 20, $seconds = 20)
         return $outcome;
     }
 
+    // One tick at a time: the general job is not locked against itself, and
+    // a tick still sending a large file when the next one starts would read
+    // the same rows from the same cursor and send the same files again. The
+    // lock outlasts a long transfer and is given back at the end.
+    if (function_exists('pg_cron_claim')) {
+        if (!pg_cron_claim('object_storage_move', 3600)) {
+            return $outcome;
+        }
+
+        register_shutdown_function('pg_cron_release', 'object_storage_move');
+
+        // Read again under the lock: the tick that held it moved the cursor.
+        $state = pg_file_move_state_normalize(json_decode(pg_config_text($state_key), true));
+    }
+
     $limit = max(1, (int) $limit);
     $sql = (($direction === 'back')
             ? "SELECT id, name, type, design, theme, storage_key FROM files WHERE storage = 's3' AND storage_key <> ''"
@@ -531,6 +585,8 @@ function pg_file_move_run($limit = 20, $seconds = 20)
     $rows = db_items($sql);
 
     if (!is_array($rows)) {
+        pg_file_move_release();
+
         return $outcome;
     }
 
@@ -572,12 +628,15 @@ function pg_file_move_run($limit = 20, $seconds = 20)
     $finished = (count($rows) < $limit) && (count($outcomes) === count($rows));
 
     if ((count($outcomes) === 0) && !$finished) {
+        pg_file_move_release();
+
         return $outcome;
     }
 
     $next = pg_file_move_next_state($state, $outcomes, $finished, time());
 
     pg_config_text_save($state_key, json_encode($next['state']));
+    pg_file_move_release();
 
     foreach ($next['given_up'] as $id) {
         $outcome['given_up'][] = $names[$id];
