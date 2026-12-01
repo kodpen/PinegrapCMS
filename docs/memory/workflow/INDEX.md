@@ -324,6 +324,9 @@
 - decisions-made-product-129.md: Decisions made, product part 129 (2026-11-30): the "Previous" rich text editor (TinyMCE 3) leaves; after CKEditor 4 the house writes its own editor, after the launch, beside CKEditor
 - decisions-made-product-13.md: Decisions list, product part 13 (2026-10-31 on): Site Settings group headings, no notes secret feed, no hint on forgot password, IIS preflight nudge
 - decisions-made-product-130.md: Decisions made, product part 130 (2026-12-01): an application key may send e-mail by itself under a permission of its own, to any address; no general "without approval" switch
+- decisions-made-product-131.md: Decisions made, product part 131 (2026-12-01): a presentation made in the Artifact Canvas is saved as a .pptx, the open scene's PNG is the second way under the Save arrow
+- decisions-made-product-132.md: Decisions made, product part 132 (2026-12-01): staff who may edit a form record see it on its designed page while it is not live, marked "not live"; visitors as before
+- decisions-made-product-133.md: Decisions made, product part 133 (2026-12-01): the add-on system's addons table and its steps AH4 to AH8 wait until 2026.11.0 has shipped
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video

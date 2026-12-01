@@ -23,7 +23,7 @@ Project overview, owner rules, decisions already made, git and branches, sandbox
 
 - `agent-channel-*`: 9 files.
 - `bug-hunt-*`: 224 files; start at `bug-hunt.md`.
-- `decisions-made-*`: 273 files; start at `decisions-made.md`.
+- `decisions-made-*`: 276 files; start at `decisions-made.md`.
 - `designer-use-*`: 8 files.
 - `merge-train-*`: 7 files; start at `merge-train.md`.
 - `user-docs-*`: 6 files.

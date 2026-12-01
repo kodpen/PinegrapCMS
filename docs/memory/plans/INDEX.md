@@ -27,8 +27,10 @@
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
 - canvas-presentations-steps-2.md: Plan canvas-presentations, CP4 (Present's bar, the play options kept in the canvas document), CP5 (a canvas of several scenes as the Slides view outside the editor), CP6 (close-out)
+- canvas-presentations-steps-3.md: Plan canvas-presentations, CP3b: a presentation saves as a .pptx, a slide per scene; the scene's PNG under the Save arrow; names, doors, tests
+- canvas-presentations-steps-4.md: Plan canvas-presentations, CP3c: a plain scene is written into the .pptx as PowerPoint's own text boxes and pictures, any other scene stays one picture
 - canvas-presentations-steps.md: Plan canvas-presentations, CP1 (the scene strip as a dock of every tool, folded with one scene), CP2 (the 16:9 size and the "New presentation" doors), CP3 (outputs say what they take, the PDF row)
-- canvas-presentations.md: Plan (owner 2026-11-29): a presentation is a canvas with scenes: the strip in every tool, "New presentation" doors, outputs that say what they take, Present's bar and autoplay; CP1 to CP6
+- canvas-presentations.md: Plan (owner 2026-11-29): a presentation is a canvas with scenes, saved as .pptx: the strip, "New presentation" doors, what outputs take, Present's bar and autoplay; CP1 to CP6
 - chat-direct-messages-census.md: Census (2026-11-29) for plan chat-direct-messages: what the chat tables hold of team talks, who may talk today, the chat's doors, and what the Workspace already has for a talk of two
 - chat-direct-messages-steps-2.md: Plan chat-direct-messages, CD2: the channel kind direct on the server: the migration step, who may talk, the pair's row, read and post gates, the action classes, the readers' inventory, files, notices
 - chat-direct-messages-steps-3.md: Plan chat-direct-messages, CD3: direct messages in the Workspace's list and channel view: the section, starting one, the talk's head, lines and composer, tests, screen check
@@ -82,6 +84,7 @@
 - prototype-features-steps-5.md: Plan prototype-features, PF9: the pages opened on a share link: the column prototype_links.pages_opened, when a page counts, the one UPDATE that writes it, the dialog's count and list, the tests
 - prototype-features-steps.md: Plan prototype-features, PF1 and PF2: the viewer's Desktop, Tablet, Phone switch and its buttons' classes; the site map arrangement by clicks from the start page, a folded branch, the tests
 - prototype-features.md: Plan (owner 2026-11-29, message 15720): the Prototype view's features: device sizes, site map arrangement, page status, named flows, visitors, export, pages opened on a share link; PF1 to PF9
+- record-page-staff-preview.md: Plan (owner 2026-12-01): signed-in staff who may edit a form's records see a record that is not live on its designed page, marked "not live"; one step, RP1
 - reverse-oauth-leftovers.md: Remaining outside-account connections (Meta, Business Profile, social posting, AI accounts), the connect.pinegrap.com broker and open decisions
 - sales-channels-global-census-proposal.md: Census (2026-11-27) proposal for global sales channels: the order of eBay, Etsy, Amazon and TikTok Shop, what each needs stored beyond today's marketplace tables, the owner's questions
 - sales-channels-global-census-tables.md: Census (2026-11-27): the marketplace tables for listings, category pairing and orders, whether they fit a marketplace with several countries and currencies, where OAuth tokens go

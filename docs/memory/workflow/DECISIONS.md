@@ -255,6 +255,12 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-130.md: Where are the rules and the earlier parts?
 - decisions-made-product-130.md: May an application key send e-mail without approval? (owner, 2026-12-01, agent channel poll 8, message 207)
 - decisions-made-product-130.md: Is there one switch that lets an application do everything without approval? (owner asked, 2026-12-01, agent channel message 205; architect)
+- decisions-made-product-131.md: Where are the rules and the earlier parts?
+- decisions-made-product-131.md: Which file is a presentation saved as? (owner, 2026-12-01, agent channel messages 213 and poll 9, message 217)
+- decisions-made-product-132.md: Where are the rules and the earlier parts?
+- decisions-made-product-132.md: May staff see a record that is not live on its designed page? (owner, 2026-12-01, agent channel poll 10, message 224)
+- decisions-made-product-133.md: Where are the rules and the earlier parts?
+- decisions-made-product-133.md: When does the add-on system's table come? (owner, 2026-12-01, agent channel poll 11, message 235)
 - decisions-made-product-14.md: Where are the rules and the earlier parts?
 - decisions-made-product-14.md: Which image editor does the software use? (owner, 2026-10-31)
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)
