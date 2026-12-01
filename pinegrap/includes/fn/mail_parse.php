@@ -783,6 +783,17 @@ function pg_mail_charset_to_utf8($text, $charset)
         'iso-8859-1' => 'iso-8859-1',
         'us-ascii' => '',
         'ascii' => '',
+        // ASCII's other registered names: mbstring knows them and would turn
+        // every 8-bit byte into "?".
+        'ansi_x3.4-1968' => '',
+        'ansi_x3.4-1986' => '',
+        'iso646-us' => '',
+        'iso_646.irv:1991' => '',
+        'iso-ir-6' => '',
+        'us' => '',
+        'csascii' => '',
+        'ibm367' => '',
+        'cp367' => '',
         'unknown-8bit' => '',
         'x-unknown' => '',
     );

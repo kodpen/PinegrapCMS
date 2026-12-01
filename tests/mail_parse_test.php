@@ -453,3 +453,13 @@ function test_mail_parse_hebrew_logical_label()
 	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", pg_mail_header_decode('=?ISO-8859-8-I?B?+ezl7Q==?='));
 	pg_assert_same("\xD8\xA7", pg_mail_charset_to_utf8("\xC7", 'iso-8859-6-i'));
 }
+
+// ASCII has other names (ANSI_X3.4-1968 from programs run under the C
+// locale, ISO646-US, csASCII). Under them mbstring turned every 8-bit byte
+// into "?"; they now fall back like "us-ascii".
+function test_mail_parse_ascii_label_names()
+{
+	pg_assert_same("caf\xC3\xA9", pg_mail_charset_to_utf8("caf\xC3\xA9", 'ANSI_X3.4-1968'), 'mislabelled UTF-8 kept');
+	pg_assert_same("\xC5\x9F", pg_mail_charset_to_utf8("\xFE", 'iso646-us'));
+	pg_assert_same("caf\xC3\xA9", pg_mail_charset_to_utf8("caf\xC3\xA9", 'csASCII'));
+}
