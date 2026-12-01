@@ -1277,6 +1277,8 @@ tr.explorer-item.selected > td { background: var(--pg-primary-bg-subtle) !import
     background: none;
     color: inherit;
     font: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
     text-align: inherit;
     white-space: nowrap;
     cursor: pointer;
@@ -5725,7 +5727,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         // and a mark nobody can line up with the mark on the row above is not
         // doing its job either.
         columns.push({
-            id: 'flags', key: (filesColumns ? undefined : 'seo'), label: L.flags, at: 'md', w: (pagesColumns ? 150 : 92), cls: 'text-center text-nowrap',
+            id: 'flags', key: (filesColumns ? undefined : 'seo'), label: L.flags, at: 'md', w: (pagesColumns ? 150 : 104), cls: 'text-center text-nowrap',
             cell: function (item) { return seoChipHtml(item, 20) + ' <span class="item-flags">' + itemFlagsHtml(item) + '</span>'; }
         });
 

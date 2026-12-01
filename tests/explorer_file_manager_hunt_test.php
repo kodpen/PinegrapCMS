@@ -54,3 +54,12 @@ function test_explorer_reveal_keeps_the_sideways_scroll()
 	pg_assert_true(strpos($source, "element.scrollIntoView({ block: 'nearest', inline: 'nearest' }); }") === false, 'no reveal scrolls the row sideways');
 	pg_assert_contains('function revealCursor() {' . "\n\n" . '        revealVertically(cursorElement());', $source);
 }
+
+// A sortable heading's label sits in a button, and the reboot gives a
+// button text-transform: none, so "Name" stood beside "DESKTOP STYLE".
+function test_explorer_list_headings_share_their_capitals()
+{
+	$source = explorer_hunt_source();
+
+	pg_assert_contains("#explorer_list_table th .th-sort {\n    display: block;\n    width: 100%;\n    padding: 0;\n    border: 0;\n    background: none;\n    color: inherit;\n    font: inherit;\n    text-transform: inherit;\n    letter-spacing: inherit;", $source);
+}
