@@ -452,7 +452,7 @@ function pg_captcha_log_failure($provider, $outcome, $detail)
 
     if ($outcome === 'misconfigured') {
         $message = pg_log_lang(array(
-            'string' => '{var:1} refused this site\'s CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected in the Security settings',
+            'string' => '{var:1} refused this site\'s CAPTCHA keys ({var:2}), so form submissions are refused until the keys are corrected on its page of Connections',
             'vars'   => array($label, $detail)));
     } else {
         $message = pg_log_lang(array(

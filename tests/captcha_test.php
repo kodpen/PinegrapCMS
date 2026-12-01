@@ -447,3 +447,17 @@ function test_captcha_connections_page_names_the_card()
 	pg_assert_contains("h(lang('Forms and spam'))", $page, 'and so does the row to it');
 	pg_assert_contains("'pgset-captcha'    => lang('Forms and spam'),", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php'), 'the card\'s name in the settings');
 }
+
+// The activity log line for keys a provider refused sends the operator to
+// where the keys are typed, the provider's page of Connections: the Security
+// settings hold no key fields.
+function test_captcha_log_line_leads_to_the_keys()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/captcha.php');
+	$start = strpos($source, 'function pg_captcha_log_failure(');
+	pg_assert_true($start !== false, 'the log function is there');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+
+	pg_assert_false(strpos($body, 'in the Security settings') !== false, 'not the Security settings');
+	pg_assert_contains('until the keys are corrected on its page of Connections', $body, 'the provider\'s page');
+}
