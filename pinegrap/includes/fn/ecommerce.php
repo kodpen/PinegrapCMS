@@ -11134,6 +11134,34 @@ function pg_duplicate_products_description($text, $count, $new_text)
     return mb_substr($text, 0, $keep, 'UTF-8') . (string) $new_text;
 }
 
+/**
+ * Announce product.created for products the panel made (Create Product,
+ * Duplicate, Duplicate Products), with the {id, name} the API and the
+ * Workspace send, so a webhook subscriber and a flow started by "A new
+ * product was added" hear about them too.
+ *
+ * @param array $product_ids
+ * @return void
+ */
+function pg_product_announce_created($product_ids)
+{
+    $ids = array();
+
+    foreach ((array) $product_ids as $product_id) {
+        if ((int) $product_id > 0) {
+            $ids[(int) $product_id] = (int) $product_id;
+        }
+    }
+
+    if (!$ids) {
+        return;
+    }
+
+    foreach (db_items("SELECT id, name FROM products WHERE id IN (" . implode(', ', $ids) . ") ORDER BY id") as $product) {
+        pg_announce('product.created', array('id' => (int) $product['id'], 'name' => (string) $product['name']));
+    }
+}
+
 function duplicate_product($id)
 {
     // get original product's info

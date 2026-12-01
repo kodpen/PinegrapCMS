@@ -54,6 +54,8 @@ if (pg_pb_variant_group_id($id) && $new_product_id) {
             AND product_group IN (SELECT id FROM product_groups WHERE display_type = 'select')");
 }
 
+pg_product_announce_created(array($new_product_id));
+
 $old_product_name = db_value("SELECT name FROM products WHERE id = '" . escape($_GET['id']) . "'");
 
 log_activity(lang(array('string'=>'{var:1} ({var:2}) was duplicated','vars'=>array(lang('product'), $old_product_name) )), $_SESSION['sessionusername']);

@@ -85,6 +85,8 @@ if ($_POST) {
         pg_audit_record('create', 'products', (int) $audit_product_id);
     }
 
+    pg_product_announce_created($result['product_ids']);
+
     // Translate on save: the new products' and set's texts go to the engine.
     if (function_exists('pg_tr_owner_auto_saved')) {
         foreach ($result['product_ids'] as $tr_product_id) {
