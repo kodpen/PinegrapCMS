@@ -726,6 +726,7 @@
     "up to {var} allowed": "bis zu {var} erlaubt",
     "up to {var} px": "bis zu {var} px",
     "up {var:1} places": "{var:1} Plätze nach oben",
+    "up {var:1} points": "{var:1} Punkte mehr",
     "up {var:1}%": "{var:1} % mehr",
     "up-sell message off": "Upselling-Nachricht aus",
     "up-sell message on": "Upselling-Nachricht an",

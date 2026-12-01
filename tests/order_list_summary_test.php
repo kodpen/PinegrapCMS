@@ -98,4 +98,10 @@ function test_order_list_one_bar_holds_the_period()
 	$css = pg_css_bundle_text('assets/css/backend.min.css');
 	pg_assert_contains("@media (max-width: 1279.98px) {\n  .pg-orders-bar-rule {\n    flex-basis: 100%;", $css, 'under 1280 px the navigator starts the second row');
 	pg_assert_contains(".pg-figure-strip {\n  display: grid;\n  grid-template-columns: repeat(4, minmax(0, 1fr)) auto;", $css, 'four cells and the button');
+
+	// On a phone a longer Sort label (German "Sortieren nach") left the status
+	// select no width: it showed as an empty box. It keeps a readable width
+	// and the row wraps instead.
+	pg_assert_contains("@media (max-width: 575.98px) {\n  .pg-orders-bar-end {\n    flex-wrap: wrap;\n    width: 100%;", $css, 'the phone row wraps');
+	pg_assert_contains("  .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {\n    flex: 1 1 5rem;\n    min-width: 0;", $css, 'the status select keeps a readable width');
 }
