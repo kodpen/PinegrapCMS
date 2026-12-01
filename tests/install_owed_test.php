@@ -197,3 +197,29 @@ function test_install_owed_busy_notice_is_not_a_success()
 	pg_assert_false(strpos($html, 'theme-success') !== false, 'not as a success');
 	pg_assert_false(strpos($html, 'bi-check-circle-fill') !== false, 'without the check mark');
 }
+
+// A design template still owed is installed by the template's request, which
+// removes every page and page style the site has as the starter's. A door
+// without a screen (a cron or command-line upgrade) leaves it owed; days
+// later, the installer opened again must not install it over a site that has
+// been worked on. The same day as the note's own limit.
+function test_install_owed_design_template_is_owed_for_a_day_only()
+{
+	$now = 1764590000;
+
+	$owed = pg_install_owed_new('tr', array(), 7, true, install_owed_test_design(), $now);
+	pg_assert_same($now, $owed['design']['created'], 'the design remembers when the site was put in place');
+
+	pg_assert_false(pg_install_owed_design_expired($owed, $now + 3600), 'an hour later it is still owed');
+	pg_assert_false(pg_install_owed_design_expired($owed, $now + 86400), 'up to a day');
+	pg_assert_true(pg_install_owed_design_expired($owed, $now + 86401), 'not after a day');
+
+	$older = $owed;
+	unset($older['design']['created']);
+	pg_assert_false(pg_install_owed_design_expired($older, $now + 86401 * 30), 'a state written before the date was kept is not judged');
+	pg_assert_false(pg_install_owed_design_expired(pg_install_owed_new('tr', array(), 7, true, null, $now), $now + 86401), 'no design template, nothing to expire');
+
+	$source = install_owed_test_source('includes/fn/install_owed.php');
+	pg_assert_contains("if ((\$key === 'design_template') && pg_install_owed_design_expired(\$state['owed'], time())) {", $source, 'the run gives the design template up once it is too old');
+	pg_assert_contains("&& !pg_install_owed_design_expired(\$state['owed'], time()) && is_file(pg_install_owed_design_note_path())", $source, 'and does not write its note again');
+}
