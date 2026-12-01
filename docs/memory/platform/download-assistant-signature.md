@@ -5,6 +5,7 @@ description: Root download_assistant.php checks manifest.json and its .sig befor
 
 ## What does the assistant fetch before the package?
 - `https://kodpen.com/manifest.json` (64 KB cap) and `https://kodpen.com/manifest.json.sig` (4 KB cap) through `da_fetch_small()`: https only, redirects included, the package's certificate rules.
+- Only a 200 body is read and capped: kodpen.com answers a missing file with a whole HTML 404 page, larger than 4 KB, so a capped 404 read every unsigned site as failed. (Without the assistant's User-Agent kodpen.com answers 403, which fails.)
 - `da_signature_verdict()` decides; it is asked on the page (fresh and update states) for the quiet line, and again on the POST before the download, which alone decides.
 
 ## When is a package unsigned, and when does it fail?

@@ -825,6 +825,8 @@ function da_signature_message($reason, $version, $installed)
 /**
  * A small file from the software server, held in memory up to $max_bytes:
  * https only, redirects included, the same certificate rules as the package.
+ * Only a 200 body is read and capped: the server's 404 is a whole HTML page,
+ * larger than the signature's cap, and only its status counts.
  *
  * @param string $url
  * @param int    $max_bytes
@@ -841,6 +843,7 @@ function da_fetch_small($url, $max_bytes)
 
     $body = '';
     $too_large = false;
+    $not_found_body = false;
 
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
@@ -853,7 +856,13 @@ function da_fetch_small($url, $max_bytes)
         curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
         curl_setopt($ch, CURLOPT_TIMEOUT, 20);
 
-        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use ($max_bytes, &$body, &$too_large) {
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use ($max_bytes, &$body, &$too_large, &$not_found_body) {
+            // another status than 200: the status is all that is needed
+            if ((int) curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {
+                $not_found_body = true;
+                return 0;
+            }
+
             if (strlen($body) + strlen($chunk) > $max_bytes) {
                 $too_large = true;
                 return 0;
@@ -876,6 +885,10 @@ function da_fetch_small($url, $max_bytes)
 
         if ($too_large) {
             return array('status' => $status, 'body' => '', 'error' => 'too_large');
+        }
+
+        if ($not_found_body) {
+            return array('status' => $status, 'body' => '', 'error' => '');
         }
 
         if ($done === false) {
@@ -916,6 +929,12 @@ function da_fetch_small($url, $max_bytes)
     $meta = stream_get_meta_data($source);
     $status_line = isset($meta['wrapper_data'][0]) ? (string) $meta['wrapper_data'][0] : '';
     $status = preg_match('#^HTTP/\S+\s+([0-9]{3})\b#', $status_line, $match) ? (int) $match[1] : 0;
+
+    if ($status !== 200) {
+        fclose($source);
+
+        return array('status' => $status, 'body' => '', 'error' => ($status === 0) ? 'unreachable' : '');
+    }
 
     $body = stream_get_contents($source, $max_bytes + 1);
     fclose($source);

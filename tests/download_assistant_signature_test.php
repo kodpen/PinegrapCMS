@@ -164,7 +164,6 @@ function test_download_assistant_signature_verdict()
 		'a redirect left'            => array($none, $f(302), 'answer'),
 		'no answer'                  => array($f(0, '', 'unreachable'), $none, 'answer'),
 		'past its cap'               => array($f(200, '', 'too_large'), $f(200, 'AAAA'), 'answer'),
-		'404 past its cap'           => array($f(404, '', 'too_large'), $none, 'answer'),
 	);
 
 	foreach ($cases as $label => $case) {
@@ -278,6 +277,7 @@ function test_download_assistant_signature_order_and_screen()
 	pg_assert_true($package !== false && $download < $package && $package < $open, 'the package against the entry before it is opened');
 	pg_assert_contains("da_fetch_small('https://kodpen.com/manifest.json', 65536)", $source, 'manifest capped at 64 KB');
 	pg_assert_contains("da_fetch_small('https://kodpen.com/manifest.json.sig', 4096)", $source, 'signature capped at 4 KB');
+	pg_assert_contains('if ((int) curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {', $source, 'a 404 page is not read against the cap');
 
 	foreach (array('fresh', 'update') as $state) {
 		$page = da_page($state, '2026.11.0', '2026.12.0', '', 'unsigned');
