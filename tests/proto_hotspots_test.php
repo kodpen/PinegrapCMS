@@ -882,7 +882,7 @@ function test_proto_hotspots_view_shortest_path()
 	pg_assert_contains("if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);", $source, 'let go without a move, it asks for the path');
 	pg_assert_contains("if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));", $source, 'Shift+Enter on a frame does the same');
 	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first, then closes the open flow');
-	pg_assert_contains("[tidy, reload, ui.pathBtn]", $source, 'the row sits in the canvas bar\'s More menu');
+	pg_assert_contains("[tidy, reload, ui.pathBtn, exportRow]", $source, 'the row sits in the canvas bar\'s More menu');
 	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProtoPathMap(), p.from, p.to);", $source, 'the path comes from pathOf(), over every frame');
 	pg_assert_contains("_sdProto.canvas.trail(found ? found.edges : null);", $source, 'its arrows are the core\'s trail');
 	pg_assert_contains("_sdT('No path from {var:1} to {var:2}: no link leads there.'", $source, '"No path" said plainly');

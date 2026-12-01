@@ -404,7 +404,7 @@ function test_designer_canvas_bar_prototype_menus()
 	pg_assert_contains("var reload = _sdProtoMenuRow('bi-arrow-clockwise', _sdT('Read the links again'), false, function () { _sdProtoLoad(); });", $build, 'Read the links again in More');
 	pg_assert_contains("ui.pathBtn = _sdProtoMenuRow('bi-signpost-split', _sdT('Shortest path…'), true, function () {", $build, 'the shortest path in More');
 	pg_assert_contains("_sdProtoBarMenu(ui.viewBtn, 'sd-proto-view-menu', _sdT('View'), [arrangeTitle, ui.arrangeFlow, ui.arrangeTree, arrangeLine, lensTitle, ui.lensNone, ui.lensStatus, ui.lensVisitors, lensLine, ui.allEdges, ui.sharedParts, ui.emailsRow, ui.legendRow]);", $build, 'View holds Arrange by (Flow, Site map), Show on pages (Nothing, Status, Visitors), then its switches: All arrows, Shared parts, E-mail pages, Legend');
-	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn]);", $build, 'More holds its three rows');
+	pg_assert_contains("_sdProtoBarMenu(ui.moreBtn, 'sd-proto-more-menu', _sdT('More'), [tidy, reload, ui.pathBtn, exportRow]);", $build, 'More holds its four rows');
 	pg_assert_contains("ui.allEdges.setAttribute('aria-checked', on ? 'true' : 'false');", designer_canvas_bar_fn($js, '_sdProtoAllEdges'), 'the switch says its state');
 
 	$menu = designer_canvas_bar_fn($js, '_sdProtoBarMenu');
