@@ -917,6 +917,13 @@ function ws_bulk_start($viewer, $change)
         return array('ok' => false, 'error' => lang('Deleting records in bulk is switched off under Site Settings › Assistants and agents › Bulk changes.'));
     }
 
+    // Pinegrap AI may have been switched off since the proposal: every
+    // slice would then wait for three answers that never come and the
+    // change would end with nothing written.
+    if ((($spec['operation'] ?? '') === 'generate') && !ws_bulk_generate_ready()) {
+        return array('ok' => false, 'error' => lang('Writing a text for each record needs Pinegrap AI, which is not ready on this site.'));
+    }
+
     $match = ws_bulk_match($spec, $viewer);
 
     $state['ids'] = $match['ids'];

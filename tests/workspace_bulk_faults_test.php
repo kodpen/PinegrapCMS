@@ -74,3 +74,12 @@ function test_ws_bulk_sample_shows_only_records_the_person_may_change()
 
 	pg_assert_true(strpos($code, 'ws_change_allowed($asker, $spec[\'type\'], (int) $id)') !== false, 'a page, file or event out of the person\'s reach is not shown on the card');
 }
+
+function test_ws_bulk_start_refuses_generate_without_pinegrap_ai()
+{
+	$code = pg_test_ws_bulk_faults_code('ws_bulk_start');
+	$ready = strpos($code, 'ws_bulk_generate_ready()');
+	$match = strpos($code, 'ws_bulk_match(');
+
+	pg_assert_true(($ready !== false) && ($match !== false) && ($ready < $match), 'a generate change is refused at Apply when Pinegrap AI is no longer ready, before any record is taken');
+}
