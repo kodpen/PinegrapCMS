@@ -80290,6 +80290,10 @@ const StyleDesigner = (function () {
         // state: running, its open count, whether a comment is unread.
         side: 'links',
         pc: { on: false, open: 0, unread: false, pages: {} },
+        // The flow open in the Flows tab (_sdProtoFlowOpen()): its id, null
+        // while the list shows; the flow the row menu acts on; the step
+        // being dragged (its index).
+        flow: null, flowMenuFor: '', flowDrag: null,
         // The Status lens (_sdProtoLens()): the review marks prototype_status
         // read (page id => mark, null until read), the read's sequence, the
         // filter chip pressed ('' none; not kept), the frames drawn by id.
@@ -80718,6 +80722,7 @@ const StyleDesigner = (function () {
             '<marker id="sd-proto-arrow-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="sd-proto-arrowhead-in" d="M0 0L10 5L0 10z"/></marker>' +
             '<marker id="sd-proto-arrow-broken" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="sd-proto-arrowhead-broken" d="M0 0L10 5L0 10z"/></marker>' +
             '<marker id="sd-proto-arrow-path" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="sd-proto-arrowhead-path" d="M0 0L10 5L0 10z"/></marker>' +
+            '<marker id="sd-proto-arrow-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto-start-reverse"><path class="sd-proto-arrowhead-flow" d="M0 0L10 5L0 10z"/></marker>' +
             '</defs>';
         ui.temp = G.svgEl('path', 'pgc-edge-temp pgc-hidden');
         ui.svg.appendChild(ui.temp);
@@ -80856,6 +80861,8 @@ const StyleDesigner = (function () {
         ui.tabCount.hidden = true;
         ui.tabComments.appendChild(ui.tabCount);
         ui.tabComments.hidden = true;
+        ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));
+        ui.tabFlows.hidden = !_pgTabLayoutReady();
         // A tab's click shows it; Left and Right move between the shown tabs.
         ui.sideTabs.addEventListener('click', function (event) {
             var t = event.target.closest ? event.target.closest('[data-side]') : null;
@@ -80863,7 +80870,7 @@ const StyleDesigner = (function () {
         });
         ui.sideTabs.addEventListener('keydown', function (event) {
             if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            var shown = [ui.tabLinks, ui.tabComments].filter(function (t) { return !t.hidden; });
+            var shown = [ui.tabLinks, ui.tabComments, ui.tabFlows].filter(function (t) { return !t.hidden; });
             var at = shown.indexOf(document.activeElement);
             if (at === -1 || shown.length < 2) return;
             event.preventDefault();
@@ -80893,6 +80900,13 @@ const StyleDesigner = (function () {
         ui.comments.setAttribute('aria-labelledby', ui.tabComments.id);
         ui.comments.hidden = true;
         ui.side.appendChild(ui.comments);
+        ui.flows = _sdProtoEl('div', 'sd-proto-flows');
+        ui.flows.id = 'sd-proto-flows';
+        ui.flows.setAttribute('role', 'tabpanel');
+        ui.flows.setAttribute('aria-labelledby', ui.tabFlows.id);
+        ui.flows.hidden = true;
+        ui.side.appendChild(ui.flows);
+        ui.flowMenu = _sdProtoFlowMenuBuild(ui.side);
         ui.listToggle.setAttribute('aria-controls', ui.side.id);
         ui.body.appendChild(ui.side);
         // The hidden panel's rail (32 px): "Show the panel" at the tab last
@@ -80900,7 +80914,7 @@ const StyleDesigner = (function () {
         ui.rail = _sdProtoEl('div', 'sd-rail sd-proto-rail');
         ui.railShow = _sdProtoButton('bi-chevron-bar-left', _sdT('Show the panel'), function () {
             _sdProtoSide(_sdProto.side, true, true);
-            var tab = _sdProto.side === 'comments' ? ui.tabComments : ui.tabLinks;
+            var tab = _sdProto.side === 'comments' ? ui.tabComments : (_sdProto.side === 'flows' ? ui.tabFlows : ui.tabLinks);
             tab.focus({ preventScroll: true });
         });
         ui.railShow.className = 'sd-rail-btn';
@@ -81032,6 +81046,8 @@ const StyleDesigner = (function () {
                 if (done.kind === 'row' && !done.moved && event.type === 'pointerup') _sdProtoPickRow(done.row);
                 if (done.kind === 'head' && !done.moved && event.type === 'pointerup') _sdProtoPick(done.link.frame, done.link.port, true);
                 if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);
+                // A page pressed while a flow is made: its next page.
+                if (done.kind === 'move' && !done.moved && event.type === 'pointerup' && done.item && _sdProtoFlowEditing()) _sdProtoFlowAdd(done.item);
                 else if (_sdProto.pathPick) _sdProtoPathPick(false);
                 // A frame or chip pressed and let go without a move is a
                 // tap; anything else breaks a pair of taps.
@@ -81048,7 +81064,7 @@ const StyleDesigner = (function () {
                 if ((event.ctrlKey || event.metaKey) && event.shiftKey && String(event.key || '').toLowerCase() === 'p') { openCommandPalette(); return true; }
                 // Esc clears the path (or the wait for its page), else goes
                 // back from a frame zoomed to, else closes the view.
-                if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }
+                if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }
                 // Shift+Enter on a frame: the path to it from the selected page.
                 if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));
                 // Enter on a frame zooms to it, as a double-click does; 0
@@ -81209,6 +81225,7 @@ const StyleDesigner = (function () {
         _sdProtoSuggestClose(false);
         _sdProto.open = false;
         _sdProto.seq++;
+        _sdProto.flow = null;
         if (_sdProto.canvas) _sdProto.canvas.cancel();
         clearTimeout(_sdProto.grip.hide);
         _sdProto.grip.hover = null;
@@ -84105,15 +84122,17 @@ const StyleDesigner = (function () {
         _sdProtoCommentsTell();
     }
 
-    // The side panel at a tab (links | comments), open or closed. Comments
-    // falls back to Links while the comments part does not run. The open
-    // state is kept as the Links button keeps it (keep).
+    // The side panel at a tab (links | comments | flows), open or closed.
+    // Comments falls back to Links while the comments part does not run,
+    // Flows without the tab layout column. The open state is kept as the
+    // Links button keeps it (keep). Leaving Flows closes the flow open there.
     function _sdProtoSide(tab, open, keep) {
         var ui = _sdProto.ui;
-        if (tab !== 'comments' || !_sdProto.pc.on) tab = 'links';
+        if (!(tab === 'comments' && _sdProto.pc.on) && !(tab === 'flows' && _pgTabLayoutReady())) tab = 'links';
         _sdProto.side = tab;
         if (!ui) return;
-        [[ui.tabLinks, ui.list, 'links'], [ui.tabComments, ui.comments, 'comments']].forEach(function (one) {
+        if (tab !== 'flows' && _sdProto.flow) { _sdProto.flow = null; _sdProtoFlowsDraw(); }
+        [[ui.tabLinks, ui.list, 'links'], [ui.tabComments, ui.comments, 'comments'], [ui.tabFlows, ui.flows, 'flows']].forEach(function (one) {
             var on = one[2] === tab;
             one[0].classList.toggle('active', on);
             one[0].setAttribute('aria-selected', on ? 'true' : 'false');
@@ -84130,6 +84149,472 @@ const StyleDesigner = (function () {
         if (!ui) return;
         var shown = ui.root.classList.contains('sd-proto-list-open') && _sdProto.side === tab;
         _sdProtoSide(tab, !shown, true);
+    }
+
+    // ── Flows (the side panel's Flows tab) ──
+    //
+    // A flow is a named path through the design's saved pages, kept in the
+    // tab layout (_pgTabFlows) and read through PGProtoHotspots.flows()
+    // against the pages of the design, so a deleted page drops out and goes
+    // with the next save. While a flow is open a press on a page frame adds
+    // the page: the frames get numbered badges and the path is drawn thick
+    // (the core's flow()). Two editors: the last save wins.
+
+    function _sdProtoFlowKnown() {
+        var out = [];
+        _pages.forEach(function (p) { if (p.page_id > 0) out.push(parseInt(p.page_id, 10)); });
+        return out;
+    }
+
+    function _sdProtoFlowList() {
+        return window.PGProtoHotspots.flows(_pgTabFlows, _sdProtoFlowKnown());
+    }
+
+    function _sdProtoFlowGet(list, id) {
+        return list.filter(function (f) { return f.id === id; })[0] || null;
+    }
+
+    // Flows are changed by whoever may arrange the tabs, and not in view mode.
+    function _sdProtoFlowMay() {
+        return _pgTabLayoutEditable() && _collab.mayEdit !== false;
+    }
+
+    function _sdProtoFlowEditing() {
+        return !!_sdProto.flow && _sdProto.side === 'flows' && _sdProtoFlowMay();
+    }
+
+    function _sdProtoFlowName(flow) {
+        return flow.name || _sdT('Untitled flow');
+    }
+
+    function _sdProtoFlowPageName(pid) {
+        var p = _pgPageByKey('p' + pid);
+        return p ? (p.page_name || _sdT('Untitled page')) : '';
+    }
+
+    // The list kept and saved; `draw` redraws the tab (a typed name or note
+    // keeps its field).
+    function _sdProtoFlowStore(list, draw, focusKey) {
+        _pgTabFlows = list;
+        _pgTabsLayoutSave();
+        if (draw) _sdProtoFlowsDraw(focusKey);
+    }
+
+    function _sdProtoFlowSay(text) {
+        if (_sdProto.canvas) _sdProto.canvas.announce(text);
+    }
+
+    // The row menu (Rename, Duplicate, Delete), one for every row: a row's
+    // More button points it at its flow (flowMenuFor).
+    function _sdProtoFlowMenuBuild(near) {
+        var el = _sdProtoEl('div', 'sd-vb-menu sd-proto-bar-menu');
+        el.id = 'sd-proto-flow-menu';
+        el.setAttribute('role', 'menu');
+        el.setAttribute('aria-label', _sdT('Flow'));
+        el.hidden = true;
+        el.appendChild(_sdProtoMenuRow('bi-pencil', _sdT('Rename'), false, function () { _sdProtoFlowOpen(_sdProto.flowMenuFor, true); }));
+        el.appendChild(_sdProtoMenuRow('bi-copy', _sdT('Duplicate'), false, function () { _sdProtoFlowDuplicate(_sdProto.flowMenuFor); }));
+        el.appendChild(_sdProtoMenuRow('bi-trash', _sdT('Delete'), false, function () { _sdProtoFlowDelete(_sdProto.flowMenuFor); }));
+        ((window.pgUI && typeof pgUI.overlayHost === 'function') ? pgUI.overlayHost(near) : document.body).appendChild(el);
+        return el;
+    }
+
+    function _sdProtoFlowFull(list) {
+        if (list.length < 20) return false;
+        sdToast(esc(_sdT('A design keeps up to 20 flows.')), 'warning', 5000);
+        return true;
+    }
+
+    function _sdProtoFlowNew() {
+        var H = window.PGProtoHotspots;
+        var list = _sdProtoFlowList();
+        if (!_sdProtoFlowMay() || _sdProtoFlowFull(list)) return;
+        var id = H.flowId(list);
+        list.push({ id: id, name: _sdT('Flow {var:1}', list.length + 1), pages: [] });
+        _sdProtoFlowStore(list, false);
+        _sdProtoFlowOpen(id, true);
+    }
+
+    function _sdProtoFlowDuplicate(id) {
+        var H = window.PGProtoHotspots;
+        var list = _sdProtoFlowList();
+        var flow = _sdProtoFlowGet(list, id);
+        if (!flow || !_sdProtoFlowMay() || _sdProtoFlowFull(list)) return;
+        var copy = JSON.parse(JSON.stringify(flow));
+        copy.id = H.flowId(list);
+        // A name kept at its 60 characters would lose the copy's words to
+        // the cut: the original's end gives way to them instead.
+        var base = Array.from(_sdProtoFlowName(flow));
+        var name = _sdT('{var:1} (copy)', base.join(''));
+        var over = Array.from(name).length - 60;
+        if (over > 0) {
+            name = _sdT('{var:1} (copy)', base.slice(0, Math.max(1, base.length - over - 1)).join('').replace(/\s+$/, '') + '…');
+        }
+        copy.name = name;
+        list.splice(list.indexOf(flow) + 1, 0, copy);
+        _sdProtoFlowStore(H.flows(list, _sdProtoFlowKnown()), true, 'row-' + copy.id);
+        _sdProtoFlowSay(_sdT('Flow duplicated'));
+    }
+
+    function _sdProtoFlowDelete(id) {
+        var flow = _sdProtoFlowGet(_sdProtoFlowList(), id);
+        if (!flow || !_sdProtoFlowMay()) return;
+        var drop = function () {
+            var list = _sdProtoFlowList().filter(function (f) { return f.id !== id; });
+            if (_sdProto.flow === id) _sdProto.flow = null;
+            _sdProtoFlowStore(list, true, list.length ? 'row-' + list[0].id : 'new');
+            _sdProtoFlowSay(_sdT('Flow deleted'));
+        };
+        if (typeof window.pgConfirm !== 'function') { drop(); return; }
+        window.pgConfirm({
+            title: _sdT('Delete the flow?'),
+            message: _sdT('"{var:1}" and its notes are deleted. The pages stay.', _sdProtoFlowName(flow)),
+            confirmText: _sdT('Delete'), cancelText: _sdT('Cancel'), variant: 'danger'
+        }).then(function (ok) { if (ok) drop(); });
+    }
+
+    // A flow opened in the tab (null: back to the list). focusName: the
+    // name field takes the focus, its text selected (New flow, Rename).
+    function _sdProtoFlowOpen(id, focusName) {
+        var was = _sdProto.flow;
+        _sdProto.flow = id || null;
+        if (_sdProto.flow && _sdProto.side !== 'flows') _sdProtoSide('flows', true, false);
+        // The focus goes to the open flow's name, or back to its row.
+        _sdProtoFlowsDraw(id ? 'name' : (was ? 'row-' + was : ''));
+        if (focusName) {
+            var name = _sdProto.ui ? _sdProto.ui.flows.querySelector('[data-ff="name"]') : null;
+            if (name) name.select();
+        }
+    }
+
+    // Escape on the canvas: the open flow closes first. False when none is.
+    function _sdProtoFlowDone() {
+        if (!_sdProto.flow) return false;
+        _sdProtoFlowOpen(null, false);
+        return true;
+    }
+
+    // A press on a frame while a flow is open: its page is the next step.
+    function _sdProtoFlowAdd(item) {
+        var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
+        if (!page) return;
+        if (!(page.page_id > 0)) {
+            sdToast(esc(_sdT('Save the page to add it to a flow.')), 'info', 4000);
+            return;
+        }
+        _sdProtoFlowAddPage(parseInt(page.page_id, 10), '');
+    }
+
+    function _sdProtoFlowAddPage(pid, focusKey) {
+        var list = _sdProtoFlowList();
+        var flow = _sdProtoFlowGet(list, _sdProto.flow);
+        if (!flow || !_sdProtoFlowMay()) return;
+        var name = _sdProtoFlowPageName(pid);
+        if (flow.pages.some(function (r) { return r.p === pid; })) {
+            sdToast(esc(_sdT('{var:1} is in this flow already.', name)), 'info', 4000);
+            return;
+        }
+        if (flow.pages.length >= 30) {
+            sdToast(esc(_sdT('A flow keeps up to 30 pages.')), 'warning', 5000);
+            return;
+        }
+        flow.pages.push({ p: pid, note: '' });
+        _sdProtoFlowStore(list, true, focusKey);
+        _sdProtoFlowSay(_sdT('{var:1} added as step {var:2}', [name, flow.pages.length]));
+    }
+
+    function _sdProtoFlowEdit(change, draw, focusKey) {
+        var list = _sdProtoFlowList();
+        var flow = _sdProtoFlowGet(list, _sdProto.flow);
+        if (!flow || !_sdProtoFlowMay()) return;
+        change(flow);
+        _sdProtoFlowStore(list, draw, focusKey);
+    }
+
+    // A step moved from `from` to `to` (indexes of the open flow's pages).
+    function _sdProtoFlowMove(from, to, focusKey) {
+        _sdProtoFlowEdit(function (flow) {
+            if (from < 0 || from >= flow.pages.length || to < 0 || to >= flow.pages.length || from === to) return;
+            flow.pages.splice(to, 0, flow.pages.splice(from, 1)[0]);
+        }, true, focusKey);
+    }
+
+    // The tab drawn again: the list or the open flow, then the canvas
+    // marks. The field that had the focus keeps it (data-ff), so a redraw
+    // of the view does not cut a note being typed.
+    function _sdProtoFlowsDraw(focusKey) {
+        var ui = _sdProto.ui;
+        if (!ui) return;
+        ui.tabFlows.hidden = !_pgTabLayoutReady();
+        var list = _sdProtoFlowList();
+        if (_sdProto.flow && !_sdProtoFlowGet(list, _sdProto.flow)) _sdProto.flow = null;
+        var act = document.activeElement;
+        var keep = null;
+        if (!focusKey && act && ui.flows.contains(act) && act.getAttribute('data-ff')) {
+            keep = { key: act.getAttribute('data-ff'), a: act.selectionStart, b: act.selectionEnd };
+            focusKey = keep.key;
+        }
+        ui.flows.textContent = '';
+        var flow = _sdProto.flow ? _sdProtoFlowGet(list, _sdProto.flow) : null;
+        if (flow) _sdProtoFlowEditor(flow);
+        else _sdProtoFlowRows(list);
+        _sdProtoFlowPaint();
+        var to = focusKey ? ui.flows.querySelector('[data-ff="' + String(focusKey).replace(/"/g, '') + '"]') : null;
+        if (to && !ui.flows.hidden) {
+            to.focus({ preventScroll: false });
+            if (keep && typeof keep.a === 'number' && typeof to.setSelectionRange === 'function') {
+                try { to.setSelectionRange(keep.a, keep.b); } catch (e) { /* not a text field */ }
+            }
+        }
+    }
+
+    function _sdProtoFlowButton(cls, text, onClick) {
+        var b = _sdProtoEl('button', cls, text);
+        b.type = 'button';
+        b.addEventListener('click', onClick);
+        return b;
+    }
+
+    // The list: a row per flow (its name, how many pages, More), or the
+    // empty state with New flow.
+    function _sdProtoFlowRows(list) {
+        var pane = _sdProto.ui.flows;
+        var may = _sdProtoFlowMay();
+        if (!list.length) {
+            var empty = _sdProtoEl('div', 'sd-proto-flows-empty');
+            var icon = _sdProtoEl('span', 'bi bi-signpost-2 sd-proto-flows-empty-icon');
+            icon.setAttribute('aria-hidden', 'true');
+            empty.appendChild(icon);
+            empty.appendChild(_sdProtoEl('p', 'sd-proto-flows-empty-title', _sdT('No flows yet.')));
+            empty.appendChild(_sdProtoEl('p', 'sd-proto-flows-empty-text', _sdT('A flow is a path through the pages, with a name and a link of its own.')));
+            if (may) {
+                var first = _sdProtoFlowButton('pg-button pg-button-fill pg-button-sm', _sdT('New flow'), _sdProtoFlowNew);
+                first.setAttribute('data-ff', 'new');
+                empty.appendChild(first);
+            }
+            pane.appendChild(empty);
+            return;
+        }
+        if (may) {
+            var head = _sdProtoEl('div', 'sd-proto-flows-head');
+            var add = _sdProtoFlowButton('pg-button pg-button-ghost pg-button-sm', '', _sdProtoFlowNew);
+            add.innerHTML = '<span class="bi bi-plus-lg" aria-hidden="true"></span>';
+            add.appendChild(_sdProtoEl('span', '', _sdT('New flow')));
+            add.setAttribute('data-ff', 'new');
+            head.appendChild(add);
+            pane.appendChild(head);
+        }
+        var ul = _sdProtoEl('ul', 'sd-proto-flow-list');
+        list.forEach(function (flow) {
+            var li = _sdProtoEl('li', 'sd-proto-flow-row');
+            var open = _sdProtoFlowButton('sd-proto-flow-open', '', function () { _sdProtoFlowOpen(flow.id, false); });
+            open.setAttribute('data-ff', 'row-' + flow.id);
+            // The row cuts a long name with an ellipsis; the whole name on hover.
+            open.title = _sdProtoFlowName(flow);
+            var icon = _sdProtoEl('span', 'bi bi-signpost-2 sd-proto-flow-icon');
+            icon.setAttribute('aria-hidden', 'true');
+            open.appendChild(icon);
+            var text = _sdProtoEl('span', 'sd-proto-flow-text');
+            text.appendChild(_sdProtoEl('span', 'sd-proto-flow-name', _sdProtoFlowName(flow)));
+            var n = flow.pages.length;
+            text.appendChild(_sdProtoEl('span', 'sd-proto-flow-count', n === 1 ? _sdT('1 page') : _sdT('{var:1} pages', n)));
+            open.appendChild(text);
+            li.appendChild(open);
+            if (may) {
+                var more = _sdProtoListButton('sd-proto-li-act sd-proto-flow-more', 'bi-three-dots', _sdT('More'), function () {
+                    _sdProto.flowMenuFor = flow.id;
+                    _sdProtoBarMenuOpen(more);
+                });
+                more._sdMenu = _sdProto.ui.flowMenu;
+                more.setAttribute('aria-haspopup', 'menu');
+                more.setAttribute('aria-expanded', 'false');
+                more.setAttribute('aria-controls', _sdProto.ui.flowMenu.id);
+                li.appendChild(more);
+            }
+            ul.appendChild(li);
+        });
+        pane.appendChild(ul);
+    }
+
+    // The open flow: its name, how to add pages, the steps in order (each
+    // with its note for the viewer) and Done. Read-only without the right
+    // to change it.
+    function _sdProtoFlowEditor(flow) {
+        var pane = _sdProto.ui.flows;
+        var may = _sdProtoFlowMay();
+        var box = _sdProtoEl('div', 'sd-proto-flow-edit');
+        var nameId = 'sd-proto-flow-name';
+        var label = _sdProtoEl('label', 'sd-proto-flow-label', _sdT('Name'));
+        label.htmlFor = nameId;
+        box.appendChild(label);
+        var name = _sdProtoEl('input', 'pg-input pg-input-sm');
+        name.type = 'text';
+        name.id = nameId;
+        name.maxLength = 60;
+        name.value = flow.name;
+        name.readOnly = !may;
+        name.setAttribute('data-ff', 'name');
+        name.addEventListener('input', function () {
+            _sdProtoFlowEdit(function (f) { f.name = name.value; }, false);
+        });
+        box.appendChild(name);
+        if (may) {
+            box.appendChild(_sdProtoEl('p', 'sd-proto-flow-hint', _sdT('Click the pages in order.')));
+            // The keyboard's and the narrow screen's way: a page picked here
+            // is the next step, as a press on its frame is.
+            var inFlow = {};
+            flow.pages.forEach(function (r) { inFlow[r.p] = true; });
+            var pick = _sdProtoEl('select', 'pg-input pg-input-sm sd-proto-flow-pick');
+            pick.setAttribute('aria-label', _sdT('Add a page'));
+            pick.setAttribute('data-ff', 'pick');
+            var none = _sdProtoEl('option', '', _sdT('Add a page'));
+            none.value = '';
+            pick.appendChild(none);
+            _pages.forEach(function (p) {
+                if (!(p.page_id > 0) || inFlow[parseInt(p.page_id, 10)]) return;
+                var o = _sdProtoEl('option', '', p.page_name || _sdT('Untitled page'));
+                o.value = String(parseInt(p.page_id, 10));
+                pick.appendChild(o);
+            });
+            pick.disabled = flow.pages.length >= 30 || pick.options.length < 2;
+            pick.addEventListener('change', function () {
+                if (pick.value) _sdProtoFlowAddPage(parseInt(pick.value, 10), 'pick');
+            });
+            box.appendChild(pick);
+        }
+        if (!flow.pages.length) {
+            box.appendChild(_sdProtoEl('p', 'sd-proto-flow-none', _sdT('No pages yet.')));
+        } else {
+            var ol = _sdProtoEl('ol', 'sd-proto-flow-steps');
+            flow.pages.forEach(function (row, i) { ol.appendChild(_sdProtoFlowStep(row, i, flow.pages.length, may)); });
+            box.appendChild(ol);
+        }
+        var foot = _sdProtoEl('div', 'sd-proto-flow-foot');
+        foot.appendChild(_sdProtoFlowButton('pg-button pg-button-fill pg-button-sm', _sdT('Done'), function () { _sdProtoFlowOpen(null, false); }));
+        foot.lastChild.setAttribute('data-ff', 'done');
+        box.appendChild(foot);
+        pane.appendChild(box);
+    }
+
+    // One step: the grip (dragged, or moved with the arrow keys), its
+    // number, the page (a press shows its frame), remove, and the note.
+    function _sdProtoFlowStep(row, i, count, may) {
+        var pageName = _sdProtoFlowPageName(row.p);
+        var li = _sdProtoEl('li', 'sd-proto-flow-step');
+        var top = _sdProtoEl('div', 'sd-proto-flow-step-top');
+        if (may) {
+            var grip = _sdProtoListButton('sd-proto-li-act sd-proto-flow-grip', 'bi-grip-vertical', _sdT('Move {var:1}: arrow keys', pageName), function () { /* moved with the keys or a drag */ });
+            grip.setAttribute('data-ff', 'grip-' + row.p);
+            grip.addEventListener('keydown', function (event) {
+                if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                event.preventDefault();
+                var to = i + (event.key === 'ArrowUp' ? -1 : 1);
+                if (to < 0 || to >= count) return;
+                _sdProtoFlowMove(i, to, 'grip-' + row.p);
+                _sdProtoFlowSay(_sdT('{var:1} is step {var:2}', [pageName, to + 1]));
+            });
+            // The row is draggable only from its grip, so the note's text
+            // can still be selected.
+            grip.addEventListener('pointerdown', function () { li.draggable = true; });
+            li.addEventListener('dragstart', function (event) {
+                _sdProto.flowDrag = i;
+                li.classList.add('sd-proto-flow-dragging');
+                if (event.dataTransfer) {
+                    event.dataTransfer.effectAllowed = 'move';
+                    try { event.dataTransfer.setData('text/plain', pageName); } catch (e) { /* some browsers refuse a type */ }
+                }
+            });
+            li.addEventListener('dragend', function () {
+                li.draggable = false;
+                _sdProto.flowDrag = null;
+                li.classList.remove('sd-proto-flow-dragging');
+            });
+            li.addEventListener('dragover', function (event) {
+                if (typeof _sdProto.flowDrag !== 'number') return;
+                event.preventDefault();
+                if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+            });
+            li.addEventListener('drop', function (event) {
+                var from = _sdProto.flowDrag;
+                if (typeof from !== 'number') return;
+                event.preventDefault();
+                _sdProto.flowDrag = null;
+                _sdProtoFlowMove(from, i, '');
+            });
+            top.appendChild(grip);
+        }
+        top.appendChild(_sdProtoEl('span', 'sd-proto-flow-n', String(i + 1)));
+        var show = _sdProtoFlowButton('sd-proto-flow-page', pageName, function () {
+            var id = 'p:p' + row.p;
+            var canvas = _sdProto.canvas;
+            if (!canvas || !_sdProto.byId[id]) return;
+            canvas.focus(id);
+            canvas.view.reveal(_sdProto.byId[id]);
+        });
+        show.title = pageName;
+        top.appendChild(show);
+        if (may) {
+            top.appendChild(_sdProtoListButton('sd-proto-li-act sd-proto-flow-remove', 'bi-x-lg', _sdT('Remove {var:1} from the flow', pageName), function () {
+                _sdProtoFlowEdit(function (f) { f.pages.splice(i, 1); }, true, 'pick');
+                _sdProtoFlowSay(_sdT('{var:1} removed from the flow', pageName));
+            }));
+        }
+        li.appendChild(top);
+        var note = _sdProtoEl('textarea', 'pg-input pg-input-sm sd-proto-flow-note');
+        note.rows = 2;
+        note.maxLength = 280;
+        note.value = row.note;
+        note.placeholder = _sdT('Note for the viewer');
+        note.setAttribute('aria-label', _sdT('Note for the viewer') + ': ' + pageName);
+        note.setAttribute('data-ff', 'note-' + row.p);
+        note.readOnly = !may;
+        if (!may && !row.note) note.hidden = true;
+        note.addEventListener('input', function () {
+            _sdProtoFlowEdit(function (f) {
+                f.pages.forEach(function (r) { if (r.p === row.p) r.note = note.value; });
+            }, false);
+        });
+        li.appendChild(note);
+        return li;
+    }
+
+    // The canvas for the open flow: a numbered badge on each step's frame,
+    // the path between them drawn thick; while it can be changed, a frame
+    // of an unsaved tab says why a press does not add it.
+    function _sdProtoFlowPaint() {
+        var ui = _sdProto.ui;
+        var canvas = _sdProto.canvas;
+        if (!ui || !canvas) return;
+        Object.keys(_sdProto.frameNodes).forEach(function (id) {
+            var node = _sdProto.frameNodes[id];
+            Array.prototype.slice.call(node.querySelectorAll('.sd-proto-flow-badge')).forEach(function (b) { b.parentNode.removeChild(b); });
+            node.classList.remove('sd-proto-flow-in');
+            if (node.hasAttribute('data-flow-tip')) {
+                node.removeAttribute('data-flow-tip');
+                node.removeAttribute('title');
+            }
+        });
+        var flow = _sdProto.flow ? _sdProtoFlowGet(_sdProtoFlowList(), _sdProto.flow) : null;
+        var path = flow ? window.PGProtoHotspots.flowPath(flow, _sdProto.byId) : { steps: [], edges: [] };
+        path.steps.forEach(function (s) {
+            var node = _sdProto.frameNodes[s.frame];
+            if (!node) return;
+            var badge = _sdProtoEl('span', 'sd-proto-flow-badge', String(s.n));
+            badge.setAttribute('aria-hidden', 'true');
+            node.appendChild(badge);
+            node.classList.add('sd-proto-flow-in');
+        });
+        canvas.flow(path.edges.map(function (e) {
+            return { id: e.id, from: _sdProto.byId[e.from], to: _sdProto.byId[e.to] };
+        }));
+        if (!flow || !_sdProtoFlowMay()) return;
+        Object.keys(_sdProto.frameNodes).forEach(function (id) {
+            var item = _sdProto.byId[id];
+            var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
+            if (!page || page.page_id > 0 || _sdProto.frameNodes[id].hasAttribute('title')) return;
+            _sdProto.frameNodes[id].setAttribute('data-flow-tip', '1');
+            _sdProto.frameNodes[id].title = _sdT('Save the page to add it to a flow.');
+        });
     }
 
     // ── Prototype comments in the view ──
@@ -85065,6 +85550,7 @@ const StyleDesigner = (function () {
         _sdProtoSelect(_sdProto.selected);
         _sdProtoPicWatch();
         _sdProtoSuggestArrows();
+        _sdProtoFlowsDraw();
         if (_sdProto.search) _sdProtoSearchRun(true);
         if (_sdProto.path) _sdProtoPathShow(false);
         // The link the key back asked for (_sdProtoBack()), once this
@@ -90070,6 +90556,7 @@ const StyleDesigner = (function () {
     var _pgTabGroups = {};            // gid → { name, color }
     var _pgTabGroupsCollapsed = {};   // gid → true: every group but the open one
     var _pgTabProto = {};             // 'p<page_id>' / 's<id>' → { x, y }: Prototype view frames
+    var _pgTabFlows = [];             // [{ id, name, pages: [{ p, note }] }]: Prototype view flows
     var _pgTabLayoutTimer = 0;
     var _pgTabDrag = null;
     var _pgTabDragClickBlock = 0;
@@ -90099,11 +90586,14 @@ const StyleDesigner = (function () {
     function _pgTabsApplyLayout(layout) {
         _pgTabGroups = {};
         _pgTabProto = {};
+        _pgTabFlows = [];
         _pages.forEach(function (p) { p.tabGroup = ''; });
         if (!_pgTabLayoutReady() || !layout || typeof layout !== 'object') return;
         if (layout.proto && typeof layout.proto === 'object') {
             Object.keys(layout.proto).forEach(function (k) { _pgTabProto[k] = layout.proto[k]; });
         }
+        // Read by the Prototype view through PGProtoHotspots.flows().
+        if (Array.isArray(layout.flows)) _pgTabFlows = JSON.parse(JSON.stringify(layout.flows));
         var groups = (layout.groups && typeof layout.groups === 'object') ? layout.groups : {};
         Object.keys(groups).forEach(function (gid) {
             var g = groups[gid];
@@ -90160,6 +90650,7 @@ const StyleDesigner = (function () {
         });
         var out = { v: 1, groups: groups, tabs: tabs };
         if (Object.keys(_pgTabProto).length) out.proto = _pgTabProto;
+        if (_pgTabFlows.length) out.flows = _pgTabFlows;
         return out;
     }
 

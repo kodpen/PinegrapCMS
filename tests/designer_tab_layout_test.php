@@ -162,3 +162,64 @@ function test_designer_tab_layout_prototype_places_are_capped_and_optional()
 	$l = pg_designer_tab_layout_normalize(array('proto' => array('p12' => array('x' => 1, 'y' => 2))), array(12));
 	pg_assert_same('{"v":1,"groups":{},"tabs":[{"id":12}],"proto":{"p12":{"x":1,"y":2}}}', json_encode(pg_designer_tab_layout_export($l)), 'places encode as an object');
 }
+
+// The flows given to both normalisers (this one and PGProtoHotspots.flows()).
+function _test_tab_layout_flows_sample()
+{
+	return array(
+		array('id' => 'f1', 'name' => "  Buy\na product  ", 'pages' => array(
+			array('p' => 12, 'note' => "Start here.\r\nThen go on."),
+			array('p' => 99, 'note' => 'not of the design'),
+			array('p' => '14', 'note' => "a\ttab"),
+			array('p' => 12, 'note' => 'twice'),
+			array('p' => 12.5),
+			array('p' => '014'),
+			'junk',
+		)),
+		array('id' => 'f1', 'name' => 'repeated id', 'pages' => array()),
+		array('id' => 'x2', 'name' => 'bad id', 'pages' => array()),
+		array('id' => 'f0', 'name' => 'bad id', 'pages' => array()),
+		array('id' => 3, 'name' => 'id not a string'),
+		array('id' => 'f7', 'name' => array('no'), 'pages' => 'junk'),
+		'junk',
+	);
+}
+
+// The Prototype view's flows: named paths through the design's pages,
+// bounded, foreign pages and bad ids gone.
+function test_designer_tab_layout_keeps_prototype_flows()
+{
+	$l = pg_designer_tab_layout_normalize(array('tabs' => array(array('id' => 12)), 'flows' => _test_tab_layout_flows_sample()), array(12, 14));
+	pg_assert_same(array(
+		array('id' => 'f1', 'name' => 'Buy a product', 'pages' => array(
+			array('p' => 12, 'note' => "Start here.\nThen go on."),
+			array('p' => 14, 'note' => 'a tab'),
+		)),
+		array('id' => 'f7', 'name' => '', 'pages' => array()),
+	), $l['flows'], 'the design\'s pages once a flow, notes keep their lines; a foreign page, a repeated or bad id dropped; a flow may stand empty');
+}
+
+function test_designer_tab_layout_prototype_flows_are_bounded_and_optional()
+{
+	$pages = array();
+	$ids = array();
+	for ($i = 1; $i <= 40; $i++) {
+		$pages[] = array('p' => $i, 'note' => str_repeat('n', 300));
+		$ids[] = $i;
+	}
+	$flows = array();
+	for ($i = 1; $i <= 25; $i++) {
+		$flows[] = array('id' => 'f' . $i, 'name' => str_repeat('ş', 70), 'pages' => $pages);
+	}
+	$l = pg_designer_tab_layout_normalize(array('flows' => $flows), $ids);
+	pg_assert_same(20, count($l['flows']), 'at most 20 flows');
+	pg_assert_same('f20', $l['flows'][19]['id'], 'the first 20 stay');
+	pg_assert_same(30, count($l['flows'][0]['pages']), 'at most 30 pages a flow');
+	pg_assert_same(60, mb_strlen($l['flows'][0]['name']), 'a name of at most 60 characters');
+	pg_assert_same(280, mb_strlen($l['flows'][0]['pages'][0]['note']), 'a note of at most 280 characters');
+
+	$l = pg_designer_tab_layout_normalize(array('flows' => array()), array(12));
+	pg_assert_false(isset($l['flows']), 'no flows, no key');
+	$l = pg_designer_tab_layout_normalize(array('flows' => array(array('id' => 'f2', 'name' => 'A', 'pages' => array(array('p' => 12, 'note' => ''))))), array(12));
+	pg_assert_same('{"v":1,"groups":{},"tabs":[{"id":12}],"flows":[{"id":"f2","name":"A","pages":[{"p":12,"note":""}]}]}', json_encode(pg_designer_tab_layout_export($l)), 'flows encode as a list');
+}

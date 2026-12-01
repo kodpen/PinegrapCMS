@@ -2340,6 +2340,106 @@
         return out;
     }
 
+    // The values of a list, or of an object read as PHP reads an array.
+    function valuesOf(value) {
+        if (Array.isArray(value)) return value;
+        return isObject(value) ? Object.keys(value).map(function (key) { return value[key]; }) : null;
+    }
+
+    // At most `max` characters (code points, as mb_substr() counts them).
+    function cut(text, max) {
+        var chars = Array.from(text);
+
+        return (chars.length > max) ? chars.slice(0, max).join('') : text;
+    }
+
+    // The design's flows (board F4): named paths through its pages, each
+    // { id, name, pages: [{ p, note }] }. Twin of
+    // pg_designer_tab_layout_flows(): an id 'f<n>' once, a name one line of
+    // 60 characters, a page of `known` (the design's page ids) once a flow,
+    // a note plain text of 280 characters keeping its lines; at most 20
+    // flows of 30 pages, a flow may stand empty.
+    function flows(list, known) {
+        var out = [];
+        var ids = {};
+        var pages = {};
+
+        (Array.isArray(known) ? known : []).forEach(function (id) {
+            pages[String(id)] = true;
+        });
+
+        (valuesOf(list) || []).forEach(function (f) {
+            if (out.length >= 20 || !isObject(f) || typeof f.id !== 'string' || !/^f[1-9][0-9]{0,5}$/.test(f.id) || has(ids, f.id)) {
+                return;
+            }
+
+            ids[f.id] = true;
+            var name = (typeof f.name === 'string' || typeof f.name === 'number') ? String(f.name) : (typeof f.name === 'boolean' ? (f.name ? '1' : '') : '');
+            var rows = [];
+            var seen = {};
+
+            name = cut(name.replace(/[\x00-\x1F\x7F]+/g, ' ').replace(/^ +| +$/g, ''), 60);
+
+            (valuesOf(f.pages) || []).forEach(function (row) {
+                var p = isObject(row) ? row.p : null;
+
+                if (rows.length >= 30) return;
+                if (!(typeof p === 'number' && isFinite(p) && Math.floor(p) === p) && !(typeof p === 'string' && /^[1-9][0-9]{0,9}$/.test(p))) return;
+
+                var pid = Number(p);
+
+                if (!has(pages, String(pid)) || has(seen, String(pid))) return;
+
+                seen[String(pid)] = true;
+                var note = (typeof row.note === 'string' || typeof row.note === 'number') ? String(row.note) : (typeof row.note === 'boolean' ? (row.note ? '1' : '') : '');
+
+                note = note.replace(/\r\n/g, '\n').replace(/[\x00-\x09\x0B-\x1F\x7F]+/g, ' ').replace(/^[ \n]+|[ \n]+$/g, '');
+                rows.push({ p: pid, note: cut(note, 280) });
+            });
+
+            out.push({ id: f.id, name: name, pages: rows });
+        });
+
+        return out;
+    }
+
+    // The next free flow id, 'f<n>' one past the highest in use.
+    function flowId(list) {
+        var top = 0;
+
+        (Array.isArray(list) ? list : []).forEach(function (f) {
+            var m = /^f([1-9][0-9]{0,5})$/.exec(isObject(f) ? str(f.id) : '');
+
+            if (m) top = Math.max(top, Number(m[1]));
+        });
+
+        return 'f' + (top + 1);
+    }
+
+    // A flow's pages as the frames of a layout: { steps: [{ n, frame, page,
+    // note }], edges: [{ id, from, to }] }, a page with no frame skipped
+    // (folded away or gone), the path drawn between the frames that stand.
+    function flowPath(flow, byId) {
+        var out = { steps: [], edges: [] };
+        var n = 0;
+
+        (isObject(flow) && Array.isArray(flow.pages) ? flow.pages : []).forEach(function (row) {
+            var id = 'p:p' + row.p;
+
+            n++;
+
+            if (!has(byId, id)) return;
+
+            var prev = out.steps.length ? out.steps[out.steps.length - 1] : null;
+
+            out.steps.push({ n: n, frame: id, page: row.p, note: str(row.note) });
+
+            if (prev) out.edges.push({ id: 'flow-' + prev.n + '-' + n, from: prev.frame, to: id });
+        });
+
+        return out;
+    }
+
     // Why a broken row is broken: 'menu' (a menu or region the read does
     // not know), 'kept' (kept by a page id whose page is gone), 'address'
     // (no address), else 'page' (no page at its address).
@@ -3385,6 +3485,9 @@
         picDoc: picDoc,
         placeKey: placeKey,
         places: places,
+        flows: flows,
+        flowId: flowId,
+        flowPath: flowPath,
         LIMITS: LIMITS,
         htmlLinks: htmlLinks,
         nodeLinks: nodeLinks,

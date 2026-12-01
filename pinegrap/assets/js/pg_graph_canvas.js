@@ -2033,6 +2033,7 @@
         edgeIn: 'pgc-edge-in',
         faint: 'pgc-edge-faint',
         dashed: 'pgc-edge-dashed',
+        flow: 'pgc-edge-flow',
         dim: 'pgc-dim',
         trail: 'pgc-edge-trail',
         group: 'pgc-group',
@@ -2060,8 +2061,10 @@
         var classes = merge(CLASSES, adapter.classes);
         // The arrows drawn by id, to draw the ones of a box moved again.
         var drawn = {};
-        // The ids of the proposed arrows dashed() drew last.
+        // The ids of the proposed arrows dashed() drew last, and of the
+        // arrows of the path flow() drew last.
         var dashedIds = [];
+        var flowIds = [];
         var watcher = null;
         // The focus (adapter.focus): the box in focus, null for none, and
         // whether the other arrows are drawn faintly.
@@ -2379,6 +2382,10 @@
                 stroke.setAttribute('stroke-dasharray', '6 4');
             }
 
+            if (one.options.flow) {
+                group.classList.add(classes.flow);
+            }
+
             stroke.setAttribute('d', line.d);
             hit.setAttribute('d', line.d);
             group.appendChild(stroke);
@@ -2415,7 +2422,27 @@
         // before (an empty list takes them all away): each { id, from, to,
         // port }, from and to the boxes' items. Answers how many it drew.
         function dashed(list) {
-            dashedIds.forEach(function (id) {
+            dashedIds = extraSet(dashedIds, list, { dashed: true });
+
+            return dashedIds.length;
+        }
+
+        // The arrows of a path (a flow through the boxes), drawn thick in
+        // place of the set drawn before and whatever the focus: each { id,
+        // from, to }; their boxes are never dimmed. Answers how many it drew.
+        function flow(list) {
+            flowIds = extraSet(flowIds, list, { flow: true });
+
+            return flowIds.length;
+        }
+
+        // A set of arrows of the adapter's own (dashed(), flow()): the ones
+        // of `ids` taken away, those of `list` drawn with `options`; answers
+        // the ids drawn.
+        function extraSet(ids, list, options) {
+            var out = [];
+
+            ids.forEach(function (id) {
                 var one = drawn[id];
 
                 if (one && one.group.parentNode) {
@@ -2424,18 +2451,17 @@
 
                 delete drawn[id];
             });
-            dashedIds = [];
 
             (Array.isArray(list) ? list : []).forEach(function (one) {
                 if (!one || !one.from || !one.to) {
                     return;
                 }
 
-                edge(one.id, one.from, one.to, { port: one.port, dashed: true });
-                dashedIds.push(String(one.id));
+                edge(one.id, one.from, one.to, { port: one.port, dashed: !!options.dashed, flow: !!options.flow });
+                out.push(String(one.id));
             });
 
-            return dashedIds.length;
+            return out;
         }
 
         // ── Focus ──
@@ -2443,6 +2469,10 @@
         // What an arrow is with the focus as it is: 'out' or 'in' of the box
         // in focus, 'faint' while every arrow is drawn, else 'hidden'.
         function stateOf(one) {
+            if (one.options.flow) {
+                return 'flow';
+            }
+
             if (trailIds !== null) {
                 return trailIds[one.id] ? 'trail' : (faint ? 'faint' : 'hidden');
             }
@@ -2476,7 +2506,7 @@
             list.remove(classes.faint);
             list.remove(classes.hidden);
             list.remove(classes.trail);
-            list.add({ out: classes.edgeOut, 'in': classes.edgeIn, faint: classes.faint, hidden: classes.hidden, trail: classes.trail }[state]);
+            list.add({ out: classes.edgeOut, 'in': classes.edgeIn, faint: classes.faint, hidden: classes.hidden, trail: classes.trail, flow: classes.flow }[state]);
             one.state = state;
 
             return true;
@@ -2489,9 +2519,10 @@
             });
         }
 
-        // An arrow drawn in full: one of the box in focus, or of the trail.
+        // An arrow drawn in full: one of the box in focus, of the trail or
+        // of a flow.
         function lit(one) {
-            return (one.state === 'out') || (one.state === 'in') || (one.state === 'trail');
+            return (one.state === 'out') || (one.state === 'in') || (one.state === 'trail') || (one.state === 'flow');
         }
 
         // The ids at an end of an arrow of the box in focus, or of the trail
@@ -3334,6 +3365,7 @@
             place: place,
             edge: edge,
             dashed: dashed,
+            flow: flow,
             reroute: reroute,
             port: port,
             size: size,

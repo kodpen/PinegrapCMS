@@ -881,7 +881,7 @@ function test_proto_hotspots_view_shortest_path()
 	pg_assert_contains("if (frame && (event.shiftKey || _sdProto.pathPick) && _sdProtoPathMay(frame.getAttribute('data-node'))) {", $source, 'Shift on a page, or a page while the button waits, is a press of its own');
 	pg_assert_contains("if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);", $source, 'let go without a move, it asks for the path');
 	pg_assert_contains("if (event.key === 'Enter' && event.shiftKey && event.target.classList && event.target.classList.contains('sd-proto-frame')) return _sdProtoPathTo(event.target.getAttribute('data-node'));", $source, 'Shift+Enter on a frame does the same');
-	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first');
+	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc clears the path first, then closes the open flow');
 	pg_assert_contains("[tidy, reload, ui.pathBtn]", $source, 'the row sits in the canvas bar\'s More menu');
 	pg_assert_contains("var found = window.PGProtoHotspots.pathOf(_sdProtoPathMap(), p.from, p.to);", $source, 'the path comes from pathOf(), over every frame');
 	pg_assert_contains("_sdProto.canvas.trail(found ? found.edges : null);", $source, 'its arrows are the core\'s trail');
@@ -965,6 +965,110 @@ function test_proto_hotspots_shared_places()
 		$back[($key[0] === 'p' ? 'p:p' : 's:') . substr($key, 1)] = $at;
 	}
 	pg_assert_same($back, $out['places'], 'twin of pg_designer_tab_layout_proto()');
+}
+
+// The design's flows kept in its tab layout: PGProtoHotspots.flows() is the
+// twin of pg_designer_tab_layout_flows(); flowId() and flowPath().
+function test_proto_hotspots_flows_twin()
+{
+	$long = array();
+	for ($i = 1; $i <= 35; $i++) {
+		$long[] = array('p' => $i, 'note' => str_repeat('ğ', 290) . " \n");
+	}
+	$flows = array(
+		array('id' => 'f1', 'name' => "  Buy\na product  ", 'pages' => array(
+			array('p' => 12, 'note' => "Start here.\r\nThen go on."),
+			array('p' => 99, 'note' => 'not of the design'),
+			array('p' => '14', 'note' => "a\ttab\r"),
+			array('p' => 12, 'note' => 'twice'),
+			array('p' => 12.5),
+			array('p' => '014'),
+			array('p' => 0),
+			'junk',
+		)),
+		array('id' => 'f1', 'name' => 'repeated id', 'pages' => array()),
+		array('id' => 'x2', 'name' => 'bad id'),
+		array('id' => 'f0', 'name' => 'bad id'),
+		array('id' => 3, 'name' => 'id not a string'),
+		array('id' => 'f7', 'name' => 42, 'pages' => 'junk'),
+		array('id' => 'f8', 'name' => str_repeat('ş', 70), 'pages' => $long),
+		'junk',
+	);
+	for ($i = 9; $i <= 30; $i++) {
+		$flows[] = array('id' => 'f' . $i, 'name' => 'N' . $i);
+	}
+	$known = range(1, 40);
+	$out = proto_hotspots_test_node('var byId = { "p:p12": {}, "p:p14": {}, "p:p20": {} };'
+		. ' out = { flows: H.flows(' . proto_hotspots_test_js($flows) . ', ' . proto_hotspots_test_js($known) . '),'
+		. ' none: H.flows(null, [12]),'
+		. ' ids: [H.flowId([]), H.flowId([{ id: "f2" }, { id: "f9" }, { id: "x" }])],'
+		. ' path: H.flowPath({ id: "f1", pages: [{ p: 12, note: "a" }, { p: 13, note: "" }, { p: 14, note: "b" }, { p: 20, note: "" }] }, byId) };');
+
+	if ($out === null) {
+		return;
+	}
+
+	$php = pg_designer_tab_layout_normalize(array('flows' => $flows), $known);
+	pg_assert_same($php['flows'], $out['flows'], 'twin of pg_designer_tab_layout_flows()');
+	pg_assert_same(20, count($out['flows']), 'at most 20 flows');
+	pg_assert_same(30, count($out['flows'][2]['pages']), 'at most 30 pages a flow');
+	pg_assert_same(array(), $out['none'], 'no flows');
+	pg_assert_same(array('f1', 'f10'), $out['ids'], 'the next id is one past the highest');
+	pg_assert_same(array(
+		'steps' => array(
+			array('n' => 1, 'frame' => 'p:p12', 'page' => 12, 'note' => 'a'),
+			array('n' => 3, 'frame' => 'p:p14', 'page' => 14, 'note' => 'b'),
+			array('n' => 4, 'frame' => 'p:p20', 'page' => 20, 'note' => ''),
+		),
+		'edges' => array(
+			array('id' => 'flow-1-3', 'from' => 'p:p12', 'to' => 'p:p14'),
+			array('id' => 'flow-3-4', 'from' => 'p:p14', 'to' => 'p:p20'),
+		),
+	), $out['path'], 'the steps keep their numbers; a page with no frame is passed over by the path');
+}
+
+// The Flows tab of the Prototype view: kept in the tab layout, read through
+// the twin, a press on a frame adds its page, the path drawn by the core.
+function test_proto_hotspots_view_flows_tab()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	foreach (array(
+		"ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));" => 'the third tab',
+		"ui.tabFlows.hidden = !_pgTabLayoutReady();" => 'only with the tab layout column',
+		"if (Array.isArray(layout.flows)) _pgTabFlows = JSON.parse(JSON.stringify(layout.flows));" => 'read from the stored layout',
+		"if (_pgTabFlows.length) out.flows = _pgTabFlows;" => 'saved with the layout, left out when none',
+		"return window.PGProtoHotspots.flows(_pgTabFlows, _sdProtoFlowKnown());" => 'read through the twin against the saved pages',
+		"return _pgTabLayoutEditable() && _collab.mayEdit !== false;" => 'changed only by whoever may arrange the tabs, not in view mode',
+		"_sdT('No flows yet.')" => 'the empty state',
+		"_sdT('A flow is a path through the pages, with a name and a link of its own.')" => 'the empty state\'s line',
+		"_sdT('New flow')" => 'New flow',
+		"_sdT('{var:1} pages', n)" => 'a row\'s page count',
+		"_sdProtoMenuRow('bi-pencil', _sdT('Rename'), false" => 'Rename',
+		"_sdProtoMenuRow('bi-copy', _sdT('Duplicate'), false" => 'Duplicate',
+		"_sdProtoMenuRow('bi-trash', _sdT('Delete'), false" => 'Delete',
+		"var over = Array.from(name).length - 60;" => 'a copy of a 60-character name keeps its copy words',
+		"open.title = _sdProtoFlowName(flow);" => 'a cut name shows whole on hover',
+		"variant: 'danger'" => 'delete asks first',
+		"name.maxLength = 60;" => 'the name\'s length',
+		"_sdT('Click the pages in order.')" => 'the editor\'s line',
+		"_sdT('Add a page')" => 'the keyboard\'s way to add a page',
+		"note.maxLength = 280;" => 'the note\'s length',
+		"note.placeholder = _sdT('Note for the viewer');" => 'the note',
+		"_sdT('No pages yet.')" => 'an empty flow',
+		"_sdT('Done')" => 'Done',
+		"_sdT('Save the page to add it to a flow.')" => 'an unsaved tab cannot be added',
+		"if (done.kind === 'move' && !done.moved && event.type === 'pointerup' && done.item && _sdProtoFlowEditing()) _sdProtoFlowAdd(done.item);" => 'a press on a frame adds its page',
+		"window.PGProtoHotspots.flowPath(flow, _sdProto.byId)" => 'the steps and the path',
+		"canvas.flow(path.edges.map(" => 'the path drawn thick by the core',
+		"_sdProtoFlowsDraw();" => 'drawn again after a draw',
+	) as $needle => $what) {
+		pg_assert_contains($needle, $source, $what);
+	}
+	pg_assert_false(strpos($source, "_sdT('Play')") !== false && strpos($source, 'sd-proto-flow-play') !== false, 'no Play button before the viewer can play a flow');
+	foreach (array('.sd-proto-flows {', '.sd-proto-flows[hidden] {', '.sd-proto-flows-empty {', '.sd-proto-flow-row {', '.sd-proto-flow-step {', '.sd-proto-flow-badge {', '.sd-proto .pgc-edge.pgc-edge-flow .pgc-edge-line {', '.sd-proto-arrowhead-flow {', '.sd-proto .pg-button-ghost {') as $selector) {
+		pg_assert_contains($selector, $css, 'styled: ' . $selector);
+	}
 }
 
 function test_proto_hotspots_layout_takes_shared_places()
@@ -2467,7 +2571,7 @@ function test_proto_hotspots_view_zooms_to_a_frame()
 	pg_assert_contains("_sdProto.tap = id ? null : tap;", $source, 'a zoom starts a new pair');
 	pg_assert_contains("_sdProto.canvas.view.zoomTo(item);", $source, 'the core zooms to the frame');
 	pg_assert_contains("if (!_sdProto.zoom) _sdProto.zoom = { id: '', back: { x: v.x, y: v.y, k: v.k } };", $source, 'the view from before the first zoom is kept');
-	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc goes back first (after a shortest path), then closes');
+	pg_assert_contains("if (event.key === 'Escape') { if (!_sdProtoPathClear() && !_sdProtoFlowDone() && !_sdProtoZoomBack()) _sdProtoClose(); return true; }", $source, 'Esc goes back first (after a shortest path and an open flow), then closes');
 	pg_assert_contains("if (event.key === 'Enter' && event.target.classList && event.target.classList.contains('sd-proto-frame')) {", $source, 'Enter on a frame');
 	pg_assert_contains("_sdProtoSelect({ type: 'node', id: _sdProto.byId[zid].id });\n                    }\n                    return _sdProtoZoomTo(zid);", $source, 'selects it, then zooms to it');
 	pg_assert_contains("_sdT('All')", $source, 'the "All" control');

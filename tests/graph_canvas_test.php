@@ -68,7 +68,7 @@ function test_graph_canvas_css_on_pgc_tokens()
 
 	pg_assert_true((bool) preg_match('/var CLASSES = \{(.*?)\};/s', $core, $block), 'the core names its classes');
 	preg_match_all("/(\w+): '([\w-]+)'/", $block[1], $names, PREG_SET_ORDER);
-	pg_assert_same(17, count($names), 'seventeen class names');
+	pg_assert_same(18, count($names), 'eighteen class names');
 
 	foreach ($names as $name) {
 		pg_assert_same(0, strpos($name[2], 'pgc-'), $name[1] . ' is a pgc- class');
@@ -992,6 +992,55 @@ JS
 	pg_assert_same(array(1, array(array('ab', 'pgc-edge pgc-edge-out', ''), array('x1', 'pgc-edge pgc-edge-dashed pgc-edge-out', '6 4'))), $result['first'], 'a proposed arrow drawn dashed beside the others; one without a target left out');
 	pg_assert_same(array(1, array(array('ab', 'pgc-edge pgc-edge-out', ''), array('x3', 'pgc-edge pgc-edge-dashed pgc-edge-out', '6 4'))), $result['again'], 'a new set takes the place of the one before');
 	pg_assert_same(array(0, array(array('ab', 'pgc-edge pgc-edge-out', ''))), $result['none'], 'an empty list takes them away; the drawn arrows stay');
+}
+
+// A flow's path: arrows of the adapter's own, drawn whatever the focus,
+// their boxes never dimmed; the dashed set stays apart from it.
+function test_graph_canvas_flow_edges()
+{
+	$result = graph_canvas_test_node(graph_canvas_test_dom() . <<<'JS'
+var out = {};
+var layer = new El('div');
+ui.layer = layer;
+ui.boxes = layer.appendChild(new El('div'));
+ui.svg = layer.appendChild(new El('svg'));
+ui.temp = ui.svg.appendChild(new El('path'));
+ui.live = new El('div');
+ui.viewport.addEventListener = function () {};
+var items = { a: { id: 'a', x: 0, y: 0 }, b: { id: 'b', x: 300, y: 0 }, c: { id: 'c', x: 600, y: 0 }, d: { id: 'd', x: 900, y: 0 } };
+var canvas = G.create({
+    ui: ui, focus: true,
+    view: function (next) { if (next) { state.view = next; } return state.view; },
+    items: function () { return Object.keys(items).map(function (k) { return items[k]; }); },
+    text: function (key) { return key; },
+    item: function (id) { return items[id] || null; },
+    editable: function () { return false; },
+    select: function () {}, press: function () { return true; },
+    move: function () {}, release: function () {}, cancel: function () {}, key: function () { return false; }
+});
+var boxes = {};
+Object.keys(items).forEach(function (k) { boxes[k] = ui.boxes.appendChild(canvas.box(items[k], {})); });
+canvas.edge('ab', items.a, items.b);
+function drawn() { return ui.svg.children.filter(function (g) { return g.attrs && g.attrs['data-edge']; }).map(function (g) { return [g.attrs['data-edge'], g.className]; }); }
+function dimmed() { return Object.keys(boxes).filter(function (k) { return boxes[k].classList.contains('pgc-dim'); }); }
+out.none = [canvas.flow([{ id: 'f1', from: items.c, to: items.d }]), drawn()];
+canvas.focus('a');
+out.focus = [drawn(), dimmed()];
+canvas.dashed([{ id: 'x1', from: items.a, to: items.c }]);
+out.again = [canvas.flow([{ id: 'f2', from: items.b, to: items.c }, { id: 'f3', from: items.c, to: null }]), drawn()];
+out.off = [canvas.flow([]), drawn()];
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, array(array('ab', 'pgc-edge pgc-hidden'), array('f1', 'pgc-edge pgc-edge-flow'))), $result['none'], 'a flow\'s arrow is drawn with nothing in focus');
+	pg_assert_same(array(array(array('ab', 'pgc-edge pgc-edge-out'), array('f1', 'pgc-edge pgc-edge-flow')), array()), $result['focus'], 'a box in focus hides no flow arrow and dims none of its boxes');
+	pg_assert_same(array(1, array(array('ab', 'pgc-edge pgc-edge-out'), array('x1', 'pgc-edge pgc-edge-dashed pgc-edge-out'), array('f2', 'pgc-edge pgc-edge-flow'))), $result['again'], 'a new path takes the place of the one before; the dashed set stays');
+	pg_assert_same(array(0, array(array('ab', 'pgc-edge pgc-edge-out'), array('x1', 'pgc-edge pgc-edge-dashed pgc-edge-out'))), $result['off'], 'an empty list takes the path away');
 }
 
 // The autosave (autosave()): a change is sent once the changes pause; a

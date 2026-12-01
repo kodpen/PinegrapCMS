@@ -11138,6 +11138,51 @@ function pg_designer_tab_layout_normalize($layout, $page_ids)
     $out = array('v' => 1, 'groups' => $groups, 'tabs' => $tabs);
     $proto = pg_designer_tab_layout_proto(isset($layout['proto']) ? $layout['proto'] : null, $known);
     if ($proto) $out['proto'] = $proto;
+    $flows = pg_designer_tab_layout_flows(isset($layout['flows']) ? $layout['flows'] : null, $known);
+    if ($flows) $out['flows'] = $flows;
+    return $out;
+}
+
+/**
+ * The Prototype view's flows: named paths through the design's pages, each
+ * {id, name, pages: [{p, note}]}. An id is `f<n>` and appears once; a name
+ * is one line of at most 60 characters; a page is a page of the design, once
+ * a flow; a note is plain text of at most 280 characters. At most 20 flows
+ * of 30 pages are kept; a flow may stand without pages. Twin:
+ * PGProtoHotspots.flows() reads the same shape.
+ *
+ * @param mixed $flows decoded `flows` of a layout
+ * @param array $known page_id => true, the pages of the design
+ * @return array list of {id, name, pages}
+ */
+function pg_designer_tab_layout_flows($flows, $known)
+{
+    $out = array();
+    if (!is_array($flows)) return $out;
+    $ids = array();
+    foreach ($flows as $f) {
+        if (count($out) >= 20) break;
+        if (!is_array($f) || !isset($f['id']) || !is_string($f['id'])) continue;
+        if (!preg_match('/^f[1-9][0-9]{0,5}$/', $f['id']) || isset($ids[$f['id']])) continue;
+        $ids[$f['id']] = true;
+        $name = (isset($f['name']) && is_scalar($f['name'])) ? (string)$f['name'] : '';
+        $name = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $name)), 0, 60);
+        $pages = array();
+        $seen = array();
+        foreach ((isset($f['pages']) && is_array($f['pages'])) ? $f['pages'] : array() as $row) {
+            if (count($pages) >= 30) break;
+            $p = (is_array($row) && isset($row['p'])) ? $row['p'] : null;
+            if (!is_int($p) && !(is_string($p) && preg_match('/^[1-9][0-9]{0,9}$/', $p))) continue;
+            $pid = (int)$p;
+            if (!isset($known[$pid]) || isset($seen[$pid])) continue;
+            $seen[$pid] = true;
+            $note = (isset($row['note']) && is_scalar($row['note'])) ? (string)$row['note'] : '';
+            $note = str_replace("\r\n", "\n", $note);
+            $note = mb_substr(trim((string)preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $note)), 0, 280);
+            $pages[] = array('p' => $pid, 'note' => $note);
+        }
+        $out[] = array('id' => $f['id'], 'name' => $name, 'pages' => $pages);
+    }
     return $out;
 }
 
@@ -11179,6 +11224,7 @@ function pg_designer_tab_layout_export($layout)
 {
     $layout['groups'] = (object)$layout['groups'];
     if (isset($layout['proto'])) $layout['proto'] = (object)$layout['proto'];
+    // `flows` is a list and stays one.
     return $layout;
 }
 
