@@ -4038,6 +4038,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				at: new Date().getTime()
 			}, null, "json").done(function(answer) {
 				if ((!answer) || (!answer.steps)) { if (after) { after(null); } return; }
+				if (answer.restore) { $("#restore_id").val(answer.restore); }
 				$.each(answer.steps, function(index, step) {
 					pg_install_stream_step(step.i, step.s, step.l, step.d, step.t, step.p);
 				});
@@ -4351,12 +4352,28 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// that continues.
 		var pg_install_cut_point = null;
 
+		// The server that cut the request may need a moment before it answers again: the
+		// progress file is asked a few times, two seconds apart, before the cut is judged.
+		function pg_install_poll_after_cut(tries) {
+			pg_install_poll(function(answer) {
+				if (pg_install_finished !== false) { return; }
+				if ((!answer) && (tries > 1)) {
+					setTimeout(function() { pg_install_poll_after_cut(tries - 1); }, 2000);
+					return;
+				}
+				if ((!answer) || (!answer.error)) {
+					pg_install_after_cut(answer);
+				}
+			});
+		}
+
 		function pg_install_after_cut(answer) {
 			var id = ((answer) && (answer.restore)) ? answer.restore : $("#restore_id").val();
 			var point = ((answer) && (answer.steps)) ? answer.steps.length : -1;
 			if (id) { $("#restore_id").val(id); }
 			if ((id) && (point !== pg_install_cut_point)) {
 				pg_install_cut_point = point;
+				pg_install_console_rebuild();
 				pg_install_resuming = true;
 				$("#submit").trigger("click");
 				return;
@@ -4367,7 +4384,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button></div>" : ""));
 		}
 
+		// The steps the cut request had shown but not written down are not in the state, so
+		// the next request numbers its steps from what was: the console is filled again from
+		// the progress file instead of keeping lines whose numbers come back.
+		function pg_install_console_rebuild() {
+			pg_install_seen_steps = {};
+			$("#pg_run_console").empty();
+		}
+
 		function pg_install_continue_after_cut() {
+			pg_install_console_rebuild();
 			$("#pg_run_result").empty();
 			pg_install_poll_timer = setInterval(pg_install_poll, 700);
 			pg_install_resuming = true;
@@ -4890,11 +4916,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					return;
 				}
 				if ((pg_install_started === true) && (pg_install_finished === false)) {
-					pg_install_poll(function(answer) {
-						if ((pg_install_finished === false) && ((!answer) || (!answer.error))) {
-							pg_install_after_cut(answer);
-						}
-					});
+					pg_install_poll_after_cut(5);
 				}
 			});
 

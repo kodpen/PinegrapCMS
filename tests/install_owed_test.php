@@ -122,7 +122,7 @@ function test_install_owed_installer_wiring()
 	pg_assert_false(strpos($source, "db(\"UPDATE config SET max_image_preview_large = 1\");") !== false, 'no second copy of the last steps');
 
 	// A frame that ends without its end is posted again; "stopped" only at the same point twice.
-	pg_assert_contains('pg_install_after_cut(answer);', $source, 'the frame posts again after a cut');
+	pg_assert_contains('pg_install_poll_after_cut(5);', $source, 'the frame posts again after a cut');
 	pg_assert_contains('if ((id) && (point !== pg_install_cut_point)) {', $source, 'unless it was cut at the same point before');
 	pg_assert_contains('onclick=\\"pg_install_continue_after_cut();\\"', $source, 'the stopped message continues with a button');
 }
