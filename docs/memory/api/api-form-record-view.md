@@ -19,12 +19,12 @@ description: GET /forms/{id}/record-view and MCP tool forms_record_view (FP4): p
 
 ## How is live_when read?
 - From the designed view's filters (`pg_sw_record_view_filters()`, what `pg_ap_published_records()` calls published); with no designed view, the filter rows every public list carries alike (`api_form_common_filters()`).
-- Kept: fixed values and the dynamic values current date (and time), current time and days ago. Left out: viewer, url parameter, shown record: no fact of the record. An unknown operator is left out.
-- Each `{field, is, value, days, text}`; `is`: equal, not_equal, contains, not_contains, less_than, at_most, greater_than, at_least, not_in_future (less than or equal to now), within_days. `text` is `lang()` words.
+- Kept, by `api_form_live_when()` alone (`visible` checks the same rows): fixed values, now with less than (or equal to), days ago with greater than (or equal to). Left out: viewer, url parameter, shown record: no fact of the record. An unknown operator is left out.
+- Each `{field, is, value, days, text}`; `is`: equal, not_equal, contains, not_contains, less_than, at_most, greater_than, at_least, not_in_future (less than or equal to now: current date, date and time, or time), within_days. `text` is `lang()` words.
 
 ## What does a submission add?
 - `visible` (FormSubmission): complete, with a reference code, a public page shows the form, and it passes the kept filters with the record view's strict rule (`pg_sw_record_filter_clause(..., true)`); `api_form_visible_ids()`, one read per page of submissions.
-- `preview_url` is not built: the record page shows a filtered-out record to nobody, staff included (`designer/record-view-filters.md`, no editor bypass). The plan forbids a preview mode; the question went to the architect in PR #12679's body.
+- `preview_url` is not built: the record page shows a filtered-out record to nobody, staff included (`designer/record-view-filters.md`, no editor bypass). The plan forbids a preview mode; the question went to the architect in PR #12677's body.
 
 Tests: `tests/api_form_record_view_test.php`.
 

@@ -48,7 +48,7 @@ function api_form_live_operators() {
 
 // The conditions a record needs to show, from a view's (or the lists')
 // filters, as data and in words: {field, is, value, days, text}. A filter
-// against now ("current date" or "current date and time" with "is less than
+// against now (current date, date and time, or time, with "is less than
 // (or equal to)") is `not_in_future`; "days ago" gives `days`. A filter whose
 // value depends on the visitor or the address (viewer, url parameter, shown
 // record) is no fact of the record and is left out; so is a blank row or an
@@ -57,7 +57,7 @@ function api_form_live_when($filters) {
 
 	$operators = api_form_live_operators();
 
-	$now = array('current date', 'current date and time');
+	$now = array('current date', 'current date and time', 'current time');
 
 	$out = array();
 
@@ -674,21 +674,13 @@ function api_form_live_filters($view_filters, $lists, $has_view) {
 
 	}
 
-	$operators = api_form_live_operators();
-
 	$kept = array();
 
+	// The rows live_when describes, and no other: what a client reads is
+	// what visible checks.
 	foreach ($filters as $filter) {
 
-		if (!is_array($filter) || !isset($filter['field'], $filter['operator']) || !isset($operators[(string)$filter['operator']])) {
-
-			continue;
-
-		}
-
-		$dynamic = isset($filter['dynamic_value']) ? (string)$filter['dynamic_value'] : '';
-
-		if (in_array($dynamic, array('', 'current date', 'current date and time', 'current time', 'days ago'), true)) {
+		if (api_form_live_when(array($filter))) {
 
 			$kept[] = $filter;
 
