@@ -101398,7 +101398,8 @@ const StyleDesigner = (function () {
     // the first time something asks for it. _sdPartLoad() answers a promise
     // that settles once every file of the part has run, in order; asked again
     // it answers the same promise, and after a failure the next ask tries
-    // again. A part the screen did not hand over is refused.
+    // again. A part the screen did not hand over is refused. A part's
+    // stylesheet comes first in its list and is added as a <link>.
     var _sdParts = {};
 
     function _sdPartUrls(name) {
@@ -101413,9 +101414,15 @@ const StyleDesigner = (function () {
 
     function _sdPartScript(url) {
         return new Promise(function (resolve, reject) {
-            var s = document.createElement('script');
-            s.src = url;
-            s.async = false;
+            var css = /\.css(\?|$)/.test(url);
+            var s = document.createElement(css ? 'link' : 'script');
+            if (css) {
+                s.rel = 'stylesheet';
+                s.href = url;
+            } else {
+                s.src = url;
+                s.async = false;
+            }
             s.onload = function () { resolve(); };
             s.onerror = function () {
                 if (s.parentNode) s.parentNode.removeChild(s);

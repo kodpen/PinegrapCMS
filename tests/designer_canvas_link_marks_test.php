@@ -234,7 +234,7 @@ function test_designer_canvas_link_marks_field()
 function test_designer_canvas_link_marks_wiring()
 {
 	$source = designer_canvas_link_marks_test_source();
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$render = designer_canvas_link_marks_test_function($source, 'render');
 	$state = designer_canvas_link_marks_test_function($source, '_sdProtoButtonState');
 	$draw = designer_canvas_link_marks_test_function($source, '_sdLinkMarksDraw');

@@ -53,6 +53,24 @@ function pg_designer_asset_stamp($relative_path)
     return defined('VERSION') ? (string)VERSION : '0';
 }
 
+/**
+ * The editor's own stylesheet: style_designer.min.css, or in src mode the
+ * sources its list names (includes/asset_lists/css/style_designer.txt), one
+ * <link> each (pg_css_bundle_files()).
+ *
+ * @return string
+ */
+function pg_designer_stylesheet_tags()
+{
+    $tags = '';
+
+    foreach (pg_css_bundle_files('assets/css/style_designer.min.css') as $file) {
+        $tags .= '<link rel="stylesheet" href="' . h($file) . '?v=' . pg_designer_asset_stamp($file) . '">';
+    }
+
+    return $tags;
+}
+
 // ── Screen ──────────────────────────────────────────────────────────────────
 
 /**
@@ -562,7 +580,7 @@ function pg_designer_screen_render($ctx)
             'head'         => '<script>window.pgPreloaderHold = true;</script>',
         )) . '
         <link rel="stylesheet" href="assets/fonts/bootstrap-icons/bootstrap-icons.min.css">
-        <link rel="stylesheet" href="assets/css/style_designer.css?v=' . pg_designer_asset_stamp('assets/css/style_designer.css') . '">
+        ' . pg_designer_stylesheet_tags() . '
         <main id="content" style="padding:0; max-width:100%;">
             ' . ((!empty($ctx['classic_folder_pages']) && function_exists('pg_classic_style_folder_pages_field')) ? pg_classic_style_folder_pages_field($ctx['classic_folder_pages']) : '') . '
             <!-- disable_shortcut: the editor answers Ctrl+S itself, with what its

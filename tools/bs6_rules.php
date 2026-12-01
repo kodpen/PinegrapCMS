@@ -1161,7 +1161,10 @@ function bs6_scope_kind($path)
 		'assets/js/pg_style_predict.js', 'includes/fn/designer_vocab.php', 'assets/js/pg_style_complete.js',
 		'assets/js/pg_size_style.js',
 	);
-	if (in_array($path, $editor, true)) {
+	// A source of the editor's stylesheet or of a designer part's
+	// (includes/asset_lists/css/style_designer.txt, a part's 'styles') is
+	// named assets/css/style_designer_<topic>.css.
+	if (in_array($path, $editor, true) || preg_match('~^assets/css/style_designer_[a-z0-9_]+\.css$~', $path)) {
 		return 'editor';
 	}
 

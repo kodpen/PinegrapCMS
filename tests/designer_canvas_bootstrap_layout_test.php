@@ -183,7 +183,7 @@ function _test_canvas_bs_logical($decls)
 // laid it out at the SM breakpoint. The lines take no width now.
 function test_designer_canvas_width_buttons_give_the_canvas_their_width()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$blocks = array();
 	if (preg_match_all('/(?:^|\n)\.sd-iframe-wrap\s*\{([^}]*)\}/', $css, $m)) {
 		$blocks = $m[1];

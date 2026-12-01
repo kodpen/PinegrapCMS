@@ -154,7 +154,7 @@ function test_email_designs_page_name_is_free_and_their_own()
 function test_email_designs_offer_nothing_a_mail_cannot_carry()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("document.body.classList.toggle('sd-email-design', on);", $js, 'the editor knows it is an e-mail');
 	foreach (array('#sd-vb-motion', '#sd-vb-proto', '#sd-as-sec-js') as $id) {

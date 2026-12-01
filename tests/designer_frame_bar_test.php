@@ -82,7 +82,7 @@ function test_designer_bar_right_end_order()
 	pg_assert_contains("aria-label=\"' . h(lang('Redo')) . '\"", $r[0], 'Redo is named');
 	pg_assert_true(strpos($bar, 'sd-vb-btn') === false, 'no view bar button in the page bar');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-history-btn { width: 28px; height: 28px;', $css, 'the 28 px icon button');
 }
 
@@ -126,7 +126,7 @@ function test_designer_clicks_is_a_view_menu_row()
 // or the label runs out of the 32 px box over the next control (#11965).
 function test_designer_bar_labelled_icon_buttons_outweigh_icon_btn()
 {
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$base = strpos($css, "\n.sd-icon-btn {");
 
 	pg_assert_true($base !== false, 'the .sd-icon-btn rule is there');

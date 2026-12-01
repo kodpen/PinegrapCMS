@@ -41,10 +41,11 @@ function test_asset_lists_files_name_their_bundles()
 		pg_assert_true(strpos($name, 'style_designer') !== 0, "$name: the designer's bundles are worked out in pg_js_bundles(), not listed");
 	}
 
-	// backend.min.css may be built from several sources; the others are
-	// printed as one address by their screens, so they keep one source.
+	// backend.min.css and style_designer.min.css may be built from several
+	// sources; the others are printed as one address by their screens, so
+	// they keep one source.
 	foreach (pg_asset_lists('css') as $name => $sources) {
-		if ($name !== 'backend') {
+		if (!in_array($name, array('backend', 'style_designer'), true)) {
 			pg_assert_same(1, count($sources), "css/$name.txt: one source a stylesheet");
 		}
 	}
@@ -117,4 +118,45 @@ function test_control_panel_stylesheet_urls_keep_a_private_label_sheet()
 	pg_assert_same(array('/pinegrap/assets/css/backend.min.css?v=3'), pg_control_panel_stylesheet_urls('/pinegrap/assets/css/backend.min.css?v=3', array('/pinegrap/assets/css/backend.min.css?v=3')), 'minified: one address');
 	pg_assert_same(array('https://cdn.example.com/panel.css'), pg_control_panel_stylesheet_urls('https://cdn.example.com/panel.css', $defaults), 'a private-label stylesheet replaces the panel\'s own');
 	pg_assert_same(array('/x.css'), pg_control_panel_stylesheet_urls('/x.css', array()), 'no default list');
+}
+
+// The visual designer's stylesheet is built from its list, style_designer.css
+// first; a source added beside it is named style_designer_<topic>.css, so the
+// Bootstrap 6 checks read it as the editor's. The screen prints one <link> a
+// file of pg_css_bundle_files().
+function test_designer_stylesheet_is_built_from_its_list()
+{
+	$bundle = 'assets/css/style_designer.min.css';
+	$sources = pg_css_bundles()[$bundle];
+
+	pg_assert_same(pg_asset_lists('css')['style_designer'], $sources, 'built from its list');
+	pg_assert_same('assets/css/style_designer.css', $sources[0], 'style_designer.css first');
+
+	foreach (array_slice($sources, 1) as $source) {
+		pg_assert_true((bool) preg_match('~^assets/css/style_designer_[a-z0-9_]+\.css$~', $source), $source . ' is named style_designer_<topic>.css');
+	}
+
+	pg_assert_contains('.sd-', pg_css_bundle_text($bundle), 'the editor rules are read');
+	pg_assert_same($sources, pg_css_bundle_files($bundle, false), 'src mode: the sources, in order');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/designer_screen.php');
+	pg_assert_contains("pg_css_bundle_files('assets/css/style_designer.min.css')", $screen, 'the screen links what the mode serves');
+	pg_assert_true(strpos($screen, 'href="assets/css/style_designer.css') === false, 'no address of the source by hand');
+}
+
+// A designer part's 'styles' build style_designer_<part>.min.css; a part
+// without them adds no stylesheet.
+function test_designer_part_styles_are_stylesheet_bundles()
+{
+	$css = pg_css_bundles();
+
+	foreach (pg_designer_part_files() as $name => $part) {
+		$bundle = 'assets/css/style_designer_' . $name . '.min.css';
+
+		if ($part['styles']) {
+			pg_assert_same($part['styles'], $css[$bundle], $name . '\'s stylesheet is built from its styles');
+		} else {
+			pg_assert_false(isset($css[$bundle]), $name . ' has no stylesheet');
+		}
+	}
 }

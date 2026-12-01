@@ -560,7 +560,7 @@ function test_proto_hotspots_list_and_problems()
 function test_proto_hotspots_view_list_and_problems()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains("ui.side = _sdProtoEl('aside', 'sd-proto-list');", $source, 'the panel is an aside');
 	pg_assert_contains("ui.list = _sdProtoEl('div', 'sd-proto-links');", $source, 'the links are its Links tab');
 	pg_assert_contains('ui.body.appendChild(ui.stage);', $source, 'beside the stage');
@@ -762,7 +762,7 @@ function test_proto_hotspots_view_arrangement_and_tidy_up()
 	pg_assert_contains("return { sections: sections, rest: _sdT('Pages'), shared: _sdT('Shared parts'), outside: _sdT('Outside this design'), partH: P.partH, openH: openH, sharedOff: !_sdProtoSharedOn(),", $source, 'the headings are translated');
 	pg_assert_contains("if (item.start) head.appendChild(_sdProtoEl('span', 'sd-proto-start', _sdT('Start')));", $source, 'the start frame says so');
 	pg_assert_contains("var tidy = _sdProtoMenuRow('bi-grid-3x3-gap', _sdT('Tidy up'), false, function () { _sdProtoTidy(); });", $source, 'Tidy up sits in the bar\'s More menu with its name');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-bp-bar[data-fold="3"] .sd-vb-txt { display:none; }', $css, 'the name goes only when the canvas bar is too narrow for it');
 	pg_assert_contains('var shared = _pgTabLayoutEditable() && !!(_design && _design.styleId) && _collab.mayEdit !== false;', $tidy, 'the shared places only for an operator who may arrange the tabs, never in view mode');
 	pg_assert_contains('if (!window.confirm(msg)) return;', $tidy, 'nothing before the confirmation');
@@ -876,7 +876,7 @@ function test_proto_hotspots_path_of_two_pages()
 function test_proto_hotspots_view_shortest_path()
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("if (frame && (event.shiftKey || _sdProto.pathPick) && _sdProtoPathMay(frame.getAttribute('data-node'))) {", $source, 'Shift on a page, or a page while the button waits, is a press of its own');
 	pg_assert_contains("if (done.kind === 'path' && !done.moved && event.type === 'pointerup') _sdProtoPathTo(done.to);", $source, 'let go without a move, it asks for the path');
@@ -903,7 +903,7 @@ function test_proto_hotspots_view_shortest_path()
 function test_proto_hotspots_view_focus_and_all_arrows()
 {
 	$source = str_replace("\r\n", "\n", (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js'));
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('focus: true,', $source, 'the view passes the focus');
 	pg_assert_contains('focusChanged: function (id) { _sdProtoFocused(id); },', $source, 'a change of focus marks the rows again and draws the links panel');
@@ -1032,7 +1032,7 @@ function test_proto_hotspots_flows_twin()
 function test_proto_hotspots_view_flows_tab()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		"ui.tabFlows = sideTab('flows', 'bi-signpost-2', _sdT('Flows'));" => 'the third tab',
 		"ui.tabFlows.hidden = !_pgTabLayoutReady();" => 'only with the tab layout column',
@@ -1269,7 +1269,7 @@ function test_proto_hotspots_mark_leg_from_the_mark_to_the_edge()
 function test_proto_hotspots_view_draws_the_leg_on_the_frame()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
 
 	pg_assert_contains("_sdProtoLegsSoon();\n        return _sdProtoPortAt(item, port);", $source, 'every route of an arrow redraws the legs');
@@ -1291,7 +1291,7 @@ function test_proto_hotspots_view_draws_the_leg_on_the_frame()
 function test_proto_hotspots_view_marks_on_the_picture()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('portAt: function (item, name) { return item.rows ? _sdProtoPort(item, name) : null; },', $source, 'an arrow leaves where markPort() says');
 	pg_assert_contains('return window.PGProtoHotspots.markPort(item, rects ? (rects[port] || null) : undefined, to ? _sdProto.byId[to] : null);', $source, 'the mark, the foot or the middle, by the side facing the target');
@@ -1370,7 +1370,7 @@ function test_proto_hotspots_head_and_mark_keys()
 function test_proto_hotspots_view_draws_from_a_mark()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("if ((drag.kind !== 'row' && drag.kind !== 'head') || !drag.link) return;", $source, 'a mark or a head turns into a drawn arrow only once it moves');
 	pg_assert_contains("drag.kind = 'connect';", $source, 'the core draws it, lights its targets and calls connected()');
@@ -1493,7 +1493,7 @@ function test_proto_hotspots_problems_of_a_design()
 function test_proto_hotspots_view_what_to_check()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("if (issues.check) parts.push(_sdT('{var:1} to check', issues.check));", $source, '"N to check" on the bar\'s Problems button');
 	pg_assert_contains("map.appendChild(ui.status);\n        map.appendChild(ui.problemsBtn);", $source, 'after the count in the canvas bar\'s Prototype mode');
@@ -2372,7 +2372,7 @@ function test_proto_hotspots_row_target()
 	), $out, 'a drawable row\'s target is a control, a read-only row\'s text; empty, broken or set');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$at = strpos($source, 'function _sdProtoListDraw()');
 	$end = strpos($source, 'function _sdProtoProblemsOpen(', (int) $at);
 	pg_assert_true($at !== false && $end !== false, 'the panel\'s drawing function');
@@ -2456,7 +2456,7 @@ JS
 function test_proto_hotspots_view_opens_the_page_whole()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("ownClicks: '.sd-proto-pic-foot-on, ", $source, 'the canvas takes no click from the foot button');
 	pg_assert_contains("_sdProtoPicFull(_sdProto.pics.full === item.id ? null : item.id);", $source, 'the foot opens and closes the page');
@@ -2525,7 +2525,7 @@ function test_proto_hotspots_mark_grip_beside_the_mark()
 function test_proto_hotspots_view_grip_and_reach()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("var row = grip ? _sdProto.grip.hot : (event.target.closest ? event.target.closest('.sd-proto-hot') : null);", $source, 'a press on the handle is a press on its mark');
 	pg_assert_contains("return !!(el && ui && el.classList && el.classList.contains('sd-proto-hot-own') && el.classList.contains('sd-proto-hot-draw') && ui.boxes.contains(el));", $source, 'only a drawable mark of the selected frame gets the handle');
@@ -2568,7 +2568,7 @@ function test_proto_hotspots_zoom_tap_of_a_double_click()
 function test_proto_hotspots_view_zooms_to_a_frame()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("_sdProtoTap((done.kind === 'move' && !done.moved && event.type === 'pointerup') ? done.item : null);", $source, 'a frame let go without a move is a tap');
 	pg_assert_contains("var id = window.PGProtoHotspots.zoomTap(_sdProto.tap, tap, _sdProto.layout);", $source, 'two taps on the same frame');
@@ -2660,7 +2660,7 @@ function test_proto_hotspots_row_dropped_on_a_frame()
 function test_proto_hotspots_view_drags_a_row_onto_a_frame()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('if (!to || !_sdProtoMayDraw(from, port)) return null;', $source, 'one rule for who may point a link: the arrow\'s');
 	pg_assert_contains('_sdProtoRowDraggable(li, main, data.id, row.port);', $source, 'an outgoing row is carried');
@@ -2709,7 +2709,7 @@ function test_proto_hotspots_empty_links_of_a_frame()
 function test_proto_hotspots_view_badge_lists_links_without_a_target()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("amber.setAttribute('aria-haspopup', 'dialog');", $source, 'the count says it opens a list');
 	pg_assert_contains('if (!again) _sdProtoProblemsOpen(amber, item.id);', $source, 'a press opens the frame\'s list, a second closes it');
@@ -2801,7 +2801,7 @@ function test_proto_hotspots_search_key()
 function test_proto_hotspots_view_search()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("document.addEventListener('keydown', _sdProtoSearchKey);", $source, 'one listener for Ctrl+F');
 	pg_assert_contains("if (!_sdProto.open || !ui || event.defaultPrevented) return;", $source, 'only while the view is open, after the tree search');
@@ -2936,7 +2936,7 @@ function test_proto_hotspots_problems_only_fixable()
 function test_proto_hotspots_view_problems_one_list()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	$broken = strpos($source, "group(_sdT('Broken links')");
 	$empty = strpos($source, "if (!only) group(_sdT('Links without a target')");
 	$unreached = strpos($source, "if (!only) group(_sdT('Pages no link leads to')");
@@ -3081,7 +3081,7 @@ function test_proto_hotspots_email_band()
 function test_proto_hotspots_view_far_away_and_states()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains("emails: _sdT('E-mail pages'), emailsOpen: _sdProtoEmailsOn()", $source, 'the band\'s label and state handed to layout()');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_emails') === '1'", $source, 'E-mail pages folded unless opened in this browser');
 	pg_assert_contains("window.localStorage.getItem('pg_proto_legend') !== '0'", $source, 'the legend shown until first closed');
@@ -3182,7 +3182,7 @@ function test_proto_hotspots_layout_as_a_site_map()
 function test_proto_hotspots_view_site_map()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		"_sdT('Arrange by')" => 'the menu\'s title',
 		"_sdProtoMenuRow('bi-columns-gap', _sdT('Flow'), false" => 'Flow',
@@ -3284,7 +3284,7 @@ function test_proto_hotspots_view_visitors_lens()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_graph_canvas.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		"_sdProtoMenuRow('bi-people', _sdT('Visitors'), false" => 'the row',
 		"ui.lensVisitors.hidden = !_sdProtoVisitorsOffered();" => 'offered only with sdDesign.protoVisitors',
@@ -3318,7 +3318,7 @@ function test_proto_hotspots_view_status_lens()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	$comments = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_comments.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		"_sdT('Show on pages')" => 'the menu\'s title',
 		"_sdProtoMenuRow('bi-slash-circle', _sdT('Nothing'), false" => 'Nothing',
@@ -3432,7 +3432,7 @@ function test_proto_hotspots_site_map_rows()
 function test_proto_hotspots_view_export_site_map()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		"_sdProtoMenuRow('bi-file-earmark-arrow-down', _sdT('Export site map…'), false, function () { _sdProtoExportOpen(); });" => 'the More menu\'s row',
 		"[tidy, reload, ui.pathBtn, exportRow]" => 'last in More',

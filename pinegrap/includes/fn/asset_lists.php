@@ -82,8 +82,9 @@ function pg_asset_lists($kind)
  * sources it is built from by tools/build_css.php, joined in their order
  * (pg_css_bundle_join()) and then minified (comments and spare whitespace
  * taken out, see tools/css_minify.php), from the lists under
- * includes/asset_lists/css/. After editing a source, run the tool; CI fails
- * a .min.css that no longer matches.
+ * includes/asset_lists/css/, and the stylesheet of each designer part whose
+ * file names 'styles' (pg_designer_part_files()). After editing a source,
+ * run the tool; CI fails a .min.css that no longer matches.
  *
  * @return array '<name>.min.css' => array('<source>.css', ...), under the software directory
  */
@@ -93,6 +94,12 @@ function pg_css_bundles()
 
     foreach (pg_asset_lists('css') as $name => $sources) {
         $bundles['assets/css/' . $name . '.min.css'] = $sources;
+    }
+
+    foreach (pg_designer_part_files() as $name => $part) {
+        if ($part['styles']) {
+            $bundles['assets/css/style_designer_' . $name . '.min.css'] = $part['styles'];
+        }
     }
 
     return $bundles;

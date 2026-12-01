@@ -86,7 +86,7 @@ function test_designer_palette_switch_remembers_the_list()
 
 function test_designer_palette_switch_follows_the_panel_switch_rules()
 {
-	$css = designer_palette_switch_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains('.sd-pal-switch {', $css, 'switch frame rule');
 	pg_assert_contains('.sd-pal-switch-btn[aria-selected="true"] {', $css, 'chosen option rule');

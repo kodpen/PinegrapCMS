@@ -116,7 +116,7 @@ function test_site_bar_on_a_phone_keeps_the_menu_a_drawer()
 function test_designer_left_panel_hide_is_gone()
 {
 	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	foreach (array('sd-hide-left', '_sdLeftSetHidden', '_sdLeftHideInit', 'act_left_panel', 'Hide the left panel', 'Show the left panel') as $gone) {
 		pg_assert_false(strpos($js, $gone) !== false, $gone . ' gone from the script');

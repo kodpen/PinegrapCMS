@@ -49,7 +49,7 @@ function test_designer_tabs_pages_window_rows_open_the_page_menu()
 // window's own outside click and the page menu's outside test never meet.
 function test_designer_tabs_page_menu_stacks_above_the_list()
 {
-	$css = designer_tabs_all_menu_test_source('assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_true((bool) preg_match('/\.sd-tab-popmenu \{[^}]*z-index: 1060;/', $css), 'page menu above --bs-z-menu (1000)');
 }

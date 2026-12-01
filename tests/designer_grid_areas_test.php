@@ -174,6 +174,6 @@ function test_designer_grid_areas_wiring()
 	$src = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
 	pg_assert_true(strpos($src, 'parentOf: function (n) {') !== false, 'the size host hands the part a child\'s grid box');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_true(strpos($css, '.sd-ga-grid') !== false, 'the small grid has its look');
 }
