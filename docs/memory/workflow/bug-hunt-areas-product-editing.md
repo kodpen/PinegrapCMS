@@ -18,6 +18,6 @@ description: The bug hunt of product editing in the panel (2026-12-01): four fau
 - Quick edit: bundles and stock by location refused, the default quantity held to the stored range, money and decimals by the screen's readers, the product code checked for another holder.
 
 ## What was not run?
-- No database or sandbox: each fix is pinned by a unit test of the pure rule or of the source.
+- PR #12693. No database or sandbox: each fix is pinned by a unit test of the pure rule or of the source.
 
 Related: docs/memory/workflow/bug-hunt.md
