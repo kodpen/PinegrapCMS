@@ -8370,6 +8370,7 @@
     "Assistant answers are no longer read aloud.": "Asistan yanıtları artık sesli okunmuyor.",
     "Assistant answers to your messages will be read aloud in this browser.": "Mesajlarınıza gelen asistan yanıtları bu tarayıcıda sesli okunacak.",
     "Assistant fetching for a person": "Bir kişi için okuyan asistan",
+    "Assistant {var:1}": "Yardımcı {var:1}",
     "Assistant: {var:1}": "Asistan: {var:1}",
     "Assistants ({var:1}): let in by the firewall.": "Asistanlar ({var:1}): güvenlik duvarı içeri alıyor.",
     "Assistants ({var:1}): turned away by the firewall.": "Asistanlar ({var:1}): güvenlik duvarı geri çeviriyor.",

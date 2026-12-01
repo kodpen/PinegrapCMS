@@ -414,6 +414,7 @@
     "Update this user's privileges, or email a new password.": "Bu kullanıcının ayrıcalıklarını güncelleyin veya yeni bir parolayı e-posta ile gönderin.",
     "Update this user's role and rights, or e-mail a link to set a new password.": "Bu kullanıcının rolünü ve haklarını güncelleyin ya da yeni bir parola belirlemesi için bağlantı e-postayla gönderin.",
     "Update this verified shipping address and assign it to any existing state.": "Bu doğrulanmış teslimat adresini güncelleyin ve mevcut herhangi bir eyalete/ile atayın.",
+    "Update to {var:1}": "{var:1} sürümüne güncelle",
     "Update translations": "Çevirileri güncelle",
     "Update your card": "Kartınızı güncelleyin",
     "Update {var:1}": "{var:1} Güncelle",
