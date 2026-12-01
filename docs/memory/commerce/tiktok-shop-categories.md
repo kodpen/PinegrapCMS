@@ -20,7 +20,7 @@ module: tiktok_shop
 - Not read: `is_multiple_selection` (one value is kept), `value_data_format`, `metric_standards`.
 
 ## How is a product group paired?
-- On Marketplace Products › Listings of the TikTok Shop account, the same view, category search and attribute dialog as the other marketplaces: it appears because the connector can `category_tree`. Sending a product is TT3 of `plans/sales-channels-global-steps.md`.
+- On Marketplace Products › Listings of the TikTok Shop account, the same view, category search and attribute dialog as the other marketplaces: it appears because the connector can `category_tree`. Sending a product: `tiktok-shop-listings.md`.
 
 ## What is not verified?
 - Built in TT2 from TikTok's Get Categories and Get Category Attributes pages (December 2026); fixtures `tests/fixtures/tiktok_shop/categories*.json`, `category-attributes.json`, `error-category-version.json`; tests in `tests/tiktok_shop_test.php`.
