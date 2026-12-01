@@ -175,3 +175,29 @@ function test_update_backup_build_in_manifest_and_rollback()
 
 	@rmdir($folder);
 }
+
+// The installation screen offers only recorded archives of a version the
+// database has reached, newest first: their files match the database again.
+function test_update_rollback_offers()
+{
+	$list = array(
+		array('name' => 'pre-update-2026.11.0-20261201090000.zip', 'version' => '2026.11.0', 'recorded' => true),
+		array('name' => 'pre-update-2026.10.2-20261130090000.zip', 'version' => '2026.10.2', 'recorded' => false),
+		array('name' => 'pre-update-2026.10.2-20261129090000.zip', 'version' => '2026.10.2', 'recorded' => true),
+		array('name' => 'pre-update-2026.9.0-20261001090000.zip', 'version' => '2026.9.0', 'recorded' => true),
+	);
+
+	$names = function ($rows) {
+		return array_map(function ($row) {
+			return $row['name'];
+		}, $rows);
+	};
+
+	pg_assert_same(
+		array('pre-update-2026.10.2-20261129090000.zip', 'pre-update-2026.9.0-20261001090000.zip'),
+		$names(pg_update_rollback_offers($list, '2026.10.2')),
+		'unrecorded and newer than the database left out');
+	pg_assert_same(3, count(pg_update_rollback_offers($list, '2026.11.0')), 'the same version is offered');
+	pg_assert_same(array(), pg_update_rollback_offers($list, ''), 'no database version');
+	pg_assert_same(array(), pg_update_rollback_offers(array(array('name' => 'x', 'recorded' => true)), '2026.11.0'), 'a row without a version');
+}
