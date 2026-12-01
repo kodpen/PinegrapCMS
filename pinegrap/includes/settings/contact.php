@@ -74,6 +74,7 @@ $contact_parts['chat'] = array('html' => '
 // who are not signed in may send (pg_chat_site_enabled(), chat.php). Drawn
 // whatever Chat's switch says; the row's line says when nothing shows.
 $contact_operator_name = ($chat_operator_user_id > 0) ? pg_user_picker_label($chat_operator_user_id) : '';
+$contact_operator_found = ($chat_operator_user_id > 0) && ((int) db_value("SELECT COUNT(*) FROM user WHERE user_id = '" . (int) $chat_operator_user_id . "'") > 0);
 
 $contact_parts['chat-site'] = array('html' => '
                         <div id="pgset-chat-site" class="pg-set-card">
@@ -128,7 +129,7 @@ $contact_parts['chat-site'] = array('html' => '
                                     </div>
                                 </div>
                             </div>
-                        </div>') + pg_contact_fold_chat_site($chat_enabled == 1, $chat_site_enabled == 1, $contact_operator_name);
+                        </div>') + pg_contact_fold_chat_site($chat_enabled == 1, $chat_site_enabled == 1, $contact_operator_name, $contact_operator_found);
 
 // ── SMS ──
 $contact_sms_providers = pg_sms_providers();
