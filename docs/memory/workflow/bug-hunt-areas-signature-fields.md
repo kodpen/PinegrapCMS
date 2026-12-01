@@ -14,7 +14,7 @@ description: The bug hunt in signature fields (signature-fields, 2026-12-01, #12
 - An ERP signature cut the browser string with `mb_substr()` and sealed it; a byte that is not UTF-8 is dropped by the column, so the record failed its seal and the quote PDF printed no signature. It goes through `pg_signature_record_text()` as the form signature does.
 
 ## What became an issue?
-- #12728: the document hash covers office-use-only answers, so staff filling one marks every signed submission "Document changed since it was signed". Leaving them out changes the recipe for stored records: a decision.
+- #12728: the document hash covers office-use-only answers, so staff filling one marks every signed submission "Document changed since it was signed". Decided and fixed in #12728: office-use fields are outside the signed document, older records read three ways (`designer/signature-document-readings.md`).
 
 ## What was read clean?
 - PNG decode (size before decode, GD re-encode, dimension caps), stroke cleaning, the unique key and the check before the file write, temp file and rename, the seal material, `hash_equals` checks, the stored-answers hash after the field loop, delete with the submission, the API refusing signature answers, edit save passing over a signature, the receipt's access check (same as the submitted form screen), the TSA request (address check, cap, minimal DER nonce).

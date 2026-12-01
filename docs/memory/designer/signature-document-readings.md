@@ -1,0 +1,24 @@
+---
+name: signature-document-readings
+description: Signed form document hash: office-use-only fields are outside it, and the three readings that keep older records (hashed with them) unchanged.
+---
+
+## Are office-use-only fields part of the signed document?
+- No. Architect (2026-12-02): a signature binds what the signer was shown and answered; an office-use-only field's definition and answers are outside the hash and the receipt (#12728).
+- Symptom fixed: staff filling an office-use field on Edit Submitted Form made the submission read "Document changed since it was signed" and the receipt open with the red warning.
+- One field set for hash and receipt: `pg_signature_signed_fields()` (`office_use_only = 0`); `pg_signature_signed_document_hash()` also drops the office-use `form_data` rows. Read from `pg_signature_document_source()`.
+
+## How is a stored hash checked?
+- Stored records are never rewritten: `document_hash` is inside the seal, the stamped digest and receipts handed out. No recipe column, no migration.
+- `pg_signature_document_matches()` -> `pg_signature_document_hash_matches()` (pure) is true when the stored hash equals any of:
+- a. today's recipe (records signed from #12728 on);
+- b. the recipe until #12728: every field and every answer (older records nobody touched);
+- c. recipe b with each office-use answer put back to what the site form stores for a field the visitor does not see: `pg_signature_office_site_value()` (default value, or the folder name with `use_folder_name_for_default_value`, shaped as the `custom_form.php` field loop writes it).
+- Equality is the proof each time. A changed visible field definition, answer, information text or consent sentence fails all three.
+- The folder name for (c) is the folder of the form's own page; the site form used the folder of the page it was shown on.
+
+## What still reads "changed", and is accepted?
+- An older record (c) cannot rebuild: signed through Add Submitted Form with office-use answers typed in, a default value or folder name changed since, an office-use field added since, a form shown on a page in another folder. These read as before #12728.
+- A field switched to or from office-use after signing reads "changed" for a record of today's recipe. Recipe b never held the flag, so an older record with that field's answer kept reads as before (unchanged).
+
+Related: docs/memory/designer/signature-field-evidence.md, docs/memory/designer/signature-receipt-and-output.md

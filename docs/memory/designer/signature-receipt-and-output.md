@@ -4,7 +4,7 @@ description: Signature evidence receipt, the ^^field^^ token output, the h() amp
 ---
 
 ## What must the evidence receipt show?
-- `signature_receipt.php` -> `pg_signature_receipt_html()` shows exactly the set the hash covers, no more: for the "document unchanged" line to mean anything, shown == hashed. `pg_signature_document_parts()` and `pg_signature_document_matches()` do the same read. If you add something to the hash, add it to the receipt.
+- `signature_receipt.php` -> `pg_signature_receipt_html()` shows exactly the set the hash covers, no more: for the "document unchanged" line to mean anything, shown == hashed. `pg_signature_document_parts()` and the hash take the field set from `pg_signature_signed_fields()`, so office-use-only fields and their answers are not printed (#12728). If you add something to the hash, add it to the receipt.
 - If the document changed, the warning goes at the very top: the rest of the receipt is the document's current state, and the reader must know that is not what was signed before reading it.
 - A replaced or removed drawing (`pg_signature_image_matches()` false) gets its own warning at the top too; a record from before the digest was kept shows a dash on the "Signature file" row.
 
