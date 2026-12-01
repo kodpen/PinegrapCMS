@@ -15,7 +15,7 @@ module: amazon
 
 ## What is one package? (`pg_amazon_order_package()`, pure, `includes/fn/amazon.php`)
 - One order is one package: `orderId` is both ids. `placed_at` is `lastUpdatedTime`, the cursor's scale.
-- No package: PENDING or PENDING_AVAILABILITY (not paid), `fulfilledBy` AMAZON (no FBA orders, `plans/sales-channels-global-amazon.md`).
+- No package: PENDING or PENDING_AVAILABILITY (not paid), `fulfilledBy` AMAZON (no FBA orders, `marketplace-amazon.md`).
 - `remote_status` = `fulfillment.fulfillmentStatus`. `mp_amazon_order_stage()`: CANCELLED cancelled, SHIPPED shipped, the rest (PARTIALLY_SHIPPED, UNFULFILLABLE too) open.
 - Currency: `proceeds.grandTotal.currencyCode`, else the unit price's, else the marketplace's. Money: `pg_amazon_minor()`, amount × 100, `round()`, a negative amount counts as its size.
 - Line: `code` and `sku` = `product.sellerSku`, price = `product.price.unitPrice` (as the buyer paid it), tax 0 (the tax Amazon collects is Amazon's, as eBay's), `discount_total` = the item's DISCOUNT breakdown less its SHIPPING subtype. Shipping = the items' SHIPPING less that subtype (`pg_amazon_item_money()`).
