@@ -148,6 +148,24 @@ function test_mail_verp_qmail_plain_text()
 	pg_assert_same('old.user@oldhost.example.net', pg_mail_bounce_dsn_match($dsn, MAIL_VERP_TEST_KEY)['address']);
 }
 
+// qmail names the remote server by its address: an IP such as 203.4.5.6
+// is no status code, so "4.5.6" made a refused address a soft failure.
+function test_mail_verp_plain_text_ip_is_no_status()
+{
+	$raw = mail_verp_test_fixture('qmail_plain', 'q2', 'old.user@oldhost.example.net');
+	$remote = "203.4.5.6 does not like recipient.\nRemote host said: 550 5.1.1 User unknown\nGiving up on 203.4.5.6.";
+	$dsn = pg_mail_parse_dsn(str_replace('Sorry, no mailbox here by that name. (#5.1.1)', $remote, $raw));
+
+	pg_assert_same('5.1.1', $dsn['status']);
+	pg_assert_same('hard', $dsn['kind']);
+
+	$remote = "10.5.20.30 does not like recipient.\nRemote host said: 550 No such user here";
+	$dsn = pg_mail_parse_dsn(str_replace('Sorry, no mailbox here by that name. (#5.1.1)', $remote, $raw));
+
+	pg_assert_same('', $dsn['status'], 'no code in the notice');
+	pg_assert_same('hard', $dsn['kind']);
+}
+
 function test_mail_verp_arf_complaint()
 {
 	$dsn = pg_mail_parse_dsn(mail_verp_test_fixture('arf_complaint', 'c2s', 'angry.reader@hotmail.com'));
