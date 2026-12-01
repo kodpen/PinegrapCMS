@@ -307,7 +307,7 @@ function pg_office_xlsx_parse_percent($text)
 /**
  * A typed date or time as the day count the sheet stores, or null. The
  * forms read are the one the preview shows (2026-10-19, with an optional
- * time), the Turkish one (19.10.2026) and a time alone (08:45, 8:45:30,
+ * time), the Turkish one (19.10.2026, or 19.10.26) and a time alone (08:45, 8:45:30,
  * 25:30 for a duration), which is a fraction of a day. Day 0 is 30 December
  * 1899, or 1 January 1904 in a workbook that counts from there, and is read
  * (the preview shows a time cell as day 0 with its time); the days between
@@ -326,8 +326,11 @@ function pg_office_xlsx_parse_date($text, $date1904)
         $year = (int) $match[1];
         $month = (int) $match[2];
         $day = (int) $match[3];
-    } elseif (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/', $text, $match)) {
+    } elseif (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/', $text, $match)) {
+        // A year of two digits as a spreadsheet reads it: 00 to 29 in this
+        // century, 30 to 99 in the last.
         $year = (int) $match[3];
+        $year += (strlen($match[3]) === 2) ? (($year < 30) ? 2000 : 1900) : 0;
         $month = (int) $match[2];
         $day = (int) $match[1];
     } elseif (preg_match('/^(\d{1,4}):(\d{2})(?::(\d{2}))?$/', $text, $match)) {

@@ -748,8 +748,10 @@
             year = parseInt(match[1], 10);
             month = parseInt(match[2], 10);
             day = parseInt(match[3], 10);
-        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+        } else if ((match = /^(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})(?: (\d{1,2}):(\d{2})(?::(\d{2}))?)?$/.exec(text))) {
+            // Two digits: 00 to 29 in this century, 30 to 99 in the last.
             year = parseInt(match[3], 10);
+            year += (match[3].length === 2) ? ((year < 30) ? 2000 : 1900) : 0;
             month = parseInt(match[2], 10);
             day = parseInt(match[1], 10);
         } else if ((match = /^(\d{1,4}):(\d{2})(?::(\d{2}))?$/.exec(text))) {
