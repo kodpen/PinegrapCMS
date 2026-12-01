@@ -104,7 +104,7 @@ function test_connections_chat_notify_page_lists_targets_without_secrets()
 	pg_assert_contains('name="submit_test"', $html, 'Save and send a test');
 	pg_assert_contains('value="notify_add"', $html, 'Add a target');
 	pg_assert_contains('name="notify_new_url"', $html, 'Slack takes an address');
-	pg_assert_contains('Cron Jobs', $html, 'the job being off is said');
+	pg_assert_contains('selected under Scheduled jobs', $html, 'the job being off is said');
 
 	$bot = pg_notify_page_details('telegram', connections_chat_notify_test_targets(), $groups, array(), true, true);
 	pg_assert_contains('name="notify_new_token"', $bot, 'Telegram takes a bot token');
