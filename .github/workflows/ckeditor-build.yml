@@ -28,8 +28,6 @@ on:
         description: CKEditor 4 tag to build (4.20.0 rebuilds the old release to compare)
         required: true
         default: "4.22.1"
-  push:
-    branches: [plan-re1-ckeditor-4221]
 
 permissions:
   contents: read
@@ -42,7 +40,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["${{ inputs.version || '4.22.1' }}"]
+        version: ["${{ inputs.version }}"]
     env:
       CKEDITOR_VERSION: ${{ matrix.version }}
       CKBUILDER_VERSION: "2.4.3"
