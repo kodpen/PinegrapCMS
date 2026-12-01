@@ -402,3 +402,14 @@ function test_collection_pages_part_card_link_once()
 	pg_assert_same(array('btn btn-sm btn-primary mt-2 stretched-link'), $res['a'], 'the starter\'s own link stretched, no second link');
 	pg_assert_same(array('card-link stretched-link small'), $res['b'], 'a card with no link gets one');
 }
+
+// On a phone the Pages window is a sheet that hides its key hints line
+// (.sd-pw-foot). The collection view's buttons (Next, Back, Create, Done,
+// Try again) sit in a line of that class too; before, the sheet hid them,
+// so step 1 could not be left on a phone.
+function test_collection_pages_phone_keeps_buttons()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	pg_assert_true((bool) preg_match('/\.sd-pw-sheet \.sd-pw-foot:not\(\.sd-nc-foot\)[^{]*\{[^}]*display:\s*none/', $css), 'the sheet hides the key hints only');
+	pg_assert_true(!preg_match('/\.sd-pw-sheet \.sd-pw-foot[,\s{]/', $css), 'no sheet rule hides every .sd-pw-foot');
+}
