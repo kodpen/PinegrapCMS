@@ -791,6 +791,11 @@ function pg_mail_charset_to_utf8($text, $charset)
         $charset = $aliases[$charset];
     }
 
+    // ISO-8859-6/-8 with -I (implicit, logical order) or -E (explicit): the
+    // suffix names the text direction, the bytes are the plain charset's;
+    // mbstring and iconv know only the plain name.
+    $charset = preg_replace('~^(iso-?8859-[68])-[ie]$~', '$1', $charset);
+
     if (pg_mail_is_utf8($text) && (($charset === 'utf-8') || ($charset === ''))) {
         return $text;
     }

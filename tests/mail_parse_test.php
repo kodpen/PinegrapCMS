@@ -439,3 +439,17 @@ function test_mail_parse_safe_filename_direction_controls()
 	$mail = pg_mail_parse("Content-Type: application/octet-stream\nContent-Disposition: attachment; filename*=utf-8''Fatura%E2%80%AEfdp.exe\n\nx");
 	pg_assert_same('Faturafdp.exe', $mail['attachments'][0]['filename']);
 }
+
+// Outlook labels Hebrew mail ISO-8859-8-I ("implicit", logical order), a
+// name neither mbstring nor iconv knows: it fell back on windows-1254 and
+// showed Turkish letters. Its bytes are ISO-8859-8's.
+function test_mail_parse_hebrew_logical_label()
+{
+	if (!function_exists('mb_convert_encoding') && !function_exists('iconv')) {
+		return;
+	}
+
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", pg_mail_charset_to_utf8("\xF9\xEC\xE5\xED", 'iso-8859-8-i'));
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", pg_mail_header_decode('=?ISO-8859-8-I?B?+ezl7Q==?='));
+	pg_assert_same("\xD8\xA7", pg_mail_charset_to_utf8("\xC7", 'iso-8859-6-i'));
+}
