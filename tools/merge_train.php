@@ -81,7 +81,7 @@ define('MERGE_TRAIN_REPO', 'repos/kodpen/pinegrapcms');
 define('MERGE_TRAIN_IDENTITY_NAME', 'Erdal Güral');
 define('MERGE_TRAIN_IDENTITY_EMAIL', 'erdaltyy@gmail.com');
 define('MERGE_TRAIN_SIZE_LIMIT', 1000);
-define('MERGE_TRAIN_MAX_PRS', 12);
+define('MERGE_TRAIN_MAX_PRS', 20);
 define('MERGE_TRAIN_TOTAL_LIMIT', 3000);
 define('MERGE_TRAIN_QUIET_SECONDS', 3600);
 define('MERGE_TRAIN_FIX_LINE', '[FIX] Miscellaneous bug fixes and new features.');
@@ -1512,7 +1512,13 @@ function merge_train_land()
 		merge_train_fail("CI is not green on $head.");
 	}
 
-	if (!merge_train_git_shown(array('push', 'origin', $head . ':refs/heads/development'))) {
+	// The commit CI has just passed, pushed as it is: tools/pre_push.sh does
+	// not check it a second time (on Windows that took 25 minutes or more).
+	putenv('PG_MERGE_TRAIN_LANDING=' . $head);
+	$pushed = merge_train_git_shown(array('push', 'origin', $head . ':refs/heads/development'));
+	putenv('PG_MERGE_TRAIN_LANDING');
+
+	if (!$pushed) {
 		merge_train_fail('The fast-forward push to development failed.');
 	}
 

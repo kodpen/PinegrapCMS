@@ -31,10 +31,17 @@
 #   a change to a panel script  node --check of the panel scripts CI checks,
 #   or to how they are built    minified scripts
 #
+# A merge-train/* branch gets only the first row (seconds): CI runs every
+# other check on the train's pull request before it lands. The landing
+# (tools/merge_train.php --land) pushes to development the commit whose CI
+# it has just seen green, and names it in PG_MERGE_TRAIN_LANDING: that one
+# commit is not checked again. Any other push to development is checked in
+# full.
+#
 # A work branch carries no bundle: its minified scripts and stylesheets are
 # built in the temporary tree, before the unit tests that read them. On
-# development and a merge-train/* branch, whose landing built them, they are
-# compared with their sources (--check).
+# development, whose landing built them, they are compared with their
+# sources (--check).
 #
 # CI alone runs PHPStan and PHPCompatibility (minutes each), the code editor
 # bundle comparison (npm ci), the install check and the Docker check; a step
@@ -113,6 +120,13 @@ if [ "${1:-}" = '--hook' ]; then
 			refs/heads/*) ;;
 			*) continue ;;
 		esac
+
+		# A merge train's landing: tools/merge_train.php --land has checked
+		# that this commit is the train's pushed head and CI is green on it.
+		if [ "$remote_ref" = 'refs/heads/development' ] && [ "$local_sha" = "${PG_MERGE_TRAIN_LANDING:-}" ]; then
+			say "$(git rev-parse --short "$local_sha") is a merge train's landing, green on CI; not checked again."
+			continue
+		fi
 
 		base=$(fork_point "$local_sha")
 
@@ -273,8 +287,19 @@ check_commit() {
 		return 0
 	fi
 
+	# A merge train's pull request runs every other check on CI before it
+	# lands; here they took twelve minutes or more of each train's cycle.
+	case "$branch" in
+		merge-train/*)
+			code=0
+			js=0
+			;;
+	esac
+
 	if [ "$code" = 1 ]; then
 		say "checking $short: memory, commits, PHP syntax, translation keys, bindings, API schema, copies, unit tests..."
+	elif [ "${branch#merge-train/}" != "$branch" ]; then
+		say "checking $short: memory, commits (CI runs the rest on a merge train)..."
 	else
 		say "checking $short: memory, commits (the branch changes documentation only)..."
 	fi
@@ -314,8 +339,8 @@ check_commit() {
 			say 'node is not on the PATH: the panel scripts were not checked (CI checks them).'
 		fi
 
-		# build_js.php fetches its pinned terser through npx; without the npm
-		# registry that would retry for minutes and then fail a good push.
+		# build_js.php installs its pinned terser from the npm registry; without
+		# the registry that would retry for minutes and then fail a good push.
 		terser=$(sed -n "s/^const TERSER = '\(.*\)';\$/\1/p" "$dir/tools/build_js.php" 2>/dev/null)
 
 		if [ ! -f "$dir/tools/build_js.php" ]; then
