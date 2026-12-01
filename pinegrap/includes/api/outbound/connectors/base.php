@@ -231,6 +231,19 @@ function mp_providers() {
 				'marketplace' => array('label' => 'Amazon marketplace', 'type' => 'select', 'remote' => true, 'options' => array())
 			)
 		),
+		// The seller authorizes its custom application on Connections (the
+		// tiktok_shop provider of connected accounts); one authorization
+		// serves every shop of the seller. An account is one shop, a market
+		// with one currency: its region and cipher sit in the shop choice.
+		'tiktok_shop' => array(
+			'name'   => 'TikTok Shop',
+			'file'   => 'tiktok_shop.php',
+			'help'   => 'Connect your TikTok Shop seller account on Connections first. One account sells in one shop: add an account for each further shop. Save, then test the connection to read your shops; with several shops, choose one, save and test again to read its warehouses.',
+			'fields' => array(
+				'shop'      => array('label' => 'TikTok shop', 'type' => 'select', 'remote' => true, 'options' => array()),
+				'warehouse' => array('label' => 'Warehouse',   'type' => 'select', 'remote' => true, 'options' => array())
+			)
+		),
 		// Managed: no fields of its own. Its page of Connections writes and
 		// deletes its account row (includes/fn/merchant_center_push.php); this
 		// screen lists it and never offers it under "add account".
