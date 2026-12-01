@@ -360,3 +360,21 @@ function test_workspace_notes_io_yaml_escapes_beyond_the_basic_plane()
 	pg_assert_same('şç', ws_note_import_yaml_value('"\\u015F\\xE7"'), 'four- and two-digit escapes still read');
 	pg_assert_same('a?b', ws_note_import_yaml_value('"a\\uD83Db"'), 'a lone surrogate is no character');
 }
+
+// A title that already reads like a collision's name ("Plan (8)") took the
+// name a later note with the same title as another got, and the zip kept
+// only one of the two files.
+function test_workspace_notes_io_file_name_never_given_twice()
+{
+	$taken = array();
+	$names = array(
+		ws_note_export_name('Plan (8)', 9, $taken),
+		ws_note_export_name('Plan', 5, $taken),
+		ws_note_export_name('Plan', 8, $taken),
+		ws_note_export_name('plan', 8, $taken),
+	);
+
+	pg_assert_same(count($names), count(array_unique(array_map('mb_strtolower', $names))), 'every note gets a name of its own: ' . implode(', ', $names));
+	pg_assert_same('Plan (8)', $names[0], 'the first keeps its title');
+	pg_assert_same('Plan', $names[1], 'a free title stays as it is');
+}

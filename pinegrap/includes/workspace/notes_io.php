@@ -83,9 +83,16 @@ function ws_note_export_name($title, $id, &$taken = array())
 
     $key = mb_strtolower($name);
 
-    if (isset($taken[$key])) {
-        $name .= ' (' . (int) $id . ')';
+    // The id, then a count after it, until the name is free: a title can
+    // already read like another note's name with its id ("Plan (8)").
+    $base = $name;
+    $suffix = (int) $id;
+    $tries = 0;
+
+    while (isset($taken[$key])) {
+        $name = $base . ' (' . $suffix . (($tries > 0) ? '-' . $tries : '') . ')';
         $key = mb_strtolower($name);
+        $tries++;
     }
 
     $taken[$key] = true;
