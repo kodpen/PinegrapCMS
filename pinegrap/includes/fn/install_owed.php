@@ -1,0 +1,363 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The last steps of a new installation: what it writes once its versions are
+ * done (the site's name, the starter's first-day switches, the new dashboard,
+ * the design template's note, the shipping e-mail). They are owed from the
+ * moment the site is in place and kept beside the installation's state
+ * (data/temp/restore.json), so whichever door finishes the versions runs
+ * them, each once: the installing screen, the installer opened again, or the
+ * upgrade screen. Loaded by install/index.php.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The last steps in the order they run. Pure.
+function pg_install_owed_keys()
+{
+    return array(
+        'legal_documents',
+        'image_preview',
+        'site_name',
+        'image_cap',
+        'webp',
+        'scheduled_checks',
+        'admin_dashboard',
+        'new_site_mark',
+        'design_template',
+        'shipping_mail',
+    );
+}
+
+// The note the design template's request works from; gone once the template
+// is in place (includes/install_design_template.php).
+function pg_install_owed_design_note_path()
+{
+    return PG_FUNCTIONS_DIR . '/data/temp/install_design_template.json';
+}
+
+// What the last steps need, written with the state when the site is in
+// place. Never the administrator's password: the modern hash is stored by
+// the installing request while it holds the form, or by the first sign-in.
+// $site_name: pg_install_site_name_values(); $design: null, or the template's
+// id, name, starters, look and palette. Pure.
+function pg_install_owed_new($starter_language, $site_name, $user_id, $admin_created, $design)
+{
+    $owed_design = null;
+
+    if (is_array($design) && isset($design['template']) && ((string) $design['template'] !== '')) {
+        $owed_design = array(
+            'template' => (string) $design['template'],
+            'name' => isset($design['name']) ? (string) $design['name'] : '',
+            'starters' => isset($design['starters']) ? $design['starters'] : array(),
+            'look' => isset($design['look']) ? (string) $design['look'] : '',
+            'palette' => isset($design['palette']) ? (string) $design['palette'] : '',
+        );
+    }
+
+    $site_name = is_array($site_name) ? $site_name : array();
+
+    return array(
+        'language' => (string) $starter_language,
+        'site_name' => (isset($site_name['title'], $site_name['organization_name'])) ? array('title' => (string) $site_name['title'], 'organization_name' => (string) $site_name['organization_name']) : array(),
+        'user_id' => (int) $user_id,
+        'admin_created' => (bool) $admin_created,
+        'design' => $owed_design,
+        'done' => array(),
+    );
+}
+
+// The steps still owed, in order. A restored backup (no starter language) is
+// owed only the new dashboard of an administrator the installer created. With
+// a design template the template's own request switches on the shipping
+// e-mail. Pure.
+function pg_install_owed_pending($owed)
+{
+    if (!is_array($owed)) {
+        return array();
+    }
+
+    $starter = (isset($owed['language']) && ((string) $owed['language'] !== ''));
+
+    $done = isset($owed['done']) ? (array) $owed['done'] : array();
+
+    $design = (isset($owed['design']) && is_array($owed['design']));
+
+    $applies = array(
+        'legal_documents' => $starter,
+        'image_preview' => $starter,
+        'site_name' => $starter && !empty($owed['site_name']),
+        'image_cap' => $starter,
+        'webp' => $starter,
+        'scheduled_checks' => $starter,
+        'admin_dashboard' => !empty($owed['admin_created']),
+        'new_site_mark' => $starter,
+        'design_template' => $starter && $design,
+        'shipping_mail' => $starter && !$design,
+    );
+
+    $pending = array();
+
+    foreach (pg_install_owed_keys() as $key) {
+        if ($applies[$key] && !in_array($key, $done, true)) {
+            $pending[] = $key;
+        }
+    }
+
+    return $pending;
+}
+
+// Runs one last step on the site's database. Returns array('line' =>
+// array(label, detail, state) or null when there is nothing to report,
+// 'key' => the design template note's key).
+function pg_install_owed_step($key, array $owed)
+{
+    $answer = array('line' => null, 'key' => '');
+
+    $language = (string) $owed['language'];
+
+    $user_id = (int) $owed['user_id'];
+
+    switch ($key) {
+
+        // A Turkish starter site asks for the pre-information form and the distance sales
+        // contract at checkout from its first day; the upgrade added the switch off.
+        case 'legal_documents':
+            if (pg_legal_documents_on_for_new_site($language) && install_column_exists('config', 'ecommerce_legal_documents')) {
+                db("UPDATE config SET ecommerce_legal_documents = 1");
+                $answer['line'] = array(lang('Switched on the pre-information form and the distance sales contract at checkout'), lang('Site Settings › Visitors and privacy › Legal Documents'), 'ok');
+            }
+            break;
+
+        // Search engines may show a new site's pictures large (max-image-preview:large).
+        case 'image_preview':
+            if (install_column_exists('config', 'max_image_preview_large')) {
+                db("UPDATE config SET max_image_preview_large = 1");
+                $answer['line'] = array(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search Engine Optimization'), 'ok');
+            }
+            break;
+
+        // The name typed on the Administrator step replaces the starter's.
+        case 'site_name':
+            if (db_q("UPDATE config SET title = ?, organization_name = ?", array($owed['site_name']['title'], $owed['site_name']['organization_name']))) {
+                $answer['line'] = array(lang('Named the site'), $owed['site_name']['title'], 'ok');
+            }
+            break;
+
+        // Pictures larger than 2560 px are shrunk on upload (pg_image_upload_cap_apply()).
+        case 'image_cap':
+            if (install_column_exists('config', 'image_upload_max_dimension')) {
+                db("UPDATE config SET image_upload_max_dimension = 2560");
+                $answer['line'] = array(lang('Pictures larger than 2560 px are shrunk on upload'), lang('Site Settings › Features › Images'), 'ok');
+            }
+            break;
+
+        // A JPEG or PNG is answered with its WebP copy at its own address (bit 4 of
+        // image_derivative_formats) where WebP is offered.
+        case 'webp':
+            if (install_column_exists('config', 'image_derivative_formats')) {
+                db("UPDATE config SET image_derivative_formats = image_derivative_formats | 4 WHERE (image_derivative_formats & 1) = 1");
+                $answer['line'] = array(lang('Pictures are sent as WebP at their own address to browsers that read it'), lang('Site Settings › Features › Images'), 'ok');
+            }
+            break;
+
+        // The search index and the structure and accessibility checks run through the
+        // general job (pg_search_audits_new_site_jobs()).
+        case 'scheduled_checks':
+            if (install_column_exists('config', 'job_dispatch_enabled') && install_column_exists('config', 'job_dispatch')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/fn/search_audits.php');
+                $list = pg_search_audits_new_site_list((string) db_value("SELECT job_dispatch FROM config"), pg_search_audits_dispatchable());
+                db("UPDATE config SET job_dispatch_enabled = 1, job_dispatch = '" . e($list) . "'");
+                $answer['line'] = array(lang('Switched on the scheduled search index, HTML structure and accessibility checks'), lang('Site Settings › Updates and maintenance › Cron Jobs'), 'ok');
+            }
+            break;
+
+        // The administrator the installer created starts on the new dashboard, where "Set up
+        // your site" stands; the switch stays theirs.
+        case 'admin_dashboard':
+            if (install_column_exists('dashboard_layout', 'enabled')) {
+                require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
+                pg_dashboard_v2_set_enabled($user_id, true);
+            }
+            break;
+
+        // Everyone added to a new site starts on the new dashboard (pg_dashboard_v2_enabled()).
+        case 'new_site_mark':
+            if (pg_install_mark_new_site(time()) == true) {
+                $answer['line'] = array(lang('Everyone starts on the new dashboard'), lang('Each person can switch back on their dashboard'), 'ok');
+            }
+            break;
+
+        // The template is written by the site itself, in a request of its own that the screen
+        // sends with this key (includes/install_design_template.php).
+        case 'design_template':
+            $design = $owed['design'];
+            $answer['key'] = write_install_design_template_note($design['template'], $language, $design['starters'], $user_id, $design['look'], $design['palette']);
+            $answer['line'] = ($answer['key'] === '')
+                ? array(lang('The note for the design template could not be written to data/temp. The site is installed as the starter site.'), '', 'warning')
+                : array(lang('Prepared the design template'), $design['name'], 'ok');
+            break;
+
+        // The customer gets the "Order Shipped" e-mail from the site's first day.
+        case 'shipping_mail':
+            if (in_array(pg_install_order_shipped_mail($language, $user_id), array('enable', 'add'), true)) {
+                $answer['line'] = array(lang('Switched on the shipping e-mail'), lang('My Campaign Profiles'), 'ok');
+            }
+            break;
+    }
+
+    return $answer;
+}
+
+// Runs the last steps still owed by the installation whose state is $state
+// (its 'owed'), each once: a step is written down as done, through $save(),
+// the moment it has run, so a request cut in the middle leaves only what it
+// had not reached. Two doors at once: the second finds the lock held and runs
+// nothing. Without a screen to send the design template's request ($design
+// false) that step stays owed. Returns array('lines' => list of array(label,
+// detail, state), 'design_key' => string, 'pending' => keys still owed,
+// 'busy' => bool).
+function pg_install_owed_run(array &$state, $save, $design = true)
+{
+    $answer = array('lines' => array(), 'design_key' => '', 'pending' => array(), 'busy' => false);
+
+    $lock = "CONCAT('pg_install_owed_', LEFT(MD5(DATABASE()), 16))";
+
+    if ((string) db_value("SELECT GET_LOCK(" . $lock . ", 0)") !== '1') {
+        $answer['busy'] = true;
+        $answer['pending'] = pg_install_owed_pending(isset($state['owed']) ? $state['owed'] : null);
+        return $answer;
+    }
+
+    // Another door may have run some of them since this request read the state.
+    $fresh = pg_restore_state_read();
+
+    if (is_array($fresh) && isset($fresh['id'], $state['id'], $fresh['owed']) && ($fresh['id'] === $state['id'])) {
+        $state['owed'] = $fresh['owed'];
+    }
+
+    foreach (pg_install_owed_pending(isset($state['owed']) ? $state['owed'] : null) as $key) {
+        if (($key === 'design_template') && !$design) {
+            continue;
+        }
+
+        $step = pg_install_owed_step($key, $state['owed']);
+
+        $state['owed']['done'][] = $key;
+
+        call_user_func($save);
+
+        if ($step['line'] !== null) {
+            $answer['lines'][] = $step['line'];
+        }
+
+        if ($step['key'] !== '') {
+            $answer['design_key'] = $step['key'];
+        }
+    }
+
+    // The template was prepared by a request whose answer never reached a screen (it was
+    // cut, or its door had no screen): while its note still waits, a door with a screen
+    // writes it again, and only the new key opens it.
+    if ($design && ($answer['design_key'] === '') && isset($state['owed']['design']['template']) && in_array('design_template', (array) $state['owed']['done'], true) && is_file(pg_install_owed_design_note_path())) {
+        $step = pg_install_owed_step('design_template', $state['owed']);
+
+        if ($step['key'] !== '') {
+            $answer['lines'][] = $step['line'];
+            $answer['design_key'] = $step['key'];
+        }
+    }
+
+    db_value("SELECT RELEASE_LOCK(" . $lock . ")");
+
+    $answer['pending'] = pg_install_owed_pending($state['owed']);
+
+    return $answer;
+}
+
+// The door that finishes the versions of an installation other than its own
+// screen (the upgrade screen, the installer opened again by an administrator)
+// runs what the installation still owes, once the database is at the
+// software's version. Forgets the state when nothing is owed any more, and
+// writes the steps into the site's log. Returns pg_install_owed_run()'s
+// answer, or null when no installation owes anything.
+function pg_install_owed_finish($design = true)
+{
+    $state = pg_restore_state_read();
+
+    if (!is_array($state) || ($state['phase'] !== 'upgrade') || !isset($state['owed']) || !is_array($state['owed'])) {
+        return null;
+    }
+
+    if (count(pg_install_owed_pending($state['owed'])) === 0) {
+        pg_restore_state_clear();
+        return null;
+    }
+
+    $save = function () use (&$state) {
+        pg_restore_state_write($state);
+    };
+
+    $answer = pg_install_owed_run($state, $save, $design);
+
+    if (!$answer['busy'] && (count($answer['pending']) === 0)) {
+        pg_restore_state_clear();
+    }
+
+    $labels = array();
+
+    foreach ($answer['lines'] as $line) {
+        $labels[] = $line[0];
+    }
+
+    if (count($labels) > 0) {
+        log_activity(lang('The last steps of the installation were applied') . ': ' . implode('; ', $labels), function_exists('get_install_log_username') ? get_install_log_username() : '');
+    }
+
+    return $answer;
+}
+
+// What the installer opened again says once it has run the last steps an
+// installation owed: which were applied, and the holder whose key the screen
+// sends to install the design template (pg_install_apply_design(), called
+// when the screen is ready).
+function pg_install_owed_notice_html(array $answer)
+{
+    $items = '';
+
+    foreach ($answer['lines'] as $line) {
+        $items .= '<li>' . h($line[0]) . (((string) $line[1] !== '') ? ' <span class="fg-secondary">' . h($line[1]) . '</span>' : '') . '</li>';
+    }
+
+    if ($answer['busy']) {
+        $title = lang('The last steps of the installation are being applied in another window. Refresh this screen in a minute.');
+    } elseif ($items === '') {
+        $title = lang('The installation had nothing left to apply.');
+    } else {
+        $title = lang('The installation was not finished: its last steps were applied now.');
+    }
+
+    $holder = ($answer['design_key'] !== '')
+        ? '<div class="d-none" id="pg_design_apply" data-key="' . h($answer['design_key']) . '"></div>'
+        : '';
+
+    return '
+    <div id="pg_install_owed">
+        <div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
+            <i class="bi bi-check-circle-fill"></i>
+            <div class="flex-grow-1">
+                <b>' . h($title) . '</b>
+                ' . (($items !== '') ? '<ul class="small mt-2 mb-0">' . $items . '</ul>' : '') . '
+            </div>
+        </div>
+        ' . $holder . '
+    </div>';
+}
