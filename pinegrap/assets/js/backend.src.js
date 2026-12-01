@@ -1073,6 +1073,13 @@ $(document).ready(function () {
                 case 'e':
                     var grid_toggle = $(parent.document).find('#grid_toggle');
 
+                    // A page built in the Page Design Studio has no edit-mode
+                    // toggle but a button that opens the editor, as the site
+                    // page's own shortcut knows (frontend.src.js).
+                    if (!grid_toggle.length) {
+                        grid_toggle = $(parent.document).find('#pg_visual_edit');
+                    }
+
                     if (grid_toggle.length) {
                         event.preventDefault();
 
