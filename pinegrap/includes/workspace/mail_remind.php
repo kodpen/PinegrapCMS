@@ -503,14 +503,9 @@ function ws_mail_remind_short_text($at)
 {
     $text = ws_mail_remind_short_time($at, time(), ws_mail_remind_zone(),
         defined('DATE_FORMAT') && (DATE_FORMAT === 'month_day'), defined('TIME_FORMAT') && (TIME_FORMAT === 'twelve_hours'));
-    $months = array();
-
-    foreach (array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec') as $month) {
-        $months[$month] = lang($month);
-    }
 
     // strtr(): one pass, so a translated name is never translated again.
-    return strtr($text, $months);
+    return strtr($text, pg_short_month_names());
 }
 
 /**

@@ -2486,6 +2486,35 @@ function pg_calendar_days_later($days, $now = null)
     );
 }
 
+/**
+ * The short month names in the panel language, keyed by date()'s 'M' names
+ * ('Jan' ... 'Dec'). English writes May the same long and short, so the key
+ * 'May' is the long month ("Mayıs"); the short form is read from its own key
+ * 'May (short month name)' when the language has it, else from 'May' as
+ * before, so English and a pack without the key are unchanged.
+ *
+ * @return array
+ */
+function pg_short_month_names()
+{
+    $short_may = lang(array('string' => 'May (short month name)', 'if_known' => true));
+
+    return array(
+        'Jan' => lang('Jan'),
+        'Feb' => lang('Feb'),
+        'Mar' => lang('Mar'),
+        'Apr' => lang('Apr'),
+        'May' => ($short_may !== null) ? $short_may : lang('May'),
+        'Jun' => lang('Jun'),
+        'Jul' => lang('Jul'),
+        'Aug' => lang('Aug'),
+        'Sep' => lang('Sep'),
+        'Oct' => lang('Oct'),
+        'Nov' => lang('Nov'),
+        'Dec' => lang('Dec'),
+    );
+}
+
 // Create function that will allow us to get a time, like "5 days ago", from a timestamp.
 // Properties:
 // timestamp: The Unix timestamp for the time that you want to compare to now.
@@ -2610,8 +2639,7 @@ function get_relative_time($properties)
         }
     }
 
-    $search = array('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
-    $replace = array(lang("Jan"), lang("Feb"), lang("Mar"), lang("Apr"), lang("May"), lang("Jun"), lang("Jul"), lang("Aug"), lang("Sep"), lang("Oct"), lang("Nov"), lang("Dec"));
+    $month_names = pg_short_month_names();
     // strtr(), not str_replace().
     //
     // str_replace() with two arrays walks the pairs one after another over the
@@ -2624,7 +2652,7 @@ function get_relative_time($properties)
     // strtr() with one map takes the longest key that fits at each position and
     // never looks at what it has written, which is exactly the rule a name
     // table needs.
-    $relative_time = strtr($relative_time, array_combine($search, $replace));
+    $relative_time = strtr($relative_time, $month_names);
     // If the format is plain text, then just return the relative time without a time tag around it.
     if ($format == 'plain_text') {
         return $relative_time;
@@ -2912,7 +2940,13 @@ function get_absolute_time($properties)
     // strtr() with one map takes the longest key that fits at each position and
     // never looks at what it has written, which is exactly the rule a name
     // table needs.
-    $absolute_time = strtr($absolute_time, array_combine($search, $replace));
+    $names = array_combine($search, $replace);
+    // 'May' is in both halves of the table; a short date ('M') takes the
+    // short name, a long one ('F') the long name.
+    if ($size != 'long') {
+        $names = array_merge($names, pg_short_month_names());
+    }
+    $absolute_time = strtr($absolute_time, $names);
 
     // The long date and time: the translated date, then the time, joined in
     // the language's words ("Saturday, 31 October, 2026 at 16:12 +03"). The
@@ -3502,7 +3536,7 @@ function get_date_picker_format()
         nextText: "' . lang('next') . '",
         timeFormat: "' . pg_picker_time_format() . '",
         monthNames: [ "' . lang('January') . '","' . lang('February') . '","' . lang('March') . '","' . lang('April') . '","' . lang('May') . '","' . lang('June') . '","' . lang('July') . '","' . lang('August') . '","' . lang('September') . '","' . lang('October') . '","' . lang('November') . '","' . lang('December') . '"],
-        monthNamesShort: [ "' . lang('Jan') . '","' . lang('Feb') . '","' . lang('Mar') . '","' . lang('Apr') . '","' . lang('May') . '","' . lang('Jun') . '","' . lang('Jul') . '","' . lang('Aug') . '","' . lang('Sep') . '","' . lang('Oct') . '","' . lang('Nov') . '","' . lang('Dec') . '"],
+        monthNamesShort: ["' . implode('","', pg_short_month_names()) . '"],
         dayNames: [ "' . lang('Sunday') . '","' . lang('Monday') . '","' . lang('Tuesday') . '","' . lang('Wednesday') . '","' . lang('Thursday') . '","' . lang('Friday') . '","' . lang('Saturday') . '"],
         dayNamesShort: ["' . lang('Sun') . '","' . lang('Mon') . '","' . lang('Tue') . '","' . lang('Wed') . '","' . lang('Thu') . '","' . lang('Fri') . '","' . lang('Sat') . '"],
         dayNamesMin: ["' . lang('Su') . '","' . lang('Mo') . '","' . lang('Tu') . '","' . lang('We') . '","' . lang('Th') . '","' . lang('Fr') . '","' . lang('Sa') . '"],
@@ -3533,7 +3567,7 @@ function get_date_time_picker_format()
         prevText: "' . lang('previous') . '",
         nextText: "' . lang('next') . '",
         monthNames: [ "' . lang('January') . '","' . lang('February') . '","' . lang('March') . '","' . lang('April') . '","' . lang('May') . '","' . lang('June') . '","' . lang('July') . '","' . lang('August') . '","' . lang('September') . '","' . lang('October') . '","' . lang('November') . '","' . lang('December') . '"],
-        monthNamesShort: [ "' . lang('Jan') . '","' . lang('Feb') . '","' . lang('Mar') . '","' . lang('Apr') . '","' . lang('May') . '","' . lang('Jun') . '","' . lang('Jul') . '","' . lang('Aug') . '","' . lang('Sep') . '","' . lang('Oct') . '","' . lang('Nov') . '","' . lang('Dec') . '"],
+        monthNamesShort: ["' . implode('","', pg_short_month_names()) . '"],
         dayNames: [ "' . lang('Sunday') . '","' . lang('Monday') . '","' . lang('Tuesday') . '","' . lang('Wednesday') . '","' . lang('Thursday') . '","' . lang('Friday') . '","' . lang('Saturday') . '"],
         dayNamesMin: ["' . lang('Su') . '","' . lang('Mo') . '","' . lang('Tu') . '","' . lang('We') . '","' . lang('Th') . '","' . lang('Fr') . '","' . lang('Sa') . '"],
         timeText: "' . lang('Time') . '",
