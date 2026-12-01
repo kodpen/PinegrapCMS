@@ -11,6 +11,7 @@ description: Sending Workspace mail through the mail queue (mail_send.php, WM3 #
 ## How does a mail leave?
 - Writes the conversation (customer = first To, status `waiting`, holder the writer, `last_out_at`), the out item (`send_state` `queued`, to/cc/bcc lists, subject with ` [#T<id>]`, Message-ID `pg.c<conversation>…`), the card and one message per file under it (`ws_store_file_bytes()`).
 - `ws_mail_send_dispatch($item, $previous)` builds the mail from the item (`ws_mail_send_properties()`: From the box, its route, text plus writer and the box's Signature or name (`ws_mail_answer_body()`: `ws_mail_send_body()`, `mail-compose.md`, and an answer's quote), an answer's threading (`ws_mail_send_headers()`), files by path through `pg_file_local_copy()`, type `workspace`, `secret`, `notify_sender` off, `keep_mime`).
+- Before it leaves, an off box or an unreadable file fails it: `mail-send-outcome.md`.
 - While `pg_mail_job_alive()`: `pg_mail_enqueue()` with `on_outcome` `workspace_mail` and `outcome_ref` `<item>:<previous row>`, then `outbox_id` written. Else, or when enqueue gives 0: `email()` at once and the outcome handled in the request. Never `email()`'s `queue`: it calls no handler.
 - An answer from any recipient finds the conversation by References; the subject tag only from the first To (`ws_mail_find_conversation()`).
 
@@ -19,13 +20,10 @@ description: Sending Workspace mail through the mail queue (mail_send.php, WM3 #
 
 ## What does the card show?
 - `ws_mail_send_badge_html()`: '' (no column, earlier answers) and `sent` "Sent by e-mail"; `queued` "Waiting to be sent" (also while the queue retries); `failed` "Not sent" and the reason, escaped.
-- Payload `mail_resend` (`ws_mail_resend_offer()`): the item id on a failed out item for a team member who may post. `workspace_mail.js` draws Send again in `node()`, which workspace.js calls where `mail_reply` or `mail_resend` is set; the offer stands only on the item's own message (a new mail's card, an answer's text), not on its files.
-
-## Who may press Send again?
-- Action `ws_mail_resend`: anyone who may send from the item's channel (`ws_mail_can_answer()`, team only), the same rule as sending; the conversation is the channel's. Hourly limit and the bounce list again. One press counts: `failed` → `queued` only where the row still reads failed.
+- Payload `mail_resend` (`ws_mail_resend_offer()`): the item id on a failed out item for a team member who may post. `workspace_mail.js` draws Send again (who may press it: `mail-send-outcome.md`) in `node()`, which workspace.js calls where `mail_reply` or `mail_resend` is set; the offer stands only on the item's own message (a new mail's card, an answer's text), not on its files.
 
 ## Which limits?
-- 20 addresses (To, Cc, Bcc), each valid; one on the bounce list refused by name (the queue gates only To); subject required; text 1 to `WS_MAIL_REPLY_MAX`; 10 files, 20 MB together, the channel's upload rules; `WS_MAIL_SEND_HOURLY` 30 out items a person an hour (answers count; Send again adds none).
+- 20 addresses (To, Cc, Bcc), each valid ("Name <address>" gives the address); one on the bounce list refused by name (the queue gates only To); subject required; text 1 to `WS_MAIL_REPLY_MAX`; 10 files, 20 MB together, the channel's upload rules; `WS_MAIL_SEND_HOURLY` 30 out items a person an hour (answers count; Send again adds none).
 
 ## Where does mail_unsent go?
 - `ws_mail_unsent_describe()` (title "Your e-mail in … could not be sent", body the subject), the API inbox list. Not read with the channel (`ws_channel_mark_read()`): a failure stays until opened.
