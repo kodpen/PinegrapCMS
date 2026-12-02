@@ -16,3 +16,6 @@ module: activitypub_comments
 
 ## Where are the tests?
 - `tests/activitypub_comments_test.php`: the thread's objects, the grouped counts, the tokens, the widget and inbox wiring. Counting against a database was not run.
+
+## Which table did it add?
+- `ap_reactions` (2026.11.0, 11.0.167, `upgrade_2026_11_0_ap_reactions()`): kind, actor_id, object_id, activity_id, reaction_key UNIQUE, created_at; counts are `COUNT(*)` per object and kind.
