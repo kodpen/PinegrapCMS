@@ -130,9 +130,9 @@ function test_gsc_meta_content_takes_the_tag_or_the_code()
 
 function test_gsc_sync_range_rereads_the_last_days()
 {
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', ''), 'first time: the whole window');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', ''), 'first time: the whole window');
 	pg_assert_same(array('from' => '2026-10-07', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2026-10-10'), 'three days before the last day read');
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2025-01-01'), 'never older than the window');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2025-01-01'), 'never older than the window');
 	pg_assert_same(array('from' => '2026-10-12', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2026-10-20'), 'a last day in the future');
 	pg_assert_same(array('from' => '2026-10-06', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '', 7), 'a shorter window');
 }
@@ -144,7 +144,7 @@ function test_gsc_resume_day_starts_over_on_an_empty_table()
 	pg_assert_same('2026-10-10', pg_gsc_resume_day('2026-10-10', true), 'rows: continue');
 	pg_assert_same('', pg_gsc_resume_day('2026-10-10', false), 'restored, no rows: the whole window');
 	pg_assert_same('', pg_gsc_resume_day('', false), 'never read');
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', pg_gsc_resume_day('2026-10-12', false)), 'the window after a restore');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', pg_gsc_resume_day('2026-10-12', false)), 'the window after a restore');
 }
 
 function test_gsc_period_and_the_one_before()
@@ -269,3 +269,20 @@ function test_gsc_synced_day_is_the_last_day_with_figures()
 		pg_gsc_sync_range('2026-10-13', pg_gsc_synced_day($rows, '2026-10-05')),
 		'the next run reads the days Google had not published yet');
 }
+
+// The screen's 90-day period ends on the last day with figures, which Google
+// publishes two or three days late. The first download must reach back to
+// that period's first day, or its first days count as zero for three months
+// after linking (and after a restore).
+function test_gsc_first_window_covers_the_90_day_period_despite_the_delay()
+{
+	$today = '2026-10-13';
+	$range = pg_gsc_sync_range($today, '');
+
+	// Google a week late: the latest day with figures is a week ago.
+	$period = pg_gsc_period(date('Y-m-d', strtotime($today . ' 12:00:00') - (7 * 86400)), 90);
+
+	pg_assert_true($range['from'] <= $period['from'], 'the first download reaches the first day of the 90-day period');
+	pg_assert_same('2026-10-12', $range['to'], 'up to yesterday');
+}
+

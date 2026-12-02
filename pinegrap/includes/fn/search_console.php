@@ -266,12 +266,17 @@ function pg_gsc_meta_content($token)
  * read (Google keeps revising the most recent days), or the whole window the
  * first time, up to yesterday.
  *
+ * The window is the screen's longest period, 90 days, and a week more: that
+ * period ends on the last day with figures, which Google publishes two or
+ * three days late, so a window of exactly 90 days left the period's first
+ * days unread and counted as zero for three months after linking.
+ *
  * @param string $today     Y-m-d
  * @param string $synced_to the last day read, '' for none
  * @param int    $days      how far back the window reaches
  * @return array from, to (Y-m-d)
  */
-function pg_gsc_sync_range($today, $synced_to, $days = 90)
+function pg_gsc_sync_range($today, $synced_to, $days = 97)
 {
     $today_time = strtotime((string) $today . ' 12:00:00');
 
