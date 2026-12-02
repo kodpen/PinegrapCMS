@@ -145,3 +145,51 @@ function pg_measure_unit_label($field, $metric)
 
     return $metric ? 'cm' : lang('in');
 }
+
+/**
+ * A stored weight as a list cell shows it: in kilograms on a metric site
+ * (pg_pb_measure_for_screen()), in pounds as stored otherwise, with its
+ * unit; empty when none is set. Plain text.
+ *
+ * @param mixed $stored  products.weight, pounds
+ * @param bool  $metric
+ * @return string
+ */
+function pg_measure_weight_text($stored, $metric)
+{
+    if ((float) $stored <= 0) {
+        return '';
+    }
+
+    return $metric
+        ? pg_pb_measure_for_screen($stored, 'weight', true) . ' kg'
+        : ((float) $stored + 0) . ' ' . lang('lb');
+}
+
+/**
+ * A stored length, width and height as a list cell shows them: "30 x 20 x
+ * 10.5 cm" on a metric site, each in inches (″) as stored otherwise; empty
+ * when no size is set. HTML.
+ *
+ * @param mixed $length  inches
+ * @param mixed $width   inches
+ * @param mixed $height  inches
+ * @param bool  $metric
+ * @return string
+ */
+function pg_measure_dimensions_text($length, $width, $height, $metric)
+{
+    $sizes = array('length' => $length, 'width' => $width, 'height' => $height);
+
+    if (max(array_map('floatval', $sizes)) <= 0) {
+        return '';
+    }
+
+    $shown = array();
+
+    foreach ($sizes as $field => $size) {
+        $shown[] = $metric ? pg_pb_measure_for_screen($size, $field, true) : ((float) $size + 0) . '&Prime;';
+    }
+
+    return implode(' x ', $shown) . ($metric ? ' cm' : '');
+}
