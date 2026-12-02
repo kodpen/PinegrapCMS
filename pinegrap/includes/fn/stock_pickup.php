@@ -184,7 +184,9 @@ function pg_stock_pickup_location($method_id)
  * quantity per bundle times the line's quantity, never the bundle itself
  * (completion takes the components, pg_bundle_take_stock()), added to the
  * same product bought alone. A product that does not track stock or takes
- * back orders needs nothing. Pure.
+ * back orders needs nothing, except a component of a bundle whose own
+ * backorder (the cached one on the line) is off: that bundle is sold only
+ * from every tracked component's stock (pg_bundle_cart_allowance()). Pure.
  *
  * @param array $lines rows with product_id, quantity, inventory, backorder,
  *                     inventory_quantity and, for a bundle, components: rows
@@ -195,11 +197,11 @@ function pg_stock_pickup_line_needs(array $lines)
 {
     $needs = array();
 
-    $add = function (array $product, $units) use (&$needs) {
+    $add = function (array $product, $units, $no_backorder = false) use (&$needs) {
         $product_id = (int) $product['product_id'];
 
         if (($product_id <= 0) || ($units <= 0)
-            || ((string) $product['inventory'] !== '1') || ((string) $product['backorder'] === '1')) {
+            || ((string) $product['inventory'] !== '1') || (!$no_backorder && ((string) $product['backorder'] === '1'))) {
             return;
         }
 
@@ -214,8 +216,10 @@ function pg_stock_pickup_line_needs(array $lines)
         $quantity = (int) $line['quantity'];
 
         if (isset($line['components']) && is_array($line['components'])) {
+            $no_backorder = isset($line['backorder']) && ((string) $line['backorder'] !== '1');
+
             foreach ($line['components'] as $component) {
-                $add($component, (int) $component['quantity'] * $quantity);
+                $add($component, (int) $component['quantity'] * $quantity, $no_backorder);
             }
 
             continue;

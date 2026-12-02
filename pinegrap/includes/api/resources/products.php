@@ -1803,6 +1803,15 @@ function api_products_bundle_write($params, $id) {
 
 	}
 
+	// Switched off, the bundle's own choice becomes the plain product's
+	// Backorder again, as the product screen's tick writes it: the cached
+	// backorder its components may have lowered is not the merchant's.
+	if ($was && !$on && pg_bundle_backorder_ready()) {
+
+		$set[] = "backorder = bundle_backorder";
+
+	}
+
 	if (array_key_exists('bundle_pricing', $params)) {
 
 		$set[] = "bundle_pricing = '" . (($pricing === 'sum') ? 'sum' : 'fixed') . "'";

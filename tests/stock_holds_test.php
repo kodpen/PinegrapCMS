@@ -367,3 +367,28 @@ function test_stock_holds_notice_callers()
 	pg_assert_same(2, substr_count($render, "' . \$held_line . '"), 'both layouts draw the line');
 	pg_assert_contains('pg_stock_hold_units_held((int) $product_id)', $builder, 'the live holds of every order and location');
 }
+
+// A bundle whose Backorder is off (its cached backorder false) cannot be sold
+// beyond its components' stock, so it holds every tracked component, even
+// one that takes back orders on its own (as pg_bundle_cart_allowance()
+// limits it); a bundle that takes back orders holds none of those.
+function test_stock_holds_order_needs_bundle_without_backorder()
+{
+	$components = array(
+		array('product_id' => 4, 'quantity' => 2),
+		array('product_id' => 3, 'quantity' => 1),
+		array('product_id' => 1, 'quantity' => 1),
+	);
+
+	$off = array(array('product_id' => 50, 'quantity' => 3, 'backorder' => false, 'components' => $components));
+	pg_assert_same(array(1 => 3, 4 => 6), pg_stock_hold_order_needs($off, stock_holds_test_stock()), 'the back-order component is held; the untracked one is not');
+
+	$on = array(array('product_id' => 50, 'quantity' => 3, 'backorder' => true, 'components' => $components));
+	pg_assert_same(array(1 => 3), pg_stock_hold_order_needs($on, stock_holds_test_stock()), 'a bundle that takes back orders');
+
+	$alone = array(array('product_id' => 4, 'quantity' => 2), array('product_id' => 50, 'quantity' => 1, 'backorder' => false, 'components' => $components));
+	pg_assert_same(array(1 => 1, 4 => 2), pg_stock_hold_order_needs($alone, stock_holds_test_stock()), 'the component bought alone still takes back orders and is not held');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_holds.php');
+	pg_assert_contains("\$line['backorder'] = ((string) \$row['backorder'] === '1');", $source, 'the cart read passes the bundle\'s cached backorder');
+}

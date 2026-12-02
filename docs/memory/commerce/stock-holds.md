@@ -14,7 +14,7 @@ module: stock_holds
 - Released at completion (with the take), on a failed payment, on the return to the cart, with a deleted order or product, and by time; expired rows count for nothing and the daily job sweeps them.
 - Only the checkout's own checks (`check_inventory()`, `pg_bundle_check_inventory()`) read holds. The catalogue, product page, marketplaces, the API and the ERP read the stock as before: a held unit is still in stock.
 - Marketplace import, the counter sale, a subscription renewal and `POST /orders` place no hold and take at once; a hold never stops them.
-- Never held: untracked products and products with back orders on. A bundle holds its components, one pool with the same product bought alone. With stock locations the hold is at the order's location.
+- Never held: untracked products and products with back orders on. A bundle holds its components, one pool with the same product bought alone; a bundle whose cached `backorder` is 0 holds every tracked component, one with back orders on too, as the cart check limits it (#12945). With stock locations the hold is at the order's location.
 - Nothing is refunded or cancelled by the software: a payment back after its hold ran out completes as before and, the stock gone, raises the `oversold` bell.
 
 ## Which file says the detail?

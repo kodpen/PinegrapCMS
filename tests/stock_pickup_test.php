@@ -65,7 +65,8 @@ function test_stock_pickup_line_needs_count_a_bundle_by_its_components()
 	pg_assert_same(array(
 		10 => array('quantity' => 5, 'total' => 9),
 		11 => array('quantity' => 6, 'total' => 8),
-	), pg_stock_pickup_line_needs($lines), 'a bundle needs its tracked components, added to the same product bought alone; never the bundle itself');
+		13 => array('quantity' => 3, 'total' => 0),
+	), pg_stock_pickup_line_needs($lines), 'a bundle needs its tracked components, added to the same product bought alone; never the bundle itself; with its backorder off, the back-order component too');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/stock_pickup.php');
 	pg_assert_true(strpos($source, 'pg_bundle_items($product_id)') !== false, 'the cart read takes a bundle line\'s contents');
@@ -127,4 +128,23 @@ function test_stock_pickup_callers()
 	foreach (array('get_order_receipt.php', 'get_order_preview.php', 'get_order_receipt_in_plain_text.php') as $file) {
 		pg_assert_true(strpos($source($file), 'pg_stock_pickup_describe(') !== false, $file . ' names the place');
 	}
+}
+
+// A bundle whose Backorder is off (its cached backorder 0) needs every
+// tracked component from the pickup location, even one that takes back
+// orders on its own: the checkout sells it only from that stock.
+function test_stock_pickup_line_needs_bundle_without_backorder()
+{
+	$components = array(
+		array('product_id' => 13, 'quantity' => 2, 'inventory' => '1', 'backorder' => '1', 'inventory_quantity' => 5),
+		array('product_id' => 12, 'quantity' => 1, 'inventory' => '0', 'backorder' => '1', 'inventory_quantity' => 0),
+	);
+
+	pg_assert_same(array(13 => array('quantity' => 6, 'total' => 5)), pg_stock_pickup_line_needs(array(
+		array('product_id' => 40, 'quantity' => 3, 'inventory' => '1', 'backorder' => '0', 'inventory_quantity' => 2, 'components' => $components),
+	)), 'the back-order component is needed; the untracked one is not');
+
+	pg_assert_same(array(), pg_stock_pickup_line_needs(array(
+		array('product_id' => 40, 'quantity' => 3, 'inventory' => '1', 'backorder' => '1', 'inventory_quantity' => 2, 'components' => $components),
+	)), 'a bundle that takes back orders needs none of them');
 }

@@ -122,3 +122,17 @@ function test_api_product_bundle_declarations()
 	pg_assert_same('ProductBundle?', $schema['bundle'], 'product field');
 	pg_assert_same(array('pricing', 'discount_bp', 'items'), array_keys(api_product_bundle_schema()), 'bundle object');
 }
+
+// A bundle switched off through the API takes its own Backorder choice
+// (bundle_backorder) back into backorder, as the product screen's tick does:
+// left alone, the cache its components may have lowered became the plain
+// product's setting and the choice was lost.
+function test_api_products_bundle_write_switch_off_restores_the_backorder()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/products.php');
+	$start = strpos($source, 'function api_products_bundle_write(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 1) - $start);
+
+	pg_assert_contains("if (\$was && !\$on && pg_bundle_backorder_ready()) {", $body, 'only a bundle switched off, after the step');
+	pg_assert_contains("\$set[] = \"backorder = bundle_backorder\";", $body, 'the choice comes back');
+}
