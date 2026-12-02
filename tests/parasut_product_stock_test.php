@@ -189,10 +189,10 @@ function test_parasut_product_stock_sync_product_takes_the_quantity()
 }
 
 // Which orders took their tracked lines out of Pinegrap's count: every
-// placed order (checkout, counter sale, marketplace import), also one the
-// shop cancelled (its cancel puts nothing back), but not a cart and not a
-// marketplace order cancelled on the marketplace, which mp_order_cancel()
-// cancels with no user and then restocks (mp_order_return_stock()).
+// placed order (checkout, counter sale, marketplace import), not a cart and
+// not a cancelled order whose lines record a put-back (stock_returned). An
+// order cancelled before that record reads by cancelled_by: only a
+// marketplace's own cancel (no user) put its stock back.
 function test_parasut_product_stock_order_took_stock()
 {
 	pg_assert_true(parasut_order_took_stock(array('status' => 'complete', 'type' => 'online')));
@@ -206,25 +206,27 @@ function test_parasut_product_stock_order_took_stock()
 	pg_assert_false(parasut_order_took_stock(array('status' => 'cancelled', 'type' => 'marketplace')));
 	pg_assert_false(parasut_order_took_stock(array('status' => 'incomplete', 'type' => 'online')));
 	pg_assert_false(parasut_order_took_stock(array()));
+	pg_assert_false(parasut_order_took_stock(array('status' => 'cancelled', 'type' => 'online', 'cancelled_by' => '5', 'stock_returned' => '1')), 'the cancel put the stock back');
+	pg_assert_false(parasut_order_took_stock(array('status' => 'cancelled', 'type' => 'local', 'cancelled_by' => '0', 'stock_returned' => '1')));
+	pg_assert_true(parasut_order_took_stock(array('status' => 'cancelled', 'type' => 'online', 'cancelled_by' => '5', 'stock_returned' => '0')), 'a shipped order\'s cancel kept its stock');
+	pg_assert_true(parasut_order_took_stock(array('status' => 'complete', 'type' => 'online', 'stock_returned' => '1')), 'only a cancelled order reads the record');
 }
 
-// The marketplace's cancel is the only one with no user that restocks: it
-// passes user 0 to process_order_cancellation() and then calls
-// mp_order_return_stock(); process_order_cancellation() itself restocks
-// nothing and writes the user it is given into cancelled_by.
+// The marketplace's cancel passes user 0 and forces the put-back; the cancel
+// writes the user it is given into cancelled_by (what orders cancelled before
+// the stock_returned record are read by) and puts back through the shared
+// put-back, which records stock_returned.
 function test_parasut_product_stock_marketplace_cancel_is_told_by_its_user()
 {
 	$cancel = parasut_product_stock_test_source('includes/api/outbound/orders.php', 'mp_order_cancel');
 
-	parasut_product_stock_test_in_order($cancel, array(
-		'process_order_cancellation($order_id, $reason, true, 0, false)',
-		'mp_order_return_stock($order_id);',
-	), 'mp_order_cancel()');
+	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true)', $cancel);
 
 	$shop = parasut_product_stock_test_source('includes/fn/ecommerce.php', 'process_order_cancellation');
 
 	pg_assert_contains("cancelled_by        = '\" . (int) \$user_id . \"',", $shop);
-	pg_assert_false(strpos($shop, 'inventory_quantity') !== false, 'the shop\'s cancel puts no stock back');
+	pg_assert_contains('pg_order_stock_put_back($order_id, $stock_source)', $shop, 'the shop\'s cancel puts back through the recorded put-back');
+	pg_assert_false(strpos($shop, 'inventory_quantity') !== false, 'no stock write of its own');
 }
 
 // The units of each product a document's lines come to: a product on two
@@ -323,7 +325,7 @@ function test_parasut_product_stock_typed_invoice_reads_applied_moves()
 	pg_assert_contains('stock_wanted = 1', $body);
 	pg_assert_contains('stock_applied = 1', $body);
 	pg_assert_contains('erp_stock_ready()', $body);
-	pg_assert_contains('SELECT status, type, cancelled_by FROM orders', $body);
+	pg_assert_contains('SELECT status, type, cancelled_by" . parasut_order_stock_returned_sql() . " FROM orders', $body);
 }
 
 // The driver's line product hands the quantity and the line's VAT rate to
