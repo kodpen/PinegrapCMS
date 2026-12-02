@@ -14136,7 +14136,10 @@ var pgSettingsModal = (function () {
 
     function patrol() {
 
-        if (!held || ((Date.now() - gesture) < 1200)) {
+        // Not standing down while a gesture is fresh: a "Generate" that
+        // writes a moment after its click raises no event, and only this
+        // tick sees it while the gesture still covers it (sweep()).
+        if (!held) {
             return;
         }
 
@@ -16415,8 +16418,10 @@ window.pgSettingsRestore = function (form, data) {
         document.addEventListener('change', function (event) { if (mine(event.target)) { review(); } }, true);
 
         // Kaspersky writes the value onto the control and raises nothing.
+        // Also while a gesture is fresh: a "Generate" that writes a moment
+        // after its click raises no event, and only this tick sees it.
         window.setInterval(function () {
-            if (held && (!gesture || ((Date.now() - gesture) >= pgSettingsFill.WINDOW))) {
+            if (held) {
                 sweep();
             }
         }, 600);

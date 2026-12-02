@@ -18,7 +18,7 @@ description: Settings defence against password-manager fills, dialog and page sc
 - When a dialog pane is painted the gesture, the landed control and the typed set are cleared.
 
 ## What if the filler fires no event?
-- Kaspersky writes the value with no event. `patrol()` polls every 600 ms (dialog while open; the page always), standing down within 1200 ms of a gesture.
+- Kaspersky writes the value with no event. `patrol()` polls every 600 ms (dialog while open; the page always), also while a gesture is fresh: a "Generate" that writes a moment after its click with no event is seen only by the poll, and adopted while the gesture covers it.
 
 ## What does the operator see?
 - One notice per newly put-back field, naming them: `data-pgfilled` + `data-pgfilledlist` ("Put back: {var:1}.") on the dialog and on `#pg_settings_page_form`; the dialog's notice box, a warning toast on the page.
