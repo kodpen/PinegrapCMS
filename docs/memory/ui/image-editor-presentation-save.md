@@ -25,9 +25,9 @@ module: image_editor
 - The scene note "The picture is scene {n} of {total}." is not shown after a .pptx save.
 
 ## What is not done yet?
-- A channel's or a note's canvas (the Workspace's `ws_canvas_*`, `save.url`) still writes a picture: its download and "Save to Files" giving the .pptx, and the agents' save answer (`workspace/agent-canvas-save.md`), are left for a later step.
+- A channel's or a note's canvas (the Workspace's `ws_canvas_*`, `save.url`) still writes a picture: its download and "Save to Files" giving the .pptx, and the agents' save answer (`workspace/agent-canvas-save.md`), are not built.
 
 ## Where is it tested?
 - `tests/image_editor_pptx_save_test.php`: the kind, the notice once, the rows and their order, the server's kind and names, slides written and read back, the open path, all scenes' pictures, the video row. `tests/office_pptx_write_test.php`: the writer.
 
-Related: docs/memory/ui/image-editor-canvas-save.md, docs/memory/platform/office-pptx-write.md, docs/memory/plans/canvas-presentations.md
+Related: docs/memory/ui/image-editor-canvas-save.md, docs/memory/platform/office-pptx-write.md, docs/memory/ui/canvas-presentation-doors.md

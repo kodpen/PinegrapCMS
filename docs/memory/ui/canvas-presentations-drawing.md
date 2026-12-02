@@ -4,8 +4,8 @@ description: The drawing of presentations in the Artifact Canvas (2026-11-29), b
 ---
 
 ## Where is it?
-- `docs/memory/ui/canvas-presentations-drawing/presentations.html` with `presentations-dark.jpg` and `presentations-light.jpg`. Its labels are Turkish; this file names them in English as the code does. The brand and the person on it are made up.
-- It is the composition of plan `canvas-presentations`. A presentation is no new kind of file: it is a canvas with several scenes. Each part is one the editor or the panel has; a step builds it from their classes, not from the sheet's.
+- `docs/memory/ui/canvas-presentations-drawing/presentations.html` with `presentations-dark.jpg` and `presentations-light.jpg`. Its labels are Turkish; named here in English as the code does. Brand and person are made up.
+- The composition of the presentations, built in CP1 to CP5 (`canvas-presentation-doors.md`, which wins where they differ: since 2026-12-01 Save writes a .pptx and the head has no Save animation). Each part is built from the editor's or the panel's classes, not the sheet's.
 
 ## Board P1: the scene strip in every tool
 - The editor on a canvas of five scenes, its head: Versions, Save animation, Present, Save. The strip is a dock at the stage's foot, whatever the tool: its head "Scenes · 5" with a fold chevron at the right; a card a scene (thumbnail, number and name, a "…" button), the open one outlined; last the dashed card "Add a scene".
@@ -37,4 +37,4 @@ description: The drawing of presentations in the Artifact Canvas (2026-11-29), b
 - Fixed: the strip's place and parts, the doors and the dialog's order, the menu row's place, the bar's order, the three options and the five times, the Slides view for a canvas.
 - The step's own: sizes, how the bar hides, the phone's bar, by the editor's docks and the .pptx preview.
 
-Related: docs/memory/plans/canvas-presentations.md, docs/memory/ui/image-editor-scenes.md, docs/memory/ui/image-editor-present.md
+Related: docs/memory/ui/canvas-presentation-doors.md, docs/memory/ui/image-editor-scenes.md, docs/memory/ui/image-editor-present.md

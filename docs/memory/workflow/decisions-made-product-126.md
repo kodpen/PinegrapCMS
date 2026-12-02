@@ -18,7 +18,7 @@ description: Decisions made, product part 126 (2026-11-29): Excel editor formula
 - His words: "sunum oluştur düğmemiz yok, sunum hazırlayabiliyoruz ama yeni ekleyemiyoruz, artifact a birden fazla tuval ekleme izin verelim görsel çıktılar için seçilen tuval çıktı alınır, sunum için tüm tuvaller, ayeıca sunumlarda görüğntleme alanlarında otomaitk oynatma gibi seçenekler olsun."
 - Decided by those words: a "New presentation" door; a picture output takes the chosen one, a presentation's output takes all; playing by itself is an option where a presentation is shown.
 - The architect's reading, not his words: the "canvases" he asks for are the scenes a canvas already holds (up to 50), so a presentation is a canvas with scenes and the screen's word stays "scene"; no new kind of file.
-- Also the architect's reading: his 2026-11-01 decision stands (#4714: nothing published on the site, no share link); these words ask for neither. Plan: `plans/canvas-presentations.md`.
+- Also the architect's reading: his 2026-11-01 decision stands (#4714: nothing published on the site, no share link); these words ask for neither. Built: `ui/canvas-presentation-doors.md`.
 - The slide strip that scrolls sideways, his third point: issue #12541.
 
 ## What may a connected assistant do with a form? (owner, 2026-11-29, the architect's window)
@@ -28,4 +28,4 @@ description: Decisions made, product part 126 (2026-11-29): Excel editor formula
 - The architect's, told to him in the same window: the rich text filter is not loosened for an API caller; the frame is facts and an address, not a picture of the page; the reply is sent only by a person's connection under a scope of its own, by his rule for mail (2026-11-14, `decisions-made-workspace-26.md`).
 - Running sites: nothing changes until a step lands; no existing key gains the reply.
 
-Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/platform/office-sheet-formulas.md, docs/memory/plans/canvas-presentations.md, docs/memory/api/api-form-submission-writes.md
+Related: docs/memory/workflow/decisions-made-product-125.md, docs/memory/platform/office-sheet-formulas.md, docs/memory/ui/canvas-presentation-doors.md, docs/memory/api/api-form-submission-writes.md
