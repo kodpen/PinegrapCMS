@@ -1,6 +1,6 @@
 ---
 name: structured-data-open-graph
-description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers, SEO card key.
+description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers.
 ---
 
 ## What may structured data contain?
@@ -22,6 +22,4 @@ description: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json
 - OG image resolvers use `SELECT *`: `files.image_width/height` came in 4.4, naming the columns breaks the query on an old DB.
 - Every resolved image address passes `pg_normalize_url_slashes()`. Stored content can carry double-slash addresses (`http://host//x.jpg`); emitted markup must have one form. A new OG / JSON-LD address source must pass it too.
 
-## Where is the setting and when is JSON-LD not emitted?
-- The `strutured_data` key is in the SEO card (not in E-Ticaret - there it was invisible on a site with e-commerce off). Only settings that produce structured data (site JSON-LD, merchant) are tied to the key with `collapse-switcher`; the share image/logo that feeds OG is NOT tied.
-- The page-describing JSON-LD splice (`BlogPosting`/`Organization`/breadcrumb/custom) is not produced in e-mail and edit mode; silent when `STRUTURED_DATA` is off (the constant's spelling is broken but consistent - do not fix).
+The switch, when JSON-LD is silent and a new installation's value: `platform/structured-data-switch.md`.
