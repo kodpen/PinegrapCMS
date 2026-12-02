@@ -201,3 +201,83 @@ function test_feed_not_modified()
 	pg_assert_true(!pg_feed_not_modified('', 'Tue, 01 Dec 2026 10:00:00 GMT', $etag, 0), 'a feed without a date');
 	pg_assert_true(!pg_feed_not_modified('', '', $etag, $lm), 'nothing sent');
 }
+
+// The field with the RSS role "content" as the item's full text: rich text
+// cleaned as the page prints it, addresses absolute.
+function test_feed_content_html()
+{
+	$site = 'https://example.com';
+	pg_assert_same('', pg_feed_content_html('', 'html', $site, '/'), 'empty, nothing');
+	pg_assert_same('', pg_feed_content_html("  \n", 'text', $site, '/'), 'blank, nothing');
+	pg_assert_same("a &amp; b<br />\nc", pg_feed_content_html("a & b\nc", '', $site, '/'), 'plain text escaped, line breaks kept');
+
+	$html = pg_feed_content_html(
+		'<p onclick="x()">Hi <a href="{path}about">about</a> <img src="/files/a.jpg"> <a href="docs/x">x</a>'
+		. ' <a href="https://other.org/y">y</a> <a href="#top">t</a> <a href="mailto:a@b.c">m</a></p>'
+		. '<script>alert(1)</script>',
+		'html', $site, '/blog/'
+	);
+	pg_assert_contains('href="https://example.com/blog/about"', $html, '{path} filled with the site address');
+	pg_assert_contains('src="https://example.com/files/a.jpg"', $html, 'a root-relative address takes the site');
+	pg_assert_contains('href="https://example.com/blog/docs/x"', $html, 'a relative address takes the base');
+	pg_assert_contains('href="https://other.org/y"', $html, 'an absolute address stays');
+	pg_assert_contains('href="#top"', $html, 'a fragment stays');
+	pg_assert_contains('href="mailto:a@b.c"', $html, 'another scheme stays');
+	pg_assert_true(strpos($html, 'script') === false && strpos($html, 'onclick') === false, 'cleaned as the page prints it');
+}
+
+function test_feed_content_encoded_xml()
+{
+	pg_assert_same('', pg_feed_content_encoded_xml(''), 'no text, no element');
+	pg_assert_same('<content:encoded><![CDATA[<p>A &amp; B</p>]]></content:encoded>', pg_feed_content_encoded_xml('<p>A &amp; B</p>'), 'markup in CDATA');
+	pg_assert_same(
+		'<content:encoded><![CDATA[a]]]]><![CDATA[>b]]></content:encoded>',
+		pg_feed_content_encoded_xml('a]]>b'),
+		'a CDATA end inside is split'
+	);
+	pg_assert_same(
+		' xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/"',
+		pg_feed_namespaces_xml('', '<item><content:encoded><![CDATA[x]]></content:encoded></item>'),
+		'content only when an item carries its full text'
+	);
+	pg_assert_true(strpos(pg_feed_namespaces_xml('', '<item></item>'), 'xmlns:content') === false, 'no full text, no namespace');
+
+	$item = array('title' => 'T', 'link' => 'L', 'guid' => '<guid>L</guid>', 'description' => 'D', 'pubDate' => 'P', 'categories' => '', 'enclosure' => '',
+		'content' => pg_feed_content_encoded_xml('<p>Full</p>'));
+	pg_assert_contains('<content:encoded><![CDATA[<p>Full</p>]]></content:encoded>', pg_sw_feed_item_xml($item, false), 'an item carries its full text');
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, true), 'content:encoded') === false, 'a teaser carries none');
+	unset($item['content']);
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, false), 'content:encoded') === false, 'no field with the role, none written');
+	pg_assert_same('', pg_feed_item_content_xml(5, 0, false, 'https://example.com'), 'no field, no element');
+	pg_assert_same('', pg_feed_item_content_xml(5, 7, true, 'https://example.com'), 'a teaser reads nothing');
+}
+
+// Both form feeds write the full text through the same helper, and the role
+// is offered where the other roles are chosen.
+function test_feed_content_in_both_form_feeds_and_editors()
+{
+	$designed = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	$classic = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	foreach (array('designed' => $designed, 'classic' => $classic) as $name => $source) {
+		pg_assert_true(strpos($source, 'pg_feed_content_field_id($') !== false, $name . ' reads the content field');
+		pg_assert_true(strpos($source, 'pg_feed_item_content_xml($') !== false, $name . ' writes it with the shared builder');
+	}
+	pg_assert_same(lang('Content'), pg_cf_rss_fields()['content'], 'the designer offers the role');
+	pg_assert_true(pg_cf_rss_role_single('content'), 'one field holds it');
+	pg_assert_contains('value="content"', select_rss_field('content'), 'the field screen offers it');
+	pg_assert_contains('selected', select_rss_field('content'), 'and shows it chosen');
+	pg_assert_contains("'description', 'media', 'content') as \$element", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php'), 'the field list offers it');
+	$node = pg_cf_with_role(array('type' => 'input'), 'content');
+	pg_assert_same('content', $node['props']['_cf']['rss_field'], 'a template may give it');
+}
+
+// The migration step appends the role and leaves the stored ones alone; it
+// is checked before it is added, so a second run changes nothing.
+function test_feed_content_migration_step()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
+	pg_assert_contains('upgrade_2026_11_0_rss_field_content();       // 11.0.300', $source);
+	pg_assert_contains("\",'content') \"", $source);
+	pg_assert_same(1, preg_match("/install_column_info\\('form_fields', 'rss_field'\\);\\s*\\n\\s*if \\(!is_array\\(\\\$column\\)\\) \\{\\s*\\n\\s*install_skipped\\(lang\\('form_fields.rss_field does not exist, skipped'\\)\\);\\s*\\n\\s*\\} elseif \\(stripos\\(\\(string\\) \\\$column\\['Type'\\], \"'content'\"\\)/", $source), 'checked before it is added');
+	pg_assert_true(strpos($source, "db(\"ALTER TABLE form_fields") === false, 'only through the helpers');
+}

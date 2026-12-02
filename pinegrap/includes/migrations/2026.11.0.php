@@ -288,6 +288,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
 	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
 	upgrade_2026_11_0_metric_units();            // 11.0.298
+	upgrade_2026_11_0_rss_field_content();       // 11.0.300
 
 }
 
@@ -10171,5 +10172,43 @@ function upgrade_2026_11_0_metric_units() {
 	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Commerce: weights and sizes in the panel follow the new Units of measure choice under Site Settings, Ecommerce, Shipping. This site keeps pounds and inches until it is changed there.');
+
+}
+
+// The RSS role "content" of a form field (2026.11.0, 11.0.300;
+// pg_feed_item_content_xml() in includes/fn/widgets.php).
+//
+// form_fields.rss_field is an ENUM and the connection runs without strict
+// mode, so a role outside the list is stored as '': a field given the role
+// would lose it on save. 'content' is appended to the list the column already
+// has; the stored roles, nullability and default are copied from the column
+// as it is, so no row changes.
+function upgrade_2026_11_0_rss_field_content() {
+
+	$column = install_column_info('form_fields', 'rss_field');
+
+	if (!is_array($column)) {
+
+		install_skipped(lang('form_fields.rss_field does not exist, skipped'));
+
+	} elseif (stripos((string) $column['Type'], "'content'") !== false) {
+
+		install_skipped(lang('form_fields.rss_field already knows about content'));
+
+	} elseif (preg_match('/^enum\((.*)\)$/is', trim((string) $column['Type']), $enum_match)) {
+
+		$nullable = (strtoupper((string) $column['Null']) === 'YES');
+		$default  = ($column['Default'] === null) ? ($nullable ? 'NULL' : "''") : "'" . e((string) $column['Default']) . "'";
+
+		install_modify_column('form_fields', 'rss_field',
+			"ENUM(" . $enum_match[1] . ",'content') " . ($nullable ? 'NULL' : 'NOT NULL') . " DEFAULT " . $default);
+
+	} else {
+
+		install_skipped(lang('form_fields.rss_field is not an ENUM, skipped'));
+
+	}
+
+	install_note('Forms: a field can now take the RSS role "Content". Its text goes into each item of the form\'s ?rss=true feed as the full text, beside the summary. Feeds stay as they are until a field is given the role.');
 
 }

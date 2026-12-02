@@ -1,6 +1,6 @@
 ---
 name: catalog-rss-structured-data
-description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules.
+description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules, the full text by the RSS role Content.
 ---
 
 ## Why do bridge functions exist?
@@ -34,3 +34,6 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 
 ## Which pictures does a feed carry?
 - Every media field of a form record (enclosure plus Media RSS) and a product's gallery (`g:additional_image_link`): [[feed-pictures]].
+
+## Does a feed item carry the record's full text?
+- When a form field holds the RSS role "Content" (`form_fields.rss_field = 'content'`, step 11.0.300): `<content:encoded>` under the Structured data switch, [[feed-full-text]]. Added by PR #<n> (RF3 of plan structured-data-feed-quality).

@@ -5203,7 +5203,8 @@ function select_rss_field($rss_field = '')
         'category',
         'title',
         'description',
-        'media'
+        'media',
+        'content'
     );
     // loop through each rss field type and build options for select list
     foreach ($rss_field_options_in_array as $rss_field_option_in_array) {
