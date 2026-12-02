@@ -1657,8 +1657,11 @@ function pg_proto_shell_html($view)
             . '<a class="pg-proto-btn" id="pg-proto-back" href="' . h(pg_proto_viewer_url($flow_viewer, $flow['steps'][$flow_back]['id'])) . '" title="' . h(lang(array('string' => 'Back to page {var:1}', 'vars' => array($flow_back + 1)))) . '"><span class="bi bi-arrow-return-left" aria-hidden="true"></span><span class="pg-proto-label">' . h(lang(array('string' => 'Back to page {var:1}', 'vars' => array($flow_back + 1)))) . '</span></a>';
     }
 
+    // A played flow's words are one group, so a phone gives them a row of
+    // their own under previous, the chooser and next.
     if ($flow !== null) {
-        $where .= '<a class="pg-proto-btn" id="pg-proto-leave" href="' . h(pg_proto_viewer_url($viewer, $current)) . '">' . h(lang('Leave the flow')) . '</a>';
+        $where = '<span class="pg-proto-where">' . $where
+            . '<a class="pg-proto-btn" id="pg-proto-leave" href="' . h(pg_proto_viewer_url($viewer, $current)) . '">' . h(lang('Leave the flow')) . '</a></span>';
     }
 
     $nav = '';
@@ -1758,6 +1761,7 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
 /* A flow played: the count says "Page 2 of 5", or "Off the path" with the
    way back; "Leave the flow" closes the row. The row wraps before it cuts. */
 .pg-proto-nav-flow { flex-wrap: wrap; }
+.pg-proto-where { display: flex; flex: none; align-items: center; gap: .375rem; min-width: 0; }
 .pg-proto-off { flex: none; }
 /* The step\'s note, a strip under the bar on the accent\'s tint. */
 .pg-proto-note { display: flex; align-items: baseline; gap: .75rem; padding: .5rem 1rem; background: color-mix(in srgb, var(--pg-accent) 9%, var(--pg-bg-body)); border-bottom: 1px solid var(--pg-border-color); color: var(--pg-fg-body); }
@@ -1795,12 +1799,21 @@ body.pg-proto { display: flex; flex-direction: column; margin: 0; overflow: hidd
   body[data-size="phone"] .pg-proto-frame { width: 390px; }
 }
 .pg-proto-empty { flex: 1 1 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2rem 1rem; text-align: center; }
+/* The page follows the system\'s scheme with no data-bs-theme, and
+   Bootstrap gives the chooser its light arrow only under that attribute. */
+@media (prefers-color-scheme: dark) {
+  select.form-control { background-image: var(--bs-control-select-bg-dark); }
+}
 ' . (($comments !== null) ? pg_proto_shell_comment_css() : '') . '
 @media (max-width: 575.98px) {
   .pg-proto-bar { padding: .375rem .75rem; }
   .pg-proto-tools .pg-proto-label { display: none; }
   .pg-proto-nav { flex: 1 1 100%; }
   .pg-proto-nav select.form-control { flex: 1 1 auto; max-width: none; }
+  /* A played flow: previous, the chooser and next stay on one row (a long
+     flow name would push next down), the flow\'s words go under them. */
+  .pg-proto-nav-flow select.form-control { flex-basis: 0; min-width: 0; }
+  .pg-proto-nav-flow > .pg-proto-where { flex: 1 1 100%; }
 }
 </style>
 </head>

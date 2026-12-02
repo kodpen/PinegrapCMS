@@ -3292,7 +3292,8 @@ function test_proto_hotspots_view_visitors_lens()
 		"_pgApiPost('page_clicks', { page_id: row.id })" => 'the selected page\'s clicks',
 		"window.PGProtoHotspots.visitorEdges(sel.page, _sdProto.read, _sdProto.readTabs)" => 'clicks by the frame they open',
 		"canvas.note(e.id, { label: label, weight: one.weight })" => 'the arrow carries its clicks',
-		"_sdT('{var:1} views', _sdProtoVisitorsNum(row.views))" => 'views under the name',
+		"row.views === 1 ? _sdT('1 view') : _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))" => 'views under the name, one view in the singular',
+		"one.clicks === 1 ? _sdT('1 click') : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks))" => 'clicks on an arrow, one click in the singular',
 		"_sdT('Not live yet')" => 'a page not live',
 		"_sdT('Last 30 days')" => 'the window',
 		"_sdT('No live pages yet.')" => 'no live page',
@@ -3392,7 +3393,7 @@ function test_proto_hotspots_site_map_rows()
 		. ' var one = H.siteMapRows(H.layout({ pages: [m.pages[4]], shared: [] }, {}, {}), function (f) { return { saved: true, address: "/contact" }; });'
 		. ' out = { rows: rows, same: JSON.stringify(H.siteMapRows(tree, st)) === JSON.stringify(rows), one: one, none: H.siteMapRows(null, null),'
 		. ' csv: H.siteMapCsv(rows, ' . proto_hotspots_test_js($words) . '),'
-		. ' cells: ["=1+2", "+x", "-y", "@z", "a,b", "say \"hi\"", "two\nlines", "plain", 12, null, "-", " =no"].map(H.csvCell) };');
+		. ' cells: ["=1+2", "+x", "-y", "@z", "a,b", "say \"hi\"", "two\nlines", "plain", 12, null, "-", " =no", "\t=1+2", "\r=1+2"].map(H.csvCell) };');
 
 	if ($out === null) {
 		return;
@@ -3413,7 +3414,7 @@ function test_proto_hotspots_site_map_rows()
 	pg_assert_true($out['same'], 'the same rows from either arrangement');
 	pg_assert_same(array($row('p:p5', 'Contact', '/contact', '', 'live', 0, 0, 0, 0)), $out['one'], 'a design of one page: its start, the facts from a function');
 	pg_assert_same(array(), $out['none'], 'no layout: no rows');
-	pg_assert_same(array("'=1+2", "'+x", "'-y", "'@z", '"a,b"', '"say ""hi"""', "\"two\nlines\"", 'plain', '12', '', "'-", ' =no'), $out['cells'], 'a cell starting a formula gets an apostrophe; a comma, a quote or a line break is quoted');
+	pg_assert_same(array("'=1+2", "'+x", "'-y", "'@z", '"a,b"', '"say ""hi"""', "\"two\nlines\"", 'plain', '12', '', "'-", ' =no', "'\t=1+2", "\"'\r=1+2\""), $out['cells'], 'a cell starting a formula (a leading tab or CR too) gets an apostrophe; a comma, a quote or a line break is quoted');
 	pg_assert_same("\xEF\xBB\xBF" . implode("\r\n", array(
 		'Page,Address,Title,Status,Clicks from Start,Links out,Links in,Problems',
 		"'=Home,/,Welcome,Live,0,4,1,0",
@@ -3447,6 +3448,8 @@ function test_proto_hotspots_view_export_site_map()
 		"win.print();" => 'printed from the frame',
 		"window.PGProtoHotspots.siteMapCsv(rows, {" => 'the CSV',
 		"a.download = base + '-site-map.csv';" => 'the file\'s name',
+		"el.className = 'dialog pg-dialog-centered sd-chrome-dialog sd-proto-export';" => 'centred and drawn on the chrome\'s dark tokens, as Share prototype beside it',
+		"el.setAttribute('data-bs-theme', 'dark');" => 'Bootstrap\'s dark controls in it',
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}

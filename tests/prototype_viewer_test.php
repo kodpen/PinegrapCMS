@@ -1075,6 +1075,37 @@ function test_prototype_shell_off_the_path_leads_back()
 	pg_assert_contains('Back to page 1', $none);
 }
 
+// On a phone a played flow's bar keeps previous, the chooser and next on
+// one row: where the page stands in the flow, the way back and "Leave the
+// flow" are one group that takes the row under it, and the chooser gives
+// way instead of pushing next onto that row.
+function test_prototype_shell_flow_bar_keeps_its_steps_together_on_a_phone()
+{
+	foreach (array(pg_proto_shell_html(prototype_viewer_test_flow_view(12)), pg_proto_shell_html(prototype_viewer_test_flow_view(15, 2))) as $html) {
+		pg_assert_true((bool) preg_match('~>Next page</span></(?:a|span)><span class="pg-proto-where">(<span class="pg-proto-count[^"]*">Page 1 of 2</span>|<span class="badge theme-warning pg-proto-off">Off the path</span><a class="pg-proto-btn" id="pg-proto-back")~s', $html), 'the flow\'s words grouped after next');
+		pg_assert_contains('id="pg-proto-leave"', substr($html, strpos($html, '<span class="pg-proto-where">')), 'Leave the flow in the group');
+	}
+
+	$html = pg_proto_shell_html(prototype_viewer_test_flow_view(12));
+	$phone = substr($html, strrpos($html, '@media (max-width: 575.98px)'));
+	pg_assert_contains('.pg-proto-nav-flow select.form-control { flex-basis: 0; min-width: 0; }', $phone, 'the chooser gives way on a phone');
+	pg_assert_contains('.pg-proto-nav-flow > .pg-proto-where { flex: 1 1 100%; }', $phone, 'the group takes its own row on a phone');
+
+	// Without a flow the count stays as it was.
+	$plain = pg_proto_shell_html(prototype_viewer_test_view());
+	pg_assert_false(strpos($plain, 'pg-proto-where') !== false && strpos($plain, '<span class="pg-proto-where">') !== false, 'no group without a flow');
+}
+
+// The viewer follows the system's colour scheme with no data-bs-theme, and
+// Bootstrap draws the chooser's light arrow only under data-bs-theme="dark":
+// the shell gives it in a dark scheme, or the arrow is dark on dark.
+function test_prototype_shell_chooser_arrow_shows_in_a_dark_scheme()
+{
+	$html = pg_proto_shell_html(prototype_viewer_test_view());
+
+	pg_assert_contains('@media (prefers-color-scheme: dark) {' . "\n" . '  select.form-control { background-image: var(--bs-control-select-bg-dark); }', $html);
+}
+
 function test_prototype_shell_offers_no_flow_without_a_page_to_show()
 {
 	$view = prototype_viewer_test_view();

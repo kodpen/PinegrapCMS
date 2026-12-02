@@ -3597,12 +3597,14 @@
     }
 
     // One CSV cell: a cell that a spreadsheet would read as a formula
-    // (starting with =, +, - or @) gets a leading apostrophe; one holding a
+    // (starting with =, +, - or @, or a tab or carriage return, which a
+    // spreadsheet skips before reading the formula; the server's
+    // pg_csv_formula_guard()) gets a leading apostrophe; one holding a
     // comma, a quote or a line break is quoted, its quotes doubled.
     function csvCell(value) {
         var text = (value === null || value === undefined) ? '' : String(value);
 
-        if (/^[=+\-@]/.test(text)) {
+        if (/^[=+\-@\t\r]/.test(text)) {
             text = "'" + text;
         }
 

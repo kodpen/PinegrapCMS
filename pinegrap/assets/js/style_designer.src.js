@@ -81719,7 +81719,10 @@ const StyleDesigner = (function () {
         if (old) old.remove();
         var el = document.createElement('dialog');
         el.id = 'sd-proto-export';
-        el.className = 'dialog sd-proto-export';
+        // Centred and drawn dark on the chrome's tokens, as Share prototype
+        // beside it in the bar (style_designer.css, .sd-chrome-dialog).
+        el.className = 'dialog pg-dialog-centered sd-chrome-dialog sd-proto-export';
+        el.setAttribute('data-bs-theme', 'dark');
         el.setAttribute('aria-labelledby', 'sd-proto-export-title');
         el.innerHTML =
             '<div class="dialog-header py-3"><h6 class="dialog-title mb-0" id="sd-proto-export-title">' + esc(_sdT('Export site map')) + '</h6>' +
@@ -82357,7 +82360,7 @@ const StyleDesigner = (function () {
         if (!row.live) {
             two.appendChild(_sdProtoEl('span', 'sd-proto-vis-none', _sdT('Not live yet')));
         } else {
-            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-n', _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))));
+            two.appendChild(_sdProtoEl('span', 'sd-proto-vis-n', row.views === 1 ? _sdT('1 view') : _sdT('{var:1} views', _sdProtoVisitorsNum(row.views))));
             var bar = _sdProtoEl('span', 'sd-proto-vis-bar');
             bar.setAttribute('aria-hidden', 'true');
             var fill = _sdProtoEl('span', 'sd-proto-vis-fill');
@@ -82445,7 +82448,7 @@ const StyleDesigner = (function () {
         _sdProto.layout.edges.forEach(function (e) {
             if (e.from !== sel.frame || !by[e.to]) return;
             var one = by[e.to];
-            var label = labelled[e.to] ? '' : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks));
+            var label = labelled[e.to] ? '' : (one.clicks === 1 ? _sdT('1 click') : _sdT('{var:1} clicks', _sdProtoVisitorsNum(one.clicks)));
             labelled[e.to] = true;
             if (canvas.note(e.id, { label: label, weight: one.weight })) _sdProto.vnoted.push(e.id);
         });
