@@ -794,6 +794,39 @@ function pgSaveShortcutButton($form) {
     return $();
 }
 
+// Whether the panel's Ctrl+S may press a save in this form: always while no
+// modal dialog or drawer is open; while one is, only in a form inside the
+// one on top (the one holding the focus, else the last opened) or holding it
+// (a drawer whose fields are the page form's). The page
+// behind an open dialog is inert: Ctrl+S on a question ("Delete this
+// country?") saved the form under it and left the page.
+function pgShortcutFormInReach(form, doc) {
+    var modals;
+
+    try {
+        modals = doc.querySelectorAll('dialog:modal');
+    } catch (e) {
+        modals = doc.querySelectorAll('dialog[open]');
+    }
+
+    if (!modals.length) {
+        return true;
+    }
+
+    var active = doc.activeElement;
+    var top = null;
+
+    for (var i = 0; i < modals.length; i++) {
+        if (active && modals[i].contains(active)) {
+            top = modals[i];
+        }
+    }
+
+    top = top || modals[modals.length - 1];
+
+    return !!form && (top.contains(form) || form.contains(top));
+}
+
 // Swaps the loading.gif of pictures that have not loaded yet for the still
 // square when reduced motion is asked for.
 function pgLazyStill($images) {
@@ -1234,8 +1267,19 @@ $(document).ready(function () {
                         // a save button. A form inside a closed dialog (the
                         // settings modal on every screen) is not visible.
                         form = $('form:not(.disable_shortcut)').filter(':visible').filter(function () {
-                            return pgSaveShortcutButton($(this)).length > 0;
+                            return pgSaveShortcutButton($(this)).length > 0 && pgShortcutFormInReach(this, document);
                         }).first();
+                    }
+
+                    // An open dialog or drawer with no save of its own takes
+                    // the key: nothing behind it is saved, and the browser's
+                    // Save Page does not open over it.
+                    if (form.length && !pgShortcutFormInReach(form[0], document)) {
+                        form = $();
+                    }
+
+                    if (!form.length && !pgShortcutFormInReach(null, document)) {
+                        event.preventDefault();
                     }
 
                     if (form.length) {
@@ -15602,6 +15646,35 @@ function pgConfirmButtonLabel(text, value, aria) {
 }
 
 /**
+ * A control's words as a reader hears them: its text without an icon. A
+ * Material Icons glyph is written as a word ("delete") the font draws as a
+ * picture, so textContent read "deleteDelete"; an icon marked aria-hidden
+ * is left out the same way.
+ *
+ * @param {Node} node
+ * @return {string}
+ */
+function pgConfirmControlText(node) {
+
+    var out = '';
+    var kids = (node && node.childNodes) || [];
+
+    for (var i = 0; i < kids.length; i++) {
+        var kid = kids[i];
+
+        if (kid.nodeType === 3) {
+            out += kid.nodeValue;
+        } else if ((kid.nodeType === 1)
+            && !(kid.getAttribute && (kid.getAttribute('aria-hidden') === 'true'))
+            && !/(^|\s)material-(icons|symbols)[\w-]*(\s|$)/.test(String(kid.className || ''))) {
+            out += pgConfirmControlText(kid);
+        }
+    }
+
+    return out;
+}
+
+/**
  * Whether a control's act deletes: the danger tone on it, or a name or value
  * that names a delete (submit_delete, "Delete"). A delete is asked with the
  * soft rose button, anything else with the filled one.
@@ -15685,7 +15758,7 @@ window.pgConfirmClick = function (el, event) {
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    var label = pgConfirmButtonLabel(el.textContent, el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
+    var label = pgConfirmButtonLabel(pgConfirmControlText(el), el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
     var parts = pgConfirmQuestionParts(question, label || lang('Confirm'));
     var linkHref = el.getAttribute('data-confirm-link-href');
 
@@ -15956,15 +16029,54 @@ $(document).on('submit', 'form', function (event) {
             return;
         }
 
-        form.setAttribute('data-pg-confirmed', '');
-
-        if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit(submitter && submitter.form === form ? submitter : undefined);
-        } else {
-            form.submit();
-        }
+        window.pgSubmitConfirmed(form, submitter);
     });
 });
+
+/**
+ * Sends a form again after a yes, as the pressed button would have. With
+ * requestSubmit() the submit event runs once more and the handler above lets
+ * it through (data-pg-confirmed). A browser without it (Safari before 16)
+ * gets submit(), which fires no submit event and sends no button: the
+ * button's name and value go along in a hidden field, and the mark is taken
+ * off at once, or a form whose answer leaves the page where it is (a
+ * download) would skip the question the next time.
+ *
+ * @param {HTMLFormElement} form
+ * @param {?Element} submitter the button that submitted it
+ */
+window.pgSubmitConfirmed = function (form, submitter) {
+
+    var by = (submitter && (submitter.form === form)) ? submitter : null;
+
+    if (typeof form.requestSubmit === 'function') {
+        form.setAttribute('data-pg-confirmed', '');
+        form.requestSubmit(by || undefined);
+        return;
+    }
+
+    var held = null;
+
+    if (by && by.name) {
+        held = form.ownerDocument.createElement('input');
+        held.type = 'hidden';
+        held.name = by.name;
+        held.value = by.value || '';
+        form.appendChild(held);
+    }
+
+    form.submit();
+
+    // The page usually leaves; one that stays (a download) sends the next
+    // press with its own button only.
+    if (held && held.parentNode) {
+        window.setTimeout(function () {
+            if (held.parentNode) {
+                held.parentNode.removeChild(held);
+            }
+        }, 0);
+    }
+};
 
 /* ---------------------------------------------------------------------------
  * A field that keeps only what the person writes in it.
