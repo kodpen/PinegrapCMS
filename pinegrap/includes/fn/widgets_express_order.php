@@ -50,6 +50,42 @@ function pg_express_order_api_url($base_path = null, $software_dir = null, $lang
     return ($language !== '') ? $url . '?pg_lang=' . rawurlencode($language) : $url;
 }
 
+/**
+ * Whether the quantity boxes sent with "Complete Order" differ from the cart:
+ * a new quantity, 0, or a box that holds no whole number. express_order.php
+ * writes quantities only on an update, so such a submit is taken as one and
+ * the page comes back with the new total instead of placing the order with
+ * the quantities the visitor changed. A box the update leaves alone (a list,
+ * a line no longer in the cart) changes nothing here either. Pure.
+ *
+ * @param array      $order_items  the cart's lines: id, quantity
+ * @param mixed      $posted       $_POST['quantity'], item id => value
+ * @param array|null $separators   pg_number_separators(); null reads the site's
+ * @return bool
+ */
+function pg_express_order_quantities_changed($order_items, $posted, $separators = null)
+{
+    if (!is_array($posted)) {
+        return false;
+    }
+
+    foreach ((array) $order_items as $item) {
+        $id = (string) ($item['id'] ?? '');
+
+        if (($id === '') || !isset($posted[$id]) || !is_string($posted[$id])) {
+            continue;
+        }
+
+        $quantity = pg_cart_posted_quantity($posted[$id], $separators);
+
+        if (($quantity === null) || ($quantity !== (int) $item['quantity'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // ── Designer bindings: walk tree for express-order section markers ──────────
 // Uses the SAME convention as the catalog widget: `props._bindings.section`
 // (not a top-level `_bindings`). Values are prefixed `eo_` so they don't
@@ -384,11 +420,12 @@ function _eo_installment_sync_js()
         . '}';
 }
 
-// The note under the totals when the visitor reads the page in another
-// currency than the one charged; '' otherwise.
+// The note under the totals while the page's amounts are converted from the
+// base currency charged (pg_order_display_converts()); '' otherwise, and in
+// a market cart kept in its own currency, which is charged as printed.
 function _eo_currency_disclaimer()
 {
-    if (!defined('VISITOR_CURRENCY_CODE') || !defined('BASE_CURRENCY_CODE') || VISITOR_CURRENCY_CODE == BASE_CURRENCY_CODE) {
+    if (!pg_order_display_converts()) {
         return '';
     }
     $name = defined('BASE_CURRENCY_ID') ? (string)db_value("SELECT name FROM currencies WHERE id = '" . (int)BASE_CURRENCY_ID . "'") : '';
@@ -4735,6 +4772,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         // they become the baselines the shipping picker moves the total from.
         TOTAL_SHOWN  = json.total_with_surcharge;
         POSTED_TOTAL = json.total;
+        TOTAL_BASE = json.total;
+        TOTAL_CARD = json.total_with_surcharge;
         SHIP_DRAWN   = json.shipping_drawn;
         SHIP_CHARGED = json.shipping;
         var totalSpan = document.querySelector('.pg-eo-total-formatted');
@@ -4751,6 +4790,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        showTotalForMethod();
         // A method picked on the page is not stored yet: count it again on
         // the new baselines, as updateMethodSelection() does.
         var picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
@@ -4764,6 +4804,31 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     form.addEventListener('change', function (e) {
         if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
     });
+
+    // ── Card surcharge by payment method ───────────────────────────────────
+    // submit_order() adds the card surcharge only when the card pays, so the
+    // surcharge row and the total with it are shown while the card is the
+    // method picked (or the only one), the total without it for any other.
+    // Both figures move with the live tax answer and a shipping pick.
+    var TOTAL_BASE = POSTED_TOTAL, TOTAL_CARD = TOTAL_SHOWN;
+    function cardPays() {
+        var p = form.querySelector('input[name="payment_method"]:checked')
+            || form.querySelector('input[type="hidden"][name="payment_method"]');
+        return !p || p.value === 'Credit/Debit Card';
+    }
+    function showTotalForMethod() {
+        if (SURCHARGE_UNITS <= 0) return;
+        var card = cardPays();
+        document.querySelectorAll('.pg-eo-surcharge-row').forEach(function (row) {
+            row.style.display = card ? '' : 'none';
+        });
+        var totalSpan = document.querySelector('.pg-eo-total-formatted');
+        if (totalSpan && TOTAL_CARD > 0) totalSpan.textContent = formatCost((card ? TOTAL_CARD : TOTAL_BASE) / 100 * moneyRate());
+    }
+    form.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'payment_method') showTotalForMethod();
+    });
+    showTotalForMethod();
 
     // Shipping JS only runs when there are recipients. For digital orders
     // (RIDS empty) the script terminates here after wiring the date
@@ -5012,6 +5077,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (base / 100).toFixed(2);
         if (hTws) hTws.value = (cents / 100).toFixed(2);
+        TOTAL_BASE = base;
+        TOTAL_CARD = cents;
+        showTotalForMethod();
     }
     // software_money_format / software_format_money come from frontend.js
     // and write money the way the server does; the fallback below only
