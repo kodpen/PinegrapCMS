@@ -42,6 +42,7 @@ description: Generated from the module field of the memory files: each includes/
 - `ai_quota`: [[workspace-ai-token-counter]]
 - `ai_visibility`: [[ai-visibility-figures]]
 - `amazon`: [[amazon-connection]], [[amazon-new-products]], [[amazon-offers]], [[amazon-order-pull-resume]], [[amazon-orders]], [[amazon-product-types]], [[amazon-stock-price]], [[marketplace-amazon]]
+- `api_gate`: [[api-panel-gate]]
 - `api_refusals`: [[api-refusals-report]]
 - `app_mail_send`: [[app-mail-send]], [[app-mail-send-screen]], [[app-mail-send-seen]]
 - `appearance_settings_fold`: [[settings-appearance]]
