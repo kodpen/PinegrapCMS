@@ -4,7 +4,7 @@ description: The proposal operation replace_text: an agent changes a page's word
 ---
 
 ## What is it for?
-- Plan agent-page-words, step PW2 (owner 2026-12-02): an agent changing one sentence had to read the page, find the node and send the element's whole text with `update`. Now `{"op":"replace_text","find":"…","replace":"…"}` in `design.proposals.create` replaces words wherever the page shows them.
+- Plan agent-page-words, step PW2 (#12829; owner 2026-12-02): an agent changing one sentence had to read the page, find the node and send the element's whole text with `update`. Now `{"op":"replace_text","find":"…","replace":"…"}` in `design.proposals.create` replaces words wherever the page shows them.
 - Optional: `node` (only that element and what it holds), `match_case` (default true: exact letters), `whole_word` (default false). No regular expression: every character is literal.
 
 ## Which words are read?
