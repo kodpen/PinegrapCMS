@@ -122,3 +122,45 @@ function test_dashboard_settings_save_writes_behind_the_role_gate()
 		strpos($card, 'if ($dashboard_card_shown)') < strpos($card, 'id="pgset-dashboard"'),
 		'the card is drawn behind the same gate');
 }
+
+// The new dashboard's eight styles: the four of Site Settings > Appearance
+// first, as they are, then the four only the new dashboard's Look offers,
+// each with the backdrop Auto draws for it.
+function test_dashboard_v2_styles_are_the_four_old_and_four_new()
+{
+	pg_assert_same(array(
+		'flat'    => 'none',
+		'neon'    => 'dusk',
+		'glass'   => 'mesh',
+		'aurora'  => 'mesh',
+		'paper'   => 'none',
+		'outline' => 'mesh',
+		'tinted'  => 'none',
+		'sunset'  => 'ember',
+	), pg_dashboard_v2_styles());
+
+	pg_assert_same(
+		array_slice(array_keys(pg_dashboard_v2_styles()), 0, 4),
+		pg_dashboard_appearance_choices()['widget_theme'],
+		'the old four lead, in their order');
+}
+
+// Site Settings > Appearance and the old dashboard keep the four they had:
+// dashboard.widget_theme never holds a new style.
+function test_dashboard_appearance_keeps_only_the_four_old_styles()
+{
+	pg_assert_same(array('flat', 'neon', 'glass', 'aurora'), pg_dashboard_appearance_choices()['widget_theme']);
+
+	foreach (array('paper', 'outline', 'tinted', 'sunset') as $style) {
+		pg_assert_same('flat', pg_dashboard_appearance(array('widget_theme' => $style, 'panel_backdrop' => 'auto'))['widget_theme'], $style . ' is not a site style');
+	}
+
+	$prep = file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/prep.php');
+	$start = strpos($prep, '$dashboard_choice_labels');
+	$labels = substr($prep, $start, strpos($prep, 'panel_backdrop', $start) - $start);
+
+	pg_assert_true($start !== false, 'the Appearance card\'s labels are found');
+	foreach (array('paper', 'outline', 'tinted', 'sunset') as $style) {
+		pg_assert_false(strpos($labels, "'" . $style . "'") !== false, $style . ' is not offered in Site Settings > Appearance');
+	}
+}

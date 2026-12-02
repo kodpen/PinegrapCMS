@@ -566,12 +566,100 @@
         return row;
     }
 
+    // Card style as a grid of faces: each a small card in its style on the
+    // backdrop Auto gives it, its name under it. One radio group: only the
+    // chosen face is in the tab order, the arrow keys move the choice (and
+    // apply it, as a click does), Home and End go to the ends.
+    function styleFaces(title, names) {
+        var row = el("div", "pg-dash-settings-row");
+        var label = el("span", "pg-dash-settings-label", title);
+        label.id = "pg_dash_look_style";
+        row.appendChild(label);
+
+        var group = el("div", "pg-dash-faces");
+        group.setAttribute("role", "radiogroup");
+        group.setAttribute("aria-labelledby", label.id);
+
+        var faces = [];
+
+        function pick(face, focus) {
+            look.style = face.getAttribute("data-style");
+            looked = true;
+            applyLook();
+            faces.forEach(function (other) {
+                var on = other === face;
+                other.setAttribute("aria-checked", on ? "true" : "false");
+                other.tabIndex = on ? 0 : -1;
+            });
+            if (focus) {
+                face.focus();
+            }
+        }
+
+        Object.keys(names).forEach(function (value) {
+            var face = button("pg-dash-face");
+            face.setAttribute("role", "radio");
+            face.setAttribute("data-style", value);
+            face.setAttribute("aria-checked", look.style === value ? "true" : "false");
+            face.tabIndex = (look.style === value) ? 0 : -1;
+
+            var ground = el("span", "pg-dash-face-f");
+            ground.setAttribute("aria-hidden", "true");
+            ground.setAttribute("data-face", value);
+            ground.setAttribute("data-backdrop", config.edit.choices.auto[value] || "none");
+            ground.appendChild(el("span", "pg-dash-face-card"));
+            face.appendChild(ground);
+            face.appendChild(document.createTextNode(names[value]));
+
+            face.addEventListener("click", function () {
+                pick(face, false);
+            });
+            faces.push(face);
+            group.appendChild(face);
+        });
+
+        // A style the page does not offer (none chosen) leaves the first
+        // face reachable.
+        if (!faces.some(function (face) { return face.tabIndex === 0; }) && faces.length) {
+            faces[0].tabIndex = 0;
+        }
+
+        group.addEventListener("keydown", function (event) {
+            var at = faces.indexOf(document.activeElement);
+            if (at < 0) {
+                return;
+            }
+            var rtl = window.getComputedStyle(group).direction === "rtl";
+            var step = {
+                ArrowRight: rtl ? -1 : 1,
+                ArrowLeft: rtl ? 1 : -1,
+                ArrowDown: 1,
+                ArrowUp: -1
+            }[event.key];
+            var next;
+            if (step) {
+                next = (at + step + faces.length) % faces.length;
+            } else if (event.key === "Home") {
+                next = 0;
+            } else if (event.key === "End") {
+                next = faces.length - 1;
+            } else {
+                return;
+            }
+            event.preventDefault();
+            pick(faces[next], true);
+        });
+
+        row.appendChild(group);
+        return row;
+    }
+
     function drawLook() {
         var section = el("section", "pg-dash-side-part");
         section.setAttribute("aria-labelledby", "pg_dash_look_title");
         section.appendChild(el("h2", "pg-dash-side-title", S.look_title)).id = "pg_dash_look_title";
 
-        section.appendChild(lookRow("style", S.look_style, config.edit.choices.style));
+        section.appendChild(styleFaces(S.look_style, config.edit.choices.style));
         section.appendChild(lookRow("backdrop", S.look_back, config.edit.choices.backdrop));
         section.appendChild(lookRow("dense", S.look_dense, S.dense));
         var calm = lookRow("calm", S.look_calm, S.calm);

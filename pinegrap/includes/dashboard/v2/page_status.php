@@ -32,6 +32,7 @@ if (!defined('PG_DASHBOARD_V2')) {
 function pg_dashboard_v2_look($look_json, $site_row)
 {
     $choices = pg_dashboard_appearance_choices();
+    $styles = pg_dashboard_v2_styles();
     $site = pg_dashboard_appearance($site_row);
 
     $look = json_decode((string) $look_json, true);
@@ -40,7 +41,7 @@ function pg_dashboard_v2_look($look_json, $site_row)
         $look = array();
     }
 
-    $style = (isset($look['style']) && in_array($look['style'], $choices['widget_theme'], true))
+    $style = (isset($look['style']) && is_string($look['style']) && isset($styles[$look['style']]))
         ? $look['style']
         : $site['widget_theme'];
 
@@ -48,14 +49,15 @@ function pg_dashboard_v2_look($look_json, $site_row)
         ? $look['backdrop']
         : $site['panel_backdrop'];
 
-    // "auto" is resolved the way the old dashboard resolves it, from the
-    // style this person sees.
-    $drawn = pg_dashboard_appearance(array('widget_theme' => $style, 'panel_backdrop' => $backdrop));
+    // "auto" is resolved from the style this person sees, which may be one
+    // of the new dashboard's own (pg_dashboard_appearance() knows only the
+    // site's four).
+    $drawn = ($backdrop === 'auto') ? $styles[$style] : $backdrop;
 
     return array(
         'style'    => $style,
         'backdrop' => $backdrop,
-        'drawn'    => $drawn['backdrop'],
+        'drawn'    => $drawn,
         'dense'    => !empty($look['dense']),
         'calm'     => !empty($look['calm']),
     );

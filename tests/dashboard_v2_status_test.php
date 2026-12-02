@@ -243,6 +243,27 @@ function test_dashboard_v2_status_look_reads_the_person()
 	pg_assert_same(array('style' => 'glass', 'backdrop' => 'ember', 'drawn' => 'ember', 'dense' => true, 'calm' => true), $look);
 }
 
+// A style of the new dashboard alone is drawn there, Auto taking its own
+// backdrop; the site's row is never asked about it.
+function test_dashboard_v2_status_look_draws_the_new_styles()
+{
+	$expected = array('paper' => 'none', 'outline' => 'mesh', 'tinted' => 'none', 'sunset' => 'ember');
+
+	foreach ($expected as $style => $backdrop) {
+		$look = pg_dashboard_v2_look('{"style":"' . $style . '","backdrop":"auto"}', array('widget_theme' => 'neon', 'panel_backdrop' => 'dusk'));
+
+		pg_assert_same($style, $look['style'], $style . ' kept');
+		pg_assert_same('auto', $look['backdrop'], $style . ': auto kept as the choice');
+		pg_assert_same($backdrop, $look['drawn'], $style . ': auto draws its backdrop');
+	}
+
+	$chosen = pg_dashboard_v2_look('{"style":"outline","backdrop":"dusk"}', null);
+	pg_assert_same('dusk', $chosen['drawn'], 'a chosen backdrop stands');
+
+	$site = pg_dashboard_v2_look('{"style":"paper"}', array('widget_theme' => 'glass', 'panel_backdrop' => 'auto'));
+	pg_assert_same('none', $site['drawn'], 'the site\'s auto follows the person\'s style');
+}
+
 function test_dashboard_v2_status_look_drops_unknown_values()
 {
 	$look = pg_dashboard_v2_look('{"style":"x\"><script>","backdrop":"auto"}', array('widget_theme' => 'aurora', 'panel_backdrop' => 'none'));

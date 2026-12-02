@@ -288,8 +288,9 @@ function pg_dashboard_v2_layout_clean($layout, $old, $visible, $shortcuts, $figu
 }
 
 /**
- * A look sent by the page, cleaned: a value outside its choices is left
- * out, so the site's Appearance value stands for it. Pure.
+ * A look sent by the page, cleaned: a value outside its choices (the eight
+ * styles of pg_dashboard_v2_styles(), the site's backdrops) is left out, so
+ * the site's Appearance value stands for it. Pure.
  *
  * @param mixed $look
  * @return array style, backdrop (when chosen), dense, calm
@@ -299,10 +300,11 @@ function pg_dashboard_v2_look_clean($look)
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/dashboard.php');
 
     $choices = pg_dashboard_appearance_choices();
+    $styles = pg_dashboard_v2_styles();
     $look = is_array($look) ? $look : array();
     $out = array();
 
-    if (isset($look['style']) && in_array($look['style'], $choices['widget_theme'], true)) {
+    if (isset($look['style']) && is_string($look['style']) && isset($styles[$look['style']])) {
         $out['style'] = $look['style'];
     }
 
