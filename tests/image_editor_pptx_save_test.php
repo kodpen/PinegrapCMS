@@ -357,3 +357,15 @@ function test_image_editor_pptx_save_sends_every_scene_picture()
 	pg_assert_same(array('a:', 'b:b.png'), $r['new'], 'a new canvas sends the open and the closed scene\'s pictures');
 	pg_assert_same(array('a:', 'b:b.png'), $r['replace'], 'a save over the file too');
 }
+
+// The File Manager's New image and New presentation say a save by the
+// file's own kind: a presentation saved as Name.pptx is the name typed, not
+// a warning that it was stored under another name.
+function test_image_editor_pptx_new_file_saved_notice()
+{
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_false(strpos($folders, "response.name !== name + '.png'") !== false, 'no .png expected of a presentation');
+	pg_assert_contains("var made = name + '.' + ((response.kind === 'pptx') ? 'pptx' : 'png');", $folders, 'the name typed with the kind saved');
+	pg_assert_contains("if (response.name && (notice || (response.name !== made))) {", $folders, 'warned only when stored under another name');
+}

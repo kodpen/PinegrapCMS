@@ -11999,10 +11999,13 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                 onSave: function (result) {
 
                     var response = result.file || {};
+                    // The name typed with the extension of what was saved: a
+                    // presentation, or a canvas that gained scenes, is a .pptx.
+                    var made = name + '.' + ((response.kind === 'pptx') ? 'pptx' : 'png');
 
                     // Stored under another name than the one typed (letters
                     // an address cannot carry, or numbered as taken): said.
-                    if (response.name && (notice || (response.name !== name + '.png'))) {
+                    if (response.name && (notice || (response.name !== made))) {
                         createdNotice(fmt(L.created_as, [response.name]));
                     } else {
                         toast(fmt(L.new_image_saved, [response.name || '']), true);
