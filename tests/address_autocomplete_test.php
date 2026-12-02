@@ -126,7 +126,7 @@ function test_address_autocomplete_boxes_tr()
 {
 	$boxes = pg_addr_boxes(pg_addr_google_places_address(addr_test_fixture('google_details_tr')));
 
-	pg_assert_same('Moda Caddesi 12', $boxes['address_1']);
+	pg_assert_same('Caferağa Mah. Moda Caddesi 12', $boxes['address_1']);
 	pg_assert_same('Kadıköy', $boxes['city']);
 	pg_assert_same('İstanbul', $boxes['state']);
 	pg_assert_same('34710', $boxes['zip_code']);
@@ -138,6 +138,89 @@ function test_address_autocomplete_boxes_tr()
 
 	$tr_city_only = pg_addr_boxes(array('city' => 'Ankara', 'country' => 'TR'));
 	pg_assert_same('Ankara', $tr_city_only['city'], 'no district: the city');
+}
+
+// A Turkish pick keeps its neighbourhood (mahalle): each provider's field.
+function test_address_autocomplete_neighbourhood_by_provider()
+{
+	$google = pg_addr_google_places_address(addr_test_fixture('google_details_tr'));
+	pg_assert_same('Caferağa', $google['neighbourhood'], 'administrative_area_level_4');
+
+	$fixture = addr_test_fixture('google_details_tr');
+	foreach ($fixture['addressComponents'] as $k => $c) {
+		if (in_array('administrative_area_level_4', $c['types'], true)) {
+			$fixture['addressComponents'][$k]['types'] = array('neighborhood', 'political');
+		}
+	}
+	pg_assert_same('Caferağa', pg_addr_google_places_address($fixture)['neighbourhood'], 'else neighborhood');
+	pg_assert_same('', pg_addr_google_places_address(addr_test_fixture('google_details_us'))['neighbourhood']);
+
+	$mapbox = pg_addr_mapbox_items(addr_test_fixture('mapbox_forward'));
+	pg_assert_same('', $mapbox[0]['address']['neighbourhood'], 'not Turkish');
+	pg_assert_same('Schöneberg', $mapbox[0]['address']['district'], 'elsewhere still the district');
+	pg_assert_same('Suadiye', $mapbox[1]['address']['neighbourhood'], 'no neighborhood: the locality');
+	pg_assert_same('Kadıköy', $mapbox[1]['address']['district']);
+	pg_assert_same('Suadiye Mah. Bağdat Caddesi 100', pg_addr_boxes($mapbox[1]['address'])['address_1']);
+
+	$photon = pg_addr_photon_items(addr_test_fixture('photon'), '');
+	pg_assert_same('Caferağa Mahallesi', $photon[0]['address']['neighbourhood']);
+	pg_assert_same('Kadıköy', $photon[0]['address']['district']);
+	pg_assert_same('Caferağa Mah. Moda Caddesi', pg_addr_boxes($photon[0]['address'])['address_1'], 'Mahallesi not doubled');
+	pg_assert_same('', $photon[2]['address']['neighbourhood'], 'not Turkish');
+}
+
+// The suggestion's label names the neighbourhood after the street.
+function test_address_autocomplete_neighbourhood_label()
+{
+	$photon = pg_addr_photon_items(addr_test_fixture('photon'), 'TR');
+	pg_assert_same('Moda Caddesi, Caferağa Mahallesi, Kadıköy, İstanbul, 34710, TR', $photon[0]['label']);
+
+	$mapbox = pg_addr_mapbox_items(addr_test_fixture('mapbox_forward'));
+	pg_assert_same('Bağdat Caddesi 100, Suadiye, 34728 Kadıköy, İstanbul, Türkiye', $mapbox[1]['label']);
+	pg_assert_same('Hauptstraße 5, 10827 Berlin, Germany', $mapbox[0]['label'], 'not Turkish: unchanged');
+
+	$named = array('street' => 'Moda Caddesi 12', 'neighbourhood' => 'Caferağa', 'country' => 'TR');
+	pg_assert_same('Moda Caddesi 12, CAFERAĞA MAH., Kadıköy', pg_addr_label_with_neighbourhood('Moda Caddesi 12, CAFERAĞA MAH., Kadıköy', $named), 'already named');
+}
+
+// The neighbourhood's spellings, and when it is not written.
+function test_address_autocomplete_neighbourhood_boxes()
+{
+	foreach (array('Caferağa Mahallesi', 'Caferağa Mah.', 'Caferağa Mah', 'Caferağa Mh.', 'Caferağa Mh', 'Caferağa MAHALLESİ', 'Caferağa') as $spelling) {
+		$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'neighbourhood' => $spelling, 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR'));
+		pg_assert_same('Caferağa Mah. Moda Caddesi 12', $boxes['address_1'], $spelling);
+		pg_assert_same('', $boxes['address_2'], $spelling);
+	}
+
+	$tr = array('street' => 'Moda Caddesi 12', 'neighbourhood' => 'Caferağa', 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR');
+
+	$no_street = pg_addr_boxes(array_merge($tr, array('street' => '')));
+	pg_assert_same('', $no_street['address_1'], 'no street: nothing written');
+	pg_assert_same('', $no_street['address_2']);
+
+	pg_assert_same('Caferaga Mah. Moda Caddesi 12', pg_addr_boxes(array_merge($tr, array('street' => 'Caferaga Mah. Moda Caddesi 12')))['address_1'], 'already in the street, accents ignored');
+	pg_assert_same('Moda Caddesi 12', pg_addr_boxes(array_merge($tr, array('neighbourhood' => 'KADIKÖY Mahallesi')))['address_1'], 'the İlçe\'s own name');
+
+	// Longer than 50 characters: the street stays, the neighbourhood goes to Address 2.
+	$long = array_merge($tr, array('street' => 'Bağdat Caddesi Şaşkınbakkal Apartmanı 100', 'neighbourhood' => 'Feneryolu Mahallesi'));
+	$boxes = pg_addr_boxes($long);
+	pg_assert_same('Bağdat Caddesi Şaşkınbakkal Apartmanı 100', $boxes['address_1']);
+	pg_assert_same('Feneryolu Mah.', $boxes['address_2']);
+
+	$with_2 = pg_addr_boxes(array_merge($long, array('street_2' => 'Daire 4')));
+	pg_assert_same('Daire 4', $with_2['address_2'], 'an answer with street_2 keeps it');
+
+	$fits = pg_addr_boxes(array_merge($tr, array('street' => str_repeat('a', 36))));
+	pg_assert_same(50, mb_strlen($fits['address_1'], 'UTF-8'), '50 characters still fit');
+	$over = pg_addr_boxes(array_merge($tr, array('street' => str_repeat('a', 37))));
+	pg_assert_same(str_repeat('a', 37), $over['address_1'], '51 do not');
+	pg_assert_same('Caferağa Mah.', $over['address_2']);
+
+	// Not Turkish: unchanged, even with a neighbourhood field.
+	$other = pg_addr_boxes(array('street' => 'Hauptstraße 5', 'neighbourhood' => 'Schöneberg', 'district' => 'Schöneberg', 'city' => 'Berlin', 'country' => 'DE'));
+	pg_assert_same('Hauptstraße 5', $other['address_1']);
+	pg_assert_same('', $other['address_2']);
+	pg_assert_same('Berlin', $other['city']);
 }
 
 function test_address_autocomplete_street_line()
