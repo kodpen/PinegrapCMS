@@ -6199,9 +6199,10 @@ function pg_feed_conditional_answer($content, $newest)
     if ((int)$newest > 0) {
         header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int)$newest) . ' GMT');
     }
-    // A reader may keep the answer but asks again each time (the session's
-    // no-store would forbid keeping it).
-    header('Cache-Control: no-cache');
+    // The reader may keep the answer but asks again each time (the session's
+    // no-store would forbid keeping it); a shared cache keeps none, as the
+    // answer may carry the session's cookie.
+    header('Cache-Control: private, no-cache');
     header_remove('Pragma');
     header_remove('Expires');
     if (pg_feed_not_modified(
