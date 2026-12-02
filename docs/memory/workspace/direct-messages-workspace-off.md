@@ -5,7 +5,7 @@ description: Direct messages with the Workspace off: the talk actions let throug
 
 ## What opens with the Workspace off?
 - While direct messages are on (`ws_direct_on()`: the kind and `pg_chat_enabled()`), a team member's frame holds talks only (`ws_talks_only()`). Owner (2026-11-29, the architect's window): the chat always opens in the Workspace's frame (`ui/chat-entry-drawing.md`, boards S2, S4).
-- `workspace.php` passes `ws_screen_gate($user, false, false, true)`. With the Workspace off it opens only a direct message (`?channel=N` of kind `direct`, with `?message=N`), `?direct=N` and `?new=direct` (`ws_talks_address_allowed()`); any other channel, a view, a panel or a tool by address gets "The workspace is not switched on." No first channel is made, no tour plays; the title and heading read "Chat".
+- `workspace.php` passes `ws_screen_gate($user, false, false, true)`. With the Workspace off it opens only a direct message (`?channel=N` of kind `direct`, with `?message=N`), `?direct=N`, `?new=direct` and a chat talk (`?chat`, `?chat_with`) (`ws_talks_address_allowed()`); any other channel, a view, a panel or a tool by address gets "The workspace is not switched on." No first channel is made, no tour plays; the title and heading read "Chat".
 - With nothing chosen the centre says "Choose a conversation or start one." (`showHome()` with `CFG.talks`); no Today.
 - Every other Workspace screen keeps `ws_screen_gate($user)`.
 

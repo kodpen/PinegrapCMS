@@ -60,7 +60,7 @@ function test_chat_window_font_sizes_are_rem()
 		'#pg-chat-root .pg-chat-row-sub' => '0.71875rem',
 		'#pg-chat-root .pg-chat-row-time' => '0.65625rem',
 		'#pg-chat-root .pg-chat-chip' => '0.59375rem',
-		'#pg-chat-root .pg-chat-bubble' => '0.8125rem',
+		'#pg-chat-root .pg-chat-text' => '0.8125rem',
 		'#pg-chat-root .pg-chat-composer textarea' => '0.8125rem',
 	);
 	foreach ($expected as $selector => $size) {

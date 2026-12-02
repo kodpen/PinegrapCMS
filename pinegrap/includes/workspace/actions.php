@@ -2345,6 +2345,9 @@ function ws_handle_action($action, $request)
                 // Nobody else in the team: what to say, and the way to
                 // Create User for a person who may add one.
                 'empty'  => ws_direct_picker_empty(count($direct_people), (int) $user['role'], OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/add_user.php'),
+                // For staff, the accounts outside the team: a chat
+                // conversation in the frame.
+                'others' => ws_direct_others_offered((int) $user['role'], ws_direct_on()) ? ws_direct_others() : array(),
             ));
 
         case 'ws_channel_open':

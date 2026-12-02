@@ -33,10 +33,10 @@ function chat_window_theme_function_source($path, $name)
 
 function test_chat_window_reads_only_panel_tokens()
 {
-	$source = chat_window_theme_function_source('chat.php', 'pg_chat_render_page');
+	$source = chat_window_theme_function_source('chat.php', 'pg_chat_page_styles');
 
-	pg_assert_true($source !== '', 'pg_chat_render_page() is found in chat.php');
-	pg_assert_true(strpos($source, '#pg-chat-root') !== false, 'the page styles are in pg_chat_render_page()');
+	pg_assert_true($source !== '', 'pg_chat_page_styles() is found in chat.php');
+	pg_assert_true(strpos($source, '#pg-chat-root') !== false, 'the page styles are in pg_chat_page_styles()');
 	pg_assert_true(
 		preg_match_all('/var\(\s*--bs-[a-z0-9-]+/', $source, $matches) === 0,
 		'the chat window reads Bootstrap variables: ' . implode(', ', array_unique($matches[0])));

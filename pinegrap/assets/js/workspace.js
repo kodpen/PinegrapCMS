@@ -4213,12 +4213,15 @@
 
     // "New direct message": a small window with a search field and the
     // people of the team (picture, name, role, presence or last seen), those
-    // online first (ws_direct_people()). Choosing one opens the talk.
+    // online first (ws_direct_people()). Choosing one opens the talk. For
+    // staff a second group, "Other accounts": the accounts outside the team,
+    // whose talk is a chat conversation in the frame (?chat_with=N).
     function directPicker() {
         var node = el('dialog', 'dialog ws-direct-picker md-down:dialog-fullscreen');
         var find = el('input', 'pg-input');
         var list = el('div', 'ws-direct-picker-list');
         var people = null;
+        var others = [];
         // Nobody else in the team (ws_direct_picker_empty()): its text and,
         // for a person who may add users, the way to Create User.
         var alone = null;
@@ -4235,15 +4238,37 @@
         node.querySelector('.dialog-body').appendChild(list);
         list.appendChild(el('div', 'pg-text-meta py-3', t('loading')));
 
+        function matches(person, needle) {
+            return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+        }
+
+        function pickRow(person, go) {
+            var row = button('ws-direct-pick', '');
+            var words = el('span', 'ws-direct-pick-words');
+
+            row.appendChild(avatar(person, '2rem', true));
+            words.appendChild(el('span', 'ws-direct-pick-name', person.name));
+            words.appendChild(el('span', 'pg-text-meta', [person.title, directSeen(person)].filter(Boolean).join(' \u00b7 ')));
+            row.appendChild(words);
+            row.addEventListener('click', function () {
+                pgUI.dialog.hide(node).then(go);
+            });
+
+            return row;
+        }
+
         function drawList() {
             var needle = foldText(find.value.trim());
             var shown = (people || []).filter(function (person) {
-                return !needle || (foldText(person.name).indexOf(needle) !== -1) || (foldText(person.username || '').indexOf(needle) !== -1);
+                return matches(person, needle);
+            });
+            var outside = others.filter(function (person) {
+                return matches(person, needle);
             });
 
             clear(list);
 
-            if (alone) {
+            if (alone && !others.length) {
                 var lonely = el('div', 'ws-direct-picker-alone py-3');
 
                 lonely.appendChild(el('p', 'pg-text-meta mb-2', alone.text));
@@ -4261,23 +4286,28 @@
                 return;
             }
 
-            if (!shown.length) {
+            if (!shown.length && !outside.length) {
                 list.appendChild(el('div', 'pg-text-meta py-3', t('dm_none')));
                 return;
             }
 
-            shown.forEach(function (person) {
-                var row = button('ws-direct-pick', '');
-                var words = el('span', 'ws-direct-pick-words');
+            // With "Other accounts" the team gets its own head.
+            if (shown.length && others.length) {
+                list.appendChild(el('div', 'pg-text-meta ws-direct-picker-group', t('dm_team')));
+            }
 
-                row.appendChild(avatar(person, '2rem', true));
-                words.appendChild(el('span', 'ws-direct-pick-name', person.name));
-                words.appendChild(el('span', 'pg-text-meta', [person.title, directSeen(person)].filter(Boolean).join(' \u00b7 ')));
-                row.appendChild(words);
-                row.addEventListener('click', function () {
-                    pgUI.dialog.hide(node).then(function () { directMessage(person.id); });
-                });
-                list.appendChild(row);
+            shown.forEach(function (person) {
+                list.appendChild(pickRow(person, function () { directMessage(person.id); }));
+            });
+
+            if (outside.length) {
+                list.appendChild(el('div', 'pg-text-meta ws-direct-picker-group', t('dm_others')));
+            }
+
+            outside.forEach(function (person) {
+                list.appendChild(pickRow(person, function () {
+                    window.location.href = CFG.urls.workspace + '?chat_with=' + parseInt(person.id, 10);
+                }));
             });
         }
 
@@ -4291,6 +4321,7 @@
 
         api('ws_direct_people', {}).then(function (data) {
             people = data.people || [];
+            others = data.others || [];
             alone = data.empty || null;
             drawList();
         }).catch(fail);
@@ -10506,8 +10537,9 @@
             var target = parseInt(query.channel || CFG.open_channel || 0, 10);
 
             // Straight into the first pinned channel; without one, or when it
-            // is asked for, the overview.
-            if (!target && query.view !== 'home' && query.view !== 'scheduled') {
+            // is asked for, the overview. A talk of the chat's asked for
+            // (?chat=N) takes the channel view's place instead.
+            if (!target && !CFG.chat_talk && query.view !== 'home' && query.view !== 'scheduled') {
                 var pinned = BOOT.channels.filter(function (channel) { return channel.joined && channel.pinned; });
                 target = pinned.length ? pinned[0].id : 0;
             }
@@ -10527,7 +10559,9 @@
                 self.pendingThread = { id: parseInt(query.thread, 10), message: 0 };
             }
 
-            if (target) {
+            if (CFG.chat_talk && !target) {
+                self.showChat(CFG.chat_talk);
+            } else if (target) {
                 self.open(target, parseInt(query.message || 0, 10), parseInt(query.era || 0, 10));
             } else if ((query.view === 'scheduled') && (CFG.scheduled || CFG.scheduled_messages)) {
                 self.showScheduled(false, (query.part === 'messages') ? 'messages' : '');
@@ -12087,6 +12121,45 @@
             }
 
             scheduledList(body);
+        },
+
+        // A talk of the chat's (a visitor's, a customer's, an account's
+        // outside the team, staff's AI Chat) in the channel view's place,
+        // drawn by the chat's own script (chat_backend.src.js) with its
+        // head's Close, Delete conversation and Make a support request.
+        // Leaving it comes back to the screen with nothing chosen.
+        showChat: function (talk) {
+            var self = this;
+
+            self.stop();
+            self.closeThread();
+            self.closeInfo();
+            self.channel = null;
+            self.view = 'chat';
+            self.drawSide();
+
+            var center = clear(self.center);
+
+            if (!window.PGChat) {
+                center.appendChild(emptyState('inbox', CFG.talk_empty || '', 'ws-talk-none'));
+                return;
+            }
+
+            var box = el('div', 'pg-chat-frame');
+
+            box.id = 'pg-chat-root';
+            center.appendChild(box);
+            window.PGChat.mount({
+                root: box,
+                parts: 'talk',
+                frame: {
+                    chat: talk.chat,
+                    withUser: talk['with'] || 0,
+                    leave: function () {
+                        window.location.href = CFG.urls.workspace + (CFG.talks ? '' : '?view=home');
+                    }
+                }
+            });
         },
 
         showHome: function (asked) {
