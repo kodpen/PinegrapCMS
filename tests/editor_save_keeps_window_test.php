@@ -169,7 +169,7 @@ function test_editor_save_keeps_window_photo_takes_the_new_base()
 function test_editor_save_keeps_window_file_manager()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
-	$start = strpos($source, 'function saveFileEditor()');
+	$start = strpos($source, 'function saveFileEditor(closed)');
 	$save = substr($source, $start, strpos($source, 'function keepFileEditorOpen(', $start) - $start);
 
 	pg_assert_true($start !== false, 'the file window saves in saveFileEditor()');

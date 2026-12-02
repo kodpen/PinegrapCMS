@@ -75,7 +75,7 @@ function test_form_option_values_keep_stored()
 function test_form_option_values_wired()
 {
 	$site = file_get_contents(PG_FUNCTIONS_DIR . '/custom_form.php');
-	pg_assert_true(strpos($site, 'pg_cf_option_values_ok(') !== false, 'custom_form.php checks posted options');
+	pg_assert_true(strpos($site, 'pg_cf_option_value_error(') !== false, 'custom_form.php checks posted options');
 
 	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/submitted_form_form.php');
 	pg_assert_true(strpos($form, '= pg_submitted_form_keep_stored_options(') !== false, 'edit screen keeps stored values');

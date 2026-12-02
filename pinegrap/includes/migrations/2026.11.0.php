@@ -284,6 +284,9 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_market_prices();           // 11.0.292
 	upgrade_2026_11_0_ws_inbox_bell_deleted();   // 11.0.293
 	upgrade_2026_11_0_ws_direct_kind();          // 11.0.294
+	upgrade_2026_11_0_app_mail_send();           // 11.0.295
+	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
+	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
 
 }
 
@@ -10016,6 +10019,142 @@ function upgrade_2026_11_0_ws_direct_kind() {
 		install_note('Workspace: two people of the team can talk in a direct message.');
 	} else {
 		install_skipped(lang(array('string' => '{var:1} already exists', 'vars' => 'ws_channels.kind direct')));
+	}
+
+}
+
+
+
+// 11.0.295 - An application key that may send Workspace e-mail by itself
+// (includes/fn/app_mail_send.php): api_apps.mail_send_boxes lists the
+// mailboxes it may send from (ws_mail_boxes ids, comma separated; empty: not
+// allowed, a key keeps drafts as before) and api_apps.mail_send_daily its
+// limit of mails a day. ws_mail_items.sent_app_id names the application an
+// outgoing mail was sent by, which the day's count reads. Every existing
+// application stays not allowed; the step runs twice without a change.
+function upgrade_2026_11_0_app_mail_send() {
+
+	if (!install_table_exists('api_apps')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'api_apps')));
+
+	} else {
+
+		install_add_column('api_apps', 'mail_send_boxes', 'TEXT NOT NULL');
+
+		install_add_column('api_apps', 'mail_send_daily', 'INT UNSIGNED NOT NULL DEFAULT 0');
+
+	}
+
+	if (!install_table_exists('ws_mail_items')) {
+
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_mail_items')));
+
+	} else {
+
+		$columns = array(
+			'sent_app_id' => 'INT UNSIGNED NOT NULL DEFAULT 0',
+		);
+
+		if (!install_add_columns_instant('ws_mail_items', $columns)) {
+
+			foreach ($columns as $column => $definition) {
+
+				if (install_pass_spent() && !install_column_exists('ws_mail_items', $column)) {
+
+					install_pause(lang(array('string' => 'ws_mail_items: the sending application is being added; {var:1} follows in the next pass', 'vars' => $column)));
+
+				}
+
+				install_add_column('ws_mail_items', $column, $definition);
+
+			}
+
+		}
+
+	}
+
+	install_note('Application Access: an application can be allowed to send Workspace e-mail by itself, from chosen mailboxes and up to a daily limit. No application is allowed until an administrator turns it on.');
+
+}
+
+
+
+// The pages opened through a share link (2026.11.0, 11.0.296;
+// includes/fn/prototype_links.php, prototype.php, the Share prototype
+// dialog's "12 of 37 pages opened"). prototype_links.pages_opened keeps
+// "<page id>:<unix time>," pairs in the order of first opening, at most 200;
+// NULL while nothing was opened through the link. No index (read with its
+// row only), no backfill: older links show no count until a page is opened.
+function upgrade_2026_11_0_prototype_link_pages() {
+
+	if (!install_table_exists('prototype_links')) {
+
+		return;
+
+	}
+
+	install_add_column('prototype_links', 'pages_opened', "TEXT NULL");
+
+}
+
+
+
+// 11.0.297 - The team's chat talks move into direct messages
+// (includes/workspace/direct_move.php; owner, poll 274). Every
+// chat_conversations row of channel 'backend' whose two sides are both of
+// the team now, open or closed, oldest first, is written into the pair's
+// direct message and deleted from the chat tables, one transaction a
+// conversation; a talk with an account outside the team stays the chat's.
+// A rerun finds only what has not moved. No column is added: the step only
+// moves rows, pausing between talks when the pass's time is used up.
+function upgrade_2026_11_0_ws_direct_chat_move() {
+
+	$kind = install_table_exists('ws_channels') ? install_column_info('ws_channels', 'kind') : null;
+
+	if (!install_table_exists('chat_conversations') || !install_table_exists('chat_messages')) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'chat_conversations')));
+
+		return;
+	}
+
+	if (!is_array($kind) || (strpos((string) $kind['Type'], "'direct'") === false)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_channels.kind direct')));
+
+		return;
+	}
+
+	require_once(PG_FUNCTIONS_DIR . '/includes/workspace/direct_move.php');
+
+	if (!ws_ready(true)) {
+		install_skipped(lang(array('string' => '{var:1} does not exist, skipped', 'vars' => 'ws_messages')));
+
+		return;
+	}
+
+	$moved = 0;
+	$after = 0;
+
+	while ($rows = ws_direct_move_candidates($after)) {
+		foreach ($rows as $row) {
+			$after = (int) $row['id'];
+
+			if (($moved > 0) && (install_pass_seconds() >= install_pause_budget())) {
+				install_ran(lang(array('string' => 'Workspace: {var:1} chat talks of the team moved to direct messages', 'vars' => $moved)));
+				install_pause(lang('Workspace: the team\'s chat talks are being moved to direct messages; the rest follow in the next pass'));
+			}
+
+			if (ws_direct_move_conversation($row) === 'moved') {
+				$moved++;
+			}
+		}
+	}
+
+	if ($moved > 0) {
+		install_ran(lang(array('string' => 'Workspace: {var:1} chat talks of the team moved to direct messages', 'vars' => $moved)));
+		install_note('Workspace: the chat talks between two people of the team are now their direct messages.');
+	} else {
+		install_skipped(lang('Workspace: no chat talk of the team left to move to direct messages'));
 	}
 
 }

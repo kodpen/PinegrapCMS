@@ -659,6 +659,100 @@ function pg_proto_link_counts_use($method, $client_class, $page_id)
 }
 
 /**
+ * How many pages a link keeps as opened (prototype_links.pages_opened): a
+ * design with more pages stops counting there.
+ *
+ * @return int
+ */
+function pg_proto_link_pages_limit()
+{
+    return 200;
+}
+
+/**
+ * Whether the page a request of the viewer draws counts as opened through
+ * the link: a GET (not a HEAD, not the password form) from a person (not a
+ * bot or a messenger drawing a preview, waf_classify_bot()), the page itself
+ * drawn (not passed over for the start page, not the note a link for anyone
+ * shows of a draft going live behind a sign-in), on a design's link that is
+ * neither a phone preview's nor a release bundle's. A move inside the
+ * prototype counts: naming the page is how a second page is opened. Pure.
+ *
+ * @param string     $method
+ * @param string     $client_class waf_classify_bot()['class']
+ * @param int        $page_id      the page drawn (pg_proto_link_start()['id'])
+ * @param bool       $fallback     pg_proto_link_start()['fallback']
+ * @param bool       $shown        pg_proto_link_page_shown() for that page
+ * @param array|null $row          prototype_links row
+ * @return bool
+ */
+function pg_proto_link_page_counts($method, $client_class, $page_id, $fallback, $shown, $row)
+{
+    return (strtoupper((string) $method) === 'GET') && ((string) $client_class === 'human')
+        && ((int) $page_id > 0) && !$fallback && $shown
+        && is_array($row) && (pg_proto_link_bundle_id($row) === 0) && !pg_proto_link_is_phone($row);
+}
+
+/**
+ * The statement that keeps a page as opened through a link: the pair
+ * "<page id>:<unix time>," appended to prototype_links.pages_opened, only
+ * while the column holds no pair of that page and fewer than the limit.
+ * Both are read from the row in the database, so two browsers opening the
+ * same page at once keep one pair, and a page opened again writes nothing.
+ * Pure; '' when there is no link or page.
+ *
+ * @param int $link_id
+ * @param int $page_id
+ * @param int $now
+ * @return string
+ */
+function pg_proto_link_page_open_sql($link_id, $page_id, $now)
+{
+    $link_id = (int) $link_id;
+    $page_id = (int) $page_id;
+
+    if (($link_id <= 0) || ($page_id <= 0)) {
+        return '';
+    }
+
+    return "UPDATE prototype_links SET pages_opened = CONCAT(IFNULL(pages_opened, ''), '" . $page_id . ':' . (int) $now . ",')"
+        . " WHERE id = '" . $link_id . "' AND (pages_opened IS NULL OR (LOCATE('," . $page_id . ":', CONCAT(',', pages_opened)) = 0"
+        . " AND LENGTH(pages_opened) - LENGTH(REPLACE(pages_opened, ',', '')) < " . pg_proto_link_pages_limit() . '))';
+}
+
+/**
+ * The pages a link keeps as opened (prototype_links.pages_opened): page id
+ * to the time it was first opened, in the order of first opening. A pair
+ * that is not two whole numbers is dropped, as is a page's second pair.
+ * Pure.
+ *
+ * @param mixed $text
+ * @return int[]
+ */
+function pg_proto_link_pages_opened($text)
+{
+    $out = array();
+
+    if (!is_string($text) || ($text === '')) {
+        return $out;
+    }
+
+    foreach (explode(',', $text) as $pair) {
+        if (!preg_match('/^([0-9]{1,10}):([0-9]{1,10})$/D', $pair, $match)) {
+            continue;
+        }
+
+        $id = (int) $match[1];
+
+        if (($id > 0) && !isset($out[$id])) {
+            $out[$id] = (int) $match[2];
+        }
+    }
+
+    return $out;
+}
+
+/**
  * What the lists show of a link, with nothing that opens it.
  *
  * @param array $row prototype_links row
@@ -1167,6 +1261,23 @@ function pg_proto_links_ready()
 }
 
 /**
+ * Does the database keep the pages opened through a link (2026.11.0,
+ * 11.0.296)?
+ *
+ * @return bool
+ */
+function pg_proto_link_pages_ready()
+{
+    static $ready = null;
+
+    if ($ready === null) {
+        $ready = pg_proto_links_ready() && pg_schema_has('prototype_links', 'pages_opened');
+    }
+
+    return $ready;
+}
+
+/**
  * The address a link is opened by. It leaves the request (it is copied and
  * sent on), so it names the site by its setting, not by the request's host.
  *
@@ -1536,6 +1647,30 @@ function pg_proto_link_record_use($row, $now)
     } elseif ((int) $row['last_used_at'] < ($now - 60)) {
         db("UPDATE prototype_links SET last_used_at = '" . $now . "' WHERE id = '" . $id . "'");
     }
+}
+
+/**
+ * Keeps a page as opened through a link (pg_proto_link_page_open_sql()).
+ * The session's note spares the statement for a page this browser has
+ * counted; without cookies the statement's own condition keeps one pair a
+ * page.
+ *
+ * @param array $row
+ * @param int   $page_id
+ * @param int   $now
+ * @return void
+ */
+function pg_proto_link_record_page($row, $page_id, $now)
+{
+    $id = (int) $row['id'];
+    $page_id = (int) $page_id;
+
+    if (!pg_proto_link_pages_ready() || ($page_id <= 0) || !empty($_SESSION['software']['prototype_link_pages'][$id][$page_id])) {
+        return;
+    }
+
+    $_SESSION['software']['prototype_link_pages'][$id][$page_id] = 1;
+    db(pg_proto_link_page_open_sql($id, $page_id, $now));
 }
 
 /**
@@ -1935,6 +2070,19 @@ function pg_proto_links_panel_rows($rows, $pages, $now)
         $item['can_show'] = ((string) $row['token_secret'] !== '');
         // Listed as the phone preview ("Preview on a phone").
         $item['phone'] = pg_proto_link_is_phone($row);
+        // The design's pages, each with when it was first opened through the
+        // link (0: not yet), for "12 of 37 pages opened"; none read before
+        // the column was added, and none for a link that records nothing.
+        $item['pages_opened'] = array();
+
+        if (array_key_exists('pages_opened', $row) && !$item['phone'] && (pg_proto_link_bundle_id($row) === 0)) {
+            $opened = pg_proto_link_pages_opened($row['pages_opened']);
+
+            foreach ($labels as $page_id => $label) {
+                $item['pages_opened'][] = array('id' => $page_id, 'label' => $label, 'opened_at' => isset($opened[$page_id]) ? $opened[$page_id] : 0);
+            }
+        }
+
         $out[] = $item;
     }
 

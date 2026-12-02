@@ -1086,17 +1086,23 @@ function mp_amazon_push_stock_price($account, $rows, $call = null, $rate = null,
 // The orders the seller ships itself, updated since $since, as packages
 // (pg_amazon_order_package()).
 //
-// One window a pass (pg_amazon_order_window()): none while the account is
+// One window a pass (pg_amazon_order_pass()): none while the account is
 // not due, so a caught-up account is read every ten minutes. The pages are
-// walked by their token, twenty at most, the Orders API's burst. The cursor
-// moves to the window's end only once the last page was read: data
-// ['read_to'] is that end, data['complete'] says the window was read
-// through. Amazon's rate limit (429) answers what was read with the cursor
-// kept and no error, as it is the pace and not a fault; another fault on a
-// page answers the packages read so far with its error.
+// walked by their token, twenty at most, the Orders API's burst. A pass
+// that stops before the last page (429, the page cap, another fault) keeps
+// the window and the token it would ask next in the account's credentials
+// (pg_amazon_order_resume_key()), and the next pass goes on from that
+// token. The cursor moves to the window's end only once the last page was
+// read: data['read_to'] is that end, data['complete'] says the window was
+// read through, and the kept state is removed. A refused token drops the
+// state and keeps half the window's reach for the next cut. Amazon's rate
+// limit answers what was read with no error, as it is the pace and not a
+// fault; another fault on a page answers the packages read so far with its
+// error.
 //
-// $call and $now replace Amazon and the clock in tests.
-function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
+// $call, $now and $store (mp_amazon_resume_store()) replace Amazon, the
+// clock and the account row in tests.
+function mp_amazon_pull_orders($account, $since, $call = null, $now = null, $store = null) {
 
 	$marketplace = mp_amazon_account_marketplace($account);
 
@@ -1110,15 +1116,27 @@ function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
 
 	$now = ($now === null) ? time() : (int)$now;
 
-	$window = pg_amazon_order_window($since, $now);
+	$since = (int)$since;
 
-	if ($window === null) {
+	$store = ($store === null) ? mp_amazon_resume_store() : $store;
+
+	$stored = call_user_func($store['read'], isset($account['id']) ? (int)$account['id'] : 0);
+
+	$key = pg_amazon_order_resume_key();
+
+	$kept = isset($stored['credentials'][$key]) ? $stored['credentials'][$key] : null;
+
+	$pass = pg_amazon_order_pass($kept, $since, $now);
+
+	if ($pass === null) {
 
 		return mp_ok(array('packages' => array(), 'complete' => false));
 
 	}
 
-	list($start, $end) = $window;
+	$start = $pass['start'];
+
+	$end = $pass['end'];
 
 	$call = ($call === null) ? mp_amazon_api_call() : $call;
 
@@ -1132,7 +1150,11 @@ function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
 
 	$packages = array();
 
-	$token = '';
+	$token = $pass['token'];
+
+	// What the pass ends with: the token to ask next ('' once the last page
+	// was read), and a fault to answer.
+	$result = null;
 
 	for ($page = 0; $page < 20; $page++) {
 
@@ -1140,14 +1162,24 @@ function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
 
 		if (!$answer['ok']) {
 
-			if ((int)$answer['status'] === 429) {
+			if (pg_amazon_order_token_refused($answer, $token)) {
+
+				mp_amazon_resume_save($store, $account, $stored, $kept,
+					pg_amazon_order_resume_state($since, $start, $end, '', pg_amazon_order_span_halved($pass['resumed'] ? $kept : array(
+						'after' => $start, 'before' => $end, 'span' => $pass['span']), $since), $now));
 
 				return mp_ok(array('packages' => $packages, 'complete' => false));
 
 			}
 
-			return mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer),
-				array('packages' => $packages, 'complete' => false));
+			if ((int)$answer['status'] !== 429) {
+
+				$result = mp_error(pg_amazon_error_text($answer), pg_amazon_retry($answer),
+					array('packages' => $packages, 'complete' => false));
+
+			}
+
+			break;
 
 		}
 
@@ -1169,13 +1201,81 @@ function mp_amazon_pull_orders($account, $since, $call = null, $now = null) {
 
 		if ($token === '') {
 
+			mp_amazon_resume_save($store, $account, $stored, $kept, null);
+
 			return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => $end));
 
 		}
 
 	}
 
-	return mp_ok(array('packages' => $packages, 'complete' => false));
+	// Cut before the last page: keep the token. A pass that read nothing
+	// keeps a resumed state as it was, so its time still counts from the
+	// token's.
+	if (($page > 0) || !$pass['resumed']) {
+
+		mp_amazon_resume_save($store, $account, $stored, $kept,
+			pg_amazon_order_resume_state($since, $start, $end, $token, $pass['span'], $now));
+
+	}
+
+	return ($result !== null) ? $result : mp_ok(array('packages' => $packages, 'complete' => false));
+
+}
+
+// Write the pass's resume state into the account's credentials when it
+// changed, only while the stored credentials are still the text the pass
+// read: a settings save in between wins and the state is lost, which only
+// starts the window again.
+function mp_amazon_resume_save($store, $account, $stored, $kept, $state) {
+
+	if ($state === $kept) {
+
+		return;
+
+	}
+
+	call_user_func($store['write'], isset($account['id']) ? (int)$account['id'] : 0, $stored['stored'],
+		pg_amazon_credentials_resume($stored['credentials'], $state));
+
+}
+
+// The account row's credentials for the order pull: read answers the stored
+// text and its decoded values, write replaces them only while the text is
+// the one read and answers whether it did.
+function mp_amazon_resume_store() {
+
+	return array(
+
+		'read' => function ($account_id) {
+
+			$text = ($account_id > 0)
+				? db_value("SELECT credentials FROM marketplace_accounts WHERE id = '" . e((int)$account_id) . "'")
+				: '';
+
+			$text = is_string($text) ? $text : '';
+
+			return array('stored' => $text, 'credentials' => mp_credentials_decode($text));
+
+		},
+
+		'write' => function ($account_id, $stored, $credentials) {
+
+			if (($account_id <= 0) || ((string)$stored === '')) {
+
+				return false;
+
+			}
+
+			$written = db("UPDATE marketplace_accounts
+				SET credentials = '" . e(mp_credentials_encode($credentials)) . "'
+				WHERE (id = '" . e((int)$account_id) . "') AND (credentials = '" . e((string)$stored) . "')");
+
+			return $written && (mysqli_affected_rows(db::$con) > 0);
+
+		}
+
+	);
 
 }
 

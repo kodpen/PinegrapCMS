@@ -10,7 +10,7 @@ priority: 6
 
 ## Which rule holds after it?
 - A signed-in person who may edit that record in the panel (the right the Submitted Form screen's "Edit" asks, the form's folder rule with it) sees it on its designed record page, with a mark that it is not live.
-- Everyone else, signed in or not, gets what they get today: the not-found path, the same bytes as for an unknown record.
+- Everyone else gets the not-found path as today, the same bytes as for an unknown record.
 
 ## What must it never do?
 - Open by an address alone: no token, no `?preview=`, nothing that works without the session and the right.
@@ -18,7 +18,10 @@ priority: 6
 - Open a page closed for another reason: a `missing`, `invalid` or `address` closure, a failed query, an incomplete record without a reference code, the page's own folder access.
 - Be kept in or served from the page cache.
 
-## RP1 (M): the staff view of a record that is not live
+## Which steps?
+- RP1 (M) after issue #12724's PR: the staff view of a record that is not live, below.
+
+## RP1: what is built?
 - One pure decision, `pg_sw_record_staff_preview()` (in the module that holds `pg_sw_record_passes_filters()`): the check failed by its rows alone, a person is signed in, and that person may edit the record. Kept per request.
 - Renderer: with it true an outside `?r=` and the pretty address (`pg_sw_route_record_address()`) show the record. The answer is 200, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`.
 - Head: `pg_sw_record_comment_context()['visible']` stays false, so no canonical, OG, JSON-LD, comments form or watchers; the title is the record's. A second key, `staff_preview`, says why the body is drawn.
@@ -28,7 +31,7 @@ priority: 6
 - Tests (red first): the decision by each case above (visitor, signed-in without the right, with the right; rows, missing, invalid, address, failed query); the head's keys; the route for a filtered-out name with and without the right; `tests/record_view_filters_test.php` keeps passing unchanged for a visitor.
 - Sandbox (no unit test reaches the session): a draft and a future-dated blog record opened as the admin, as a signed-in member without the right and signed out, by `?r=` and by the pretty address; the response headers; a second request signed out right after the staff one (the cache); `?rss=true` and `sitemap.xml` unchanged; 1,440 and 390 px.
 - Memory: `designer/record-view-filters.md` ("No editor bypass" becomes the rule above), a new `designer/record-view-staff-preview.md`, `api/api-form-record-view.md`'s last line.
-- After issue #12724's PR has landed (both touch `api-form-record-view.md`); one worker, one PR.
+- One worker, one PR; both this and #12724 touch `api-form-record-view.md`.
 
 ## Close-out
 - The architect deletes this file once RP1 has landed.

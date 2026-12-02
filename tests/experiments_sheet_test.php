@@ -115,3 +115,54 @@ function test_experiment_sheet_chip_theme()
 	pg_assert_same('secondary', pg_experiment_chip_theme('draft'));
 	pg_assert_same('', pg_experiment_chip_theme('ended'));
 }
+
+// A live page with a replacement waiting in an open release bundle takes no
+// experiment: the bundle's publish would write over variant A mid-test. A
+// bundle with only a new page, or another page's replacement, leaves it free.
+function test_experiment_sheet_bundle_refusal()
+{
+	$items = array(
+		array('bundle_id' => 3, 'bundle_name' => 'Spring', 'draft_page_id' => 41, 'live_page_id' => 0),
+		array('bundle_id' => 4, 'bundle_name' => 'New about', 'draft_page_id' => 42, 'live_page_id' => 886),
+	);
+
+	pg_assert_true(pg_experiment_sheet_bundle_refusal(886, $items) !== '', 'a replacement waits for the page');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(887, $items), 'another page is free');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(886, array()), 'no open bundle');
+	pg_assert_same('', pg_experiment_sheet_bundle_refusal(0, $items), 'no page');
+}
+
+// A page goal naming the tested page itself is refused: the visit that
+// draws the variant would count as its conversion, so every version reads
+// close to 100 %. Another page, and the other goal kinds, pass.
+function test_experiment_sheet_goal_on_own_page()
+{
+	pg_assert_true(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'page', 'goal_target' => '886'), 886), 'the page itself');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'page', 'goal_target' => '900'), 886), 'another page');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'form', 'goal_target' => ''), 886), 'a form goal');
+	pg_assert_false(pg_experiment_sheet_goal_is_own_page(array('goal_kind' => 'click', 'goal_target' => '886'), 886), 'a click goal named 886');
+}
+
+// The pages list's Experiments button: a live page opens its own sheet, a
+// variant draft its live page's sheet (as the editor's link does), any
+// other draft none, since the sheet only answers that drafts have none.
+function test_experiment_sheet_page_for_list_row()
+{
+	$variant = array('role' => 'variant', 'status' => 'running', 'live_page_id' => 886, 'live_page_name' => 'about-us');
+	$live = array('role' => 'live', 'status' => 'running', 'live_page_id' => 886, 'live_page_name' => 'about-us');
+
+	pg_assert_same(886, pg_experiment_sheet_page_for_row(886, false, $live), 'the live page');
+	pg_assert_same(900, pg_experiment_sheet_page_for_row(900, false, null), 'a page without one');
+	pg_assert_same(886, pg_experiment_sheet_page_for_row(1084, true, $variant), 'a variant draft');
+	pg_assert_same(0, pg_experiment_sheet_page_for_row(1085, true, null), 'a plain draft');
+}
+
+// A live page in the Recycle Bin is parked as pgbin_<id>_<name>: the chip
+// and the hold message of its variant name it as the designer knows it.
+function test_experiment_live_page_label()
+{
+	pg_assert_same('about-us', pg_experiment_live_page_label('pgbin_886_about-us', 886), 'a binned page');
+	pg_assert_same('about-us', pg_experiment_live_page_label('about-us', 886), 'a page on the site');
+	pg_assert_same('pgbin_12_about-us', pg_experiment_live_page_label('pgbin_12_about-us', 886), 'another row\'s prefix stays');
+	pg_assert_same('', pg_experiment_live_page_label(null, 886), 'a deleted page');
+}

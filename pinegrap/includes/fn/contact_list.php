@@ -398,9 +398,72 @@ function pg_contact_list_prepare($user, $groups, array $request = array(), $now 
         $state['contact_groups'] = pg_contact_list_initial_checked($state['contact_group'], $group_ids, $may_none);
     }
 
-    // The range starts with the oldest contact.
-    $oldest = (int) db_value("SELECT MIN(timestamp) FROM contacts");
+    // The range starts with the oldest contact; with none, the default month.
+    $oldest = pg_contact_list_range_start(db_value("SELECT MIN(timestamp) FROM contacts"));
     $state = pg_list_period_state($state, $request, ($now === null) ? time() : (int) $now, $oldest);
+}
+
+/**
+ * The start of the list's default range from the oldest contact's
+ * timestamp (MIN(timestamp), NULL with no contact): null with no contact,
+ * so the range takes the default month; cast to 0 it started on
+ * "January 1, 1970". Pure.
+ *
+ * @param mixed $oldest
+ * @return int|null
+ */
+function pg_contact_list_range_start($oldest)
+{
+    return (($oldest === null) || ($oldest === '')) ? null : (int) $oldest;
+}
+
+/**
+ * The first moment of the year picker: the oldest contact, or a month ago
+ * with no contact (the default range's start, pg_list_period_default()).
+ * Pure.
+ *
+ * @param mixed $oldest MIN(timestamp) of contacts
+ * @param int   $now
+ * @return int
+ */
+function pg_contact_list_year_start($oldest, $now)
+{
+    $start = pg_contact_list_range_start($oldest);
+
+    return ($start === null) ? (int) $now - 2678400 : $start;
+}
+
+/**
+ * The table's line when the site has no contact at all: the sentence and
+ * the two ways to add one, Create Contact and Import (both open to whoever
+ * may open the list, validate_contacts_access()), as HTML.
+ *
+ * @return string
+ */
+function pg_contact_list_none_empty()
+{
+    return h(lang('No contact yet.'))
+        . ' <a class="pg-link-secondary" href="add_contact.php">' . h(lang('Create Contact')) . '</a>'
+        . ' <a class="pg-link-secondary" href="import_contacts.php">' . h(lang('Import')) . '</a>';
+}
+
+/**
+ * The table's empty line, as HTML, '' for the driver's "No records found."
+ * (a filter or search that matches nothing): the Hot Contacts view's own
+ * line, else the doors to a first contact when the site has none. Pure.
+ *
+ * @param string $filter       the view
+ * @param bool   $has_contacts whether the site has any contact
+ * @param bool   $settings     whether the viewer may change the hot rule (role < 3)
+ * @return string
+ */
+function pg_contact_list_empty_text($filter, $has_contacts, $settings)
+{
+    if ($filter == 'hot_contacts') {
+        return pg_contact_list_hot_empty($settings);
+    }
+
+    return $has_contacts ? '' : pg_contact_list_none_empty();
 }
 
 /**
@@ -1335,7 +1398,7 @@ function pg_contact_list_source($user, $params)
             return pg_contact_list_rows($user, $filter, $groups, $shows_groups, $duplicates ? pg_contact_list_duplicates_order($records) : $records);
         },
         'all' => $duplicates,
-        'empty' => ($filter == 'hot_contacts') ? pg_contact_list_hot_empty((int) $user['role'] < 3) : '',
+        'empty' => pg_contact_list_empty_text($filter, db_value("SELECT id FROM contacts LIMIT 1") !== null, (int) $user['role'] < 3),
         'params_out' => array('filter' => $filter),
         // The cells that change in place (pg_contact_quick_edit_columns()),
         // written by the list's own screen with the contact screen's checks.

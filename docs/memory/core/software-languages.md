@@ -27,5 +27,5 @@ module: software_languages
 - The panel's `<html lang>` prints the code (`output.php`, escaped with `h()`).
 
 ## Which comparisons with 'tr' were kept, and why?
-- Date pickers' week start (`get_date_picker_format()`, `get_date_time_picker_format()` in `fn/core.php`) is the language's `first_day`, no longer a `'tr'` test.
+- Date pickers' week start (`get_date_picker_format()`, `get_date_time_picker_format()` in `fn/core.php`) and the lists', bookings' and calendars' week (`pg_list_period_week_first_day()`, #12766) are the language's `first_day`, no longer a `'tr'` test.
 - Kept: `erp_percent_text()` (`%20` is a Turkish way of writing a percentage), `pg_pb_google_taxonomy_locale()` (only the English and Turkish taxonomy files ship), `toLocaleLowerCase('tr')` in `view_folders.php` (folds the dotless i for search), `firstWeekday()` in `pg_fields.js` and the booking calendar in `style_designer.src.js` (fallbacks when no picker options are on the page), the image editor model's number `format` `en`/`tr` (a stored data format, not the panel language).

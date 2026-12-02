@@ -662,7 +662,7 @@ function test_lbs_layout_code_tab_says_the_names_change_on_a_bootstrap_5_design(
 	pg_assert_true(strpos($src, "note.textContent = spec.note;") !== false, 'the line is written as text');
 	$min = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_code.min.js');
 	pg_assert_true(strpos($min, 'sd-code-note') !== false, 'the served bundle carries the line');
-	$css = (string)file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_true(strpos($css, '.sd-code-pane-noted > .cm-editor') !== false, 'the editor gives the line its room');
 }
 

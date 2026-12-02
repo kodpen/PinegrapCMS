@@ -2943,6 +2943,18 @@ else
 				border-radius: 0;
 				border-top-left-radius: 3px;
 			}
+			/* A finger needs 24 px: the arrow grows on touch screens and the
+			   folded save/cancel pair moves down below it. */
+			@media (pointer: coarse) {
+				#softwareminimizebuttons {
+					width: 24px;
+					height: 24px;
+					line-height: 22px;
+				}
+				#software_pinegrap_button_container.collapsed #software_inline_editing_buttons {
+					top: 76px;
+				}
+			}
 			.software_pinegrap_inline_edit_button {
 				cursor: pointer !important;
 				background: #000;
@@ -3126,8 +3138,13 @@ else
 
 		
 		// prepare to add toolbar and buttons below toolbar
+		//
+		// The open bar covers the whole window, its menus and panels included,
+		// so it stands above the site's cookie notice (pg_consent.css,
+		// 2147483000), which otherwise lay over the main menu, the account
+		// menu and the page panel. The notice is back once the bar is shut.
 		$output_toolbar = '
-			<iframe id="software_toolbar" scrolling="no" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/toolbar.php?page_id=' . $page_id . '&amp;style_id=' . STYLE_ID . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" style="position: fixed; top: 0; right: 0; left: 0; z-index: 999999999; padding: 0; margin: 0; width: 100%; display: none; color-scheme: light;" frameborder="0"></iframe>
+			<iframe id="software_toolbar" scrolling="no" src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/toolbar.php?page_id=' . $page_id . '&amp;style_id=' . STYLE_ID . '&amp;send_to=' . h(urlencode(REQUEST_URL)) . '" style="position: fixed; top: 0; right: 0; left: 0; z-index: 2147483100; padding: 0; margin: 0; width: 100%; display: none; color-scheme: light;" frameborder="0"></iframe>
             <div id="software_pinegrap_button_container" role="toolbar" aria-label="' . h(lang('Page editing controls')) . '">
 				' . $output_seo_toolbar['button'] . '
 				' . $output_grid_button . '
@@ -3266,31 +3283,11 @@ else
 				</script>
 			</div>' . $output_seo_toolbar['panel'];
 		
-		// The toolbar goes in as a preg_replace replacement, where a dollar sign
-		// or a backslash is a backreference rather than a character. The SEO
-		// panel carries real page content - a title, a link, a finding's detail
-		// - so anything reading like $1 in it would be substituted away or
-		// swallow part of the markup: pg_regex_replacement() in both branches.
-
-		// We are using stristr instead of mb_stristr because mb_stristr requires PHP 5.2,
-		// and we still have some sites on PHP 5.1 (probably won't cause any utf-8 issue).
-		// if there is a body tag in the HTML, then add toolbar after body tag
-		if (stristr($content, '<body') == true)
-		{
-			$content = preg_replace('/(<body.*?>)/i', '$1' . pg_regex_replacement($output_toolbar), $content);
-			// else if there is an html tag in the HTML, then add toolbar after html tag
-			
-		}
-		else if (stristr($content, '<html') == true)
-		{
-			$content = preg_replace('/(<html.*?>)/i', '$1' . pg_regex_replacement($output_toolbar), $content);
-			// else HTML does not contain body tag or html tag, so add toolbar to the beginning of the content
-			
-		}
-		else
-		{
-			$content = $output_toolbar . $content;
-		}
+		// Once, after the page's own body tag (else its html tag, else at the
+		// start); a "<body" inside a script or a comment is not the tag. The
+		// SEO panel carries real page content, so the helper escapes "$1" and
+		// backslashes in it (pg_regex_replacement()).
+		$content = pg_insert_after_open_tag($content, $output_toolbar);
 		// else, if the user is at least a designer, and if they are editing a theme, then prepare the document
 		
 	}
@@ -3350,6 +3347,13 @@ if (function_exists('pg_version_assets')) {
 // (includes/fn/courses.php); it marks the page as drawn for this member alone.
 if (function_exists('pg_course_notice_inject') && $rendered_html_page) {
 	$content = pg_course_notice_inject($content, $page_id);
+}
+
+// A record that is not live, drawn for staff who may edit it
+// (pg_sw_record_staff_preview()): the strip that says so, noindex and no
+// cache. Before the page cache, which then neither keeps nor serves it.
+if (function_exists('pg_sw_record_staff_preview_inject') && $rendered_html_page) {
+	$content = pg_sw_record_staff_preview_inject($content);
 }
 
 // The real-user speed beacon (includes/fn/page_vitals.php): only on the page a

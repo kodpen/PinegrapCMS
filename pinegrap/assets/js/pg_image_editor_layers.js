@@ -714,25 +714,38 @@
         this.select(this.sel.filter(function (id) { return ids.indexOf(id) < 0; }));
     };
 
-    // A picture pasted from the clipboard becomes a layer; else layers
-    // copied with Ctrl+C come back. Not into a text field.
+    // Files pasted from the clipboard go through Import one by one in their
+    // order, as a drop does (importFile(): a picture, an SVG, a video, a
+    // sound, or a notice saying why not); else layers copied with Ctrl+C
+    // come back. A text field or an edited text keeps its own paste, and a
+    // clipboard holding only text (a file's path too) fetches nothing.
     Editor.prototype.onPaste = function (e) {
-        var items = (e.clipboardData && e.clipboardData.items) || [], file = null, i;
+        var self = this, data = e.clipboardData, files = [], items, choice, i;
 
-        if (!this.ready || this.saving || this.confirmBox || /^(INPUT|TEXTAREA)$/.test(e.target.tagName || '')) {
+        if (!this.ready || this.saving || this.confirmBox || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '') || e.target.isContentEditable) {
             return;
         }
 
-        for (i = 0; i < items.length; i++) {
-            if ((items[i].kind === 'file') && /^image\//.test(items[i].type)) {
-                file = items[i].getAsFile();
+        // The list of files where the browser gives it, else the file items.
+        if (data && data.files && data.files.length) {
+            files = Array.prototype.slice.call(data.files);
+        } else {
+            items = (data && data.items) || [];
+
+            for (i = 0; i < items.length; i++) {
+                if (items[i].kind === 'file') {
+                    files.push(items[i].getAsFile());
+                }
             }
+            files = files.filter(Boolean);
         }
 
-        if (file) {
+        choice = M.pasteChoice(files, !!(this.clip && this.clip.length));
+
+        if (choice.action === 'files') {
             e.preventDefault();
-            this.addPicture(file);
-        } else if (this.clip && this.clip.length) {
+            files.forEach(function (f) { self.importFile(f); });
+        } else if (choice.action === 'layers') {
             e.preventDefault();
             this.toSelect();
             this.addLayers(this.clip, 10);
@@ -781,14 +794,15 @@
     };
 
     // A picture file as a layer in the middle of the canvas, at most 60 % of
-    // it (readPicture(); a save keeps it as a file, fileName naming it).
+    // it (readPicture(); a save keeps it as a file, fileName naming it). A
+    // promise, rejected for a file the browser cannot open as a picture.
     Editor.prototype.addPicture = function (file) {
         var self = this;
 
-        this.readPicture(file).then(function (pic) {
+        return this.readPicture(file).then(function (pic) {
             var src = pic.src, w = pic.w, h = pic.h;
 
-            self.picture(src).then(function () {
+            return self.picture(src).then(function () {
                 var vr = self.viewRect(), fit = Math.min(1, 0.6 * vr.w / w, 0.6 * vr.h / h), lw = w * fit, lh = h * fit;
 
                 self.toSelect();

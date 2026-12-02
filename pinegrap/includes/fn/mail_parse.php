@@ -783,6 +783,17 @@ function pg_mail_charset_to_utf8($text, $charset)
         'iso-8859-1' => 'iso-8859-1',
         'us-ascii' => '',
         'ascii' => '',
+        // ASCII's other registered names: mbstring knows them and would turn
+        // every 8-bit byte into "?".
+        'ansi_x3.4-1968' => '',
+        'ansi_x3.4-1986' => '',
+        'iso646-us' => '',
+        'iso_646.irv:1991' => '',
+        'iso-ir-6' => '',
+        'us' => '',
+        'csascii' => '',
+        'ibm367' => '',
+        'cp367' => '',
         'unknown-8bit' => '',
         'x-unknown' => '',
     );
@@ -790,6 +801,11 @@ function pg_mail_charset_to_utf8($text, $charset)
     if (isset($aliases[$charset])) {
         $charset = $aliases[$charset];
     }
+
+    // ISO-8859-6/-8 with -I (implicit, logical order) or -E (explicit): the
+    // suffix names the text direction, the bytes are the plain charset's;
+    // mbstring and iconv know only the plain name.
+    $charset = preg_replace('~^(iso-?8859-[68])-[ie]$~', '$1', $charset);
 
     if (pg_mail_is_utf8($text) && (($charset === 'utf-8') || ($charset === ''))) {
         return $text;
@@ -881,7 +897,11 @@ function pg_mail_utf8_scrub($text)
 /**
  * Converts ISO-8859-1/-9 or windows-1252/-1254 text to UTF-8 without
  * mbstring or iconv. The windows code pages fill 0x80-0x9F with printable
- * characters; their undefined bytes become U+FFFD.
+ * characters; their undefined bytes become U+FFFD. Text labelled ISO-8859-1
+ * or -9 is read with the matching windows page, as browsers do (WHATWG
+ * Encoding): Windows mailers send its quotes, dashes and euro sign under
+ * the ISO label, and the ISO meaning of 0x80-0x9F (C1 controls) never
+ * appears in mail; a byte the page leaves undefined keeps its ISO meaning.
  *
  * @param string $text
  * @param string $charset one of the four names above
@@ -904,15 +924,10 @@ function pg_mail_single_byte_to_utf8($text, $charset)
 
     $map = array();
 
-    if (($charset === 'windows-1252') || ($charset === 'windows-1254')) {
-        $map = $windows;
-    }
+    $map = $windows;
 
     if (($charset === 'iso-8859-9') || ($charset === 'windows-1254')) {
         $map = $turkish + $map;
-    }
-
-    if ($charset === 'windows-1254') {
         unset($map[0x8E], $map[0x9E]);
     }
 
@@ -1112,7 +1127,7 @@ function pg_mail_parse_date($value)
 
 /**
  * A file name from a mail made safe to show and to store under: no path,
- * no control characters, no leading dots, at most 200 bytes of valid UTF-8
+ * no control or invisible direction characters, no leading dots, at most 200 bytes of valid UTF-8
  * with the extension kept.
  *
  * @param string $name decoded name
@@ -1130,6 +1145,11 @@ function pg_mail_safe_filename($name)
     }
 
     $name = preg_replace('~[\x00-\x1F\x7F]+~', '', $name);
+
+    // Direction overrides and isolates, zero-width characters, the byte order
+    // mark and C1 controls: invisible, and an override makes "x<RLO>fdp.exe"
+    // read as "xexe.pdf".
+    $name = preg_replace('~[\x{0080}-\x{009F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]+~u', '', $name);
     $name = preg_replace('~[<>:"|?*]~', '_', $name);
     $name = trim(ltrim(trim($name), '.'));
 
@@ -1268,7 +1288,9 @@ function pg_mail_parse_dsn($raw)
 
         $status = '';
 
-        if (preg_match('/\b([45]\.\d{1,3}\.\d{1,3})\b/', $text, $match) === 1) {
+        // Not a part of an IP address or version number ("203.4.5.6"), which
+        // these notices print beside the server's words.
+        if (preg_match('/(?<![\w.])([45]\.\d{1,3}\.\d{1,3})(?!\.?\d)/', $text, $match) === 1) {
             $status = $match[1];
         }
 

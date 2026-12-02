@@ -13,6 +13,7 @@ module: connections_screen
 ## Where are the CAPTCHA keys typed?
 - On `?service=turnstile` and `?service=hcaptcha`: "Site Key", "Secret Key" (never drawn back), "Save" and "Save and try" (siteverify with a made-up token, as the card's check). Status has "Disconnect" (`captcha_remove`) while keys are stored.
 - The write builds the card's post for one provider and runs `pg_captcha_settings_check()` / `pg_captcha_settings_save()`: keys of the provider forms use are asked about before they are saved (`waf/form-captcha-providers.md`).
+- "Where it is used" leads to Accounts and sign-in › Forms and spam and says "Forms use it now." only while the CAPTCHA switch is on and the provider is the active one (`pg_captcha_in_use()`).
 - StopForumSpam has no key: its switch stays on Forms and spam; its page keeps Status and Where it is used.
 
 ## What do the cards keep?

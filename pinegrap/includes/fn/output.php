@@ -8221,9 +8221,12 @@ function pg_designer_part_conditions()
  * them, sorted by name and read once per request. A part is added by adding
  * its file (<name>.php, returning array('sources' => array(...), 'when' =>
  * '<condition>')): no list is edited. Its sources, in load order, build the
- * bundle assets/js/style_designer_<name>.min.js (pg_js_bundles()).
+ * bundle assets/js/style_designer_<name>.min.js (pg_js_bundles()). A part
+ * may also name 'styles', stylesheets under assets/css/ in order: they build
+ * assets/css/style_designer_<name>.min.css (pg_css_bundles()), loaded with
+ * the part before its scripts run.
  *
- * @return array part name => array('sources' => array, 'when' => string)
+ * @return array part name => array('sources' => array, 'styles' => array, 'when' => string)
  */
 function pg_designer_part_files()
 {
@@ -8246,6 +8249,7 @@ function pg_designer_part_files()
         $part = _pg_designer_part_read($path);
         $parts[$name] = array(
             'sources' => (is_array($part) && isset($part['sources']) && is_array($part['sources'])) ? array_values($part['sources']) : array(),
+            'styles'  => (is_array($part) && isset($part['styles']) && is_array($part['styles'])) ? array_values($part['styles']) : array(),
             'when'    => (is_array($part) && isset($part['when'])) ? (string) $part['when'] : '',
         );
     }
@@ -8340,7 +8344,10 @@ function pg_designer_js_all_sources()
 
 /**
  * The file addresses of the designer parts named, in load order, for
- * sdDesign.parts. An unknown name is left out.
+ * sdDesign.parts: a part's stylesheet first (pg_css_bundle_urls() of
+ * assets/css/style_designer_<name>.min.css, when its file names 'styles'),
+ * then its scripts. _sdPartLoad() adds a .css address as a <link>. An
+ * unknown name is left out.
  *
  * @param array $names part names of pg_designer_parts()
  * @return array part name => list of addresses
@@ -8348,11 +8355,13 @@ function pg_designer_js_all_sources()
 function pg_designer_part_urls($names)
 {
     $parts = pg_designer_parts();
+    $files = pg_designer_part_files();
     $out = array();
 
     foreach ($names as $name) {
         if (isset($parts[$name])) {
-            $out[$name] = pg_js_bundle_urls($parts[$name]);
+            $styles = isset($files[$name]) && $files[$name]['styles'] ? pg_css_bundle_urls('assets/css/style_designer_' . $name . '.min.css') : array();
+            $out[$name] = array_merge($styles, pg_js_bundle_urls($parts[$name]));
         }
     }
 

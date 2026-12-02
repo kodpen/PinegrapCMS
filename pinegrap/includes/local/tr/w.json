@@ -1243,6 +1243,7 @@
     "What a week costs set out as a receipt, line by line, with the total and the deposit at its foot, beside a booking button.": "Bir haftanın tutarı satır satır bir fiş gibi, altında toplam ve depozito; yanında rezervasyon düğmesi.",
     "What about emergencies?": "Acil durumlarda ne olacak?",
     "What about quiet hours?": "Sessizlik saatleri nasıl?",
+    "What an application may do by itself, without a person approving it.": "Bir uygulamanın, bir kişi onaylamadan kendi başına yapabilecekleri.",
     "What are the support hours?": "Destek saatleri nedir?",
     "What are you looking for?": "Ne arıyorsunuz?",
     "What are yours?": "Sizinkiler hangileri?",
@@ -3164,6 +3165,9 @@
     "Workspace: channel screen and screen bars": "Çalışma Alanı: kanal ekranı ve ekran çubukları",
     "Workspace: channel screen and tools dock": "Çalışma Alanı: kanal ekranı ve araçlar bölümü",
     "Workspace: channel screen, tools dock and screen bars": "Çalışma Alanı: kanal ekranı, araçlar bölümü ve ekran çubukları",
+    "Workspace: no chat talk of the team left to move to direct messages": "Çalışma Alanı: doğrudan mesajlara taşınacak ekip sohbet konuşması kalmadı",
+    "Workspace: the team's chat talks are being moved to direct messages; the rest follow in the next pass": "Çalışma Alanı: ekibin sohbet konuşmaları doğrudan mesajlara taşınıyor; kalanlar bir sonraki geçişte taşınacak",
+    "Workspace: {var:1} chat talks of the team moved to direct messages": "Çalışma Alanı: ekibin {var:1} sohbet konuşması doğrudan mesajlara taşındı",
     "World": "Dünya",
     "World affairs": "Dünya gündemi",
     "Worth a look": "Göz atmaya değer",
@@ -3615,6 +3619,7 @@
     "Writes your leave on the plan: the first day, the last day if it is longer, then a note if you like.": "İzninizi plana yazar: ilk gün, daha uzunsa son gün, isterseniz ardından bir not.",
     "Writing": "Yazılıyor",
     "Writing Release Notes People Read": "Okunan Sürüm Notları Yazmak",
+    "Writing a text for each record needs Pinegrap AI, which is not ready on this site.": "Her kayıt için metin yazmak Pinegrap AI gerektirir; bu sitede hazır değil.",
     "Writing a text for each record needs Pinegrap AI, which is not ready on this site. Give the values one by one instead.": "Her kayıt için metin yazmak Pinegrap AI gerektirir ve bu sitede hazır değil. Bunun yerine değerleri tek tek verin.",
     "Writing a will that holds": "Geçerli bir vasiyetname yazmak",
     "Writing about architecture?": "Mimarlık üzerine mi yazıyorsunuz?",
@@ -3909,5 +3914,6 @@
     "writers": "yazarlar",
     "writers, reporters, columnists, staff writers": "yazarlar, muhabirler, köşe yazarları, kadrolu yazarlar",
     "written in #{var:1}": "#{var:1} kanalına yazıldı",
-    "written {var:1} time(s)": "{var:1} kez yazıldı"
+    "written {var:1} time(s)": "{var:1} kez yazıldı",
+    "ws_mail_items: the sending application is being added; {var:1} follows in the next pass": "ws_mail_items: gönderen uygulama ekleniyor; {var:1} sonraki geçişte gelecek"
 }

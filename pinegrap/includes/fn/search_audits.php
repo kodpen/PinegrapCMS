@@ -662,7 +662,7 @@ function pg_search_audits_card($state)
     } elseif ($status['state'] === 'off') {
         $lines[] = h($state['master']
             ? lang('Not scheduled: it runs only when Run now is pressed.')
-            : lang('Not scheduled: Run Cron Jobs Automatically is off in Site Settings › Updates and maintenance › Cron Jobs.'));
+            : lang('Not scheduled: Run the jobs with the general job is off in Site Settings › Updates and maintenance › Scheduled jobs.'));
     }
 
     $output_progress = '';

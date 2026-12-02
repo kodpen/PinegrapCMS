@@ -153,6 +153,21 @@ function test_office_edit_formula_scan()
 	$reader = new XMLReader();
 	$reader->XML(office_edit_formula_test_sheet('<row r="1"><c r="A1"><f>' . str_repeat('A2+', 2800) . 'A2</f></c></row>'));
 	pg_assert_same(array('A1' => 'formula'), pg_office_xlsx_scan($reader, 1, array())['locked'], 'a formula longer than Excel allows stays locked');
+
+	// An open formula past the 255-character label goes to the grid whole:
+	// the grid works it out and opens it in the cell's editor, and a cut
+	// text reads as another formula (B2+…+B6 cut after B1).
+	$long = implode('+', array_map(function ($row) {
+		return 'B' . $row;
+	}, range(2, 70)));
+	$reader = new XMLReader();
+	$reader->XML(office_edit_formula_test_sheet('<row r="1"><c r="A1"><f>' . $long . '</f><v>0</v></c><c r="C1"><f>VLOOKUP(' . $long . ',D1:E2,2)</f></c></row>'));
+	$scan = pg_office_xlsx_scan($reader, 1, array());
+
+	pg_assert_true(strlen($long) > PG_OFFICE_EDIT_FORMULA_LABEL, 'the formula is longer than the label');
+	pg_assert_same(array('C1' => 'formula'), $scan['locked'], 'the long simple formula is open');
+	pg_assert_same($long, $scan['formulas']['A1'], 'an open formula goes to the grid whole');
+	pg_assert_same(PG_OFFICE_EDIT_FORMULA_LABEL, mb_strlen($scan['formulas']['C1'], 'UTF-8'), 'a locked one keeps the label length');
 }
 
 function test_office_edit_formula_chain_and_circle()

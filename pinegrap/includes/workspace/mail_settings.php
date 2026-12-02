@@ -1175,6 +1175,15 @@ function ws_mail_box_remove_write($box, $username)
         db($sql);
     }
 
+    // An application allowed to send from the box by itself is no longer
+    // (api_apps.mail_send_boxes); before the 2026.11.0 step the column is
+    // missing and the update fails silently.
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/app_mail_send.php');
+
+    foreach (pg_app_mail_send_drop_box_queries((int) $box['id']) as $sql) {
+        db($sql);
+    }
+
     log_activity(lang(array('string' => 'the mailbox {var:1} was removed', 'vars' => (string) $box['name'])), $username);
 }
 

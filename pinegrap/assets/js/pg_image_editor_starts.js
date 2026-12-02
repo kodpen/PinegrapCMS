@@ -368,9 +368,7 @@
         var self = this, box = this.slotTargetLayer(), reader;
 
         if (!box) {
-            addPicture.call(this, file);
-
-            return;
+            return addPicture.call(this, file);
         }
 
         reader = new FileReader();

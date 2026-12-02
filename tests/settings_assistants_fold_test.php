@@ -217,7 +217,7 @@ function test_settings_assistants_fold_what_opens_a_row()
 	}
 
 	$spot = substr($js, (int) strpos($js, 'function spot(button)'), 900);
-	pg_assert_contains('fold:', $spot, 'a save notes the open row');
+	pg_assert_contains('folds:', $spot, 'a save notes the open rows');
 	pg_assert_contains('pgSettingsFoldPick(', substr($js, (int) strpos($js, 'function paint(key, response, place)'), 9000), 'and the pane read back opens it again');
 }
 

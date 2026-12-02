@@ -219,7 +219,7 @@ function test_designer_size_style_is_in_the_spacing_part()
 	$part = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_spacing.js');
 	pg_assert_contains('sizes: sizes', $part, 'the part draws the chooser');
 	pg_assert_contains("(has[s] ? ' is-has' : '')", $part, 'a size holding a value carries the dot');
-	pg_assert_contains('.sd-spb-size.is-has::after', (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css'), 'the dot');
+	pg_assert_contains('.sd-spb-size.is-has::after', pg_css_bundle_text('assets/css/style_designer.min.css'), 'the dot');
 }
 
 // Aspect Ratio is a row by size too: a ratio at a size is an @media rule's

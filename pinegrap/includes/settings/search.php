@@ -85,7 +85,18 @@ function pg_settings_card_labels($html, $ids)
 
         foreach ($match as $found) {
 
-            $raw = isset($found[3]) && ($found[3] !== '') ? $found[3] : $found[2];
+            $heading = isset($found[3]) && ($found[3] !== '');
+            $raw = $heading ? $found[3] : $found[2];
+
+            // A heading's button, link or state pill (Add, New template,
+            // Off) is no name: its words would follow the card's name and
+            // find the card by its state.
+            if ($heading || !in_array(strtolower($found[1]), array('label', 'legend'), true)) {
+                $raw = preg_replace(
+                    array('~<(button|a)\b[^>]*>.*?</\1>~is', '~<span\b[^>]*class="[^"]*\b(?:pg-pill|badge)\b[^"]*"[^>]*>.*?</span>~is'),
+                    '', $raw);
+            }
+
             $text = html_entity_decode(strip_tags($raw), ENT_QUOTES, 'UTF-8');
             $text = trim(preg_replace('/\s+/u', ' ', $text));
             $text = trim(rtrim($text, ':* '));

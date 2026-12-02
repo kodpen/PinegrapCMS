@@ -6,7 +6,7 @@ description: Numbered steps on panel screens: Bootstrap 6 .stepper (edit_offer c
 ## Which screens show numbered steps, and with what?
 - Bootstrap 6's `.stepper` (`<ol class="stepper">`, `<li class="stepper-item">`; the number is a CSS counter, never written in the markup) since step B9g (#2206):
   - `edit_offer.php` (`includes/templates/edit_offer.php`): `.stepper.pg-stepper-cards`, one card per step.
-  - The installer (`install/index.php`, `#pg_rail`): each step's text is a `button.pg-install-step` with `data-step` inside the item. Its Continue buttons are `.pg-install-next`, never `.pg-next`: that is the dashboard's next-event pill in backend.src.css (#2237), which the installer also loads, and it turned them into tiny pills.
+  - The installer (`pg_install_ui_stepper()`, `#pg_rail`): the Step line pattern `.stepper.pg-steps`, each step's name in a `button.pg-install-step` with `data-step` inside the item (`platform/install-screen-frame.md`). Its Continue buttons are `.pg-install-next`, never `.pg-next`: that is the dashboard's next-event pill in backend.src.css (#2237), which the installer also loads, and it turned them into tiny pills.
   - ERP account import (`erp_import_steps()` in `erp_accounts_import.php`): `.stepper-horizontal`.
   - A privacy request's Answer tab (`pg_privacy_request_answer_stepper()`, `core/privacy-request-answer.md`): `.stepper.pg-stepper-cards`, each step a `<details>` of one name, one open at a time.
 - New screens use `.stepper` too; the scheduled actions form's own `.pg-step` rail went with the form (#2970).
@@ -14,7 +14,7 @@ description: Numbered steps on panel screens: Bootstrap 6 .stepper (edit_offer c
 ## How are the states coloured?
 - Bootstrap colours only `.active` items (node and the line to the next `.active` item), in the item's `theme-*` or primary.
 - edit_offer marks every item `.active`; `offer_editor.js` `step()` swaps `theme-success` (answered), `theme-danger` (the offer cannot do anything yet) or `theme-secondary` (neither; Options always).
-- Installer and ERP import: finished steps `.active.theme-success`, the current one `.active`, later ones plain. The installer's finished node shows a check (`.done::before`).
+- ERP import: finished steps `.active.theme-success`, the current one `.active`, later ones plain. The installer: the Step line's `.is-done` (green check) and `aria-current` on the current item.
 
 - Installer focus, live status, 'Completed' and the announced run: `installer-wizard-a11y.md`.
 

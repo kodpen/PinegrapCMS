@@ -23,6 +23,6 @@ module: launch_journey_site
 - Architect (same request): a module that is off is a known answer. Shop with the shop off: `payments` empty, "The shop is switched off", "Do it" to `#settings/commerce/pgset-store`. Clinic with booking tables but no service: `booking_setup` false, "Bookings are not set up", to `pgset-booking-services` (`pg_launch_journey_step_url()`). Tables missing stays unknown. The step stays in "N of M"; "Not for this site" still hides it.
 
 ## How is the purpose chosen?
-- While no purpose is stored the dialog "What is this site for?" opens once per page (`launch-journey-purpose-dialog.md`); the card meanwhile follows the purpose Other.
+- While no purpose is stored the dialog "What is this site for?" opens once per page, never over Site Settings (`launch-journey-purpose-dialog.md`); the card meanwhile follows the purpose Other.
 - A design template install (`includes/install_design_template.php`) notes `pg_launch_journey_template_purpose()` as `suggested`, picked in the dialog; an unknown template leaves nothing picked.
 - Site Settings › General › Organization: "What is this site for?" and the switch "Show the set-up card on the dashboard", drawn and saved for role 0 only (`general.save.php`, guarded by the hidden `launch_form`).

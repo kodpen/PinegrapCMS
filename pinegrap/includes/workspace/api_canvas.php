@@ -394,7 +394,8 @@ function ws_api_canvas_present($message, $made = null, $raw_times = false)
 /**
  * The agent a canvas is drawn by in this channel, or the refusal: Claude's
  * application where Claude may be asked (ws_api_channel_or_404() has
- * checked that), else an application with a row in the channel's agents.
+ * checked that), else an application agent allowed in the channel (in a
+ * discussion, also through the channel it is about; paused agents never).
  * A person's own device draws in the panel's editor, not here.
  *
  * The live page routes (api_page.php) ask the same, in their own words.
@@ -421,15 +422,12 @@ function ws_api_canvas_agent($channel, $refused = null)
         return array('id' => $row ? (int) $row['id'] : 0, 'kind' => 'claude', 'handle' => $row ? (string) $row['handle'] : 'claude');
     }
 
-    $app_id = ws_api_app_id();
-    $found = null;
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/agent_queue.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/channel_tools.php');
 
-    foreach (ws_channel_agents($channel['id']) as $row) {
-        if ($row['allowed'] && ($row['agent']['kind'] === 'app') && ($app_id > 0) && ((int) $row['agent']['app_id'] === $app_id)) {
-            $found = array('id' => (int) $row['agent']['id'], 'kind' => 'app', 'handle' => (string) $row['agent']['handle']);
-            break;
-        }
-    }
+    // The rows that reach the channel, as the request was made: in a
+    // discussion with no row of its own, the channel it is about.
+    $found = ws_channel_tools_agent_of(ws_agent_reach_rows($channel), ws_api_app_id());
 
     if ($found === null) {
         api_fail(403, 'forbidden', $refused);

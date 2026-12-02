@@ -94,6 +94,8 @@ function workspace_mail_room_hidden_test_readers()
 		'includes/workspace/direct.php::ws_direct_pair_ids'                => array('direct'),
 		'includes/workspace/direct.php::ws_directs_for'                    => array('direct'),
 		'includes/workspace/direct.php::ws_direct_event_quiet'             => array('id'),
+		// Moving a chat talk: its direct message locked by its id.
+		'includes/workspace/direct_move.php::ws_direct_move_conversation'  => array('id'),
 		'includes/workspace/claude.php::ws_claude_summary_channels'        => array('kinds'),
 		'includes/workspace/customer.php::ws_customer_channels'            => array('by:the customer a channel is about (contact_id, customer_id), which a room never has'),
 		'includes/workspace/eras.php::ws_channel_floor'                    => array('id'),

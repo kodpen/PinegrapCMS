@@ -292,7 +292,7 @@ function test_designer_sketch_more_rows()
 {
 	$rows = designer_sketch_test_js('function _sdSketchMoreRows(');
 	$fill = designer_sketch_test_js('function _sdSketchFill(');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_contains("text: _sdT('Reference picture'), run: function () { _sdSketchPicChoose(frameId); }", $rows, 'one row without a picture');
 	pg_assert_contains("rows.push({ caption: _sdT('Reference picture') });", $rows, 'the caption with a picture');
@@ -349,7 +349,7 @@ function test_designer_sketch_feel()
 	$changed = designer_sketch_test_js('function _sdSketchChanged(');
 	$soon = designer_sketch_test_js('function _sdSketchMountSoon(');
 	$mount = designer_sketch_test_js('function _sdSketchMount(');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 
 	pg_assert_same(false, strpos($guides, 'removeChild'), 'no guide is taken out while a box moves');
 	pg_assert_contains("line.style.display = 'none';", $guides, 'a guide not needed is hidden');

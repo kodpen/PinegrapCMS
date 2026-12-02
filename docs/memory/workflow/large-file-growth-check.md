@@ -16,10 +16,10 @@ description: The no-growth rule for the six very large files many PRs hold at on
 
 ## What does the check do?
 - `tools/check_pr.php` prints `WARNING: <file> grows by N lines, above 50` (a `Large file` annotation on CI) when a branch makes a listed file longer by more than `PG_CHECK_PR_GROWTH_LIMIT` (50) lines, added minus deleted. One figure for every file.
-- A warning, never a failure. The PR body then says why the file grew (a fix, a stylesheet with no source split yet).
+- A warning, never a failure. The PR body then says why the file grew (a fix in old code).
 - Merge trains, `development`, `main` and Dependabot skip it, as they skip the size check.
 
 ## Why?
-- A file's cost is not its length but how many PRs hold it at once: in November 2026 the designer core was changed by 284 commits in a week and trains kept settling conflicts in it (`plans/large-files-no-growth.md`).
+- A file's cost is not its length but how many PRs hold it at once: in November 2026 the designer core was changed by 284 commits in a week and trains kept settling conflicts in it (`large-files-proposal.md`).
 
-Related: docs/memory/workflow/working-mode.md, docs/memory/workflow/large-files-proposal.md, docs/memory/plans/large-files-no-growth.md
+Related: docs/memory/workflow/working-mode.md, docs/memory/workflow/large-files-proposal.md

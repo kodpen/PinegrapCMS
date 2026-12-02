@@ -3201,7 +3201,7 @@ function connections_captcha_page($page, $id, $may_manage, $can_seal) {
 		<section class="pg-card p-5 mb-6" id="connections-details" aria-labelledby="connections-page-details">
 			<h2 class="pg-title-section mb-1" id="connections-page-details">' . h(lang('Connection details')) . '</h2>
 			<p class="pg-card-sub mb-4">' . lang(array(
-				'string' => 'Enter the site key and secret key of a {var:1} widget made for this site\'s domain. Which check forms use is chosen in Site Settings › Accounts and sign-in › Spam Protection.',
+				'string' => 'Enter the site key and secret key of a {var:1} widget made for this site\'s domain. Which check forms use is chosen in Site Settings › Accounts and sign-in › Forms and spam.',
 				'vars'   => array('<a href="' . h($definition['portal']) . '" target="_blank" rel="noopener">' . h($definition['label']) . '</a>'))) . '</p>
 			' . (($refusal === '') ? '' : '<div class="alert theme-warning py-3 small mb-4">' . h($refusal) . '</div>') . '
 			<form method="post" action="connections.php" class="connections-app-form">
@@ -3236,13 +3236,14 @@ function connections_captcha_page($page, $id, $may_manage, $can_seal) {
 
 	}
 
-	$in_use = (pg_captcha_provider() === $id);
+	// Forms ask nothing while the CAPTCHA switch is off, whatever is chosen.
+	$in_use = pg_captcha_in_use($id, defined('CAPTCHA') && CAPTCHA, pg_captcha_provider());
 
 	$page['uses'] = '
 				<a class="pg-card-inner-row connections-row" href="' . h(pg_settings_link('security', 'pgset-captcha')) . '">
 					<span class="connections-row-main">
 						<span class="connections-row-name">' . h(lang('A check on forms against bots')) . '</span>
-						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Accounts and sign-in')) . ' › ' . h(lang('Spam Protection')) . '</span>
+						<span class="pg-text-meta d-block">' . h(lang('Site Settings')) . ' › ' . h(lang('Accounts and sign-in')) . ' › ' . h(lang('Forms and spam')) . '</span>
 						<span class="pg-text-meta d-block">' . h($in_use ? lang('Forms use it now.') : lang('Forms do not use it now.')) . '</span>
 					</span>
 					<span class="connections-row-side">' . connections_state_pill(($app['site_key'] !== '' && $app['secret'] !== '') ? 'connected' : 'not_connected') . '</span>
@@ -3406,7 +3407,7 @@ function connections_contact_page($page, $id, $may_manage) {
    used" leads to the SMS card, which keeps the switch and the provider it
    sends through, and to SMS Messages. */
 
-function connections_sms_page($page, $id, $may_manage) {
+function connections_sms_page($page, $id, $may_manage, $liveform) {
 
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms.php');
 	require_once(PG_FUNCTIONS_DIR . '/includes/fn/sms_inbox.php');
@@ -3425,7 +3426,7 @@ function connections_sms_page($page, $id, $may_manage) {
 				' . get_token_field() . '
 				<input type="hidden" name="connections_action" value="sms_save">
 				<input type="hidden" name="connections_return" value="' . h($id) . '">
-				' . pg_sms_settings_page_fields($id) . '
+				' . pg_sms_settings_page_fields($id, $liveform) . '
 			</form>
 		</section>';
 
@@ -5249,8 +5250,6 @@ if (is_array($back) && !$liveform->check_form_errors()) {
 
 $liveform_messages = $liveform->output_errors() . $liveform->output_notices();
 
-$liveform->remove_form();
-
 $messages = '
 	<div class="row"><div class="col-12">
 		' . $liveform_messages . '
@@ -5505,7 +5504,7 @@ if ($provider_page !== '') {
 
 	// An SMS provider's page: its account and the SMS cards that use it.
 	if (in_array($page_id, array('netgsm', 'iletimerkezi', 'twilio'), true)) {
-		$page = connections_sms_page($page, $page_id, connections_contact_may_manage($user));
+		$page = connections_sms_page($page, $page_id, connections_contact_may_manage($user), $liveform);
 	}
 
 	// Mailchimp's page: its key, list and sync, and the row that shows it.
@@ -5677,6 +5676,10 @@ if ($provider_page !== '') {
 	$back_state = '';
 
 }
+
+// Cleared only now: a service page's fields have read what a refused write
+// kept and marked (the SMS providers' account, Figma's token).
+$liveform->remove_form();
 
 // A Save or a Connect that completes the service returns to the card that
 // led here, with a line saying what was connected (read by the card's

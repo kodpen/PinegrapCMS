@@ -1804,7 +1804,7 @@ function pg_visitor_cleanup_result_text($run)
             return lang('Visitor records: the settings for keeping them are not in the database yet. Run the upgrade steps again.');
 
         case 'off':
-            return lang('Visitor records are kept without a limit, so nothing was removed. The period is set under Site Settings › Visitors and privacy › Visitor Tracking.');
+            return lang('Visitor records are kept without a limit, so nothing was removed. The period is set under Site Settings › Visitors and privacy › How long we keep data.');
 
         case 'busy':
             return lang('Another visitor record cleanup is running (the general job, or another tab). Try again in a minute.');
@@ -1819,7 +1819,7 @@ function pg_visitor_cleanup_result_text($run)
 
     // Records kept without a limit: the run only took IP addresses out.
     if ($run['days'] <= 0) {
-        return lang('Visitor records are kept without a limit, so nothing was removed. The period is set under Site Settings › Visitors and privacy › Visitor Tracking.') . $ip_text;
+        return lang('Visitor records are kept without a limit, so nothing was removed. The period is set under Site Settings › Visitors and privacy › How long we keep data.') . $ip_text;
     }
 
     $text = lang(array(
@@ -3859,14 +3859,14 @@ function pg_visitor_inside_period_text($days, $partitioned, $engine)
     ));
 
     if ($partitioned) {
-        return $inside . ' ' . lang('A shorter period under Visitor Tracking removes the older records: each month then wholly older than the period goes at once and its file goes back to the disk, the rest a chunk at a time.');
+        return $inside . ' ' . lang('A shorter period under How long we keep data removes the older records: each month then wholly older than the period goes at once and its file goes back to the disk, the rest a chunk at a time.');
     }
 
     if ($engine === 'myisam') {
-        return $inside . ' ' . lang('A shorter period under Visitor Tracking removes the older records a chunk at a time; their room goes back to the disk when the table is moved to InnoDB.');
+        return $inside . ' ' . lang('A shorter period under How long we keep data removes the older records a chunk at a time; their room goes back to the disk when the table is moved to InnoDB.');
     }
 
-    return $inside . ' ' . lang('A shorter period under Visitor Tracking removes the older records a chunk at a time; their room goes back to the disk when the table is rebuilt.');
+    return $inside . ' ' . lang('A shorter period under How long we keep data removes the older records a chunk at a time; their room goes back to the disk when the table is rebuilt.');
 }
 
 /**

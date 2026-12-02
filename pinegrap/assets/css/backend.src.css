@@ -9891,9 +9891,12 @@ button.no-popover:focus-visible {
 /* On a phone the status select takes the rest of Sort's row and the type
    select and the filters button start the next one. Sharing one row left
    the status select 66 px, which cut Incomplete and Complete to the same
-   "Tamaml…". Everything keeps its markup place, so Tab follows the rows. */
+   "Tamaml…"; 10rem holds its longest word at 16px, and a longer Sort label
+   (German "Sortieren nach") only moves it under Sort. Everything keeps its
+   markup place, so Tab follows the rows. */
 @media (max-width: 575.98px) {
   .pg-orders-bar-end {
+    flex-wrap: wrap;
     width: 100%;
   }
   .pg-orders-bar-end > .pg-toolbar-filter:has(#status) {
@@ -11851,6 +11854,28 @@ html.pg-is-leaving * { cursor: progress !important; }
   padding: 12px 10px;
   color: var(--pg-fg-2);
   font-size: var(--pg-text-2);
+}
+/* The field a search hit named, marked for a moment once it is in view. */
+.pg-sm-found {
+  border-radius: var(--pg-radius-sm);
+  animation: pg-sm-found 2s ease-out;
+}
+@keyframes pg-sm-found {
+  0%, 40% {
+    background: color-mix(in srgb, var(--pg-accent) 16%, transparent);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--pg-accent) 16%, transparent);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-sm-found {
+    animation: none;
+    outline: 2px solid var(--pg-accent);
+    outline-offset: 2px;
+  }
 }
 
 /* ── the pane ──────────────────────────────────────────────────────────── */
@@ -19501,11 +19526,15 @@ a.ws-chip-message:hover,
   resize: vertical;
 }
 /* iOS Safari zooms the page in when a field under 16px takes the focus and
-   leaves it zoomed: on a touch screen the emoji search, the poll window's
-   fields and the code and calculation areas are 16px. After .ws-code-edit,
-   whose own size it has to outrank. */
+   leaves it zoomed: on a touch screen the emoji search, every Workspace
+   bar's search, the poll window's fields, the tip fields (Start a
+   discussion's Title, Channel info's quiet hours) and the code and
+   calculation areas are 16px. After .ws-code-edit, whose own size it has to
+   outrank; each selector is heavier than .pg-input-sm and .pg-input > input,
+   which stand later in the sheet. */
 @media (pointer: coarse) {
-  .ws-emoji-search,
+  .pg-input.ws-emoji-search,
+  .pg-input.ws-bar-search > input,
   #ws-poll-form .pg-input,
   .pg-input.ws-code-edit,
   .pg-input.ws-tip-touch {
@@ -25965,15 +25994,20 @@ html[data-bs-theme="dark"] .ws-fd-tone-text-2 { --ws-fd-tone: #f0c060; }
   color: var(--pg-fg-2);
   white-space: nowrap;
 }
+/* The label column stops at 40%: a bulk card's sample labels its rows with
+   record names, and a long one must wrap rather than leave the values a
+   column one letter wide. The dt's min-width keeps short labels at 6rem. */
 .ws-change-fields {
   display: grid;
-  grid-template-columns: minmax(6rem, max-content) 1fr;
+  grid-template-columns: fit-content(40%) 1fr;
   gap: .15rem .6rem;
   margin: .35rem 0 0;
 }
 .ws-change-fields dt {
+  min-width: 6rem;
   font-weight: 500;
   color: var(--pg-fg-2);
+  overflow-wrap: anywhere;
 }
 .ws-change-fields dd {
   margin: 0;
@@ -33172,7 +33206,11 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table-grid > tbody > tr:last-child {
     border-bottom: 0;
   }
+  /* A flow-root cell holds its floated label (::before below), so a label
+     of two lines, such as the German "Kampagnen-Manager", makes the row
+     taller instead of running over the next row's label. */
   .pg-list-table-grid > tbody > tr > td {
+    display: flow-root;
     position: relative;
     height: auto;
     min-height: 32px;
@@ -33198,16 +33236,26 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .pg-list-table:not([data-pg-list-table="view_offers"]) .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"] {
     padding-inline: calc(14px + var(--pg-list-table-label) + 0.75rem) 14px;
   }
+  /* The label floats into the cell's left padding: its negative margin
+     equals its width and the gap, so the value beside it does not move. */
   .pg-list-table-grid > tbody > tr > td::before {
     content: attr(data-pg-label);
-    position: absolute;
-    top: 8px;
-    left: 14px;
+    float: left;
     width: var(--pg-list-table-label);
+    margin: 2px 0 0 calc(-1 * (var(--pg-list-table-label) + 0.75rem));
     font-size: var(--pg-text-meta);
     text-align: start;
     font-weight: var(--pg-weight-strong);
     color: var(--pg-fg-3);
+  }
+  /* Offers' buttons keep the wide rule's sides (above), so their label stays
+     where it was drawn. */
+  .pg-list-table[data-pg-list-table="view_offers"] .pg-list-table-grid > tbody > tr > td[data-pg-col="actions"]::before {
+    position: absolute;
+    top: 8px;
+    left: 14px;
+    float: none;
+    margin: 0;
   }
 }
 /* The foot: what is loading at the left, "Show more" at the right. */
@@ -40522,7 +40570,13 @@ button.pg-var-chip:focus-visible {
    narrow screen they ran past its edges. Below 576 px a dialog takes the
    screen width less a margin, its rows stack and its title wraps clear of the
    close button; the dialog container scrolls a tall dialog. The container
-   in the selector outranks the skin's .cke_reset_all * { width: auto }. */
+   in the selector outranks the skin's .cke_reset_all * { width: auto }.
+   The dialog is a table, so a wide part widened it past the screen: the
+   Special Character grid (17 columns of padded cells, 430 px) is drawn
+   without the cells' side padding and scrolls in its box if it still
+   does not fit; the tabs drop the skin's 90 px minimum (the Link dialog's
+   fourth tab was cut off); the contents table takes the dialog's width,
+   so the footer with OK and Cancel no longer stops half way across. */
 @media (max-width: 575.98px) {
     .cke_dialog_container .cke_dialog {
         width: calc(100vw - 16px);
@@ -40543,4 +40597,194 @@ button.pg-var-chip:focus-visible {
         width: auto !important;
         padding: 0 0 8px !important;
     }
+    .cke_dialog .cke_dialog_contents_body .cke_dialog_ui_html {
+        display: block;
+        max-width: calc(100vw - 52px);
+        overflow-x: auto;
+    }
+    .cke_dialog a.cke_specialchar {
+        padding-left: 0;
+        padding-right: 0;
+    }
+    .cke_dialog a.cke_dialog_tab {
+        min-width: 0;
+    }
+    .cke_dialog .cke_dialog_contents {
+        width: 100%;
+    }
+}
+
+/* The installer's frame (install/index.php, includes/install/): a top bar,
+   the step line, one column of 720 px (the Design step 1440 px) with the
+   step's heading, purpose line, fields and a foot of Back and Continue that
+   stays at the screen's bottom on a phone. Only places look A's parts. */
+@layer custom {
+.pg-install-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+}
+.pg-install-top .pg-install-logo {
+  display: inline-flex;
+  --pg-logo-h: 32px;
+}
+.pg-install-top-end {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+.pg-install-top-language {
+  position: relative;
+}
+.pg-install-column {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+.pg-install-column.pg-wide-step {
+  max-width: 1440px;
+}
+.pg-install-steps-bar {
+  margin: 8px 0 24px;
+}
+.pg-install-step {
+  display: inline-flex;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.pg-install-step:disabled {
+  cursor: default;
+}
+.pg-install-stepper .stepper-item.is-done .pg-install-step:not(:disabled) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pg-install-phone-step {
+  display: none;
+}
+.pg-install-phone-line {
+  margin-bottom: 6px;
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-install-progress {
+  height: 6px;
+}
+@media (max-width: 575.98px) {
+  .pg-install-stepper {
+    display: none !important;
+  }
+  .pg-install-phone-step {
+    display: block;
+  }
+}
+.pg-install-heading {
+  margin: 0 0 4px;
+  font-size: var(--pg-text-screen-title);
+  font-weight: var(--pg-weight-title);
+}
+.pg-install-heading:focus {
+  outline: none;
+}
+.pg-install-lead {
+  margin: 0 0 20px;
+  color: var(--pg-fg-2);
+}
+.pg-install-body {
+  display: grid;
+  gap: 16px;
+}
+.pg-install-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 576px) {
+  .pg-install-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.pg-install-field .pg-field-help + .pg-field-error {
+  margin-top: 2px;
+}
+.pg-install-password > input {
+  min-width: 0;
+}
+.pg-install-strength {
+  margin-top: 8px;
+}
+.pg-install-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 12px 0;
+}
+@media (max-width: 575.98px) {
+  .pg-install-foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin-right: -16px;
+    margin-left: -16px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--pg-border-color-translucent);
+    background: var(--pg-bg-body);
+  }
+}
+.pg-install-checks summary {
+  cursor: pointer;
+}
+.pg-install-checks-ready > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--pg-tone-teal);
+  font-weight: var(--pg-weight-strong);
+}
+.pg-install-checks-failing > details > summary {
+  margin-top: 8px;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-install-check-list {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pg-install-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+}
+.pg-install-check + .pg-install-check {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-install-check-text {
+  flex: 1;
+  min-width: 0;
+}
+.pg-install-check-ok > .bi {
+  color: var(--pg-tone-teal);
+}
+.pg-install-check-warning > .bi {
+  color: var(--pg-tone-amber);
+}
+.pg-install-check-error > .bi {
+  color: var(--pg-tone-rose);
+}
+.pg-install-restore-toggle {
+  justify-self: start;
+}
+.pg-install-reset-note {
+  margin: 0;
+}
 }

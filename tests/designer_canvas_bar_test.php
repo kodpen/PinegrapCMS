@@ -164,7 +164,7 @@ function test_designer_canvas_bar_fit_scales_the_frame()
 	pg_assert_contains('rect.left + e.clientX * fs', $js, 'the canvas context menu takes the scale');
 	pg_assert_contains('* _sdFitScale();', designer_canvas_bar_fn($js, '_positionSizeBadge'), 'the size badge takes the scale');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('.sd-canvas-fitted .sd-resize-handle,', '.sd-canvas-fitted .sd-icon-fs-handle') as $sel) {
 		pg_assert_contains($sel, $css, 'hidden while fitted: ' . $sel);
 	}
@@ -268,7 +268,7 @@ function test_designer_canvas_bar_prototype_mode()
 	pg_assert_contains("_sdT('Suggest targets'), go: function () { _sdProtoSuggestOpen(); } }", $problems, '"Suggest targets" is the head action of "Links without a target"');
 	pg_assert_contains("if (e.target.closest && e.target.closest('#sd-proto, .sd-bp-bar.sd-bp-proto')) return;", designer_canvas_bar_fn($js, 'initKeyboard'), 'the editor\'s shortcuts keep off the bar\'s Prototype controls');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array(
 		'.sd-bp-bar .sd-bp-pv,',
 		'.sd-bp-bar.sd-bp-proto .sd-bp-canvas,',
@@ -315,7 +315,7 @@ function test_designer_canvas_bar_prototype_screen()
 		}
 	}
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('#sd-components', '#sd-panel-right', '#sd-rail-left', '#sd-rail-right', '#sd-ctx-bar', '#sd-bottom-panel', '#sd-dock-backdrop') as $part) {
 		pg_assert_contains('body.sd-proto-on ' . $part, $css, 'not drawn in Prototype mode: ' . $part);
 	}
@@ -380,7 +380,7 @@ function test_designer_canvas_bar_prototype_comments()
 	pg_assert_contains('K._sdProtoCommentsFrame(parseInt(found.page.page_id, 10) || 0);', $part, 'a thread\'s row selects its page\'s frame');
 	pg_assert_contains('K._sdProtoClose();', $part, '"Open in the editor" closes the view first');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('.sd-bp-pc-badge {', '.sd-bp-pc-badge.sd-bp-pc-new {', '.sd-proto-tab-count.sd-bp-pc-new {', '.sd-proto-side-head {', '.sd-proto-comments {', '.sd-proto-links[hidden], .sd-proto-comments[hidden] { display: none; }') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}
@@ -443,7 +443,7 @@ function test_designer_canvas_bar_prototype_menus()
 	$share = designer_canvas_bar_fn($js, '_pgPrototypeShareDialog');
 	pg_assert_contains("el.className = 'dialog dialog-lg pg-dialog-centered sd-chrome-dialog';", $share, 'the dialog wears the chrome');
 	pg_assert_contains("el.setAttribute('data-bs-theme', 'dark');", $share, 'dark, as the studio is');
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	foreach (array('.dialog.sd-chrome-dialog {', '--bs-bg-body: var(--sd-panel-bg);', '--bs-fg-body: var(--sd-text);', '--bs-btn-input-bg: var(--sd-input-bg);', '--bs-border-color-translucent: var(--sd-panel-border);') as $rule) {
 		pg_assert_contains($rule, $css, 'styled: ' . $rule);
 	}

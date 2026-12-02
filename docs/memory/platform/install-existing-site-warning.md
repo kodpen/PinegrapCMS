@@ -13,8 +13,9 @@ description: The installer on a database that holds a Pinegrap site warns above 
 
 ## What does the run that applies owed last steps show?
 - Architect (2026-12-01): only the result. The success notice listing what was applied and one primary button "Go to the control panel" (`../welcome.php`); no warning, no hero line, no progress row, no wizard.
-- Taken from `pg_install_owed_is_result()` (`includes/fn/install_owed.php`): a step applied or a design template still to send. A design template still owed keeps its line and its request on that screen.
+- Taken from `pg_install_owed_is_result()` (`includes/fn/install_owed.php`): a step run (`ran`, a silent one such as a backup's new dashboard included) or a design template still to send. A design template still owed keeps its line and its request on that screen.
 - A lock held by another door, nothing applied, or a later opening with nothing owed: the existing-site screen as above.
+- The lock held by another window adds an information notice (hourglass) "being applied in another window" above it, never the green success.
 - Why: issue #12655, the "installation is now complete" notice stood above the offer to replace that same site.
 - Tests: `tests/installer_existing_site_test.php`, `tests/install_owed_test.php`.
 

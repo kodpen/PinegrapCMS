@@ -23,3 +23,7 @@ module: software_languages
 ## What did the screens show at 1440 and 390 px?
 - DE9 looked at the dashboard, Site Settings panes, an order, All My Pages, the designer and a Workspace channel on the sandbox: no button or table head broke. The designer palette's three tabs (Komponenten, Geteilt, System) are cut with an ellipsis, as Components, Shared, System are in English; the wording was left.
 - German runs about a third longer than English; table heads use abbreviations where the term list allows (MwSt., Nr.).
+- On a phone two list faults showed in German first and were fixed for every language (#12766): the View Orders status select had no width left beside "Sortieren nach", and a two-line card label ran over the next row.
+
+## How are the short month names written?
+- As German dates abbreviate them: Jan., Feb., März, Apr., Mai, Juni, Juli, Aug., Sept., Okt., Nov., Dez. (#12766); `tests/lang_pack_german_months_test.php` keeps them one way.

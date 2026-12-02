@@ -217,6 +217,48 @@ function test_api_form_record_view_visible_on_a_submission()
 	pg_assert_contains('api_form_visible_ids(', api_forms_record_view_test_source('api_form_submissions'), 'a page of submissions, one read');
 }
 
+// preview_url is always given: the public record page for a live record
+// with one, the panel's record screen (sign-in) otherwise; preview_kind says
+// which.
+function test_api_form_record_view_preview_url()
+{
+	$panel = 'https://www.example.com/pinegrap/';
+
+	pg_assert_same(array('url' => 'https://www.example.com/post/hello', 'kind' => 'page'), api_form_submission_preview('https://www.example.com/post/hello', true, 5, $panel), 'live with a record page');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=5', 'kind' => 'panel'), api_form_submission_preview('https://www.example.com/post/hello', false, 5, $panel), 'a draft or a future-dated record');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, true, 7, $panel), 'no public record page');
+	pg_assert_same(array('url' => 'https://www.example.com/pinegrap/view_submitted_form.php?id=7', 'kind' => 'panel'), api_form_submission_preview(null, false, 7, $panel), 'neither');
+
+	$row = array(
+		'id' => 5, 'page_id' => 3, 'reference_code' => 'R', 'complete' => 1, 'contact_id' => 0,
+		'quiz_score' => 0, 'submitted_timestamp' => 0, 'last_modified_timestamp' => 0,
+		'record_url' => 'https://www.example.com/post/hello', 'record_visible' => true,
+	);
+	$live = api_form_submission_present($row, array());
+	pg_assert_same('https://www.example.com/post/hello', $live['preview_url'], 'the public address');
+	pg_assert_same('page', $live['preview_kind'], 'page');
+
+	$row['record_visible'] = false;
+	$draft = api_form_submission_present($row, array());
+	pg_assert_same('panel', $draft['preview_kind'], 'not live: panel');
+	pg_assert_contains('view_submitted_form.php?id=5', $draft['preview_url'], 'the panel record screen');
+	pg_assert_contains("URL_SCHEME : 'https://') . (defined('HOSTNAME_SETTING')", api_forms_record_view_test_source('api_form_submission_preview'), 'the panel address is absolute');
+
+	$schema = api_form_submission_schema();
+	pg_assert_same('string', $schema['preview_url'], 'declared, never null');
+	pg_assert_same('string', $schema['preview_kind'], 'declared');
+	pg_assert_same(array_keys(api_form_submission_present($row, array())), array_keys($schema), 'the schema names every key in order');
+
+	$tool = null;
+	foreach (api_schema() as $route) {
+		if ($route['id'] === 'forms.submission_get') {
+			$tool = pg_mcp_tool_from_route($route);
+		}
+	}
+	pg_assert_contains('preview_kind', $tool['description'], 'the MCP tool says what the link opens');
+	pg_assert_same(array(), pg_mcp_tool_over_budget($tool), 'within the tool budget');
+}
+
 // The route is a forms:read route and an MCP tool.
 function test_api_form_record_view_is_a_tool()
 {

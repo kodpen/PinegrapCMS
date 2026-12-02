@@ -159,7 +159,7 @@ function pg_feedback_message_send($row, $survey, $reminder)
             return false;
         }
 
-        $queued = pg_sms_enqueue((string) $row['recipient'], pg_feedback_sms_text($store, $texts['question'], $links['page'], (bool) $reminder),
+        $queued = pg_sms_enqueue(pg_sms_dial((string) $row['recipient']), pg_feedback_sms_text($store, $texts['question'], $links['page'], (bool) $reminder),
             ((int) $survey['purpose'] === 1) ? 'marketing' : 'feedback',
             array('reference' => 'feedback:' . (int) $row['id'] . ($reminder ? ':r' : ''), 'expires_at' => time() + 86400));
 

@@ -240,7 +240,9 @@ function erp_signature_store($doc_type, $doc_id, $png, $context = array())
         'signer_name' => $signer_name,
         'signed_at' => time(),
         'ip_address' => substr(function_exists('waf_client_ip') ? (string) waf_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45),
-        'user_agent' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255),
+        // Valid UTF-8 cut on a character: the column would drop a stray
+        // byte and what follows it, and the record would fail its seal.
+        'user_agent' => pg_signature_record_text($_SERVER['HTTP_USER_AGENT'] ?? '', 255),
         'user_id' => $user_id,
     );
     $record['seal'] = erp_signature_seal($record);

@@ -46,6 +46,7 @@ if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL')) {
 
 require_once(dirname(dirname(__FILE__)) . '/list_order.php');
 require_once(dirname(__FILE__) . '/form_record_view.php');
+require_once(dirname(__FILE__) . '/form_reply.php');
 
 // The condition that keeps a query to the forms an owner may open, on the
 // column that holds the form's page id; empty from the manager role up, which
@@ -696,6 +697,8 @@ function api_form_submission_present($row, $values) {
 
 	$state = pg_form_payment_state($row);
 
+	$preview = api_form_submission_preview(isset($row['record_url']) ? $row['record_url'] : null, !empty($row['record_visible']), $row['id']);
+
 	return array(
 		'id'                => (int)$row['id'],
 		'form_id'           => (int)$row['page_id'],
@@ -722,8 +725,40 @@ function api_form_submission_present($row, $values) {
 		// live_when (api_form_visible_ids()), set by the handler beside the
 		// row.
 		'visible'           => !empty($row['record_visible']),
+		// Always an address: the record page when the record is live, the
+		// panel's record screen otherwise (api_form_submission_preview()).
+		'preview_url'       => $preview['url'],
+		'preview_kind'      => $preview['kind'],
+		// Someone of the staff wrote to the person who sent it: a reply from
+		// the panel or the API, or a comment in its conversation on the site
+		// (pg_form_answered_sql(), the Submitted Forms screen's "Answered").
+		'answered'          => !empty($row['answered']),
 		'values'            => $values
 	);
+
+}
+
+// Where a person can look at a record now, and what that link opens: the
+// public record page ('page') when the record is live and a page shows it,
+// else the panel's record screen ('panel'), which asks for a sign-in and lets
+// only staff who may read the form's records past its own checks. Nothing
+// here opens a hidden record without signing in. $panel_base is the panel
+// folder's absolute address with its trailing slash; null reads the site's.
+function api_form_submission_preview($record_url, $visible, $id, $panel_base = null) {
+
+	if ($visible && ($record_url !== null) && ((string)$record_url !== '')) {
+
+		return array('url' => (string)$record_url, 'kind' => 'page');
+
+	}
+
+	if ($panel_base === null) {
+
+		$panel_base = (defined('URL_SCHEME') ? URL_SCHEME : 'https://') . (defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '') . (defined('PATH') ? PATH : '/') . (defined('SOFTWARE_DIRECTORY') ? SOFTWARE_DIRECTORY : '') . '/';
+
+	}
+
+	return array('url' => $panel_base . 'view_submitted_form.php?id=' . (int)$id, 'kind' => 'panel');
 
 }
 
@@ -1381,14 +1416,16 @@ function api_form_submission_select() {
 
 		return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
 				forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
-				forms.order_id, forms.paid_at, orders.order_number
+				forms.order_id, forms.paid_at, orders.order_number,
+				" . pg_form_answered_sql('forms') . " AS answered
 			FROM forms
 			LEFT JOIN orders ON orders.id = forms.order_id";
 
 	}
 
 	return "SELECT forms.id, forms.page_id, forms.reference_code, forms.address_name, forms.complete,
-			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp
+			forms.contact_id, forms.quiz_score, forms.submitted_timestamp, forms.last_modified_timestamp,
+			" . pg_form_answered_sql('forms') . " AS answered
 		FROM forms";
 
 }
@@ -2942,6 +2979,9 @@ function api_form_submission_schema() {
 		'paid'              => 'boolean?',
 		'url'               => 'string?',
 		'visible'           => 'boolean',
+		'preview_url'       => 'string',
+		'preview_kind'      => 'string',
+		'answered'          => 'boolean',
 		'values'            => array(array(
 			'field_id' => 'integer',
 			'name'     => 'string',

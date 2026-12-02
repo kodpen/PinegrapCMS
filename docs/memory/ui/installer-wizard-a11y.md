@@ -1,17 +1,17 @@
 ---
 name: installer-wizard-a11y
-description: Installer wizard (install/index.php) from the keyboard and a screen reader: focus on step change, step status, rail current/Completed, step problems, the announced run, choice cards
+description: Installer wizard (install/index.php) from the keyboard and a screen reader: focus on step change, step status, step line current/Completed, field faults, the announced run, choice cards
 ---
 
 ## Where does focus go when the step changes?
-- `pg_install_set_step(step, move_focus)`: Continue, Back and the rail pass `true`, because the panel holding the focused button is hidden. Focus goes to the new panel's first `.card-header` (`tabindex=-1`); a refused step focuses its first `[aria-invalid]` field, or keeps focus when the refused step is the one already open. The install/upgrade switch calls it without `true`.
+- `pg_install_set_step(step, move_focus)`: Continue, Back and the rail pass `true`, because the panel holding the focused button is hidden. Focus goes to the new step's heading (`h1.pg-install-heading`, `tabindex=-1`; the Design step's `.card-header`); a refused step focuses its first `[aria-invalid]` field, or keeps focus when the refused step is the one already open. The install/upgrade switch calls it without `true`.
 
-## What does the rail say?
-- `aria-current="step"` sits on the focusable `button.pg-install-step`, not the `li`; the current look is `.pg-install-step[aria-current="step"]`. A finished step's button holds a visually hidden 'Completed' (`.pg-step-done-text`, `hidden` toggled in `pg_install_set_step()`).
+## What does the step line say?
+- Since ND4 `aria-current="step"` sits on the `li`, as the Step line pattern draws it; only a finished step's `button.pg-install-step` is enabled (a way back), the current and later ones are `disabled`. A finished step's button holds a visually hidden 'Completed' (`.pg-step-done-text`, `hidden` toggled in `pg_install_set_step()`).
 
 ## How are the step and its problems announced?
-- `#pg_step_status` (visually hidden `role=status`) reads 'Step 2/5: title' from the existing keys 'Step' and '{var:1} of {var:2}', counting the steps walked (4 for a backup, `pg_install_show_count()`); the visible line beside it is `aria-hidden`.
-- Step problems: `.pg-step-problem` is `role=alert`; `aria-invalid` is set and cleared with `.is-invalid`.
+- `#pg_step_status` (visually hidden `role=status`) reads 'Step 2 of 5: title' from the existing keys 'Step' and '{var:1} of {var:2}', counting the steps walked (4 for a backup, `pg_install_show_count()`); the phone's visible line is `aria-hidden`.
+- Field faults: the line under the field (`#<field>_error`, named in the field's `aria-describedby`) and `aria-invalid` on the field; a problem without a field is a `.pg-step-problem` `role=alert` line (`platform/install-screen-frame.md`).
 
 ## How is the install run announced?
 - The run: Install/upgrade start focuses `#pg_run_area` (`pg_install_focus_run()`, the start buttons are hidden); `#pg_run_now` is `role=status`, the bar `aria-hidden` beside its percent; console ▲/✗ carry hidden 'Warning'/'Error' in both `pg_install_stream_step()` copies; every result put into `#pg_run_result` is focused (`pg_install_focus_result()`). `#pg_reinstall_message` is `role=alert` and the reinstall box takes focus.

@@ -93364,6 +93364,10 @@ const StyleDesigner = (function () {
             if (review) facts.push(_sdT('Approved {var:1} of {var:2} pages', [String(review.approved), String(review.pages)]));
             if (l.approval && l.approver_name) facts.push(_sdT('Approver: {var}', l.approver_name));
             if (l.approval && l.answer_by) facts.push(_sdT('Answer by: {var}', l.answer_by));
+            // The design's pages opened through the link, of the pages it has
+            // now; a link nothing was opened through says no more.
+            var pagesList = Array.isArray(l.pages_opened) ? l.pages_opened : [];
+            var opened = pagesList.filter(function (pg) { return pg.opened_at > 0; }).length;
             var showable = state.canShow && l.can_show && !revoked;
             return '<li class="list-group-item px-3 py-3" data-ps-id="' + esc(String(l.id)) + '" data-ps-count="' + esc(String(count)) + '">' +
                        '<div class="d-flex flex-wrap align-items-center gap-3">' +
@@ -93376,7 +93380,17 @@ const StyleDesigner = (function () {
                            '</div>' +
                        '</div>' +
                        '<div class="fg-secondary mt-1">' + facts.map(esc).join(' · ') +
-                           (l.created_by_name ? ' · ' + esc(_sdT('Made by {var}', l.created_by_name)) : '') + '</div>' +
+                           (l.created_by_name ? ' · ' + esc(_sdT('Made by {var}', l.created_by_name)) : '') +
+                           (opened ? ' · ' + esc(_sdT('{var:1} of {var:2} pages opened', [String(opened), String(pagesList.length)])) +
+                               ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-ps-pages aria-expanded="false">' + esc(_sdT('Show pages')) + '</button>' : '') +
+                       '</div>' +
+                       (opened ? '<ul class="list-unstyled small mt-2 mb-0 d-none" data-ps-pages-list>' + pagesList.map(function (pg) {
+                           return '<li class="d-flex gap-2">' +
+                                      (pg.opened_at > 0 ? '<span class="bi bi-check-lg fg-success" aria-hidden="true"></span>' : '<span class="fg-secondary" aria-hidden="true">–</span>') +
+                                      '<span>' + esc(pg.label) + '</span>' +
+                                      (pg.opened_at > 0 ? '<span class="fg-secondary">' + esc(_sdT('First opened: {var}', when(pg.opened_at))) + '</span>' : '<span class="visually-hidden">' + esc(_sdT('Not opened yet')) + '</span>') +
+                                  '</li>';
+                       }).join('') + '</ul>' : '') +
                        '<div data-ps-address></div>' +
                    '</li>';
         };
@@ -93458,6 +93472,14 @@ const StyleDesigner = (function () {
                 return;
             }
             var item = e.target.closest('[data-ps-id]');
+            var pagesBtn = e.target.closest('[data-ps-pages]');
+            if (item && pagesBtn) {
+                var pagesEl = item.querySelector('[data-ps-pages-list]');
+                var open = pagesEl.classList.toggle('d-none') === false;
+                pagesBtn.textContent = open ? _sdT('Hide pages') : _sdT('Show pages');
+                pagesBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+                return;
+            }
             var btn = e.target.closest('[data-ps-copy],[data-ps-show],[data-ps-revoke],[data-ps-comments-delete]');
             if (!item || !btn || btn.disabled) return;
             var id = parseInt(item.getAttribute('data-ps-id'), 10);
@@ -101376,7 +101398,8 @@ const StyleDesigner = (function () {
     // the first time something asks for it. _sdPartLoad() answers a promise
     // that settles once every file of the part has run, in order; asked again
     // it answers the same promise, and after a failure the next ask tries
-    // again. A part the screen did not hand over is refused.
+    // again. A part the screen did not hand over is refused. A part's
+    // stylesheet comes first in its list and is added as a <link>.
     var _sdParts = {};
 
     function _sdPartUrls(name) {
@@ -101391,9 +101414,15 @@ const StyleDesigner = (function () {
 
     function _sdPartScript(url) {
         return new Promise(function (resolve, reject) {
-            var s = document.createElement('script');
-            s.src = url;
-            s.async = false;
+            var css = /\.css(\?|$)/.test(url);
+            var s = document.createElement(css ? 'link' : 'script');
+            if (css) {
+                s.rel = 'stylesheet';
+                s.href = url;
+            } else {
+                s.src = url;
+                s.async = false;
+            }
             s.onload = function () { resolve(); };
             s.onerror = function () {
                 if (s.parentNode) s.parentNode.removeChild(s);

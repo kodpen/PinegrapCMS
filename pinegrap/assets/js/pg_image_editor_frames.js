@@ -240,9 +240,7 @@
         var self = this, l = this.frameTaken(), reader;
 
         if (!l) {
-            addPicture.call(this, file);
-
-            return;
+            return addPicture.call(this, file);
         }
 
         reader = new FileReader();

@@ -355,7 +355,7 @@ function pg_notify_page_details($kind, $targets, $groups, $events, $ready, $job_
     } else {
 
         if (!$job_on) {
-            $body .= '<div class="alert theme-warning small py-3 mb-4">' . h(lang('Messages are sent by the Webhook delivery job, which has to be selected under Cron Jobs. The test button sends at once.')) . '</div>';
+            $body .= '<div class="alert theme-warning small py-3 mb-4">' . h(lang('Messages are sent by the Webhook delivery job, which has to be selected under Scheduled jobs. The test button sends at once.')) . '</div>';
         }
 
         foreach ((array) $targets as $target) {

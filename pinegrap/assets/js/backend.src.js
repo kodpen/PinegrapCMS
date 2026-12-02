@@ -131,6 +131,24 @@ window.pgSettingsFoldPick = function (keys, asks) {
     return '';
 };
 
+// The open row of each list of folded rows inside scope, in reading order. A
+// category with tabs (E-mail) holds a list a tab, each with a row of its own
+// open; a list with none open is left out.
+window.pgSettingsFoldOpenKeys = function (scope) {
+    var lists = scope ? scope.querySelectorAll('.pg-set-fold') : [];
+    var keys = [];
+
+    for (var i = 0; i < lists.length; i++) {
+        var open = lists[i].querySelector(':scope > .pg-set-fold-item.is-open');
+
+        if (open) {
+            keys.push(String(open.getAttribute('data-pg-fold') || ''));
+        }
+    }
+
+    return keys;
+};
+
 // The tabs of a settings category (E-mail's Sending and Mailboxes): a tab
 // shows its panel and hides the others, every panel's fields still post. The
 // tab is kept in the address: #settings/<category>/<panel id> in the dialog,
@@ -338,6 +356,20 @@ window.pgSettingsFoldPick = function (keys, asks) {
         }
     };
 
+    // The nearest box that may scroll: the dialog's pane, or none on a
+    // screen of its own (the page scrolls). Whether it overflows is not
+    // asked: a pane that no longer does must not hand the shift to the page
+    // behind the dialog.
+    function scroller(el) {
+        for (var node = el.parentElement; node && (node !== document.body); node = node.parentElement) {
+            if (/(auto|scroll)/.test(window.getComputedStyle(node).overflowY)) {
+                return node;
+            }
+        }
+
+        return null;
+    }
+
     document.addEventListener('click', function (event) {
         var head = event.target.closest ? event.target.closest('.pg-set-fold-head') : null;
         var item = head ? head.parentNode : null;
@@ -346,10 +378,27 @@ window.pgSettingsFoldPick = function (keys, asks) {
             return;
         }
 
+        // Opening a row folds the open one; when that one stood above, its
+        // body leaves and the clicked head would be carried up out of view.
+        // The head stays where it was clicked.
+        var top = head.getBoundingClientRect().top;
+
         if (item.classList.contains('is-open')) {
             setOpen(item, false);
         } else {
             window.pgSettingsFoldOpen(item);
+        }
+
+        var shift = head.getBoundingClientRect().top - top;
+
+        if (Math.abs(shift) >= 1) {
+            var box = scroller(head);
+
+            if (box) {
+                box.scrollTop += shift;
+            } else {
+                window.scrollBy(0, shift);
+            }
         }
     });
 })();
@@ -852,7 +901,7 @@ $(document).ready(function () {
     // Double submits are stopped on the form instead (see below), and a
     // screen that sends its own request disables its button for exactly as
     // long as that request runs.
-    $('a:not(.no-submit),button[type=submit]:not(.no-submit),button[type=button]:not(.no-submit)').on('click', function () {
+    $('a:not(.no-submit),button[type=submit]:not(.no-submit),button[type=button]:not(.no-submit)').on('click', function (event) {
         var el = $(this);
         var confirm_content = el.attr("data-confirm-content");
         var confirm_action = el.attr("data-confirm-action");
@@ -917,9 +966,18 @@ $(document).ready(function () {
             });
             return false;
         }
-        // if its not autoconfirmed btn and there is confirm content in this button
+        // A single record's button (Delete on Edit User) asks in the panel's
+        // dialog too: the click is stopped, and a yes sends it again, which
+        // lands here already answered (pgConfirmClick()). The browser's box
+        // stays for a page without the dialog and for a bulk action that
+        // goes on to data-confirm-action.
         if (autoconfirm == false && confirm_content) {
-            if (confirm(confirm_content) == true) {
+            if (window.pgConfirmAnswered && window.pgConfirmAnswered(this)) {
+                confirmation = true;
+            } else if (result != true && typeof window.pgConfirm === 'function') {
+                window.pgConfirmClick(this, event);
+                return false;
+            } else if (confirm(confirm_content) == true) {
                 confirmation = true;
             }
         }
@@ -1072,6 +1130,13 @@ $(document).ready(function () {
                 // for when focus is on the toolbar.
                 case 'e':
                     var grid_toggle = $(parent.document).find('#grid_toggle');
+
+                    // A page built in the Page Design Studio has no edit-mode
+                    // toggle but a button that opens the editor, as the site
+                    // page's own shortcut knows (frontend.src.js).
+                    if (!grid_toggle.length) {
+                        grid_toggle = $(parent.document).find('#pg_visual_edit');
+                    }
 
                     if (grid_toggle.length) {
                         event.preventDefault();
@@ -3311,9 +3376,7 @@ function software_image_picker(properties) {
 // the page are not asked twice.
 $(function () {
     $(document).on('click', '.pg-list-table button.no-submit[data-confirm-content]', function (event) {
-        if (!window.confirm($(this).attr('data-confirm-content'))) {
-            event.preventDefault();
-        }
+        window.pgConfirmClick(this, event);
     });
 });
 
@@ -4422,10 +4485,11 @@ function pg_bell_refused(response, xhr) {
 // The Workspace count the bell's answer carries after a read or a delete
 // (pg_notification_notice_count()), painted on the menu's Workspace row; the
 // Workspace list, where it is drawn, asks for its rows' counts again
-// (workspace_side.js).
+// (workspace_side.js). Where it is not loaded the row takes its whole count
+// (menu_notices, with the direct messages and the chat).
 function pg_bell_notice_count(response) {
     if (response && (typeof response.notices === 'number') && window.PGWsSide && (typeof window.PGWsSide.notices === 'function')) {
-        window.PGWsSide.notices(response.notices);
+        window.PGWsSide.notices(response.notices, response.menu_notices);
     }
 }
 
@@ -8885,9 +8949,7 @@ $(function () {
     // the control so the wording stays with the thing being confirmed, and
     // stays translated by PHP.
     $(document).on('click', '.pg-job-btn[data-confirm-content], [data-pg-tool][data-confirm-content]', function (event) {
-        if (!window.confirm($(this).attr('data-confirm-content'))) {
-            event.preventDefault();
-        }
+        window.pgConfirmClick(this, event);
     });
 
     // Redrawing the whole card once a job has changed what it reports.
@@ -9022,8 +9084,10 @@ $(function () {
     // used to be a link that took the card away) and the CA bundle update.
     //
     // A job that asks first is asked by the delegated data-confirm-content
-    // handler above, which runs first and calls preventDefault() on a "no"; a
-    // <button> has no default action to stop, so the flag is read here.
+    // handler above, which runs first: while it asks, the click stops there,
+    // and the yes sends it again; the browser's box (no panel dialog) calls
+    // preventDefault() on a "no", and a <button> has no default action to
+    // stop, so the flag is read here.
     $(document).on('click', '[data-pg-tool]', function (event) {
 
         var $button = $(this);
@@ -11066,10 +11130,14 @@ function pg_poll_while_visible(poll, ms) {
     };
 
     /**
-     * pgConfirm({title, message, confirmText, cancelText, variant, link}): Promise<bool>
+     * pgConfirm({title, message, confirmText, cancelText, variant, link, look, afterClose}): Promise<bool>
      * variant: danger (default) | primary | warning
      * link: optional {href, text}, a link after the message (a bulk
      * button's data-confirm-link-href and data-confirm-link-text)
+     * look: 'a' draws look A's buttons: "Cancel" quiet, the main button
+     * the soft rose one for danger, the filled one otherwise
+     * afterClose: true answers only once the dialog has closed; until then
+     * the page is inert and a click() sent to it does nothing
      */
     window.pgConfirm = function (opts) {
         opts = opts || {};
@@ -11079,6 +11147,11 @@ function pg_poll_while_visible(poll, ms) {
         var cancelText = opts.cancelText != null ? String(opts.cancelText) : lang('Cancel');
         var variantWhitelist = { danger: 1, primary: 1, warning: 1, success: 1 };
         var variant = variantWhitelist[opts.variant] ? opts.variant : 'danger';
+        var lookA = (opts.look === 'a');
+        var cancelClass = lookA ? 'pg-button pg-button-quiet' : 'btn btn-solid theme-secondary';
+        var confirmClass = lookA
+            ? (variant === 'danger' ? 'pg-button pg-button-danger' : 'pg-button pg-button-fill')
+            : 'btn btn-solid theme-' + variant;
         var linkHtml = (opts.link && opts.link.href && opts.link.text)
             ? ' <a href="' + escapeHtml(String(opts.link.href)) + '">' + escapeHtml(String(opts.link.text)) + '</a>'
             : '';
@@ -11096,18 +11169,20 @@ function pg_poll_while_visible(poll, ms) {
             modalEl.innerHTML =
                 '<div class="dialog-header">' +
                             '<h5 class="dialog-title" id="pg-confirm-title">' + escapeHtml(title) + '</h5>' +
-                            '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>' +
+                            // Look A's confirm has no close button: Cancel and Esc close it.
+                            (lookA ? '' : '<button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' + escapeHtml(lang('Close')) + '"></button>') +
                         '</div>' +
                         // A question asked in its title alone ("You have
                         // unsaved changes.") draws no empty band under it.
                         ((message !== '' || linkHtml !== '') ? '<div class="dialog-body pg-confirm-body">' + escapeHtml(message) + linkHtml + '</div>' : '') +
                         '<div class="dialog-footer">' +
-                            '<button type="button" class="btn btn-solid theme-secondary" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
-                            '<button type="button" class="btn btn-solid theme-' + variant + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
+                            '<button type="button" class="' + cancelClass + '" data-pg-action="cancel" data-bs-dismiss="dialog">' + escapeHtml(cancelText) + '</button>' +
+                            '<button type="button" class="' + confirmClass + '" data-pg-action="confirm">' + escapeHtml(confirmText) + '</button>' +
                         '</div>';
             document.body.appendChild(modalEl);
 
             var resolved = false;
+            var chosen = false;
             function done(value) {
                 if (resolved) return;
                 resolved = true;
@@ -11119,21 +11194,46 @@ function pg_poll_while_visible(poll, ms) {
             if (!modal) {
                 // Fallback: native confirm if Bootstrap not loaded
                 modalEl.remove();
-                done(window.confirm(message));
+                // A question asked in its title alone is still asked.
+                done(window.confirm(message !== '' ? message : title));
                 return;
             }
 
+            // A hide asked for while the dialog is still opening is ignored
+            // by Bootstrap, so it waits for the dialog to be shown.
+            var shown = false;
+            var hideWhenShown = false;
+            function close() {
+                if (shown) {
+                    modal.hide();
+                } else {
+                    hideWhenShown = true;
+                }
+            }
+
             modalEl.querySelector('[data-pg-action="confirm"]').addEventListener('click', function () {
-                done(true);
-                modal.hide();
+                chosen = true;
+                if (!opts.afterClose) {
+                    done(true);
+                }
+                close();
+            });
+            modalEl.querySelector('[data-pg-action="cancel"]').addEventListener('click', function () {
+                chosen = false;
+                close();
             });
             pgUI.dialog.on(modalEl, 'hidden', function () {
-                done(false); // dismiss/cancel/escape -> false
+                done(chosen); // dismiss/cancel/escape -> false
                 modalEl.remove();
             });
             modal.show();
             // Move focus to confirm button after show, for keyboard users
             pgUI.dialog.on(modalEl, 'shown', function () {
+                shown = true;
+                if (hideWhenShown) {
+                    modal.hide();
+                    return;
+                }
                 var btn = modalEl.querySelector('[data-pg-action="confirm"]');
                 if (btn) btn.focus();
             });
@@ -12939,6 +13039,7 @@ var pgSettingsModal = (function () {
     // card the reader may open, with its keywords and the labels it draws.
     var index = null;           // the rows, once in
     var indexing = null;        // the request on its way
+    var seek = null;            // {card, field} of the hit clicked last, for jump()
 
     // Case and Turkish letters folded, so "ŞİFRE", "sifre" and "şifre" meet.
     function fold(text) {
@@ -13052,6 +13153,59 @@ var pgSettingsModal = (function () {
         return { rank: -1, field: '', fit: 0 };
     }
 
+    // A label's text as pg_settings_card_labels() keeps it: spaces folded,
+    // no trailing colon or star; then case and Turkish letters folded.
+    function labelText(text) {
+
+        return fold(String(text || '').replace(/\s+/g, ' ').trim().replace(/[\s:*]+$/, ''));
+    }
+
+    // Which of a card's label texts is the field a hit named: its place in
+    // the list, -1 for none.
+    function labelAt(texts, field) {
+
+        var want = labelText(field);
+
+        if (want === '') {
+            return -1;
+        }
+
+        for (var i = 0; i < texts.length; i++) {
+            if (labelText(texts[i]) === want) {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // The label, legend or heading inside a card that a hit named, or null.
+    function fieldIn(card, field) {
+
+        var nodes = card.querySelectorAll('label, legend, h2, h3, h4, h5, h6');
+        var at = labelAt(Array.prototype.map.call(nodes, function (node) { return node.textContent; }), field);
+
+        return (at < 0) ? null : nodes[at];
+    }
+
+    // What shows the found field: the label, or for a label only a screen
+    // reader reads (a code field's), the head of its sub-fold or the field.
+    function markOf(spot) {
+
+        if (!spot.classList.contains('visually-hidden')) {
+            return spot;
+        }
+
+        var fold = spot.closest('details');
+        var head = fold ? fold.querySelector(':scope > summary') : null;
+
+        if (head) {
+            return head;
+        }
+
+        return (spot.control && spot.control.getClientRects().length) ? spot.control : spot;
+    }
+
     // The rows that answer the query, best first: by rank, then by fit, then
     // in the order of the list.
     function rankHits(rows, q) {
@@ -13128,7 +13282,8 @@ var pgSettingsModal = (function () {
             }
 
             return '<button type="button" class="pg-sm-link pg-sm-hit"'
-                + ' data-hit-pane="' + escapeText(hit.row.pane) + '" data-hit-card="' + escapeText(hit.row.card) + '">'
+                + ' data-hit-pane="' + escapeText(hit.row.pane) + '" data-hit-card="' + escapeText(hit.row.card) + '"'
+                + (hit.field ? ' data-hit-field="' + escapeText(hit.field) + '"' : '') + '>'
                 + '<i class="bi ' + (hit.row.card ? 'bi-card-heading' : 'bi-folder2') + '" aria-hidden="true"></i>'
                 + text + '</button>';
         }).join('');
@@ -13227,9 +13382,13 @@ var pgSettingsModal = (function () {
         // #settings/<category>/<card> link does; the hits stay up, so the
         // next one is a click away. A tool's hit is a plain link and is
         // followed as one.
+        // A hit found by a field's label brings that field into view.
         $(el).on('click', 'button.pg-sm-hit', function () {
+            var card = this.getAttribute('data-hit-card') || '';
+
+            seek = card ? { card: card, field: this.getAttribute('data-hit-field') || '' } : null;
             drawer(false);
-            open(this.getAttribute('data-hit-pane'), this.getAttribute('data-hit-card') || '');
+            open(this.getAttribute('data-hit-pane'), card);
         });
     }
 
@@ -13889,6 +14048,34 @@ var pgSettingsModal = (function () {
             window.pgSettingsFoldReveal(card);
 
             form.scrollTop += card.getBoundingClientRect().top - form.getBoundingClientRect().top - 8;
+
+            // A search hit that named a field: the field, out of a shut
+            // sub-fold, scrolled to and marked, as a long card would leave
+            // it below the pane. A field a switch keeps hidden stays at the
+            // card's top.
+            var spot = (seek && (seek.card === section) && seek.field) ? fieldIn(card, seek.field) : null;
+
+            seek = null;
+
+            if (spot) {
+                window.pgSettingsUnfold(spot, card);
+
+                if (spot.getClientRects().length) {
+                    var box = form.getBoundingClientRect();
+
+                    // Moved only when it is not in view below the card's top.
+                    if (spot.getBoundingClientRect().bottom > box.bottom - 16) {
+                        form.scrollTop += spot.getBoundingClientRect().top - box.top - 48;
+                    }
+
+                    var mark = markOf(spot);
+
+                    mark.classList.remove('pg-sm-found');
+                    void mark.offsetWidth;
+                    mark.classList.add('pg-sm-found');
+                    window.setTimeout(function () { mark.classList.remove('pg-sm-found'); }, 2000);
+                }
+            }
         });
     }
 
@@ -14238,15 +14425,18 @@ window.pgCodeEditorReady = function (markup, done) {
 
         locate(key);
 
-        // The folded row open before a save stays open; the pane read first
-        // keeps the row the server chose (the first part that needs
-        // attention). reopen() below may open the row of its drawer instead.
+        // The folded row open before a save stays open, in each list of rows
+        // (a tab has its own); the pane read first keeps the row the server
+        // chose (the first part that needs attention). reopen() below may
+        // open the row of its drawer instead.
         if (place) {
-            var folds = $pane.find('.pg-set-fold-item').map(function () {
-                return this.getAttribute('data-pg-fold');
-            }).get();
+            $pane.find('.pg-set-fold').each(function () {
+                var keys = $(this).children('.pg-set-fold-item').map(function () {
+                    return this.getAttribute('data-pg-fold');
+                }).get();
 
-            window.pgSettingsFoldOpenKey($pane[0], window.pgSettingsFoldPick(folds, [place.fold]));
+                window.pgSettingsFoldOpenKey(this, window.pgSettingsFoldPick(keys, place.folds));
+            });
         }
 
         if (place) {
@@ -14488,7 +14678,7 @@ window.pgCodeEditorReady = function (markup, done) {
 
         return {
             scroll: form.scrollTop,
-            fold: window.pgSettingsFoldKey(form),
+            folds: window.pgSettingsFoldOpenKeys(form),
             drawer: keep ? from.id : '',
             drawerScroll: (keep && body) ? body.scrollTop : 0
         };
@@ -15256,6 +15446,144 @@ window.pgConfirmForm = function (form) {
     }
 
     return Promise.resolve(window.confirm(sentence));
+};
+
+
+/**
+ * The main button's label in a control's question: the pressed control's own
+ * words (its text, an input's value, its aria-label), never "OK".
+ *
+ * @param {string} text
+ * @param {string} value
+ * @param {string} aria
+ * @return {string} '' when the control has no words
+ */
+function pgConfirmButtonLabel(text, value, aria) {
+
+    var words = [text, value, aria];
+
+    for (var i = 0; i < words.length; i++) {
+        var w = String(words[i] == null ? '' : words[i]).replace(/\s+/g, ' ').trim();
+
+        if (w !== '') {
+            return w;
+        }
+    }
+
+    return '';
+}
+
+/**
+ * Whether a control's act deletes: the danger tone on it, or a name or value
+ * that names a delete (submit_delete, "Delete"). A delete is asked with the
+ * soft rose button, anything else with the filled one.
+ *
+ * @param {string} className
+ * @param {string} name
+ * @param {string} value
+ * @return {boolean}
+ */
+function pgConfirmButtonDeletes(className, name, value) {
+
+    if (/(^|\s)(theme-danger|pg-button-danger|btn-danger)(\s|$)/.test(String(className || ''))) {
+        return true;
+    }
+
+    return /delete|remove|purge|erase|destroy/i.test(String(name || '') + ' ' + String(value || ''));
+}
+
+/**
+ * Where a control's question goes in the dialog: a short first sentence
+ * ending in a question mark is the title and the rest the line under it;
+ * otherwise the control's label is the title and the question the line.
+ *
+ * @param {string} question
+ * @param {string} label
+ * @return {{title: string, message: string}}
+ */
+function pgConfirmQuestionParts(question, label) {
+
+    var q = String(question || '').trim();
+    var at = q.indexOf('?');
+
+    if ((at > 0) && (at < 90)) {
+        return { title: q.substring(0, at + 1), message: q.substring(at + 1).trim() };
+    }
+
+    return { title: String(label || ''), message: q };
+}
+
+/**
+ * Whether this click is the one a yes in pgConfirmClick() sent again. The
+ * mark lasts for that one click: every handler it reaches sees it, then it is
+ * gone, so nothing stays answered for a later Return or Ctrl+S.
+ *
+ * @param {Element} el
+ * @return {boolean}
+ */
+window.pgConfirmAnswered = function (el) {
+    return !!(el && el.pgConfirmAnswered);
+};
+
+/**
+ * A control's data-confirm-content question, asked when it is clicked (before
+ * the browser checks the form's fields, as it always was) in the panel's own
+ * dialog. The click is stopped while it asks; after a yes it is sent again
+ * once the dialog has closed, so a submit button goes out with its name and
+ * value and every other handler of the control runs as for a press. After a
+ * no nothing happens. Without the panel's dialog the browser's box answers
+ * at once and a no cancels the click.
+ *
+ * @param {Element} el
+ * @param {Event|jQuery.Event} event
+ * @return {boolean} true when the click goes on now
+ */
+window.pgConfirmClick = function (el, event) {
+
+    var question = el.getAttribute('data-confirm-content') || '';
+
+    if ((question === '') || window.pgConfirmAnswered(el)) {
+        return true;
+    }
+
+    if (typeof window.pgConfirm !== 'function') {
+        if (window.confirm(question)) {
+            return true;
+        }
+        event.preventDefault();
+        return false;
+    }
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    var label = pgConfirmButtonLabel(el.textContent, el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
+    var parts = pgConfirmQuestionParts(question, label || lang('Confirm'));
+    var linkHref = el.getAttribute('data-confirm-link-href');
+
+    window.pgConfirm({
+        title: parts.title,
+        message: parts.message,
+        link: linkHref ? { href: linkHref, text: el.getAttribute('data-confirm-link-text') || '' } : null,
+        confirmText: label || lang('Confirm'),
+        variant: pgConfirmButtonDeletes(el.className, el.getAttribute('name'), el.getAttribute('value')) ? 'danger' : 'primary',
+        look: 'a',
+        afterClose: true
+    }).then(function (ok) {
+        if (!ok || !el.isConnected) {
+            return;
+        }
+        el.pgConfirmAnswered = true;
+        try {
+            el.click();
+        } finally {
+            window.setTimeout(function () {
+                el.pgConfirmAnswered = false;
+            }, 0);
+        }
+    });
+
+    return false;
 };
 
 

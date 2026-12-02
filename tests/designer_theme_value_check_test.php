@@ -79,6 +79,6 @@ function test_designer_theme_value_check_wiring()
 	pg_assert_true(($check !== false) && ($write !== false), 'a typed value is checked before it is written');
 	pg_assert_contains("if (!_sdThemeValueOk(value, null)) return false;", $source, 'the part\'s write refuses it too');
 
-	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css');
+	$css = pg_css_bundle_text('assets/css/style_designer.min.css');
 	pg_assert_contains('.sd-theme-row-text.is-invalid', $css, 'a refused box is marked');
 }

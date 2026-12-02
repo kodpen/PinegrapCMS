@@ -1089,3 +1089,133 @@ function test_prototype_links_api_presenter_matches_its_schema_and_hides_the_tok
 	pg_assert_false(strpos((string) json_encode($out), str_repeat('a', 64)) !== false, 'no token hash');
 	pg_assert_false(strpos((string) json_encode($out), 'x:y') !== false, 'no sealed token');
 }
+
+function test_prototype_links_page_open_sql_appends_one_pair_a_page_up_to_the_limit()
+{
+	$sql = pg_proto_link_page_open_sql(7, 12, 1900000000);
+
+	// The pair is appended to what the column holds, NULL at first.
+	pg_assert_contains("SET pages_opened = CONCAT(IFNULL(pages_opened, ''), '12:1900000000,')", $sql);
+	pg_assert_contains("WHERE id = '7'", $sql);
+	// Only while no pair of that page is kept: read from the row in the
+	// database, so two browsers at once write it once.
+	pg_assert_contains("LOCATE(',12:', CONCAT(',', pages_opened)) = 0", $sql);
+	// And while fewer than 200 pairs are kept (each pair ends with a comma).
+	pg_assert_contains("LENGTH(pages_opened) - LENGTH(REPLACE(pages_opened, ',', '')) < 200", $sql);
+	pg_assert_contains('pages_opened IS NULL OR', $sql);
+	pg_assert_same(200, pg_proto_link_pages_limit());
+
+	// Whole numbers only: nothing of the input reaches the statement as text.
+	$odd = pg_proto_link_page_open_sql("7' OR 1", "12'x", '1900000000.5');
+	pg_assert_false(strpos($odd, "'7'") === false, 'the id cast');
+	pg_assert_false(strpos($odd, 'OR 1') !== false, 'no text of the id');
+	pg_assert_contains("'12:1900000000,'", $odd);
+	pg_assert_same('', pg_proto_link_page_open_sql(7, 0, 1900000000), 'no page, no statement');
+	pg_assert_same('', pg_proto_link_page_open_sql(0, 12, 1900000000), 'no link, no statement');
+}
+
+function test_prototype_links_pages_opened_reads_pairs_in_order_dropping_bad_ones()
+{
+	pg_assert_same(array(), pg_proto_link_pages_opened(null));
+	pg_assert_same(array(), pg_proto_link_pages_opened(''));
+	pg_assert_same(array(12 => 1900000000, 5 => 1900000060), pg_proto_link_pages_opened('12:1900000000,5:1900000060,'));
+	// The order of first opening is kept.
+	pg_assert_same(array(5, 12), array_keys(pg_proto_link_pages_opened('5:1900000060,12:1900000000,')));
+	// A pair that is not two whole numbers is dropped; a page's second pair
+	// is dropped, its first kept.
+	pg_assert_same(array(12 => 1900000000, 9 => 1900000200),
+		pg_proto_link_pages_opened('12:1900000000,x:1,3:-4,4:5:6,:7,0:8,12:1900000100,9:1900000200,8:,'));
+	pg_assert_same(array(), pg_proto_link_pages_opened(array('12:1')), 'not text');
+}
+
+function test_prototype_links_page_counts_only_a_person_drawing_a_page_of_a_design_link()
+{
+	$now = 1900000000;
+	$link = array('style_id' => '7', 'bundle_id' => '0', 'password_hash' => '', 'allow_comments' => '0', 'approval' => '0',
+		'expires_at' => (string) ($now + 604800), 'created_at' => (string) $now);
+
+	pg_assert_true(pg_proto_link_page_counts('GET', 'human', 12, false, true, $link));
+	// A move inside counts: the page named is how a second page is opened.
+	pg_assert_true(pg_proto_link_page_counts('get', 'human', 12, false, true, $link));
+	pg_assert_false(pg_proto_link_page_counts('HEAD', 'human', 12, false, true, $link), 'HEAD');
+	pg_assert_false(pg_proto_link_page_counts('POST', 'human', 12, false, true, $link), 'the password form');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'bot', 12, false, true, $link), 'a bot');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'preview', 12, false, true, $link), 'a messenger preview');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'human', 12, true, true, $link), 'a page asked for and passed over');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'human', 12, false, false, $link), 'the note, not the page');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'human', 0, false, true, $link), 'no page drawn');
+
+	$phone = array_merge($link, array('expires_at' => (string) ($now + pg_proto_link_phone_seconds())));
+	pg_assert_false(pg_proto_link_page_counts('GET', 'human', 12, false, true, $phone), 'a phone preview link');
+	pg_assert_false(pg_proto_link_page_counts('GET', 'human', 12, false, true, array_merge($link, array('bundle_id' => '3'))), 'a bundle link');
+}
+
+function test_prototype_links_panel_rows_list_the_design_pages_opened()
+{
+	$now = 1900000000;
+	$pages = array(
+		array('id' => 3, 'title' => 'Home', 'name' => 'home'),
+		array('id' => 5, 'title' => '', 'name' => 'about'),
+		array('id' => 8, 'title' => 'Contact', 'name' => 'contact'),
+	);
+	$row = array(
+		'id' => '4', 'style_id' => '7', 'start_page_id' => '0', 'token_hash' => str_repeat('a', 64), 'token_secret' => '',
+		'token_hint' => 'AbCdEf', 'audience' => 'anyone', 'password_hash' => null, 'password_failures' => '0',
+		'password_locked_until' => '0', 'expires_at' => (string) ($now + 604800), 'created_by' => '0',
+		'created_at' => (string) ($now - 3600), 'revoked_at' => '0', 'revoked_by' => '0', 'uses' => '2', 'last_used_at' => (string) ($now - 60),
+		'bundle_id' => '0', 'pages_opened' => '5:1899999000,99:1899999100,3:1899999200,',
+	);
+
+	$out = pg_proto_links_panel_rows(array($row), $pages, $now);
+
+	// The map's order, the label as the dialog shows it, the time or 0; page
+	// 99 was deleted since and is in neither figure.
+	pg_assert_same(array(
+		array('id' => 3, 'label' => 'Home', 'opened_at' => 1899999200),
+		array('id' => 5, 'label' => 'about', 'opened_at' => 1899999000),
+		array('id' => 8, 'label' => 'Contact', 'opened_at' => 0),
+	), $out[0]['pages_opened']);
+
+	// Nothing opened yet: every page with 0.
+	$out = pg_proto_links_panel_rows(array(array_merge($row, array('pages_opened' => null))), $pages, $now);
+	pg_assert_same(array(0, 0, 0), array_column($out[0]['pages_opened'], 'opened_at'));
+
+	// Read before the column was added, or a phone preview's link: no list.
+	$old = $row;
+	unset($old['pages_opened']);
+	$out = pg_proto_links_panel_rows(array($old), $pages, $now);
+	pg_assert_same(array(), $out[0]['pages_opened']);
+	$phone = array_merge($row, array('expires_at' => (string) ($now - 3600 + pg_proto_link_phone_seconds())));
+	$out = pg_proto_links_panel_rows(array($phone), $pages, $now);
+	pg_assert_same(array(), $out[0]['pages_opened']);
+
+	// The summary and the API's rows stay as they are.
+	pg_assert_false(array_key_exists('pages_opened', pg_proto_link_summary($row, $now)));
+}
+
+function test_prototype_links_viewer_counts_the_page_drawn_once_per_browser()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/prototype.php');
+	$at = strpos($source, 'pg_proto_link_page_counts(');
+	pg_assert_true($at !== false, 'the viewer counts pages');
+	// Settled after the page is, before the phone preview's shell.
+	pg_assert_true($at > strpos($source, '$pg_proto_start_shown = pg_proto_link_page_shown('), 'after the page is settled');
+	pg_assert_true($at < strpos($source, 'if (pg_proto_link_is_phone($pg_proto_link)) {'), 'before the phone shell');
+	pg_assert_contains('pg_proto_link_record_page($pg_proto_link, $pg_proto_start[\'id\'], $pg_proto_now);', $source);
+
+	$lib = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/prototype_links.php');
+	preg_match('~function pg_proto_link_record_page\(.*?\n}\n~s', $lib, $match);
+	$body = isset($match[0]) ? $match[0] : '';
+	pg_assert_contains("pg_schema_has('prototype_links', 'pages_opened')", $lib);
+	pg_assert_contains('pg_proto_link_pages_ready()', $body);
+	pg_assert_contains("\$_SESSION['software']['prototype_link_pages']", $body);
+	pg_assert_contains('pg_proto_link_page_open_sql(', $body);
+}
+
+function test_prototype_links_share_dialog_shows_the_pages_opened()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("_sdT('{var:1} of {var:2} pages opened'", $js);
+	pg_assert_contains("_sdT('Show pages')", $js);
+	pg_assert_contains("_sdT('Hide pages')", $js);
+}

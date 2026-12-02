@@ -309,6 +309,32 @@
         }
     });
 
+    // ── Dialog field defaults ──────────────────────────────────────────────
+    // config.dialogFieldsDefaultValues ({dialog: {tab: {field: value}}}) as
+    // the default of each named field. CKEditor 4 has no such setting of
+    // its own: the Table dialog's width 100% and border 0 were never read,
+    // and a new table was 500 px wide with a border.
+    CKEDITOR.on('dialogDefinition', function (event) {
+        var config = event.editor && event.editor.config;
+        var values = config && config.dialogFieldsDefaultValues && config.dialogFieldsDefaultValues[event.data.name];
+        var definition = event.data.definition;
+
+        if (!values || !definition) {
+            return;
+        }
+
+        for (var tab in values) {
+            if (!Object.prototype.hasOwnProperty.call(values, tab)) continue;
+            var contents = definition.getContents(tab);
+            if (!contents) continue;
+            for (var field in values[tab]) {
+                if (!Object.prototype.hasOwnProperty.call(values[tab], field)) continue;
+                var element = contents.get(field);
+                if (element) element['default'] = values[tab][field];
+            }
+        }
+    });
+
     // ── Source dialog ──────────────────────────────────────────────────────
     CKEDITOR.on('dialogDefinition', function (event) {
         if (event.data.name !== 'sourcedialog') {

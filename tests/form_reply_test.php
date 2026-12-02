@@ -270,7 +270,8 @@ function test_form_reply_send_mails_then_writes()
 	pg_assert_contains("'format'             => 'plain_text'", $source, 'plain text');
 	pg_assert_contains("'from_email_address' => EMAIL_ADDRESS", $source, 'from the site');
 	pg_assert_contains("'reply_to'", $source, 'reply-to');
-	pg_assert_contains('pg_form_reply_subject(', $source, 'the subject');
+	pg_assert_contains('pg_form_reply_check(', $source, 'the card\'s checks first');
+	pg_assert_contains('pg_form_reply_subject(', pg_test_function_source('pg_form_reply_check'), 'the subject');
 	pg_assert_false(strpos($source, "'queue'") !== false, 'sent at once, not queued');
 
 	$mail = strpos($source, 'email(array(');
@@ -278,6 +279,40 @@ function test_form_reply_send_mails_then_writes()
 	$write = strpos($source, 'pg_form_reply_write(');
 
 	pg_assert_true(($mail !== false) && ($refused > $mail) && ($write > $refused), 'written once the mailer took it');
+}
+
+// The checks before any mail, with a code the API answers by: the text is
+// refused before any query.
+function test_form_reply_check_refuses_the_text_first()
+{
+	$check = pg_form_reply_check(5, '');
+	pg_assert_same('message', $check['code'], 'empty');
+	pg_assert_same(pg_form_reply_message_error(''), $check['text'], 'the card\'s words');
+
+	$long = pg_form_reply_check(5, str_repeat('a', pg_form_reply_max_length() + 1));
+	pg_assert_same('message', $long['code'], 'too long');
+
+	$source = pg_test_function_source('pg_form_reply_check');
+	foreach (array("'no_address'", "'conversation'", "'not_found'") as $code) {
+		pg_assert_contains($code, $source, $code);
+	}
+	pg_assert_false(strpos($source, 'email(') !== false, 'the check sends nothing');
+
+	$outcome = null;
+	pg_form_reply_send(5, 1, ' ', $outcome);
+	pg_assert_same(array('code' => 'message', 'id' => 0), $outcome, 'the send says which refusal');
+}
+
+// The API reaches replies through its own reply routes only, and through
+// these helpers: GET /comments keeps leaving them out (sorted above).
+function test_form_reply_api_reply_routes_use_the_helpers()
+{
+	$code = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/api/resources/form_reply.php');
+
+	pg_assert_false((bool) preg_match('/\b(FROM|JOIN)\s+`?comments`?\b/', $code), 'no query of its own on comments');
+	pg_assert_contains('pg_form_reply_rows(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_replies'), 'the list is the card\'s');
+	pg_assert_contains('pg_form_reply_send(', form_reply_test_function('includes/api/resources/form_reply.php', 'api_form_submission_reply'), 'the send is the card\'s');
+	pg_assert_contains('pg_form_answered_sql(', form_reply_test_function('includes/api/resources/forms.php', 'api_form_submission_select'), 'answered is the screen\'s');
 }
 
 function form_reply_test_card($state)

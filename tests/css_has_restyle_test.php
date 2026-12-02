@@ -174,7 +174,7 @@ function test_css_has_restyle_detector()
 function test_panel_stylesheets_have_no_has_then_every_child()
 {
 	$dir = dirname(__DIR__) . '/pinegrap/assets/css/';
-	$files = array('backend.min.css', 'style_designer.css');
+	$files = array('backend.min.css', 'style_designer.min.css');
 	// Known and accepted: inside the Workspace's phone media query, where the
 	// page is small, and no form of it without the :has() on the strip.
 	$known = array('.ws-strip:has(.ws-catchup) .ws-pin-bar > :not(.ws-pin-text)');

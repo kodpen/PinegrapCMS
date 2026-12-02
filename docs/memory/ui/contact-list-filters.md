@@ -1,6 +1,6 @@
 ---
 name: contact-list-filters
-description: Contacts list filters (contact_list.php): offered groups only, [None] from [All], range to today, box search, typed date, period links keep the view, export formula guard
+description: Contacts list (contact_list.php): offered groups only, [None] from [All], range to today and never 1970, the empty table's doors, box search, typed date, period links, export guard
 module: contact_list
 ---
 
@@ -13,7 +13,11 @@ module: contact_list
 
 ## How does the date range move?
 - `pg_contact_list_prepare($user, $groups, $request)` calls `pg_list_period_state()` with the oldest contact as the default start (`$start` parameter of `pg_list_period_state()`/`pg_list_period_default()`): unless picked, the range ends today on every request.
+- With no contact `MIN(timestamp)` is NULL: `pg_contact_list_range_start()` makes it null, so the range takes the default month and the year picker starts a month ago (`pg_contact_list_year_start()`). Cast to 0, the heading read "January 1, 1970" and the picker offered every year since 1970 (CT1).
 - `view_contacts.php` no longer copies the six date parts into the session itself; it passes `$_REQUEST`, so the advanced filters sending the untouched default back is no pick. The paging action passes nothing. A stop day kept from the session's first day hid the contacts added later (#5324).
+
+## What does the empty table say?
+- `pg_contact_list_empty_text()`: a site with no contact at all gets "No contact yet." with "Create Contact" and "Import" (both open to whoever may open the list); a filter or search that matches nothing keeps the driver's "No records found."; Hot Contacts keeps its own line (CT1).
 
 ## How do the advanced filter boxes match?
 - Each box is one term of `pg_list_search_where()`, the table search's condition with the Turkish I/ı folding (#5328). Description filters in every view; only the opt-in box is left out of My Subscribers.

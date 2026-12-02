@@ -12,7 +12,8 @@ module: amazon
 ## How is the Orders API's slow pace kept?
 - searchOrders refills a call every three minutes (0.0056 a second, burst 20). `pg_amazon_order_window()`: no pull while the cursor is less than ten minutes old (`pg_amazon_order_gap()`), so a caught-up account is read every ten minutes; the window runs from the cursor minus 5 min to now minus 3 min or a day past the cursor. A first pull starts a week back; a backlog moves a day a pass.
 - 20 pages at most a pass. A 429 answers what was read, `complete` false and no error; another fault answers them with its error. The cursor moves to the window's end only once the last page (no `nextToken`) was read.
-- Open fault #12689: a window needing more pages than a pass reads restarts at page 1 and never moves.
+
+- A window bigger than one pass resumes by its token (`amazon-order-pull-resume.md`).
 
 ## What is one package? (`pg_amazon_order_package()`, pure, `includes/fn/amazon.php`)
 - One order is one package: `orderId` is both ids. `placed_at` is `lastUpdatedTime`, the cursor's scale.

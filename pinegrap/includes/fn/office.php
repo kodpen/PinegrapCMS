@@ -1407,9 +1407,11 @@ function pg_office_xlsx_rows($path, $part, $strings, $date_styles, &$cells_left,
                 $row_looks[$column] = $style;
             }
 
-            // Text that reads like a number is told apart from a number,
-            // which the grid sees written the same way.
-            if (in_array($type, array('s', 'inlineStr'), true) && is_string($value) && preg_match('/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/', $value)) {
+            // Text that reads like a number, a logical value or an error
+            // code is told apart from one, which the grid sees written the
+            // same way (and its formulas would read as one).
+            if (in_array($type, array('s', 'inlineStr'), true) && is_string($value)
+                && preg_match('/^(?:[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|TRUE|FALSE|#(?:DIV\/0!|VALUE!|REF!|NAME\?|N\/A|NUM!|NULL!))$/', $value)) {
                 $row_text[] = $column;
             }
 

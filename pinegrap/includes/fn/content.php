@@ -1323,6 +1323,8 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
         if ($field['cols'] == 0) {
             $field['cols'] = '';
         }
+        // The label as written, for a control that prints its own label.
+        $plain_label = $field['label'];
         if ($field['label'] && $field['required']) {
             $field['label'] .= '*';
         }
@@ -1746,6 +1748,21 @@ function get_form_info($page_id, $product_id, $order_item_id, $quantity_number, 
                         <td colspan="2" style="vertical-align: top; ' . $output_label_column_width . '">' . $field['information'] . '</td>
 
                     </tr>';
+                break;
+            // A signature on a custom form: the pad of pg_signature_field(),
+            // which prints its own label and required star, so the row spans
+            // both cells. The screen loads the capture script for it.
+            case 'signature':
+                if (($form_type == 'custom') && function_exists('pg_signature_field')) {
+                    $signature_field = $field;
+                    $signature_field['label'] = $plain_label;
+                    $form_info['content'] .= '<tr' . $row_class . $output_hidden_style . '>
+
+                        <td colspan="2" style="vertical-align: top">' . pg_signature_field($signature_field) . '</td>
+
+                    </tr>';
+                    $form_info['signature_exists'] = true;
+                }
                 break;
             case 'time':
                 // The time row of the date-and-time control, in the panel

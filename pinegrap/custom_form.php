@@ -457,55 +457,19 @@ foreach ($fields as $field_key => $field) {
             $liveform->mark_error($field['id'], lang(array('string'=>'Please enter a valid time for {var:1}','vars'=>h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']))) );
         }
 
-        // The field's maximum length, which the browser holds the visitor to
-        // with maxlength; anything can POST to this script. A rich text area
-        // is left out: its value is HTML, not the text that was counted.
-        if (
-            in_array($field['type'], array('text box', 'text area', 'email address'), true)
-            && !(($field['type'] == 'text area') && ($field['wysiwyg'] == 1))
-            && ($liveform->check_field_error($field['id']) == false)
-            && pg_cf_value_too_long($liveform->get_field_value($field['id']), $field['maxlength'] ?? 0)
-        ) {
-            $liveform->mark_error($field['id'], lang(array('string'=>'{var:1} can be at most {var:2} characters long.','vars'=>array(h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']), (int) $field['maxlength']))));
-        }
+        // The field's maximum length and pattern, which the browser holds the
+        // visitor to with maxlength and pattern: courtesies to somebody using
+        // the form as intended, not controls, as anything can POST to this
+        // script (pg_cf_max_length_error(), pg_cf_pattern_error()).
+        if ($liveform->check_field_error($field['id']) == false) {
+            $value_error = pg_cf_max_length_error($field, $liveform->get_field_value($field['id']));
 
-        // Pattern validation, when the field carries one.
-        //
-        // The browser already refused this value once — the same expression is
-        // on the input as `pattern`. It is checked again here because the
-        // attribute is a courtesy to somebody using the form as intended, not
-        // a control: anything can POST to this script.
-        //
-        // Anchored on both ends and matched against the WHOLE value, which is
-        // what HTML's pattern means; an operator who writes `\d{4}` expects
-        // four digits, not four digits somewhere. `u` for UTF-8, because a
-        // Turkish form's expressions contain Turkish letters. A malformed
-        // expression is ignored rather than fatal: a typo in a regex must not
-        // take the form down for everybody.
-        if (
-            isset($field['validation_regex'])
-            && (trim((string)$field['validation_regex']) != '')
-            && ($liveform->check_field_error($field['id']) == false)
-            && (is_array($liveform->get_field_value($field['id'])) == false)
-            && ($liveform->get_field_value($field['id']) != '')
-        ) {
-            $pattern = pg_cf_field_pattern_regex($field['validation_regex']);
-            $matched = @preg_match($pattern, (string)$liveform->get_field_value($field['id']));
+            if ($value_error === null) {
+                $value_error = pg_cf_pattern_error($field, $liveform->get_field_value($field['id']));
+            }
 
-            if ($matched === 0) {
-                $message = trim((string)$field['validation_message']);
-
-                // The message the designer wrote, in the visitor's language.
-                // It is text, and a liveform message is HTML.
-                if ($message !== '') {
-                    $message = h(function_exists('pg_tr_label') ? pg_tr_label($message) : $message);
-                }
-
-                if ($message == '') {
-                    $message = lang(array('string'=>'Please enter a valid value for {var:1}','vars'=>h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label'])));
-                }
-
-                $liveform->mark_error($field['id'], $message);
+            if ($value_error !== null) {
+                $liveform->mark_error($field['id'], $value_error);
             }
         }
 
@@ -529,8 +493,10 @@ foreach ($fields as $field_key => $field) {
                 $option_values[] = $option_row['value'];
             }
 
-            if (($option_values !== array()) && !pg_cf_option_values_ok($liveform->get_field_value($field['id']), $option_values)) {
-                $liveform->mark_error($field['id'], lang(array('string'=>'Please choose a valid option for {var:1}','vars'=>h(function_exists('pg_tr_label') ? pg_tr_label($field['label']) : $field['label']))) );
+            $option_error = pg_cf_option_value_error($field, $liveform->get_field_value($field['id']), $option_values);
+
+            if ($option_error !== null) {
+                $liveform->mark_error($field['id'], $option_error);
             }
         }
 

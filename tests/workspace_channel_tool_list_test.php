@@ -246,3 +246,24 @@ function settings_claude_row_test_values_for_tools()
 		'fresh'    => false,
 	);
 }
+
+// The agent a canvas or live page is made by is read from the rows that
+// reach the channel: in a discussion with no row of its own, the row of the
+// channel it is about (ws_agent_reach_rows()), as the request was made.
+function test_ws_channel_tools_agent_of_reach_rows()
+{
+	$rows = array(
+		array('id' => 4, 'kind' => 'model', 'app_id' => 0, 'handle' => 'gpt'),
+		array('id' => 7, 'kind' => 'app', 'app_id' => 31, 'handle' => 'helper', 'reach_from' => 12),
+	);
+
+	pg_assert_same(array('id' => 7, 'kind' => 'app', 'handle' => 'helper'), ws_channel_tools_agent_of($rows, 31), 'an agent reached through the channel the discussion is about');
+	pg_assert_same(null, ws_channel_tools_agent_of($rows, 32), 'another application');
+	pg_assert_same(null, ws_channel_tools_agent_of($rows, 0), 'no application');
+	pg_assert_same(null, ws_channel_tools_agent_of(array(), 31), 'no row reaches the channel');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/workspace/api_canvas.php');
+	$from = strpos($source, 'function ws_api_canvas_agent(');
+	$body = substr($source, $from, strpos($source, "\n}\n", $from) - $from);
+	pg_assert_contains('ws_channel_tools_agent_of(ws_agent_reach_rows($channel)', $body, 'the canvas and live page routes read the reaching rows');
+}

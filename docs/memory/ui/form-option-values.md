@@ -15,6 +15,7 @@ description: Option fields of forms: the site refuses a value outside the list, 
 - Symptom fixed (#4227): a hand-made request stored any value, which went to exports, e-mails and lists.
 - Custom shipping and billing forms (`submit_custom_form()`, used by express order, shipping address and billing information) apply the same check through `pg_cf_option_value_error()`; before that a hand-made request stored any value in the order's `form_data` (bug hunt fix).
 - Product forms: the express order holds them with `pg_cf_option_value_error()`; the designer cart widget's handler (`cart_action.php`) with `pg_product_form_value_error()` (`includes/fn/forms.php`), which also refuses a date, date and time, e-mail address or time that is not one, as the classic cart does. A refused value keeps the stored one and the error holds checkout. Before, a hand-made request (and in the widget any typed text) stored any value in the order's `form_data` (bug hunt fix). The classic cart (`shopping_cart.php`) does not hold product form options to the list yet.
+- A visitor's edit from a form item view page (`edit_submitted_form.php`) is held to the list too, with the stored values allowed beside it (`core/form-item-view-edit-access.md`, #12708); a forms manager's edit is not.
 - Tests: `tests/form_option_values_test.php`, `tests/custom_form_shipping_options_test.php`, `tests/product_form_values_test.php`.
 
 ## Where does a check box group's hidden field go?

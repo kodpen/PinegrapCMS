@@ -585,6 +585,387 @@ function da_session_start()
     }
 }
 
+/**
+ * The public keys a release manifest may be signed with: key id => PEM. A
+ * copy of the software's pg_vendor_release_keys(), byte for byte, because
+ * this file has to work before the software exists; a test compares the two.
+ *
+ * @return array
+ */
+function da_release_keys()
+{
+    return array(
+        'kp-2026a' => "-----BEGIN PUBLIC KEY-----\n"
+            . "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEGDRL8nkBsNmnT3mFkXfFLQt4kJR+\n"
+            . "kenzrCt4yGHu+/31T/a5l6jtBv3E0cKDNCCEmC8lyfBhaJb9485wcqSx1A==\n"
+            . "-----END PUBLIC KEY-----\n",
+        'kp-2026b' => "-----BEGIN PUBLIC KEY-----\n"
+            . "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEPVi8zM6zWQvs/rnvN6jDgYhclMGo\n"
+            . "Li6u6nIITG9XAz0M/H0YjeUdYQ3efBI5jhtlEeTthMVmmg5VUpbdBA66Cg==\n"
+            . "-----END PUBLIC KEY-----\n",
+    );
+}
+
+/**
+ * A release manifest read as the software's pg_vendor_manifest_read() reads
+ * it (schema 1, a version, a channel, build and git_ref when given, exactly
+ * one artifact of kind update), plus the one entry of $kind: update for an
+ * update, full for a new install.
+ *
+ * @param string $bytes the manifest as fetched
+ * @param string $kind  'update' or 'full'
+ * @return array|null version and entry (size, sha256 lower-cased); null when
+ *                    the software would not read it or the entry is missing
+ *                    or twice there
+ */
+function da_manifest_read($bytes, $kind)
+{
+    if (!in_array($kind, array('update', 'full'), true)) {
+        return null;
+    }
+
+    $data = json_decode((string) $bytes, true);
+
+    if (!is_array($data) || !isset($data['schema']) || ($data['schema'] !== 1) || !isset($data['artifacts']) || !is_array($data['artifacts'])) {
+        return null;
+    }
+
+    $version = isset($data['version']) ? $data['version'] : null;
+    $channel = isset($data['channel']) ? $data['channel'] : null;
+    $build = isset($data['build']) ? $data['build'] : '';
+    $git_ref = isset($data['git_ref']) ? $data['git_ref'] : '';
+
+    if (!is_string($version) || (preg_match('/\A[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,3}\z/', $version) !== 1)
+        || !in_array($channel, array('stable', 'beta'), true)
+        || !is_string($build) || (preg_match('/\A[0-9A-Za-z._-]{0,64}\z/', $build) !== 1)
+        || (($git_ref !== '') && (!is_string($git_ref) || (preg_match('/\A[0-9A-Za-z][0-9A-Za-z._-]{0,127}\z/', $git_ref) !== 1) || (strpos($git_ref, '..') !== false)))) {
+        return null;
+    }
+
+    $entries = array('update' => array(), 'full' => array());
+
+    foreach ($data['artifacts'] as $artifact) {
+        if (is_array($artifact) && isset($artifact['kind']) && isset($entries[$artifact['kind']])) {
+            $entries[$artifact['kind']][] = $artifact;
+        }
+    }
+
+    if ((count($entries['update']) !== 1) || (count($entries[$kind]) !== 1)) {
+        return null;
+    }
+
+    foreach (array('update', $kind) as $name) {
+        $entry = $entries[$name][0];
+
+        if (!isset($entry['size'], $entry['sha256']) || !is_int($entry['size']) || ($entry['size'] <= 0)
+            || !is_string($entry['sha256']) || (preg_match('/\A[0-9a-fA-F]{64}\z/', $entry['sha256']) !== 1)) {
+            return null;
+        }
+    }
+
+    $entry = $entries[$kind][0];
+
+    return array(
+        'version' => $version,
+        'entry'   => array('size' => $entry['size'], 'sha256' => strtolower($entry['sha256'])),
+    );
+}
+
+/**
+ * openssl_verify() of the manifest bytes against a signature file: its
+ * blanks and line breaks stripped, then strict base64. The software's
+ * pg_vendor_update_verify().
+ *
+ * @return int|false|null openssl_verify()'s answer; null when it is not
+ *                        called (no OpenSSL, no signature, not base64)
+ */
+function da_signature_verify($manifest, $signature, $key)
+{
+    if (!function_exists('openssl_verify')) {
+        return null;
+    }
+
+    $text = preg_replace('/\s+/', '', (string) $signature);
+    $raw = ($text === '') ? false : base64_decode($text, true);
+
+    if (($raw === false) || ($raw === '')) {
+        return null;
+    }
+
+    return @openssl_verify((string) $manifest, $raw, (string) $key, OPENSSL_ALGO_SHA256);
+}
+
+/**
+ * What the published manifest and signature say about the package.
+ *
+ * Neither published (404 on both) is the only "unsigned". Half an answer,
+ * another status, no answer or a body past its cap fail, so an attacker who
+ * can drop one file cannot turn the check off. A published signature needs
+ * OpenSSL: without it the package is refused, never taken as unsigned.
+ *
+ * @param array     $manifest  da_fetch_small() of manifest.json
+ * @param array     $signature da_fetch_small() of manifest.json.sig
+ * @param string    $kind      'update' or 'full'
+ * @param string    $installed the installed version on an update, else ''
+ * @param array     $keys      key id => PEM (da_release_keys())
+ * @param bool|null $openssl   null for this server
+ * @return array verdict 'unsigned', 'verified' or 'failed'; reason on a
+ *               failure; entry and version when verified
+ */
+function da_signature_verdict(array $manifest, array $signature, $kind, $installed, array $keys, $openssl = null)
+{
+    $failed = function ($reason, $version = '') {
+        return array('verdict' => 'failed', 'reason' => $reason, 'version' => $version);
+    };
+
+    $statuses = array();
+
+    foreach (array($manifest, $signature) as $fetched) {
+        $status = isset($fetched['status']) ? (int) $fetched['status'] : 0;
+
+        if (!empty($fetched['error']) || !in_array($status, array(200, 404), true)) {
+            return $failed('answer');
+        }
+
+        $statuses[] = $status;
+    }
+
+    if ($statuses === array(404, 404)) {
+        return array('verdict' => 'unsigned');
+    }
+
+    if ($statuses !== array(200, 200)) {
+        return $failed('half');
+    }
+
+    if ($openssl === null) {
+        $openssl = function_exists('openssl_verify');
+    }
+
+    if (!$openssl) {
+        return $failed('openssl');
+    }
+
+    $verified = false;
+
+    foreach ($keys as $key) {
+        if (da_signature_verify($manifest['body'], $signature['body'], $key) === 1) {
+            $verified = true;
+            break;
+        }
+    }
+
+    if (!$verified) {
+        return $failed('signature');
+    }
+
+    $read = da_manifest_read($manifest['body'], $kind);
+
+    if ($read === null) {
+        return $failed('manifest');
+    }
+
+    if (($kind === 'update') && ((string) $installed !== '') && version_compare($read['version'], (string) $installed, '<')) {
+        return $failed('older', $read['version']);
+    }
+
+    return array('verdict' => 'verified', 'entry' => $read['entry'], 'version' => $read['version']);
+}
+
+/**
+ * The downloaded package against the signed entry.
+ *
+ * @param string $path
+ * @param array  $entry size and sha256
+ * @return string '' when both match, else 'size' or 'sha256'
+ */
+function da_package_verdict($path, array $entry)
+{
+    clearstatcache();
+
+    if (!is_file($path) || (filesize($path) !== $entry['size'])) {
+        return 'size';
+    }
+
+    $hash = @hash_file('sha256', $path);
+
+    return (is_string($hash) && hash_equals($entry['sha256'], $hash)) ? '' : 'sha256';
+}
+
+/**
+ * The message of a failed signature check.
+ *
+ * @param string $reason    da_signature_verdict() or da_package_verdict()
+ * @param string $version   the manifest's version
+ * @param string $installed the installed version
+ * @return string
+ */
+function da_signature_message($reason, $version, $installed)
+{
+    switch ($reason) {
+        case 'half':
+            return da_t('Signature check failed: kodpen.com published only one of the manifest and its signature. Nothing was unpacked.');
+        case 'openssl':
+            return da_t('This package carries a signature, but the openssl PHP extension that verifies it is not available on this server. Enable it and run it again.');
+        case 'signature':
+            return da_t('Signature check failed: the manifest\'s signature does not verify against the release keys. Nothing was unpacked.');
+        case 'manifest':
+            return da_t('Signature check failed: the signed manifest could not be read, or it names no package of this kind. Nothing was unpacked.');
+        case 'older':
+            return da_t('Signature check failed: the signed manifest names version {var:1}, older than the installed {var:2}. Nothing was unpacked.', array($version, $installed));
+        case 'size':
+            return da_t('Signature check failed: the downloaded package\'s size is not the one the signed manifest names. The package was deleted and nothing was unpacked.');
+        case 'sha256':
+            return da_t('Signature check failed: the downloaded package\'s SHA-256 is not the one the signed manifest names. The package was deleted and nothing was unpacked.');
+    }
+
+    return da_t('Signature check failed: kodpen.com did not answer for the manifest and its signature with a file or a 404. Nothing was unpacked.');
+}
+
+/**
+ * A small file from the software server, held in memory up to $max_bytes:
+ * https only, redirects included, the same certificate rules as the package.
+ * Only a 200 body is read and capped: the server's 404 is a whole HTML page,
+ * larger than the signature's cap, and only its status counts.
+ *
+ * @param string $url
+ * @param int    $max_bytes
+ * @return array status (0 when nothing answered), body, and error: '',
+ *               'unreachable' or 'too_large'
+ */
+function da_fetch_small($url, $max_bytes)
+{
+    $result = array('status' => 0, 'body' => '', 'error' => 'unreachable');
+
+    if (strpos($url, 'https://') !== 0) {
+        return $result;
+    }
+
+    $body = '';
+    $too_large = false;
+    $not_found_body = false;
+
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt($ch, CURLOPT_USERAGENT, da_user_agent());
+        da_curl_tls($ch);
+        curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
+        curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
+        curl_setopt($ch, CURLOPT_FOLLOWLOCATION, 1);
+        curl_setopt($ch, CURLOPT_MAXREDIRS, 3);
+        curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 10);
+        curl_setopt($ch, CURLOPT_TIMEOUT, 20);
+
+        curl_setopt($ch, CURLOPT_WRITEFUNCTION, function ($handle, $chunk) use ($max_bytes, &$body, &$too_large, &$not_found_body) {
+            // another status than 200: the status is all that is needed
+            if ((int) curl_getinfo($handle, CURLINFO_HTTP_CODE) !== 200) {
+                $not_found_body = true;
+                return 0;
+            }
+
+            if (strlen($body) + strlen($chunk) > $max_bytes) {
+                $too_large = true;
+                return 0;
+            }
+
+            $body .= $chunk;
+
+            return strlen($chunk);
+        });
+
+        if (defined('PROXY_ADDRESS') && PROXY_ADDRESS != '') {
+            curl_setopt($ch, CURLOPT_HTTPPROXYTUNNEL, true);
+            curl_setopt($ch, CURLOPT_PROXYTYPE, CURLPROXY_HTTP);
+            curl_setopt($ch, CURLOPT_PROXY, PROXY_ADDRESS);
+        }
+
+        $done = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        unset($ch);
+
+        if ($too_large) {
+            return array('status' => $status, 'body' => '', 'error' => 'too_large');
+        }
+
+        if ($not_found_body) {
+            return array('status' => $status, 'body' => '', 'error' => '');
+        }
+
+        if ($done === false) {
+            return $result;
+        }
+
+        return array('status' => $status, 'body' => $body, 'error' => '');
+    }
+
+    $ssl = array(
+        'verify_peer'      => !da_insecure_tls(),
+        'verify_peer_name' => !da_insecure_tls(),
+    );
+
+    $ca_file = da_ca_file();
+
+    if ($ca_file !== '') {
+        $ssl['cafile'] = $ca_file;
+    }
+
+    $context = stream_context_create(array(
+        'http' => array(
+            'method'          => 'GET',
+            'header'          => 'User-Agent: ' . da_user_agent() . "\r\n",
+            'timeout'         => 20,
+            'follow_location' => 0,
+            'ignore_errors'   => true,
+        ),
+        'ssl' => $ssl,
+    ));
+
+    $source = @fopen($url, 'rb', false, $context);
+
+    if (!$source) {
+        return $result;
+    }
+
+    $meta = stream_get_meta_data($source);
+    $status_line = isset($meta['wrapper_data'][0]) ? (string) $meta['wrapper_data'][0] : '';
+    $status = preg_match('#^HTTP/\S+\s+([0-9]{3})\b#', $status_line, $match) ? (int) $match[1] : 0;
+
+    if ($status !== 200) {
+        fclose($source);
+
+        return array('status' => $status, 'body' => '', 'error' => ($status === 0) ? 'unreachable' : '');
+    }
+
+    $body = stream_get_contents($source, $max_bytes + 1);
+    fclose($source);
+
+    if (!is_string($body)) {
+        return $result;
+    }
+
+    if (strlen($body) > $max_bytes) {
+        return array('status' => $status, 'body' => '', 'error' => 'too_large');
+    }
+
+    return array('status' => $status, 'body' => $body, 'error' => '');
+}
+
+/**
+ * Fetches manifest.json and its signature from kodpen.com and gives
+ * da_signature_verdict() for a package of $kind.
+ *
+ * @param string $kind      'update' or 'full'
+ * @param string $installed the installed version on an update, else ''
+ * @return array
+ */
+function da_signature_state($kind, $installed)
+{
+    $manifest = da_fetch_small('https://kodpen.com/manifest.json', 65536);
+    $signature = da_fetch_small('https://kodpen.com/manifest.json.sig', 4096);
+
+    return da_signature_verdict($manifest, $signature, $kind, $installed, da_release_keys());
+}
+
 // The unit tests load the functions above without running the assistant.
 if (defined('DA_FUNCTIONS_ONLY')) {
     return;
@@ -654,7 +1035,16 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
         unset($_SESSION['software']['download_assistant']['message']);
     }
 
-    echo da_page($state, $version, $new_version, $notice);
+    // Whether the package the button fetches is signed, for the line before
+    // the button; the POST asks again and decides there.
+    $signature_verdict = '';
+
+    if (($state === 'fresh') || ($state === 'update')) {
+        $signature_state = da_signature_state(($state === 'fresh') ? 'full' : 'update', $version);
+        $signature_verdict = $signature_state['verdict'];
+    }
+
+    echo da_page($state, $version, $new_version, $notice, $signature_verdict);
     exit;
 }
 
@@ -696,6 +1086,15 @@ if (($action === 'install') || ($action === 'update')) {
     }
 
     $software_file = ($action === 'install') ? 'pinegrap_software.zip' : 'pinegrap_software_update.zip';
+
+    // The published manifest and its signature, asked before the package: a
+    // failed check downloads nothing. With none published the package is
+    // trusted by the server's certificate alone, as before.
+    $signature = da_signature_state(($action === 'install') ? 'full' : 'update', $version);
+
+    if ($signature['verdict'] === 'failed') {
+        da_message(da_signature_message($signature['reason'], $signature['version'], $version));
+    }
     $package = $root . '/' . $software_file;
 
     register_shutdown_function('da_remove_package', $package);
@@ -715,6 +1114,15 @@ if (($action === 'install') || ($action === 'update')) {
         da_message(da_t('The answer to the download was not a software package. A firewall or proxy in front of this server may have answered instead.'));
     } elseif ($download_error !== '') {
         da_message(da_t('Could not download {var:1} from the software server. Check that this server can reach kodpen.com, that a firewall in front of it is not rejecting the request, and that the certificate verifies: a server without an up-to-date certificate store needs one before the software can be downloaded.', array($software_file)));
+    }
+
+    if ($signature['verdict'] === 'verified') {
+        $package_error = da_package_verdict($package, $signature['entry']);
+
+        if ($package_error !== '') {
+            da_remove_package($package);
+            da_message(da_signature_message($package_error, $signature['version'], $version));
+        }
     }
 
     if (!class_exists('ZipArchive')) {
@@ -935,9 +1343,11 @@ function clear_update_session()
  * @param string $version     the installed version, '' before an install
  * @param string $new_version the version an update brings
  * @param string $notice      the message of the last action, or ''
+ * @param string $signature   da_signature_verdict()'s verdict for the
+ *                            package the button fetches, or '' when not asked
  * @return string
  */
-function da_page($state, $version, $new_version, $notice)
+function da_page($state, $version, $new_version, $notice, $signature = '')
 {
     $e = function ($text) {
         return htmlspecialchars((string) $text, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -949,8 +1359,13 @@ function da_page($state, $version, $new_version, $notice)
         $body .= '<div class="da-notice" role="status">' . $e($notice) . '</div>';
     }
 
+    $unsigned = ($signature === 'unsigned')
+        ? '<p class="da-quiet">' . $e(da_t('This package carries no signature: it is trusted by the certificate of kodpen.com alone.')) . '</p>'
+        : '';
+
     if ($state === 'fresh') {
         $body .= '<p>' . $e(da_t('Pinegrap is not installed in this folder yet. The assistant downloads the software from kodpen.com, unpacks it here and opens the install wizard.')) . '</p>'
+            . $unsigned
             . '<form method="post">'
             . '<label class="da-check"><input type="checkbox" name="confirm" value="1" required> <span>' . $e(da_t('Download the software from kodpen.com and unpack it into this folder.')) . '</span></label>'
             . '<button type="submit" name="action" value="install" class="da-button">' . $e(da_t('Install')) . '</button>'
@@ -965,6 +1380,7 @@ function da_page($state, $version, $new_version, $notice)
 
         if ($state === 'update') {
             $body .= '<p class="da-quiet">' . $e(da_t('The update replaces the software\'s files without a backup. The panel\'s own update (Settings › Software) takes one first.')) . '</p>'
+                . $unsigned
                 . '<form method="post">' . $token
                 . '<label class="da-check"><input type="checkbox" name="confirm" value="1" required> <span>' . $e(da_t('Replace the software\'s files without a backup.')) . '</span></label>'
                 . '<button type="submit" name="action" value="update" class="da-button">' . $e(da_t('Update to {var:1}', array($new_version))) . '</button>'
@@ -1049,7 +1465,7 @@ p { margin: 0 0 16px; }
     </div>
   </header>
   ' . $body . '
-  <footer class="da-foot"><span>' . $e(da_t('Assistant {var:1}', array('2.1'))) . '</span><span>© ' . date('Y') . ' Kodpen</span></footer>
+  <footer class="da-foot"><span>' . $e(da_t('Assistant {var:1}', array('2.2'))) . '</span><span>© ' . date('Y') . ' Kodpen</span></footer>
 </main>
 </body>
 </html>';

@@ -197,15 +197,20 @@ function pg_list_period_month_steps($range)
 }
 
 /**
- * The day a week starts on in the panel language, as date('w') counts it:
- * 1 (Monday) in Turkish, 0 (Sunday) otherwise - the same choice the date
- * pickers make (get_date_picker_format()).
+ * The day a week starts on in a language, as date('w') counts it: 1 (Monday)
+ * in Turkish and German, 0 (Sunday) in English - the shipped list's
+ * first_day, the same choice the date pickers make (get_date_picker_format()).
  *
+ * @param string|null $code a panel language code; null for the panel's own
  * @return int 0 or 1
  */
-function pg_list_period_week_first_day()
+function pg_list_period_week_first_day($code = null)
 {
-    return (lang(array('info' => '')) === 'tr') ? 1 : 0;
+    if ($code === null) {
+        $code = (string) lang(array('info' => ''));
+    }
+
+    return pg_software_language_first_day($code);
 }
 
 /**
@@ -303,9 +308,9 @@ function pg_list_period_range_from_dates($start, $stop)
 function pg_list_period_date($range, $which, $date_format, $short = false)
 {
     $number = (int) ($range[$which . '_month'] ?? 0);
-    $short_names = array(1 => 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec');
+    $short_names = array_combine(range(1, 12), array_values(pg_short_month_names()));
     $month = ($short && isset($short_names[$number]))
-        ? lang($short_names[$number])
+        ? $short_names[$number]
         : get_month_name_from_number(sprintf('%02d', $number));
     $day = (int) ($range[$which . '_day'] ?? 0);
     $year = (int) ($range[$which . '_year'] ?? 0);

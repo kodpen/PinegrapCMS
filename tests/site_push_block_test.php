@@ -465,7 +465,7 @@ console.log(JSON.stringify({ shown: sw.shown, post: sw.posts[0], handlers: Objec
 	if (!_site_push_block_ran($r)) {
 		return;
 	}
-	pg_assert_same(array('install', 'notificationclick', 'push'), $r['handlers'], 'no fetch handler');
+	pg_assert_same(array('install', 'notificationclick', 'push', 'pushsubscriptionchange'), $r['handlers'], 'no fetch handler');
 	pg_assert_same(array('action' => 'message', 'secret' => 's3cret'), $r['post']['fields']);
 	pg_assert_same('/pg/site_push.php', $r['post']['url']);
 	pg_assert_same('Sale', $r['shown'][0]['title']);
@@ -528,8 +528,8 @@ console.log(JSON.stringify({
 	if (!_site_push_block_ran($r)) {
 		return;
 	}
-	pg_assert_same(array('install', 'notificationclick', 'push'), $r['plainHandlers'], 'outside app mode: no fetch handler (N2)');
-	pg_assert_same(array('fetch', 'install', 'notificationclick', 'push'), $r['handlers']);
+	pg_assert_same(array('install', 'notificationclick', 'push', 'pushsubscriptionchange'), $r['plainHandlers'], 'outside app mode: no fetch handler (N2)');
+	pg_assert_same(array('fetch', 'install', 'notificationclick', 'push', 'pushsubscriptionchange'), $r['handlers']);
 
 	pg_assert_same(503, $r['answer']['status']);
 	pg_assert_same('text/html; charset=utf-8', $r['answer']['type']);
@@ -592,4 +592,69 @@ function test_site_push_block_features_card()
 
 	$registry = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/settings/registry.php');
 	pg_assert_contains("'pgset-site-push' => lang('Visitor notifications'),", $registry);
+}
+
+// A browser that renews its push subscription behind the site's back
+// (pushsubscriptionchange) hands the new endpoint and keys to the door with
+// the kept secret, so the subscriber stays one; a secret the site no longer
+// knows subscribes anew and keeps the new secret.
+function test_site_push_block_worker_renews_a_changed_subscription()
+{
+	$r = _site_push_block_node('
+var newSub = { endpoint: "https://fcm.googleapis.com/fcm/send/new", getKey: function (n) { return (n === "p256dh") ? __bytes(65, 4) : __bytes(16, 7); } };
+function scopeWith(secret, sub, reply) {
+  var sw = fakeWorkerScope(secret, null);
+  sw.fetch = function (url, o) {
+    var f = {};
+    o.body.forEach(function (v, k) { f[k] = v; });
+    sw.posts.push({ url: url, fields: f });
+    return Promise.resolve({ ok: true, json: function () { return Promise.resolve(reply(f)); } });
+  };
+  sw.registration.pushManager = {
+    getSubscription: function () { return Promise.resolve(sub); },
+    subscribe: function (o) { sw.subscribedWith = o; return Promise.resolve(newSub); }
+  };
+  W.start(sw);
+  return sw;
+}
+function change(sw, ev) {
+  var waits = [];
+  ev.waitUntil = function (p) { waits.push(p); };
+  sw.on.pushsubscriptionchange(ev);
+  return Promise.all(waits);
+}
+var given = scopeWith("s3cret", null, function () { return { renewed: 1 }; });
+await change(given, { newSubscription: newSub, oldSubscription: { endpoint: "https://fcm.googleapis.com/fcm/send/old" } });
+var made = scopeWith("s3cret", null, function () { return { renewed: 1 }; });
+await change(made, { oldSubscription: { endpoint: "https://fcm.googleapis.com/fcm/send/old", options: { applicationServerKey: __bytes(65, 4) } } });
+var gone = scopeWith("s3cret", newSub, function (f) { return (f.action === "renew") ? { error: "subscription" } : { secret: "fresh" }; });
+await change(gone, {});
+var none = scopeWith("", newSub, function () { return {}; });
+await change(none, {});
+console.log(JSON.stringify({ given: given.posts, made: made.posts.length, key: !!(made.subscribedWith && made.subscribedWith.applicationServerKey), visible: made.subscribedWith && made.subscribedWith.userVisibleOnly,
+  gone: gone.posts.map(function (p) { return p.fields.action; }), goneSecret: gone.indexedDB.data.secret, none: none.posts.length }));');
+	if (!_site_push_block_ran($r)) {
+		return;
+	}
+	pg_assert_same(1, count($r['given']), 'one post');
+	pg_assert_same('/pg/site_push.php', $r['given'][0]['url']);
+	pg_assert_same('renew', $r['given'][0]['fields']['action']);
+	pg_assert_same('s3cret', $r['given'][0]['fields']['secret']);
+	pg_assert_same('https://fcm.googleapis.com/fcm/send/new', $r['given'][0]['fields']['endpoint']);
+	pg_assert_same(87, strlen($r['given'][0]['fields']['p256dh']), 'p256dh as base64url without padding');
+	pg_assert_same(22, strlen($r['given'][0]['fields']['auth']));
+	pg_assert_same(1, $r['made'], 'no new subscription from the browser: one is made with the old key');
+	pg_assert_true($r['key'] && $r['visible'], 'the old key, user visible');
+	pg_assert_same(array('renew', 'subscribe'), $r['gone'], 'a secret the site no longer knows subscribes anew');
+	pg_assert_same('fresh', $r['goneSecret'], 'the new secret is kept for the next push');
+	pg_assert_same(0, $r['none'], 'a browser that never subscribed on the site asks nothing');
+}
+
+function test_site_push_block_door_renews_a_subscription()
+{
+	$door = (string) file_get_contents(PG_FUNCTIONS_DIR . '/site_push.php');
+	pg_assert_true(strpos($door, "\$action === 'renew'") !== false, 'the door takes renew');
+	pg_assert_true(strpos($door, 'pg_site_push_subscription_renew(') !== false, 'through the module');
+	pg_assert_true(function_exists('pg_site_push_subscription_renew'), 'the module has it');
+	pg_assert_same('off', pg_site_push_subscription_renew('', array()), 'off while the switch is off');
 }

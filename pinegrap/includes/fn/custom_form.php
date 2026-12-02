@@ -5886,6 +5886,71 @@ function pg_cf_value_too_long($value, $maxlength)
 }
 
 /**
+ * The error a text box, text area or e-mail address value gets when it is
+ * longer than the field's maximum length, as HTML; null when it passes. A
+ * rich text area is left out: its value is HTML, not the text that was
+ * counted.
+ *
+ * @param array $field  form_fields row: type, wysiwyg, maxlength, label
+ * @param mixed $value  the posted value
+ * @return string|null
+ */
+function pg_cf_max_length_error($field, $value)
+{
+    $type = isset($field['type']) ? (string) $field['type'] : '';
+
+    if (
+        !in_array($type, array('text box', 'text area', 'email address'), true)
+        || (($type === 'text area') && isset($field['wysiwyg']) && ($field['wysiwyg'] == 1))
+        || !pg_cf_value_too_long($value, $field['maxlength'] ?? 0)
+    ) {
+        return null;
+    }
+
+    $label = isset($field['label']) ? (string) $field['label'] : '';
+    if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
+
+    return lang(array('string' => '{var:1} can be at most {var:2} characters long.', 'vars' => array(h($label), (int) $field['maxlength'])));
+}
+
+/**
+ * The error a value gets when it does not match the field's validation
+ * pattern as a whole (pg_cf_field_pattern_regex()), as HTML: the field's own
+ * message in the visitor's language, else a sentence naming the field; null
+ * when it passes. An empty value, a list of choices, a field with no pattern
+ * and a malformed pattern pass: a typo in a regex must not take the form
+ * down for everybody.
+ *
+ * @param array $field  form_fields row: validation_regex, validation_message, label
+ * @param mixed $value  the posted value
+ * @return string|null
+ */
+function pg_cf_pattern_error($field, $value)
+{
+    $regex = isset($field['validation_regex']) ? (string) $field['validation_regex'] : '';
+
+    if ((trim($regex) === '') || is_array($value) || ((string) $value === '')) {
+        return null;
+    }
+
+    if (@preg_match(pg_cf_field_pattern_regex($regex), (string) $value) !== 0) {
+        return null;
+    }
+
+    // The message the designer wrote is text; a liveform message is HTML.
+    $message = isset($field['validation_message']) ? trim((string) $field['validation_message']) : '';
+
+    if ($message !== '') {
+        return h(function_exists('pg_tr_label') ? pg_tr_label($message) : $message);
+    }
+
+    $label = isset($field['label']) ? (string) $field['label'] : '';
+    if (function_exists('pg_tr_label')) $label = pg_tr_label($label);
+
+    return lang(array('string' => 'Please enter a valid value for {var:1}', 'vars' => h($label)));
+}
+
+/**
  * The file upload fields the form did not draw for this visitor: an office
  * use only field outside staff's edit mode, and a field the form dropped
  * (the SMS question it could not ask). A file posted for one anyway is no

@@ -386,7 +386,7 @@ function pg_sms_iletimerkezi_senders($app)
 /**
  * The request that lists the SMS customers sent to the account's short
  * number between two times (get-inbox, at most 10 days; up to 1000 on a
- * page).
+ * page), written as Turkish local time whatever the site's zone.
  *
  * @param array $app  pg_sms_app()
  * @param int   $from
@@ -399,7 +399,7 @@ function pg_sms_iletimerkezi_inbox_request($app, $from, $to, $page = 1)
     return pg_sms_iletimerkezi_request('get-inbox', $app, array('inbox' => array(
         'page'     => max(1, (int) $page),
         'rowCount' => 1000,
-        'filter'   => array('start' => date('Y-m-d H:i:s', (int) $from), 'end' => date('Y-m-d H:i:s', (int) $to)),
+        'filter'   => array('start' => pg_sms_turkish_date($from, 'Y-m-d H:i:s'), 'end' => pg_sms_turkish_date($to, 'Y-m-d H:i:s')),
     )));
 }
 
@@ -446,7 +446,7 @@ function pg_sms_iletimerkezi_inbox_parse($status, $body, $error = '', $page = 1)
             'text'  => mb_substr($read('message'), 0, 1600, 'UTF-8'),
             'kind'  => 'text',
             'name'  => '',
-            'at'    => ($received !== '') ? max(0, (int) strtotime($received)) : 0,
+            'at'    => pg_sms_turkish_time($received),
             'stop'  => (strtoupper($read('action')) === 'UNSUBSCRIBE'),
         );
     }

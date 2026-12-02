@@ -4,7 +4,7 @@ description: Which eligible PRs form the next train (merge_train_order()): docs-
 ---
 
 ## Which PRs make the next train?
-- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 12 (`MERGE_TRAIN_MAX_PRS`) and at most 3,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train.
+- `merge_train_order()` in `tools/merge_train.php`, which `--list` prints and `--build` without numbers merges. Docs-only PRs land alone; PRs each within 1,000 product lines (`working-mode.md`) form the train, longest-waiting first (`eligible_since`; equal waits smaller first, an unknown wait last), at most 20 (`MERGE_TRAIN_MAX_PRS`) and at most 3,000 product lines together (`MERGE_TRAIN_TOTAL_LIMIT`); the rest wait for a later train.
 - A PR that does not fit waits at the head of the next train while a smaller one behind it rides.
 
 ## Why longest-waiting and not smaller first?
@@ -14,6 +14,9 @@ description: Which eligible PRs form the next train (merge_train_order()): docs-
 - Design-template steps run 300 to 800 product lines, so trains held to 1,000 lines in all carried one or two PRs (2026-11-07: 164 PRs in 122 trains). A train's CI takes about the same time whatever it carries. The total went to 2,000 on 2026-11-07.
 - 3,000 is a trial started 2026-11-25. At 2,000, in 24 hours up to it: 21 trains, 6 with a conflict settled by hand (about 0.3 a train), one real code clash, none caused by a train's size. If conflicts per train rise clearly, it goes back to 2,000.
 - Keeping steps that touch the same plan file out of one train stays a suggestion, not a rule; settling such conflicts by hand is fine.
+
+## Why at most 20 PRs?
+- Raised from 12 on 2026-12-02 (architect): with a cycle of about 60 minutes at most 12 PRs landed an hour; on 2026-12-01 166 PRs opened and 122 landed, the queue passed its limit of 25 and coordinators could start no work. Whether a train carries 12 or 20, its CI takes about the same time; the 3,000-line total still holds. If conflicts per train rise clearly, it goes back to 12.
 
 ## When does a PR over the size limit ride?
 - In the next train, at its head, one a train: the longest-waiting oversized PR (equal waits the smaller first); the small PRs fill the rest within 3,000 lines in all, and the other oversized PRs wait. One above 3,000 lines itself rides alone.

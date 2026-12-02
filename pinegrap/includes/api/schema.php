@@ -4738,7 +4738,7 @@ function api_schema() {
 			'handler' => 'api_form_submission_get',
 			'returns' => 'FormSubmission',
 			'summary' => 'One submission',
-			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
+			'description' => 'With its values, whether it was sent or only saved. The value of a rows field carries codes and rows: each row\'s id, reference code and values in order (a file of a row is read on the row\'s own record, a submission of the child form). preview_url opens the record: preview_kind page is its public page (live), panel the panel\'s record screen, staff sign-in. The form is part of the address: a submission made on another form is answered 404, and so is one made on a form in a folder the owner may not edit.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
@@ -4842,6 +4842,41 @@ function api_schema() {
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a submission, addressed as a POST',
 			'description' => 'The same deletion as DELETE /forms/{id}/submissions/{submission_id}, for clients that cannot send DELETE.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
+		// The Reply card of Edit Submitted Form (includes/api/resources/form_reply.php).
+		array(
+			'id'      => 'forms.submission_reply',
+			'method'  => 'POST',
+			'path'    => '/forms/{id}/submissions/{submission_id}/reply',
+			'scope'   => 'forms:reply',
+			'handler' => 'api_form_submission_reply',
+			'dry_run' => true,
+			'returns' => 'FormSubmissionReply',
+			'status'  => 201,
+			'summary' => 'E-mail a reply to whoever sent a submission',
+			'description' => 'Sends message at once as plain text to the submission\'s e-mail address in your name and keeps it under the submission, as the Reply card does. A key is 403: only a person\'s connection sends. 409 no_address or conversation_on_site; 502 mail_not_sent. dry_run answers to (masked) and subject.',
+			'details' => 'The same checks and words as the Reply card of Edit Submitted Form: message of 1 to 10000 characters, the submission\'s e-mail address, no conversation on the site (a form confirming on a record page with comments on). The person must manage the form\'s submissions (a role below User, or the forms right, and the form\'s folder). Subject Re: and the form\'s name; From the site\'s address. The reply is kept only once the mailer took it; a 500 after that says the e-mail went and was not kept. It is never a comment: GET /comments does not list it.',
+			'params'  => array(
+				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
+				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
+				array('name' => 'message',       'in' => 'body', 'type' => 'string', 'max_length' => 10000, 'required' => true, 'description' => 'The reply as plain text, line breaks kept.')
+			)
+		),
+
+		array(
+			'id'      => 'forms.submission_replies',
+			'method'  => 'GET',
+			'path'    => '/forms/{id}/submissions/{submission_id}/replies',
+			'scope'   => 'forms:read',
+			'handler' => 'api_form_submission_replies',
+			'returns' => array('list' => 'FormSubmissionReply'),
+			'summary' => 'The replies sent to whoever sent a submission',
+			'description' => 'What the Reply card lists, newest first, one page: the text, who sent it and when. A submission made on another form, or on a form in a folder the owner may not edit, is 404.',
 			'params'  => array(
 				array('name' => 'id',            'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true, 'description' => 'The form id, which is the page id.'),
 				array('name' => 'submission_id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)

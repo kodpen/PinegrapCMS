@@ -70,6 +70,7 @@ function api_app_permission_area_keys() {
 		'comments'           => 'content',
 		'files'              => 'content',
 		'forms'              => 'content',
+		'forms_reply'        => 'content',
 		'calendars'          => 'content',
 		'content_review'     => 'content',
 		'campaigns'          => 'content',
@@ -122,6 +123,7 @@ function api_settings_group_text($key, $group = array()) {
 		'commissions' => array(lang('Commissions'), lang('What the affiliate program owes each affiliate, with its status and the order it came from - read only'), 'bi-cash-coin'),
 		'files'     => array(lang('Files'),      lang('Reading the file list; uploading new files to one folder and describing them'), 'bi-folder'),
 		'forms'     => array(lang('Forms'),      lang('Which forms the site has and what visitors filled in; writing marks a submission complete and fills in its text answers'), 'bi-ui-checks'),
+		'forms_reply' => array(lang('Reply to forms'), lang('E-mails a reply to whoever sent a form, in your name, at once'), 'bi-reply'),
 		'calendars' => array(lang('Calendars'),  lang('The calendars and the events on them; writing adds, changes, publishes or removes an event, not its repeats or reservations'), 'bi-calendar-event'),
 		'seo'       => array(lang('SEO'),        lang('What the analysis found across the site and the addresses visitors did not find, as lists to work through'), 'bi-graph-up-arrow'),
 		'content_review' => array(lang('Content review'), lang('Who reads a page or collection record again, and by when; writing sets a page\'s or record\'s review'), 'bi-clipboard-check'),
@@ -351,6 +353,11 @@ function api_app_permission_style() {
 @layer custom {
 	.api-pick-bar { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
 		padding: 8px 0; background: var(--pg-bg-body); }
+	/* The body of a drawer has 16px of padding above the bar; stuck at 0 the rows
+	   showed through that band, so the bar sticks over it. In the
+	   Permissions tab of the drawer it is the first part and keeps its place. */
+	.drawer-body .api-pick-bar { top: -16px; padding-top: 24px; }
+	#d_perms .api-pick > .api-pick-bar { margin-top: -16px; }
 	.api-pick-search { position: relative; flex: 1 1 12rem; min-width: 0; }
 	.api-pick-search > i { position: absolute; inset-inline-start: 10px; top: 50%; transform: translateY(-50%); color: var(--pg-fg-2); }
 	.api-pick-search > input { padding-inline-start: 30px; }

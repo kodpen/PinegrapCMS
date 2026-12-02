@@ -156,5 +156,5 @@ function test_design_canvas_icon_on_the_remaining_buttons()
 	pg_assert_same(2, substr_count($designer, "\">' + _sdCanvasIcon() + '</button>'"), 'the two buttons draw it');
 	pg_assert_same(2, substr_count($designer, "iconHtml: _sdCanvasIcon(), label: _sdT('Edit in Artifact Canvas')"), 'both edit entries');
 	pg_assert_false(strpos($designer, "icon: 'bi-brush', label: _sdT('Edit") !== false, 'no brush glyph left on an edit entry');
-	pg_assert_contains('.pg-mi.pg-dc-mono .pg-mi-at { fill: none; }', file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/style_designer.css'), 'the designer sizes it and drops the tint itself');
+	pg_assert_contains('.pg-mi.pg-dc-mono .pg-mi-at { fill: none; }', pg_css_bundle_text('assets/css/style_designer.min.css'), 'the designer sizes it and drops the tint itself');
 }

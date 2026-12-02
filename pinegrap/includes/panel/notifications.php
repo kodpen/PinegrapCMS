@@ -133,7 +133,10 @@ function pg_panel_edit_notifications($request, $action)
         'message' => 'Delete Notification Success',
         // The Workspace count after the change: a read or a delete of a
         // workspace row moves it, and the menu repaints it from here.
-        'notices' => pg_notification_notice_count($user['id'])
+        'notices' => pg_notification_notice_count($user['id']),
+        // The menu's Workspace row as a whole, for a page whose Workspace
+        // list is not loaded.
+        'menu_notices' => pg_notification_menu_count($user['id'])
     );
     echo encode_json($response);
     exit();
@@ -261,7 +264,10 @@ function pg_panel_remove_notifications($request, $action)
         'status' => 'success',
         'data' => $array,
         'message' => 'Delete Notifications Success',
-        'notices' => pg_notification_notice_count($user['id'])
+        'notices' => pg_notification_notice_count($user['id']),
+        // The menu's Workspace row as a whole, for a page whose Workspace
+        // list is not loaded.
+        'menu_notices' => pg_notification_menu_count($user['id'])
     );
     echo encode_json($response);
     exit();

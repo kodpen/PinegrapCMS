@@ -271,7 +271,7 @@ function pg_feedback_whatsapp_send(array $row, array $survey, $store, $question,
         return false;
     }
 
-    $queued = pg_whatsapp_enqueue((string) $row['recipient'], array(
+    $queued = pg_whatsapp_enqueue(pg_sms_dial((string) $row['recipient']), array(
         'id'         => (int) $template['id'],
         'name'       => $template['name'],
         'language'   => $template['language'],

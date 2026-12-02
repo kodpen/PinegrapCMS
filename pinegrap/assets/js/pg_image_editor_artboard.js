@@ -521,10 +521,6 @@
 
     X.icons['import'] = 'M12 15V4M7.5 8.5L12 4l4.5 4.5M4.5 15v4.5h15V15';
 
-    function isSvgFile(f) {
-        return /^image\/svg\+xml$/i.test(f.type || '') || /\.svg$/i.test(f.name || '');
-    }
-
     // Whether Files can be listed and an SVG passed through the server's
     // sanitizer: the editor's API, not a caller's own save.
     Editor.prototype.importApi = function () {
@@ -650,24 +646,32 @@
         return row;
     });
 
-    // A file from this computer or a drop: an SVG becomes one SVG layer
-    // (svgImport(), through the sanitizer), a video a video layer
-    // (videoImport()), any other picture a picture layer as the Image tool
-    // makes it.
+    // A file from this computer, a drop or a paste (M.importKind()): an SVG
+    // becomes one SVG layer (svgImport(), through the sanitizer), a video a
+    // video layer (videoImport()), a sound a sound at the playhead
+    // (soundImport()), any other picture a picture layer as the Image tool
+    // makes it. A file Import refuses is said, never dropped in silence.
     Editor.prototype.importFile = function (f) {
-        var self = this;
+        var self = this, kind = M.importKind(f), name = f.name || t('layer_image');
 
-        if (isSvgFile(f) && this.svgImport && this.importApi()) {
+        if ((kind === 'svg') && this.svgImport && this.importApi()) {
             var reader = new FileReader();
 
             reader.onload = function () {
                 self.importSvgRequest({ svg: String(reader.result) }, f.name || '');
             };
             reader.readAsText(f);
-        } else if (X.isVideoFile && X.isVideoFile(f) && this.videoImport) {
+        } else if ((kind === 'video') && this.videoImport) {
             this.videoImport(f);
+        } else if ((kind === 'sound') && this.soundImport) {
+            this.soundImport(f);
         } else if (/^image\//.test(f.type || '')) {
-            this.addPicture(f);
+            // A frame or a slot taking the picture answers no promise.
+            Promise.resolve(this.addPicture(f)).then(null, function () {
+                self.showMessage(t('importBroken').replace('{name}', name), true);
+            });
+        } else {
+            this.showMessage(t('importRefused').replace('{name}', name), true);
         }
     };
 

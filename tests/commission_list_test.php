@@ -261,3 +261,17 @@ function test_commission_list_totals_from_rows()
 			array('status' => '', 'total' => '99'),
 		)));
 }
+
+// The affiliate's own commissions on My Account carry the status in the
+// visitor's language, as the panel list does; ucwords() alone printed the
+// English word on every site.
+function test_commission_status_label_translated()
+{
+	pg_assert_same(lang('Payable'), pg_commission_status_label('payable'));
+	pg_assert_same(lang('Paid'), pg_commission_status_label('paid'));
+	pg_assert_same('', pg_commission_status_label(''), 'a status that is not stored prints nothing');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_my_account.php');
+	pg_assert_contains("pg_commission_status_label(\$commission['status'])", $source, 'My Account uses it');
+	pg_assert_false(strpos($source, "ucwords(\$commission['status'])") !== false, 'no untranslated label');
+}

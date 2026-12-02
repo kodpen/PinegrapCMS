@@ -414,3 +414,52 @@ function test_mail_parse_dsn_status_with_comment()
 	$block = pg_mail_dsn_failed_block("Final-Recipient: rfc822;b@example.org\nAction: failed\nStatus: 5.1.1x");
 	pg_assert_same('', $block['status']);
 }
+
+// Outlook and most Windows mailers label their mail ISO-8859-1 or
+// ISO-8859-9 while writing the Windows code page's quotes, dashes and euro
+// sign in 0x80-0x9F; read as ISO, they were invisible C1 controls.
+function test_mail_parse_iso_label_with_windows_characters()
+{
+	pg_assert_same("it\xE2\x80\x99s \xE2\x82\xAC5 \xE2\x80\x93 ok", pg_mail_charset_to_utf8("it\x92s \x805 \x96 ok", 'iso-8859-1'));
+	pg_assert_same("\xE2\x80\x9C\xC5\x9Feker\xE2\x80\x9D", pg_mail_charset_to_utf8("\x93\xFEeker\x94", 'ISO-8859-9'));
+	pg_assert_same("\xC2\x81", pg_mail_charset_to_utf8("\x81", 'iso-8859-1'), 'a byte the code page leaves undefined stays');
+	pg_assert_same("Fiyat \xE2\x80\x99", pg_mail_header_decode('=?iso-8859-9?Q?Fiyat_=92?='));
+}
+
+// A right-to-left override turns "Fatura<RLO>fdp.exe" into a name that
+// reads "Faturaexe.pdf" on the screen; direction marks, zero-width
+// characters and C1 controls are dropped from an attachment's name.
+function test_mail_parse_safe_filename_direction_controls()
+{
+	pg_assert_same('Faturafdp.exe', pg_mail_safe_filename("Fatura\xE2\x80\xAEfdp.exe"));
+	pg_assert_same('ab.pdf', pg_mail_safe_filename("a\xE2\x81\xA6\xE2\x80\x8Bb\xE2\x81\xA9.pdf"));
+	pg_assert_same('ab.txt', pg_mail_safe_filename("a\xC2\x85b.txt"));
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D.pdf", pg_mail_safe_filename("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D.pdf"), 'right-to-left letters stay');
+
+	$mail = pg_mail_parse("Content-Type: application/octet-stream\nContent-Disposition: attachment; filename*=utf-8''Fatura%E2%80%AEfdp.exe\n\nx");
+	pg_assert_same('Faturafdp.exe', $mail['attachments'][0]['filename']);
+}
+
+// Outlook labels Hebrew mail ISO-8859-8-I ("implicit", logical order), a
+// name neither mbstring nor iconv knows: it fell back on windows-1254 and
+// showed Turkish letters. Its bytes are ISO-8859-8's.
+function test_mail_parse_hebrew_logical_label()
+{
+	if (!function_exists('mb_convert_encoding') && !function_exists('iconv')) {
+		return;
+	}
+
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", pg_mail_charset_to_utf8("\xF9\xEC\xE5\xED", 'iso-8859-8-i'));
+	pg_assert_same("\xD7\xA9\xD7\x9C\xD7\x95\xD7\x9D", pg_mail_header_decode('=?ISO-8859-8-I?B?+ezl7Q==?='));
+	pg_assert_same("\xD8\xA7", pg_mail_charset_to_utf8("\xC7", 'iso-8859-6-i'));
+}
+
+// ASCII has other names (ANSI_X3.4-1968 from programs run under the C
+// locale, ISO646-US, csASCII). Under them mbstring turned every 8-bit byte
+// into "?"; they now fall back like "us-ascii".
+function test_mail_parse_ascii_label_names()
+{
+	pg_assert_same("caf\xC3\xA9", pg_mail_charset_to_utf8("caf\xC3\xA9", 'ANSI_X3.4-1968'), 'mislabelled UTF-8 kept');
+	pg_assert_same("\xC5\x9F", pg_mail_charset_to_utf8("\xFE", 'iso646-us'));
+	pg_assert_same("caf\xC3\xA9", pg_mail_charset_to_utf8("caf\xC3\xA9", 'csASCII'));
+}

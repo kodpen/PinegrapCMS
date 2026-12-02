@@ -107,6 +107,11 @@ function test_designer_parts_files_describe_every_part()
 			pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $source), $name . ': ' . $source . ' exists');
 		}
 
+		foreach ($read[$name]['styles'] as $style) {
+			pg_assert_true((bool) preg_match('~^assets/css/style_designer_[a-z0-9_]+\.css$~', $style), $name . ': ' . $style . ' is named style_designer_<topic>.css');
+			pg_assert_true(is_file(PG_FUNCTIONS_DIR . '/' . $style), $name . ': ' . $style . ' exists');
+		}
+
 		preg_match('#Memory: docs/memory/([a-z]+/[a-z0-9-]+\.md)#', $php, $m);
 		pg_assert_true(is_file(dirname(PG_FUNCTIONS_DIR) . '/docs/memory/' . $m[1]), $name . ': its memory file exists');
 	}
@@ -824,4 +829,25 @@ function test_designer_interactions_part_fills_and_writes()
 	pg_assert_same(array(array('fill', 'rows', 'set'), 1, 'function'), json_decode($lines[0] ?? '', true), 'its entry points; the effect row drawn and bound');
 	pg_assert_same(array(array('saveState', 'render'), 'fade'), json_decode($lines[1] ?? '', true), 'one undo step, the effect written, the panel redrawn');
 	pg_assert_same(array(1, false, 4), json_decode($lines[2] ?? '', true), 'Play replays; a cleared effect takes _fx away');
+}
+
+// A part's stylesheet is handed before its scripts, and the loader adds a
+// .css address as a <link> instead of a <script>.
+function test_designer_part_urls_put_a_stylesheet_first()
+{
+	foreach (pg_designer_part_files() as $name => $part) {
+		$urls = pg_designer_part_urls(array($name))[$name];
+		$css = array_values(array_filter($urls, function ($url) {
+			return (bool) preg_match('/\.css(\?|$)/', $url);
+		}));
+
+		pg_assert_same($part['styles'] ? pg_css_bundle_urls('assets/css/style_designer_' . $name . '.min.css') : array(), $css, $name . ': its stylesheet addresses');
+		pg_assert_same($css, array_slice($urls, 0, count($css)), $name . ': the stylesheet first');
+	}
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$from = strpos($js, 'function _sdPartScript(url)');
+	$body = substr($js, $from, 700);
+	pg_assert_contains("document.createElement(css ? 'link' : 'script')", $body, 'a .css address is a <link>');
+	pg_assert_contains("s.rel = 'stylesheet';", $body, 'as a stylesheet');
 }

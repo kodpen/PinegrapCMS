@@ -312,6 +312,7 @@ function get_wysiwyg_editor_code($editor_ids, $activate_editors = true, $folder_
                 resize_dir: "vertical",
                 title: false,
                 ' . pg_ckeditor_safety_config() . '
+                ' . pg_ckeditor_output_config() . '
                 toolbar: [
                     ["Maximize"], 
                     ["Find","Cut","PasteText","PasteFromWord"],
@@ -377,6 +378,23 @@ function pg_ckeditor_safety_config()
                         }
                         return {sandbox: "allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation allow-forms"};
                     },';
+}
+
+/**
+ * How the rich text editor writes its HTML, for get_wysiwyg_editor_code()'s
+ * config object, each line ending in a comma. entities: false writes every
+ * letter as it was typed: CKEditor's default wrote the Latin-1 letters and a
+ * few marks as named entities (ç as &ccedil;, ö as &ouml;, ' as &#39;) but
+ * left ş, ğ and ı as they are, so a Turkish word was stored half encoded and
+ * a search for it in a product's description found nothing. &amp;, &lt;,
+ * &gt; and &nbsp; are still written (config.basicEntities), and attribute
+ * values are still escaped.
+ *
+ * @return string
+ */
+function pg_ckeditor_output_config()
+{
+    return 'entities: false,';
 }
 
 /**

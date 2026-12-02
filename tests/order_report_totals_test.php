@@ -90,6 +90,23 @@ function test_order_report_cart_discount_written_at_payment_is_taken_off()
 	pg_assert_same(10800, $cart['total'], 'the total takes the discount off');
 }
 
+function test_order_report_market_cart_counts_in_base_currency()
+{
+	// A market's cart is priced in its own currency (pg_market_cart_sync()):
+	// 100,00 CHF at 40 base units each is 4.000,00 in the report's base.
+	$cart = pg_order_report_order(
+		order_report_test_row(array('status' => 'incomplete', 'discount' => '1000', 'charged_currency' => 'CHF', 'charged_rate' => '40.00000000')),
+		array('subtotal' => '10000', 'tax' => '2000', 'shipping' => '500')
+	);
+
+	pg_assert_same(400000, $cart['subtotal'], 'the cart subtotal is in base');
+	pg_assert_same(40000, $cart['discount'], 'the cart discount is in base');
+	pg_assert_same(80000, $cart['tax'], 'the cart tax is in base');
+	pg_assert_same(20000, $cart['shipping'], 'the cart shipping is in base');
+	pg_assert_same(460000, $cart['total'], 'the cart total is in base');
+	pg_assert_same($cart['total'], order_report_test_adds_up($cart), 'the cart adds up in base');
+}
+
 function test_order_report_bucket_sums_orders()
 {
 	$bucket = pg_order_report_bucket('October');

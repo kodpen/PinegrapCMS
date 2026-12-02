@@ -208,7 +208,7 @@ function test_ws_mail_draft_is_never_read_as_sent()
 function test_ws_mail_draft_send_is_the_persons()
 {
 	$source = ws_mail_drafts_test_source('ws_api_mail_drafts_send');
-	$gate = strpos($source, 'ws_api_mail_send_gate()');
+	$gate = strpos($source, 'ws_api_mail_send_gate(');
 	$send = strpos($source, 'ws_api_mail_send_checked(');
 	$delete = strpos($source, 'ws_mail_draft_delete(');
 

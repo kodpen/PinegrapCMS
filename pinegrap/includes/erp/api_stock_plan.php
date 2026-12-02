@@ -65,7 +65,7 @@ function erp_api_stock_plan_where(array $params)
 
 /**
  * One plan row on the wire. $ctx carries what dead stock is judged by:
- * today, history_from and dead_days.
+ * today, history_from, dead_days and records (erp_stock_plan_dead_records()).
  *
  * @param array $row erp_stock_plan with product_sku, product_name,
  *                   inventory_quantity, supplier_title, avg_cost
@@ -77,7 +77,8 @@ function erp_api_stock_plan_present($row, array $ctx)
     $stock = (int) $row['inventory_quantity'];
     $last_sale = erp_api_date((string) ($row['last_sale'] ?? ''));
     $cost = (($row['avg_cost'] ?? null) === null) ? null : (int) $row['avg_cost'];
-    $dead = erp_stock_plan_dead($stock, $last_sale, (string) $ctx['history_from'], (string) $ctx['today'], (int) $ctx['dead_days'], $cost);
+    $dead = erp_stock_plan_dead($stock, $last_sale, (string) $ctx['history_from'], (string) $ctx['today'], (int) $ctx['dead_days'], $cost,
+        $ctx['records'][(int) $row['product_id']] ?? array());
     $supplier = (int) $row['supplier_id'];
 
     return array(
@@ -152,6 +153,15 @@ function erp_api_stock_plan_list($params)
         erp_api_stock_plan_where($params), '', 'sp.product_id', $params,
         "FROM erp_stock_plan sp INNER JOIN products p ON p.id = sp.product_id");
 
+    $in_stock = array();
+
+    foreach ($page['rows'] as $row) {
+        if ((int) $row['inventory_quantity'] > 0) {
+            $in_stock[] = (int) $row['product_id'];
+        }
+    }
+
+    $ctx['records'] = erp_stock_plan_dead_records($in_stock, is_array($marks) ? $marks['began'] : '');
     $out = array();
 
     foreach ($page['rows'] as $row) {

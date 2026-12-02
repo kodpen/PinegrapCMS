@@ -118,10 +118,13 @@ function test_api_forms_every_route_applies_the_folder_rule()
 			$route['id'] . ': ' . $route['handler'] . '() applies the folder rule'
 		);
 
-		pg_assert_same(($route['method'] === 'GET') ? 'forms:read' : 'forms:write', $route['scope'], $route['id'] . ' scope');
+		// The reply e-mails a person outside: a scope of its own.
+		$write = ($route['id'] === 'forms.submission_reply') ? 'forms:reply' : 'forms:write';
+
+		pg_assert_same(($route['method'] === 'GET') ? 'forms:read' : $write, $route['scope'], $route['id'] . ' scope');
 	}
 
-	pg_assert_same(15, $found, 'list, get, fields, the record view, submissions, one submission, its create, update, both deletes, revisions, one revision and its restore; application programmes and their entries');
+	pg_assert_same(17, $found, 'list, get, fields, the record view, submissions, one submission, its create, update, both deletes, revisions, one revision and its restore, the reply and the replies; application programmes and their entries');
 
 	pg_assert_contains('api_form_owner_filter(', api_forms_test_function_source('api_form_submission_owned'), 'the submission loader');
 	pg_assert_contains('api_form_owner_filter(', api_forms_test_function_source('api_application_program_reached'), 'the application programme loader');

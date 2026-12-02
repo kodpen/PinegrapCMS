@@ -519,15 +519,61 @@ function pg_chat_push_recipient($conversation, $sender_user_id, $operator_user_i
 // Admin/designer/manager can chat with everyone. Role 3 <-> role 3 is
 // allowed only between two team members - both holding manage_workspace
 // while the workspace is switched on - so a site member can still never
-// open a conversation with another site member. The ids are optional for the
-// callers that only know the roles; without them the rule is the strict one.
+// open a conversation with another site member. Two people of the team talk
+// in their direct message, never here, while direct messages are on
+// (pg_chat_pair_is_direct()). The ids are optional for the callers that only
+// know the roles; without them the rule is the strict one.
 function pg_chat_can_pair($role_a, $role_b, $user_a = 0, $user_b = 0)
 {
+    if (pg_chat_pair_is_direct($user_a, $user_b)) {
+        return false;
+    }
+
     if (min((int) $role_a, (int) $role_b) <= 2) {
         return true;
     }
 
     return (pg_chat_is_team_member($user_a) && pg_chat_is_team_member($user_b));
+}
+
+/**
+ * Do these two accounts talk in their direct message rather than in the
+ * chat: two different accounts, both of the team, while direct messages
+ * are on (ws_direct_url_for())?
+ *
+ * @param int $user_a
+ * @param int $user_b
+ * @return bool
+ */
+function pg_chat_pair_is_direct($user_a, $user_b)
+{
+    $user_a = (int) $user_a;
+    $user_b = (int) $user_b;
+
+    if (($user_a <= 0) || ($user_b <= 0) || ($user_a === $user_b)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+
+    return ws_direct_url_for($user_a, $user_b) !== '';
+}
+
+/**
+ * Is the signed-in person one of the team while direct messages are on:
+ * the chat then lists for them only the accounts outside the team.
+ *
+ * @return bool
+ */
+function pg_chat_viewer_in_directs()
+{
+    if (!defined('USER_ID') || ((int) USER_ID <= 0)) {
+        return false;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
+
+    return ws_direct_on() && !empty(ws_rights_for_id((int) USER_ID)['member']);
 }
 
 // A basic user who belongs to the team: the workspace is on and the account
@@ -561,11 +607,11 @@ function pg_chat_is_team_member($user_id)
  */
 function pg_chat_direct_url($target_user_id)
 {
-    if (((int) $target_user_id <= 0) || !defined('USER_ID') || !defined('WORKSPACE_ENABLED') || !WORKSPACE_ENABLED) {
+    if (((int) $target_user_id <= 0) || !defined('USER_ID')) {
         return '';
     }
 
-    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
+    require_once(PG_FUNCTIONS_DIR . '/includes/workspace/access.php');
 
     return ws_direct_url_for((int) USER_ID, (int) $target_user_id);
 }
@@ -771,7 +817,16 @@ function pg_chat_online_users()
 {
     $where = "user.user_id != '" . e((int) USER_ID) . "'";
 
-    if ((int) USER_ROLE >= 3) {
+    if (pg_chat_viewer_in_directs()) {
+        // A person of the team talks with the team in direct messages: the
+        // chat lists only the accounts outside it (ws_team_condition()).
+        $where .= " AND NOT ((user.user_role < 3 OR user.manage_workspace = 1)
+            AND user.user_id NOT IN (SELECT user_id FROM ws_profiles WHERE excluded = 1))";
+
+        if ((int) USER_ROLE >= 3) {
+            $where .= " AND user.user_role <= 2";
+        }
+    } elseif ((int) USER_ROLE >= 3) {
         // A team member also sees the other team members, the list-side
         // counterpart of the widened pairing rule.
         $where .= pg_chat_is_team_member((int) USER_ID)

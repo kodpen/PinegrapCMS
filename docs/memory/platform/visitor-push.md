@@ -24,6 +24,7 @@ module: site_push
 ## What did the architect decide?
 - Architect (2026-11-16, agent channel message 5763): roles 0 to 2 send, as the Channels tab; no topics in the first version; a fixed short notification named after the site when the message cannot be read, because a browser punishes a silent push.
 - Architect (2026-11-16, agent channel message 6528): the columns, message kinds 0 to 3 and the queue's tidy-up (`visitor-push-rules.md`, `visitor-push-sender.md`). A stock notice goes beside the mail or SMS, never instead.
+- Architect (2026-12-01, #12740): a read with a valid secret counts per subscription, never per address (`visitor-push-read-limit.md`).
 - A visitor's subscription never goes into the panel's `push_subscriptions` / `push_queue`: that queue deletes the rows of an account it cannot wake (`core/push-disabled-account.md`).
 
 ## Is there a known gap?

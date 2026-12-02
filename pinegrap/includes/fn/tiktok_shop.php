@@ -661,3 +661,561 @@ function pg_tiktok_shop_attribute_rows($data)
 
     return $rows;
 }
+
+
+/* ---------------------------------------------------------------------------
+   Listings (connectors/tiktok_shop.php, create_listings and listing_status)
+   --------------------------------------------------------------------------- */
+
+/**
+ * The rate a base price is multiplied by to be in the shop's currency, from
+ * the one pg_currency_rate() keeps: base units per one unit of the
+ * currency, so the price needs it turned round. Null for a missing or not
+ * positive rate. Pure.
+ *
+ * @param mixed $stored
+ * @return float|null
+ */
+function pg_tiktok_shop_market_rate($stored)
+{
+    if (!is_numeric($stored) || ((float) $stored <= 0)) {
+        return null;
+    }
+
+    return 1 / (float) $stored;
+}
+
+/**
+ * The decimals a price carries in a TikTok Shop currency: none for the yen,
+ * the rupiah and the dong, two for the rest. Pure.
+ *
+ * @param string $currency
+ * @return int
+ */
+function pg_tiktok_shop_currency_decimals($currency)
+{
+    return in_array(strtoupper((string) $currency), array('IDR', 'JPY', 'VND'), true) ? 0 : 2;
+}
+
+/**
+ * A price in the shop's currency as TikTok takes it ("12.34", or "1850" in a
+ * currency without decimals), or '' for no price. The base price goes
+ * through its minor unit first, so 19.99 is 1999 before the rate; the
+ * result is rounded, never cut. Pure.
+ *
+ * @param mixed  $price_major the base price, tax included
+ * @param mixed  $rate        pg_tiktok_shop_market_rate()
+ * @param string $currency
+ * @return string
+ */
+function pg_tiktok_shop_price($price_major, $rate, $currency)
+{
+    if (!is_numeric($price_major) || !is_numeric($rate) || ((float) $rate <= 0)) {
+        return '';
+    }
+
+    $decimals = pg_tiktok_shop_currency_decimals($currency);
+    $cents = round(round((float) $price_major * 100, 6));
+    $units = round($cents * (float) $rate * pow(10, $decimals) / 100);
+
+    if ($units <= 0) {
+        return '';
+    }
+
+    return number_format($units / pow(10, $decimals), $decimals, '.', '');
+}
+
+/**
+ * A package weight from the pounds the product screen keeps, in kilograms to
+ * three places as TikTok takes them in every market ("0.5"), or '' for no
+ * weight. A weight that rounds to nothing is sent as one gram. Pure.
+ *
+ * @param mixed $pounds
+ * @return string
+ */
+function pg_tiktok_shop_weight_kg($pounds)
+{
+    if (!is_numeric($pounds) || ((float) $pounds <= 0)) {
+        return '';
+    }
+
+    $grams = max(1, round((float) $pounds * 453.59237));
+
+    return rtrim(rtrim(number_format($grams / 1000, 3, '.', ''), '0'), '.');
+}
+
+/**
+ * Whether the shop's market is one of the EU's, whose seller SKUs follow
+ * their own length and characters. Pure.
+ *
+ * @param string $region
+ * @return bool
+ */
+function pg_tiktok_shop_region_eu($region)
+{
+    return in_array(strtoupper((string) $region), array('DE', 'ES', 'FR', 'IE', 'IT'), true);
+}
+
+/**
+ * Why TikTok would refuse a product's code as its seller SKU, or '': in an
+ * EU market 6 to 70 letters, digits, spaces and . - _ @ # & * + / ( );
+ * elsewhere 1 to 50 characters without a space. The code is never changed:
+ * stock and orders are matched on it. Pure.
+ *
+ * @param string $code
+ * @param string $region
+ * @return string
+ */
+function pg_tiktok_shop_sku_problem($code, $region)
+{
+    $code = (string) $code;
+    $length = mb_strlen($code);
+
+    if (pg_tiktok_shop_region_eu($region)) {
+        if (($length < 6) || ($length > 70) || (preg_match('~^[A-Za-z0-9 .\-_@#&*+/()]+$~D', $code) !== 1)) {
+            return lang(array(
+                'string' => 'TikTok Shop takes {var:1} as a product code only with 6 to 70 letters, digits, spaces and . - _ @ # & * + / ( ) in this market. Change the product\'s code first.',
+                'vars'   => array($code),
+            ));
+        }
+
+        return '';
+    }
+
+    if (($length < 1) || ($length > 50) || (preg_match('~\s~u', $code) === 1)) {
+        return lang(array(
+            'string' => 'TikTok Shop takes {var:1} as a product code only with 1 to 50 characters and no space. Change the product\'s code first.',
+            'vars'   => array($code),
+        ));
+    }
+
+    return '';
+}
+
+/**
+ * Why TikTok would refuse the title in the shop's market, or '': 1 to 255
+ * characters in Europe, Japan and the US, 1 to 300 in Brazil and Mexico,
+ * 25 to 255 elsewhere. A title is never cut. Pure.
+ *
+ * @param string $title
+ * @param string $region
+ * @return string
+ */
+function pg_tiktok_shop_title_problem($title, $region)
+{
+    $region = strtoupper((string) $region);
+    $length = mb_strlen(trim((string) $title));
+    $min = in_array($region, array('DE', 'ES', 'FR', 'GB', 'IE', 'IT', 'JP', 'US', 'BR', 'MX'), true) ? 1 : 25;
+    $max = in_array($region, array('BR', 'MX'), true) ? 300 : 255;
+
+    if (($length < $min) || ($length > $max)) {
+        return lang(array(
+            'string' => 'TikTok Shop takes a title of {var:1} to {var:2} characters in this market; the article\'s has {var:3}.',
+            'vars'   => array($min, $max, $length),
+        ));
+    }
+
+    return '';
+}
+
+/**
+ * The article's title: a single product's own, else the product group's.
+ * Pure.
+ *
+ * @param array $items mp_listing_items() rows
+ * @return string
+ */
+function pg_tiktok_shop_listing_title($items)
+{
+    $items = array_values((array) $items);
+
+    if (!$items) {
+        return '';
+    }
+
+    $title = (count($items) === 1) ? trim((string) $items[0]['title']) : '';
+
+    return ($title !== '') ? $title : trim((string) (isset($items[0]['group_title']) ? $items[0]['group_title'] : $items[0]['title']));
+}
+
+/**
+ * The article's description as TikTok takes it: the first product's HTML,
+ * or the title in a paragraph when it has none; TikTok asks for one. Pure.
+ *
+ * @param array $items
+ * @return string
+ */
+function pg_tiktok_shop_description($items)
+{
+    $items = array_values((array) $items);
+    $html = $items ? trim((string) $items[0]['description']) : '';
+
+    if ($html === '') {
+        return '<p>' . htmlspecialchars(pg_tiktok_shop_listing_title($items), ENT_QUOTES, 'UTF-8') . '</p>';
+    }
+
+    return $html;
+}
+
+/**
+ * The pictures of an article in the order they are uploaded: the first
+ * product's, then each other product's not yet named, at most 9, the most
+ * a product shows. Pure.
+ *
+ * @param array $items
+ * @return array urls
+ */
+function pg_tiktok_shop_listing_images($items)
+{
+    $urls = array();
+
+    foreach ((array) $items as $item) {
+        foreach ((isset($item['images']) && is_array($item['images'])) ? $item['images'] : array() as $url) {
+            $url = (string) $url;
+
+            if (($url !== '') && !in_array($url, $urls, true)) {
+                $urls[] = $url;
+            }
+
+            if (count($urls) >= 9) {
+                return $urls;
+            }
+        }
+    }
+
+    return $urls;
+}
+
+/**
+ * A picture upload's body: the file under "data" and its use, as Upload
+ * Product Image takes it. Pure.
+ *
+ * @param string $file_name
+ * @param string $bytes
+ * @param string $mime
+ * @param string $boundary
+ * @return array body, content_type
+ */
+function pg_tiktok_shop_image_multipart($file_name, $bytes, $mime, $boundary)
+{
+    $clean = function ($text) {
+        return str_replace(array('"', "\r", "\n"), '', (string) $text);
+    };
+
+    $body = '--' . $boundary . "\r\n"
+        . 'Content-Disposition: form-data; name="use_case"' . "\r\n\r\n"
+        . 'MAIN_IMAGE' . "\r\n"
+        . '--' . $boundary . "\r\n"
+        . 'Content-Disposition: form-data; name="data"; filename="' . $clean($file_name) . '"' . "\r\n"
+        . 'Content-Type: ' . $clean($mime) . "\r\n\r\n"
+        . (string) $bytes . "\r\n"
+        . '--' . $boundary . "--\r\n";
+
+    return array('body' => $body, 'content_type' => 'multipart/form-data; boundary=' . $boundary);
+}
+
+/**
+ * The type of a picture from its first bytes, of those TikTok takes: JPEG,
+ * PNG or WebP, or ''. Pure.
+ *
+ * @param string $bytes
+ * @return string
+ */
+function pg_tiktok_shop_image_type($bytes)
+{
+    $bytes = (string) $bytes;
+
+    if (strncmp($bytes, "\xFF\xD8\xFF", 3) === 0) {
+        return 'image/jpeg';
+    }
+
+    if (strncmp($bytes, "\x89PNG\r\n\x1A\n", 8) === 0) {
+        return 'image/png';
+    }
+
+    if ((substr($bytes, 0, 4) === 'RIFF') && (substr($bytes, 8, 4) === 'WEBP')) {
+        return 'image/webp';
+    }
+
+    return '';
+}
+
+/**
+ * One attribute value as TikTok takes it: the value's id from the list, or
+ * its text as a value of the shop's own. Pure.
+ *
+ * @param array  $attribute mp_listing_value(): id, value_id, custom_value
+ * @param string $text_key  'name' for a product attribute, 'value_name' for
+ *                          a sales attribute
+ * @return array
+ */
+function pg_tiktok_shop_attribute_value($attribute, $text_key)
+{
+    $value_id = isset($attribute['value_id']) ? trim((string) $attribute['value_id']) : '';
+
+    if ($value_id !== '') {
+        return ($text_key === 'value_name') ? array('value_id' => $value_id) : array('id' => $value_id);
+    }
+
+    return array($text_key => trim((string) (isset($attribute['custom_value']) ? $attribute['custom_value'] : '')));
+}
+
+/**
+ * The body of Create Product or Edit Product for one article. Pure.
+ *
+ * A product's sales attributes (the category's SALES_PROPERTY ones, $sales)
+ * tell its SKUs apart and are sent only for two or more; the other
+ * attributes are the product's, taken from the first product, as the
+ * article answered them once. Every SKU is the product's code, its stock at
+ * the account's warehouse (TikTok takes up to 99,999) and its price in the
+ * shop's currency. $sku_ids, code => TikTok's SKU id, keeps a product's SKUs
+ * on an edit.
+ *
+ * @param array $items    mp_listing_items() rows
+ * @param array $listing  category_id, category_version, warehouse_id,
+ *                        currency, weight (pg_tiktok_shop_weight_kg())
+ * @param array $prices   code => pg_tiktok_shop_price()
+ * @param array $uris     the uploaded pictures' uris, in order
+ * @param array $sales    attribute id => true for a sales attribute
+ * @param array $sku_ids  code => TikTok's SKU id
+ * @return array
+ */
+function pg_tiktok_shop_product_body($items, $listing, $prices, $uris, $sales, $sku_ids = array())
+{
+    $items = array_values((array) $items);
+    $several = count($items) > 1;
+
+    $product_attributes = array();
+
+    foreach ($items ? (array) $items[0]['attributes'] : array() as $attribute) {
+        $id = (string) $attribute['id'];
+
+        if (isset($sales[$id])) {
+            continue;
+        }
+
+        $product_attributes[] = array('id' => $id, 'values' => array(pg_tiktok_shop_attribute_value($attribute, 'name')));
+    }
+
+    $skus = array();
+
+    foreach ($items as $item) {
+        $code = (string) $item['code'];
+
+        $sku = array(
+            'seller_sku' => $code,
+            'inventory'  => array(array(
+                'warehouse_id' => (string) $listing['warehouse_id'],
+                'quantity'     => min(99999, max(0, (int) $item['quantity'])),
+            )),
+            'price'      => array('amount' => (string) $prices[$code], 'currency' => (string) $listing['currency']),
+        );
+
+        if (isset($sku_ids[$code]) && ((string) $sku_ids[$code] !== '')) {
+            $sku = array('id' => (string) $sku_ids[$code]) + $sku;
+        }
+
+        if ($several) {
+            $sku['sales_attributes'] = array();
+
+            foreach ((array) $item['attributes'] as $attribute) {
+                if (isset($sales[(string) $attribute['id']])) {
+                    $sku['sales_attributes'][] = array('id' => (string) $attribute['id']) + pg_tiktok_shop_attribute_value($attribute, 'value_name');
+                }
+            }
+        }
+
+        $skus[] = $sku;
+    }
+
+    $images = array();
+
+    foreach ((array) $uris as $uri) {
+        $images[] = array('uri' => (string) $uri);
+    }
+
+    $body = array(
+        'save_mode'        => 'LISTING',
+        'title'            => pg_tiktok_shop_listing_title($items),
+        'description'      => pg_tiktok_shop_description($items),
+        'category_id'      => (string) $listing['category_id'],
+        'category_version' => (string) $listing['category_version'],
+        'main_images'      => $images,
+        'package_weight'   => array('value' => (string) $listing['weight'], 'unit' => 'KILOGRAM'),
+        'skus'             => $skus,
+    );
+
+    if ($product_attributes) {
+        $body['product_attributes'] = $product_attributes;
+    }
+
+    return $body;
+}
+
+/**
+ * Why an article's products cannot be one TikTok product with its SKUs, or
+ * '': with two or more, each needs a value of the category's sales
+ * attributes, the same ones on each, at most three of them. Pure.
+ *
+ * @param array $items
+ * @param array $sales attribute id => true
+ * @return string
+ */
+function pg_tiktok_shop_variants_problem($items, $sales)
+{
+    $items = array_values((array) $items);
+
+    if (count($items) < 2) {
+        return '';
+    }
+
+    $first = null;
+
+    foreach ($items as $item) {
+        $ids = array();
+
+        foreach ((array) $item['attributes'] as $attribute) {
+            if (isset($sales[(string) $attribute['id']])) {
+                $ids[] = (string) $attribute['id'];
+            }
+        }
+
+        sort($ids);
+
+        if (!$ids) {
+            return lang(array(
+                'string' => '{var:1} has no value of the category\'s variant attributes (colour, size …), so TikTok Shop cannot tell it from the article\'s other products.',
+                'vars'   => array((string) $item['code']),
+            ));
+        }
+
+        if (count($ids) > 3) {
+            return lang('TikTok Shop tells a product\'s variants apart by at most three attributes.');
+        }
+
+        if (($first !== null) && ($ids !== $first)) {
+            return lang('TikTok Shop needs the same variant attributes on every product of the article.');
+        }
+
+        $first = $ids;
+    }
+
+    return '';
+}
+
+/**
+ * The product a Search Products answer lists one of the codes under, with
+ * its SKU ids by code, or null. Pure.
+ *
+ * @param mixed $data  the answer's data
+ * @param array $codes
+ * @return array|null product_id, sku_ids
+ */
+function pg_tiktok_shop_found_product($data, $codes)
+{
+    $codes = array_map('strval', (array) $codes);
+
+    foreach ((is_array($data) && isset($data['products']) && is_array($data['products'])) ? $data['products'] : array() as $product) {
+        $id = (is_array($product) && isset($product['id']) && is_scalar($product['id'])) ? trim((string) $product['id']) : '';
+
+        if (($id === '') || (isset($product['status']) && ($product['status'] === 'DELETED'))) {
+            continue;
+        }
+
+        $sku_ids = array();
+
+        foreach ((isset($product['skus']) && is_array($product['skus'])) ? $product['skus'] : array() as $sku) {
+            if (is_array($sku) && isset($sku['seller_sku'], $sku['id']) && in_array((string) $sku['seller_sku'], $codes, true)) {
+                $sku_ids[(string) $sku['seller_sku']] = (string) $sku['id'];
+            }
+        }
+
+        if ($sku_ids) {
+            return array('product_id' => $id, 'sku_ids' => $sku_ids);
+        }
+    }
+
+    return null;
+}
+
+/**
+ * TikTok's audit refusal reasons of a Get Product answer, each as "where:
+ * why", at most three. Pure.
+ *
+ * @param mixed $data
+ * @return array
+ */
+function pg_tiktok_shop_audit_reasons($data)
+{
+    $reasons = array();
+
+    foreach ((is_array($data) && isset($data['audit_failed_reasons']) && is_array($data['audit_failed_reasons'])) ? $data['audit_failed_reasons'] : array() as $failed) {
+        if (!is_array($failed)) {
+            continue;
+        }
+
+        $why = array();
+
+        foreach (array('reasons', 'suggestions') as $field) {
+            foreach ((isset($failed[$field]) && is_array($failed[$field])) ? $failed[$field] : array() as $text) {
+                if (is_scalar($text) && (trim((string) $text) !== '')) {
+                    $why[] = trim((string) $text);
+                }
+            }
+        }
+
+        if (!$why) {
+            continue;
+        }
+
+        $where = (isset($failed['position']) && is_scalar($failed['position'])) ? trim((string) $failed['position']) : '';
+        $reasons[] = mb_substr((($where !== '') ? $where . ': ' : '') . implode(' ', $why), 0, 300);
+
+        if (count($reasons) >= 3) {
+            break;
+        }
+    }
+
+    return $reasons;
+}
+
+/**
+ * Where a product stands on TikTok Shop, in the shape the listing read
+ * takes (mp_sync_listing_row_update()), from its status: ACTIVATE approved
+ * with the product id; FAILED, PLATFORM_DEACTIVATED and FREEZE rejected with
+ * TikTok's reasons ($reasons, pg_tiktok_shop_audit_reasons()); deactivated
+ * by the seller approved and locked; DRAFT, PENDING and SCHEDULED pending;
+ * DELETED or anything else unknown. Pure.
+ *
+ * @param string $status
+ * @param string $product_id
+ * @param array  $reasons
+ * @return array
+ */
+function pg_tiktok_shop_listing_state($status, $product_id, $reasons = array())
+{
+    $status = strtoupper((string) $status);
+
+    if (($status === 'ACTIVATE') && ((string) $product_id !== '')) {
+        return array('state' => 'approved', 'content_id' => (string) $product_id);
+    }
+
+    if (($status === 'SELLER_DEACTIVATED') && ((string) $product_id !== '')) {
+        return array('state' => 'approved', 'content_id' => (string) $product_id, 'locked' => true,
+            'lock_reason' => lang('deactivated in Seller Center'));
+    }
+
+    if ($status === 'FAILED') {
+        return array('state' => 'rejected', 'reasons' => $reasons ? $reasons : array(lang('TikTok Shop refused the product in its audit.')));
+    }
+
+    if (in_array($status, array('PLATFORM_DEACTIVATED', 'FREEZE'), true)) {
+        return array('state' => 'rejected', 'reasons' => $reasons ? $reasons : array(lang('TikTok Shop deactivated the product.')));
+    }
+
+    if (in_array($status, array('DRAFT', 'PENDING', 'SCHEDULED'), true)) {
+        return array('state' => 'pending');
+    }
+
+    return array('state' => 'unknown');
+}

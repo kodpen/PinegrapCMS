@@ -160,6 +160,23 @@ if (!$_POST) {
         WHERE contacts.id = ?";
     $result = db_q($query, array((string) $id)) or output_error('Query failed');
     $row = mysqli_fetch_assoc($result);
+
+    // The browser title names the stored contact.
+    $page_title = pg_contact_form_edit_title($row);
+
+    // After a refused save of this contact the form comes back with what
+    // was typed (pg_contact_form_redraw_values()), the picture included.
+    $sent = pg_contact_form_sent_values('edit_contact');
+
+    if (pg_contact_form_posted($sent, 'id') !== (string) $id) {
+        $sent = array();
+    }
+
+    if ($sent) {
+        // The form shows a refused date as typed, not the stored one.
+        $row = pg_contact_form_redraw_values($row, $sent);
+    }
+
     $image = '';
     // A file deleted in the File Manager leaves contacts.file_id behind;
     // without its files row the contact gets the letters, and the stored id
@@ -246,12 +263,14 @@ if (!$_POST) {
     }
 
     // The form shows the expiration date in the site's date format, a
-    // lifetime membership blank.
-    if ($row['expiration_date'] == '0000-00-00') {
-        $row['expiration_date'] = '';
-    }
+    // lifetime membership blank; after a refused save, as it was typed.
+    if (!$sent) {
+        if ($row['expiration_date'] == '0000-00-00') {
+            $row['expiration_date'] = '';
+        }
 
-    $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+        $row['expiration_date'] = prepare_form_data_for_output($row['expiration_date'], 'date');
+    }
 
     $contact_groups = pg_contact_form_groups($user);
 
@@ -281,7 +300,7 @@ if (!$_POST) {
     print
     pg_page_shell(
         array(
-            'title'=> lang('Edit Contact') . ' : ' . h(pg_contact_heading_name($row)),
+            'title'=> $page_title,
             'extra classes'=>'contact pg-measure-edit',
             'icon'=>'contact', 
             'heading'=>lang('Edit Contact'),
@@ -293,12 +312,13 @@ if (!$_POST) {
     ) . '
 <main id="content" class="container-fluid">
                 ' . $output_orders_button . '
+                ' . $liveform_edit_contact->output_errors() . '
                 ' . $liveform_edit_contact->output_notices() . '
                 <form name="form" action="edit_contact.php" method="post">
                     ' . get_token_field() . '
                     <button type="submit" class="visually-hidden" tabindex="-1" aria-hidden="true"></button>
                     <input type="hidden" id="send_to" name="send_to" value="' . (isset($_REQUEST['send_to']) ? h($_REQUEST['send_to']) : '') . '" />
-                    ' . pg_contact_form_layout(
+                    ' . pg_contact_form_mark_invalid(pg_contact_form_layout(
                         pg_contact_form_name_card($row, false) . '
                             <div class="card mb-7">
                                 <h2 class="card-header bg-reset border-0 pg-title-section">
@@ -322,7 +342,7 @@ if (!$_POST) {
                                     </div>
                                 </div>
                             </div>
-                            ' . pg_contact_form_detail_cards($row, false, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_group_states($id, $contact_groups)))
+                            ' . pg_contact_form_detail_cards($row, false, $output_parasut, pg_contact_form_group_cells($contact_groups, pg_contact_form_sent_group_states($contact_groups, pg_contact_form_group_states($id, $contact_groups), $sent)))
                             . pg_lead_journey_contact_card($id, $user)
                             . pg_customer_rhythm_contact_card($id, (string) $row['email_address'], $user)
                             . pg_feedback_contact_card($id, $row),
@@ -341,7 +361,7 @@ if (!$_POST) {
                                         ' . pg_save_bar_return_button() . '
                                         <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('contact')))) . '"><span class="material-icons me-3" aria-hidden="true">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                                         <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3" aria-hidden="true">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>'
-                    ) . '
+                    ), ($sent ? pg_contact_form_error_field('edit_contact') : '')) . '
                     <input type="hidden" name="id" value="' . $id . '">
                 </form>
 
@@ -417,7 +437,13 @@ if (!$_POST) {
 
         $_POST['email_address'] = pg_contact_form_email($_POST['email_address'] ?? '');
 
-        pg_contact_form_check($user, pg_contact_form_all_groups(), $_POST);
+        // A refusal goes back to the form with what was typed.
+        $problem = pg_contact_form_problem($user, pg_contact_form_all_groups(), $_POST);
+
+        if ($problem) {
+            $send_to_query = pg_contact_form_send_to_query();
+            pg_contact_form_refuse('edit_contact', $problem, 'edit_contact.php?id=' . $id . (($send_to_query !== '') ? '&' . $send_to_query : ''));
+        }
 
         $columns = pg_contact_form_columns($_POST, $user['id']);
         $columns['parasut_contact_id'] = trim(pg_contact_form_posted($_POST, 'parasut_contact_id'));

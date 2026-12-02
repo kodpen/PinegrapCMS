@@ -853,6 +853,99 @@ function pg_submitted_form_check_field($liveform, $field, $page_id, $pretty_urls
 }
 
 /**
+ * Holds a visitor's edit from a form item view page to what the site form
+ * (custom_form.php) refuses, with its sentences: the maximum length, the
+ * pattern and a pick list, radio button or check box value outside its
+ * options. A value equal to the stored one passes, and a stored option the
+ * list has since lost may stay, so a record saved before a limit, a pattern
+ * or an option change still saves. A field already marked keeps its error.
+ * Pure: the caller reads the options and the stored values.
+ *
+ * @param object $liveform
+ * @param array $field  form_fields row: id, label, type, wysiwyg, maxlength,
+ *                      validation_regex, validation_message
+ * @param array $kinds  pg_coll_field_kinds() of the custom form's page
+ * @param array $option_values  the field's form_field_options values
+ * @param array $stored  the field's stored form_data values, in order
+ */
+function pg_submitted_form_check_site_rules($liveform, $field, $kinds, $option_values, $stored)
+{
+    if ($liveform->check_field_error($field['id'])) return;
+
+    $value = $liveform->get_field_value($field['id']);
+    $posted = array_values(array_filter(array_map('strval', array_filter(is_array($value) ? $value : array($value), 'is_scalar')), 'strlen'));
+    $kept = array_values(array_filter(array_map('strval', (array) $stored), 'strlen'));
+    sort($posted);
+    sort($kept);
+
+    $error = null;
+
+    if ($posted !== $kept) {
+        $error = pg_cf_max_length_error($field, $value);
+
+        if ($error === null) {
+            $error = pg_cf_pattern_error($field, $value);
+        }
+    }
+
+    // A field whose choices are records, products or pages is held by
+    // pg_coll_check_field() instead, as on the site.
+    $kind = isset($kinds[(int) $field['id']]) ? $kinds[(int) $field['id']]['kind'] : '';
+
+    if (($error === null) && ($option_values !== array()) && !in_array($kind, array('reference', 'product', 'page'), true)) {
+        $error = pg_cf_option_value_error($field, $value, array_merge($option_values, $kept));
+    }
+
+    if ($error !== null) {
+        $liveform->mark_error($field['id'], $error);
+    }
+}
+
+/**
+ * The values of a field's option list (form_field_options), for
+ * pg_submitted_form_check_site_rules().
+ *
+ * @param int|string $field_id
+ * @return array
+ */
+function pg_submitted_form_option_values($field_id)
+{
+    return pg_submitted_form_column_values(db_q("SELECT value FROM form_field_options WHERE form_field_id = ?", array((string) $field_id)));
+}
+
+/**
+ * A field's stored values on a submitted form (one form_data row each, a
+ * check box group one per ticked box), in order.
+ *
+ * @param int|string $form_id
+ * @param int|string $field_id
+ * @return array
+ */
+function pg_submitted_form_stored_values($form_id, $field_id)
+{
+    return pg_submitted_form_column_values(db_q(
+        "SELECT data FROM form_data WHERE (form_id = ?) AND (form_field_id = ?) ORDER BY id",
+        array((string) $form_id, (string) $field_id)));
+}
+
+/**
+ * The first column of a query result as strings; none for a failed query.
+ *
+ * @param mysqli_result|false $result
+ * @return array
+ */
+function pg_submitted_form_column_values($result)
+{
+    $values = array();
+
+    while ($result && ($row = mysqli_fetch_row($result))) {
+        $values[] = (string) $row[0];
+    }
+
+    return $values;
+}
+
+/**
  * The posted values of a form's Title and slug fields in field order, the
  * rows pg_coll_address_field() reads.
  *

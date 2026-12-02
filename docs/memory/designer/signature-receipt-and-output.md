@@ -14,7 +14,8 @@ description: Signature evidence receipt, the ^^field^^ token output, the h() amp
 - ERP: the quote screen reads seal && drawing as "intact"; `erp_signature_document_block()` prints no signature in the PDF unless document, seal and drawing all match (same PR). The external API's `seal_valid` is the seal alone.
 
 ## How does a `^^field_name^^` token render a signature?
-- It prints the signature, not its name. Single point: the `signature` branch of `prepare_form_data_for_output()`; submission view, list view and confirmation screen all pass through it.
+- It prints the signature, not its name. Single point: the `signature` branch of `prepare_form_data_for_output()`, given the drawing's file name: the item view and e-mails join `files` for any row with a file; the list view's selects read the file name for `file upload` and `signature` alike (#12726; before, it read the empty `form_data.data` and printed nothing).
+- The custom form confirmation screen prints no signature and only a file upload's name: `get_file.php` refuses an attachment there (it is not a view that grants it), so an image would be broken.
 - HTML-requesting call gets `<img>`, plain-text call gets the URL; neither gets a control.
 
 ## Why do signature links 404 when clicked?

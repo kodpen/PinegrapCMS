@@ -1,6 +1,6 @@
 ---
 name: mail-send-scope
-description: Sending Workspace e-mail in a person's name over the API and MCP: the workspace:mail_send scope, who holds it, the gate that refuses a key, the send tools, the log line
+description: Sending Workspace e-mail in a person's name over the API and MCP: the workspace:mail_send scope, who holds it, the gate for a key, the send tools, the log line
 ---
 
 ## What is the scope?
@@ -11,7 +11,7 @@ description: Sending Workspace e-mail in a person's name over the API and MCP: t
 - A team devices session: added by `api_device_scopes()` whenever it holds `workspace:write`, so the apps that sent before keep sending.
 - An OAuth connection: only when the operator's ceiling for the OAuth app lists it and the person ticks it on the consent screen. No connection of before the scope holds it.
 - It is in `api_plugin_scopes()` (`api_plugin_writes()`), the assistant plugin's set; it moves no money.
-- An application key never sends: `ws_api_mail_send_gate()` (`ws_api_person_only()`) answers 403 whatever the key's scopes say. A channel agent, the Claude application (a key) and Pinegrap AI keep drafts only (#2444 answer 7).
+- An application key sends only when Application Access allowed its application to send from that mailbox, within a daily limit (`app-mail-send.md`); otherwise `ws_api_mail_send_gate()` answers 403 and the key keeps a draft. A WhatsApp or SMS answer stays closed to every key. Pinegrap AI and model assistants hold no key and keep drafts.
 
 ## Which routes carry it?
 - `workspace.mail_conversations.reply` (e-mail, or WhatsApp for a WhatsApp conversation), `workspace.mail_messages.send` and `workspace.mail_drafts.send` (POST /workspace/mail/drafts/{id}/send): all MCP tools, all with `dry_run`; the tool annotation marks them destructive.
