@@ -691,6 +691,26 @@ function ws_chat_talk_asked($get, $chat_on)
 }
 
 /**
+ * The headings of workspace.php with the Workspace off: every view the
+ * script swaps to (screenHeading() in workspace.js) reads "Chat", as the
+ * page and the menu's row do; the channels, Today and the scheduled lists
+ * are the Workspace's. Pure.
+ *
+ * @param array $headings ws_channels_screen_headings()
+ * @return array the same keys, each heading "Chat" with no description
+ */
+function ws_talks_headings($headings)
+{
+    $out = array();
+
+    foreach (array_keys((array) $headings) as $key) {
+        $out[$key] = array('heading' => lang('Chat'), 'description' => '');
+    }
+
+    return $out;
+}
+
+/**
  * The card at the foot of the talks-only list: the Workspace gives more.
  * Null once the person closed it (the tour key in user.tours_seen, as the
  * panel keeps a closed hint card); its button leads to the switch in Site
@@ -925,6 +945,8 @@ function ws_direct_js_strings()
         'dm_others'    => lang('Other accounts'),
         'dm_last_seen' => lang('Last seen'),
         'dm_notify'    => lang('Notifications'),
+        // The way back to the list on a phone with the Workspace off.
+        'dm_back'      => lang('Chat'),
         'dm_start'     => ws_js_template('This is the start of your direct messages with {var:1}.', 1),
         'dm_gone'      => ws_js_template('{var:1} is no longer in the team. The talk can still be read.', 1),
     );

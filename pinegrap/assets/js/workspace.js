@@ -3878,10 +3878,11 @@
         var toggle = el('button', 'ws-channels-toggle');
 
         toggle.type = 'button';
-        toggle.title = t('channels_show');
+        toggle.title = CFG.talks ? t('dm_back') : t('channels_show');
         toggle.setAttribute('aria-label', toggle.title);
         toggle.appendChild(icon('bi-chevron-left'));
-        toggle.appendChild(el('span', 'ws-channels-toggle-label', t('channels')));
+        // With the Workspace off the list holds talks only: it is "Chat".
+        toggle.appendChild(el('span', 'ws-channels-toggle-label', t(CFG.talks ? 'dm_back' : 'channels')));
         toggle.addEventListener('click', function () {
             if (window.PGWsSide) {
                 window.PGWsSide.reveal({ focus: true });

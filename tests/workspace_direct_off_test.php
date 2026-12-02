@@ -167,3 +167,29 @@ function test_workspace_direct_off_composer_no_records()
 	pg_assert_contains('if (!CFG.talks && (match = /(^', $js, 'no # list');
 	pg_assert_contains("(CFG.blocks && !CFG.talks) ? { icon: 'bi-box-arrow-in-down'", $js, 'no Pull');
 }
+
+// With the Workspace off the page reads "Chat" in every view: workspace.js
+// swaps the heading to the entry of the view it draws (screenHeading()), and
+// the way back on a phone names the list "Chat", not "Channels".
+function test_workspace_direct_off_heading_stays_chat()
+{
+	$headings = ws_talks_headings(array(
+		'channel' => array('heading' => 'Channels', 'description' => 'Conversations'),
+		'home'    => array('heading' => 'Today', 'description' => 'What waits'),
+	));
+
+	pg_assert_same(array('channel', 'home'), array_keys($headings));
+
+	foreach ($headings as $key => $entry) {
+		pg_assert_same(array('heading' => lang('Chat'), 'description' => ''), $entry, $key);
+	}
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
+
+	pg_assert_contains('$headings = ws_talks_headings($headings);', $page);
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("t(CFG.talks ? 'dm_back' : 'channels')", $js);
+	pg_assert_same(lang('Chat'), ws_direct_js_strings()['dm_back']);
+}
