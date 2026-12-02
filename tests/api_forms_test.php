@@ -906,3 +906,17 @@ function test_api_forms_kind_choices_replace_the_drawn_options()
 		pg_assert_contains('api_form_answer_choices(', api_forms_test_function_source($handler), $handler . ' reads the kinds\' choices');
 	}
 }
+
+// An update that answers an upload field beside a rich text field still
+// answers removed as the filter's list: the name of a replaced file is
+// logged under its own variable and never takes the list's place.
+function test_api_forms_update_keeps_removed_beside_a_replaced_file()
+{
+	$update = api_forms_test_function_source('api_form_submission_update');
+
+	pg_assert_false((bool)preg_match('/\$removed\s*=\s*pg_submitted_form_set_upload\(/', $update), 'the deleted file\'s name has its own variable');
+	pg_assert_contains("\$out['removed'] = \$removed;", $update, 'the answer carries the filter\'s list');
+
+	$assigned = preg_match_all('/\$removed\s*=[^=]/', $update);
+	pg_assert_same(1, $assigned, 'removed is set once, before the answers are checked');
+}

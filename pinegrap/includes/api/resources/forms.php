@@ -1599,13 +1599,15 @@ function api_form_submission_update($params) {
 
 			}
 
-			$removed = pg_submitted_form_set_upload($id, $field, isset($given[$field_id]) ? $given[$field_id]['file_id'] : 0);
+			// The name of the file the field named before, '' for none; the
+			// filter's list in $removed stays the answer's.
+			$deleted_file = pg_submitted_form_set_upload($id, $field, isset($given[$field_id]) ? $given[$field_id]['file_id'] : 0);
 
-			if ($removed !== '') {
+			if ($deleted_file !== '') {
 
 				log_activity(lang(array(
 					'string' => 'The file {var:1} of the submitted form ({var:2}) was deleted through the API by the application {var:3} (key {var:4}).',
-					'vars'   => array($removed, (string)$row['reference_code'], $app['name'], $app['api_key'])
+					'vars'   => array($deleted_file, (string)$row['reference_code'], $app['name'], $app['api_key'])
 				)), $app['owner']['username']);
 
 			}
