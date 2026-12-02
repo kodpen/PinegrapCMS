@@ -133,3 +133,25 @@ function test_dashboard_v2_edit_script_texts_and_bundle()
 	$bundle = pg_js_bundles()['assets/js/pg_dash.min.js'];
 	pg_assert_true(array_search('assets/js/pg_dash_edit.js', $bundle, true) > array_search('assets/js/pg_dash.js', $bundle, true), 'bundle order');
 }
+
+// In edit mode the bar sticks under the top bar, the side panel sticks
+// under the bar while it stands beside the cards, and the line under the
+// title turns to "Unsaved changes" by the leave warning's own test.
+function test_dashboard_v2_edit_bar_and_side_panel_stay()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
+
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_edit.js');
+
+	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{\s*position: sticky;\s*top: calc\(var\(--pg-navbar-h\) \+ \.5rem\);/', $css), 'the bar sticks 8 px under the top bar');
+	pg_assert_contains('.pg-dash > .pg-dash-bar.is-stuck {', $css, 'stuck, it has its own ground');
+	pg_assert_true((bool) preg_match('/@container pgdash \(min-width: 60\.5rem\) \{\s*\.pg-dash \.pg-dash-side \{\s*position: sticky;[^}]*overflow-y: auto;/', $css), 'the side panel sticks and scrolls inside itself beside the cards');
+	pg_assert_contains('scroll-margin-top: calc(var(--pg-dash-bar-h, 0px)', $css, 'a focused card clears the bar');
+
+	pg_assert_true((bool) preg_match('/function showStatus\(\) \{[^}]*\}\s*var changed = dirty\(\);/', $js), 'the status line reads the leave warning\'s test');
+	pg_assert_contains('root.style.setProperty("--pg-dash-bar-h"', $js, 'the bar\'s height is measured');
+	pg_assert_contains('bar.after(presetRow);', $js, 'on a phone the preset row leaves the band');
+	$strings = pg_dashboard_v2_edit_strings();
+	pg_assert_true(isset($strings['unsaved'], $strings['editing_short']), 'the status and short title texts');
+}

@@ -2852,6 +2852,9 @@
       gap: .5rem;
     }
 
+    /* The hint stays the grips' description; four lines of it made the
+       sticky band a fifth of the screen. */
+    .pg-dash-bar-hint,
     .pg-dash-bar-title-long {
       position: absolute;
       width: 1px;
@@ -2908,6 +2911,9 @@
         gap: .5rem;
       }
 
+      /* The hint stays the grips' description; four lines of it made the
+         sticky band a fifth of the screen. */
+      .pg-dash-bar-hint,
       .pg-dash-bar-title-long {
         position: absolute;
         width: 1px;
