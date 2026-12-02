@@ -73,7 +73,7 @@ function test_workspace_look_board_group_by_wraps()
 function test_workspace_look_send_split_button()
 {
 	$script = workspace_look_regressions_source('assets/js/workspace.js');
-	$from = strpos($script, 'if (CFG.scheduled_messages && !self.era) {');
+	$from = strpos($script, 'if (CFG.scheduled_messages && !self.era && !direct) {');
 
 	pg_assert_true($from !== false, 'the scheduled send branch is found');
 
