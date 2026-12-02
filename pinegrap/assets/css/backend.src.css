@@ -41404,7 +41404,8 @@ main#content.pg-install {
   align-items: center;
   gap: 8px;
 }
-.pg-install-hero {
+.pg-install-hero,
+#pg_existing_site_warning {
   margin-bottom: 12px;
 }
 .pg-install-group,
@@ -41431,5 +41432,14 @@ main#content.pg-install {
 .pg-install-footer {
   padding: 24px 16px;
   text-align: center;
+}
+@media (max-width: 575.98px) {
+  #pg_upgrade_panel .pg-install-check {
+    flex-wrap: wrap;
+  }
+  #pg_upgrade_panel .pg-install-check > .pg-text-meta {
+    flex-basis: 100%;
+    padding-left: 26px;
+  }
 }
 }
