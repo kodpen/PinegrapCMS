@@ -28,4 +28,4 @@ module: image_editor
 - `tests/image_editor_scenes_test.php`: the place by tool and phone, never on a picture; the fold by count and kept choice; the menu calling what the panel calls; the labels. `tests/image_editor_menu_test.php`: the scene menu's order.
 - Opened on a sandbox at 1,440 and 390 px, light and dark, with 1, 2 and 12 scenes in Select, Text and Animate (the PR's Screen check).
 
-Related: docs/memory/ui/image-editor-scenes.md, docs/memory/ui/image-editor-menu.md, docs/memory/plans/canvas-presentations-steps.md
+Related: docs/memory/ui/image-editor-scenes.md, docs/memory/ui/image-editor-menu.md, docs/memory/ui/canvas-presentation-doors.md

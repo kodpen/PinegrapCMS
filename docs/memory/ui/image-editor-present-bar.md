@@ -24,4 +24,4 @@ module: image_editor
 ## Where is it tested?
 - `tests/image_editor_present_test.php`: options read and set, each stay, next with and without loop, auto start under reduced motion, the bar's rest, `P`, the validator's cases, the labels.
 
-Related: docs/memory/ui/image-editor-present.md, docs/memory/plans/canvas-presentations-steps-2.md
+Related: docs/memory/ui/image-editor-present.md, docs/memory/ui/canvas-presentation-doors.md

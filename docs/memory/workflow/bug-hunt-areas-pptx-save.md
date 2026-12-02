@@ -4,7 +4,7 @@ description: Bug hunt of a presentation saved as .pptx and the Artifact Canvas's
 ---
 
 ## What was the area?
-- Plan canvas-presentations CP3, CP3b, CP3c: what counts as a presentation, `includes/fn/office_pptx_write.php`, the canvas save in `includes/fn/image_editor.php` (`pg_image_editor_save_canvas()`, `_take_slides()`, `_take_boxes()`, `_pptx_open()`, `_canvas_keep()`), the editor's `saveKind()`, `drawSlides()`, `M.slideBoxes()`, the Save arrow's rows and the .png canvas notice (`pg_image_editor_scenes.js`). CP5 (#12897) left alone.
+- The presentation steps CP3, CP3b, CP3c (`ui/canvas-presentation-doors.md`): what counts as a presentation, `includes/fn/office_pptx_write.php`, the canvas save in `includes/fn/image_editor.php` (`pg_image_editor_save_canvas()`, `_take_slides()`, `_take_boxes()`, `_pptx_open()`, `_canvas_keep()`), the editor's `saveKind()`, `drawSlides()`, `M.slideBoxes()`, the Save arrow's rows and the .png canvas notice (`pg_image_editor_scenes.js`). CP5 (#12897) left alone.
 
 ## What did it fix?
 - A picture from this computer on a scene other than the open one was not sent with the save, so the document was not kept and the saved .pptx (or .png) reopened with "This file cannot be opened in the Artifact Canvas." The save hook now sends every scene's (`ui/image-editor-canvas-save.md`).
