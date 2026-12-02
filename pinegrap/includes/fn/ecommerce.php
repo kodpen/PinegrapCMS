@@ -11045,7 +11045,7 @@ function pg_assign_product_barcode($product_id, $barcode = '', $type = '')
  * list for the columns later versions added, each only where the source row,
  * read with SELECT *, has it: the AI write marks the copy keeps
  * (pg_ai_fields_copy()), the VAT exemption code a zero-rated ERP line reads,
- * the VAT rate class,
+ * the VAT rate class, the "Gives tickets" mark,
  * and a bundle's switch, pricing, discount and back order choice, without
  * which a copied bundle would sell its cached stock as its own. The
  * out-of-stock flag follows the copied tracking and count, stamped at $now:
@@ -11079,6 +11079,13 @@ function pg_product_copy_extra_sql($row, $ai_fields, $now = null)
     if (array_key_exists('tax_class', $row)) {
         $columns .= 'tax_class,';
         $values .= "'" . pg_product_tax_class_parse($row['tax_class']) . "',";
+    }
+
+    // The "Gives tickets" mark (11.0.247): a copy of a ticket product left
+    // without it sold places that gave no ticket.
+    if (array_key_exists('gives_tickets', $row)) {
+        $columns .= 'gives_tickets,';
+        $values .= "'" . (((string) $row['gives_tickets'] === '1') ? 1 : 0) . "',";
     }
 
     if (array_key_exists('bundle', $row) && array_key_exists('bundle_pricing', $row) && array_key_exists('bundle_discount_bp', $row)) {
