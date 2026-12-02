@@ -1616,11 +1616,13 @@ if (!$_POST) {
                 // The line's row: quantity × price, the shipped quantity over
                 // the ordered one, the total; the rest in its grey line. A
                 // line with no address goes into the card after the shipments.
+                // A cancelled order's put-back lowered stock_taken, so its
+                // "Taken from stock" note would read as oversold: none there.
                 $output_line_row = pg_order_view_line(array(
                     'name_html' => $output_product_name,
                     'image_html' => $output_image,
                     'meta' => array_merge($output_line_meta, array(
-                        pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
+                        ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
                         $output_recurring_payment_period,
                         $output_recurring_number_of_payments,
                         $output_recurring_start_date,
@@ -1907,7 +1909,7 @@ if (!$_POST) {
                 'name_html' => $output_product_name,
                 'image_html' => $output_image,
                 'meta' => array_merge($output_line_meta, array(
-                    pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
+                    ($status == 'cancelled') ? '' : pg_order_view_stock_taken_fact($order_item['stock_taken'], $quantity),
                     $output_recurring_payment_period,
                     $output_recurring_number_of_payments,
                     $output_recurring_start_date,

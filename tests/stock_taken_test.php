@@ -305,4 +305,5 @@ function test_stock_taken_order_screen_passes_the_switch()
 	pg_assert_contains('$cancel_put_stock_back', $view);
 	pg_assert_contains('name="put_stock_back"', $view, 'the switch is drawn');
 	pg_assert_false(strpos($view, 'The stock is not put back') !== false, 'the old line is gone');
+	pg_assert_same(2, substr_count($view, "(\$status == 'cancelled') ? '' : pg_order_view_stock_taken_fact("), 'a cancelled order\'s lines carry no taken note');
 }

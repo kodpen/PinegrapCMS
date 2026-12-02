@@ -23,6 +23,7 @@ module: stock_sales, order_view
 ## What do the other screens say?
 - Orders list: the row's and the bulk "Cancel Selected" confirm add "The stock of orders with no tracking number is put back."
 - A cancelled order's Order Information: a row "Stock put back: N units" from `pg_order_stock_returned_units()` (the sum of `stock_returned`), none at 0.
+- A cancelled order's lines carry no "Taken from stock" note: the put-back lowered `stock_taken`, and 0 of 3 read as oversold.
 - Restore Order's confirm (`pg_order_view_restore_button($status, $units)`) adds "N units are taken from the stock again, as far as it holds."
 
 ## What does a restore do?
