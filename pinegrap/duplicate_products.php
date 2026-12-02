@@ -682,11 +682,8 @@ if (!$_POST) {
             }
 
             if ($filter == 'shippable_products') {
-                $dimensions = '';
-
-                if (($row['length'] > 0) or ($row['width'] > 0) or ($row['height'] > 0)) {
-                    $dimensions = ($row['length']+0) . '&Prime; x ' . ($row['width']+0) . '&Prime; x ' . ($row['height']+0) . '&Prime;';
-                }
+                // Weight and sizes in the site's Units choice.
+                $dimensions = pg_measure_dimensions_text($row['length'], $row['width'], $row['height'], pg_site_metric_units());
 
                 $output_allowed_zones = '';
                 $output_disallowed_zones = '';
@@ -745,7 +742,7 @@ if (!$_POST) {
                     $output_disallowed_zones .= h($row2['name']);
                 }
 
-                $cells['weight'] = pg_list_cell(($row['weight'] > 0) ? ($row['weight']+0) . ' lb' : '', 'align-middle text-center', array('data-pg-sort-value' => $row['weight']+0));
+                $cells['weight'] = pg_list_cell(h(pg_measure_weight_text($row['weight'], pg_site_metric_units())), 'align-middle text-center', array('data-pg-sort-value' => $row['weight']+0));
                 $cells['pwp'] = pg_list_cell(h($row['primary_weight_points']), 'align-middle text-center');
                 $cells['swp'] = pg_list_cell(h($row['secondary_weight_points']), 'align-middle text-center');
                 $cells['dim'] = pg_list_cell($dimensions, 'align-middle', array('data-pg-sort-value' => $row['length']+0));

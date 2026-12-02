@@ -7997,14 +7997,21 @@ function pg_pb_quick_cell_editable($field, $product, $fields)
 /**
  * Length, width and height typed into the one Dim cell, "12 x 3 x 4.5"
  * (x, × or *, either decimal separator), checked the way the product screen
- * checks its three boxes (pg_pb_number_fields_problem()), in inches as
- * stored. An empty cell takes the three off. Pure.
+ * checks its three boxes (pg_pb_number_fields_problem()), in the site's
+ * units (centimetres on a metric site), stored in inches. An empty cell
+ * takes the three off.
  *
- * @param string $value
+ * @param string    $value
+ * @param bool|null $metric  Typed in centimetres; null reads the site's
+ *                           Units choice
  * @return array array('ok' => bool, 'change' => length, width, height, 'message')
  */
-function pg_pb_quick_dimensions_change($value)
+function pg_pb_quick_dimensions_change($value, $metric = null)
 {
+    if ($metric === null) {
+        $metric = pg_site_metric_units();
+    }
+
     $value = trim((string) $value);
     $parts = ($value === '') ? array('0', '0', '0') : preg_split('/\s*[x×*]\s*/iu', $value);
 
@@ -8013,7 +8020,7 @@ function pg_pb_quick_dimensions_change($value)
     }
 
     $sizes = array_combine(array('length', 'width', 'height'), $parts);
-    $problem = pg_pb_number_fields_problem($sizes);
+    $problem = pg_pb_number_fields_problem($sizes, ',', (bool) $metric);
 
     if ($problem !== '') {
         return array('ok' => false, 'change' => array(), 'message' => $problem);
@@ -8022,7 +8029,7 @@ function pg_pb_quick_dimensions_change($value)
     $change = array();
 
     foreach ($sizes as $column => $size) {
-        $change[$column] = number_format(round(pg_pb_measure_from_input($size, $column, false), 4), 4, '.', '');
+        $change[$column] = number_format(round(pg_pb_measure_from_input($size, $column, (bool) $metric), 4), 4, '.', '');
     }
 
     return array('ok' => true, 'change' => $change, 'message' => '');
@@ -8161,10 +8168,16 @@ function pg_pb_quick_edit_field_of($code)
  *                        maximum_quantity for the default quantity)
  * @param array|null $fields pg_pb_quick_edit_fields(), the ones without
  *                        choices when null
+ * @param bool|null  $metric the weight and sizes typed in kilograms and
+ *                        centimetres; null reads the site's Units choice
  * @return array array('ok' => bool, 'change' => column => value, 'message' => the refusal)
  */
-function pg_pb_quick_more_change($field, $value, $current, $fields = null)
+function pg_pb_quick_more_change($field, $value, $current, $fields = null, $metric = null)
 {
+    if ($metric === null) {
+        $metric = pg_site_metric_units();
+    }
+
     $fields = is_array($fields) ? $fields : pg_pb_quick_edit_more_fields();
 
     $fail = function ($message) {
@@ -8220,8 +8233,11 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null)
             break;
 
         case 'decimal':
-            // decimal(12,4): eight digits before the point.
-            $number = round(pg_pb_decimal_from_input($value), 4);
+            // decimal(12,4): eight digits before the point. The weight is
+            // typed in the site's units and stored in pounds.
+            $number = ($more['column'] === 'weight')
+                ? pg_pb_measure_from_input($value, 'weight', (bool) $metric)
+                : round(pg_pb_decimal_from_input($value), 4);
 
             if ($number >= 100000000) {
                 return $fail(lang(array('string' => '{var:1} is too large.', 'vars' => array($label))));
@@ -8243,7 +8259,7 @@ function pg_pb_quick_more_change($field, $value, $current, $fields = null)
             break;
 
         case 'dimensions':
-            return pg_pb_quick_dimensions_change($value);
+            return pg_pb_quick_dimensions_change($value, (bool) $metric);
     }
 
     return array('ok' => true, 'change' => array($more['column'] => $value), 'message' => '');
@@ -8383,9 +8399,11 @@ function pg_pb_list_cells($product)
  * @param array      $product
  * @param array|null $fields pg_pb_quick_edit_fields(), the ones without
  *                           choices when null
+ * @param bool|null  $metric the weight and sizes in kilograms and
+ *                           centimetres; null reads the site's Units choice
  * @return string
  */
-function pg_pb_quick_edit_value($field, $product, $fields = null)
+function pg_pb_quick_edit_value($field, $product, $fields = null, $metric = null)
 {
     if ($field === 'price') {
         return pg_format_input_amount(((int) $product['price']) / 100);
@@ -8404,9 +8422,14 @@ function pg_pb_quick_edit_value($field, $product, $fields = null)
             case 'money':
                 return pg_format_input_amount(((int) $raw) / 100);
             case 'decimal':
-                // 1.5000 shows as 1.5, in the site's decimal style.
+                // 1.5000 shows as 1.5, in the site's decimal style; the
+                // weight in the site's units.
                 $separators = function_exists('pg_number_separators') ? pg_number_separators() : array('decimal' => '.');
                 $shown = rtrim(rtrim(number_format((float) $raw, 4, '.', ''), '0'), '.');
+
+                if ($more[$field]['column'] === 'weight') {
+                    $shown = pg_pb_measure_for_screen($shown, 'weight', ($metric === null) ? pg_site_metric_units() : (bool) $metric);
+                }
 
                 return str_replace('.', (string) ($separators['decimal'] ?? '.'), $shown);
             case 'whole':
@@ -8419,7 +8442,7 @@ function pg_pb_quick_edit_value($field, $product, $fields = null)
                 $sizes = array();
 
                 foreach ($more[$field]['columns'] as $column) {
-                    $sizes[] = isset($product[$column]) ? (float) $product[$column] : 0.0;
+                    $sizes[$column] = isset($product[$column]) ? (float) $product[$column] : 0.0;
                 }
 
                 if (max($sizes) <= 0) {
@@ -8427,9 +8450,12 @@ function pg_pb_quick_edit_value($field, $product, $fields = null)
                 }
 
                 $separators = function_exists('pg_number_separators') ? pg_number_separators() : array('decimal' => '.');
+                $metric = ($metric === null) ? pg_site_metric_units() : (bool) $metric;
 
-                foreach ($sizes as $index => $size) {
-                    $sizes[$index] = str_replace('.', (string) ($separators['decimal'] ?? '.'), rtrim(rtrim(number_format($size, 4, '.', ''), '0'), '.'));
+                // In centimetres on a metric site.
+                foreach ($sizes as $column => $size) {
+                    $shown = rtrim(rtrim(number_format($size, 4, '.', ''), '0'), '.');
+                    $sizes[$column] = str_replace('.', (string) ($separators['decimal'] ?? '.'), pg_pb_measure_for_screen($shown, $column, $metric));
                 }
 
                 return implode(' x ', $sizes);
