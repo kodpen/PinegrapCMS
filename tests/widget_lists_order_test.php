@@ -253,3 +253,16 @@ function test_widget_lists_order_shipment_row_country_name()
 	pg_assert_same('Ayşe Kaya, Çiçek Sk. 1, 35000 Izmir, Türkiye', $row['__shipping_full_address']);
 	pg_assert_same('TR', $row['__shipping_country']);
 }
+
+// An item's shipping line (__item_ship_to) writes the city line as the
+// recipient's address does: zip first, the district when it is not the city,
+// a state named like its city once, and the country by its name.
+function test_widget_lists_order_item_ship_to_city_line()
+{
+	pg_assert_same('Ayşe Kaya, Çiçek Sk. 1, 35000 Bornova Izmir, Türkiye', pg_sw_list_order_item_ship_to(array(
+		'st_first_name' => 'Ayşe', 'st_last_name' => 'Kaya', 'st_address_1' => 'Çiçek Sk. 1', 'st_city' => 'Izmir',
+		'st_state' => 'IZMIR', 'st_zip' => '35000', 'st_district' => 'Bornova', 'st_country' => 'TR', 'st_country_label' => 'Türkiye',
+	)));
+	pg_assert_same('Can, Ankara', pg_sw_list_order_item_ship_to(array('st_first_name' => 'Can', 'st_city' => 'Ankara')));
+	pg_assert_same('', pg_sw_list_order_item_ship_to(array('st_first_name' => null, 'st_city' => null)), 'a digital item has none');
+}

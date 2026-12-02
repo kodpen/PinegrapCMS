@@ -520,6 +520,22 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ));
 }
 
+// An item's shipping address on one line (__item_ship_to): name, first
+// address line, the city line as the recipient's address writes it, the
+// country. $r: the order view's item query row (st_first_name, st_last_name,
+// st_address_1, st_city, st_state, st_zip, st_district, st_country and
+// st_country_label, the name the caller gave it). '' without a recipient.
+function pg_sw_list_order_item_ship_to($r)
+{
+    $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
+    return implode(', ', array_filter(array(
+        trim($g('st_first_name') . ' ' . $g('st_last_name')),
+        trim($g('st_address_1')),
+        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
+        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
+    ), 'strlen'));
+}
+
 // One item's row from the order view's item (its $items entry), raw: the
 // pass escapes it once.
 // Its allow-listed line and product values ride along, those the order

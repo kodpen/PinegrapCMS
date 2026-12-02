@@ -8491,7 +8491,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 p.inventory, p.inventory_quantity" . pg_preorder_select_sql('p', pg_product_preorder_ready()) . $_ov_entity_sql . ",
                 st.first_name AS st_first_name, st.last_name AS st_last_name,
                 st.address_1 AS st_address_1, st.city AS st_city,
-                st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country
+                st.state AS st_state, st.zip_code AS st_zip, st.country AS st_country" . (pg_ship_to_district_ready() ? ", st.district AS st_district" : "") . "
          FROM order_items oi
          LEFT JOIN products p ON oi.product_id = p.id
          LEFT JOIN ship_tos st ON oi.ship_to_id = st.id
@@ -8517,14 +8517,10 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
                 ? $output_base . encode_url_path((string)$r['address_name'])
                 : '';
 
-            // Per-item shipping summary (compact one-liner for the loop row)
-            $item_ship_parts = array_filter(array(
-                trim((string)($r['st_first_name'] ?? '') . ' ' . (string)($r['st_last_name'] ?? '')),
-                (string)($r['st_address_1'] ?? ''),
-                trim((string)($r['st_city'] ?? '') . ' ' . (string)($r['st_state'] ?? '') . ' ' . (string)($r['st_zip'] ?? '')),
-                (string)($r['st_country'] ?? ''),
-            ));
-            $item_ship_to = implode(', ', $item_ship_parts);
+            // Per-item shipping summary (compact one-liner for the loop row),
+            // its city line and country as the recipient's address writes them.
+            $r['st_country_label'] = pg_geo_country_label_site($r['st_country'] ?? '');
+            $item_ship_to = pg_sw_list_order_item_ship_to($r);
 
             // Raw: the loop escapes them, the items list's pass does too.
             $item_entity = array();
