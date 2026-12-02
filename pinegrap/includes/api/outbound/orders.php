@@ -58,7 +58,8 @@ require_once(dirname(__FILE__) . '/webhooks.php');
 //   remote_package_id  the unit that ships, and the unit this is keyed on
 //   remote_status      their word for where it is
 //   placed_at          unix seconds
-//   customer           array(first_name, last_name, email, phone, company)
+//   customer           array(first_name, last_name, email, phone, company,
+//                      and optionally nickname: the buyer's marketplace name)
 //   billing            array(address_1, address_2, city, state, zip, country)
 //   shipping_address   the same shape, plus district (the town, written to
 //                      ship_tos.district), or an empty array
@@ -1068,6 +1069,17 @@ function mp_order_contact($customer, $billing) {
 
 		if ($found) {
 
+			// The marketplace's name for the buyer, on a contact that has
+			// none yet; one the contact already carries is kept.
+			$nickname = mp_order_nickname($customer);
+
+			if ($nickname !== '') {
+
+				db("UPDATE contacts SET nickname = '" . e($nickname) . "'
+					WHERE (id = '" . e((int)$found) . "') AND ((nickname IS NULL) OR (nickname = ''))");
+
+			}
+
 			return (int) $found;
 
 		}
@@ -1085,10 +1097,23 @@ function mp_order_contact($customer, $billing) {
 		business_zip_code = '" . e(mb_substr(isset($billing['zip']) ? (string)$billing['zip'] : '', 0, 10)) . "',
 		business_country = '" . e(mb_substr(isset($billing['country']) ? (string)$billing['country'] : '', 0, 50)) . "',
 		business_phone   = '" . e(mb_substr(isset($customer['phone']) ? (string)$customer['phone'] : '', 0, 50)) . "',
+		nickname         = '" . e(mp_order_nickname($customer)) . "',
 		opt_in           = 0,
 		timestamp        = UNIX_TIMESTAMP()");
 
 	return (int) mysqli_insert_id(db::$con);
+
+}
+
+// The buyer's name on the marketplace (customer['nickname'], eBay's
+// username) as the contact's nickname keeps it: trimmed, at most the
+// column's 50 characters, '' when the marketplace names none. An eBay
+// account deletion notice finds the buyer's orders by it. Pure.
+function mp_order_nickname($customer) {
+
+	$nickname = (is_array($customer) && isset($customer['nickname']) && is_scalar($customer['nickname'])) ? trim((string)$customer['nickname']) : '';
+
+	return mb_substr($nickname, 0, 50);
 
 }
 

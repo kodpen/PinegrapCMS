@@ -1225,8 +1225,9 @@ function pg_etsy_order_window($since, $now)
 }
 
 /**
- * One page of getShopReceipts: the paid receipts modified inside the window.
- * Pure.
+ * One page of getShopReceipts: the paid receipts modified inside the window,
+ * oldest change first, so a pass that stops at its page cap knows how far
+ * it read. Pure.
  *
  * @param string $shop_id
  * @param int    $start
@@ -1237,7 +1238,7 @@ function pg_etsy_order_window($since, $now)
 function pg_etsy_receipts_path($shop_id, $start, $end, $offset)
 {
     return '/shops/' . rawurlencode((string) $shop_id) . '/receipts?min_last_modified=' . (int) $start
-        . '&max_last_modified=' . (int) $end . '&was_paid=true&limit=' . pg_etsy_receipts_page()
+        . '&max_last_modified=' . (int) $end . '&was_paid=true&sort_on=updated&sort_order=asc&limit=' . pg_etsy_receipts_page()
         . '&offset=' . (int) $offset;
 }
 

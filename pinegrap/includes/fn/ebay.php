@@ -1573,7 +1573,7 @@ function pg_ebay_order_address($order)
  * (ebayCollectAndRemitTaxes) are not the seller's money and are left out.
  * Only what delivering the order needs is kept of the buyer: the delivery
  * address, which stands in as the billing address, its name, telephone
- * and e-mail. Pure.
+ * and e-mail, and the buyer's eBay username. Pure.
  *
  * @param array $order
  * @return array|null
@@ -1659,6 +1659,9 @@ function pg_ebay_order_package($order)
             'email'      => isset($address['email']) ? $address['email'] : '',
             'phone'      => isset($address['phone']) ? $address['phone'] : '',
             'company'    => isset($address['company']) ? $address['company'] : '',
+            // The buyer's eBay username, which an account deletion notice
+            // names (pg_ebay_buyer_orders()).
+            'nickname'   => isset($order['buyer']) ? pg_ebay_text($order['buyer'], 'username') : '',
         ),
         'billing'           => $billing,
         'shipping_address'  => $address,

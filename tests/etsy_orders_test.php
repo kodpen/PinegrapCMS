@@ -82,7 +82,7 @@ function test_etsy_orders_window_and_path()
 	pg_assert_same(array($now - 3000000 - 300, $now - 3000000 + 604800), pg_etsy_order_window($now - 3000000, $now));
 	pg_assert_same(array($now - 300, $now), pg_etsy_order_window($now + 50, $now));
 
-	pg_assert_same('/shops/87654321/receipts?min_last_modified=100&max_last_modified=200&was_paid=true&limit=100&offset=300',
+	pg_assert_same('/shops/87654321/receipts?min_last_modified=100&max_last_modified=200&was_paid=true&sort_on=updated&sort_order=asc&limit=100&offset=300',
 		pg_etsy_receipts_path('87654321', 100, 200, 300));
 }
 
@@ -197,6 +197,56 @@ function test_etsy_orders_pull_walks_pages_and_keeps_what_it_read_on_a_fault()
 	pg_assert_same(100, count($result['data']['packages']));
 	pg_assert_same(2, count($calls));
 	pg_assert_true(strpos($calls[1][1], '&offset=100') !== false);
+}
+
+// A window holding more receipts than a pass reads (fifty pages) moves the
+// cursor to the last receipt read, the feed sorted by modification, so the
+// next pass reads on from there rather than the same pages again.
+function test_etsy_orders_pull_past_the_page_cap_moves_to_the_last_receipt_read()
+{
+	$now = 1764300000;
+	$since = $now - 86400;
+	$receipt = etsy_orders_test_fixture('receipts.json')['results'][0];
+	$answers = array();
+
+	for ($p = 0; $p < 50; $p++) {
+		$page = array('count' => 9000, 'results' => array());
+
+		for ($i = 0; $i < 100; $i++) {
+			$receipt['receipt_id'] = 100000 + ($p * 100) + $i;
+			$receipt['updated_timestamp'] = $since + ($p * 100) + $i;
+			$page['results'][] = $receipt;
+		}
+
+		$answers[] = array(200, $page);
+	}
+
+	$calls = array();
+	$result = mp_etsy_pull_orders(etsy_orders_test_account(), $since, etsy_orders_test_call($answers, $calls), $now);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(50, count($calls));
+	pg_assert_same(5000, count($result['data']['packages']));
+	pg_assert_true($result['data']['complete'], 'the cursor moves');
+	pg_assert_same($since + 4999, $result['data']['read_to'], 'to the last receipt read');
+
+	// Receipts that all share the window's first moment give no way on: the
+	// cursor stays.
+	$flat = array();
+
+	foreach ($answers as $answer) {
+		foreach ($answer[1]['results'] as $index => $row) {
+			$answer[1]['results'][$index]['updated_timestamp'] = $since - 300;
+		}
+
+		$flat[] = $answer;
+	}
+
+	$calls = array();
+	$result = mp_etsy_pull_orders(etsy_orders_test_account(), $since, etsy_orders_test_call($flat, $calls), $now);
+
+	pg_assert_true(!$result['data']['complete']);
+	pg_assert_true(!isset($result['data']['read_to']));
 }
 
 function test_etsy_orders_pull_without_shop_or_connection()

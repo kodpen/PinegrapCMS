@@ -7,7 +7,8 @@ module: etsy
 ## How do Etsy orders come in?
 - Only by the job's pull (`pull_orders`, `mp_etsy_pull_orders()`, `connectors/etsy.php`); no Etsy webhook is subscribed (plan rule).
 - `GET /shops/{shop}/receipts?min_last_modified=a&max_last_modified=b&was_paid=true&limit=100&offset=n`, the shop being the account's `shop` select (`transactions_r` scope, asked since ET1).
-- Window (`pg_etsy_order_window()`, pure): from the cursor minus 5 min to now or the cursor plus a week; a first pull reads the last week. The cursor moves to the window's end only once every page was read (`count`); a page fault answers what was read with `complete` false. 50 pages at most a pass.
+- Window (`pg_etsy_order_window()`, pure): from the cursor minus 5 min to now or the cursor plus a week; a first pull reads the last week. Pages are asked `sort_on=updated&sort_order=asc`. The cursor moves to the window's end once every page was read (`count`); a page fault answers what was read with `complete` false.
+- 50 pages at most a pass: past them the cursor moves to the last receipt read (`read_to`), when that is past the window's start. Before the bug hunt PR such a window was read again every pass and no later receipt came in.
 - An Etsy account saved before ET5 has `pull_orders` 0: switch "Bring orders in" on in its settings.
 
 ## What is one package? (`pg_etsy_receipt_package()`, pure, `includes/fn/etsy.php`)

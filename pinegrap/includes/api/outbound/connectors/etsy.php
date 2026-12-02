@@ -1095,8 +1095,9 @@ function mp_etsy_account_shop($account) {
 // offset. The cursor moves to the window's end only once every page was
 // read: data['read_to'] is that end, data['complete'] says the window was
 // read through. A fault on a page answers the packages read so far with the
-// cursor kept, so they are imported and the window is asked for again; fifty
-// pages are the most a pass reads.
+// cursor kept, so they are imported and the window is asked for again. Fifty
+// pages are the most a pass reads; the feed is sorted by modification, so a
+// window with more moves the cursor to the last receipt read.
 //
 // $call and $now replace Etsy and the clock in tests.
 function mp_etsy_pull_orders($account, $since, $call = null, $now = null) {
@@ -1127,6 +1128,9 @@ function mp_etsy_pull_orders($account, $since, $call = null, $now = null) {
 
 	$packages = array();
 
+	// The latest modification read, paid or not: the feed is sorted by it.
+	$latest = 0;
+
 	for ($page = 0; $page < 50; $page++) {
 
 		$answer = call_user_func($call, 'GET', pg_etsy_receipts_path($shop_id, $start, $end, $page * $size));
@@ -1141,6 +1145,12 @@ function mp_etsy_pull_orders($account, $since, $call = null, $now = null) {
 		$receipts = (isset($answer['data']['results']) && is_array($answer['data']['results'])) ? $answer['data']['results'] : array();
 
 		foreach ($receipts as $receipt) {
+
+			if (is_array($receipt) && isset($receipt['updated_timestamp']) && is_numeric($receipt['updated_timestamp'])) {
+
+				$latest = max($latest, (int)$receipt['updated_timestamp']);
+
+			}
 
 			$package = is_array($receipt) ? pg_etsy_receipt_package($receipt, $notice) : null;
 
@@ -1159,6 +1169,17 @@ function mp_etsy_pull_orders($account, $since, $call = null, $now = null) {
 			return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => $end));
 
 		}
+
+	}
+
+	// More receipts than a pass reads: the cursor moves to the last one read,
+	// so the next pass reads on from there (five minutes back, the importer
+	// skipping what it has). Asking the same window again would read the same
+	// pages and never reach the rest. Only when that is past the window's
+	// start; otherwise the cursor stays.
+	if ($latest > $start + 300) {
+
+		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => min($latest, $end)));
 
 	}
 
