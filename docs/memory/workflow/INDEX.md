@@ -237,6 +237,7 @@
 - bug-hunt-areas-sheet-formulas-2.md: Second bug hunt of the sheet's simple formulas after the calculator-level plan SC1-SC5 (2026-12-01, PR #12760): five faults fixed, what read clean, issue #12770
 - bug-hunt-areas-shipping-carriers.md: The shipping carriers bug hunt (2026-12-01, #12700): UPS, FedEx and USPS in carrier_api.php, their callers in shipping.php and their settings screens; read clean, no fault fixed, screens not opened
 - bug-hunt-areas-shipping-rates.md: The bug hunt of shipping rates (area 34, 2026-11-24): zones, base rate bands, free shipping offers, a method for an address it does not serve; three faults fixed, what was read clean
+- bug-hunt-areas-short-links.md: The bug hunt of short links (2026-12-02, #12919): the four faults fixed, what was read and opened on a sandbox and found clean, what was left open
 - bug-hunt-areas-signature-fields.md: The bug hunt in signature fields (signature-fields, 2026-12-01, #12726): five faults fixed, one issue (#12728), what was read clean, what is left
 - bug-hunt-areas-site-forms-builder.md: The bug hunt of building a form in the panel (area 44, 2026-11-24, #11453): the five faults fixed, what was read clean, what was not run
 - bug-hunt-areas-site-imports.md: Bug hunt of the site-builder imports (2026-11-28, IB1 to IB3): Squarespace, Webflow, Wix and collection readers and their writers; what was fixed, what read clean, what was left
