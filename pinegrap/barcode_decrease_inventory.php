@@ -60,7 +60,7 @@ if ( !isset( $_GET['request'] ) && empty( $_GET['request'] ) && ($_GET['request'
                                 <thead>
                                     <tr>
                                         <th class="align-middle">' . lang('Product Code') . '</th>
-                                        <th class="align-middle">' . lang('Short Description') . '</th>
+                                        <th class="align-middle">' . lang('Product Name') . '</th>
                                         <th class="align-middle text-center">' . lang('Inventory Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('Deducted Quantity') . '</th>
                                         <th class="align-middle text-center">' . lang('New Inventory Quantity') . '</th>

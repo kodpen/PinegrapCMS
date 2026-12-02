@@ -651,6 +651,7 @@ $explorer_lang = array(
     'all_variant_sets' => lang('All Variant Sets'),
     'variant_sets_count' => lang('{var:1} variant set(s)'),
     'short_description' => lang('Short Description'),
+    'product_name' => lang('Product Name'),
     'commerce_access' => lang('Commerce Management Rights'),
     'commerce_manage' => lang('Allow User to manage all commerce (i.e. products, shipping, tax, and orders)'),
     'commerce_reports' => lang('Allow User to manage all commerce reports (i.e. order reports & shipping report)'),
@@ -7012,7 +7013,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         // First, because on the site this is the row's name.
         if (String(item.short_description || '').trim() !== '') {
-            row(L.short_description, esc(item.short_description));
+            row((item.kind === 'product') ? L.product_name : L.short_description, esc(item.short_description));
         }
 
         row(L.type, esc(itemTypeLabel(item)));
@@ -8245,7 +8246,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
                         catalogMenu += menuSubmenu('bi-pencil-square', L.edit_here,
                             menuItem('bi-tag', L.price, 'quick_edit_price', !quickEditReachable(item, 'price')) +
                             menuItem('bi-box-seam', L.quantity, 'quick_edit_quantity', !quickEditReachable(item, 'quantity')) +
-                            menuItem('bi-card-text', L.short_description, 'quick_edit_short', !quickEditReachable(item, 'short_description')));
+                            menuItem('bi-card-text', L.product_name, 'quick_edit_short', !quickEditReachable(item, 'short_description')));
                     }
                     catalogMenu += (item.enabled === false)
                         ? menuItem('bi-eye', L.publish_item, 'catalog_publish')
@@ -11519,7 +11520,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         if (field === 'price') { return L.price; }
         if (field === 'quantity') { return L.quantity; }
 
-        return L.short_description;
+        return L.product_name;
     }
 
     // The same three as the cell draws them.

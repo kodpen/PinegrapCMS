@@ -2889,8 +2889,8 @@ function pg_pb_render_preview($show_summary = TRUE)
                         <div class="pg-pb-wf-image" id="pg_pb_wf_image">
                             <i class="bi bi-image"></i>
                         </div>
-                        <div class="pg-pb-wf-line fw-semibold" id="pg_pb_wf_name">' . $bar . '</div>
-                        <div class="pg-pb-wf-line fg-secondary" id="pg_pb_wf_short">' . $bar . '</div>
+                        <div class="pg-pb-wf-line fw-semibold" id="pg_pb_wf_short">' . $bar . '</div>
+                        <div class="pg-pb-wf-line fg-secondary" id="pg_pb_wf_name">' . $bar . '</div>
                         <div class="pg-pb-wf-line" id="pg_pb_wf_price">' . $bar . '</div>
                     </div>
                 </div>
@@ -2904,8 +2904,8 @@ function pg_pb_render_preview($show_summary = TRUE)
                                 <i class="bi bi-image"></i>
                             </div>
                             <div class="flex-grow-1 min-w-0">
-                                <div class="pg-pb-wf-line fw-semibold" id="pg_pb_wf_name2">' . $bar . '</div>
-                                <div class="pg-pb-wf-line fg-secondary" id="pg_pb_wf_short2">' . $bar . '</div>
+                                <div class="pg-pb-wf-line fw-semibold" id="pg_pb_wf_short2">' . $bar . '</div>
+                                <div class="pg-pb-wf-line fg-secondary" id="pg_pb_wf_name2">' . $bar . '</div>
                                 <div class="pg-pb-wf-line" id="pg_pb_wf_price2">' . $bar . '</div>
                             </div>
                         </div>
@@ -3755,7 +3755,7 @@ function pg_pb_render_switch($props)
 
 /**
  * Edit Product's head under the breadcrumb (Design examples, "Record head"):
- * the cover picture, the Short Description, the Enabled and stock pills, the
+ * the cover picture, the Product Name, the Enabled and stock pills, the
  * grey line (SKU with a copy button, the price, the first parent group, the
  * last change) and the toolbar at the right. Drawn from the stored row, not
  * from a form that failed to save, so it says what the product is now.
@@ -5556,7 +5556,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // lang(). {count} is substituted client-side.
     $labels = array(
         'Product ID / SKU'   => lang('Product ID / SKU'),
-        'Short Description'  => lang('Short Description'),
+        'Product Name'       => lang('Product Name'),
         'Unit Price'         => lang('Unit Price'),
         'Inventory Quantity' => lang('Inventory Quantity'),
 
@@ -5810,17 +5810,19 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                             <div class="card-body">
                                 <div class="row">
 
+                                    <!-- The name customers see comes first: it is what a new
+                                         merchant looks for. The SKU below it stays the required one. -->
+                                    <div class="col-12 my-3">
+                                        ' . pg_ai_write_label_row('<label for="short_description" class="form-label">' . lang('Product Name') . '</label>', $ai_button('product_short', 'short_description'), $ai_marker('short_description', 'short_description')) . '
+                                        <input type="text" name="short_description" id="short_description" class="form-control" maxlength="100" value="' . h($v('short_description')) . '" />
+                                        <div class="form-text pg-pb-group-only d-none">' . lang('Becomes the product group name shown in the catalog.') . '</div>
+                                    </div>
+
                                     <div class="col-12 pg-field-span-4 my-3">
                                         <label for="name" class="form-label">' . lang('Product ID / SKU') . '</label>
                                         <input type="text" name="name" id="name" class="form-control" maxlength="100" required value="' . h($v('name')) . '" data-pg-name-except="' . (($pg_mode === 'edit') ? $pg_product_id : 0) . '" />
                                         <div class="invalid-feedback">' . lang('Required Area') . '</div>
                                         <div class="form-text pg-pb-group-only d-none">' . lang('Used as the prefix of every variant SKU.') . '</div>
-                                    </div>
-
-                                    <div class="col-12 my-3">
-                                        ' . pg_ai_write_label_row('<label for="short_description" class="form-label">' . lang('Short Description') . '</label>', $ai_button('product_short', 'short_description'), $ai_marker('short_description', 'short_description')) . '
-                                        <input type="text" name="short_description" id="short_description" class="form-control" maxlength="100" value="' . h($v('short_description')) . '" />
-                                        <div class="form-text pg-pb-group-only d-none">' . lang('Becomes the product group name shown in the catalog.') . '</div>
                                     </div>
 
                                     <div class="col-12 md:col-3 my-3">
@@ -5994,10 +5996,10 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                         <div class="form-text">' . lang('Added after the SKU above. Use attribute names in curly braces.') . '</div>
                                                     </div>
                                                     <div class="col-12 mt-5 pg-pb-group-only d-none">
-                                                        <label for="short_description_template" class="form-label">' . lang('Short Description Template') . '</label>
+                                                        <label for="short_description_template" class="form-label">' . lang('Product Name Template') . '</label>
                                                         <input type="text" id="short_description_template" name="short_description_template" class="form-control" placeholder="' . lang('e.g. T-Shirt {Color}-{Size}') . '" value="' . h($v('short_description_template')) . '" />
                                                         <div class="pg-pb-tokens d-flex flex-wrap gap-1 mt-1" data-pg-pb-target="short_description_template"></div>
-                                                        <div class="form-text">' . lang('The whole description. Leave blank to use the one above plus the combination.') . '</div>
+                                                        <div class="form-text">' . lang('The whole name. Leave blank to use the one above plus the combination.') . '</div>
                                                     </div>
 
                                                     ' . (($pg_mode === 'edit') ? '' : '
@@ -6052,7 +6054,7 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                                 <tr class="d-none lg:d-table-row">
                                                                     <th>' . lang('Combinations') . '</th>
                                                                     <th style="width:16%">' . lang('Product ID / SKU') . '</th>
-                                                                    <th style="width:22%">' . lang('Short Description') . '</th>
+                                                                    <th style="width:22%">' . lang('Product Name') . '</th>
                                                                     <th style="width:12rem">' . lang('Unit Price') . '</th>
                                                                     <th style="width:7rem">' . lang('Inventory Quantity') . '</th>
                                                                     <th style="width:11rem">' . lang('Images') . '</th>
@@ -7837,7 +7839,7 @@ function pg_pb_apply_stock_flag(&$product, $product_id = 0)
 function pg_pb_quick_edit_columns($choices = null)
 {
     $columns = array(
-        'short_description'  => array('type' => 'text', 'label' => lang('Short Description'), 'max' => 100),
+        'short_description'  => array('type' => 'text', 'label' => lang('Product Name'), 'max' => 100),
         'enabled'            => array('type' => 'select', 'label' => lang('Enabled'), 'options' => array('1' => lang('Enabled'), '0' => lang('Disabled'))),
         'price'              => array('type' => 'money', 'label' => lang('Price')),
     );

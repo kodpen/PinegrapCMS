@@ -26,7 +26,7 @@ function test_product_screen_accessible_names_variant_matrix_inputs()
 {
 	$js = product_screen_accessible_names_source('assets/js/product_builder.js');
 
-	foreach (array('name' => 'Product ID / SKU', 'short' => 'Short Description', 'price' => 'Unit Price', 'stock' => 'Inventory Quantity') as $class => $column) {
+	foreach (array('name' => 'Product ID / SKU', 'short' => 'Product Name', 'price' => 'Unit Price', 'stock' => 'Inventory Quantity') as $class => $column) {
 		pg_assert_true(
 			(bool) preg_match('/<input[^\n]*pg-pb-v-' . $class . '"[^\n]*cellName\(\'' . preg_quote($column, '/') . '\', combo\)/', $js),
 			'matrix input pg-pb-v-' . $class . ' has no aria-label'

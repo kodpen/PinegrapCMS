@@ -10,7 +10,7 @@ module: text_search
 - The same `extra_join` and `base_where` serve Find and Find & Replace (`find_replace_rows()`).
 
 ## How is a record shown?
-- Field column: the definition's `column_labels` (translated, e.g. Short Description, Content), never the raw column name; submitted forms show the field's own name (`column_label_from => 'name'`).
+- Field column: the definition's `column_labels` (translated, e.g. Product Name for a product, Short Description for a product group, Content), never the raw column name; submitted forms show the field's own name (`column_label_from => 'name'`).
 - Name: a page region shows its page name (`display_name_column`), as its region name is an internal id.
 - Submitted forms store one `form_data` row per field. `record_key => 'form_id'` merges a submission's rows into one record (`pg_find_replace_merge_records()`), named by the custom form name and reference code; the badge counts submissions, not fields (#5884).
 - The snippet ends with "…" only when text follows the shown context (`pg_find_replace_snippet_cut()`).

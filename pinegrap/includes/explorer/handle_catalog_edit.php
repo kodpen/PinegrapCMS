@@ -209,7 +209,7 @@ function pg_explorer_handle_catalog_quick_edit($type, $request, $user)
         }
 
         $quick_sql = "short_description = '" . e($quick_value) . "'";
-        $quick_note = lang('short description changed');
+        $quick_note = lang('product name changed');
         $quick_target = 'short_description';
         $quick_new = $quick_value;
     }
