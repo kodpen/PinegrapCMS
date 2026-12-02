@@ -66,13 +66,15 @@ function test_product_screen_accessible_names_image_chip_remove()
 	$php = product_screen_accessible_names_source('product_builder.php');
 
 	pg_assert_false(strpos($js, 'pg-pb-chip-remove" tabindex="-1"') !== false, 'chip remove button out of the tab order');
-	pg_assert_contains('class="pg-pb-chip-remove" aria-label="\' + esc(label(\'Remove image\')) + \'"', $js);
-	pg_assert_contains('.pg-pb-strip .pg-pb-chip:focus-within .pg-pb-chip-remove', $php);
+	pg_assert_contains('class="pg-pics-vt-x pg-pb-chip-remove" aria-label="\' + esc(label(\'Remove image\')) + \'"', $js);
+	// The cross of a variant strip's tile is a look A recipe (backend.src.css).
+	$css = product_screen_accessible_names_source('assets/css/backend.src.css');
+	pg_assert_contains('.pg-pics-vt:focus-within .pg-pics-vt-x', $css);
 	// Hidden with opacity, not display:none: a button with no box takes no
 	// focus, so :focus-within could never match and Tab skipped it.
-	pg_assert_false((bool) preg_match('/\.pg-pb-chip-remove \{[^}]*display:\s*none/', $php), 'chip remove button hidden with display:none');
-	pg_assert_true((bool) preg_match('/\.pg-pb-chip \.pg-pb-chip-remove \{[^}]*opacity:\s*0;/', $php), 'chip remove button not hidden with opacity');
-	pg_assert_contains('@media (hover: none)', $php);
+	pg_assert_false((bool) preg_match('/\.pg-pics-vt-x \{[^}]*display:\s*none/', $css), 'the cross hidden with display:none');
+	pg_assert_true((bool) preg_match('/\.pg-pics-vt-x \{[^}]*opacity:\s*0;/', $css), 'the cross not hidden with opacity');
+	pg_assert_contains('@media (hover: none)', $css);
 	pg_assert_contains("'Remove image'", $php);
 }
 
