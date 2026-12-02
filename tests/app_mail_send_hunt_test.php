@@ -37,3 +37,19 @@ function test_app_mail_send_row_reads_off_without_write()
 	pg_assert_contains('section.querySelector("[data-mail-change]").hidden = !shown || toggle.disabled;', $paint, 'Change');
 	pg_assert_false(strpos($paint, 'toggle.checked = on;') !== false, 'not the stored value alone');
 }
+
+// At 390 px the Change button and the switch beside the text left the line
+// a column a few words wide, five lines high. Change sits under the line now,
+// so the text has the row's width and only the switch is beside it.
+function test_app_mail_send_change_under_the_line()
+{
+	$html = app_mail_send_hunt_view_source();
+	$line = strpos($html, 'data-mail-reason hidden>');
+	$change = strpos($html, 'data-mail-change hidden>');
+	$column_end = strpos($html, '</div>', strpos($html, '</div>', $line) + 6);
+	$switch = strpos($html, 'data-mail-switch');
+
+	pg_assert_true(($line !== false) && ($change !== false) && ($change > $line), 'Change after the line');
+	pg_assert_true($change < $column_end, 'inside the text column');
+	pg_assert_true($switch > $column_end, 'the switch stays beside it');
+}

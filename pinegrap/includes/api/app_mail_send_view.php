@@ -189,8 +189,8 @@ function api_app_mail_send_section_html($id_prefix) {
 								</div>
 								<div class="pg-text-meta" id="' . $p . '_line" data-mail-line>' . lang('Off: it keeps drafts, and a person sends them.') . '</div>
 								<div class="pg-text-meta" id="' . $p . '_reason" data-mail-reason hidden>' . lang('Choose Write for "Send e-mail" in the permissions above first.') . '</div>
+								<button type="button" class="pg-button pg-button-quiet pg-button-sm mt-2" data-mail-change hidden>' . lang('Change') . '</button>
 							</div>
-							<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mail-change hidden>' . lang('Change') . '</button>
 							<input type="checkbox" class="pg-switch" role="switch" id="' . $p . '_on" data-mail-switch aria-describedby="' . $p . '_line ' . $p . '_reason">
 						</div>
 					</div>
