@@ -28,7 +28,8 @@ function test_record_schema_type_is_read_from_the_stored_word()
 	pg_assert_same('Article', pg_record_schema_type('Article'), 'Article');
 	pg_assert_same('NewsArticle', pg_record_schema_type(' newsarticle '), 'case and spaces');
 	pg_assert_same('none', pg_record_schema_type('None'), 'none');
-	pg_assert_same(array('BlogPosting', 'Article', 'NewsArticle', 'none'), pg_record_schema_types(), 'the offered words');
+	pg_assert_same('ItemPage', pg_record_schema_type('itempage'), 'ItemPage');
+	pg_assert_same(array('BlogPosting', 'Article', 'NewsArticle', 'ItemPage', 'none'), pg_record_schema_types(), 'the offered words');
 }
 
 function test_record_schema_type_sets_the_type_of_the_block()
@@ -83,4 +84,84 @@ function test_record_schema_type_settings_wait_for_the_column()
 	$custom_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/custom_form.php');
 	pg_assert_contains("(pg_record_schema_type_setting_ready() ? ', schema_type' : '')", $custom_form, 'the designer reads the column once it is there');
 	pg_assert_contains("if (array_key_exists('schema_type', \$settings) && pg_record_schema_type_setting_ready()) {", $custom_form, 'the designer writes it once it is there');
+}
+
+// An article names the language it is written in and its section, the labels
+// of the record's category field; the picture is an ImageObject, with its size
+// only when the file row knows it.
+function test_record_schema_type_article_writes_language_section_and_picture_size()
+{
+	$base = array('headline' => 'Post', 'url' => 'https://example.com/post');
+
+	$data = pg_build_blogposting_jsonld($base + array(
+		'language' => 'tr',
+		'section'  => array('Travel'),
+		'image'    => array('url' => 'https://example.com/a.jpg', 'width' => 1200, 'height' => 800),
+	));
+	pg_assert_same('tr', $data['inLanguage'], 'the language');
+	pg_assert_same('Travel', $data['articleSection'], 'one section is a text');
+	pg_assert_same(array('@type' => 'ImageObject', 'url' => 'https://example.com/a.jpg', 'width' => 1200, 'height' => 800), $data['image'], 'a measured picture');
+
+	$data = pg_build_blogposting_jsonld($base + array(
+		'section' => array('Travel', 'Food'),
+		'image'   => array('url' => 'https://example.com/b.jpg', 'width' => 0, 'height' => 0),
+	));
+	pg_assert_same(array('Travel', 'Food'), $data['articleSection'], 'several sections are a list');
+	pg_assert_same(array('@type' => 'ImageObject', 'url' => 'https://example.com/b.jpg'), $data['image'], 'an unmeasured picture has no size');
+	pg_assert_false(isset($data['inLanguage']), 'no language given, none written');
+
+	$data = pg_build_blogposting_jsonld($base + array('section' => array(), 'language' => ' '));
+	pg_assert_false(isset($data['articleSection']), 'no category, no section');
+	pg_assert_false(isset($data['inLanguage']), 'a blank language is left out');
+	pg_assert_false(isset($data['image']), 'no picture, no image');
+}
+
+// A record that is not an article is an ItemPage: its name, address,
+// description, picture and last change; no headline, author or publisher.
+function test_record_schema_type_item_page_writes_no_article_properties()
+{
+	$data = pg_build_blogposting_jsonld(array(
+		'type'        => 'ItemPage',
+		'headline'    => 'Sea room',
+		'description' => 'A room with a view.',
+		'url'         => 'https://example.com/rooms/sea',
+		'image'       => array('url' => 'https://example.com/sea.jpg', 'width' => 800, 'height' => 600),
+		'published'   => 1700000000,
+		'modified'    => 1700003600,
+		'author'      => 'Jane',
+		'language'    => 'en',
+		'section'     => array('Rooms'),
+	));
+
+	pg_assert_same(array(
+		'@context'           => 'https://schema.org',
+		'@type'              => 'ItemPage',
+		'name'               => 'Sea room',
+		'url'                => 'https://example.com/rooms/sea',
+		'description'        => 'A room with a view.',
+		'primaryImageOfPage' => array('@type' => 'ImageObject', 'url' => 'https://example.com/sea.jpg', 'width' => 800, 'height' => 600),
+		'dateModified'       => date('c', 1700003600),
+	), $data, 'only the page\'s own properties');
+}
+
+// The record page passes the language and the section to the builder.
+function test_record_schema_type_record_page_passes_language_and_section()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page_content.php');
+
+	pg_assert_contains("\$pg_blog_sections = pg_record_schema_sections(\$pg_blog_form['page_id'], \$submitted_form['id']);", $source, 'the record\'s sections are read');
+	pg_assert_contains("'language'    => function_exists('pg_tr_source_language') ? pg_tr_source_language() : '',", $source, 'the source language is given');
+	pg_assert_contains("'section'     => \$pg_blog_sections ?? array(),", $source, 'the sections are given');
+}
+
+// Both settings offer the five words: the classic row by the PHP list, the
+// designer's select by its own list.
+function test_record_schema_type_both_settings_offer_item_page()
+{
+	$page_form = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/page_form.php');
+	pg_assert_contains("lang('Item page')", $page_form, 'the classic row labels ItemPage');
+
+	$designer = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	pg_assert_contains("['BlogPosting', 'Article', 'NewsArticle', 'ItemPage', 'none'].map(function (t) {", $designer, 'the designer offers the same words');
+	pg_assert_contains("_sdT('Item page')", $designer, 'the designer labels ItemPage');
 }
