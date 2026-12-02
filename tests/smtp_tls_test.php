@@ -1,0 +1,167 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the TLS of SMTP connections (includes/fn/smtp_tls.php): the CA
+ * store every route verifies against, why a certificate failed, the sibling
+ * port tried, the sentences told, and the error's detail line cleaned.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php');
+
+function smtp_tls_test_cert($names, $valid_to, $cn = '')
+{
+	$cert = array('subject' => array('CN' => ($cn !== '') ? $cn : (isset($names[0]) ? $names[0] : '')), 'validTo_time_t' => $valid_to, 'extensions' => array());
+
+	if ($names) {
+		$cert['extensions']['subjectAltName'] = implode(', ', array_map(function ($name) {
+			return 'DNS:' . $name;
+		}, $names));
+	}
+
+	return $cert;
+}
+
+function test_smtp_tls_reason_expired_other_name_issuer_fine()
+{
+	$now = gmmktime(12, 0, 0, 12, 2, 2026);
+	$expired = gmmktime(0, 0, 0, 3, 1, 2026);
+	$valid = gmmktime(0, 0, 0, 3, 1, 2027);
+
+	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.natrohost.com', 'natrohost.com'), $expired), 'mail.shop.test', false, $now);
+	pg_assert_same('expired', $reason['state'], 'expired comes first');
+	pg_assert_same('2026-03-01', $reason['expired_on']);
+	pg_assert_same(array('*.natrohost.com', 'natrohost.com'), $reason['names'], 'and its names, since none covers the host');
+
+	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('mail.shop.test'), $expired), 'mail.shop.test', false, $now);
+	pg_assert_same(array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array()), $reason, 'expired, right name');
+
+	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.natrohost.com'), $valid), 'mail.shop.test', false, $now);
+	pg_assert_same(array('state' => 'name', 'expired_on' => '', 'names' => array('*.natrohost.com')), $reason, 'issued for another name');
+
+	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array('*.shop.test'), $valid), 'mail.shop.test', false, $now);
+	pg_assert_same('issuer', $reason['state'], 'in date, right name, still failed: the issuer');
+
+	pg_assert_same(array('state' => 'fine', 'expired_on' => '', 'names' => array()), pg_smtp_tls_reason(null, 'mail.shop.test', true, $now), 'verified');
+	pg_assert_same('unknown', pg_smtp_tls_reason(null, 'mail.shop.test', false, $now)['state'], 'no certificate read');
+
+	$reason = pg_smtp_tls_reason(smtp_tls_test_cert(array(), $valid, 'Mail.Shop.Test'), 'mail.shop.test', false, $now);
+	pg_assert_same('issuer', $reason['state'], 'the common name when there is no subjectAltName');
+}
+
+function test_smtp_tls_name_covers_one_label_wildcards_only()
+{
+	pg_assert_true(pg_smtp_tls_name_covers('mail.shop.test', 'mail.shop.test'));
+	pg_assert_true(pg_smtp_tls_name_covers('MAIL.shop.test.', '*.shop.test'));
+	pg_assert_false(pg_smtp_tls_name_covers('a.mail.shop.test', '*.shop.test'), 'two labels');
+	pg_assert_false(pg_smtp_tls_name_covers('shop.test', '*.shop.test'), 'no label');
+	pg_assert_false(pg_smtp_tls_name_covers('mail.shop.test', '*.natrohost.com'));
+	pg_assert_false(pg_smtp_tls_name_covers('10.0.0.1', '*.0.0.1'), 'no wildcard for an address');
+
+	$cert = array('extensions' => array('subjectAltName' => 'DNS:a.test, IP Address:10.0.0.1, email:x@a.test'));
+	pg_assert_same(array('a.test', '10.0.0.1'), pg_smtp_tls_cert_names($cert));
+}
+
+function test_smtp_tls_sibling_port_and_its_encryption()
+{
+	pg_assert_same(array('port' => 465, 'secure' => 'ssl'), pg_smtp_tls_sibling(587));
+	pg_assert_same(array('port' => 465, 'secure' => 'ssl'), pg_smtp_tls_sibling('25'));
+	pg_assert_same(array('port' => 587, 'secure' => 'tls'), pg_smtp_tls_sibling(465));
+	pg_assert_same(null, pg_smtp_tls_sibling(2525));
+	pg_assert_same('ssl', pg_smtp_tls_secure_of(465));
+	pg_assert_same('tls', pg_smtp_tls_secure_of(587));
+}
+
+function test_smtp_tls_sentences()
+{
+	$expired = array('state' => 'expired', 'expired_on' => '2026-03-01', 'names' => array('*.natrohost.com'));
+	$sentence = pg_smtp_tls_repaired_sentence('mail.shop.test', 587, $expired, 465);
+	pg_assert_same('Port 587 of mail.shop.test failed: its certificate expired on 2026-03-01 and is issued for *.natrohost.com, not mail.shop.test. Port 465 verified, so the site now sends through port 465.', $sentence);
+
+	$sentence = pg_smtp_tls_failed_sentence('mail.shop.test', 587, $expired, 465);
+	pg_assert_contains('cannot be reached securely on port 587: its certificate expired on 2026-03-01', $sentence);
+	pg_assert_contains('Port 465 did not verify either.', $sentence);
+	pg_assert_contains('Ask the mail provider to renew', $sentence);
+
+	$name = array('state' => 'name', 'expired_on' => '', 'names' => array('*.natrohost.com'));
+	pg_assert_contains('issued for *.natrohost.com, not mail.shop.test', pg_smtp_tls_failed_sentence('mail.shop.test', 2525, $name, null));
+	pg_assert_false(strpos(pg_smtp_tls_failed_sentence('mail.shop.test', 2525, $name, null), 'did not verify either') !== false, 'no sibling tried');
+	pg_assert_contains('Enter the host name the certificate is issued for', pg_smtp_tls_failed_sentence('mail.shop.test', 2525, $name, null));
+
+	$issuer = array('state' => 'issuer', 'expired_on' => '', 'names' => array());
+	pg_assert_contains('Update the CA bundle', pg_smtp_tls_failed_sentence('mail.shop.test', 465, $issuer, 587));
+	pg_assert_contains('could not be verified', pg_smtp_tls_failed_sentence('mail.shop.test', 465, array('state' => 'unknown', 'expired_on' => '', 'names' => array()), 587));
+}
+
+function test_smtp_tls_detail_line_printable()
+{
+	$labels = array('SMTP server error:', 'Detail:', 'SMTP code:');
+	$raw = "SMTP Error: Could not connect to SMTP host. SMTP server error: Connection failed. Detail: \x16\x03\x01\x00\xa5\xff\xfe\x0b SMTP code: 421";
+
+	pg_assert_same('SMTP Error: Could not connect to SMTP host. SMTP server error: Connection failed. SMTP code: 421', pg_mail_error_printable($raw, $labels), 'an all-bytes detail goes with its label');
+	pg_assert_same('Bağlantı kurulamadı. Detail: zaman aşımı', pg_mail_error_printable("Bağlantı\r\n kurulamadı.\x00 Detail: zaman aşımı", $labels), 'UTF-8 kept');
+	pg_assert_same('Failed. SMTP server error: QUIT command failed', pg_mail_error_printable("Failed. SMTP server error: QUIT command failed Detail: p9iV\xC5\x93S}q\xE8\x92\x9E\x17z\xC4\xB9 SMTP code: \x03", $labels),
+		'TLS bytes that happen to hold valid letters go too');
+	pg_assert_same('a b', pg_mail_error_printable("a\xC3 b\xEF\xBF\xBD", $labels), 'broken UTF-8 and the replacement mark dropped');
+	pg_assert_same('Ends here.', pg_mail_error_printable("Ends here. Detail: \x01\x02", $labels));
+}
+
+function test_smtp_tls_store_passed_on_every_route()
+{
+	pg_assert_same(array('ssl' => array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false, 'cafile' => '/site/data/cacert.pem')),
+		pg_smtp_tls_options('/site/data/cacert.pem'));
+	pg_assert_same(array('ssl' => array('verify_peer' => true, 'verify_peer_name' => true, 'allow_self_signed' => false)),
+		pg_smtp_tls_options(''), 'the server\'s own store');
+
+	// System on 587, campaign on 25, a mailbox on 465.
+	foreach (array(587 => '', 25 => '', 465 => 'ssl') as $port => $secure) {
+		$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+		$mail->isSMTP();
+		$mail->Port = $port;
+		pg_smtp_tls_prepare($mail, '/site/data/cacert.pem');
+		pg_assert_same('/site/data/cacert.pem', $mail->SMTPOptions['ssl']['cafile'], 'port ' . $port);
+		pg_assert_true($mail->SMTPOptions['ssl']['verify_peer'] && $mail->SMTPOptions['ssl']['verify_peer_name']);
+		pg_assert_same($secure, $mail->SMTPSecure, 'port ' . $port);
+	}
+
+	// Each SMTP branch of email() names its route, and every named route is
+	// readied with the chosen store.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail.php');
+
+	foreach (array('mailbox', 'system', 'campaign') as $route) {
+		pg_assert_contains("\$smtp_route = '" . $route . "';", $source, $route);
+	}
+
+	pg_assert_contains("if (\$smtp_route !== '') {\n            pg_smtp_tls_prepare(\$mail, \$smtp_cafile);", $source);
+	pg_assert_contains('$smtp_cafile = function_exists(\'pg_ca_bundle_effective\') ? (string) pg_ca_bundle_effective() : \'\';', $source);
+}
+
+function test_smtp_tls_repair_leaves_other_failures_alone()
+{
+	pg_assert_false(pg_smtp_tls_failure_suspected('SMTP Error: Could not authenticate.'));
+	pg_assert_true(pg_smtp_tls_failure_suspected('stream_socket_enable_crypto(): SSL operation failed with code 1. OpenSSL Error messages: error:0A000086:SSL routines::certificate verify failed'));
+	pg_assert_true(pg_smtp_tls_failure_suspected('Peer certificate CN=`*.natrohost.com\' did not match expected CN=`mail.shop.test\''));
+
+	pg_assert_true(pg_smtp_tls_failure_suspected('SMTP Error: Could not connect to SMTP host. Failed to connect to server', 'ssl', 'SMTP Error: Could not connect to SMTP host.'), 'implicit TLS says no more');
+	pg_assert_false(pg_smtp_tls_failure_suspected('SMTP Error: Could not connect to SMTP host. Failed to connect to server', 'tls', 'SMTP Error: Could not connect to SMTP host.'), 'STARTTLS names the certificate');
+
+	pg_assert_true(pg_smtp_tls_plain_host('mail.shop.test'));
+	pg_assert_false(pg_smtp_tls_plain_host('tls://mail.shop.test'));
+	pg_assert_false(pg_smtp_tls_plain_host('a.test;b.test'));
+	pg_assert_false(pg_smtp_tls_plain_host('mail.shop.test:2525'));
+
+	// A wrong password never opens a probe.
+	$mail = new \PHPMailer\PHPMailer\PHPMailer(true);
+	$mail->Host = 'mail.shop.test';
+	$mail->Port = 587;
+	pg_assert_same(null, pg_smtp_tls_repair($mail, 'system', 0, 'SMTP Error: Could not authenticate.', ''));
+}

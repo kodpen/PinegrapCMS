@@ -22,6 +22,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/Exception.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/PHPMailer.php';
 require_once PG_FUNCTIONS_DIR . '/includes/phpmailer/src/SMTP.php';
+// pg_smtp_tls_prepare(), pg_smtp_tls_repair(): the SMTP connection's TLS.
+require_once PG_FUNCTIONS_DIR . '/includes/fn/smtp_tls.php';
 // Which connected accounts may send the site's e-mail.
 require_once PG_FUNCTIONS_DIR . '/includes/fn/mail_accounts.php';
 
@@ -2147,6 +2149,7 @@ function email($properties)
 
     pg_mail_last_error('');
     pg_mail_last_error_permanent(false);
+    pg_smtp_tls_last_repair('');
 
     // Set while the message is checked against what it was given: a failure
     // there is in the stored properties, so sending again fails the same way.
@@ -2204,6 +2207,11 @@ function email($properties)
         // account chosen for its kind, sends; 'smtp' keeps the server below.
         $transport = (!$smtp && !$connection && $route['service']) ? pg_mail_transport() : 'smtp';
 
+        // The SMTP server whose port a certificate repair stores: system,
+        // campaign or a Workspace mailbox ('box' in 'smtp').
+        $smtp_route = '';
+        $smtp_box = 0;
+
         // SMTP config
         if ($smtp) {
             $smtp_secret = pg_connect_unseal(isset($smtp['secret']) ? (string) $smtp['secret'] : '');
@@ -2221,6 +2229,8 @@ function email($properties)
             $mail->Username = isset($smtp['user']) ? (string) $smtp['user'] : '';
             $mail->Password = (string) $smtp_secret['password'];
             $mail->Timeout = 15;
+            $smtp_route = 'mailbox';
+            $smtp_box = isset($smtp['box']) ? (int) $smtp['box'] : 0;
         } elseif ($connection) {
             $mail->isSMTP();
         } elseif ($transport !== 'smtp') {
@@ -2235,6 +2245,7 @@ function email($properties)
                 $mail->Password = defined('SYSTEM_SMTP_PASSWORD') ? SYSTEM_SMTP_PASSWORD : '';
             }
             $mail->Port = (defined('SYSTEM_SMTP_PORT') && SYSTEM_SMTP_PORT !== '') ? SYSTEM_SMTP_PORT : 587;
+            $smtp_route = 'system';
         } elseif ($route['kind'] === 'campaign' && defined('CAMPAIGN_SMTP_HOSTNAME') && CAMPAIGN_SMTP_HOSTNAME !== '') {
             $mail->isSMTP();
             $mail->Host = CAMPAIGN_SMTP_HOSTNAME;
@@ -2244,6 +2255,7 @@ function email($properties)
                 $mail->Password = defined('CAMPAIGN_SMTP_PASSWORD') ? CAMPAIGN_SMTP_PASSWORD : '';
             }
             $mail->Port = (defined('CAMPAIGN_SMTP_PORT') && CAMPAIGN_SMTP_PORT !== '') ? CAMPAIGN_SMTP_PORT : 587;
+            $smtp_route = 'campaign';
         } elseif (!function_exists('mail')) {
             // No way to send at all until an SMTP server is set up: the queue
             // gives the message up instead of trying it again.
@@ -2253,12 +2265,13 @@ function email($properties)
             return false;
         }
 
-        // Port 465 is implicit TLS: the handshake comes before the greeting.
-        // Without this PHPMailer speaks plain text into a TLS socket and the
-        // connection times out. 587 and 25 need nothing here, PHPMailer
-        // upgrades those with STARTTLS whenever the server offers it.
-        if (($mail->Mailer === 'smtp') && ((int) $mail->Port === 465)) {
-            $mail->SMTPSecure = PHPMailer::ENCRYPTION_SMTPS;
+        // Every SMTP server is verified against the CA store the site chose
+        // (platform/ca-store-choice.md); port 465 speaks TLS before the
+        // greeting.
+        $smtp_cafile = function_exists('pg_ca_bundle_effective') ? (string) pg_ca_bundle_effective() : '';
+
+        if ($smtp_route !== '') {
+            pg_smtp_tls_prepare($mail, $smtp_cafile);
         }
 
         $mail_hostname = pg_mail_hostname();
@@ -2466,7 +2479,30 @@ function email($properties)
             return true;
         }
 
-        $sent = pg_mail_send_built($mail, $transport_failed);
+        try {
+            $sent = pg_mail_send_built($mail, $transport_failed);
+        } catch (Exception $e) {
+            // A server whose certificate fails on its port may verify on the
+            // same host's other secure port: the message goes out there and
+            // the route keeps that port. Otherwise the error says what is
+            // wrong with the certificate.
+            $repair = ($smtp_route !== '')
+                ? pg_smtp_tls_repair($mail, $smtp_route, $smtp_box, ($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $smtp_cafile)
+                : null;
+
+            if ($repair === null) {
+                throw $e;
+            }
+
+            if (!$repair['repaired']) {
+                $mail->ErrorInfo = $repair['sentence'];
+
+                throw new Exception($repair['sentence']);
+            }
+
+            $mail->ErrorInfo = '';
+            $sent = pg_mail_send_built($mail, $transport_failed);
+        }
 
         if (!$sent && $transport_failed) {
             throw new Exception(pg_mail_transport_failure_sentence());
@@ -2479,7 +2515,13 @@ function email($properties)
         return $sent;
 
     } catch (Exception $e) {
-        $outcome = pg_mail_failure_outcome(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), $permanent, $transport_failed);
+        $translations = $mail->getTranslations();
+        $outcome = pg_mail_failure_outcome(pg_mail_error_printable(($mail->ErrorInfo !== '') ? $mail->ErrorInfo : $e->getMessage(), array(
+            isset($translations['smtp_detail']) ? $translations['smtp_detail'] : 'Detail:',
+            isset($translations['smtp_code']) ? $translations['smtp_code'] : 'SMTP code:',
+            isset($translations['smtp_code_ex']) ? $translations['smtp_code_ex'] : 'Additional SMTP info:',
+            isset($translations['smtp_error']) ? $translations['smtp_error'] : 'SMTP server error:',
+        )), $permanent, $transport_failed);
 
         $error = $outcome['error'];
         $permanent = $outcome['permanent'];

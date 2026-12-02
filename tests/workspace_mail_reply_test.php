@@ -137,7 +137,7 @@ function test_workspace_mail_reply_route()
 	$box = array('address' => 'support@shop.test', 'reply_via' => 'box',
 		'settings' => json_encode(array('host' => 'imap.shop.test', 'user' => 'support@shop.test', 'secret' => 'sealed:iv', 'smtp_host' => 'smtp.shop.test', 'smtp_port' => 465)));
 
-	pg_assert_same(array('ok' => true, 'error' => '', 'smtp' => array('host' => 'smtp.shop.test', 'port' => 465, 'user' => 'support@shop.test', 'secret' => 'sealed:iv')),
+	pg_assert_same(array('ok' => true, 'error' => '', 'smtp' => array('host' => 'smtp.shop.test', 'port' => 465, 'user' => 'support@shop.test', 'secret' => 'sealed:iv', 'box' => 0)),
 		ws_mail_reply_route($box, 'shop.test'), 'the box\'s own server');
 
 	$no_smtp = array_merge($box, array('settings' => json_encode(array('host' => 'imap.shop.test', 'user' => 'u', 'secret' => 's'))));
