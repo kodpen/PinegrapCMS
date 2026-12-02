@@ -16,7 +16,7 @@ description: Shipping methods: a method with no zone is marked No zone on the fo
 - `pg_shipping_method_fee_help()`, from `update_shipping_cost_for_ship_to()` in `shipping.php` (`shipping-rate-paths.md`): Base Rate once for each delivery address; each weight rate × the product's weight points × quantity; Item Rate × quantity; only lines without free shipping. Under the card one line gives the whole sum: the zone's rates of the same name and each product's extra shipping cost on top, the real-time rate when on, a shipping offer can lower it.
 - The switch reads "Skip the first item" (Turkish "İlk ürünü sayma"; it was "Don't apply to first item"): one unit of the first non-free-shipping line, in cart order, is left out of that method rate; the zone's rates are never reduced.
 - Protected: offered only to signed-in users with a Manager role or above, also while logged in as a customer (`get_protected_shipping_method_filter()`).
-- SZ1 (zone form) reuses this wording: a zone's fee is added to the method's rate of the same name.
+- The zone form reuses this wording: a zone's fee is added to the method's rate of the same name (`zone-no-country-and-fee-help.md`).
 - `tests/shipping_method_form_test.php` pins the sum's lines in `shipping.php`: a change to the sum fails it, and the help is rewritten with it.
 
 ## What else was fixed?

@@ -10,7 +10,7 @@ description: Shipping zones: a zone with no country and no state is marked No co
 ## Where is it shown?
 - Form: under Allowed Countries a `No country` amber pill and "No country or state is chosen: this zone matches no address." (`pg_zone_form_member_warning()`, `#zone_member_warning`). Always drawn, `d-none` while a country or state is chosen; the pickers' jQuery `change` listener (the one that keeps the Summary counts) toggles it.
 - After a save: `add_zone.php` and `edit_zone.php` leave `pg_zone_form_no_member_notice()` as a warning on the `view_zones` liveform; the list prints `get_warnings()` and calls `remove_form()`, so it shows once.
-- List: a `No country` amber pill on a line of its own under the name (`pg_zone_list_cells()`), as on the shipping methods list (#12874). `pg_zone_list_sql()` reads `member_count` (countries + states); the name cell sorts by `data-pg-sort-value`, the name.
+- List: a `No country` amber pill on a line of its own under the name (`pg_zone_list_cells()`), as on the shipping methods list (`shipping-method-no-zone-and-fee-help.md`). `pg_zone_list_sql()` reads `member_count` (countries + states); the name cell sorts by `data-pg-sort-value`, the name.
 
 ## What do the fee help lines say?
 - `pg_zone_form_fee_help()`, in the shipping method form's words: each zone rate is "Added to the shipping method's <rate of the same name>", then what that rate does (Base Rate once for each delivery address; weight rate × the product's weight points × quantity; Item Rate × quantity; only items without free shipping).
@@ -26,4 +26,4 @@ description: Shipping zones: a zone with no country and no state is marked No co
 ## What else changed?
 - The zones list's headings are whole: "Primary Weight Rate", "Secondary Weight Rate" (columns and sort menu), as on the shipping methods list.
 
-Related: docs/memory/ui/zone-shared-form.md, docs/memory/commerce/shipping-rate-paths.md
+Related: docs/memory/ui/zone-shared-form.md, docs/memory/commerce/shipping-rate-paths.md, docs/memory/ui/shipping-method-no-zone-and-fee-help.md
