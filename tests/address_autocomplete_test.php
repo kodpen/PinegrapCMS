@@ -326,3 +326,88 @@ function test_address_autocomplete_form_hook_script()
 	pg_assert_contains('role","combobox"', $script);
 	pg_assert_contains('!pg_addr_ready()', $script, 'nothing while no provider is on');
 }
+
+// Runs the form script's fill in Node on a stand-in form: $controls is name
+// => value (an input) or array('value' => …, 'options' => array(value =>
+// text)) (a pick list). Returns name => value after the fill and the events
+// each control got; null when Node cannot run.
+function addr_test_fill_run($controls, $boxes, $prefix = '')
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$start = strpos($source, "<<<'JS'\n", strpos($source, "\nfunction pg_addr_suggest_script("));
+	$end = strpos($source, "\nJS\n", $start);
+	$body = substr($source, $start + 8, $end - $start - 8);
+
+	$script = 'var document = { readyState: "complete", documentElement: { lang: "" }, querySelectorAll: function () { return []; } };' . "\n"
+		. 'function control(name, c) {' . "\n"
+		. '    var el = { name: name, tagName: "INPUT", value: "", events: [], dispatchEvent: function (e) { this.events.push(e.type); } };' . "\n"
+		. '    if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
+		. '        el.options = Object.keys(c.options).map(function (v) { return { value: v, text: c.options[v] }; }); } else { el.value = c; }' . "\n"
+		. '    return el;' . "\n"
+		. '}' . "\n"
+		. 'var given = ' . json_encode((object) $controls, JSON_UNESCAPED_UNICODE) . ', elements = {};' . "\n"
+		. 'Object.keys(given).forEach(function (n) { elements[n] = control(n, given[n]); });' . "\n"
+		. '(function () { var C = { url: "", label: "" };' . "\n" . $body . "\n"
+		. 'fill({ elements: elements }, ' . json_encode((string) $prefix) . ', ' . json_encode($boxes, JSON_UNESCAPED_UNICODE) . ');' . "\n"
+		. '})();' . "\n"
+		. 'var result = { values: {}, events: {} };' . "\n"
+		. 'Object.keys(elements).forEach(function (n) { result.values[n] = elements[n].value; result.events[n] = elements[n].events; });' . "\n"
+		. 'console.log(JSON.stringify(result));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgaddr');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The panel's verified address form picks its state from a list of state
+// ids. A provider's state code is no id: Mapbox answers İstanbul's code as
+// "34", which is the id of New Mexico on the Turkish install, and the name
+// has to win. A name written with a dotless ı matches its list entry when the
+// provider wrote it with a plain i.
+function test_address_autocomplete_fill_state_matched_by_name_before_code()
+{
+	$boxes = array('address_1' => 'Bağdat Caddesi 100', 'address_2' => '', 'city' => 'Kadıköy', 'state' => 'İstanbul', 'state_code' => '34', 'zip_code' => '34728', 'country' => 'TR');
+	$controls = array(
+		'address_1' => '', 'city' => '', 'zip_code' => '',
+		'state_id'  => array('value' => '', 'options' => array('' => '', '34' => 'New Mexico', '70' => 'İstanbul')),
+	);
+
+	$result = addr_test_fill_run($controls, $boxes);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('70', $result['values']['state_id'], 'the state named İstanbul, not the id 34');
+	pg_assert_same('Kadıköy', $result['values']['city']);
+
+	// A list of codes still matches by code (Google's US state).
+	$us = addr_test_fill_run(array('state' => array('value' => '', 'options' => array('' => '', 'CA' => 'Kaliforniya'))), array('state' => 'California', 'state_code' => 'CA') + $boxes);
+	pg_assert_same('CA', $us['values']['state']);
+
+	$dotless = addr_test_fill_run(array('state' => array('value' => '', 'options' => array('' => '', 'Kırklareli' => 'Kırklareli'))), array('state' => 'Kirklareli', 'state_code' => '') + $boxes);
+	pg_assert_same('Kırklareli', $dotless['values']['state']);
+}
