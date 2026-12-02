@@ -62,7 +62,7 @@ binds the file.
 
 ## Project in two lines
 
-PHP CMS (PHP 7.1–8.5, MySQL/MariaDB via `mysqli`, Bootstrap 6 in the panel, 5.3.8 on sites, + jQuery). Code
+PHP CMS (PHP 7.1–8.6, MySQL/MariaDB via `mysqli`, Bootstrap 6 in the panel, 5.3.8 on sites, + jQuery). Code
 lives under `pinegrap/`; paths in memory are relative to it. Open version
 **2026.11.0** (`docs/memory/release/release-status.md`); versions are
 `YYYY.M.PATCH`, month without a leading zero (`release/version-numbering.md`).
