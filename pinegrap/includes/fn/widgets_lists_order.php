@@ -590,6 +590,20 @@ function pg_sw_order_parcels($rows, $default)
     return $parcels;
 }
 
+// The order view's timeline events once the order is settled: a cancelled
+// order ships nothing, so its checkout estimates (Estimated shipping,
+// Estimated delivery) are left out; a step a record backs stays. Pure.
+function pg_sw_order_steps_settled($events)
+{
+    $events = is_array($events) ? $events : array();
+    $cancelled = false;
+    foreach ($events as $e) {
+        if (is_array($e) && isset($e['kind']) && $e['kind'] === 'cancelled' && !empty($e['ts'])) $cancelled = true;
+    }
+    if (!$cancelled) return $events;
+    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']); }));
+}
+
 // The rows of the order lists, as pg_sw_list_publish('order') files them:
 // source => key => rows. $shipments: shipment rows
 // (pg_sw_list_order_shipment_row()); $items: the order view's items, each

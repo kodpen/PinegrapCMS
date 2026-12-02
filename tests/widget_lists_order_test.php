@@ -266,3 +266,21 @@ function test_widget_lists_order_item_ship_to_city_line()
 	pg_assert_same('Can, Ankara', pg_sw_list_order_item_ship_to(array('st_first_name' => 'Can', 'st_city' => 'Ankara')));
 	pg_assert_same('', pg_sw_list_order_item_ship_to(array('st_first_name' => null, 'st_city' => null)), 'a digital item has none');
 }
+
+// A cancelled order goes nowhere: its checkout estimates leave the steps,
+// while a shipment or delivery a record backs stays.
+function test_widget_lists_order_cancelled_drops_estimates()
+{
+	$events = array(
+		array('ts' => '20.10.2026 10:00', 'kind' => 'created'),
+		array('ts' => '21.10.2026 10:00', 'kind' => 'paid'),
+		array('ts' => '28.10.2026', 'kind' => 'shipped', 'estimate' => true),
+		array('ts' => '30.10.2026', 'kind' => 'delivered', 'estimate' => true),
+		array('ts' => '22.10.2026 09:00', 'kind' => 'cancelled'),
+	);
+	pg_assert_same(array('created', 'paid', 'cancelled'), array_column(pg_sw_order_steps_settled($events), 'kind'));
+	$events[2]['estimate'] = false;
+	pg_assert_same(array('created', 'paid', 'shipped', 'cancelled'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'a real shipment stays');
+	array_pop($events);
+	pg_assert_same(array('created', 'paid', 'shipped', 'delivered'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'an open order keeps its estimate');
+}

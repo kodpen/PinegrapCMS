@@ -8787,6 +8787,7 @@ function _render_system_widget_order_view($tree_json, $widget_id, $cfg = array()
             'note'       => $cancellation_reason,
         );
     }
+    $timeline_events = pg_sw_order_steps_settled($timeline_events);
     // Drawn by the order.steps list of the timeline part (widgets_parts.php):
     // a step without a date is never listed.
     $has_timeline = false;
