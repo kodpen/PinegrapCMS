@@ -691,9 +691,9 @@ function show(s){items=s;list.innerHTML="";if(!s.length){close();return;}
 s.forEach(function(it,k){var li=document.createElement("li");li.id=id+"-"+k;li.setAttribute("role","option");li.textContent=it.label;li.style.cssText="padding:.375rem .75rem;cursor:pointer";
 li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});list.appendChild(li);});
 list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
-function choose(k){var it=items[k];close();if(!it)return;
+function choose(k){var it=items[k];clearTimeout(timer);++seq;close();if(!it)return;
 post(f,{action:"fill",id:it.id,lang:document.documentElement.lang||""},function(j){if(j.boxes)fill(f,p,j.boxes);});}
-inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){close();return;}
+inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){++seq;close();return;}
 timer=setTimeout(function(){var my=++seq,c=f.elements[p+"country"],cv=(c&&c.value&&/^[A-Za-z]{2}$/.test(c.value))?c.value:"";
 post(f,{action:"suggest",q:q,country:cv,lang:document.documentElement.lang||""},function(j){if(my===seq&&document.activeElement===inp)show(j.suggestions||[]);});},300);});
 inp.addEventListener("keydown",function(ev){if(list.hidden)return;var len=list.children.length;

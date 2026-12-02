@@ -453,3 +453,16 @@ function test_address_autocomplete_boxes_tr_province_is_no_district()
 	pg_assert_same('Ankara', pg_addr_boxes(array('city' => 'Ankara', 'country' => 'TR'))['city'], 'no state to tell: the city');
 	pg_assert_same('Kadıköy', pg_addr_boxes(array('city' => 'İstanbul', 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR'))['city']);
 }
+
+// A pick or a box cut under three characters cancels the request still
+// waiting (its timer and its answer): the list must not open again over the
+// filled boxes, and a later list would replace the suggestions the session
+// keeps, so the pick's fill found no suggestion.
+function test_address_autocomplete_form_hook_cancels_the_waiting_request()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$script = substr($source, strpos($source, "\nfunction pg_addr_suggest_script("), 9000);
+
+	pg_assert_contains('function choose(k){var it=items[k];clearTimeout(timer);++seq;close();', $script);
+	pg_assert_contains('if(q.length<3){++seq;close();return;}', $script);
+}
