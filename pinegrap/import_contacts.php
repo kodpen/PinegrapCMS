@@ -465,6 +465,22 @@ if (!$_POST) {
                             ?)";
                     $result = db_q($query, array((string) $contact_id, (string) $contact_group['id'])) or output_error('Query failed.');
                 }
+
+                // A list the address left stays left for the new contact.
+                if ($contact_groups && isset($email_address_key) && (trim($row[$email_address_key] ?? '') != '')) {
+                    $left_group_ids = array_column((array) db_items(
+                        "SELECT DISTINCT opt_in.contact_group_id
+                        FROM opt_in
+                        INNER JOIN contacts ON contacts.id = opt_in.contact_id
+                        WHERE
+                            (contacts.email_address = '" . e(trim($row[$email_address_key])) . "')
+                            AND (contacts.id != '" . (int) $contact_id . "')
+                            AND (opt_in.opt_in = 0)"), 'contact_group_id');
+
+                    foreach (pg_contact_import_list_opt_outs(array_column($contact_groups, 'id'), $left_group_ids) as $left_group_id) {
+                        db_q("INSERT INTO opt_in (contact_id, contact_group_id, opt_in) VALUES (?, ?, '0')", array((string) $contact_id, (string) $left_group_id)) or output_error('Query failed.');
+                    }
+                }
             }
 
             if (count($audit_created) >= 200) {
