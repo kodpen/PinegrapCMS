@@ -274,6 +274,41 @@ function pg_product_question_split($rows)
 }
 
 /**
+ * The rows without the answers whose question is not among them. Pure.
+ *
+ * A threaded read draws a reply whose comment it did not read at the top
+ * level, so the answer to a question the reader may not see (held back, not
+ * yet published) would stand alone. The rows keep their order and keys
+ * renumbered.
+ *
+ * @param mixed $rows comment rows with id, kind and answer_of
+ * @return array
+ */
+function pg_product_question_rows_with_question($rows)
+{
+    $rows = is_array($rows) ? $rows : array();
+    $questions = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['kind']) && ($row['kind'] === 'question')) {
+            $questions[_pg_comments_row_int($row, 'id')] = true;
+        }
+    }
+
+    $kept = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['kind']) && ($row['kind'] === 'answer') && !isset($questions[_pg_comments_row_int($row, 'answer_of')])) {
+            continue;
+        }
+
+        $kept[] = $row;
+    }
+
+    return $kept;
+}
+
+/**
  * The questions that have an answer among the rows: their ids as keys.
  * Pure.
  *

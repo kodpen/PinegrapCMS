@@ -340,3 +340,24 @@ function test_product_question_answer_remove_notifications()
 	pg_assert_true($notice !== false, 'the notification is deleted');
 	pg_assert_true(($notice !== false) && ($answer !== false) && ($notice < $answer), 'before the answer');
 }
+
+// The questions widget draws an answer only under its question: the answer
+// to a question held back or not yet published (answered from the Answer
+// box, which publishes at once) stood alone at the top of the list for
+// every visitor, since a reply whose comment is not read becomes top-level.
+function test_product_question_rows_with_question()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'question'),
+		array('id' => 2, 'kind' => 'answer', 'answer_of' => 1, 'parent_id' => 1),
+		array('id' => 4, 'kind' => 'answer', 'answer_of' => 3, 'parent_id' => 3),
+		array('id' => 5, 'kind' => 'comment'),
+		array('id' => 6, 'kind' => 'question'),
+	);
+
+	pg_assert_same(array($rows[0], $rows[1], $rows[3], $rows[4]), pg_product_question_rows_with_question($rows), 'the answer of an unread question is dropped');
+	pg_assert_same(array(), pg_product_question_rows_with_question(null), 'no rows');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, '$kept = pg_product_question_rows_with_question($read[\'rows\']);') !== false, 'the widget asks it');
+}

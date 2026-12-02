@@ -4802,6 +4802,14 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // The Preview's case "Empty": a thread nobody has written in yet.
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
 
+    // An answer is drawn only under its question: one whose question the
+    // reader may not see would stand alone at the top of the list.
+    if ($questions) {
+        $kept = pg_product_question_rows_with_question($read['rows']);
+        $read['count'] = max(0, (int) $read['count'] - (count($read['rows']) - count($kept)));
+        $read['rows'] = $kept;
+    }
+
     // A product's reviews come newest first and are never pinned or filtered
     // by featured, whatever the widget's order and featured settings say:
     // the order read is kept as it is.
