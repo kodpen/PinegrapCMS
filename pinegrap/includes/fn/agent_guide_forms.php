@@ -50,12 +50,16 @@ function pg_agent_guide_forms_sections() {
 
 		array(
 			'id'      => 'writes',
-			'heading' => 'Before a write',
+			'heading' => 'Writing a record, in order',
 			'lines'   => array(
-				'Read {tool:forms.fields} first: an answer is sent as {name, value} by the field name.',
-				'Send with dry_run true first: the required fields, dates, e-mail addresses and option values are checked and nothing is written.',
-				'Publish a collection record (its Status field) only when the person asked to publish.',
-				'send_notifications e-mails the people the form tells; leave it off unless the person asked.'
+				'1. {tool:forms.get}: is_collection, record_url_pattern, framework.',
+				'2. {tool:forms.fields}: each field\'s name (an answer is sent as {name, value}), role (title, summary, category, cover, slug, status), format, multiple, upload limits, option values and a status option\'s publishes; html_allowed and max_length on the rich text field.',
+				'3. {tool:forms.record_view}: the record page\'s parts in drawn order with their heading_level, the cover\'s width and ratio, the body\'s width, live_when (what a record needs to be shown).',
+				'4. Pictures: {tool:files.create} with form_id, its url in an <img> of the body; the cover with form_id and field, then {name, file_id}.',
+				'5. Send with dry_run true first: the required fields, formats and option values are checked and nothing is written.',
+				'6. Create as a draft unless the person asked to publish; send_notifications e-mails the people the form tells, so leave it off unless asked.',
+				'7. Tell the person visible, preview_url (preview_kind page: the public page; panel: signed in) and what removed lists.',
+				'A reply to whoever filled in a form: {tool:forms.submission_reply} e-mails them at once in the person\'s name and cannot be undone; dry_run first, only when asked.'
 			)
 		),
 
@@ -66,6 +70,8 @@ function pg_agent_guide_forms_sections() {
 				'Addressing an answer by its label, or a choice by its text instead of its option value.',
 				'Sending a check box group as one joined value: send its name once per choice.',
 				'Rich text with class attributes, framework classes or pictures from another site: html_allowed drops them, and the answer\'s removed names what went.',
+				'An h1 in the body: the record page draws the title as the heading; start below its heading_level.',
+				'Publishing on one\'s own: a status that publishes only when the person asked.',
 				'Sending a file upload answer as a value: upload it with {tool:files.create} (form_id, field), then send {name, file_id}; a signature is refused.'
 			)
 		)
