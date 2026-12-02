@@ -109,6 +109,7 @@
     "Paddle boards on board": "Teknede kürek sörfü tahtaları",
     "Paediatrics": "Çocuk Sağlığı",
     "Page": "Sayfa",
+    "Page ({var:1}) had its words changed through the API by the application {var:2} (key {var:3}).": "Sayfanın ({var:1}) yazıları API üzerinden {var:2} uygulaması tarafından değiştirildi (anahtar {var:3}).",
     "Page ({var:1}) modified by custom app: {var:2} (API Key: {var:3}, User: {var:4})": "Sayfa ({var:1}), özel uygulama tarafından değiştirildi: {var:2} (API Anahtarı: {var:3}, Kullanıcı: {var:4})",
     "Page ({var:1}) was added to the design {var:2} as a draft through the API by the application {var:3} (key {var:4}).": "Sayfa ({var:1}), {var:3} uygulaması tarafından (anahtar {var:4}) API üzerinden {var:2} tasarımına taslak olarak eklendi.",
     "Page ({var:1}) was changed in the Workspace, on Claude's proposal.": "Sayfa ({var:1}) Çalışma Alanında, Claude'un önerisiyle değiştirildi.",

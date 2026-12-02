@@ -1146,6 +1146,110 @@ function api_design_proposals_get($params) {
 
 }
 
+// An application applies its own change of a page's words. Anything else a
+// proposal changes waits for a designer; the write is the one a designer's
+// Apply makes (pg_design_ai_apply_to_page()), in the owner's name, so it is
+// taken back the same way.
+function api_design_proposals_apply($params) {
+
+	api_design_ready();
+
+	$row = pg_design_ai_proposal($params['id']);
+
+	if (!$row) {
+
+		api_fail_not_found(lang('Proposal'));
+
+	}
+
+	$app = api_design_designer_or_fail(lang('Only designers can apply a page change.'));
+
+	$owner = $app['owner'];
+
+	switch (pg_design_ai_app_apply_refusal($row, isset($app['id']) ? (int)$app['id'] : 0, (int)$owner['id'])) {
+
+		case 'proposal_not_yours':
+			api_fail(409, 'proposal_not_yours', lang('Only the application that made this proposal can apply it here; a designer applies the others.'));
+			break;
+
+		case 'proposal_closed':
+			api_fail(409, 'proposal_closed', lang('This proposal is closed.'));
+			break;
+
+		case 'proposal_not_words':
+			api_fail(409, 'proposal_not_words', lang('This proposal changes more than words, so a designer applies it in the Visual Page Editor.'));
+			break;
+
+	}
+
+	$page = api_design_page_or_fail($row['page_id']);
+
+	api_design_page_free_or_fail($page);
+
+	// Checked against the page as it is now, as the apply does.
+	$tree = pg_design_ai_tree($page['tree_json']);
+
+	$check = $tree ? pg_design_ai_apply_ops($tree, pg_design_ai_ops_in($row['ops'])) : array('ok' => false);
+
+	if (!$check['ok']) {
+
+		api_fail(409, 'proposal_stale', lang('The proposal no longer fits the page as it is now; ask again.'));
+
+	}
+
+	api_dry_run_stop('applied', 'design_proposal', array(
+		'id'      => (int)$row['id'],
+		'page_id' => (int)$page['page_id'],
+		'steps'   => $check['lines']
+	));
+
+	// The design save writes its log lines in the name of the signed-in
+	// person.
+	$had_name = isset($_SESSION) && array_key_exists('sessionusername', $_SESSION);
+
+	$old_name = $had_name ? $_SESSION['sessionusername'] : null;
+
+	$_SESSION['sessionusername'] = (string)$owner['username'];
+
+	$applied = pg_design_ai_apply_to_page(api_design_user_of($owner), (int)$row['id']);
+
+	if ($had_name) {
+
+		$_SESSION['sessionusername'] = $old_name;
+
+	} else {
+
+		unset($_SESSION['sessionusername']);
+
+	}
+
+	if (!$applied['ok']) {
+
+		$now = pg_design_ai_proposal($row['id']);
+
+		if ($now && ($now['status'] === 'stale')) {
+
+			api_fail(409, 'proposal_stale', lang('The proposal no longer fits the page as it is now; ask again.'));
+
+		}
+
+		api_design_page_free_or_fail($page);
+
+		api_fail_server($applied['error']);
+
+	}
+
+	log_activity(lang(array(
+		'string' => 'Page ({var:1}) had its words changed through the API by the application {var:2} (key {var:3}).',
+		'vars'   => array($page['page_name'], isset($app['name']) ? (string)$app['name'] : '', isset($app['api_key']) ? (string)$app['api_key'] : '')
+	)), (string)$owner['username']);
+
+	pg_announce('page.updated', array('id' => (int)$page['page_id'], 'name' => (string)$page['page_name']));
+
+	api_ok(api_design_proposal_out(pg_design_ai_proposal($row['id'])));
+
+}
+
 // When a page goes on the site and comes off it again. The times go through
 // the design save like the editor's Page Settings › Schedule: a publish time
 // ahead keeps the page a draft until then (and takes a page on the site off it

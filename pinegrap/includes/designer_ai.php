@@ -3951,6 +3951,66 @@ function pg_design_ai_write_page($user, $page, $tree)
 }
 
 /**
+ * Whether a list of operations changes only words: every operation is a
+ * replace_text, or an update that carries text and nothing else beside its
+ * node. A class, a style, an attribute, a name or any other operation is a
+ * change of the layout, which a designer applies.
+ *
+ * @param mixed $ops a list, one operation, or its JSON
+ * @return bool
+ */
+function pg_design_ai_ops_words_only($ops)
+{
+    $ops = pg_design_ai_ops_in($ops);
+
+    if (empty($ops)) {
+        return false;
+    }
+
+    foreach ($ops as $op) {
+        if (!is_array($op)) {
+            return false;
+        }
+
+        $name = isset($op['op']) ? (string) $op['op'] : '';
+
+        if ($name === 'replace_text') {
+            continue;
+        }
+
+        if (($name !== 'update') || !array_key_exists('text', $op) || array_diff(array_keys($op), array('op', 'node', 'text'))) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/**
+ * Why an application may not apply a proposal itself, or '' when it may:
+ * only a pending proposal it made over the API on its own (no workspace
+ * request, which the person who asked decides), changing words only.
+ *
+ * @param array $row      design_proposals row
+ * @param int   $app_id   the calling application
+ * @param int   $owner_id the application's owner
+ * @return string '', proposal_not_yours, proposal_closed or proposal_not_words
+ */
+function pg_design_ai_app_apply_refusal($row, $app_id, $owner_id)
+{
+    if (((int) $app_id <= 0) || ((int) $row['app_id'] !== (int) $app_id) || ((string) $row['agent'] !== 'app')
+        || ((int) $row['request_id'] > 0) || ((int) $row['requested_by'] !== (int) $owner_id)) {
+        return 'proposal_not_yours';
+    }
+
+    if ((string) $row['status'] !== 'pending') {
+        return 'proposal_closed';
+    }
+
+    return pg_design_ai_ops_words_only($row['ops']) ? '' : 'proposal_not_words';
+}
+
+/**
  * Applies a proposal to the saved page (from a workspace answer). The tree
  * before is kept with the proposal for pg_design_ai_revert().
  *
