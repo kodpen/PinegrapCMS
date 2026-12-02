@@ -150,6 +150,12 @@ if (!$_POST) {
 
         $custom_form_options += pg_submitted_form_list_options(pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms()));
 
+        // With no form to add to, the card says so ("New form" by right)
+        // and there is nothing to continue with.
+        require_once(PG_FUNCTIONS_DIR . '/includes/designer_access.php');
+        $may_design = pg_designer_is_full($user);
+        $has_forms = (count($custom_form_options) > 1);
+
         print
         pg_page_shell(
             array(
@@ -180,21 +186,22 @@ if (!$_POST) {
                                     <div class="card-body">
                                         <div class="row">
                                             <div class="col-12 md:col-6 lg:col-4 my-3">
-                                                <label class="form-label" for="page_id">' . lang('Select the Custom Form') . '</label>
-                                                ' . $liveform->output_field(array('type'=>'select', 'name'=>'page_id', 'id'=>'page_id', 'class'=>'form-control', 'options'=>$custom_form_options)) . '
+                                                ' . pg_submitted_form_add_picker($custom_form_options, '<label class="form-label" for="page_id">' . lang('Select the Custom Form') . '</label>
+                                                ' . $liveform->output_field(array('type'=>'select', 'name'=>'page_id', 'id'=>'page_id', 'class'=>'form-control', 'options'=>$custom_form_options)), $may_design) . '
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                        ' . pg_save_bar('
-                                    <button type="submit" id="continue_button" name="continue_button" value="Continue" class="btn my-1  btn-solid theme-success " ><span class="material-icons me-3">arrow_forward</span><span class="pg-btn-label" >' . lang(array('string'=>'Continue') ) . '</span></button>') . '
+                        ' . ($has_forms ? pg_save_bar('
+                                    <button type="submit" id="continue_button" name="continue_button" value="Continue" class="btn my-1  btn-solid theme-success " ><span class="material-icons me-3">arrow_forward</span><span class="pg-btn-label" >' . lang(array('string'=>'Continue') ) . '</span></button>') : '') . '
                     </form>
                 </div>
             </div>
         
 </main>' .
+        ((!$has_forms && $may_design) ? pg_designer_target_modal() : '') .
         output_footer();
 
         $liveform->unmark_errors();

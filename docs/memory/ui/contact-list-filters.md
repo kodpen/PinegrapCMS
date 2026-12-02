@@ -17,7 +17,7 @@ module: contact_list
 - `view_contacts.php` no longer copies the six date parts into the session itself; it passes `$_REQUEST`, so the advanced filters sending the untouched default back is no pick. The paging action passes nothing. A stop day kept from the session's first day hid the contacts added later (#5324).
 
 ## What does the empty table say?
-- `pg_contact_list_empty_text()`: a site with no contact at all gets "No contact yet." with "Create Contact" and "Import" (both open to whoever may open the list); a filter or search that matches nothing keeps the driver's "No records found."; Hot Contacts keeps its own line (CT1).
+- `pg_contact_list_empty_text()`: a site with no contact at all gets "No contact yet." with the buttons "Create Contact" and "Import" (`pg-button pg-button-quiet pg-button-sm`, as the Forms list and Create Campaign draw their doors; two bare links read as one phrase; both open to whoever may open the list); a filter or search that matches nothing keeps the driver's "No records found."; Hot Contacts keeps its own line (CT1).
 
 ## How do the advanced filter boxes match?
 - Each box is one term of `pg_list_search_where()`, the table search's condition with the Turkish I/ı folding (#5328). Description filters in every view; only the opt-in box is left out of My Subscribers.

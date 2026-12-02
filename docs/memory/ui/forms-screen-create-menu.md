@@ -14,6 +14,7 @@ module: submitted_form_list
 - When no custom form is live (`pg_submitted_form_live_forms()` empty), the list's empty place (`$list_source['empty']`) is "No form yet." with a "New form" button for the same person (`pg_submitted_form_list_no_form_empty()`). It shows only while the list has no row.
 
 ## Which forms take a new submission?
+- With no form to add to (only "-Select-" left: a site with none, or a User who reaches none), the card says "No form yet." with "New form" by the same right and there is no Continue (`pg_submitted_form_add_picker()`, pure). Before, an empty pick list's Continue drew the same screen again.
 - `add_submitted_form.php`'s picker lists `pg_submitted_form_live_forms(pg_submitted_form_list_custom_forms())`: the forms whose page is in the Recycle Bin (`binned`) are left out. Symptom fixed: on dev the picker offered 21 forms, 14 of them binned.
 - A `page_id` of a binned form (a link, a post) goes back to the picker with "This form is in the Recycle Bin. Restore its page first." (`pg_submitted_form_add_refusal($folder_id, pg_recycle_bin_folder_ids())`).
 - The Forms screen's own filter is not changed: binned forms stay there, last and marked, because their submissions are still listed.

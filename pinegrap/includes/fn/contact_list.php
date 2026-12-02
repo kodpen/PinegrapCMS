@@ -436,15 +436,17 @@ function pg_contact_list_year_start($oldest, $now)
 /**
  * The table's line when the site has no contact at all: the sentence and
  * the two ways to add one, Create Contact and Import (both open to whoever
- * may open the list, validate_contacts_access()), as HTML.
+ * may open the list, validate_contacts_access()), as HTML. Buttons, as the
+ * Forms list's "New form" and Create Campaign's doors: two bare links side
+ * by side read as one phrase.
  *
  * @return string
  */
 function pg_contact_list_none_empty()
 {
     return h(lang('No contact yet.'))
-        . ' <a class="pg-link-secondary" href="add_contact.php">' . h(lang('Create Contact')) . '</a>'
-        . ' <a class="pg-link-secondary" href="import_contacts.php">' . h(lang('Import')) . '</a>';
+        . ' <a class="pg-button pg-button-quiet pg-button-sm" href="add_contact.php"><i class="bi bi-person-plus" aria-hidden="true"></i>' . h(lang('Create Contact')) . '</a>'
+        . ' <a class="pg-button pg-button-quiet pg-button-sm" href="import_contacts.php"><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Import')) . '</a>';
 }
 
 /**

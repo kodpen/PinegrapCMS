@@ -6,7 +6,8 @@ description: Create Contact / Edit Contact: an empty contact is refused, every r
 ## What does a contact need?
 - At least one of: first name, last name, nickname, company, e-mail address, business, home or mobile phone (`pg_contact_form_identity_fields()`); spaces only count as empty. Else "Enter a name, a company, an e-mail address or a phone number.", marked on First Name (`pg_contact_form_refusal_at()`, pure).
 - Symptom fixed (CT1): Create Contact saved an empty form and announced it to connected apps as a new contact (`pg_announce_contact_created()`).
-- An old empty contact opens as before; its save is refused until one of them is typed. Import, the API, the checkout and the list's quick edit are not checked by it.
+- An old empty contact opens as before; its save is refused until one of them is typed. Import, the API and the checkout are not checked by it.
+- The list's quick edit refuses a cell change that empties the last of these fields, with the same text (`pg_contact_quick_leaves_empty()`, `list-table-quick-edit-contacts.md`).
 
 ## Where does a refusal go?
 - `pg_contact_form_problem()` answers the first of: an e-mail address that is not one, `pg_contact_form_refusal_at()` (empty, expiration date, commission rate), a role 3 user leaving no group. `pg_contact_form_refuse()` marks it on the screen's liveform (`add_contact`, `edit_contact`), stores the post (`add_fields_to_session()`) and redirects to the screen with its `send_to` (and `id`).

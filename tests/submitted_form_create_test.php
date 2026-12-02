@@ -82,3 +82,24 @@ function test_designer_start_place_reads_only_form()
 	pg_assert_same('', pg_designer_start_place(array()));
 	pg_assert_same('', pg_designer_start_place(null));
 }
+
+// "Add a submission" with no form a submission may go to says so (and offers
+// "New form" by right) instead of an empty pick list and a Continue that does
+// nothing.
+function test_submitted_form_add_picker_with_no_form()
+{
+	$field = '<select name="page_id"></select>';
+	$one = array('-Select-' => '', 'Contact' => '7');
+	$none = array('-Select-' => '');
+
+	pg_assert_same($field, pg_submitted_form_add_picker($one, $field, true), 'a form: the pick list');
+
+	$designer = pg_submitted_form_add_picker($none, $field, true);
+	pg_assert_false(strpos($designer, '<select') !== false, 'no empty pick list');
+	pg_assert_true(strpos($designer, h(lang('No form yet.'))) !== false);
+	pg_assert_true(strpos($designer, 'data-pg-design-target="add" data-place="form"') !== false, 'New form for a designer');
+
+	$other = pg_submitted_form_add_picker($none, $field, false);
+	pg_assert_true(strpos($other, h(lang('No form yet.'))) !== false);
+	pg_assert_false(strpos($other, 'data-pg-design-target') !== false, 'no New form without the right');
+}

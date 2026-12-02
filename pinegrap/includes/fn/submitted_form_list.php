@@ -1393,3 +1393,25 @@ function pg_submitted_form_list_no_form_empty($may_design)
     return h(lang('No form yet.'))
         . ($may_design ? ' <button type="button" class="pg-button pg-button-quiet pg-button-sm ms-2" data-pg-design-target="add" data-place="form"><i class="bi bi-ui-checks" aria-hidden="true"></i>' . h(lang('New form')) . '</button>' : '');
 }
+
+/**
+ * The pick list of "Add a submission", or, when no form may take a
+ * submission (only the "-Select-" row is left), "No form yet." with the
+ * "New form" button by right (pg_submitted_form_list_no_form_empty()): an
+ * empty pick list's Continue only drew the same screen again. Pure.
+ *
+ * @param array  $options    label => page id, the "-Select-" row first
+ * @param string $field_html the pick list's markup
+ * @param bool   $may_design pg_designer_is_full() of the signed-in user
+ * @return string markup
+ */
+function pg_submitted_form_add_picker($options, $field_html, $may_design)
+{
+    foreach ((array) $options as $value) {
+        if ((string) $value !== '') {
+            return $field_html;
+        }
+    }
+
+    return '<p class="mb-0">' . pg_submitted_form_list_no_form_empty($may_design) . '</p>';
+}

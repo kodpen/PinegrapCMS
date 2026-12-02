@@ -448,6 +448,11 @@ function test_contact_list_empty_text()
 	pg_assert_contains('href="add_contact.php"', $none, 'Create Contact');
 	pg_assert_contains(h(lang('Create Contact')), $none, 'its label');
 	pg_assert_contains('href="import_contacts.php"', $none, 'Import');
+	// Two buttons, as the Forms list and Create Campaign draw their doors:
+	// two bare links side by side read as one phrase ("Create Contact Import").
+	pg_assert_same(2, substr_count($none, 'class="pg-button pg-button-quiet pg-button-sm"'), 'two buttons');
+	pg_assert_contains('bi-person-plus', $none, 'Create Contact\'s icon');
+	pg_assert_contains('bi-upload', $none, 'Import\'s icon');
 
 	pg_assert_same($none, pg_contact_list_empty_text('all_contacts', false, false), 'no contact on the site');
 	pg_assert_same('', pg_contact_list_empty_text('all_contacts', true, false), 'a filter that matches nothing keeps the driver\'s line');
