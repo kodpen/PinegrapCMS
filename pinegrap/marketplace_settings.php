@@ -45,6 +45,7 @@ require_once(dirname(__FILE__) . '/includes/api/outbound/webhook_receiver.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/labels.php');
 require_once(dirname(__FILE__) . '/includes/api/outbound/invoice_push.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_pricing_settings.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_status.php');
 
 // The public address of an order's invoice (includes/erp/invoice_public_link.php),
 // which the invoice link form offers.
@@ -1699,37 +1700,7 @@ function mp_settings_label_line($account_id, $row, $offer, $provider_name) {
 // cell and wrong inside an anchor and a pill, where this is used.
 function mp_settings_ago($timestamp) {
 
-	$timestamp = (int) $timestamp;
-
-	if ($timestamp <= 0) {
-
-		return lang('Never');
-
-	}
-
-	$seconds = time() - $timestamp;
-
-	if ($seconds < 60) { return lang('Just now'); }
-
-	if ($seconds < 3600) {
-
-		$count = (int)($seconds / 60);
-
-		return lang(array('string' => '{var:1} minute{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
-
-	}
-
-	if ($seconds < 86400) {
-
-		$count = (int)($seconds / 3600);
-
-		return lang(array('string' => '{var:1} hour{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
-
-	}
-
-	$count = (int)($seconds / 86400);
-
-	return lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
+	return pg_marketplace_ago($timestamp);
 
 }
 
@@ -2160,12 +2131,7 @@ if ($selected) {
 		'stale'  => mp_matches_stale_count($selected_id)
 	);
 
-	foreach ((array) db_items("SELECT status, COUNT(*) AS n FROM marketplace_sync_queue
-		WHERE account_id = '" . e($selected_id) . "' GROUP BY status") as $row) {
-
-		$queue_counts[$row['status']] = (int) $row['n'];
-
-	}
+	$queue_counts = pg_marketplace_queue_counts($selected_id);
 
 	$failed_orders = (int) db_value("SELECT COUNT(*) FROM marketplace_order_map
 		WHERE (account_id = '" . e($selected_id) . "') AND (status = 'failed') AND (order_id = 0)");
@@ -2192,7 +2158,7 @@ if ($selected) {
 
 }
 
-$last_run = (int) db_value("SELECT marketplace_sync_last_run FROM config");
+$last_run = pg_marketplace_last_run();
 
 $providers = mp_providers();
 
