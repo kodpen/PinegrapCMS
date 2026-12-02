@@ -86,7 +86,7 @@
 - chat-page.md: The panel chat's own page (conversations.php, #12558): no launcher, the main menu's "Chat" row (slot 30) and its count, the list and the talk, the doors
 - chat-push-recipient.md: Who a chat message wakes on their devices; a member who started a site conversation is woken when staff answer
 - chat-window-close-delete-ai.md: Panel chat page: close/delete leave only on success, the closer's read cursor, image attachments as links, the AI Chat snippet's texts and theme
-- chat-window-contrast.md: Panel chat page colours readable in both themes (own-message gradient, read ticks, current row, emoji tool, send button) and text and box sizes in rem
+- chat-window-contrast.md: Panel chat page colours readable in both themes (own lines as a channel's, read ticks, current row, emoji tool, send button) and text and box sizes in rem
 - chat-window-keyboard.md: The panel chat page (chat_backend.src.js) from the keyboard: rows as buttons, focus back to the row after a talk, Escape for the emoji palette, focus kept across the 15 s list refresh
 - chat-window-send-and-unread.md: Panel chat send rules (body check before the row, 2000-character limit), header button names and sizes, close confirmation, closed tag, the unread count beside a talk
 - client-list-turkish-search.md: Turkish search of lists searched in the browser (the list table driver's browser mode): the rule of pgListTurkishMatch(), the fold of I, İ, ı and i [decision: decisions-made-product-10.md]

@@ -143,6 +143,7 @@
 - contact-group-joined-event.md: Flow event contact_group.joined: one ws_events_in row per contact added to a group, from pg_announce_contact_group_members(); payload, group filter kept as status, outputs [decision: decisions-made-product-27.md]
 - direct-messages-chat-move.md: The team's old chat talks moved into direct messages by step 11.0.297: which talks, a line's mapping, read cursors, files, the separator line, and the chat refusing two people of the team [decision: here]
 - direct-messages-first-use.md: Direct messages on first use: the list's "Direct messages are off. Turn on Chat" row, New direct message in a team of one, the person card, the bell's two rows, the "/" words, Turkish "direkt mesaj"
+- direct-messages-scope.md: What a direct message does not do, and why: no close or delete of the whole talk, no typing line, no "AI Chat", no API or MCP, no talk of three, no agent or assistant yet [decision: here]
 - direct-messages-screen.md: Direct messages on the Workspace's screens: the list's "Direct messages" and "Site visitors", the row's count, New direct message, ?direct=N and the doors, the talk's head, bar, composer and commands
 - direct-messages-site-visitors.md: The chat's talks in the Workspace frame: the list's "Site visitors", the talk at workspace.php?chat=N, PGChat.mount's parts, "Other accounts", the page only outside the team, the phone dot
 - direct-messages-workspace-off.md: Direct messages with the Workspace off: the talk actions let through, the screen gate, slot 23's "Chat" form, the talks-only list and its "Workspace" card, where its close is kept [decision: here]
@@ -274,7 +275,7 @@
 - share-links-screens.md: Screens of Share by link: the mark on a shared item, Share by link… and its dialog, the head's Sharing mark and menu, Channel info's Sharing, the system line, the sandbox check [decision: here]
 - share-links-table-list.md: A table or checklist of an agent channel message shared by link (SL6): item_id as its number, the text as it is now, Share table by link…, the page, CSV, Markdown
 - share-links.md: Share by link of an agent channel's item (SL1-SL6): a file, note, table or checklist by an unguessable address with an end; who makes one, when it closes, the address [decision: decisions-made-workspace-49.md]
-- support-chat-request.md: The chat window's "Make a support request" (HC5): a site chat taken into a chosen support box as a mail from the customer; a second click finds the same request
+- support-chat-request.md: The chat talk's "Make a support request" (HC5): a site chat taken into a chosen support box as a mail from the customer; a second click finds the same request
 - support-form-request.md: A custom form's "Support Request" switch (HC3): box and e-mail field in connect_apps, the record taken in as a mail by ws_mail_ingest() with its automatic answer; the reply threads back
 - support-request-page.md: A customer's own support requests (HC4): My Account section requests, support_request.php by a signed link in the automatic answer, the mails shown, the Reply box
 - support-requests.md: Support requests (help centre) as a whole: a support-box mail conversation, its doors, what the customer sees, privacy, what was left out, which file holds each part [decision: here]

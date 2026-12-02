@@ -17,7 +17,6 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 
 - `addon-hook-*`: 11 files.
 - `automation-platforms-*`: 6 files; start at `automation-platforms.md`.
-- `chat-direct-*`: 8 files.
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `sales-channels-*`: 8 files.
 - `storefront-api-*`: 9 files.
