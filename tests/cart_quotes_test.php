@@ -368,3 +368,15 @@ function test_cart_quote_list_counts_products_not_units()
 	pg_assert_contains("'{var:1} product(s)', 'vars' => array(\$products)", $source, 'the cell names them');
 	pg_assert_false(strpos($source, "\$quantity += \$line['quantity'];") !== false, 'units are not added up as products');
 }
+
+// A list table cell holds one line per row and ends a long text in an
+// ellipsis; a block inside it escaped that and was cut off mid-word under the
+// next column. The names run inline after a line break, so the cell's own
+// ellipsis ends them and the phone card shows them whole.
+function test_cart_quote_list_ends_long_names_in_the_cells_ellipsis()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+
+	pg_assert_contains("'<br><span class=\"small fg-secondary\">' . h(\$names) . '</span>'", $source, 'inline names');
+	pg_assert_false(strpos($source, '<div class="small fg-secondary text-wrap">') !== false, 'no block in the cell');
+}

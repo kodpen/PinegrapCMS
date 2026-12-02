@@ -110,7 +110,7 @@ foreach ($rows as $row) {
         'cells' => array(
             'quote' => pg_list_cell('<a href="view_cart_quotes.php?id=' . $id . '" data-pg-open aria-label="' . h(lang('Cart quote') . ' #' . $id) . '">#' . $id . '</a><div class="small fg-secondary">' . h((string) $row['token_hint']) . '…</div>', 'align-middle', array('data-pg-sort-value' => $id)),
             'customer' => pg_list_cell($output_contact),
-            'items' => pg_list_cell(h(lang(array('string' => '{var:1} product(s)', 'vars' => array($products)))) . (($names !== '') ? '<div class="small fg-secondary text-wrap">' . h($names) . '</div>' : ''), 'align-middle', array('data-pg-sort-value' => $products)),
+            'items' => pg_list_cell(h(lang(array('string' => '{var:1} product(s)', 'vars' => array($products)))) . (($names !== '') ? '<br><span class="small fg-secondary">' . h($names) . '</span>' : ''), 'align-middle', array('data-pg-sort-value' => $products)),
             'status' => pg_list_cell('<span class="' . h($badges[$state] ?? 'badge theme-secondary') . '">' . h(pg_cart_quote_state_label($state)) . '</span>' . $output_order),
             'valid_until' => pg_list_cell(h(((int) $row['valid_until'] > 0) ? date('d.m.Y', (int) $row['valid_until']) : lang('No end')), 'align-middle', array('data-pg-sort-value' => (int) $row['valid_until'])),
             'created' => pg_list_cell(h(date('d.m.Y H:i', (int) $row['created_at'])) . '<div class="small fg-secondary">' . h((string) $row['creator']) . '</div>', 'align-middle', array('data-pg-sort-value' => (int) $row['created_at'])),
