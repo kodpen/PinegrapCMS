@@ -147,6 +147,7 @@ description: Generated from the module field of the memory files: each includes/
 - `customer_rhythm_report`: [[customer-rhythm-report]]
 - `customer_rhythm_tell`: [[customer-rhythm-events]]
 - `customer_values`: [[bug-hunt-areas-customer-value]], [[customer-value-groups-csv-api]], [[customer-value-report]], [[customer-value-report-screen]], [[customer-value-summary]]
+- `dashboard`: [[dashboard-v2-looks]]
 - `delivery_problems`: [[delivery-problems-desk]], [[delivery-problems-settings]]
 - `delivery_scorecard`: [[delivery-tower-scorecard]]
 - `delivery_tower`: [[delivery-tower-rules]], [[delivery-tower-segments]]
