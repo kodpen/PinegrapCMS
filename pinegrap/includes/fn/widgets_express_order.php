@@ -4771,6 +4771,8 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         // they become the baselines the shipping picker moves the total from.
         TOTAL_SHOWN  = json.total_with_surcharge;
         POSTED_TOTAL = json.total;
+        TOTAL_BASE = json.total;
+        TOTAL_CARD = json.total_with_surcharge;
         SHIP_DRAWN   = json.shipping_drawn;
         SHIP_CHARGED = json.shipping;
         var totalSpan = document.querySelector('.pg-eo-total-formatted');
@@ -4787,6 +4789,7 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (json.total / 100).toFixed(2);
         if (hTws) hTws.value = (json.total_with_surcharge / 100).toFixed(2);
+        showTotalForMethod();
         // A method picked on the page is not stored yet: count it again on
         // the new baselines, as updateMethodSelection() does.
         var picked = form.querySelectorAll('input.pg-eo-method-radio:checked');
@@ -4800,6 +4803,31 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
     form.addEventListener('change', function (e) {
         if (e.target && e.target.name && TAX_FIELD.test(e.target.name)) fetchTax();
     });
+
+    // ── Card surcharge by payment method ───────────────────────────────────
+    // submit_order() adds the card surcharge only when the card pays, so the
+    // surcharge row and the total with it are shown while the card is the
+    // method picked (or the only one), the total without it for any other.
+    // Both figures move with the live tax answer and a shipping pick.
+    var TOTAL_BASE = POSTED_TOTAL, TOTAL_CARD = TOTAL_SHOWN;
+    function cardPays() {
+        var p = form.querySelector('input[name="payment_method"]:checked')
+            || form.querySelector('input[type="hidden"][name="payment_method"]');
+        return !p || p.value === 'Credit/Debit Card';
+    }
+    function showTotalForMethod() {
+        if (SURCHARGE_UNITS <= 0) return;
+        var card = cardPays();
+        document.querySelectorAll('.pg-eo-surcharge-row').forEach(function (row) {
+            row.style.display = card ? '' : 'none';
+        });
+        var totalSpan = document.querySelector('.pg-eo-total-formatted');
+        if (totalSpan && TOTAL_CARD > 0) totalSpan.textContent = formatCost((card ? TOTAL_CARD : TOTAL_BASE) / 100 * moneyRate());
+    }
+    form.addEventListener('change', function (e) {
+        if (e.target && e.target.name === 'payment_method') showTotalForMethod();
+    });
+    showTotalForMethod();
 
     // Shipping JS only runs when there are recipients. For digital orders
     // (RIDS empty) the script terminates here after wiring the date
@@ -5048,6 +5076,9 @@ function _eo_render_widget_js($widget_id, $form_id, $needs_shipping, $recipients
         var hTws = form.querySelector('input[name="total_with_surcharge"]');
         if (hTotal) hTotal.value = (base / 100).toFixed(2);
         if (hTws) hTws.value = (cents / 100).toFixed(2);
+        TOTAL_BASE = base;
+        TOTAL_CARD = cents;
+        showTotalForMethod();
     }
     // software_money_format / software_format_money come from frontend.js
     // and write money the way the server does; the fallback below only
