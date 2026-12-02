@@ -36,4 +36,4 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - Every media field of a form record (enclosure plus Media RSS) and a product's gallery (`g:additional_image_link`): [[feed-pictures]].
 
 ## Does a feed item carry the record's full text?
-- When a form field holds the RSS role "Content" (`form_fields.rss_field = 'content'`, step 11.0.300): `<content:encoded>` under the Structured data switch, [[feed-full-text]]. Added by PR #<n> (RF3 of plan structured-data-feed-quality).
+- When a form field holds the RSS role "Content" (`form_fields.rss_field = 'content'`, step 11.0.300): `<content:encoded>` under the Structured data switch, [[feed-full-text]]. Added by PR #12931 (RF3 of plan structured-data-feed-quality).

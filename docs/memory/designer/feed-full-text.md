@@ -14,6 +14,6 @@ module: widgets
 
 ## Where are the tests?
 - `tests/form_feed_items_test.php` (`test_feed_content_*`): the cleaned text, absolute addresses, CDATA, the namespace, teaser, both feeds and editors, the migration step checked before it runs.
-- Added by RF3 of plan structured-data-feed-quality, PR #<n>.
+- Added by RF3 of plan structured-data-feed-quality, PR #12931.
 
 Related: docs/memory/designer/catalog-rss-structured-data.md, docs/memory/designer/feed-pictures.md, docs/memory/workflow/decisions-made-schema-61.md
