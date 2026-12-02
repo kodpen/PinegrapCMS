@@ -269,3 +269,24 @@ function test_user_form_screens_use_the_layout()
 		pg_assert_true(strpos($source, 'xl:col-8') === false, $file . ': no older two-column row');
 	}
 }
+
+// The last administrator's Delete is drawn greyed out. With only the class
+// it still took focus and Enter or Space posted the form without the delete
+// value, which saved the user instead ("The user has been saved.").
+function test_user_form_delete_button_locked_posts_nothing()
+{
+	$locked = pg_user_form_delete_button(false);
+
+	pg_assert_contains(' disabled', $locked, 'a locked Delete is a disabled control');
+	pg_assert_false(strpos($locked, 'value="Delete"') !== false, 'a locked Delete carries no delete value');
+	pg_assert_false(strpos($locked, 'data-confirm-content') !== false, 'a locked Delete asks nothing');
+
+	$open = pg_user_form_delete_button(true);
+
+	pg_assert_contains('name="submit_delete" value="Delete"', $open, 'Delete posts its value');
+	pg_assert_contains('data-confirm-content="', $open, 'Delete asks first');
+	pg_assert_false(strpos($open, ' disabled') !== false, 'an open Delete is not disabled');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	pg_assert_contains('pg_user_form_delete_button($allow_delete)', $source, 'Edit User draws the shared button');
+}

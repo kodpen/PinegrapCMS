@@ -483,11 +483,7 @@ if (!$_POST) {
             </div>';
     }
 
-    if ($allow_delete == true) {
-        $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('user')))) . '"><i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete')) . '</span></button>';
-    } else {
-        $output_delete_button = '<button type="submit" name="submit_delete" class="btn my-1 btn-solid theme-danger disabled"><i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete')) . '</span></button>';
-    }
+    $output_delete_button = pg_user_form_delete_button($allow_delete);
 
     $output_password_hint_field = "";
 

@@ -113,6 +113,27 @@ function pg_user_form_reset_password_button()
 }
 
 /**
+ * Edit User's Delete in the save bar. Locked (the last enabled
+ * administrator), it is a disabled control without the delete value: a
+ * class alone left it focusable, and Enter or Space posted the form without
+ * "Delete", which the screen took for a save.
+ *
+ * @param bool $allow_delete
+ * @return string
+ */
+function pg_user_form_delete_button($allow_delete)
+{
+    $label = '<i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string' => 'Delete')) . '</span>';
+
+    if (!$allow_delete) {
+        return '<button type="button" class="btn my-1 btn-solid theme-danger" disabled="disabled">' . $label . '</button>';
+    }
+
+    return '<button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="'
+        . h(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('user'))))) . '">' . $label . '</button>';
+}
+
+/**
  * The role a posted form asks for: a whole number from 0 to 3. A value that
  * is not one (text, a decimal, an array) is no role, so it can never be read
  * as 0 (administrator) the way a cast or a lenient server would read it.
