@@ -223,6 +223,16 @@ if (isset($_POST['arrival_date']) && is_string($_POST['arrival_date'])) {
             $liveform->mark_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), lang(array('string' => 'The custom arrival date that you entered is after the latest allowed arrival date. Please enter a date that is on or before {var:1}.', 'vars' => array(prepare_form_data_for_output($arrival_date_custom_maximum_arrival_date, 'date')))));
             $arrival_date = '';
         }
+
+        // A day before today: no method can meet it, and the address is not
+        // the problem, so it is not left to the shipping method check below.
+        if (
+            ($liveform->check_field_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date')) == false)
+            && pg_arrival_date_passed($arrival_date, date('Y-m-d'))
+        ) {
+            $liveform->mark_error('custom_arrival_date_' . $liveform->get_field_value('arrival_date'), lang('Sorry, the requested arrival date has already passed. Please choose a later date.'));
+            $arrival_date = '';
+        }
     }
 
     // if there are no errors so far AND requested arrival date is not At Once, determine if there are any shipping methods that will deliver in time for requested arrival date

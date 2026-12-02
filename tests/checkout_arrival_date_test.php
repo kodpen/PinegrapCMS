@@ -102,3 +102,15 @@ function test_checkout_arrival_choice_touches_only_its_recipients_date_box()
 	pg_assert_true(strpos($js, "form.querySelector('.pg-eo-custom-arrival[data-pg-eo-rid=\"' + rid + '\"][data-pg-eo-arrival-id=\"' + r.value + '\"]')") !== false, 'box shown is the radio recipient\'s');
 	pg_assert_true(strpos($js, "form.querySelectorAll('.pg-eo-custom-arrival[data-pg-eo-rid=\"' + rid + '\"] input[type=\"date\"]')") !== false, 'a date change refetches only its recipient');
 }
+
+// A custom day before today was refused with "We could not find a shipping
+// method …", which sends the visitor looking at the address; the step now
+// says the day has passed, as the express checkout does.
+function test_shipping_address_step_refuses_a_passed_custom_day_by_name()
+{
+	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/shipping_address_and_arrival.php');
+	$at = strpos($source, "pg_arrival_date_passed(\$arrival_date, date('Y-m-d'))");
+	pg_assert_true($at !== false, 'the custom day is compared with today');
+	pg_assert_true(strpos($source, "lang('Sorry, the requested arrival date has already passed. Please choose a later date.')", (int) $at) !== false, 'with the passed-day words');
+	pg_assert_true($at < (int) strpos($source, 'We could not find a shipping method'), 'before the shipping method check');
+}
