@@ -512,8 +512,9 @@ function pg_privacy_request_save(array $request, array $input)
  * @param array  $operator  role, id
  * @param bool   $refuse
  * @return string  ok | open | unverified | empty | mail | refused (the
- *                 erasure or the export was refused) | file (the export
- *                 could not be written)
+ *                 erasure or the export was refused) | request (the person
+ *                 has another open request: it is answered first) | file
+ *                 (the export could not be written)
  */
 function pg_privacy_request_send(array $request, $text, array $operator, $refuse = false)
 {
@@ -540,7 +541,11 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     }
 
     if ($erase) {
-        $dry = pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, false);
+        $dry = pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, false, (int) $request['id']);
+
+        if ($dry['status'] === 'request') {
+            return 'request';
+        }
 
         if (!in_array($dry['status'], array('ok', 'not_found', 'empty'), true)) {
             return 'refused';
@@ -583,7 +588,7 @@ function pg_privacy_request_send(array $request, $text, array $operator, $refuse
     }
 
     if ($erase && ($dry['status'] === 'ok')) {
-        pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true);
+        pg_privacy_erase(array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']), $operator, true, (int) $request['id']);
     }
 
     _pg_privacy_request_write($request, array(
@@ -628,8 +633,9 @@ function pg_privacy_request_site()
 /**
  * The state of the four numbered steps of "Prepare the answer": check who
  * asks, gather, write the answer, send. Nothing is gathered before staff
- * has checked who asks; a gather this operator may not run (a person of a
- * higher role, their own account) stops there. Pure.
+ * has checked who asks; a gather that stops (a person of a higher role,
+ * their own account, another open request) stays open, otherwise writing
+ * the answer is open, so Send is never enabled under a folded text. Pure.
  *
  * @param array      $request   verified_at
  * @param array|null $gathered  pg_privacy_request_gather(), null when not run
@@ -649,7 +655,7 @@ function pg_privacy_request_answer_steps(array $request, $gathered)
         $steps = array('check' => 'done', 'gather' => 'done', 'write' => 'current', 'send' => 'later');
     }
 
-    return array('steps' => $steps, 'open' => $checked ? 'gather' : 'check', 'can_send' => $ok);
+    return array('steps' => $steps, 'open' => $checked ? ($ok ? 'write' : 'gather') : 'check', 'can_send' => $ok);
 }
 
 /**
@@ -711,18 +717,21 @@ function pg_privacy_request_gather_lists($mode, array $raw)
  *
  * @param array $request
  * @param array $operator  role, id
- * @return array  mode, status (ok | not_found | empty | refused | self),
- *                lists (pg_privacy_request_gather_lists())
+ * @return array  mode, status (ok | not_found | empty | refused | self |
+ *                request), lists (pg_privacy_request_gather_lists()),
+ *                requests (the other open requests, for an erasure)
  */
 function pg_privacy_request_gather(array $request, array $operator)
 {
     $mode = pg_privacy_request_gather_mode((string) $request['kind']);
     $input = array('email' => (string) $request['email'], 'contact_id' => (int) $request['contact_id'], 'user_id' => (int) $request['user_id']);
 
+    // The request being answered is let through; another open request of
+    // the person holds the erasure ('request', with those found).
     if ($mode === 'erase') {
-        $dry = pg_privacy_erase($input, $operator, false);
+        $dry = pg_privacy_erase($input, $operator, false, (int) $request['id']);
 
-        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry));
+        return array('mode' => $mode, 'status' => $dry['status'], 'lists' => pg_privacy_request_gather_lists($mode, $dry), 'requests' => isset($dry['requests']) ? $dry['requests'] : array());
     }
 
     $found = pg_privacy_export_find($input);
@@ -739,6 +748,69 @@ function pg_privacy_request_gather(array $request, array $operator)
     }
 
     return $out;
+}
+
+/**
+ * The gather step's line once it is done and folded: what it found. A
+ * gather that stopped, or did not run, keeps the step's own line ('').
+ * Pure but for lang().
+ *
+ * @param array|null $gathered  pg_privacy_request_gather()
+ * @return string
+ */
+function pg_privacy_request_gather_line($gathered)
+{
+    if (!is_array($gathered) || !in_array($gathered['status'] ?? '', array('ok', 'not_found', 'empty'), true)) {
+        return '';
+    }
+
+    $records = 0;
+    $sections = 0;
+
+    foreach (array('found', 'deleted', 'kept') as $list) {
+        foreach ((array) ($gathered['lists'][$list] ?? array()) as $rows) {
+            $records += (int) $rows;
+            $sections++;
+        }
+    }
+
+    if ($records === 0) {
+        return lang('No record of this person');
+    }
+
+    if ($sections === 1) {
+        return ($records === 1) ? lang('1 record in 1 section') : lang(array('string' => '{var:1} records in 1 section', 'vars' => array(pg_format_number($records, 0))));
+    }
+
+    return lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array(pg_format_number($records, 0), pg_format_number($sections, 0))));
+}
+
+/**
+ * A person's other open requests, each a link to its Answer tab: the kind,
+ * the day it came and its due pill. Erasing the person waits for them.
+ *
+ * @param array $rows  pg_privacy_erase_open_requests()
+ * @param int   $now
+ * @return string  markup, '' for none
+ */
+function pg_privacy_request_open_links(array $rows, $now)
+{
+    if (!$rows) {
+        return '';
+    }
+
+    $kinds = pg_privacy_request_labels()['kinds'];
+    $html = '<ul class="list-unstyled mb-0 mt-3">';
+
+    foreach ($rows as $row) {
+        $html .= '<li class="d-flex flex-wrap align-items-center gap-3 mb-2">'
+            . '<a href="privacy_centre.php?view=requests&amp;request=' . (int) $row['id'] . '&amp;tab=answer">' . h($kinds[$row['kind']] ?? (string) $row['kind']) . '</a>'
+            . '<span class="pg-text-meta">' . h(lang(array('string' => 'Received {var:1}', 'vars' => array(date('Y-m-d', (int) $row['received_at']))))) . '</span>'
+            . pg_privacy_request_due_pill(array('status' => 'open', 'due_at' => (int) $row['due_at']), $now)
+            . '</li>';
+    }
+
+    return $html . '</ul>';
 }
 
 /**
@@ -815,7 +887,8 @@ function pg_privacy_request_answer_text($kind, $name, $site, array $lists)
  * The Answer tab's numbered steps as Bootstrap 6's stepper with cards
  * (ui/step-rail.md): a done step green, the current one active and marked,
  * a later one plain; the number is the stepper's counter. Each step folds
- * in a <details> of one name, so one is open at a time; .theme-reset keeps
+ * in a <details> of one name, so one is open at a time, its summary ending
+ * in the look's fold chevron; .theme-reset keeps
  * the item's theme out of the step's own buttons and fields. Pure.
  *
  * @param array  $steps  key => done | current | later
@@ -833,7 +906,8 @@ function pg_privacy_request_answer_stepper(array $steps, $open, array $items)
 
         $html .= '<li class="stepper-item' . $class . '"' . (($state === 'current') ? ' aria-current="step"' : '') . '>'
             . '<details name="privacy_answer_step" class="theme-reset"' . (($key === $open) ? ' open' : '') . '>'
-            . '<summary class="list-unstyled"><span class="pg-list-row-title">' . h($item['title']) . '</span><span class="pg-text-meta d-block">' . h($item['line']) . '</span></summary>'
+            . '<summary class="list-unstyled d-flex align-items-start gap-3"><span class="flex-grow-1 min-w-0"><span class="pg-list-row-title">' . h($item['title']) . '</span><span class="pg-text-meta d-block">' . h($item['line']) . '</span></span>'
+            . '<i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'
             . '<div class="pt-4">' . $item['body'] . '</div>'
             . '</details></li>';
     }
@@ -861,7 +935,7 @@ function _pg_privacy_request_gather_kv(array $list)
 /**
  * How a request's address came, by where the request came from: the fact
  * on the request ('address') and the hint beside I checked who asks
- * ('hint'). Pure.
+ * ('hint', '' when the step's line says it). Pure.
  *
  * @param string $source
  * @param string $text   'address' or 'hint'
@@ -870,7 +944,8 @@ function _pg_privacy_request_gather_kv(array $list)
 function pg_privacy_request_source_text($source, $text)
 {
     if ($source === 'staff') {
-        return ($text === 'address') ? lang('Typed in by staff') : lang('The request was typed in by staff: make sure it comes from the person whose data it is.');
+        // Step 1's own line says it already: no note under the box.
+        return ($text === 'address') ? lang('Typed in by staff') : '';
     }
 
     if ($source === 'marketplace') {
@@ -903,8 +978,9 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
     $first = lang('Check who asks first.');
 
     // 1. Who asks.
+    $hint = pg_privacy_request_source_text((string) $request['source'], 'hint');
     $check = '<div class="form-field mb-4"><div class="d-flex align-items-center gap-3"><input type="checkbox" class="pg-checkbox" id="privacy_request_verified" name="verified" value="1"' . (((int) $request['verified_at'] > 0) ? ' checked' : '') . '><label class="pg-text-2" for="privacy_request_verified">' . h(lang('I checked who asks')) . '</label></div>'
-        . '<div class="form-text">' . h(pg_privacy_request_source_text((string) $request['source'], 'hint')) . '</div></div>'
+        . (($hint !== '') ? '<div class="form-text">' . h($hint) . '</div>' : '') . '</div>'
         . '<button type="submit" name="action" value="save" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Save')) . '</button>';
 
     // 2. Gather.
@@ -915,6 +991,11 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
 
     if (!is_array($gathered)) {
         $gather = '<p class="pg-text-2 mb-0">' . h($first) . '</p>';
+    } elseif ($gathered['status'] === 'request') {
+        // Another open request of the person holds the erasure: it is
+        // answered first; this one can still be refused.
+        $gather = '<div class="alert theme-warning small py-3 mb-0">' . h(lang('This person has another open privacy request. Answer or refuse it first, then erase.'))
+            . pg_privacy_request_open_links((array) ($gathered['requests'] ?? array()), time()) . '</div>';
     } elseif (isset($problems[$gathered['status']])) {
         $gather = '<div class="alert theme-warning small py-3 mb-0">' . h($problems[$gathered['status']]) . '</div>';
     } elseif ($erase) {
@@ -926,6 +1007,9 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
         $gather = (!empty($lists['found']) ? _pg_privacy_request_gather_kv($lists['found']) : '<p class="pg-text-2">' . h(lang('Nothing of this person was found.')) . '</p>')
             . (($ids !== '') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_export.php?' . $ids . '"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Personal data export')) . '</a>' : '');
     }
+
+    // Done and folded, the gather says on its line what it found.
+    $found = pg_privacy_request_gather_line($gathered);
 
     // 3. The answer, from the kind's text.
     $write = $state['can_send']
@@ -941,7 +1025,7 @@ function pg_privacy_request_answer_pane(array $request, $gathered)
 
     return pg_privacy_request_answer_stepper($state['steps'], $state['open'], array(
         'check'  => array('title' => lang('Check who asks'), 'line' => lang('Make sure the request comes from the person whose data it is.'), 'body' => $check),
-        'gather' => array('title' => lang('Gather'), 'line' => $erase ? lang('What erasing this person removes. Nothing is erased yet.') : lang('What the site keeps about this person.'), 'body' => $gather),
+        'gather' => array('title' => lang('Gather'), 'line' => ($found !== '') ? $found : ($erase ? lang('What erasing this person removes. Nothing is erased yet.') : lang('What the site keeps about this person.')), 'body' => $gather),
         'write'  => array('title' => lang('Write the answer'), 'line' => lang('The e-mail from the kind\'s text; change it as needed.'), 'body' => $write),
         'send'   => array('title' => lang('Send'), 'line' => $erase ? lang('The e-mail goes first, then the data is erased.') : lang('The answer goes by e-mail and is kept with the request.'), 'body' => $send),
     ));
@@ -1020,15 +1104,15 @@ function pg_privacy_requests_remind($now = null)
 }
 
 /**
- * The list's columns (P11).
+ * The list's columns (P11): the person leads and opens the request.
  *
  * @return array  key => spec of pg_list_table_printed()
  */
 function pg_privacy_request_list_columns()
 {
     return array(
-        'kind'     => array('heading' => lang('Kind')),
         'person'   => array('heading' => lang('Person')),
+        'kind'     => array('heading' => lang('Kind')),
         'received' => array('heading' => lang('Received'), 'kind' => 'date'),
         'due'      => array('heading' => lang('Due'), 'kind' => 'badge'),
         'handler'  => array('heading' => lang('Handled by')),
@@ -1072,8 +1156,8 @@ function pg_privacy_request_list_cells(array $row, array $labels, $now)
     $tones = array('open' => 'blue', 'answered' => 'teal', 'refused' => 'rose');
 
     return array(
-        'kind'     => pg_list_cell('<a href="privacy_centre.php?view=requests&amp;request=' . $id . '">' . h($labels['kinds'][$row['kind']] ?? $row['kind']) . '</a>'),
-        'person'   => pg_list_cell(h($person) . (($row['name'] !== '') ? '<div class="pg-text-meta">' . h($row['email']) . '</div>' : '')),
+        'person'   => pg_list_cell('<a href="privacy_centre.php?view=requests&amp;request=' . $id . '">' . h($person) . '</a>' . (($row['name'] !== '') ? '<div class="pg-text-meta">' . h($row['email']) . '</div>' : '')),
+        'kind'     => pg_list_cell(h($labels['kinds'][$row['kind']] ?? $row['kind'])),
         'received' => pg_list_table_when_cell((int) $row['received_at']),
         'due'      => pg_list_cell(pg_privacy_request_due_pill($row, $now), 'align-middle', array('data-pg-sort-value' => (int) $row['due_at'])),
         'handler'  => pg_list_cell(h((string) ($row['assigned_name'] ?? ''))),
@@ -1084,7 +1168,7 @@ function pg_privacy_request_list_cells(array $row, array $labels, $now)
 
 /**
  * The Privacy centre's views as link segments: Data inventory, Retention
- * rules, and Requests with the count of open requests.
+ * rules, and Data requests with the count of open requests.
  *
  * @param string $active  inventory | rules | requests
  * @param int    $open
@@ -1095,7 +1179,9 @@ function pg_privacy_centre_views($active, $open)
     $views = array(
         'inventory' => array(lang('Data inventory'), 'privacy_centre.php'),
         'rules'     => array(lang('Retention rules'), 'privacy_centre.php?view=rules'),
-        'requests'  => array(lang('Requests'), 'privacy_centre.php?view=requests'),
+        // Not the shared "Requests" (the bell's, Cloudflare's): a privacy
+        // request has a word of its own.
+        'requests'  => array(lang('Data requests'), 'privacy_centre.php?view=requests'),
     );
     $html = '<nav class="pg-seg mb-5" aria-label="' . h(lang('Privacy centre')) . '">';
 
@@ -1216,7 +1302,7 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $facts = '<dl class="pg-kv mb-5">'
         . '<dt>' . h(lang('E-mail address')) . '</dt><dd>' . h($request['email']) . '</dd>'
         . '<dt>' . h(lang('Came from')) . '</dt><dd>' . h($labels['sources'][$request['source']] ?? $request['source']) . '</dd>'
-        . '<dt>' . h(lang('Address')) . '</dt><dd>' . h(pg_privacy_request_source_text((string) $request['source'], 'address')) . '</dd>'
+        . '<dt>' . h(lang('Proof of the address')) . '</dt><dd>' . h(pg_privacy_request_source_text((string) $request['source'], 'address')) . '</dd>'
         . '<dt>' . h(lang('Who asks')) . '</dt><dd>' . h(((int) $request['verified_at'] > 0) ? lang('Checked') : lang('Not checked yet')) . '</dd>'
         . '<dt>' . h(lang('Received')) . '</dt><dd>' . $time($request['received_at']) . '</dd>'
         . '<dt>' . h(lang('Status')) . '</dt><dd>' . h($labels['statuses'][$request['status']] ?? $request['status']) . '</dd>'
@@ -1247,12 +1333,12 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     }
 
     $panes = array(
-        'request' => array(lang('Request'), $facts),
+        'request' => array(lang('The request'), $facts),
         'answer'  => array(lang('Answer'), pg_privacy_request_answer_pane($request, $gathered) . ($open ? '' : pg_privacy_link_card($request, $lines, $now))),
         'history' => array(lang('History'), ($history !== '') ? '<div class="pg-look-rows">' . $history . '</div>' : '<p class="pg-text-2">' . h(lang('No step yet.')) . '</p>'),
     );
     $tab = isset($panes[$tab]) ? $tab : 'request';
-    $tabs = '<span class="pg-seg" role="tablist" aria-label="' . h(lang('Request')) . '">';
+    $tabs = '<span class="pg-seg" role="tablist" aria-label="' . h(lang('The request')) . '">';
     $body = '<input type="hidden" name="request" value="' . $id . '"><input type="hidden" name="tab" value="' . h($tab) . '">';
 
     foreach ($panes as $key => $pane) {
@@ -1266,15 +1352,18 @@ function pg_privacy_request_drawer(array $request, array $labels, $now, $tab = '
     $answer = ($tab === 'answer');
     $steps = pg_privacy_request_answer_steps($request, $gathered);
     $erase = ($request['kind'] === 'erasure');
+    $held = is_array($gathered) && (($gathered['status'] ?? '') === 'request');
 
     $foot = $open
         ? '<button type="submit" name="action" value="refuse" class="pg-button pg-button-danger" data-privacy-foot="request" data-confirm-content="' . h(lang('The reason is sent to the person and the request is closed.')) . '"' . ($answer ? ' hidden' : '') . '>' . h(lang('Refuse')) . '</button>'
             . '<span class="flex-grow-1"></span>'
             . '<button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Cancel')) . '</button>'
             . '<button type="submit" name="action" value="save" class="pg-button pg-button-fill" data-privacy-foot="request"' . ($answer ? ' hidden' : '') . '>' . h(lang('Save')) . '</button>'
-            . '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
+            // While another open request holds the erasure, "Erase and send"
+            // is not offered: Refuse stays on the Request tab.
+            . ($held ? '' : '<button type="submit" name="action" value="send" class="pg-button ' . ($erase ? 'pg-button-danger' : 'pg-button-fill') . '" data-privacy-foot="answer"'
                 . ($erase ? ' data-confirm-content="' . h(lang('The person\'s data is erased after the e-mail has gone. This cannot be undone.')) . '"' : '')
-                . ($steps['can_send'] ? '' : ' disabled') . ($answer ? '' : ' hidden') . '>' . h($erase ? lang('Erase and send') : lang('Send the answer')) . '</button>'
+                . ($steps['can_send'] ? '' : ' disabled') . ($answer ? '' : ' hidden') . '>' . h($erase ? lang('Erase and send') : lang('Send the answer')) . '</button>')
         : '<span class="flex-grow-1"></span><button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="drawer">' . h(lang('Close')) . '</button>';
 
     $person = ($request['name'] !== '') ? $request['name'] : $request['email'];

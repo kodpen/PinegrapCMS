@@ -667,3 +667,58 @@ function test_privacy_erase_section_words()
 		}
 	}
 }
+
+// One reader of a person's open requests: proven, open, by the erase entry's
+// find columns, less the request the caller lets through.
+function test_privacy_erase_open_requests_query()
+{
+	privacy_erase_test_db_stub();
+	$scope = privacy_erase_test_scope();
+	$sql = pg_privacy_erase_open_requests_query($scope, 9);
+
+	pg_assert_contains('FROM privacy_requests WHERE (' . pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope) . ')', $sql, 'the erase entry\'s scope');
+	pg_assert_contains("(status = 'open') AND (received_at > 0)", $sql, 'open and proven');
+	pg_assert_contains("(id <> '9')", $sql, 'the one let through');
+	pg_assert_same(false, strpos(pg_privacy_erase_open_requests_query($scope), 'id <>'), 'none let through');
+
+	$empty = array_map(function () { return array(); }, $scope);
+	pg_assert_same('', pg_privacy_erase_open_requests_query($empty, 0), 'nothing to match: no statement');
+}
+
+// The engine refuses a person with an open request on the dry run and on the
+// apply, beside refused and self, with the requests found.
+function test_privacy_erase_holds_for_an_open_request()
+{
+	$erase = pg_test_function_source('pg_privacy_erase');
+
+	pg_assert_contains('function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)', $erase, 'a request let through');
+	pg_assert_contains('$result[\'requests\'] = pg_privacy_erase_open_requests($scope, $let_through);', $erase, 'the reader');
+	pg_assert_contains("\$result['status'] = 'request';", $erase, 'its own status');
+	pg_assert_true(strpos($erase, "'request'") < strpos($erase, 'pg_privacy_erase_run($scope, false)'), 'before the dry run, so before the apply');
+	pg_assert_true(strpos($erase, "'self'") < strpos($erase, "'request'"), 'after the role checks');
+}
+
+// A request never proven holds nothing back and goes with the person: the
+// entry counts and anonymises proven rows only, the erasure then deletes the
+// unproven ones.
+function test_privacy_erase_deletes_unproven_requests()
+{
+	$unproven = pg_test_function_source('_pg_privacy_erase_unproven_requests');
+	$erase = pg_test_function_source('pg_privacy_erase');
+
+	pg_assert_same('(received_at > 0)', pg_privacy_erase_tables()['privacy_requests']['where'], 'proven rows are the request entry\'s');
+	pg_assert_contains("\$where = '(' . \$where . ') AND ' . \$spec['where'];", pg_test_function_source('pg_privacy_erase_run'), 'an entry narrows its rows');
+	pg_assert_contains('db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");', $unproven, 'unproven rows deleted');
+	pg_assert_contains("pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], \$scope)", $unproven, 'found as the entry finds them');
+	pg_assert_true(strpos($erase, '_pg_privacy_erase_unproven_requests($scope);') > strpos($erase, 'pg_privacy_erase_run($scope, true)'), 'on the apply only');
+}
+
+// The erase screen shows the open requests and no Erase card.
+function test_privacy_erase_screen_shows_open_requests()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_erase.php');
+
+	pg_assert_contains("\$privacy_erase_result['status'] === 'request'", $screen, 'the status');
+	pg_assert_contains("pg_privacy_request_open_links(\$privacy_erase_result['requests'], time())", $screen, 'the links');
+	pg_assert_contains("lang('This person has an open privacy request. Answer or refuse it first, then erase.')", $screen, 'the warning');
+}

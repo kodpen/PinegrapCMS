@@ -18,6 +18,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // Until staff checks who asks, only the first step is open and nothing is gathered.
 function test_privacy_request_answer_steps_before_the_check()
@@ -29,13 +30,14 @@ function test_privacy_request_answer_steps_before_the_check()
 	pg_assert_false($out['can_send'], 'nothing to send yet');
 }
 
-// Checked and gathered: the gather step is open to read, writing is next.
+// Checked and gathered: writing the answer is open and current, the gather
+// folded with what it found on its line.
 function test_privacy_request_answer_steps_after_the_gather()
 {
 	$out = pg_privacy_request_answer_steps(array('status' => 'open', 'verified_at' => 5), array('status' => 'ok'));
 
 	pg_assert_same(array('check' => 'done', 'gather' => 'done', 'write' => 'current', 'send' => 'later'), $out['steps'], 'states');
-	pg_assert_same('gather', $out['open'], 'the gathered data is shown first');
+	pg_assert_same('write', $out['open'], 'the answer is open, never folded under an enabled Send');
 	pg_assert_true($out['can_send'], 'the answer can go');
 
 	$none = pg_privacy_request_answer_steps(array('status' => 'open', 'verified_at' => 5), array('status' => 'not_found'));
@@ -152,6 +154,7 @@ function test_privacy_request_answer_stepper_markup()
 	pg_assert_same(1, substr_count($html, ' open>'), 'one open');
 	pg_assert_true(strpos($html, 'B2') > strpos($html, ' open>'), 'the open one is the gather step');
 	pg_assert_same(false, strpos($html, '>1<'), 'the number is the counter, never written');
+	pg_assert_same(4, substr_count($html, '<i class="bi bi-chevron-down pg-sub-fold-chevron" aria-hidden="true"></i></summary>'), 'each summary carries the fold\'s chevron');
 }
 
 // History reads the columns audit_log has: user_id and username, never actor_name.
@@ -181,4 +184,69 @@ function test_privacy_request_send_checks_the_gather()
 	$send = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
 	pg_assert_contains("pg_privacy_request_answer_steps(\$request, pg_privacy_request_gather(\$request, \$operator))['can_send']", $send, 'the steps decide');
 	pg_assert_true(strpos($send, 'pg_privacy_request_send_gathers(') < strpos($send, 'email('), 'before the e-mail');
+}
+
+// The folded gather's line says what it found: nothing, else the records and
+// the sections; a gather that stopped keeps the step's own line.
+function test_privacy_request_gather_line()
+{
+	$sections = pg_privacy_export_sections();
+
+	pg_assert_same(lang('No record of this person'), pg_privacy_request_gather_line(array('status' => 'not_found', 'lists' => array('found' => array()))), 'nothing found');
+	pg_assert_same(lang('No record of this person'), pg_privacy_request_gather_line(array('status' => 'ok', 'lists' => array('deleted' => array(), 'kept' => array()))), 'an empty dry run');
+	pg_assert_same(lang('1 record in 1 section'), pg_privacy_request_gather_line(array('status' => 'ok', 'lists' => array('found' => array($sections['contact'] => 1)))), 'one');
+	pg_assert_same(lang(array('string' => '{var:1} records in 1 section', 'vars' => array('3'))), pg_privacy_request_gather_line(array('status' => 'ok', 'lists' => array('found' => array($sections['orders'] => 3)))), 'one section');
+	pg_assert_same(lang(array('string' => '{var:1} records in {var:2} sections', 'vars' => array('5', '2'))), pg_privacy_request_gather_line(array('status' => 'ok', 'lists' => array('deleted' => array('A' => 2), 'kept' => array('B' => 3)))), 'erased and kept add up');
+
+	foreach (array('refused', 'self', 'request') as $status) {
+		pg_assert_same('', pg_privacy_request_gather_line(array('status' => $status, 'lists' => array())), $status . ': the step\'s own line');
+	}
+
+	pg_assert_same('', pg_privacy_request_gather_line(null), 'not run');
+}
+
+// Another open request of the person stops an erasure request at Gather:
+// nothing can be sent but a refusal.
+function test_privacy_request_answer_steps_another_open_request()
+{
+	$out = pg_privacy_request_answer_steps(array('status' => 'open', 'verified_at' => 5), array('status' => 'request', 'requests' => array(array('id' => 8))));
+
+	pg_assert_same(array('check' => 'done', 'gather' => 'current', 'write' => 'later', 'send' => 'later'), $out['steps'], 'states');
+	pg_assert_same('gather', $out['open'], 'the stop stays open');
+	pg_assert_false($out['can_send'], 'Erase and send is not offered');
+}
+
+// The other open requests as links to their Answer tab, with the kind, the
+// day each came and its days.
+function test_privacy_request_open_links()
+{
+	$now = mktime(12, 0, 0, 12, 2, 2026);
+	$html = pg_privacy_request_open_links(array(array('id' => 8, 'kind' => 'information', 'status' => 'open', 'received_at' => $now - 86400, 'due_at' => $now + (29 * 86400))), $now);
+	$labels = pg_privacy_request_labels();
+
+	pg_assert_contains('href="privacy_centre.php?view=requests&amp;request=8&amp;tab=answer"', $html, 'the request\'s Answer tab');
+	pg_assert_contains('>' . h($labels['kinds']['information']) . '</a>', $html, 'the kind is the link');
+	pg_assert_contains('pg-pill pg-tone-gray', $html, 'its days');
+	pg_assert_same('', pg_privacy_request_open_links(array(), $now), 'none');
+}
+
+// Step 1 says its thing once: a staff request has no note under the box.
+function test_privacy_request_source_hint()
+{
+	pg_assert_same('', pg_privacy_request_source_text('staff', 'hint'), 'staff: the step\'s line is enough');
+	pg_assert_true(pg_privacy_request_source_text('form', 'hint') !== '', 'a form request keeps its note');
+	pg_assert_true(pg_privacy_request_source_text('marketplace', 'hint') !== '', 'a marketplace request keeps its note');
+}
+
+// Send names its own request as the one let through, and an erasure held by
+// another open request answers 'request', before the e-mail.
+function test_privacy_request_send_lets_its_own_request_through()
+{
+	$send = pg_test_function_source('pg_privacy_request_send');
+	$gather = pg_test_function_source('pg_privacy_request_gather');
+
+	pg_assert_same(2, substr_count($send, ", (int) \$request['id'])"), 'the dry run and the erasure let it through');
+	pg_assert_contains("return 'request';", $send, 'its own code');
+	pg_assert_true(strpos($send, "return 'request';") < strpos($send, 'email('), 'before the e-mail');
+	pg_assert_contains("pg_privacy_erase(\$input, \$operator, false, (int) \$request['id'])", $gather, 'the gather lets it through');
 }

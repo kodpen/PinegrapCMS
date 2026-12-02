@@ -23,6 +23,7 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 
 ## Who may erase whom?
 - The export's rule (`pg_privacy_export_allowed()`), also applied to users whose `user_email` is one of the person's addresses but not tied to them; they are checked, not erased. Nobody erases their own account (status `self`).
+- An open privacy request holds it (status `request`): `privacy-request-holds-erasure.md`.
 
 ## What does the audit trail keep?
 - One line: `pg_audit('erase', 'person', 0, [], after, '')`, `after` = token, ids, counts under `deleted` / `anonymised`; no address or name, no line per row (tested).
@@ -30,8 +31,5 @@ description: privacy_erase.php (PR #1706): erasing one person after a dry run; w
 
 ## What is not reached?
 - Paraşüt's copies, Workspace customer channels, the site log, `visitors`; an erased staff member's workflow tables.
-
-## Sandbox (2026-10)?
-- MariaDB 10.11: only the person's rows changed, no dry-run write, counter sales kept, manager refused.
 
 Related: [[personal-data-export]], [[consent-log-and-audit-trail]], [[audit-trail-writers]]

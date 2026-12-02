@@ -178,7 +178,8 @@ function test_privacy_rules_may_change()
 // a staff member are never removed.
 function test_privacy_rule_skips()
 {
-	pg_assert_same(array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
+	pg_assert_same(array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'request', 'active'), pg_privacy_rule_skip_reasons(), 'the skips');
+	pg_assert_same(lang('Open privacy request'), pg_privacy_rules_labels()['skips']['request'], 'its label');
 	pg_assert_same('', pg_privacy_rule_skip_reason(array()), 'nothing holds the person');
 
 	foreach (pg_privacy_rule_skip_reasons() as $reason) {
@@ -463,4 +464,14 @@ function test_privacy_rule_tiktok_shop_orders()
 	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply);", $one, 'held back and anonymised as an Amazon order');
 	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now, 'tiktok_shop');", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
 	pg_assert_contains("'tiktok_shop_orders'", pg_test_function_source('_pg_privacy_rule_where'), 'the order field set is read');
+}
+
+// The passive contacts rule skips a person with an open privacy request; the
+// other rules do not ask.
+function test_privacy_rule_facts_open_request()
+{
+	$facts = pg_test_function_source('pg_privacy_rule_facts');
+
+	pg_assert_contains("\$facts['request'] = count(pg_privacy_erase_open_requests(\$scope));", $facts, 'the one reader');
+	pg_assert_true(strpos($facts, "\$facts['request']") > strpos($facts, 'if ($active !== null) {'), 'only for the passive contacts rule');
 }

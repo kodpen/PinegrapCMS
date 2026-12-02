@@ -69,6 +69,7 @@ if ($requests_ready && ($_SERVER['REQUEST_METHOD'] === 'POST')) {
                 'unverified' => lang('Check who asks first.'),
                 'mail'       => lang('The e-mail could not be sent. Nothing was erased; try again.'),
                 'refused'    => lang('Your role may not see this person\'s data: someone with a higher role answers this request.'),
+                'request'    => lang('This person has another open privacy request. Answer or refuse it first, then erase.'),
                 'file'       => lang('The export file could not be written. Nothing was sent; try again.'),
             );
 
@@ -179,7 +180,7 @@ pg_page_shell(array(
         'primary' => $requests_ready ? '<button type="button" class="pg-button pg-button-fill" data-privacy-drawer="privacy_request_add"><i class="bi bi-plus-lg" aria-hidden="true"></i>' . h(lang('Add a request')) . '</button>' : '',
         'search'  => $requests_filters,
     )) . '
-    ' . ($requests_ready ? pg_privacy_request_form_card(pg_privacy_request_form_on(), pg_privacy_rules_may_change($requests_operator)) . $requests_ending . pg_list_table_html($requests_list['source'], $requests_list['page'], lang('Requests')) : '<p class="pg-text-2">' . h(lang('The request box comes with the software update that adds its table.')) . '</p>') . '
+    ' . ($requests_ready ? pg_privacy_request_form_card(pg_privacy_request_form_on(), pg_privacy_rules_may_change($requests_operator)) . $requests_ending . pg_list_table_html($requests_list['source'], $requests_list['page'], lang('Data requests')) : '<p class="pg-text-2">' . h(lang('The request box comes with the software update that adds its table.')) . '</p>') . '
     ' . $requests_drawers . '
 </main>
 ' . get_date_picker_format() . pg_fields_script() . pg_js_bundle_tags('assets/js/pg_list_table.min.js') . '

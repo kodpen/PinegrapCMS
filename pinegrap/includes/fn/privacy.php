@@ -977,8 +977,11 @@ function pg_privacy_erase_tables()
         )),
         // A request about the person's data stays as the record that it was
         // answered (its kind, dates and status); whom it came from and what
-        // was written go. The closed-requests rule finds it by id.
-        'privacy_requests' => array('find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'action' => 'anonymise', 'fields' => array(
+        // was written go. The closed-requests rule finds it by id. A request
+        // whose address was never proven is not a request yet: it is not
+        // counted here and the erasure deletes it
+        // (_pg_privacy_erase_unproven_requests()).
+        'privacy_requests' => array('find' => array('id' => 'request_ids', 'contact_id' => 'contact_ids', 'user_id' => 'user_ids', 'email' => 'emails'), 'where' => '(received_at > 0)', 'action' => 'anonymise', 'fields' => array(
             'name'       => '{name}',
             'email'      => '{token}',
             'message'    => '',
@@ -1978,6 +1981,11 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
 
         $where = pg_privacy_erase_where($spec['find'], $scope);
 
+        // An entry may narrow the rows its find columns match.
+        if (($where !== '') && isset($spec['where'])) {
+            $where = '(' . $where . ') AND ' . $spec['where'];
+        }
+
         if (($where === '') || (($spec['action'] === 'anonymise') && !$spec['fields'])) {
             continue;
         }
@@ -2011,13 +2019,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * counts, and no line per row: a row's before side would keep what was
  * just erased.
  *
- * @param array $input     any of email, user_id, contact_id
- * @param array $operator  role, id
- * @param bool  $apply     false for the dry run
- * @return array  status (empty | refused | self | not_found | ok), found,
- *                tables (see pg_privacy_erase_run())
+ * A person with an open privacy request is not erased: the request is
+ * answered or refused first (status 'request', with the requests found); an
+ * erasure request erases through its own answer, the one let through.
+ *
+ * @param array $input        any of email, user_id, contact_id
+ * @param array $operator     role, id
+ * @param bool  $apply        false for the dry run
+ * @param int   $let_through  the id of the request that asks for this
+ *                            erasure, 0 for none
+ * @return array  status (empty | refused | self | request | not_found | ok),
+ *                found, tables (see pg_privacy_erase_run()), requests (the
+ *                open ones that hold the erasure)
  */
-function pg_privacy_erase(array $input, array $operator, $apply = false)
+function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
     $result = array('status' => 'ok', 'found' => $found, 'tables' => array());
@@ -2045,16 +2060,67 @@ function pg_privacy_erase(array $input, array $operator, $apply = false)
     }
 
     $scope = pg_privacy_erase_scope($found);
+    $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
+
+    if ($result['requests']) {
+        $result['status'] = 'request';
+
+        return $result;
+    }
+
     $result['tables'] = pg_privacy_erase_run($scope, false);
 
     if (!$result['tables']) {
         $result['status'] = 'not_found';
     } elseif ($apply) {
         $result['tables'] = pg_privacy_erase_run($scope, true);
+        _pg_privacy_erase_unproven_requests($scope);
         pg_audit('erase', 'person', 0, array(), pg_privacy_erase_audit_entry($scope, $result['tables']), '');
     }
 
     return $result;
+}
+
+/**
+ * The statement reading a person's open privacy requests: proven (a request
+ * whose address is not proven yet holds nothing back, as anybody can type an
+ * address into the site's form), found as the erase entry finds the
+ * person's requests, less the one a caller lets through. Pure.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  a request id, 0 for none
+ * @return string  '' when the scope has nothing to match
+ */
+function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if ($where === '') {
+        return '';
+    }
+
+    return "SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (" . $where . ") AND (status = 'open') AND (received_at > 0)"
+        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "')" : '')
+        . " ORDER BY due_at ASC, id ASC LIMIT 50";
+}
+
+/**
+ * A person's open privacy requests, soonest due first: what holds an
+ * erasure, "Erase and send" and the passive contacts rule.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  a request id, 0 for none
+ * @return array  rows: id, kind, status, received_at, due_at
+ */
+function pg_privacy_erase_open_requests(array $scope, $except = 0)
+{
+    if (!pg_schema_has('privacy_requests', 'received_at')) {
+        return array();
+    }
+
+    $sql = pg_privacy_erase_open_requests_query($scope, $except);
+
+    return ($sql === '') ? array() : db_items($sql);
 }
 
 /**
@@ -2140,6 +2206,23 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
     }
 
     _pg_privacy_erase_write('privacy_requests', $where, $fields, $name);
+}
+
+/**
+ * An erasure's last step for privacy_requests: a request whose address was
+ * never proven holds nothing back (anybody can type an address into the
+ * site's form) and goes with the person, so its proof link pressed later
+ * opens no request without an address but answers as a swept one does.
+ *
+ * @param array $scope  see pg_privacy_erase_scope()
+ */
+function _pg_privacy_erase_unproven_requests(array $scope)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if (($where !== '') && pg_schema_has('privacy_requests', 'received_at')) {
+        db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
+    }
 }
 
 /**

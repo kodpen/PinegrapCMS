@@ -6,7 +6,7 @@ module: privacy_centre
 
 ## Where is it?
 - Contacts › Privacy centre, view Retention rules (`privacy_centre.php?view=rules`, the middle segment): the card "Retention rules", `id="privacy-rules"`, and nothing else; no toolbar. A link to the rules targets `privacy_centre.php?view=rules#privacy-rules`: the save's redirect, a row's Dry run (`?view=rules&dry_run=<key>#privacy_rules_dry_run`), the dry run's Close, Site Settings › How long we keep data's Change. The dry run's block is `#privacy_rules_dry_run`.
-- A save's notice or error stands between the segments and the card (PC1, before it the card sat under a 71-line table and the notice at the page's top was never seen).
+- A save's notice or error stands between the segments and the card (PC1; before, the notice at the page's top was never seen).
 - Drawn by `pg_privacy_centre_rules_card()` and `pg_privacy_centre_dry_run_card()` (`includes/fn/privacy_centre.php`); the work is `includes/fn/privacy_retention.php` (`privacy-retention-rules.md`), only called.
 
 ## How is it put together?
@@ -19,7 +19,8 @@ module: privacy_centre
 - Every rule but one bound by its catalogue `needs` to a provider or a table, shown only while on or while the site holds what it works on: `core/privacy-rules-shown.md`.
 
 ## How do the dry run and the yes work?
-- Dry run is a GET (`?dry_run=<key>`), the stored rule, nothing written: `pg_privacy_rule_dry_run()`. Shown as effect lines (Design examples › Confirm with its effects, `pg_privacy_centre_dry_run_effects()`): how many records reach the period and how many of the first 200 were checked, what goes by erase entry (`pg_privacy_erase_labels()`), who is left alone by skip, and up to five sample ids linked to their screen (`pg_privacy_centre_rule_sample_url()`).
+- Skips are named by `pg_privacy_rules_labels()['skips']`, "Open privacy request" too (`privacy-request-holds-erasure.md`).
+- Dry run is a GET (`?dry_run=<key>`), the stored rule, nothing written: `pg_privacy_rule_dry_run()`. Shown as effect lines (Design examples › Confirm with its effects, `pg_privacy_centre_dry_run_effects()`): how many records reach the period and how many of the first 200 were checked, what goes by erase entry (`pg_privacy_erase_labels()`), who is left alone by skip and up to five sample ids linked to their screen (`pg_privacy_centre_rule_sample_url()`).
 - While the rule waits, "Yes, run this rule" (danger) posts `action=rules_approve` to `pg_privacy_rule_approve()`; it is offered with zero records too, so a rule may be approved before anything is due.
 - Who: `pg_privacy_rules_may_change()` (role <= 2). Another role sees the fields disabled, no Save, no yes, and one line saying who changes them. The token is checked before either write.
 

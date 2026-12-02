@@ -15,6 +15,6 @@ description: Decisions made, product part 142 (2026-12-02): a person with an ope
 - Architect (2026-12-02), the same rule at the other doors: "Erase and send" waits while the person has another open request; the passive contacts retention rule skips a person with an open request; a request whose address is not proven yet holds nothing back and is deleted with the person, so its link opens no request without an address later.
 - Not changed: what an erasure deletes and keeps; answered and refused requests, anonymised as before; a request's 30 days and reminders.
 - Running sites: the request box is new in the open version (step 11.0.260), so no site holds a request an erasure left open. Nothing stored changes.
-- Plan: `plans/privacy-centre-first-use.md`, step PC5 (`plans/privacy-centre-first-use-pc5.md`).
+- Built in step PC5 of plan privacy-centre-first-use: `core/privacy-request-holds-erasure.md`.
 
-Related: docs/memory/workflow/decisions-made-product-141.md, docs/memory/plans/privacy-centre-first-use-pc5.md, docs/memory/core/privacy-requests.md, docs/memory/core/personal-data-erasure.md
+Related: docs/memory/workflow/decisions-made-product-141.md, docs/memory/core/privacy-request-holds-erasure.md, docs/memory/core/privacy-requests.md, docs/memory/core/personal-data-erasure.md

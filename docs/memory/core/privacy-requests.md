@@ -16,19 +16,15 @@ module: privacy_requests
 - `job.php` every tick: `pg_privacy_requests_sweep()` deletes unproven rows past `due_at` (500 a tick); `pg_privacy_requests_remind()` at 7 and 2 days left, each once: a bell line `privacy_request` (managers and up, `includes/notifications.php`) and an e-mail to who handles it, else the site's address.
 
 ## How is the screen built?
-- `privacy_centre.php?view=requests` loads `includes/privacy_centre_requests.php`: segments Inventory / Requests (open count), the toolbar's fill "Add a request", filters Open, Answered, All; a line "N requests end within 7 days" filters to them (`filter=ending`). The list is a printed list table (`privacy_requests`).
-- `?request=<id>` opens `dialog#privacy_request` (architect, channel message 11006, built as Application Access' `#api_new`): 480 px from the right, a bottom sheet under 576 px, through pgUI; one form. Head: person, kind, due pill. Tabs (`role=tab`, `aria-selected`, Left/Right): Request, Answer, History; `&tab=answer` opens Answer. Foot: Refuse (danger, left, a reason field, a confirm), Cancel, Save last. Closed: plain text and Close only.
-- Request holds the handler and the refusal reason; "I checked who asks" is step 1 of Answer. The drawer is the "Drawer" section of Design examples.
-- Due pill: days left grey, amber from 7, rose from 2 and overdue.
+- `privacy_centre.php?view=requests` loads `includes/privacy_centre_requests.php`: segments Data inventory / Retention rules / Data requests (open count), the toolbar's fill "Add a request", filters Open, Answered, All; a line "N requests end within 7 days" filters to them (`filter=ending`). The list is a printed list table (`privacy_requests`): Person first, carrying the link that opens the request, then Kind (PC2).
+- `?request=<id>` opens `dialog#privacy_request` (architect, channel message 11006, as Application Access' `#api_new`): 480 px from the right, a bottom sheet under 576 px, through pgUI; one form. Head: person, kind, due pill. Tabs (`role=tab`, `aria-selected`, Left/Right): The request, Answer, History; `&tab=answer` opens Answer. Foot: Refuse (danger, left, a reason field, a confirm), Cancel, Save last. Closed: plain text and Close only.
+- Words ("başvuru"): `privacy-request-words.md`. The facts say "Proof of the address" ("Typed in by staff", "Proven by its link"). Handler and refusal reason: the request tab; "I checked who asks": Answer's step 1. Due pill: days left grey, amber from 7, rose from 2 and overdue.
 
 ## What does answering do?
-- The Answer tab: `privacy-request-answer.md`. `pg_privacy_request_send()`: the e-mail first; for an erasure, the erase runs after the mail has gone and the answer is written back into the anonymised row. Refuse uses it to send the reason and close the request.
+- The Answer tab: `privacy-request-answer.md`. `pg_privacy_request_send()`: the e-mail first; for an erasure, the erase runs after the mail has gone and the answer is written back into the anonymised row. The erasure and requests (an open one holds it, unproven ones deleted): `privacy-request-holds-erasure.md`. Refuse uses it to send the reason and close the request.
 - An information answer carries a signed download link to the export, never the file (`privacy-request-export-link.md`).
 
-## How does the erasure treat it?
-- `pg_privacy_erase_tables()` `privacy_requests`: anonymise (name, email as token, message, answer, contact and user links), found by `request_ids`, `contact_ids`, `user_ids`, `emails`. The inventory line keeps it under `closed_requests`; the rule `requests` anonymises closed ones after 3 years (`privacy-retention-rules.md`).
-
 ## Tests?
-- `tests/privacy_requests_test.php`: the due date, days left and tone, the reminder stages, the sweep query, the views, a staff request, the erase entry and the closed-requests rule.
+- `tests/privacy_requests_test.php`: the due date, days left and tone, the reminder stages, the sweep query, the views, a staff request, the list's columns, the erase entry and the closed-requests rule.
 
-Related: [[privacy-centre-screen]], [[privacy-retention-rules]], [[personal-data-erasure]]
+Related: [[privacy-centre-screen]], [[privacy-retention-rules]], [[personal-data-erasure]], [[privacy-request-holds-erasure]]

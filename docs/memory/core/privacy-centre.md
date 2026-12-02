@@ -5,7 +5,7 @@ module: privacy_centre
 ---
 
 ## What is the Privacy centre?
-- Contacts › "Privacy centre" (`privacy_centre.php`, manager and up), beside Personal data export and Personal data erasure. Two views: "Inventory" and "Requests". Site Settings › Visitors and privacy only links to it.
+- Contacts › "Privacy centre" (`privacy_centre.php`, manager and up), beside Personal data export and Personal data erasure. Three views: "Data inventory", "Retention rules" and "Data requests" (`privacy-centre-screen.md`). Site Settings › Visitors and privacy only links to it.
 - Built from the owner's yes of 2026-11-20 (`workflow/decisions-made-product-87.md`) in #10738 to #11020. What binds it: `privacy-centre-decisions.md`.
 
 ## Which part is where? (P numbers of the plan)

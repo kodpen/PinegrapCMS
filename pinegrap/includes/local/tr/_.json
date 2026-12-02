@@ -2130,6 +2130,8 @@
     "{var:1} record(s) of the old table could not be copied to the new one": "eski tablonun {var:1} kaydı yenisine kopyalanamadı",
     "{var:1} records": "{var:1} kayıt",
     "{var:1} records checked in this request.": "Bu istekte {var:1} kayıt denetlendi.",
+    "{var:1} records in 1 section": "1 bölümde {var:1} kayıt",
+    "{var:1} records in {var:2} sections": "{var:2} bölümde {var:1} kayıt",
     "{var:1} records reach the period": "{var:1} kayıt süreyi dolduruyor",
     "{var:1} records read. Nothing was written.": "{var:1} kayıt okundu. Hiçbir şey yazılmadı.",
     "{var:1} records · {var:2} changed · {var:3} closed · {var:4} reopened · {var:5} held · {var:6} failed": "{var:1} kayıt · {var:2} değişti · {var:3} kapandı · {var:4} yeniden açıldı · {var:5} bekletildi · {var:6} hatalı",

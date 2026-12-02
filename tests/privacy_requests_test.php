@@ -19,6 +19,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 // The 30 days run from the proof; an unproven row has no due date.
 function test_privacy_request_due_at_is_thirty_days_after_the_proof()
@@ -200,4 +201,14 @@ function test_privacy_request_received_on_not_before_1970()
 
 	$out = pg_privacy_request_from_input(array('kind' => 'information', 'email' => 'a@example.com', 'received_on' => '2025-11-20'), $now, 4);
 	pg_assert_false(isset($out['errors']['received_on']), 'a year ago is a day');
+}
+
+// The list leads with the person, who carries the link; the kind follows.
+function test_privacy_request_list_columns_lead_with_the_person()
+{
+	pg_assert_same(array('person', 'kind', 'received', 'due', 'handler', 'status', 'result'), array_keys(pg_privacy_request_list_columns()), 'the order');
+
+	$source = pg_test_function_source('pg_privacy_request_list_cells');
+	pg_assert_contains("'person'   => pg_list_cell('<a href=\"privacy_centre.php?view=requests&amp;request=' . \$id . '\">' . h(\$person) . '</a>'", $source, 'the person opens the request');
+	pg_assert_contains("'kind'     => pg_list_cell(h(", $source, 'the kind is plain');
 }
