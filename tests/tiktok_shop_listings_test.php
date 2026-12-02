@@ -273,7 +273,9 @@ function test_tiktok_shop_listing_status_reads_every_search_page()
 	pg_assert_true($result['ok']);
 	pg_assert_same(array('state' => 'approved', 'content_id' => '1729592969712207008'), $result['data']['listings']['SOCK-RED-M']);
 	pg_assert_same('pending', $result['data']['listings']['HAT-01']['state']);
-	pg_assert_same(2, count($calls));
+	pg_assert_same(2, count(array_filter($calls, function ($one) {
+		return $one['key'] === 'POST /product/202502/products/search';
+	})), 'two pages, then the last page\'s empty token stops');
 }
 
 function test_tiktok_shop_listing_refuses_before_any_call()

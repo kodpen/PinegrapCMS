@@ -1104,6 +1104,22 @@ function pg_tiktok_shop_variants_problem($items, $sales)
 }
 
 /**
+ * The page token of the next page of a Search Products answer, or '' on its
+ * last page. Pure.
+ *
+ * @param mixed $data the answer's data
+ * @return string
+ */
+function pg_tiktok_shop_next_page_token($data)
+{
+    if (!is_array($data) || !isset($data['next_page_token']) || !is_string($data['next_page_token'])) {
+        return '';
+    }
+
+    return trim($data['next_page_token']);
+}
+
+/**
  * The product a Search Products answer lists one of the codes under, with
  * its SKU ids by code, or null. Pure.
  *
