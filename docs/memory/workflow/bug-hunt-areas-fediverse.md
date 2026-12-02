@@ -19,4 +19,4 @@ description: Bug hunt of the Fediverse (ActivityPub) feature (2026-12-02): inbox
 - Replies: the thread a `p`, `r`, `c` or page address finds, the published and comments-open checks, the duplicate check, the site's reply sent back as a Note.
 
 ## What was left?
-- A remote reply is stored on a page whose comments need a sign-in ("Require login to comment"): whether such a page takes Fediverse replies, holds them for moderation or refuses them needs a decision (issue opened by this hunt).
+- A remote reply is stored on a page whose comments need a sign-in ("Require login to comment"): whether such a page takes Fediverse replies, holds them for moderation or refuses them needs a decision (#12861).
