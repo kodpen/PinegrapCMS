@@ -56,7 +56,7 @@ function test_tax_zone_form_cards_name_field()
 	$edit = pg_tax_zone_form_cards(array('name' => 'EU "VAT"', 'tax_rate' => '20'), '<option value="1">A</option>', '');
 	pg_assert_contains('maxlength="50" value="EU &quot;VAT&quot;" placeholder="Tax Zone Name" class="form-control" required />', $edit, 'edit shows the stored name, escaped');
 	pg_assert_contains('id="tax_rate" required value="20" class="form-control"', $edit, 'edit shows the stored rate');
-	pg_assert_contains('multiple="multiple"><option value="1">A</option></select>', $edit, 'the options go into the country list');
+	pg_assert_contains('multiple="multiple" aria-describedby="tax_zone_member_warning"><option value="1">A</option></select>', $edit, 'the options go into the country list');
 
 	$zero = pg_tax_zone_form_cards(array('name' => 'Exempt', 'tax_rate' => '0.000'), '', '');
 	pg_assert_contains('id="tax_rate" required value="0" class="form-control"', $zero, 'a zero rate stays 0, not an empty box');
@@ -182,4 +182,46 @@ function test_tax_zone_form_rate_label()
 	pg_assert_same(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number(20, 0)))), pg_tax_zone_form_rate_label('20'), 'a whole rate has no decimals');
 	pg_assert_contains('pg_list_when(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php'), 'Last Modified says who, as every list does');
 	pg_assert_contains('formnovalidate', (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_zone.php'), 'Delete is not held back by an empty name');
+}
+
+// The fields carry the Summary's words, not the shipping form's.
+function test_tax_zone_form_field_names()
+{
+	$cards = pg_tax_zone_form_cards(null, '', '');
+
+	pg_assert_contains('<label for="allowed_countries" class="form-label">Countries</label>', $cards, 'Countries');
+	pg_assert_contains('<label for="allowed_states" class="form-label">States</label>', $cards, 'States');
+	pg_assert_false(strpos($cards, 'Allowed Countries') !== false, 'no Allowed Countries');
+	pg_assert_false(strpos($cards, 'Allowed States') !== false, 'no Allowed States');
+	pg_assert_contains('data-placeholder="Click to select country(s)"', $cards, 'the placeholder stays');
+}
+
+// No country chosen: the shipping zone form's mark with the tax sentence,
+// drawn always and hidden while a country is chosen; states do not count.
+function test_tax_zone_form_no_country_mark()
+{
+	$none = pg_tax_zone_form_cards(null, '', '<option value="7" selected="selected">US: WA</option>');
+	$some = pg_tax_zone_form_cards(null, '<option value="1" selected="selected">Austria</option>', '');
+
+	pg_assert_contains(pg_zone_no_country_mark('tax_zone_member_warning', pg_tax_zone_form_no_country_text(), false), $none, 'shown with states only, the shared markup');
+	pg_assert_contains(pg_zone_no_country_mark('tax_zone_member_warning', pg_tax_zone_form_no_country_text(), true), $some, 'hidden with a country');
+	pg_assert_contains('pg-pill pg-tone-amber', $none, 'the amber pill');
+	pg_assert_contains('No country is chosen: this zone taxes no address.', $none, 'the tax sentence');
+	pg_assert_contains('classList.toggle("d-none", this.selectedOptions.length > 0)', $none, 'the picker toggles it');
+
+	// The shipping form draws the one helper too.
+	pg_assert_same(pg_zone_no_country_mark('zone_member_warning', pg_zone_form_no_member_text(), false), pg_zone_form_member_warning(false), 'one helper');
+}
+
+function test_tax_zone_form_no_country_notice()
+{
+	pg_assert_same(pg_tax_zone_form_no_country_text(), pg_tax_zone_form_no_country_notice(array()), 'nothing chosen');
+	pg_assert_same(pg_tax_zone_form_no_country_text(), pg_tax_zone_form_no_country_notice(array('0', '')), 'no real id');
+	pg_assert_same('', pg_tax_zone_form_no_country_notice(array('3')), 'a country');
+
+	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains("pg_tax_zone_form_no_country_notice(\$values['allowed_countries'])", $source, $file . ' checks the countries after a save');
+		pg_assert_contains("(new liveform('view_tax_zones'))->add_warning(", $source, $file . ' leaves the warning for the list');
+	}
 }

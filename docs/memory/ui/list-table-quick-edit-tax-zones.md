@@ -1,11 +1,17 @@
 ---
 name: list-table-quick-edit-tax-zones
-description: All Tax Zones list quick edit (tax_zone_list_edit.php): the name and the rate, the tax zone screen's checks and save, the countries and states kept
+description: All Tax Zones list (tax_zone_list_edit.php): Countries and States columns, the No country pill, quick edit of the name and the rate through the tax zone screen's checks and save
 module: tax_zone_list_edit
 ---
 
 ## Which cells change?
-- Every list value `edit_tax_zone.php` changes (`pg_tax_zone_quick_edit_columns()`): Name (required, 50 characters) and Tax Rate. Text: Last Modified. The countries and states (several choices) are not list columns; they stay on the screen. `tests/tax_zone_list_edit_test.php` fails for a new column that is neither.
+- Every list value `edit_tax_zone.php` changes (`pg_tax_zone_quick_edit_columns()`): Name (required, 50 characters) and Tax Rate. Text: Countries, States (several choices, changed on the screen) and Last Modified. `tests/tax_zone_list_edit_test.php` fails for a new column that is neither.
+
+## What do Countries and States show?
+- Since #12948's PR (2026-12): two text columns after Tax Rate. A cell names what the zone lists as the form's pickers name them (`pg_zone_form_labels()`: the panel's language, twins told apart, a state as "Country: State"), in the pickers' order: the first three, then "+N" (`pg_tax_zone_list_names_html()`). Before, a zone's places were seen only by opening it, so two zones on one country went unnoticed.
+- The cell also holds the whole list in `.pg-list-table-all`, hidden in the row and shown by the Details panel instead of the short form (`backend.src.css`); the list's search reads it, so a country's name finds every zone on it. The cell sorts by the whole list.
+- One read for the whole list (`pg_tax_zone_list_read_places()`: countries, states and the two link tables, four queries), never one per row.
+- A zone with no country: a `No country` amber pill on a line of its own under the name (`pg_zone_no_country_pill()`, shared with All Shipping Zones; `pg_tax_zone_list_sql()` reads `country_count`). The name cell sorts by the name.
 - Before, the list had no quick edit.
 
 ## How does the rate open and how is it read?

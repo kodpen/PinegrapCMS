@@ -125,6 +125,13 @@ if (!$_POST || $errors) {
         pg_store_tax_zone_save($id, $values['name'], $tax_rate, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string' => 'tax zone ({var:1}) was modified', 'vars' => $values['name'])), $_SESSION['sessionusername']);
+
+        // A zone saved with no country taxes no address: the list says so once.
+        $no_country_notice = pg_tax_zone_form_no_country_notice($values['allowed_countries']);
+
+        if ($no_country_notice !== '') {
+            (new liveform('view_tax_zones'))->add_warning(h($values['name']) . ': ' . h($no_country_notice));
+        }
     }
 
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_tax_zones.php');

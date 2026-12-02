@@ -40,7 +40,7 @@ function pg_test_tax_zone_quick_row(array $over = array())
 // fails here until it is one or the other.
 function test_tax_zone_quick_every_screen_value_is_a_field()
 {
-	$text = array('last_modified');
+	$text = array('countries', 'states', 'last_modified');
 	$fields = pg_tax_zone_quick_edit_columns();
 	$cells = pg_tax_zone_list_cells(pg_test_tax_zone_quick_row(), $fields);
 
@@ -124,4 +124,53 @@ function test_tax_zone_list_answers_quick_edit_before_its_access_check()
 	pg_assert_true(($request !== false) && ($gate !== false) && ($request < $gate), 'JSON answer before the screen gate');
 	pg_assert_contains("return (\$user['role'] < 3) || !empty(\$user['manage_ecommerce']);", $source, 'the screen\'s commerce rights');
 	pg_assert_contains("'edit' => array('url' => 'view_tax_zones.php', 'columns' => \$quick_edit)", $source, 'the list offers quick edit');
+}
+
+// The countries and states each zone lists, named and ordered as the
+// form's pickers name them.
+function test_tax_zone_list_places_named_as_the_pickers()
+{
+	$places = pg_tax_zone_list_places(
+		array(array('id' => '1', 'name' => 'United States', 'code' => 'US'), array('id' => '2', 'name' => 'Austria', 'code' => 'AT'), array('id' => '3', 'name' => 'Australia', 'code' => 'AU')),
+		array(array('id' => '10', 'name' => 'Washington', 'code' => 'WA', 'country_id' => '1'), array('id' => '11', 'name' => 'Western Australia', 'code' => 'WA', 'country_id' => '3')),
+		array(array('tax_zone_id' => '4', 'country_id' => '1'), array('tax_zone_id' => '4', 'country_id' => '2'), array('tax_zone_id' => '5', 'country_id' => '3')),
+		array(array('tax_zone_id' => '4', 'state_id' => '11'), array('tax_zone_id' => '4', 'state_id' => '10')));
+
+	pg_assert_same(array(4, 5), array_keys($places), 'zones with a link');
+	pg_assert_same(array(pg_geo_country_label('Austria', 'AT'), pg_geo_country_label('United States', 'US')), $places[4]['countries'], 'the pickers\' order');
+	pg_assert_same(2, count($places[4]['states']), 'both states');
+	pg_assert_contains(': Western Australia', implode('|', $places[4]['states']), 'a state as Country: State');
+	pg_assert_same(array(), $places[5]['states'], 'no state');
+}
+
+function test_tax_zone_list_place_cells()
+{
+	$one = pg_tax_zone_list_cells(pg_test_tax_zone_quick_row(array('country_count' => '1', 'countries' => array('Türkiye'), 'states' => array())), array());
+	pg_assert_contains('<span class="pg-list-table-few">Türkiye</span>', $one['countries']['html'], 'one name');
+	pg_assert_same('', $one['states']['html'], 'no state: an empty cell');
+	pg_assert_false(strpos($one['name']['html'], 'No country') !== false, 'no pill with a country');
+
+	$five = pg_tax_zone_list_cells(pg_test_tax_zone_quick_row(array('country_count' => '5', 'countries' => array('A', 'B', 'C', 'D & E', 'F'))), array());
+	pg_assert_contains('<span class="pg-list-table-few">A, B, C <span class="fg-secondary">+2</span></span>', $five['countries']['html'], 'three, then +N');
+	pg_assert_contains('<span class="pg-list-table-all">A, B, C, D &amp; E, F</span>', $five['countries']['html'], 'the whole list for the details panel and the search');
+	pg_assert_same('A, B, C, D & E, F', $five['countries']['attributes']['data-pg-sort-value'], 'sorts by the whole list');
+
+	$three = pg_tax_zone_list_cells(pg_test_tax_zone_quick_row(array('country_count' => '3', 'countries' => array('A', 'B', 'C'))), array());
+	pg_assert_false(strpos($three['countries']['html'], '+') !== false, 'three names: no +N');
+
+	$none = pg_tax_zone_list_cells(pg_test_tax_zone_quick_row(array('country_count' => '0', 'states' => array('US: WA'))), array());
+	pg_assert_contains(pg_zone_no_country_pill(pg_tax_zone_form_no_country_text()), $none['name']['html'], 'the No country pill under the name');
+	pg_assert_same('EU <VAT>', $none['name']['attributes']['data-pg-sort-value'], 'the name sorts without the pill');
+	pg_assert_same('', $none['countries']['html'], 'no country: an empty cell');
+}
+
+// One read for the whole list: the view reads the places before its loop.
+function test_tax_zone_list_reads_places_once()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_tax_zones.php');
+	$read = strpos($source, 'pg_tax_zone_list_read_places()');
+	$loop = strpos($source, 'foreach ((array) db_items(pg_tax_zone_list_sql()');
+
+	pg_assert_true(($read !== false) && ($loop !== false) && ($read < $loop), 'read before the rows');
+	pg_assert_contains('country_count', pg_tax_zone_list_sql(), 'the list reads the country count');
 }

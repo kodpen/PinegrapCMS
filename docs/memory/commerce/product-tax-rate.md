@@ -12,6 +12,11 @@ description: How product tax_rate and tax_zones combine, NULL vs 0.000 semantics
 - Single decision point: `get_effective_tax_rate($product_rate, $zone_rate)`; `update_order_item_taxes()` calls it per line.
 - `parse_tax_rate()` makes input storable (empty -> NULL, comma -> dot, 0-100 bound); `format_tax_rate()` prints it (0.000 does not turn into an empty box). Site default: `get_default_tax_rate()`.
 
+## Which zone taxes an address?
+- `get_tax_rate_for_address()` (`includes/fn/forms.php`) reads the zones of the buyer's country and the zones that name the state found for that country, both ordered by the zone's id; the pure `pg_tax_zone_pick()` decides: state known, the first country zone that names it; no state known, the first country zone. Of several zones that match on one level the oldest (lowest id) is charged (architect, 2026-12-02); before, the read had no ORDER BY.
+- The state's zones are read by the state's id (`WHERE state_id = ?`), as `get_valid_zones_for_destination()` reads a shipping zone's. Before #12948's fix they were read by the code alone, so a zone naming Western Australia (WA) taxed an address in Washington (WA, US).
+- A known state that no zone names is still in no zone. Tests: `tests/tax_zone_lookup_test.php`.
+
 ## Is tax computed per unit or per line?
 - Per LINE (since 2026.4.4), taken per rate on the sum of the lines charged together (#1168): `order_items.tax_total` is the line's share of `pg_tax_apply_rate(sum, rate)` (exact, #1329; `pg_tax_by_rate()`). Sum with `SUM(tax_total)`; do NOT multiply by quantity.
 - `order_items.tax_rate` (DECIMAL(6,3) NULL, 11.0.59, #1055): the rate the line was charged at, written with `tax_total` by `update_order_item_taxes()` (0 when exempt or untaxed) and by the till, a subscription renewal and a marketplace import (`tax-line-rate-renewal-import.md`); NULL on older lines. The order's invoice takes it (`erp_order_lines()`).

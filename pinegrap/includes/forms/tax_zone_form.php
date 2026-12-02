@@ -21,6 +21,9 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+// The No country mark is the shipping zone form's (pg_zone_no_country_mark()).
+require_once(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php');
+
 /**
  * The options of a multiple select in the order given, the chosen ones
  * selected.
@@ -87,6 +90,37 @@ function pg_tax_zone_form_post_values($post)
     $values['allowed_states'] = pg_tax_zone_form_link_ids($post['allowed_states'] ?? null);
 
     return $values;
+}
+
+/**
+ * The sentence that says a tax zone with no country taxes no address: the
+ * tax lookup finds an address's zones through their countries
+ * (get_tax_rate_for_address()), so states alone tax nobody. It warns
+ * only; the zone is saved.
+ *
+ * @return string
+ */
+function pg_tax_zone_form_no_country_text()
+{
+    return lang('No country is chosen: this zone taxes no address.');
+}
+
+/**
+ * The notice a save leaves for All Tax Zones when the zone was saved with
+ * no country, else ''. States do not count.
+ *
+ * @param array $country_ids the posted Countries
+ * @return string
+ */
+function pg_tax_zone_form_no_country_notice($country_ids)
+{
+    foreach ((array) $country_ids as $id) {
+        if (is_scalar($id) && ((int) $id > 0)) {
+            return '';
+        }
+    }
+
+    return pg_tax_zone_form_no_country_text();
 }
 
 /**
@@ -205,9 +239,11 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
     $name_feedback = ($name_error !== '') ? '
                                             <div id="name-error" class="invalid-feedback d-block">' . h($name_error) . '</div>' : '';
 
+    $country_count = substr_count($country_options, ' selected="selected"');
+
     $summary = pg_tax_zone_form_status_row(lang('Name'), '<span id="tax_zone_summary_name">' . h($name) . '</span>', false)
         . pg_tax_zone_form_status_row(lang('Tax Rate'), '<span id="tax_zone_summary_rate" data-template="' . h(lang('{var:1}%')) . '" data-decimal="' . h(pg_number_separators()['decimal']) . '">' . h(pg_tax_zone_form_rate_label($tax_rate_text)) . '</span>', false)
-        . pg_tax_zone_form_status_row(lang('Countries'), '<span id="tax_zone_summary_countries">' . substr_count($country_options, ' selected="selected"') . '</span>', false)
+        . pg_tax_zone_form_status_row(lang('Countries'), '<span id="tax_zone_summary_countries">' . $country_count . '</span>', false)
         . pg_tax_zone_form_status_row(lang('States'), '<span id="tax_zone_summary_states">' . substr_count($state_options, ' selected="selected"') . '</span>', $status_rows === '')
         . $status_rows;
 
@@ -235,8 +271,9 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                     ' . lang('Tax Zone Countries') . '
                                 </h2>
                                 <div class="card-body pt-0">
-                                    <label for="allowed_countries" class="form-label">' . lang('Allowed Countries') . '</label>
-                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple">' . $country_options . '</select>
+                                    <label for="allowed_countries" class="form-label">' . lang('Countries') . '</label>
+                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple" aria-describedby="tax_zone_member_warning">' . $country_options . '</select>
+                                    ' . pg_zone_no_country_mark('tax_zone_member_warning', pg_tax_zone_form_no_country_text(), $country_count > 0) . '
                                 </div>
                             </div>
                             <div class="card mb-7">
@@ -244,7 +281,7 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                     ' . lang('Tax Zone States or Provinces') . '
                                 </h2>
                                 <div class="card-body pt-0">
-                                    <label for="allowed_states" class="form-label">' . lang('Allowed States') . '</label>
+                                    <label for="allowed_states" class="form-label">' . lang('States') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple">' . $state_options . '</select>' . pg_fields_script() . '
                                 </div>
                             </div>
@@ -287,6 +324,10 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                 follow("name", "tax_zone_summary_name", value);
                                 follow("tax_rate", "tax_zone_summary_rate", rate);
                                 follow("allowed_countries", "tax_zone_summary_countries", count);
+                                // The No country mark shows while no country is chosen.
+                                jQuery("#allowed_countries").on("change", function () {
+                                    document.getElementById("tax_zone_member_warning").classList.toggle("d-none", this.selectedOptions.length > 0);
+                                });
                                 follow("allowed_states", "tax_zone_summary_states", count);
                             })();
                         </script>';

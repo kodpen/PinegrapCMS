@@ -85,5 +85,12 @@ if (!$_POST || $errors) {
 
     log_activity(lang(array('string' => 'tax zone ({var:1}) was created', 'vars' => $values['name'])), $_SESSION['sessionusername']);
 
+    // A zone saved with no country taxes no address: the list says so once.
+    $no_country_notice = pg_tax_zone_form_no_country_notice($values['allowed_countries']);
+
+    if ($no_country_notice !== '') {
+        (new liveform('view_tax_zones'))->add_warning(h($values['name']) . ': ' . h($no_country_notice));
+    }
+
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_tax_zones.php');
 }
