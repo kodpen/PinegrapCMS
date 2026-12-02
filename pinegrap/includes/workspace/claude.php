@@ -2598,7 +2598,7 @@ function ws_claude_settings_save($input)
  */
 function ws_assistant_key_scopes($user)
 {
-    require_once PG_FUNCTIONS_DIR . '/includes/api/scopes.php';
+    pg_api_panel_require('scopes');
 
     return api_assistant_scopes_handed_on(
         api_assistant_scopes(api_scope_groups(), api_assistant_scopes_left_out()),
@@ -2634,8 +2634,8 @@ function ws_claude_key_post($action, $liveform, $user, $username, $refuse = null
         };
     }
 
-    require_once PG_FUNCTIONS_DIR . '/includes/api/keys.php';
-    require_once PG_FUNCTIONS_DIR . '/includes/api/scopes.php';
+    pg_api_panel_require('keys');
+    pg_api_panel_require('scopes');
 
     ws_claude_config(true);
     $app = ws_claude_app();
@@ -3304,7 +3304,7 @@ function ws_settings_claude_setup_drawer($in_dialog, $admin = false)
         return '';
     }
 
-    require_once PG_FUNCTIONS_DIR . '/includes/api/scopes.php';
+    pg_api_panel_require('scopes');
 
     $app = ws_claude_app();
     $steps = ws_claude_setup_guide((string) HOSTNAME_SETTING, ws_claude_bootstrap_prompt(), ($app && $admin) ? (string) $app['api_key'] : '');

@@ -179,7 +179,7 @@ function ws_github_app_id($owner_id = 0, $username = '')
         return 0;
     }
 
-    require_once PG_FUNCTIONS_DIR . '/includes/api/keys.php';
+    pg_api_panel_require('keys');
 
     $made = api_app_create('GitHub', lang('Writes the events of the GitHub repositories linked to Workspace channels. It has no secret and cannot sign in.'), array(), (int) $owner_id, false, (string) $username);
 
