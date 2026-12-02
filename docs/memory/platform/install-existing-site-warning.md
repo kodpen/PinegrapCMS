@@ -4,12 +4,11 @@ description: The installer on a database that holds a Pinegrap site warns above 
 ---
 
 ## What does the installer show when a site is already installed?
-- A warning above the wizard: "A site is already installed in this database.", what going on deletes (pages, content, users, settings) and a "Back to the control panel" link to `welcome.php`.
-- The hero line under "Pinegrap installation" reads "A new installation replaces the site in this database." instead of the six-steps promise.
+- A warning notice in the frame's column above the steps (`pg_install_ui_existing_site()`, `install-other-states.md`): "A site is already installed in this database.", what going on deletes (pages, content, users, settings) and a quiet "Back to the control panel" to `welcome.php`.
 - It is set from the same table check that finds `config`, `page` or `user` (`$install_site_exists`); a signed-out visitor still gets the lock screen first.
 
 ## When is it hidden?
-- While an upgrade of the site is offered and chosen: it hides and shows with the hero in `pg_install_update_mode()`, and starts hidden when the form opens on the upgrade.
+- While an upgrade of the site is offered and chosen: it hides and shows in `pg_install_update_mode()`, and starts hidden when the form opens on the upgrade.
 
 ## What does the run that applies owed last steps show?
 - Architect (2026-12-01): only the result. The success notice listing what was applied and one primary button "Go to the control panel" (`../welcome.php`); no warning, no hero line, no progress row, no wizard.
