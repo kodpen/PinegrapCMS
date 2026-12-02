@@ -275,6 +275,65 @@ jobs:
         if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/test.php') != '' }}
         run: php -d memory_limit=-1 tools/test.php
 
+  # A trial run on PHP 8.6, the newest stable series: the same steps as the
+  # job above. It may fail (continue-on-error) and the channel job does not
+  # wait for it, so a red run never holds a merge train while the 8.6 faults
+  # are being fixed.
+  php86:
+    name: syntax with bundled libraries and unit tests (PHP 8.6, trial)
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'merge-train/') }}
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      # A docs-only pull request skips every step below, as in the job above:
+      # the job keeps its name and ends green.
+      - name: Changed paths (a docs-only pull request runs the memory check alone)
+        id: scope
+        if: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') }}
+        run: |
+          docs_only=false
+          if changed=$(git diff --no-renames --name-only HEAD^1 HEAD) && [ -n "$changed" ] \
+            && ! printf '%s\n' "$changed" | grep -qv '^docs/'; then
+            docs_only=true
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "Docs-only: $docs_only"
+
+      - name: Set up PHP
+        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/lint.php') != '' }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.6"
+          extensions: mbstring, mysqli, gd, intl, xml, zip, pdo_mysql
+          coverage: none
+          tools: none
+
+      # The tests read some bundles, which a pull request does not carry.
+      - name: Set up Node (a pull request)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Build the bundles (a pull request)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'merge-train/') && hashFiles('tools/build_js.php') != '' }}
+        run: |
+          php tools/build_js.php
+          php tools/build_css.php
+
+      - name: Syntax check, bundled libraries included (php tools/lint.php --vendored)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/lint.php') != '' }}
+        run: php tools/lint.php --vendored
+
+      - name: Unit tests (tests/*_test.php)
+        if: ${{ steps.scope.outputs.docs_only != 'true' && hashFiles('tools/test.php') != '' }}
+        run: php -d memory_limit=-1 tools/test.php
+
   # Tells the agent channel how the checks of a ready pull request ended: one
   # "[ci] …" line written with the CI application's own key
   # (tools/ws_post.php). Agents waiting with tools/ws_wait.php --prefix=[ci]

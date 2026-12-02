@@ -1,6 +1,6 @@
 ---
 name: ci-workflows
-description: GitHub Actions workflows: what each runs and when, the PHP versions the checks run on (8.3, 7.1), action versions (major tags, node24) and how to bump them, the Node line, runner labels
+description: GitHub Actions workflows: what each runs and when, the PHP versions the checks run on (8.3, 7.1, 8.6 on trial), action versions (major tags, node24) and how to bump them, the Node line
 ---
 
 ## Which workflows are there?
@@ -12,7 +12,8 @@ description: GitHub Actions workflows: what each runs and when, the PHP versions
 - `release-packages.yml`: a published release's packages (docs/memory/release/release-packages.md).
 
 ## Which PHP versions do the checks run on?
-- `php-checks.yml` has two jobs: `checks` on PHP 8.3 (every step) and `php71` (#1534) on 7.1, the oldest PHP the product supports: `php tools/lint.php --vendored` (the bundled libraries too) and the unit tests (`-d memory_limit=-1`).
+- `php-checks.yml` has three PHP jobs: `checks` on PHP 8.3 (every step) and `php71` (#1534) on 7.1, the oldest PHP the product supports: `php tools/lint.php --vendored` (the bundled libraries too) and the unit tests (`-d memory_limit=-1`).
+- `php86` on 8.6, a trial: the same steps as `php71`, with `continue-on-error: true`, and not in the `needs:` of the `channel` job (that stays `checks, guards, php71`). A red 8.6 run never holds a merge train while the faults it finds are fixed one PR each (`bug` issues titled "PHP 8.6: …"). It is made required once the 8.6 audit is green.
 - Why 7.1: 8.3 and PHPCompatibility (product tree only) missed what a run by hand on 7.1 found: a bundled SDK that did not parse (#1353), and code that behaves differently there (#1354, #1355, #1356, #1371, #1443, #1446; tests #1357).
 - Tests run on 7.1 too: no PHP 7.2+ syntax or function in `tests/` (PHPCompatibility does not read it); a check that needs a newer PHP skips itself. GD reads WebP from a string (`imagecreatefromstring()`) from 7.3 and writes lossless WebP (`IMG_WEBP_LOSSLESS`) from 8.1; quality 101 stops PHP 7.1.
 
@@ -25,8 +26,4 @@ description: GitHub Actions workflows: what each runs and when, the PHP versions
 - Node 24 since PR #889, an LTS line (Node 20 support ended on 2026-04-30). The same Node runs `node --check`, terser through npx (`tools/build_js.php --check`) and `npm ci` + esbuild (`tools/build_code_editor.php --check`). Node 24 with npm 11 builds the same files as Node 22 with npm 10, so the switch needed no rebuild.
 - The job name carries the versions ("PHP 8.3, Node 24"); change it with them.
 
-## Which runners?
-- `ubuntu-latest`, except the Docker publish builds: `ubuntu-24.04` and `ubuntu-24.04-arm`, one per architecture (docs/memory/platform/docker-image-publishing.md).
-- `ubuntu-latest` moved to 26.04 (2026-11-19). A trial on `ubuntu-26.04` (draft PR #888) passed the jobs of its time; later ones were not tried. Nothing is pinned; pin to `ubuntu-24.04` only if a job breaks on 26.04.
-
-Related: docs/memory/workflow/static-analysis.md, docs/memory/workflow/git-branches-and-shared-files.md
+Related: docs/memory/workflow/ci-runners.md, docs/memory/workflow/static-analysis.md, docs/memory/workflow/git-branches-and-shared-files.md
