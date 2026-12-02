@@ -206,6 +206,11 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     if (waf_table_has_column('config', 'product_upload_folder_id')) {
         $sql_product_upload_folder = "product_upload_folder_id = '" . escape((int) post_value('product_upload_folder_id')) . "',";
     }
+    // The Units choice (2026.11.0, 11.0.298), once the column is there; the
+    // product screen shows and takes weights and sizes in it.
+    $sql_metric_units = pg_schema_has('config', 'ecommerce_metric_units')
+        ? "ecommerce_metric_units = '" . ((post_value('ecommerce_metric_units') == 1) ? 1 : 0) . "',"
+        : '';
     // Photo reviews (2026.11.0, 11.0.57), once the column is there.
     $sql_review_photos = pg_schema_has('config', 'review_photos')
         ? "review_photos = '" . ((post_value('review_photos') == 1) ? 1 : 0) . "',"
@@ -233,6 +238,7 @@ if (!defined('PG_SETTINGS_ENTRY')) {
             " . $sql_iyzipay_protected_currency . "
             ecommerce_shipping = '" . escape(post_value('ecommerce_shipping')) . "',
             ecommerce_recipient_mode = '" . escape(post_value('ecommerce_recipient_mode')) . "',
+            " . $sql_metric_units . "
             ecommerce_address_verification = '" . escape(post_value('ecommerce_address_verification')) . "',
             ecommerce_address_verification_enforcement_type = '" . escape(post_value('ecommerce_address_verification_enforcement_type')) . "',
             ups = '" . e(post_value('ups')) . "',

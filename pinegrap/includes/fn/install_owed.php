@@ -34,6 +34,7 @@ function pg_install_owed_keys()
         'new_site_mark',
         'design_template',
         'shipping_mail',
+        'metric_units',
     );
 }
 
@@ -104,6 +105,7 @@ function pg_install_owed_pending($owed)
         'new_site_mark' => $starter,
         'design_template' => $starter && $design,
         'shipping_mail' => $starter && !$design,
+        'metric_units' => $starter,
     );
 
     $pending = array();
@@ -220,6 +222,15 @@ function pg_install_owed_step($key, array $owed)
             $answer['line'] = ($answer['key'] === '')
                 ? array(lang('The note for the design template could not be written to data/temp. The site is installed as the starter site.'), '', 'warning')
                 : array(lang('Prepared the design template'), $design['name'], 'ok');
+            break;
+
+        // A new site shows and takes weights and sizes in kilograms and
+        // centimetres (pg_site_metric_units()); the upgrade added pounds and inches.
+        case 'metric_units':
+            if (install_column_exists('config', 'ecommerce_metric_units')) {
+                db("UPDATE config SET ecommerce_metric_units = 1");
+                $answer['line'] = array(lang('Weights and sizes are in kilograms and centimetres'), lang('Site Settings › Ecommerce › Shipping'), 'ok');
+            }
             break;
 
         // The customer gets the "Order Shipped" e-mail from the site's first day.

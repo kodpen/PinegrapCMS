@@ -40,7 +40,7 @@ function product_screen_units_test_common($post)
 	$kept = $_POST;
 	$_POST = $post;
 
-	$common = pg_pb_common_from_post();
+	$common = pg_pb_common_from_post(false);
 
 	$_POST = $kept;
 
@@ -79,28 +79,85 @@ function test_commission_rate_limit_posted_through_the_reader()
 	pg_assert_false(strpos($source, "\$post('commission_rate_limit');") !== false, 'the raw text is not stored');
 }
 
-// A metric figure keeps the four places the decimal(12,4) columns hold, so
-// 0.11 kg comes back as 0.11 kg and not as 0.1089.
-function test_metric_dimensions_keep_four_places()
+// The site's Units choice: false (pounds and inches) while the column is
+// missing, which is the case without a database.
+function test_site_metric_units_reader_without_the_column()
 {
-	$common = product_screen_units_test_common(array(
-		'convert_to_metric_system' => '1',
-		'weight' => '0,11',
-		'length' => '2,5',
-		'width'  => '10',
-		'height' => '',
-	));
+	pg_assert_same(false, pg_site_metric_units());
 
-	pg_assert_same(0.2425, $common['weight'], 'kg to lb');
+	$source = pg_test_function_source('pg_site_metric_units');
+	pg_assert_contains("pg_schema_has('config', 'ecommerce_metric_units')", $source, 'probed by exact name');
+}
+
+// Typed kilograms and centimetres are stored as pounds and inches with the
+// four places the decimal(12,4) columns hold, whichever separator was used.
+function test_metric_figures_stored_as_pounds_and_inches()
+{
+	foreach (array('0,125', '0.125') as $typed) {
+		pg_assert_same(0.2756, pg_pb_measure_from_input($typed, 'weight', true), 'kg to lb: ' . $typed);
+		pg_assert_same(0.0492, pg_pb_measure_from_input($typed, 'length', true), 'cm to in: ' . $typed);
+		pg_assert_same(0.125, pg_pb_measure_from_input($typed, 'width', false), 'imperial as typed: ' . $typed);
+	}
+}
+
+// A stored figure is shown in the site's units, to four places, with no
+// trailing zeros; in pounds and inches it is shown as stored.
+function test_stored_figures_shown_in_the_site_units()
+{
+	pg_assert_same('0.125', pg_pb_measure_for_screen('0.2756', 'weight', true), 'lb to kg');
+	pg_assert_same('0.125', pg_pb_measure_for_screen('0.0492', 'height', true), 'in to cm');
+	pg_assert_same('2.54', pg_pb_measure_for_screen('1.0000', 'length', true));
+	pg_assert_same('0', pg_pb_measure_for_screen('0.0000', 'weight', true), 'zero');
+	pg_assert_same('0.2756', pg_pb_measure_for_screen('0.2756', 'weight', false), 'imperial as stored');
+}
+
+// What is typed in kilograms comes back as typed on the next open.
+function test_metric_round_trip_returns_the_typed_figure()
+{
+	foreach (array('0.11', '0.125', '2.5', '12.3456', '1000') as $typed) {
+		$stored = pg_pb_measure_from_input($typed, 'weight', true);
+		pg_assert_same($typed, pg_pb_measure_for_screen(number_format($stored, 4, '.', ''), 'weight', true), 'weight ' . $typed);
+	}
+
+	foreach (array('0.125', '2.5', '10', '33.3') as $typed) {
+		$stored = pg_pb_measure_from_input($typed, 'length', true);
+		pg_assert_same($typed, pg_pb_measure_for_screen(number_format($stored, 4, '.', ''), 'length', true), 'length ' . $typed);
+	}
+}
+
+// The save converts by the site's choice: a metric site's figures become
+// pounds and inches, and a posted convert_to_metric_system is ignored both
+// ways.
+function test_save_converts_by_the_setting_not_a_posted_flag()
+{
+	$_POST_kept = $_POST;
+
+	$_POST = array('convert_to_metric_system' => '1', 'weight' => '0,11', 'length' => '2,5', 'width' => '10', 'height' => '');
+	$common = pg_pb_common_from_post(false);
+	pg_assert_same(0.11, $common['weight'], 'a pounds site stores the figure as typed despite the flag');
+	pg_assert_same(2.5, $common['length']);
+
+	$_POST = array('weight' => '0,11', 'length' => '2,5', 'width' => '10', 'height' => '');
+	$common = pg_pb_common_from_post(true);
+	pg_assert_same(0.2425, $common['weight'], 'kg to lb without any flag');
 	pg_assert_same(0.9843, $common['length'], 'cm to in');
 	pg_assert_same(3.937, $common['width']);
 	pg_assert_same(0.0, $common['height'], 'blank');
 
-	pg_assert_same(0.11, round($common['weight'] * 0.45359237, 2), 'the stored pounds give the typed kilograms back');
-	pg_assert_same(2.5, round($common['length'] * 2.54, 2), 'the stored inches give the typed centimetres back');
+	$_POST = $_POST_kept;
+
+	pg_assert_false(strpos(product_screen_units_test_source(), 'convert_to_metric_system') !== false, 'the switch and its flag are gone');
 }
 
-// Without the switch the typed figure is the stored one, whichever
+// The size check reads the figure in the site's units too: 50,000,000 kg is
+// past what the pounds column holds, 50,000,000 lb is not.
+function test_size_check_follows_the_setting()
+{
+	pg_assert_same('', pg_pb_number_fields_problem(array('weight' => '50000000', 'convert_to_metric_system' => '1'), ',', false), 'pounds, flag ignored');
+	pg_assert_true(pg_pb_number_fields_problem(array('weight' => '50000000'), ',', true) !== '', 'kilograms');
+}
+
+// Without the site's choice the typed figure is the stored one, whichever
 // separator was used.
 function test_imperial_dimensions_stored_as_typed()
 {
@@ -123,10 +180,12 @@ function test_product_screen_units_and_rate_box()
 {
 	$source = product_screen_units_test_source();
 
-	pg_assert_true(strpos($source, "for=\"weight\">' . lang('lbs') . '</label>") !== false, 'weight unit');
-	pg_assert_true(strpos($source, "for=\"length\">' . lang('in') . '</label>") !== false, 'length unit');
-	pg_assert_true(strpos($source, "for=\"width\">' . lang('in') . '</label>") !== false, 'width unit');
-	pg_assert_true(strpos($source, "for=\"height\">' . lang('in') . '</label>") !== false, 'height unit');
+	pg_assert_contains("\$unit_weight = \$metric_units ? 'kg' : lang('lbs');", $source, 'weight unit');
+	pg_assert_contains("\$unit_size = \$metric_units ? 'cm' : lang('in');", $source, 'size unit');
+	pg_assert_true(strpos($source, "for=\"weight\">' . \$unit_weight . '</label>") !== false, 'weight label');
+	foreach (array('length', 'width', 'height') as $field) {
+		pg_assert_true(strpos($source, "for=\"" . $field . "\">' . \$unit_size . '</label>") !== false, $field . ' label');
+	}
 	pg_assert_false(strpos($source, '>lbs</label>') !== false, 'no literal lbs');
 	pg_assert_false(strpos($source, '>inc</label>') !== false, 'no literal inc');
 

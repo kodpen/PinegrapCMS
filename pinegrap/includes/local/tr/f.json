@@ -424,6 +424,7 @@
     "Figure {var}": "Değer {var}",
     "Figures": "Rakamlar",
     "Figures Row": "Değerler Satırı",
+    "Figures are stored in pounds and inches; this changes what the panel shows and takes.": "Değerler libre ve inç olarak saklanır; bu seçim panelin gösterdiği ve aldığı birimi değiştirir.",
     "Figures of the month": "Ayın rakamları",
     "Figures shown as progress bars: a title, a percentage, a bar and a short note each.": "İlerleme çubuğu olarak gösterilen rakamlar: her biri başlık, yüzde, çubuk ve kısa not.",
     "Figures up to": "Veriler şu güne kadar",

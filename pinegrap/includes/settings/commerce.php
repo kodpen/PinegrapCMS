@@ -185,7 +185,10 @@ $commerce_parts['shipping'] = array('html' => '
                         array('single recipient', 'single_recipient', lang('Single recipient'), $ecommerce_recipient_mode_single_recipient),
                         array('multi-recipient', 'multirecipient', lang('Several recipients'), $ecommerce_recipient_mode_multirecipient),
                     ))) . '
-                    </div>' . pg_commerce_settings_group('USPS') . '
+                    </div>' . (pg_schema_has('config', 'ecommerce_metric_units') ? pg_commerce_settings_choice('ecommerce_metric_units', lang('Units of measure'), array(
+                        array('value' => '1', 'label' => lang('Kilograms and centimetres'), 'line' => '', 'on' => $ecommerce_metric_units),
+                        array('value' => '0', 'label' => lang('Pounds and inches'), 'line' => '', 'on' => !$ecommerce_metric_units),
+                    ), lang('Figures are stored in pounds and inches; this changes what the panel shows and takes.')) : '') . pg_commerce_settings_group('USPS') . '
                     ' . pg_carrier_api_settings_fields('usps', $usps_legacy_set)
                     . pg_commerce_settings_switch('ecommerce_address_verification', $ecommerce_address_verification_checked !== '', lang('Verify US addresses'), lang('Uses the USPS Addresses API with the consumer key and secret on USPS\'s page of Connections.')) . '
                     <div class="col-12">' . pg_commerce_settings_seg(lang('Enforcement'), 'ecommerce_address_verification_enforcement_type', $commerce_seg_options('ecommerce_address_verification_enforcement_type', array(
