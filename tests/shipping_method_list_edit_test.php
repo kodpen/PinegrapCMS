@@ -153,9 +153,11 @@ function test_shipping_quick_cells_carry_the_values_their_fields_open_with()
 	pg_assert_same('zones', $cells['zones']['attributes']['data-pg-edit'], 'a field with choices');
 	pg_assert_same('5,2', $cells['zones']['attributes']['data-pg-edit-value'], 'the method\'s zones in the choices\' order');
 	pg_assert_same('Europe,<br>Asia', $cells['zones']['html'], 'drawn by name as stored');
+	pg_assert_false(strpos($cells['name']['html'], 'pg-tone-amber') !== false, 'a method with zones has no No zone badge');
 	pg_assert_contains('&lt;b&gt;ayse&lt;/b&gt;', $cells['last_modified']['html'], 'the username escaped');
 
 	$plain = pg_shipping_method_list_cells(pg_test_shipping_quick_method(), array(), array());
+	pg_assert_contains('<span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span>', $plain['name']['html'], 'a method with no zone is marked No zone beside its name');
 	pg_assert_false(isset($plain['name']['attributes']['data-pg-edit']), 'no fields without quick edit');
 
 	$variable = pg_shipping_method_list_cells(pg_test_shipping_quick_method(array('variable_base_rate' => 1, 'base_rate_2' => 300, 'base_rate_2_subtotal' => 10000, 'base_rate_3_subtotal' => 20000)), array(), $columns);
@@ -166,4 +168,14 @@ function test_shipping_quick_cells_carry_the_values_their_fields_open_with()
 	pg_assert_true($answer['ok'], 'a saved answer');
 	pg_assert_same('0', $answer['cells']['realtime_rate']['value'], 'the other cells carry their values, the real-time rate after a service');
 	pg_assert_false(isset($answer['cells']['service']), 'the edited cell is the answer itself');
+}
+
+function test_shipping_list_headings_are_whole()
+{
+	$columns = pg_shipping_method_list_columns(true);
+	pg_assert_same(lang('Primary Weight Rate'), $columns['primary_weight_rate']['heading'], 'the primary weight rate heading is whole');
+	pg_assert_same(lang('Secondary Weight Rate'), $columns['secondary_weight_rate']['heading'], 'the secondary weight rate heading is whole');
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
+	pg_assert_false(strpos($list, 'W. Rate') !== false, 'the sort menu names them whole too');
 }

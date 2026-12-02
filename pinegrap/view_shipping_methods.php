@@ -48,6 +48,10 @@ if (pg_list_edit_requested()) {
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The create and edit screens leave a warning here for a method saved with
+// no zone.
+$liveform = new liveform('view_shipping_methods');
+
 // Service and Real-Time Rate are drawn only while a method has a service.
 $has_service = pg_shipping_method_list_has_service();
 
@@ -61,8 +65,8 @@ $sort_columns = array(
     'service'               => lang('Service'),
     'realtime_rate'         => lang('Real-Time Rate'),
     'base_rate'             => lang('Base Rate'),
-    'primary_weight_rate'   => lang('Primary W. Rate'),
-    'secondary_weight_rate' => lang('Secondary W. Rate'),
+    'primary_weight_rate'   => lang('Primary Weight Rate'),
+    'secondary_weight_rate' => lang('Secondary Weight Rate'),
     'item_rate'             => lang('Item Rate'),
     'handling'              => lang('Handling'),
     'transit'               => lang('Transit'),
@@ -141,9 +145,12 @@ pg_page_shell([
                 'primary' => array('label' => lang('Create'), 'url' => 'add_shipping_method.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_shipping_methods'), pg_list_sort_menu('view_shipping_methods.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $liveform->get_warnings() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Methods')) . '
         </div>
     </div>
 </main>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
 output_footer();
+
+$liveform->remove_form();

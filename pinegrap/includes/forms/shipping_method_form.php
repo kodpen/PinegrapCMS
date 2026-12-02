@@ -243,6 +243,79 @@ function pg_shipping_method_zone_options_for($shipping_method_id)
 }
 
 /**
+ * The sentence that says a method with no zone is offered to no address:
+ * checkout finds methods through their zones (shipping_methods_zones_xref),
+ * so such a method is never listed. It warns only; the method is saved.
+ *
+ * @return string
+ */
+function pg_shipping_method_no_zone_text()
+{
+    return lang('No zone is chosen: this method is offered to no address.');
+}
+
+/**
+ * The notice a save leaves for the list when the method was saved with no
+ * zone, else ''.
+ *
+ * @param array $zone_ids the posted Allowed Zones
+ * @return string
+ */
+function pg_shipping_method_no_zone_notice($zone_ids)
+{
+    foreach ((array) $zone_ids as $zone_id) {
+        if ((int) $zone_id > 0) {
+            return '';
+        }
+    }
+
+    return pg_shipping_method_no_zone_text();
+}
+
+/**
+ * The warning line under the Allowed Zones picker. It is always drawn, hidden
+ * while a zone is chosen, so the picker's change can show or hide it; on a
+ * site with no zone at all it leads to Create Zone.
+ *
+ * @param string $zone_options pg_shipping_method_zone_options()
+ * @return string HTML
+ */
+function pg_shipping_method_zone_warning($zone_options)
+{
+    $has_zone = (strpos($zone_options, 'selected="selected"') !== false);
+    $site_has_zones = (strpos($zone_options, '<option') !== false);
+
+    return '<div class="form-text d-flex flex-wrap align-items-center gap-2' . ($has_zone ? ' d-none' : '') . '" id="allowed_zones_warning" role="status">'
+        . '<span class="pg-pill pg-tone-amber">' . h(lang('No zone')) . '</span>'
+        . '<span>' . h(pg_shipping_method_no_zone_text()) . '</span>'
+        . ($site_has_zones ? '' : '<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>')
+        . '</div>';
+}
+
+/**
+ * One help line under each fee field and the whole sum under the charges,
+ * written from what update_shipping_cost_for_ship_to() (shipping.php) adds
+ * up for a delivery address: the method's base rate once, then for every
+ * cart line without free shipping its weight points and quantity times the
+ * weight rates, the quantity times the item rate, the zone's rates of the
+ * same name and the product's extra shipping cost.
+ *
+ * @return array field => text; 'first_item', 'protected' and 'sum' too
+ */
+function pg_shipping_method_fee_help()
+{
+    return array(
+        'base_rate' => lang('Charged once for each delivery address, however many items it gets.'),
+        'primary_weight_rate' => lang('Multiplied by the product\'s Primary Weight Points and by the quantity, for each item without free shipping.'),
+        'secondary_weight_rate' => lang('Multiplied by the product\'s Secondary Weight Points and by the quantity, for each item without free shipping.'),
+        'item_rate' => lang('Multiplied by the quantity, for each item without free shipping.'),
+        'first_item' => lang('One unit of the first item in the cart is left out of this rate.'),
+        'sum' => lang('A delivery address pays the base rate, plus the three rates above for its items, plus the same rates of its zone and each product\'s extra shipping cost; the real-time rate is added when it is on, and a shipping offer can lower the total.'),
+        'protected' => lang('Offered only to signed-in users with a Manager role or above, also while they are logged in as a customer; shoppers do not see it.'),
+    );
+}
+
+/**
  * An amount as typed (either decimal separator, spaces allowed) in minor
  * units; a blank or zero box is 0.
  *
@@ -821,6 +894,7 @@ function pg_shipping_method_form_cards($values, $zone_options)
     };
 
     $time_help = pg_shipping_method_form_time_help(TIME_FORMAT);
+    $fee_help = pg_shipping_method_fee_help();
 
     $day_labels = array(
         'mon' => lang('Monday'),
@@ -889,12 +963,14 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 <label class="form-label" id="' . $rate . '_label" for="' . $rate . '">' . $label . '</label>
                                                 <label class="form-control form-adorn form-adorn-end">
                                                     <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" />
+                                                    <input value="' . $value($rate) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" aria-describedby="' . $rate . '_help" />
                                                 </label>
-                                                <div class="form-field my-3 ms-5">
-                                                    <div class="switch"><input class="" type="checkbox" id="' . $rate . '_first_item_excluded" name="' . $rate . '_first_item_excluded" value="1"' . $checked($rate . '_first_item_excluded') . ' /></div>
+                                                <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
+                                                <div class="form-field mt-3">
+                                                    <div class="switch"><input class="" type="checkbox" id="' . $rate . '_first_item_excluded" name="' . $rate . '_first_item_excluded" value="1"' . $checked($rate . '_first_item_excluded') . ' aria-describedby="' . $rate . '_first_item_help" /></div>
                                                     <label class="text-wrap" for="' . $rate . '_first_item_excluded">' . lang('Skip the first item') . '</label>
                                                 </div>
+                                                <div class="form-text" id="' . $rate . '_first_item_help">' . h($fee_help['first_item']) . '</div>
                                             </div>
                                         </div>';
     }
@@ -1000,9 +1076,10 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                     <label class="form-label" for="base_rate">' . lang('Base Rate') . '</label>
                                                     <label class="form-control form-adorn form-adorn-end">
                                                         <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" />
+                                                        <input value="' . $value('base_rate') . '" type="text" name="base_rate" id="base_rate" class="form-ghost text-end" maxlength="12" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" aria-describedby="base_rate_help" />
                                                     </label>
-                                                    <div class="form-field my-3 ms-5">
+                                                    <div class="form-text" id="base_rate_help">' . h($fee_help['base_rate']) . '</div>
+                                                    <div class="form-field mt-3">
                                                         <div class="switch"><input class="collapse-switcher" type="checkbox" id="variable_base_rate" name="variable_base_rate" value="1"' . $checked('variable_base_rate') . ' data-bs-target="#base_rate_rows"/></div>
                                                         <label class="text-wrap" for="variable_base_rate">' . lang('Enable variable base rate') . '</label>
                                                     </div>
@@ -1017,6 +1094,9 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                                 </div>
                                             </div>
                                         </div>' . $output_rates . '
+                                        <div class="col-12 my-3">
+                                            <p class="form-text mb-0">' . h($fee_help['sum']) . '</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -1040,7 +1120,15 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                         </div>
                                         <div class="col-12 my-3">
                                             <label for="allowed_zones" class="form-label">' . lang('Allowed Zones') . '</label>
-                                            <select class="form-control w-100" data-pg-combobox data-placeholder="' . lang('Click to select shipping zone(s)') . '" id="allowed_zones" name="allowed_zones[]" multiple="multiple">' . $zone_options . '</select>
+                                            <select class="form-control w-100" data-pg-combobox data-placeholder="' . lang('Click to select shipping zone(s)') . '" id="allowed_zones" name="allowed_zones[]" multiple="multiple" aria-describedby="allowed_zones_warning">' . $zone_options . '</select>
+                                            ' . pg_shipping_method_zone_warning($zone_options) . '
+                                            <script>
+                                                // The warning follows the picker: shown while no zone is chosen.
+                                                jQuery(document).on(\'change\', \'#allowed_zones\', function () {
+                                                    var chosen = jQuery(this).val() || [];
+                                                    document.getElementById(\'allowed_zones_warning\').classList.toggle(\'d-none\', chosen.length > 0);
+                                                });
+                                            </script>
                                         </div>
                                         <div class="col-12 md:col-3 my-3">
                                             <label for="handle_days" class="form-label">' . lang('Handling Time') . '</label>
@@ -1138,9 +1226,10 @@ function pg_shipping_method_form_cards($values, $zone_options)
                                             <label class="" for="status">' . lang('Enabled this shipping method') . '</label>
                                         </div>
                                         <div class="form-field">
-                                            <div class="switch"><input class="" type="checkbox" id="protected" name="protected" value="1"' . $checked('protected') . ' /></div>
+                                            <div class="switch"><input class="" type="checkbox" id="protected" name="protected" value="1"' . $checked('protected') . ' aria-describedby="protected_help" /></div>
                                             <label class="" for="protected">' . lang('Protected') . '</label>
                                         </div>
+                                        <div class="form-text" id="protected_help">' . h($fee_help['protected']) . '</div>
                                     </div>
                                 </div>
                             </div>

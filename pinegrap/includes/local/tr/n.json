@@ -2808,6 +2808,8 @@
     "No writable field was sent.": "Yazılabilir bir alan gönderilmedi.",
     "No youth theatre place requests yet.": "Henüz gençlik tiyatrosu başvurusu yok.",
     "No youth theatre place requests yet. Choose a group and ask for a place.": "Henüz gençlik tiyatrosu başvurusu yok. Bir grup seçin ve yer isteyin.",
+    "No zone": "Bölge yok",
+    "No zone is chosen: this method is offered to no address.": "Bölge seçilmedi: bu yöntem hiçbir adrese sunulmaz.",
     "No {var:1} account is connected for backups. Connect one in the backup settings.": "Yedekler için bağlı bir {var:1} hesabı yok. Yedek ayarlarından bir hesap bağlayın.",
     "No {var:1} account is connected.": "Bağlı {var:1} hesabı yok.",
     "No {var:1} client ID and client secret are set.": "{var:1} istemci kimliği ve istemci gizli anahtarı girilmemiş.",
