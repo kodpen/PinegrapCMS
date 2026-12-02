@@ -12,7 +12,7 @@ description: Where a Workspace notification counts in the main menu's list: a ch
 ## Where does a discussion outside "My discussions" count?
 - On its own row: one with an unread line that `ws_threads_for()` does not give (closed, past 50, reader not in it) is added to `threads` by `ws_notice_apply()` (`ws_notice_thread_rows()`, `unread` 0, `ws_notice_thread_order()`) when its parent is a channel row and it is not archived. A non-member's row (`mine` false, `can_join`) is staff-only: opening it joins first (`threadGo()`), from the list or `?thread=`.
 - The parent counts only its own lines. Opening the discussion reads its lines; the next sync drops the row. `ws_notice_count()`'s total is unchanged.
-- Before PR #PRNUM it counted on the parent: gone on opening it, back on the next sync.
+- Before PR #12828 it counted on the parent: gone on opening it, back on the next sync.
 
 ## Which cell takes a line with no channel?
 - `ws_notice_tool_kinds()` maps every kind `ws_notify()` writes to a cell key or `''` (bell alone: `mail_*`, `scheduled_message`, …). It lives in `notice_places.php`, not `notify.php`: the menu's slot loads only that file. A kind placed nowhere fails `tests/workspace_notice_places_test.php`.
