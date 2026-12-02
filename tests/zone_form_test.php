@@ -151,3 +151,71 @@ function test_zone_form_rate_errors()
 
 	pg_assert_contains('data-inputmask-allowMinus="false"', (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/zone_form.php'), 'the rate boxes take no minus sign');
 }
+
+function test_zone_form_fee_help_names_the_method_rate_it_adds_to()
+{
+	$help = pg_zone_form_fee_help();
+
+	foreach (array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate') as $rate) {
+		pg_assert_true(isset($help[$rate]) && ($help[$rate] !== ''), $rate . ' has a help line');
+	}
+
+	pg_assert_contains('Base Rate', $help['base_rate']);
+	pg_assert_contains('Primary Weight Points', $help['primary_weight_rate']);
+	pg_assert_contains('Secondary Weight Points', $help['secondary_weight_rate']);
+	pg_assert_contains('quantity', $help['item_rate']);
+	pg_assert_true(isset($help['sum']) && ($help['sum'] !== ''), 'a line under the card');
+
+	// The zone's rates are charged for every unit: shipping.php reduces only
+	// the method's quantities for the first item.
+	pg_assert_contains('$zone_cost = ($order_item[\'primary_weight_points\'] * $zone_primary_weight_rate * $order_item[\'quantity\'])', (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php'));
+}
+
+function test_zone_form_no_member_notice()
+{
+	pg_assert_same(pg_zone_form_no_member_text(), pg_zone_form_no_member_notice(array(), array()), 'nothing chosen');
+	pg_assert_same(pg_zone_form_no_member_text(), pg_zone_form_no_member_notice(array('0', ''), array()), 'no real id');
+	pg_assert_same('', pg_zone_form_no_member_notice(array('3'), array()), 'a country');
+	pg_assert_same('', pg_zone_form_no_member_notice(array(), array('7')), 'a state');
+}
+
+function test_zone_form_member_warning_hidden_while_a_member_is_chosen()
+{
+	$shown = pg_zone_form_member_warning(false);
+	$hidden = pg_zone_form_member_warning(true);
+
+	pg_assert_contains('id="zone_member_warning"', $shown);
+	pg_assert_contains('pg-tone-amber', $shown);
+	pg_assert_contains(h(pg_zone_form_no_member_text()), $shown);
+	pg_assert_true(strpos($shown, 'd-none') === false, 'shown with no member');
+	pg_assert_contains('d-none', $hidden);
+}
+
+function test_zone_form_labels_tell_twin_countries_apart()
+{
+	$labels = pg_zone_form_labels(
+		array(
+			// Codes intl does not know: the stored name is the label.
+			array('id' => '1', 'name' => 'Vatikan', 'code' => 'XA'),
+			array('id' => '2', 'name' => 'Vatikan', 'code' => 'XV'),
+			array('id' => '3', 'name' => 'Almanya', 'code' => ''),
+		),
+		array(
+			array('id' => '10', 'name' => 'Roma', 'code' => 'RM', 'country_id' => '1'),
+			array('id' => '11', 'name' => 'Roma', 'code' => 'RO', 'country_id' => '1'),
+			array('id' => '12', 'name' => 'Roma', 'code' => 'RM', 'country_id' => '2'),
+			array('id' => '13', 'name' => 'Lost', 'code' => '', 'country_id' => '99'),
+		)
+	);
+
+	$countries = array_column($labels['countries'], 'label', 'id');
+	pg_assert_same('Vatikan (XA)', $countries['1']);
+	pg_assert_same('Vatikan (XV)', $countries['2']);
+	pg_assert_true(strpos($countries['3'], '(') === false, 'a name no other row has stays');
+
+	$states = array_column($labels['states'], 'label', 'id');
+	pg_assert_same($countries['1'] . ': Roma (RM)', $states['10'], 'a state under a twin country, its own twin');
+	pg_assert_same($countries['1'] . ': Roma (RO)', $states['11']);
+	pg_assert_same($countries['2'] . ': Roma', $states['12'], 'the country code tells it apart');
+	pg_assert_same(': Lost', $states['13'], 'a state with no country row');
+}

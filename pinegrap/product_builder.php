@@ -5397,11 +5397,13 @@ function pg_pb_render_product_screen($values = array(), $context = array())
 
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="primary_weight_points" class="form-label">' . lang('Primary Weight Points') . '</label>
-                                                        <input value="' . h($v('primary_weight_points', '0')) . '" type="number" step="1" min="0" inputmode="numeric" name="primary_weight_points" id="primary_weight_points" class="form-control" />
+                                                        <input value="' . h($v('primary_weight_points', '0')) . '" type="number" step="1" min="0" inputmode="numeric" name="primary_weight_points" id="primary_weight_points" class="form-control" aria-describedby="primary_weight_points_help" />
+                                                        <div class="form-text" id="primary_weight_points_help">' . lang('Each point is multiplied by the Primary Weight Rate of the shipping method and of its zone (Shipping Methods, Zones) and by the quantity.') . '</div>
                                                     </div>
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="secondary_weight_points" class="form-label">' . lang('Secondary Weight Points') . '</label>
-                                                        <input value="' . h($v('secondary_weight_points', '0')) . '" type="number" step="1" min="0" inputmode="numeric" name="secondary_weight_points" id="secondary_weight_points" class="form-control" />
+                                                        <input value="' . h($v('secondary_weight_points', '0')) . '" type="number" step="1" min="0" inputmode="numeric" name="secondary_weight_points" id="secondary_weight_points" class="form-control" aria-describedby="secondary_weight_points_help" />
+                                                        <div class="form-text" id="secondary_weight_points_help">' . lang('Each point is multiplied by the Secondary Weight Rate of the shipping method and of its zone (Shipping Methods, Zones) and by the quantity.') . '</div>
                                                     </div>
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="preparation_time" class="form-label">' . lang('Preparation Time') . '</label>

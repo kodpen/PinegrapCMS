@@ -8,7 +8,7 @@ description: add_zone.php and edit_zone.php draw the shipping zone form and read
 - A screen keeps its gates, the edit prefill (`pg_format_input_amount()` of the stored rates), the form tag, the buttons it hands to the layout (edit adds Delete), the edit screen's hidden `id`, the xref rewrite and the INSERT / UPDATE.
 
 ## How are the options ordered?
-- `pg_zone_form_option_list()` (pure, tests in `tests/zone_form_test.php`): the zone's own countries or states first and selected, then the rest, each in the order given: countries by their label, states by their country's label then name (`commerce/country-names-display.md`).
+- `pg_zone_form_option_list()` (pure, tests in `tests/zone_form_test.php`): the zone's own countries or states first and selected, then the rest, each in the order given: countries by their label, states by their country's label then name (`commerce/country-names-display.md`). The labels come from `pg_zone_form_labels()` (pure), which adds the code to a label two rows share (`zone-no-country-and-fee-help.md`).
 - The edit screen used to run one query per country and per state to find its links; `pg_zone_form_choices()` reads each xref table once.
 
 ## Is the name required?

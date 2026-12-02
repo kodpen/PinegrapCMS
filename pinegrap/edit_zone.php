@@ -123,6 +123,13 @@ if (!$_POST || $errors) {
         pg_store_zone_save($zone_id, array('name' => $values['name']) + $rates, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string'=>'shipping zone ({var:1}) was modified','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
+
+        // A zone saved with no country and no state matches no address: the list says so.
+        $no_member_notice = pg_zone_form_no_member_notice($values['allowed_countries'], $values['allowed_states']);
+
+        if ($no_member_notice !== '') {
+            (new liveform('view_zones'))->add_warning(h($values['name']) . ': ' . h($no_member_notice));
+        }
     }
 
     // forward user to view zones screen
