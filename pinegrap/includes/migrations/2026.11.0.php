@@ -288,6 +288,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
 	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
 	upgrade_2026_11_0_metric_units();            // 11.0.298
+	upgrade_2026_11_0_stock_returned();          // 11.0.299
 
 }
 
@@ -9189,6 +9190,23 @@ function upgrade_2026_11_0_stock_taken() {
 	install_add_column('order_item_components', 'stock_taken', "INT UNSIGNED NULL DEFAULT NULL");
 
 	install_note('Orders: each order line now records how many units its sale took from the stock, so a cancelled marketplace order puts back only those; earlier orders are not changed.');
+
+}
+
+// 11.0.299 - What a cancel put back (owner, poll 23):
+// order_items.stock_returned and order_item_components.stock_returned, the
+// units a cancel gave back to the stock for the line (or the bundle line's
+// component), beside stock_taken. pg_order_stock_put_back() adds to it as it
+// lowers stock_taken; a restored order takes at most that many again
+// (pg_order_stock_take_again()) and clears it. NULL is "nothing put back":
+// every line before this step, and every line no cancel gave stock back for.
+// No data is moved and no key is added.
+function upgrade_2026_11_0_stock_returned() {
+
+	install_add_column('order_items', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
+	install_add_column('order_item_components', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now records how many units a cancel put back in the stock, so restoring the order takes at most those again; earlier orders are not changed.');
 
 }
 
