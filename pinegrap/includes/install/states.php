@@ -228,3 +228,37 @@ function pg_install_ui_upgrade_locked($message)
         . pg_install_ui_result_actions('<a class="pg-button pg-button-fill" href="' . h(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/') . '"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i>' . h(lang('Refresh')) . '</a>')
         . '</div>';
 }
+
+// A page of the installer with one of these states: the frame's top bar
+// over $content.
+function pg_install_ui_page($version, $content)
+{
+    return '<main id="content" class="xl:container pg-install">'
+        . pg_install_ui_top($version, array(), '', false)
+        . $content
+        . '</main>';
+}
+
+// The upgrade's end on a page of its own (a form posted without the
+// page's script): what was upgraded and the way to the control panel.
+function pg_install_ui_upgraded($from, $to)
+{
+    $foot = '<div class="pg-install-foot"><span></span>'
+        . '<a class="pg-button pg-button-fill" href="../">' . h(lang('Continue')) . '<i class="bi bi-arrow-right" aria-hidden="true"></i></a>'
+        . '</div>';
+
+    return pg_install_ui_state('pg_upgrade_done', lang('The upgrade is complete'), lang(array('string' => 'Congratulations, the software has been upgraded successfully from version {var:1} to {var:2}.', 'vars' => array($from, $to))), '', $foot);
+}
+
+// The Summary's question when the database entered holds a site: a red
+// notice with the box that agrees to delete it. $fields is the form's
+// hidden field and checkbox (#reinstall_software).
+function pg_install_ui_reinstall($hidden, $fields)
+{
+    return '<div class="pg-install-reinstall' . ($hidden ? ' d-none' : '') . '" id="pg_reinstall_box">'
+        . pg_install_ui_notice('danger', 'bi-exclamation-octagon-fill', '<b>' . h(lang('A site already exists in this database')) . '</b>'
+            . '<div>' . h(lang('The installation permanently deletes everything that belongs to it: pages, files, styles and products.')) . '</div>'
+            . '<div class="pg-install-reinstall-check">' . $fields . '<label for="reinstall_software">' . h(lang('Reinstall anyway and delete the data')) . '</label></div>'
+            . '<div class="pg-field-help pg-field-error d-none" id="pg_reinstall_message" role="alert">' . h(lang('Please verify that you want to reinstall.')) . '</div>')
+        . '</div>';
+}

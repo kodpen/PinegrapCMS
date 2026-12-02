@@ -2097,8 +2097,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$output_upgrade_button_label = lang('Start the upgrade');
 
-	$output_upgrade_preflight = '';
-
 	// shown when the version in the database cannot be matched to this package
 	$output_version_warning = '';
 
@@ -2213,14 +2211,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				// first version and run every step again on a site that is already up to date.
 				if ($database_version_key === false) {
 
-					$output_version_warning = '
-					<div class="alert theme-danger d-flex gap-3 mt-5">
-						<i class="bi bi-exclamation-octagon-fill"></i>
-						<div>' . lang(array(
-							'string' => 'The version in the database ({var:1}) is not part of this package, so the upgrade is not offered. Correct the version in the config table, or install the site again.',
-							'vars' => h($database_version)
-						)) . '</div>
-					</div>';
+					$output_version_warning = pg_install_ui_version_warning($database_version);
 
 				}
 
@@ -2273,7 +2264,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						$upgrade_function_name = 'upgrade_to_' . str_replace('.', '_', $upgrade_version['number']);
 
-						$upgrade_version_icon = 'bi-check-lg fg-success';
+						$upgrade_version_icon = 'bi-check-circle-fill';
+
+						$upgrade_version_state = 'ok';
 
 						$upgrade_version_note = lang('no database change');
 
@@ -2281,7 +2274,9 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 							$upgrade_touches_database = true;
 
-							$upgrade_version_icon = 'bi-database fg-warning';
+							$upgrade_version_icon = 'bi-database';
+
+							$upgrade_version_state = 'warning';
 
 							$upgrade_version_note = lang('the database is updated');
 
@@ -2295,11 +2290,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						}
 
-						$output_upgrade_versions .= '
-						<div class="d-flex gap-3 py-1 small align-items-start">
-							<i class="bi ' . $upgrade_version_icon . '" style="margin-top:.2rem;"></i>
-							<div><b>' . h($upgrade_version['number']) . '</b> <span class="fg-secondary">— ' . h($upgrade_version_note) . '</span></div>
-						</div>';
+						$output_upgrade_versions .= pg_install_ui_upgrade_row($upgrade_version_icon, $upgrade_version_state, $upgrade_version['number'], $upgrade_version_note);
 
 					}
 
@@ -2313,57 +2304,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 					foreach ($upgrade_preflight['checks'] as $upgrade_check) {
 
-						$upgrade_check_icon = 'bi-check-lg fg-success';
+						$upgrade_check_icons = array('ok' => 'bi-check-circle-fill', 'warning' => 'bi-exclamation-triangle-fill', 'error' => 'bi-x-circle-fill', 'info' => 'bi-info-circle');
 
-						if ($upgrade_check['state'] == 'warning') {
+						$upgrade_check_state = isset($upgrade_check_icons[$upgrade_check['state']]) ? $upgrade_check['state'] : 'ok';
 
-							$upgrade_check_icon = 'bi-exclamation-triangle fg-warning';
-
-						} elseif ($upgrade_check['state'] == 'error') {
-
-							$upgrade_check_icon = 'bi-x-lg fg-danger';
-
-						} elseif ($upgrade_check['state'] == 'info') {
-
-							$upgrade_check_icon = 'bi-info-circle fg-secondary';
-
-						}
-
-						$upgrade_check_detail = '';
-
-						if ($upgrade_check['detail'] != '') {
-
-							$upgrade_check_detail = '<div class="small fg-secondary" style="padding-left:1.6rem;line-height:1.4;">' . h($upgrade_check['detail']) . '</div>';
-
-						}
-
-						$output_upgrade_preflight_rows .= '
-						<div class="d-flex align-items-center gap-3 py-1 small">
-							<i class="bi ' . $upgrade_check_icon . '"></i>
-							<span class="text-nowrap">' . h($upgrade_check['label']) . '</span>
-							<span class="ms-auto fg-secondary font-monospace text-end">' . h($upgrade_check['value']) . '</span>
-						</div>' . $upgrade_check_detail;
+						$output_upgrade_preflight_rows .= pg_install_ui_upgrade_row($upgrade_check_icons[$upgrade_check_state], $upgrade_check_state, $upgrade_check['label'], $upgrade_check['detail'], $upgrade_check['value']);
 
 					}
-
-					// the backup is written from here when the server can do it
-					$output_upgrade_backup = '';
-
-					if ($upgrade_preflight['backup_available'] == true) {
-
-						$output_upgrade_backup = '
-						<div class="d-flex flex-wrap align-items-center gap-3 mt-3" id="pg_upgrade_backup_row">
-							<button type="button" class="btn btn-outline theme-primary btn-sm" id="pg_upgrade_backup"><i class="bi bi-download me-1"></i>' . lang('Back up the database now') . '</button>
-							<span class="small fg-secondary" id="pg_upgrade_backup_result">' . lang('Writes sql.sql into a pre_upgrade folder under data/backups, which this screen can restore later.') . '</span>
-						</div>';
-
-					}
-
-					$output_upgrade_preflight = '
-					<div class="mt-5 pt-5 border-top" id="pg_upgrade_preflight">
-						<div class="small text-uppercase fw-bold fg-secondary mb-1">' . lang('Before you start') . '</div>
-						' . $output_upgrade_preflight_rows . $output_upgrade_backup . '
-					</div>';
 
 					// a run that stopped at one of the pending versions is continued, not started
 					if ($upgrade_preflight['last'] !== null) {
@@ -2375,8 +2322,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					}
 
 					// what has been added to the software since the version that is installed here
-					$output_upgrade_changelog = '';
-
 					$output_upgrade_changelog_rows = '';
 
 					foreach (get_install_changelog_sections() as $changelog_section) {
@@ -2471,41 +2416,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 						}
 
-						$output_upgrade_changelog_rows .= '
-						<div class="d-flex gap-3 py-3 border-bottom border-1">
-							<span class="badge theme-primary pg-tag">' . h($changelog_section['version']) . '</span>
-							<div class="small">' . h($changelog_section_summary) . '</div>
-						</div>';
-
-					}
-
-					if ($output_upgrade_changelog_rows != '') {
-
-						$output_upgrade_changelog = '
-						<div class="card mb-7">
-							<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-								<i class="bi bi-star me-3"></i>' . lang(array('string' => 'Added since {var:1}', 'vars' => $database_version)) . '
-							</div>
-							<div class="card-body pt-0">
-								<div class="pg-changelog">' . $output_upgrade_changelog_rows . '</div>
-							</div>
-						</div>';
-
-					}
-
-					$output_upgrade_warning = '
-					<div class="alert theme-primary d-flex gap-3 mt-5 mb-0">
-						<i class="bi bi-info-circle"></i>
-						<div>' . lang('This upgrade does not change your database. Your pages, files and settings stay exactly as they are.') . '</div>
-					</div>';
-
-					if ($upgrade_touches_database == true) {
-
-						$output_upgrade_warning = '
-					<div class="alert theme-warning d-flex gap-3 mt-5 mb-0">
-						<i class="bi bi-exclamation-triangle"></i>
-						<div>' . lang('This version touches your database. It is recommended that you make a backup from the Backups area of the File Manager before you upgrade.') . '</div>
-					</div>';
+						$output_upgrade_changelog_rows .= '<li class="pg-install-check"><span class="pg-code-chip">' . h($changelog_section['version']) . '</span><div class="pg-install-check-text"><span>' . h($changelog_section_summary) . '</span></div></li>';
 
 					}
 
@@ -2513,104 +2424,35 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					// panel screen, Repair Software included, sends the administrator here. The
 					// archive the update took of the old files is offered here, so the old version
 					// can be put back without the panel (output_install_update_rollback()).
-					$output_upgrade_rollback = '';
-
 					$upgrade_rollback_offers = pg_hosted() ? array() : pg_update_rollback_offers(pg_update_backup_list(), $database_version);
 
-					if ($upgrade_rollback_offers) {
+					$output_upgrade = pg_install_ui_upgrade(array(
+						'from' => $database_version,
+						'to' => $software_version,
+						'software' => $software_version,
+						'count' => $upgrade_version_count,
+						'versions' => $output_upgrade_versions,
+						'checks' => $output_upgrade_preflight_rows,
+						'backup' => ($upgrade_preflight['backup_available'] == true),
+						'touches' => $upgrade_touches_database,
+						'changes' => $output_upgrade_changelog_rows,
+						'rollback' => pg_install_ui_rollback($upgrade_rollback_offers),
+						'radios' => $liveform->output_field(array(
+							'type' => 'radio',
+							'name' => 'install_type',
+							'id' => 'upgrade',
+							'value' => 'upgrade',
+							'class' => 'radio d-none'
+						)),
+						'install_radio' => $liveform->output_field(array(
+							'type' => 'radio',
+							'name' => 'install_type',
+							'id' => 'install',
+							'value' => 'install',
+							'class' => 'radio d-none'
+						))
+					), ($liveform->get_field_value('install_type') == 'install'));
 
-						$output_upgrade_rollback_rows = '';
-
-						foreach ($upgrade_rollback_offers as $upgrade_rollback_index => $upgrade_rollback_offer) {
-
-							$output_upgrade_rollback_rows .= '
-										<label class="pg-source pg-mode-card mb-3" for="update_rollback_' . $upgrade_rollback_index . '">
-											<input type="radio" class="radio mt-1" name="update_rollback_name" id="update_rollback_' . $upgrade_rollback_index . '" value="' . h($upgrade_rollback_offer['name']) . '"' . (($upgrade_rollback_index == 0) ? ' checked' : '') . '>
-											<div class="flex-grow-1">
-												<div class="fw-semibold">' . h(lang(array('string' => 'Version {var:1}', 'vars' => array($upgrade_rollback_offer['version'])))) . '</div>
-												<div class="small fg-secondary">' . h(date('d.m.Y H:i', (int) $upgrade_rollback_offer['created'])) . ' · ' . h($upgrade_rollback_offer['name']) . '</div>
-											</div>
-										</label>';
-
-						}
-
-						$output_upgrade_rollback = '
-								<div class="card mb-7" id="pg_update_rollback">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-arrow-counterclockwise me-3"></i>' . lang('Roll back the update') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.') . '</p>
-										' . $output_upgrade_rollback_rows . '
-										<button type="submit" class="pg-button mt-2" name="install_action" value="update_rollback" formnovalidate><i class="bi bi-arrow-counterclockwise me-1"></i>' . lang('Roll back the update') . '</button>
-									</div>
-								</div>';
-
-					}
-
-					$output_upgrade ='
-					<div class="col-12" id="pg_upgrade_panel">
-						<div class="d-flex flex-wrap align-items-center gap-5 pt-5 pb-3">
-							<span class="pg-install-logo" style="--pg-logo-h: 50px;">' . pg_logo_markup('-in1') . '</span>
-							<div class="flex-grow-1" style="min-width:16rem;">
-								<h1 class="h3 mb-1">' . lang('A new version is ready') . '</h1>
-								<p class="fg-secondary mb-0">' . lang('The content of your site stays where it is. The upgrade only updates the database schema and the software files.') . '</p>
-							</div>
-						</div>
-						<div class="pg-wizard-grid pg-upgrade-grid">
-							<div class="pg-panels">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-arrow-up-circle me-3"></i>' . lang('Software upgrade') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary">' . lang('Every step between the version on this server and the version of this package is applied in order.') . '</p>
-										<div class="d-flex align-items-center flex-wrap gap-3 mb-5">
-											<span class="badge rounded-pill theme-secondary" style="font-size:.95rem;padding:.4rem .8rem;">' . h($database_version) . '</span>
-											<i class="bi bi-arrow-right fg-secondary"></i>
-											<span class="badge rounded-pill theme-primary" style="font-size:.95rem;padding:.4rem .8rem;">' . h($software_version) . '</span>
-											<span class="small fg-secondary ms-1">' . lang(array('string' => '{var:1} versions are applied', 'vars' => $upgrade_version_count)) . '</span>
-										</div>
-										' . $output_upgrade_versions . $output_upgrade_preflight . $output_upgrade_warning . '
-										<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mt-5" id="pg_upgrade_actions">
-											<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-left me-1"></i>' . lang('Give up') . '</a>
-										</div>
-										<div id="pg_upgrade_run"></div>
-										' . $liveform->output_field(array(
-											'type' => 'radio',
-											'name' => 'install_type',
-											'id' => 'upgrade',
-											'value' => 'upgrade',
-											'class' => 'radio d-none'
-										)) . '
-									</div>
-								</div>
-								' . $output_upgrade_rollback . '
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-danger fw-bold">
-										<i class="bi bi-exclamation-triangle me-3"></i>' . lang('If you want to reinstall instead') . '
-									</div>
-									<div class="card-body">
-										<div class="pg-source pg-mode-card mb-0" id="pg_install_mode_card">
-											<span class="pg-radio"></span>
-											<div class="flex-grow-1">
-												<div class="fw-semibold">' . lang(array('string'=>'Install version {var:1} and replace existing site','vars'=>$software_version)) . '</div>
-												<div class="small fg-secondary">' . lang('All site data is permanently deleted. This option asks for a written confirmation.') . '</div>
-												' . $liveform->output_field(array(
-													'type' => 'radio',
-													'name' => 'install_type',
-													'id' => 'install',
-													'value' => 'install',
-													'class' => 'radio radio d-none'
-												)) . '
-											</div>
-										</div>
-									</div>
-								</div>
-							</div>
-							<aside class="pg-side">' . $output_upgrade_changelog . '</aside>
-						</div>
-					</div>';
 				}
 
 			}
@@ -2640,36 +2482,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	// The card that asks whether an existing site may be replaced is always part of the form, so the
 	// wizard can show it as soon as the database check finds a site.  Until then it stays hidden.
-	$reinstallation_verification_class = ' d-none';
-
-	if (!empty($_SESSION['software']['install']['reinstall'])) {
-
-		$reinstallation_verification_class = '';
-
-	}
-
-	$reinstallation_verification ='
-		<div class="pg-danger-panel d-flex gap-3 align-items-start' . $reinstallation_verification_class . '" id="pg_reinstall_box">
-			<i class="bi bi-exclamation-octagon-fill fg-danger"></i>
-			<div class="flex-grow-1">
-				<div class="fw-semibold">' . lang('A site already exists in this database') . '</div>
-				<div class="small fg-secondary">' . lang('The installation permanently deletes everything that belongs to it: pages, files, styles and products.') . '</div>
-				<div class="form-field mt-3">
-					' . $liveform->output_field(array(
-						'type' => 'hidden',
-						'name' => 'reinstall_software'
-					)) . $liveform->output_field(array(
-						'type' => 'checkbox',
-						'name' => 'reinstall_software',
-						'id' => 'reinstall_software',
-						'value' => '1',
-						'class' => 'check'
-					)) . '
-					<label class="small" for="reinstall_software">' . lang('Reinstall anyway and delete the data') . '</label>
-				</div>
-				<div class="small fg-danger mt-1 d-none" id="pg_reinstall_message" role="alert">' . lang('Please verify that you want to reinstall.') . '</div>
-			</div>
-		</div>';
+	$reinstallation_verification = pg_install_ui_reinstall(empty($_SESSION['software']['install']['reinstall']), $liveform->output_field(array(
+		'type' => 'hidden',
+		'name' => 'reinstall_software'
+	)) . $liveform->output_field(array(
+		'type' => 'checkbox',
+		'name' => 'reinstall_software',
+		'id' => 'reinstall_software',
+		'value' => '1',
+		'class' => 'no-bs pg-checkbox'
+	)));
 
 	// The starter sites that ship with the software are offered separately from the backups that an
 	// administrator has made, so the person who is installing can tell the two apart.
@@ -3026,7 +2848,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	if ($install_unlock_minutes > 0) {
 
-		$output_unlock_notice = '<span class="badge rounded-pill theme-secondary"><i class="bi bi-unlock-fill me-1"></i>' . lang(array('string' => 'Unlocked for {var:1} more minutes', 'vars' => $install_unlock_minutes)) . '</span>';
+		$output_unlock_notice = '<span class="pg-pill pg-tone-teal">' . h(lang(array('string' => 'Unlocked for {var:1} more minutes', 'vars' => $install_unlock_minutes))) . '</span>';
 
 	}
 
@@ -3037,15 +2859,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	if (($install_site_exists == true) && ($install_owed_result == false)) {
 
-		$output_existing_site_warning = '
-					<div class="alert theme-warning d-flex gap-3 mt-5' . ((($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install')) ? ' d-none' : '') . '" id="pg_existing_site_warning" role="note">
-						<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-						<div class="flex-grow-1">
-							<b>' . lang('A site is already installed in this database.') . '</b>
-							<div class="small">' . lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.') . '</div>
-							<a class="pg-button pg-button-sm pg-button-quiet mt-3" href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Back to the control panel') . '</a>
-						</div>
-					</div>';
+		$output_existing_site_warning = pg_install_ui_existing_site(($upgrade_option == true) && ($liveform->get_field_value('install_type') != 'install'));
 
 	}
 
@@ -3063,104 +2877,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	print
 
-	get_header() . '
-	<style>@layer custom {
-		.pg-install-logo { display: inline-flex; }
-		.pg-wizard-on .pg-step-panel { display: none; }
-		.pg-wizard-on .pg-step-panel.active { display: block; }
-		.pg-source {
-			display: flex;
-			gap: .75rem;
-			align-items: flex-start;
-			padding: .8rem .9rem;
-			margin-bottom: .6rem;
-			border: 2px solid var(--pg-border-color);
-			border-radius: 1rem;
-			background: var(--pg-bg-body);
-			cursor: pointer;
-		}
-		.pg-source.selected { border-color: var(--pg-primary); background: color-mix(in srgb, var(--pg-primary) 8%, transparent); }
-		.pg-source.disabled { opacity: .55; cursor: not-allowed; }
-		.pg-source:has(> .pg-choice-input:focus-visible) { outline: 2px solid var(--pg-primary-ink); outline-offset: 2px; }
-		.pg-radio {
-			width: 20px;
-			height: 20px;
-			margin-top: .15rem;
-			border-radius: 50%;
-			border: 2px solid var(--pg-border-color);
-			flex: none;
-			display: flex;
-			align-items: center;
-			justify-content: center;
-		}
-		.pg-source.selected .pg-radio { border-color: var(--pg-primary); }
-		.pg-source.selected .pg-radio:after {
-			content: "";
-			width: 10px;
-			height: 10px;
-			border-radius: 50%;
-			background: var(--pg-primary);
-		}
-		.pg-drop {
-			border: 2px dashed var(--pg-border-color);
-			border-radius: 1rem;
-			padding: 1.1rem;
-			text-align: center;
-			background: var(--pg-bg-body);
-		}
-		.pg-changelog { max-height: 320px; overflow: auto; }
-		.pg-tag { font-size: .62rem; height: fit-content; }
-		main#content.pg-install { max-width: 1440px; }
-		.pg-wizard-grid { display: grid; gap: 1.15rem; grid-template-columns: minmax(0, 1fr); }
-		@media (min-width: 1024px) {
-			.pg-wizard-grid { grid-template-columns: 240px minmax(0, 1fr); }
-			.pg-side { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 1.15rem; align-items: start; }
-		}
-		@media (min-width: 1280px) {
-			.pg-wizard-grid { grid-template-columns: 250px minmax(0, 1fr) 310px; }
-			.pg-side { grid-column: auto; display: block; position: sticky; top: 5rem; }
-			/* the design step takes the side column\'s room */
-			.pg-wizard-grid.pg-wide-step { grid-template-columns: 250px minmax(0, 1fr); }
-			.pg-wizard-grid.pg-wide-step .pg-side { display: none; }
-		}
-		/* the upgrade screen has no step rail, so it only has the panel and the side column */
-		@media (min-width: 1024px) {
-			.pg-upgrade-grid { grid-template-columns: minmax(0, 1fr) 310px; }
-			.pg-upgrade-grid .pg-side { grid-column: auto; display: block; }
-		}
-		#pg_progress_bar { background: linear-gradient(90deg, var(--pg-logo-color-1), var(--pg-logo-color-2)); }
-
-		/* softer notices, closer to the rest of the screen */
-		.pg-install .alert {
-			border: 0;
-			border-radius: 1rem;
-			padding: .7rem .9rem;
-			font-size: .85rem;
-		}
-		.pg-install .alert-primary { background: color-mix(in srgb, var(--pg-primary) 10%, transparent); color: var(--pg-fg-body); }
-		.pg-install .alert-primary i { color: var(--pg-primary); }
-		.pg-install .alert-warning { background: color-mix(in srgb, var(--pg-warning) 13%, transparent); color: var(--pg-fg-body); }
-		.pg-install .alert-warning i { color: var(--pg-warning-fg-emphasis); }
-		.pg-install .alert-danger { background: color-mix(in srgb, var(--pg-danger) 12%, transparent); color: var(--pg-fg-body); }
-		.pg-install .alert-danger i { color: var(--pg-danger); }
-		.pg-install .alert-success { background: color-mix(in srgb, var(--pg-success) 12%, transparent); color: var(--pg-fg-body); }
-		.pg-install .alert-success i { color: var(--pg-success); }
-		.pg-install .alert-secondary { background: var(--pg-bg-2); color: var(--pg-fg-body); }
-
-		/* buttons keep the size of their text, so an icon does not make them tall */
-		.pg-install .btn i { font-size: 1rem; line-height: 1; }
-		.pg-install .btn .material-icons { font-size: 1.1rem; }
-
-		/* the question about replacing an existing site */
-		.pg-danger-panel {
-			border: 1px solid color-mix(in srgb, var(--pg-danger) 35%, transparent);
-			background: color-mix(in srgb, var(--pg-danger) 8%, transparent);
-			border-radius: 1rem;
-			padding: .85rem .95rem;
-			margin-top: .9rem;
-		}
-
-	}</style>' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
+	get_header() . '' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
   	<main id="content" class="xl:container pg-install">
 		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
 		<div class="pg-install-column">
@@ -3169,10 +2886,10 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			' . $liveform->output_notices() . '
 			' . $output_version_warning . '
 			' . $output_install_owed . '
-			' . $output_existing_site_warning . '
 		</div>
+		' . $output_existing_site_warning . '
 				' . (($install_owed_result == true) ? '' : '
-				' . ((($output_unlock_notice != '') || ($upgrade_option == true)) ? '<div class="pg-install-column d-flex flex-wrap align-items-center gap-3 mb-3" id="pg_install_hero">
+				' . ((($output_unlock_notice != '') || ($upgrade_option == true)) ? '<div class="pg-install-column pg-install-hero" id="pg_install_hero">
 					' . $output_unlock_notice . '
 					' . (($upgrade_option == true) ? '<button type="button" class="pg-button pg-button-quiet pg-button-sm" id="pg_back_to_upgrade"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . lang('Software upgrade') . '</button>' : '') . '
 				</div>' : '') . '
@@ -3180,10 +2897,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
     	  	  	  	' . get_token_field() . '
 					<input type="hidden" name="progress_id" id="progress_id" value="">
 					<input type="hidden" name="restore_id" id="restore_id" value="' . h($install_unfinished_restore_id) . '">
-    	  	  	  	<div class="row">
-    	  	  	  	  	' . $output_upgrade . '
-    	  	  	  	  	' . $output_install_option . '
-    	  	  	  	</div>
+					' . $output_upgrade . '
+					' . $output_install_option . '
 					<div class="pg-install-column" id="install_fields">
 						' . $output_install_authentication . '
 						' . pg_install_ui_stepper() . '
@@ -3480,7 +3195,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			safe.textContent = message;
 			pg_install_stream_step("design_error_" + new Date().getTime(), pg_install_seconds(), "' . escape_javascript(lang('The design template could not be installed.')) . '", message, "error", 100);
 			holder.html(
-				"<div class=\"alert theme-warning d-flex gap-3 align-items-start mt-5 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div class=\"flex-grow-1\">" +
+				"<div class=\"alert theme-warning d-flex gap-3 align-items-start py-3 px-5 small mb-0\" role=\"alert\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div class=\"flex-grow-1\">" +
 				"<b>' . escape_javascript(lang('The design template could not be installed.')) . '</b>" +
 				"<div class=\"small mt-1\">" + safe.innerHTML + "</div>" +
 				"<div class=\"small mt-1\">' . escape_javascript(lang('The site is installed as the starter site, with its own pages and page styles.')) . '</div>" +
@@ -3592,17 +3307,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		var pg_upgrade_timer = null;
 
-		var pg_upgrade_success_html = ' . json_encode('
-			<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0">
-				<i class="bi bi-check-circle-fill"></i>
-				<div class="flex-grow-1">
-					<b>' . lang('The upgrade is complete') . '</b> <span class="fg-secondary">{from} → {to} · {count}</span>
-					<div class="d-flex gap-3 flex-wrap mt-3">
-						<a class="btn btn-solid theme-primary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
-						<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View Site') . '</a>
-					</div>
-				</div>
-			</div>') . ';
+		var pg_upgrade_success_html = ' . json_encode(pg_install_ui_upgrade_done()) . ';
 
 		function pg_upgrade_seconds() {
 			return ((new Date().getTime() - pg_upgrade_started_at) / 1000).toFixed(1);
@@ -3636,7 +3341,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_upgrade_actions").addClass("d-none");
 			pg_install_focus_run();
 			$("#pg_upgrade_backup_row").addClass("d-none");
-			$("#pg_install_mode_card").closest(".card").addClass("d-none");
+			$("#pg_upgrade_reinstall, #pg_update_rollback").addClass("d-none");
 			pg_upgrade_add_line("' . escape_javascript(lang('Connected to the database')) . '", pg_upgrade_database, "ok");
 			pg_upgrade_add_line("' . escape_javascript(lang('Worked out the version chain')) . '", pg_upgrade_from + " → " + pg_upgrade_to, "ok");
 			pg_upgrade_step();
@@ -3740,7 +3445,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				pg_install_stream_done("' . escape_javascript(lang('The upgrade is complete')) . '");
 				var count = "' . escape_javascript(lang('{var:1} versions were applied')) . '".replace("{var:1}", pg_upgrade_applied);
 				if (pg_upgrade_applied === 0) { count = "' . escape_javascript(lang('the versions were applied by the other run')) . '"; }
-				var success = "<div class=\"pg-install-done\">" + pg_upgrade_success_html.replace("{from}", pg_upgrade_from).replace("{to}", pg_upgrade_to).replace("{count}", count) + "</div>";
+				var success = pg_upgrade_success_html.replace("{from}", $("<span>").text(pg_upgrade_from).html()).replace("{to}", $("<span>").text(pg_upgrade_to).html()).replace("{count}", count);
 				if (answer.design_key) {
 					var holder = document.createElement("div");
 					holder.id = "pg_design_apply";
@@ -3787,12 +3492,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var safe = document.createElement("div");
 			safe.textContent = message;
 			$("#pg_run_result").html(
-				"<div class=\"alert theme-warning d-flex gap-3 align-items-start mt-5 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div class=\"flex-grow-1\">" +
-				"<div class=\"small\">" + safe.innerHTML + "</div>" +
-				"<div class=\"d-flex gap-3 flex-wrap mt-3\">" +
-				(refresh_only ? "" : "<button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_upgrade_resume();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button>") +
-				"<a class=\"btn btn-outline theme-secondary\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise me-1\"></i>' . escape_javascript(lang('Refresh')) . '</a>" +
-				"</div></div></div>");
+				"<div class=\"pg-install-fault\"><div class=\"alert theme-warning d-flex gap-3 align-items-start py-3 px-5 small mb-0\" role=\"alert\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div class=\"flex-grow-1\">" + safe.innerHTML + "</div></div>" +
+				"<div class=\"pg-install-result-actions\">" +
+				(refresh_only ? "" : "<button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_upgrade_resume();\"><i class=\"bi bi-arrow-repeat\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Continue')) . '</button>") +
+				"<a class=\"pg-button " + (refresh_only ? "pg-button-fill" : "pg-button-quiet") + "\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a>" +
+				"</div></div>");
 			pg_install_focus_result();
 		}
 
@@ -3802,12 +3506,13 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			var safe = document.createElement("div");
 			safe.textContent = message || "";
 			$("#pg_run_result").html(
-				"<div class=\"alert theme-danger d-flex gap-3 align-items-start mt-5 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div class=\"flex-grow-1\">" +
+				"<div class=\"pg-install-fault\"><div class=\"alert theme-danger d-flex gap-3 align-items-start py-3 px-5 small mb-0\" role=\"alert\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div class=\"flex-grow-1\">" +
 				"<b>' . escape_javascript(lang('Your session expired')) . '</b>" +
 				"<div class=\"small mt-1\">" + safe.innerHTML + "</div>" +
 				"<div class=\"small mt-1\">' . escape_javascript(lang('The versions that were applied are recorded. Sign in again and open this screen; the upgrade continues from the version that was recorded last.')) . '</div>" +
-				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><a class=\"btn btn-solid theme-primary\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise me-1\"></i>' . escape_javascript(lang('Refresh')) . '</a></div>" +
-				"</div></div>");
+				"</div></div>" +
+				"<div class=\"pg-install-result-actions\"><a class=\"pg-button pg-button-fill\" href=\"" + window.location.pathname + "\"><i class=\"bi bi-arrow-clockwise\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Refresh')) . '</a></div>" +
+				"</div>");
 			pg_install_focus_result();
 		}
 
@@ -4095,7 +3800,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 					return;
 				}
 				if ((!refused) || (step !== previous_step)) {
-					var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading, .card-header").first();
+					var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading").first();
 					header.attr("tabindex", "-1");
 					if (header.length > 0) { header[0].focus({ preventScroll: true }); }
 				}
@@ -4362,7 +4067,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$(".pg-install-top-language").toggleClass("d-none", upgrading);
 			$("#pg_existing_site_warning").toggleClass("d-none", upgrading);
 			$("#pg_upgrade_panel").css("display", "").toggleClass("d-none", !upgrading);
-			$("#pg_install_mode_card").toggleClass("selected", !upgrading);
 			if (upgrading) {
 				$("#install_submit_nav").removeClass("d-none").appendTo("#pg_upgrade_actions");
 				$("#pg_run_area").appendTo("#pg_upgrade_run");
@@ -4568,7 +4272,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				$("#pg_run_area").removeClass("d-none");
 				if (upgrading) {
 					$("#pg_upgrade_actions").addClass("d-none");
-					$("#pg_install_mode_card").closest(".card").addClass("d-none");
+					$("#pg_upgrade_reinstall, #pg_update_rollback").addClass("d-none");
 				} else {
 					$("#pg_install_actions").addClass("d-none");
 					$("#pg_reinstall_box").addClass("d-none");
@@ -4819,16 +4523,7 @@ else {
 
 			print '
 			<div id="pg_stream_result">
-				<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
-					<i class="bi bi-check-circle-fill"></i>
-					<div class="flex-grow-1">
-						<b>' . lang('The upgrade is complete') . '</b> <span class="fg-secondary">' . h($database_version) . ' → ' . h($software_version) . ' · ' . lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)) . '</span>
-						<div class="d-flex gap-3 flex-wrap mt-3">
-							<a class="btn btn-solid theme-primary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
-							<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View Site') . '</a>
-						</div>
-					</div>
-				</div>
+				' . str_replace(array('{from}', '{to}', '{count}'), array(h($database_version), h($software_version), h(lang(array('string' => '{var:1} versions were applied', 'vars' => $upgrade_applied_count)))), pg_install_ui_upgrade_done()) . '
 				' . $output_install_owed_apply . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();
@@ -4863,44 +4558,7 @@ else {
 		}
 		else {
 
-			print
-			get_header() . '
-			<nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body pg-print-none">
-				  <ul class="navbar-nav me-auto">
-					<li class="nav-item"><button onclick="javascript:history.go(-1)" type="button" class="nav-link" title="' . h(lang('Cancel')) . '" aria-label="' . h(lang('Cancel')) . '"><span class=" material-icons">arrow_back</span></button></li>
-				  </ul>
-				  <ul class="navbar-nav ms-auto">	
-					<li class="nav-item pg-menu-wrap no-popover"  title="' . lang('Software Theme') . '">
-						<button class="nav-link nav-link-sm position-relative pg-menu-caret d-none" data-bs-toggle="menu" data-bs-placement="bottom-end" id="bd-theme" type="button"><span class="bi bi-circle-half"></span></button>
-						<ul aria-labelledby="bd-theme" class="menu shadow pg-menu-end p-1 bg-body backdrop mt-nav-link-sm border-dropdown-menu" data-bs-popper="static" style="--bs-menu-min-width: 8rem;">
-							<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="light" type="button"><i class="bi bi-sun-fill m-3"></i>' . lang('Light') . '</button></li>
-							<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center active" data-bs-theme-value="dark" type="button"><i class="bi bi-moon-stars-fill m-3"></i>' . lang('Dark') . '</button></li>
-							<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="auto" type="button"><i class="bi bi-circle-half m-3"></i>' . lang('Auto') . '</button></li>
-						</ul>
-					</li>
-				  </ul>
-			</nav>
-			<main id="content" class="container">
-			    <div class="row">
-			      	<div class="col-12">
-			        	<div class="row mb-3  flex-wrap">
-			        	    <div class="col-12 sm:col-12 text-center md:text-start">
-			        	        <h2 class="d-inline-block ">' . lang('Installation') . '</h2>
-			        	    </div>
-			        	</div>
-			        </div>
-					<div class="col-12 md:col-8 md:offset-2">
-						<div class="card my-12 border-4">
-							<div class="card-body">
-								<h4 class="fg-success text-center"><span class="material-icons" style="line-height:1em;font-size:4em;">check_circle</span><br/>' . lang(array('string'=>'Congratulations, the software has been upgraded successfully from version {var:1} to {var:2}.','vars'=>array($database_version,$software_version) )) . '</h4>
-							</div>
-							<div class="card-footer">
-								<div class="text-center"><a class="btn" href="../" class="button_primary">' . lang('Continue') . '<span class="ms-1 material-icons">arrow_forward</span></a></div>
-							</div>
-						</div>
-					</div>
-			    </div>
-			</main>' . get_footer();
+			print get_header() . pg_install_ui_page($software_version, pg_install_ui_upgraded($database_version, $software_version)) . get_footer();
 
 			
 
@@ -6775,17 +6433,7 @@ function output_install_upgrade_failure($upgrade_result, $database_version, $aut
 
 	if ($locked) {
 
-		$alert = '
-			<div class="alert theme-warning d-flex gap-3 align-items-start mt-5 mb-0">
-				<i class="bi bi-hourglass-split"></i>
-				<div class="flex-grow-1">
-					<b>' . lang('Another upgrade is running') . '</b>
-					<div class="small">' . h($message) . '</div>
-					<div class="d-flex gap-3 flex-wrap mt-3">
-						<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-clockwise me-1"></i>' . lang('Refresh') . '</a>
-					</div>
-				</div>
-			</div>';
+		$alert = pg_install_ui_upgrade_locked($message);
 
 	} else {
 
@@ -6819,8 +6467,7 @@ function output_install_upgrade_failure($upgrade_result, $database_version, $aut
 	}
 
 	// no stream: a plain page with the same alert
-	print get_header() . '
-	<div class="xl:container" style="max-width:960px;">' . $alert . '</div>' . get_footer();
+	print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_state('pg_upgrade_stopped', lang('Software upgrade'), lang('The upgrade did not finish.'), $alert)) . get_footer();
 
 	exit();
 
@@ -7703,31 +7350,19 @@ function get_unique_backup_folder_name($backups_path, $folder_name) {
 
 }
 
-// Outputs the authentication screen that is shown when a site is already installed in the
-// database and this session has not authenticated yet.  Nothing about the site is sent to the
-// browser here, so the backups on the server stay private.  This function never returns.
 // The answer a demonstration site gives to a submitted form: the wizard can be walked
 // through to its last step, but installing is not something it does.
 function output_install_demo_notice() {
 
-	print
-	get_header() . '
-		<div class="container py-12" style="max-width: 40rem">
-			<div class="card">
-				<div class="card-body p-7 text-center">
-					<i class="bi bi-info-circle pg-display-5 fg-primary"></i>
-					<h1 class="h4 mt-5">' . lang('This is a demonstration site') . '</h1>
-					<p class="fg-secondary mb-7">' . lang('The installer can be walked through to its last step here, but it does not install anything. The demonstration site is restored every hour.') . '</p>
-					<a class="btn btn-solid theme-primary rounded-pill" href="index.php">' . lang('Back to the installer') . '</a>
-				</div>
-			</div>
-		</div>' .
-	get_footer();
+	print get_header() . pg_install_ui_page($GLOBALS['software_version'], pg_install_ui_demo()) . get_footer();
 
 	exit();
 
 }
 
+// Outputs the authentication screen that is shown when a site is already installed in the
+// database and this session has not authenticated yet.  Nothing about the site is sent to the
+// browser here, so the backups on the server stay private.  This function never returns.
 function output_install_lock_screen() {
 
 	$error_message = '';
@@ -7840,112 +7475,14 @@ function output_install_lock_screen() {
 
 	}
 
-	$output_error = '';
+	global $software_version;
 
-	if ($error_message != '') {
-
-		$output_error = '<div class="alert theme-danger d-flex gap-3 py-3 px-5"><i class="bi bi-exclamation-triangle-fill"></i><div>' . h($error_message) . '</div></div>';
-
-	}
-
-	$output_wait = '';
-
-	$output_disabled = '';
-
-	if ($wait_seconds > 0) {
-
-		$output_wait = '<div class="alert theme-warning d-flex gap-3 py-3 px-5"><i class="bi bi-hourglass-split"></i><div>' . lang(array(
-			'string' => 'Too many failed attempts. Please try again in {var:1} minutes.',
-			'vars' => (int) ceil($wait_seconds / 60)
-		)) . '</div></div>';
-
-		$output_disabled = ' disabled';
-
-	}
-
-	print
-
-	get_header() . '
-	<style>@layer custom {
-		.install-lock-logo {
-			display: inline-flex;
-		}
-		.install-lock-ghost {
-			height: 54px;
-			border-radius: 1.25rem;
-			border: 2px solid var(--pg-border-color);
-			background: var(--pg-bg-2);
-		}
-		.install-lock-ghosts {
-			filter: blur(5px);
-			opacity: .5;
-			user-select: none;
-		}
-	}</style>
-	<nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body pg-print-none">
-		<ul class="navbar-nav ms-auto">
-			<li class="nav-item pg-menu-wrap no-popover" title="' . lang('Software Theme') . '">
-				<button class="nav-link nav-link-sm position-relative pg-menu-caret d-none" data-bs-toggle="menu" data-bs-placement="bottom-end" id="bd-theme" type="button"><span class="bi bi-circle-half"></span></button>
-				<ul aria-labelledby="bd-theme" class="menu shadow pg-menu-end p-1 bg-body backdrop mt-nav-link-sm border-dropdown-menu" data-bs-popper="static" style="--bs-menu-min-width: 8rem;">
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="light" type="button"><i class="bi bi-sun-fill m-3"></i>' . lang('Light') . '</button></li>
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center active" data-bs-theme-value="dark" type="button"><i class="bi bi-moon-stars-fill m-3"></i>' . lang('Dark') . '</button></li>
-					<li><button class="menu-item pg-menu-item-sm rounded-4 p-0 my-1 d-flex align-items-center" data-bs-theme-value="auto" type="button"><i class="bi bi-circle-half m-3"></i>' . lang('Auto') . '</button></li>
-				</ul>
-			</li>
-		</ul>
-	</nav>
-	<main id="content" class="container py-7 md:py-12">
-		<div class="row justify-content-center">
-			<div class="col-12" style="max-width:540px;">
-				<div class="text-center mb-7">
-					<span class="install-lock-logo mb-5" style="--pg-logo-h: 68px;">' . pg_logo_markup('-in5') . '</span>
-					<h1 class="h4 fw-bold mb-3">' . lang('A Pinegrap site is already installed on this server') . '</h1>
-					<p class="fg-secondary mb-0">' . lang('Verify your identity with an administrator account of the existing site to see the installation and restore options.') . '</p>
-				</div>
-				<div class="card">
-					<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-						<i class="bi bi-lock-fill me-3"></i>' . lang('Authentication') . '
-					</div>
-					<div class="card-body">
-						' . $output_error . $output_wait . '
-						<form method="post" autocomplete="on">
-							' . get_token_field() . '
-							<div class="mb-5">
-								<label class="form-label" for="install_unlock_username">' . lang('Email') . '</label>
-								<input type="text" class="form-control" id="install_unlock_username" name="install_unlock_username" autocomplete="username"' . $output_disabled . '>
-							</div>
-							<div class="mb-5">
-								<label class="form-label" for="install_unlock_password">' . lang('Password') . '</label>
-								<input type="password" class="form-control" id="install_unlock_password" name="install_unlock_password" autocomplete="current-password"' . $output_disabled . '>
-							</div>
-							<button type="submit" class="btn btn-solid theme-primary w-100" name="install_unlock" value="1"' . $output_disabled . '><i class="bi bi-unlock-fill me-3"></i>' . lang('Unlock') . '</button>
-						</form>
-						<div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-5 small">
-							<a class="pg-link-secondary" href="../forgot_password.php" target="_blank">' . lang('forgot password') . '</a>
-							<span class="fg-secondary">' . lang('Attempts remaining') . ': <b>' . get_install_attempts_remaining() . '</b></span>
-						</div>
-						<hr>
-						<div class="alert theme-primary d-flex gap-3 py-3 px-5 small mb-3">
-							<i class="bi bi-shield-lock-fill"></i>
-							<div><b>' . lang('Why this screen?') . '</b> ' . lang('The install script is always public. The names of the backups on your server, the database fields and the restore button are not shown to anyone until an administrator has authenticated. The screen stays unlocked for 30 minutes.') . '</div>
-						</div>
-						<div class="alert theme-warning d-flex gap-3 py-3 px-5 small mb-0">
-							<i class="bi bi-clock-history"></i>
-							<div>' . lang('If you can sign in to the control panel, this step is never asked, because your session is recognized automatically.') . '</div>
-						</div>
-					</div>
-				</div>
-				<div class="install-lock-ghosts mt-7" aria-hidden="true">
-					<div class="d-flex gap-5 mb-5"><div class="install-lock-ghost flex-grow-1"></div><div class="install-lock-ghost" style="width:35%;"></div></div>
-					<div class="d-flex gap-5 mb-5"><div class="install-lock-ghost flex-grow-1"></div></div>
-					<div class="d-flex gap-5 mb-5"><div class="install-lock-ghost" style="width:35%;"></div><div class="install-lock-ghost flex-grow-1"></div></div>
-				</div>
-				<p class="text-center small fg-secondary"><i class="bi bi-lock me-1"></i>' . lang('Installation options appear after the screen is unlocked') . '</p>
-			</div>
-		</div>
-	</main>' .
-
-	get_footer();
+	print get_header() . pg_install_ui_page($software_version, pg_install_ui_lock(array(
+		'token' => get_token_field(),
+		'error' => $error_message,
+		'wait' => ($wait_seconds > 0) ? (int) ceil($wait_seconds / 60) : 0,
+		'remaining' => get_install_attempts_remaining()
+	))) . pg_js_bundle_tags('assets/js/pg_install.min.js') . get_footer();
 
 	exit();
 
@@ -7960,12 +7497,7 @@ function get_header() {
 
 function get_footer() {
 	global $software_version;
-	return '<div id="footer" class="footer p-5 d-flex flex-wrap justify-content-center md:justify-content-between fg-secondary pg-print-none">
-                <h6 class="mx-auto">' . lang(array(
-		'string' => 'Pinegrap Content Management System'
-	)) . '</h6>
-                <h6 class="version_and_copyright mx-auto">v' . $software_version . ' ' . EDITION . ' - <span class="material-icons" >copyright</span>' . date('Y', time()) . '</h6>
-            </div>
+	return '<footer class="pg-install-footer pg-text-meta">' . h(lang('Pinegrap Content Management System')) . ' · v' . h($software_version) . ' ' . h(EDITION) . ' · © ' . date('Y') . '</footer>
 	</div>
 	</div>
     </body>

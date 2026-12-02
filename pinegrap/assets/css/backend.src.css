@@ -41327,4 +41327,109 @@ button.pg-var-chip:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 3px;
 }
+
+/* The installer's other states (includes/install/states.php): the lock
+   screen, the existing site's warning, the upgrade with its checks, the
+   update's roll-back and the demonstration notice, each in the frame's one
+   column; and what the steps' choice rows and the wizard still need. */
+main#content.pg-install {
+  max-width: 1440px;
+}
+.pg-wizard-on .pg-step-panel {
+  display: none;
+}
+.pg-wizard-on .pg-step-panel.active {
+  display: block;
+}
+.pg-source {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  border: 1px solid var(--pg-border-color);
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-bg-body);
+  cursor: pointer;
+}
+.pg-source.selected {
+  border-color: var(--pg-accent);
+  background: color-mix(in srgb, var(--pg-accent) 8%, transparent);
+}
+.pg-source.disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+.pg-source:has(> .pg-choice-input:focus-visible) {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 2px;
+}
+.pg-radio {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  border: 2px solid var(--pg-border-color);
+  border-radius: 50%;
+}
+.pg-source.selected .pg-radio {
+  border-color: var(--pg-accent);
+}
+.pg-source.selected .pg-radio::after {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--pg-accent);
+}
+.pg-drop {
+  padding: 16px;
+  border: 2px dashed var(--pg-border-color);
+  border-radius: var(--pg-radius-card);
+  background: var(--pg-bg-body);
+  text-align: center;
+}
+.pg-install-backups > .pg-install-backup.pg-mode-card:has(> .pg-choice-input:checked) {
+  background: color-mix(in srgb, var(--pg-accent) 8%, transparent);
+}
+.pg-install-hero,
+.pg-install-upgrade-versions,
+.pg-install-upgrade-backup,
+.pg-install-reinstall-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.pg-install-hero {
+  margin-bottom: 12px;
+}
+.pg-install-group,
+.pg-install-upgrade-backup,
+.pg-install-reinstall-check {
+  margin-top: 16px;
+}
+.pg-install-group + .pg-install-group {
+  margin-top: 24px;
+}
+.pg-install-notice {
+  margin: 12px 0 0;
+}
+.pg-install-column > .pg-install-notice:first-child,
+.pg-install-reinstall > .pg-install-notice {
+  margin-top: 0;
+}
+.pg-install-upgrade-new {
+  margin-top: 16px;
+}
+.pg-install-check-info > .bi {
+  color: var(--pg-fg-3);
+}
+.pg-install-footer {
+  padding: 24px 16px;
+  text-align: center;
+}
 }

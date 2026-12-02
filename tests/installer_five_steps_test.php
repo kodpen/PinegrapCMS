@@ -106,5 +106,6 @@ function test_installer_five_steps_summary_and_side()
 	pg_assert_contains('data-step="2"', $summary, 'each row\'s Change returns to its step');
 
 	pg_assert_true(strpos($php, "lang('What is new in this version')") === false, 'no "What is new" card on a new installation');
-	pg_assert_contains("<aside class=\"pg-side\">' . \$output_upgrade_changelog . '</aside>", $php, 'the upgrade screen keeps its own');
+	pg_assert_contains("'changes' => \$output_upgrade_changelog_rows,", $php, 'the upgrade screen keeps its own');
+	pg_assert_true(strpos($php, 'pg-side') === false, 'no side column is left');
 }
