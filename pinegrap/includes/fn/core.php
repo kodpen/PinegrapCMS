@@ -2546,6 +2546,74 @@ function pg_short_month_names()
     );
 }
 
+/**
+ * Whether a date in $language with the $date_format order writes the day as
+ * an ordinal with a full stop and no comma before the year, as German does
+ * ("Dienstag, 1. Dezember 2026"): the software language catalogue's
+ * 'day_dot', in the day-before-month order only; the month-first order the
+ * site chose is kept as it is.
+ *
+ * @param string|null $language    a software language code; the active one when null
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @return bool
+ */
+function pg_date_day_dot($language = null, $date_format = null)
+{
+    if ($language === null) {
+        $language = lang(array('info' => true));
+    }
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+    if ($date_format === 'month_day' || !function_exists('pg_software_language_catalog')) {
+        return false;
+    }
+    $catalog = pg_software_language_catalog();
+
+    return !empty($catalog[(string) $language]['day_dot']);
+}
+
+/**
+ * The date() pattern of a date in the site's order and the language's
+ * punctuation. The names it writes are English; the callers put in the
+ * panel language's names after.
+ *
+ *   'long'  'l, j F, Y'  'l, F j, Y'  German 'l, j. F Y'
+ *   'short' 'D j M Y'    'D M j Y'    German 'D., j. M Y'
+ *   'plain' 'j M Y'      'M j Y'      German 'j. M Y'
+ *
+ * @param string      $size        'long', 'short' or 'plain'
+ * @param string|null $date_format 'day_month' or 'month_day'; DATE_FORMAT when null
+ * @param bool        $year        with the year
+ * @param string|null $language    a software language code; the active one when null
+ * @return string
+ */
+function pg_date_pattern($size, $date_format = null, $year = true, $language = null)
+{
+    if ($date_format === null) {
+        $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
+    }
+    $dot = pg_date_day_dot($language, $date_format);
+    $month = ($size === 'long') ? 'F' : 'M';
+    if ($date_format === 'month_day') {
+        $day_and_month = $month . ' j';
+    } else {
+        $day_and_month = ($dot ? 'j. ' : 'j ') . $month;
+    }
+    $year_format = '';
+    if ($year) {
+        $year_format = (($size === 'long') && !$dot) ? ', Y' : ' Y';
+    }
+    if ($size === 'long') {
+        return 'l, ' . $day_and_month . $year_format;
+    }
+    if ($size === 'short') {
+        return ($dot ? 'D., ' : 'D ') . $day_and_month . $year_format;
+    }
+
+    return $day_and_month . $year_format;
+}
+
 // Create function that will allow us to get a time, like "5 days ago", from a timestamp.
 // Properties:
 // timestamp: The Unix timestamp for the time that you want to compare to now.
@@ -2652,21 +2720,16 @@ function get_relative_time($properties)
         $relative_time = lang(array('string' => '{var:1} day{suffix:1} {var:2}', 'vars' => array($difference_in_days, $past_or_future_message), 'suffix' => array($plural_suffix)));
         // else the difference is at least 1 month, so return the actual date.
     } else {
-        // If the date format is month and then day, then use that format.
-        if (DATE_FORMAT == 'month_day') {
-            $month_and_day_format = 'M j';
-            // Otherwise the date format is day and then month, so use that format.
-        } else {
-            $month_and_day_format = 'j M';
-        }
+        // The date in the site's order and the panel language's punctuation.
+        $date_pattern = pg_date_pattern('plain', DATE_FORMAT);
         // If we should output date for site's timezone, then do that.
         if ($timezone_type == 'site') {
-            $relative_time = date($month_and_day_format . ' Y', $timestamp);
+            $relative_time = date($date_pattern, $timestamp);
             // Otherwise we should output date for user's timezone, so do that.
         } else {
             $date = new DateTime('@' . $timestamp);
             $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
-            $relative_time = $date->format($month_and_day_format . ' Y');
+            $relative_time = $date->format($date_pattern);
         }
     }
 
@@ -2756,31 +2819,13 @@ function get_absolute_time($properties)
     // If the type is just date, then just get a date.
     if ($type == 'date') {
         if ($size == 'long') {
-            // If the date format is month and then day, then use that format.
-            if (DATE_FORMAT == 'month_day') {
-                $month_and_day_format = 'F j';
-                // Otherwise the date format is day and then month, so use that format.
-            } else {
-                $month_and_day_format = 'j F';
-            }
-            $year_format = '';
-            if ($year) {
-                $year_format = ', Y';
-            }
-            $absolute_time = date('l, ' . $month_and_day_format . $year_format, $timestamp);
+            // The date in the site's order and the panel language's punctuation.
+            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
+            $absolute_time = date($date_pattern, $timestamp);
         } else {
-            // If the date format is month and then day, then use that format.
-            if (DATE_FORMAT == 'month_day') {
-                $month_and_day_format = 'M j';
-                // Otherwise the date format is day and then month, so use that format.
-            } else {
-                $month_and_day_format = 'j M';
-            }
-            $year_format = '';
-            if ($year) {
-                $year_format = ' Y';
-            }
-            $absolute_time = date('D ' . $month_and_day_format . $year_format, $timestamp);
+            // The date in the site's order and the panel language's punctuation.
+            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
+            $absolute_time = date($date_pattern, $timestamp);
         }
         // else If the type is just time, then just get a time.
     } elseif ($type == 'time') {
@@ -2814,22 +2859,13 @@ function get_absolute_time($properties)
             $timezone_type = 'site';
         }
         if ($size == 'long') {
-            // If the date format is month and then day, then use that format.
-            if (DATE_FORMAT == 'month_day') {
-                $month_and_day_format = 'F j';
-                // Otherwise the date format is day and then month, so use that format.
-            } else {
-                $month_and_day_format = 'j F';
-            }
-            $year_format = '';
-            if ($year) {
-                $year_format = ', Y';
-            }
+            // The date in the site's order and the panel language's punctuation.
+            $date_pattern = pg_date_pattern('long', DATE_FORMAT, $year);
             // The date and the time are joined below, after the names are
             // translated, with the language's word for "at".
             // If we should output time for site's timezone, then do that.
             if ($timezone_type == 'site') {
-                $absolute_time = date('l, ' . $month_and_day_format . $year_format, $timestamp);
+                $absolute_time = date($date_pattern, $timestamp);
                 $long_time = date($hour_system_format . ' T', $timestamp);
                 // Otherwise we should output time for user's timezone, so do that.
             } else {
@@ -2837,29 +2873,20 @@ function get_absolute_time($properties)
                 $date = new DateTime('@' . $timestamp);
                 $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
 
-                $absolute_time = $date->format('l, ' . $month_and_day_format . $year_format);
+                $absolute_time = $date->format($date_pattern);
                 $long_time = $date->format($hour_system_format . ' T');
             }
         } else {
-            // If the date format is month and then day, then use that format.
-            if (DATE_FORMAT == 'month_day') {
-                $month_and_day_format = 'M j';
-                // Otherwise the date format is day and then month, so use that format.
-            } else {
-                $month_and_day_format = 'j M';
-            }
-            $year_format = '';
-            if ($year) {
-                $year_format = ' Y';
-            }
+            // The date in the site's order and the panel language's punctuation.
+            $date_pattern = pg_date_pattern('short', DATE_FORMAT, $year);
             // If we should output time for site's timezone, then do that.
             if ($timezone_type == 'site') {
-                $absolute_time = date('D ' . $month_and_day_format . $year_format . ' ' . $hour_system_format . ' T', $timestamp);
+                $absolute_time = date($date_pattern . ' ' . $hour_system_format . ' T', $timestamp);
                 // Otherwise we should output time for user's timezone, so do that.
             } else {
                 $date = new DateTime('@' . $timestamp);
                 $date->setTimezone(pg_timezone_object(USER_TIMEZONE));
-                $absolute_time = $date->format('D ' . $month_and_day_format . $year_format . ' ' . $hour_system_format . ' T');
+                $absolute_time = $date->format($date_pattern . ' ' . $hour_system_format . ' T');
             }
         }
     }

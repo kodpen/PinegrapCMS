@@ -1,0 +1,83 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The date patterns of get_absolute_time(), get_relative_time() and the
+ * list period heading per panel language: German writes the day as an
+ * ordinal with a full stop and no comma before the year ("Dienstag,
+ * 1. Dezember 2026", "Mo., 17. Mai 2021", "31. Okt. – 1. Dez. 2026");
+ * English and Turkish keep their patterns.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+function date_language_pattern_test_range($start, $stop)
+{
+	return array(
+		'start_month' => date('m', strtotime($start)), 'start_day' => date('d', strtotime($start)), 'start_year' => date('Y', strtotime($start)),
+		'stop_month' => date('m', strtotime($stop)), 'stop_day' => date('d', strtotime($stop)), 'stop_year' => date('Y', strtotime($stop)),
+	);
+}
+
+function test_date_language_german_takes_the_day_dot_in_day_month_order()
+{
+	pg_assert_true(pg_date_day_dot('de', 'day_month'), 'German, day first');
+	pg_assert_same(false, pg_date_day_dot('de', 'month_day'), 'German, month first keeps the chosen order');
+	pg_assert_same(false, pg_date_day_dot('tr', 'day_month'), 'Turkish');
+	pg_assert_same(false, pg_date_day_dot('en', 'day_month'), 'English');
+	pg_assert_same(false, pg_date_day_dot('xx', 'day_month'), 'an unknown code');
+}
+
+function test_date_language_german_patterns()
+{
+	pg_assert_same('l, j. F Y', pg_date_pattern('long', 'day_month', true, 'de'), 'long');
+	pg_assert_same('l, j. F', pg_date_pattern('long', 'day_month', false, 'de'), 'long, no year');
+	pg_assert_same('D., j. M Y', pg_date_pattern('short', 'day_month', true, 'de'), 'short');
+	pg_assert_same('D., j. M', pg_date_pattern('short', 'day_month', false, 'de'), 'short, no year');
+	pg_assert_same('j. M Y', pg_date_pattern('plain', 'day_month', true, 'de'), 'plain');
+
+	// The pattern drawn: the English day and month names, as date() writes
+	// them before the panel language's names are put in.
+	$timestamp = mktime(12, 0, 0, 12, 1, 2026);
+	pg_assert_same('Tuesday, 1. December 2026', date(pg_date_pattern('long', 'day_month', true, 'de'), $timestamp), 'long drawn');
+	pg_assert_same('Mon., 17. May 2021', date(pg_date_pattern('short', 'day_month', true, 'de'), mktime(12, 0, 0, 5, 17, 2021)), 'short drawn');
+}
+
+function test_date_language_english_and_turkish_patterns_are_kept()
+{
+	foreach (array('en', 'tr') as $language) {
+		pg_assert_same('l, j F, Y', pg_date_pattern('long', 'day_month', true, $language), $language . ' long');
+		pg_assert_same('l, j F', pg_date_pattern('long', 'day_month', false, $language), $language . ' long, no year');
+		pg_assert_same('l, F j, Y', pg_date_pattern('long', 'month_day', true, $language), $language . ' long, month first');
+		pg_assert_same('D j M Y', pg_date_pattern('short', 'day_month', true, $language), $language . ' short');
+		pg_assert_same('D M j Y', pg_date_pattern('short', 'month_day', true, $language), $language . ' short, month first');
+		pg_assert_same('D j M', pg_date_pattern('short', 'day_month', false, $language), $language . ' short, no year');
+		pg_assert_same('j M Y', pg_date_pattern('plain', 'day_month', true, $language), $language . ' plain');
+		pg_assert_same('M j Y', pg_date_pattern('plain', 'month_day', true, $language), $language . ' plain, month first');
+	}
+	pg_assert_same('l, F j, Y', pg_date_pattern('long', 'month_day', true, 'de'), 'German, month first keeps the comma');
+}
+
+function test_date_language_german_list_period_heading()
+{
+	$range = date_language_pattern_test_range('2026-10-31', '2026-12-01');
+	pg_assert_same('31. ' . lang('Oct') . ' – 1. ' . lang('Dec') . ' 2026', pg_list_period_heading($range, 'day_month', true, 'de'), 'short, the year once');
+	pg_assert_same('31. October 2026 – 1. December 2026', pg_list_period_heading($range, 'day_month', false, 'de'), 'long');
+	pg_assert_same('31 ' . lang('Oct') . ' – 1 ' . lang('Dec') . ' 2026', pg_list_period_heading($range, 'day_month', true, 'tr'), 'Turkish kept');
+	pg_assert_same(lang('Oct') . ' 31 – ' . lang('Dec') . ' 1, 2026', pg_list_period_heading($range, 'month_day', true, 'de'), 'German, month first kept');
+}
+
+function test_date_language_helpers_use_the_pattern()
+{
+	$core = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/core.php');
+	foreach (array("'l, ' . \$month_and_day_format", "'D ' . \$month_and_day_format", "\$month_and_day_format . ' Y'") as $fixed) {
+		pg_assert_same(false, strpos($core, $fixed), 'core.php builds no date pattern of its own: ' . $fixed);
+	}
+}

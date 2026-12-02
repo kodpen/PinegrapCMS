@@ -31,13 +31,16 @@ function pg_software_language_codes()
 
 // The shipped list: code => its own name, its writing direction and the
 // first day of its week (0 Sunday, 1 Monday). A language joins it when its
-// wording ships; English needs none, its keys are the wording.
+// wording ships; English needs none, its keys are the wording. 'day_dot'
+// marks a language that writes the day before the month as an ordinal with
+// a full stop and no comma before the year ("1. Dezember 2026",
+// pg_date_pattern()).
 function pg_software_language_catalog()
 {
     return array(
         'en' => array('name' => 'English', 'dir' => 'ltr', 'first_day' => 0),
         'tr' => array('name' => 'Türkçe', 'dir' => 'ltr', 'first_day' => 1),
-        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1),
+        'de' => array('name' => 'Deutsch', 'dir' => 'ltr', 'first_day' => 1, 'day_dot' => true),
     );
 }
 

@@ -303,9 +303,12 @@ function pg_list_period_range_from_dates($start, $stop)
  * @param string $which       'start' or 'stop'
  * @param string $date_format 'day_month' or 'month_day'
  * @param bool   $short       the month's short name
+ * @param string|null $language a software language code; the active one
+ *                              when null ('31. Okt. 2026' in German,
+ *                              pg_date_day_dot())
  * @return string
  */
-function pg_list_period_date($range, $which, $date_format, $short = false)
+function pg_list_period_date($range, $which, $date_format, $short = false, $language = null)
 {
     $number = (int) ($range[$which . '_month'] ?? 0);
     $short_names = array_combine(range(1, 12), array_values(pg_short_month_names()));
@@ -319,7 +322,7 @@ function pg_list_period_date($range, $which, $date_format, $short = false)
         return $month . ' ' . $day . ', ' . $year;
     }
 
-    return $day . ' ' . $month . ' ' . $year;
+    return $day . (pg_date_day_dot($language, $date_format) ? '. ' : ' ') . $month . ' ' . $year;
 }
 
 /**
@@ -335,16 +338,18 @@ function pg_list_period_date($range, $which, $date_format, $short = false)
  * @param string|null $date_format 'day_month' or 'month_day'; the site's
  *                                 DATE_FORMAT when null
  * @param bool        $short       short month names, the year once
+ * @param string|null $language    a software language code; the active
+ *                                 one when null
  * @return string
  */
-function pg_list_period_heading($range, $date_format = null, $short = false)
+function pg_list_period_heading($range, $date_format = null, $short = false, $language = null)
 {
     if ($date_format === null) {
         $date_format = defined('DATE_FORMAT') ? DATE_FORMAT : 'month_day';
     }
 
-    $start = pg_list_period_date($range, 'start', $date_format, $short);
-    $stop = pg_list_period_date($range, 'stop', $date_format, $short);
+    $start = pg_list_period_date($range, 'start', $date_format, $short, $language);
+    $stop = pg_list_period_date($range, 'stop', $date_format, $short, $language);
 
     if ($start === $stop) {
         return $start;
