@@ -4208,6 +4208,13 @@ function pg_pb_render_styles()
             /* The picture strip of a variant row; its tiles are look A recipes
                (backend.src.css "variant strip"). */
             .pg-pb-strip { display: flex; flex-wrap: wrap; gap: .375rem; align-items: center; padding-top: .375rem; }
+            /* As a table row the cells share the form column: without a floor
+               the strip stood one tile a line and the price box shrank to its
+               first digit. */
+            @media (min-width: 1024px) {
+                .pg-pb-vtable .pg-pb-strip { min-width: 5.125rem; }
+                .pg-pb-vtable .input-group:has(> .pg-pb-v-price) { min-width: 6.5rem; }
+            }
 
             /* Variant table: the header row is hidden below lg and each cell
                becomes a block, so a row reads as a small card. Bootstrap has
