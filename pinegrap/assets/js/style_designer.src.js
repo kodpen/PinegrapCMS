@@ -84961,6 +84961,7 @@ const StyleDesigner = (function () {
         top.appendChild(_sdProtoEl('span', 'sd-proto-flow-n', String(i + 1)));
         var show = _sdProtoFlowButton('sd-proto-flow-page', pageName, function () {
             var id = 'p:p' + row.p;
+            _sdProtoShowFrame(id);
             var canvas = _sdProto.canvas;
             if (!canvas || !_sdProto.byId[id]) return;
             canvas.focus(id);

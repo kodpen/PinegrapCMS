@@ -1068,6 +1068,9 @@ function test_proto_hotspots_view_flows_tab()
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}
+	// A step's page in a folded branch of the site map, or an e-mail page
+	// left out, is drawn first, as a search hit is.
+	pg_assert_contains("var id = 'p:p' + row.p;\n            _sdProtoShowFrame(id);", $source, 'a step\'s page left out of the map is drawn before it is shown');
 	// A page picked from another design is not this design's until it is
 	// saved here: the server's normaliser drops it, so the tab never offers
 	// it, a press on its frame says to save it, and it is no known page.
