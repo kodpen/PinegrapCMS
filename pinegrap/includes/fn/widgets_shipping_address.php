@@ -519,12 +519,30 @@ function _pg_sa_start_values($lf, $recipient, $ship_to_id, $arrival_dates)
             if ($chosen['custom']) $values['custom_arrival_date'] = (string)$chosen['arrival_date'];
         }
     }
-    if ($values['arrival_date'] === '') {
-        foreach ($arrival_dates as $d) {
-            if ($d['default_selected']) { $values['arrival_date'] = (string)$d['id']; break; }
-        }
-    }
+    $chosen_id = $values['arrival_date'];
+    $values['arrival_date'] = pg_sa_start_arrival_choice($chosen_id, $arrival_dates);
+    if ($values['arrival_date'] !== $chosen_id) $values['custom_arrival_date'] = '';
     return $values;
+}
+
+/**
+ * The arrival choice the form starts with: the recipient's stored one while
+ * the list still offers it, else the list's default, else none. A stored
+ * choice that has ended or been switched off has no radio to check.
+ *
+ * @param string $chosen_id     ship_tos.arrival_date_id, '' for none
+ * @param array  $arrival_dates rows of _pg_sa_arrival_dates() (id, default_selected)
+ * @return string
+ */
+function pg_sa_start_arrival_choice($chosen_id, $arrival_dates)
+{
+    $chosen_id = (string)$chosen_id;
+    $default = '';
+    foreach ((array)$arrival_dates as $d) {
+        if ($chosen_id !== '' && (string)$d['id'] === $chosen_id) return $chosen_id;
+        if ($default === '' && !empty($d['default_selected'])) $default = (string)$d['id'];
+    }
+    return $default;
 }
 
 // Put the stored answers of a custom shipping or billing form into the

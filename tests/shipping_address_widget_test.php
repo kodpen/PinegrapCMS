@@ -227,3 +227,15 @@ function test_shipping_address_widget_custom_day_bounds()
 	pg_assert_true(strpos($php, 'WHERE " . pg_arrival_dates_offered_sql(ECOMMERCE_END_OF_DAY_TIME)') !== false, 'the list is the offered window');
 	pg_assert_true(strpos($php, 'custom_maximum_arrival_date') !== false, 'the latest day is read');
 }
+
+// The choice the form starts with: the recipient's stored one while it is
+// still offered, else the default. A stored choice that had ended left no
+// radio checked and kept the default from being picked.
+function test_shipping_address_widget_start_choice()
+{
+	$dates = array(array('id' => '3', 'default_selected' => '0'), array('id' => '5', 'default_selected' => '1'));
+	pg_assert_same('3', pg_sa_start_arrival_choice('3', $dates), 'a stored choice still offered');
+	pg_assert_same('5', pg_sa_start_arrival_choice('9', $dates), 'an ended choice gives way to the default');
+	pg_assert_same('5', pg_sa_start_arrival_choice('', $dates), 'none stored');
+	pg_assert_same('', pg_sa_start_arrival_choice('9', array(array('id' => '3', 'default_selected' => '0'))), 'no default');
+}
