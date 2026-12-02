@@ -16,4 +16,4 @@ description: Share pictures (og:image, Twitter card, record JSON-LD image) wider
 
 ## Do feeds use it?
 - No: an RSS enclosure's `length` is the original file's size, so feeds name the original.
-- Plan structured-data-feed-quality step IM1; test `tests/seo_share_image_size_test.php`.
+- PR #12840 (plan structured-data-feed-quality, step IM1); test `tests/seo_share_image_size_test.php`.
