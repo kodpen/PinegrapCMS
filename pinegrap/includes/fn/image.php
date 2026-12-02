@@ -25,8 +25,10 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 /**
  * A GD image from a picture's bytes, or false.
  *
- * Before PHP 8.2 a WebP GD cannot decode (animated, cut short) is a fatal
- * error, so such bytes are not handed to it (pg_image_webp_gd_readable()).
+ * WebP bytes GD cannot decode (animated, cut short) are not handed to it
+ * (pg_image_webp_gd_readable()), on every PHP version: before 8.2 they are a
+ * fatal error, and from 8.6 the bundled GD decodes an animation's first
+ * frame, which would give an animated WebP a still's answer.
  * imagecreatefromstring() reads WebP only from PHP 7.3; before it a WebP is
  * decoded with imagecreatefromwebp(), from $path when the bytes are that
  * file's, else from a temporary copy.
@@ -45,7 +47,7 @@ function pg_image_from_string($binary, $path = '')
 
     $webp = (substr($binary, 0, 4) === 'RIFF') && (substr($binary, 8, 4) === 'WEBP');
 
-    if ($webp && (PHP_VERSION_ID < 80200) && !pg_image_webp_gd_readable($binary)) {
+    if ($webp && !pg_image_webp_gd_readable($binary)) {
         return false;
     }
 
