@@ -314,6 +314,13 @@ if (empty($idt_result['ok'])) {
 $idt_state['done'] = true;
 $idt_state['parked'] = array();
 
+// The template was the last thing the installation owed: its state (kept while
+// the note waited, so a cut request could still be posted again) ends here.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+if (pg_install_owed_settled_by_template(pg_restore_state_read())) {
+    pg_restore_state_clear();
+}
+
 // The template's purpose, if the set-up journey knows it, is picked when
 // the dashboard first asks what the site is for.
 if (function_exists('pg_launch_journey_template_noted')) {

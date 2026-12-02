@@ -3531,6 +3531,25 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		// has answered the confirmation waits; when it fails the site is the starter site as it
 		// was installed, and it can be asked again.
 
+		// A row of the design template: the installing screen writes it into its console; the
+		// installer opened again has none, so it joins the list of the notice above.
+		function pg_install_design_row(index, label, detail, state) {
+			if (document.getElementById("pg_run_console")) {
+				pg_install_stream_step(index, pg_install_seconds(), label, detail, state, 100);
+				return;
+			}
+			var notice = $("#pg_install_owed .alert .flex-grow-1").first();
+			if (notice.length === 0) { return; }
+			var list = $("#pg_install_owed ul");
+			if (list.length === 0) {
+				list = $("<ul class=\"small mt-2 mb-0\"></ul>");
+				notice.children("b").first().after(list);
+			}
+			var item = $("<li></li>").text(label);
+			if (detail) { item.append(" ").append($("<span class=\"fg-secondary\"></span>").text(detail)); }
+			list.first().append(item);
+		}
+
 		function pg_install_apply_design() {
 			var holder = $("#pg_design_apply");
 			if (holder.length === 0) { return; }
@@ -3547,12 +3566,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				data: { key: holder.attr("data-key") }
 			}).done(function(answer) {
 				if ((answer) && (answer.ok)) {
-					pg_install_stream_step("design_1", pg_install_seconds(), "' . escape_javascript(lang('Installed the design template')) . '",
-						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok", 100);
-					pg_install_stream_step("design_2", pg_install_seconds(), "' . escape_javascript(lang('Removed the pages and page styles of the starter site')) . '",
-						"' . escape_javascript(lang('{var:1} pages, {var:2} page styles')) . '".replace("{var:1}", answer.removed.pages).replace("{var:2}", answer.removed.styles), "ok", 100);
+					pg_install_design_row("design_1", "' . escape_javascript(lang('Installed the design template')) . '",
+						answer.design + (answer.look ? " · " + answer.look : "") + (answer.palette ? " · " + answer.palette : "") + " · " + "' . escape_javascript(lang('{var:1} pages')) . '".replace("{var:1}", answer.pages) + (answer.home ? " · ' . escape_javascript(lang('Home Page')) . ': " + answer.home : ""), "ok");
+					pg_install_design_row("design_2", "' . escape_javascript(lang('Removed the pages and page styles of the starter site')) . '",
+						"' . escape_javascript(lang('{var:1} pages, {var:2} page styles')) . '".replace("{var:1}", answer.removed.pages).replace("{var:2}", answer.removed.styles), "ok");
 					if (answer.mail) {
-						pg_install_stream_step("design_3", pg_install_seconds(), "' . escape_javascript(lang('Switched on the shipping e-mail')) . '", "' . escape_javascript(lang('My Campaign Profiles')) . '", "ok", 100);
+						pg_install_design_row("design_3", "' . escape_javascript(lang('Switched on the shipping e-mail')) . '", "' . escape_javascript(lang('My Campaign Profiles')) . '", "ok");
 					}
 					holder.addClass("d-none").empty();
 					done.removeClass("d-none");
@@ -3585,7 +3604,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				"<b>' . escape_javascript(lang('The design template could not be installed.')) . '</b>" +
 				"<div class=\"small mt-1\">" + safe.innerHTML + "</div>" +
 				"<div class=\"small mt-1\">' . escape_javascript(lang('The site is installed as the starter site, with its own pages and page styles.')) . '</div>" +
-				(retry ? "<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" : "") +
+				(retry ? "<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_install_apply_design();\"><i class=\"bi bi-arrow-repeat\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" : "") +
 				"</div></div>");
 			$("#pg_run_result .pg-install-done, #pg_install_owed .pg-install-done").removeClass("d-none");
 			pg_install_say_now("");
@@ -6461,14 +6480,24 @@ else {
 
 		}
 
+		// The design template is owed until its request puts it in place
+		// (includes/install_design_template.php ends the state) or it is given up after a day:
+		// while its note waits, a request cut before its last frame is posted again with the
+		// installation's id, and the run writes the note again with a new key.
+		$install_note_waits = pg_install_owed_note_waits($install_restore['owed'], is_file(pg_install_owed_design_note_path()), time());
+
 		// Another door running the last steps right now keeps the state until it is done.
-		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0)) {
+		if (($install_owed_result['busy'] == false) && (count($install_owed_result['pending']) == 0) && ($install_note_waits == false)) {
 
 			pg_restore_state_clear();
 
 		}
 
-		unset($_SESSION['software']['install']['continue_id']);
+		if ($install_note_waits == false) {
+
+			unset($_SESSION['software']['install']['continue_id']);
+
+		}
 
 		// If no mail server was entered under the advanced options, then we do not try to send the
 		// confirmation, because there is nothing to send it with and the message would only be
