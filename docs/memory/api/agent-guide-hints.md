@@ -15,13 +15,14 @@ module: agent_guide_hints
 - `tests/agent_guide_hints_test.php` fails on a guide section its topic does not declare, a hint over 200 characters, a named tool that is no route, and a 422 code missing from `api_error_catalogue()`.
 
 ## Which codes have a hint?
-- The designer's: `design_page_changed`, `design_node_unknown`, `design_keep_inside` (guide `designer#page` / `designer#mistakes`), `design_op_invalid`, `design_page_invalid` (`designer#ops`).
+- The designer's: `design_page_changed`, `design_node_unknown`, `design_keep_inside` (guide `designer#page` / `designer#mistakes`), `design_text_not_found`, `design_op_invalid`, `design_page_invalid` (`designer#ops`).
 - Every route's: `validation_failed`, `invalid_cursor` (`start#calls`), `invalid_dry_run`, `dry_run_unsupported` (`start#writes`), `insufficient_scope` (`start#jobs`).
 
 ## Which codes does design.proposals.create answer?
 - Before AG13a every refused operation was 422 `validation_failed`. Now, field still `ops[N]`:
   - `design_node_unknown`: node, parent, before or after names an id the page lacks.
   - `design_keep_inside`: text of a `<pg-keep>` part, a bound text or attribute, or something inserted inside a part.
+  - `design_text_not_found`: a `replace_text` whose words are nowhere in the page's words (or in the element `node` names and what it holds); details in `design-replace-text.md`.
   - `design_op_invalid`: any other wrong operation; `design_page_invalid`: the operations together make no valid page.
   - `validation_failed` stays for an empty list or more than 40 operations.
 - The code comes from `pg_design_ai_apply_ops()` (`code` beside `error`, through `_pg_dai_op()` and `_pg_dai_position()`), passed on by `pg_design_ai_proposal_create()`; `api_design_proposal_fail()` writes each code out so `check_api_schema.php` finds it answered. The built-in assistant reads only `error`.

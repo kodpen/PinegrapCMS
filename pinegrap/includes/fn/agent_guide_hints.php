@@ -45,6 +45,10 @@ function pg_agent_guide_hints() {
 			'hint'  => 'A <pg-keep> part or a bound element is kept whole: change its settings with set_props, or move or remove it.',
 			'guide' => 'designer#mistakes'
 		),
+		'design_text_not_found' => array(
+			'hint'  => 'Those words are not on the page as written: read it with {tool:design.pages.get} and copy them, or set match_case false.',
+			'guide' => 'designer#ops'
+		),
 		'design_op_invalid' => array(
 			'hint'  => 'Correct the operation that field names (ops[N]) as the message says; the operations section lists the fields of each.',
 			'guide' => 'designer#ops'
