@@ -296,6 +296,12 @@ function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location
 
     pg_product_stock_changed($product_id, $before, null, $source, $location);
 
+    // A marketplace's own cancel sends the stock back to the marketplaces
+    // first in their queue, as its put-back always did.
+    if ((string) $source === 'marketplace') {
+        pg_marketplace_product_changed($product_id, 1);
+    }
+
     return $units;
 }
 
