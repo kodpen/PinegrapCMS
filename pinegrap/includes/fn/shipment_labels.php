@@ -2421,6 +2421,43 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
 }
 
 /**
+ * The end of the pickup fields' names for a request: '' for the orders
+ * list's one dialog, "_<ship_to_id>" for an address on the order screen,
+ * whose dialogs all post with shipment-label-form and would otherwise send
+ * the last address's date and window. Pure.
+ *
+ * @param string $request bulk_pickup or pickup-<ship_to_id>
+ * @return string
+ */
+function pg_shipment_label_pickup_suffix($request)
+{
+    return (preg_match('/^pickup-([1-9][0-9]*)$/', (string) $request, $match) === 1) ? '_' . $match[1] : '';
+}
+
+/**
+ * The date, window and "book another" box a request posted, read from its
+ * own dialog's fields. Pure.
+ *
+ * @param array  $post    the posted fields
+ * @param string $request bulk_pickup or pickup-<ship_to_id>
+ * @return array date, from, to (text, '' when missing), again (bool)
+ */
+function pg_shipment_label_pickup_input($post, $request)
+{
+    $suffix = pg_shipment_label_pickup_suffix($request);
+    $out = array();
+
+    foreach (array('date', 'from', 'to') as $name) {
+        $value = isset($post['pickup_' . $name . $suffix]) ? $post['pickup_' . $name . $suffix] : '';
+        $out[$name] = is_scalar($value) ? (string) $value : '';
+    }
+
+    $out['again'] = !empty($post['pickup_again' . $suffix]);
+
+    return $out;
+}
+
+/**
  * The pickup dialog: date, window, the "book another" box and the send
  * button, its fields posted with the form named (the orders list's own, or
  * the order screen's shipment-label-form). It prints the date order and the
@@ -2437,6 +2474,7 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
 function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
 {
     $owner = ($form !== '') ? ' form="' . h($form) . '"' : '';
+    $suffix = pg_shipment_label_pickup_suffix($request);
     $tomorrow = date('Y-m-d', strtotime('+1 day'));
 
     return '<dialog id="' . h($id) . '" class="dialog" aria-labelledby="' . h($id) . '_title">
@@ -2450,19 +2488,19 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
                 <div class="row g-5">
                     <div class="col-12 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_date">' . lang('Date') . '</label>
-                        <input type="date" data-pg-date class="form-control" id="' . h($id) . '_date" name="pickup_date" value="' . h($tomorrow) . '" min="' . h(date('Y-m-d')) . '"' . $owner . '>
+                        <input type="date" data-pg-date class="form-control" id="' . h($id) . '_date" name="pickup_date' . $suffix . '" value="' . h($tomorrow) . '" min="' . h(date('Y-m-d')) . '"' . $owner . '>
                     </div>
                     <div class="col-6 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_from">' . lang('Earliest time') . '</label>
-                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_from" name="pickup_from" value="09:00"' . $owner . '>
+                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_from" name="pickup_from' . $suffix . '" value="09:00"' . $owner . '>
                     </div>
                     <div class="col-6 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_to">' . lang('Latest time') . '</label>
-                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_to" name="pickup_to" value="17:00"' . $owner . '>' . get_date_picker_format() . pg_fields_script() . '
+                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_to" name="pickup_to' . $suffix . '" value="17:00"' . $owner . '>' . get_date_picker_format() . pg_fields_script() . '
                     </div>
                     <div class="col-12">
                         <div class="form-field">
-                            <input class="check" type="checkbox" id="' . h($id) . '_again" name="pickup_again" value="1"' . $owner . '>
+                            <input class="check" type="checkbox" id="' . h($id) . '_again" name="pickup_again' . $suffix . '" value="1"' . $owner . '>
                             <label for="' . h($id) . '_again">' . lang('Book another pickup') . '</label>
                             <div class="form-text">' . lang('Needed only for labels that already have a pickup booked: a second pickup may be charged again.') . '</div>
                         </div>

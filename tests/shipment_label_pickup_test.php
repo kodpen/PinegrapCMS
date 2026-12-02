@@ -146,9 +146,35 @@ function test_shipment_label_pickup_dialog()
 
 	pg_assert_contains('value="pickup-20"', $html);
 	pg_assert_same(5, substr_count($html, 'form="shipment-label-form"'));
-	pg_assert_contains('name="pickup_again"', $html);
+	pg_assert_contains('name="pickup_again_20"', $html);
 	pg_assert_contains('&lt;b&gt;booked', $html);
 	pg_assert_contains('_from">Earliest time</label>', $html, 'the window has its own words, not the e-mail From');
 	pg_assert_contains('_to">Latest time</label>', $html);
 	pg_assert_false(strpos($html, 'form="') !== false && strpos(pg_shipment_label_pickup_dialog('d', '', 'bulk_pickup'), 'form="') !== false, 'the list dialog uses its own form');
+}
+
+// Each address's dialog on the order screen posts its own fields: every
+// dialog's fields belong to shipment-label-form, so with shared names the
+// last address's date and window were the ones sent.
+function test_shipment_label_pickup_dialog_fields_per_address()
+{
+	$html = pg_shipment_label_pickup_dialog('shipment_pickup_20', 'shipment-label-form', 'pickup-20');
+
+	foreach (array('pickup_date_20', 'pickup_from_20', 'pickup_to_20', 'pickup_again_20') as $name) {
+		pg_assert_contains('name="' . $name . '"', $html);
+	}
+
+	pg_assert_false(strpos($html, 'name="pickup_date"') !== false, 'no shared name on the order screen');
+	pg_assert_contains('name="pickup_date"', pg_shipment_label_pickup_dialog('d', '', 'bulk_pickup'), 'the list dialog keeps its names');
+
+	$post = array(
+		'pickup_date'     => '2026-12-03', 'pickup_from' => '09:00', 'pickup_to' => '17:00',
+		'pickup_date_20'  => '2026-12-10', 'pickup_from_20' => '13:00', 'pickup_to_20' => '15:00',
+		'pickup_date_21'  => '2026-12-04', 'pickup_again_21' => '1',
+	);
+
+	pg_assert_same(array('date' => '2026-12-10', 'from' => '13:00', 'to' => '15:00', 'again' => false), pg_shipment_label_pickup_input($post, 'pickup-20'));
+	pg_assert_same(array('date' => '2026-12-03', 'from' => '09:00', 'to' => '17:00', 'again' => false), pg_shipment_label_pickup_input($post, 'bulk_pickup'));
+	pg_assert_same(true, pg_shipment_label_pickup_input($post, 'pickup-21')['again'], 'the box of its own dialog');
+	pg_assert_same('', pg_shipment_label_pickup_input(array('pickup_date_20' => array('x')), 'pickup-20')['date'], 'not text');
 }

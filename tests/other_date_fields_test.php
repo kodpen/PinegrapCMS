@@ -60,8 +60,8 @@ function test_other_date_fields_last_browser_pickers_are_hooked()
 		'product_builder.php'                => array('<input type="date" data-pg-date name="preorder_date" id="preorder_date" class="form-control" min="'),
 		'includes/fn/store_credit_staff.php' => array('<input type="date" data-pg-date name="credit_last_day" id="credit_last_day" class="form-control\''),
 		'includes/fn/shipment_labels.php'    => array(
-			'<input type="time" data-pg-time class="form-control" id="\' . h($id) . \'_from" name="pickup_from" value="09:00"',
-			'<input type="time" data-pg-time class="form-control" id="\' . h($id) . \'_to" name="pickup_to" value="17:00"',
+			'<input type="time" data-pg-time class="form-control" id="\' . h($id) . \'_from" name="pickup_from\' . $suffix . \'" value="09:00"',
+			'<input type="time" data-pg-time class="form-control" id="\' . h($id) . \'_to" name="pickup_to\' . $suffix . \'" value="17:00"',
 		),
 	);
 
@@ -84,7 +84,7 @@ function test_other_date_fields_last_browser_pickers_are_hooked()
 	$start = strpos($dialog, 'function pg_shipment_label_pickup_dialog(');
 	$body = substr($dialog, (int) $start, (int) strpos($dialog, "\n}\n", (int) $start) - (int) $start);
 	pg_assert_true($start !== false, 'shipment_labels.php defines the pickup dialog');
-	pg_assert_contains('name="pickup_to" value="17:00"\' . $owner . \'>\' . get_date_picker_format() . pg_fields_script() . \'', $body, 'the pickup dialog prints the date order with the field script');
+	pg_assert_contains('name="pickup_to\' . $suffix . \'" value="17:00"\' . $owner . \'>\' . get_date_picker_format() . pg_fields_script() . \'', $body, 'the pickup dialog prints the date order with the field script');
 }
 
 // A file's code without its comments: PHP comments through the tokenizer,

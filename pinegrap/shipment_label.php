@@ -60,7 +60,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     // label_boxes_<ship_to_id>) and pickup-<ship_to_id> from the order
     // screen; bulk_create, bulk_print, bulk_zpl and bulk_pickup with
     // orders[] from the orders list; a pickup with pickup_date,
-    // pickup_from, pickup_to and pickup_again.
+    // pickup_from, pickup_to and pickup_again, each ending in
+    // _<ship_to_id> for an address (pg_shipment_label_pickup_input()).
     $request = is_scalar($_POST['label_request'] ?? null) ? (string) $_POST['label_request'] : '';
     $orders = (isset($_POST['orders']) && is_array($_POST['orders'])) ? array_slice(array_map('intval', $_POST['orders']), 0, 500) : array();
 
@@ -133,12 +134,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             output_error(lang('Record not found.'), 404);
         }
 
+        $input = pg_shipment_label_pickup_input($_POST, $request);
         $result = pg_shipment_label_pickup_request(
             pg_shipment_label_pickup_rows($orders, $ship_to_id),
-            $_POST['pickup_date'] ?? '',
-            $_POST['pickup_from'] ?? '',
-            $_POST['pickup_to'] ?? '',
-            !empty($_POST['pickup_again']));
+            $input['date'],
+            $input['from'],
+            $input['to'],
+            $input['again']);
 
         $liveform = new liveform($ship_to_id ? 'view_order' : 'view_orders');
 
