@@ -1,6 +1,6 @@
 ---
 name: workspace-flows-editor-fit
-description: Flows editor fit (FF2, PR #PRNUM): untitled boxes in the List view, run card beside rows, badge's own line, bar's two rows, Try's "Sends nothing", list gap
+description: Flows editor fit (FF2, PR #12911): untitled boxes in the List view, run card beside rows, badge's own line, bar's two rows, Try's "Sends nothing", list gap
 ---
 
 ## How is an untitled box headed in the List view?
