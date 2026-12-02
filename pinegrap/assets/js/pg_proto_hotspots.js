@@ -3058,8 +3058,10 @@
     // The shortest click path (PX5) from page frame `from` to page frame
     // `to` over the map's arrows, breadth first: a page leads to the pages
     // its own links lead to and to those of the shared parts placed on it
-    // (`parts`, their frame ids: a click on the part as shown on that page); arrows to chips
-    // and to shared frames lead nowhere. Of the paths with the fewest
+    // (`parts`, their frame ids: a click on the part as shown on that page),
+    // then to the pages a part's system widget settings lead to (`reaches`,
+    // a hop with no arrow, edge ''), as the site map and problemsOf() count
+    // them; arrows to chips and to shared frames lead nowhere. Of the paths with the fewest
     // clicks, the first by the arrows' order. Answers { frames, edges,
     // hops } (the pages in order, the arrows' ids, each hop as { from, to,
     // edge, via: the shared frame's id or '' }), from === to as no hop;
@@ -3068,7 +3070,19 @@
         var frames = (laid && Array.isArray(laid.frames)) ? laid.frames : [];
         var byId = {};
 
-        frames.forEach(function (frame) { byId[frame.id] = frame; });
+        var byPage = {};
+
+        frames.forEach(function (frame) {
+            byId[frame.id] = frame;
+
+            if (frame.kind === 'page') {
+                if (frame.pageId) {
+                    byPage[String(frame.pageId)] = frame.id;
+                }
+
+                byPage['tab:' + frame.key] = frame.id;
+            }
+        });
         from = (from === null || from === undefined) ? '' : String(from);
         to = (to === null || to === undefined) ? '' : String(to);
 
@@ -3101,6 +3115,14 @@
                 sid = String(sid);
                 (has(byId, sid) && outOf[sid] ? outOf[sid] : []).forEach(function (edge) {
                     own = own.concat([{ id: edge.id, from: at, to: edge.to, via: sid }]);
+                });
+            });
+            parts.forEach(function (sid) {
+                sid = String(sid);
+                (has(byId, sid) && Array.isArray(byId[sid].reaches) ? byId[sid].reaches : []).forEach(function (id) {
+                    if (has(byPage, String(id)) && byPage[String(id)] !== at) {
+                        own = own.concat([{ id: '', from: at, to: byPage[String(id)], via: sid }]);
+                    }
                 });
             });
             own.forEach(function (edge) {

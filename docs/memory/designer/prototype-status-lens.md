@@ -13,6 +13,7 @@ module: prototype_status
 - `PH.statusOf({ saved, draft, scheduled, changed })` decides it, pure; the view reads the tab (`page_draft`, `_pgScheduleAhead(page_publish_at)`, `_pgVersionOf()` role 'live').
 - Then the review mark: "Approved", "Changes requested" or "Waiting", and the bubble of open comments (`.sd-proto-cmb`). A live page with a new version shows its version's draft mark and comments.
 - The head keeps its 44 px (`FRAME.head`): the two rows share it, so no port or picture moves. Far away the pill is a dot of its colour before the name.
+- The edge is an inset box-shadow on a rule more specific than the search hit's and the path's rings (`.sd-proto-found`, `-found-on`, `-path-on`, `-path-none`): each ring is drawn again beside the edge. Before #12939 the lens hid them, so Ctrl+F showed no hit.
 
 ## Where do the review marks come from?
 - `prototype_status` (designer sub-action, `includes/fn/prototype_status.php`), roles 0 and 1, as the Share prototype dialog; not in the content-level allow-list. The view asks only when `_pgPrototypeShareReady()`: a content-level operator sees the publish state only.

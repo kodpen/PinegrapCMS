@@ -17,7 +17,8 @@ description: The Prototype view's shortest click path (PX5, #10644): Shift+click
 - Esc (before the zoom's Esc, then closing the view), the bar's Close, selecting another frame or none, closing the view. A redraw (an arrow drawn, "Read the links again") works it out again; an end gone from the map clears it. Nothing is stored.
 
 ## How is it worked out?
-- `PGProtoHotspots.pathOf(layout, from, to)`: breadth first over `layout.edges` into page frames; a page leads where its own links do and where the links of the shared parts in its `parts` do. Fewest clicks, then the arrows' order. Answers `{ frames, edges, hops: [{ from, to, edge, via }] }` or null. Widget `reaches` and bound `urls` (problemsOf()) are no clicks of it.
+- `PGProtoHotspots.pathOf(layout, from, to)`: breadth first over `layout.edges` into page frames; a page leads where its own links do, where the links of the shared parts in its `parts` do, then to the pages a part's system widget settings lead to (`reaches`: a hop with edge '' through the part, as the site map counts it). Fewest clicks, then the arrows' order. Answers `{ frames, edges, hops: [{ from, to, edge, via }] }` or null. Bound `urls` (problemsOf()) are no clicks of it.
+- Why reaches count (#12939): the site map put a cart's checkout page one click under the pages placing the cart and Problems called it reached, while the Links tab said "No link leads here from Start." and Shortest path found none.
 - The arrows are the graph canvas core's `trail(ids)` (ui/graph-canvas-core-focus.md): routed like the focus's, the rest hidden or faint with "All arrows", the frames at neither end dimmed but the selected one.
 
 ## How is it checked?
