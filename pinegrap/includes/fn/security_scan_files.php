@@ -237,8 +237,10 @@ function pg_security_php_shipped_outside_reference()
  * Is a PHP place outside the reference's scope one this software puts there:
  * a file the release ships (pg_security_php_shipped_outside_reference()),
  * the compiled language cache, data/temp/lang_<code>.php
- * (pg_lang_cache_path()), or the new config.php while it is written,
- * data/config.tmp<uniqid>.php (pg_write_config_file()).
+ * (pg_lang_cache_path()), the new config.php while it is written,
+ * data/config.tmp<uniqid>.php (pg_write_config_file()), or a generated data
+ * file (pg_security_php_generated_kind()), which passes only with the
+ * content pg_security_php_generated_content_known() accepts.
  *
  * @param string $place
  * @return bool
@@ -247,7 +249,44 @@ function pg_security_php_known_outside_reference($place)
 {
     return in_array((string) $place, pg_security_php_shipped_outside_reference(), true)
         || (preg_match('#^data/temp/lang_[A-Za-z0-9_-]{1,32}\.php$#', (string) $place) === 1)
-        || (preg_match('#^data/config\.tmp[0-9a-f]{13}\.php$#', (string) $place) === 1);
+        || (preg_match('#^data/config\.tmp[0-9a-f]{13}\.php$#', (string) $place) === 1)
+        || (pg_security_php_generated_kind($place) !== '');
+}
+
+/**
+ * The generated PHP data file a place is, '' for none: a file this software
+ * writes with a .php name only so the web server never serves its content,
+ * and whose content the scan checks. 'campaign_profile_flows' is the state
+ * of the switch of e-mail campaign profiles to flows,
+ * data/campaign_profile_flows_<md5>.php (pg_profile_flow_switch_file()).
+ *
+ * @param string $place
+ * @return string
+ */
+function pg_security_php_generated_kind($place)
+{
+    return (preg_match('#^data/campaign_profile_flows_[0-9a-f]{32}\.php$#', (string) $place) === 1) ? 'campaign_profile_flows' : '';
+}
+
+/**
+ * Is a generated data file's text what the software writes there? The
+ * campaign profile switch file: its guard line, then a state its own reader
+ * accepts (pg_profile_flow_switch_parse()); code after the guard, another
+ * first line or no valid state is not.
+ *
+ * @param string $kind From pg_security_php_generated_kind()
+ * @param string $text
+ * @return bool
+ */
+function pg_security_php_generated_content_known($kind, $text)
+{
+    if ($kind === 'campaign_profile_flows') {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/campaign_profile_switch.php');
+
+        return pg_profile_flow_switch_parse((string) $text) !== null;
+    }
+
+    return false;
 }
 
 /**
@@ -401,7 +440,8 @@ function pg_security_config_denies_only($place, $text)
 
 /**
  * The content checks a file needs: 'shell' (shell marks), 'php_tag' (a
- * picture in the upload folders), 'digest' (a server settings file).
+ * picture in the upload folders), 'digest' (a server settings file),
+ * 'generated' (a generated data file's content, pg_security_php_generated_kind()).
  *
  * @param string $place
  * @param bool|null $in_reference Whether the release reference lists it; null when no reference could be read
@@ -418,6 +458,10 @@ function pg_security_file_reads($place, $in_reference)
 
     if (($area !== '') && pg_security_name_is_picture($place) && (pg_security_name_executable($place) === '')) {
         $reads[] = 'php_tag';
+    }
+
+    if (pg_security_php_generated_kind($place) !== '') {
+        $reads[] = 'generated';
     }
 
     if (pg_security_name_is_php($place) || (($area !== '') && (pg_security_name_executable($place) !== ''))) {
@@ -465,9 +509,13 @@ function pg_security_file_sightings($place, $in_reference, array $facts)
             $found['file_upload_executable'] = '.' . $extension;
         }
     } elseif (pg_security_name_is_php($place)) {
+        // A generated data file passes by its name and its content: an
+        // unread one, or one whose content is not the software's, is
+        // reported as any unknown PHP file.
         $unknown = pg_security_place_in_reference_scope($place)
             ? ($in_reference === false)
-            : !pg_security_php_known_outside_reference($place);
+            : (!pg_security_php_known_outside_reference($place)
+                || ((pg_security_php_generated_kind($place) !== '') && empty($facts['generated'])));
 
         // A place an earlier release carried is reported as retired: the
         // update writes over the files and deletes none, and Clean Up removes
@@ -829,11 +877,18 @@ function pg_security_files_walk($folder, $prefix, $cursor, $unread = null)
  *
  * @param string $path
  * @param string[] $reads From pg_security_file_reads()
+ * @param string $place The file's place, for the 'generated' read
  * @return array Facts for pg_security_file_sightings(), plus digest
  */
-function pg_security_files_read($path, array $reads)
+function pg_security_files_read($path, array $reads, $place = '')
 {
-    $facts = array('shell' => '', 'php_tag' => false, 'digest' => '', 'denies_only' => false);
+    $facts = array('shell' => '', 'php_tag' => false, 'digest' => '', 'denies_only' => false, 'generated' => false);
+
+    // A generated data file is small; one over 1 MB is not the software's.
+    if (in_array('generated', $reads, true) && (@filesize($path) <= 1048576)) {
+        $text = @file_get_contents($path);
+        $facts['generated'] = is_string($text) && pg_security_php_generated_content_known(pg_security_php_generated_kind($place), $text);
+    }
 
     if (in_array('digest', $reads, true)) {
         $digest = @sha1_file($path);
@@ -905,7 +960,7 @@ function pg_security_files_read($path, array $reads)
 function pg_security_files_check($place, $path, $in_reference, $baseline)
 {
     $reads = pg_security_file_reads($place, $in_reference);
-    $facts = empty($reads) ? array('shell' => '', 'php_tag' => false, 'digest' => '', 'denies_only' => false) : pg_security_files_read($path, $reads);
+    $facts = empty($reads) ? array('shell' => '', 'php_tag' => false, 'digest' => '', 'denies_only' => false, 'generated' => false) : pg_security_files_read($path, $reads, $place);
 
     if ($facts['digest'] !== '') {
         $facts['config'] = $facts['denies_only'] ? '' : pg_security_config_verdict($baseline, $place, $facts['digest']);

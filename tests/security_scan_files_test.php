@@ -188,6 +188,50 @@ function test_security_files_read_finds_a_mark_across_chunks()
 	@unlink($file);
 }
 
+function test_security_files_campaign_profile_switch_file()
+{
+	$kinds = function (array $check) {
+		return array_map(function ($s) {
+			return $s['kind'] . ':' . $s['severity'];
+		}, $check['sightings']);
+	};
+	$hex = md5('pinegrap@localhost');
+	$place = 'data/campaign_profile_flows_' . $hex . '.php';
+	$state = '{"status":"due","ceiling":8,"due_at":1764633600,"done_at":0,"switched":[],"failed":[],"report":null}';
+	$file = tempnam(sys_get_temp_dir(), 'pgsec');
+
+	file_put_contents($file, "<?php exit; ?>\n" . $state);
+	pg_assert_same(array(), $kinds(pg_security_files_check($place, $file, null, null)), 'the switch file as the software writes it');
+	pg_assert_same(array(), $kinds(pg_security_files_check($place, $file, true, null)), 'with a reference');
+
+	foreach (array('data/campaign_profile_flows_' . substr($hex, 1) . '.php', 'data/campaign_profile_flows_' . strtoupper($hex) . '.php',
+		'data/campaign_profile_flows_' . $hex . '.php.php', 'data/temp/campaign_profile_flows_' . $hex . '.php',
+		'data/campaign_profile_flows_' . $hex . 'x.php', 'data/xcampaign_profile_flows_' . $hex . '.php') as $near) {
+		pg_assert_same(array('file_php_unknown:3'), $kinds(pg_security_files_check($near, $file, null, null)), $near);
+	}
+
+	$contents = array(
+		'code after the state' => "<?php exit; ?>\n" . $state . "\n<?php echo 1; ?>",
+		'no guard' => $state,
+		'another first line' => "<?php exit(); ?>\n" . $state,
+		'no valid state' => "<?php exit; ?>\n" . '{"status":"open"}',
+		'not json' => "<?php exit; ?>\nhello",
+	);
+
+	foreach ($contents as $label => $text) {
+		file_put_contents($file, $text);
+		pg_assert_same(array('file_php_unknown:3'), $kinds(pg_security_files_check($place, $file, null, null)), $label);
+	}
+
+	file_put_contents($file, "<?php exit; ?>\n" . $state . pg_test_join("<?php eval", "(base64_decode('x'));"));
+	pg_assert_same(array('file_php_unknown:3', 'file_shell_mark:4'), $kinds(pg_security_files_check($place, $file, null, null)), 'still read for shell marks');
+
+	pg_assert_same(array('file_php_unknown:3'), array_map(function ($s) {
+		return $s['kind'] . ':' . $s['severity'];
+	}, pg_security_file_sightings($place, null, array())), 'unread content is not the software\'s');
+	@unlink($file);
+}
+
 function test_security_files_state_and_judged_kinds()
 {
 	$state = pg_security_files_state(null);
