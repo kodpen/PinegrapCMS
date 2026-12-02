@@ -1764,6 +1764,7 @@
     "{var:1} new-window link{suffix:1} without rel=\"noopener\"": "{var:1} yeni sekme bağlantısında rel=\"noopener\" yok",
     "{var:1} no longer gives the label of this parcel.": "{var:1} bu paketin etiketini artık vermiyor.",
     "{var:1} non-alphanumeric character (e.g. !, $)": "{var:1} Sembol (Örneğin. !, $)",
+    "{var:1} not answered in the last 24 hours": "Son 24 saatte {var:1} yanıtlanmadı",
     "{var:1} not built": "{var:1} oluşturulmadı",
     "{var:1} not calculated or out of date": "{var:1} tanesi hesaplanmadı ya da güncel değil",
     "{var:1} not calculated yet": "{var:1} tanesi henüz hesaplanmadı",

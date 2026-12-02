@@ -63,7 +63,8 @@ function test_seo_pages_summary_empty()
 }
 
 // The screen leaves archived pages out of the rows, as its lists do, and
-// no longer counts over the whole page table.
+// no longer counts over the whole page table. The rows are one shared read
+// (pg_seo_pages_summary_rows()) the dashboard's SEO health card reads too.
 function test_seo_pages_summary_screen_rows()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_pages.php');
@@ -72,10 +73,22 @@ function test_seo_pages_summary_screen_rows()
 	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end));
 	$block = substr($source, $start, $end - $start);
 
-	pg_assert_contains("(folder.folder_archived = '0') OR (folder.folder_archived IS NULL)", $block);
-	pg_assert_contains("get_access_control_type(\$folder_id) == 'public'", $block);
-	pg_assert_contains('pg_seo_pages_summary(', $block);
+	pg_assert_contains('pg_seo_pages_summary(pg_seo_pages_summary_rows())', $block, 'the shared read');
+	pg_assert_contains('(USER_ROLE < 3) && pg_seo_schema_ready()', $block, 'staff only, as before');
 	pg_assert_false(strpos($source, 'SUM(sitemap = 1)') !== false);
+
+	$fn = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/seo.php');
+	$start = strpos($fn, 'function pg_seo_pages_summary_rows()');
+	$end = strpos($fn, 'function pg_seo_pages_average(');
+	pg_assert_true(($start !== false) && ($end !== false) && ($start < $end));
+	$read = substr($fn, $start, $end - $start);
+
+	pg_assert_contains("(folder.folder_archived = '0') OR (folder.folder_archived IS NULL)", $read);
+	pg_assert_contains('pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false)', $read, 'the Recycle Bin left out');
+	pg_assert_contains("get_access_control_type(\$folder_id) == 'public'", $read);
+	foreach (array('page.sitemap', 'page.page_search', 'page.seo_flags', 'page.seo_checked_at', 'page.seo_analysis_current') as $column) {
+		pg_assert_contains($column, $read, $column . ' still read');
+	}
 }
 
 // A score marked stale by a change counts with the never-scored ones, as the

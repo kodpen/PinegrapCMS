@@ -3,7 +3,7 @@
  *
  * The new dashboard's Content cards and the Activity card (assets/js/
  * pg_dash.js draws the frames): Content and design, Comment moderation,
- * File management and Activity. The data is what
+ * File management, SEO health, Form submissions and Activity. The data is what
  * includes/dashboard/v2/cards/<id>.php returns; every text comes from it.
  *
  * @author      Erdal Güral (Kodpen)
@@ -290,6 +290,98 @@
         }
         body.appendChild(box);
     }
+
+    // ── SEO health and Form submissions ────────────────────────────────────
+
+    // The big figure with its line at the far end and the change beside it.
+    function headline(data) {
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-shop-head");
+        box.appendChild(el("p", "pg-dash-shop-figure", data.figure));
+        var sub = el("p", "pg-dash-shop-sub", data.sub);
+        if (data.change) {
+            var change = el("span", "pg-dash-shop-change", data.change);
+            if (data.tone) {
+                change.setAttribute("data-tone", data.tone);
+            }
+            sub.appendChild(change);
+        }
+        box.appendChild(sub);
+        return box;
+    }
+
+    // SEO health: the average score with a bar as long as it, then a row
+    // per thing pages miss, each opening the Pages list with its filter.
+    pgDash.renderers.seo = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+
+        body.appendChild(headline(data));
+
+        if ((data.score !== null) && (data.score !== undefined)) {
+            var bar = el("span", "pg-dash-seo-bar");
+            bar.setAttribute("role", "img");
+            bar.setAttribute("aria-label", data.label || "");
+            var fill = el("span", "pg-dash-seo-bar-fill");
+            fill.style.width = Math.max(0, Math.min(100, data.score)) + "%";
+            bar.appendChild(fill);
+            body.appendChild(bar);
+        }
+
+        if (!rows.length) {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+            return;
+        }
+
+        var list = el("ul", "pg-dash-items pg-dash-seo-list");
+        rows.forEach(function (row) {
+            var item = el("li", "pg-dash-item");
+            var open = el("a", "pg-dash-item-link");
+            open.href = row.url;
+            if (row.title) {
+                open.title = row.title;
+            }
+            var main = el("span", "pg-dash-item-main");
+            main.appendChild(el("span", "pg-dash-item-text", row.text));
+            open.appendChild(main);
+            open.appendChild(el("b", "pg-dash-seo-count", row.value));
+            item.appendChild(open);
+            list.appendChild(item);
+        });
+        body.appendChild(list);
+    };
+
+    // Form submissions: the period's count with its change, a bar row per
+    // form, and a foot with the unanswered ones and the list's link.
+    pgDash.renderers.forms = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+
+        body.appendChild(headline(data));
+
+        if (rows.length) {
+            body.appendChild(pgDash.rows(data.rows_title, rows));
+        } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        var foot = el("div", "pg-dash-found-foot");
+        if (data.waiting) {
+            var tag = el(data.waiting_url ? "a" : "span", "pg-dash-found-tag pg-dash-forms-waiting", data.waiting);
+            if (data.waiting_url) {
+                tag.href = data.waiting_url;
+            }
+            foot.appendChild(tag);
+        } else {
+            foot.appendChild(el("span", "pg-dash-found-foot-note", ""));
+        }
+        if (data.url && data.link) {
+            var more = el("a", "pg-dash-card-more", data.link);
+            more.href = data.url;
+            foot.appendChild(more);
+        }
+        body.appendChild(foot);
+    };
 
     // ── Activity ───────────────────────────────────────────────────────────
 

@@ -8771,6 +8771,7 @@
     "Average Peak Memory": "Ortalama Tepe Bellek",
     "Average Rating": "Ortalama Puan",
     "Average SEO score": "Ortalama SEO puanı",
+    "Average SEO score: {var:1} of 100": "Ortalama SEO puanı: 100 üzerinden {var:1}",
     "Average client rating": "Ortalama müşteri puanı",
     "Average cost": "Ortalama maliyet",
     "Average cost: {var:1}": "Ortalama maliyet: {var:1}",
@@ -9554,6 +9555,7 @@
     "average cost": "ortalama maliyet",
     "average course rating": "ortalama kurs puanı",
     "average rating from our patients": "hastalarımızın ortalama puanı",
+    "average score of {var:1} page{suffix:1}": "{var:1} sayfanın ortalama puanı",
     "awaiting payment": "ödeme bekliyor",
     "awards-and-press": "oduller-ve-basin",
     "away": "uzakta"

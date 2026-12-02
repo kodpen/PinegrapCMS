@@ -6723,6 +6723,73 @@ function pg_sw_page_item($page_id, $page_name, $home = false)
 }
 
 /**
+ * The pages the SEO summary of the Pages screen (view_pages.php) counts, as
+ * the lists it links to leave them: archived folders and the Recycle Bin left
+ * out. Each row carries `public` (its folder's access type is public, read
+ * once per folder), as pg_seo_pages_summary() takes it, and seo_score for
+ * pg_seo_pages_average(). The dashboard's SEO health card reads the same rows,
+ * so both count alike. Only call it once pg_seo_schema_ready() answers true.
+ *
+ * @return array[]
+ */
+function pg_seo_pages_summary_rows()
+{
+    $rows = db_items(
+        "SELECT
+            page.page_folder,
+            page.sitemap,
+            page.page_search,
+            page.seo_score,
+            page.seo_flags,
+            page.seo_checked_at,
+            page.seo_analysis_current
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id
+        WHERE ((folder.folder_archived = '0') OR (folder.folder_archived IS NULL))" . pg_pages_bin_sql(pg_recycle_bin_folder_ids(), false));
+
+    $public = array();
+
+    foreach ((array) $rows as $key => $row) {
+        $folder_id = (int) $row['page_folder'];
+
+        if (!isset($public[$folder_id])) {
+            $public[$folder_id] = (get_access_control_type($folder_id) == 'public');
+        }
+
+        $rows[$key]['public'] = $public[$folder_id];
+    }
+
+    return (array) $rows;
+}
+
+/**
+ * The average SEO score of the scored pages among $rows: the ones the "SEO
+ * Score Not Calculated" filter does not list (scored, and not marked stale
+ * by a change since). Pure.
+ *
+ * @param array $rows pg_seo_pages_summary_rows()
+ * @return array array('average' => rounded score or null when none is scored,
+ *               'scored' => how many pages it averages)
+ */
+function pg_seo_pages_average($rows)
+{
+    $sum = 0;
+    $scored = 0;
+
+    foreach ((array) $rows as $row) {
+        if (((int) ($row['seo_checked_at'] ?? 0) == 0)
+            || (isset($row['seo_analysis_current']) && ((string) $row['seo_analysis_current'] === '0'))) {
+            continue;
+        }
+
+        $sum += (int) ($row['seo_score'] ?? 0);
+        $scored++;
+    }
+
+    return array('average' => ($scored > 0) ? (int) round($sum / $scored) : null, 'scored' => $scored);
+}
+
+/**
  * The counts of the SEO summary on the Pages screen (view_pages.php), each
  * under the condition of the list filter it links to. $rows are the pages
  * that list shows (archived ones already left out), each with sitemap,
