@@ -40,6 +40,24 @@ function test_dashboard_v2_status_gauge_matches_widget_2()
 	}
 }
 
+// The groove is cut where the bar's round end sits, so it lies under no
+// square and cannot show through their gaps as a circle at the end of the
+// bar. A full bar has no groove and so no cut.
+function test_dashboard_v2_status_groove_leaves_the_bar_end_free()
+{
+	// At fifty the bar ends at the top of the dial, (70, 18): the cut is the
+	// disc of the cap's radius about that point.
+	$half = pg_health_gauge(50);
+
+	pg_assert_contains('<clipPath id="pg_health_track_clip" clipPathUnits="userSpaceOnUse"><path clip-rule="evenodd" d="M0 0H140V90H0ZM75 18a5 5 0 1 0 -10 0a5 5 0 1 0 10 0Z"/></clipPath>', $half);
+	pg_assert_contains('<g clip-path="url(#pg_health_track_clip)"><circle class="pg-health-track"', $half, 'the clip is on a group, which the stylesheet does not turn');
+
+	$full = pg_health_gauge(100);
+
+	pg_assert_false(strpos($full, 'pg-health-track') !== false, 'a full bar draws no groove');
+	pg_assert_false(strpos($full, 'pg_health_track_clip') !== false, 'and no cut for one');
+}
+
 function test_dashboard_v2_status_chips_match_widget_2()
 {
 	foreach (array(0, 2) as $role) {
@@ -261,14 +279,18 @@ function test_dashboard_v2_status_calm_and_compact_rules()
 	}
 }
 
-// The gauge is lit the way its card is: Flat without bloom or glow, Neon
-// and Glass at their own strengths, each strength breathing only where
-// motion is welcome.
+// The gauge is lit the way its card is: Flat and Aurora as widget 2 lights
+// it, Neon and Glass at their own strengths, each strength breathing only
+// where motion is welcome.
 function test_dashboard_v2_status_gauge_follows_the_card_style()
 {
 	$css = dashboard_v2_status_css();
 
-	pg_assert_true((bool) preg_match('/\.pg-dash\[data-widget-theme="flat"\] \.pg-health-layer-bloom,\s*\.pg-dash\[data-widget-theme="flat"\] \.pg-health-layer-glow\s*\{\s*display:\s*none;/', $css), 'Flat draws no bloom and no glow');
+	// Flat is the style a dashboard opens in: no rule of its own takes the
+	// light off the bar or changes a layer of it.
+	foreach (array('flat', 'aurora') as $style) {
+		pg_assert_false((bool) preg_match('/\[data-widget-theme="' . $style . '"\] \.pg-health-/', $css), $style . ' keeps the gauge as widget 2 draws it');
+	}
 
 	foreach (array('neon', 'glass') as $style) {
 		foreach (array('glow', 'bloom') as $layer) {
