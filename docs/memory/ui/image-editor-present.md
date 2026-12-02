@@ -26,3 +26,5 @@ module: image_editor
 
 ## Where is it tested?
 - `tests/image_editor_present_test.php`: the fit, keys, gestures and moves, the moment with its transition, the PDF read back (xref offsets, page sizes in points, the JPEGs byte for byte, `pg_image_editor_animation_type()`), PDF offered only with scenes, the labels. The CP3 row and note: `tests/image_editor_scenes_test.php`.
+
+Related: docs/memory/ui/image-editor-present-bar.md

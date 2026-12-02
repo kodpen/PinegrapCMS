@@ -9,6 +9,14 @@
  * go to the first and last, Escape leaves. A user who asked for less motion
  * sees each scene at rest.
  *
+ * The bar at its foot (Previous, "{n} / {total}", Next, Play or Pause,
+ * Options, Close) hides after the pointer rests three seconds and never
+ * while one of its buttons has the keyboard's focus; P plays or pauses.
+ * Playing holds a scene for its stay (M.presentStay()), a thin line on its
+ * lower edge showing the time left, then moves on. The play options live
+ * in the document as doc.present (M.presentOptions()): the Options card
+ * changes them as one undo step, saved with the canvas.
+ *
  * PDF joins Save animation's formats with two scenes or more: a page per
  * scene at rest, each a JPEG at the chosen size on white, written by
  * M.pdfFile() on the page (no worker: a page is one canvas encode).
@@ -38,9 +46,22 @@
     X.icons.p_present = 'M3 4h18v12H3zM12 16v4M8 20h8M10 7.5v5l4-2.5z';
     X.icons.p_prev = 'M15 6l-6 6 6 6';
     X.icons.p_next = 'M9 6l6 6-6 6';
+    X.icons.p_options = 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4';
+    // The thin line's step while playing.
+    var LINE_MS = 250;
 
     function reducedMotion() {
         return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }
+
+    // Whether node shows the keyboard's focus: a button clicked with the
+    // mouse keeps the focus without showing it, and does not keep the bar.
+    function focusShown(node) {
+        try {
+            return node.matches(':focus-visible');
+        } catch (err) {
+            return true;
+        }
     }
 
     function now() {
@@ -70,30 +91,75 @@
 
         var P = this.present = {
             index: M.sceneIndex(this.doc), count: M.sceneCount(this.doc), forward: false, start: 0, token: 0,
-            still: reducedMotion(), back: document.activeElement, press: null, hintTimer: 0
+            still: reducedMotion(), back: document.activeElement, press: null, hintTimer: 0,
+            playing: false, done: 0, armed: 0, playTimer: 0, lineTimer: 0, restTimer: 0, card: null
         };
 
         P.canvas = el('canvas', { class: 'pgie-pcanvas', 'aria-hidden': 'true' });
-        P.counter = el('span', { class: 'pgie-pcount', 'aria-live': 'polite' });
+        // The count shows as "3 / 5"; a hidden line says "Scene 3 of 5".
+        P.counter = el('span', { class: 'pgie-pcount', 'aria-hidden': 'true' });
+        P.say = el('span', { class: 'pgie-psay', 'aria-live': 'polite' });
         P.prev = button('pgie-ibtn', t('presentPrev'), 'p_prev', function () { self.presentAct('prev'); });
         P.next = button('pgie-ibtn', t('presentNext'), 'p_next', function () { self.presentAct('next'); });
+        P.play = button('pgie-ibtn', t('presentPlay'), 'play', function () { self.presentAct('play'); });
+        P.play.setAttribute('aria-keyshortcuts', 'P');
+        P.optionsBtn = button('pgie-ibtn', t('presentOptions'), 'p_options', function () { self.presentOptionsToggle(); });
+        P.optionsBtn.setAttribute('aria-expanded', 'false');
         P.hint = el('p', { class: 'pgie-phint', text: t('presentLeave') });
-        P.bar = el('div', { class: 'pgie-pbar' }, [P.prev, P.counter, P.next, button('pgie-ibtn', t('presentClose'), 'close', function () { self.closePresent(); })]);
-        P.box = el('div', { class: 'pgie-present', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('presentDialog'), tabindex: '-1' }, [P.canvas, P.hint, P.bar]);
+        P.left = el('div', { class: 'pgie-pleft', 'aria-hidden': 'true', hidden: 'hidden' });
+        P.bar = el('div', { class: 'pgie-pbar', role: 'group', 'aria-label': t('presentDialog') }, [
+            P.prev, P.counter, P.next, P.play, P.optionsBtn, button('pgie-ibtn', t('presentClose'), 'close', function () { self.closePresent(); }), P.say
+        ]);
+        P.box = el('div', { class: 'pgie-present', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('presentDialog'), tabindex: '-1' }, [P.canvas, P.left, P.hint, P.bar]);
 
         P.box.addEventListener('keydown', function (e) {
             var action = M.presentKey(e.key), onButton = e.target && (e.target.tagName === 'BUTTON');
 
+            self.presentWake();
+
+            // The Options card keeps its keys; Escape closes it alone.
+            if (P.card && P.card.contains(e.target)) {
+                if ((e.key === 'Escape') || (e.key === 'Esc')) {
+                    e.preventDefault();
+                    self.presentOptionsToggle(false);
+                }
+
+                e.stopPropagation();
+                return;
+            }
+
             // A focused button takes its own Enter and Space.
-            if (action && !(onButton && ((e.key === 'Enter') || (e.key === ' '))) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+            if (action && !(onButton && ((e.key === 'Enter') || (e.key === ' '))) && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.repeat && (action === 'play'))) {
                 e.preventDefault();
-                self.presentAct(action);
+
+                if ((action === 'close') && P.card) {
+                    self.presentOptionsToggle(false);
+                } else {
+                    self.presentAct(action);
+                }
             }
 
             e.stopPropagation();
         });
+        P.box.addEventListener('pointermove', function (e) {
+            if (e.pointerType !== 'touch') {
+                self.presentWake();
+            }
+        });
+        P.box.addEventListener('focusin', function () { self.presentWake(); });
+        // A press on the bar or the card is theirs: it never moves on.
         P.box.addEventListener('pointerdown', function (e) {
-            P.press = (e.button === 0) && !P.bar.contains(e.target) ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
+            var own = P.bar.contains(e.target) || (P.card && P.card.contains(e.target));
+
+            self.presentWake();
+
+            // A press beside the open card closes it and goes no further.
+            if (P.card && !own) {
+                self.presentOptionsToggle(false);
+                own = true;
+            }
+
+            P.press = (e.button === 0) && !own ? { id: e.pointerId, x: e.clientX, y: e.clientY } : null;
         });
         P.box.addEventListener('pointerup', function (e) {
             var press = P.press;
@@ -134,13 +200,21 @@
         }
 
         P.hintTimer = setTimeout(function () { P.hint.classList.add('pgie-pgone'); }, HINT_MS);
-        this.layersReady().then(function () {
+        this.presentWake();
+        this.presentPlayShow();
+
+        function first() {
             if (self.present === P) {
                 self.presentShow(P.index, false);
+
+                // With "Play automatically", never for reduced motion.
+                if (M.presentAutoStart(self.doc, P.still)) {
+                    self.presentPlay(true);
+                }
             }
-        }, function () {
-            self.presentShow(P.index, false);
-        });
+        }
+
+        this.layersReady().then(first, first);
     };
 
     Editor.prototype.closePresent = function () {
@@ -153,6 +227,9 @@
         this.present = null;
         P.token++;
         clearTimeout(P.hintTimer);
+        clearTimeout(P.playTimer);
+        clearInterval(P.lineTimer);
+        clearTimeout(P.restTimer);
         document.removeEventListener('fullscreenchange', P.onFull);
         window.removeEventListener('resize', P.onResize);
 
@@ -168,11 +245,17 @@
         ((P.back && !P.back.disabled && this.dialog.contains(P.back)) ? P.back : this.stage).focus({ preventScroll: true });
     };
 
-    // A key, a button or a gesture: next, prev, first, last or close.
+    // A key, a button or a gesture: next, prev, first, last, play (or
+    // pause) or close.
     Editor.prototype.presentAct = function (action) {
         var P = this.present;
 
         if (!P) {
+            return;
+        }
+
+        if (action === 'play') {
+            this.presentPlay(!P.playing);
             return;
         }
 
@@ -193,10 +276,237 @@
         P.forward = forward;
         P.start = now();
         P.token++;
-        P.counter.textContent = t('presentCount').replace('{n}', index + 1).replace('{count}', P.count);
+        P.counter.textContent = t('presentOf').replace('{n}', index + 1).replace('{total}', P.count);
+        P.say.textContent = t('presentCount').replace('{n}', index + 1).replace('{count}', P.count);
         P.prev.disabled = (index === 0);
         P.next.disabled = (index >= P.count - 1);
+        P.done = 0;
+
+        if (P.playing) {
+            this.presentArm();
+        }
+
         this.presentDraw(P.token);
+    };
+
+    // Play (on true) or Pause. Play on the last scene without "Back to the
+    // start" begins from the first.
+    Editor.prototype.presentPlay = function (on) {
+        var P = this.present;
+
+        if (!P || (on === P.playing)) {
+            return;
+        }
+
+        if (on) {
+            var from = M.presentPlayFrom(P.index, P.count, M.presentOptions(this.doc).loop);
+
+            P.playing = true;
+
+            if (from !== P.index) {
+                this.presentShow(from, false);
+            } else {
+                this.presentArm();
+            }
+        } else {
+            P.done += now() - P.armed;
+            this.presentStop();
+        }
+
+        this.presentPlayShow();
+    };
+
+    // The timers of a stay away; the line hidden.
+    Editor.prototype.presentStop = function () {
+        var P = this.present;
+
+        P.playing = false;
+        clearTimeout(P.playTimer);
+        clearInterval(P.lineTimer);
+        P.left.hidden = true;
+    };
+
+    // The Play button as Play or Pause.
+    Editor.prototype.presentPlayShow = function () {
+        var P = this.present, label = t(P.playing ? 'presentPause' : 'presentPlay');
+
+        P.play.textContent = '';
+        P.play.appendChild(icon(P.playing ? 'pause' : 'play'));
+        P.play.title = label;
+        P.play.setAttribute('aria-label', label);
+    };
+
+    // The shown scene's stay from what is done of it: a timer to move on,
+    // the line stepping down the time left.
+    Editor.prototype.presentArm = function () {
+        var self = this, P = this.present, stay = M.presentStay(this.doc, P.index);
+
+        clearTimeout(P.playTimer);
+        clearInterval(P.lineTimer);
+        P.armed = now();
+        P.done = Math.min(P.done, stay);
+
+        function line() {
+            P.left.style.transform = 'scaleX(' + M.presentLeft(P.done + now() - P.armed, stay) + ')';
+        }
+
+        P.left.hidden = false;
+        line();
+        P.lineTimer = setInterval(line, LINE_MS);
+        P.playTimer = setTimeout(function () {
+            if (self.present !== P) {
+                return;
+            }
+
+            var to = M.presentNext(P.index, P.count, M.presentOptions(self.doc).loop);
+
+            if (to < 0) {
+                P.done = 0;
+                self.presentStop();
+                self.presentPlayShow();
+            } else {
+                self.presentShow(to, to === P.index + 1);
+            }
+        }, stay - P.done);
+    };
+
+    // A move, a key or a touch brings the bar back; it hides again once
+    // the pointer has rested, unless a button of it shows the focus or the
+    // Options card is open.
+    Editor.prototype.presentWake = function () {
+        var self = this, P = this.present, woke = now();
+
+        if (!P) {
+            return;
+        }
+
+        P.bar.classList.remove('pgie-pgone');
+        P.box.classList.remove('pgie-prest');
+        clearTimeout(P.restTimer);
+
+        function rest() {
+            var active = document.activeElement, held = !!P.card || (P.bar.contains(active) && focusShown(active));
+
+            if (self.present !== P) {
+                return;
+            }
+
+            if (M.presentBarHides(now() - woke, held)) {
+                P.bar.classList.add('pgie-pgone');
+                P.box.classList.add('pgie-prest');
+            } else {
+                P.restTimer = setTimeout(rest, M.PRESENT_BAR_REST);
+            }
+        }
+
+        P.restTimer = setTimeout(rest, M.PRESENT_BAR_REST);
+    };
+
+    // The Options card over the bar: open (on true), closed, or the other.
+    Editor.prototype.presentOptionsToggle = function (on) {
+        var P = this.present;
+
+        if (!P) {
+            return;
+        }
+
+        on = (on === undefined) ? !P.card : on;
+
+        if (!on) {
+            if (P.card) {
+                var had = P.card.contains(document.activeElement);
+
+                P.card.remove();
+                P.card = null;
+                P.optionsBtn.setAttribute('aria-expanded', 'false');
+
+                if (had) {
+                    P.optionsBtn.focus({ preventScroll: true });
+                }
+            }
+
+            return;
+        }
+
+        if (!P.card) {
+            P.card = el('div', { class: 'pgie-popts', role: 'dialog', 'aria-label': t('presentOptions') });
+            P.box.appendChild(P.card);
+            P.optionsBtn.setAttribute('aria-expanded', 'true');
+        }
+
+        this.presentOptionsFill();
+
+        var first = P.card.querySelector('input, button');
+
+        if (first) {
+            first.focus({ preventScroll: true });
+        }
+    };
+
+    // The card's three options from the document; a change is a change of
+    // the document (one undo step), saved with the canvas's next save.
+    Editor.prototype.presentOptionsFill = function () {
+        var self = this, P = this.present, o = M.presentOptions(this.doc), card = P.card;
+        var stays = el('div', { class: 'pgie-chips', role: 'radiogroup', 'aria-label': t('presentStay') });
+
+        function set(patch) {
+            var at = card.querySelector(':focus'), key = at ? at.getAttribute('data-opt') : null;
+
+            self.change(function (doc) { M.presentOptionsSet(doc, patch); });
+
+            if (self.present === P) {
+                // A changed stay counts from what is done of the shown one.
+                if (P.playing) {
+                    P.done += now() - P.armed;
+                    self.presentArm();
+                }
+
+                self.presentOptionsFill();
+
+                var again = key ? card.querySelector('[data-opt="' + key + '"]') : null;
+
+                if (again) {
+                    again.focus({ preventScroll: true });
+                }
+            }
+        }
+
+        function toggle(key, label, note) {
+            var box = el('input', { type: 'checkbox', role: 'switch', 'data-opt': key });
+
+            box.checked = o[key];
+            box.addEventListener('change', function () {
+                var patch = {};
+
+                patch[key] = box.checked;
+                set(patch);
+            });
+
+            return el('div', { class: 'pgie-poptrow' }, [
+                el('label', { class: 'pgie-check' }, [box, el('span', { text: label })]),
+                el('p', { class: 'pgie-note', text: note })
+            ]);
+        }
+
+        M.PRESENT_STAYS.forEach(function (v) {
+            var on = (o.stay === v);
+
+            stays.appendChild(el('button', {
+                type: 'button', role: 'radio', class: 'pgie-chip' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'data-opt': 'stay-' + v,
+                text: (v === 'scene') ? t('presentStayScene') : t('presentStaySec').replace('{n}', v),
+                onclick: function () { set({ stay: v }); }
+            }));
+        });
+
+        card.textContent = '';
+        card.appendChild(el('h2', { class: 'pgie-popthead', text: t('presentOptions') }));
+        card.appendChild(toggle('auto', t('presentAuto'), t('presentAutoNote')));
+        card.appendChild(el('div', { class: 'pgie-poptrow' }, [el('span', { class: 'pgie-poptname', text: t('presentStay') }), stays]));
+        card.appendChild(toggle('loop', t('presentLoop'), t('presentLoopNote')));
+
+        if (P.still) {
+            card.appendChild(el('p', { class: 'pgie-note', role: 'note', text: t('presentReduced') }));
+        }
     };
 
     // One frame of the shown scene, then the next one on the following
@@ -225,6 +535,10 @@
         P.canvas.style.top = fit.y + 'px';
         P.canvas.style.width = fit.w + 'px';
         P.canvas.style.height = fit.h + 'px';
+        // The time left runs along the scene's lower edge.
+        P.left.style.left = fit.x + 'px';
+        P.left.style.top = (fit.y + fit.h - 3) + 'px';
+        P.left.style.width = fit.w + 'px';
         P.busy = true;
         P.again = false;
 

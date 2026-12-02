@@ -192,3 +192,123 @@ function test_image_editor_present_labels()
 	pg_assert_contains('{count}', $labels['presentCount'], 'of how many');
 	pg_assert_true(in_array('present', pg_image_editor_parts(), true), 'a part of the editor');
 }
+
+// The play options read from the document: absent is off, the scene's own
+// time, off; a stay outside the five choices reads as the scene's own.
+// Setting them back to all off takes doc.present away.
+function test_image_editor_present_options()
+{
+	$r = image_editor_present_node(
+		'var d = board(), a = M.presentOptions(d);' . "\n"
+		. 'var b = M.presentOptions({ present: { auto: true, stay: 7, loop: "yes" } });' . "\n"
+		. 'M.presentOptionsSet(d, { auto: true, stay: 10 }); var c = JSON.parse(JSON.stringify(d.present));' . "\n"
+		. 'M.presentOptionsSet(d, { auto: false, stay: "scene" }); var e = ("present" in d);' . "\n"
+		. 'console.log(JSON.stringify({ a: a, b: b, c: c, e: e, stays: M.PRESENT_STAYS }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('auto' => false, 'stay' => 'scene', 'loop' => false), $r['a'], 'absent: off, the scene\'s own time, off');
+	pg_assert_same(array('auto' => true, 'stay' => 'scene', 'loop' => false), $r['b'], 'odd values read as the defaults');
+	pg_assert_same(array('auto' => true, 'stay' => 10, 'loop' => false), $r['c'], 'kept in the document');
+	pg_assert_false($r['e'], 'all off again: no doc.present');
+	pg_assert_same(array('scene', 5, 10, 20, 30), $r['stays'], 'the five choices');
+}
+
+// A scene's stay: its own duration, never under 2 s, or the seconds
+// chosen.
+function test_image_editor_present_stay()
+{
+	$r = image_editor_present_node(
+		'var d = board(); M.sceneAdd(d, false); M.sceneSet(d, "s2", { duration: 1000 });' . "\n"
+		. 'var out = [M.presentStay(d, 0), M.presentStay(d, 1)];' . "\n"
+		. '[5, 10, 20, 30].forEach(function (s) { M.presentOptionsSet(d, { stay: s }); out.push(M.presentStay(d, 1)); });' . "\n"
+		. 'console.log(JSON.stringify({ out: out, line: [M.presentLeft(0, 5000), M.presentLeft(2500, 5000), M.presentLeft(9000, 5000)] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(4000, 2000, 5000, 10000, 20000, 30000), $r['out'], 'own time, its 2 s floor, then 5, 10, 20, 30 s');
+	pg_assert_same(array(1, 0.5, 0), $r['line'], 'the time left as a share of the stay');
+}
+
+// Playing on: the next scene, at the end stop (-1) or the first again
+// with loop; Play on the last scene without loop starts from the first.
+function test_image_editor_present_play_next()
+{
+	$r = image_editor_present_node('console.log(JSON.stringify([M.presentNext(0, 5, false), M.presentNext(4, 5, false), M.presentNext(4, 5, true), M.presentNext(0, 1, true), M.presentPlayFrom(4, 5, false), M.presentPlayFrom(4, 5, true), M.presentPlayFrom(2, 5, false)]));');
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(1, -1, 0, 0, 0, 4, 2), $r, 'next, the end, the loop, play from');
+}
+
+// Present starts playing by itself only with auto and never for a person
+// who asked for reduced motion; the bar hides after three resting seconds
+// unless one of its buttons has the focus; P plays or pauses.
+function test_image_editor_present_start_and_bar()
+{
+	$r = image_editor_present_node(
+		'var d = board(), out = [M.presentAutoStart(d, false)];' . "\n"
+		. 'M.presentOptionsSet(d, { auto: true }); out.push(M.presentAutoStart(d, false), M.presentAutoStart(d, true));' . "\n"
+		. 'console.log(JSON.stringify({ start: out, bar: [M.presentBarHides(2999, false), M.presentBarHides(3000, false), M.presentBarHides(60000, true)], keys: [M.presentKey("p"), M.presentKey("P")] }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array(false, true, false), $r['start'], 'auto starts; reduced motion never');
+	pg_assert_same(array(false, true, false), $r['bar'], 'three resting seconds; never with a focused button');
+	pg_assert_same(array('play', 'play'), $r['keys'], 'P plays or pauses');
+}
+
+// The save takes doc.present only on a canvas and only with its values;
+// a canvas without it saves as before.
+function test_image_editor_present_validate()
+{
+	$board = array('v' => 1, 'artboard' => array('width' => 1920, 'height' => 1080), 'layers' => array());
+
+	pg_assert_same('', pg_image_edit_validate($board)['error'], 'without it');
+	pg_assert_same('', pg_image_edit_validate($board + array('present' => array('auto' => true, 'stay' => 'scene', 'loop' => true)))['error'], 'all three');
+	pg_assert_same('', pg_image_edit_validate($board + array('present' => array('stay' => 30)))['error'], 'one of them');
+	pg_assert_same('', pg_image_edit_validate($board + array('present' => array()))['error'], 'none of them');
+
+	foreach (array(
+		'a stay of 7 s' => array('stay' => 7),
+		'a stay as text' => array('stay' => '10'),
+		'auto as a number' => array('auto' => 1),
+		'loop as text' => array('loop' => 'yes'),
+		'an unknown key' => array('auto' => true, 'speed' => 2),
+		'no object' => 'auto',
+	) as $name => $present) {
+		pg_assert_same('present', pg_image_edit_validate($board + array('present' => $present))['error'], $name . ' refused');
+	}
+
+	$photo = array('v' => 1, 'source' => array('width' => 10, 'height' => 10), 'geometry' => array(), 'present' => array('auto' => true));
+	pg_assert_same('present', pg_image_edit_validate($photo)['error'], 'a picture has no play options');
+}
+
+// The bar's and the Options card's labels.
+function test_image_editor_present_bar_labels()
+{
+	$labels = pg_image_editor_strings_present();
+
+	foreach (array('presentOf', 'presentPlay', 'presentPause', 'presentOptions', 'presentAuto', 'presentAutoNote', 'presentStay', 'presentStayScene', 'presentStaySec', 'presentLoop', 'presentLoopNote', 'presentReduced') as $key) {
+		pg_assert_true(isset($labels[$key]) && ($labels[$key] !== ''), $key);
+	}
+
+	pg_assert_contains('{n}', $labels['presentOf'], 'the scene\'s number');
+	pg_assert_contains('{total}', $labels['presentOf'], 'of how many');
+	pg_assert_contains('{n}', $labels['presentStaySec'], 'the seconds');
+}
