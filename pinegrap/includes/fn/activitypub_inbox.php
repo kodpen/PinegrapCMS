@@ -275,11 +275,20 @@ function pg_ap_inbox_plan($activity, $site)
             if (($inner_type === 'Like') || ($inner_type === 'Announce') || ($inner_type === '')) {
                 // Mastodon embeds the undone activity; a bare id still finds
                 // the reaction by its activity id.
+                $kind = ($inner_type === '') ? '' : strtolower($inner_type);
+                $reacted = is_array($object) ? pg_ap_id(isset($object['object']) ? $object['object'] : '') : '';
+
+                // Neither an id nor a kind and object names one reaction; an
+                // empty id would match every reaction stored without one.
+                if (($object_id === '') && (($kind === '') || ($reacted === ''))) {
+                    return $ignore('an Undo that names no activity');
+                }
+
                 return array(array(
                     'do'       => 'unreact',
-                    'kind'     => ($inner_type === '') ? '' : strtolower($inner_type),
+                    'kind'     => $kind,
                     'actor'    => $actor,
-                    'object'   => is_array($object) ? pg_ap_id(isset($object['object']) ? $object['object'] : '') : '',
+                    'object'   => $reacted,
                     'activity' => $object_id,
                 ));
             }
@@ -362,7 +371,12 @@ function pg_ap_inbox_apply($actions, $site)
                 break;
 
             case 'unreact':
-                if (($action['kind'] !== '') && ($action['object'] !== '')) {
+                if (($action['kind'] !== '') && ($action['object'] !== '') && ($action['activity'] === '')) {
+                    db_q(
+                        "DELETE FROM ap_reactions WHERE actor_id = ? AND reaction_key = ?",
+                        array($action['actor'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))
+                    );
+                } elseif (($action['kind'] !== '') && ($action['object'] !== '')) {
                     db_q(
                         "DELETE FROM ap_reactions WHERE actor_id = ? AND (activity_id = ? OR reaction_key = ?)",
                         array($action['actor'], $action['activity'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))

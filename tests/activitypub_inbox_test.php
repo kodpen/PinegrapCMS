@@ -175,6 +175,27 @@ function test_ap_inbox_undo_like()
 	pg_assert_same('https://mastodon.example/users/alice#likes/5678', $plan[0]['activity']);
 }
 
+function test_ap_inbox_undo_that_names_no_activity_is_ignored()
+{
+	// Without the undone activity's id, or its kind and object, nothing
+	// names one reaction: the sender's reactions stored without an id would
+	// all match an empty id.
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	unset($undo['object']);
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do'], 'no object');
+
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	$undo['object'] = array('type' => 'Like');
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do'], 'a Like with neither id nor object');
+
+	// A Like without an id but with its object is found by its key.
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	unset($undo['object']['id']);
+	$plan = pg_ap_inbox_plan($undo, ap_inbox_test_site());
+	pg_assert_same('unreact', $plan[0]['do']);
+	pg_assert_same('', $plan[0]['activity']);
+}
+
 function test_ap_inbox_delete_of_the_actor()
 {
 	$plan = pg_ap_inbox_plan(ap_inbox_test_fixture('delete_actor.json'), ap_inbox_test_site());
