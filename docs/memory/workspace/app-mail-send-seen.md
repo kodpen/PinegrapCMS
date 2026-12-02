@@ -4,7 +4,7 @@ description: What shows that a key sent Workspace e-mail by itself: "Sent by" on
 module: app_mail_send
 ---
 
-## Where does a person see that a key sent a mail?
+## Where does a person see that a key sent a mail? (#12845)
 - Communication › Sends: the row's "What" cell gets the violet pill "Sent by {application}" (`pg_mail_queue_sent_apps()` in `includes/fn/mail_queue_list.php`: queue row → its item through `outcome_ref`, kept only while the item's `outbox_id` is that row, then `sent_app_id`). Read for the page's Workspace rows only.
 - Communication › Incoming e-mail, the reading pane: the same pill under the mail's head (`ws_mail_pane()` reads `sent_app_id` once `pg_schema_has()` sees the column; `ws_mail_pane_item_html()`).
 - Both name the application as it is called now (`ws_mail_app_names()`); "an assistant" once its row is gone. The pill is the Drafts view's (`mail-drafts-app-pill.md`).
