@@ -6035,6 +6035,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         $og_image = pg_og_default_image();
     }
 
+    // A wide site file goes out at its 1,440 px copy.
+    $og_image = pg_og_image_share_copy($og_image);
+
     // The address the canonical link and og:url name: the page's own
     // canonical address (page.canonical_url) while the page is drawn at its
     // own address and answers 200. An item the page shows (a product, a
@@ -6300,7 +6303,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 'headline'    => $page_title,
                 'description' => $page_meta_description,
                 'url'         => $canonical_url,
-                'image'       => (!empty($pg_og_image_candidate)) ? $pg_og_image_candidate : pg_og_default_image(),
+                'image'       => pg_og_image_share_copy((!empty($pg_og_image_candidate)) ? $pg_og_image_candidate : pg_og_default_image()),
                 'published'   => $pg_og_article['published'] ?? 0,
                 'modified'    => $pg_og_article['modified'] ?? 0,
                 'author'      => $pg_blog_author ?? '',
