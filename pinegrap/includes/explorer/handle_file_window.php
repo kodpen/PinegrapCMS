@@ -288,6 +288,9 @@ function pg_explorer_handle_file_save($type, $request, $user)
     // has to be on the disk.
     pg_file_storage_bring_home(array($file_id));
 
+    // The site-wide pictures that name it keep naming it.
+    pg_file_rename_follow_settings((string) $file['name'], $name);
+
     // A new folder takes its languages' pictures along.
     pg_picture_tr_follow(array($file_id));
 
