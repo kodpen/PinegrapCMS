@@ -12,6 +12,7 @@ module: office_format
 ## What does the save store?
 - A value typed into a cell whose style is Number, Money or Percent (`pg_office_xlsx_style_kinds()['number']`, `pg_office_xlsx_style_format()`) is a number when `pg_office_xlsx_parse_number()` reads it, whatever the cell held; under Date a date when `pg_office_xlsx_parse_date()` reads it, a text cell keeping other text (`office-cell-edits.md`).
 - A format entry of Number, Money or Percent turns the text cells of its range (shared or inline, no formula) that read as a number into numbers; Date turns text that reads as a date (`pg_office_xlsx_format_converter()`, `pg_office_xlsx_format_value()`). General and the other parts change no kind. A `@` cell given a format follows it. Merge, array, table header/totals and pivot cells keep their text.
+- A value typed into a Text-formatted cell (`@`, 49) stays text in the grid too, a formula as well (`office-sheet-text-format.md`, #12770).
 - When a value turned, the sheet's simple formulas are worked out again and the rest recalculated as after a typed cell (`office-sheet-format.md`).
 
 ## What does the status line say?
