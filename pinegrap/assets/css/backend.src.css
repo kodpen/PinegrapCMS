@@ -10153,6 +10153,11 @@ html:has(.mpp-bulk:not(.d-none)) {
   inset-block-start: calc(.6rem + var(--bs-stepper-size) * .5);
   height: calc(100% + var(--bs-stepper-gap));
 }
+/* A step that folds (a privacy request's Answer tab) ends its summary in the
+   fold's chevron, turned while the step is open, as .pg-sub-fold's. */
+.pg-stepper-cards details > summary { cursor: pointer; }
+.pg-stepper-cards details > summary::-webkit-details-marker { display: none; }
+.pg-stepper-cards details[open] > summary .pg-sub-fold-chevron { transform: rotate(180deg); }
 
 /* ══ Settings screen ══════════════════════════════════════════════════════
    The layout is Bootstrap's: a row, a column for the rail, a column for the

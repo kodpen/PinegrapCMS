@@ -2409,6 +2409,7 @@
     "No record is older than {var:1} days.": "{var:1} günden eski kayıt yok.",
     "No record matches “{var:1}”.": "“{var:1}” ile eşleşen kayıt yok.",
     "No record matches. Say so in the answer instead of proposing it.": "Eşleşen kayıt yok. Önermek yerine bunu yanıtta söyleyin.",
+    "No record of this person": "Bu kişiye ait kayıt yok",
     "No record of this person was found.": "Bu kişiye ait kayıt bulunamadı.",
     "No record to send: no e-mail was sent.": "Gönderilecek kayıt yok: e-posta gönderilmedi.",
     "No record to send: the run would send no e-mail.": "Gönderilecek kayıt yok: koşu e-posta göndermezdi.",

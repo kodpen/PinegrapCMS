@@ -436,6 +436,7 @@ function pg_privacy_rules_labels()
             'refund'      => lang('Refund not settled'),
             'balance'     => lang('Gift card or store credit balance'),
             'booking'     => lang('Booking ahead'),
+            'request'     => lang('Open privacy request'),
             'active'      => lang('Active within the period'),
         ),
         // What the marketplace order rules count each order from.
@@ -1001,7 +1002,7 @@ function pg_privacy_rule_amazon_bases(array $rule, $now, $provider = 'amazon')
  */
 function pg_privacy_rule_skip_reasons()
 {
-    return array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'active');
+    return array('staff', 'open_order', 'open_return', 'refund', 'balance', 'booking', 'request', 'active');
 }
 
 /**
@@ -1261,7 +1262,10 @@ function pg_privacy_rule_facts(array $found, array $scope, $now, $active = null)
         $facts['booking'] = (int) db_value("SELECT COUNT(*) FROM bookings WHERE (" . $bookings . ") AND " . pg_booking_erase_cancel_where($now));
     }
 
+    // A person whose privacy request is open is answered first, never taken
+    // by the passive contacts rule (pg_privacy_erase() holds the same).
     if ($active !== null) {
+        $facts['request'] = count(pg_privacy_erase_open_requests($scope));
         $facts['active'] = _pg_privacy_rule_active($found, $scope, (int) $active);
     }
 

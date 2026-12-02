@@ -2011,13 +2011,20 @@ function pg_privacy_erase_run(array $scope, $apply, $only = null)
  * counts, and no line per row: a row's before side would keep what was
  * just erased.
  *
- * @param array $input     any of email, user_id, contact_id
- * @param array $operator  role, id
- * @param bool  $apply     false for the dry run
- * @return array  status (empty | refused | self | not_found | ok), found,
- *                tables (see pg_privacy_erase_run())
+ * A person with an open privacy request is not erased: the request is
+ * answered or refused first (status 'request', with the requests found); an
+ * erasure request erases through its own answer, the one let through.
+ *
+ * @param array $input        any of email, user_id, contact_id
+ * @param array $operator     role, id
+ * @param bool  $apply        false for the dry run
+ * @param int   $let_through  the id of the request that asks for this
+ *                            erasure, 0 for none
+ * @return array  status (empty | refused | self | request | not_found | ok),
+ *                found, tables (see pg_privacy_erase_run()), requests (the
+ *                open ones that hold the erasure)
  */
-function pg_privacy_erase(array $input, array $operator, $apply = false)
+function pg_privacy_erase(array $input, array $operator, $apply = false, $let_through = 0)
 {
     $found = pg_privacy_export_find($input);
     $result = array('status' => 'ok', 'found' => $found, 'tables' => array());
@@ -2045,6 +2052,14 @@ function pg_privacy_erase(array $input, array $operator, $apply = false)
     }
 
     $scope = pg_privacy_erase_scope($found);
+    $result['requests'] = pg_privacy_erase_open_requests($scope, $let_through);
+
+    if ($result['requests']) {
+        $result['status'] = 'request';
+
+        return $result;
+    }
+
     $result['tables'] = pg_privacy_erase_run($scope, false);
 
     if (!$result['tables']) {
@@ -2055,6 +2070,48 @@ function pg_privacy_erase(array $input, array $operator, $apply = false)
     }
 
     return $result;
+}
+
+/**
+ * The statement reading a person's open privacy requests: proven (a request
+ * whose address is not proven yet holds nothing back, as anybody can type an
+ * address into the site's form), found as the erase entry finds the
+ * person's requests, less the one a caller lets through. Pure.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  a request id, 0 for none
+ * @return string  '' when the scope has nothing to match
+ */
+function pg_privacy_erase_open_requests_query(array $scope, $except = 0)
+{
+    $where = pg_privacy_erase_where(pg_privacy_erase_tables()['privacy_requests']['find'], $scope);
+
+    if ($where === '') {
+        return '';
+    }
+
+    return "SELECT id, kind, status, received_at, due_at FROM privacy_requests WHERE (" . $where . ") AND (status = 'open') AND (received_at > 0)"
+        . (((int) $except > 0) ? " AND (id <> '" . (int) $except . "')" : '')
+        . " ORDER BY due_at ASC, id ASC LIMIT 50";
+}
+
+/**
+ * A person's open privacy requests, soonest due first: what holds an
+ * erasure, "Erase and send" and the passive contacts rule.
+ *
+ * @param array $scope   see pg_privacy_erase_scope()
+ * @param int   $except  a request id, 0 for none
+ * @return array  rows: id, kind, status, received_at, due_at
+ */
+function pg_privacy_erase_open_requests(array $scope, $except = 0)
+{
+    if (!pg_schema_has('privacy_requests', 'received_at')) {
+        return array();
+    }
+
+    $sql = pg_privacy_erase_open_requests_query($scope, $except);
+
+    return ($sql === '') ? array() : db_items($sql);
 }
 
 /**
@@ -2123,8 +2180,10 @@ function _pg_privacy_erase_write($table, $where, array $fields, $name)
  * An erasure's step for privacy_requests: an answered information request
  * keeps the person's export as a file behind its signed link for 7 days
  * (includes/fn/privacy_request_link.php). The files of the rows found are
- * deleted before the rows lose the address that finds them, then the rows
- * are anonymised as every other table.
+ * deleted before the rows lose the address that finds them. A request whose
+ * address was never proven goes with the person, so its proof link pressed
+ * later opens no request without an address; the other rows are anonymised
+ * as every other table.
  *
  * @param string $where
  * @param array  $fields
@@ -2139,6 +2198,7 @@ function _pg_privacy_erase_apply_privacy_requests($where, array $fields, array $
         pg_privacy_link_delete((int) $id);
     }
 
+    db("DELETE FROM privacy_requests WHERE (" . $where . ") AND (received_at = 0)");
     _pg_privacy_erase_write('privacy_requests', $where, $fields, $name);
 }
 

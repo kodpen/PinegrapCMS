@@ -33,6 +33,10 @@ if (!pg_audit_ready()) {
     output_error(lang('The database has not been upgraded yet. Run the software update first.'));
 }
 
+// A person's open privacy requests are linked from the warning that holds
+// the erasure.
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+
 include_once('liveform.class.php');
 $liveform = new liveform('privacy_erase');
 
@@ -100,6 +104,31 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
             <div class="alert theme-warning">' . h(($privacy_erase_result['status'] === 'self')
                 ? lang('This is your own account. Ask another administrator to erase it.')
                 : lang('This person has a user account with a role as high as yours or higher. Ask an administrator to erase their data.')) . '</div>';
+
+} elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'request')) {
+
+    // An open request is answered or refused first; an erasure request is
+    // done from its Answer tab with "Erase and send". No Erase card here,
+    // the export stays.
+    $privacy_erase_hidden = '';
+
+    foreach ($privacy_erase_input as $privacy_erase_key => $privacy_erase_value) {
+        $privacy_erase_hidden .= '<input type="hidden" name="' . h($privacy_erase_key) . '" value="' . h((string) $privacy_erase_value) . '">';
+    }
+
+    $privacy_erase_body = '
+            <div class="alert theme-warning">' . h(lang('This person has an open privacy request. Answer or refuse it first, then erase.'))
+                . pg_privacy_request_open_links($privacy_erase_result['requests'], time()) . '</div>';
+
+    $privacy_erase_side = '
+            <div class="card mb-12">
+                <div class="card-body">
+                    <form action="privacy_export.php" method="post" class="disable_shortcut">
+                        ' . get_token_field() . $privacy_erase_hidden . '
+                        <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Export this person\'s data')) . '</button>
+                    </form>
+                </div>
+            </div>';
 
 } elseif (is_array($privacy_erase_result) && ($privacy_erase_result['status'] === 'not_found')) {
 
