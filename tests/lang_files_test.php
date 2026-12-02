@@ -390,6 +390,13 @@ class pg_lang_files_test_readonly_folder
 		return fstat($this->handle);
 	}
 
+	// PHP 8.6 makes file_put_contents(), fclose() and copy() answer false when
+	// the flush fails, and a wrapper without stream_flush() fails every flush.
+	public function stream_flush()
+	{
+		return fflush($this->handle);
+	}
+
 	public function stream_close()
 	{
 		fclose($this->handle);
