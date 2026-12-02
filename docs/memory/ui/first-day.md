@@ -19,7 +19,7 @@ module: install_first_day
 - A restored backup: no "Site name" (field hidden, not checked or written). When the backup already had the administrator, nothing signs in and the filled button is "Control Panel".
 - An upgrade: its last screen (`pg_upgrade_success_html`), nobody's name, home page or dashboard.
 - Anyone but the administrator the installer created, and only the installing browser, once, within an hour. The command-line installation makes no grant and keeps the starter's names.
-- No table, column or seventh step; maintenance mode stays off (poll 263, not accepted). The dashboard's switch stays each person's own (`workflow/decisions-made-product-17.md`).
+- No table, column or seventh step; maintenance mode stays off (poll 263), but for the design chosen later (`platform/install-design-later.md`). The dashboard's switch stays each person's own (`workflow/decisions-made-product-17.md`).
 
 ## What came after?
 - DW4 (#12380) in the same file: on a new installation every person starts on the new dashboard (`dashboard-v2-new-site-default.md`) and an "Order Shipped" e-mail is switched on (`commerce/new-site-shipping-mail.md`).

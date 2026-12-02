@@ -8,10 +8,11 @@ description: Maintenance mode (503 + Retry-After on page renders only, who passe
 - Who passes: signed-in role < 3 (manager and above; role-3 accounts are also site members, so they do not), and addresses on the list, matched against `waf_client_ip()` with the firewall's patterns (`waf_ip_in_any()`, validated with `waf_valid_ip_pattern()`).
 - Only page renders are held. Files (`get_file.php`), robots.txt, sitemap, the panel and its sign-in, `api.php`, `integration.php` and every endpoint a page posts to keep working: a payment provider's callback to `submit_order.php` must reach the shop, or a paid order is lost. A test keeps the gate out of `init.php`/`router.php`.
 - An end time that has passed ends the mode by itself (`pg_maintenance_holds()`); nothing is written back.
+- A new site installed with its design chosen later is held by this mode with the words "being set up" and opened by its first design (`install-design-later.md`).
 
 ## Where is it set and shown?
 - Settings › Updates and maintenance › Maintenance Mode (`pgset-maintenance`, #3968): switch, end time (datetime-local, stored site time zone), addresses. Columns `maintenance_mode`, `maintenance_until`, `maintenance_allow_ips` (2026.11.0, step 11.0.7, default off; PR #547); constants `MAINTENANCE_*` in `init.php`. A bad address, a bad time or an end already passed while switching on refuses the save. Switching logs a line and drops the System Status cache.
-- The card warns when the address it shows is the server or a trusted proxy (`pg_maintenance_ip_is_shared()`; loopback means a tunnel or a local reverse proxy): every visitor has it. Saving a list that holds that address keeps it and warns (`pg_maintenance_list_opens_to_all()`). Before #638, `::1` on the list behind a Cloudflare tunnel let every visitor in, silently.
+- The card warns when the address it shows is the server or a trusted proxy (`pg_maintenance_ip_is_shared()`): every visitor has it. Saving a list holding it keeps it and warns (`pg_maintenance_list_opens_to_all()`). Before #638, `::1` behind a Cloudflare tunnel let every visitor in.
 - System Status tile "Maintenance Mode" (actions column, not scored) only while the switch is on: warning with the end time, or "Ended" once it passed. The API's `GET /system/status` carries `maintenance: {active, until}`, read live rather than from the ten-minute cache.
 
 ## What does health.php answer?
@@ -20,4 +21,4 @@ description: Maintenance mode (503 + Retry-After on page renders only, who passe
 - The firewall leaves the bot policy and the country restriction out for it (`waf_is_health_request()`, by the running script, not the path): monitors are often generic clients with no user agent and run abroad, and with "block unknown bots" on every check was a 403 that read as "site down". The IP block list, attack tools and rate limits still apply. The firewall itself does not change behaviour in maintenance.
 
 ## How was it tested?
-- `tests/maintenance_mode_test.php`; sandbox: anonymous page 503 with message and Retry-After, admin and a listed address 200, passed end 200, files and panel login 200; health 200/503 for both causes, no session files, stopped-job alert once; card refused `nope` and a past end. With "block unknown bots" and a country list, curl and empty agents got 200 from health.php and 403 from a page; sqlmap 403.
+- `tests/maintenance_mode_test.php`; sandbox: anonymous page 503 with Retry-After, admin and a listed address 200, passed end 200, files and panel login 200; health 200/503 for both causes, no session files. With "block unknown bots" and a country list, curl got 200 from health.php and 403 from a page.
