@@ -821,6 +821,30 @@ function pg_check_in_picks(array $user, $event_access)
 }
 
 /**
+ * An answer's line: its parts that are not empty, joined by a middle dot.
+ * An empty name left "· ·" in the line, and trim() with the dot in its
+ * character list cut bytes, so a name ending in Greek η or Cyrillic з lost
+ * half a letter and the answer's JSON failed. Pure.
+ *
+ * @param string[] $parts
+ * @return string
+ */
+function pg_check_in_detail_join(array $parts)
+{
+    $kept = array();
+
+    foreach ($parts as $part) {
+        $part = trim((string) $part);
+
+        if ($part !== '') {
+            $kept[] = $part;
+        }
+    }
+
+    return implode(' · ', $kept);
+}
+
+/**
  * The words an answer is shown with: a title, a line under it and a tone.
  *
  * @param string     $answer pg_check_in_answer()
@@ -837,7 +861,7 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
 
     switch ($answer) {
         case 'valid':
-            return array('pill' => lang('Checked in'), 'title' => lang('Valid ticket'), 'detail' => trim($name . ' · ' . $of . ' · ' . $order, ' ·'), 'tone' => 'teal');
+            return array('pill' => lang('Checked in'), 'title' => lang('Valid ticket'), 'detail' => pg_check_in_detail_join(array($name, $of, $order)), 'tone' => 'teal');
 
         case 'used':
             $when = ((int) ($ticket['used_at'] ?? 0) > 0) ? strip_tags((string) get_absolute_time(array('timestamp' => (int) $ticket['used_at']))) : '';
@@ -846,14 +870,14 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
             return array(
                 'pill'   => lang('Used'),
                 'title'  => lang('Already checked in'),
-                'detail' => trim($name . ' · ' . $of . ' · ' . (($by !== '')
+                'detail' => pg_check_in_detail_join(array($name, $of, ($by !== '')
                     ? lang(array('string' => 'checked in {var:1} by {var:2}', 'vars' => array($when, $by)))
-                    : lang(array('string' => 'checked in {var:1}', 'vars' => array($when)))), ' ·'),
+                    : lang(array('string' => 'checked in {var:1}', 'vars' => array($when))))),
                 'tone'   => 'amber',
             );
 
         case 'other':
-            return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => trim($for . ' · ' . $name . ' · ' . $order, ' ·'), 'tone' => 'rose');
+            return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => pg_check_in_detail_join(array($for, $name, $order)), 'tone' => 'rose');
 
         case 'void':
             // A refunded return voids its units while the order stands.
