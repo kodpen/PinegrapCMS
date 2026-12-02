@@ -1451,26 +1451,200 @@ function pg_ebay_seconds($text)
 /**
  * The window of last modification one pull asks for: from five minutes
  * before the cursor (the importer skips what it has seen), never older than
- * the ninety days getOrders keeps (an hour inside them), to now or a week
- * past the cursor, whichever is first, so a backlog is read a week a pass
- * and the cursor still moves. A first pull reads the last week. Pure.
+ * pg_ebay_order_oldest(), to now or a week (or $span) past the cursor,
+ * whichever is first, so a backlog is read a week a pass and the cursor
+ * still moves. A window that needs more pages than a pass reads is resumed
+ * from its offset (pg_ebay_order_pass()). A first pull reads the last week.
+ * Pure.
  *
  * @param int $since the cursor, 0 before the first pull
  * @param int $now
+ * @param int $span  seconds past the cursor the window may reach, 0 for a week
  * @return array array(start, end) in unix seconds
  */
-function pg_ebay_order_window($since, $now)
+function pg_ebay_order_window($since, $now, $span = 0)
 {
     $since = (int) $since;
     $now = (int) $now;
+    $span = ((int) $span > 0) ? (int) $span : 604800;
 
     if ($since <= 0) {
         $since = $now - 604800;
     }
 
-    $oldest = $now - 7776000 + 3600;
+    $oldest = pg_ebay_order_oldest($now);
 
-    return array(max($since - 300, $oldest), min($now, max($since, $oldest) + 604800));
+    return array(max($since - 300, $oldest), min($now, max($since, $oldest) + $span));
+}
+
+/**
+ * The oldest modification time a pull asks for: the ninety days getOrders
+ * keeps, less an hour. Pure.
+ *
+ * @param int $now
+ * @return int
+ */
+function pg_ebay_order_oldest($now)
+{
+    return (int) $now - 7776000 + 3600;
+}
+
+/**
+ * The credentials key that holds an order pull's unfinished window between
+ * passes: since (the cursor it was cut from), after and before (the window
+ * as sent), offset (the page to ask next), total (eBay's count of the
+ * window then), saved (when it was kept); or since and span alone, the
+ * shorter reach kept after a dropped state. Only the job writes it; no
+ * screen, hint, export or API answer shows it.
+ *
+ * @return string
+ */
+function pg_ebay_order_resume_key()
+{
+    return 'order_pull_resume';
+}
+
+/**
+ * Seconds a kept offset is trusted. The window drifts as its orders change
+ * and leave it; an older state is dropped and its window cut again. Pure.
+ *
+ * @return int
+ */
+function pg_ebay_order_resume_age()
+{
+    return 43200;
+}
+
+/**
+ * How far past the cursor the next window reaches after a state was
+ * dropped: half the reach it had, never under fifteen minutes. The reach is
+ * the kept span, else the dropped window's length less its five-minute
+ * overlap, else a week. Pure.
+ *
+ * @param mixed $state the stored state
+ * @param int   $since the cursor
+ * @return int
+ */
+function pg_ebay_order_span_halved($state, $since)
+{
+    $state = is_array($state) ? $state : array();
+    $reach = 604800;
+
+    if (isset($state['span']) && ((int) $state['span'] > 0)) {
+        $reach = (int) $state['span'];
+    } elseif (isset($state['after'], $state['before']) && ((int) $state['before'] - (int) $state['after'] - 300 > 0)) {
+        $reach = (int) $state['before'] - (int) $state['after'] - 300;
+    }
+
+    return max(900, intdiv($reach, 2));
+}
+
+/**
+ * What one order pull asks: the stored window from its offset while the
+ * state belongs to the cursor, is younger than pg_ebay_order_resume_age()
+ * and its window is still kept by eBay, else a window cut from the cursor
+ * (pg_ebay_order_window()). A state of another cursor ("Try again" moved
+ * it) is ignored; a stale one halves the reach; a kept span cuts at that
+ * span. Pure.
+ *
+ * @param mixed $state the stored state, or null
+ * @param int   $since the cursor
+ * @param int   $now
+ * @return array array('start', 'end', 'offset', 'total', 'span', 'resumed'); span 0 is a week
+ */
+function pg_ebay_order_pass($state, $since, $now)
+{
+    $since = (int) $since;
+    $now = (int) $now;
+    $state = is_array($state) ? $state : array();
+    $own = isset($state['since']) && is_numeric($state['since']) && ((int) $state['since'] === $since);
+    $span = ($own && isset($state['span']) && ((int) $state['span'] > 0)) ? max(900, (int) $state['span']) : 0;
+    $offset = ($own && isset($state['offset']) && is_numeric($state['offset'])) ? (int) $state['offset'] : 0;
+
+    if ($offset > 0) {
+        $after = isset($state['after']) ? (int) $state['after'] : 0;
+        $before = isset($state['before']) ? (int) $state['before'] : 0;
+        $saved = isset($state['saved']) ? (int) $state['saved'] : 0;
+        $total = isset($state['total']) ? max(0, (int) $state['total']) : 0;
+
+        if (($after >= pg_ebay_order_oldest($now)) && ($before > $after) && ($saved <= $now)
+            && ($now - $saved < pg_ebay_order_resume_age())) {
+            return array('start' => $after, 'end' => $before, 'offset' => $offset, 'total' => $total, 'span' => $span, 'resumed' => true);
+        }
+
+        $span = pg_ebay_order_span_halved($state, $since);
+    }
+
+    $window = pg_ebay_order_window($since, $now, $span);
+
+    return array('start' => $window[0], 'end' => $window[1], 'offset' => 0, 'total' => 0, 'span' => $span, 'resumed' => false);
+}
+
+/**
+ * The state a pass leaves: its window, the offset to ask next and eBay's
+ * total then, or only the kept span when nothing was read, or null
+ * (nothing to keep). Pure.
+ *
+ * @param int $since  the cursor the window was cut from
+ * @param int $start
+ * @param int $end
+ * @param int $offset the page to ask next, 0 for none
+ * @param int $total  eBay's count of the window
+ * @param int $span   the kept reach, 0 for a week
+ * @param int $now
+ * @return array|null
+ */
+function pg_ebay_order_resume_state($since, $start, $end, $offset, $total, $span, $now)
+{
+    $state = null;
+
+    if ((int) $offset > 0) {
+        $state = array('since' => (int) $since, 'after' => (int) $start, 'before' => (int) $end,
+            'offset' => (int) $offset, 'total' => (int) $total, 'saved' => (int) $now);
+    } elseif ((int) $span > 0) {
+        $state = array('since' => (int) $since);
+    }
+
+    if (($state !== null) && ((int) $span > 0)) {
+        $state['span'] = (int) $span;
+    }
+
+    return $state;
+}
+
+/**
+ * Where a resumed pass reads on: the window's end is past, so no order
+ * enters it, but an order modified since leaves it and every order after
+ * it moves one place forward. The kept offset goes back by as many as the
+ * total dropped, so none of them is skipped. Pure.
+ *
+ * @param int $offset     the kept offset
+ * @param int $kept_total eBay's total when it was kept
+ * @param int $total      eBay's total now
+ * @return int
+ */
+function pg_ebay_order_resume_offset($offset, $kept_total, $total)
+{
+    return max(0, (int) $offset - max(0, (int) $kept_total - (int) $total));
+}
+
+/**
+ * The credentials with the resume state set, or removed for null. Pure.
+ *
+ * @param array      $credentials
+ * @param array|null $state
+ * @return array
+ */
+function pg_ebay_credentials_resume($credentials, $state)
+{
+    $credentials = is_array($credentials) ? $credentials : array();
+    unset($credentials[pg_ebay_order_resume_key()]);
+
+    if ($state !== null) {
+        $credentials[pg_ebay_order_resume_key()] = $state;
+    }
+
+    return $credentials;
 }
 
 /**
