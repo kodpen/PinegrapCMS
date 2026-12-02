@@ -16,6 +16,6 @@ description: Decisions made, product part 147 (2026-12-02): a tax or shipping zo
 - Running sites: only an address that is in no zone today changes: it starts to pay the tax of a zone that lists its country alone, or to be offered that zone's shipping methods. The update tells the administrators once which zones now cover a whole country.
 - Architect (2026-12-02): an address with no state, or with one the site does not know, takes the zone that covers the whole country first and then, as before, any zone that lists the country; of several tax zones on one level the oldest is charged. The ERP's rates answer as the checkout does. Naming one state of a country in a zone narrows the zone to that state there, and the form says so.
 - Not changed: a zone of 0 still counts as a zone; a product's own rate; Rates by the buyer's country for an address in no zone; the link tables.
-- Plan: `plans/tax-zones-first-use.md`, steps TZ2 and TZ3.
+- Built in: `commerce/zone-whole-country.md` (the lookups, the ERP, the update's notice), `ui/tax-zone-overlap-notice.md` and `ui/zone-no-country-and-fee-help.md` (the forms' help line under States).
 
-Related: docs/memory/workflow/decisions-made-product-146.md, docs/memory/plans/tax-zones-first-use.md, docs/memory/commerce/product-tax-rate.md, docs/memory/commerce/place-packs.md
+Related: docs/memory/workflow/decisions-made-product-146.md, docs/memory/commerce/zone-whole-country.md, docs/memory/commerce/product-tax-rate.md, docs/memory/commerce/place-packs.md

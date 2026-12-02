@@ -189,7 +189,30 @@ function test_zone_form_warning_follows_the_countries_only()
 
 	pg_assert_true(strpos($warning, 'd-none') === false, 'shown for a zone with states only');
 	pg_assert_contains("var chosen = \$('#allowed_countries option:selected').length;", $states_only);
-	pg_assert_contains('states', pg_zone_form_no_member_text());
+
+	$nothing = pg_zone_form_cards(array('name' => 'X', 'base_rate' => '0', 'primary_weight_rate' => '0', 'secondary_weight_rate' => '0', 'item_rate' => '0'), '', '', array(), array('countries' => 0, 'states' => 0));
+	pg_assert_contains(pg_zone_form_member_warning(false), $nothing, 'shown with nothing chosen');
+	pg_assert_contains(pg_zone_form_member_warning(false), $states_only, 'shown with a state and no country');
+
+	$country = pg_zone_form_cards(array('name' => 'X', 'base_rate' => '0', 'primary_weight_rate' => '0', 'secondary_weight_rate' => '0', 'item_rate' => '0'), '', '', array(), array('countries' => 1, 'states' => 2));
+	pg_assert_contains(pg_zone_form_member_warning(true), $country, 'hidden with a country');
+}
+
+// One sentence on the form, after a save and on the list's pill.
+function test_zone_form_no_country_sentence()
+{
+	pg_assert_same('No country is chosen: this zone matches no address.', pg_zone_form_no_member_text());
+}
+
+// The help line under States (owner, poll 29): the tax zone form's words.
+function test_zone_form_states_help_line()
+{
+	$html = pg_zone_form_cards(array('name' => 'X', 'base_rate' => '0', 'primary_weight_rate' => '0', 'secondary_weight_rate' => '0', 'item_rate' => '0'), '', '');
+
+	pg_assert_same('Leave a country\'s states unchosen to cover the whole country. Choose states to cover only those.', pg_zone_form_states_help(), 'the words');
+	pg_assert_contains('id="allowed_states_help"', $html, 'the help line');
+	pg_assert_contains('aria-describedby="allowed_states_help"', $html, 'the picker points at it');
+	pg_assert_contains(h(pg_zone_form_states_help()), $html, 'its sentence');
 }
 
 function test_zone_form_member_warning_hidden_while_a_member_is_chosen()

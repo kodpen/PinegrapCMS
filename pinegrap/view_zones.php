@@ -43,7 +43,7 @@ $user = validate_user();
 validate_ecommerce_access($user);
 
 // The create and edit screens leave a warning here for a zone saved with no
-// country and no state.
+// country, whatever states it lists.
 $liveform = new liveform('view_zones');
 
 // The columns this list sorts by, in the order the table shows them.
@@ -74,7 +74,11 @@ $order_by = pg_list_order_by($sort_levels, array(
     'last_modified'         => 'zones.timestamp',
 ));
 
+// The countries and states of every zone, read once for the whole list.
+$places = pg_zone_list_read_places('shipping');
+
 foreach ((array) db_items(pg_zone_list_sql() . " ORDER BY " . $order_by) as $zone) {
+    $zone += $places[(int) $zone['id']] ?? array('countries' => array(), 'states' => array());
     $list_rows[] = array('id' => (int) $zone['id'], 'cells' => pg_zone_list_cells($zone, $quick_edit));
 }
 

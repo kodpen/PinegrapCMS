@@ -298,7 +298,116 @@ function pg_zone_form_fee_help()
  */
 function pg_zone_form_no_member_text()
 {
-    return lang('No country is chosen: this zone matches no address, even with states chosen.');
+    return lang('No country is chosen: this zone matches no address.');
+}
+
+/**
+ * The help line under a zone form's States, shared by the shipping and the
+ * tax zone forms (owner, poll 29): a zone with none of a country's states
+ * covers the whole country (pg_zone_address_zones()).
+ *
+ * @return string plain text
+ */
+function pg_zone_form_states_help()
+{
+    return lang('Leave a country\'s states unchosen to cover the whole country. Choose states to cover only those.');
+}
+
+/**
+ * The countries and states each zone lists, named as the zone forms'
+ * pickers name them (pg_zone_form_labels(): the panel's language, twins
+ * told apart, a state as "Country: State") and in the pickers' order.
+ * Shared by All Shipping Zones and All Tax Zones. Pure but for lang().
+ *
+ * @param array $countries     rows 'id', 'name', 'code' (every country)
+ * @param array $states        rows 'id', 'name', 'code', 'country_id' (every state)
+ * @param array $country_links rows 'zone_id', 'country_id'
+ * @param array $state_links   rows 'zone_id', 'state_id'
+ * @return array zone id => array('countries' => labels, 'states' => labels)
+ */
+function pg_zone_list_places(array $countries, array $states, array $country_links, array $state_links)
+{
+    $labels = pg_zone_form_labels($countries, $states);
+    $places = array();
+
+    foreach (array('countries' => array($country_links, 'country_id'), 'states' => array($state_links, 'state_id')) as $kind => $link) {
+        $zones_of = array();
+
+        foreach ($link[0] as $row) {
+            $zones_of[(string) $row[$link[1]]][] = (int) $row['zone_id'];
+        }
+
+        foreach ($labels[$kind] as $item) {
+            foreach ($zones_of[(string) $item['id']] ?? array() as $zone_id) {
+                $places[$zone_id][$kind][] = $item['label'];
+            }
+        }
+    }
+
+    foreach ($places as $zone_id => $place) {
+        $places[$zone_id] += array('countries' => array(), 'states' => array());
+    }
+
+    ksort($places);
+
+    return $places;
+}
+
+/**
+ * Every zone's countries and states (pg_zone_list_places()) in four reads
+ * for the whole list, never one per row.
+ *
+ * @param string $kind 'shipping' (zones) or 'tax' (tax_zones)
+ * @return array zone id => array('countries' => labels, 'states' => labels)
+ */
+function pg_zone_list_read_places($kind)
+{
+    $tables = ($kind === 'tax')
+        ? array('tax_zones_countries_xref', 'tax_zones_states_xref', 'tax_zone_id')
+        : array('zones_countries_xref', 'zones_states_xref', 'zone_id');
+
+    return pg_zone_list_places(
+        (array) db_items("SELECT id, name, code FROM countries"),
+        (array) db_items("SELECT id, name, code, country_id FROM states ORDER BY name"),
+        (array) db_items("SELECT " . $tables[2] . " AS zone_id, country_id FROM " . $tables[0]),
+        (array) db_items("SELECT " . $tables[2] . " AS zone_id, state_id FROM " . $tables[1]));
+}
+
+/**
+ * A Countries or States cell: the first three names, then "+N" for the
+ * rest; the whole list is in the cell too, shown by the details panel
+ * (backend.src.css .pg-list-table-all) and read by the list's search.
+ * Pure.
+ *
+ * @param array $names plain text, in order
+ * @return string HTML, '' for none
+ */
+function pg_zone_list_names_html(array $names)
+{
+    if (!$names) {
+        return '';
+    }
+
+    $few = h(implode(', ', array_slice($names, 0, 3)));
+
+    if (count($names) > 3) {
+        $few .= ' <span class="fg-secondary">+' . pg_format_number(count($names) - 3, 0) . '</span>';
+    }
+
+    return '<span class="pg-list-table-few">' . $few . '</span>'
+        . '<span class="pg-list-table-all">' . h(implode(', ', $names)) . '</span>';
+}
+
+/**
+ * A zones list's Countries or States cell (pg_list_cell()), sorted by the
+ * whole list. Needs includes/fn/list_table.php.
+ *
+ * @param array $names plain text, in order
+ * @return array pg_list_cell()
+ */
+function pg_zone_list_place_cell(array $names)
+{
+    return pg_list_cell(pg_zone_list_names_html($names), 'align-middle', array('data-pg-sort-value' => implode(', ', $names)));
 }
 
 /**
@@ -495,7 +604,8 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 </h2>
                                 <div class="card-body pt-0">
                                     <label for="allowed_states" class="form-label mt-3">' . lang('Allowed States') . '</label>
-                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple">' . $state_options . '</select>
+                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple" aria-describedby="allowed_states_help">' . $state_options . '</select>
+                                    <div class="form-text" id="allowed_states_help">' . h(pg_zone_form_states_help()) . '</div>
                                 </div>
                             </div>' . pg_fields_script() . '
                         </div>

@@ -82,7 +82,7 @@ if (!$_POST || $errors) {
 
     log_activity(lang(array('string'=>'shipping zone ({var:1}) was created','vars'=>$_POST['name'])), $_SESSION['sessionusername']);
 
-    // A zone saved with no country and no state matches no address: the list says so.
+    // A zone saved with no country matches no address, whatever states it lists: the list says so.
     $no_member_notice = pg_zone_form_no_member_notice($values['allowed_countries'], $values['allowed_states']);
 
     if ($no_member_notice !== '') {

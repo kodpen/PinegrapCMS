@@ -217,7 +217,7 @@ function pg_tax_zone_form_choices($tax_zone_id = 0, $selected = null)
  */
 function pg_tax_zone_form_states_help()
 {
-    return lang('Leave a country\'s states unchosen to cover the whole country. Choose states to cover only those.');
+    return pg_zone_form_states_help();
 }
 
 /**
