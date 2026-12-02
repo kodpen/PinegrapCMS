@@ -20,7 +20,7 @@ function get_order_receipt($properties) {
 
     // An order kept in another currency than the base prints in it, as
     // charged, not converted into the visitor's currency.
-    $display = pg_order_display_begin((int) ($_SESSION['ecommerce']['completed_order_id'] ?? 0));
+    $display = pg_order_display_begin(pg_order_receipt_order_id($properties, $_SESSION['ecommerce'] ?? array()));
     $output = get_order_receipt_content($properties);
     pg_order_display_end($display);
 
@@ -31,6 +31,7 @@ function get_order_receipt_content($properties) {
 
     $page_id = $properties['page_id'];
     $device_type = $properties['device_type'];
+    $receipt_properties = $properties;
 
     // A page made an order receipt without its settings row reads the
     // defaults: the short description.
@@ -63,6 +64,7 @@ function get_order_receipt_content($properties) {
             orders.billing_state,
             orders.billing_zip_code,
             countries.name AS billing_country,
+            orders.billing_country AS billing_country_code,
             orders.billing_phone_number,
             orders.billing_fax_number,
             orders.billing_email_address,
@@ -91,7 +93,9 @@ function get_order_receipt_content($properties) {
         WHERE
             (orders.id = ?)
             AND (orders.status != 'incomplete')";
-    $result = db_q($query, array((string) ($_SESSION['ecommerce']['completed_order_id'] ?? ''))) or output_error('Query failed.');
+    // The receipt e-mail draws the order it is sent for; the receipt page the
+    // order this session has just completed.
+    $result = db_q($query, array((string) pg_order_receipt_order_id($receipt_properties, $_SESSION['ecommerce'] ?? array()))) or output_error('Query failed.');
     $row = mysqli_fetch_assoc($result);
 
     // $row is false when there is no completed order in the session, which the
@@ -118,7 +122,8 @@ function get_order_receipt_content($properties) {
     $billing_city = $row['billing_city'];
     $billing_state = $row['billing_state'];
     $billing_zip_code = $row['billing_zip_code'];
-    $billing_country = $row['billing_country'];
+    // Named in the order's language, as the plain-text receipt names it.
+    $billing_country = pg_geo_country_label($row['billing_country'] ?? '', $row['billing_country_code'] ?? '');
     $billing_phone_number = $row['billing_phone_number'];
     $billing_fax_number = $row['billing_fax_number'];
     $billing_email_address = $row['billing_email_address'];
@@ -255,7 +260,8 @@ function get_order_receipt_content($properties) {
                 $query = "SELECT name FROM countries WHERE code = ?";
                 $result = db_q($query, array((string) $country)) or output_error('Query failed.');
                 $row = mysqli_fetch_assoc($result);
-                $country = $row['name'];
+                // Named in the order's language.
+                $country = pg_geo_country_label($row['name'] ?? '', (string) $country);
                 
                 // if this shipping address is verified, then convert salutation and country to all uppercase
                 if ($address_verified == 1) {
@@ -831,7 +837,7 @@ function get_order_receipt_content($properties) {
                                     <div class="heading">' . lang('Ship to') . $output_ship_to_name . '</div>
                                     <div class="data">
                                         ' . $address . '
-                                        ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id)) . '
+                                        ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true)) . '
                                     </div>
                                 </td>
                             </tr>';
@@ -867,7 +873,8 @@ function get_order_receipt_content($properties) {
                             }
                         }
 
-                        $shipping_description .= '; ' . $shipping_method_description;
+                        // A method without a description leaves no "; " at the end.
+                        $shipping_description = pg_order_receipt_shipping_line(array($shipping_description, $shipping_method_description));
                         
                         // if there is an offer applied to this ship to, then prepare to output shipping cost in a certain way and add offer to applied offers array if necessary
                         if ($ship_to_offer_id != 0) {
@@ -1017,7 +1024,7 @@ function get_order_receipt_content($properties) {
                                     <div class="heading">' . lang('Ship to') . $output_ship_to_name . '</div>
                                     <div class="data">
                                         ' . $address . '
-                                        ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id)) . '
+                                        ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true)) . '
                                     </div>
                                 </td>
                             </tr>';
@@ -1398,12 +1405,16 @@ function get_order_receipt_content($properties) {
             $output_billing_information .= h($billing_address_2) . '<br />';
         }
 
-        if ($billing_city) {
-            $output_billing_information .= h($billing_city) . ', ';
+        // The parts the address does not have leave no lone comma behind.
+        $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
+
+        if ($billing_city_line !== '') {
+            $output_billing_information .= h($billing_city_line) . '<br />';
         }
 
-        $output_billing_information .= h($billing_state) . ' ' . h($billing_zip_code) . '<br />
-            ' . h($billing_country) . '<br />';
+        if ((string) $billing_country !== '') {
+            $output_billing_information .= h($billing_country) . '<br />';
+        }
 
         if ($billing_phone_number) {
             $output_billing_information .= h(lang('Phone')) . ': ' . h($billing_phone_number) . '<br />';
@@ -1476,7 +1487,7 @@ function get_order_receipt_content($properties) {
                 
             // else use the default payment method name
             } else {
-                $output_payment_method = h($payment_method);
+                $output_payment_method = h(pg_payment_method_label($payment_method));
             }
             
             $output_credit_debit_card_information = '';
@@ -1484,7 +1495,7 @@ function get_order_receipt_content($properties) {
             // if Credit/Debit Card payment method was selected, then prepare to output value for that
             if ($payment_method == 'Credit/Debit Card') {
                 $output_credit_debit_card_information =
-                    'Card Type: ' . $card_type . '<br />
+                    h(lang('Card Type')) . ': ' . h($card_type) . '<br />
                     ' . h(lang('Card Number')) . ': ' . $card_number . '<br />';
             }
             
@@ -1537,7 +1548,7 @@ function get_order_receipt_content($properties) {
             <div class="billing heading">' . lang('Billing Information') . '</div>
             <div class="billing data" style="margin-bottom: 15px">
                 '. $output_billing_information . '
-                ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id)) . '
+                ' . get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true)) . '
             </div>
             ' . $output_applied_gift_cards . '
             ' . $output_payment_information . '
@@ -1579,6 +1590,7 @@ function get_order_receipt_content($properties) {
                 ship_tos.state,
                 ship_tos.zip_code,
                 countries.name AS country,
+                ship_tos.country AS country_code,
                 ship_tos.address_verified,
                 ship_tos.arrival_date,
                 ship_tos.arrival_date_id,
@@ -1700,6 +1712,9 @@ function get_order_receipt_content($properties) {
             }
 
             $recipient['ship_to_heading'] = false;
+
+            // Named in the order's language.
+            $recipient['country'] = pg_geo_country_label($recipient['country'] ?? '', $recipient['country_code'] ?? '');
 
             if (ECOMMERCE_SHIPPING and $recipient['shipping']) {
 
@@ -2347,7 +2362,7 @@ function get_order_receipt_content($properties) {
                 $payment_method_label = $_SESSION['ecommerce']['offline_payment_label'];
 
             } else {
-                $payment_method_label = $payment_method;
+                $payment_method_label = pg_payment_method_label($payment_method);
             }
 
             if ($payment_method == 'Credit/Debit Card') {
@@ -2533,6 +2548,12 @@ function get_order_receipt_content($properties) {
             'currency_system' => $currency_system));
 
         $content = $form->prepare($content);
+
+        // A mail client loads no stylesheet that hides the phone-only labels,
+        // so they would stand beside the column headings at every width.
+        if (function_exists('pg_sw_render_context') && !empty(pg_sw_render_context()['email'])) {
+            $content = pg_order_receipt_email_labels_removed($content);
+        }
 
         $form->remove();
 

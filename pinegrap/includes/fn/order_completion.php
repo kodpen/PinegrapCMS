@@ -1352,6 +1352,78 @@ function pg_order_receipt_bcc_list($store_address, array $product_addresses)
 }
 
 /**
+ * The order the classic order receipt draws: the one its e-mail is sent for
+ * (get_page_content()'s order_id, which no session holds when the receipt is
+ * mailed), else the order this visitor's session has just completed. Pure.
+ *
+ * @param array      $properties the receipt's properties: order_id
+ * @param array|null $session    $_SESSION['ecommerce']: completed_order_id
+ * @return int 0 when neither names one
+ */
+function pg_order_receipt_order_id($properties, $session)
+{
+    $order_id = (int) ($properties['order_id'] ?? 0);
+
+    if ($order_id > 0) {
+        return $order_id;
+    }
+
+    return max(0, (int) ($session['completed_order_id'] ?? 0));
+}
+
+/**
+ * A receipt's shipping description: the method's name, the requested
+ * arrival date and the method's description, the empty ones left out, joined
+ * by "; ". Pure.
+ *
+ * @param string[] $parts already escaped for HTML when the receipt is HTML
+ * @return string
+ */
+function pg_order_receipt_shipping_line(array $parts)
+{
+    $kept = array();
+
+    foreach ($parts as $part) {
+        if (trim((string) $part) !== '') {
+            $kept[] = (string) $part;
+        }
+    }
+
+    return implode('; ', $kept);
+}
+
+/**
+ * A receipt's billing city line, "City, State Zip", with the parts the
+ * address does not have left out, so no lone comma or double space is
+ * written. Pure; plain text.
+ *
+ * @param string $city
+ * @param string $state
+ * @param string $zip_code
+ * @return string
+ */
+function pg_order_receipt_city_line($city, $state, $zip_code)
+{
+    $place = implode(', ', array_filter(array(trim((string) $city), trim((string) $state)), 'strlen'));
+
+    return implode(' ', array_filter(array($place, trim((string) $zip_code)), 'strlen'));
+}
+
+/**
+ * The receipt layout's HTML for an e-mail: the labels written for a phone
+ * only (<span class="visible-xs-inline">Item:</span>), which the site's
+ * stylesheet hides on a wider screen, are taken out, as no mail client loads
+ * that stylesheet. Pure.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_order_receipt_email_labels_removed($html)
+{
+    return (string) preg_replace('~<span class="visible-xs-inline">[^<]*</span>\s*~', '', (string) $html);
+}
+
+/**
  * E-mails the receipt of a completed order: one copy to the customer with
  * the BCC addresses, or, for an order that opened an account, the customer's
  * copy on its own (it carries the set password link) and one copy to each

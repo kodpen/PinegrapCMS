@@ -9606,6 +9606,20 @@ function pg_money_format_json()
     ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
 }
 
+/**
+ * A currency symbol for plain text: one stored as an HTML entity (&#8378;,
+ * &euro;) as its character, any other as it is. Pure.
+ *
+ * @param string $symbol
+ * @return string
+ */
+function pg_plain_text_currency_symbol($symbol)
+{
+    $symbol = (string) $symbol;
+
+    return (mb_substr($symbol, 0, 1) === '&') ? html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8') : $symbol;
+}
+
 function prepare_price_for_output($original_price, $discounted, $discounted_price, $format, $show_code = true, $show_html_entity_symbol = true)
 {
     // While an order kept in another currency is drawn, its amounts are
@@ -9634,13 +9648,9 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
         }
         $discounted_amount = abs($discounted_amount);
     }
-    // we do not show an html entity symbol for plain text order receipts, because the entity does not appear correctly in the e-mails
-    // so determine if we should show the symbol or not
-    $output_symbol = '';
-    // if the symbol should be shown, then show it
-    if (($show_html_entity_symbol == true) || (mb_substr($currency['symbol'], 0, 1) != '&')) {
-        $output_symbol = $currency['symbol'];
-    }
+    // A plain-text receipt cannot carry an entity (&#8378;): it is written
+    // as its character, never left out.
+    $output_symbol = ($show_html_entity_symbol == true) ? $currency['symbol'] : pg_plain_text_currency_symbol($currency['symbol']);
     $output_code = '';
     // if the code should be shown, then prepare to show code
     if ($show_code == true) {
@@ -12425,7 +12435,8 @@ function process_order_cancellation($order_id, $reason = '', $is_admin = false, 
                 " . (pg_schema_has('orders', 'paid_at') ? 'paid_at' : 'NULL AS paid_at') . ",
                 billing_first_name, billing_last_name, billing_email_address,
                 order_number, order_date,
-                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . "
+                " . (pg_schema_has('orders', 'type') ? 'type' : "'' AS type") . ",
+                " . (pg_schema_has('orders', 'charged_currency') ? 'charged_currency' : "'' AS charged_currency") . "
          FROM orders
          WHERE id = '" . e($order_id) . "'
          LIMIT 1"
@@ -13407,7 +13418,8 @@ function _send_order_cancellation_email($order, $reason, $refund_status)
         ? (string) $order['order_number']
         : (string) $order_id;
     $total_amount = isset($order['total']) ? (int) $order['total'] : 0;
-    $amount_str   = $total_amount > 0 ? pg_money_text($total_amount / 100, defined('BASE_CURRENCY_SYMBOL') ? BASE_CURRENCY_SYMBOL : '') : '';
+    // In the currency the order was charged in, as its receipt named it.
+    $amount_str   = $total_amount > 0 ? pg_order_money($order, $total_amount) : '';
     $customer     = trim((string) ($order['billing_first_name'] ?? '') . ' ' . (string) ($order['billing_last_name'] ?? ''));
 
     $subject = lang(array(
