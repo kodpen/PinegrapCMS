@@ -1156,7 +1156,49 @@ function pg_og_image_from_file_row($file)
         'width'  => (int) ($file['image_width'] ?? 0),
         'height' => (int) ($file['image_height'] ?? 0),
         'alt'    => trim((string) ($file['description'] ?? '')),
+        // get_file.php makes resized copies of a raster file, never of a
+        // form or comment attachment (personal data).
+        'derivatives' => (((int) ($file['attachment'] ?? 0)) !== 1)
+            && pg_image_derivative_source_ok(mb_strtolower(pathinfo($file['name'], PATHINFO_EXTENSION))),
     );
+}
+
+/**
+ * The address and size a share picture goes out at in og:image, the Twitter
+ * card and JSON-LD image.
+ *
+ * A site file wider than 1,440 px is named at its 1,440 px copy (?w=1440,
+ * made by get_file.php on the first request) with that copy's width and
+ * height: a running site has no upload size cap, and chat apps drop a share
+ * picture of several megabytes. Anything else (a typed address, a file
+ * get_file.php makes no copies of, an unmeasured or narrower one, an address
+ * that already carries a query) goes out as it came. Feeds do not ask: an
+ * enclosure's length is the original file's size.
+ *
+ * @param array|null $image array(url, width, height, alt[, derivatives])
+ * @return array|null
+ */
+function pg_og_image_share_copy($image)
+{
+    $limit = 1440;
+
+    if (!is_array($image) || empty($image['derivatives'])) {
+        return $image;
+    }
+
+    $width = (int) ($image['width'] ?? 0);
+    $height = (int) ($image['height'] ?? 0);
+    $url = (string) ($image['url'] ?? '');
+
+    if (($width <= $limit) || ($height < 1) || ($url === '') || (strpbrk($url, '?#') !== false)) {
+        return $image;
+    }
+
+    $image['url'] = $url . '?w=' . $limit;
+    $image['width'] = $limit;
+    $image['height'] = (int) round($height * $limit / $width);
+
+    return $image;
 }
 
 /**
