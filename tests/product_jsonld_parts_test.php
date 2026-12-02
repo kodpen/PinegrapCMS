@@ -1,0 +1,95 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the parts both Product builders share (includes/fn/seo.php):
+ * the picture and gallery addresses, the price end date of the offer that
+ * gives the price, putting the parts into the block, and the product page's
+ * breadcrumb.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+// The picture first, then the gallery, each once; a lone picture stays a
+// string, as the block wrote it before.
+function test_product_jsonld_image_value_orders_and_dedupes()
+{
+	$base = 'https://example.com/';
+
+	pg_assert_same('https://example.com/main.jpg', pg_product_jsonld_image_value(array('main.jpg'), null, $base));
+	pg_assert_same(array('https://example.com/main.jpg', 'https://example.com/a.jpg', 'https://example.com/b.jpg'),
+		pg_product_jsonld_image_value(array('main.jpg', 'a.jpg', 'main.jpg', ' ', 'b.jpg'), null, $base));
+	pg_assert_same('', pg_product_jsonld_image_value(array('', '  '), null, $base), 'no picture');
+	pg_assert_same('https://example.com/a%20b.jpg', pg_product_jsonld_image_value(array('a b.jpg'), null, $base), 'encoded');
+	pg_assert_same('https://example.com/a.jpg', pg_product_jsonld_image_value(array('a.jpg'), null, 'https://example.com//'), 'one slash');
+}
+
+// A file a visitor cannot open is left out, the picture too.
+function test_product_jsonld_image_value_only_public_files()
+{
+	$base = 'https://example.com/';
+
+	pg_assert_same('https://example.com/a.jpg', pg_product_jsonld_image_value(array('main.jpg', 'a.jpg'), array('a.jpg'), $base));
+	pg_assert_same('', pg_product_jsonld_image_value(array('main.jpg'), array(), $base));
+}
+
+// Only the end date of an offer whose price is the one shown, a real date
+// from today on.
+function test_product_jsonld_price_valid_until()
+{
+	pg_assert_same('2027-01-31', pg_product_jsonld_price_valid_until(1000, 800, '2027-01-31', '2026-12-02'));
+	pg_assert_same('2026-12-02', pg_product_jsonld_price_valid_until(1000, 800, '2026-12-02', '2026-12-02'), 'ends today');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, null, null, '2026-12-02'), 'no offer');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 800, null, '2026-12-02'), 'no end known');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 1000, '2027-01-31', '2026-12-02'), 'the offer does not undercut');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 0, '2027-01-31', '2026-12-02'), 'a free offer price is not shown');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 800, '0000-00-00', '2026-12-02'), 'no date');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 800, '2026-02-30', '2026-12-02'), 'not a date');
+	pg_assert_same('', pg_product_jsonld_price_valid_until(1000, 800, '2026-12-01', '2026-12-02'), 'in the past');
+}
+
+// The parts replace what the block held: no invented end date, no empty
+// image or category.
+function test_product_jsonld_apply_parts()
+{
+	$block = array('@type' => 'Product', 'image' => 'old', 'offers' => array('price' => '8.00', 'priceValidUntil' => '2027-12-02'));
+
+	$out = pg_product_jsonld_apply_parts($block, array('image' => '', 'category' => '', 'price_valid_until' => ''));
+	pg_assert_false(isset($out['image']), 'no image');
+	pg_assert_false(isset($out['category']), 'no category');
+	pg_assert_false(isset($out['offers']['priceValidUntil']), 'no end date');
+	pg_assert_same('8.00', $out['offers']['price']);
+
+	$out = pg_product_jsonld_apply_parts($block, array(
+		'image' => array('https://e.com/a.jpg', 'https://e.com/b.jpg'),
+		'category' => 'Office > Chairs',
+		'price_valid_until' => '2027-01-31',
+	));
+	pg_assert_same(array('https://e.com/a.jpg', 'https://e.com/b.jpg'), $out['image']);
+	pg_assert_same('Office > Chairs', $out['category']);
+	pg_assert_same('2027-01-31', $out['offers']['priceValidUntil']);
+}
+
+// Home, the list page, the product; a list on the home page is the home
+// step; no list page, no breadcrumb.
+function test_product_breadcrumb_items()
+{
+	$list = array('name' => 'Shop', 'page_name' => 'shop', 'home' => false);
+
+	pg_assert_same(array(
+		array('name' => 'Site', 'url' => 'https://e.com/'),
+		array('name' => 'Shop', 'url' => 'https://e.com/shop'),
+		array('name' => 'Chair', 'url' => 'https://e.com/product/chair'),
+	), pg_product_breadcrumb_items('Site', 'https://e.com/', $list, 'https://e.com/shop', 'Chair', 'https://e.com/product/chair'));
+
+	pg_assert_same(2, count(pg_product_breadcrumb_items('Site', 'https://e.com/', array('name' => 'Home', 'page_name' => 'home', 'home' => true), 'https://e.com/home', 'Chair', 'https://e.com/product/chair')));
+	pg_assert_same(array(), pg_product_breadcrumb_items('Site', 'https://e.com/', null, '', 'Chair', 'https://e.com/product/chair'));
+	pg_assert_same(array(), pg_product_breadcrumb_items('Site', 'https://e.com/', $list, 'https://e.com/shop', ' ', 'https://e.com/product/chair'));
+}
