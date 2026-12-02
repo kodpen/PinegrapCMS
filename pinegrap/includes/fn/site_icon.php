@@ -16,6 +16,10 @@
  * /site-icon-<size>.png to get_site_icon.php while the setting is filled;
  * with it empty nothing is linked or answered, as before.
  *
+ * The installed panel's name and icon addresses (manifest.php, Site
+ * Settings, SEO, Application Icon) are kept here too: the same question of
+ * which picture and name the site wears, answered for the panel.
+ *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
  * @copyright   2017–2026 Kodpen
@@ -482,4 +486,118 @@ function pg_site_icon_page_head($content)
     }
 
     return pg_site_icon_head_html($kind, PATH, PATH . encode_url_path(pg_basename($name)), $stamp, pg_site_icon_declared($content));
+}
+
+
+/**
+ * The validator of a site icon address (get_site_icon.php): the source's
+ * stamp and the size, and for the manifest also the site's name and app
+ * mode, which the manifest's body carries. Without the name a renamed site
+ * kept the old name: a browser's revalidation got 304.
+ *
+ * @param string $stamp    pg_site_icon_stamp()
+ * @param int    $size     pg_site_icon_item_size(): 0 for the manifest
+ * @param string $display  'browser' or 'standalone'
+ * @param string $name     The site's title
+ * @return string  Quoted, as the ETag header carries it
+ */
+function pg_site_icon_etag($stamp, $size, $display, $name)
+{
+    $size = (int) $size;
+    $tag = substr((string) $stamp, 0, 16) . '-' . $size;
+
+    if ($size === 0) {
+        $tag .= '-' . substr(sha1(trim((string) $name)), 0, 8);
+    }
+
+    return '"' . $tag . (($display === 'standalone') ? '-app' : '') . '"';
+}
+
+/**
+ * The icon a visitor notification shows (site_push_sw.php): the
+ * apple-touch-icon of a PNG site icon, '' otherwise. An SVG site icon has
+ * no PNG sizes, and get_site_icon.php answers 404 for them.
+ *
+ * @param string $kind  pg_site_icon_kind()
+ * @param string $root  PATH
+ * @return string
+ */
+function pg_site_icon_notification_icon($kind, $root)
+{
+    return ($kind === 'png') ? pg_site_icon_href(180, $root) : '';
+}
+
+/**
+ * The installed panel's name (manifest.php): the product's name before the
+ * site's, so an operator holding several sites tells the icons apart.
+ *
+ * @param string $title  The site's title
+ * @return string
+ */
+function pg_app_manifest_name($title)
+{
+    return trim('Pinegrap ' . trim((string) $title));
+}
+
+/**
+ * The version of the chosen Application Icon: its name, modification time
+ * and length, '' when the Files screen has no such file.
+ *
+ * @param string      $name       config.app_icon
+ * @param string|null $directory  FILE_DIRECTORY_PATH when null
+ * @return string
+ */
+function pg_app_icon_version($name, $directory = null)
+{
+    $name = pg_basename(trim((string) $name));
+
+    if ($name === '') {
+        return '';
+    }
+
+    $path = (($directory === null) ? FILE_DIRECTORY_PATH : (string) $directory) . '/' . $name;
+
+    if (!is_file($path)) {
+        return '';
+    }
+
+    return sha1($name . '|' . (int) @filemtime($path) . '|' . (int) @filesize($path));
+}
+
+/**
+ * The icons of the installed panel's manifest. A chosen Application Icon
+ * is drawn to the sizes by manifest_icon.php, with a maskable entry (that
+ * endpoint draws the margin Android needs); its addresses carry the
+ * picture's version, because the icons are cached for a week and a
+ * replaced picture must be asked for again. With nothing chosen the shipped
+ * squares, and a maskable entry only when a purpose-built file is there:
+ * an ordinary icon declared maskable has its edges shaved off.
+ *
+ * @param string $chosen            config.app_icon
+ * @param string $version           pg_app_icon_version()
+ * @param bool   $maskable_shipped  assets/images/icon-maskable-512.png exists
+ * @return array
+ */
+function pg_app_manifest_icons($chosen, $version, $maskable_shipped)
+{
+    if (trim((string) $chosen) !== '') {
+        $query = ((string) $version !== '') ? '&v=' . rawurlencode(substr((string) $version, 0, 8)) : '';
+
+        return array(
+            array('src' => 'manifest_icon.php?size=192' . $query, 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
+            array('src' => 'manifest_icon.php?size=512' . $query, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'),
+            array('src' => 'manifest_icon.php?size=512&purpose=maskable' . $query, 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'),
+        );
+    }
+
+    $icons = array(
+        array('src' => 'assets/images/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'),
+        array('src' => 'assets/images/icon-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'),
+    );
+
+    if ($maskable_shipped) {
+        $icons[] = array('src' => 'assets/images/icon-maskable-512.png', 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable');
+    }
+
+    return $icons;
 }

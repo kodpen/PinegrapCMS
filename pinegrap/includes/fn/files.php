@@ -2775,3 +2775,83 @@ function pg_design_files_modify_dialog($user, $form_id)
             }());
         </script>';
 }
+
+/**
+ * The config columns that name one file of the Files screen as a site-wide
+ * picture (Site Settings): the Default Share Image, the Organization Logo
+ * and the Application Icon. The Site Icon is the settings text 'site_icon'.
+ *
+ * @return array
+ */
+function pg_file_rename_setting_columns()
+{
+    return array('og_default_image', 'organization_logo', 'app_icon');
+}
+
+/**
+ * Which of those settings name $old and so take $new once the file is
+ * renamed: name => new value. Pure.
+ *
+ * @param array  $values  setting name => stored value
+ * @param string $old
+ * @param string $new
+ * @return array
+ */
+function pg_file_rename_setting_changes($values, $old, $new)
+{
+    $old = (string) $old;
+    $new = (string) $new;
+    $changes = array();
+
+    if (($old === '') || ($new === '') || ($old === $new)) {
+        return $changes;
+    }
+
+    foreach ((array) $values as $name => $value) {
+        if ((string) $value === $old) {
+            $changes[$name] = $new;
+        }
+    }
+
+    return $changes;
+}
+
+/**
+ * Keep the site-wide pictures named by a file renamed in the File Manager,
+ * the file window or Edit File: the settings store the name, so before this
+ * a renamed logo left the site icon, share picture, logo and panel icon
+ * pointing at a name no file carries.
+ *
+ * @param string $old  The stored name before the rename
+ * @param string $new  The stored name after it
+ * @return void
+ */
+function pg_file_rename_follow_settings($old, $new)
+{
+    $columns = array();
+
+    foreach (pg_file_rename_setting_columns() as $column) {
+        if (pg_schema_has('config', $column)) {
+            $columns[] = $column;
+        }
+    }
+
+    $values = array();
+
+    if ($columns) {
+        $row = db_item("SELECT " . implode(', ', $columns) . " FROM config LIMIT 1");
+        $values = is_array($row) ? $row : array();
+    }
+
+    if (pg_schema_has('config_text')) {
+        $values['site_icon'] = pg_config_text('site_icon');
+    }
+
+    foreach (pg_file_rename_setting_changes($values, $old, $new) as $name => $value) {
+        if ($name === 'site_icon') {
+            pg_config_text_save('site_icon', $value);
+        } elseif (in_array($name, $columns, true)) {
+            db_q("UPDATE config SET " . $name . " = ?", array($value));
+        }
+    }
+}

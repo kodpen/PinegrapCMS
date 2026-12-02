@@ -102,7 +102,7 @@ function test_site_icon_manifest_app_mode_wiring()
 	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_site_icon.php');
 	pg_assert_contains('pg_site_push_app_display(pg_site_push_app_mode())', $php);
 	pg_assert_contains('$site_icon_stamp, $site_icon_display)', $php);
-	pg_assert_contains("(\$site_icon_display === 'standalone') ? '-app' : ''", $php);
+	pg_assert_contains("(\$display === 'standalone') ? '-app' : ''", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/site_icon.php'));
 }
 
 // The engine draws every size from a large PNG and keeps a small one as it

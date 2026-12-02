@@ -635,6 +635,9 @@ function pg_explorer_handle_rename($type, $request, $user)
                 WHERE id = '" . e($item_id) . "'");
             pg_audit_record('update', 'files', $item_id, $audit_before);
 
+            // The site-wide pictures that name it keep naming it.
+            pg_file_rename_follow_settings($file['name'], $name);
+
             // Renamed to a style sheet or a script, a stored file has to be
             // on the disk.
             pg_file_storage_bring_home(array($item_id));
