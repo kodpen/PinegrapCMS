@@ -25,7 +25,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 function ws_mail_draft_api_routes()
 {
     $id = array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true);
-    $never = ' A draft is never sent by itself: the person sends it from the E-mails screen.';
+    $never = ' A draft is never sent by itself: sending it is its own call (send).';
     $fields = array(
         array('name' => 'to', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MAIL_DRAFT_ADDRESSES_MAX, 'description' => 'Addresses, separated by commas, kept as written; checked when the mail is sent. A reply goes to its conversation\'s customer: to is not kept for it.'),
         array('name' => 'cc', 'in' => 'body', 'type' => 'string', 'max_length' => WS_MAIL_DRAFT_ADDRESSES_MAX, 'description' => 'Addresses, separated by commas.'),
@@ -108,7 +108,7 @@ function ws_mail_draft_api_routes()
             'returns'     => 'WorkspaceMailConversation',
             'status'      => 201,
             'summary'     => 'Send an e-mail draft',
-            'description' => 'Sends a draft and deletes it once the mail is stored: an answer goes to its conversation\'s customer; a new mail becomes a new conversation. In the person\'s name, by a team devices session or an OAuth connection with workspace:mail_send; an application key gets 403. The panel\'s checks hold: the addresses (422 to), the mailbox and the channel (403), ' . WS_MAIL_SEND_HOURLY . ' mails an hour (429), and 409 unknown_domain (a domain with no mail or web record): send again with send_anyway true. The answer is the conversation with the mail, send_state queued while it waits.',
+            'description' => 'Sends a draft and deletes it once the mail is stored: an answer goes to its conversation\'s customer; a new mail becomes a new conversation. In the person\'s name. A key sends only from mailboxes Application Access allowed, within its daily limit (GET /auth/me mail_send), else 403 or 429. The panel\'s checks hold: the addresses (422 to), the mailbox and the channel (403), ' . WS_MAIL_SEND_HOURLY . ' mails an hour (429), 409 unknown_domain: send again with send_anyway true. The answer is the conversation with the mail, send_state queued while it waits.',
             'details'     => 'As the E-mails screen\'s Send does. An answer carries the person\'s name, the mailbox\'s Signature and the customer\'s last mail quoted; a new mail\'s card is in channel_id (the mailbox\'s own channel when left out). The team devices session comes from POST /auth/login. The site\'s activity log names the application it went through. Send an Idempotency-Key: a retry after a timeout must not send the mail twice.',
             'params'      => array(
                 $id,

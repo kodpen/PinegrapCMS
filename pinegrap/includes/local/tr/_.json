@@ -2222,6 +2222,7 @@
     "{var:1} sends parcel status changes to this site as they happen.": "{var:1}, kargo durum değişikliklerini gerçekleştikçe bu siteye gönderir.",
     "{var:1} sends the site's e-mail. To read this mailbox, {var:2} asks once more for the same account; it is not connected twice.": "{var:1} sitenin e-postasını gönderiyor. Bu posta kutusunu okumak için {var:2} aynı hesap için bir kez daha izin ister; hesap ikinci kez bağlanmaz.",
     "{var:1} sent": "{var:1} gönderildi",
+    "{var:1} sent {var:2} e-mails today, its daily limit; until tomorrow it keeps drafts.": "{var:1} bugün günlük sınırı olan {var:2} e-postayı gönderdi; yarına kadar taslak tutar.",
     "{var:1} sent, {var:2} failed": "{var:1} gönderildi, {var:2} başarısız",
     "{var:1} served": "{var:1} hizmet verildi",
     "{var:1} servers": "{var:1} sunucu",

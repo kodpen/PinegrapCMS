@@ -737,6 +737,13 @@ function pg_messages_sends_row(array $record, $now)
 
     $what_html = pg_mail_queue_list_wrap($what_html);
 
+    // A Workspace mail an application key sent by itself names it, in the
+    // Drafts view's violet (pg_mail_queue_sent_apps()).
+    if ((string) ($record['sent_app'] ?? '') !== '') {
+        $sent_by = lang(array('string' => 'Sent by {var:1}', 'vars' => (string) $record['sent_app']));
+        $what_html .= ' <span class="pg-pill pg-tone-violet ws-mail-draft-app" title="' . h($sent_by) . '"><span class="ws-mail-draft-app-text">' . h($sent_by) . '</span></span>';
+    }
+
     if ((string) $record['row_kind'] === 'campaign') {
         $what_html .= '<details class="small" data-pg-sends-fold="' . $sid . '"><summary>' . h(lang('Recipients')) . '</summary><div class="pg-sends-fold-body"></div></details>';
     }
@@ -868,6 +875,11 @@ function pg_messages_sends_list_source($user, $params, $now = null)
             }
 
             $bounced = pg_mail_queue_bounced(pg_mail_queue_bounce_candidates($mail, 'state', 'source'));
+            $sent_apps = pg_mail_queue_sent_apps(array_map(function ($row) {
+                return (int) $row['rid'];
+            }, array_filter($mail, function ($row) {
+                return ($row['source'] === 'workspace');
+            })));
             $delivered = pg_messages_sends_whatsapp_delivery($records);
 
             foreach ($records as $record) {
@@ -875,6 +887,10 @@ function pg_messages_sends_list_source($user, $params, $now = null)
 
                 if (($parts !== null) && ($parts['branch'] === 'mail') && isset($bounced[$parts['id']])) {
                     $record['bounce'] = $bounced[$parts['id']];
+                }
+
+                if (($parts !== null) && ($parts['branch'] === 'mail') && isset($sent_apps[$parts['id']])) {
+                    $record['sent_app'] = $sent_apps[$parts['id']];
                 }
 
                 if (($parts !== null) && ($parts['branch'] === 'whatsapp') && isset($delivered[$parts['id']])) {

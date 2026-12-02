@@ -52,6 +52,7 @@ function pg_agent_guide_workspace_sections() {
 				'Write a message: {tool:workspace.messages.create}; a task: {tool:workspace.tasks.create}, a note on it: {tool:workspace.tasks.notes.create}, done: {tool:workspace.tasks.complete}.',
 				'Change a site record (product, stock, order, customer, page, task): {tool:workspace.changes.propose}, or {tool:workspace.tasks.changes.propose} on a task.',
 				'Ask people to decide: {tool:workspace.approvals.create}.',
+				'E-mail: a key not allowed to send (GET /auth/me) drafts: {tool:workspace.mail_drafts.create}.',
 				'A row in a table: {tool:workspace.table_rows.create}; read the columns first with {tool:workspace.tables.get}.',
 				'Draw a chart or picture: read {tool:workspace.canvas.guide} first, then {tool:workspace.channels.canvases.create}. A live HTML page: {tool:workspace.channels.pages.create}.'
 			)

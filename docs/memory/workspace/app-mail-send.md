@@ -22,3 +22,6 @@ module: app_mail_send
 
 ## Tests?
 - `tests/app_mail_send_test.php`; the gate's place in `workspace_api_mail_test.php` and `workspace_mail_drafts_test.php`. Not run on a database or a mail server.
+
+## What do people and agents see?
+- "Sent by", the daily-limit bell line, `mail_send` in `GET /auth/me`: `app-mail-send-seen.md`.

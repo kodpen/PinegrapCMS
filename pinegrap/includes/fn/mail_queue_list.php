@@ -381,26 +381,11 @@ function pg_mail_queue_bounced(array $row_ids)
         return array();
     }
 
-    $refs = array();
-
-    foreach ((array) db_items("SELECT id, properties FROM mail_outbox WHERE id IN (" . implode(',', $row_ids) . ")") as $row) {
-        $properties = pg_mail_properties_decode($row['properties']);
-
-        if (is_array($properties) && (($properties['on_outcome'] ?? '') === 'workspace_mail') && is_string($properties['outcome_ref'] ?? null)) {
-            $refs[(int) $row['id']] = $properties['outcome_ref'];
-        }
-    }
-
-    $item_ids = array();
-
-    foreach ($refs as $ref) {
-        if (preg_match('/^(\d+):\d+$/', $ref, $match)) {
-            $item_ids[] = (int) $match[1];
-        }
-    }
+    $refs = pg_mail_queue_workspace_refs($row_ids);
+    $item_ids = pg_mail_queue_ref_items($refs);
 
     // A failed read (no ws_mail_items table) returns false: nothing to show.
-    $items = $item_ids ? db_items("SELECT id, box_id, direction, outbox_id, rfc_message_id FROM ws_mail_items WHERE id IN (" . implode(',', array_unique($item_ids)) . ")") : array();
+    $items = $item_ids ? db_items("SELECT id, box_id, direction, outbox_id, rfc_message_id FROM ws_mail_items WHERE id IN (" . implode(',', $item_ids) . ")") : array();
 
     if (!is_array($items) || !$items) {
         return array();
@@ -418,6 +403,122 @@ function pg_mail_queue_bounced(array $row_ids)
         AND in_reply_to IN (" . implode(',', array_unique($ids)) . ") ORDER BY id LIMIT 200") : array();
 
     return pg_mail_queue_bounce_ties($refs, $items, is_array($bounces) ? $bounces : array());
+}
+
+/**
+ * The outcome_ref of each given queue row a Workspace mail wrote
+ * (on_outcome workspace_mail), read by primary key.
+ *
+ * @param int[] $row_ids mail_outbox ids
+ * @return array queue row id => outcome_ref
+ */
+function pg_mail_queue_workspace_refs(array $row_ids)
+{
+    $row_ids = array_values(array_unique(array_filter(array_map('intval', $row_ids))));
+    $refs = array();
+
+    if (!$row_ids) {
+        return $refs;
+    }
+
+    foreach ((array) db_items("SELECT id, properties FROM mail_outbox WHERE id IN (" . implode(',', $row_ids) . ")") as $row) {
+        $properties = pg_mail_properties_decode($row['properties']);
+
+        if (is_array($properties) && (($properties['on_outcome'] ?? '') === 'workspace_mail') && is_string($properties['outcome_ref'] ?? null)) {
+            $refs[(int) $row['id']] = $properties['outcome_ref'];
+        }
+    }
+
+    return $refs;
+}
+
+/**
+ * The ws_mail_items ids outcome_refs name ("<item>:<previous row>"), each
+ * once. Pure.
+ *
+ * @param array $refs queue row id => outcome_ref
+ * @return int[]
+ */
+function pg_mail_queue_ref_items(array $refs)
+{
+    $ids = array();
+
+    foreach ($refs as $ref) {
+        if (preg_match('/^(\d+):\d+$/', (string) $ref, $match) && ((int) $match[1] > 0)) {
+            $ids[(int) $match[1]] = true;
+        }
+    }
+
+    return array_keys($ids);
+}
+
+/**
+ * Which queue rows carry a mail an application key sent by itself: the
+ * row's item (outcome_ref) while the item's outbox_id is that row, with its
+ * sent_app_id. Pure: the reads are given.
+ *
+ * @param array $refs  queue row id => outcome_ref
+ * @param array $items ws_mail_items rows (id, outbox_id, sent_app_id)
+ * @return array queue row id => api_apps id
+ */
+function pg_mail_queue_sent_app_ties(array $refs, array $items)
+{
+    $by_id = array();
+
+    foreach ($items as $item) {
+        $by_id[(int) $item['id']] = $item;
+    }
+
+    $out = array();
+
+    foreach ($refs as $row_id => $ref) {
+        if (!preg_match('/^(\d+):\d+$/', (string) $ref, $match) || !isset($by_id[(int) $match[1]])) {
+            continue;
+        }
+
+        $item = $by_id[(int) $match[1]];
+
+        if (((int) $item['outbox_id'] === (int) $row_id) && ((int) ($item['sent_app_id'] ?? 0) > 0)) {
+            $out[(int) $row_id] = (int) $item['sent_app_id'];
+        }
+    }
+
+    return $out;
+}
+
+/**
+ * The applications that sent the given Workspace queue rows' mails by
+ * themselves, named as they are called now ("an assistant" for one since
+ * deleted), read for one page of a list. A site before the column reads
+ * none (the failed query returns false).
+ *
+ * @param int[] $row_ids mail_outbox ids of type workspace
+ * @return array queue row id => the application's name
+ */
+function pg_mail_queue_sent_apps(array $row_ids)
+{
+    $refs = pg_mail_queue_workspace_refs($row_ids);
+    $item_ids = pg_mail_queue_ref_items($refs);
+    $items = $item_ids ? db_items("SELECT id, outbox_id, sent_app_id FROM ws_mail_items WHERE id IN (" . implode(',', $item_ids) . ") AND sent_app_id > 0") : array();
+    $ties = pg_mail_queue_sent_app_ties($refs, is_array($items) ? $items : array());
+
+    if (!$ties) {
+        return array();
+    }
+
+    $names = array();
+
+    foreach ((array) db_items("SELECT id, name FROM api_apps WHERE id IN (" . implode(',', array_unique(array_values($ties))) . ")") as $app) {
+        $names[(int) $app['id']] = trim((string) $app['name']);
+    }
+
+    $out = array();
+
+    foreach ($ties as $row_id => $app_id) {
+        $out[$row_id] = (($names[$app_id] ?? '') !== '') ? $names[$app_id] : lang('an assistant');
+    }
+
+    return $out;
 }
 
 /**

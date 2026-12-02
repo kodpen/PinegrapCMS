@@ -88,3 +88,28 @@ function test_mail_queue_bounce_wiring()
 	pg_assert_contains("pg_mail_queue_bounced(pg_mail_queue_bounce_candidates(\$records, 'status', 'mail_type'))", $queue, 'the queue page\'s rows');
 	pg_assert_contains("WHERE conversation_id = 0 AND direction = 'in' AND user_id > 0", $queue, 'bounces through idx_conversation');
 }
+
+// A Sends row names the application key that sent its mail by itself.
+function test_mail_queue_sent_app_ties()
+{
+	pg_assert_same(array(5, 6), pg_mail_queue_ref_items(array(10 => '5:0', 11 => '6:10', 12 => '5:11', 13 => 'x', 14 => '0:1')), 'each item once');
+
+	$refs = array(10 => '5:0', 11 => '6:0', 12 => '7:0');
+	$items = array(
+		array('id' => '5', 'outbox_id' => '10', 'sent_app_id' => '3'),
+		array('id' => '6', 'outbox_id' => '99', 'sent_app_id' => '3'),
+		array('id' => '7', 'outbox_id' => '12', 'sent_app_id' => '0'),
+	);
+	pg_assert_same(array(10 => 3), pg_mail_queue_sent_app_ties($refs, $items), 'the row still the item\'s, sent by a key');
+
+	$now = 1800000000;
+	$record = array('sid' => pg_messages_sends_sid(10, array_search('mail', pg_messages_sends_branches(), true)), 'at' => $now - 3600, 'channel' => 'email',
+		'row_kind' => 'message', 'recipient' => 'a@example.com', 'what' => 'Hello', 'source' => 'workspace', 'state' => 'sent', 'done' => 0, 'total' => 0,
+		'error' => '', 'attempts' => 1, 'next_at' => $now - 60, 'expires' => 0, 'sent_app' => 'Helper');
+	$html = pg_list_row_html(pg_messages_sends_row($record, $now));
+	pg_assert_contains('pg-tone-violet', $html, 'the violet pill');
+	pg_assert_contains(h(lang(array('string' => 'Sent by {var:1}', 'vars' => 'Helper'))), $html);
+
+	unset($record['sent_app']);
+	pg_assert_false(strpos(pg_list_row_html(pg_messages_sends_row($record, $now)), 'pg-tone-violet') !== false, 'none for a mail of the panel');
+}
