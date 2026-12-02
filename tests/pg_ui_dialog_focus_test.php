@@ -147,6 +147,26 @@ d = dialog(p, [p.el('input', { id: 'name' }), p.el('textarea', { id: 'note', aut
 p.doc.fire('shown.bs.dialog', d);
 out.autofocus = focused(p);
 
+// A first field that opens a calendar on focus (a drawn date or time box,
+// or a site-format date field): the dialog itself, so the calendar does not
+// open over the dialog as it is shown.
+p = page(six);
+var dateBox = p.el('input', { id: 'datebox' });
+dateBox.className = 'form-control pg-date-box';
+d = dialog(p, [p.el('input', { id: 'store', type: 'hidden' }), dateBox, p.el('input', { id: 'from' })]);
+d.id = 'pickup';
+p.doc.fire('shown.bs.dialog', d);
+out.calendarBox = focused(p);
+p = page(six);
+d = dialog(p, [p.el('input', { id: 'day', 'data-pg-date': '' }), p.el('input', { id: 'name' })]);
+d.id = 'holiday';
+p.doc.fire('shown.bs.drawer', d);
+out.calendarField = focused(p);
+p = page(six);
+d = dialog(p, [p.el('input', { id: 'day', 'data-pg-date': '' }), p.el('input', { id: 'name', autofocus: '' })]);
+p.doc.fire('shown.bs.dialog', d);
+out.calendarAutofocus = focused(p);
+
 // A drawer.
 p = page(six);
 d = dialog(p, [p.el('button', { id: 'close' }), p.el('textarea', { id: 'note' })]);
@@ -210,4 +230,7 @@ function test_pg_ui_focus_goes_into_a_shown_dialog()
 	pg_assert_same('BODY', $r['nonModal'], 'a non-modal dialog is left alone');
 	pg_assert_same('dlg', $r['touch'], 'on a touch screen the dialog itself takes focus');
 	pg_assert_same('BODY', $r['five'], 'under Bootstrap 5 nothing is moved');
+	pg_assert_same('pickup', isset($r['calendarBox']) ? $r['calendarBox'] : null, 'a first field that opens a calendar leaves focus on the dialog');
+	pg_assert_same('holiday', isset($r['calendarField']) ? $r['calendarField'] : null, 'a site-format date field too');
+	pg_assert_same('name', isset($r['calendarAutofocus']) ? $r['calendarAutofocus'] : null, 'an [autofocus] element still comes first');
 }
