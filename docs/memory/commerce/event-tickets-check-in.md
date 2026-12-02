@@ -22,7 +22,7 @@ module: event_check_in
 
 ## Which answers are there?
 - In order: unknown code, not allowed (no right on the ticket; nothing of it shown), void, another event or date (names the event, or the product by its short description else its name, `pg_check_in_product_label()`), used before (when and by whom), valid ("Valid ticket", the name and "ticket 2 of 4", the order number). `pg_check_in_answer()`, words in `pg_check_in_answer_text()`.
-- Void names why: "Its order was cancelled." when the order's status is `cancelled`, else "It was returned." (a refunded return, #12927). The line under the title joins only its non-empty parts (`pg_check_in_detail_join()`). After Undo the pill reads "Not checked in".
+- Void says "It was returned." unless the order is `cancelled` (#12927); the line joins its non-empty parts.
 - A seventh, "failed" ("The ticket could not be checked in", scan it again), only after a write that failed; it is never announced (#10754).
 - The guest's name: the one the tickets page shows, `pg_event_ticket_guest_name()` on the unit's product form (`form_data.quantity_number` = the ticket's unit; `pg_check_in_names_from_forms()`), else the buyer's billing name.
 
@@ -32,6 +32,6 @@ module: event_check_in
 - A code typed during a camera scan's answer is not sent and stays in the field.
 - The camera: `BarcodeDetector` with `qr_code`, rear camera, a frame every 250 ms, one code read once per 4 s, stopped when the tab is hidden; without the reader (Firefox, Chromium on Linux) the screen says to type the code. No library.
 
-Test: `tests/event_check_in_test.php` (two scans, each answer, rights, pick, names, counts, undo); not the camera.
+Test: `tests/event_check_in_test.php`; not the camera.
 
 Related: docs/memory/commerce/event-tickets-model.md, docs/memory/commerce/event-tickets.md
