@@ -5272,6 +5272,7 @@
     "Address Title": "Adres Başlığı",
     "Address Type": "Adres Tipi",
     "Address Type Page": "Adres Türü Sayfası",
+    "Address Type is required.": "Adres türü gerekli.",
     "Address Verified": "Adres Doğrulaması",
     "Address a resource, for example {var:1}.": "Bir kaynak adresleyin, örneğin {var:1}.",
     "Address and access": "Adres ve erişim",
