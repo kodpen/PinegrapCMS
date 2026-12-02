@@ -6410,7 +6410,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // title and address; none when no public page does. The post's
             // own address names the record page, not the list.
             $pg_breadcrumb_items = array(
-                array('name' => TITLE, 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
+                array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
             $pg_list_page = pg_record_list_page($page_id);

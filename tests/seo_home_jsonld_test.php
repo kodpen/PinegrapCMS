@@ -68,3 +68,15 @@ function test_seo_home_jsonld_served_language()
 	pg_assert_same('{"@type":"Organization"}', pg_tr_jsonld_language('{"@type":"Organization"}', 'de'));
 	pg_assert_same('{"inLanguage":"tr"}', pg_tr_jsonld_language('{"inLanguage":"tr"}', ''));
 }
+
+// The site's name in its JSON-LD: the site title, else the host. A blank
+// title (Site Settings saves one) left the Organization and WebSite names
+// empty and dropped the home step of every breadcrumb.
+function test_seo_jsonld_site_name_falls_back_to_host()
+{
+	pg_assert_same('Example', pg_jsonld_site_name('Example', 'example.com'));
+	pg_assert_same('Example', pg_jsonld_site_name('  Example ', 'example.com'));
+	pg_assert_same('example.com', pg_jsonld_site_name('', 'example.com'));
+	pg_assert_same('example.com', pg_jsonld_site_name('   ', 'example.com'));
+	pg_assert_same('example.com', pg_jsonld_site_name(null, 'example.com'));
+}
