@@ -42,14 +42,18 @@ $list_rows = array();
 $user = validate_user();
 validate_ecommerce_access($user);
 
+// The create and edit screens leave a warning here for a zone saved with no
+// country and no state.
+$liveform = new liveform('view_zones');
+
 // The columns this list sorts by, in the order the table shows them.
 // pg_list_state() keeps the choice in the session as a code, so it survives
 // a language change, and falls back to the default for anything else.
 $sort_columns = array(
     'name'                  => lang('Name'),
     'base_rate'             => lang('Base Rate'),
-    'primary_weight_rate'   => lang('Primary W. Rate'),
-    'secondary_weight_rate' => lang('Secondary W. Rate'),
+    'primary_weight_rate'   => lang('Primary Weight Rate'),
+    'secondary_weight_rate' => lang('Secondary Weight Rate'),
     'item_rate'             => lang('Item Rate'),
     'last_modified'         => lang('Last Modified'),
 );
@@ -97,9 +101,12 @@ pg_page_shell([
                 'primary' => array('label' => lang('Create'), 'url' => 'add_zone.php', 'icon' => 'bi-plus-circle'),
                 'search'  => array(pg_list_table_search_box('view_zones'), pg_list_sort_menu('view_zones.php', $sort_columns, $sort_levels, $sort_default)),
             )) . '
+            ' . $liveform->get_warnings() . '
             ' . pg_list_table_html($list['source'], $list['page'], lang('All Shipping Zones')) . '
         </div>
     </div>
 </main>
 ' . pg_js_bundle_tags('assets/js/pg_list_table.min.js') .
 output_footer();
+
+$liveform->remove_form();

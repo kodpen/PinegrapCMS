@@ -92,3 +92,26 @@ function test_zone_quick_edit_answers_before_the_screen()
 	pg_assert_true(strpos($src, 'pg_list_edit_request($quick_edit') < strpos($src, 'validate_ecommerce_access($user);'), 'a refusal is JSON');
 	pg_assert_contains("'edit' => array('url' => 'view_zones.php', 'columns' => \$quick_edit)", $src);
 }
+
+function test_zone_list_marks_a_zone_with_no_country()
+{
+	$zone = zone_list_edit_test_zone();
+
+	$zone['member_count'] = '0';
+	$cells = pg_zone_list_cells($zone, array());
+	pg_assert_contains('pg-tone-amber', $cells['name']['html']);
+	pg_assert_contains(h(lang('No country')), $cells['name']['html']);
+	pg_assert_same('Europe', $cells['name']['attributes']['data-pg-sort-value'], 'sorted by its name, not the badge');
+
+	$zone['member_count'] = '2';
+	pg_assert_true(strpos(pg_zone_list_cells($zone, array())['name']['html'], 'pg-pill') === false, 'a zone with a member has no badge');
+
+	pg_assert_contains('member_count', pg_zone_list_sql());
+}
+
+function test_zone_list_headings_are_whole()
+{
+	$columns = pg_zone_list_columns(false);
+	pg_assert_same(lang('Primary Weight Rate'), $columns['primary_weight_rate']['heading']);
+	pg_assert_same(lang('Secondary Weight Rate'), $columns['secondary_weight_rate']['heading']);
+}

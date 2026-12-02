@@ -160,34 +160,27 @@ function pg_zone_form_option_list($items, $selected_ids)
  */
 function pg_zone_form_choices($zone_id = 0, $selected = null)
 {
-    $countries = array();
-    $states = array();
+    $country_rows = array();
+    $state_rows = array();
     $zone_country_ids = array();
     $zone_state_ids = array();
 
     $result = mysqli_query(db::$con, "SELECT id, name, code FROM countries") or output_error('Query failed.');
 
     while ($row = mysqli_fetch_assoc($result)) {
-        $countries[] = array('id' => $row['id'], 'label' => pg_geo_country_label($row['name'], $row['code']));
+        $country_rows[] = $row;
     }
 
-    // Named and ordered in the panel's language (pg_geo_country_label()).
-    $countries = pg_geo_sort_by_label($countries);
-
-    // States under their country's name in the panel's language, ordered
-    // by it; the query's state name order is kept within each country.
-    $result = mysqli_query(db::$con,
-        "SELECT states.id, states.name, countries.name as country_name, countries.code as country_code
-        FROM states
-        LEFT JOIN countries ON countries.id = states.country_id
-        ORDER BY states.name") or output_error('Query failed.');
+    // By name: pg_zone_form_labels() keeps this order within a country.
+    $result = mysqli_query(db::$con, "SELECT id, name, code, country_id FROM states ORDER BY name") or output_error('Query failed.');
 
     while ($row = mysqli_fetch_assoc($result)) {
-        $country_label = ($row['country_name'] !== null) ? pg_geo_country_label($row['country_name'], $row['country_code']) : '';
-        $states[] = array('id' => $row['id'], 'country' => $country_label, 'label' => $country_label . ': ' . $row['name']);
+        $state_rows[] = $row;
     }
 
-    $states = pg_geo_sort_by_label($states, 'country');
+    $labels = pg_zone_form_labels($country_rows, $state_rows);
+    $countries = $labels['countries'];
+    $states = $labels['states'];
 
     if ($selected !== null) {
         $zone_country_ids = (array) ($selected['allowed_countries'] ?? array());
@@ -212,6 +205,134 @@ function pg_zone_form_choices($zone_id = 0, $selected = null)
         'country_count' => pg_zone_form_selected_count($countries, $zone_country_ids),
         'state_count' => pg_zone_form_selected_count($states, $zone_state_ids),
     );
+}
+
+/**
+ * The country and state options' labels, as the countries list names them:
+ * a country in the panel's language (pg_geo_country_label()), and a name two
+ * rows share carries its code (pg_geo_label_disambiguate()), so a site with
+ * old country rows does not list "Vatikan" twice; a label the code leaves
+ * shared (two rows with one code) adds the stored name. A state reads
+ * "Country: State" under that label, its own code added when two states
+ * read the same. Countries are ordered by label, states by their country's
+ * label, keeping the given order within a country. Pure.
+ *
+ * @param array $countries Rows with 'id', 'name', 'code'
+ * @param array $states    Rows with 'id', 'name', 'code', 'country_id'
+ * @return array  'countries' (rows 'id', 'label') and 'states' (rows 'id',
+ *                'country', 'label')
+ */
+function pg_zone_form_labels(array $countries, array $states)
+{
+    $countries = array_values($countries);
+    $country_rows = array();
+
+    foreach ($countries as $row) {
+        $country_rows[] = array('id' => $row['id'], 'code' => (string) $row['code'], 'label' => pg_geo_country_label($row['name'], $row['code']));
+    }
+
+    $country_rows = pg_geo_label_disambiguate($country_rows);
+
+    // Old rows can share the code too ("Vatican City" and "Holy See", both
+    // VA, both named "Vatikan"): a label still shared names the stored row.
+    $label_counts = array_count_values(array_map(function ($row) {
+        return mb_strtolower($row['label'], 'UTF-8');
+    }, $country_rows));
+
+    foreach ($country_rows as $i => $row) {
+        $stored = trim((string) $countries[$i]['name']);
+
+        if (($label_counts[mb_strtolower($row['label'], 'UTF-8')] > 1) && ($stored !== '')) {
+            $country_rows[$i]['label'] = $row['label'] . ' – ' . $stored;
+        }
+    }
+
+    $country_labels = array_column($country_rows, 'label', 'id');
+    $state_rows = array();
+
+    foreach ($states as $row) {
+        $country_label = (string) ($country_labels[$row['country_id']] ?? '');
+        $state_rows[] = array('id' => $row['id'], 'code' => (string) $row['code'], 'country' => $country_label, 'label' => $country_label . ': ' . $row['name']);
+    }
+
+    $output = array('countries' => array(), 'states' => array());
+
+    foreach (pg_geo_sort_by_label($country_rows) as $row) {
+        $output['countries'][] = array('id' => $row['id'], 'label' => $row['label']);
+    }
+
+    foreach (pg_geo_sort_by_label(pg_geo_label_disambiguate($state_rows), 'country') as $row) {
+        $output['states'][] = array('id' => $row['id'], 'country' => $row['country'], 'label' => $row['label']);
+    }
+
+    return $output;
+}
+
+/**
+ * One help line under each fee field and one under the card, in the words
+ * of the shipping method form: checkout adds a zone's rate to the method's
+ * rate of the same name (update_shipping_cost_for_ship_to() in
+ * shipping.php). A method's "Skip the first item" switches reduce only the
+ * method's own rates.
+ *
+ * @return array field => text; 'sum' too
+ */
+function pg_zone_form_fee_help()
+{
+    return array(
+        'base_rate' => lang('Added to the shipping method\'s Base Rate: charged once for each delivery address in this zone.'),
+        'primary_weight_rate' => lang('Added to the shipping method\'s Primary Weight Rate: multiplied by the product\'s Primary Weight Points and by the quantity, for each item without free shipping.'),
+        'secondary_weight_rate' => lang('Added to the shipping method\'s Secondary Weight Rate: multiplied by the product\'s Secondary Weight Points and by the quantity, for each item without free shipping.'),
+        'item_rate' => lang('Added to the shipping method\'s Item Rate: multiplied by the quantity, for each item without free shipping.'),
+        'sum' => lang('These rates are charged on top of the rates of every shipping method offered in this zone; a method\'s Skip the first item does not reduce them.'),
+    );
+}
+
+/**
+ * The sentence that says a zone with no country and no state matches no
+ * address: checkout finds a delivery address's zones through their
+ * countries and states. It warns only; the zone is saved.
+ *
+ * @return string
+ */
+function pg_zone_form_no_member_text()
+{
+    return lang('No country or state is chosen: this zone matches no address.');
+}
+
+/**
+ * The notice a save leaves for the zones list when the zone was saved with
+ * no country and no state, else ''.
+ *
+ * @param array $country_ids the posted Allowed Countries
+ * @param array $state_ids   the posted Allowed States
+ * @return string
+ */
+function pg_zone_form_no_member_notice($country_ids, $state_ids)
+{
+    foreach (array_merge((array) $country_ids, (array) $state_ids) as $id) {
+        if (is_scalar($id) && ((int) $id > 0)) {
+            return '';
+        }
+    }
+
+    return pg_zone_form_no_member_text();
+}
+
+/**
+ * The warning line under the Allowed Countries picker. It is always drawn,
+ * hidden while a country or a state is chosen, so the pickers' change can
+ * show or hide it.
+ *
+ * @param bool $has_member whether a country or a state is chosen
+ * @return string HTML
+ */
+function pg_zone_form_member_warning($has_member)
+{
+    return '<div class="form-text d-flex flex-wrap align-items-center gap-2' . ($has_member ? ' d-none' : '') . '" id="zone_member_warning" role="status">'
+        . '<span class="pg-pill pg-tone-amber">' . h(lang('No country')) . '</span>'
+        . '<span>' . h(pg_zone_form_no_member_text()) . '</span>'
+        . '</div>';
 }
 
 /**
@@ -260,6 +381,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
     $name_feedback = ($name_error !== '') ? '
                                             <div id="name-error" class="invalid-feedback d-block">' . h($name_error) . '</div>' : '';
 
+    $fee_help = pg_zone_form_fee_help();
     $output_rates = '';
 
     foreach (pg_zone_form_rate_labels() as $rate => $label) {
@@ -270,9 +392,10 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                             <label for="' . $rate . '" class="form-label">' . $label . '</label>
                                             <label class="form-control form-adorn form-adorn-end' . (($rate_error !== '') ? ' is-invalid' : '') . '">
                                                 <span class="form-adorn-text" aria-hidden="true">' . BASE_CURRENCY_SYMBOL . '</span>
-                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_ZONE_FORM_RATE_MAX / 100) . '"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error"' : '') . ' />
+                                                <input value="' . h($values[$rate]) . '" type="text" name="' . $rate . '" id="' . $rate . '" class="form-ghost text-end" inputmode="decimal"' . pg_money_mask_html() . ' data-inputmask-allowMinus="false" data-inputmask-max="' . h(PG_ZONE_FORM_RATE_MAX / 100) . '"' . (($rate_error !== '') ? ' aria-invalid="true" aria-describedby="' . $rate . '-error ' . $rate . '_help"' : ' aria-describedby="' . $rate . '_help"') . ' />
                                             </label>' . (($rate_error !== '') ? '
                                             <div id="' . $rate . '-error" class="invalid-feedback d-block">' . h($rate_error) . '</div>' : '') . '
+                                            <div class="form-text" id="' . $rate . '_help">' . h($fee_help[$rate]) . '</div>
                                         </div>';
     }
 
@@ -319,6 +442,9 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 </h2>
                                 <div class="card-body pt-0">
                                     <div class="row">' . $output_rates . '
+                                        <div class="col-12 my-3">
+                                            <p class="form-text mb-0">' . h($fee_help['sum']) . '</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -328,7 +454,8 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 </h2>
                                 <div class="card-body pt-0">
                                     <label for="allowed_countries" class="form-label mt-3">' . lang('Allowed Countries') . '</label>
-                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple">' . $country_options . '</select>
+                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple" aria-describedby="zone_member_warning">' . $country_options . '</select>
+                                    ' . pg_zone_form_member_warning(((int) ($summary['countries'] ?? 0) + (int) ($summary['states'] ?? 0)) > 0) . '
                                 </div>
                             </div>
                             <div class="card mb-7">
@@ -358,6 +485,9 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                         <script>
                             $(document).on(\'change\', \'#allowed_countries, #allowed_states\', function () {
                                 $(this.id === \'allowed_countries\' ? \'#zone_country_count\' : \'#zone_state_count\').text($(this).find(\'option:selected\').length);
+                                // The warning follows both pickers: shown while neither has a pick.
+                                var chosen = $(\'#allowed_countries option:selected, #allowed_states option:selected\').length;
+                                document.getElementById(\'zone_member_warning\').classList.toggle(\'d-none\', chosen > 0);
                             });
                         </script>';
 }

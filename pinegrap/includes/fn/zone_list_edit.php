@@ -50,8 +50,8 @@ function pg_zone_list_columns($edit)
     $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
         'base_rate' => array('heading' => lang('Base Rate'), 'kind' => 'money', 'editable' => 'money'),
-        'primary_weight_rate' => array('heading' => lang('Primary W. Rate'), 'kind' => 'money', 'editable' => 'money'),
-        'secondary_weight_rate' => array('heading' => lang('Secondary W. Rate'), 'kind' => 'money', 'editable' => 'money'),
+        'primary_weight_rate' => array('heading' => lang('Primary Weight Rate'), 'kind' => 'money', 'editable' => 'money'),
+        'secondary_weight_rate' => array('heading' => lang('Secondary Weight Rate'), 'kind' => 'money', 'editable' => 'money'),
         'item_rate' => array('heading' => lang('Item Rate'), 'kind' => 'money', 'editable' => 'money'),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
     );
@@ -80,6 +80,8 @@ function pg_zone_list_sql($id = 0)
             zones.primary_weight_rate,
             zones.secondary_weight_rate,
             zones.item_rate,
+            (SELECT COUNT(*) FROM zones_countries_xref WHERE zones_countries_xref.zone_id = zones.id)
+                + (SELECT COUNT(*) FROM zones_states_xref WHERE zones_states_xref.zone_id = zones.id) AS member_count,
             user.user_username AS user,
             zones.timestamp
         FROM zones
@@ -120,8 +122,14 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
         return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_zone_quick_value($field, $zone));
     };
 
+    // A zone with no country and no state matches no address; the badge has
+    // a line of its own under the name, as on the shipping methods list.
+    $output_no_member = (isset($zone['member_count']) && ((int) $zone['member_count'] === 0))
+        ? '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_zone_form_no_member_text()) . '">' . h(lang('No country')) . '</span></div>'
+        : '';
+
     $cells = array(
-        'name' => pg_list_cell('<a href="edit_zone.php?id=' . $id . '" data-pg-open>' . h($zone['name']) . '</a>', 'align-middle', $attributes('name')),
+        'name' => pg_list_cell('<a href="edit_zone.php?id=' . $id . '" data-pg-open>' . h($zone['name']) . '</a>' . $output_no_member, 'align-middle', $attributes('name', array('data-pg-sort-value' => (string) $zone['name']))),
     );
 
     foreach (pg_store_zone_rate_columns() as $rate) {
