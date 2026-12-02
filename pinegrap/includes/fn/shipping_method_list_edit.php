@@ -520,8 +520,10 @@ function pg_shipping_method_list_cells($method, array $zones = array(), array $q
     $output_state = ($state === 'Disabled') ? pg_list_status_word(lang('Disabled')) : (($state === 'Inactive') ? pg_list_status_word(lang('Inactive')) : '');
 
     // Checkout finds a method through its zones: one with none is offered to
-    // no address, whatever its state.
-    $output_no_zone = $zones ? '' : ' <span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span>';
+    // no address, whatever its state. The badge has a line of its own under
+    // the name, as the state word: the list cuts a long name at the cell's
+    // edge, and a badge after it would be cut with it.
+    $output_no_zone = $zones ? '' : '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span></div>';
     $name = (string) ($method['name'] ?? '');
     $service = (string) ($method['service'] ?? '');
     $username = (string) ($method['user'] ?? '');

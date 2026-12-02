@@ -157,7 +157,7 @@ function test_shipping_quick_cells_carry_the_values_their_fields_open_with()
 	pg_assert_contains('&lt;b&gt;ayse&lt;/b&gt;', $cells['last_modified']['html'], 'the username escaped');
 
 	$plain = pg_shipping_method_list_cells(pg_test_shipping_quick_method(), array(), array());
-	pg_assert_contains('<span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span>', $plain['name']['html'], 'a method with no zone is marked No zone beside its name');
+	pg_assert_contains('</a><div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_shipping_method_no_zone_text()) . '">' . h(lang('No zone')) . '</span></div>', $plain['name']['html'], 'a method with no zone is marked No zone on a line under its name, where a long name does not cut it');
 	pg_assert_false(isset($plain['name']['attributes']['data-pg-edit']), 'no fields without quick edit');
 
 	$variable = pg_shipping_method_list_cells(pg_test_shipping_quick_method(array('variable_base_rate' => 1, 'base_rate_2' => 300, 'base_rate_2_subtotal' => 10000, 'base_rate_3_subtotal' => 20000)), array(), $columns);
