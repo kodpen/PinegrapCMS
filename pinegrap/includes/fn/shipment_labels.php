@@ -2341,7 +2341,8 @@ function pg_shipment_label_pickup_badge($label)
 
 /**
  * Active outbound labels of orders or of one address, with the parcel's
- * carrier.
+ * carrier. A cancelled or incomplete order's labels are left out, as the
+ * order screen offers them no pickup and Create Labels skips such orders.
  *
  * @param array $order_ids
  * @param int   $ship_to_id 0 for the orders' labels
@@ -2371,8 +2372,10 @@ function pg_shipment_label_pickup_rows($order_ids, $ship_to_id = 0)
     return db_items(
         "SELECT sl.*, " . $carrier . " AS carrier
         FROM shipment_labels AS sl
+        JOIN orders AS o ON o.id = sl.order_id
         LEFT JOIN shipping_tracking_numbers AS stn ON stn.ship_to_id = sl.ship_to_id AND stn.number = sl.number AND sl.number <> ''
         WHERE " . $where . " AND sl.state = 'active' AND sl.is_return = 0
+            AND o.status NOT IN ('incomplete', 'cancelled')
         ORDER BY sl.order_id, sl.ship_to_id, sl.id");
 }
 

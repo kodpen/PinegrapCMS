@@ -210,3 +210,14 @@ function test_shipment_label_pickup_badge()
 	pg_assert_false(strpos($source, 'h($shipment_label_pickup_badge)') !== false, 'the badge is HTML, not escaped twice');
 	pg_assert_false(strpos($source, "date('Y-m-d H:i', (int) \$shipment_label['pickup_at'])") !== false, 'no raw ISO date on the card');
 }
+
+// A cancelled or incomplete order's labels take no pickup: the order
+// screen offers none and Create Labels skips them, but the orders list's
+// Request Pickup took their active labels.
+function test_shipment_label_pickup_rows_skip_cancelled_orders()
+{
+	$body = shipment_label_pickup_test_body('includes/fn/shipment_labels.php', 'pg_shipment_label_pickup_rows');
+
+	pg_assert_contains('JOIN orders AS o ON o.id = sl.order_id', $body);
+	pg_assert_contains("o.status NOT IN ('incomplete', 'cancelled')", $body);
+}
