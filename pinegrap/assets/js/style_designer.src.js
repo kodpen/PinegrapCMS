@@ -1679,7 +1679,7 @@ const StyleDesigner = (function () {
      *   ids                 {page_id: form_fields.id} — the row this control
      *                       keeps across renames, stamped by the save reply
      *   label               used only when the designer removed the <label>
-     *   rss_field           title / description / media / category role
+     *   rss_field           title / description / media / category / content role
      *   contact_field       the contact column the field fills and updates
      *   office_use_only     staff see and fill it, the visitor never does
      *   validation_message  what the visitor reads when `pattern` refuses
@@ -2404,7 +2404,7 @@ const StyleDesigner = (function () {
         return hit;
     }
 
-    // The four roles and who holds them, for the widget panel.
+    // The roles and who holds them, for the widget panel.
     function _cfRolesSummary(root) {
         var meta = _cfMeta();
         var out  = [];
@@ -2760,7 +2760,7 @@ const StyleDesigner = (function () {
 
         html += row(_sdT('RSS / list role'),
             _cfSel('sd-cf-rss', rec.rss_field || '', rss, null) +
-            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed). Several fields may hold Media, read in field order; every other role belongs to one field.')));
+            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed); <strong>Content</strong> is the full text a feed item carries. Several fields may hold Media, read in field order; every other role belongs to one field.')));
 
         if (isText) {
             html += row(_sdT('Format rule'),

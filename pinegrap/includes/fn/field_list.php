@@ -37,8 +37,8 @@ function pg_field_list_rss_options()
 {
     $options = array('' => '');
 
-    foreach (array('category', 'title', 'description', 'media') as $element) {
-        $options[$element] = ucwords(lang($element));
+    foreach (array('category', 'title', 'description', 'media', 'content') as $element) {
+        $options[$element] = pg_rss_field_label($element);
     }
 
     return $options;
