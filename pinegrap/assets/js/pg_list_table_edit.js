@@ -592,6 +592,7 @@
         cell.textContent = '';
         cell.appendChild(control);
         cell.appendChild(note);
+        T.Driver.markCell(cell);
 
         control.addEventListener('change', function () {
             if (control.tagName === 'SELECT') {
@@ -715,6 +716,7 @@
         delete cell.pgQuick;
         delete cell.pgQuickHtml;
         delete cell.pgQuickTyped;
+        T.Driver.markCell(cell);
     };
 
     /** The keys of a field; the rows' own keys (Space, arrows, Ctrl+A) stay out. */
@@ -900,6 +902,7 @@
                 cell.pgQuickHtml = view.html;
             } else {
                 cell.innerHTML = view.html;
+                T.Driver.markCell(cell);
             }
         }
 

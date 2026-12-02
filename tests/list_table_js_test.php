@@ -405,6 +405,53 @@ JS
 	pg_assert_same(array(true, false, false, false, true), $result, 'wide: kept switch; narrow: switch pressed on the page and a picked row');
 }
 
+// Below 768 px a cell with no value is left out of the card (data-pg-empty):
+// white space and an empty wrapper are empty, which CSS :empty misses; the
+// name, the row's buttons and a quick edit field never are.
+function test_list_table_js_cell_empty_mark()
+{
+	$result = list_table_js_test_node(<<<'JS'
+function cell(text, attrs, media, quick) {
+    var node = { textContent: text, getAttribute: function (name) { return (attrs && (name in attrs)) ? attrs[name] : null; }, querySelector: function () { return media ? {} : null; } };
+    if (quick) { node.pgQuick = {}; }
+    return node;
+}
+var out = {};
+out.blank = T.cellEmpty(cell('  \n ', { 'data-pg-col': 'note' }), false);
+out.wrapper = T.cellEmpty(cell('', { 'data-pg-col': 'note' }), false);
+out.text = T.cellEmpty(cell(' 12 ', { 'data-pg-col': 'price' }), false);
+out.picture = T.cellEmpty(cell('', { 'data-pg-col': 'pic' }, true), false);
+out.name = T.cellEmpty(cell('', { 'data-pg-col': 'name' }), true);
+out.actions = T.cellEmpty(cell('', { 'data-pg-col': 'actions' }), false);
+out.quick = T.cellEmpty(cell('', { 'data-pg-col': 'price' }, false, true), false);
+console.log(JSON.stringify(out));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array('blank' => true, 'wrapper' => true, 'text' => false, 'picture' => false, 'name' => false, 'actions' => false, 'quick' => false), $result, 'empty only for a cell with nothing to show');
+}
+
+// The observers that load rows and pictures watch the window below 768 px,
+// where the page scrolls, and the rows' box from 768 px.
+function test_list_table_js_watch_root()
+{
+	$result = list_table_js_test_node(<<<'JS'
+var box = { box: true };
+console.log(JSON.stringify([T.watchRoot(true, box), T.watchRoot(false, box)]));
+JS
+	);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same(array(null, array('box' => true)), $result, 'phone: the window; wide: the rows\' box');
+}
+
 // The search words are matched against what a person reads in a row: an
 // icon font's mark reads as its label ("Evet"), never its ligature word
 // ("task_alt", which kept every checked row for "alt"); a quick edit field
