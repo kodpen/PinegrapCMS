@@ -221,7 +221,90 @@ function test_tax_zone_form_no_country_notice()
 
 	foreach (array('add_tax_zone.php', 'edit_tax_zone.php') as $file) {
 		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
-		pg_assert_contains("pg_tax_zone_form_no_country_notice(\$values['allowed_countries'])", $source, $file . ' checks the countries after a save');
-		pg_assert_contains("(new liveform('view_tax_zones'))->add_warning(", $source, $file . ' leaves the warning for the list');
+		pg_assert_contains("pg_tax_zone_form_saved_warnings(\$liveform_view_tax_zones", $source, $file . ' leaves the warnings for the list after a save');
 	}
+
+	$form = file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/tax_zone_form.php');
+	$start = strpos($form, 'function pg_tax_zone_form_saved_warnings(');
+	$body = substr($form, $start, strpos($form, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_contains("pg_tax_zone_form_no_country_notice(\$values['allowed_countries'] ?? array())", $body, 'the countries checked after a save');
+	pg_assert_contains('$liveform->add_warning(', $body, 'the warning left for the list');
+}
+
+// Under States the form says how a zone with none of a country's states
+// covers the whole country (owner, poll 29).
+function test_tax_zone_form_states_help_line()
+{
+	$html = pg_tax_zone_form_cards(null, '', '');
+
+	pg_assert_contains('id="allowed_states_help"', $html, 'the help line');
+	pg_assert_contains('aria-describedby="allowed_states_help"', $html, 'the picker points at it');
+	pg_assert_contains(h(pg_tax_zone_form_states_help()), $html, 'its sentence');
+	pg_assert_same('Leave a country\'s states unchosen to cover the whole country. Choose states to cover only those.', pg_tax_zone_form_states_help(), 'the words');
+}
+
+// A zone covers a country on the whole-country level when it lists none of
+// its states, and a state when it lists the state's country too.
+function test_tax_zone_form_levels()
+{
+	// States 40 and 41 are in country 1, 50 in country 2.
+	$state_country = array(40 => 1, 41 => 1, 50 => 2);
+
+	pg_assert_same(array('countries' => array(1, 2), 'states' => array()), pg_tax_zone_form_levels(array('1', '2'), array(), $state_country), 'two whole countries');
+	pg_assert_same(array('countries' => array(2), 'states' => array(40)), pg_tax_zone_form_levels(array(1, 2), array(40), $state_country), 'a state narrows its country');
+	pg_assert_same(array('countries' => array(1), 'states' => array()), pg_tax_zone_form_levels(array(1), array(50), $state_country), 'a state without its country covers nothing');
+}
+
+// Another zone on the same level is named with the one charged, the older.
+function test_tax_zone_form_overlaps()
+{
+	$state_country = array(40 => 1, 41 => 1);
+	$others = array(
+		array('id' => 9, 'name' => 'Later', 'countries' => array(1), 'states' => array()),
+		array('id' => 3, 'name' => 'Older', 'countries' => array(1), 'states' => array()),
+		array('id' => 4, 'name' => 'Texas', 'countries' => array(1), 'states' => array(40)),
+		array('id' => 7, 'name' => 'Self', 'countries' => array(1), 'states' => array()),
+	);
+
+	$rows = pg_tax_zone_form_overlaps(7, array(1), array(), $others, $state_country);
+
+	pg_assert_same(2, count($rows), 'two whole-country zones on the same country; the state zone is another level');
+	pg_assert_same(array('country', 1, 3, 'Older', true), array_values($rows[0]), 'the older one first, it is charged');
+	pg_assert_same(array('country', 1, 9, 'Later', false), array_values($rows[1]), 'this zone is charged over a later one');
+
+	$rows = pg_tax_zone_form_overlaps(2, array(1), array(40), $others, $state_country);
+
+	pg_assert_same(1, count($rows), 'a named state meets the zone naming it');
+	pg_assert_same(array('state', 40, 4, 'Texas', false), array_values($rows[0]), 'this zone is older');
+
+	$rows = pg_tax_zone_form_overlaps(0, array(1), array(), $others, $state_country);
+
+	pg_assert_true($rows[0]['other_charged'] && $rows[1]['other_charged'] && $rows[2]['other_charged'], 'a zone not yet saved is the newest');
+	pg_assert_same(array(), pg_tax_zone_form_overlaps(7, array(), array(), $others, $state_country), 'no country: nothing');
+}
+
+// The sentence names the place, the other zone and the one charged.
+function test_tax_zone_form_overlap_text()
+{
+	$other = pg_tax_zone_form_overlap_text(array('other_charged' => true, 'zone_name' => 'EU'), 'Germany');
+	$own = pg_tax_zone_form_overlap_text(array('other_charged' => false, 'zone_name' => 'EU'), 'Germany');
+
+	pg_assert_same('Germany is covered by the tax zone EU too: EU is charged there, as the older zone.', $other, 'the other zone charged');
+	pg_assert_same('Germany is covered by the tax zone EU too: this zone is charged there, as the older zone.', $own, 'this zone charged');
+	pg_assert_same('', pg_tax_zone_form_overlap_box(array()), 'no box with no overlap');
+}
+
+// The list says after Create, Save and Delete, and warns once after a save.
+function test_tax_zone_screens_leave_a_notice()
+{
+	$add = file_get_contents(PG_FUNCTIONS_DIR . '/add_tax_zone.php');
+	$edit = file_get_contents(PG_FUNCTIONS_DIR . '/edit_tax_zone.php');
+
+	pg_assert_contains("add_notice(lang('The tax zone has been created.'))", $add, 'Create');
+	pg_assert_contains("add_notice(lang('The tax zone has been saved.'))", $edit, 'Save');
+	pg_assert_contains("add_notice(lang('The tax zone has been deleted.'))", $edit, 'Delete');
+	pg_assert_contains('pg_tax_zone_form_saved_warnings(', $add, 'Create warns');
+	pg_assert_contains('pg_tax_zone_form_saved_warnings(', $edit, 'Save warns');
+	pg_assert_contains('pg_tax_zone_form_overlap_box(', $edit, 'Edit shows the overlap');
 }

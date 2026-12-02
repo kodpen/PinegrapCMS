@@ -1444,6 +1444,8 @@
     "{var:1} is connected.": "{var:1} bağlandı.",
     "{var:1} is connected. From now on you can sign in with {var:1} too.": "{var:1} bağlandı. Artık {var:1} ile de giriş yapabilirsiniz.",
     "{var:1} is connected; sending is off": "{var:1} bağlı; gönderim kapalı",
+    "{var:1} is covered by the tax zone {var:2} too: this zone is charged there, as the older zone.": "{var:1}, {var:2} vergi bölgesinin de kapsamında: orada daha eski bölge olan bu bölge uygulanır.",
+    "{var:1} is covered by the tax zone {var:2} too: {var:2} is charged there, as the older zone.": "{var:1}, {var:2} vergi bölgesinin de kapsamında: orada daha eski bölge olan {var:2} uygulanır.",
     "{var:1} is deleted: its alerts and Workspace events no longer go to this chat.": "{var:1} silinir: uyarıları ve Workspace olayları artık bu sohbete gitmez.",
     "{var:1} is done; {var:2} can start": "{var:1} bitti, {var:2} başlayabilir",
     "{var:1} is empty or larger than 5 MB.": "{var:1} boş ya da 5 MB'tan büyük.",

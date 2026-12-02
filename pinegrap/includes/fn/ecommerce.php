@@ -1955,16 +1955,19 @@ function get_valid_zones_for_destination($country_code, $state_code)
 {
     return pg_zone_address_zone_ids('shipping', $country_code, $state_code);
 }
+/**
+ * Whether a product may be shipped to an address: one of the product's
+ * shipping zones is among the address's zones
+ * (get_valid_zones_for_destination()), so a zone that names the state, or
+ * one that covers the whole country, lets it go (owner, poll 29).
+ *
+ * @param int    $product_id
+ * @param string $country_code
+ * @param string $state_code
+ * @return bool
+ */
 function validate_product_for_destination($product_id, $country_code, $state_code)
 {
-    // get country id
-    $query = "SELECT id FROM countries WHERE code = ?";
-    $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
-
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? $row['id'] : '';
-    // get all allowed zones for this product
     $query = "SELECT zone_id
 
              FROM products_zones_xref
@@ -1972,61 +1975,16 @@ function validate_product_for_destination($product_id, $country_code, $state_cod
              WHERE product_id = ?";
     $result = db_q($query, array((string) $product_id)) or output_error(lang('Query failed.'));
     $zones = array();
-    // loop through all allowed zones for this product
+
     while ($row = mysqli_fetch_assoc($result)) {
-        $zones[] = $row['zone_id'];
+        $zones[] = (int) $row['zone_id'];
     }
-    foreach ($zones as $key => $zone_id) {
-        // determine if recipient's country is in this zone
-        $query = "SELECT zone_id FROM zones_countries_xref
 
-                 LEFT JOIN countries ON zones_countries_xref.country_id = countries.id
-
-                 WHERE (zone_id = ?) AND (countries.code = ?)";
-        $result = db_q($query, array((string) $zone_id, (string) $country_code)) or output_error(lang('Query failed.'));
-        // if result was found, then product can be shipped to recipient's country
-        if (mysqli_num_rows($result) > 0) {
-            $valid_product = true;
-        } else {
-            $valid_product = false;
-        }
-        // if product is valid for recipient's country, check on state
-        if ($valid_product == true) {
-            // find out if recipient's state is found in database and if it belongs to recipient's country
-            $query = "SELECT id
-
-                FROM states
-
-                WHERE
-
-                    (code = ?)
-
-                    AND (country_id = ?)";
-            $result = db_q($query, array((string) $state_code, (string) $country_id)) or output_error(lang('Query failed.'));
-            // if recipient's state was found in database and it belongs to recipient's country, check to see if this product can be shipped to recipient's state
-            if (mysqli_num_rows($result) > 0) {
-                // determine if recipient's state is in this zone, by the id of
-                // the state found above (a state code is unique only per country)
-                $state_row = mysqli_fetch_assoc($result);
-                $query = "SELECT zone_id FROM zones_states_xref
-
-                         WHERE (zone_id = ?) AND (state_id = ?)";
-                $result = db_q($query, array((string) $zone_id, (string) $state_row['id'])) or output_error(lang('Query failed.'));
-                // if result was found, then product can be shipped to recipient's state
-                if (mysqli_num_rows($result) > 0) {
-                    $valid_product = true;
-                    // else result was not found, so product cannot be shipped to recipient's state
-                } else {
-                    $valid_product = false;
-                }
-            }
-        }
-        // if this product is valid for the destination, return true
-        if ($valid_product == true) {
-            return true;
-        }
+    if (!$zones) {
+        return false;
     }
-    return false;
+
+    return (bool) array_intersect($zones, get_valid_zones_for_destination($country_code, $state_code));
 }
 
 // The condition that keeps a query to the lines that are in the cart. A line

@@ -21,11 +21,11 @@ if (!defined('PG_ERP_ENTRY')) {
 }
 
 /**
- * The store's own state as a tax-zone state code, when the tax zones are
- * drawn by state for the store's country and the store's state is in one of
- * them; '' otherwise. A US shop that collects sales tax sets a zone per
- * state; a Turkish shop has one zone for the country and its province plays
- * no part. The state is read from the organization's address.
+ * The store's own state as a state code of its country, '' when the site
+ * does not know it. The store's sale is taxed as the checkout taxes that
+ * address: the zone that names the state, else the zone that covers the
+ * whole country (get_tax_rate_for_address()). The state is read from the
+ * organization's address.
  *
  * @return string
  */
@@ -41,10 +41,10 @@ function erp_store_tax_state()
 }
 
 /**
- * A state as the tax zones know it: its code when the state belongs to a tax
- * zone of that country, '' otherwise. A state the zones do not name is not
- * handed to get_tax_rate_for_address(), which reads a known state outside
- * every zone as no zone at all.
+ * A state as the tax lookup reads it: the code of the country's state that
+ * has this code or name, '' when the site does not know it. A known state
+ * that no zone names takes the zone that covers the whole country, or no
+ * zone (get_tax_rate_for_address(), owner poll 29).
  *
  * @param string $state  A state code or name
  * @param string $country_code
@@ -64,20 +64,19 @@ function erp_zone_state($state, $country_code)
     $key = $country . '|' . $state;
 
     if (!isset($cache[$key])) {
-        $found = erp_state_code($state, $country);
-        $cache[$key] = (($found !== '') && ((int) db_value("SELECT COUNT(*) FROM tax_zones_states_xref x
-                INNER JOIN states s ON s.id = x.state_id
-                INNER JOIN countries c ON c.id = s.country_id
-                WHERE c.code = '" . escape($country) . "' AND s.code = '" . escape($found) . "'") > 0)) ? $found : '';
+        $cache[$key] = erp_state_code($state, $country);
     }
 
     return $cache[$key];
 }
 
 /**
- * Whether the tax zones of a country are drawn by state: some state of it
- * belongs to a zone. Then a buyer in a state outside every zone pays no
- * sales tax, which is how a US shop collects only where it must.
+ * Whether the tax zones of a country are drawn by state only: some state of
+ * it belongs to a zone and no zone covers the whole country (a zone that
+ * lists the country and none of its states). Then a buyer with no state to
+ * go by is in no zone the store can tell, which is how a US shop collects
+ * only where it must; with a whole-country zone the checkout taxes such a
+ * buyer by it.
  *
  * @param string $country_code
  * @return bool
@@ -93,22 +92,68 @@ function erp_country_has_state_zones($country_code)
     }
 
     if (!isset($cache[$country])) {
-        $cache[$country] = ((int) db_value("SELECT COUNT(*) FROM tax_zones_states_xref x
-            INNER JOIN states s ON s.id = x.state_id
-            INNER JOIN countries c ON c.id = s.country_id
-            WHERE c.code = '" . escape($country) . "'") > 0);
+        $where = "c.code = '" . escape($country) . "'";
+
+        $cache[$country] = erp_zone_drawn_by_state(
+            (int) db_value("SELECT COUNT(*) FROM tax_zones_states_xref x
+                INNER JOIN states s ON s.id = x.state_id
+                INNER JOIN countries c ON c.id = s.country_id
+                WHERE " . $where),
+            (int) db_value("SELECT COUNT(*) FROM tax_zones_countries_xref cx
+                INNER JOIN countries c ON c.id = cx.country_id
+                WHERE " . $where . "
+                AND NOT EXISTS (SELECT 1 FROM tax_zones_states_xref sx
+                    INNER JOIN states s ON s.id = sx.state_id
+                    WHERE sx.tax_zone_id = cx.tax_zone_id AND s.country_id = cx.country_id)"));
     }
 
     return $cache[$country];
 }
 
 /**
+ * erp_country_has_state_zones() from its counts. Pure.
+ *
+ * @param int $state_links the country's state links in tax zones
+ * @param int $whole_zones the zones that cover the whole country
+ * @return bool
+ */
+function erp_zone_drawn_by_state($state_links, $whole_zones)
+{
+    return ((int) $state_links > 0) && ((int) $whole_zones === 0);
+}
+
+/**
+ * How an account's rate is found (erp_account_zone_rate()). Pure.
+ * 'lookup': the checkout's lookup for the country and the state, which
+ * takes the zone naming the state, else the whole-country zone, else none;
+ * 'store': the store's rate, for an account in the store's country with no
+ * state where the zones are drawn by state only; 'none': no tax, for an
+ * account with no state the site knows in such a country.
+ *
+ * @param string $country     the account's country code
+ * @param string $state_given the state typed on the card
+ * @param string $state_code  erp_zone_state(): the known state's code, or ''
+ * @param bool   $state_drawn erp_country_has_state_zones()
+ * @param string $own_country the store's country code
+ * @return string 'lookup', 'store' or 'none'
+ */
+function erp_account_zone_rate_source($country, $state_given, $state_code, $state_drawn, $own_country)
+{
+    if (((string) $state_code === '') && $state_drawn) {
+        return (((string) $country === (string) $own_country) && (trim((string) $state_given) === '')) ? 'store' : 'none';
+    }
+
+    return 'lookup';
+}
+
+/**
  * The tax rate a product without one of its own is sold at to an account:
  * the tax zone of the buyer's address, the way the checkout taxes a buyer by
- * where the goods go. The store's rate (erp_default_tax_rate()) stands in
- * when the account has no country, or is in the store's country with no
- * state to go by. A buyer in no zone at all - abroad, or in a state the
- * store does not collect for - is charged none.
+ * where the goods go (erp_account_zone_rate_source()). The store's rate
+ * (erp_default_tax_rate()) stands in when the account has no country, or is
+ * in the store's country with no state where the zones are drawn by state
+ * only. A buyer in no zone at all - abroad, or in a state that no zone names
+ * where no zone covers the whole country - is charged none.
  *
  * @param int $account_id
  * @return float
@@ -132,12 +177,13 @@ function erp_account_zone_rate($account_id)
 
     $state_given = trim((string) ($account['state'] ?? ''));
     $state = erp_zone_state($state_given, $country);
+    $source = erp_account_zone_rate_source($country, $state_given, $state, erp_country_has_state_zones($country), erp_default_country_code());
 
-    if (($state === '') && erp_country_has_state_zones($country)) {
-        if (($country === erp_default_country_code()) && ($state_given === '')) {
-            return $cache[$account_id] = erp_default_tax_rate();
-        }
+    if ($source === 'store') {
+        return $cache[$account_id] = erp_default_tax_rate();
+    }
 
+    if ($source === 'none') {
         return $cache[$account_id] = 0.0;
     }
 
@@ -148,8 +194,8 @@ function erp_account_zone_rate($account_id)
 
 /**
  * The tax zone rate of a sale made at the store, the way the checkout would
- * tax a buyer standing at the counter: the store's country, and its state
- * where the zones are drawn by state. false when the store is in no zone,
+ * tax a buyer standing at the counter: the store's country and its state
+ * (erp_store_tax_state()). false when the store is in no zone,
  * which is what get_default_tax_rate() answers too.
  *
  * @return string|false

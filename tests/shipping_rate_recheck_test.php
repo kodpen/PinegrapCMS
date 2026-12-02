@@ -94,14 +94,18 @@ function _shipping_rate_function_source($name)
 // Australia (WA) is not Washington (WA).
 function test_shipping_destination_zones_match_state_by_id()
 {
+	// The state is found within its country and read by its id in the
+	// reader both lookups share (pg_zone_address_zone_ids()).
 	$src = _shipping_rate_function_source('get_valid_zones_for_destination');
-	pg_assert_contains('WHERE state_id = ?', $src, 'the state by id');
+	pg_assert_contains("pg_zone_address_zone_ids('shipping'", $src, 'the shared reader');
 	pg_assert_true(strpos($src, 'WHERE states.code = ?') === false, 'never the code alone');
 }
 
 function test_shipping_product_destination_matches_state_by_id()
 {
+	// A product's zones are matched against the address's zones, so the
+	// product follows the lookup's rule (owner, poll 29).
 	$src = _shipping_rate_function_source('validate_product_for_destination');
-	pg_assert_contains('WHERE (zone_id = ?) AND (state_id = ?)', $src, 'the state by id');
+	pg_assert_contains('get_valid_zones_for_destination($country_code, $state_code)', $src, 'the address\'s zones');
 	pg_assert_true(strpos($src, 'AND (states.code = ?)') === false, 'never the code alone');
 }

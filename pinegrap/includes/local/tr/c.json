@@ -3345,6 +3345,8 @@
     "Commerce Pages Display Options": "Ticaret Sayfaları Görüntü Seçenekleri",
     "Commerce e-mail address": "Ticaret e-posta adresi",
     "Commerce is not enabled on this site.": "Bu sitede e-ticaret açık değil.",
+    "Commerce: no zone to tell about a whole country, or already told": "Ticaret: ülkenin tamamı için bildirilecek bölge yok ya da zaten bildirildi",
+    "Commerce: {var:1} tax or shipping zone(s) that list a country and none of its states now cover the whole country; the administrators were told.": "Ticaret: bir ülkeyi seçip eyaletlerinden/illerinden hiçbirini seçmeyen {var:1} vergi veya nakliye bölgesi artık ülkenin tamamını kapsıyor; yöneticilere bildirildi.",
     "Commercial": "Ticari",
     "Commercial Buildings": "Ticari Binalar",
     "Commercial Manager": "Ticari Müdür",

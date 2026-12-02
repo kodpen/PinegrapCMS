@@ -290,6 +290,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_metric_units();            // 11.0.298
 	upgrade_2026_11_0_stock_returned();          // 11.0.299
 	upgrade_2026_11_0_rss_field_content();       // 11.0.300
+	upgrade_2026_11_0_zones_whole_country();     // 11.0.301
 
 }
 
@@ -10226,5 +10227,36 @@ function upgrade_2026_11_0_rss_field_content() {
 	}
 
 	install_note('Forms: a field can now take the RSS role "Content". Its text goes into each item of the form\'s ?rss=true feed as the full text, beside the summary. Feeds stay as they are until a field is given the role.');
+
+}
+
+// 11.0.301 - A tax or shipping zone that lists a country and none of its
+// states covers the whole country (owner, poll 29; pg_zone_address_zones()
+// in includes/fn/forms.php). No schema: the rule is in the lookups. The step
+// tells the administrators once which zones that changes, the way a changed
+// EU VAT rate is told (pg_zone_whole_country_notice_run() in
+// includes/fn/store_zones.php); config_text keeps it to once, so a second
+// run tells nothing, and a site with no such zone is told nothing.
+function upgrade_2026_11_0_zones_whole_country() {
+
+	if (!install_table_exists('states') || !install_table_exists('config_text')) {
+
+		install_skipped(lang('states or config_text does not exist, skipped'));
+
+		return;
+
+	}
+
+	$told = pg_zone_whole_country_notice_run();
+
+	if ($told > 0) {
+
+		install_note(lang(array('string' => 'Commerce: {var:1} tax or shipping zone(s) that list a country and none of its states now cover the whole country; the administrators were told.', 'vars' => array($told))));
+
+	} else {
+
+		install_skipped(lang('Commerce: no zone to tell about a whole country, or already told'));
+
+	}
 
 }

@@ -256,3 +256,167 @@ function pg_store_tax_zone_delete($tax_zone_id, $name = '')
 
     return true;
 }
+
+/**
+ * The tax and shipping zones that cover a whole country (owner, poll 29):
+ * of the rows of pg_zone_whole_country_read() - a zone, a country it lists
+ * that has states, and how many of that country's states the zone lists -
+ * those that list none. Before the rule such a zone matched no buyer whose
+ * state the site knows. Pure.
+ *
+ * @param array[] $rows kind ('tax' or 'shipping'), zone_id, zone_name,
+ *                      country_name, country_code, named
+ * @return array[] the same rows, those with no state named, in their order
+ */
+function pg_zone_whole_country_rows(array $rows)
+{
+    $whole = array();
+
+    foreach ($rows as $row) {
+        if ((int) ($row['named'] ?? 0) === 0) {
+            $whole[] = $row;
+        }
+    }
+
+    return $whole;
+}
+
+/**
+ * One line of the notice for a pg_zone_whole_country_rows() row: "Tax zone
+ * Domestic: Türkiye", "Shipping zone Domestic: Türkiye".
+ *
+ * @param array $row
+ * @return string plain text
+ */
+function pg_zone_whole_country_line(array $row)
+{
+    $country = function_exists('pg_geo_country_label')
+        ? pg_geo_country_label((string) ($row['country_name'] ?? ''), (string) ($row['country_code'] ?? ''))
+        : (string) ($row['country_name'] ?? '');
+
+    return lang(array(
+        'string' => ((($row['kind'] ?? '') === 'tax') ? 'Tax zone {var:1}: {var:2}' : 'Shipping zone {var:1}: {var:2}'),
+        'vars'   => array((string) ($row['zone_name'] ?? ''), $country),
+    ));
+}
+
+/**
+ * Every tax zone and shipping zone with a country it lists that has states,
+ * with how many of that country's states the zone lists.
+ *
+ * @return array[] for pg_zone_whole_country_rows()
+ */
+function pg_zone_whole_country_read()
+{
+    $rows = array();
+    $kinds = array(
+        'tax'      => array('tax_zones', 'tax_zones_countries_xref', 'tax_zones_states_xref', 'tax_zone_id'),
+        'shipping' => array('zones', 'zones_countries_xref', 'zones_states_xref', 'zone_id'),
+    );
+
+    foreach ($kinds as $kind => $tables) {
+        list($zones, $countries_xref, $states_xref, $column) = $tables;
+
+        foreach ((array) db_items("SELECT
+                '" . $kind . "' AS kind,
+                z.id AS zone_id,
+                z.name AS zone_name,
+                c.name AS country_name,
+                c.code AS country_code,
+                (SELECT COUNT(*) FROM " . $states_xref . " sx
+                    INNER JOIN states s ON s.id = sx.state_id
+                    WHERE (sx." . $column . " = z.id) AND (s.country_id = c.id)) AS named
+            FROM " . $zones . " z
+            INNER JOIN " . $countries_xref . " cx ON cx." . $column . " = z.id
+            INNER JOIN countries c ON c.id = cx.country_id
+            WHERE EXISTS (SELECT 1 FROM states s2 WHERE s2.country_id = c.id)
+            ORDER BY z.id, c.name") as $row) {
+            $rows[] = $row;
+        }
+    }
+
+    return $rows;
+}
+
+/**
+ * Tells the administrators once, the way a changed EU VAT rate is told
+ * (pg_eu_vat_rate_notice_run()), which zones the update made cover a whole
+ * country: a bell line zone_whole_country for role 0, a queued plain-text
+ * mail to every enabled administrator with an address, and a Site Log line.
+ * config_text zones_whole_country_told keeps it to once, so a second run of
+ * the upgrade steps tells nothing. A site with no such zone is told
+ * nothing.
+ *
+ * @return int how many zone and country pairs were told, 0 for none
+ */
+function pg_zone_whole_country_notice_run()
+{
+    if (!function_exists('pg_config_text_claim') || !pg_config_text_claim('zones_whole_country_told', '', (string) time())) {
+        return 0;
+    }
+
+    $rows = pg_zone_whole_country_rows(pg_zone_whole_country_read());
+
+    if (!$rows) {
+        return 0;
+    }
+
+    $lines = array_map('pg_zone_whole_country_line', $rows);
+    $has_tax = in_array('tax', array_column($rows, 'kind'), true);
+
+    if (function_exists('create_notification')) {
+        $title = implode(', ', $lines);
+
+        create_notification(array(
+            'action'      => 'zone_whole_country',
+            'type'        => 'warning',
+            'title'       => (mb_strlen($title, 'UTF-8') > 256) ? (mb_substr($title, 0, 255, 'UTF-8') . '…') : $title,
+            'order_total' => $has_tax ? 'tax' : 'shipping',
+            'user'        => 'system',
+        ));
+    }
+
+    pg_zone_whole_country_mail($lines);
+
+    log_activity(lang(array('string' => 'An update made {var:1} zone(s) that list a country and none of its states cover the whole country.', 'vars' => array(count($rows)))), 'UNKNOWN');
+
+    return count($rows);
+}
+
+/**
+ * The mail of pg_zone_whole_country_notice_run(): one plain-text message to
+ * every enabled administrator with an address, through the mail queue.
+ *
+ * @param string[] $lines pg_zone_whole_country_line()
+ * @return void
+ */
+function pg_zone_whole_country_mail(array $lines)
+{
+    $addresses = array_values(array_unique(array_filter(array_map('strval', (array) db_values(
+        "SELECT user_email FROM user WHERE user_role = '0'" . pg_user_enabled_sql()
+    )), 'validate_email_address')));
+
+    if (!$addresses || !function_exists('email') || !defined('EMAIL_ADDRESS')) {
+        return;
+    }
+
+    $body = lang('An update of the software changed what these zones cover: a zone that lists a country and none of its states now covers the whole country, for an address whose state no zone names. Before, it matched no buyer whose state the site knows.') . "\n\n"
+        . implode("\n", $lines) . "\n\n"
+        . lang('A zone that names the buyer\'s state still comes first. To keep a zone to some states, choose them in the zone (Commerce › Tax Zones, Shipping Zones).');
+
+    foreach ($addresses as $address) {
+        try {
+            email(array(
+                'to'                 => $address,
+                'from_email_address' => EMAIL_ADDRESS,
+                'subject'            => lang('Zones now cover whole countries'),
+                'format'             => 'plain_text',
+                'body'               => $body,
+                'type'               => 'system',
+                'queue'              => true,
+            ));
+        } catch (\Throwable $e) {
+            // A refused message leaves the others to go.
+        }
+    }
+}

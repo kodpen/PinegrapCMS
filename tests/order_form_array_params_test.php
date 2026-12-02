@@ -289,7 +289,7 @@ function test_order_form_array_pending_offer_recipient()
 }
 
 // Warnings that every order wrote, unrelated to arrays: an address in no tax
-// zone of its country left $valid_tax_zone_id undefined; an express order
+// zone of its country left the zone id undefined; an express order
 // recipient without a salutation read a name that was never started; and an
 // express order's receipt read the billing information and shipping address
 // pages from a session that never named them. The values the page gets are the
@@ -298,8 +298,8 @@ function test_order_form_array_order_warnings()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$function = substr($source, strpos($source, 'function get_tax_rate_for_address('));
-	$start = strpos($function, "\$valid_tax_zone_id = pg_tax_zone_pick(");
-	pg_assert_true(($start !== false) && ($start < strpos($function, 'if (!$valid_tax_zone_id)')), 'tax zone id set on every path before it is read');
+	$start = strpos($function, "\$zone_ids = pg_zone_address_zone_ids(");
+	pg_assert_true(($start !== false) && ($start < strpos($function, 'if (!$zone_ids)')), 'tax zone ids set on every path before they are read');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$start = strpos($source, "                \$recipient['name'] = '';");
