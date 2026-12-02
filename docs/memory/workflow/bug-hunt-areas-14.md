@@ -6,7 +6,7 @@ description: Bug-hunt areas of 2026-11-29, third part: two jobs walked through t
 ## Why jobs?
 - Owner (2026-11-29, the architect's window), on the API, webhooks and MCP: "bildiğim kadarıyla ürün vs. birçok alan erişiliyor ancak çok detaylı değil sınırlı. bunları genişletmek işe yarar mı?"
 - Architect (2026-11-29): the breadth is there (every route is a tool; the two comparisons with the panel, #5239 and #7967, are closed). What nobody measured is whether a whole job can be finished from the tools alone. Widening by area would add tools nobody misses; a job that stops half way shows what is missing. So two jobs are walked first, and what they find decides what is widened.
-- The forms job has its own plan: `plans/mcp-form-posting.md`.
+- The forms job had its own plan, closed (FP7): what it built is in `api/api-form-submission-writes.md` and its links.
 
 ## Which jobs?
 - `mcp-job-product`: add a product with three pictures, two attributes that make variants, stock a variant and a price in a second market, then publish it. `includes/api/resources/products.php`, `product_attributes.php`, `product_groups.php`, the files routes, their rows in `includes/api/schema.php`.
@@ -24,4 +24,4 @@ description: Bug-hunt areas of 2026-11-29, third part: two jobs walked through t
 - With the areas of `bug-hunt-areas-12.md` and `-13.md`, taken where a place has no plan step and no `bug` issue; they count in the round of 30 (`bug-hunt-areas-10.md`).
 - Each hunt writes its own `bug-hunt-areas-<area>.md`: the calls of the job in order, what was fixed, the gaps.
 
-Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-13.md, docs/memory/plans/mcp-form-posting.md
+Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-13.md
