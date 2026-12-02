@@ -3252,35 +3252,128 @@ function get_suffix_options()
     );
 }
 /**
- * The tax zone an address falls in, from the zones of its country and the
- * zones that name its state, each in the zone's id order: with the state
- * known, the first country zone that names the state; with no state known,
- * the first country zone. Of several zones that match on one level the
- * oldest (lowest id) is charged. A known state that no zone names is in no
- * zone. Pure.
+ * The zones an address falls in, in the order they apply (owner, poll 29).
+ * A zone "names" a state when it lists the state's country and the state;
+ * it covers the whole country when it lists the country and none of that
+ * country's states. A known state takes the zones that name it and, when
+ * none does, the whole-country zones; no state, or one the site does not
+ * know, takes the whole-country zones first, then the other zones of the
+ * country. Within a level the oldest (lowest id) first. A zone that names a
+ * state and not its country is not among $country_zones: it matches
+ * nothing. Tax takes the first, shipping all of them. Pure.
  *
- * @param array $country_zone_ids the zones that list the country, by id
- * @param array $state_zone_ids   the zones that name the state, by id
- * @param bool  $state_known      whether the state is one of the country's
- * @return int the zone's id, 0 for none
+ * @param array $country_zones every zone that lists the country: its id =>
+ *                             the ids of the country's states it lists
+ * @param int   $state_id      the address's state among the country's
+ *                             states, 0 for none or one not known
+ * @return int[] zone ids
  */
-function pg_tax_zone_pick(array $country_zone_ids, array $state_zone_ids, $state_known)
+function pg_zone_address_zones(array $country_zones, $state_id)
 {
-    $state_zone_ids = array_map('intval', $state_zone_ids);
+    $state_id = (int) $state_id;
+    $zone_ids = array_map('intval', array_keys($country_zones));
+    sort($zone_ids);
 
-    foreach ($country_zone_ids as $tax_zone_id) {
-        if (!$state_known || in_array((int) $tax_zone_id, $state_zone_ids, true)) {
-            return (int) $tax_zone_id;
+    $named = array();
+    $whole = array();
+    $other = array();
+
+    foreach ($zone_ids as $zone_id) {
+        $states = array_map('intval', (array) ($country_zones[$zone_id] ?? $country_zones[(string) $zone_id] ?? array()));
+
+        if (!$states) {
+            $whole[] = $zone_id;
+        } else {
+            $other[] = $zone_id;
+
+            if (($state_id > 0) && in_array($state_id, $states, true)) {
+                $named[] = $zone_id;
+            }
         }
     }
 
-    return 0;
+    if ($state_id > 0) {
+        return $named ? $named : $whole;
+    }
+
+    return array_merge($whole, $other);
 }
 
 /**
- * The tax rate of the zone an address falls in (pg_tax_zone_pick()), or
- * false when it falls in none. A zone of 0 is a rate too: being in a zone
- * decides whether tax is charged, not the size of its rate.
+ * The zones an address falls in (pg_zone_address_zones()), read for tax
+ * zones or for shipping zones: the zones that list the country, the states
+ * of that country each of them lists, and the address's state among the
+ * country's. A state code is unique only within its country (WA is
+ * Washington and Western Australia), so the state is found in its country
+ * and its links are read by its id.
+ *
+ * @param string $kind         'tax' for tax zones, 'shipping' for shipping zones
+ * @param string $country_code
+ * @param string $state_code
+ * @return int[] zone ids, in the order they apply
+ */
+function pg_zone_address_zone_ids($kind, $country_code, $state_code)
+{
+    if ($kind === 'tax') {
+        $countries_xref = 'tax_zones_countries_xref';
+        $states_xref = 'tax_zones_states_xref';
+        $column = 'tax_zone_id';
+    } else {
+        $countries_xref = 'zones_countries_xref';
+        $states_xref = 'zones_states_xref';
+        $column = 'zone_id';
+    }
+
+    $country_zones = array();
+    $result = db_q("SELECT " . $countries_xref . "." . $column . " AS zone_id
+        FROM " . $countries_xref . "
+        INNER JOIN countries ON countries.id = " . $countries_xref . ".country_id
+        WHERE countries.code = ?
+        ORDER BY " . $countries_xref . "." . $column, array((string) $country_code)) or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        $country_zones[(int) $row['zone_id']] = array();
+    }
+
+    if (!$country_zones) {
+        return array();
+    }
+
+    $result = db_q("SELECT id FROM countries WHERE code = ?", array((string) $country_code)) or output_error(lang('Query failed.'));
+    $row = mysqli_fetch_assoc($result);
+
+    // $row is null when the country code is not in the database.
+    $country_id = isset($row['id']) ? (int) $row['id'] : 0;
+
+    // The states of that country each zone lists: a zone with none of them
+    // covers the whole country.
+    $result = db_q("SELECT " . $states_xref . "." . $column . " AS zone_id, " . $states_xref . ".state_id
+        FROM " . $states_xref . "
+        INNER JOIN states ON states.id = " . $states_xref . ".state_id
+        WHERE states.country_id = ?", array($country_id)) or output_error(lang('Query failed.'));
+
+    while ($row = mysqli_fetch_assoc($result)) {
+        if (isset($country_zones[(int) $row['zone_id']])) {
+            $country_zones[(int) $row['zone_id']][] = (int) $row['state_id'];
+        }
+    }
+
+    $state_id = 0;
+
+    if ((string) $state_code !== '') {
+        $result = db_q("SELECT id FROM states WHERE (code = ?) AND (country_id = ?)", array((string) $state_code, $country_id)) or output_error(lang('Query failed.'));
+        $row = mysqli_fetch_assoc($result);
+        $state_id = isset($row['id']) ? (int) $row['id'] : 0;
+    }
+
+    return pg_zone_address_zones($country_zones, $state_id);
+}
+
+/**
+ * The tax rate of the zone an address falls in: the first of
+ * pg_zone_address_zones(), so of several zones on one level the oldest is
+ * charged. false when it falls in none. A zone of 0 is a rate too: being in
+ * a zone decides whether tax is charged, not the size of its rate.
  *
  * @param string $country_code
  * @param string $state_code
@@ -3288,67 +3381,14 @@ function pg_tax_zone_pick(array $country_zone_ids, array $state_zone_ids, $state
  */
 function get_tax_rate_for_address($country_code, $state_code)
 {
-    $tax_zones_for_country = array();
-    $query = "SELECT tax_zones_countries_xref.tax_zone_id
+    $zone_ids = pg_zone_address_zone_ids('tax', $country_code, $state_code);
 
-             FROM tax_zones_countries_xref
-
-             LEFT JOIN countries ON countries.id = tax_zones_countries_xref.country_id
-
-             WHERE countries.code = ?
-
-             ORDER BY tax_zones_countries_xref.tax_zone_id";
-    $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $tax_zones_for_country[] = $row['tax_zone_id'];
-    }
-
-    $query = "SELECT id FROM countries WHERE code = ?";
-    $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
-
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? $row['id'] : '';
-
-    // The state of that country with this code. A state code is unique only
-    // within its country (WA is Washington and Western Australia), so its
-    // zones are read by the state's id, as get_valid_zones_for_destination()
-    // reads a shipping zone's.
-    $query = "SELECT id
-
-        FROM states
-
-        WHERE
-
-            (code = ?)
-
-            AND (country_id = ?)";
-    $result = db_q($query, array((string) $state_code, (string) $country_id)) or output_error(lang('Query failed.'));
-    $state_row = mysqli_fetch_assoc($result);
-    $tax_zones_for_state = array();
-
-    if ($state_row) {
-        $query = "SELECT tax_zone_id
-
-                 FROM tax_zones_states_xref
-
-                 WHERE state_id = ?
-
-                 ORDER BY tax_zone_id";
-        $result = db_q($query, array((string) $state_row['id'])) or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) {
-            $tax_zones_for_state[] = $row['tax_zone_id'];
-        }
-    }
-
-    $valid_tax_zone_id = pg_tax_zone_pick($tax_zones_for_country, $tax_zones_for_state, (bool) $state_row);
-
-    if (!$valid_tax_zone_id) {
+    if (!$zone_ids) {
         return false;
     }
 
     $query = "SELECT tax_rate FROM tax_zones WHERE id = ?";
-    $result = db_q($query, array((string) $valid_tax_zone_id)) or output_error(lang('Query failed.'));
+    $result = db_q($query, array((string) $zone_ids[0])) or output_error(lang('Query failed.'));
     $row = mysqli_fetch_assoc($result);
 
     // A zone set to 0.000 is still a zone: a shop that keeps its rates on

@@ -1942,71 +1942,18 @@ function get_valid_zones($ship_to_id, $country_code, $state_code)
     }
     return $zones;
 }
+/**
+ * The shipping zones an address falls in, in the order they apply
+ * (pg_zone_address_zones()): a zone that names the state, else a zone that
+ * covers the whole country.
+ *
+ * @param string $country_code
+ * @param string $state_code
+ * @return int[] zone ids
+ */
 function get_valid_zones_for_destination($country_code, $state_code)
 {
-    // declare zones for country array that we will use to store all valid zones for recipient's country
-    $zones_for_country = array();
-    // get all zones that contain country
-    $query = "SELECT zone_id
-
-             FROM zones_countries_xref
-
-             LEFT JOIN countries ON countries.id = zones_countries_xref.country_id
-
-             WHERE countries.code = ?";
-    $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
-    while ($row = mysqli_fetch_assoc($result)) {
-        $zones_for_country[] = $row['zone_id'];
-    }
-    // declare zones for state array that we will use to store all valid zones for recipient's state
-    $zones_for_state = array();
-    // declare zones array that we will use to store all valid zones for recipient's address
-    $zones_for_destination = array();
-    // get country id
-    $query = "SELECT id FROM countries WHERE code = ?";
-    $result = db_q($query, array((string) $country_code)) or output_error(lang('Query failed.'));
-    $row = mysqli_fetch_assoc($result);
-
-    // $row is null when the country code is not in the database.
-    $country_id = isset($row['id']) ? $row['id'] : '';
-    // find out if recipient's state is found in database and if it belongs to receipient's country
-    $query = "SELECT id
-
-        FROM states
-
-        WHERE
-
-            (code = ?)
-
-            AND (country_id = ?)";
-    $result = db_q($query, array((string) $state_code, (string) $country_id)) or output_error(lang('Query failed.'));
-    // if recipient's state was found in database and it belongs to recipient's country, find what zones contain recipient's state
-    if (mysqli_num_rows($result) > 0) {
-        // The state found above, by its id: a state code is unique only within
-        // its country (WA is Washington and Western Australia), so a zone that
-        // lists another country's state with the same code does not match.
-        $state_row = mysqli_fetch_assoc($result);
-        $query = "SELECT zone_id
-
-                 FROM zones_states_xref
-
-                 WHERE state_id = ?";
-        $result = db_q($query, array((string) $state_row['id'])) or output_error(lang('Query failed.'));
-        while ($row = mysqli_fetch_assoc($result)) {
-            $zones_for_state[] = $row['zone_id'];
-        }
-        // loop through all zones for country
-        foreach ($zones_for_country as $zone_id) {
-            // if zone id in zone for country is also a valid zone for state, then it is a valid zone, so add it to zones array
-            if (in_array($zone_id, $zones_for_state) == true) {
-                $zones_for_destination[] = $zone_id;
-            }
-        }
-        // else recipient's state was not found in database, so valid zones are all valid zones for country
-    } else {
-        $zones_for_destination = $zones_for_country;
-    }
-    return $zones_for_destination;
+    return pg_zone_address_zone_ids('shipping', $country_code, $state_code);
 }
 function validate_product_for_destination($product_id, $country_code, $state_code)
 {
