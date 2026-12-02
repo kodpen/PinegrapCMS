@@ -2509,6 +2509,26 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 	// _pg_build_catalog_listing_rss_parts / _pg_build_catalog_item_rss_parts).
 	// A form widget comes first: a page that shows one record (form_item_view)
 	// or lists them (form_list_view) feeds that form, whatever else sits on it.
+	// A further list of a page with several (?list=<widget id>, announced
+	// by get_page_content.php) answers from that widget, through the same
+	// builders; without list, or with an id the page does not carry, the
+	// page's feed below answers as before.
+	elseif ($access_control_type == 'public' && isset($_GET['list']) && function_exists('pg_sw_page_list_feeds') && ($_pg_rss_list = pg_sw_list_feed_pick(pg_sw_page_list_feeds($page_id), $_GET['list'])))
+	{
+		if ($_pg_rss_list['kind'] === 'form') {
+			$_pg_rss_parts = pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $_pg_rss_list['feed'] + array('channel_title' => $_pg_rss_list['name']));
+		} else {
+			$output_google_declaration = ' xmlns:g="http://base.google.com/ns/1.0"';
+			$_pg_rss_parts = _pg_build_catalog_listing_rss_parts($page_id, $page_name, $_pg_rss_list['feed']);
+		}
+		$output_channel_title = $_pg_rss_parts['title'];
+		$output_channel_link = $_pg_rss_parts['link'];
+		$output_channel_description = $_pg_rss_parts['description'];
+		$output_rss_items = $_pg_rss_parts['items'];
+		// The feed's own address names its list.
+		$_pg_rss_link = html_entity_decode($output_channel_link, ENT_QUOTES, 'UTF-8');
+		$output_channel_self = pg_feed_self_url($_pg_rss_link . ((strpos($_pg_rss_link, '?') === false) ? '?' : '&') . 'list=' . (int)$_pg_rss_list['id']);
+	}
 	elseif ($access_control_type == 'public' && function_exists('pg_sw_page_form_feed_widget') && ($_pg_rss_form_feed = pg_sw_page_form_feed_widget($page_id)))
 	{
 		$_pg_rss_parts = pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $_pg_rss_form_feed);
