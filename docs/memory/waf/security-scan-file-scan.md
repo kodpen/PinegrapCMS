@@ -5,7 +5,7 @@ module: security_scan_files
 ---
 
 ## Which rules does the file scan have?
-- `file_php_unknown` (high): a PHP file the release does not carry. Root files and `includes/` are judged by the integrity reference; elsewhere only `pg_security_php_known_outside_reference()` passes (the shipped list, `data/temp/lang_<code>.php`, `data/config.tmp<uniqid>.php`).
+- `file_php_unknown` (high): a PHP file the release does not carry. Root files and `includes/` are judged by the integrity reference; elsewhere only the files of `security-scan-known-php-files.md` pass.
 - `file_php_retired` (medium): such a file at a place on the Cleanup tool's list (`security-scan-retired-files.md`).
 - `file_upload_executable` (critical): a PHP extension in any segment of a name under `data/files/` (`shell.php.jpg` counts), or in `data/layouts/` other than `<page id>.php` and `<page id>.bak.php`.
 - `file_picture_php` (high): `<?php` followed by a space or the end inside a picture in the upload folders. `<?=` is not looked for: it turns up by chance in large compressed pictures.
@@ -15,7 +15,6 @@ module: security_scan_files
 ## Which reference does it judge by?
 - `pg_security_files_reference()` reads only what the integrity check keeps (`core/file-integrity-check.md`): the dev reference stamped for this host and version, else the cached GitHub tree of this version. It never fetches.
 - No reference: root and `includes/` PHP files are not judged, and a finished run marks none of `file_php_unknown`, `file_php_retired`, `file_shell_mark` gone (`pg_security_files_judged_kinds()`).
-- A new PHP file the release ships outside root and `includes/` must be added to `pg_security_php_shipped_outside_reference()`; `tests/security_scan_files_test.php` fails until it is.
 
 ## How does the walk run and resume?
 - Roots in order: the software folder, `FILE_DIRECTORY_PATH` as `data/files`, `LAYOUT_DIRECTORY_PATH` as `data/layouts` (`pg_security_files_roots()`; `pg_security_place_disk_path()` maps a place back to disk).

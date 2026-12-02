@@ -16,6 +16,7 @@ module: security_scan_files
 ## Which false alarms became exceptions?
 - `data/layouts/<id>.bak.php`: the 2017.2.2 password pages step's copy of a layout.
 - `data/config.tmp<uniqid>.php`: config.php while `pg_write_config_file()` writes it.
+- `data/campaign_profile_flows_<md5>.php`: the campaign profile switch state, passed only with its own content (`security-scan-known-php-files.md`, #13025).
 - An `.htaccess` that only denies (`pg_security_config_denies_only()`: deny or Require all denied, Order, IfModule, `Options -Indexes`, comments): data/, includes/, workspace mail, accountant, quarantine and backup folders get one from the software. Such a file never enters a later baseline, so one turned into a handler reads `new`.
 - The server rules repair writes the web root's `.htaccess`, above the software folder, which the walk never reads.
 - The installer's administrator keeps `user_created` 0, so a new install reports no new account.
