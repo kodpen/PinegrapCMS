@@ -329,7 +329,8 @@ function pg_privacy_rules_present()
 
         if (isset($spec['needs']['marketplace'])) {
             if (pg_schema_has('marketplace_accounts', 'provider')) {
-                $present[$key] = (bool) db_value("SELECT 1 FROM marketplace_accounts WHERE provider = '" . e((string) $spec['needs']['marketplace']) . "' LIMIT 1");
+                $result = db_q("SELECT 1 FROM marketplace_accounts WHERE provider = ? LIMIT 1", array((string) $spec['needs']['marketplace']));
+                $present[$key] = ($result !== false) && (mysqli_num_rows($result) > 0);
             }
         } elseif (isset($spec['needs']['table']) && pg_schema_has((string) $spec['needs']['table'])) {
             $present[$key] = (bool) db_value("SELECT 1 FROM `" . preg_replace('/[^a-z0-9_]/', '', (string) $spec['needs']['table']) . "` LIMIT 1");
