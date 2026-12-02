@@ -280,6 +280,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-14.md: What may sit under a screen's title? (owner, 2026-10-30)
 - decisions-made-product-14.md: What is a purchase invoice's PDF, and what goes into the accountant pack for it? (#4104)
 - decisions-made-product-14.md: How is Site Settings grouped? (owner, 2026-10-30; built #3795-#4135)
+- decisions-made-product-140.md: Where are the rules and the earlier parts?
+- decisions-made-product-140.md: Does the Orders list open on online orders only? (owner, 2026-12-02, agent channel poll 21, message 339)
+- decisions-made-product-141.md: Where are the rules and the earlier parts?
+- decisions-made-product-141.md: Does a cancel put the order's stock back? (owner, 2026-12-02, agent channel poll 22, message 340)
 - decisions-made-product-15.md: Where are the rules and the earlier parts?
 - decisions-made-product-15.md: What happens to an affiliate commission when its order is cancelled? (#4174)
 - decisions-made-product-15.md: Image editor: redacted save, retention, the site's edit button, SVG animation (#4203)
@@ -896,6 +900,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-schema-60.md: Does the site get a choice of units? (owner, 2026-12-01, agent channel poll 14, message 255)
 - decisions-made-schema-61.md: Where are the rules and the earlier parts?
 - decisions-made-schema-61.md: May a feed carry a record's full text? (owner, 2026-12-01, agent channel poll 18, message 276)
+- decisions-made-schema-62.md: Where are the rules and the earlier parts?
+- decisions-made-schema-62.md: Is what a cancel puts back stored on the line? (owner, 2026-12-02, agent channel poll 23, message 345)
 - decisions-made-schema-7.md: Where are the rules and the earlier parts?
 - decisions-made-schema-7.md: SMS campaign storage (#3847)
 - decisions-made-schema-7.md: A table for image versions (owner, 2026-10-31; columns #4202)

@@ -27,6 +27,8 @@
 - automation-platforms-steps-3.md: Plan automation-platforms, AX1 to AX4, the apps that wait for the release of 2026.11.0: the n8n node, the Zapier, Make and Pabbly Connect apps, what each needs of the owner, how each is built
 - automation-platforms-steps.md: Plan automation-platforms, steps AU1 to AU7: the contract and its test, newest-first lists, the subscription limit of 50, event fields and samples in three parts, the OAuth scheme
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
+- cancel-stock-put-back-steps.md: Steps CK1 to CK3 of cancel-stock-put-back: the stock_returned record and the put-back and take-again functions, the cancel's and the restore's callers, the order screen's switch
+- cancel-stock-put-back.md: Plan (owner 2026-12-02, polls 22 and 23): a cancelled order's stock is put back, asked in the order screen's cancel box, and taken again on restore; steps CK1-CK3
 - canvas-presentations-steps-2.md: Plan canvas-presentations, CP4 (Present's bar, the play options kept in the canvas document), CP5 (a canvas of several scenes as the Slides view outside the editor), CP6 (close-out)
 - canvas-presentations-steps-3.md: Plan canvas-presentations, CP3b: a presentation saves as a .pptx, a slide per scene; the scene's PNG under the Save arrow; names, doors, tests
 - canvas-presentations-steps-4.md: Plan canvas-presentations, CP3c: a plain scene is written into the .pptx as PowerPoint's own text boxes and pictures, any other scene stays one picture
