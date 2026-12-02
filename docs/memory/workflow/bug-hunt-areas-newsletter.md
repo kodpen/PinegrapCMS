@@ -1,11 +1,12 @@
 ---
 name: bug-hunt-areas-newsletter
-description: Bug hunt of newsletter sign-up and contact group subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens on a sandbox, what was left for a decision
+description: Bug hunt of newsletter sign-up and list subscriptions (2026-12-02): two consent faults fixed (a form's new contact, the contact import), what read clean, the screens, what was left open
 module: custom_form
 ---
 
 ## What was the area, and what was read?
-- Newsletter sign-up and list subscriptions: `custom_form.php`'s contact and group part, `includes/fn/form_subscription.php`, `confirm_subscription.php`, `email_preferences.php`, `get_email_preferences.php`, the `email_preferences` widget (`includes/fn/widgets_account.php`), the one-click unsubscribe and List-Unsubscribe headers, `includes/fn/email_campaign_recipients.php`, `view_contact_groups.php`, `edit_contact_group.php`, `import_contacts.php`, `includes/import/write_contact.php`, the checkout's opt-in box.
+- Newsletter sign-up and list subscriptions: `custom_form.php`'s contact and group part, `includes/fn/form_subscription.php`, `confirm_subscription.php`.
+- Also: `email_preferences.php`, `get_email_preferences.php`, the `email_preferences` widget (`includes/fn/widgets_account.php`), the one-click unsubscribe and List-Unsubscribe headers, `includes/fn/email_campaign_recipients.php`, `view_contact_groups.php`, `edit_contact_group.php`, `import_contacts.php`, `includes/import/write_contact.php`, the checkout's opt-in box.
 
 ## What was fixed?
 - A form sent by an address that turned off all e-mail opted it in again: each submission of a visitor who is not signed in makes a new contact, and `contacts.opt_in` starts at 1. Now the new contact takes the opt-out of the address's other contacts (`pg_cf_new_contact_keep_opt_out()`), unless the form asked the opt-in question or its own group is a mailing list (e-mail subscription on): a sign-up to a list is asking for mail again.
