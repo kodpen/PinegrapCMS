@@ -11184,7 +11184,8 @@ function pg_designer_tab_layout_flows($flows, $known)
     foreach ($flows as $f) {
         if (count($out) >= 20) break;
         if (!is_array($f) || !isset($f['id']) || !is_string($f['id'])) continue;
-        if (!preg_match('/^f[1-9][0-9]{0,5}$/', $f['id']) || isset($ids[$f['id']])) continue;
+        // \z, not $: a trailing line end is no id (the twin's /$/ refuses it).
+        if (!preg_match('/^f[1-9][0-9]{0,5}\z/', $f['id']) || isset($ids[$f['id']])) continue;
         $ids[$f['id']] = true;
         $name = (isset($f['name']) && is_scalar($f['name'])) ? (string)$f['name'] : '';
         $name = mb_substr(trim((string)preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $name)), 0, 60);
@@ -11193,7 +11194,10 @@ function pg_designer_tab_layout_flows($flows, $known)
         foreach ((isset($f['pages']) && is_array($f['pages'])) ? $f['pages'] : array() as $row) {
             if (count($pages) >= 30) break;
             $p = (is_array($row) && isset($row['p'])) ? $row['p'] : null;
-            if (!is_int($p) && !(is_string($p) && preg_match('/^[1-9][0-9]{0,9}$/', $p))) continue;
+            // A whole number decoded as a float (14.0) is that page, as the
+            // twin, which cannot tell 14.0 from 14, reads it.
+            if (is_float($p) && is_finite($p) && $p === floor($p) && abs($p) < 1e10) $p = (int)$p;
+            if (!is_int($p) && !(is_string($p) && preg_match('/^[1-9][0-9]{0,9}\z/', $p))) continue;
             $pid = (int)$p;
             if (!isset($known[$pid]) || isset($seen[$pid])) continue;
             $seen[$pid] = true;

@@ -6215,7 +6215,7 @@ function pg_sw_feed_item_xml($item, $teaser)
             ' . $item['guid'] . '
             ' . ($teaser ? '' : '<description>' . h((string)$item['description']) . '</description>') . '
             <pubDate>' . $item['pubDate'] . '</pubDate>
-            ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '')) . '
+            ' . $item['categories'] . ($teaser ? '' : $item['enclosure'] . pg_sw_feed_creator_xml(isset($item['creator']) ? $item['creator'] : '') . (isset($item['content']) ? (string)$item['content'] : '')) . '
         </item>';
 }
 
@@ -6229,9 +6229,76 @@ function pg_sw_feed_creator_xml($name)
     return ($name !== '') ? '<dc:creator>' . h($name) . '</dc:creator>' : '';
 }
 
+// The full text of a feed item from the stored value $data of the field
+// with the RSS role "content", as the record page prints it: rich text
+// ($type 'html') through pg_sanitize_rich_text() with its {path}
+// placeholders filled, any other text escaped with its line breaks kept.
+// Addresses are made absolute against $site (scheme and host) and
+// $base_path (the site's path), since a reader shows the text away from
+// the site. '' for an empty value. Pure.
+function pg_feed_content_html($data, $type, $site, $base_path)
+{
+    $data = is_scalar($data) ? (string)$data : '';
+    if (trim($data) === '') {
+        return '';
+    }
+    $site = rtrim((string)$site, '/');
+    $base = $site . '/' . ltrim((string)$base_path, '/');
+    if ((string)$type !== 'html') {
+        return nl2br(h(trim($data)));
+    }
+    $html = function_exists('pg_sanitize_rich_text') ? pg_sanitize_rich_text($data) : h($data);
+    $html = preg_replace('#(\s(?:href|src)=["\'])\{path\}#i', '$1' . $base, $html);
+    // A root-relative address takes the site; one relative to the site's
+    // path (no scheme, no slash, no fragment or query alone) takes the base.
+    $html = preg_replace('#(\s(?:href|src)=["\'])/(?!/)#i', '$1' . $site . '/', $html);
+    return trim((string)preg_replace('#(\s(?:href|src)=["\'])(?![a-z][a-z0-9+.\-]*:|/|\#|\?|["\'])#i', '$1' . $base, $html));
+}
+
+// The <content:encoded> of a feed item: $html in a CDATA section, a "]]>"
+// inside it split across two sections; '' for no text. The channel
+// declares the content namespace (pg_feed_namespaces_xml()). Pure.
+function pg_feed_content_encoded_xml($html)
+{
+    $html = is_scalar($html) ? (string)$html : '';
+    if (trim($html) === '') {
+        return '';
+    }
+    return '<content:encoded><![CDATA[' . str_replace(']]>', ']]]]><![CDATA[>', $html) . ']]></content:encoded>';
+}
+
+// The id of form page $form_page_id's field with the RSS role "content"
+// (the first in field order), under the Structured data switch; 0 without
+// one or with the switch off.
+function pg_feed_content_field_id($form_page_id)
+{
+    if ((int)$form_page_id <= 0 || !pg_feed_structured_data_on()) {
+        return 0;
+    }
+    return (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . (int)$form_page_id . "' AND rss_field = 'content' ORDER BY sort_order ASC, id ASC LIMIT 1");
+}
+
+// The <content:encoded> of submitted form $form_id's feed item: the value of
+// field $field_id (pg_feed_content_field_id()) as the page prints it, with
+// absolute addresses (pg_feed_content_html()). '' for a teaser, without the
+// field or for an empty value.
+function pg_feed_item_content_xml($form_id, $field_id, $teaser, $site)
+{
+    if ($teaser || (int)$form_id <= 0 || (int)$field_id <= 0) {
+        return '';
+    }
+    $row = db_item("SELECT data, type FROM form_data WHERE form_id = '" . (int)$form_id . "' AND form_field_id = '" . (int)$field_id . "' ORDER BY id ASC LIMIT 1");
+    if (!is_array($row) || !isset($row['data'])) {
+        return '';
+    }
+    $base_path = defined('OUTPUT_PATH') ? OUTPUT_PATH : '/';
+    return pg_feed_content_encoded_xml(pg_feed_content_html($row['data'], isset($row['type']) ? $row['type'] : '', $site, $base_path));
+}
+
 // The namespace declarations a feed's <rss> element needs for the elements
 // its channel and items carry: atom for the self link, dc when an item
-// names its author, media when an item carries Media RSS pictures.
+// names its author, media when an item carries Media RSS pictures, content
+// when an item carries its full text.
 // $declared is what the element already declares (the
 // Google namespace of a product feed). Pure.
 function pg_feed_namespaces_xml($declared, $items_xml)
@@ -6246,6 +6313,9 @@ function pg_feed_namespaces_xml($declared, $items_xml)
     }
     if (strpos((string)$items_xml, '<media:content ') !== false && strpos($declared, 'xmlns:media=') === false) {
         $out .= ' xmlns:media="http://search.yahoo.com/mrss/"';
+    }
+    if (strpos((string)$items_xml, '<content:encoded>') !== false && strpos($declared, 'xmlns:content=') === false) {
+        $out .= ' xmlns:content="http://purl.org/rss/1.0/modules/content/"';
     }
     return $out;
 }
@@ -6410,6 +6480,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
     $category_field_id = (int)db_value("SELECT id FROM form_fields WHERE page_id = '" . $form_page_id . "' AND rss_field = 'category' ORDER BY sort_order ASC LIMIT 1");
     $media_field_ids   = pg_sw_feed_media_field_ids($form_page_id);
     $media_rss         = pg_feed_structured_data_on();
+    $content_field_id  = pg_feed_content_field_id($form_page_id);
 
     $items = '';
     foreach ((array)$records as $record) {
@@ -6441,6 +6512,7 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'categories'  => $categories,
             'enclosure'   => $enclosure,
             'creator'     => pg_feed_item_author($form_id, $teaser),
+            'content'     => pg_feed_item_content_xml($form_id, $content_field_id, $teaser, $site),
         ), $teaser);
     }
 

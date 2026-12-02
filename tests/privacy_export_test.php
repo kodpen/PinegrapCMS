@@ -458,3 +458,27 @@ function test_privacy_export_only_a_request()
 	pg_assert_contains(h(lang('Information')), $html, 'the kind in words in the summary');
 	pg_assert_contains('2025-10-20', $html, 'received');
 }
+
+// The screen lists the sections holding a record, in the file's order; the
+// others are only counted under the table.
+function test_privacy_export_screen_sections()
+{
+	$sections = array(
+		'user'     => array('label' => 'User account', 'count' => 0),
+		'contact'  => array('label' => 'Contact', 'count' => 1),
+		'orders'   => array('label' => 'Orders', 'count' => 3, 'truncated' => false),
+		'mail'     => array('label' => 'E-mail', 'count' => 0),
+		'workspace' => array('label' => 'Workspace'),
+	);
+
+	$split = pg_privacy_export_screen_sections($sections);
+
+	pg_assert_same(array('contact', 'orders'), array_keys($split['listed']), 'the sections holding a record, in order');
+	pg_assert_same(3, $split['listed']['orders']['count'], 'the section is passed whole');
+	pg_assert_same(3, $split['empty'], 'the empty ones are counted');
+
+	$none = pg_privacy_export_screen_sections(array('user' => array('count' => 0)));
+
+	pg_assert_same(array(), $none['listed'], 'nothing listed');
+	pg_assert_same(1, $none['empty'], 'one empty');
+}

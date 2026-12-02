@@ -370,7 +370,7 @@ function test_privacy_rule_site_chats()
 function test_privacy_rule_amazon_orders()
 {
 	$catalogue = pg_privacy_rules_catalogue();
-	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')), $catalogue['amazon_orders'], 'the rule');
+	pg_assert_same(array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'amazon')), $catalogue['amazon_orders'], 'the rule');
 
 	$rules = pg_privacy_rules_normalise(array());
 	pg_assert_same(false, $rules['amazon_orders']['on'], 'off by default');
@@ -429,7 +429,8 @@ function test_privacy_rule_amazon_orders()
 function test_privacy_rule_tiktok_shop_orders()
 {
 	$catalogue = pg_privacy_rules_catalogue();
-	pg_assert_same($catalogue['amazon_orders'], $catalogue['tiktok_shop_orders'], 'the same rule as Amazon\'s');
+	pg_assert_same(array_diff_key($catalogue['amazon_orders'], array('needs' => 0)), array_diff_key($catalogue['tiktok_shop_orders'], array('needs' => 0)), 'the same rule as Amazon\'s');
+	pg_assert_same(array('marketplace' => 'tiktok_shop'), $catalogue['tiktok_shop_orders']['needs'], 'shown with a TikTok Shop account');
 	pg_assert_same(array('amazon_orders' => 'amazon', 'tiktok_shop_orders' => 'tiktok_shop'), pg_privacy_rule_marketplaces(), 'the marketplace each rule reads');
 
 	$rules = pg_privacy_rules_normalise(array());

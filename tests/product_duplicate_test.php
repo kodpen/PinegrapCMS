@@ -117,3 +117,15 @@ function test_product_copy_extra_sql_out_of_stock()
 	$row = array('inventory' => '0', 'inventory_quantity' => '0', 'out_of_stock' => '1', 'out_of_stock_timestamp' => '1700000000');
 	pg_assert_same("'0', '0',", pg_product_copy_extra_sql($row, false, 1800000000)['values'], 'not tracked: never out of stock');
 }
+
+// A copy of a product marked "Gives tickets" sold places with no ticket:
+// the mark was left behind.
+function test_product_copy_extra_sql_gives_tickets()
+{
+	$extra = pg_product_copy_extra_sql(array('gives_tickets' => '1'), false);
+	pg_assert_same('gives_tickets,', $extra['columns'], 'the mark is copied');
+	pg_assert_same("'1',", $extra['values']);
+
+	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => "1' OR '1"), false)['values'], 'only 1 is a mark');
+	pg_assert_same("'0',", pg_product_copy_extra_sql(array('gives_tickets' => '0'), false)['values'], 'no mark stays none');
+}

@@ -33,6 +33,7 @@ if (!pg_audit_ready()) {
 }
 
 include_once('liveform.class.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
 $liveform = new liveform('privacy_export');
 
 $privacy_export_input = array('email' => '', 'user_id' => 0, 'contact_id' => 0, 'fediverse' => '');
@@ -125,25 +126,49 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
     $privacy_export_document = $privacy_export_result['document'];
     $privacy_export_found = $privacy_export_result['found'];
 
+    // The sections holding a record are listed; the others only counted,
+    // folded under the table. The file itself still holds every section.
+    $privacy_export_split = pg_privacy_export_screen_sections($privacy_export_document['sections']);
     $privacy_export_rows = '';
 
-    foreach ($privacy_export_document['sections'] as $privacy_export_section) {
-        $privacy_export_count = (int) $privacy_export_section['count'];
-
+    foreach ($privacy_export_split['listed'] as $privacy_export_section) {
         $privacy_export_rows .= '
-                        <tr' . (($privacy_export_count === 0) ? ' class="fg-secondary"' : '') . '>
+                        <tr>
                             <td>' . h($privacy_export_section['label']) . '</td>
-                            <td class="text-end">' . pg_format_number($privacy_export_count, 0) . (!empty($privacy_export_section['truncated']) ? ' <span class="badge theme-warning" title="' . h(lang(array('string' => 'Cut at {var:1} records.', 'vars' => array(pg_privacy_export_row_limit())))) . '">+</span>' : '') . '</td>
+                            <td class="text-end">' . pg_format_number((int) $privacy_export_section['count'], 0) . (!empty($privacy_export_section['truncated']) ? ' <span class="badge theme-warning" title="' . h(lang(array('string' => 'Cut at {var:1} records.', 'vars' => array(pg_privacy_export_row_limit())))) . '">+</span>' : '') . '</td>
                         </tr>';
     }
 
+    $privacy_export_empty = '';
+
+    if ($privacy_export_split['empty'] > 0) {
+        $privacy_export_empty_list = '';
+
+        foreach ($privacy_export_document['sections'] as $privacy_export_key => $privacy_export_section) {
+            if (!isset($privacy_export_split['listed'][$privacy_export_key])) {
+                $privacy_export_empty_list .= '<li>' . h($privacy_export_section['label']) . '</li>';
+            }
+        }
+
+        $privacy_export_empty = '
+                <div class="card-body">
+                    ' . pg_sub_fold(
+                        ($privacy_export_split['empty'] === 1)
+                            ? lang('1 section holds nothing')
+                            : lang(array('string' => '{var:1} sections hold nothing', 'vars' => array($privacy_export_split['empty']))),
+                        '',
+                        '<ul class="pg-text-2 mb-0">' . $privacy_export_empty_list . '</ul>'
+                    ) . '
+                </div>';
+    }
+
     $privacy_export_body = '
-            <div class="card mb-12">
+            <div class="card overflow-hidden mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                     <span>' . h(lang('What the site keeps')) . '</span>
-                </div>
-                <div class="card-body p-0">
-                    <table class="table table-hover mb-0">
+                </div>' . (($privacy_export_rows !== '') ? '
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-hover mb-0 pg-card-table">
                         <thead>
                             <tr>
                                 <th>' . h(lang('Section')) . '</th>
@@ -153,7 +178,7 @@ if (is_array($privacy_export_result) && ($privacy_export_result['status'] === 'r
                         <tbody>' . $privacy_export_rows . '
                         </tbody>
                     </table>
-                </div>
+                </div>' : '') . $privacy_export_empty . '
             </div>';
 
     // Who was found: the addresses, and each record with the way to its screen.

@@ -948,6 +948,8 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
 					// pictures are read from them per item below.
 					$rss_media_field_ids = pg_sw_feed_media_field_ids($custom_form_page_id);
 					$rss_media_rss = pg_feed_structured_data_on();
+					// The field with the RSS role "content" (under the switch).
+					$rss_content_field_id = pg_feed_content_field_id($custom_form_page_id);
 
 					$sql_select_description = "";
 					// Get info about description field, if one exists, so we know how to select it.
@@ -1360,7 +1362,7 @@ else if (isset($_GET['rss']) && $_GET['rss'] == 'true')
             ' . ($rss_teaser ? '' : '<description>' . $output_rss_description . '</description>') . '
             <link>' . $output_form_item_view_page_link . '</link>
             ' . $output_rss_guid . '
-            ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . '
+            ' . $output_rss_media . pg_feed_item_creator($submitted_form['id'], $rss_teaser) . pg_feed_item_content_xml($submitted_form['id'], $rss_content_field_id, $rss_teaser, URL_SCHEME . HOSTNAME_SETTING) . '
             <pubDate>' . date('D, d M Y H:i:s O', $submitted_form['submitted_timestamp']) . '</pubDate>
         </item>';
 					}

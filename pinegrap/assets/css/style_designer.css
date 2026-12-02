@@ -9257,6 +9257,12 @@ button.sd-proto-badge-empty:hover, button.sd-proto-badge-empty:focus-visible, bu
 .sd-proto-st-changes_requested { --sd-st: var(--sd-danger); }
 .sd-proto-st-approved { --sd-st: var(--sd-success); }
 .sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"] { box-shadow: inset 0 3px 0 var(--sd-st), 0 2px 8px rgba(0,0,0,.35); }
+/* The edge outranks the plain rings of a search hit and of the shortest
+   path: each is drawn again beside it. */
+.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-found { box-shadow: inset 0 3px 0 var(--sd-st), 0 0 0 3px var(--sd-proto-found), 0 2px 8px rgba(0,0,0,.35); }
+.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-found-on { box-shadow: inset 0 3px 0 var(--sd-st), 0 0 0 6px var(--sd-proto-found), 0 2px 8px rgba(0,0,0,.35); }
+.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-path-on { box-shadow: inset 0 3px 0 var(--sd-st), 0 0 0 3px var(--sd-proto-path), 0 2px 8px rgba(0,0,0,.35); }
+.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-path-none { box-shadow: inset 0 3px 0 var(--sd-st), 0 0 0 3px var(--pgc-in), 0 2px 8px rgba(0,0,0,.35); }
 .sd-proto-head.sd-proto-head-two { flex-wrap: wrap; align-content: center; row-gap: 1px; padding-top: 3px; }
 .sd-proto-head-two > * { line-height: 18px; }
 .sd-proto-head2 {

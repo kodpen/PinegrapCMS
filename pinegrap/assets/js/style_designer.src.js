@@ -1679,7 +1679,7 @@ const StyleDesigner = (function () {
      *   ids                 {page_id: form_fields.id} — the row this control
      *                       keeps across renames, stamped by the save reply
      *   label               used only when the designer removed the <label>
-     *   rss_field           title / description / media / category role
+     *   rss_field           title / description / media / category / content role
      *   contact_field       the contact column the field fills and updates
      *   office_use_only     staff see and fill it, the visitor never does
      *   validation_message  what the visitor reads when `pattern` refuses
@@ -2404,7 +2404,7 @@ const StyleDesigner = (function () {
         return hit;
     }
 
-    // The four roles and who holds them, for the widget panel.
+    // The roles and who holds them, for the widget panel.
     function _cfRolesSummary(root) {
         var meta = _cfMeta();
         var out  = [];
@@ -2760,7 +2760,7 @@ const StyleDesigner = (function () {
 
         html += row(_sdT('RSS / list role'),
             _cfSel('sd-cf-rss', rec.rss_field || '', rss, null) +
-            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed). Several fields may hold Media, read in field order; every other role belongs to one field.')));
+            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed); <strong>Content</strong> is the full text a feed item carries. Several fields may hold Media, read in field order; every other role belongs to one field.')));
 
         if (isText) {
             html += row(_sdT('Format rule'),
@@ -84539,9 +84539,16 @@ const StyleDesigner = (function () {
     // the page: the frames get numbered badges and the path is drawn thick
     // (the core's flow()). Two editors: the last save wins.
 
+    // A tab a flow can hold: a saved page of this design. A page picked
+    // from another design keeps its page id but is not this design's until
+    // it is saved here; the server's normaliser would drop it.
+    function _sdProtoFlowHolds(p) {
+        return !!p && p.page_id > 0 && !p.pickedPending;
+    }
+
     function _sdProtoFlowKnown() {
         var out = [];
-        _pages.forEach(function (p) { if (p.page_id > 0) out.push(parseInt(p.page_id, 10)); });
+        _pages.forEach(function (p) { if (_sdProtoFlowHolds(p)) out.push(parseInt(p.page_id, 10)); });
         return out;
     }
 
@@ -84687,7 +84694,7 @@ const StyleDesigner = (function () {
     function _sdProtoFlowAdd(item) {
         var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
         if (!page) return;
-        if (!(page.page_id > 0)) {
+        if (!_sdProtoFlowHolds(page)) {
             sdToast(esc(_sdT('Save the page to add it to a flow.')), 'info', 4000);
             return;
         }
@@ -84881,7 +84888,7 @@ const StyleDesigner = (function () {
             none.value = '';
             pick.appendChild(none);
             _pages.forEach(function (p) {
-                if (!(p.page_id > 0) || inFlow[parseInt(p.page_id, 10)]) return;
+                if (!_sdProtoFlowHolds(p) || inFlow[parseInt(p.page_id, 10)]) return;
                 var o = _sdProtoEl('option', '', p.page_name || _sdT('Untitled page'));
                 o.value = String(parseInt(p.page_id, 10));
                 pick.appendChild(o);
@@ -84956,6 +84963,7 @@ const StyleDesigner = (function () {
         top.appendChild(_sdProtoEl('span', 'sd-proto-flow-n', String(i + 1)));
         var show = _sdProtoFlowButton('sd-proto-flow-page', pageName, function () {
             var id = 'p:p' + row.p;
+            _sdProtoShowFrame(id);
             var canvas = _sdProto.canvas;
             if (!canvas || !_sdProto.byId[id]) return;
             canvas.focus(id);
@@ -85021,7 +85029,7 @@ const StyleDesigner = (function () {
         Object.keys(_sdProto.frameNodes).forEach(function (id) {
             var item = _sdProto.byId[id];
             var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
-            if (!page || page.page_id > 0 || _sdProto.frameNodes[id].hasAttribute('title')) return;
+            if (!page || _sdProtoFlowHolds(page) || _sdProto.frameNodes[id].hasAttribute('title')) return;
             _sdProto.frameNodes[id].setAttribute('data-flow-tip', '1');
             _sdProto.frameNodes[id].title = _sdT('Save the page to add it to a flow.');
         });

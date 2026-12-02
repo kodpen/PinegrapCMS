@@ -172,6 +172,7 @@ $texts = array(
     'check_in'    => lang('Check in'),
     'checked_in'  => lang('Checked in'),
     'undo'        => lang('Undo check-in'),
+    'undone'      => lang('Not checked in'),
 );
 
 if (!pg_event_tickets_ready()) {

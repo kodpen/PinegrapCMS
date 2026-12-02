@@ -182,6 +182,7 @@
 - personal-data-export-privacy-requests.md: The personal data export's "Privacy requests" section (PR #12913): how the person's own requests are found, the columns read, no unproven row, a person with only a request is found
 - personal-data-export-support-requests.md: The personal data export's "Support requests" section (help centre HC6): which conversations are a person's requests, what each row carries, the mails in and out, what is never read
 - personal-data-export.md: privacy_export.php (PR #938): one person's data as JSON and a PDF summary, how the person is found, what each section reads and masks, the role rule, the audit line
+- personal-data-screens.md: Personal data erasure and export screens (PC4): a kept section's words by inventory category, Export this person's data, only sections with a record listed
 - php-regions-eval-and-content.md: get_page_content.php evaluates the assembled page when PHP_REGIONS is on; who may write PHP, where content-level markup is defused with pg_defuse_php_tags(), and the site importer's fetch rules. [decision: decisions-made-product-39.md]
 - php-warning-causes-report-screens.md: PHP 8.5 warnings logged by the Visitor Report, Order Report, Edit Form List View and workspace rights: which cause is fixed where; the missing collection B row
 - php85-log-warnings-already-fixed.md: Four files of the owner's PHP 8.5 error log (duplicate_products, get_file, view_order, designer_ai) whose warnings were already fixed on development between 4 and 13 November 2026, with the PR of each
@@ -206,7 +207,7 @@
 - picture-text-translation-store.md: A Artifact Canvas picture's texts in the translation store: owner type file, layer fields read, file_translation states, what saves, deletes and translation writes do [decision: decisions-made-schema-25.md]
 - preg-replace-replacement-escaping.md: Text put into a page through preg_replace() goes through pg_regex_replacement(): $NN and \N in it are back references, "$400'dan" printed as "0'dan"; where it applies and the guard test
 - privacy-centre-decisions.md: What binds the Privacy centre (KVKK): opt-in rules off by default, one removal engine, what no rule removes, staff never removed, public request form off, answer by link, who changes rules [decision: decisions-made-schema-36.md]
-- privacy-centre-screen.md: Contacts › Privacy centre (privacy_centre.php, KV2): the inventory and transfers on screen, the Excel with the VERBİS columns, the PDF with the destruction records, the Site Settings link card
+- privacy-centre-screen.md: Contacts › Privacy centre (privacy_centre.php, KV2): three views (Data inventory, Retention rules, Requests); the inventory and transfers, the Excel and the PDF with the destruction records
 - privacy-centre.md: Start file of Contacts › Privacy centre (KVKK): inventory and transfers, Excel/PDF, Retention rules, request box with 30 days, public request form, download link, privacy API; which file holds what [decision: decisions-made-product-87.md]
 - privacy-inventory.md: Personal data inventory (privacy_inventory.php): the catalogue beside the erase table list, live counts, transfers from the registry rows' country and data, the tests
 - privacy-log-retention.md: How long audit_log and consent_log keep lines: config.audit_log_retention_years (11.0.47), the Audit Trail settings card, the daily job pass, why the answer in force stays
@@ -216,7 +217,8 @@
 - privacy-requests.md: The Privacy centre's request box (P11, KV4): the privacy_requests table, the 30 days from received_at, the 7-day sweep, the reminders, the Requests view, its drawer [decision: decisions-made-product-142.md, decisions-made-product-143.md]
 - privacy-retention-rules.md: Privacy centre retention rules (P6-P9): bounds, settings, dry run and yes, the nightly pass through the erase entries, skips and activity, privacy_rule audit lines
 - privacy-rule-site-chats.md: The Privacy centre's "Site chats" rule (off, 60 days) that replaced Chat's unread Chat Retention Period; what it picks and deletes, why the update deletes nothing [decision: here]
-- privacy-rules-card.md: Privacy centre › Inventory's Retention rules card (KV3b): switch rows with periods, each form's own period, the interval, Dry run with its effect lines and sample, the yes; anchor privacy-rules
+- privacy-rules-card.md: Privacy centre › Retention rules view (?view=rules): switch rows, which rules show, the forms' fold, the interval, Dry run with its effect lines, the yes; anchor privacy-rules
+- privacy-rules-shown.md: Which retention rules have a row on Privacy centre › Retention rules: the catalogue's needs key (a marketplace provider or a table), pg_privacy_rule_shown(), pg_privacy_rules_present() (PC1)
 - push-disabled-account.md: The device push queue drops a disabled or deleted account's queued rows and browsers instead of waking them (pg_push_account_wakeable())
 - qr-code-generator.md: QR code generation via includes/fn/qr.php (pg_qr_matrix, pg_qr_svg), its limits, forbidden library paths, and why secret QRs are inline SVG only.
 - record-gate-request-id.md: A record screen's access gate checks the id its handlers read ($_POST on a submit, $_GET on the form), never $_REQUEST, which a cookie of the same name can feed

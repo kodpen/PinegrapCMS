@@ -361,3 +361,38 @@ function test_check_in_typed_code_kept_while_a_check_runs()
 	pg_assert_contains("check('scan', { code: code }).then(function (ran) {", $script, 'the typed code waits for the answer');
 	pg_assert_contains('if (ran) {', $script, 'and is cleared only when it was checked');
 }
+
+// A missing name left "· ·" in the answer's line, and a name ending in a
+// byte of the dot (Greek η, Cyrillic з) was cut in half by a byte trim, so
+// the answer's JSON failed and the door said "No answer came".
+function test_check_in_answer_line_skips_empty_parts()
+{
+	$ticket = array('unit' => 1, 'line_tickets' => 2, 'order_number' => '1001', 'guest_name' => '', 'used_at' => 0, 'used_by_name' => '');
+
+	pg_assert_same('ticket 1 of 2 · Order #1001', pg_check_in_answer_text('valid', $ticket)['detail'], 'no name');
+	pg_assert_same('Jazz night · Order #1001', pg_check_in_answer_text('other', $ticket, 'Jazz night')['detail'], 'another event, no name');
+
+	$used = pg_check_in_answer_text('used', array('used_by_name' => 'Ελένη') + $ticket)['detail'];
+	pg_assert_true(mb_check_encoding($used, 'UTF-8'), 'a name ending in η stays whole');
+	pg_assert_contains('Ελένη', $used);
+}
+
+// A ticket a refunded return voided was "Its order was cancelled." at the
+// door while its order stood.
+function test_check_in_void_says_why()
+{
+	$ticket = array('unit' => 1, 'line_tickets' => 2, 'order_number' => '1001', 'guest_name' => 'Ayşe Demir');
+
+	pg_assert_contains('It was returned.', pg_check_in_answer_text('void', array('order_status' => 'complete') + $ticket)['detail'], 'a returned ticket');
+	pg_assert_contains('Its order was cancelled.', pg_check_in_answer_text('void', array('order_status' => 'cancelled') + $ticket)['detail'], 'a cancelled order\'s');
+	pg_assert_contains('orders.status AS order_status', PG_CHECK_IN_TICKET_COLUMNS, 'the door reads the order\'s status');
+}
+
+// After Undo the pill still said "Checked in" over "Check-in undone.".
+function test_check_in_undo_resets_the_pill()
+{
+	$script = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/event_check_in.js');
+
+	pg_assert_contains("pill.className = 'pg-pill pg-tone-gray';", $script, 'the pill turns gray');
+	pg_assert_contains('pill.textContent = texts.undone;', $script, 'and says it was undone');
+}

@@ -91,7 +91,8 @@ function test_stock_taken_every_taker_records_and_every_cancel_reads()
 	}
 
 	pg_assert_contains("pg_stock_put_back_record(\$table, \$row_id, \$units);", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_put_back_units'), 'every put-back write is recorded on its row');
-	pg_assert_contains("return pg_order_stock_put_back(\$order_id, 'marketplace');", stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_return_stock'), 'the marketplace cancel is a call to the shared put-back');
+	pg_assert_contains('process_order_cancellation($order_id, $reason, true, 0, false, true)', stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_cancel'), 'the marketplace cancel forces the shared put-back');
+	pg_assert_false(strpos(stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_cancel'), 'pg_order_stock_put_back(') !== false, 'the marketplace cancel puts back only through the cancel');
 
 	// The record and the lowering touch only these two tables.
 	pg_assert_contains("in_array(\$table, array('order_items', 'order_item_components'), true)", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_taken_record'));
@@ -236,4 +237,47 @@ function test_stock_taken_put_back_active_lines_at_the_order_location()
 	pg_assert_contains("install_add_column('order_item_components', 'stock_returned', \"INT UNSIGNED NULL DEFAULT NULL\");", $step);
 	pg_assert_contains('install_note(', $step);
 	pg_assert_false(strpos($step, 'db(') !== false, 'no data moved');
+}
+
+// A cancel's put-back without a choice follows the tracking number; a
+// caller's true or false is followed whatever the order holds.
+function test_stock_taken_cancel_default_follows_the_tracking_number()
+{
+	pg_assert_true(pg_order_cancel_puts_stock_back(null, false), 'no tracking number: put back');
+	pg_assert_false(pg_order_cancel_puts_stock_back(null, true), 'shipped: kept');
+	pg_assert_true(pg_order_cancel_puts_stock_back(true, true), 'forced on a shipped order');
+	pg_assert_false(pg_order_cancel_puts_stock_back(false, false), 'forced off');
+}
+
+// The restore's log line: nothing when nothing went back, the short units
+// named only when the stock could not give them.
+function test_stock_taken_restore_line()
+{
+	pg_assert_same('', pg_order_restore_stock_line('1001', 0, 0));
+	pg_assert_contains('3', pg_order_restore_stock_line('1001', 3, 0));
+	pg_assert_false(strpos(pg_order_restore_stock_line('1001', 3, 0), ';') !== false, 'no short part');
+	pg_assert_contains('2', pg_order_restore_stock_line('1001', 1, 2));
+	pg_assert_contains(';', pg_order_restore_stock_line('1001', 0, 2), 'all short still logged');
+}
+
+// The cancel puts back after its guarded status write, before the mail, and
+// says how much; the restore takes it again. The API passes its option on.
+function test_stock_taken_cancel_and_restore_call_the_put_back()
+{
+	$cancel = stock_taken_test_function('includes/fn/ecommerce.php', 'process_order_cancellation');
+	$update = strpos($cancel, "status              = 'cancelled'");
+	$put_back = strpos($cancel, 'pg_order_stock_put_back(');
+
+	pg_assert_contains('$put_stock_back = null)', $cancel, 'sixth parameter, default null');
+	pg_assert_true(($update !== false) && ($put_back > $update), 'after the guarded status write');
+	pg_assert_true($put_back < strpos($cancel, '_send_order_cancellation_email('), 'before the mail');
+	pg_assert_contains('pg_order_cancel_puts_stock_back($put_stock_back, _order_has_shipped($order_id))', $cancel);
+	pg_assert_contains("'stock_put_back' => \$stock_put_back", $cancel);
+
+	pg_assert_contains("pg_order_stock_take_again(\$order_id, 'panel')", stock_taken_test_function('includes/fn/ecommerce.php', 'pg_order_restore_cancelled'));
+
+	$api = stock_taken_test_function('includes/api/resources/orders.php', 'api_orders_update');
+	pg_assert_contains("isset(\$params['put_stock_back']) ? (bool)\$params['put_stock_back'] : null", $api);
+	pg_assert_contains(', null, $put_stock_back)', $api);
+	pg_assert_contains("array('name' => 'put_stock_back',      'in' => 'body', 'type' => 'bool'", stock_taken_test_source('includes/api/schema.php'));
 }

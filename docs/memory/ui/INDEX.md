@@ -76,6 +76,7 @@
 - calendar-view-date.md: The date a calendar view is asked for (?date=, kept in the session): format, check and why it is written with two-digit month and day
 - campaign-content-step.md: The content card of New campaign and Edit Campaign (MA5b #9426): body as a design, pasted HTML or plain text, the preview and phone preview, "Take the design again", what is stored
 - campaign-test-send.md: "Send a test to me" on Edit Campaign (MA5e): to oneself and five more, the stored body after a save, never counted, ten tests an hour per user, the sample photo warning
+- canvas-presentation-doors.md: Presentations in the Artifact Canvas as a whole: scenes saved as a .pptx, the 16:9 size, "New presentation" doors, Present, the Slides view outside the editor and its doors [decision: decisions-made-product-126.md, decisions-made-product-131.md]
 - canvas-presentations-drawing.md: The drawing of presentations in the Artifact Canvas (2026-11-29), boards P1 to P5: the scene strip, the "New presentation" doors, what an output takes, Present's bar and options, the Slides view [decision: here]
 - cart-quote-screen-layout.md: The new cart quote screen (add_cart_quote.php) on the product_builder pattern: which card holds what, the Summary that follows the boxes, the boxes' searches
 - catalog-new-group-address.md: Catalog Manager New Product Group takes its address from its first name; delete badges carry the count in the sentence, the bin progress says so, New image hidden in the catalog
@@ -403,8 +404,8 @@
 - image-editor-picture-layer.md: A photo's picture as the bottom layer (E30, #6470): doc.canvas.picture, unlocking, move, resize and delete like a layer, the extend step's pw and ph [decision: decisions-made-product-24.md, decisions-made-product-49.md]
 - image-editor-picture-to-layer.md: Convert to a layer in the Artifact Canvas (#9198): the photo as a picture layer at the bottom of a canvas, so layers can go under it; what goes into its pixels, where offered, saving [decision: decisions-made-product-49.md]
 - image-editor-present-bar.md: Present's bar (Previous, "{n} / {total}", Next, Play or Pause, Options, Close), when it hides, P, and the play options kept in the canvas as doc.present (auto, stay, loop), validated on save (CP4)
-- image-editor-present.md: Present (AN8): scenes full screen, keys, swipes, transitions, reduced motion; the PDF in Save animation (M.pdfFile()); "All scenes as a PDF…" and the scene note on a still (CP3)
-- image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice [decision: here]
+- image-editor-present.md: Present (AN8): scenes full screen, keys, swipes, transitions, reduced motion, the bar and doc.present; the PDF (M.pdfFile()); "All scenes as a PDF…" and the still note (CP3)
+- image-editor-presentation-save.md: An Artifact Canvas presentation saved as a .pptx, a slide per scene (CP3b, #12794): what counts as one, kinds, reopening, the Save arrow's rows, the .png canvas notice [decision: decisions-made-product-131.md]
 - image-editor-puppet.md: The Artifact Canvas's free deformation (puppet): pins on a path, shape or outlined text, rigid moving least squares, kept as l.puppet, drawn after the warp; Expand bakes it
 - image-editor-rail.md: The Artifact Canvas rail's group items Photo (Fotoğraf) and Vector (Vektör): which tools they hold, the mode switch, the mode reopened, letters and hints, M.railItems() [decision: decisions-made-product-24.md]
 - image-editor-record.md: The Animate tool's recorded move (AN12): Record beside Play, the clock at 0.5x-2x while a layer is dragged, M.recordThin()/recordApply() into linear keyframes, the phone's pill [decision: decisions-made-product-31.md]
@@ -414,7 +415,7 @@
 - image-editor-resize.md: The Canvas tool's "Resize to other sizes" (AC9, #11975): the rule placing and scaling layers on another size, the panel, each size saved as a new canvas in Files, the texts under the floor
 - image-editor-scene-strip.md: The scene strip as a dock of every Artifact Canvas tool (CP1): its place by tool, the head and fold kept in the browser, the cards and their "…" menu, never on a picture
 - image-editor-scenes-play.md: Play, the scrub and the clock over every scene of a canvas (AN7b): the whole timeline's hooks, the stage showing the playing scene and its transition, a card dragged to reorder
-- image-editor-scenes.md: A canvas's scenes (AN7a): doc.scenes and the open scene, the strip, the scene panel, transitions, frames across scenes, the save's cap, a canvas animation tied to its canvas
+- image-editor-scenes.md: A canvas's scenes (AN7a): doc.scenes, the open scene, the strip in every tool (folded with one), scene panel, transitions, frames, the save's cap, an animation tied to its canvas
 - image-editor-scissors.md: The Artifact Canvas's Scissors tool: a click cuts a path or shape at a point, a drag cuts every path the line crosses; the model's cut functions
 - image-editor-select.md: How the Artifact Canvas picks layers: Select's click, Shift, box, Select all, groups, touch; Ctrl or Cmd selecting from any tool, the Text tool and Animate's click keeping the playhead
 - image-editor-send.md: The Artifact Canvas's main button as a split button (#10858): the chevron's menu from M.sendMenu(), send to a Workspace channel, Download, who is offered what from a channel and from the File Manager [decision: here]

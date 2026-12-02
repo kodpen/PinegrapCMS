@@ -32,7 +32,7 @@
 - ca-bundle-panel-update.md: Panel CA bundle update (ca_bundle_update, pg_ca_bundle_update): https-only source, validation checks, atomic write to data/cacert.pem.
 - ca-store-choice.md: pg_ca_bundle_effective() chooses the CA store: the CURL_CA_BUNDLE override, the shipped data/cacert.pem when PHP has no store or the probe failed, else the server's store; the probe record. [decision: decisions-made-product-19.md]
 - cache-control-shared-caches.md: Which answers may carry a Cache-Control a CDN or proxy keeps; pg_cache_control_shared_safe() and the guard test over literal header('Cache-Control: …') lines
-- canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document [decision: here]
+- canvas-slides-preview.md: A canvas of two scenes or more outside the editor (CP5): Slides in the file window, Quick Look and a channel, the card's pill and Present, the doors that answer its document
 - chat-attachment-access.md: Panel team chat attachments open only for the conversation's sides or a role-0 administrator, served private, no-store, whatever their folder allows (#5973)
 - clean-up-tool-file-list.md: The Cleanup tool's list (pg_clean_up_file_list()) and data/temp sweep: never list a live file name, how to verify before adding, and $temp_keep for non-regenerable temp files. [decision: decisions-made.md]
 - cloud-file-picker-onedrive.md: OneDrive in Upload File's cloud picker (#3261): the v8 picker with OneDrive/SharePoint tokens per resource, the Graph download through its pre-authenticated address, the Entra setup
@@ -225,7 +225,7 @@
 - office-pptx-slides-measure.md: DF1 measure of a .pptx drawn as slides: server's Imagick draw against the editor's painter in a browser, seconds to the first and all slides, what each leaves out; DF2 takes the painter
 - office-pptx-slides-preview.md: The .pptx preview's Slides tab (DF2): slides drawn in the browser by the image editor's painter, pictures per slide through the preview's own door as data: addresses, the left-out line, keys, limits [decision: decisions-made-product-120.md]
 - office-pptx-slides-strip.md: The width of a presentation preview's slide strip (.office-slides-strip): sized to its content with a stable scrollbar gutter so it never scrolls sideways, rings never cut
-- office-pptx-write.md: The .pptx writer of the Artifact Canvas's presentation save (CP3b, CP3c): a slide per scene, one picture or a plain scene's own text boxes, pictures and shapes; size, names, parts, tests
+- office-pptx-write.md: The .pptx writer of the Artifact Canvas's presentation save (CP3b, CP3c): a slide per scene, one picture or a plain scene's own text boxes, pictures and shapes; size, names, parts, tests [decision: decisions-made-product-131.md]
 - office-save-list.md: One workbook save as an ordered list of changes of every kind (office_edit.php): steps, one lock and version check, each change on the workbook the one before left, refusals naming their place
 - office-sheet-bar-text-borders.md: The workbook format bar's Underline, Strikethrough, Size, Borders and Wrap text (SA2): the controls, the state they show, how the grid draws each, the words' own function [decision: decisions-made-product-115.md]
 - office-sheet-change-list.md: The workbook view's one list of changes (pg_office_view.js, PR #11946, #11964): cells, formats, rows, columns and sheets in order, the grid and tabs drawn from it, the count [decision: decisions-made-product-115.md]

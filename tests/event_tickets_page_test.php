@@ -211,3 +211,32 @@ function test_event_tickets_page_wiring()
 	pg_assert_contains("function _sdAccountTicketsHtml(", $js, 'and draws the section\'s twin');
 	pg_assert_contains("['has_tickets',", $js, 'and the flag');
 }
+
+// An order of one ticket said "1 tickets" under its heading.
+function test_event_tickets_page_one_ticket_is_singular()
+{
+	$view = pg_event_ticket_view(event_tickets_page_test_row(), event_tickets_page_test_key(), event_tickets_page_test_context(array('number' => 1, 'count' => 1)));
+	$html = pg_event_tickets_page_html(array('order_number' => '1042'), array($view));
+
+	pg_assert_contains('1 ticket<', $html, 'one ticket');
+	event_tickets_page_test_lacks('1 tickets', $html, 'never "1 tickets"');
+	pg_assert_contains('2 tickets<', pg_event_tickets_page_html(array('order_number' => '1042'), array($view, $view)), 'two tickets');
+}
+
+// A ticket a refunded return voided said "its order was cancelled" while
+// the order stood: only a cancelled order's ticket says so.
+function test_event_tickets_page_void_says_why()
+{
+	$key = event_tickets_page_test_key();
+	$row = event_tickets_page_test_row(array('state' => 'void'));
+
+	$returned = pg_event_ticket_card_html(pg_event_ticket_view($row, $key, event_tickets_page_test_context(array('order_cancelled' => false))));
+	pg_assert_contains('it was returned', $returned, 'a returned ticket');
+	event_tickets_page_test_lacks('its order was cancelled', $returned, 'is not called cancelled');
+
+	$cancelled = pg_event_ticket_card_html(pg_event_ticket_view($row, $key, event_tickets_page_test_context(array('order_cancelled' => true))));
+	pg_assert_contains('its order was cancelled', $cancelled, 'a cancelled order\'s ticket');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/event_tickets_page.php');
+	pg_assert_contains("'order_cancelled' => ((string) (\$order['status'] ?? '') === 'cancelled')", $source, 'the page hands in the order\'s status');
+}

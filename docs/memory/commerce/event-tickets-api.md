@@ -21,6 +21,7 @@ module: event_tickets
 
 ## Where is a product marked "Gives tickets"?
 - Product screen (`product_builder.php`), Advanced Settings, section "Event Tickets", switch "Gives tickets". Drawn only while Tickets is on in Site Settings and `products.gives_tickets` exists (`pg_pb_tickets_mark_drawn()`); not drawn, it posts nothing and the stored mark is kept.
+- Duplicate and the bulk copy keep the mark (`pg_product_copy_extra_sql()`, #12927).
 - API: `gives_tickets` on the Product object; POST /products and POST /products/{id} take it (`api_products_tickets_param()`, 503 before the column).
 
 ## What does the personal data export list?

@@ -1,6 +1,6 @@
 ---
 name: image-editor-scenes
-description: A canvas's scenes (AN7a): doc.scenes and the open scene, the strip, the scene panel, transitions, frames across scenes, the save's cap, a canvas animation tied to its canvas
+description: A canvas's scenes (AN7a): doc.scenes, the open scene, the strip in every tool (folded with one), scene panel, transitions, frames, the save's cap, an animation tied to its canvas
 module: image_editor
 ---
 
@@ -14,7 +14,7 @@ module: image_editor
 - `sceneAt(doc, t)`: the scene, its own time and, during a transition, the previous scene (drawn at its end), the kind and its eased progress. The last scene's transition never plays: the panel leaves it out.
 
 ## Where is it edited?
-- Part `scenes` (`pg_image_editor_scenes.js`, labels `pg_image_editor_strings_scenes()`). The strip in every tool, its fold and the card's menu: `image-editor-scene-strip.md`.
+- Part `scenes` (`pg_image_editor_scenes.js`, labels `pg_image_editor_strings_scenes()`). The strip is a dock of the canvas in every tool (at the stage's foot; in Animate under the play bar), folded with one scene and open with two or more unless the person's kept fold says otherwise: `image-editor-scene-strip.md`. A canvas with scenes as a presentation: `canvas-presentation-doors.md`.
 - In the Animate tool a card or a transition opens that scene's panel (`sceneFocus`) until a layer is selected or the stage is pressed: duration, transition and its time, Duplicate, Delete, Move earlier, Move later. Delete or Backspace deletes the scene there only. Every scene change is one undo step and clears the selection.
 - Play over every scene and a card dragged to reorder: `image-editor-scenes-play.md`.
 

@@ -251,7 +251,7 @@ function test_workspace_flow_mail_group_canvas()
 	pg_assert_contains("emailGroupFields(box, node);", $js);
 	pg_assert_contains("return item.kind === 'list_records';", $js, 'only records boxes of the flow');
 	pg_assert_contains("group_id: 0, records: ''", $js);
-	pg_assert_contains("if (config.recipient === 'group') {\n                return mailGroupMeta(config);", $js);
+	pg_assert_contains("if (config.recipient === 'group') {\n            return mailGroupMeta(config);", $js);
 	pg_assert_same(array(), ws_flow_mail_groups(array('id' => 5, 'role' => 3)));
 
 	// No BCC field for a group, and a BCC kept from before is emptied when

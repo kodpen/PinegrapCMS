@@ -199,6 +199,18 @@ function test_designer_tab_layout_keeps_prototype_flows()
 	), $l['flows'], 'the design\'s pages once a flow, notes keep their lines; a foreign page, a repeated or bad id dropped; a flow may stand empty');
 }
 
+// A line end after an id or a page id is no id (PHP's `$` lets one through
+// unless the pattern ends with \z), and a whole number written 18.0 is the
+// page 18, as PGProtoHotspots.flows() reads both.
+function test_designer_tab_layout_prototype_flows_read_odd_ids_as_the_twin()
+{
+	$l = pg_designer_tab_layout_normalize(array('flows' => array(
+		array('id' => "f2\n", 'name' => 'A'),
+		array('id' => 'f3', 'name' => 'B', 'pages' => array(array('p' => "12\n"), array('p' => 14.0), array('p' => 12.5))),
+	)), array(12, 14));
+	pg_assert_same(array(array('id' => 'f3', 'name' => 'B', 'pages' => array(array('p' => 14, 'note' => '')))), $l['flows'], 'no id with a line end; 14.0 is the page 14');
+}
+
 function test_designer_tab_layout_prototype_flows_are_bounded_and_optional()
 {
 	$pages = array();

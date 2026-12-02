@@ -976,7 +976,8 @@ function pg_product_list_row($product, $view, $context)
                 break;
 
             case 'weight':
-                $cells[$code] = pg_list_cell(($product['weight'] > 0) ? h(($product['weight'] + 0) . ' ' . lang('lb')) : '', 'align-middle text-center');
+                // In the site's Units choice, as the product screen shows it.
+                $cells[$code] = pg_list_cell(h(pg_measure_weight_text($product['weight'], pg_site_metric_units())), 'align-middle text-center');
                 break;
 
             case 'pwp':
@@ -988,13 +989,7 @@ function pg_product_list_row($product, $view, $context)
                 break;
 
             case 'dim':
-                $dimensions = '';
-
-                if (($product['length'] > 0) || ($product['width'] > 0) || ($product['height'] > 0)) {
-                    $dimensions = ($product['length'] + 0) . '&Prime; x ' . ($product['width'] + 0) . '&Prime; x ' . ($product['height'] + 0) . '&Prime;';
-                }
-
-                $cells[$code] = pg_list_cell($dimensions);
+                $cells[$code] = pg_list_cell(pg_measure_dimensions_text($product['length'], $product['width'], $product['height'], pg_site_metric_units()));
                 break;
 
             case 'cont_req':

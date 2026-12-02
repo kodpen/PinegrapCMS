@@ -984,8 +984,11 @@ function test_proto_hotspots_flows_twin()
 			array('p' => 12.5),
 			array('p' => '014'),
 			array('p' => 0),
+			array('p' => "16\n"),
+			array('p' => 18.0),
 			'junk',
 		)),
+		array('id' => "f2\n", 'name' => 'an id with a line end'),
 		array('id' => 'f1', 'name' => 'repeated id', 'pages' => array()),
 		array('id' => 'x2', 'name' => 'bad id'),
 		array('id' => 'f0', 'name' => 'bad id'),
@@ -1065,6 +1068,17 @@ function test_proto_hotspots_view_flows_tab()
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}
+	// A step's page in a folded branch of the site map, or an e-mail page
+	// left out, is drawn first, as a search hit is.
+	pg_assert_contains("var id = 'p:p' + row.p;\n            _sdProtoShowFrame(id);", $source, 'a step\'s page left out of the map is drawn before it is shown');
+	// A page picked from another design is not this design's until it is
+	// saved here: the server's normaliser drops it, so the tab never offers
+	// it, a press on its frame says to save it, and it is no known page.
+	pg_assert_contains("return !!p && p.page_id > 0 && !p.pickedPending;", $source, 'a flow holds a saved page of this design');
+	pg_assert_contains("_pages.forEach(function (p) { if (_sdProtoFlowHolds(p)) out.push(parseInt(p.page_id, 10)); });", $source, 'the known pages leave out a picked page');
+	pg_assert_contains("if (!_sdProtoFlowHolds(page)) {", $source, 'a press on a picked page asks to save it');
+	pg_assert_contains("if (!_sdProtoFlowHolds(p) || inFlow[parseInt(p.page_id, 10)]) return;", $source, 'the picker leaves out a picked page');
+	pg_assert_contains("if (!page || _sdProtoFlowHolds(page) || _sdProto.frameNodes[id].hasAttribute('title')) return;", $source, 'a picked page\'s frame says why while a flow is open');
 	// A row plays its flow in the viewer and shares it; both wait for a
 	// step that is a saved draft.
 	pg_assert_contains("_sdT('Play the flow')", $source, 'a row plays its flow');
@@ -3145,7 +3159,8 @@ function test_proto_hotspots_layout_as_a_site_map()
 		. ' shown: [shown.frames.map(function (x) { return x.id; }), shown.chips.length, shown.edges.map(function (e) { return e.id + ">" + e.to; })],'
 		. ' lines: l.tree.lines.map(function (x) { return x.from + ">" + x.to; }), under: [l.tree.under["p:p1"], l.tree.under["p:p2"], l.tree.parent["p:p4"]],'
 		. ' fit: [H.fitStart(l), H.fitStart(flow)],'
-		. ' folded: [at(f), f.tree.stacks, f.tree.folded], counts: [counts(flow), counts(l), counts(f)], emails: l.emails, flowArrange: flow.arrange === undefined };');
+		. ' folded: [at(f), f.tree.stacks, f.tree.folded], counts: [counts(flow), counts(l), counts(f)], emails: l.emails, flowArrange: flow.arrange === undefined,'
+		. ' widgetPath: [H.pathOf(l, "p:p1", "p:p8"), H.pathOf(flow, "p:p1", "p:p8")] };');
 
 	if ($out === null) {
 		return;
@@ -3172,6 +3187,18 @@ function test_proto_hotspots_layout_as_a_site_map()
 	pg_assert_same(array(array('x' => 0, 'y' => 0), array('x' => 408, 'y' => 0)), $out['fit'], 'Fit on a map too large starts at the site map\'s top left, not at its centred start; the flow at the start frame');
 	pg_assert_same(null, $out['emails'], 'no e-mail band in the site map');
 	pg_assert_true($out['flowArrange'], 'the flow arrangement is unchanged');
+	// The Links tab's "N clicks from Start" and Shortest path read pathOf():
+	// a page a system widget's settings lead to is as many clicks away as
+	// its row in the site map says, through the part placing the widget.
+	$widget = array(
+		'frames' => array('p:p1', 'p:p2', 'p:p8'),
+		'edges' => array('p:p1|h0', ''),
+		'hops' => array(
+			array('from' => 'p:p1', 'to' => 'p:p2', 'edge' => 'p:p1|h0', 'via' => ''),
+			array('from' => 'p:p2', 'to' => 'p:p8', 'edge' => '', 'via' => 's:9'),
+		),
+	);
+	pg_assert_same(array($widget, $widget), $out['widgetPath'], 'a widget\'s page is reached through the part placing it, in both arrangements');
 }
 
 // The view's side of the site map: View › Arrange by with Flow and Site
@@ -3339,6 +3366,11 @@ function test_proto_hotspots_view_status_lens()
 		pg_assert_contains($needle, $source, $what);
 	}
 	pg_assert_contains('K._sdProtoCommentsMark(openCount(), S.stamp > S.seen, pageCounts());', $comments, 'the comments part hands its counts a page');
+	// The top edge is a shadow of the frame: a search hit's ring and the
+	// shortest path's ring keep theirs beside it while the lens is on.
+	foreach (array('found' => '0 0 0 3px var(--sd-proto-found)', 'found-on' => '0 0 0 6px var(--sd-proto-found)', 'path-on' => '0 0 0 3px var(--sd-proto-path)', 'path-none' => '0 0 0 3px var(--pgc-in)') as $state => $ring) {
+		pg_assert_contains('.sd-proto .pgc-node.sd-proto-frame[class*="sd-proto-st-"].sd-proto-' . $state . ' { box-shadow: inset 0 3px 0 var(--sd-st), ' . $ring . ', 0 2px 8px rgba(0,0,0,.35); }', $css, 'the lens keeps the ' . $state . ' ring');
+	}
 	foreach (array('.sd-proto-head2 {', '.sd-proto-pill {', '.sd-proto-rv {', '.sd-proto-cmb {', '.sd-proto-filter {', '.sd-proto-filter-btn {', '.sd-proto .pgc-node.sd-proto-dim {', '.sd-proto-fardot.sd-proto-fardot-status {', '.sd-proto-legend-status {', '.sd-vb-btn.sd-proto-lens-on {') as $selector) {
 		pg_assert_contains($selector, $css, 'styled: ' . $selector);
 	}

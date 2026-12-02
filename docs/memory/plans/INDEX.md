@@ -27,11 +27,6 @@
 - automation-platforms.md: Plan (owner 2026-11-17): a site reached from Zapier, Make, n8n and Pabbly Connect, by a published app or by a pasted address; features A1 to A13, steps AU1 to AU10, the apps AX1 to AX4 after 2026.11.0
 - cancel-stock-put-back-steps.md: Steps CK1 to CK3 of cancel-stock-put-back: the stock_returned record and the put-back and take-again functions, the cancel's and the restore's callers, the order screen's switch
 - cancel-stock-put-back.md: Plan (owner 2026-12-02, polls 22 and 23): a cancelled order's stock is put back, asked in the order screen's cancel box, and taken again on restore; steps CK1-CK3
-- canvas-presentations-steps-2.md: Plan canvas-presentations, CP4 (Present's bar, the play options kept in the canvas document), CP5 (a canvas of several scenes as the Slides view outside the editor), CP6 (close-out)
-- canvas-presentations-steps-3.md: Plan canvas-presentations, CP3b: a presentation saves as a .pptx, a slide per scene; the scene's PNG under the Save arrow; names, doors, tests
-- canvas-presentations-steps-4.md: Plan canvas-presentations, CP3c: a plain scene is written into the .pptx as PowerPoint's own text boxes and pictures, any other scene stays one picture
-- canvas-presentations-steps.md: Plan canvas-presentations, CP1 (the scene strip as a dock of every tool, folded with one scene), CP2 (the 16:9 size and the "New presentation" doors), CP3 (outputs say what they take, the PDF row)
-- canvas-presentations.md: Plan (owner 2026-11-29): a presentation is a canvas with scenes, saved as .pptx: the strip, "New presentation" doors, what outputs take, Present's bar and autoplay; CP1 to CP6
 - claude-plugin-bundle-steps.md: Plan claude-plugin-bundle, steps CB1 to CB5: the census and checks (done), the bundle in the plugin's repository, the "Connect to Claude" button now (CB4a), the listing, what waits for 2026.11.0
 - claude-plugin-bundle.md: Plan (owner 2026-11-14): a Pinegrap plugin bundle for Claude's directory: a site's MCP server connected by its address, skills for common site work, the listing; the repository is the owner's to open
 - contact-opt-in-default.md: Plan (owner 2026-12-01): Create Contact opens with "Opt-In Status" off; one step, OD1, done with CT1 of create-screens-first-use on the same screen
@@ -89,6 +84,7 @@
 - privacy-centre-first-use-pc5.md: Step PC5 of privacy-centre-first-use: a person with an open privacy request is not erased (owner, poll 28): the erase screen, "Erase and send", the passive contacts rule, an unproven request
 - privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
 - privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC5: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
+- product-attributes-first-use.md: Plan, step PA1: Commerce › Product Attributes on first use: an attribute without a Label prints no heading in three places; nothing says what Name, Label and 'No Thanks' Option do
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
@@ -115,6 +111,9 @@
 - structured-data-feed-quality-steps-3.md: Step RF4 of the plan structured-data-feed-quality: a designed page that carries several lists announces a feed for each list, and the address each of those feeds answers at
 - structured-data-feed-quality-steps.md: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home page's WebSite block, the ItemPage record type, the product page's blocks, the list pages' ItemList, the new-install default
 - structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF4, IM1, TP1
+- tax-zones-first-use-tz1.md: Step TZ1 of tax-zones-first-use: Countries and States columns on All Tax Zones, the No country mark, the form's field names, the tax lookup's stated winner and the state read by its id
+- tax-zones-first-use-tz2.md: Steps TZ2 and TZ3 of tax-zones-first-use: a zone that lists a country and none of its states covers the whole country (owner, poll 29): both lookups, the ERP, the update's notice, the forms
+- tax-zones-first-use.md: Plan, steps TZ1-TZ3: All Tax Zones says what a zone covers, the tax lookup names its winner, a zone on a country with none of its states covers the whole country (owner, poll 29)
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from

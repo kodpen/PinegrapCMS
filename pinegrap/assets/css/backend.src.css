@@ -12725,6 +12725,15 @@ html.pg-is-leaving * { cursor: progress !important; }
 .pg-sale[data-mode="kasa"] #pg_sale_product { font-size: 1.15rem; padding: .7rem .25rem; }
 .pg-sale[data-mode="kasa"] #pg_sale_product_group .pg-sale-ig-icon { font-size: 1.3rem; padding: 0 .85rem; }
 .pg-sale[data-mode="kasa"] #pg_sale_product_group > .btn { padding-inline: 1.1rem; font-size: 1rem; }
+/* A narrow entry card (a phone): the scan icon (decoration, the label names
+   the box) is left out and the till's larger text steps down, so the
+   placeholder fits beside the quantity and Add. */
+@container (max-width: 419.98px) {
+  #pg_sale_product_group .pg-sale-ig-icon { display: none; }
+  #pg_sale_product { padding-left: .5rem; }
+  .pg-sale[data-mode="kasa"] #pg_sale_product { font-size: 1rem; padding-left: .5rem; }
+  .pg-sale[data-mode="kasa"] #pg_sale_product_group > .btn { padding-inline: .8rem; }
+}
 .pg-sale-foot {
   display: flex;
   align-items: center;
@@ -13196,6 +13205,18 @@ html.pg-is-leaving * { cursor: progress !important; }
   text-overflow: ellipsis;
 }
 .pg-sale-savebar-in .btn { flex: none; margin-left: auto; }
+/* One "Complete the sale" at a time: while the bar shows (add_order.js sets
+   .has-savebar), the payment card's own button is left out. From lg the bar
+   is not drawn and the card's button is the only one. */
+@media (max-width: 1023.98px) {
+  .pg-sale.has-savebar #pg_sale_complete { display: none; }
+}
+/* A device with no keyboard gets no key hints (F2, F4, F9, Enter); the keys
+   still work where one is plugged in. The Keyboard shortcuts window stands
+   outside .pg-sale and keeps its list. */
+@media (hover: none) {
+  .pg-sale kbd { display: none; }
+}
 
 .pg-sale-recent { --pg-drawer-width: min(430px, 100vw); }
 .pg-sale-rs {

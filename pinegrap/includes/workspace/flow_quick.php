@@ -194,11 +194,71 @@ function ws_flow_quick_start($key, $events, $kinds)
         'kind'   => $kind,
         'event'  => $event,
         'label'  => (string) ($info['when'] ?? $info['label']),
-        'name'   => (string) $info['label'],
+        'name'   => ws_flow_quick_line_repeats((string) ($info['when'] ?? $info['label']), (string) $info['label']) ? '' : (string) $info['label'],
         'record' => $record,
         'read'   => $read,
         'fields' => $fields,
     );
+}
+
+/**
+ * Does a start card's second line say what its title says? It does when
+ * every word of three letters or more in the line opens like a word of the
+ * title: its first four letters, or the whole word when shorter, folded as
+ * the dialog's search folds them ("A new order is placed" under "When a new
+ * order is placed", "Görev tamamlandı" under "Bir görev tamamlandığında").
+ * Pure.
+ *
+ * @param string $title the card's title
+ * @param string $line  the line under it
+ * @return bool
+ */
+function ws_flow_quick_line_repeats($title, $line)
+{
+    $words = function ($text) {
+        $text = function_exists('mb_strtolower') ? mb_strtolower(str_replace(array('I', 'İ'), array('ı', 'i'), (string) $text), 'UTF-8') : strtolower((string) $text);
+        $text = strtr($text, array('ı' => 'i', 'ş' => 's', 'ğ' => 'g', 'ü' => 'u', 'ö' => 'o', 'ç' => 'c', 'â' => 'a', 'î' => 'i', 'û' => 'u', "\u{307}" => ''));
+
+        return preg_split('~[^\p{L}\p{N}]+~u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: array();
+    };
+    $stem = function ($word) {
+        return function_exists('mb_substr') ? mb_substr($word, 0, 4, 'UTF-8') : substr($word, 0, 4);
+    };
+    $length = function ($word) {
+        return function_exists('mb_strlen') ? mb_strlen($word, 'UTF-8') : strlen($word);
+    };
+
+    $heads = array();
+
+    foreach ($words($title) as $word) {
+        $heads[] = $word;
+    }
+
+    $said = array_filter($words($line), function ($word) use ($length) {
+        return $length($word) >= 3;
+    });
+
+    if (!$said) {
+        return trim((string) $line) === '';
+    }
+
+    foreach ($said as $word) {
+        $head = $stem($word);
+        $found = false;
+
+        foreach ($heads as $other) {
+            if (strpos($other, $head) === 0) {
+                $found = true;
+                break;
+            }
+        }
+
+        if (!$found) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /**

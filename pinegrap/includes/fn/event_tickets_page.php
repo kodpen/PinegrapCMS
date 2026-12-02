@@ -226,9 +226,10 @@ function pg_event_tickets_guest_names_from_rows(array $rows)
  * @param string $key     the tickets key
  * @param array  $context event (name, when, place, ics_url), guest, buyer,
  *                        number and count (this ticket's place in the order),
- *                        used_on (the check-in's date written out)
+ *                        used_on (the check-in's date written out),
+ *                        order_cancelled (false: a void ticket was returned)
  * @return array state, code, show_code, title, when, place, name, number,
- *               count, used_on, ics_url
+ *               count, used_on, void_why (cancelled or returned), ics_url
  */
 function pg_event_ticket_view(array $row, $key, array $context)
 {
@@ -249,6 +250,7 @@ function pg_event_ticket_view(array $row, $key, array $context)
         'number'    => (int) ($context['number'] ?? 1),
         'count'     => (int) ($context['count'] ?? 1),
         'used_on'   => ($state === 'used') ? (string) ($context['used_on'] ?? '') : '',
+        'void_why'  => ($state !== 'void') ? '' : ((($context['order_cancelled'] ?? true) === false) ? 'returned' : 'cancelled'),
         'ics_url'   => ($state === 'void') ? '' : (string) ($event['ics_url'] ?? ''),
     );
 }
@@ -456,6 +458,8 @@ function pg_event_tickets_page_views(array $order, $base_url)
             'number'  => $i + 1,
             'count'   => $count,
             'used_on' => ((int) $row['used_at'] > 0) ? date($date_format, (int) $row['used_at']) : '',
+            // A void ticket of an order that stands was taken by a refunded return.
+            'order_cancelled' => ((string) ($order['status'] ?? '') === 'cancelled'),
         ));
     }
 
@@ -567,7 +571,9 @@ function pg_event_ticket_card_html(array $view)
     $html .= '</dl>';
 
     if ($view['state'] === 'void') {
-        $html .= '<p class="mb-0 mt-3">' . h(lang('This ticket is void: its order was cancelled. It cannot be used at the entrance.')) . '</p>';
+        $html .= '<p class="mb-0 mt-3">' . h((($view['void_why'] ?? '') === 'returned')
+            ? lang('This ticket is void: it was returned. It cannot be used at the entrance.')
+            : lang('This ticket is void: its order was cancelled. It cannot be used at the entrance.')) . '</p>';
     } elseif (!$view['show_code']) {
         $html .= '<p class="mb-0 mt-3">' . h(lang('This ticket cannot be shown here. Please contact us.')) . '</p>';
     } elseif ($view['used_on'] !== '') {
@@ -599,7 +605,7 @@ function pg_event_tickets_page_html(array $order, array $views)
         . '<div class="d-flex flex-wrap align-items-center justify-content-between gap-5 mb-7">'
         . '<div><h1 class="h4 mb-3"><i class="bi bi-ticket-perforated me-3" aria-hidden="true"></i>' . h(lang('Your tickets')) . '</h1>'
         . '<p class="mb-0 fg-secondary">' . h(lang(array('string' => 'Order #{var:1}', 'vars' => array((string) $order['order_number']))))
-        . ' · ' . h(lang(array('string' => '{var:1} tickets', 'vars' => array(count($views))))) . '</p></div>'
+        . ' · ' . h(lang(array('string' => '{var:1} ticket{suffix:1}', 'vars' => array(count($views)), 'suffix' => (count($views) === 1) ? '' : 's'))) . '</p></div>'
         . '<button type="button" class="pg-button pg-button-quiet pg-print-none" onclick="window.print()">'
         . '<i class="bi bi-printer me-3" aria-hidden="true"></i>' . h(lang('Print')) . '</button>'
         . '</div>';

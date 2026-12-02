@@ -32,4 +32,4 @@ module: image_editor
 - `tests/explorer_new_file_name_test.php`: the title, the window's presentation kind, no taken-name refusal.
 - `tests/image_editor_presentation_doors_test.php`: `M.blankStart()`, the editor parts reading the option, both doors and their order, the labels. `tests/image_editor_artboard_test.php`: the preset list and `boardPreset(1920, 1080)`. `tests/image_editor_resize_test.php`: seven sizes.
 
-Related: docs/memory/ui/explorer-new-file-name.md, docs/memory/plans/canvas-presentations-steps.md, docs/memory/ui/image-editor-artboard.md, docs/memory/ui/image-editor-scene-strip.md, docs/memory/ui/image-editor-design-chooser.md
+Related: docs/memory/ui/explorer-new-file-name.md, docs/memory/ui/canvas-presentation-doors.md, docs/memory/ui/image-editor-artboard.md, docs/memory/ui/image-editor-scene-strip.md, docs/memory/ui/image-editor-design-chooser.md

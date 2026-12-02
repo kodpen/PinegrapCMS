@@ -40,7 +40,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
  *   ids             field row id per page ({page_id: form_fields.id}), so a
  *                   renamed control keeps its row and its submissions
  *   label           the label when the designer removed the <label>
- *   rss_field       title / description / media / category role
+ *   rss_field       title / description / media / category / content role
  *   contact_field   the contact column the field fills and updates
  *   office_use_only staff see and fill it; the visitor never does
  *   url_param       a page-address parameter the field starts with
@@ -81,11 +81,12 @@ function pg_cf_rss_fields()
         'title'       => lang('Title'),
         'description' => lang('Description'),
         'media'       => lang('Media'),
+        'content'     => lang('Content'),
     );
 }
 
 // Whether one field of a form at most holds RSS role $role: title,
-// description and category name the record once; media may sit on every
+// description, category and content name the record once; media may sit on every
 // picture field, read in field order by the feed and the share image
 // (pg_record_media_field_ids()). Twin of _cfRoleSingle() in the designer.
 function pg_cf_rss_role_single($role)
@@ -101,7 +102,7 @@ function pg_cf_rss_role_single($role)
 function pg_cf_with_role($node, $role)
 {
     $role = (string)$role;
-    if (!is_array($node) || !in_array($role, array('category', 'title', 'description', 'media'), true)) return $node;
+    if (!is_array($node) || !in_array($role, array('category', 'title', 'description', 'media', 'content'), true)) return $node;
     if (!isset($node['props']) || !is_array($node['props'])) $node['props'] = array();
     if (!isset($node['props']['_cf']) || !is_array($node['props']['_cf'])) $node['props']['_cf'] = array();
     $node['props']['_cf']['rss_field'] = $role;
