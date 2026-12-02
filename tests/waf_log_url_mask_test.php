@@ -63,6 +63,7 @@ function test_waf_mask_short_names_per_script()
 	pg_assert_same('/pinegrap/connect.php?code=*&state=*', waf_mask_request_url('/pinegrap/connect.php?code=a&state=b', 'connect.php'));
 	pg_assert_same('/pinegrap/connections.php?state=attention', waf_mask_request_url('/pinegrap/connections.php?state=attention', 'connections.php'));
 	pg_assert_same('/pinegrap/confirm_subscription.php?c=1&t=17000&s=*', waf_mask_request_url('/pinegrap/confirm_subscription.php?c=1&t=17000&s=sig', 'confirm_subscription.php'));
+	pg_assert_same('/pinegrap/confirm_email_address.php?o=a%40b.example&n=c%40d.example&t=17000&s=*', waf_mask_request_url('/pinegrap/confirm_email_address.php?o=a%40b.example&n=c%40d.example&t=17000&s=sig', 'confirm_email_address.php'));
 	pg_assert_same('/pinegrap/feedback.php?t=*&s=4', waf_mask_request_url('/pinegrap/feedback.php?t=tok&s=4', 'feedback.php'), 'feedback reads s as the score');
 }
 

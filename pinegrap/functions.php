@@ -326,6 +326,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/audit_view.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_retention.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_export.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/form_subscription.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/email_address_proof.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/passkeys.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_status.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/order_completion.php');

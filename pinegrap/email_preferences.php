@@ -171,6 +171,10 @@ if (!$_POST) {
     }
     
     $user_id = 0;
+
+    // Set by a visitor not signed in who typed a new address: what the page
+    // says about the link mailed to it.
+    $address_proof_notice = '';
     
     // Set when the signed-in path creates the visitor's contact below: the
     // screen was drawn without one, so it showed no closed list.
@@ -307,27 +311,24 @@ if (!$_POST) {
             $contact_id = $row['id'];
         }
         
-        // if user has updated e-mail address, check that new e-mail address is not already in use by a contact
-        if ($liveform->get_field_value('email_address') != $current_email_address) {
-            // check to see if e-mail address is already in use by a contact
-            $query =
-                "SELECT id
-                FROM contacts
-                WHERE email_address = ?";
-            $result = db_q($query, array((string) $liveform->get_field_value('email_address'))) or output_error('Query failed.');
-            
-            // if e-mail address is already in use by a contact
-            if (mysqli_num_rows($result) > 0) {
-                $liveform->mark_error('email_address', lang('That email address is already in use. Please enter a different email address.'));
-                $liveform->assign_field_value('email_address', '');
-                
-                // send user back to e-mail preferences screen
-                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $email_preferences_path . $url_id);
-                exit();
-            }
-            
-            // set id and signature for query string with new e-mail address
-            $url_id = '?' . pg_email_preferences_query($liveform->get_field_value('email_address'));
+        // A new address takes effect only when its holder presses the
+        // button behind a link mailed to it (confirm_email_address.php):
+        // whoever holds a preferences link, a forwarded e-mail is enough,
+        // must not turn the record to somebody else's address. The address
+        // stays and the other preferences are saved below. The page says the
+        // same sentence whether or not the new address is a contact's and
+        // whether or not the daily limits let a mail go, so it never tells
+        // which addresses are known.
+        if (pg_eap_needed($current_email_address, $liveform->get_field_value('email_address'))) {
+            pg_eap_request($current_email_address, trim((string) $liveform->get_field_value('email_address')));
+
+            $address_proof_notice = lang(array(
+                'string' => 'A confirmation link was sent to {var:1}. Until it is confirmed, the e-mails go to {var:2}.',
+                'vars' => array(
+                    h(trim((string) $liveform->get_field_value('email_address'))),
+                    h($current_email_address))));
+
+            $liveform->assign_field_value('email_address', $current_email_address);
         }
     }
     
@@ -548,6 +549,10 @@ if (!$_POST) {
         !empty($_SESSION['sessionusername']) ? 'account' : 'unsubscribe');
 
     $liveform->add_notice(lang('Your email preferences have been updated.'));
+
+    if ($address_proof_notice !== '') {
+        $liveform->add_notice($address_proof_notice);
+    }
     
     // send user back to e-mail preferences screen
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . $email_preferences_path . $url_id);

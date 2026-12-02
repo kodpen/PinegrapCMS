@@ -3336,13 +3336,15 @@ function waf_rate_sweep()
  * window swept on the firewall's hour would be forgotten 23 hours early and
  * the limit would never be reached. 'cfr' is the custom form's per-address
  * limit (pg_cf_throttle_subjects()); 'eaf' is E-mail a Friend's daily limit
- * per visitor address (email_a_friend.php).
+ * per visitor address (email_a_friend.php); 'epo' and 'epn' are the daily
+ * limits of the e-mail preferences page's address confirmation mail, per old
+ * and per new address (pg_eap_mail_allowed()).
  *
  * @return array scope => seconds
  */
 function waf_rate_long_scopes()
 {
-    return array('cfr' => 86400, 'eaf' => 86400);
+    return array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400);
 }
 
 /**
@@ -3674,6 +3676,7 @@ function waf_credential_params($script)
         'get_set_password.php'      => array('k'),
         'subscription_card.php'     => array('k'),
         'confirm_subscription.php'  => array('s'),
+        'confirm_email_address.php' => array('s'),
         'privacy_request.php'       => array('s'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),
