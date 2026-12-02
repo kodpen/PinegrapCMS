@@ -1425,6 +1425,21 @@ function pg_privacy_erase_scope(array $found)
     $cell_form_ids = $scope['cell_ids']
         ? db_values("SELECT DISTINCT form_id FROM form_data WHERE " . _pg_privacy_export_in('id', $scope['cell_ids']))
         : array();
+
+    // So do those whose earlier revision held the address in a field, the
+    // current values no longer.
+    if ($scope['emails'] && pg_schema_has('record_revisions', 'source')) {
+        $likes = array();
+
+        foreach (pg_record_revision_value_patterns($scope['emails']) as $pattern) {
+            $likes[] = "values_json LIKE '" . e($pattern) . "'";
+        }
+
+        if ($likes) {
+            $cell_form_ids = array_merge((array) $cell_form_ids, (array) db_values("SELECT DISTINCT form_id FROM record_revisions WHERE " . implode(' OR ', $likes)));
+        }
+    }
+
     $scope['revision_form_ids'] = pg_privacy_erase_revision_form_ids($scope['form_ids'], $cell_form_ids);
 
     // ERP accounts: the contacts', the person's orders' (not a counter sale

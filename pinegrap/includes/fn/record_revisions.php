@@ -189,6 +189,30 @@ function pg_record_revision_record_fields($row)
 }
 
 /**
+ * LIKE patterns (before e()) that find a revision holding one of the values
+ * as a whole value of a field, written as pg_record_revision_json() writes
+ * it. The erasure uses them for an address an earlier revision held. Pure.
+ *
+ * @param array $values strings
+ * @return array<int,string>
+ */
+function pg_record_revision_value_patterns(array $values)
+{
+    $out = array();
+
+    foreach ($values as $value) {
+        $value = (string) $value;
+        $json  = ($value !== '') ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : false;
+
+        if (is_string($json)) {
+            $out[$value] = '%' . escape_like($json) . '%';
+        }
+    }
+
+    return array_values($out);
+}
+
+/**
  * What tells two states of an item apart: the values and the address name.
  * The complete flag is left out, so a save that only marks the item
  * complete or incomplete writes no revision.

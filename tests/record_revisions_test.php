@@ -164,6 +164,19 @@ function test_record_revisions_writers()
 	}
 }
 
+// An erasure finds the items whose earlier revision held the address as a
+// whole value, written as values_json writes it, LIKE's own characters
+// taken literally.
+function test_record_revisions_erasure_value_patterns()
+{
+	pg_assert_same(array('%"ada\\_l@example.com"%'), pg_record_revision_value_patterns(array('ada_l@example.com')));
+	pg_assert_same(array('%"a\\%b@x.org"%', '%"çay@x.org"%'), pg_record_revision_value_patterns(array('a%b@x.org', 'çay@x.org', '', 'a%b@x.org')));
+	pg_assert_same(array(), pg_record_revision_value_patterns(array()));
+
+	$json = pg_record_revision_json(array('3' => array('ada_l@example.com')));
+	pg_assert_true(strpos($json, '"ada_l@example.com"') !== false, 'the pattern matches what values_json stores');
+}
+
 // An erasure removes the revisions of records it deletes and of those it
 // blanks a field of.
 function test_record_revisions_erasure()
