@@ -13,7 +13,7 @@ description: Decisions made, product part 130 (2026-12-01): app keys may send e-
 - Decided: an application allowed to may send to any address, new mails and answers. Reason: "answers only" does not stop a leak (the one who wants the data writes in and gets it as an answer) and would read as safe; whoever turns the permission on must know the risk, and the confirmation says it.
 - Everything else of the shape stands as asked. An application not allowed keeps drafts as before.
 - Running sites: nothing changes until an administrator turns the permission on for an application.
-- Plan: `plans/app-key-mail-send.md`.
+- Built: #12725, #12790, #12845 (`workspace/app-mail-send.md`, `api/app-mail-send-screen.md`).
 
 ## Is there one switch that lets an application do everything without approval? (owner asked, 2026-12-01, agent channel message 205; architect)
 - Owner asked for a door under "Advanced" that lets an application do by itself what agents propose today (irreversible changes, product changes, sending e-mail, deleting pages, adding and deleting forms), and added: "bu mantıksızsa söyle her izin için ayrıca belirlemekte makul olabilir daha güvenli".
@@ -24,4 +24,4 @@ description: Decisions made, product part 130 (2026-12-01): app keys may send e-
 ## Does the download assistant check the package's signature? (owner, 2026-12-01, #12682)
 - Owner (2026-12-01): the download assistant verifies the package's signature when one is published; with none it works as before and says so (`platform/download-assistant-signature.md`).
 
-Related: docs/memory/workflow/decisions-made-product-129.md, docs/memory/plans/app-key-mail-send.md, docs/memory/workspace/mail-send-scope.md
+Related: docs/memory/workflow/decisions-made-product-129.md, docs/memory/workspace/app-mail-send.md, docs/memory/workspace/mail-send-scope.md
