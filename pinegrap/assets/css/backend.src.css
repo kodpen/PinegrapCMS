@@ -33251,6 +33251,38 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
    line with its column's name at the left and its value in one column at
    the right, however many pieces the value is made of. */
 @media (max-width: 767.98px) {
+  /* The page scrolls, not the frame: a scroll box under a phone's toolbar
+     was shorter than one record's card. The frame clips sideways only;
+     clip, unlike hidden, makes no scroll container, so the bar can stick
+     to the window. The rows' box keeps its sideways clip and its
+     position (see .pg-list-table-scroll). */
+  .pg-list-table {
+    max-height: none;
+    overflow: hidden;
+    overflow: clip;
+  }
+  .pg-list-table-body > .pg-list-table-scroll {
+    overflow-x: hidden;
+    overflow: clip visible;
+    overscroll-behavior: auto;
+  }
+  /* The bar sticks under the top bar while its list is on screen, on an
+     opaque surface: the rows pass under it. */
+  .pg-list-table-bar {
+    position: sticky;
+    top: var(--pg-navbar-h, 0px);
+    z-index: 3;
+    background: linear-gradient(color-mix(in srgb, var(--pg-accent) 7%, transparent), color-mix(in srgb, var(--pg-accent) 7%, transparent)), var(--pg-list-table-bg);
+  }
+  .pg-list-table-bar.is-empty {
+    background: var(--pg-list-table-bg);
+  }
+  /* A cell with no value is left out of the card, as the details panel
+     leaves it out (ui/details-panel-rule.md); pg_list_table.js marks it,
+     never the name, the row's buttons or a quick edit field. */
+  .pg-list-table-grid > tbody > tr > td[data-pg-empty] {
+    display: none;
+  }
   .pg-list-table-grid > thead {
     position: absolute;
     width: 1px;
