@@ -779,6 +779,30 @@ function pg_tr_alternate_url($canonical, $code)
 }
 
 /**
+ * A JSON-LD text with every inLanguage value set to $language: the source
+ * page's blocks name the source language, a page served in another site
+ * language names that one. A text without inLanguage comes back as it was.
+ *
+ * @param string $json
+ * @param string $language
+ * @return string
+ */
+function pg_tr_jsonld_language($json, $language)
+{
+    $language = (string) $language;
+
+    if (($language === '') || (strpos((string) $json, '"inLanguage"') === false)) {
+        return (string) $json;
+    }
+
+    $value = substr(json_encode($language, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 1, -1);
+
+    return (string) preg_replace_callback('~("inLanguage"\s*:\s*")(?:[^"\\\\]|\\\\.)*(")~', function ($m) use ($value) {
+        return $m[1] . $value . $m[2];
+    }, (string) $json);
+}
+
+/**
  * The last pass. For a page in the source language: the hreflang alternates
  * alone. For a page in a target language: the <html> language, the prefix on
  * every link to a page, canonical and og:url, og:locale, the alternates, and
@@ -895,8 +919,9 @@ function pg_tr_render_finalize($content)
         }, $content);
 
         // The addresses in structured data (JSON-LD): url and @id of this
-        // site's pages point at the page in this language.
-        $content = preg_replace_callback('~(<script\b[^>]*type=("|\')application/ld\+json\2[^>]*>)(.*?)(</script>)~is', function ($match) use ($prefix) {
+        // site's pages point at the page in this language, and inLanguage
+        // names it.
+        $content = preg_replace_callback('~(<script\b[^>]*type=("|\')application/ld\+json\2[^>]*>)(.*?)(</script>)~is', function ($match) use ($prefix, $current) {
             $json = preg_replace_callback('~("(?:url|@id|item)"\s*:\s*")((?:[^"\\\\]|\\\\.)*)(")~', function ($m) use ($prefix) {
                 $url = str_replace('\\/', '/', $m[2]);
 
@@ -909,7 +934,7 @@ function pg_tr_render_finalize($content)
                 return ($new === $url) ? $m[0] : $m[1] . str_replace('/', '\\/', $new) . $m[3];
             }, $match[3]);
 
-            return $match[1] . $json . $match[4];
+            return $match[1] . pg_tr_jsonld_language($json, $current) . $match[4];
         }, $content);
 
         // og:url is a meta content, not a link attribute.
