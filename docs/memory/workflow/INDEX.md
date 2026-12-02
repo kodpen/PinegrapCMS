@@ -142,6 +142,7 @@
 - bug-hunt-areas-main-menu-counts.md: The bug hunt of the main menu's counts (MB1-MB4), night of 2026-11-29: the Forms count kept for one person, the Workspace row's hover after a repaint, what read clean
 - bug-hunt-areas-main-menu-redraw.md: The bug hunt of the main menu after its redraw (MI1-MI3, MZ1), 2026-11-24: the rail's row names for a screen reader, the phone drawer's focus, what read clean
 - bug-hunt-areas-maintenance-health.md: The bug hunt of maintenance mode and health.php (2026-12-01): who passes the gate, the visitor's page and status, the health answer; what was fixed and read clean
+- bug-hunt-areas-maintenance-tools.md: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, one left for a fix of its own
 - bug-hunt-areas-marketplace-repricer.md: The bug hunt in the marketplace repricer RP1 to RP5 (architect, 2026-11-26, request 3034): what was fixed, what was read clean, what is left [decision: here]
 - bug-hunt-areas-markets-price-lists.md: The bug hunt of markets and price lists (area 4 of 2026-11-29, MK1 to MK3): the express order's base note, the order preview's market, shipping costs converted twice; the issue opened; what read clean [decision: decisions-made-product-125.md]
 - bug-hunt-areas-mcp-job-order-shipped.md: The job hunt mcp-job-order-shipped (bug-hunt-areas-14, PR #12557): yesterday's paid orders found and one marked shipped over MCP; the calls in order, the four faults fixed, the gaps
@@ -188,6 +189,7 @@
 - bug-hunt-areas-product-variants-stock.md: The bug hunt of product variants and stock (area 30, 2026-11-24): three faults fixed, what was left for a decision, what was read clean
 - bug-hunt-areas-prototype-approval.md: The bug hunt of prototype approval (2026-11-25, hunt 56, PA1 to PA6): the four faults fixed in #11701, the issue opened, what was read clean
 - bug-hunt-areas-prototype-comments.md: The bug hunt of prototype comments, the guest's side (architect 2026-11-20, channel message 10096): the five faults fixed, the issues opened, what was read clean [decision: here]
+- bug-hunt-areas-prototype-share-visitors.md: Bug hunt of the Prototype view after PF5-PF9 (2026-12-01): flow in the viewer, Visitors lens, Export site map, pages opened; six faults fixed, what read clean
 - bug-hunt-areas-publish-check-server.md: Bug hunt of the designer's Publish check, server side (2026-11-26): three faults fixed in seo_check and the weight measure, what was read clean
 - bug-hunt-areas-publish-new-version.md: The publish-new-version bug hunt (2026-11-29, #12490): a live page's new version and the Publish check's Content group, what it fixed and what read clean
 - bug-hunt-areas-record-edit-in-place.md: Bug hunt of record edit in place ("Edit content here", "Edit this record's content", 2026-11-26): what was fixed, what read clean, what was left [decision: here]
@@ -235,6 +237,7 @@
 - bug-hunt-areas-translations-screen.md: The bug hunt of the Translations screen (night of 2026-11-29, area 5): the faults fixed in the Activity drawer, the issues opened, what was read clean
 - bug-hunt-areas-two-step-sign-in.md: Bug hunt area 45, two-step sign-in (2026-11-24, PR #11452): the two faults fixed, what read clean, issue #11454, two questions for the architect
 - bug-hunt-areas-update-backup-repair.md: Bug hunt of the backup taken before an update and before a repair, and the Repair Software rollback (architect, 2026-12-01, area 5): two faults fixed in PR #12622, one bug issue (#12631) [decision: here]
+- bug-hunt-areas-visitor-chat.md: Bug hunt of the site visitor chat (2026-12-01): the bubble and the panel's chat page with two browsers on a sandbox; the five faults fixed, what was read clean, what was left
 - bug-hunt-areas-visitor-notifications.md: Bug hunt of visitor notifications (2026-12-01): the site worker, the Notify me block, the order button, the door and Send a notification; what was fixed, what read clean, the issue left
 - bug-hunt-areas-visitor-statistics.md: The bug hunt of visitor statistics (2026-12-01): recording a visit, sessions and sources, the Visitors screens, their date ranges, totals and charts; the three faults fixed and what was read clean
 - bug-hunt-areas-volunteer-shifts.md: The bug hunt of volunteer shifts (VS1 to VS8, 2026-11-24): sign-up, waitlist, swaps, calls and reminders, organiser screens, erasure and export, the signed page; what it fixed and what read clean

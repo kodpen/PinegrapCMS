@@ -238,6 +238,7 @@
 - model-assistants-anthropic.md: Anthropic (Claude) as a provider of model assistants: why it was added, how the Messages API is translated to and from Pinegrap AI's chat completions loop, what its reference said (2026-11-12) [decision: decisions-made-workspace-15.md]
 - model-assistants.md: Model assistants (ws_agents kind 'model'): providers and their data terms, the card, how ws_ai_step() answers a model:<id> request with the assistant's address, key, model and application [decision: decisions-made-product-127.md]
 - note-document-head.md: A note's head is the document head (#12312): My Notes' card head (drawHead()) and a channel note's Edit window (edit()); what each holds, Undo and Redo off the rows, Close asking while unsaved
+- note-media-missing.md: A note picture whose file does not load becomes a "This file is not available." card, drawn in the browser on the error event; Edit the picture hidden, text unchanged
 - note-media.md: A note line linking only to a file of this site is drawn as the file in the read view (ws_render_body, note_media.php) and as a media card in the writing box (workspace_editor.js)
 - notes-screen-close-out.md: My Notes after the redraw, checked against the sheet at 1440, 1024 and 390 px in both themes (#12295): what matches, the row padding fixed, three differences kept
 - notes-screen-drawing.md: The My Notes screen's redraw (2026-11-28): where its sheet is, what each board A to D shows, the measures, the row's states, and the drawn choices that bind the plan's steps [decision: decisions-made-workspace-53.md]
