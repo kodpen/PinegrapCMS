@@ -81,9 +81,7 @@ function pg_addr_mapbox_items($data)
         $address = pg_addr_mapbox_address($properties);
         $label = isset($properties['full_address']) ? trim((string) $properties['full_address']) : '';
 
-        if ($label === '') {
-            $label = pg_addr_label($address);
-        }
+        $label = ($label === '') ? pg_addr_label($address) : pg_addr_label_with_neighbourhood($label, $address);
 
         if (($address['street'] === '') || ($label === '')) {
             continue;
@@ -100,7 +98,8 @@ function pg_addr_mapbox_items($data)
  *
  * Turkey: the place is the district (İlçe) and the region the province (İl).
  * Elsewhere the place is the city and the locality or neighbourhood the
- * district.
+ * district. A Turkish neighbourhood (mahalle) is the neighborhood, else the
+ * locality.
  *
  * @param array $properties
  * @return array pg_addr_empty() shape
@@ -128,6 +127,9 @@ function pg_addr_mapbox_address($properties)
     $address['district'] = ($country === 'TR')
         ? $name('place')
         : pg_addr_first(array($name('locality'), $name('neighborhood')));
+    $address['neighbourhood'] = ($country === 'TR')
+        ? pg_addr_first(array($name('neighborhood'), $name('locality')))
+        : '';
     $address['state'] = $name('region');
     $address['state_code'] = $name('region', 'region_code');
     $address['postcode'] = $name('postcode');

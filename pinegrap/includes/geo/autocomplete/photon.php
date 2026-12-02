@@ -123,7 +123,8 @@ function pg_addr_photon_items($data, $country)
  * One feature's properties as one address.
  *
  * Turkey: OpenStreetMap's county is the district (İlçe) and the state the
- * province (İl); a city that is not the province is a district as well.
+ * province (İl); a city that is not the province is a district as well, and
+ * the district is the neighbourhood (mahalle).
  *
  * @param array $properties
  * @return array pg_addr_empty() shape
@@ -151,6 +152,7 @@ function pg_addr_photon_address($properties)
         $city = ($value('city') !== $address['state']) ? $value('city') : '';
         $address['district'] = pg_addr_first(array($value('county'), $city));
         $address['city'] = pg_addr_first(array($value('city'), $address['district']));
+        $address['neighbourhood'] = $value('district');
     } else {
         $address['city'] = pg_addr_first(array($value('city'), $value('county')));
         $address['district'] = $value('district');

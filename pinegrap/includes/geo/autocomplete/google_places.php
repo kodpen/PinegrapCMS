@@ -143,7 +143,8 @@ function pg_addr_google_places_fill($id, $lang, $app, $session)
  * Turkey: administrative_area_level_2 is the district (İlçe) and
  * administrative_area_level_1 the province (İl); elsewhere the city is the
  * locality (postal_town in the United Kingdom) and the district the
- * sub-locality.
+ * sub-locality. A Turkish neighbourhood (mahalle) is
+ * administrative_area_level_4, else neighborhood.
  *
  * @param mixed $data
  * @return array pg_addr_empty() shape
@@ -182,6 +183,9 @@ function pg_addr_google_places_address($data)
     $address['district'] = ($country === 'TR')
         ? $long('administrative_area_level_2')
         : pg_addr_first(array($long('sublocality_level_1'), $long('sublocality'), $long('neighborhood')));
+    $address['neighbourhood'] = ($country === 'TR')
+        ? pg_addr_first(array($long('administrative_area_level_4'), $long('neighborhood')))
+        : '';
     $address['state'] = $long('administrative_area_level_1');
     $address['state_code'] = isset($parts['administrative_area_level_1']) ? $parts['administrative_area_level_1']['short'] : '';
     $address['postcode'] = $long('postal_code');

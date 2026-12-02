@@ -40,6 +40,12 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 define('PG_ADDR_SUGGESTIONS', 5);
 
 /**
+ * The longest Address 1 a pick writes: the address_1 columns are
+ * VARCHAR(50) in most tables.
+ */
+define('PG_ADDR_LINE_MAX', 50);
+
+/**
  * Requests one address (subject) may make per window: typing asks once per
  * pause, a pick once more.
  */
@@ -205,20 +211,24 @@ function pg_addr_driver($provider)
 /**
  * The empty address every driver fills.
  *
- * @return array street, street_2, city, district, state, state_code,
- *               postcode, country (ISO code)
+ * neighbourhood is a Turkish address's mahalle only; elsewhere it stays
+ * empty and the sub-locality is the district.
+ *
+ * @return array street, street_2, city, neighbourhood, district, state,
+ *               state_code, postcode, country (ISO code)
  */
 function pg_addr_empty()
 {
     return array(
-        'street'     => '',
-        'street_2'   => '',
-        'city'       => '',
-        'district'   => '',
-        'state'      => '',
-        'state_code' => '',
-        'postcode'   => '',
-        'country'    => '',
+        'street'        => '',
+        'street_2'      => '',
+        'city'          => '',
+        'neighbourhood' => '',
+        'district'      => '',
+        'state'         => '',
+        'state_code'    => '',
+        'postcode'      => '',
+        'country'       => '',
     );
 }
 
@@ -264,6 +274,46 @@ function pg_addr_street_line($street, $number, $country)
 }
 
 /**
+ * A provider's own suggestion line with the neighbourhood after the street,
+ * so two streets of one name in one İlçe can be told apart; the line is
+ * kept when it already names it.
+ *
+ * @param string $label
+ * @param array $address pg_addr_empty() shape
+ * @return string
+ */
+function pg_addr_label_with_neighbourhood($label, $address)
+{
+    $address = array_merge(pg_addr_empty(), $address);
+    $label = trim((string) $label);
+    $name = pg_addr_neighbourhood_name($address['neighbourhood']);
+    $street = trim((string) $address['street']);
+
+    if (($name === '') || (mb_strpos(pg_addr_fold($label), pg_addr_fold($name), 0, 'UTF-8') !== false)) {
+        return $label;
+    }
+
+    if (($street !== '') && (strpos($label, $street . ',') === 0)) {
+        return $street . ', ' . trim((string) $address['neighbourhood']) . substr($label, strlen($street));
+    }
+
+    return pg_addr_label($address);
+}
+
+/**
+ * A neighbourhood's name without the word for neighbourhood each provider
+ * spells its own way ("Caferağa Mahallesi", "Caferağa Mah.", "Caferağa Mh"),
+ * so "Mah." is added once.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_addr_neighbourhood_name($name)
+{
+    return trim((string) preg_replace('/\s+(mahalles[iİı]|mah\.?|mh\.?)\s*$/iu', '', trim((string) $name)));
+}
+
+/**
  * One line naming an address, for a suggestion list.
  *
  * @param array $address pg_addr_empty() shape
@@ -273,7 +323,9 @@ function pg_addr_label($address)
 {
     $parts = array();
 
-    foreach (array('street', 'district', 'city', 'state', 'postcode', 'country') as $key) {
+    $address = array_merge(pg_addr_empty(), $address);
+
+    foreach (array('street', 'neighbourhood', 'district', 'city', 'state', 'postcode', 'country') as $key) {
         $value = trim((string) $address[$key]);
 
         if (($value !== '') && !in_array($value, $parts, true)) {
@@ -294,7 +346,7 @@ function pg_addr_label($address)
  */
 function pg_addr_fold($name)
 {
-    $name = strtr(trim((string) $name), array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ç' => 'c', 'ç' => 'c', 'Ğ' => 'g', 'ğ' => 'g', 'Ö' => 'o', 'ö' => 'o', 'Ş' => 's', 'ş' => 's', 'Ü' => 'u', 'ü' => 'u'));
+    $name = strtr(trim((string) $name), array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Â' => 'a', 'â' => 'a', 'Î' => 'i', 'î' => 'i', 'Û' => 'u', 'û' => 'u', 'Ç' => 'c', 'ç' => 'c', 'Ğ' => 'g', 'ğ' => 'g', 'Ö' => 'o', 'ö' => 'o', 'Ş' => 's', 'ş' => 's', 'Ü' => 'u', 'ü' => 'u'));
 
     return mb_strtolower($name, 'UTF-8');
 }
@@ -305,6 +357,12 @@ function pg_addr_fold($name)
  * as İl in the state box and İlçe in the city box, so its district goes into
  * the city box; elsewhere the city does. The state pick list is matched by
  * the form's script, by state_code or by name.
+ *
+ * A Turkish neighbourhood (mahalle) goes before the street in Address 1
+ * ("Caferağa Mah. Moda Caddesi 12"): not when the answer has no street, the
+ * street already names it or it is the İlçe's own name. Address 1 is 50
+ * characters in most tables, so a longer line keeps the street and the
+ * neighbourhood goes into Address 2 when the answer has none.
  *
  * @param array $address pg_addr_empty() shape
  * @return array address_1, address_2, city, state, state_code, zip_code,
@@ -323,9 +381,25 @@ function pg_addr_boxes($address)
             : ((pg_addr_fold($city) === pg_addr_fold($address['state'])) ? '' : $city);
     }
 
+    $address_1 = (string) $address['street'];
+    $address_2 = (string) $address['street_2'];
+    $name = ($country === 'TR') ? pg_addr_neighbourhood_name($address['neighbourhood']) : '';
+
+    if (($name !== '') && (trim($address_1) !== '')
+        && (mb_strpos(pg_addr_fold($address_1), pg_addr_fold($name), 0, 'UTF-8') === false)
+        && !in_array(pg_addr_fold($name), array(pg_addr_fold($address['district']), pg_addr_fold($city)), true)) {
+        $line = $name . ' Mah. ' . trim($address_1);
+
+        if (mb_strlen($line, 'UTF-8') <= PG_ADDR_LINE_MAX) {
+            $address_1 = $line;
+        } elseif (trim($address_2) === '') {
+            $address_2 = $name . ' Mah.';
+        }
+    }
+
     return array(
-        'address_1'  => (string) $address['street'],
-        'address_2'  => (string) $address['street_2'],
+        'address_1'  => $address_1,
+        'address_2'  => $address_2,
         'city'       => $city,
         'state'      => (string) $address['state'],
         'state_code' => (string) $address['state_code'],
