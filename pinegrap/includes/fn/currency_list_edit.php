@@ -220,6 +220,25 @@ function pg_currency_list_sql($id = 0)
 }
 
 /**
+ * Decimals of the list's reverse rate ("1 VND = 0,00004000 USD"): four, or
+ * as many as keep four significant figures for a smaller figure, which four
+ * fixed decimals printed as 0,0000. Pure.
+ *
+ * @param float $inverse base units per unit of the currency
+ * @return int
+ */
+function pg_currency_list_inverse_decimals($inverse)
+{
+    $inverse = (float) $inverse;
+
+    if (($inverse <= 0) || ($inverse >= 0.001)) {
+        return 4;
+    }
+
+    return (int) min(10, 3 - floor(log10($inverse)));
+}
+
+/**
  * A currency's cells, drawn the one way the list and the answer to an edit
  * both use. A non-base rate also shows its reverse (1 USD = 49,95 TRY, how a
  * rate is usually quoted) against $base_code. A cell is a field only when
@@ -248,7 +267,7 @@ function pg_currency_list_cells($currency, array $quick_edit, $base_code)
     $output_inverse_rate = '';
 
     if (!$is_base && ($rate > 0)) {
-        $output_inverse_rate = '<small class="d-block fg-secondary">1 ' . h((string) ($currency['code'] ?? '')) . ' = ' . pg_format_number(1 / $rate, 4) . ' ' . h((string) $base_code) . '</small>';
+        $output_inverse_rate = '<small class="d-block fg-secondary">1 ' . h((string) ($currency['code'] ?? '')) . ' = ' . pg_format_number(1 / $rate, pg_currency_list_inverse_decimals(1 / $rate)) . ' ' . h((string) $base_code) . '</small>';
     }
 
     $base = pg_list_table_check_cell($is_base);

@@ -53,6 +53,23 @@ function pg_visitor_currency_row($row)
 }
 
 /**
+ * A currency a visitor picked, as update_currency.php keeps it: the row when
+ * the site offers the picker ($choice_shown, pg_currency_choice_shown()) and
+ * the currency can be used (pg_visitor_currency_row()); otherwise an empty
+ * array and nothing is kept. init.php reads neither the pick with markets
+ * on nor a currency without a rate, so writing its code on the cart's order
+ * and the visitor named a currency nobody was shown.
+ *
+ * @param mixed $row          currencies row (id, code, exchange_rate) or false
+ * @param bool  $choice_shown
+ * @return array
+ */
+function pg_visitor_currency_choice($row, $choice_shown)
+{
+    return $choice_shown ? pg_visitor_currency_row($row) : array();
+}
+
+/**
  * The Site Log line for one Update Exchange Rates run, as lang() properties
  * for pg_log_lang(): how many of the requested rates were written, or that
  * none could be fetched. Null when no currency besides the base was asked

@@ -4466,7 +4466,7 @@ function _pg_cart_currency_selector($send_to)
           . '<select class="form-select form-select-sm" id="pgCartCurrency" name="currency_id"'
           . ' onchange="this.form.submit()">';
     foreach ($rows as $c) {
-        $label = (string)$c['name'] . ' (' . (string)$c['code'] . ')';
+        $label = pg_currency_label((string)$c['name']) . ' ('  . (string)$c['code'] . ')';
         $html .= '<option value="' . (int)$c['id'] . '"'
                . ((int)$c['id'] === $current ? ' selected' : '') . '>'
                . h($label) . '</option>';
@@ -4522,7 +4522,7 @@ function pg_sw_currency_picker(&$tree, $widget_id, $rows, $current)
     }
     $form_id = 'pg-cur-w' . (int)$widget_id;
     $options = array();
-    foreach ($rows as $c) $options[] = array((string)(int)$c['id'], (string)$c['name'] . ' (' . (string)$c['code'] . ')');
+    foreach ($rows as $c) $options[] = array((string)(int)$c['id'], pg_currency_label((string)$c['name']) . ' (' . (string)$c['code'] . ')');
     _pg_acct_select_options($tree, 'currency_id', $options, (string)(int)$current);
     _pg_member_edit_control($tree, 'currency_id', function (&$node) use ($form_id) {
         _pg_member_set_attr($node, 'form', $form_id);

@@ -135,7 +135,7 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                                 <dt class="fw-normal">' . lang('Symbol') . '</dt>
-                                                <dd class="mb-0 fw-bold text-end text-break" id="currency_summary_symbol">' . h((string) $liveform->get_field_value('symbol')) . '</dd>
+                                                <dd class="mb-0 fw-bold text-end text-break" id="currency_summary_symbol">' . h(pg_currency_form_symbol_text((string) $liveform->get_field_value('symbol'))) . '</dd>
                                             </div>
                                             <div class="d-flex justify-content-between gap-3 py-2 border-bottom">
                                                 <dt class="fw-normal">' . lang('Base') . '</dt>
@@ -171,7 +171,10 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                             var baseCode = summaryRate.getAttribute("data-base");
                             var typed = code.value.trim().toUpperCase();
                             document.getElementById("currency_summary_code").textContent = typed;
-                            document.getElementById("currency_summary_symbol").textContent = symbol ? symbol.value : "";
+                            // The symbol is stored as HTML (&euro;): shown as the site prints it.
+                            document.getElementById("currency_summary_symbol").textContent = symbol
+                                ? new DOMParser().parseFromString(symbol.value, "text/html").body.textContent
+                                : "";
                             summaryBase.textContent = summaryBase.getAttribute(base.checked ? "data-yes" : "data-no");
                             summaryRate.textContent = base.checked
                                 ? "1 " + baseCode + " = 1 " + baseCode
@@ -196,6 +199,18 @@ function pg_currency_form_cards($liveform, $locked_base = false)
                         });
                     })();
                     </script>';
+}
+
+/**
+ * A stored symbol (HTML the pages print: &euro;, &#8378;) as text, for the
+ * Summary, which shows it as the site does.
+ *
+ * @param string $symbol
+ * @return string
+ */
+function pg_currency_form_symbol_text($symbol)
+{
+    return html_entity_decode((string) $symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8');
 }
 
 /**

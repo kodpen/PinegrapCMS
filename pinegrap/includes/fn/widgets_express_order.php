@@ -428,8 +428,7 @@ function _eo_currency_disclaimer()
     if (!pg_order_display_converts()) {
         return '';
     }
-    $name = defined('BASE_CURRENCY_ID') ? (string)db_value("SELECT name FROM currencies WHERE id = '" . (int)BASE_CURRENCY_ID . "'") : '';
-    if ($name === '') $name = (string)BASE_CURRENCY_CODE;
+    $name = pg_base_currency_label();
     return h(lang(array(
         'string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).',
         'vars'   => $name,

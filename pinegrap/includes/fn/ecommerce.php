@@ -9173,6 +9173,21 @@ function pg_currency_label($name)
 }
 
 /**
+ * The base currency's name as a visitor or the panel reads it
+ * (pg_currency_label()), for the note under a converted total: "based on
+ * our current exchange rate to {name}". A store without a base row is
+ * priced in USD (init.php), so it is named as that.
+ *
+ * @return string plain text
+ */
+function pg_base_currency_label()
+{
+    $name = defined('BASE_CURRENCY_ID') ? (string) db_value("SELECT name FROM currencies WHERE id = '" . (int) BASE_CURRENCY_ID . "'") : '';
+
+    return pg_currency_label(($name !== '') ? $name : 'US Dollar');
+}
+
+/**
  * The rows of the currency list (view_currencies.php) in the order of its
  * sort levels, as the screen shows them: the name by its displayed label
  * (pg_currency_label()) and the symbol by its character, not the stored
@@ -9603,21 +9618,21 @@ function prepare_price_for_output($original_price, $discounted, $discounted_pric
     $market = ($display === null) && function_exists('pg_market_pricing') && pg_market_pricing();
     $original_amount = $market ? pg_visitor_price($original_price / 100) : get_currency_amount($original_price / 100, $exchange_rate);
     $original_negative = '';
-    // If the amount is negative, then prepare to show negative sign before price,
-    // and convert amount to positive value.
-    if ($original_amount < 0) {
+    // A negative amount shows its sign before the symbol; one that rounds to
+    // 0.00 in the visitor's currency (a cent of the base at a small rate)
+    // has none, or it read "-$0.00".
+    if (round($original_amount, 2) < 0) {
         $original_negative = '-';
-        $original_amount = abs($original_amount);
     }
+    $original_amount = abs($original_amount);
     if ($discounted) {
         $discounted_amount = $market ? pg_visitor_price($discounted_price / 100) : get_currency_amount($discounted_price / 100, $exchange_rate);
         $discounted_negative = '';
-        // If the amount is negative, then prepare to show negative sign before price,
-        // and convert amount to positive value.
-        if ($discounted_amount < 0) {
+        // The sign as for the original amount above.
+        if (round($discounted_amount, 2) < 0) {
             $discounted_negative = '-';
-            $discounted_amount = abs($discounted_amount);
         }
+        $discounted_amount = abs($discounted_amount);
     }
     // we do not show an html entity symbol for plain text order receipts, because the entity does not appear correctly in the e-mails
     // so determine if we should show the symbol or not

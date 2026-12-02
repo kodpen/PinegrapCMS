@@ -76,7 +76,7 @@ function test_visitor_record_optional_currency_post_always_redirects()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/update_currency.php');
 
 	pg_assert_contains("\nheader('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path((\$_REQUEST['send_to'] ?? '')));\nexit();", $source, 'redirect at the top level');
-	pg_assert_contains("\$currency_code = \$row['code'] ?? '';", $source, 'unknown currency id');
+	pg_assert_contains('if ($chosen) {', $source, 'an unknown currency id keeps nothing (pg_visitor_currency_choice())');
 }
 
 // The utm tags are in the session only after a page view that found them in

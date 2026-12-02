@@ -22,39 +22,34 @@ validate_token_field();
 
 // The id is kept in the session and read on every page by init.php, so an
 // array here would stop every later page of this visit, not only this request.
+// Only a currency the site offers and can price in is kept
+// (pg_visitor_currency_choice()): with markets on, multi-currency off or a
+// rate of 0, init.php does not use the pick, and its code written on the
+// cart's order would name a currency the visitor was never shown.
 if (is_scalar($_REQUEST['currency_id'] ?? null) && $_REQUEST['currency_id']) {
-    $_SESSION['ecommerce']['currency_id'] = $_REQUEST['currency_id'];
-    
-    // if visitor tracking is on or there is an order for this visitor, then get currency code
-    if ((VISITOR_TRACKING == true) || (isset($_SESSION['ecommerce']['order_id']) == true)) {
-        $query = 
-            "SELECT
-                code
-            FROM currencies
-            WHERE id = ?";
-        $result = db_q($query, array((string) $_SESSION['ecommerce']['currency_id'])) or output_error('Query failed.');
-        $row = mysqli_fetch_assoc($result);
-        $currency_code = $row['code'] ?? '';
-        
-        // if there is a currency code, then continue
-        if ($currency_code != '') {
-            // if visitor tracking is on, update visitor record with currency code
-            // (a bot, or a post without a page view first, has no visitor record)
-            if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {
-                $query = 
-                    "UPDATE visitors
-                    SET
-                        currency_code = ?,
-                        stop_timestamp = UNIX_TIMESTAMP()
-                    WHERE id = ?";
-                $result = db_q($query, array((string) $currency_code, (string) $_SESSION['software']['visitor_id'])) or output_error('Query failed.');
-            }
-            
-            // if visitor has an order, update order with currency code
-            if (isset($_SESSION['ecommerce']['order_id']) == true) {
-                $query = "UPDATE orders SET currency_code = ? WHERE id = ?";
-                $result = db_q($query, array((string) $currency_code, (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
-            }
+    $result = db_q("SELECT id, code, exchange_rate FROM currencies WHERE id = ?", array((int) $_REQUEST['currency_id'])) or output_error('Query failed.');
+    $chosen = pg_visitor_currency_choice(mysqli_fetch_assoc($result), pg_currency_choice_shown());
+
+    if ($chosen) {
+        $_SESSION['ecommerce']['currency_id'] = $chosen['id'];
+        $currency_code = (string) $chosen['code'];
+
+        // if visitor tracking is on, update visitor record with currency code
+        // (a bot, or a post without a page view first, has no visitor record)
+        if ((VISITOR_TRACKING == true) && !empty($_SESSION['software']['visitor_id'])) {
+            $query =
+                "UPDATE visitors
+                SET
+                    currency_code = ?,
+                    stop_timestamp = UNIX_TIMESTAMP()
+                WHERE id = ?";
+            $result = db_q($query, array($currency_code, (string) $_SESSION['software']['visitor_id'])) or output_error('Query failed.');
+        }
+
+        // if visitor has an order, update order with currency code
+        if (!empty($_SESSION['ecommerce']['order_id'])) {
+            $query = "UPDATE orders SET currency_code = ? WHERE id = ? AND status = 'incomplete'";
+            $result = db_q($query, array($currency_code, (string) $_SESSION['ecommerce']['order_id'])) or output_error('Query failed.');
         }
     }
 }

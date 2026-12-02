@@ -7,6 +7,7 @@ module: store_currencies
 ## Where is a currency written?
 - `includes/fn/store_currencies.php`: `pg_store_currency_save()`, `pg_store_currency_delete()`, `pg_store_currency_rates_refresh()`. `add_currency.php`, `edit_currency.php`, `update_exchange_rates.php` (the button and the scheduled job) and the API handlers call them. A save returns 0 and a delete false on a failed query; the screens answer `output_error('Query failed.')`, the API 500.
 - A currency saved as base takes `base` off every other currency (this replaced `pg_currency_form_clear_other_bases()`).
+- The refresh writes a store currency's rate only when `pg_store_currency_rate_storable()` (pure) gives one: above zero at five decimals and at most 99999.99999. Otherwise the currency keeps its rate and its code is in `failed` (PR #12920); before, a tiny rate was written as 0.00000 (the currency left every picker, its prices read 0.00) and a huge one was cut to the column's top.
 - The refresh returns `wanted`, `reached`, `failed`, `updated`; `update_exchange_rates.php` turns them into the screen's marks, notice, Site Log line and `pg_cron_ran()`. `pg_store_currency_rates_wanted()` (pure) picks the codes: store currencies plus `ERP_FX_CURRENCIES`, no base, no repeats.
 
 ## Which events are announced?

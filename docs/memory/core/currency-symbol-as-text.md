@@ -19,6 +19,8 @@ description: A stored currency symbol is HTML (&#8378;): raw into HTML, decoded 
 - #8393, the site widgets: the order form's `__currency_symbol`, the catalog's escaped price tokens, the cart and express order list rows (`pg_visitor_money_text()`, [[widget-currency-symbol-once]]).
 - Earlier: the API (`api_currency_symbol_text()`, #1010, `api/api-currency-symbol.md`), the new dashboard cards (`pg_dashboard_v2_money()`, #6359, `ui/dashboard-v2-shop-cards.md`), Site Log lines (`pg_order_log_currency_symbol()`), the Workspace (`ws_money_out()`).
 
+- #12920: the Add/Edit Currency Summary's Symbol row showed `&euro;`; drawn through `pg_currency_form_symbol_text()` and decoded by the screen's script (`DOMParser`) as the box is typed in (`includes/forms/currency_form.php`).
+
 ## What holds it?
 - `tests/panel_currency_symbol_text_test.php` reads every product file (`data/` and `includes/local/` left out) for `h()` around `pg_format_money(`, `pg_visitor_money(`, `prepare_price_for_output(`, `prepare_amount(` or a stored symbol constant (also behind `defined('…') ?`), and pins the container Summary and the orders chart.
 - `tests/store_credit_staff_test.php`: the card's money (`&#8378;`, `&euro;`, `$`, a symbol typed as markup).

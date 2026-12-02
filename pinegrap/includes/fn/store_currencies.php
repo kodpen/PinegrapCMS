@@ -200,6 +200,30 @@ function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code)
 }
 
 /**
+ * A fetched rate as currencies.exchange_rate (decimal(10,5)) keeps it: five
+ * decimals, or '' when the column cannot keep it (not above zero once
+ * rounded, or above 99999.99999), the rates the currency screens refuse.
+ * Pure.
+ *
+ * @param mixed $rate units of the currency per base unit
+ * @return string
+ */
+function pg_store_currency_rate_storable($rate)
+{
+    if (!is_numeric($rate)) {
+        return '';
+    }
+
+    $stored = number_format(round((float) $rate, 5), 5, '.', '');
+
+    if (((float) $stored <= 0) || ((float) $stored > 99999.99999)) {
+        return '';
+    }
+
+    return $stored;
+}
+
+/**
  * Refreshes the exchange rates from the feeds (pg_currency_rates_fetch()):
  * the store's currencies get the new rate, the dated history
  * (currency_rates) gets the reciprocal for the ERP. The base is 1 to itself
@@ -208,7 +232,8 @@ function pg_store_currency_rates_wanted($store_codes, $erp_codes, $base_code)
  *
  * @param int $user_id 0 for the scheduled job
  * @return array wanted (codes asked for), reached (whether a feed answered),
- *               failed (codes no feed answered), updated (how many rates
+ *               failed (codes no feed answered, or a store currency whose
+ *               rate the column cannot keep), updated (how many rates
  *               were written)
  */
 function pg_store_currency_rates_refresh($user_id)
@@ -251,7 +276,16 @@ function pg_store_currency_rates_refresh($user_id)
         }
 
         // Units of the currency per base unit, as the feeds and the store both count.
-        $store_rate = number_format((float) $fetched[$code]['rate'], 5, '.', '');
+        $store_rate = pg_store_currency_rate_storable($fetched[$code]['rate']);
+
+        // A rate the store's column cannot keep (it rounds to 0, which drops
+        // the currency from the pickers and prices it at 0.00, or it is
+        // above the column's top, which would be cut) is not written: the
+        // currency keeps its rate and is reported as failed.
+        if (isset($store_currencies[$code]) && ($store_rate === '')) {
+            $failed[] = $code;
+            continue;
+        }
 
         if (isset($store_currencies[$code])) {
             $currency = $store_currencies[$code];

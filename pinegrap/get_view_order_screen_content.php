@@ -1587,13 +1587,7 @@ function get_view_order_screen_content($properties)
         if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
             $output_unconverted_total = '* <span style="white-space: nowrap">(' . prepare_amount($grand_total) . ' ' . h(BASE_CURRENCY_CODE) . ')</span>';
 
-            $base_currency_name = db_value("SELECT name FROM currencies WHERE id = '" . BASE_CURRENCY_ID . "'");
-
-            // If a base currency name was not found (e.g. no currencies),
-            // then set to US dollar.
-            if ($base_currency_name == '') {
-                $base_currency_name = 'US Dollar';
-            }
+            $base_currency_name = pg_base_currency_label();
             
             $output_multicurrency_disclaimer = '<div style="margin-bottom: 15px">' . lang(array('string' => '*This amount is based on our current currency exchange rate to {var:1} and may differ from the exact charges (displayed above in {var:1}).', 'vars' => h($base_currency_name))) . '</div>';
         }
@@ -2419,13 +2413,7 @@ function get_view_order_screen_content($properties)
         if (VISITOR_CURRENCY_CODE != BASE_CURRENCY_CODE) {
             $base_currency_total_info = '<span style="white-space: nowrap">' . prepare_amount($total) . ' ' . h(BASE_CURRENCY_CODE) . '</span>';
 
-            $base_currency_name = db_value("SELECT name FROM currencies WHERE id = '" . BASE_CURRENCY_ID . "'");
-
-            // If a base currency name was not found (e.g. no currencies),
-            // then set to US dollar.
-            if ($base_currency_name == '') {
-                $base_currency_name = 'US Dollar';
-            }
+            $base_currency_name = pg_base_currency_label();
 
             $total_disclaimer = true;
         }
@@ -2625,7 +2613,7 @@ function get_view_order_screen_content($properties)
                 $currency_options = array();
 
                 foreach ($currencies as $currency) {
-                    $label = h($currency['name'] . ' (' . $currency['code'] . ')');
+                    $label = h(pg_currency_label($currency['name']) . ' (' . $currency['code'] . ')');
 
                     $currency_options[$label] = $currency['id'];
                 }

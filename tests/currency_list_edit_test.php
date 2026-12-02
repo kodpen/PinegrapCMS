@@ -137,3 +137,19 @@ function test_currency_quick_saved_answer()
 	pg_assert_same('0', $answer['rows']['1']['base']['value'], 'the old base loses its mark');
 	pg_assert_contains('EUR', $answer['rows']['1']['exchange_rate']['html'], 'the reverse rate names the new base');
 }
+
+// The list's reverse rate ("1 VND = … USD") keeps four significant figures:
+// with four fixed decimals a rate above 10,000 (VND or IDR on a USD store)
+// read "1 VND = 0,0000 USD".
+function test_currency_list_inverse_rate_decimals()
+{
+	pg_assert_same(4, pg_currency_list_inverse_decimals(1 / 0.15475), 'an ordinary rate keeps four decimals');
+	pg_assert_same(4, pg_currency_list_inverse_decimals(1 / 16.8), 'yen');
+	pg_assert_same(8, pg_currency_list_inverse_decimals(1 / 25000), 'dong');
+	pg_assert_same(8, pg_currency_list_inverse_decimals(1 / 99999.99999), 'the column top');
+	pg_assert_same(4, pg_currency_list_inverse_decimals(0), 'no rate');
+
+	$cells = pg_currency_list_cells(array('id' => 9, 'name' => 'Dong', 'base' => 0, 'code' => 'VND', 'symbol' => '', 'exchange_rate' => '25000.00000'), array(), 'USD');
+
+	pg_assert_contains('1 VND = ' . pg_format_number(0.00004, 8) . ' USD', $cells['exchange_rate']['html']);
+}
