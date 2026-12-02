@@ -581,11 +581,19 @@
         }
     }
 
+    // The floating bar shows while the cart has a line and the sale is open.
+    function savebarHidden(sale) {
+        return sale.done || (sale.count === 0);
+    }
+
     function refreshSavebar() {
         if (!el.savebar) {
             return;
         }
-        el.savebar.hidden = state.done || (state.count === 0);
+        el.savebar.hidden = savebarHidden(state);
+        // Below lg the bar carries "Complete the sale"; the payment card's
+        // own button is left out while it shows (CSS, .has-savebar).
+        root.classList.toggle('has-savebar', !el.savebar.hidden);
         el.barTotal.textContent = money(state.total);
         el.barHow.textContent = cfg.erp ? methodLabel() : '';
         if (el.info) {
