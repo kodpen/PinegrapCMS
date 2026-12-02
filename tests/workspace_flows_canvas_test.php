@@ -4321,6 +4321,65 @@ JS
 	pg_assert_same(array('marks' => array(), 'taken' => array()), $result['empty'], 'no answer yet: no marks');
 }
 
+// A message the trial walks past with nobody to go to (step idle) is
+// marked idle, not done, and its arrow on done is still taken; TRIAL_MARKS
+// draws idle in the warning's tone with its own word.
+function test_workspace_flows_canvas_trial_marks_idle()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace_flow.js');
+	pg_assert_contains("idle: ['waiting', 'bi-exclamation-triangle-fill', 'fl_trial_idle'],", $source, 'idle wears the warning tone');
+	pg_assert_contains("'fl_trial_idle'", ws_flows_canvas_test_strings_source(), 'its word is handed over');
+
+	$result = ws_flows_canvas_test_node(
+		array('trialMarks'),
+		<<<'JS'
+var steps = [
+    { node_id: 's', kind: 'manual', status: 'done', outcome: 'next' },
+    { node_id: 'm', kind: 'email', status: 'done', outcome: 'done', idle: true },
+    { node_id: 'n', kind: 'email', status: 'done', outcome: 'done', idle: false }
+];
+var edges = [{ from: 's', to: 'm', on: 'next' }, { from: 'm', to: 'n', on: 'done' }];
+console.log(JSON.stringify(trialMarks(steps, 3, edges)));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array('state' => 'idle', 'outcome' => 'done'), $result['marks']['m'], 'nobody to write to: idle');
+	pg_assert_same(array('state' => 'done', 'outcome' => 'done'), $result['marks']['n'], 'a real send: done');
+	pg_assert_same(array(0, 1), $result['taken'], 'the walk goes on past it');
+}
+
+// The List view heads a box as its canvas card does (headingOf()): its
+// title, "Untitled" for a task without one, else the box's short line, so
+// two untitled e-mail boxes read apart.
+function test_workspace_flows_canvas_outline_heading()
+{
+	$result = ws_flows_canvas_test_node(
+		array('titleMissing', 'headingOf', 'outlineTitle'),
+		<<<'JS'
+var KINDS = { email: {}, task: {}, end: {} };
+function titleOf(node) { return node.label || ''; }
+function metaOf(node) { return node.meta || ''; }
+console.log(JSON.stringify([
+    outlineTitle({ kind: 'email', label: 'Thank them', meta: 'To the record' }),
+    outlineTitle({ kind: 'email', label: '', meta: 'To team@example.com' }),
+    outlineTitle({ kind: 'task', label: '', meta: 'Nobody yet' }),
+    outlineTitle({ kind: 'gone', label: '', meta: '' }),
+    outlineTitle({ kind: 'end', label: '', meta: '' })
+]));
+JS
+	);
+
+	if (!is_array($result)) {
+		return;
+	}
+
+	pg_assert_same(array(' · Thank them', ' · To team@example.com', ' · fl_untitled_box', ' · fl_untitled_box', ''), $result);
+}
+
 // The trial's panel (trialSteps()): the steps walked in their Try's words,
 // the one in turn named, Next step walking one and To the end the rest;
 // at the end how the run would end, Start over and a message's Preview.

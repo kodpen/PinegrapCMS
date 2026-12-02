@@ -70,11 +70,16 @@ function test_workspace_flows_bar_window_layout()
 	// button, Run filled only without it.
 	pg_assert_true(strpos($bar, 'statusPill(flow)') < strpos($bar, 'viewSwitch()') && strpos($bar, 'viewSwitch()') < strpos($bar, 'runsButton()'), 'the bar\'s three parts are out of order');
 	pg_assert_contains('runButton(!publishing);', $bar, 'Run is filled beside Publish');
-	pg_assert_contains("ui.publish = barButton(BAR_FILL, t('fl_publish'), 'bi-send');", $bar);
+	pg_assert_contains("ui.publish = barButton(BAR_FILL + ' wsf-bar-end', t('fl_publish'), 'bi-send');", $bar);
+	// Publish and ⋯ end the first row where the bar takes two.
+	pg_assert_true(strpos($bar, "el('span', 'wsf-bar-break')") < strpos($bar, 'ui.publish = barButton('), 'the break stands before Publish');
 	pg_assert_contains("var BAR_FILL = 'pg-button pg-button-fill pg-button-sm';", $source, 'the look A recipe of the filled button');
 
 	// Canvas or List says which is chosen.
-	pg_assert_contains("var group = el('div', 'pg-seg md:mx-auto wsf-view');", $view);
+	pg_assert_contains("var group = el('div', 'pg-seg pg-seg-icons md:mx-auto wsf-view');", $view);
+	// It gives way first where the bar is short: its labels in
+	// .pg-seg-label spans, so it can stand as its icons alone.
+	pg_assert_contains("choice.appendChild(el('span', 'pg-seg-label', t(item[1])));", $view, 'the view switch\'s labels are hidable');
 	pg_assert_contains("choice.setAttribute('aria-pressed', (state.outline === item[0]) ? 'true' : 'false');", $view, 'the view switch says which is chosen');
 
 	// Pause and Resume live in the ⋯ menu.
