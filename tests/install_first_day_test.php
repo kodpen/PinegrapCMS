@@ -121,7 +121,8 @@ function test_install_first_sign_in_installer_calls()
 	pg_assert_true(strpos($source, 'pg_install_owed_run($install_restore') > strpos($source, 'pg_password_store($user_id'), 'after the upgrades made the table');
 	pg_assert_contains("pg_install_first_sign_in_grant(\$user_id, \$install_first_sign_in_key, time())", $source);
 	pg_assert_true(strpos($source, 'pg_install_first_sign_in_grant(') > strpos($source, "install_cli_finish('ok'"), 'never on the command line');
-	pg_assert_same(2, substr_count($source, "' . \$output_install_buttons . '"), 'both last screens');
+	pg_assert_contains("\t\t\t\$output_install_buttons,\n", $source, 'the buttons are in the result');
+	pg_assert_same(2, substr_count($source, "' . \$output_install_result . '"), 'both last screens');
 	pg_assert_contains('name="key" value="\' . h($install_first_sign_in_key) . \'" form="\' . pg_install_first_sign_in_form_id() . \'"', $source, 'the key in the sign-in form');
 	pg_assert_same(3, substr_count($source, "pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in')"), 'the form outside the wizard form, in the streamed result and on the plain page');
 	pg_assert_contains("lang('View site')", $source, 'the quiet one');
@@ -218,7 +219,7 @@ function test_install_new_site_dashboard_default()
 function test_install_first_sign_in_buttons_open_no_form()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
-	$start = strpos($source, '$output_install_buttons = \'');
+	$start = strpos($source, '$output_install_buttons = pg_install_ui_result_actions(');
 	$buttons = substr($source, $start, strpos($source, '} else {', $start) - $start);
 
 	pg_assert_same(false, stripos($buttons, '<form'), 'no form nested in the installer form');

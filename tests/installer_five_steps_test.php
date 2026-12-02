@@ -53,7 +53,7 @@ function test_installer_five_steps_rail_order()
 		strpos($php, "' . pg_install_ui_database_step(\$liveform) . '"),
 		strpos($php, "' . pg_install_ui_administrator_step(\$liveform) . '"),
 		strpos($php, "' . pg_install_ui_design_step(array("),
-		strpos($php, "' . pg_install_ui_summary_step(\$reinstallation_verification, '"),
+		strpos($php, "' . pg_install_ui_summary_step(\$reinstallation_verification, pg_install_ui_run()) . '"),
 	);
 	$sorted = $panels;
 	sort($sorted);
@@ -71,7 +71,7 @@ function test_installer_five_steps_language_first()
 	$first = substr($php, $language, $database - $language);
 
 	pg_assert_contains("'name' => 'default_software_language'", $first, 'the language is asked on the first step');
-	pg_assert_contains('$output_starter_sites . $output_backup_source . $output_upload_source', $first, 'a new site or a backup on the same step');
+	pg_assert_contains('$output_starter_sites . $output_backup_source . $output_upload_area', $first, 'a new site or a backup on the same step');
 	pg_assert_contains("lang('A new site')", $php);
 	pg_assert_true(strpos($php, "' starter site', 'vars'") === false, 'no card per starter site');
 	pg_assert_true(strpos($php, '<span class="font-monospace">\' . h($starter_site[\'folder\'])') === false, 'no starter folder name is shown');

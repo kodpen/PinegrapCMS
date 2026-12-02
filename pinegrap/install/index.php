@@ -310,6 +310,7 @@ require_once(dirname(__FILE__) . '/../includes/install/database.php');
 require_once(dirname(__FILE__) . '/../includes/install/administrator.php');
 require_once(dirname(__FILE__) . '/../includes/install/design.php');
 require_once(dirname(__FILE__) . '/../includes/install/summary.php');
+require_once(dirname(__FILE__) . '/../includes/install/run.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
 // goes through pg_login_throttle_guard() and pg_login_record_failure() like the sign-in
@@ -2718,7 +2719,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				<b>' . lang('An unfinished restore') . '</b>
 				<div class="small">' . h(lang(array('string' => '{var:1} · {var:2} · last step {var:3}', 'vars' => array($install_unfinished_restore['folder'], pg_restore_progress_text($install_unfinished_restore), date('d.m.Y H:i', (int) $install_unfinished_restore['updated']))))) . '</div>
 				<div class="small mt-1">' . lang('The site still runs on its own tables. Choose the same backup and start the installation to continue where it stopped, or discard what was loaded.') . '</div>
-				<button type="submit" class="btn btn-sm btn-outline theme-danger mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash me-1"></i>' . lang('Discard') . '</button>
+				<button type="submit" class="pg-button pg-button-quiet pg-button-sm mt-3" name="install_action" value="restore_discard" formnovalidate><i class="bi bi-trash" aria-hidden="true"></i>' . lang('Discard') . '</button>
 			</div>
 		</div>';
 
@@ -2748,7 +2749,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$install_new_site_folder = pg_install_starter_for_language((string) $liveform->get_field_value('default_software_language'), array_keys($install_starter_languages));
 
-	// one card for a new site; which starter site it loads is not shown
+	// The new site is chosen by "Install a new site instead" (and is chosen while the backups
+	// are closed); this hidden holder carries the starter site the language loads.
 	$output_starter_sites = '';
 
 	if ($install_new_site_folder !== '') {
@@ -2766,116 +2768,63 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		$output_starter_sites = '
-		<div class="pg-source' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($install_new_site_folder) . '" data-language="' . h($install_starter_languages[$install_new_site_folder]) . '" id="pg_source_new_site">
-			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter"' . (($output_starter_site_selected != '') ? ' checked' : '') . '>
-			<span class="pg-radio"></span>
-			<div class="flex-grow-1">
-				<div class="fw-semibold" id="pg_source_starter"><i class="bi bi-stars me-1 fg-primary"></i>' . lang('A new site') . '</div>
-				<div class="small fg-secondary">' . lang('Its texts are in the language above; you choose its design in a later step.') . '</div>
-			</div>
+		<div class="pg-source d-none' . $output_starter_site_selected . '" data-source="starter" data-folder="' . h($install_new_site_folder) . '" data-language="' . h($install_starter_languages[$install_new_site_folder]) . '" id="pg_source_new_site">
+			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" tabindex="-1" aria-label="' . h(lang('A new site')) . '"' . (($output_starter_site_selected != '') ? ' checked' : '') . '>
 		</div>';
 
 	}
 
-	// prepare the backups that are on the server
-	$output_backup_options = '';
+	// The backups on the server as rows: when each was taken, its size (the dump and the files
+	// the restore puts back) and the version it was taken with, as far as its dump says.
+	$install_backup_rows = array();
+
+	$install_backup_selected = ($install_source_type == 'backup') ? $install_selected_folder : '';
 
 	foreach ($install_backups as $backup) {
 
-		$output_backup_selected = '';
+		$backup_path = dirname(__FILE__) . '/../data/backups/' . $backup['folder'];
 
-		if (($install_source_type == 'backup') && ($install_selected_folder == $backup['folder'])) {
+		$backup['size'] = '';
 
-			$output_backup_selected = ' selected="selected"';
+		$backup['version'] = '';
 
-		}
+		if (is_file($backup_path)) {
 
-		$output_backup_label = $backup['folder'];
+			$backup['size'] = get_install_size_label((float) @filesize($backup_path));
 
-		if ($backup['modified'] != false) {
+		} elseif ($backup['installable'] == true) {
 
-			$output_backup_label .= ' · ' . date('d.m.Y H:i', $backup['modified']);
+			$backup['size'] = get_install_size_label((float) pg_restore_folder_bytes($backup_path) + (float) pg_restore_folder_bytes($backup_path . '/files') + (float) pg_restore_folder_bytes($backup_path . '/layouts'));
 
-		}
-
-		if ($backup['installable'] == false) {
-
-			$output_backup_label .= ' · ' . $backup['problem'];
+			$backup['version'] = pg_install_backup_version($backup_path . '/sql.sql');
 
 		}
 
-		$output_backup_options .= '<option value="' . h($backup['folder']) . '"' . $output_backup_selected . '>' . h($output_backup_label) . '</option>';
+		$install_backup_rows[] = $backup;
 
 	}
 
-	$output_backup_source = '';
-
-	if (count($install_backups) > 0) {
-
-		$output_backup_source = '
-		<div class="pg-source' . (($install_source_type == 'backup') ? ' selected' : '') . '" data-source="backup">
-			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="backup" aria-labelledby="pg_source_backup"' . (($install_source_type == 'backup') ? ' checked' : '') . '>
-			<span class="pg-radio"></span>
-			<div class="flex-grow-1">
-				<div class="fw-semibold" id="pg_source_backup"><i class="bi bi-folder2-open me-1 fg-primary"></i>' . lang('A backup on the server') . ' <span class="badge theme-secondary">' . count($install_backups) . '</span></div>
-				<div class="small fg-secondary">' . lang('The site is restored exactly as it was when the backup was made.') . '</div>
-				<select class="form-control form-control-sm mt-3" id="pg_backup_select" aria-label="' . h(lang('A backup on the server')) . '">' . $output_backup_options . '</select>
-			</div>
-		</div>';
-
-	}
+	$output_backup_source = pg_install_ui_backup_rows($install_backup_rows, $install_backup_selected);
 
 	$output_source_warning = '';
 
 	if ((count($install_starter_sites) == 0) && (count($install_backups) == 0)) {
 
-		$output_source_warning = '
-		<div class="alert theme-danger small d-flex gap-3">
-			<i class="bi bi-exclamation-triangle"></i>
-			<div>' . lang('There is nothing in the backups folder to install from. The starter sites are normally in the data/backups folder of the software.') . '</div>
-		</div>';
+		$output_source_warning = '<p class="pg-field-help pg-field-error" role="alert">' . lang('There is nothing in the backups folder to install from. The starter sites are normally in the data/backups folder of the software.') . '</p>';
 
 	}
 
-	$output_upload_source = '';
-
-	// the upload area follows the group of source cards, it is not one of the choices
-	$output_upload_area = '';
-
+	// The upload is a drop area under the rows; once extracted the backup is one of them. It is
+	// only offered when the screen was unlocked (a site exists and an administrator signed in on
+	// the lock screen); on a server without a site there is no public upload.
 	if ($install_upload_allowed == true) {
 
-		$output_upload_source = '
-		<div class="pg-source" data-source="upload">
-			<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="upload" aria-labelledby="pg_source_upload">
-			<span class="pg-radio"></span>
-			<div class="flex-grow-1">
-				<div class="fw-semibold" id="pg_source_upload"><i class="bi bi-cloud-arrow-up me-1 fg-primary"></i>' . lang('Upload a backup from my computer') . '</div>
-				<div class="small fg-secondary">' . lang('The archive is extracted into the backups folder and then appears in the list above.') . '</div>
-			</div>
-		</div>';
-
-		$output_upload_area = '
-		<div class="pg-drop d-none" id="pg_zip_area">
-			<div class="mb-3"><i class="bi bi-file-earmark-zip fs-2xl fg-primary"></i></div>
-			<div class="fw-semibold">' . lang('Upload a backup archive') . '</div>
-			<div class="small fg-secondary mb-3">' . lang(array('string' => 'Only .zip files, and the server accepts at most {var:1}.', 'vars' => get_install_size_label(get_install_upload_limit()))) . '</div>
-			<input type="file" name="backup_zip" id="backup_zip" accept=".zip,application/zip" class="form-control form-control-sm mb-3" data-limit="' . (int) get_install_upload_limit() . '">
-			<div class="alert theme-danger small text-start d-none mb-3" id="pg_zip_too_large"></div>
-			<button type="submit" class="btn btn-sm btn-outline theme-primary" name="submit_backup_zip" value="1"><i class="bi bi-upload me-1"></i>' . lang('Upload and Extract') . '</button>
-			<div class="alert theme-warning small text-start mt-5 mb-0 d-flex gap-3">
-				<i class="bi bi-shield-check"></i>
-				<div>' . lang('The archive has to contain a folder with sql.sql inside it, otherwise nothing is extracted. Paths in the archive are trimmed, so a prepared file cannot write outside of the backups folder.') . '</div>
-			</div>
-		</div>';
+		$output_upload_area = pg_install_ui_backup_drop(get_install_upload_limit(), get_install_size_label(get_install_upload_limit()));
 
 	}
 	else {
 
-		$output_upload_area = '
-		<div class="alert theme-secondary small d-flex gap-3 mt-5 mb-0">
-			<i class="bi bi-info-circle"></i>
-			<div>' . lang('To restore a backup that is not on this server yet, copy the backup folder or its .zip archive into the backups folder with FTP, or place the backup archive next to the download assistant and run it again.') . '</div>
-		</div>';
+		$output_upload_area = '<p class="pg-field-help">' . lang('To restore a backup that is not on this server yet, copy the backup folder or its .zip archive into the backups folder with FTP, or place the backup archive next to the download assistant and run it again.') . '</p>';
 
 	}
 
@@ -3210,23 +3159,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			margin-top: .9rem;
 		}
 
-		.pg-install-console {
-			background: #0f1115;
-			color: #d7dee8;
-			border-radius: 1rem;
-			padding: .9rem 1rem;
-			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-			font-size: .78rem;
-			line-height: 1.75;
-			max-height: 320px;
-			overflow: auto;
-		}
-		.pg-install-console .pg-time { color: #6b7688; }
-		.pg-install-console .pg-ok { color: #4ade80; }
-		.pg-install-console .pg-warning { color: #fbbf24; }
-		.pg-install-console .pg-error { color: #f87171; }
-		.pg-install-console .pg-detail { opacity: .6; }
-		#pg_run_bar { background: linear-gradient(90deg, var(--pg-logo-color-1), var(--pg-logo-color-2)); }
 	}</style>' . pg_js_bundle_tags('assets/js/pg_live_picture.min.js') . pg_js_bundle_tags('assets/js/pg_install.min.js') . '
   	<main id="content" class="xl:container pg-install">
 		' . pg_install_ui_top($software_version, $install_languages, (string) $liveform->get_field_value('default_software_language'), true) . '
@@ -3270,7 +3202,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 								'id' => 'install_from_folder',
 								'name' => 'install_from_folder'
 							)),
-							'sources' => $output_restore_unfinished . $output_source_warning . '<div class="pg-install-sources" role="radiogroup" aria-labelledby="pg_source_heading">' . $output_starter_sites . $output_backup_source . $output_upload_source . '</div>' . $output_upload_area
+							'sources' => $output_restore_unfinished . $output_source_warning . $output_starter_sites . $output_backup_source . $output_upload_area
 						)) . '
 						' . pg_install_ui_database_step($liveform) . '
 						' . pg_install_ui_administrator_step($liveform) . '
@@ -3294,17 +3226,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 							'selected' => $install_design_selected
 						)) . '
 
-						' . pg_install_ui_summary_step($reinstallation_verification, '
-										<div class="d-none" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">
-											<div class="d-flex align-items-center gap-5 mt-5 mb-3">
-												<span class="small fg-secondary font-monospace" id="pg_run_percent">%0</span>
-												<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_run_bar" style="width:0;"></div></div>
-												<span class="small fg-secondary text-truncate" style="max-width:14rem;" id="pg_run_now" role="status">' . lang('Please Wait') . '</span>
-											</div>
-											<div class="pg-install-console" id="pg_run_console"></div>
-											<div id="pg_run_result" tabindex="-1"></div>
-										</div>
-') . '
+						' . pg_install_ui_summary_step($reinstallation_verification, pg_install_ui_run()) . '
 						</div>
 					</div>
     	  	  	  	<div class="buttons navigation" id="install_submit_nav" aria-label="' . h(lang('data edit buttons')) . '">
@@ -3380,20 +3302,47 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			if (!console_element) { return; }
 			if (pg_install_seen_steps[index]) { return; }
 			pg_install_seen_steps[index] = true;
-			var mark = (state === "warning") ? "<span class=\"pg-warning\"><span aria-hidden=\"true\">&#9650;</span><span class=\"visually-hidden\">' . escape_javascript(lang('Warning')) . '</span></span>" : ((state === "error") ? "<span class=\"pg-error\"><span aria-hidden=\"true\">&#10007;</span><span class=\"visually-hidden\">' . escape_javascript(lang('Error')) . '</span></span>" : "<span class=\"pg-ok\" aria-hidden=\"true\">&#10003;</span>");
-			var line = document.createElement("div");
-			var safe = document.createElement("span");
-			safe.textContent = label;
-			var safe_detail = document.createElement("span");
-			safe_detail.textContent = detail;
-			line.innerHTML = "<span class=\"pg-time\">[" + seconds + " s]</span> " + mark + " " + safe.innerHTML +
-				(detail ? " <span class=\"pg-detail\">" + safe_detail.innerHTML + "</span>" : "");
-			if (state === "error") { line.className = "pg-error"; }
-			console_element.appendChild(line);
+			console_element.appendChild(pg_install_run_row(seconds, label, detail, state));
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_run_bar").style.width = percent + "%";
 			document.getElementById("pg_run_percent").textContent = "%" + percent;
 			document.getElementById("pg_run_now").textContent = label;
+		}
+
+		// One step of the run as a row of the list, as pg_install_ui_run_row() draws it: a check,
+		// a warning or an error mark with its hidden word, the name, what it did, the seconds.
+		function pg_install_run_row(seconds, label, detail, state) {
+			var icon = (state === "warning") ? "bi-exclamation-triangle-fill" : ((state === "error") ? "bi-x-circle-fill" : "bi-check-circle-fill");
+			var word = (state === "warning") ? "' . escape_javascript(lang('Warning')) . '" : ((state === "error") ? "' . escape_javascript(lang('Error')) . '" : "");
+			var row = document.createElement("li");
+			row.className = "pg-install-check pg-install-check-" + (((state === "warning") || (state === "error")) ? state : "ok");
+			var mark = document.createElement("i");
+			mark.className = "bi " + icon;
+			mark.setAttribute("aria-hidden", "true");
+			row.appendChild(mark);
+			if (word) {
+				var hidden = document.createElement("span");
+				hidden.className = "visually-hidden";
+				hidden.textContent = word + ": ";
+				row.appendChild(hidden);
+			}
+			var text = document.createElement("div");
+			text.className = "pg-install-check-text";
+			var name = document.createElement("span");
+			name.textContent = label;
+			text.appendChild(name);
+			if (detail) {
+				var line = document.createElement("div");
+				line.className = "pg-field-help";
+				line.textContent = detail;
+				text.appendChild(line);
+			}
+			row.appendChild(text);
+			var time = document.createElement("span");
+			time.className = "pg-text-meta";
+			time.textContent = seconds + " s";
+			row.appendChild(time);
+			return row;
 		}
 
 		function pg_install_stream_done(title) {
@@ -3409,8 +3358,27 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			pg_install_finished = true;
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
 			$("#pg_run_result").html(html);
+			pg_install_run_heading($("#pg_run_result .pg-install-fault").length > 0);
 			pg_install_focus_result();
 			pg_install_apply_design();
+		}
+
+		// The run takes the column of the Summary: its rows and note give way to the run, and the
+		// heading says what is happening, then how it ended. The upgrade has its own panel.
+		function pg_install_run_start() {
+			var panel = $(".pg-step-panel[data-panel=5]");
+			if (panel.length === 0) { return; }
+			panel.addClass("pg-install-running");
+			panel.find(".pg-install-lead").removeClass("d-none");
+			panel.find(".pg-install-heading").text("' . escape_javascript(lang('The installation is running')) . '");
+			panel.find(".pg-install-lead").text("' . escape_javascript(lang('Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.')) . '");
+		}
+
+		function pg_install_run_heading(stopped) {
+			var panel = $(".pg-step-panel[data-panel=5].pg-install-running");
+			if (panel.length === 0) { return; }
+			panel.find(".pg-install-heading").text(stopped ? "' . escape_javascript(lang('The installation was stopped.')) . '" : "' . escape_javascript(lang('Congratulations, the installation is complete!')) . '");
+			panel.find(".pg-install-lead").addClass("d-none");
 		}
 
 		// The run hides the buttons that started it, so focus moves into the run area.
@@ -3573,15 +3541,18 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				safe_notes.textContent = pg_install_notes[error.version].join("\n");
 				notes = "<pre class=\"small fg-secondary mt-3 mb-0\" style=\"white-space:pre-wrap;max-height:10rem;overflow:auto;\">" + safe_notes.innerHTML + "</pre>";
 			}
+			var title = (pg_upgrade_total > 0) ? "' . escape_javascript(lang('The upgrade stopped at version')) . ' " : "' . escape_javascript(lang('The installation stopped at version')) . ' ";
 			$("#pg_run_result").html(
-				"<div class=\"alert theme-danger d-flex gap-3 align-items-start mt-5 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div class=\"flex-grow-1\">" +
-				"<b>' . escape_javascript(lang('The upgrade stopped at version')) . ' " + safe_version.innerHTML + "</b>" +
+				"<div class=\"pg-install-fault\"><div class=\"alert theme-danger d-flex gap-3 align-items-start mb-0\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div class=\"flex-grow-1\">" +
+				"<b>" + title + safe_version.innerHTML + "</b>" +
 				"<div class=\"small mt-1\">" + safe.innerHTML + "</div>" +
 				(error.statement ? "<div class=\"small font-monospace fg-secondary mt-1\">" + safe_statement.innerHTML + "</div>" : "") +
 				notes +
 				"<div class=\"small mt-3\">' . escape_javascript(lang('The versions before it are recorded, and every step can be run again: start the upgrade once more and it continues from here. If the same statement fails again, the message above says what the database objected to.')) . '</div>" +
-				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"btn btn-solid theme-primary\" onclick=\"pg_install_retry();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" +
-				"</div></div>");
+				"</div></div>" +
+				"<div class=\"pg-install-result-actions\"><button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_install_retry();\"><i class=\"bi bi-arrow-repeat\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Try again')) . '</button></div>" +
+				"</div>");
+			pg_install_run_heading(true);
 			pg_install_focus_result();
 		}
 
@@ -3873,8 +3844,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			}
 			pg_install_cut_point = null;
 			pg_install_stream_failed("<b>' . escape_javascript(lang('The installation stopped before it finished. Please check the server error log.')) . '</b>" +
-				(id ? "<div class=\"small mt-1\">' . escape_javascript(lang('It was started again and stopped at the same point. What was done is kept, and Continue goes on from there.')) . '</div>" +
-				"<div class=\"d-flex gap-3 flex-wrap mt-3\"><button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat me-1\"></i>' . escape_javascript(lang('Continue')) . '</button></div>" : ""));
+				(id ? "<div class=\"small mt-1\">' . escape_javascript(lang('It was started again and stopped at the same point. What was done is kept, and Continue goes on from there.')) . '</div>" : ""),
+				id ? "<button type=\"button\" class=\"pg-button pg-button-fill\" onclick=\"pg_install_continue_after_cut();\"><i class=\"bi bi-arrow-repeat\" aria-hidden=\"true\"></i>' . escape_javascript(lang('Continue')) . '</button>" : "");
 		}
 
 		// The steps the cut request had shown but not written down are not in the state, so
@@ -3893,9 +3864,12 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#submit").trigger("click");
 		}
 
-		function pg_install_stream_failed(message) {
+		// $action is the way on (Continue, Try again), drawn under the message.
+		function pg_install_stream_failed(message, action) {
 			if (pg_install_poll_timer) { clearInterval(pg_install_poll_timer); }
-			$("#pg_run_result").html("<div class=\"alert theme-danger d-flex gap-3 mt-5 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\"></i><div>" + message + "</div></div>");
+			$("#pg_run_result").html("<div class=\"pg-install-fault\"><div class=\"alert theme-danger d-flex gap-3 mb-0\"><i class=\"bi bi-exclamation-triangle-fill\" aria-hidden=\"true\"></i><div>" + message + "</div></div>" +
+				(action ? "<div class=\"pg-install-result-actions\">" + action + "</div>" : "") + "</div>");
+			pg_install_run_heading(true);
 			pg_install_focus_result();
 		}
 
@@ -4348,16 +4322,16 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		}
 
 		function pg_install_select_source(element) {
+			if ((!element) || ($(element).hasClass("disabled"))) { return; }
 			var source = $(element).attr("data-source");
 			$(".pg-source").not(".pg-design").removeClass("selected");
 			$(element).addClass("selected");
 			$(element).find(".pg-choice-input").prop("checked", true);
-			$("#pg_zip_area").toggleClass("d-none", source !== "upload");
 			$("#pg_site_name_row").toggleClass("d-none", source !== "starter");
 			if (source === "starter") {
 				$("#install_from_folder").val($(element).attr("data-folder"));
 			} else if (source === "backup") {
-				$("#install_from_folder").val($("#pg_backup_select").val());
+				$("#install_from_folder").val($(element).attr("data-folder"));
 			} else {
 				$("#install_from_folder").val("");
 			}
@@ -4466,10 +4440,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			});
 
 			$("#default_software_language").on("change", pg_install_update_new_site);
-
-			$("#pg_backup_select").on("change", function() {
-				pg_install_select_source($(this).closest(".pg-source")[0]);
-			});
 
 			// Each card holds a visually hidden radio, so Tab reaches the chosen card of a
 			// group and Space or the arrow keys choose one; the card follows its radio.
@@ -4601,6 +4571,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 				} else {
 					$("#pg_install_actions").addClass("d-none");
 					$("#pg_reinstall_box").addClass("d-none");
+					pg_install_run_start();
 					$(".pg-install-step").prop("disabled", true);
 				}
 				pg_install_focus_run();
@@ -6491,77 +6462,80 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 		// The filled "Set up your site" posts the key to that request; the quiet "View site" opens
 		// the site. When the backup already had the administrator, nobody is signed in and the
 		// filled button is the plain "Control Panel" link.
-		$output_install_view_site = '<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye me-1"></i>' . lang('View site') . '</a>';
+		$output_install_view_site = '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . '" target="_blank"><i class="bi bi-eye" aria-hidden="true"></i>' . h(lang('View site')) . '</a>';
 
 		if ($install_first_sign_in_key != '') {
 
 			// The key and the button name the sign-in form printed outside the wizard's form:
 			// this markup is copied into it, where a nested <form> would be dropped.
-			$output_install_buttons = '
-				<div class="d-flex gap-3 flex-wrap mt-3">
-					<input type="hidden" name="key" value="' . h($install_first_sign_in_key) . '" form="' . pg_install_first_sign_in_form_id() . '">
-					<button type="submit" form="' . pg_install_first_sign_in_form_id() . '" class="btn btn-solid theme-primary"><i class="bi bi-arrow-right me-1"></i>' . lang('Set up your site') . '</button>
-					' . $output_install_view_site . '
-				</div>';
+			$output_install_buttons = pg_install_ui_result_actions(
+				'<input type="hidden" name="key" value="' . h($install_first_sign_in_key) . '" form="' . pg_install_first_sign_in_form_id() . '">'
+				. '<button type="submit" form="' . pg_install_first_sign_in_form_id() . '" class="pg-button pg-button-fill"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Set up your site')) . '</button>',
+				$output_install_view_site
+			);
 
 		} else {
 
-			$output_install_buttons = '
-				<div class="d-flex gap-3 flex-wrap mt-3">
-					<a class="btn btn-solid theme-primary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right me-1"></i>' . lang('Control Panel') . '</a>
-					' . $output_install_view_site . '
-				</div>';
+			$output_install_buttons = pg_install_ui_result_actions(
+				'<a class="pg-button pg-button-fill" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/"><i class="bi bi-arrow-right" aria-hidden="true"></i>' . h(lang('Control Panel')) . '</a>',
+				$output_install_view_site
+			);
 
 		}
 
-		// turn the steps that we recorded during the installation into a small console output, so
-		// the person who installed can see what actually happened and how long it took
+		// The steps recorded during the installation, as the run's list: the plain page shows them
+		// under its result; the streamed screen already listed them while they ran.
 		$output_install_log = '';
 
 		foreach ($install_log as $install_step) {
 
-			$output_install_step_detail = '';
-
-			if ($install_step['detail'] != '') {
-
-				$output_install_step_detail = ' <span class="pg-detail">' . h($install_step['detail']) . '</span>';
-
-			}
-
-			$output_install_log .= '<div><span class="pg-time">[' . str_pad(number_format($install_step['seconds'], 1), 5, ' ', STR_PAD_LEFT) . ' s]</span> <span class="pg-ok">&#10003;</span> ' . h($install_step['label']) . $output_install_step_detail . '</div>';
+			$output_install_log .= pg_install_ui_run_row($install_step['label'], $install_step['detail'], $install_step['seconds'], isset($install_step['state']) ? $install_step['state'] : 'ok');
 
 		}
 
 		if ($output_install_log == '') {
 
-			$output_install_log = '<div>' . h(lang('No steps were recorded.')) . '</div>';
+			$output_install_log = '<li class="pg-install-check"><div class="pg-install-check-text">' . h(lang('No steps were recorded.')) . '</div></li>';
 
 		}
+
+		$install_total_seconds = 0;
+
+		if (count($install_log) > 0) {
+
+			$install_total_seconds = $install_log[count($install_log) - 1]['seconds'];
+
+		}
+
+		$install_result_details =
+			lang(array('string' => '{var:1} seconds', 'vars' => number_format($install_total_seconds, 1))) . ' · ' .
+			lang(array('string' => '{var:1} tables', 'vars' => count(db_values("SHOW TABLES")))) . ' · ' .
+			lang(array('string' => '{var:1} files', 'vars' => count(array_diff((array) @scandir(FILE_DIRECTORY_PATH), array('.', '..')))));
+
+		$install_result_email = lang('No mail server was entered, so no confirmation e-mail was sent. Features that rely on e-mail (password resets, form notifications and user invitations) work once you set up e-mail under the settings.');
+
+		if ($install_email_sent == true) {
+
+			$install_result_email = lang('A confirmation e-mail has been sent to your e-mail address.  If you do not receive the confirmation e-mail, then e-mail is probably not configured correctly for your website.  There are features that rely on e-mail (i.e. e-mailing pages, creating users, and etc.), so it is important that you configure e-mail to work.');
+
+		}
+
+		// One success block on both copies: the figures, the administrator, "Set up your site"
+		// first, then the notes on e-mail and on the stored database login.
+		$output_install_result = pg_install_ui_result(
+			lang('The installation is complete'),
+			$install_result_details,
+			$install_admin_message,
+			$output_install_buttons,
+			array(
+				$install_result_email,
+				lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.')
+			)
+		);
 
 		// When the installation was streamed we answer with a short result instead of a whole page,
 		// because the wizard is still on screen and only needs the outcome.
 		if ($install_streaming == true) {
-
-			$install_total_seconds = 0;
-
-			if (count($install_log) > 0) {
-
-				$install_total_seconds = $install_log[count($install_log) - 1]['seconds'];
-
-			}
-
-			$install_result_details =
-				lang(array('string' => '{var:1} seconds', 'vars' => number_format($install_total_seconds, 1))) . ' · ' .
-				lang(array('string' => '{var:1} tables', 'vars' => count(db_values("SHOW TABLES")))) . ' · ' .
-				lang(array('string' => '{var:1} files', 'vars' => count(array_diff((array) @scandir(FILE_DIRECTORY_PATH), array('.', '..')))));
-
-			$install_result_email = lang('No mail server was entered, so no confirmation e-mail was sent. Features that rely on e-mail (password resets, form notifications and user invitations) work once you set up e-mail under the settings.');
-
-			if ($install_email_sent == true) {
-
-				$install_result_email = lang('A confirmation e-mail has been sent to your e-mail address.  If you do not receive the confirmation e-mail, then e-mail is probably not configured correctly for your website.  There are features that rely on e-mail (i.e. e-mailing pages, creating users, and etc.), so it is important that you configure e-mail to work.');
-
-			}
 
 			finish_install_stream();
 
@@ -6577,16 +6551,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 			' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
 			<div id="pg_stream_result">
 				' . $output_install_design_apply . '
-				<div class="alert theme-success d-flex gap-3 align-items-start mt-5 mb-0 pg-install-done">
-					<i class="bi bi-check-circle-fill"></i>
-					<div class="flex-grow-1">
-						<b>' . lang('The installation is complete') . '</b> <span class="fg-secondary">' . h($install_result_details) . '</span>
-						' . (($install_admin_message != '') ? '<div class="small mt-1"><i class="bi bi-person-check me-1"></i>' . h($install_admin_message) . '</div>' : '') . '
-						' . $output_install_buttons . '
-						<div class="small fg-secondary mt-3">' . $install_result_email . '</div>
-						<div class="small fg-secondary mt-1">' . lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.') . '</div>
-					</div>
-				</div>
+				' . $output_install_result . '
 			</div>
 			<script>pg_install_stream_complete();</script>' . get_footer();
 
@@ -6598,101 +6563,22 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 
 		}
 
-		// The page is already open when the installation was streamed, so the header may not be sent
-		// a second time.  We only close the live output and print the confirmation into the page
-		// that is already there.
-		$output_install_page_start = '';
-
-		$output_install_log_card = '';
-
-		if ($install_streaming == true) {
-
-			finish_install_stream();
-
-		}
-		else {
-
-			$output_install_page_start =
-			get_header() . '
-		<nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body pg-print-none">
-			  <ul class="navbar-nav me-auto">
-				<li class="nav-item"><button onclick="javascript:history.go(-1)" type="button" class="nav-link" title="' . h(lang('Cancel')) . '" aria-label="' . h(lang('Cancel')) . '"><span class=" material-icons">arrow_back</span></button></li>
-			  </ul>
-		</nav>';
-
-			$output_install_log_card = '
-					<div class="card mb-7">
-						<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-							<i class="bi bi-terminal me-3"></i>' . lang('Installation steps') . '
-						</div>
-						<div class="card-body">
-							<div class="pg-install-console">' . $output_install_log . '</div>
-						</div>
-					</div>';
-
-		}
-
-		$output_install_email_notice = '
-					<div class="alert theme-secondary small d-flex gap-3">
-						<i class="bi bi-envelope-exclamation"></i>
-						<div>' . lang('No mail server was entered, so no confirmation e-mail was sent. Features that rely on e-mail (password resets, form notifications and user invitations) work once you set up e-mail under the settings.') . '</div>
-					</div>';
-
-		if ($install_email_sent == true) {
-
-			$output_install_email_notice = '
-					<div class="alert theme-secondary small d-flex gap-3">
-						<i class="bi bi-envelope-check"></i>
-						<div>' . lang('A confirmation e-mail has been sent to your e-mail address.  If you do not receive the confirmation e-mail, then e-mail is probably not configured correctly for your website.  There are features that rely on e-mail (i.e. e-mailing pages, creating users, and etc.), so it is important that you configure e-mail to work.') . '</div>
-					</div>';
-
-		}
-
-		// output confirmation
+		// The plain page (the installation posted without the screen's script): the frame's top
+		// bar and column, the heading, the same result and the steps that ran.
 		print
-		$output_install_page_start . '
-		<style class="d-none">@layer custom {
-			.pg-install-console {
-				background: #0f1115;
-				color: #d7dee8;
-				border-radius: 1rem;
-				padding: .9rem 1rem;
-				font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-				font-size: .8rem;
-				line-height: 1.8;
-				max-height: 320px;
-				overflow: auto;
-			}
-			.pg-install-console .pg-time { color: #6b7688; }
-			.pg-install-console .pg-ok { color: #4ade80; }
-			.pg-install-console .pg-detail { opacity: .6; }
-			.pg-install-logo {
-				display: inline-flex;
-			}
-		}</style>
-		<main id="content" class="container">
-		    <div class="row">
-				<div class="col-12 lg:col-8 lg:offset-2">
-					<div class="text-center my-7">
-						<span class="pg-install-logo mb-5" style="--pg-logo-h: 60px;">' . pg_logo_markup('-in3') . '</span>
-						<h1 class="h3 fg-success"><span class="material-icons align-middle" style="font-size:1.6em;line-height:1;">check_circle</span> ' . lang('Congratulations, the installation is complete!') . '</h1>
-						<p class="fg-secondary mb-0">' . lang(array('string' => 'Pinegrap {var:1} is installed and your administrator account is ready.', 'vars' => $software_version)) . '</p>
-					</div>
-
+		get_header() . '
+		<main id="content" class="xl:container pg-install">
+			' . pg_install_ui_top($software_version, array(), '', false) . '
+			<div class="pg-install-column">
+				<section class="pg-step-panel" aria-labelledby="pg_result_heading">
+					<h1 class="pg-install-heading" id="pg_result_heading">' . h(lang('Congratulations, the installation is complete!')) . '</h1>
+					<p class="pg-install-lead">' . h(lang(array('string' => 'Pinegrap {var:1} is installed and your administrator account is ready.', 'vars' => $software_version))) . '</p>
 					' . pg_install_first_sign_in_form(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/?install_action=first_sign_in') . '
-					<div class="d-flex justify-content-center mb-7">
-						' . $output_install_buttons . '
-					</div>
-
-					' . $output_install_log_card . '
-
-					<div class="alert theme-primary small d-flex gap-3">
-						<i class="bi bi-info-circle"></i>
-						<div>' . lang('Your database login information has been stored in the config.php file in the software directory. If you need to change the database login information in the future, you will need to update the config.php file.') . '</div>
-					</div>
-					' . $output_install_email_notice . '
-				</div>
-		    </div>
+					' . $output_install_result . '
+					<div class="pg-group-label">' . h(lang('Installation steps')) . '</div>
+					<ul class="pg-install-check-list pg-install-run-list">' . $output_install_log . '</ul>
+				</section>
+			</div>
 		</main>' . get_footer();
 
 		$liveform->remove_form('install');
@@ -6708,7 +6594,7 @@ http://' . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/';
 // can watch what the server is doing instead of looking at a blank tab.
 function start_install_stream() {
 
-	global $install_streaming, $install_cli;
+	global $install_streaming, $install_cli, $software_version;
 
 	start_install_log();
 
@@ -6750,46 +6636,21 @@ function start_install_stream() {
 	print
 
 	get_header() . '
-	<style>@layer custom {
-		.pg-install-console {
-			background: #0f1115;
-			color: #d7dee8;
-			border-radius: 1rem;
-			padding: .9rem 1rem;
-			font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-			font-size: .8rem;
-			line-height: 1.8;
-			max-height: 360px;
-			overflow: auto;
-		}
-		.pg-install-console .pg-time { color: #6b7688; }
-		.pg-install-console .pg-ok { color: #4ade80; }
-		.pg-install-console .pg-warning { color: #fbbf24; }
-		.pg-install-console .pg-error { color: #f87171; }
-		.pg-install-console .pg-detail { opacity: .6; }
-		.pg-install-logo {
-			display: inline-flex;
-		}
-		#pg_stream_bar { background: linear-gradient(90deg, var(--pg-logo-color-1), var(--pg-logo-color-2)); }
-	}</style>
-	<nav id="header" class="navbar sticky-top rounded-0 navbar-expand border-bottom shadow-sm bg-body pg-print-none">
-	  	<ul class="navbar-nav me-auto"></ul>
-	</nav>
-	<div class="xl:container" style="max-width:960px;" id="pg_stream_area">
-		<div class="d-flex flex-wrap align-items-center gap-5 pt-7 pb-3">
-			<span class="pg-install-logo" style="--pg-logo-h: 46px;">' . pg_logo_markup('-in4') . '</span>
-			<div class="flex-grow-1" style="min-width:16rem;">
-				<h1 class="h4 mb-1" id="pg_stream_title">' . lang('The installation is running') . '</h1>
-				<p class="fg-secondary mb-0" id="pg_stream_text">' . lang('Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.') . '</p>
+	<main id="content" class="xl:container pg-install">
+		' . pg_install_ui_top($software_version, array(), '', false) . '
+		<div class="pg-install-column" id="pg_stream_area">
+			<h1 class="pg-install-heading" id="pg_stream_title">' . h(lang('The installation is running')) . '</h1>
+			<p class="pg-install-lead" id="pg_stream_text">' . h(lang('Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.')) . '</p>
+			<div class="pg-install-run">
+				<div class="pg-install-run-now">
+					<span class="pg-install-run-text" id="pg_stream_now" role="status">' . h(lang('Please Wait')) . '</span>
+					<span class="pg-text-meta" id="pg_stream_percent">%0</span>
+				</div>
+				<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_stream_bar" style="width:0;"></div></div>
+				<ul class="pg-install-check-list pg-install-run-list" id="pg_stream_console" aria-label="' . h(lang('Installation steps')) . '"></ul>
 			</div>
 		</div>
-		<div class="d-flex align-items-center gap-5 mb-5">
-			<span class="small fg-secondary font-monospace" id="pg_stream_percent">%0</span>
-			<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_stream_bar" style="width:0;"></div></div>
-			<span class="small fg-secondary text-truncate" style="max-width:16rem;" id="pg_stream_now" role="status">' . lang('Please Wait') . '</span>
-		</div>
-		<div class="pg-install-console mb-7" id="pg_stream_console"></div>
-	</div>
+	</main>
 	<script type="text/javascript">
 		// When the installation runs inside the wizard, every step is handed to that page so the
 		// output appears where the person started it.  On its own the page shows the steps itself.
@@ -6822,11 +6683,15 @@ function start_install_stream() {
 			if (host) { host.pg_install_stream_step(index, seconds, label, detail, state, percent); return; }
 			var console_element = document.getElementById("pg_stream_console");
 			if (!console_element) { return; }
-			var mark = (state === "warning") ? "<span class=\"pg-warning\"><span aria-hidden=\"true\">&#9650;</span><span class=\"visually-hidden\">' . escape_javascript(lang('Warning')) . '</span></span>" : ((state === "error") ? "<span class=\"pg-error\"><span aria-hidden=\"true\">&#10007;</span><span class=\"visually-hidden\">' . escape_javascript(lang('Error')) . '</span></span>" : "<span class=\"pg-ok\" aria-hidden=\"true\">&#10003;</span>");
-			var line = document.createElement("div");
-			line.innerHTML = "<span class=\"pg-time\">[" + seconds + " s]</span> " + mark + " " +
-				pg_install_stream_escape(label) +
-				(detail ? " <span class=\"pg-detail\">" + pg_install_stream_escape(detail) + "</span>" : "");
+			var icon = (state === "warning") ? "bi-exclamation-triangle-fill" : ((state === "error") ? "bi-x-circle-fill" : "bi-check-circle-fill");
+			var word = (state === "warning") ? "' . escape_javascript(lang('Warning')) . '" : ((state === "error") ? "' . escape_javascript(lang('Error')) . '" : "");
+			var line = document.createElement("li");
+			line.className = "pg-install-check pg-install-check-" + (((state === "warning") || (state === "error")) ? state : "ok");
+			line.innerHTML = "<i class=\"bi " + icon + "\" aria-hidden=\"true\"></i>" +
+				(word ? "<span class=\"visually-hidden\">" + word + ": </span>" : "") +
+				"<div class=\"pg-install-check-text\"><span>" + pg_install_stream_escape(label) + "</span>" +
+				(detail ? "<div class=\"pg-field-help\">" + pg_install_stream_escape(detail) + "</div>" : "") + "</div>" +
+				"<span class=\"pg-text-meta\">" + pg_install_stream_escape(seconds) + " s</span>";
 			console_element.appendChild(line);
 			console_element.scrollTop = console_element.scrollHeight;
 			document.getElementById("pg_stream_bar").style.width = percent + "%";
@@ -6923,20 +6788,16 @@ function output_install_upgrade_failure($upgrade_result, $database_version, $aut
 
 	} else {
 
-		$alert = '
-			<div class="alert theme-danger d-flex gap-3 align-items-start mt-5 mb-0">
-				<i class="bi bi-exclamation-triangle-fill"></i>
-				<div class="flex-grow-1">
-					<b>' . lang(array('string' => 'The upgrade stopped at version {var:1}', 'vars' => h($failed_version))) . '</b>
-					<div class="small mt-1">' . h($message) . '</div>
-					' . (($statement != '') ? '<div class="small font-monospace fg-secondary mt-1">' . h($statement) . '</div>' : '') . '
-					<div class="small mt-3">' . lang('The versions before it are recorded, and every step can be run again: start the upgrade once more and it continues from here. If the same statement fails again, the message above says what the database objected to.') . '</div>
-					<div class="d-flex gap-3 flex-wrap mt-3">
-						<button type="button" class="btn btn-solid theme-primary" onclick="pg_install_retry();"><i class="bi bi-arrow-repeat me-1"></i>' . lang('Try again') . '</button>
-						<a class="btn btn-outline theme-secondary" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left me-1"></i>' . lang('Installation') . '</a>
-					</div>
-				</div>
-			</div>';
+		// The step that failed, its message and Try again, as the screen draws it from the
+		// progress file (pg_install_stream_error()).
+		$alert = pg_install_ui_fault(
+			lang(array('string' => 'The upgrade stopped at version {var:1}', 'vars' => $failed_version)),
+			'<div class="small mt-1">' . h($message) . '</div>'
+				. (($statement != '') ? '<div class="small font-monospace fg-secondary mt-1">' . h($statement) . '</div>' : '')
+				. '<div class="small mt-3">' . lang('The versions before it are recorded, and every step can be run again: start the upgrade once more and it continues from here. If the same statement fails again, the message above says what the database objected to.') . '</div>',
+			'<button type="button" class="pg-button pg-button-fill" onclick="pg_install_retry();"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Try again')) . '</button>'
+				. '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+		);
 
 	}
 
@@ -8142,16 +8003,16 @@ function return_to_form()
 
 		write_install_progress_file(true);
 
+		// The message, the form's errors, Try again (which posts the same form again) and the
+		// way back to the steps.
 		print '
 		<div id="pg_stream_result">
-			<div class="xl:container px-0" style="max-width:960px;">
-				<div class="alert theme-danger d-flex gap-3 mt-5 mb-3">
-					<i class="bi bi-exclamation-triangle-fill"></i>
-					<div>' . lang('The installation was stopped. Please go back to the installation screen and check the information that you entered.') . '</div>
-				</div>
-				' . $output_errors . '
-				<a class="btn btn-solid theme-primary mb-7" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><span class="me-1 material-icons">arrow_back</span>' . lang('Installation') . '</a>
-			</div>
+			' . pg_install_ui_fault(
+				lang('The installation was stopped.'),
+				'<div class="small mt-1">' . lang('The installation was stopped. Please go back to the installation screen and check the information that you entered.') . '</div>' . $output_errors,
+				'<button type="button" class="pg-button pg-button-fill" onclick="pg_install_retry();"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>' . h(lang('Try again')) . '</button>'
+					. '<a class="pg-button pg-button-quiet" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/install/"><i class="bi bi-arrow-left" aria-hidden="true"></i>' . h(lang('Installation')) . '</a>'
+			) . '
 		</div>
 		<script>pg_install_stream_complete();</script>' . get_footer();
 

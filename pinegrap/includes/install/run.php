@@ -78,6 +78,20 @@ function pg_install_ui_result($title, $line, $person, $actions, $notes)
         . '</div>';
 }
 
+// A run that stopped: the red notice with what stopped it ($title), the
+// step's message and what to do ($body, markup), then the way on ($actions:
+// Try again first). The page's script draws the same from the progress file.
+function pg_install_ui_fault($title, $body, $actions)
+{
+    return '<div class="pg-install-fault">'
+        . '<div class="alert theme-danger d-flex gap-3 align-items-start mb-0" role="alert">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1"><b>' . h($title) . '</b>' . $body . '</div>'
+        . '</div>'
+        . pg_install_ui_result_actions($actions)
+        . '</div>';
+}
+
 // The result's actions: the primary one, then the quiet ones.
 function pg_install_ui_result_actions($primary, $quiet = '')
 {
