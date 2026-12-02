@@ -27,7 +27,8 @@ description: Drawing (2026-11-29) of the panel chat opened from a main menu row 
 - Owner (2026-11-29, poll 274, message 16022): "Ekip Çalışma Alanı'nda, dış konuşma sohbette". Talks with a team member, an agent or an assistant are Workspace messages; a visitor's and a customer's talk stay in the chat tables (`workflow/decisions-made-schema-59.md`).
 - Not chosen: all in the chat tables; all in the Workspace.
 
-## What waits?
-- Plan `plans/chat-direct-messages.md` carries the drawing out in steps CD1 to CD7. CD1 took the launcher out and gave the chat its own page (`chat-page.md`), closing issue #12515 (the launcher over Save buttons).
+## What was built?
+- Plan chat-direct-messages (CD1 to CD7, closed 2026-12): no launcher; the chat's own page for an account outside the team (`chat-page.md`, #12558, closing #12515); direct messages as kind `direct` (`workspace/direct-messages.md`); boards S2 and S3 as the frame (`workspace/direct-messages-workspace-off.md`, `-screen.md`); "Site visitors" and the phone dot (`workspace/direct-messages-site-visitors.md`).
+- Not built: the "Pinegrap AI" row and a talk with an agent or an assistant; the architect's next plan, after a census of the agents' tiers.
 
 Related: docs/memory/ui/chat-page.md, docs/memory/workspace/workspace-module-decisions.md, docs/memory/workflow/architect-weighs-owner-proposal.md
