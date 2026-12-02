@@ -1,6 +1,6 @@
 ---
 name: checkout-step-next-page
-description: Where a classic checkout step (shipping address, shipping method, billing information) goes when its Next page is not set, deleted or binned; the shopper's error and the staff warning (#12882).
+description: A classic checkout step with Next page 0, deleted or binned finds the next step's page; none found: shopper error, staff warning (#12882, PR #12916).
 module: checkout_next_page
 ---
 
@@ -8,7 +8,7 @@ module: checkout_next_page
 - A designed page with the Shipping Address and Arrival widget and Next page left at "— The page's own setting —" saved the address and sent the shopper to the site's home page: the page row had `next_page_id` 0 and the handler redirected to `PATH . ''`. Billing information had the same hole towards the order preview.
 
 ## What is the rule?
-- Architect (2026-12-02): a step's next page is missing when it is 0, deleted or in the Recycle Bin (`pg_recycle_page_binned()`), the custom form's rule ([[custom-form-email-and-confirmation-fallbacks]]). Then the step finds the next step's page itself: a designed page holding that step's widget which the visitor may open, one of the step page's design first (`_pg_sw_open_widget_page_name()`), else the site's live classic page of the type (`pg_page_type_live_row()`).
+- Architect (2026-12-02, PR #12916): a step's next page is missing when it is 0, deleted or in the Recycle Bin (`pg_recycle_page_binned()`), the custom form's rule ([[custom-form-email-and-confirmation-fallbacks]]). Then the step finds the next step's page itself: a designed page holding that step's widget which the visitor may open, one of the step page's design first (`_pg_sw_open_widget_page_name()`), else the site's live classic page of the type (`pg_page_type_live_row()`).
 - Shipping address finds shipping method, shipping method finds billing information, billing information finds order preview (`pg_checkout_next_step_map()`).
 - Architect (2026-12-02): the editor does not make Next page required; no table or column changes.
 
