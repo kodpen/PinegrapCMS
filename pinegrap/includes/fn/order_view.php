@@ -1266,3 +1266,174 @@ function pg_order_view_kv($label, $value_html)
 
     return '<div><dt>' . h((string) $label) . '</dt><dd>' . $value_html . '</dd></div>';
 }
+
+/**
+ * What cancelling this order does, one line per effect that applies, in the
+ * order process_order_cancellation() takes the steps. The order screen's
+ * cancel box prints them; each line is a lang() argument, so the caller
+ * translates and the test reads the keys.
+ *
+ * Pure over the facts the caller read. A later effect is one more key in
+ * $facts and one more block here; a caller may replace or drop a line by its
+ * 'key'.
+ *
+ * @param array $facts
+ *   'payment'      pg_order_cancel_payment_plan() as the box asks it, or null
+ *   'transfer'     the order was paid by bank transfer (Offline Payment)
+ *   'driver_label' the payment service a void goes through
+ *   'refunded_text', 'remaining_text' those two amounts of the plan, printed
+ *   'mails'        the customer is e-mailed (the setting, the order's kind,
+ *                  an address and the site's sender)
+ *   'gift_cards'   gift cards the order issued that are still usable
+ *   'commissions'  affiliate commissions and recurring commission profiles
+ *                  the cancel voids
+ *   'event_places' event places the order holds that are given back
+ *   'stock_lines'  lines (or their components) that took stock
+ *   'invoice'      the number of the order's ERP invoice the box may name,
+ *                  '' when none
+ * @return array list of ['key' => string, 'tone' => 'secondary'|'warning'|'info',
+ *               'icon' => string, 'text' => lang() argument]
+ */
+function pg_order_cancel_effects(array $facts)
+{
+    $effects = array();
+    $add = function ($key, $tone, $icon, $text) use (&$effects) {
+        $effects[] = array('key' => $key, 'tone' => $tone, 'icon' => $icon, 'text' => $text);
+    };
+
+    $plan = (isset($facts['payment']) && is_array($facts['payment'])) ? $facts['payment'] : null;
+    $transfer = !empty($facts['transfer']);
+
+    if ($plan !== null) {
+        $action = (string) ($plan['action'] ?? '');
+        $refunded = (int) ($plan['refunded'] ?? 0);
+        $remaining = (int) ($plan['remaining'] ?? 0);
+
+        if ($action === 'void') {
+            $add('payment', 'secondary', 'bi-credit-card', array('string' => 'This will void the payment via {var:1}.', 'vars' => array((string) ($facts['driver_label'] ?? ''))));
+        } elseif (($action === 'manual') && ($refunded > 0)) {
+            $add('payment', 'warning', 'bi-exclamation-triangle', array(
+                'string' => $transfer
+                    ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.'
+                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
+                'vars' => array((string) ($facts['refunded_text'] ?? ''), (string) ($facts['remaining_text'] ?? '')),
+            ));
+        } elseif ($action === 'manual') {
+            $add('payment', 'warning', 'bi-exclamation-triangle', array('string' => $transfer
+                ? 'The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.'
+                : 'The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.'));
+        } elseif (($remaining <= 0) && ($refunded > 0)) {
+            $add('payment', 'secondary', 'bi-credit-card', array('string' => 'The payment was already refunded in full. Cancelling the order does not touch it.'));
+        }
+    }
+
+    $add('mail', 'secondary', 'bi-envelope', array('string' => !empty($facts['mails']) ? 'The customer gets an e-mail.' : 'No e-mail is sent.'));
+
+    $gift_cards = (int) ($facts['gift_cards'] ?? 0);
+    if ($gift_cards > 0) {
+        $add('gift_cards', 'secondary', 'bi-gift', array('string' => 'The {var:1} gift card{suffix:1} this order issued stop working.', 'vars' => array($gift_cards), 'suffix' => array(($gift_cards === 1) ? '' : 's')));
+    }
+
+    if ((int) ($facts['commissions'] ?? 0) > 0) {
+        $add('commissions', 'secondary', 'bi-people', array('string' => 'The affiliate commission of this order is voided.'));
+    }
+
+    if ((int) ($facts['event_places'] ?? 0) > 0) {
+        $add('event_places', 'secondary', 'bi-calendar-event', array('string' => 'The event places of this order are freed for others.'));
+    }
+
+    if ((int) ($facts['stock_lines'] ?? 0) > 0) {
+        $add('stock', 'warning', 'bi-box-seam', array('string' => 'The stock is not put back: correct it by hand.'));
+    }
+
+    $invoice = (string) ($facts['invoice'] ?? '');
+    if ($invoice !== '') {
+        $add('invoice', 'info', 'bi-receipt', array('string' => 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.', 'vars' => array($invoice)));
+    }
+
+    return $effects;
+}
+
+/**
+ * What a counter sale's Payment card says: only what the sale recorded.
+ * Without the ERP nothing records how it was paid, so it says "Paid at the
+ * counter"; with the ERP the receipts written against the order's invoice
+ * (pg_local_order_complete()) are the payment, and with none the card says
+ * so. A cancelled sale that took money says it goes back by hand, naming the
+ * receipts that stay.
+ *
+ * @param array $sale
+ *   'erp'       the ERP was on for the sale: its payment is the receipts
+ *   'receipts'  list of ['id' => cash id, 'method' => code, 'till' => name,
+ *               'amount' => minor units]
+ *   'total'     the order's total, minor units
+ *   'cancelled' the order is cancelled
+ * @return array 'title' lang() argument, 'paid' minor units recorded (null
+ *               when nothing records it), 'pill' null or [lang() argument,
+ *               tone] for the head, 'note' null or lang() argument
+ */
+function pg_order_view_counter_payment(array $sale)
+{
+    $erp = !empty($sale['erp']);
+    $receipts = isset($sale['receipts']) && is_array($sale['receipts']) ? $sale['receipts'] : array();
+    $total = (int) ($sale['total'] ?? 0);
+    $cancelled = !empty($sale['cancelled']);
+
+    if (!$erp) {
+        return array(
+            'title' => array('string' => 'Paid at the counter'),
+            'paid' => null,
+            'pill' => null,
+            'note' => ($cancelled && ($total > 0)) ? array('string' => 'Paid at the counter: give the money back by hand.') : null,
+        );
+    }
+
+    $paid = 0;
+    $numbers = array();
+    foreach ($receipts as $receipt) {
+        $paid += (int) ($receipt['amount'] ?? 0);
+        $numbers[] = '#' . (int) ($receipt['id'] ?? 0);
+    }
+
+    if ($numbers === array()) {
+        return array(
+            'title' => array('string' => 'No payment recorded'),
+            'paid' => 0,
+            'pill' => (!$cancelled && ($total > 0)) ? array(array('string' => 'Unpaid'), 'amber') : null,
+            'note' => null,
+        );
+    }
+
+    return array(
+        'title' => array('string' => 'Paid at the counter'),
+        'paid' => $paid,
+        'pill' => (!$cancelled && ($paid < $total)) ? array(array('string' => 'Partially paid'), 'amber') : null,
+        'note' => $cancelled
+            ? array(
+                'string' => (count($numbers) === 1)
+                    ? 'Paid at the counter: give the money back by hand. Receipt {var:1} stays in the ERP.'
+                    : 'Paid at the counter: give the money back by hand. Receipts {var:1} stay in the ERP.',
+                'vars' => array(implode(', ', $numbers)),
+            )
+            : null,
+    );
+}
+
+/**
+ * The word a counter sale's receipt row gives its way of paying
+ * (erp_cash_transactions.payment_method), as the till names it.
+ *
+ * @param string $method
+ * @return string lang() argument
+ */
+function pg_order_view_counter_method($method)
+{
+    $words = array(
+        'cash' => array('string' => 'Cash'),
+        'card' => array('string' => 'Card'),
+        'transfer' => array('string' => 'Bank transfer'),
+        'cheque' => array('string' => 'Cheque'),
+    );
+
+    return $words[(string) $method] ?? array('string' => 'Other');
+}
