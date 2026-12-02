@@ -9,6 +9,10 @@ module: health_gauge
 - `$alert` and the loader `pg_health_gauge_flow_script()` printed after the gauge belong to its flow, the animation of the bar (`system-status-gauge-flow.md`).
 - `pg_health_gauge_band($score, $palette)` (pure): a band's four stops for a dark card, four for a light one and the number's ink for each. Bands are cut under 25, 50, 80 and 90. `'classic'` is widget 2's palette and the default; `'dash'` is the new dashboard's (`dashboard-v2-status-card-look.md`). A palette changes only the custom properties on `.pg-health`, never the drawing.
 - `pg_system_status_chips($checks, $role, $detail_prefix)`: one chip per check, sorted fail, warn, priority, rest (`pg_system_status_order()`, pure); detail rows open under the chip in a panel `<prefix><slot>`, so a second chip list on one page passes its own prefix; `software_repair.php` is dropped for whoever that screen refuses (`notification-links.md`). `pg_system_status_detail_row()` draws a detail row for the chips and for widget 2's job panels.
+
+## How does an opened chip's row fit the card?
+- The sentence wraps (`.pg-job-panel-text`, no `text-truncate`); the time stays on the right, level with the first line (`align-items: flex-start`). `min-width: 0` on `.pg-job-slot` (backend.src.css) and on `.pg-dash-status-checks`, `.pg-dash-status-more[open]`, `.pg-dash-status-more-list` (pg_dash.src.css): before, an unwrapped row set the width of the whole chip list and ran past a 340 px card (#13007).
+- A row may bring its own `word` (in place of OK / Warning / Problem) and `href`; a `warn` row's dot is amber. The Alerts chip's rows and its note: `platform/ops-alerts-status-chip.md`.
 - `pg_changelog_dialog()` (`includes/fn/system_status.php`): the Release Notes dialog and its header button, built once by `welcome.php` and by the new card (its "Changes" button).
 
 ## What keeps widget 2 the same?

@@ -3834,6 +3834,14 @@ function get_system_status_checks()
     // tile opens into the last alert of each kind from the past week, which is
     // the one place an operator who deleted the bell entries can still see
     // what went out. No tile before the upgrade adds the switch.
+    //
+    // A row says when the alert was sent, and whether its problem still
+    // holds where this reading can tell cheaply: the backup age and the
+    // scheduled tasks read above, the object storage's failed calls (a small
+    // file the tile below reads too) and one grouped count of the open
+    // security findings, the rule the alert itself follows. The chip warns
+    // only while a row is still open. The rows carry the alert's code and no
+    // address: the link is chosen for the reader when the chip is drawn.
     if (function_exists('pg_ops_alert_recent') && pg_schema_has('config', 'ops_alerts')) {
 
         $alerts_href = OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/settings_maintenance.php#pgset-alerts';
@@ -3853,22 +3861,58 @@ function get_system_status_checks()
 
             $alerts_recent = pg_ops_alert_recent(7);
             $alerts_detail = array();
+            $alerts_states = array();
             $alerts_codes = pg_ops_alert_codes();
+            $alerts_facts = array(
+                'backup_age' => isset($backup_age_state) ? ($backup_age_state !== 'pass') : null,
+                'cron'       => (isset($cron_runs) && ($cron_runs !== null)) ? !empty($cron_stalled) : null,
+                'storage'    => null,
+                'security'   => null,
+            );
+
+            try {
+                if (isset($alerts_recent['storage_unreachable']) && function_exists('pg_os_health_recent') && pg_os_ready(pg_os_settings())) {
+                    $alerts_storage = pg_os_health_recent(time());
+                    $alerts_facts['storage'] = ($alerts_storage['count'] >= pg_os_health_threshold());
+                }
+                if (isset($alerts_recent['security_finding']) && function_exists('pg_security_open_counts') && pg_security_finding_ready()) {
+                    $alerts_facts['security'] = (pg_security_alert_text(pg_security_open_counts()) !== '');
+                }
+            } catch (\Throwable $e) {
+                // A fact that cannot be read leaves its row saying only Sent.
+            }
 
             foreach ($alerts_recent as $alerts_code => $alerts_row) {
+
+                $alerts_state = pg_ops_alert_row_state(pg_ops_alert_holds($alerts_code, $alerts_facts));
+                $alerts_states[] = $alerts_state;
+                $alerts_when = get_relative_time(array('timestamp' => $alerts_row['timestamp'], 'format' => 'plain_text'));
+
+                if ($alerts_state === 'sent') {
+                    $alerts_word = lang('Sent');
+                } else {
+                    $alerts_word = ($alerts_state === 'open') ? lang('Still open') : lang('Resolved');
+                    $alerts_when = lang(array('string' => 'Sent {var:1}', 'vars' => $alerts_when));
+                }
+
                 $alerts_detail[] = array(
-                    'label' => $alerts_row['label'] . (($alerts_row['detail'] !== '') ? ' - ' . $alerts_row['detail'] : ''),
-                    'state' => ($alerts_codes[$alerts_code]['type'] === 'error') ? 'fail' : 'warn',
-                    'when'  => get_relative_time(array('timestamp' => $alerts_row['timestamp'], 'format' => 'plain_text')),
+                    'label'      => $alerts_row['label'] . (($alerts_row['detail'] !== '') ? ' - ' . $alerts_row['detail'] : ''),
+                    'state'      => pg_ops_alert_row_dot($alerts_codes[$alerts_code]['type'], $alerts_state),
+                    'word'       => $alerts_word,
+                    'when'       => $alerts_when,
+                    'alert_code' => $alerts_code,
                 );
             }
 
             if ($alerts_detail) {
+                $alerts_color = pg_ops_alert_chip_color($alerts_states);
                 $output .= $makeIcon(
                     'bi-bell-fill',
-                    'fg-warning',
+                    $alerts_color,
                     'Operations Alerts',
-                    'Alerts were sent in the last seven days. Each problem is told at most once a day while it lasts.',
+                    ($alerts_color === 'fg-warning')
+                        ? 'The alerts sent in the last seven days are listed; at least one problem is still open. A resolved alert stays listed for a week.'
+                        : 'The alerts sent in the last seven days are listed. A resolved alert stays listed for a week.',
                     lang(array(
                         'string' => '{var:1} in 7 days',
                         'vars'   => pg_format_number(count($alerts_detail), 0),

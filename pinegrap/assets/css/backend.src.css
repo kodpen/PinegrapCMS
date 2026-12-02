@@ -8069,16 +8069,41 @@ button.pg-job-open {
 .pg-job-result {
   flex: 1 0 100%;
 }
+/* A flex item is as wide as its unwrapped text unless told otherwise: without
+   this a long row widened the opened panel, and the chip list with it, past
+   the card. */
+.pg-job-slot {
+  min-width: 0;
+}
 .pg-job-panel {
   padding-top: 2px;
 }
+/* The sentence wraps inside the card; the time stays on the right, level
+   with its first line. */
 .pg-job-panel-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
   padding: 3px 6px;
   border-radius: var(--pg-radius-sm);
+  font-size: 0.625rem;
+}
+.pg-job-panel-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+a.pg-job-panel-text {
+  color: inherit;
+  text-decoration: none;
+}
+a.pg-job-panel-text:hover,
+a.pg-job-panel-text:focus-visible {
+  text-decoration: underline;
+}
+.pg-job-panel-note {
+  margin: 0;
+  padding: 3px 6px;
   font-size: 0.625rem;
 }
 .pg-job-panel-row:nth-child(odd) {
