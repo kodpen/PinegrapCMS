@@ -506,7 +506,8 @@ if ($parent_id === 0) {
 
 // The kind stored: a question, staff's answer to the question it replies
 // to, or a comment.
-$parent_kind = ($parent_id > 0) ? pg_product_question_state($parent_id)['kind'] : '';
+$parent_state = ($parent_id > 0) ? pg_product_question_state($parent_id) : array('kind' => '', 'answer' => null);
+$parent_kind = $parent_state['kind'];
 $comment_kind = pg_product_question_post_kind(
     $kind_posted,
     $review_photo_thread,
@@ -522,6 +523,15 @@ if (!pg_product_question_parent_fits($comment_kind, $parent_kind)) {
     log_activity(pg_log_lang(array('string' => 'access denied to submit a comment to page ({var:1}) because the comment it replies to could not be found or is not visible to the visitor', 'vars' => $page_name)), $_SESSION['sessionusername'] ?? '');
     $liveform->add_error(lang(array('string' => 'Sorry, the {var:1} was not added, because the one it replies to could not be found.', 'vars' => $output_comment_label_lowercase)));
     $liveform->set_field('parent_id', array());
+    header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
+    exit();
+}
+
+// A question takes one answer: the Answer box, the API and the asker's mail
+// know only one, so a second written from the page is refused and the first
+// is changed on the question's screen.
+if (($comment_kind === 'answer') && ($parent_state['answer'] !== null)) {
+    $liveform->add_error(lang('This question already has an answer. Change it in the Answer box of the question on the Comments screen.'));
     header('Location: ' . URL_SCHEME . HOSTNAME . pg_safe_redirect_path($liveform->get_field_value('send_to')) . '#' . $form_names['anchor']);
     exit();
 }

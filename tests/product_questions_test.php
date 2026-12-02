@@ -262,7 +262,7 @@ function test_product_question_form_wiring()
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "\$form_names = pg_product_question_form_names(\$_POST['kind'] ?? '');\n\$liveform = new liveform(\$form_names['state'], \$_POST['page_id'] ?? 0);") !== false, 'a question is kept apart from a comment');
 	pg_assert_false(strpos($add, "'#software_add_comment'"), 'every refusal goes back to the form that posted');
-	pg_assert_same(4, substr_count($add, "'#' . \$form_names['anchor']"), 'the four refusals');
+	pg_assert_same(5, substr_count($add, "'#' . \$form_names['anchor']"), 'the five refusals');
 
 	$module = product_questions_test_source('includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');
@@ -298,4 +298,29 @@ function test_product_question_parent_fits()
 
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, 'pg_product_question_parent_fits($comment_kind, $parent_kind)') !== false, 'add_comment.php asks it');
+}
+
+// A question takes one answer: the widget offers no reply on an answered
+// question, and add_comment.php refuses a second answer from the page, which
+// the Answer box and the API never showed or changed while the asker's mail
+// quoted it.
+function test_product_question_answered_ids()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'question'),
+		array('id' => 2, 'kind' => 'answer', 'answer_of' => 1),
+		array('id' => 3, 'kind' => 'question'),
+		array('id' => 4, 'kind' => 'comment', 'answer_of' => 3),
+		array('id' => 5, 'kind' => 'answer', 'answer_of' => '7'),
+		'not a row',
+	);
+
+	pg_assert_same(array(1 => true, 7 => true), pg_product_question_answered_ids($rows), 'questions with an answer row');
+	pg_assert_same(array(), pg_product_question_answered_ids(null), 'no rows');
+
+	$add = product_questions_test_source('add_comment.php');
+	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$parent_state['answer'] !== null)) {") !== false, 'a second answer is refused');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, '!isset($answered_ids[$entry[\'id\']])') !== false, 'no reply control on an answered question');
 }

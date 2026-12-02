@@ -274,6 +274,32 @@ function pg_product_question_split($rows)
 }
 
 /**
+ * The questions that have an answer among the rows: their ids as keys.
+ * Pure.
+ *
+ * @param mixed $rows comment rows with kind and answer_of
+ * @return array question id => true
+ */
+function pg_product_question_answered_ids($rows)
+{
+    $ids = array();
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (!is_array($row) || !isset($row['kind']) || ($row['kind'] !== 'answer')) {
+            continue;
+        }
+
+        $of = _pg_comments_row_int($row, 'answer_of');
+
+        if ($of > 0) {
+            $ids[$of] = true;
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * The label a moderation list shows beside a comment's name, '' for a
  * comment. Pure.
  *
