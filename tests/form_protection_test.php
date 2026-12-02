@@ -227,11 +227,12 @@ function test_form_protection_retention_covers_sign_in_throttle()
 	pg_assert_same(3600, waf_rate_retention_seconds(0, -5), 'nonsense settings');
 }
 
-// The day counters: the custom form's per-address limit and E-mail a
-// Friend's ten e-mails a day per visitor address.
+// The day counters: the custom form's per-address limit, E-mail a Friend's
+// ten e-mails a day per visitor address, and the e-mail preferences page's
+// address confirmation mail per old and per new address.
 function test_form_protection_long_scopes()
 {
-	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400), waf_rate_long_scopes());
+	pg_assert_same(array('cfr' => 86400, 'eaf' => 86400, 'epo' => 86400, 'epn' => 86400), waf_rate_long_scopes());
 }
 
 // A "+tag" reaches the same inbox, and Gmail ignores dots in the name, so
