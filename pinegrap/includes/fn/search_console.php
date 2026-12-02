@@ -1165,6 +1165,10 @@ function pg_gsc_daily($from, $to)
 /**
  * The pages or the searches of a range, most clicks first.
  *
+ * Grouped by row_key, the hash of the exact text: the table's collation takes
+ * "ödev" and "odev", or "/Page" and "/page", for the same text, while Google
+ * counts them apart, so grouping by the column merged them under one name.
+ *
  * @param string $kind 'page' or 'query'
  * @return array name, clicks, impressions, ctr, position
  */
@@ -1174,13 +1178,13 @@ function pg_gsc_top($kind, $from, $to, $limit = 25)
 
     $rows = db_items(
         "SELECT
-            " . $column . " AS name,
+            MAX(" . $column . ") AS name,
             SUM(clicks) AS clicks,
             SUM(impressions) AS impressions,
             SUM(position * impressions) AS weighted
         FROM seo_search_daily
         WHERE kind = '" . (($kind === 'page') ? 'page' : 'query') . "' AND day BETWEEN '" . e($from) . "' AND '" . e($to) . "'
-        GROUP BY " . $column . "
+        GROUP BY row_key
         ORDER BY clicks DESC, impressions DESC
         LIMIT " . max(1, (int) $limit));
 

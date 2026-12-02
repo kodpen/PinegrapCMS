@@ -286,3 +286,18 @@ function test_gsc_first_window_covers_the_90_day_period_despite_the_delay()
 	pg_assert_same('2026-10-12', $range['to'], 'up to yesterday');
 }
 
+// seo_search_daily compares text with utf8mb4_unicode_ci, which takes "ödev"
+// and "odev", "ılık" and "ilik", "/Page" and "/page" for the same word. Google
+// counts them apart, so the top lists group by the row's own key, which keeps
+// every spelling Google gave apart, never by the text column.
+function test_gsc_top_lists_keep_every_spelling_apart()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$start = strpos($source, 'function pg_gsc_top(');
+	$body = substr($source, $start);
+
+	pg_assert_true(strpos($body, 'GROUP BY row_key') !== false, 'grouped by the row key');
+	pg_assert_true(strpos($body, 'GROUP BY " . $column') === false, 'not by the folded text');
+	pg_assert_same(true, pg_gsc_row_key('query', '', 'ödev') !== pg_gsc_row_key('query', '', 'odev'), 'the keys tell the spellings apart');
+	pg_assert_same(true, pg_gsc_row_key('page', 'https://example.com/Page', '') !== pg_gsc_row_key('page', 'https://example.com/page', ''), 'and the cases of an address');
+}
