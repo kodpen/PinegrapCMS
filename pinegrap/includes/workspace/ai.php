@@ -5191,7 +5191,7 @@ function ws_ai_key_post($liveform, $user, $username, $refuse = null)
         };
     }
 
-    require_once PG_FUNCTIONS_DIR . '/includes/api/keys.php';
+    pg_api_panel_require('keys');
 
     ws_ai_config(true);
 

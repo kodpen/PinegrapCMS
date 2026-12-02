@@ -3595,12 +3595,8 @@ function pg_account_menu($user, $options = array())
     $device_on = @mysqli_query(db::$con, "SELECT 1 FROM api_apps WHERE kind = 'device' AND status = 'active' AND (expires_at = 0 OR expires_at > " . time() . ") LIMIT 1");
 
     if ($device_on && (mysqli_num_rows($device_on) > 0)) {
-        if (!defined('PG_API_PANEL')) {
-            define('PG_API_PANEL', true);
-        }
-
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/scopes.php');
-        require_once(PG_FUNCTIONS_DIR . '/includes/api/devices.php');
+        pg_api_panel_require('scopes');
+        pg_api_panel_require('devices');
 
         if (api_device_account_has_rights($user)) {
             $output .= $row($software_url . '/device_pairing.php', 'bi-qr-code', lang('Pair a device'), $parent_target);

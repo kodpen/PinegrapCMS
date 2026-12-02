@@ -24,7 +24,7 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 | Loaded by | Gate |
 |---|---|
 | `functions.php` (every `includes/fn/` module, most helpers) | `PG_FUNCTIONS_DIR` |
-| the external API (`integration.php`, `oauth.php`, `mcp.php`) | `PG_API_ENTRY`; `if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL'))` when its panel screens (`api_settings.php`, `api_docs.php`, `connected_apps.php`) load it too |
+| the external API (`integration.php`, `oauth.php`, `mcp.php`) | `PG_API_ENTRY`; `if (!defined('PG_API_ENTRY') && !defined('PG_API_PANEL'))` when its panel screens load it too; panel code in a function loads it with `pg_api_panel_require()` (`api-panel-gate.md`) |
 | the upgrade and installer | `INSTALL_OR_UPDATE` (migration files) |
 | ERP (`includes/erp/bootstrap.php`) | `PG_ERP_ENTRY` |
 | settings cards (`settings_pane.php`, `includes/settings/screen.php`) | `PG_SETTINGS_ENTRY` |
