@@ -1982,12 +1982,12 @@ function pg_chat_render_page()
             #pg-chat-root .pg-chat-talk > .pg-chat-body { flex: 1 1 auto; }
             #pg-chat-root .pg-chat-empty { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; padding: 1.5rem; text-align: center; color: var(--pg-fg-2); }
             #pg-chat-root .pg-chat-row.pg-chat-row-current { background: var(--ws-soft); }
-            #pg-chat-root .pg-chat-back { display: none; }
+            #pg-chat-root .pg-chat-head-btn.pg-chat-back { display: none; }
             @media (max-width: 575.98px) {
                 #pg-chat-root.pg-chat-page { grid-template-columns: minmax(0, 1fr); }
                 #pg-chat-root.pg-chat-talking .pg-chat-list,
                 #pg-chat-root:not(.pg-chat-talking) .pg-chat-talk { display: none; }
-                #pg-chat-root .pg-chat-back { display: inline-flex; }
+                #pg-chat-root .pg-chat-head-btn.pg-chat-back { display: inline-flex; }
                 #pg-chat-root .pg-chat-head-btn { min-width: 32px; min-height: 32px; }
             }
             #pg-chat-root .pg-chat-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; }
@@ -2564,7 +2564,9 @@ function pg_chat_site_send($conversation_id, $body, $page_url)
                 'from_name' => (defined('TITLE') && TITLE != '') ? TITLE : lang('Live Support'),
                 'reply_to' => $reply_to,
                 'subject' => lang('New site chat message'),
-                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/welcome.php'
+                // The conversation itself on the chat page, as the push
+                // banners lead (pg_chat_unread_for_push()).
+                'body' => $preview . "\n\n" . URL_SCHEME . HOSTNAME_SETTING . PATH . SOFTWARE_DIRECTORY . '/conversations.php?chat=' . (int) $conversation['id']
             ));
         }
     }

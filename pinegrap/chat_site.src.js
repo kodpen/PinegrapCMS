@@ -87,6 +87,7 @@
         unread: 0,         // bubble badge count (server-side count)
         peerReadId: 0,     // the peer's read cursor (single/double tick)
         closed: false,     // operator closed: compose stays hidden
+        offlineLine: false, // the thread shows the offline note as a line
         pendingBody: ''
     };
 
@@ -1133,7 +1134,7 @@
                     return;
                 }
 
-                appendMessages([response.data]);
+                appendMessages([response.data], true);
             });
         };
 
@@ -1217,7 +1218,10 @@
     function setOperatorOnline(online) {
         state.operatorOnline = !!online;
         status.textContent = STR.subtitle + ' · ' + (state.operatorOnline ? STR.online : STR.offline);
-        setStyle(offlineNote, 'display', state.operatorOnline ? 'none' : 'block');
+        // The strip under the head says it until the thread does: the
+        // first message sent while nobody is online gets the same words as
+        // a line of the conversation, and the two are not shown together.
+        setStyle(offlineNote, 'display', (state.operatorOnline || state.offlineLine) ? 'none' : 'block');
     }
 
     // Messages arrive in two shapes: the site endpoints already say whose
@@ -1294,7 +1298,31 @@
         return fileLink;
     }
 
-    function appendMessages(list) {
+    // A line already drawn (by its id), and where a line belongs: before
+    // the first drawn line with a higher id, so a message the poll brings
+    // late still sits in the order it was written.
+    function drawnLine(id) {
+        return id ? messagesBox.querySelector('[data-pg-chat-id="' + id + '"]') : null;
+    }
+
+    function lineAfter(id) {
+        var next = null;
+        var node = messagesBox.lastChild;
+
+        while (node && node.getAttribute && (parseInt(node.getAttribute('data-pg-chat-id'), 10) || 0) > id) {
+            next = node;
+            node = node.previousSibling;
+        }
+
+        return next;
+    }
+
+    // own: the answer of a send or an upload. It draws the sender's line
+    // but leaves the poll's cursor where it was: a message the other side
+    // wrote between the last poll and this send has a lower id, and a
+    // cursor moved past it would never fetch it. The poll brings the own
+    // line again; a drawn id is skipped.
+    function appendMessages(list, own) {
         if (!list || !list.length) {
             return;
         }
@@ -1305,8 +1333,12 @@
         for (i = 0; i < list.length; i++) {
             var message = normalizeMessage(list[i]);
 
-            if (message.id > state.sinceId) {
+            if (!own && message.id > state.sinceId) {
                 state.sinceId = message.id;
+            }
+
+            if (drawnLine(message.id)) {
+                continue;
             }
 
             var row = el('div', 'pinegrap-chat-row');
@@ -1314,6 +1346,11 @@
 
             if (message.kind === 'system') {
                 cls += 'pinegrap-chat-system';
+
+                if (STR.offline_note && message.body === STR.offline_note) {
+                    state.offlineLine = true;
+                    setStyle(offlineNote, 'display', 'none');
+                }
             } else if (message.mine) {
                 cls += 'pinegrap-chat-mine';
             } else {
@@ -1342,7 +1379,12 @@
             }
 
             row.appendChild(bubble);
-            messagesBox.appendChild(row);
+
+            if (message.id) {
+                row.setAttribute('data-pg-chat-id', message.id);
+            }
+
+            messagesBox.insertBefore(row, message.id ? lineAfter(message.id) : null);
         }
 
         updateTicks();
@@ -1384,7 +1426,10 @@
 
     var closedNote = null;
 
-    function markConversationClosed() {
+    // lineShown: the poll that saw the close also drew the server's own
+    // closing line ("Conversation closed."), so a second note saying the
+    // same is left out; only the new-chat button follows it.
+    function markConversationClosed(lineShown) {
         state.conversationId = 0;
         state.sinceId = 0;
         state.closed = true;
@@ -1402,7 +1447,11 @@
 
         if (!closedNote) {
             closedNote = el('div', 'pinegrap-chat-row');
-            closedNote.appendChild(el('div', 'pinegrap-chat-msg pinegrap-chat-system', STR.closed));
+
+            if (!lineShown) {
+                closedNote.appendChild(el('div', 'pinegrap-chat-msg pinegrap-chat-system', STR.closed));
+            }
+
             messagesBox.appendChild(closedNote);
 
             var newChatButton = el('button', 'pinegrap-chat-newchat', STR.new_chat);
@@ -1420,9 +1469,11 @@
         state.sinceId = 0;
         state.peerReadId = 0;
         state.unread = 0;
+        state.offlineLine = false;
         closedNote = null;
 
         messagesBox.textContent = '';
+        setOperatorOnline(state.operatorOnline);
         setStyle(compose, 'display', '');
         setStyle(typingLine, 'display', 'none');
         updateBadge();
@@ -1691,7 +1742,11 @@
             if (response.data.status === 'closed') {
                 // Operator closed: the compose area is hidden permanently; a
                 // new conversation starts only through the new-chat button.
-                markConversationClosed();
+                // The closing line is the conversation's last message, so a
+                // poll that brought it ends on a system line.
+                var fetched = response.data.messages || [];
+
+                markConversationClosed(fetched.length > 0 && fetched[fetched.length - 1].kind === 'system');
             }
         });
     }
@@ -1815,7 +1870,7 @@
             refreshSendState();
             toggleEmoji(false);
             state.conversationId = response.data.conversation_id;
-            appendMessages(response.data.messages || []);
+            appendMessages(response.data.messages || [], true);
             setOperatorOnline(response.data.operator_online);
 
             // The first message is on its way, so there is now a
@@ -2310,7 +2365,7 @@
             autoGrow();
             refreshSendState();
             toggleEmoji(false);
-            appendMessages([response.data]);
+            appendMessages([response.data], true);
             updateConversationHeader();
             schedulePoll();
         });
