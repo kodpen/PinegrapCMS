@@ -169,6 +169,31 @@
             if (card) {
                 card.click();
             }
+
+            return;
+        }
+
+        // Opened: one backup row is chosen, the first that can be restored
+        // unless one already is.
+        if (!way.querySelector('.pg-install-backup.selected')) {
+            var row = way.querySelector('.pg-install-backup:not(.disabled)');
+
+            if (row) {
+                row.click();
+            } else {
+                // No backup to restore: nothing is chosen, so Continue says so
+                // instead of installing a new site.
+                var holder = document.getElementById('pg_source_new_site');
+                var folder = document.getElementById('install_from_folder');
+
+                if (holder) {
+                    holder.classList.remove('selected');
+                }
+
+                if (folder) {
+                    folder.value = '';
+                }
+            }
         }
     }
 

@@ -90,7 +90,7 @@ function pg_install_ui_checks($checks)
 }
 
 // $sources is the restore way as the page builds it (the unfinished restore
-// notice, the source cards, the upload area); $restore_open shows it at once
+// notice, the backup rows, the upload area); $restore_open shows it at once
 // (a backup chosen, an unfinished restore, or no new site to install).
 function pg_install_ui_language_step($args)
 {
@@ -126,7 +126,6 @@ function pg_install_ui_language_step($args)
         . pg_install_ui_checks($args['checks'])
         . $output_restore_toggle
         . '<div class="pg-install-restore' . ($args['restore_open'] ? '' : ' d-none') . '" id="pg_restore_way">'
-        . '<div class="pg-group-label" id="pg_source_heading">' . h(lang('A new site or a backup')) . '</div>'
         . $args['sources']
         . '</div>';
 

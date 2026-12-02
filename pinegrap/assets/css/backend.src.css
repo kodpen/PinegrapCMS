@@ -40933,6 +40933,124 @@ button.pg-var-chip:focus-visible {
   margin: 0;
 }
 
+/* The installer's run, result and restore way (includes/install/run.php):
+   the run takes the Summary's column (its rows and foot give way), what
+   runs now over the bar, the steps as the server checks' rows ticking live,
+   the green Result line with the actions under it, a fault with Try again,
+   the backups as rows in one frame and the upload's drop area under them. */
+.pg-install-running > .pg-install-body {
+  display: none;
+}
+.pg-install-run {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.pg-install-running > .pg-install-run {
+  margin-top: 0;
+}
+.pg-install-run-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pg-install-run-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--pg-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-install-run-bar {
+  height: 6px;
+}
+.pg-install-run-list {
+  max-height: 360px;
+  overflow: auto;
+}
+.pg-install-run-list > .pg-install-check > .pg-text-meta {
+  flex: none;
+}
+.pg-install-run-list:empty {
+  display: none;
+}
+#pg_run_result:empty {
+  display: none;
+}
+/* Once the run has its result, the result leads and the steps follow; what
+   ran last and the full bar have nothing more to say. */
+#pg_run_result {
+  order: -1;
+}
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-now,
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-bar {
+  display: none;
+}
+#pg_run_result:focus {
+  outline: none;
+}
+.pg-install-result,
+.pg-install-fault {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.pg-install-result > p {
+  margin: 0;
+}
+.pg-install-result-person .bi {
+  color: var(--pg-tone-teal);
+}
+.pg-install-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pg-install-backups > .pg-source.pg-install-backup {
+  align-items: center;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.pg-install-backups > .pg-source.pg-install-backup + .pg-install-backup {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-install-backups > .pg-source.pg-install-backup.selected {
+  background: color-mix(in srgb, var(--pg-accent) 8%, transparent);
+}
+.pg-install-backup-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.pg-install-backup-text > .pg-list-row-title {
+  overflow-wrap: anywhere;
+}
+.pg-install-backup.disabled .pg-install-backup-text {
+  cursor: not-allowed;
+}
+.pg-install-drop {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pg-install-drop > .bi {
+  color: var(--pg-accent);
+  font-size: 24px;
+}
+.pg-install-drop > p {
+  margin: 0;
+}
+.pg-install-drop-file {
+  max-width: 100%;
+  font-size: var(--pg-text-2);
+}
+
 /* The installer's Design step (includes/install/design.php): the purpose
    chips beside the search, the chosen template's block with its preview,
    look and palette, the tiles (2 a row, 3 from 768, 4 from 1280, 5 from

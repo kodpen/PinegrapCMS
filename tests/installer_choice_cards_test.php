@@ -2,9 +2,9 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Tests that the installer's choice cards work from the keyboard: the
- * starter site, server backup, upload and design cards each hold a visually
- * hidden radio in a named group, so they take focus, show the panel ring and
+ * Tests that the installer's choices work from the keyboard: the backups
+ * on the server are radio rows in a named group, and the design cards each
+ * hold a visually hidden radio in a named group, so they take focus, show the panel ring and
  * are chosen with Space, Enter or the arrow keys, and a focused colour
  * swatch keeps the ring that marks it as chosen.
  *
@@ -18,6 +18,8 @@ if (!defined('PG_TEST_RUNNER')) {
 	exit;
 }
 
+require_once PG_FUNCTIONS_DIR . '/includes/install/run.php';
+
 function installer_choice_cards_source()
 {
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
@@ -29,16 +31,22 @@ function installer_choice_cards_source()
 	return $source;
 }
 
-function test_installer_source_cards_are_a_radio_group()
+function test_installer_backup_rows_are_a_radio_group()
 {
 	$php = installer_choice_cards_source();
 
-	pg_assert_contains('<div class="pg-install-sources" role="radiogroup" aria-labelledby="pg_source_heading">\' . $output_starter_sites . $output_backup_source . $output_upload_source . \'</div>\' . $output_upload_area', $php, 'the source cards are one named group and the upload area sits after it');
-	pg_assert_contains('<div class="pg-group-label" id="pg_source_heading">', $php, 'the group is named by its label');
-	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" aria-labelledby="pg_source_starter"\' . (($output_starter_site_selected != \'\') ? \' checked\' : \'\') . \'>', $php, 'the new site card holds a radio checked with the card');
-	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="backup" aria-labelledby="pg_source_backup"', $php, 'the server backup card holds a radio');
-	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="upload" aria-labelledby="pg_source_upload">', $php, 'the upload card holds a radio');
-	pg_assert_contains("\$output_upload_area = '\n\t\t<div class=\"pg-drop d-none\" id=\"pg_zip_area\">", $php, 'the upload area is built apart from its card');
+	pg_assert_contains('$output_starter_sites . $output_backup_source . $output_upload_area', $php, 'the backups, then the upload under them');
+	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_source_choice" value="starter" tabindex="-1"', $php, 'the new site holder keeps its radio, chosen by the toggle');
+	pg_assert_contains('$output_backup_source = pg_install_ui_backup_rows($install_backup_rows, $install_backup_selected);', $php, 'the backups are rows');
+
+	$rows = pg_install_ui_backup_rows(array(
+		array('folder' => 'site-2026', 'modified' => 0, 'installable' => true, 'problem' => '', 'size' => '12 MB', 'version' => '2026.11.0'),
+		array('folder' => 'broken', 'modified' => 0, 'installable' => false, 'problem' => 'no database file'),
+	), 'site-2026');
+
+	pg_assert_contains('role="radiogroup" aria-labelledby="pg_backups_heading"', $rows, 'one named group');
+	pg_assert_contains('<input type="radio" class="pg-choice-input radio" name="pg_source_choice" value="backup" id="pg_backup_1" aria-describedby="pg_backup_1_line" checked>', $rows, 'the chosen backup is checked');
+	pg_assert_contains('id="pg_backup_2" aria-describedby="pg_backup_2_line" disabled>', $rows, 'one that cannot be restored is disabled');
 }
 
 function test_installer_design_cards_are_a_radio_group()
@@ -62,7 +70,7 @@ function test_installer_choice_cards_follow_the_keyboard()
 	pg_assert_contains('$(".pg-source .pg-choice-input").on("change", function() {', $php, 'Space and the arrow keys choose through the radio');
 	pg_assert_contains('$(".pg-source .pg-choice-input").on("keydown", function(event) {', $php, 'Enter chooses the focused card');
 	pg_assert_contains('if (event.key !== "Enter") { return; }', $php, 'only Enter is taken over');
-	pg_assert_contains('pg_install_select_source($(this).closest(".pg-source")[0]);', $php, 'changing the server backup chooses its card');
+	pg_assert_contains('$("#install_from_folder").val($(element).attr("data-folder"));', $php, 'choosing a backup row restores its folder');
 }
 
 function test_installer_choice_cards_show_focus()

@@ -1952,6 +1952,7 @@
     "Please deliver it": "Lütfen teslim edin",
     "Please deliver the order to the door.": "Lütfen sipariş kapıda teslim alınsın.",
     "Please do not close this window. Depending on the server this takes between ten seconds and a minute, and the steps are listed when it is done.": "Lütfen bu pencereyi kapatmayın. Sunucuya göre on saniye ile bir dakika arasında sürer; bittiğinde adımlar listelenir.",
+    "Please do not close this window. Each step is listed as it is done.": "Lütfen bu pencereyi kapatmayın. Her adım bittikçe listelenir.",
     "Please enable cookies in your web browser and then <a href=\"javascript:history.go(-1)\">go back</a> and try again.": "Lütfen web tarayıcınızda çerezleri etkinleştirin ve ardından <a href=\"javascript:history.go(-1)\">geri gidin</a> ve tekrar deneyin.",
     "Please enter a VKN or TCKN.": "Lütfen bir VKN veya TCKN girin.",
     "Please enter a keyword or phrase to search.": "Aramak için lütfen bir anahtar kelime veya ifade girin.",
