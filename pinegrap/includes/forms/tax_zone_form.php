@@ -417,7 +417,7 @@ function pg_tax_zone_form_overlap_box(array $lines)
         return '';
     }
 
-    $content = '<h5 class="alert-heading description">' . liveform::alert_icon('bi-exclamation-circle-fill', true) . h(lang('Another tax zone covers the same places')) . ':</h5>';
+    $content = '<p class="alert-heading description fw-bold mb-2">' . liveform::alert_icon('bi-exclamation-circle-fill', true) . h(lang('Another tax zone covers the same places')) . ':</p>';
 
     foreach ($lines as $line) {
         $content .= '<p class="warning">' . h($line) . '</p>';
