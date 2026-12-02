@@ -2666,6 +2666,8 @@
     "No team member is called @{var:1}.": "Ekipte @{var:1} adlı kimse yok.",
     "No telescope night is planned yet. Follow the news for the next one.": "Henüz planlanmış bir teleskop gecesi yok. Bir sonrakini haberlerden takip edin.",
     "No template": "Şablonsuz",
+    "No template is made for this purpose yet; every template is shown.": "Bu amaç için henüz şablon yapılmadı; tüm şablonlar gösteriliyor.",
+    "No template matches the search.": "Aramaya uyan şablon yok.",
     "No template yet": "Henüz şablon yok",
     "No template yet.": "Henüz şablon yok.",
     "No templates on the account yet. Templates made in WhatsApp Manager show here once Meta lists them.": "Hesapta henüz şablon yok. WhatsApp Yöneticisi'nde oluşturulan şablonlar Meta listelediğinde burada görünür.",

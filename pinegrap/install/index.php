@@ -308,6 +308,7 @@ require_once(dirname(__FILE__) . '/../includes/install/frame.php');
 require_once(dirname(__FILE__) . '/../includes/install/language.php');
 require_once(dirname(__FILE__) . '/../includes/install/database.php');
 require_once(dirname(__FILE__) . '/../includes/install/administrator.php');
+require_once(dirname(__FILE__) . '/../includes/install/design.php');
 require_once(dirname(__FILE__) . '/../includes/install/summary.php');
 
 // The firewall's functions, which the sign-in throttle counts with: the unlock form below
@@ -2894,7 +2895,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 	$install_design_selected = (string) $liveform->get_field_value('design_template');
 
-	if (($install_design_selected != 'standard') && (!isset($install_design_templates[$install_design_selected]))) {
+	if (!in_array($install_design_selected, array('standard', 'later'), true) && (!isset($install_design_templates[$install_design_selected]))) {
 
 		$install_design_selected = (count($install_design_templates) > 0) ? key($install_design_templates) : 'standard';
 
@@ -2905,6 +2906,8 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 	$output_designer_scripts = json_encode(array_values(pg_js_bundle_urls('assets/js/style_designer.min.js')), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
 
 	$output_design_choices = '';
+
+	$install_design_purposes = array();
 
 	// the first template is the one recommended
 	$design_template_number = 0;
@@ -2937,8 +2940,11 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		$design_template_selected = ($install_design_selected == $design_template['id']);
 
+		// The purpose the template is made for, which the chips filter by.
+		$install_design_purposes[$design_template['id']] = pg_launch_journey_template_purpose($design_template['id']);
+
 		$output_design_choices .= '
-			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
+			<div class="pg-source pg-design pg-design-template pg-design-tile mb-0' . ($design_template_selected ? ' selected' : '') . '" data-design="' . h($design_template['id']) . '" data-purpose="' . h($install_design_purposes[$design_template['id']]) . '" data-kinds="' . h(json_encode(pg_design_template_starter_kinds($design_template, true))) . '" data-home="' . h($design_template_home) . '" data-look="' . h($design_template_look) . '" data-palette="' . h($design_template_palette) . '" data-icon="' . h($design_template_summary['icon']) . '" data-pages="' . h(lang(array('string' => '{var:1} pages', 'vars' => count($design_template_summary['pages'])))) . '" data-description="' . h($design_template_summary['description']) . '" data-highlights="' . h(json_encode($design_template_summary['highlights'])) . '">
 				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="' . h($design_template['id']) . '" aria-labelledby="pg_design_name_' . $design_template_number . '"' . ($design_template_selected ? ' checked' : '') . '>
 				<div class="pg-design-tile-picture">
 					' . pg_design_live_picture($design_template_picture, array(
@@ -2954,16 +2960,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			</div>';
 
 	}
-
-	$output_design_standard = '
-			<div class="pg-source pg-design pg-design-standard mb-0' . (($install_design_selected == 'standard') ? ' selected' : '') . '" id="pg_design_standard" data-design="standard">
-				<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="standard" aria-labelledby="pg_design_name_standard"' . (($install_design_selected == 'standard') ? ' checked' : '') . '>
-				<span class="pg-radio"></span>
-				<div class="flex-grow-1">
-					<div class="fw-semibold pg-design-name" id="pg_design_name_standard"><i class="bi bi-box-seam me-1 fg-primary"></i>' . lang('Standard installation') . '</div>
-					<div class="small fg-secondary">' . lang('The starter site is installed with its own classic pages; they are not built in the Page Design Studio.') . '</div>
-				</div>
-			</div>';
 
 	// The look and the colour palette a template is installed in, the same choices the
 	// template dialog of the editor offers (pg_designer_template_theme_picker()), without the
@@ -3012,8 +3008,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 
 		$design_theme_number++;
 
-		$output_design_looks .= '<input type="radio" class="btn-check" name="design_template_look" id="pg_design_look_' . $design_theme_number . '" value="' . h($design_look_key) . '" data-name="' . h($design_look['name']) . '"' . (($design_look_key === $install_design_look) ? ' checked' : '') . ' autocomplete="off">'
-			. '<label class="btn btn-sm btn-outline theme-secondary rounded-pill" for="pg_design_look_' . $design_theme_number . '" title="' . h($design_look['description']) . '">' . h($design_look['name']) . '</label>';
+		$output_design_looks .= '<label class="pg-seg-item" title="' . h($design_look['description']) . '"><input type="radio" class="visually-hidden" name="design_template_look" id="pg_design_look_' . $design_theme_number . '" value="' . h($design_look_key) . '" data-name="' . h($design_look['name']) . '"' . (($design_look_key === $install_design_look) ? ' checked' : '') . ' autocomplete="off">' . h($design_look['name']) . '</label>';
 
 	}
 
@@ -3137,38 +3132,6 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 		.pg-source.selected { border-color: var(--pg-primary); background: color-mix(in srgb, var(--pg-primary) 8%, transparent); }
 		.pg-source.disabled { opacity: .55; cursor: not-allowed; }
 		.pg-source:has(> .pg-choice-input:focus-visible) { outline: 2px solid var(--pg-primary-ink); outline-offset: 2px; }
-		.pg-design-points li { display: flex; gap: .4rem; margin-top: .2rem; }
-		.pg-design-custom { padding: 1rem; border: 1px solid var(--pg-border-color); border-radius: 1rem; background: var(--pg-bg-1); }
-		.pg-design-chosen:not(.d-none) { display: grid; gap: 1.15rem; grid-template-columns: minmax(0, 1fr); }
-		@media (min-width: 1280px) { .pg-design-chosen:not(.d-none) { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); } }
-		.pg-design-chosen-description { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-		.pg-design-chosen summary { cursor: pointer; }
-		.pg-design-frame-open { position: absolute; inset: 0; }
-		.pg-design-frame:not(.pg-mobile) iframe { pointer-events: none; }
-		.pg-design-frame.pg-mobile .pg-design-frame-open { display: none; }
-		.pg-design-tour-link { position: absolute; right: .75rem; bottom: .75rem; box-shadow: 0 .25rem .75rem color-mix(in srgb, #000 18%, transparent); }
-		.pg-design-tiles { display: grid; gap: .75rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-		@media (min-width: 768px) { .pg-design-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-		@media (min-width: 1280px) { .pg-design-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-		@media (min-width: 1536px) { .pg-design-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-		.pg-source.pg-design-tile { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; overflow: hidden; border-radius: .75rem; }
-		.pg-design-tile-picture { position: relative; }
-		.pg-design-tile .pg-live-picture { border: 0; border-bottom: 1px solid var(--pg-border-color); border-radius: 0; }
-		.pg-design-tile-badge { position: absolute; top: .4rem; left: .4rem; }
-		.pg-design-tile-check { position: absolute; top: .4rem; right: .4rem; display: none; width: 1.5rem; height: 1.5rem; align-items: center; justify-content: center; border-radius: 50%; background: var(--pg-primary); color: var(--pg-bg-body); }
-		.pg-design-tile.selected .pg-design-tile-check { display: inline-flex; }
-		.pg-design-tile-text { padding: .5rem .65rem .6rem; min-width: 0; }
-		.pg-design-standard { border-style: dashed; }
-		.pg-design-swatch { display: inline-flex; width: 28px; height: 28px; padding: 0; border-radius: 50%; overflow: hidden; border: 2px solid transparent; transform: rotate(-45deg); box-shadow: 0 0 0 1px var(--pg-border-color); cursor: pointer; }
-		.pg-design-swatch i { flex: 1; }
-		.btn-check:checked + .pg-design-swatch { border-color: var(--pg-bg-body); box-shadow: 0 0 0 2px var(--pg-fg-emphasis); }
-		.btn-check:focus-visible + .pg-design-swatch { outline: 2px solid var(--pg-primary-ink); outline-offset: 3px; }
-		.pg-design-frame { position: relative; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--pg-border-color); border-radius: .75rem; background: var(--pg-bg-body); }
-		.pg-design-frame iframe { position: absolute; top: 0; left: 0; width: 1280px; height: 800px; border: 0; transform-origin: 0 0; background: #fff; }
-		.pg-design-frame.pg-mobile { aspect-ratio: auto; height: 34rem; background: var(--pg-bg-2); }
-		.pg-design-frame.pg-mobile iframe { left: 50%; width: 390px; height: 100%; margin-left: -195px; transform: none; box-shadow: 0 0 0 1px var(--pg-border-color); }
-		.pg-design-frame-wait { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: color-mix(in srgb, var(--pg-bg-body) 70%, transparent); font-size: .875rem; }
-		.pg-design-frame.pg-loading .pg-design-frame-wait { display: flex; }
 		.pg-radio {
 			width: 20px;
 			height: 20px;
@@ -3312,76 +3275,24 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 						' . pg_install_ui_database_step($liveform) . '
 						' . pg_install_ui_administrator_step($liveform) . '
 
-							<div class="pg-step-panel" data-panel="4">
-								<div class="card mb-7">
-									<div class="card-header bg-reset border-0 text-uppercase h5 fg-primary fw-bold">
-										<i class="bi bi-palette me-3"></i>' . lang('Site Design') . '
-									</div>
-									<div class="card-body">
-										<p class="fg-secondary mb-1">' . lang('How should the site look after the installation?') . '</p>
-										<p class="small fg-secondary d-flex gap-3"><i class="bi bi-magic fg-primary" aria-hidden="true"></i><span>' . lang('Every template is edited in the Page Design Studio; the look and the colours change with a click, and it fits every screen.') . '</span></p>
-										<div class="alert theme-secondary small d-flex gap-3 d-none" id="pg_design_only_starter">
-											<i class="bi bi-info-circle"></i>
-											<div>' . lang('A design template can be used with a starter site only. A backup or a zip file is restored exactly as it was.') . '</div>
-										</div>
-										' . $liveform->output_field(array(
-										'type' => 'hidden',
-										'id' => 'design_template',
-										'name' => 'design_template'
-										)) . '
-										<input type="hidden" name="design_template_starters" id="design_template_starters" value="">
-										<div class="pg-design-custom pg-design-chosen mb-5 d-none" id="pg_design_custom">
-											<div class="pg-design-chosen-picture">
-												<div class="pg-design-frame" id="pg_design_frame_box">
-													<iframe id="pg_design_frame" title="' . h(lang('Preview')) . '" sandbox="allow-scripts" tabindex="-1"></iframe>
-													<div class="pg-design-frame-wait"><span class="spinner-border spinner-border-sm me-3"></span>' . lang('Loading') . '</div>
-													<a class="pg-design-frame-open" id="pg_design_tour_cover" href="#" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true"></a>
-													<a class="btn btn-sm btn-solid theme-primary rounded-pill pg-design-tour-link" id="pg_design_tour" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right me-1"></i>' . lang('See all pages in a new tab') . '</a>
-												</div>
-											</div>
-											<div class="pg-design-chosen-text">
-												<div class="d-flex align-items-start gap-3 mb-1">
-													<div class="fw-semibold fs-lg flex-grow-1"><i class="bi me-1" id="pg_design_chosen_icon" aria-hidden="true"></i><span id="pg_design_chosen_name"></span> <span class="badge theme-secondary align-middle" id="pg_design_chosen_pages"></span></div>
-													<div class="btn-group btn-group-sm" role="group" aria-label="' . h(lang('Preview')) . '">
-														<button type="button" class="btn btn-outline theme-secondary active" id="pg_design_desktop" title="' . lang('Desktop') . '" aria-pressed="true"><i class="bi bi-display"></i><span class="visually-hidden">' . lang('Desktop') . '</span></button>
-														<button type="button" class="btn btn-outline theme-secondary" id="pg_design_mobile" title="' . lang('Mobile') . '" aria-pressed="false"><i class="bi bi-phone"></i><span class="visually-hidden">' . lang('Mobile') . '</span></button>
-													</div>
-												</div>
-												<div class="small fg-secondary pg-design-chosen-description" id="pg_design_chosen_description"></div>
-												<details class="small mt-3" id="pg_design_chosen_more">
-													<summary class="fg-primary">' . lang('What this template has') . '</summary>
-													<ul class="pg-design-points list-unstyled fg-secondary mb-0 mt-1" id="pg_design_chosen_points"></ul>
-												</details>
-												<div class="mt-5">
-													<div class="small fw-semibold mb-1">' . lang('Look') . ' <span class="fw-normal fg-secondary">— ' . lang('corners, shadows, type and buttons') . '</span></div>
-													<div class="d-flex flex-wrap gap-1" role="radiogroup" aria-label="' . h(lang('Look')) . '">' . $output_design_looks . '</div>
-												</div>
-												<div class="mt-5">
-													<div class="small fw-semibold mb-1">' . lang('Colour palette') . ' <span class="fw-normal fg-secondary">— <span id="pg_design_palette_name"></span></span></div>
-													<div class="d-flex flex-wrap gap-3" role="radiogroup" aria-label="' . h(lang('Colour palette')) . '">' . $output_design_palettes . '</div>
-												</div>
-												<div class="form-text">' . lang('You can change both later in the editor, under Settings, Design, Theme.') . '</div>
-											</div>
-										</div>
-										<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-3 mb-3">
-											<div class="fw-semibold">' . lang('Templates') . ' <span class="fw-normal fg-secondary">' . count($install_design_templates) . '</span></div>
-											<div class="small fg-secondary">' . lang('Click a template; its home page opens above.') . '</div>
-										</div>
-										<div role="radiogroup" aria-label="' . h(lang('Site Design')) . '">
-											<div class="pg-design-tiles">' . $output_design_choices . '</div>
-											<div class="mt-5">' . $output_design_standard . '</div>
-										</div>
-										<div class="alert theme-primary small d-flex gap-3 mt-5 mb-0">
-											<i class="bi bi-info-circle"></i>
-											<div>' . lang('With a design template the pages and page styles of the starter site are not installed. The template\'s pages are published as a new design of the Page Design Studio and its home page becomes the home page of the site. Products, settings and the rest of the starter content are installed as usual.') . '</div>
-										</div>
-										<div class="d-flex justify-content-between mt-5">
-											<button type="button" class="btn btn-outline theme-secondary pg-previous"><i class="bi bi-arrow-left me-1"></i>' . lang('Back') . '</button>
-											<button type="button" class="btn btn-solid theme-primary pg-install-next">' . lang('Continue') . '<i class="bi bi-arrow-right ms-1"></i></button>
-										</div>
-									</div>
-								</div>
-							</div>
+						' . pg_install_ui_design_step(array(
+							'purposes' => pg_install_ui_design_purposes($install_design_purposes, pg_launch_journey_purpose_cards()),
+							'purpose' => pg_install_site_purpose($liveform->get_field_value('site_purpose')),
+							'hidden' => $liveform->output_field(array(
+								'type' => 'hidden',
+								'id' => 'design_template',
+								'name' => 'design_template'
+							)) . $liveform->output_field(array(
+								'type' => 'hidden',
+								'id' => 'site_purpose',
+								'name' => 'site_purpose'
+							)) . '<input type="hidden" name="design_template_starters" id="design_template_starters" value="">',
+							'looks' => $output_design_looks,
+							'palettes' => $output_design_palettes,
+							'tiles' => $output_design_choices,
+							'count' => count($install_design_templates),
+							'selected' => $install_design_selected
+						)) . '
 
 						' . pg_install_ui_summary_step($reinstallation_verification, '
 										<div class="d-none" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">
@@ -4223,7 +4134,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			$("#pg_review_design_row").toggleClass("d-none", !starter);
 			$("#pg_review_backup_row").toggleClass("d-none", starter);
 			$("#pg_review_backup").text(starter ? "-" : ($("#install_from_folder").val() || "-"));
-			var review_design = $.trim($(".pg-design.selected .pg-design-name").first().text()) || "-";
+			var review_design = $(".pg-design.selected").attr("data-review") || $.trim($(".pg-design.selected .pg-design-name").first().text()) || "-";
 			if ($(".pg-design.selected").hasClass("pg-design-template")) {
 				review_design += " · " + ($("input[name=design_template_look]:checked").attr("data-name") || "") + " · " + ($("input[name=design_template_palette]:checked").attr("data-name") || "");
 			}
@@ -4253,6 +4164,7 @@ if ((!isset($_POST['submit'])) && ($automated_upgrade == false)) {
 			if ((!element) || ($(element).hasClass("disabled"))) { return; }
 			$(".pg-design").removeClass("selected");
 			$(element).addClass("selected");
+			$("#pg_design_standard").attr("aria-pressed", ($(element).attr("id") === "pg_design_standard") ? "true" : "false");
 			if ((apply_theme) && ($(element).hasClass("pg-design-template"))) { pg_install_apply_template_theme($(element)); }
 			$(element).find(".pg-choice-input").prop("checked", true);
 			$("#design_template").val($(element).attr("data-design"));
@@ -5168,7 +5080,9 @@ else {
 
 		$install_design_palette = '';
 
-		if (($liveform->get_field_value('design_template') != '') && ($liveform->get_field_value('design_template') != 'standard')) {
+		// "standard" is the classic sample site and "later" the starter's own pages too, the
+		// design chosen later in the panel; neither is a template.
+		if (!in_array((string) $liveform->get_field_value('design_template'), array('', 'standard', 'later'), true)) {
 
 			// The templates are read the way the design step offered them: both starter sites
 			// ship with the shop switched on, so a template made for the shop (Online Store,
@@ -6344,6 +6258,12 @@ else {
 			$user_id,
 			$install_admin_created,
 			($install_design_template != '') ? array('template' => $install_design_template, 'name' => $install_design_template_row['name'], 'starters' => $install_design_starters, 'look' => $install_design_look, 'palette' => $install_design_palette) : null);
+
+		// What the Design step answered for the site's first day: its purpose, and whether the
+		// design is chosen later in the panel. A template's own design leaves no "later".
+		$install_restore['owed']['answers'] = (get_starter_site_language($install_directory_path) !== '')
+			? pg_install_first_day_answers($liveform->get_field_value('site_purpose'), ($install_design_template != '') ? 'template' : $liveform->get_field_value('design_template'))
+			: array();
 
 		$install_restore_save();
 

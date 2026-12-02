@@ -34,6 +34,8 @@ function pg_install_owed_keys()
         'new_site_mark',
         'design_template',
         'shipping_mail',
+        'site_purpose',
+        'design_later',
     );
 }
 
@@ -104,6 +106,8 @@ function pg_install_owed_pending($owed)
         'new_site_mark' => $starter,
         'design_template' => $starter && $design,
         'shipping_mail' => $starter && !$design,
+        'site_purpose' => $starter && isset($owed['answers']['purpose']) && ((string) $owed['answers']['purpose'] !== ''),
+        'design_later' => $starter && !$design && !empty($owed['answers']['design_later']),
     );
 
     $pending = array();
@@ -300,6 +304,16 @@ function pg_install_owed_step($key, array $owed)
             if (in_array(pg_install_order_shipped_mail($language, $user_id), array('enable', 'add'), true)) {
                 $answer['line'] = array(lang('Switched on the shipping e-mail'), lang('My Campaign Profiles'), 'ok');
             }
+            break;
+
+        // The Design step's answers (pg_install_first_day_answers()): what the site is
+        // for, and the design chosen later in the panel.
+        case 'site_purpose':
+            $answer['line'] = pg_install_site_purpose_write($owed['answers']['purpose']);
+            break;
+
+        case 'design_later':
+            $answer['line'] = pg_install_design_later_write(time());
             break;
     }
 

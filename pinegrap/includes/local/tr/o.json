@@ -1449,6 +1449,7 @@
     "Only the tasks of agent channels; they are left out otherwise.": "Yalnızca ajan kanallarının görevleri; aksi hâlde dışarıda bırakılırlar.",
     "Only the template's maker can change it.": "Şablonu yalnızca onu yapan kişi değiştirebilir.",
     "Only the template's maker can delete it.": "Şablonu yalnızca onu yapan kişi silebilir.",
+    "Only the templates made for it are shown. \"Set up your site\" in the panel follows the answer and does not ask again.": "Yalnızca bunun için yapılmış şablonlar gösterilir. Paneldeki \"Sitenizi kurun\" bu cevabı izler ve yeniden sormaz.",
     "Only the templates made from a design can be deleted.": "Yalnız bir tasarımdan oluşturulan şablonlar silinebilir.",
     "Only the tools that read and run without an approval.": "Yalnızca okuyan ve onay beklemeden çalışan araçlar.",
     "Only the top fill was kept; a radial or angular gradient, a video or a fill under it was left out.": "Yalnızca en üstteki dolgu tutuldu; dairesel veya açısal geçiş, video ya da altındaki dolgu dışarıda bırakıldı.",
