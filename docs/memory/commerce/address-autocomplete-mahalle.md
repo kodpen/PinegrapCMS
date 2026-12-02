@@ -5,7 +5,7 @@ module: address_autocomplete
 ---
 
 ## Where does a Turkish pick put the neighbourhood (mahalle)?
-- Architect (2026-12-02): a Turkish pick keeps its mahalle (issue #12866, it was dropped); only new picks, stored addresses untouched, no column.
+- Architect (2026-12-02): a Turkish pick keeps its mahalle (issue #12866, PR #12908; it was dropped); only new picks, stored addresses untouched, no column.
 - `neighbourhood` is Turkish only: Google `administrative_area_level_4`, else `neighborhood`; Mapbox `neighborhood`, else `locality`; Photon `district`. Other countries leave it empty and keep `district` as before.
 - `pg_addr_boxes()` writes Address 1 as "<name> Mah. <street line>" ("Caferağa Mah. Moda Caddesi 12"); a trailing Mahallesi, Mah., Mah, Mh. or Mh is cut first (`pg_addr_neighbourhood_name()`).
 - Not written with no street, when the street already holds the name (`pg_addr_fold()`, accents and case ignored) or when it is the İlçe's name.

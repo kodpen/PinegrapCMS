@@ -22,6 +22,6 @@ module: address_autocomplete
 - The country goes first and the checkout's and classic pages' state lists switch on that change synchronously.
 
 ## Which issues were opened?
-- #12866: a Turkish pick dropped the neighbourhood (mahalle); settled by the architect, `commerce/address-autocomplete-mahalle.md`.
+- #12866: a Turkish pick dropped the neighbourhood (mahalle); settled by the architect in PR #12908, `commerce/address-autocomplete-mahalle.md`.
 
 Related: docs/memory/commerce/address-autocomplete.md, docs/memory/workflow/bug-hunt.md
