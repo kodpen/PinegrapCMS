@@ -5993,6 +5993,7 @@
     "Store, shipping, gift cards, payment and affiliates.": "Mağaza, kargo, hediye kartları, ödeme ve satış ortaklığı.",
     "Store, shipping, gift cards, payment, product feeds and affiliates.": "Mağaza, kargo, hediye kartları, ödeme, ürün akışları ve satış ortaklığı.",
     "Stored and never shown again. Leave it empty to keep it.": "Saklandı ve bir daha gösterilmez. Korumak için boş bırakın.",
+    "Stored as sent, without compression.": "Sıkıştırılmadan, gönderildiği gibi saklandı.",
     "Stored encrypted and never shown again.": "Şifreli saklanır ve bir daha gösterilmez.",
     "Stored encrypted and never shown again. Leave empty to keep the saved key.": "Şifreli saklanır ve bir daha gösterilmez. Kayıtlı anahtarı korumak için boş bırakın.",
     "Stored value · #{var:1}": "Kayıtlı değer · #{var:1}",

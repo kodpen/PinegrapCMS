@@ -155,7 +155,16 @@
         return parts.join(' · ');
     }
 
-    var pure = { kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said };
+    /* The image_profile an upload from the card is sent with: 'product'
+       (compressed, scaled down to the shop's ceiling) unless the options
+       sheet's "Compress and scale down" switch is off or greyed, when the
+       field is left out and add_file.php stores the file as sent. A card
+       without the switch keeps sending 'product'. */
+    function uploadProfile(sw) {
+        return (!sw || (sw.checked && !sw.disabled)) ? 'product' : '';
+    }
+
+    var pure = { kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said, uploadProfile: uploadProfile };
     var doc = root.document;
 
     if (!doc || !doc.createElement) {

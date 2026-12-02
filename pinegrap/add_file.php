@@ -458,13 +458,10 @@ if (!$_POST) {
     // editor's upload box — keeps landing byte for byte as the visitor sent
     // it, because a file in the library can be a design asset or a print
     // original and resizing one behind the operator's back is not a service.
-    $image_profile = (($_POST['image_profile'] ?? '') === 'product') ? 'product' : '';
-
+    // The Pictures card leaves the field out when its "Compress and scale
+    // down" switch is off, and the file is stored as sent.
     $image_settings = pg_image_settings();
-
-    if (!$image_settings['product_optimize']) {
-        $image_profile = '';
-    }
+    $image_profile = pg_upload_image_profile($_POST['image_profile'] ?? '', $image_settings);
 
     // Names of everything written, for the JSON caller further down.
     $uploaded_files = array();

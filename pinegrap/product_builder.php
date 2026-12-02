@@ -3178,6 +3178,7 @@ function pg_pb_picture_upload_labels()
         'pics_none_uploaded' => lang('Nothing was uploaded.'),
         'pics_reason_tile'   => lang('The reason is on the tile.'),
         'pics_compressed'    => lang('Compressed: {before} → {after}'),
+        'pics_as_sent'       => lang('Stored as sent, without compression.'),
         'pics_small_one'     => lang('One photo is under {min} px.'),
         'pics_small'         => lang('{count} photos are under {min} px.'),
         'pics_small_why'     => lang('Google Merchant Center will not accept such photos from 2027.'),
@@ -3484,6 +3485,8 @@ function pg_pb_render_image_picker($images = array(), $options = array())
     // photos (Image Optimization), the size the menu scales down to.
     $ceiling = function_exists('pg_image_settings') ? (int) (pg_image_settings()['product_max_dimension'] ?? 0) : 0;
 
+    $output_compress_row = pg_pb_render_compress_switch(function_exists('pg_image_settings') ? pg_image_settings() : array());
+
     // Image settings opens Site Settings at Image Optimization (the settings
     // dialog reads the address off the link), for who may open it.
     $output_settings_row = '';
@@ -3524,6 +3527,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
                         <button type="button" class="pg-icon-button pg-icon-button-sm" data-bs-toggle="menu" data-bs-placement="bottom-end" data-bs-auto-close="outside" aria-expanded="false" aria-label="' . h(lang('Upload options')) . '" title="' . h(lang('Upload options')) . '"><i class="bi bi-sliders" aria-hidden="true"></i></button>
                         <div class="menu pg-menu-end pg-pics-options">
                             <h3 class="pg-title-status pg-pics-options-title">' . h(lang('Upload options')) . '</h3>
+                            ' . $output_compress_row . '
                             <label for="pg_pb_upload_folder" class="pg-field-label">' . h(lang('Upload to')) . '</label>
                             <select class="pg-input" id="pg_pb_upload_folder" name="pg_pb_upload_folder">' . select_folder(pg_default_upload_folder('product_upload_folder_id'), 0) . '</select>
                             ' . (($output_settings_row . $output_tags_row !== '') ? '<ul class="pg-pics-options-links">' . $output_settings_row . $output_tags_row . '</ul>' : '') . '
@@ -3552,6 +3556,61 @@ function pg_pb_render_image_picker($images = array(), $options = array())
         // every screen that draws it.
         . (function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '')
         . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_pics_menu.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_pics_menu.js') . '" defer></script>';
+}
+
+
+/**
+ * The state of the options sheet's "Compress and scale down" switch.
+ *
+ * On whenever the screen opens; it is saved nowhere. When the shop's
+ * product upload pipeline (image_product_optimize) is off the switch is off
+ * and cannot be turned on: add_file.php would ignore image_profile anyway.
+ *
+ * @param array $settings pg_image_settings()
+ * @return array 'on' (bool), 'locked' (bool), 'ceiling' (int, the long edge
+ *               photos are scaled down to)
+ */
+function pg_pb_picture_compress_state($settings)
+{
+    $settings = is_array($settings) ? $settings : array();
+    $optimize = !array_key_exists('product_optimize', $settings) || (int) $settings['product_optimize'] === 1;
+
+    return array(
+        'on'      => $optimize,
+        'locked'  => !$optimize,
+        'ceiling' => (int) ($settings['product_max_dimension'] ?? 0));
+}
+
+
+/**
+ * The "Compress and scale down" switch row of the Pictures card's options
+ * sheet (the switch rows recipe without its icon tile). The checkbox has no
+ * name: the sheet sits inside the product form and the switch is posted
+ * nowhere; product_builder.js reads it when an upload starts.
+ *
+ * @param array $settings pg_image_settings()
+ * @return string
+ */
+function pg_pb_render_compress_switch($settings)
+{
+    $state = pg_pb_picture_compress_state($settings);
+
+    $line = $state['locked']
+        ? lang('Turned off in Image settings')
+        : (($state['ceiling'] > 0)
+            ? lang(array(
+                'string' => 'Photos over {var:1} px are scaled down, all are compressed. Off: the file is kept as it was sent.',
+                'vars'   => array(number_format($state['ceiling']))))
+            : lang('Photos are compressed. Off: the file is kept as it was sent.'));
+
+    return '<div class="pg-set-switch-row pg-pics-compress' . ($state['locked'] ? ' is-locked' : '') . '">'
+        . '<span class="pg-set-fold-text">'
+        . '<label class="pg-set-fold-name" for="pg_pb_compress">' . h(lang('Compress and scale down')) . '</label>'
+        . '<span class="pg-set-fold-line" id="pg_pb_compress_line">' . h($line) . '</span>'
+        . '</span>'
+        . '<input type="checkbox" class="pg-switch" id="pg_pb_compress" aria-describedby="pg_pb_compress_line"'
+        . ($state['on'] ? ' checked' : '') . ($state['locked'] ? ' disabled' : '') . '>'
+        . '</div>';
 }
 
 

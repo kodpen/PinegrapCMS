@@ -42072,6 +42072,13 @@ main#content.pg-install {
 .pg-pics-options-title {
   margin: 0 0 .75rem;
 }
+/* "Compress and scale down": a switch row of the recipe, placed flush
+   with the sheet's field and its switch at the top of the two lines. */
+.pg-pics-compress {
+  align-items: flex-start;
+  margin-bottom: .875rem;
+  padding: 0;
+}
 .pg-pics-options-links {
   margin: .75rem -.5rem 0;
   padding: .375rem 0 0;
