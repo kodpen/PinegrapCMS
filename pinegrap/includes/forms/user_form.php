@@ -135,6 +135,30 @@ function pg_user_form_delete_button($allow_delete)
 }
 
 /**
+ * What Edit User's Password fact says. An account the panel created or
+ * reset holds a random password nobody is told, stamped as changed at that
+ * moment, and a set password link issued at the same time or later: until
+ * the owner uses the link no password of theirs exists, so the stamp is no
+ * "last changed" date. Pure.
+ *
+ * @param int $changed_at  user_password_changed_at, 0 when not recorded
+ * @param int $link_issued_at  pg_set_password_link_issued_at(), 0 for none
+ * @param int $now
+ * @return string 'link_waiting', 'link_expired', 'changed' or 'unknown'
+ */
+function pg_user_password_state($changed_at, $link_issued_at, $now)
+{
+    $changed_at = (int) $changed_at;
+    $link_issued_at = (int) $link_issued_at;
+
+    if (($link_issued_at > 0) && ($changed_at <= $link_issued_at)) {
+        return pg_set_password_link_live($link_issued_at, $now) ? 'link_waiting' : 'link_expired';
+    }
+
+    return ($changed_at > 0) ? 'changed' : 'unknown';
+}
+
+/**
  * The role a posted form asks for: a whole number from 0 to 3. A value that
  * is not one (text, a decimal, an array) is no role, so it can never be read
  * as 0 (administrator) the way a cast or a lenient server would read it.

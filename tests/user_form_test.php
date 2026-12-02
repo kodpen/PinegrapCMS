@@ -298,3 +298,28 @@ function test_user_form_delete_button_skips_field_checks()
 {
 	pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', pg_user_form_delete_button(true), 'Delete is not blocked by a required field');
 }
+
+// Edit User's Password fact. An account created or reset from the panel
+// gets a random password nobody is told, stamped as changed, so the fact
+// read "Last changed <today>" while its owner had set nothing and the set
+// password link was still waiting (or had run out).
+function test_user_form_password_state()
+{
+	$now = 1800000000;
+
+	pg_assert_same('link_waiting', pg_user_password_state($now - 60, $now - 60, $now), 'created, link not used yet');
+	pg_assert_same('link_waiting', pg_user_password_state($now - 120, $now - 60, $now), 'reset after the last change');
+	pg_assert_same('link_expired', pg_user_password_state($now - 90000, $now - 90000, $now), 'the link ran out unused');
+	pg_assert_same('changed', pg_user_password_state($now - 30, $now - 60, $now), 'set after the link was issued');
+	pg_assert_same('changed', pg_user_password_state($now - 30, 0, $now), 'no link pending');
+	pg_assert_same('unknown', pg_user_password_state(0, 0, $now), 'no date recorded');
+	pg_assert_same('link_waiting', pg_user_password_state(0, $now - 60, $now), 'an old row with a link waiting');
+}
+
+function test_edit_user_draws_the_password_state()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+
+	pg_assert_contains('pg_user_password_state(', $source, 'Edit User reads the password state');
+	pg_assert_contains('pg_set_password_link_issued_at(', $source, 'only a link the panel issued counts');
+}

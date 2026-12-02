@@ -6129,6 +6129,43 @@ function pg_set_password_link($user_id)
 }
 
 /**
+ * When the account's pending set password link was issued by the panel
+ * (pg_set_password_link_issue(): Create User, an import, Reset Password &
+ * Send Link), live or run out; 0 when the stored token is none of those (no
+ * token, used, or a "Forgot password" request, whose owner still has a
+ * password).
+ *
+ * @param int $user_id
+ * @return int
+ */
+function pg_set_password_link_issued_at($user_id)
+{
+    $user_id = (int) $user_id;
+    $key = defined('ENCRYPTION_KEY') ? (string) ENCRYPTION_KEY : '';
+
+    if (($user_id <= 0) || ($key === '')) {
+        return 0;
+    }
+
+    $row = db_item(
+        "SELECT token, token_timestamp
+        FROM user
+        WHERE user_id = '" . $user_id . "'");
+
+    if (!is_array($row) || empty($row['token'])) {
+        return 0;
+    }
+
+    $token = pg_set_password_link_token($user_id, $row['token_timestamp'], $key);
+
+    if (($token === '') || !hash_equals((string) $row['token'], hash('sha256', $token))) {
+        return 0;
+    }
+
+    return (int) $row['token_timestamp'];
+}
+
+/**
  * The body of the e-mail add_user.php and import_users.php send when an
  * administrator opens an account and notifies its owner: the address, the
  * link to set a password (or, without one, where to get one) and the sign-in
