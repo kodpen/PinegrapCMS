@@ -93,7 +93,7 @@ function test_privacy_retention_overview_change_opens_its_card()
 	pg_assert_same(array('api', 'pgset-api-storage'), array($rows['api']['category'], $rows['api']['card']), 'Uploads & Logs');
 
 	foreach (array('chats', 'contacts', 'forms', 'carts', 'orders', 'requests') as $key) {
-		pg_assert_same('privacy_centre.php', $rows[$key]['url'], $key . ': the Privacy centre\'s rules');
+		pg_assert_same('privacy_centre.php?view=rules#privacy-rules', $rows[$key]['url'], $key . ': the Privacy centre\'s Retention rules view');
 	}
 
 	foreach (array('consent', 'bookings') as $key) {

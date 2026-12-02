@@ -24,6 +24,8 @@ if (!defined('PG_FUNCTIONS_DIR')) {
     exit;
 }
 
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/sub_fold.php');
+
 /**
  * The columns of the inventory sheet, in order: key => English heading. The
  * VERBİS columns first (category, purpose, legal ground, data subject group,
@@ -599,7 +601,10 @@ function pg_privacy_centre_rule_forms(array $pages)
  *                    labels (pg_privacy_rules_labels()), forms
  *                    (pg_privacy_centre_rule_forms()), may_change (bool),
  *                    dry (key, result of pg_privacy_rule_dry_run(), or null),
- *                    entries (pg_privacy_erase_labels())
+ *                    entries (pg_privacy_erase_labels()), present
+ *                    (pg_privacy_rules_present(); when given, a rule bound
+ *                    by its catalogue needs has a row only while
+ *                    pg_privacy_rule_shown() says so)
  * @return string
  */
 function pg_privacy_centre_rules_card(array $card)
@@ -612,9 +617,16 @@ function pg_privacy_centre_rules_card(array $card)
     $catalogue = pg_privacy_rules_catalogue();
     $interval_limits = pg_privacy_rules_interval_limits();
     $rows = '';
+    $shown = array();
 
     foreach ($catalogue as $key => $spec) {
         $rule = $rules[$key];
+
+        if (isset($card['present']) && is_array($card['present']) && !pg_privacy_rule_shown($key, $rule, $card['present'])) {
+            continue;
+        }
+
+        $shown[$key] = true;
         $id = 'privacy_rule_' . $key;
         $name = isset($labels['rules'][$key]) ? $labels['rules'][$key] : $key;
         $face = isset($faces[$key]) ? $faces[$key] : array('bi-hourglass-split', 'pg-tone-gray');
@@ -626,7 +638,7 @@ function pg_privacy_centre_rules_card(array $card)
             . '<span class="pg-icon-tile pg-icon-tile-lg ' . h($face[1]) . '" aria-hidden="true"><i class="bi ' . h($face[0]) . '"></i></span>'
             . '<span class="pg-set-fold-text"><label class="pg-set-fold-name" for="' . $id . '_on">' . h($name) . '</label><span class="pg-set-fold-line" id="' . $id . '_line">' . h($state['line']) . '</span></span>'
             . ($state['pill'] ? '<span class="pg-pill ' . h($state['pill'][0]) . '">' . h($state['pill'][1]) . '</span>' : '')
-            . (($state['state'] !== 'off') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="privacy_centre.php?dry_run=' . h($key) . '#privacy_rules_dry_run" aria-label="' . h(lang('Dry run') . ': ' . $name) . '">' . h(lang('Dry run')) . '</a>' : '')
+            . (($state['state'] !== 'off') ? '<a class="pg-button pg-button-quiet pg-button-sm" href="' . h('privacy_centre.php?view=rules&dry_run=' . $key) . '#privacy_rules_dry_run" aria-label="' . h(lang('Dry run') . ': ' . $name) . '">' . h(lang('Dry run')) . '</a>' : '')
             . '<span class="pg-input pg-input-sm" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[' . h($key) . '][period]" id="' . $id . '_period" value="' . h(($rule['period'] === null) ? '' : (string) $rule['period']) . '"'
             . (($spec['default'] === null) ? ' placeholder="' . h(lang('Never')) . '"' : '')
             . ' aria-label="' . h(lang('Period') . ': ' . $name) . '" aria-describedby="' . $id . '_bounds"' . $off . '><span class="pg-input-end">' . h($unit) . '</span></span>'
@@ -644,16 +656,20 @@ function pg_privacy_centre_rules_card(array $card)
         $years = isset($rules['forms']['pages'][$form['id']]) ? (string) $rules['forms']['pages'][$form['id']] : '';
 
         $forms .= '<div class="pg-card-inner-row">'
-            . '<div class="flex-grow-1 min-w-0"><label class="pg-list-row-title" for="' . $field . '">' . h($form['name']) . '</label>'
+            . '<div class="flex-grow-1 min-w-0"><label class="pg-list-row-title text-break text-wrap" for="' . $field . '">' . h($form['name']) . '</label>'
             . '<div class="pg-text-meta">' . h(lang(array('string' => '{var:1} submissions', 'vars' => array(pg_format_number((int) $form['submissions'], 0))))) . '</div></div>'
-            . '<span class="pg-input pg-input-sm" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[forms][pages][' . (int) $form['id'] . ']" id="' . $field . '" value="' . h($years) . '"' . $off . '><span class="pg-input-end">' . h(lang('years')) . '</span></span>'
+            . '<span class="pg-input pg-input-sm flex-shrink-0" style="width:8.5rem"><input type="text" inputmode="numeric" name="rules[forms][pages][' . (int) $form['id'] . ']" id="' . $field . '" value="' . h($years) . '"' . $off . '><span class="pg-input-end">' . h(lang('years')) . '</span></span>'
             . '</div>';
     }
 
     $forms = ($forms !== '')
-        ? '<details class="mt-5"><summary class="pg-field-label">' . h(lang('Each form\'s own period')) . '</summary>'
-            . '<div class="pg-field-help mb-3">' . h(lang('Empty: the rule\'s period. 0: this form\'s submissions are kept.')) . '</div>'
-            . '<div class="pg-card-inner">' . $forms . '</div></details>'
+        ? '<div class="mt-5">' . pg_sub_fold(
+            lang('Each form\'s own period'),
+            lang(array('string' => '{var:1} form{suffix:1}', 'vars' => count($card['forms']), 'suffix' => array((count($card['forms']) === 1) ? '' : 's'))),
+            '<div class="pg-field-help mb-3">' . h(lang('Empty: the rule\'s period. 0: this form\'s submissions are kept.')) . '</div>'
+                . '<div class="pg-card-inner">' . $forms . '</div>',
+            'privacy_rules_forms'
+        ) . '</div>'
         : '';
 
     $html = '
@@ -665,8 +681,10 @@ function pg_privacy_centre_rules_card(array $card)
                         <input type="hidden" name="action" value="rules_save">
                         <div class="pg-set-fold">' . $rows . '</div>
                         <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, and anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
-                        <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>
-                        <div class="pg-field-help">' . h(lang('TikTok Shop orders: held and anonymised as Amazon orders. TikTok asks that buyers\' data be deleted within 30 days after the authorization ends; ending it starts nothing, a short period here removes the orders that have a day.')) . '</div>
+' . (isset($shown['amazon_orders']) ? '
+                        <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>' : '')
+        . (isset($shown['tiktok_shop_orders']) ? '
+                        <div class="pg-field-help">' . h(lang('TikTok Shop orders: held and anonymised as Amazon orders. TikTok asks that buyers\' data be deleted within 30 days after the authorization ends; ending it starts nothing, a short period here removes the orders that have a day.')) . '</div>' : '') . '
                         ' . $forms . '
                         <div class="mt-5">
                             <label class="pg-field-label" for="privacy_rules_interval">' . h(lang('Run the rules every')) . '</label>
@@ -676,7 +694,7 @@ function pg_privacy_centre_rules_card(array $card)
         . ($may
             ? '
                         <div class="d-flex align-items-center flex-wrap gap-3 mt-5">
-                            <button type="submit" class="pg-button pg-button-quiet">' . h(lang('Save')) . '</button>
+                            <button type="submit" class="pg-button pg-button-fill">' . h(lang('Save')) . '</button>
                             <span class="pg-text-meta">' . h(lang('Switching a rule or changing its period asks for a new dry run and your yes.')) . '</span>
                         </div>'
             : '
@@ -735,7 +753,7 @@ function pg_privacy_centre_dry_run_card(array $card)
         . ($sample ? '
                         <p class="pg-text-meta mt-3">' . h(lang('Rows to look at:')) . ' ' . implode(', ', $sample) . '</p>' : '') . '
                         <div class="d-flex justify-content-end flex-wrap gap-3 mt-5">
-                            <a class="pg-button pg-button-quiet" href="privacy_centre.php#privacy-rules">' . h(lang('Close')) . '</a>' . $yes . '
+                            <a class="pg-button pg-button-quiet" href="privacy_centre.php?view=rules#privacy-rules">' . h(lang('Close')) . '</a>' . $yes . '
                         </div>
                     </section>';
 }

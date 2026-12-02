@@ -276,14 +276,68 @@ function pg_privacy_rules_catalogue()
         'requests' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'privacy_requests', 'entries' => array('privacy_requests')),
         // Volunteers who left, from their leaving: the profile with its
         // documents (and their files), shifts and hours.
-        'volunteers' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'volunteers', 'entries' => array('files', 'volunteer_signups', 'volunteer_documents', 'volunteers')),
+        'volunteers' => array('unit' => 'years', 'default' => 3, 'min' => 1, 'max' => 20, 'table' => 'volunteers', 'entries' => array('files', 'volunteer_signups', 'volunteer_documents', 'volunteers'), 'needs' => array('table' => 'volunteers')),
         // Orders imported from Amazon, from their delivery: Amazon's data
         // protection policy keeps buyer data at most 30 days after it.
-        'amazon_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
+        'amazon_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'amazon')),
         // Orders imported from TikTok Shop, the same way: TikTok's data
         // protection policy keeps buyer data at most 30 days after delivery.
-        'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders')),
+        'tiktok_shop_orders' => array('unit' => 'days', 'default' => 30, 'min' => 1, 'max' => 30, 'table' => 'orders', 'entries' => array('ship_tos', 'order_returns', 'shipment_labels', 'orders'), 'needs' => array('marketplace' => 'tiktok_shop')),
     );
+}
+
+/**
+ * Whether the Retention rules card draws a rule's row. A catalogue entry
+ * with `needs` (a marketplace provider, or a table that must hold a row) is
+ * shown only while the rule is on or while the site holds what it works on;
+ * a rule not shown stays off. Pure.
+ *
+ * @param string $key
+ * @param array  $rule     the stored rule (pg_privacy_rules())
+ * @param array  $present  key => bool (pg_privacy_rules_present()); a bound
+ *                         rule missing from it counts as not present
+ * @return bool
+ */
+function pg_privacy_rule_shown($key, array $rule, array $present)
+{
+    $catalogue = pg_privacy_rules_catalogue();
+
+    if (!isset($catalogue[$key]) || empty($catalogue[$key]['needs'])) {
+        return isset($catalogue[$key]);
+    }
+
+    return !empty($rule['on']) || !empty($present[$key]);
+}
+
+/**
+ * Which rules bound by their catalogue `needs` have something to work on
+ * here: a marketplace account of the provider in Connections (the rule
+ * reaches only orders mapped to such an account), or a row in the table.
+ *
+ * @return array key => bool, for the bound rules only
+ */
+function pg_privacy_rules_present()
+{
+    $present = array();
+
+    foreach (pg_privacy_rules_catalogue() as $key => $spec) {
+        if (empty($spec['needs'])) {
+            continue;
+        }
+
+        $present[$key] = false;
+
+        if (isset($spec['needs']['marketplace'])) {
+            if (pg_schema_has('marketplace_accounts', 'provider')) {
+                $result = db_q("SELECT 1 FROM marketplace_accounts WHERE provider = ? LIMIT 1", array((string) $spec['needs']['marketplace']));
+                $present[$key] = ($result !== false) && (mysqli_num_rows($result) > 0);
+            }
+        } elseif (isset($spec['needs']['table']) && pg_schema_has((string) $spec['needs']['table'])) {
+            $present[$key] = (bool) db_value("SELECT 1 FROM `" . preg_replace('/[^a-z0-9_]/', '', (string) $spec['needs']['table']) . "` LIMIT 1");
+        }
+    }
+
+    return $present;
 }
 
 /**
@@ -1687,7 +1741,7 @@ function pg_privacy_retention_overview(array $facts)
             $line = $kept($rule['period'], $catalogue[$key]['unit']);
         }
 
-        $rows[] = $row($key, $face[0], $line, $face[1], 'pg-tone-gray', '', '', 'privacy_centre.php');
+        $rows[] = $row($key, $face[0], $line, $face[1], 'pg-tone-gray', '', '', 'privacy_centre.php?view=rules#privacy-rules');
     }
 
     return $rows;

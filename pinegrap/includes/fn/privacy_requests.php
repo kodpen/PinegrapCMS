@@ -1083,16 +1083,20 @@ function pg_privacy_request_list_cells(array $row, array $labels, $now)
 }
 
 /**
- * The Privacy centre's views as link segments: Inventory and Requests with
- * the count of open requests.
+ * The Privacy centre's views as link segments: Data inventory, Retention
+ * rules, and Requests with the count of open requests.
  *
- * @param string $active  inventory | requests
+ * @param string $active  inventory | rules | requests
  * @param int    $open
  * @return string  markup
  */
 function pg_privacy_centre_views($active, $open)
 {
-    $views = array('inventory' => array(lang('Inventory'), 'privacy_centre.php'), 'requests' => array(lang('Requests'), 'privacy_centre.php?view=requests'));
+    $views = array(
+        'inventory' => array(lang('Data inventory'), 'privacy_centre.php'),
+        'rules'     => array(lang('Retention rules'), 'privacy_centre.php?view=rules'),
+        'requests'  => array(lang('Requests'), 'privacy_centre.php?view=requests'),
+    );
     $html = '<nav class="pg-seg mb-5" aria-label="' . h(lang('Privacy centre')) . '">';
 
     foreach ($views as $key => $view) {

@@ -2,15 +2,15 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * The Privacy centre (Contacts): the personal data the site keeps, table by
+ * The Privacy centre (Contacts), in three views. Data inventory: the personal data the site keeps, table by
  * table, with its categories, whose data it is, why it is kept, the
  * suggested legal ground and retention and live counts; the outside services
  * that receive personal data and which of them sit abroad. Downloads the
  * same as an Excel workbook with the VERBİS columns and as a PDF that also
- * lists the destruction records (includes/fn/privacy_centre.php). The
- * retention rules card switches the rules, sets their periods and the
- * interval, shows a rule's dry run and takes the yes
- * (includes/fn/privacy_retention.php).
+ * lists the destruction records (includes/fn/privacy_centre.php). Retention
+ * rules (?view=rules): the card that switches the rules, sets their periods
+ * and the interval, shows a rule's dry run and takes the yes
+ * (includes/fn/privacy_retention.php). Requests: the request box.
  *
  * Managers and up, as the personal data export and erasure beside it. The
  * screen and its downloads name no person: only counts.
@@ -77,7 +77,51 @@ if (($_SERVER['REQUEST_METHOD'] === 'POST') && in_array($_POST['action'] ?? '', 
         }
     }
 
-    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/privacy_centre.php#privacy-rules');
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/privacy_centre.php?view=rules#privacy-rules');
+    exit();
+}
+
+$privacy_centre_view = (($_GET['view'] ?? '') === 'rules') ? 'rules' : 'inventory';
+
+// The Retention rules view: the card and the dry run of a rule switched on
+// when asked (nothing is written by it); a save's notice stands above it.
+if ($privacy_centre_view === 'rules') {
+    $privacy_centre_rules = pg_privacy_rules();
+    $privacy_centre_dry_key = is_string($_GET['dry_run'] ?? null) ? $_GET['dry_run'] : '';
+    $privacy_centre_dry = (isset(pg_privacy_rules_catalogue()[$privacy_centre_dry_key]) && $privacy_centre_rules[$privacy_centre_dry_key]['on'])
+        ? array('key' => $privacy_centre_dry_key, 'result' => pg_privacy_rule_dry_run($privacy_centre_dry_key, $privacy_centre_rules[$privacy_centre_dry_key]))
+        : null;
+
+    $privacy_centre_rules_card = pg_privacy_centre_rules_card(array(
+        'rules'      => $privacy_centre_rules,
+        'state'      => pg_privacy_rules_state(),
+        'labels'     => $privacy_centre_rule_labels,
+        'forms'      => pg_privacy_centre_rule_forms($privacy_centre_rules['forms']['pages']),
+        'may_change' => pg_privacy_rules_may_change($privacy_centre_operator),
+        'dry'        => $privacy_centre_dry,
+        'entries'    => pg_privacy_erase_labels(),
+        'present'    => pg_privacy_rules_present(),
+    ));
+
+    echo
+    pg_page_shell(array(
+            'title'               => lang('Privacy centre'),
+            'extra classes'       => 'contact pg-measure-list',
+            'icon'                => 'contact',
+            'heading'             => lang('Privacy centre'),
+            'heading_description' => lang('The personal data the site keeps, why and for how long, and the outside services it goes to, for your KVKK or GDPR records.'),
+            'cancel'              => true,
+        )) . '
+<main id="content" class="container-fluid">
+    ' . pg_privacy_centre_views('rules', pg_privacy_requests_counts()['open']) . '
+    ' . $liveform->output_errors() . '
+    ' . $liveform->output_notices() . '
+    ' . $privacy_centre_rules_card . '
+</main>
+' .
+    output_footer();
+
+    $liveform->remove_form();
     exit();
 }
 
@@ -216,24 +260,6 @@ $privacy_centre_transfers_card = '
                 <div class="card-body pt-0 small fg-secondary">' . h(lang('The services that are connected, or whose state cannot be told, on the Connections screen. The country is where the company that runs the service is seated; check it for your own notice.')) . '</div>
             </div>';
 
-// The retention rules, and the dry run of a rule switched on when asked:
-// nothing is written by it.
-$privacy_centre_rules = pg_privacy_rules();
-$privacy_centre_dry_key = is_string($_GET['dry_run'] ?? null) ? $_GET['dry_run'] : '';
-$privacy_centre_dry = (isset(pg_privacy_rules_catalogue()[$privacy_centre_dry_key]) && $privacy_centre_rules[$privacy_centre_dry_key]['on'])
-    ? array('key' => $privacy_centre_dry_key, 'result' => pg_privacy_rule_dry_run($privacy_centre_dry_key, $privacy_centre_rules[$privacy_centre_dry_key]))
-    : null;
-
-$privacy_centre_rules_card = pg_privacy_centre_rules_card(array(
-    'rules'      => $privacy_centre_rules,
-    'state'      => pg_privacy_rules_state(),
-    'labels'     => $privacy_centre_rule_labels,
-    'forms'      => pg_privacy_centre_rule_forms($privacy_centre_rules['forms']['pages']),
-    'may_change' => pg_privacy_rules_may_change($privacy_centre_operator),
-    'dry'        => $privacy_centre_dry,
-    'entries'    => pg_privacy_erase_labels(),
-));
-
 $privacy_centre_toolbar = pg_screen_toolbar(array(
     'primary'   => array('label' => lang('Download Excel'), 'url' => 'privacy_centre.php?download=xlsx', 'icon' => 'bi-file-earmark-spreadsheet'),
     'secondary' => array_merge(
@@ -261,7 +287,6 @@ pg_page_shell(array(
     ' . $privacy_centre_toolbar . '
     <div class="alert theme-info mb-7">' . h(lang('The legal grounds and retentions are suggested defaults, not legal advice. Check them for your own notice and your VERBİS record. Erased data stays in backups made before the erasure until those backups are removed.')) . '</div>
     ' . $privacy_centre_inventory . '
-    ' . $privacy_centre_rules_card . '
     ' . $privacy_centre_transfers_card . '
 </main>
 ' .
