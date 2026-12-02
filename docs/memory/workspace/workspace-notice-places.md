@@ -1,12 +1,17 @@
 ---
 name: workspace-notice-places
-description: Where a Workspace notification is counted in the main menu's list: on a channel or discussion row, or on a tools dock cell (ws_notice_tool_kinds), what reads a cell's line, the payload's sum
+description: Where a Workspace notification counts in the main menu's list: a channel or discussion row (an unlisted discussion gets its own), or a tools dock cell; what reads a cell's line
 ---
 
 ## Which functions count notifications by place?
 - `includes/workspace/notice_places.php` (loaded by `bootstrap.php`). `ws_notice_lines($user_id)`: one grouped read of the reader's unread `ws_inbox` lines with `channel_id > 0`, channel id to count.
-- `ws_notice_places($lines, $channels, $threads, $parents, $tools, $cells)` is pure: a line of a channel row counts there, of a discussion row there, of a discussion the list does not draw on its parent's row; a line with no channel on its tool cell (below). `sum` is only what was placed.
+- `ws_notice_places($lines, $channels, $threads, $parents, $tools, $cells)` is pure: a line of a channel row counts there, of a discussion row there; a line with no channel on its tool cell (below). `sum` is only what was placed.
 - `ws_notice_apply($viewer, $channels, $threads, $tools)` puts `notices` on every row and every `nav.tools` cell (0 when none) and gives `tool_notices` and the sum.
+
+## Where does a discussion outside "My discussions" count?
+- On its own row. A discussion with an unread line that `ws_threads_for()` does not give (closed, past 50, reader not a member) is added to `threads` by `ws_notice_apply()` (`ws_notice_thread_rows()`, `unread` 0, ordered by `ws_notice_thread_order()`) when its parent is a channel row; same query as the parents.
+- So the parent counts only its own lines and opening it clears them. Opening the discussion reads its lines; the next sync drops the row. `ws_notice_count()`'s total is unchanged.
+- Before PR #PRNUM the line counted on the parent's row: the count fell on opening the parent and came back with the next sync.
 - `ws_notice_count($user_id, $viewer)` (static cache): one `SELECT` for a page that draws no list, the channel lines plus the cells' (`ws_notice_tool_count_sql()`). A channel line counts by the rule of `ws_channels_for()`.
 
 ## Which cell takes a line with no channel?
