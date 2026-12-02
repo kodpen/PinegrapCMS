@@ -284,6 +284,72 @@ function pg_cf_contact_is_someone_else($typed, $contact_id, $sql_update)
     return pg_cf_email_is_someone_else($typed, $known);
 }
 
+/**
+ * custom_form.php: whether a contact the submission just made takes the
+ * e-mail opt-out of the other contacts with its address. contacts.opt_in
+ * starts at 1, so without this an address that turned off all e-mail
+ * ("unsubscribe from all", one-click unsubscribe) became a recipient of
+ * commercial campaigns again by sending any form, as each submission of a
+ * visitor who is not signed in makes a contact of its own. The contact
+ * import keeps the opt-out the same way. Left alone when the form asked the
+ * opt-in question (the posted answer is the person's) and when the form's
+ * own group is a mailing list (the e-mail preferences screen shows it): a
+ * sign-up to a list is the person asking for mail again.
+ *
+ * @param bool $is_new            the submission created the contact
+ * @param bool $opt_in_asked      a field bound to opt_in was on the form
+ * @param bool $sign_up_list      the form's group has e-mail subscription on
+ * @param bool $address_opted_out another contact with the address has opt_in 0
+ * @return bool
+ */
+function pg_cf_new_contact_keeps_opt_out($is_new, $opt_in_asked, $sign_up_list, $address_opted_out)
+{
+    return $is_new && !$opt_in_asked && !$sign_up_list && $address_opted_out;
+}
+
+/**
+ * Applies pg_cf_new_contact_keeps_opt_out() to a contact a form submission
+ * made, reading the address's other contacts and the form's group.
+ *
+ * @param int  $contact_id
+ * @param bool $opt_in_asked
+ * @param int  $form_group_id the form's own contact group, 0 for none
+ * @return bool  true when the opt-out was written
+ */
+function pg_cf_new_contact_keep_opt_out($contact_id, $opt_in_asked, $form_group_id)
+{
+    $contact_id = (int) $contact_id;
+
+    if (($contact_id <= 0) || $opt_in_asked) {
+        return false;
+    }
+
+    $email = trim((string) db_value("SELECT email_address FROM contacts WHERE id = '" . $contact_id . "'"));
+
+    if ($email === '') {
+        return false;
+    }
+
+    $sign_up_list = ((int) $form_group_id > 0)
+        && ((int) db_value("SELECT email_subscription FROM contact_groups WHERE id = '" . (int) $form_group_id . "'") === 1);
+
+    $address_opted_out = (int) db_value(
+        "SELECT COUNT(*)
+        FROM contacts
+        WHERE
+            (email_address = '" . e($email) . "')
+            AND (id != '" . $contact_id . "')
+            AND (opt_in = 0)") > 0;
+
+    if (!pg_cf_new_contact_keeps_opt_out(true, $opt_in_asked, $sign_up_list, $address_opted_out)) {
+        return false;
+    }
+
+    db("UPDATE contacts SET opt_in = '0' WHERE id = '" . $contact_id . "'");
+
+    return true;
+}
+
 // A field name is written into an HTML attribute and, on form list views, into
 // a ^^name^^ token. add_field.php refuses the characters that break either;
 // the same set is refused here so a form drawn in the editor and one drawn on
