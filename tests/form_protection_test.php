@@ -204,9 +204,11 @@ function test_form_protection_sweep_keeps_day_counters()
 	$queries = waf_rate_sweep_queries(100000, 3600);
 
 	pg_assert_same(array(
-		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 96400 AND bucket_key NOT LIKE '%|cfr' AND bucket_key NOT LIKE '%|eaf' AND bucket_key NOT LIKE '%|epo' AND bucket_key NOT LIKE '%|epn' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|cfr' LIMIT 5000",
 		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|eaf' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|epo' LIMIT 5000",
+		"DELETE FROM waf_rate WHERE window_start < 13600 AND bucket_key LIKE '%|epn' LIMIT 5000",
 	), $queries, 'hour retention');
 
 	// A sign-in lockout longer than a day already covers them.

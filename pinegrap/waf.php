@@ -3676,6 +3676,7 @@ function waf_credential_params($script)
         'get_set_password.php'      => array('k'),
         'subscription_card.php'     => array('k'),
         'confirm_subscription.php'  => array('s'),
+        'confirm_email_address.php' => array('s'),
         'privacy_request.php'       => array('s'),
         'connect.php'               => array('code', 'state'),
         'get_oauth_token.php'       => array('code', 'state'),
