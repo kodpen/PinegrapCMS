@@ -50673,8 +50673,8 @@ const StyleDesigner = (function () {
             + '<div class="d-flex flex-wrap gap-2 mb-3">' + [_sdT('WhatsApp'), _sdT('E-mail'), _sdT('X'), _sdT('Facebook')].map(function (l) {
                 return '<a href="#" class="btn btn-sm btn-outline-secondary">' + esc(l) + '</a>';
             }).join('') + '</div>'
-            + '<p class="mb-2">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', '1')) + '<span class="text-body-secondary mx-2">·</span>'
-            + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', '₺50,00')) + '</p>'
+            + '<p class="mb-2 d-flex flex-wrap column-gap-3"><span class="text-nowrap">' + esc(_sdT('Rewards earned: {var:1}').replace('{var:1}', '1')) + '</span>'
+            + '<span class="text-nowrap">' + esc(_sdT('Store credit earned: {var:1}').replace('{var:1}', '₺50,00')) + '</span></p>'
             + '<div class="list-group pg-sw-referrals">' + rows.map(function (r) {
                 return '<div class="list-group-item d-flex justify-content-between align-items-center gap-2">'
                     + '<span><span class="fw-semibold">' + esc(r.friend) + '</span><span class="text-body-secondary small ms-2">' + esc(r.date) + '</span></span>'

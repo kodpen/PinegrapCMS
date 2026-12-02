@@ -585,3 +585,27 @@ function test_referral_account_view_totals_over_every_row()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
 	pg_assert_contains('pg_referral_account_totals($code)', $source, 'the part reads the totals of every row');
 }
+
+// On a phone the totals line wrapped after its "·", which hung at the end of
+// the first line with the credit's amount alone on the next. The two totals
+// are kept whole and wrap as two items, with a gap and no separator.
+function test_referral_account_totals_wrap_whole()
+{
+	$part = array(
+		'reason' => 'no_order',
+		'view'   => pg_referral_account_view(array(
+			array('status' => 'paid', 'amount' => 5000, 'created_timestamp' => 1763600000, 'billing_first_name' => 'A', 'billing_last_name' => 'K'),
+		), function ($c) { return '₺' . ($c / 100); }, 'd.m.Y'),
+	);
+	$html = pg_referral_account_html($part);
+
+	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $html, 'the totals wrap as items');
+	pg_assert_contains('<span class="text-nowrap">', $html, 'each total kept whole');
+	pg_assert_true(strpos($html, '·') === false, 'no separator left at a line end');
+
+	$designer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($designer, 'function _sdAccountReferralHtml()');
+	$twin = substr($designer, $start, strpos($designer, 'function _sdAccountBookingsHtml', $start) - $start);
+	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $twin, 'the designer canvas draws the same');
+	pg_assert_true(strpos($twin, '·') === false, 'the canvas has no separator either');
+}

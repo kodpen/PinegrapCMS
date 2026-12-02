@@ -273,9 +273,11 @@ function pg_referral_account_html(array $part)
         return $html . ($reason === 'ready' ? '<p class="small text-body-secondary mb-0">' . h(lang('No referrals yet.')) . '</p>' : '') . '</div>';
     }
 
-    $html .= '<p class="mb-2">' . h(lang(array('string' => 'Rewards earned: {var:1}', 'vars' => array((int) $view['rewarded']))))
-        . '<span class="text-body-secondary mx-2">·</span>'
-        . h(lang(array('string' => 'Store credit earned: {var:1}', 'vars' => array((string) $view['earned_info'])))) . '</p>'
+    // Each total stays whole and the two wrap as items: a separator between
+    // them was left hanging at a line end on a phone.
+    $html .= '<p class="mb-2 d-flex flex-wrap column-gap-3">'
+        . '<span class="text-nowrap">' . h(lang(array('string' => 'Rewards earned: {var:1}', 'vars' => array((int) $view['rewarded'])))) . '</span>'
+        . '<span class="text-nowrap">' . h(lang(array('string' => 'Store credit earned: {var:1}', 'vars' => array((string) $view['earned_info'])))) . '</span></p>'
         . '<div class="list-group pg-sw-referrals">';
 
     foreach ($view['rows'] as $row) {
