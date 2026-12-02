@@ -517,7 +517,7 @@ description: Generated from the module field of the memory files: each includes/
 - `store_currencies`: [[api-store-currency-writes]], [[bug-hunt-areas-store-currencies]]
 - `store_lookups`: [[api-store-lookups]]
 - `store_regions`: [[api-store-country-state-writes]]
-- `store_zones`: [[api-store-zone-writes]]
+- `store_zones`: [[api-store-zone-writes]], [[zone-whole-country]]
 - `style_list_edit`: [[list-table-quick-edit-styles]]
 - `style_usage`: [[style-copy-delete-binned-pages]], [[style-usage-counts]]
 - `sub_fold`: [[sub-fold-row]]
