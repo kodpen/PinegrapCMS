@@ -1995,7 +1995,11 @@ function output_error($error_message, $response_code = 0)
         $debug_message = '';
     }
 
-    $content = '<div style="color: red">' . lang('Error') . ': ' . $error_message . '<br />' . $debug_message . '</div>';
+    // A 503 is maintenance mode or a new site being set up
+    // (pg_maintenance_gate()): a notice to the visitor, not an error.
+    $content = ((int) $response_code === 503)
+        ? '<div>' . $error_message . '<br />' . $debug_message . '</div>'
+        : '<div style="color: red">' . lang('Error') . ': ' . $error_message . '<br />' . $debug_message . '</div>';
 
     // A panel user's error on a panel screen is the panel's, not the site's:
     // it is drawn in the panel's own frame below, with a way back to the

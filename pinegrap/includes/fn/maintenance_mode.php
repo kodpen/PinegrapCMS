@@ -254,6 +254,21 @@ function pg_maintenance_until_refused($on, $until, $now, $was_on, $was_until)
 }
 
 /**
+ * What a visitor reads while the mode holds: the site being set up (a new
+ * site waiting for its first design, pg_design_later_settle()), or the
+ * maintenance message.
+ *
+ * @param bool $setting_up
+ * @return string
+ */
+function pg_maintenance_message($setting_up)
+{
+    return $setting_up
+        ? lang('This site is being set up and will open soon.')
+        : lang('This site is undergoing maintenance and will be back shortly.');
+}
+
+/**
  * The gate in front of a page render (get_page.php): while the mode holds,
  * a visitor gets the maintenance screen with a 503 and Retry-After, and the
  * request ends here.
@@ -265,7 +280,16 @@ function pg_maintenance_gate()
     $settings = pg_maintenance_settings();
     $now = time();
 
-    if (!pg_maintenance_holds($settings['on'], $settings['until'], $now) || pg_maintenance_passes($settings['allow'])) {
+    if (!pg_maintenance_holds($settings['on'], $settings['until'], $now)) {
+        return;
+    }
+
+    // A new site installed with its design chosen later is held by this mode
+    // until its first design is on the site, and then opened here, for staff
+    // and visitors alike (includes/fn/design_later.php).
+    $later = function_exists('pg_design_later_settle') ? pg_design_later_settle(true) : 'none';
+
+    if (($later === 'open') || pg_maintenance_passes($settings['allow'])) {
         return;
     }
 
@@ -274,7 +298,7 @@ function pg_maintenance_gate()
         header('Cache-Control: no-store');
     }
 
-    $message = lang('This site is undergoing maintenance and will be back shortly.');
+    $message = pg_maintenance_message($later === 'closed');
 
     if ($settings['until'] > 0) {
         $message .= ' ' . lang(array(

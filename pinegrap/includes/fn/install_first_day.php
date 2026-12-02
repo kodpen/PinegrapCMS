@@ -209,13 +209,6 @@ function pg_install_site_purpose($value)
     return (is_string($value) && in_array($value, pg_launch_journey_purposes(), true)) ? $value : '';
 }
 
-// The config_text row that says the installing person chose the design later
-// in the panel; its value is the time of the installation.
-function pg_install_design_later_name()
-{
-    return 'install_design_later';
-}
-
 // What the Design step answered for the first day, kept with the owed last
 // steps: the purpose ('' for none) and whether the design is chosen later
 // ($design: the posted design_template, 'template' for a template taken).
@@ -245,14 +238,20 @@ function pg_install_site_purpose_write($purpose)
 }
 
 // Mark the site as installed with its design chosen later in the panel, once
-// (pg_install_design_later_name()). Returns the result line or null.
+// (pg_install_design_later_name()), and close it to visitors with maintenance
+// mode, no end time: the "being set up" page until its first design is on the
+// site (includes/fn/design_later.php). Returns the result line or null.
 function pg_install_design_later_write($now)
 {
     if (!pg_config_text_claim(pg_install_design_later_name(), '', (string) (int) $now)) {
         return null;
     }
 
-    return array(lang('The design is chosen later in the panel'), lang('New design'), 'ok');
+    if (pg_schema_has('config', 'maintenance_mode')) {
+        db_q("UPDATE config SET maintenance_mode = '1', maintenance_until = '0'");
+    }
+
+    return array(lang('The design is chosen later in the panel'), lang('Visitors see a "being set up" page until the first design is on the site'), 'ok');
 }
 
 // What a new installation does for the "Order Shipped" e-mail, from the

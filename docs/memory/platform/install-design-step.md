@@ -17,7 +17,7 @@ module: install_first_day
 - The answer is written by the owed last step `site_purpose` into the `launch_journey` row's `purpose` (`pg_install_site_purpose_write()`), so the first day's purpose dialog does not open. A restored backup gets nothing.
 
 ## What are "later" and the classic sample site? (ND5)
-- "I will choose the design later in the panel" (`design_template=later`): the starter's own pages are installed as with the classic site, and the owed step `design_later` writes the config_text row `install_design_later` (the time). The "being set up" page that reads it is ND8.
+- "I will choose the design later in the panel" (`design_template=later`): the starter's own pages are installed as with the classic site, and the owed step `design_later` writes the config_text row `install_design_later` and switches maintenance mode on: a "being set up" page until the first design (`install-design-later.md`).
 - "Install with the classic sample site (advanced)" is a small button under the tiles (`design_template=standard`), in place of the "Standard installation" row (owner 2026-12-01: it stays a choice, in second place).
 
 ## Why are the designer's script files loaded one by one?

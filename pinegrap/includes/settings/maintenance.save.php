@@ -412,6 +412,13 @@ if (!defined('PG_SETTINGS_ENTRY')) {
         log_activity($maintenance_switched ? lang('Maintenance mode was switched on.') : lang('Maintenance mode was switched off.'), $_SESSION['sessionusername']);
 
         pg_system_status_forget();
+
+        // Switched on by the owner, the mode is theirs: a new site waiting
+        // for its first design no longer ends it when that design comes
+        // (includes/fn/design_later.php).
+        if ($maintenance_switched) {
+            pg_config_text_save(pg_install_design_later_name(), '');
+        }
     }
 
     // An address every visitor shares on the list (the server behind a
