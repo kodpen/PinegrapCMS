@@ -351,11 +351,23 @@ function pg_short_link_form_tracking_code_max()
  */
 function pg_short_link_form_validate_tracking_code($liveform)
 {
-    $problem = pg_short_link_form_tracking_code_problem($liveform->get_field_value('tracking_code'));
+    $problem = pg_short_link_form_tracking_code_problem(pg_short_link_form_tracking_code($liveform));
 
     if ($problem !== '') {
         $liveform->mark_error('tracking_code', h($problem));
     }
+}
+
+/**
+ * The posted tracking code the link keeps: none for a URL or a file, whose
+ * hidden field still posts what it held (pg_short_link_tracking_code_kept()).
+ *
+ * @param liveform $liveform
+ * @return string
+ */
+function pg_short_link_form_tracking_code($liveform)
+{
+    return pg_short_link_tracking_code_kept($liveform->get_field_value('destination_type'), $liveform->get_field_value('tracking_code'));
 }
 
 /**
@@ -853,7 +865,7 @@ function pg_short_link_form_save($liveform, $id, $name, $page_id, $answer, $user
             last_modified_timestamp = UNIX_TIMESTAMP()
         WHERE id = ?",
         array_merge(
-            array((string) $name, (string) $liveform->get_field_value('destination_type'), (string) $page_id, (string) $destination['product_group_id'], (string) $destination['product_id'], (string) $destination['url'], (string) $liveform->get_field_value('tracking_code'), (string) $destination['file_id']),
+            array((string) $name, (string) $liveform->get_field_value('destination_type'), (string) $page_id, (string) $destination['product_group_id'], (string) $destination['product_id'], (string) $destination['url'], pg_short_link_form_tracking_code($liveform), (string) $destination['file_id']),
             $answer_values,
             array((string) (int) $user_id, (string) (int) $id)
         ));

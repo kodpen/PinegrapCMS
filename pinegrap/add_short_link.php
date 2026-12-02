@@ -243,7 +243,7 @@ if (!$_POST) {
     $result = db_q($query, array_merge(
         array((string) $name, (string) $liveform->get_field_value('destination_type'), (string) $page_id),
         $sql_values,
-        array((string) $liveform->get_field_value('tracking_code'), (string) USER_ID, (string) USER_ID)
+        array((string) pg_short_link_form_tracking_code($liveform), (string) USER_ID, (string) USER_ID)
     )) or output_error('Query failed.');
     
     log_activity(lang(array('string'=>'short link ({var:1}) was created','vars'=>($link_token !== '') ? substr($link_token, 0, 6) . '…' : $name)), $_SESSION['sessionusername']);
