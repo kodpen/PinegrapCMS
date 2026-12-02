@@ -264,9 +264,11 @@ function ws_flow_draft_outline($viewer, $graph, $patch = null)
             $lines[] = array('name' => 'start', 'label' => lang('Starts'), 'text' => $start);
         }
 
+        $names = ws_flow_box_names($graph['nodes'], $kinds);
+
         foreach (array_slice($graph['nodes'], 0, WS_FLOW_DRAFT_CARD_BOXES) as $node) {
             $kind = (string) $node['kind'];
-            $lines[] = array('name' => 'box_' . $node['id'], 'label' => (string) ($kinds[$kind]['label'] ?? $kind), 'text' => ws_flow_box_name($node));
+            $lines[] = array('name' => 'box_' . $node['id'], 'label' => (string) ($kinds[$kind]['label'] ?? $kind), 'text' => $names[(string) $node['id']] ?? ws_flow_box_kind_name($node, $kinds));
         }
 
         $more = count($graph['nodes']) - WS_FLOW_DRAFT_CARD_BOXES;
@@ -563,7 +565,7 @@ function ws_flow_card_graph($graph, $patch = null)
             'id'       => (string) $node['id'],
             'kind'     => $kind,
             'label'    => (string) ($kinds[$kind]['label'] ?? $kind),
-            'name'     => (string) ($names[(string) $node['id']] ?? ws_flow_box_name($node)),
+            'name'     => (string) ($names[(string) $node['id']] ?? ws_flow_box_kind_name($node, $kinds)),
             'x'        => $x,
             'y'        => $y,
             'outbound' => isset($outbound[$kind]),
@@ -1876,7 +1878,7 @@ function ws_flow_patch_apply($graph, $ops, $keys)
                     return $fail($where . 'there is no box ' . $id . ' in the flow.');
                 }
 
-                $kept[] = array('op' => 'remove', 'id' => $id, 'name' => ws_flow_box_name($graph['nodes'][$index]));
+                $kept[] = array('op' => 'remove', 'id' => $id, 'name' => ws_flow_graph_box_name($graph, $graph['nodes'][$index]));
                 array_splice($graph['nodes'], $index, 1);
                 $graph['edges'] = array_values(array_filter($graph['edges'], function ($edge) use ($id) {
                     return ($edge['from'] !== $id) && ($edge['to'] !== $id);
@@ -2092,11 +2094,7 @@ function ws_flow_tidy($graph, $chosen)
 function ws_flow_patch_lines($ops, $graph)
 {
     $kinds = ws_flow_kinds();
-    $names = array();
-
-    foreach ($graph['nodes'] as $node) {
-        $names[$node['id']] = ws_flow_box_name($node);
-    }
+    $names = ws_flow_box_names($graph['nodes'], $kinds);
 
     $name = function ($id) use ($names) {
         return $names[$id] ?? $id;

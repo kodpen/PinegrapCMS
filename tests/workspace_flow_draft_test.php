@@ -511,16 +511,16 @@ function test_ws_flow_patch_apply()
 	pg_assert_same('One', $by['task_1']['config']['title'], 'other settings kept');
 	pg_assert_same(2, count($made['graph']['edges']), 'the removed box\'s arrow went with it');
 	pg_assert_same(array('tell', 'task_1'), $made['touched'], 'what it added or changed');
-	pg_assert_same('old', $made['ops'][3]['name'], 'a removed box keeps its name for the card');
+	pg_assert_same('Old one', $made['ops'][3]['name'], 'a removed box keeps its name as the canvas drew it (a task box by its task title)');
 
 	$again = ws_flow_patch_apply($graph, $made['ops'], $keys);
 	pg_assert_same($made['graph'], $again['graph'], 'the changes kept make the same flow');
 
 	$lines = ws_flow_patch_lines($made['ops'], $made['graph']);
 	pg_assert_same(4, count($lines), 'a line per change');
-	pg_assert_contains('First → Tell (done)', $lines[1]['text'], 'arrow by names');
+	pg_assert_contains('One → Tell (done)', $lines[1]['text'], 'arrow by names as the canvas draws them (a task box by its task title)');
 	pg_assert_contains('priority', $lines[2]['text'], 'the settings changed');
-	pg_assert_same('old', $lines[3]['text'], 'the box removed');
+	pg_assert_same('Old one', $lines[3]['text'], 'the box removed');
 
 	$refused = array(
 		'empty'          => array(),
@@ -815,7 +815,7 @@ function test_ws_flow_card_graph_patch()
 	}
 
 	pg_assert_same(array('start' => '', 'task_1' => 'changed', 'tell' => 'added'), $marks, 'added and changed boxes marked, as on the canvas');
-	pg_assert_same(array('Old one'), $card['removed'], 'a removed box is listed by name; one added and removed in the same patch is not');
+	pg_assert_same(array('Old'), $card['removed'], 'a removed box is listed by name (a task box by its task title); one added and removed in the same patch is not');
 	pg_assert_same(2, count($card['edges']), 'the removed box\'s threads are gone');
 }
 
@@ -887,7 +887,7 @@ function test_ws_flow_card_view()
 
 	$view = ws_flow_card_view($made['graph'], $made['ops']);
 	pg_assert_same(ws_flow_patch_marks($made['ops'], $made['graph']), $view['mark'], 'the marks of ws_flow_patch_marks()');
-	pg_assert_same(array('Old one'), $view['removed'], 'a removed box by name');
+	pg_assert_same(array('Old'), $view['removed'], 'a removed box by name (a task box by its task title)');
 	pg_assert_same(ws_flow_card_graph($made['graph'], $made['ops'])['removed'], $view['removed'], 'as the thumbnail lists them');
 
 	$view['nodes'][0]['said'] = 'It would post';

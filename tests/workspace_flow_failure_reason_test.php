@@ -75,7 +75,7 @@ function test_workspace_flow_failure_reason_entries()
 	$entries = ws_flow_empty_entries(array(array('box' => 'row', 'key' => 'cell_7'), array('box' => 'say', 'key' => 'count'), array('box' => 'gone', 'key' => 'text')), $nodes, ws_flow_reason_test_values(), $label);
 
 	pg_assert_same(array('node_id' => 'row', 'token' => '{{node.row.cell_7}}', 'key' => 'cell_7', 'box' => 'Read a row', 'name' => 'Message', 'said' => 'The table “Leads” has no row 4. Nothing was read.'), $entries[0]);
-	pg_assert_same(array('node_id' => 'say', 'token' => '{{node.say.count}}', 'key' => 'count', 'box' => 'say', 'name' => 'count', 'said' => ''), $entries[1], 'no label: the key; no row read: no sentence');
+	pg_assert_same(array('node_id' => 'say', 'token' => '{{node.say.count}}', 'key' => 'count', 'box' => 'Post a message', 'name' => 'count', 'said' => ''), $entries[1], 'an untitled box by its kind; no label: the key; no row read: no sentence');
 	pg_assert_same('', $entries[2]['node_id'], 'a box the flow lacks has no id to open');
 	pg_assert_same(array('start', '{{trigger.name}}'), array_values(array_intersect_key(ws_flow_empty_entries(array(array('box' => '', 'key' => 'name')), $nodes, array(), $label)[0], array('node_id' => 1, 'token' => 1))), 'what started the run: the start box, a trigger reference');
 

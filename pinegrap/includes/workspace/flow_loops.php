@@ -322,8 +322,8 @@ function ws_flow_loop_problems($graph, $nodes, $names = null)
     $loops = ws_flow_loops($graph);
     $kinds = ws_flow_kinds();
     $names = $names ?? ws_flow_box_names($nodes, $kinds);
-    $name = function ($id) use ($nodes, $names) {
-        return $names[(string) $id] ?? (isset($nodes[$id]) ? ws_flow_box_name($nodes[$id]) : lang('a box that is not in the flow'));
+    $name = function ($id) use ($nodes, $names, $kinds) {
+        return $names[(string) $id] ?? (isset($nodes[$id]) ? ws_flow_box_kind_name($nodes[$id], $kinds) : lang('a box that is not in the flow'));
     };
     // A value a box reads, by its box and label.
     $value = function ($match) use ($nodes, $names, $kinds) {
@@ -748,7 +748,7 @@ function ws_flow_loop_try($graph, $node, $values, $chosen)
 {
     $kind = (string) ($node['kind'] ?? '');
     $config = (array) ($node['config'] ?? array());
-    $name = ws_flow_box_name($node);
+    $name = ws_flow_graph_box_name($graph, $node);
 
     if (($kind === 'for_each') && (ws_flow_loop_source_key($config) === 'count')) {
         $refused = ws_flow_loop_count_problem((string) ($config['count'] ?? ''), $name);
@@ -811,7 +811,7 @@ function ws_flow_loop_try($graph, $node, $values, $chosen)
     }
 
     $start = ws_flow_graph_node($graph, $loop);
-    $loop_name = $start ? ws_flow_box_name($start) : $loop;
+    $loop_name = $start ? ws_flow_graph_box_name($graph, $start) : $loop;
     $collect = trim((string) ($config['collect'] ?? ''));
 
     if ($collect === '') {

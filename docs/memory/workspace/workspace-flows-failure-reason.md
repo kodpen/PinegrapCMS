@@ -5,7 +5,7 @@ description: Why a flow box failed (FR1, PR #8425): data.empty_values, the added
 
 ## What does a failed box keep?
 - `ws_step_run()`: when a step box fails (before the retry wait), `ws_flow_empty_values(ws_flow_step_texts($kind, $action), $values)` lists the `{{node.*}}` / `{{trigger.*}}` of its texts, as written, that the run gave no value or an empty one and that have no "When empty, write" text; each once, at most `WS_FLOW_REASON_VALUES` (3).
-- `ws_flow_empty_entries()` names them: `node_id` (the giving box, the start box for a trigger value, '' for a box the graph lacks), `token` (the bare reference), `key`, `box` (`ws_flow_box_name()`), `name` (`ws_flow_condition_field_label()`, else the key), `said` (the giving box's own sentence when it is a `row_get` with `found` 0).
+- `ws_flow_empty_entries()` names them: `node_id` (the giving box, the start box for a trigger value, '' for a box the graph lacks), `token` (the bare reference), `key`, `box` (the canvas name, `ws_flow_box_names()` of the graph), `name` (`ws_flow_condition_field_label()`, else the key), `said` (the giving box's own sentence when it is a `row_get` with `found` 0).
 - Kept as `data.empty_values` of the box's result (`ws_flow_result_pack()`). An array: `ws_step_node_values()` and the API outputs read only scalars, so no later box reads it. No schema.
 - A box that failed for another reason (check, refusal, address) keeps no list and shows nothing new. Done boxes never carry one.
 

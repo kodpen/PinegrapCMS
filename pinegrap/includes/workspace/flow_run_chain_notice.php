@@ -228,12 +228,13 @@ function ws_flow_run_failure($run, $flow)
 {
     $failed = db_item("SELECT node_id, result FROM ws_flow_run_steps
         WHERE run_id = '" . (int) $run['id'] . "' AND status = 'failed' ORDER BY finished_at, id LIMIT 1");
-    $node = is_array($failed) ? ws_flow_graph_node(ws_flow_run_graph($run), $failed['node_id']) : null;
+    $graph = ws_flow_run_graph($run);
+    $node = is_array($failed) ? ws_flow_graph_node($graph, $failed['node_id']) : null;
 
     return array(
         'run'  => (int) $run['id'],
         'flow' => $flow ? (string) $flow['name'] : (string) (ws_flow_run_context($run)['flow_name'] ?? ''),
-        'box'  => $node ? ws_flow_box_name($node) : (is_array($failed) ? (string) $failed['node_id'] : '?'),
+        'box'  => $node ? ws_flow_graph_box_name($graph, $node) : (is_array($failed) ? (string) $failed['node_id'] : '?'),
         // The line goes to the flow's owner, who may change it.
         'text' => is_array($failed) ? ws_flow_text_with_reason(ws_flow_result_text($failed['result']), 'failed', (string) $failed['result'], true) : '',
     );
