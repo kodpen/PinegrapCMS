@@ -27,4 +27,4 @@ module: privacy_retention
 - Inventory retention `amazon_orders` ("Rule: Amazon orders") on `orders` and `ship_tos`. The Site Settings overview does not list it (nor volunteers).
 
 ## Tests?
-- `tests/privacy_retention_test.php` (`test_privacy_rule_amazon_orders`), `tests/privacy_centre_test.php` (bases effects, sample link), `tests/amazon_test.php` (setup line). Built in AZ7 of `plans/sales-channels-global.md`.
+- `tests/privacy_retention_test.php` (`test_privacy_rule_amazon_orders`), `tests/privacy_centre_test.php` (bases effects, sample link), `tests/amazon_test.php` (setup line). Built in AZ7 (`marketplace-amazon.md`).

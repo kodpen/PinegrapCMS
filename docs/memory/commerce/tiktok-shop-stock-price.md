@@ -27,5 +27,5 @@ module: tiktok_shop
 - A product is the unit: throttled, no answer or a fault (`pg_tiktok_shop_retry()`) defers it and the rest (`data['deferred']`, `retry_after` as above, 30 s for a fault). Nothing pushed and nothing refused: the batch fails as retryable. Past `PG_TIKTOK_SHOP_PUSH_BUDGET` (20 s) the rest is deferred.
 
 ## What is not verified?
-- Built in TT4 of `plans/sales-channels-global-steps.md` from Update Inventory, Update Price (202309) and Rate limits (December 2026); fixtures `tests/fixtures/tiktok_shop/inventory-update*.json`, `price-update.json`, `error-price-locked.json`, `products-search.json`; tests `tests/tiktok_shop_stock_price_test.php`.
+- Built in TT4 (`marketplace-tiktok.md`) from Update Inventory, Update Price (202309) and Rate limits (December 2026); fixtures `tests/fixtures/tiktok_shop/inventory-update*.json`, `price-update.json`, `error-price-locked.json`, `products-search.json`; tests `tests/tiktok_shop_stock_price_test.php`.
 - Open: whether some markets want `sale_price` on Update Price (its error list has "Missing 'sale price' value"); whether a quantity of 0 is taken as TikTok's page says. The first try is the owner's.

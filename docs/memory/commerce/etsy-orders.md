@@ -19,7 +19,7 @@ module: etsy
 - Buyer: `name`, the address lines, `country_iso`, `buyer_email`; the address stands in as the billing address.
 
 ## What happens to a receipt without an address?
-- An application made in Turkey gets no address fields (`sales-channels-global` plan). No `first_line` and no `country_iso` while a line is not digital: the package is imported without an address and carries `notice` "Etsy gives this application no address. Report its shipment on Etsy."
+- An application made in Turkey gets no address fields (`marketplace-etsy.md`). No `first_line` and no `country_iso` while a line is not digital: the package is imported without an address and carries `notice` "Etsy gives this application no address. Report its shipment on Etsy."
 - The importer (`mp_import_claimed()`) keeps a package's `notice` in the map row's `last_error` once the order is written, as it keeps "Cancelled on the marketplace before it was imported". The Imported orders card shows it, and `mp_sync_ship_pending()` passes the package by. The base already took an order without an address (no `ship_tos` row), so no question to the architect was needed.
 
 ## How is a shipment sent back?
@@ -28,4 +28,4 @@ module: etsy
 - Success writes `remote_status` completed. Etsy's refusal (an application without the call) goes to `last_error`; no answer, 429 or 5xx waits for the next pass.
 
 ## What is not verified?
-- Built in ET5 of `plans/sales-channels-global.md` from Etsy's OpenAPI file; fixtures `tests/fixtures/etsy/receipts.json`, `receipt-shipped.json`, `error-shipment.json`; tests `tests/etsy_orders_test.php`. Unverified: Etsy's accepted carrier names, whether an address-less answer omits the fields or sends them empty (both read as none).
+- Built in ET5 (`marketplace-etsy.md`) from Etsy's OpenAPI file; fixtures `tests/fixtures/etsy/receipts.json`, `receipt-shipped.json`, `error-shipment.json`; tests `tests/etsy_orders_test.php`. Unverified: Etsy's accepted carrier names, whether an address-less answer omits the fields or sends them empty (both read as none).

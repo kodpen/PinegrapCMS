@@ -22,4 +22,4 @@ module: etsy
 
 ## Where is it named?
 - `pg_connections_registry()['etsy']` (group marketplaces, place `marketplace_settings.php`) covers the marketplace provider, the connect provider and the purpose; privacy inventory US with order data.
-- Built in ET1 of `plans/sales-channels-global.md`. Tests: `tests/etsy_test.php`. Not verified against a live shop: the first try on a test shop is the owner's.
+- Built in ET1 (`marketplace-etsy.md`). Tests: `tests/etsy_test.php`. Not verified against a live shop: the first try on a test shop is the owner's.

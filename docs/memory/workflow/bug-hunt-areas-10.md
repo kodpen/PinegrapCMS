@@ -34,7 +34,7 @@ description: The owner's order of 2026-11-29 for the end of the work: hunts besi
 - `options-panel-states`: `pg_option_states.js` and the other pure parts the census steps split out.
 - `workspace-my-tasks`: `workspace_my_tasks.js`, the task parts of `includes/workspace/actions.php`.
 - `settings-folds`: the `*_settings_fold.php` modules and what their panes print from them.
-- Once its plan's steps have landed: `form-reply` (`form_reply.php`), `sales-channels-global`, `prototype-view` (PM and PF steps).
+- Once its plan's steps have landed: `form-reply` (`form_reply.php`), `sales-channels-global` (`connectors/tiktok_shop.php`, `amazon.php`, `etsy.php`, `ebay.php`), `prototype-view` (PM and PF steps).
 
 ## What is left alone?
 - `style_designer.src.js`; while the Prototype view's steps run `pg_proto_hotspots.js`, `pg_graph_canvas.js`, `prototype.php` and `includes/fn/prototype*.php`; the files of an open PR. A fault there is a `bug` issue.

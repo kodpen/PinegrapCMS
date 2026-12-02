@@ -26,7 +26,7 @@ description: What the architect still owes the owner and holds as its own since 
 - The Translations screen (agent channel message 15186): a change that needs a stored value comes back to the architect (`ui/translations-screen-overview.md`).
 - Plan `designer-new-version` (poll 244): a step that needs a table or column comes back to the architect.
 - Poll 242: the Options panel is too narrow; the owner's console line picks the issue.
-- Global features (polls 246 to 253, `plans/global-features.md`): every census is read and every plan has its build steps; left are Amazon's steps after ET6, with the owner's questions of `plans/sales-channels-global-census-proposal.md`.
+- Global features (polls 246 to 253, `plans/global-features.md`): every census is read and every plan has its build steps; the global sales channels are built, their owner questions in `commerce/marketplace-global-channels.md`.
 
 ## What is never carried?
 - The Paraşüt staging account's details stay with the owner: never asked for, never written.

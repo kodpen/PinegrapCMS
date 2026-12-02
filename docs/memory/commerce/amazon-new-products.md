@@ -21,4 +21,4 @@ module: amazon
 - Attributes the shop's data stands in for but a new product does not send (list_price, skip_offer, parentage, the exemption) are left to Amazon's preview, whose issues are the item's error. Conditional requirements (`allOf`/`if`) are not read.
 
 ## What is not verified?
-- Built in AZ4 of `plans/sales-channels-global.md` from Amazon's documentation with the AZ2 and AZ3 fixtures; tests in `tests/amazon_listings_test.php`. Whether Amazon accepts the site's picture URLs as they are (http, size), and the identifier type names per marketplace, show on the owner's first try.
+- Built in AZ4 (`marketplace-amazon.md`) from Amazon's documentation with the AZ2 and AZ3 fixtures; tests in `tests/amazon_listings_test.php`. Whether Amazon accepts the site's picture URLs as they are (http, size), and the identifier type names per marketplace, show on the owner's first try.

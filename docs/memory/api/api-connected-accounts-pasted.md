@@ -14,4 +14,4 @@ description: Connected accounts made from a pasted refresh token ('connect_by' =
 - `pg_connect_start()` refuses a pasted provider ("Paste a refresh token in the … panel of the Connections list"), so a Connect again button elsewhere leads there.
 
 ## What stays as for every connection?
-- Renewal, Check, Disconnect and `pg_connect_access_token()` are unchanged. Built in AZ1 of `plans/sales-channels-global.md` (`commerce/amazon-connection.md`).
+- Renewal, Check, Disconnect and `pg_connect_access_token()` are unchanged. Built in AZ1 (`commerce/amazon-connection.md`, `commerce/marketplace-amazon.md`).
