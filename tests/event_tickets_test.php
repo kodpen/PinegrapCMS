@@ -354,3 +354,13 @@ function test_event_tickets_step_run_twice_changes_nothing_the_second_time()
 	$install = (string) file_get_contents(PG_FUNCTIONS_DIR . '/install/index.php');
 	pg_assert_contains("\t\t'event_tickets',\n", $install, 'listed in get_tables()');
 }
+
+// The mail of an order with one ticket said "holds 1 tickets".
+function test_event_tickets_mail_one_ticket_is_singular()
+{
+	$one = pg_event_tickets_mail_body(array('name' => 'Ayşe', 'order_number' => '1001', 'count' => 1, 'url' => 'https://example.com/t'));
+	pg_assert_contains('holds 1 ticket.', $one, 'one ticket');
+	pg_assert_false(strpos($one, '1 tickets') !== false, 'never "1 tickets"');
+
+	pg_assert_contains('holds 3 tickets.', pg_event_tickets_mail_body(array('order_number' => '1001', 'count' => 3, 'url' => 'https://example.com/t')), 'three tickets');
+}

@@ -1051,9 +1051,12 @@ function pg_event_tickets_mail_body(array $values)
         ? lang(array('string' => 'Hello {var:1},', 'vars' => array($name)))
         : lang('Hello,')) . '</p>';
 
+    $count = (int) ($values['count'] ?? 0);
+
     $html .= '<p>' . h(lang(array(
-        'string' => 'Your order #{var:1} holds {var:2} tickets.',
-        'vars'   => array((string) ($values['order_number'] ?? ''), (int) ($values['count'] ?? 0))))) . '</p>';
+        'string' => 'Your order #{var:1} holds {var:2} ticket{suffix:1}.',
+        'vars'   => array((string) ($values['order_number'] ?? ''), $count),
+        'suffix' => ($count === 1) ? '' : 's'))) . '</p>';
 
     $html .= '<p><a href="' . h((string) ($values['url'] ?? '')) . '">' . h(lang('Open your tickets')) . '</a></p>';
 

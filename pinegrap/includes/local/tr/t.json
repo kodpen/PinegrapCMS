@@ -11046,6 +11046,7 @@
     "This text is too long.": "Bu metin çok uzun.",
     "This theme has no Theme Designer settings, so it opens in the CSS editor.": "Bu temanın Tema Tasarımcısı ayarları yok; bu yüzden CSS düzenleyicisinde açıldı.",
     "This ticket cannot be shown here. Please contact us.": "Bu bilet burada gösterilemiyor. Lütfen bizimle iletişime geçin.",
+    "This ticket is void: it was returned. It cannot be used at the entrance.": "Bu bilet geçersiz: iade edildi. Girişte kullanılamaz.",
     "This ticket is void: its order was cancelled. It cannot be used at the entrance.": "Bu bilet geçersiz: siparişi iptal edildi. Girişte kullanılamaz.",
     "This ticket was not checked in.": "Bu bilette giriş yapılmamıştı.",
     "This till has movements in it, so it cannot be deleted. Set it to passive instead.": "Bu kasada hareket var, bu yüzden silinemez. Bunun yerine pasife alın.",

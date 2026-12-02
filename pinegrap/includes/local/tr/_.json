@@ -2358,6 +2358,7 @@
     "{var:1} text(s) were skipped because their source contains markup that cannot be kept as written; translate them by hand.": "{var:1} metin atlandı: kaynakları yazıldığı gibi korunamayan işaretler içeriyor; bunları elle çevirin.",
     "{var:1} ticked · {var:2} lighter.": "{var:1} işaretli · {var:2} daha hafif.",
     "{var:1} tickets": "{var:1} bilet",
+    "{var:1} ticket{suffix:1}": "{var:1} bilet",
     "{var:1} tiers": "{var:1} kademe",
     "{var:1} time entries, {var:2} hours → invoice draft {var:3}": "{var:1} kayıt, {var:2} saat → fatura taslağı {var:3}",
     "{var:1} to bring up to date": "{var:1} güncellenecek",
