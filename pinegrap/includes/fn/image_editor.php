@@ -3337,12 +3337,14 @@ function pg_image_editor_canvas_file_name($name, $kind, $fallback)
 
 /**
  * A presentation's slides from the browser: each scene at rest as a JPEG
- * at the board's size (slides [{name, data}]), decoded onto the disk.
+ * at the board's size (slides [{name, data, boxes}]), decoded onto the
+ * disk, and a plain scene's boxes (pg_image_editor_take_boxes()).
  *
  * @param mixed  $slides
  * @param array  $board  width, height
  * @param string $stem   the temporary files' path start
- * @return array|false [{name, jpeg}], the caller deletes the files
+ * @return array|false [{name, jpeg, boxes}], the caller deletes the files
+ *                     (pg_image_editor_drop_slides())
  */
 function pg_image_editor_take_slides($slides, $board, $stem)
 {
@@ -3360,19 +3362,78 @@ function pg_image_editor_take_slides($slides, $board, $stem)
 
         if (!$size || ((int) $size[0] !== (int) $board['width']) || ((int) $size[1] !== (int) $board['height'])) {
             @unlink($path);
-
-            foreach ($out as $done) {
-                @unlink($done['jpeg']);
-            }
+            pg_image_editor_drop_slides($out);
 
             return false;
         }
 
         $name = (is_array($slide) && isset($slide['name']) && is_string($slide['name'])) ? trim($slide['name']) : '';
-        $out[] = array('name' => mb_substr(($name !== '') ? $name : str_replace('{n}', (string) ($index + 1), lang('Scene {n}')), 0, 200), 'jpeg' => $path);
+        $out[] = array('name' => mb_substr(($name !== '') ? $name : str_replace('{n}', (string) ($index + 1), lang('Scene {n}')), 0, 200), 'jpeg' => $path,
+            'boxes' => pg_image_editor_take_boxes(is_array($slide) && isset($slide['boxes']) ? $slide['boxes'] : null, $board, $stem . '.' . $index));
     }
 
     return $out;
+}
+
+/**
+ * A plain scene's boxes (CP3c), checked by pg_pptx_write_boxes_clean(),
+ * each picture decoded onto the disk beside the slide's JPEG. Anything
+ * refused leaves the scene its picture (null).
+ *
+ * @param mixed  $boxes
+ * @param array  $board width, height
+ * @param string $stem  the pictures' path start
+ * @return array|null boxes with each picture's file and ext; the caller
+ *                    deletes the files (pg_image_editor_drop_slides())
+ */
+function pg_image_editor_take_boxes($boxes, $board, $stem)
+{
+    if ($boxes === null) {
+        return null;
+    }
+
+    $clean = pg_pptx_write_boxes_clean($boxes, $board['width'], $board['height']);
+
+    if (!$clean) {
+        return null;
+    }
+
+    $k = 0;
+
+    foreach ($clean['items'] as $i => $item) {
+        if ($item['kind'] !== 'picture') {
+            continue;
+        }
+
+        $ext = (strncmp($item['data'], 'data:image/png', 14) === 0) ? 'png' : 'jpeg';
+        $file = $stem . '.box' . (++$k) . '.' . $ext;
+
+        if (!pg_image_editor_take_picture($item['data'], $file)) {
+            pg_image_editor_drop_slides(array(array('boxes' => $clean)));
+            return null;
+        }
+
+        unset($clean['items'][$i]['data']);
+        $clean['items'][$i] += array('file' => $file, 'ext' => $ext);
+    }
+
+    return $clean;
+}
+
+// Deletes the files a presentation's slides were taken into.
+function pg_image_editor_drop_slides($slides)
+{
+    foreach ($slides as $slide) {
+        if (!empty($slide['jpeg'])) {
+            @unlink($slide['jpeg']);
+        }
+
+        foreach (!empty($slide['boxes']['items']) ? $slide['boxes']['items'] : array() as $item) {
+            if (!empty($item['file'])) {
+                @unlink($item['file']);
+            }
+        }
+    }
 }
 
 /**
@@ -3548,9 +3609,7 @@ function pg_image_editor_save_canvas($request, $board, $mode, $user)
 
         $written = pg_pptx_write_slides($temporary, $board['width'], $board['height'], $slides, preg_replace('/\.pptx$/i', '', $name));
 
-        foreach ($slides as $slide) {
-            @unlink($slide['jpeg']);
-        }
+        pg_image_editor_drop_slides($slides);
 
         if (!$written) {
             @unlink($temporary);

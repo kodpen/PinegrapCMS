@@ -898,10 +898,47 @@
 
     // ---- a presentation's .pptx ----
 
+    // A plain scene's boxes (M.slideBoxes()) with each picture's pixels as
+    // a data: address, at its own size up to 4096 px a side: a JPEG source
+    // as a JPEG, any other as a PNG, so what is see-through stays so. null
+    // when a picture cannot be read (the scene stays its picture).
+    Editor.prototype.slideBoxPictures = function (boxes) {
+        var self = this;
+
+        if (!boxes) {
+            return Promise.resolve(null);
+        }
+
+        return Promise.all(boxes.items.map(function (item) {
+            if (item.kind !== 'picture') {
+                return item;
+            }
+
+            return self.picture(item.src).then(function (img) {
+                var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height, k = Math.min(1, 4096 / Math.max(w, h, 1));
+                var c = document.createElement('canvas'), jpeg = /^data:image\/jpeg|\.jpe?g($|\?)/i.test(item.src), out = Object.assign({}, item);
+
+                c.width = Math.max(1, Math.round(w * k));
+                c.height = Math.max(1, Math.round(h * k));
+                c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                out.data = jpeg ? c.toDataURL('image/jpeg', 0.92) : c.toDataURL('image/png');
+                delete out.src;
+
+                return out;
+            });
+        })).then(function (items) {
+            return { background: boxes.background, items: items };
+        }, function () {
+            return null;
+        });
+    };
+
     // Every scene at rest at the board's size, on its fill (white where it
     // is transparent: a JPEG has no alpha), as the slides of a presentation's
-    // save: [{ name, data }] in the strip's order, a JPEG at 0.9 each, as
-    // the PDF's pages.
+    // save: [{ name, data, boxes }] in the strip's order, a JPEG at 0.9 each,
+    // as the PDF's pages; a plain scene adds its boxes (slideBoxPictures()),
+    // which the .pptx writes as PowerPoint's own text boxes and pictures,
+    // the JPEG staying for the server to fall back on.
     Editor.prototype.drawSlides = function () {
         var self = this, doc = this.doc, a = doc.artboard, list = M.sceneList(doc);
         var canvas = document.createElement('canvas'), flat = document.createElement('canvas'), slides = [];
@@ -921,6 +958,12 @@
                 g.fillRect(0, 0, a.width, a.height);
                 g.drawImage(canvas, 0, 0, a.width, a.height);
                 slides.push({ name: list[i].name || t('sceneName').replace('{n}', i + 1), data: flat.toDataURL('image/jpeg', 0.9) });
+
+                return self.slideBoxPictures(M.slideBoxes(M.sceneView(doc, i)));
+            }).then(function (boxes) {
+                if (boxes) {
+                    slides[i].boxes = boxes;
+                }
 
                 return slide(i + 1);
             });

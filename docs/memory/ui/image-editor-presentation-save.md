@@ -6,7 +6,8 @@ module: image_editor
 
 ## What is saved as a .pptx?
 - Owner (2026-12-01, `workflow/decisions-made-product-131.md`): a presentation. `M.canvasSaveKind()`: a canvas with a file keeps its file's kind (.pptx or .png); a new one is a .pptx when opened by a "New presentation" door (`presentation: true`) or holding two scenes or more, else a .png.
-- The editor draws every scene at rest at the board's size on white (`drawSlides()`, JPEG 0.9, as the PDF's pages) and sends `kind: 'pptx'` with `slides` [{name, data}], no `picture`. An unnamed scene is "Scene {n}".
+- The editor draws every scene at rest at the board's size on white (`drawSlides()`, JPEG 0.9, as the PDF's pages) and sends `kind: 'pptx'` with `slides` [{name, data, boxes}], no `picture`. An unnamed scene is "Scene {n}".
+- CP3c: a plain scene (only texts, pictures, rectangles and ellipses, unturned, no effect or motion: `M.slideBoxes()`) also sends its `boxes`, and the .pptx holds it as PowerPoint's own text boxes and pictures, its text typed in there; any other scene stays one picture (`platform/office-pptx-write.md`).
 - Server: `pg_image_editor_save_canvas()` takes the kind (`pg_image_editor_canvas_kind()`): new, replace (a .pptx over a .pptx only, a .png over a .png; across kinds "Invalid request.") and copy. `pg_image_editor_take_slides()` keeps each JPEG only at the board's size, at most 50; `pg_pptx_write_slides()` writes the file (`platform/office-pptx-write.md`). The answer says `kind`.
 - The document is kept as the newest version (`pg_image_editor_canvas_keep()`), its `file_versions.format` `pptx`; a replace first keeps the bytes it writes over.
 
