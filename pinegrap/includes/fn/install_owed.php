@@ -26,6 +26,7 @@ function pg_install_owed_keys()
     return array(
         'legal_documents',
         'image_preview',
+        'structured_data',
         'site_name',
         'image_cap',
         'webp',
@@ -99,6 +100,7 @@ function pg_install_owed_pending($owed)
     $applies = array(
         'legal_documents' => $starter,
         'image_preview' => $starter,
+        'structured_data' => $starter,
         'site_name' => $starter && !empty($owed['site_name']),
         'image_cap' => $starter,
         'webp' => $starter,
@@ -237,6 +239,15 @@ function pg_install_owed_step($key, array $owed)
             if (install_column_exists('config', 'max_image_preview_large')) {
                 db("UPDATE config SET max_image_preview_large = 1");
                 $answer['line'] = array(lang('Allowed large image previews in search results'), lang('Site Settings › SEO › Search engines'), 'ok');
+            }
+            break;
+
+        // A new site describes its pages to search engines with JSON-LD from its first day
+        // (STRUTURED_DATA); the column's default stays 0 for running sites and backups.
+        case 'structured_data':
+            if (install_column_exists('config', 'strutured_data')) {
+                db("UPDATE config SET strutured_data = 1");
+                $answer['line'] = array(lang('Switched on structured data for search engines'), lang('Site Settings › SEO › Structured Data'), 'ok');
             }
             break;
 

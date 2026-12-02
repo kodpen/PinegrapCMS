@@ -56,7 +56,7 @@ function test_install_owed_pending_for_a_starter_site()
 	$owed = pg_install_owed_new('tr', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
 
 	pg_assert_same(
-		array('legal_documents', 'image_preview', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units'),
+		array('legal_documents', 'image_preview', 'structured_data', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units'),
 		pg_install_owed_pending($owed),
 		'every step but the design template, in order');
 
@@ -80,7 +80,7 @@ function test_install_owed_pending_for_a_backup()
 function test_install_owed_pending_skips_what_is_done()
 {
 	$owed = pg_install_owed_new('en', array(), 1, false, null);
-	$owed['done'] = array('legal_documents', 'image_preview', 'image_cap');
+	$owed['done'] = array('legal_documents', 'image_preview', 'structured_data', 'image_cap');
 
 	pg_assert_same(array('webp', 'scheduled_checks', 'new_site_mark', 'shipping_mail', 'metric_units'), pg_install_owed_pending($owed), 'a step written down as done never runs again');
 
@@ -97,6 +97,25 @@ function test_install_owed_new_site_takes_metric_units()
 	pg_assert_contains("case 'metric_units':", $source);
 	pg_assert_contains("install_column_exists('config', 'ecommerce_metric_units')", $source, 'only once the column is there');
 	pg_assert_contains('db("UPDATE config SET ecommerce_metric_units = 1");', $source);
+}
+
+// A new site describes its pages with structured data (JSON-LD) from its
+// first day; the column's default stays 0, so an upgrade and a restored
+// backup keep their value.
+function test_install_owed_new_site_takes_structured_data()
+{
+	$owed = pg_install_owed_new('en', array(), 1, false, null);
+	pg_assert_true(in_array('structured_data', pg_install_owed_pending($owed), true), 'a starter site owes it');
+	pg_assert_false(in_array('structured_data', pg_install_owed_pending(pg_install_owed_new('', array(), 4, true, null)), true), 'a restored backup does not');
+
+	$keys = pg_install_owed_keys();
+	pg_assert_same(array_search('image_preview', $keys, true) + 1, array_search('structured_data', $keys, true), 'beside the large image previews');
+
+	$source = pg_test_function_source('pg_install_owed_step');
+
+	pg_assert_contains("case 'structured_data':", $source);
+	pg_assert_contains("install_column_exists('config', 'strutured_data')", $source, 'only once the column is there');
+	pg_assert_contains('db("UPDATE config SET strutured_data = 1");', $source);
 }
 
 function test_install_owed_restore_takes_the_fixed_id()
