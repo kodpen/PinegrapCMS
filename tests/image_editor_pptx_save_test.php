@@ -317,3 +317,43 @@ function test_image_editor_pptx_slides_boxes_taken()
 	@unlink($path);
 	@unlink($stem);
 }
+
+// Runs $script with the model as M and the editor's core and canvas parts
+// loaded, Editor their constructor; null without Node.
+function image_editor_pptx_parts_node($script)
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+
+	return image_editor_pptx_node('global.window = global; global.document = { activeElement: null, addEventListener: function () {} };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_layers.js') . ');' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor_area.js') . '); require(' . json_encode($js . 'pg_image_editor_artboard.js') . ');' . "\n"
+		. 'var Editor = window.PgImageEditor.parts.Editor;' . "\n" . $script);
+}
+
+// A save sends the pictures from this computer of every scene, not only the
+// open one's: a closed scene's left as a data: address kept the canvas's
+// document from being stored, so the saved .pptx no longer opened with its
+// layers.
+function test_image_editor_pptx_save_sends_every_scene_picture()
+{
+	$r = image_editor_pptx_parts_node(
+		'var png = "data:image/png;base64,iVBORw0KGgo=";' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = { save: { folderId: 3 } };' . "\n"
+		. 'e.doc = { v: 1, artboard: { width: 100, height: 50, background: "#ffffff" }, layers: [{ id: "a", type: "image", src: png, x: 0, y: 0, w: 10, h: 10 }],' . "\n"
+		. ' scene: "s1", scenes: [{ id: "s1", name: "" }, { id: "s2", name: "", layers: [{ id: "b", type: "image", src: png, x: 0, y: 0, w: 10, h: 10, fileName: "b.png" },' . "\n"
+		. ' { id: "c", type: "image", src: "/kept.png", fileId: 4, x: 0, y: 0, w: 10, h: 10 }] }] };' . "\n"
+		. 'var out = {};' . "\n"
+		. '["new", "replace"].forEach(function (mode) { var body = {}; Editor.saveHooks.forEach(function (h) { try { h.call(e, body, mode); } catch (err) {} });' . "\n"
+		. ' out[mode] = (body.pictures || []).map(function (p) { return p.id + ":" + p.name; }); });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('a:', 'b:b.png'), $r['new'], 'a new canvas sends the open and the closed scene\'s pictures');
+	pg_assert_same(array('a:', 'b:b.png'), $r['replace'], 'a save over the file too');
+}
