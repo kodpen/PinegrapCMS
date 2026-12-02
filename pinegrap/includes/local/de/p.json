@@ -2613,7 +2613,7 @@
     "Price block (automatic struck-through + new, HTML)": "Preisblock (automatisch durchgestrichen + neu, HTML)",
     "Price change notice": "Hinweis zur Preisänderung",
     "Price drop": "Preissenkung",
-    "Price drop on {var:1} products; a campaign?": "Preissenkung bei {var:1} Produkten; eine Kampagne?",
+    "Price drop on {var:1} products; a bulk price change?": "Preissenkung bei {var:1} Produkten; eine Massenpreisänderung?",
     "Price error below %": "Preisfehler unter %",
     "Price errors": "Preisfehler",
     "Price filter": "Preisfilter",

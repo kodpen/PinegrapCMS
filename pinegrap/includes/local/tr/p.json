@@ -2640,7 +2640,7 @@
     "Price block (automatic struck-through + new, HTML)": "Fiyat bloğu (otomatik üstü çizili + yeni, HTML)",
     "Price change notice": "Fiyat değişikliği bildirimi",
     "Price drop": "Fiyat düştü",
-    "Price drop on {var:1} products; a campaign?": "{var:1} üründe fiyat düştü; bir kampanya mı?",
+    "Price drop on {var:1} products; a bulk price change?": "{var:1} üründe fiyat düştü; toplu bir fiyat değişikliği mi?",
     "Price error below %": "Fiyat hatası eşiği %",
     "Price errors": "Fiyat hataları",
     "Price filter": "Fiyat filtresi",

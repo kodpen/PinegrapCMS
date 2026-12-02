@@ -1045,8 +1045,9 @@ function pg_sales_watch_check($now)
 // units well above its norm: a price typed 100 for 1,000 that buyers found.
 // Told as one bell row per pass; with the setting on, up to 5 products a pass
 // and 20 a day are taken off sale (enabled = 0) through the API's product
-// writer. More than 5 at once looks like a campaign: none is closed and the
-// alert asks. The products closed are kept in the config_text row
+// writer. More than 5 at once looks like a bulk price change: none is closed
+// and the alert asks. A price an offer gives is never judged: the shield
+// reads the prices written on the product. The products closed are kept in the config_text row
 // sales_watch_closed; one enabled again, by anyone, leaves it and is left
 // alone for 24 hours.
 
@@ -1281,8 +1282,8 @@ function pg_sales_watch_closed_add(array $record, array $entries, $now)
  * it takes off sale.
  *
  * A product a person put back in the last 24 hours, or one already closed,
- * is left alone. More than 5 found at once closes none (a campaign looks the
- * same). At most 5 close a pass and 20 a day.
+ * is left alone. More than 5 found at once closes none (a bulk price change
+ * looks the same). At most 5 close a pass and 20 a day.
  *
  * @param array $flagged product id => details, most units first
  * @param array $record  pg_sales_watch_closed_reconcile()
@@ -1358,7 +1359,7 @@ function pg_sales_watch_price_detail(array $flagged, array $plan)
 
     $count = count($plan['told']);
     $text = $plan['campaign']
-        ? lang(array('string' => 'Price drop on {var:1} products; a campaign?', 'vars' => array($count)))
+        ? lang(array('string' => 'Price drop on {var:1} products; a bulk price change?', 'vars' => array($count)))
         : lang(array('string' => '{var:1} products sell well below their usual price in the last {var:2} hours', 'vars' => array($count, PG_SALES_WATCH_PRICE_HOURS)));
 
     $text .= '. ' . implode('; ', $parts) . (($count > 3) ? '; …' : '') . '.';
@@ -1390,6 +1391,80 @@ function pg_sales_watch_product_writer()
     }
 
     return function_exists('api_products_set_enabled');
+}
+
+/**
+ * The query for the prices written on products over the window, with the
+ * row before it that says the price at its start. Only the web channel has
+ * rows today; a marketplace sells at the shop's price.
+ *
+ * Rows of source 'offer' are left out in both halves: a price an offer gives,
+ * its end row too, is a deliberate price and never enters the shield, which
+ * judges the price written on the product (by hand, an import, the API). An
+ * empty or NULL source is a written price.
+ *
+ * @param array $ids   product ids
+ * @param int   $start the window's first second
+ * @return string empty with no id
+ */
+function pg_sales_watch_price_history_sql(array $ids, $start)
+{
+    $ids = array_values(array_filter(array_map('intval', $ids)));
+
+    if (!$ids) {
+        return '';
+    }
+
+    $list = implode(', ', $ids);
+    $start = (int) $start;
+    $written = "((source IS NULL) OR (source <> 'offer'))";
+
+    return "SELECT product_id, price, changed_at
+            FROM product_price_history
+            WHERE
+                (id IN (
+                    SELECT MAX(id) FROM product_price_history
+                    WHERE (product_id IN (" . $list . ")) AND (channel = 'web') AND " . $written . " AND (changed_at < '" . $start . "')
+                    GROUP BY product_id))
+                OR ((product_id IN (" . $list . ")) AND (channel = 'web') AND " . $written . " AND (changed_at >= '" . $start . "'))
+            ORDER BY product_id, changed_at, id";
+}
+
+/**
+ * Judge one product's written prices: the newest one against the usual one
+ * and the cost.
+ *
+ * @param array    $rows  array('changed_at', 'price') in time order,
+ *                        pg_sales_watch_price_history_sql()
+ * @param int      $start
+ * @param int      $now
+ * @param int|null $cost  erp_product_costs.avg_cost, null without Accounting
+ * @param float    $units units sold in the hours looked back over
+ * @param float    $norm
+ * @param float    $share
+ * @return array|null array('price', 'usual', 'units', 'reason'), null when
+ *                    nothing looks wrong
+ */
+function pg_sales_watch_price_judge(array $rows, $start, $now, $cost, $units, $norm, $share)
+{
+    if (!$rows) {
+        return null;
+    }
+
+    $newest = end($rows);
+    $usual = pg_sales_watch_price_usual($rows, $start, $now);
+    $reason = pg_sales_watch_price_reason($newest['price'], $usual, $cost, $units, $norm, $share);
+
+    if ($reason === '') {
+        return null;
+    }
+
+    return array(
+        'price'  => (int) $newest['price'],
+        'usual'  => (int) $usual,
+        'units'  => $units,
+        'reason' => $reason,
+    );
 }
 
 /**
@@ -1463,23 +1538,13 @@ function pg_sales_watch_price_flagged($now, $share)
         $norm[(int) $row['product_id']] = (float) $row['units'] * PG_SALES_WATCH_PRICE_HOURS / (PG_SALES_WATCH_PRICE_DAYS * 24);
     }
 
-    // The prices of the 30 days, with the row before them that says the
-    // price at their start. Only the web channel has rows today; a
-    // marketplace sells at the shop's price.
+    // The prices written on the product over the 30 days, with the row
+    // before them that says the price at their start.
     $rows = array();
 
     if (function_exists('pg_price_history_ready') && pg_price_history_ready()) {
 
-        foreach ((array) db_items(
-            "SELECT product_id, price, changed_at
-            FROM product_price_history
-            WHERE
-                (id IN (
-                    SELECT MAX(id) FROM product_price_history
-                    WHERE (product_id IN (" . $ids . ")) AND (channel = 'web') AND (changed_at < '" . $start . "')
-                    GROUP BY product_id))
-                OR ((product_id IN (" . $ids . ")) AND (channel = 'web') AND (changed_at >= '" . $start . "'))
-            ORDER BY product_id, changed_at, id") as $row) {
+        foreach ((array) db_items(pg_sales_watch_price_history_sql(array_keys($products), $start)) as $row) {
             $rows[(int) $row['product_id']][] = array('changed_at' => (int) $row['changed_at'], 'price' => (int) $row['price']);
         }
     }
@@ -1500,19 +1565,10 @@ function pg_sales_watch_price_flagged($now, $share)
             continue;
         }
 
-        $newest = end($rows[$id]);
-        $usual = pg_sales_watch_price_usual($rows[$id], $start, $now);
-        $cost = isset($costs[$id]) ? $costs[$id] : null;
-        $reason = pg_sales_watch_price_reason($newest['price'], $usual, $cost, $sold, isset($norm[$id]) ? $norm[$id] : 0.0, $share);
+        $judged = pg_sales_watch_price_judge($rows[$id], $start, $now, isset($costs[$id]) ? $costs[$id] : null, $sold, isset($norm[$id]) ? $norm[$id] : 0.0, $share);
 
-        if ($reason !== '') {
-            $flagged[$id] = array(
-                'name'   => $products[$id],
-                'price'  => (int) $newest['price'],
-                'usual'  => (int) $usual,
-                'units'  => $sold,
-                'reason' => $reason,
-            );
+        if ($judged !== null) {
+            $flagged[$id] = array('name' => $products[$id]) + $judged;
         }
     }
 
