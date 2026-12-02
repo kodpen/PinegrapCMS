@@ -5077,7 +5077,7 @@ function folderSize($dir, $follow_symlinks = false)
 /**
  * Determine that URL exists or not.
  *
- * Compatible with PHP 7.0 - 8.5 Uses cURL when available, falls back to get_headers().
+ * Compatible with PHP 7.1 - 8.6 Uses cURL when available, falls back to get_headers().
  *
  * @param string $url Absolute URL to check.
  * @return bool True if the resource exists (HTTP status 2xx or 3xx), false otherwise.
@@ -5266,7 +5266,7 @@ function detect_mime_type($file_path)
 /**
  * Get a short version string derived from VERSION constant.
  *
- * Improvements for PHP 7.0 - 8.5 compatibility:
+ * Improvements for PHP 7.1 - 8.6 compatibility:
  * - Accepts VERSION values like "1.2.3", "v1.2", "12", "SETUP" and preserves fallback behavior.
  * - Safely handles non-numeric versions (falls back to last 2 chars of the major segment).
  * - Uses mb_substr when available to be multibyte-safe.

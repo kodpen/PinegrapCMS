@@ -258,7 +258,7 @@ function pg_lang_map($code, $local = null, $temp = null)
 //   $tr = lang(array('string' => 'Save', 'language' => 'tr', 'if_known' => true)); // the file's wording, null when it has none
 //
 // Notes:
-// - Works on PHP 7.0 up to PHP 8.5.
+// - Works on PHP 7.1 up to PHP 8.6.
 // - Reads a language through pg_lang_map(): its shards in includes/local/{lang}/, else includes/local/{lang}.json.
 // - If mbstring is not available, falls back to single-byte string helpers.
 // - in english language file you can overwrite strings.

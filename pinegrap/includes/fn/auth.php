@@ -3195,7 +3195,7 @@ function pg_child_folders_outside_bin($folder_id, $folders, $bin_id)
 
 // Determine whether this server hosts the site.
 // Checks hostname(s) and server IP against known values.
-// Compatible with PHP 7.0 - 8.5.
+// Compatible with PHP 7.1 - 8.6.
 
 function we_host()
 {

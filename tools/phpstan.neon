@@ -3,7 +3,7 @@
 # Level 0: unknown functions, classes and methods, wrong argument counts,
 # variables that are never defined, duplicate array keys, include paths that
 # do not exist, a closing tag followed by output. The product runs on PHP 7.1
-# to 8.5, so a function a version in that range does not have is unknown too
+# to 8.6, so a function a version in that range does not have is unknown too
 # (phpVersion). tools/static_analysis.sh phpstan fetches the pinned PHPStan
 # and runs it from the repository root:
 #
@@ -31,7 +31,7 @@ parameters:
 	level: 0
 	phpVersion:
 		min: 70100
-		max: 80599
+		max: 80699
 	bootstrapFiles:
 		- phpstan-bootstrap.php
 	paths:
