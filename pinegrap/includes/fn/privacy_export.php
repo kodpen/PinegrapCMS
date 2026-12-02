@@ -87,6 +87,7 @@ function pg_privacy_export_sections()
         'erp_accounts'       => lang('Current accounts'),
         'erp_documents'      => lang('Accounting documents'),
         'workspace'          => lang('Workspace'),
+        'privacy_requests'   => lang('Privacy requests'),
     );
 }
 
@@ -638,6 +639,32 @@ function pg_privacy_export_summary_html(array $document)
 
         foreach ($forms as $row) {
             $html .= '<tr><td>' . h((string) ($row['form_name'] ?? '')) . '</td><td>' . h(_pg_privacy_export_time((int) ($row['submitted_timestamp'] ?? 0))) . '</td><td>' . h((string) ($row['reference_code'] ?? '')) . '</td></tr>';
+        }
+
+        $html .= '</table>';
+    }
+
+    // The person's own privacy requests: what was asked and how it ended.
+    // Their text and the answer are in the JSON file.
+    $privacy_requests = $rows_of('privacy_requests');
+
+    if ($privacy_requests) {
+        if (!function_exists('pg_privacy_request_labels')) {
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/privacy_requests.php');
+        }
+
+        $request_labels = pg_privacy_request_labels();
+        $request_word = function ($group, $value) use ($request_labels) {
+            return isset($request_labels[$group][$value]) ? $request_labels[$group][$value] : $value;
+        };
+
+        $html .= '<h2>' . h(lang('Privacy requests')) . '</h2><table><tr><th>' . h(lang('Kind')) . '</th><th>' . h(lang('Received on')) . '</th><th>' . h(lang('Status')) . '</th><th>' . h(lang('Result')) . '</th></tr>';
+
+        foreach ($privacy_requests as $row) {
+            $html .= '<tr><td>' . h($request_word('kinds', (string) ($row['kind'] ?? ''))) . '</td>'
+                . '<td>' . h(_pg_privacy_export_time((int) ($row['received_at'] ?? 0))) . '</td>'
+                . '<td>' . h($request_word('statuses', (string) ($row['status'] ?? ''))) . '</td>'
+                . '<td>' . h($request_word('results', (string) ($row['result'] ?? ''))) . '</td></tr>';
         }
 
         $html .= '</table>';
@@ -1444,7 +1471,41 @@ function pg_privacy_export_collect(array $found)
 
     $sections['workspace'] = pg_privacy_export_join($workspace);
 
+    // The person's own privacy requests, found as the erasure finds them.
+    // An unproven row (its address never confirmed) is not read: it may
+    // have been sent by someone else in the person's name.
+    if (pg_schema_has('privacy_requests', 'received_at')) {
+        $request_sql = pg_privacy_export_requests_sql($user_ids, $contact_ids, $emails);
+        $sections['privacy_requests'] = _pg_privacy_export_select($request_sql, ($request_sql !== '') ? array(1) : array());
+    }
+
     return $sections;
+}
+
+/**
+ * The query of the person's privacy requests: by address, contact or user,
+ * proven rows only, oldest first. Staff's own columns (who handles it, who
+ * typed it in, the reminders) are not read. Pure.
+ *
+ * @param int[]    $user_ids
+ * @param int[]    $contact_ids
+ * @param string[] $emails
+ * @return string  a SELECT without LIMIT, '' when the person has nothing to find them by
+ */
+function pg_privacy_export_requests_sql(array $user_ids, array $contact_ids, array $emails)
+{
+    $where = _pg_privacy_export_any(array(
+        _pg_privacy_export_in('email', $emails),
+        _pg_privacy_export_in('contact_id', _pg_privacy_export_ids($contact_ids)),
+        _pg_privacy_export_in('user_id', _pg_privacy_export_ids($user_ids)),
+    ));
+
+    if ($where === '') {
+        return '';
+    }
+
+    return "SELECT id, kind, source, status, result, name, email, contact_id, user_id, message, answer, received_at, due_at, closed_at"
+        . " FROM privacy_requests WHERE (status <> 'unproven') AND (received_at > 0) AND " . $where . " ORDER BY received_at, id";
 }
 
 /**

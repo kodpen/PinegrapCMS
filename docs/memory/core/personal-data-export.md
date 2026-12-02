@@ -15,12 +15,13 @@ module: privacy_export
 - `pg_privacy_export_sections()` pins the section keys and their order (the file's format, tested). Every section is written, empty ones too; each holds at most 5000 rows (`truncated` when cut); one read in parts is cut by `pg_privacy_export_join()` (#4589).
 - Orders include carts; a line saved for later is an `order_items` row of the cart (`saved_for_later`), not the wishlist. A product form's answers sit in the order row as `form_answers`; a form submission's fields as `fields`, found also by the address typed in any field (`form_data.data`, prefix index).
 - Comments also by a Fediverse address (`api/api-fediverse.md`).
-- Favourites (`wishlist`, after `watchers`): the account's `wishlist_items` rows with the product's SKU and name. A visitor's list is keyed by a cookie hash that names nobody; it is found once it joins the account at sign-in (`commerce/wishlist.md`).
+- Favourites (`wishlist`, after `watchers`): the account's `wishlist_items` with SKU and name; a visitor's list (a cookie hash) only once joined to the account (`commerce/wishlist.md`).
 - Back-in-stock requests (`stock_notify`, after `wishlist`): by account or address, with SKU and name.
 - Bookings (`bookings`): `commerce/booking-retention.md`.
 - Tickets (`event_tickets`), no code: `commerce/event-tickets-api.md`.
 - Bounces (`mail_bounces`, after `mail`): by the person's addresses.
-- Passkeys (`passkeys`, after `identities`, PR #1384): id, user_id, name, aaguid, transports, backup flags, created_at, last_used_at. The credential (credential_id, credential_hash, public_key, user_handle, sign_count, alg) is never read; a test pins the columns.
+- Passkeys (`passkeys`, after `identities`, PR #1384): name, aaguid, transports, backup flags and dates; the credential (id, hash, public key, user handle, sign count, alg) is never read (tested).
+- Privacy requests (`privacy_requests`, last): `personal-data-export-privacy-requests.md`.
 - References only: ERP documents (number, date, totals, status) and Workspace customer channels. Not read, by the owner's decision (#2434): site log, `audit_log`, `visitors`; nor Workspace guest rooms (a guest has only a name).
 
 ## What is masked?
@@ -31,6 +32,6 @@ module: privacy_export
 
 ## What does the audit trail keep?
 - Each download: `pg_audit('export', 'person', 0, [], after, label)`; label = first address, after = format, `person` (the person token, not masked), user and contact ids, counts of non-empty sections. The preview writes nothing.
-- Sandbox (2026-10-20), MariaDB: found by id and upper-case address, no secret in JSON, a manager refused.
+- Sandbox (2026-10-20): found by id and upper-case address, no secret in JSON, a manager refused.
 
-Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]]
+Related: [[consent-log-and-audit-trail]], [[audit-trail-writers]], [[dompdf-embedding]], [[personal-data-export-privacy-requests]]
