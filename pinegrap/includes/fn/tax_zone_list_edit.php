@@ -8,7 +8,8 @@
  * (includes/forms/tax_zone_form.php, pg_store_tax_zone_save()).
  *
  * Loaded where it is needed (require_once), not by functions.php; it needs
- * includes/forms/tax_zone_form.php and includes/fn/list_table.php.
+ * includes/forms/tax_zone_form.php (which loads includes/forms/zone_form.php)
+ * and includes/fn/list_table.php.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -36,8 +37,9 @@ function pg_tax_zone_quick_edit_columns()
 }
 
 /**
- * The list's columns; the name and the rate are editable, Last Modified is
- * computed. The countries and states (several choices) are not columns.
+ * The list's columns; the name and the rate are editable, Countries,
+ * States and Last Modified are text (the countries and states are several
+ * choices, changed on the screen).
  *
  * @param bool $edit whether the list has quick edit
  * @return array key => spec, as pg_list_table_printed() takes them
@@ -47,6 +49,8 @@ function pg_tax_zone_list_columns($edit)
     $columns = array(
         'name' => array('heading' => lang('Name'), 'editable' => 'text'),
         'tax_rate' => array('heading' => lang('Tax Rate'), 'kind' => 'number', 'editable' => 'number'),
+        'countries' => array('heading' => lang('Countries')),
+        'states' => array('heading' => lang('States')),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
     );
 
@@ -71,11 +75,92 @@ function pg_tax_zone_list_sql($id = 0)
             tax_zones.id,
             tax_zones.name,
             tax_zones.tax_rate,
+            (SELECT COUNT(*) FROM tax_zones_countries_xref WHERE tax_zones_countries_xref.tax_zone_id = tax_zones.id) AS country_count,
             user.user_username AS last_modified_username,
             tax_zones.timestamp AS last_modified_timestamp
         FROM tax_zones
         LEFT JOIN user ON tax_zones.user = user.user_id"
         . (((int) $id > 0) ? " WHERE tax_zones.id = '" . (int) $id . "'" : '');
+}
+
+/**
+ * The countries and states each zone lists, named as the form's pickers
+ * name them (pg_zone_form_labels(): the panel's language, twins told
+ * apart, a state as "Country: State") and in the pickers' order. Pure but
+ * for lang().
+ *
+ * @param array $countries     rows 'id', 'name', 'code' (every country)
+ * @param array $states        rows 'id', 'name', 'code', 'country_id' (every state)
+ * @param array $country_links rows 'tax_zone_id', 'country_id'
+ * @param array $state_links   rows 'tax_zone_id', 'state_id'
+ * @return array zone id => array('countries' => labels, 'states' => labels)
+ */
+function pg_tax_zone_list_places(array $countries, array $states, array $country_links, array $state_links)
+{
+    $labels = pg_zone_form_labels($countries, $states);
+    $places = array();
+
+    foreach (array('countries' => array($country_links, 'country_id'), 'states' => array($state_links, 'state_id')) as $kind => $link) {
+        $zones_of = array();
+
+        foreach ($link[0] as $row) {
+            $zones_of[(string) $row[$link[1]]][] = (int) $row['tax_zone_id'];
+        }
+
+        foreach ($labels[$kind] as $item) {
+            foreach ($zones_of[(string) $item['id']] ?? array() as $tax_zone_id) {
+                $places[$tax_zone_id][$kind][] = $item['label'];
+            }
+        }
+    }
+
+    foreach ($places as $tax_zone_id => $place) {
+        $places[$tax_zone_id] += array('countries' => array(), 'states' => array());
+    }
+
+    ksort($places);
+
+    return $places;
+}
+
+/**
+ * Every zone's countries and states (pg_tax_zone_list_places()) in four
+ * reads for the whole list, never one per row.
+ *
+ * @return array zone id => array('countries' => labels, 'states' => labels)
+ */
+function pg_tax_zone_list_read_places()
+{
+    return pg_tax_zone_list_places(
+        (array) db_items("SELECT id, name, code FROM countries"),
+        (array) db_items("SELECT id, name, code, country_id FROM states ORDER BY name"),
+        (array) db_items("SELECT tax_zone_id, country_id FROM tax_zones_countries_xref"),
+        (array) db_items("SELECT tax_zone_id, state_id FROM tax_zones_states_xref"));
+}
+
+/**
+ * A Countries or States cell: the first three names, then "+N" for the
+ * rest; the whole list is in the cell too, shown by the details panel
+ * (backend.src.css .pg-list-table-all) and read by the list's search.
+ * Pure.
+ *
+ * @param array $names plain text, in order
+ * @return string HTML, '' for none
+ */
+function pg_tax_zone_list_names_html(array $names)
+{
+    if (!$names) {
+        return '';
+    }
+
+    $few = h(implode(', ', array_slice($names, 0, 3)));
+
+    if (count($names) > 3) {
+        $few .= ' <span class="fg-secondary">+' . pg_format_number(count($names) - 3, 0) . '</span>';
+    }
+
+    return '<span class="pg-list-table-few">' . $few . '</span>'
+        . '<span class="pg-list-table-all">' . h(implode(', ', $names)) . '</span>';
 }
 
 /**
@@ -100,7 +185,9 @@ function pg_tax_zone_quick_value($field, array $row, $decimal = '.')
 /**
  * A tax zone's cells on the list, with their quick edit attributes.
  *
- * @param array  $row        pg_tax_zone_list_sql() row
+ * @param array  $row        pg_tax_zone_list_sql() row, with 'countries'
+ *                           and 'states' (pg_tax_zone_list_places()) when
+ *                           the list shows them
  * @param array  $quick_edit field => definition, empty for none
  * @param string $decimal    the panel's decimal separator
  * @return array key => pg_list_cell()
@@ -120,9 +207,24 @@ function pg_tax_zone_list_cells(array $row, array $quick_edit, $decimal = '.')
     $tax_rate = format_tax_rate($row['tax_rate']);
     $tax_rate_decimals = (strpos($tax_rate, '.') === false) ? 0 : strlen($tax_rate) - strpos($tax_rate, '.') - 1;
 
+    // A zone with no country taxes no address, whatever states it lists;
+    // the pill has a line of its own under the name, as on All Shipping
+    // Zones.
+    $output_no_country = (isset($row['country_count']) && ((int) $row['country_count'] === 0))
+        ? pg_zone_no_country_pill(pg_tax_zone_form_no_country_text())
+        : '';
+
+    $place = function ($kind) use ($row) {
+        $names = (array) ($row[$kind] ?? array());
+
+        return pg_list_cell(pg_tax_zone_list_names_html($names), 'align-middle', array('data-pg-sort-value' => implode(', ', $names)));
+    };
+
     return array(
-        'name' => pg_list_cell('<a href="edit_tax_zone.php?id=' . $id . '" data-pg-open>' . h($row['name']) . '</a>', 'align-middle', $attributes('name')),
+        'name' => pg_list_cell('<a href="edit_tax_zone.php?id=' . $id . '" data-pg-open>' . h($row['name']) . '</a>' . $output_no_country, 'align-middle', $attributes('name', array('data-pg-sort-value' => (string) $row['name']))),
         'tax_rate' => pg_list_cell(h(lang(array('string' => '{var:1}%', 'vars' => array(pg_format_number($tax_rate, $tax_rate_decimals))))), 'align-middle', $attributes('tax_rate', array('data-pg-sort-value' => $tax_rate))),
+        'countries' => $place('countries'),
+        'states' => $place('states'),
         'last_modified' => pg_list_table_when_cell($row['last_modified_timestamp'], (string) $row['last_modified_username']),
     );
 }

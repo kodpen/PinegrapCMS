@@ -298,8 +298,8 @@ function test_order_form_array_order_warnings()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/forms.php');
 	$function = substr($source, strpos($source, 'function get_tax_rate_for_address('));
-	$start = strpos($function, "\$valid_tax_zone_id = '';");
-	pg_assert_true(($start !== false) && ($start < strpos($function, 'SELECT tax_zone_id')), 'tax zone id starts empty');
+	$start = strpos($function, "\$valid_tax_zone_id = pg_tax_zone_pick(");
+	pg_assert_true(($start !== false) && ($start < strpos($function, 'if (!$valid_tax_zone_id)')), 'tax zone id set on every path before it is read');
 
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/get_express_order.php');
 	$start = strpos($source, "                \$recipient['name'] = '';");

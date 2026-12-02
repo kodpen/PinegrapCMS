@@ -331,10 +331,39 @@ function pg_zone_form_no_member_notice($country_ids, $state_ids)
  */
 function pg_zone_form_member_warning($has_member)
 {
-    return '<div class="form-text d-flex flex-wrap align-items-center gap-2' . ($has_member ? ' d-none' : '') . '" id="zone_member_warning" role="status">'
+    return pg_zone_no_country_mark('zone_member_warning', pg_zone_form_no_member_text(), $has_member);
+}
+
+/**
+ * The No country mark under a zone form's country picker, shared by the
+ * shipping and the tax zone forms: an amber pill and the sentence that
+ * says what a zone with no country does. Always drawn, hidden while a
+ * country is chosen, so the picker's change can show or hide it.
+ *
+ * @param string $id     the mark's element id
+ * @param string $text   the sentence, plain text
+ * @param bool   $hidden whether a country is chosen
+ * @return string HTML
+ */
+function pg_zone_no_country_mark($id, $text, $hidden)
+{
+    return '<div class="form-text d-flex flex-wrap align-items-center gap-2' . ($hidden ? ' d-none' : '') . '" id="' . h($id) . '" role="status">'
         . '<span class="pg-pill pg-tone-amber">' . h(lang('No country')) . '</span>'
-        . '<span>' . h(pg_zone_form_no_member_text()) . '</span>'
+        . '<span>' . h($text) . '</span>'
         . '</div>';
+}
+
+/**
+ * The No country pill of a zones list, on a line of its own under the
+ * name, the sentence as its title. Shared by All Shipping Zones and All Tax
+ * Zones.
+ *
+ * @param string $text the sentence, plain text
+ * @return string HTML
+ */
+function pg_zone_no_country_pill($text)
+{
+    return '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h($text) . '">' . h(lang('No country')) . '</span></div>';
 }
 
 /**

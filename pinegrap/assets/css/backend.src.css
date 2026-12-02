@@ -33344,6 +33344,17 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   padding-top: 0;
   border-top: 0;
 }
+/* A cell that names the first few of many (All Tax Zones' Countries): the
+   row shows the few, the details panel the whole list. */
+.pg-list-table-all {
+  display: none;
+}
+.pg-list-table-details .pg-list-table-few {
+  display: none;
+}
+.pg-list-table-details .pg-list-table-all {
+  display: inline;
+}
 .pg-list-table-details-actions {
   display: flex;
   flex-wrap: wrap;

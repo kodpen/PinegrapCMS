@@ -70,7 +70,11 @@ $order_by = pg_list_order_by($sort_levels, array(
 $decimal = pg_number_separators()['decimal'];
 $list_rows = array();
 
+// The countries and states of every zone, read once for the whole list.
+$places = pg_tax_zone_list_read_places();
+
 foreach ((array) db_items(pg_tax_zone_list_sql() . " ORDER BY " . $order_by) as $tax_zone) {
+    $tax_zone += $places[(int) $tax_zone['id']] ?? array('countries' => array(), 'states' => array());
     $list_rows[] = array('id' => (int) $tax_zone['id'], 'cells' => pg_tax_zone_list_cells($tax_zone, $quick_edit, $decimal));
 }
 

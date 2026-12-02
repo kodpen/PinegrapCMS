@@ -125,7 +125,7 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
     // the badge has a line of its own under the name, as on the shipping
     // methods list.
     $output_no_member = (isset($zone['country_count']) && ((int) $zone['country_count'] === 0))
-        ? '<div class="mt-1"><span class="pg-pill pg-tone-amber" title="' . h(pg_zone_form_no_member_text()) . '">' . h(lang('No country')) . '</span></div>'
+        ? pg_zone_no_country_pill(pg_zone_form_no_member_text())
         : '';
 
     $cells = array(
