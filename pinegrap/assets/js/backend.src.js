@@ -774,6 +774,39 @@ function pgSaveShortcutButton($form) {
     return $();
 }
 
+// Whether the panel's Ctrl+S may press a save in this form: always while no
+// modal dialog or drawer is open; while one is, only in a form inside the
+// one on top (the one holding the focus, else the last opened) or holding it
+// (a drawer whose fields are the page form's). The page
+// behind an open dialog is inert: Ctrl+S on a question ("Delete this
+// country?") saved the form under it and left the page.
+function pgShortcutFormInReach(form, doc) {
+    var modals;
+
+    try {
+        modals = doc.querySelectorAll('dialog:modal');
+    } catch (e) {
+        modals = doc.querySelectorAll('dialog[open]');
+    }
+
+    if (!modals.length) {
+        return true;
+    }
+
+    var active = doc.activeElement;
+    var top = null;
+
+    for (var i = 0; i < modals.length; i++) {
+        if (active && modals[i].contains(active)) {
+            top = modals[i];
+        }
+    }
+
+    top = top || modals[modals.length - 1];
+
+    return !!form && (top.contains(form) || form.contains(top));
+}
+
 // Swaps the loading.gif of pictures that have not loaded yet for the still
 // square when reduced motion is asked for.
 function pgLazyStill($images) {
@@ -1214,8 +1247,19 @@ $(document).ready(function () {
                         // a save button. A form inside a closed dialog (the
                         // settings modal on every screen) is not visible.
                         form = $('form:not(.disable_shortcut)').filter(':visible').filter(function () {
-                            return pgSaveShortcutButton($(this)).length > 0;
+                            return pgSaveShortcutButton($(this)).length > 0 && pgShortcutFormInReach(this, document);
                         }).first();
+                    }
+
+                    // An open dialog or drawer with no save of its own takes
+                    // the key: nothing behind it is saved, and the browser's
+                    // Save Page does not open over it.
+                    if (form.length && !pgShortcutFormInReach(form[0], document)) {
+                        form = $();
+                    }
+
+                    if (!form.length && !pgShortcutFormInReach(null, document)) {
+                        event.preventDefault();
                     }
 
                     if (form.length) {

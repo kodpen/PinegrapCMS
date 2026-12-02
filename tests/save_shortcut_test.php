@@ -93,7 +93,7 @@ function test_save_shortcut_never_submits_a_form_without_its_button()
 	pg_assert_true($case !== '', 'the shortcut case is found');
 	pg_assert_true(strpos($case, '.submit()') === false, 'no bare form submit');
 	pg_assert_true(strpos($case, 'pgSaveShortcutButton(form)') !== false, 'the button comes from the shared lookup');
-	pg_assert_true(strpos($case, "return pgSaveShortcutButton(\$(this)).length > 0;") !== false, 'the fallback form must have a save button');
+	pg_assert_true(strpos($case, "return pgSaveShortcutButton(\$(this)).length > 0 && pgShortcutFormInReach(this, document);") !== false, 'the fallback form must have a save button');
 }
 
 // The hint goes only on the button the shortcut presses, never on the first

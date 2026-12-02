@@ -153,3 +153,40 @@ function test_confirm_button_dialog_submit_after_yes_keeps_the_button()
 
 	pg_assert_same('["submit_delete=Delete",true,"submit_delete=Delete",false,0,"plain","default"]', $out);
 }
+
+// Ctrl+S while a question is open saves nothing behind it: the page under a
+// modal dialog is inert, and Ctrl+S on "Delete this country?" posted the
+// country's form with submit_save and left the page.
+function test_confirm_button_dialog_ctrl_s_stays_out_of_the_page_behind()
+{
+	$js = confirm_button_dialog_js();
+	$fn = confirm_button_dialog_part($js, 'function pgShortcutFormInReach(');
+	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
+
+	pg_assert_contains('pgSaveShortcutButton($(this)).length > 0 && pgShortcutFormInReach(this, document)', $js);
+	pg_assert_contains('if (form.length && !pgShortcutFormInReach(form[0], document)) {', $js);
+
+	if ($node === '') {
+		return;
+	}
+
+	$cases = $fn . "\n"
+		. "function box(kids){var b={kids:kids||[],contains:function(n){if(n===b)return true;for(var i=0;i<b.kids.length;i++){if(b.kids[i]===n||(b.kids[i].contains&&b.kids[i].contains(n)))return true;}return false;}};return b;}\n"
+		. "function doc(modals,active,old){return {activeElement:active,querySelectorAll:function(q){if(old&&q==='dialog:modal'){throw new Error('x');}return modals;}};}\n"
+		. "var pageForm=box(),button=box(),confirmDlg=box([button]),drawerForm=box(),drawer=box([drawerForm]),inner=box(),outerForm=box([inner]);\n"
+		. "console.log(JSON.stringify(["
+		. "pgShortcutFormInReach(pageForm,doc([],null)),"
+		. "pgShortcutFormInReach(pageForm,doc([confirmDlg],button)),"
+		. "pgShortcutFormInReach(drawerForm,doc([drawer],null)),"
+		. "pgShortcutFormInReach(drawerForm,doc([drawer,confirmDlg],button)),"
+		. "pgShortcutFormInReach(outerForm,doc([inner],null)),"
+		. "pgShortcutFormInReach(null,doc([confirmDlg],button)),"
+		. "pgShortcutFormInReach(pageForm,doc([confirmDlg],button,true))"
+		. "]));";
+	$file = tempnam(sys_get_temp_dir(), 'pgconfirm');
+	file_put_contents($file, $cases);
+	$out = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file) . ' 2>&1'));
+	unlink($file);
+
+	pg_assert_same('[true,false,true,false,true,false,false]', $out);
+}
