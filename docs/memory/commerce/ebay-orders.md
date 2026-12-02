@@ -8,7 +8,8 @@ module: ebay
 - Only by the job's pull (`pull_orders`, `mp_ebay_pull_orders()`, `connectors/ebay.php`). No eBay order notice is subscribed and nothing reaches `marketplace_webhook.php`.
 - `GET /sell/fulfillment/v1/order?filter=lastmodifieddate:[a..b]&limit=200&offset=n` with the seller's token (`sell.fulfillment` scope, asked since SC2).
 - Window (`pg_ebay_order_window()`): cursor minus 5 min, never older than 90 days less an hour, to now or cursor plus a week; a first pull reads the last week.
-- eBay does not sort by modification, so `read_to` is the window's end and the cursor moves only once every page was read (`next` or `total`). A page fault answers what was read with `complete` false. 50 pages at most a pass; open fault #12742: a window needing more never moves.
+- eBay does not sort by modification, so `read_to` is the window's end and the cursor moves only once every page was read (`next` or `total`). A page fault answers what was read with `complete` false. 50 pages at most a pass.
+- A window bigger than one pass resumes from its offset (`ebay-order-pull-resume.md`).
 - An account saved before SC6 has `pull_orders` 0: switch "Bring orders in" on in its settings.
 
 ## What is one package? (`pg_ebay_order_package()`, pure, `includes/fn/ebay.php`)

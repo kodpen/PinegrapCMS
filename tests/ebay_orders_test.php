@@ -55,6 +55,60 @@ function ebay_orders_test_account()
 	return array('id' => 7, 'provider' => 'ebay', 'credentials' => array('environment' => 'production', 'site' => 'EBAY_DE'));
 }
 
+// The account's stored credentials as a fake of mp_account_credentials_store():
+// $text is the stored JSON, each write that went through lands in $writes.
+function ebay_orders_test_store(&$text, &$writes)
+{
+	return array(
+		'read' => function ($account_id) use (&$text) {
+			$values = json_decode((string) $text, true);
+
+			return array('stored' => (string) $text, 'credentials' => is_array($values) ? $values : array());
+		},
+		'write' => function ($account_id, $stored, $credentials) use (&$text, &$writes) {
+			if ((string) $stored !== (string) $text) {
+				return false;
+			}
+
+			$text = json_encode($credentials);
+			$writes[] = $credentials;
+
+			return true;
+		}
+	);
+}
+
+// The resume state the fake store holds, or null.
+function ebay_orders_test_resume($text)
+{
+	$values = json_decode((string) $text, true);
+
+	return isset($values['order_pull_resume']) ? $values['order_pull_resume'] : null;
+}
+
+// A page of $count paid orders with eBay's total, each order id unique.
+function ebay_orders_test_page($total, $count = 1)
+{
+	static $serial = 0;
+	$data = ebay_orders_test_fixture('orders.json');
+	$order = $data['orders'][0];
+	$data['total'] = $total;
+	$data['orders'] = array();
+
+	for ($i = 0; $i < $count; $i++) {
+		$serial++;
+		$order['orderId'] = 'R-' . $serial;
+		$data['orders'][] = $order;
+	}
+
+	return $data;
+}
+
+function ebay_orders_test_offset($call)
+{
+	return preg_match('/&offset=(\d+)$/', $call['call'], $m) ? (int) $m[1] : -1;
+}
+
 function test_ebay_orders_connector_names_the_order_entries()
 {
 	pg_assert_true(mp_can('ebay', 'pull_orders'));
@@ -180,10 +234,12 @@ function test_ebay_orders_status_and_stage()
 function test_ebay_orders_pull_reads_one_page()
 {
 	$calls = array();
+	$text = '{}';
+	$writes = array();
 	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
 	$call = ebay_orders_test_call(array(array(200, ebay_orders_test_fixture('orders.json'))), $calls);
 
-	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $now - 3600, $call, $now);
+	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $now - 3600, $call, $now, ebay_orders_test_store($text, $writes));
 
 	pg_assert_true($result['ok']);
 	pg_assert_true($result['data']['complete']);
@@ -198,6 +254,8 @@ function test_ebay_orders_pull_reads_one_page()
 function test_ebay_orders_pull_walks_pages_and_keeps_what_it_read_on_a_fault()
 {
 	$calls = array();
+	$text = '{}';
+	$writes = array();
 	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
 	$page = ebay_orders_test_fixture('orders.json');
 	$page['total'] = 450;
@@ -205,7 +263,7 @@ function test_ebay_orders_pull_walks_pages_and_keeps_what_it_read_on_a_fault()
 
 	$call = ebay_orders_test_call(array(array(200, $page), array(503, ebay_orders_test_fixture('error-system.json'))), $calls);
 
-	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $now - 3600, $call, $now);
+	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $now - 3600, $call, $now, ebay_orders_test_store($text, $writes));
 
 	pg_assert_false($result['ok']);
 	pg_assert_true($result['retry']);
@@ -213,11 +271,188 @@ function test_ebay_orders_pull_walks_pages_and_keeps_what_it_read_on_a_fault()
 	pg_assert_same(1, count($result['data']['packages']), 'the first page is still imported');
 	pg_assert_same(2, count($calls));
 	pg_assert_true(strpos($calls[1]['call'], '&offset=200') !== false);
+	pg_assert_same(200, ebay_orders_test_resume($text)['offset'], 'the next pass goes on from the page that failed');
+}
+
+function test_ebay_orders_window_with_a_shorter_reach()
+{
+	$now = 1795000000;
+	$since = $now - 30 * 86400;
+
+	pg_assert_same(array($since - 300, $since + 3600), pg_ebay_order_window($since, $now, 3600), 'a kept span cuts the window short');
+	pg_assert_same(pg_ebay_order_window($since, $now), pg_ebay_order_window($since, $now, 0), 'span 0 is a week');
+}
+
+// The pass a cursor and a stored state ask for: the state's window from its
+// offset while it belongs to the cursor and is fresh, else a cut window.
+function test_ebay_orders_pass_from_the_resume_state()
+{
+	$now = 1795000000;
+	$since = $now - 30 * 86400;
+	$window = pg_ebay_order_window($since, $now);
+	$state = array('since' => $since, 'after' => $window[0], 'before' => $window[1], 'offset' => 10000, 'total' => 12000, 'saved' => $now - 600);
+
+	pg_assert_same(array('start' => $window[0], 'end' => $window[1], 'offset' => 0, 'total' => 0, 'span' => 0, 'resumed' => false),
+		pg_ebay_order_pass(null, $since, $now), 'no state: the window from the cursor');
+
+	pg_assert_same(array('start' => $window[0], 'end' => $window[1], 'offset' => 10000, 'total' => 12000, 'span' => 0, 'resumed' => true),
+		pg_ebay_order_pass($state, $since, $now), 'the kept window from its offset');
+
+	$other = pg_ebay_order_pass($state, $since + 3600, $now);
+	pg_assert_false($other['resumed'], 'a state of another cursor is ignored');
+	pg_assert_same(0, $other['span']);
+
+	$stale = $state;
+	$stale['saved'] = $now - 43200;
+	$pass = pg_ebay_order_pass($stale, $since, $now);
+	pg_assert_false($pass['resumed'], 'a state twelve hours old is dropped');
+	pg_assert_same(302400, $pass['span'], 'and the window reaches half as far');
+	pg_assert_same($since + 302400, $pass['end']);
+
+	$old = $state;
+	$old['after'] = $now - 7776000;
+	pg_assert_false(pg_ebay_order_pass($old, $since, $now)['resumed'], 'a window eBay no longer keeps is not asked again');
+
+	$kept = pg_ebay_order_pass(array('since' => $since, 'span' => 1800), $since, $now);
+	pg_assert_same(array($since - 300, $since + 1800), array($kept['start'], $kept['end']), 'a kept span cuts at that span');
+
+	pg_assert_same(900, pg_ebay_order_span_halved(array('span' => 1000), $since), 'never under fifteen minutes');
+	pg_assert_same(302400, pg_ebay_order_span_halved(null, $since));
+}
+
+function test_ebay_orders_resume_state_and_offset()
+{
+	pg_assert_same(array('since' => 5, 'after' => 1, 'before' => 9, 'offset' => 400, 'total' => 900, 'saved' => 7),
+		pg_ebay_order_resume_state(5, 1, 9, 400, 900, 0, 7));
+	pg_assert_same(null, pg_ebay_order_resume_state(5, 1, 9, 0, 900, 0, 7), 'nothing read: nothing to keep');
+	pg_assert_same(array('since' => 5, 'span' => 1800), pg_ebay_order_resume_state(5, 1, 9, 0, 0, 1800, 7));
+
+	pg_assert_same(9950, pg_ebay_order_resume_offset(10000, 12000, 11950), 'fifty orders left the window: fifty back');
+	pg_assert_same(10000, pg_ebay_order_resume_offset(10000, 12000, 12000));
+	pg_assert_same(0, pg_ebay_order_resume_offset(100, 12000, 100));
+
+	pg_assert_same(array('site' => 'EBAY_DE', 'order_pull_resume' => array('since' => 1)),
+		pg_ebay_credentials_resume(array('site' => 'EBAY_DE'), array('since' => 1)));
+	pg_assert_same(array('site' => 'EBAY_DE'), pg_ebay_credentials_resume(array('site' => 'EBAY_DE', 'order_pull_resume' => array()), null));
+}
+
+// A window of 10,100 orders: fifty pages in the first pass, the last page in
+// the second, and only then the cursor moves.
+function test_ebay_orders_pull_resumes_its_window()
+{
+	$calls = array();
+	$text = '{"site":"EBAY_DE"}';
+	$writes = array();
+	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
+	$since = $now - 30 * 86400;
+	$window = pg_ebay_order_window($since, $now);
+	$answers = array();
+
+	for ($i = 0; $i < 50; $i++) {
+		$answers[] = array(200, ebay_orders_test_page(10100));
+	}
+
+	$first = mp_ebay_pull_orders(ebay_orders_test_account(), $since, ebay_orders_test_call($answers, $calls), $now, ebay_orders_test_store($text, $writes));
+
+	pg_assert_true($first['ok']);
+	pg_assert_false($first['data']['complete'], 'the page cap: the cursor stays');
+	pg_assert_false(isset($first['data']['read_to']));
+	pg_assert_same(50, count($first['data']['packages']));
+	pg_assert_same(50, count($calls));
+	pg_assert_same(array('since' => $since, 'after' => $window[0], 'before' => $window[1], 'offset' => 10000, 'total' => 10100, 'saved' => $now),
+		ebay_orders_test_resume($text));
+	pg_assert_same(1, count($writes));
+
+	$calls = array();
+	$later = $now + 600;
+	$second = mp_ebay_pull_orders(ebay_orders_test_account(), $since, ebay_orders_test_call(array(array(200, ebay_orders_test_page(10100))), $calls),
+		$later, ebay_orders_test_store($text, $writes));
+
+	pg_assert_true($second['ok']);
+	pg_assert_true($second['data']['complete']);
+	pg_assert_same($window[1], $second['data']['read_to'], 'the kept window\'s end, not the new now');
+	pg_assert_same(1, count($calls));
+	pg_assert_same(10000, ebay_orders_test_offset($calls[0]));
+	pg_assert_true(strpos($calls[0]['call'], rawurlencode(pg_ebay_iso_time($window[1]))) !== false, 'the same window is asked');
+	pg_assert_same(null, ebay_orders_test_resume($text), 'the state is removed');
+	pg_assert_same('EBAY_DE', json_decode($text, true)['site'], 'the rest of the credentials stay');
+}
+
+// Orders modified since the offset was kept left the window and moved the
+// rest forward: the pass goes back by as many before reading on.
+function test_ebay_orders_pull_goes_back_by_the_orders_that_left()
+{
+	$calls = array();
+	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
+	$since = $now - 30 * 86400;
+	$window = pg_ebay_order_window($since, $now);
+	$text = json_encode(array('order_pull_resume' => array('since' => $since, 'after' => $window[0], 'before' => $window[1],
+		'offset' => 10000, 'total' => 10100, 'saved' => $now - 600)));
+	$writes = array();
+
+	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $since,
+		ebay_orders_test_call(array(array(200, ebay_orders_test_page(10060)), array(200, ebay_orders_test_page(10060))), $calls),
+		$now, ebay_orders_test_store($text, $writes));
+
+	pg_assert_true($result['data']['complete']);
+	pg_assert_same(array(10000, 9960), array_map('ebay_orders_test_offset', $calls));
+	pg_assert_same(1, count($result['data']['packages']), 'the page before the step back is not imported twice');
+}
+
+// eBay refuses the kept offset: the state is dropped and the next window
+// reaches half as far past the cursor.
+function test_ebay_orders_pull_refused_offset_halves_the_window()
+{
+	$calls = array();
+	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
+	$since = $now - 30 * 86400;
+	$window = pg_ebay_order_window($since, $now);
+	$text = json_encode(array('order_pull_resume' => array('since' => $since, 'after' => $window[0], 'before' => $window[1],
+		'offset' => 10000, 'total' => 10100, 'saved' => $now - 600)));
+	$writes = array();
+
+	$result = mp_ebay_pull_orders(ebay_orders_test_account(), $since,
+		ebay_orders_test_call(array(array(400, ebay_orders_test_fixture('error-system.json'))), $calls), $now, ebay_orders_test_store($text, $writes));
+
+	pg_assert_true($result['ok'], 'a refused offset is not the account\'s fault');
+	pg_assert_false($result['data']['complete']);
+	pg_assert_same(array('since' => $since, 'span' => 302400), ebay_orders_test_resume($text));
+
+	$calls = array();
+	mp_ebay_pull_orders(ebay_orders_test_account(), $since, ebay_orders_test_call(array(), $calls), $now, ebay_orders_test_store($text, $writes));
+	pg_assert_same(0, ebay_orders_test_offset($calls[0]));
+	pg_assert_true(strpos($calls[0]['call'], rawurlencode(pg_ebay_iso_time($since + 302400))) !== false, 'half a week past the cursor');
+	pg_assert_same(null, ebay_orders_test_resume($text), 'a window read through clears the span');
+}
+
+// A settings save between the read and the write wins: the state is lost.
+function test_ebay_orders_pull_settings_save_wins()
+{
+	$calls = array();
+	$text = '{"site":"EBAY_DE"}';
+	$writes = array();
+	$now = pg_ebay_seconds('2026-11-27T10:00:00.000Z');
+	$store = ebay_orders_test_store($text, $writes);
+	$read = $store['read'];
+	$store['read'] = function ($account_id) use ($read, &$text) {
+		$stored = $read($account_id);
+		$text = '{"site":"EBAY_US"}';
+
+		return $stored;
+	};
+
+	mp_ebay_pull_orders(ebay_orders_test_account(), $now - 3600,
+		ebay_orders_test_call(array(array(200, ebay_orders_test_page(450)), array(503, ebay_orders_test_fixture('error-system.json'))), $calls), $now, $store);
+
+	pg_assert_same('{"site":"EBAY_US"}', $text);
+	pg_assert_same(array(), $writes);
 }
 
 function test_ebay_orders_pull_without_connection()
 {
-	$result = mp_ebay_pull_orders(ebay_orders_test_account(), 0, false);
+	$text = '{}';
+	$writes = array();
+	$result = mp_ebay_pull_orders(ebay_orders_test_account(), 0, false, null, ebay_orders_test_store($text, $writes));
 
 	pg_assert_false($result['ok']);
 }

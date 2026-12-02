@@ -1122,17 +1122,23 @@ function mp_ebay_not_connected($account) {
 
 // The orders modified since $since, as packages (pg_ebay_order_package()).
 //
-// One window a pass (pg_ebay_order_window()), read in pages of 200 by
-// offset. eBay does not sort the answer by modification time, so the cursor
-// can only move to the window's end once every page was read: data['read_to']
-// is that end, data['complete'] says the window was read through. A fault on
-// a page answers the packages read so far with the cursor kept, so they are
-// imported and the window is asked for again; fifty pages (ten thousand
-// orders in one window) are the most a pass reads.
+// One window a pass (pg_ebay_order_pass()), read in pages of 200 by
+// offset, fifty pages at most. eBay does not sort the answer by
+// modification time, so the cursor can only move to the window's end once
+// every page was read: data['read_to'] is that end, data['complete'] says
+// the window was read through, and the kept state is removed. A pass that
+// stops before the last page (the page cap, a fault) keeps the window, the
+// offset it would ask next and eBay's total in the account's credentials
+// (pg_ebay_order_resume_key()), and the next pass goes on from that offset,
+// back by as many orders as left the window meanwhile. eBay refusing a kept
+// offset drops the state and keeps half the window's reach for the next
+// cut. A fault on a page answers the packages read so far with its error,
+// so they are imported.
 //
-// $call and $now replace eBay and the clock in tests; $call false is an
-// account with no connection.
-function mp_ebay_pull_orders($account, $since, $call = null, $now = null) {
+// $call, $now and $store (mp_account_credentials_store()) replace eBay, the
+// clock and the account row in tests; $call false is an account with no
+// connection.
+function mp_ebay_pull_orders($account, $since, $call = null, $now = null, $store = null) {
 
 	$call = ($call === null) ? mp_ebay_api_call($account) : $call;
 
@@ -1144,22 +1150,77 @@ function mp_ebay_pull_orders($account, $since, $call = null, $now = null) {
 
 	$now = ($now === null) ? time() : (int)$now;
 
-	list($start, $end) = pg_ebay_order_window($since, $now);
+	$since = (int)$since;
+
+	$store = ($store === null) ? mp_account_credentials_store() : $store;
+
+	$stored = call_user_func($store['read'], isset($account['id']) ? (int)$account['id'] : 0);
+
+	$key = pg_ebay_order_resume_key();
+
+	$kept = isset($stored['credentials'][$key]) ? $stored['credentials'][$key] : null;
+
+	$pass = pg_ebay_order_pass($kept, $since, $now);
+
+	$start = $pass['start'];
+
+	$end = $pass['end'];
+
+	$offset = $pass['offset'];
+
+	$total = $pass['total'];
 
 	$size = pg_ebay_listing_limits()['orders'];
 
 	$packages = array();
 
+	// A fault to answer once the state is kept.
+	$result = null;
+
 	for ($page = 0; $page < 50; $page++) {
 
-		$answer = call_user_func($call, 'GET', pg_ebay_orders_path($start, $end, $page * $size));
+		$answer = call_user_func($call, 'GET', pg_ebay_orders_path($start, $end, $offset));
 
 		if (!$answer['ok']) {
 
-			return mp_error(mp_ebay_call_error($answer), mp_ebay_retry($answer),
+			// A 400 on a later page: eBay will not page this window that
+			// far. Narrow it rather than ask it again.
+			if (((int)$answer['status'] === 400) && ($offset > 0)) {
+
+				mp_ebay_resume_save($store, $account, $stored, $kept,
+					pg_ebay_order_resume_state($since, $start, $end, 0, 0, pg_ebay_order_span_halved($pass['resumed'] ? $kept : array(
+						'after' => $start, 'before' => $end, 'span' => $pass['span']), $since), $now));
+
+				return mp_ok(array('packages' => $packages, 'complete' => false));
+
+			}
+
+			$result = mp_error(mp_ebay_call_error($answer), mp_ebay_retry($answer),
 				array('packages' => $packages, 'complete' => false));
 
+			break;
+
 		}
+
+		$count = isset($answer['data']['total']) ? (int)$answer['data']['total'] : 0;
+
+		// The first page of a resumed window: orders that left it since the
+		// offset was kept moved the rest forward, so step back by as many.
+		if (($page === 0) && $pass['resumed']) {
+
+			$back = pg_ebay_order_resume_offset($offset, $total, $count);
+
+			if ($back < $offset) {
+
+				$offset = $back;
+
+				continue;
+
+			}
+
+		}
+
+		$total = $count;
 
 		$orders = (isset($answer['data']['orders']) && is_array($answer['data']['orders'])) ? $answer['data']['orders'] : array();
 
@@ -1175,11 +1236,13 @@ function mp_ebay_pull_orders($account, $since, $call = null, $now = null) {
 
 		}
 
-		$total = isset($answer['data']['total']) ? (int)$answer['data']['total'] : 0;
+		$offset += $size;
 
-		$more = !empty($answer['data']['next']) || (($page + 1) * $size < $total);
+		$more = !empty($answer['data']['next']) || ($offset < $total);
 
 		if (!$orders || !$more) {
+
+			mp_ebay_resume_save($store, $account, $stored, $kept, null);
 
 			return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => $end));
 
@@ -1187,7 +1250,33 @@ function mp_ebay_pull_orders($account, $since, $call = null, $now = null) {
 
 	}
 
-	return mp_ok(array('packages' => $packages, 'complete' => false));
+	// Cut before the last page: keep the offset. A pass that read nothing
+	// keeps a resumed state as it was, so its time still counts from then.
+	if (($offset !== $pass['offset']) || !$pass['resumed']) {
+
+		mp_ebay_resume_save($store, $account, $stored, $kept,
+			pg_ebay_order_resume_state($since, $start, $end, $offset, $total, $pass['span'], $now));
+
+	}
+
+	return ($result !== null) ? $result : mp_ok(array('packages' => $packages, 'complete' => false));
+
+}
+
+// Write the pass's resume state into the account's credentials when it
+// changed, only while the stored credentials are still the text the pass
+// read: a settings save in between wins and the state is lost, which only
+// starts the window again.
+function mp_ebay_resume_save($store, $account, $stored, $kept, $state) {
+
+	if ($state === $kept) {
+
+		return;
+
+	}
+
+	call_user_func($store['write'], isset($account['id']) ? (int)$account['id'] : 0, $stored['stored'],
+		pg_ebay_credentials_resume($stored['credentials'], $state));
 
 }
 
