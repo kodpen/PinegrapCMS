@@ -281,6 +281,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/delivery_scorecard.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/shipment_label_chooser.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/maintenance_mode.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/design_later.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/feature_pages.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/page_cache.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/product_feeds.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/merchant_center.php');

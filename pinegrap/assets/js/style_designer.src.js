@@ -88712,6 +88712,7 @@ const StyleDesigner = (function () {
         if (pagesPayload === null) return false;
         var pj = document.getElementById('sd-pages-json');
         if (pj) pj.value = JSON.stringify(pagesPayload);
+        _sdFillFeatureStarters();
         // The autosave stays until the server has the pages: a refused save
         // or a lost connection must not take the work with it
         // (_sdAutosaveForget() in _saveAjaxImpl()).
@@ -88719,6 +88720,21 @@ const StyleDesigner = (function () {
         // this (see _saveAjaxImpl): the server reads the widget trees.
         _sharedFlushPromise = _flushDirtyShared();
         return true;
+    }
+
+    // A new design not opened from a template: the server writes the feature
+    // pages the site is missing (pg_feature_pages_write()) and needs the
+    // layouts this file builds for their widgets; the field names the kinds.
+    function _sdFillFeatureStarters() {
+        var field = document.getElementById('sd-feature-starters');
+        if (!field) return;
+        var out = {};
+        String(field.getAttribute('data-kinds') || '').split(',').forEach(function (kind) {
+            if (!kind || !_swIsType(kind)) return;
+            var tree = _buildStarterTree(kind);
+            if (tree) out[kind] = tree;
+        });
+        field.value = JSON.stringify(out);
     }
 
     // The flush the last prepareFormData() started; the AJAX save awaits it.

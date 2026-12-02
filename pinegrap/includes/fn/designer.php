@@ -9323,6 +9323,14 @@ function pg_design_template_prepare($template_id, $user)
 {
     $tpl = pg_design_template($template_id);
     if (!$tpl) return array('ok' => false, 'error' => lang('The template could not be found.'));
+    return pg_design_template_prepare_from($tpl, $user);
+}
+
+// pg_design_template_prepare() for a template array already read: the
+// feature pages a new design is missing are a part of hello-pinegrap cut
+// out of it (pg_feature_pages_template()).
+function pg_design_template_prepare_from($tpl, $user)
+{
     if (function_exists('pg_multi_page_design_ready') && !pg_multi_page_design_ready()) {
         return array('ok' => false, 'error' => lang('The database has not been upgraded yet. Run the software update first.'));
     }

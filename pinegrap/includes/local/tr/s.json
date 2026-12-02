@@ -3790,6 +3790,7 @@
     "Signed in": "Oturum açık",
     "Signed in as": "Giriş yapan",
     "Signed in as this member by an operator (two-step verification is read only)": "Bir yönetici bu üye olarak giriş yapmış (iki adımlı doğrulama salt okunur)",
+    "Signed in as {var:1}": "{var:1} olarak giriş yapıldı",
     "Signed in with the address you sent it from, open My Bookings: the request's page shows its status, the price we confirmed and our messages.": "Talebi gönderdiğiniz adresle oturum açıp Rezervasyon Taleplerim sayfasını açın: talebin sayfası durumunu, onayladığımız fiyatı ve mesajlarımızı gösterir.",
     "Signed in with the address you sent it from, open it from My Account: its page shows the status and our messages.": "Gönderdiğiniz adresle oturum açıp Hesabım'dan açın: sayfası durumu ve mesajlarımızı gösterir.",
     "Signed in with the passkey": "Oturumun açıldığı geçiş anahtarı:",
