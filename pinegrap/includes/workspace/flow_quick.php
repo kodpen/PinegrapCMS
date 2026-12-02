@@ -204,7 +204,7 @@ function ws_flow_quick_start($key, $events, $kinds)
 /**
  * Does a start card's second line say what its title says? It does when
  * every word of three letters or more in the line opens like a word of the
- * title: its first five letters, or the whole word when shorter, folded as
+ * title: its first four letters, or the whole word when shorter, folded as
  * the dialog's search folds them ("A new order is placed" under "When a new
  * order is placed", "Görev tamamlandı" under "Bir görev tamamlandığında").
  * Pure.
@@ -222,7 +222,7 @@ function ws_flow_quick_line_repeats($title, $line)
         return preg_split('~[^\p{L}\p{N}]+~u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: array();
     };
     $stem = function ($word) {
-        return function_exists('mb_substr') ? mb_substr($word, 0, 5, 'UTF-8') : substr($word, 0, 5);
+        return function_exists('mb_substr') ? mb_substr($word, 0, 4, 'UTF-8') : substr($word, 0, 4);
     };
     $length = function ($word) {
         return function_exists('mb_strlen') ? mb_strlen($word, 'UTF-8') : strlen($word);

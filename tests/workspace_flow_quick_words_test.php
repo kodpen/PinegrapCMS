@@ -25,6 +25,7 @@ function test_workspace_flow_quick_words_line_repeating_the_title_goes()
 	pg_assert_true(ws_flow_quick_line_repeats('Bir görev tamamlandığında', 'Görev tamamlandı'), 'Turkish endings');
 	pg_assert_true(ws_flow_quick_line_repeats('Start manually', 'Start manually'), 'the same words');
 	pg_assert_true(ws_flow_quick_line_repeats('İLK SİPARİŞ', 'ilk sipariş'), 'Turkish I folds');
+	pg_assert_true(ws_flow_quick_line_repeats('Bir iadenin ücreti geri ödendiğinde', 'Bir iadenin ücreti geri ödenir'), 'another tense of the same verb');
 
 	pg_assert_false(ws_flow_quick_line_repeats('When a volunteer signs up for a shift', 'A volunteer takes a shift'), 'a word the title lacks');
 	pg_assert_false(ws_flow_quick_line_repeats('Yeni sipariş geldiğinde', 'Yeni sipariş verildi'), 'another verb stays');

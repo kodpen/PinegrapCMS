@@ -13159,12 +13159,10 @@
 
     // ── The outline ────────────────────────────────────────────────────
 
-    // The heading after the kind, as the canvas card heads the box
+    // The heading under the kind, as the canvas card heads the box
     // (headingOf()): two untitled e-mail boxes read apart by their lines.
     function outlineTitle(node) {
-        var heading = headingOf(node);
-
-        return heading ? ' · ' + heading : '';
+        return headingOf(node) || '';
     }
 
     // The box whose settings the outline shows: the one selected.

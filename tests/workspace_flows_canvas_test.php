@@ -4377,7 +4377,7 @@ JS
 		return;
 	}
 
-	pg_assert_same(array(' · Thank them', ' · To team@example.com', ' · fl_untitled_box', ' · fl_untitled_box', ''), $result);
+	pg_assert_same(array('Thank them', 'To team@example.com', 'fl_untitled_box', 'fl_untitled_box', ''), $result, 'the heading alone under the kind, with no leading dot');
 }
 
 // The trial's panel (trialSteps()): the steps walked in their Try's words,
