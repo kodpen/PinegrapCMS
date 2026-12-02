@@ -2032,24 +2032,108 @@ function pg_build_blogposting_jsonld($properties)
 }
 
 /**
- * schema.org Organization, emitted once on the home page.
+ * The home page's address and the site's name, as the home page's blocks
+ * write them: 'name' (the site title, else the host) and 'url'.
+ *
+ * @return array
  */
-function pg_build_organization_jsonld()
+function pg_home_jsonld_identity()
+{
+    return array(
+        'name' => defined('TITLE') ? (string) TITLE : HOSTNAME_SETTING,
+        'url'  => URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),
+    );
+}
+
+/**
+ * schema.org Organization for the site, from its name, its home address and
+ * its logo (pg_resolve_config_image(): url, width, height). The @id
+ * (home address + #organization) is what the WebSite block names as its
+ * publisher. The logo is an ImageObject; width and height only when the file
+ * row knows them.
+ *
+ * @param string     $name
+ * @param string     $home_url
+ * @param array|null $logo
+ * @return array
+ */
+function pg_organization_jsonld($name, $home_url, $logo = null)
 {
     $data = array(
         '@context' => 'https://schema.org',
         '@type'    => 'Organization',
-        'name'     => defined('TITLE') ? TITLE : HOSTNAME_SETTING,
-        'url'      => URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),
+        '@id'      => $home_url . '#organization',
+        'name'     => (string) $name,
+        'url'      => $home_url,
     );
 
-    $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
+    if (is_array($logo) && !empty($logo['url'])) {
+        $image = array('@type' => 'ImageObject', 'url' => (string) $logo['url']);
 
-    if (!empty($logo['url'])) {
-        $data['logo'] = $logo['url'];
+        if (((int) ($logo['width'] ?? 0) > 0) && ((int) ($logo['height'] ?? 0) > 0)) {
+            $image['width'] = (int) $logo['width'];
+            $image['height'] = (int) $logo['height'];
+        }
+
+        $data['logo'] = $image;
     }
 
     return $data;
+}
+
+/**
+ * schema.org WebSite for the site: its name (search engines take the name
+ * they show for a site from this block), its home address, the language its
+ * pages are written in and the Organization as publisher, by @id. A page
+ * served in another site language gets that language's code from the
+ * language pass (pg_tr_render_finalize()).
+ *
+ * @param string $name
+ * @param string $home_url
+ * @param string $language  '' leaves inLanguage out
+ * @return array
+ */
+function pg_website_jsonld($name, $home_url, $language)
+{
+    $data = array(
+        '@context' => 'https://schema.org',
+        '@type'    => 'WebSite',
+        '@id'      => $home_url . '#website',
+        'name'     => (string) $name,
+        'url'      => $home_url,
+    );
+
+    $language = trim((string) $language);
+
+    if ($language !== '') {
+        $data['inLanguage'] = $language;
+    }
+
+    $data['publisher'] = array('@id' => $home_url . '#organization');
+
+    return $data;
+}
+
+/**
+ * schema.org Organization, emitted once on the home page.
+ */
+function pg_build_organization_jsonld()
+{
+    $site = pg_home_jsonld_identity();
+    $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
+
+    return pg_organization_jsonld($site['name'], $site['url'], $logo);
+}
+
+/**
+ * schema.org WebSite, emitted beside the Organization on the home page.
+ */
+function pg_build_website_jsonld()
+{
+    $site = pg_home_jsonld_identity();
+    $language = function_exists('pg_tr_source_language') ? pg_tr_source_language() : '';
+
+    return pg_website_jsonld($site['name'], $site['url'], $language);
 }
 
 /**

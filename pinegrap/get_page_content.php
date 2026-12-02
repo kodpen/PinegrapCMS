@@ -6338,9 +6338,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             }
         }
 
-        // The organization introduces itself once, on the front door.
+        // The site and its organization introduce themselves once, on the front door.
         if ($page_home == 'yes') {
             $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_organization_jsonld()) . '</script>';
+            $pg_jsonld_out .= "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json(pg_build_website_jsonld()) . '</script>';
         }
 
         // Operator-authored blocks: this page's own, then the site-wide one.
