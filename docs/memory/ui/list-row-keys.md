@@ -10,6 +10,6 @@ description: Keys in a list table driver row (pg_list_table.js Driver.prototype.
 
 ## What did it fix?
 - Before (found 2026-12-02): Enter on Pages' Preview link opened Edit Page, on a contact's e-mail link opened the contact, on the SEO score opened the page instead of its details; Space on a row button selected the row.
-- Pinned by `test_list_table_js_row_keys_leave_controls_alone` in `tests/list_table_js_test.php`.
+- Pinned by `tests/list_row_keys_test.php`.
 
 Related: docs/memory/ui/list-quick-edit-keyboard.md, docs/memory/ui/list-row-names.md
