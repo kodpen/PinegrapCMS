@@ -2035,6 +2035,9 @@ function _render_system_widget_catalog_listing($product_group_id, $tree_json, $w
             $products = array();
         }
     }
+    // The products shown, in their order, for the page's ItemList
+    // (get_page_content.php).
+    if ($products) pg_jsonld_list_shown($widget_id, array('products' => $products, 'detail_page_name' => $detail_page_name));
 
     // ── Batch lookups for cross-table tokens ──────────────────────────────
     // Gallery count (per-product COUNT) and per-product first-group context
@@ -7757,25 +7760,10 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     ));
 }
 
-// ItemList JSON-LD for a catalog_listing page — one ListItem per listed
-// product. The legacy structured-data splice never covered listing pages
-// (only 'catalog detail'); ItemList is the correct schema.org type for a
-// product listing and costs nothing extra given we already have the rows.
+// ItemList JSON-LD for a catalog list: one ListItem per product given, in
+// that order (pg_catalog_list_jsonld()); null for no product.
 function _pg_build_catalog_listing_jsonld($products, $listing_page_name, $detail_page_name = '')
 {
-    $items = array();
-    $position = 1;
-    foreach ($products as $product) {
-        $items[] = array(
-            '@type'    => 'ListItem',
-            'position' => $position++,
-            'url'      => _pg_catalog_listing_product_url($product, $listing_page_name, $detail_page_name),
-            'name'     => _pg_product_rss_title($product),
-        );
-    }
-    return array(
-        '@context'        => 'https://schema.org/',
-        '@type'           => 'ItemList',
-        'itemListElement' => $items,
-    );
+    return pg_catalog_list_jsonld($products, URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/'),
+        (string) $listing_page_name, (string) $detail_page_name);
 }

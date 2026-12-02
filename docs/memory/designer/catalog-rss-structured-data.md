@@ -14,6 +14,7 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - `_pg_build_product_rss_item($product, $url, $extra)`: one `<item>`; `$extra`: `sale_price_cents`, `product_type`.
 - `_pg_build_catalog_listing_rss_parts()` / `_pg_build_catalog_item_rss_parts()`: channel parts.
 - `_pg_build_product_jsonld()` / `_pg_build_catalog_listing_jsonld()`: Product / ItemList JSON-LD; what a product page writes (gallery, category, priceValidUntil, breadcrumb): [[product-page-jsonld]].
+- What a list page's ItemList names (the products or records its widget shows): [[list-page-itemlist-jsonld]].
 
 ## Where is it integrated?
 - `get_page.php`: the `elseif` chain in the `rss=true` branch.

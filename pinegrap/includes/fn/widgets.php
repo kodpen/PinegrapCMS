@@ -2510,6 +2510,13 @@ function _render_system_widget_form_list($custom_form_page_id, $tree_json, $widg
          LIMIT $page_limit OFFSET $offset"
     );
     if (!$forms) return $stitch($empty_html, '');
+    // The records shown, in their order, for the page's ItemList
+    // (get_page_content.php).
+    pg_jsonld_list_shown($widget_id, array(
+        'records'      => $forms,
+        'form_page_id' => $custom_form_page_id,
+        'detail'       => $detail_target,
+    ));
 
     // 2. Bulk-fetch form_data rows for all those submissions in one query.
     //    Pull BOTH form_fields.name AND form_fields.label (plus form_data.name denormalized
@@ -5821,6 +5828,36 @@ function pg_sw_page_form_feed_widget($page_id)
             'widget'              => $widget,
             'custom_form_page_id' => $form_page_id,
         );
+    }
+    return null;
+}
+
+// The ItemList of the records the page's first form list showed on this
+// request (pg_jsonld_list_shown()), each named by the form's RSS title
+// fields: only for a list every visitor sees alike (pg_sw_form_widget_public())
+// that links to a record page, of a form whose record pages are described
+// (schema type not 'none'). A record page a visitor must sign in for gives
+// the names and addresses the list itself shows, nothing more. null otherwise.
+function pg_sw_form_list_jsonld($page_id)
+{
+    $types = array('form_list_view', 'submitted_forms_list', 'form_list', 'blog_list');
+    foreach (pg_sw_page_widgets((int)$page_id) as $widget) {
+        if (!isset($widget['cfg']['regionType']) || !in_array($widget['cfg']['regionType'], $types, true)) continue;
+        if (!pg_sw_form_widget_public($widget['cfg'])) return null;
+        $shown = pg_jsonld_list_shown(isset($widget['id']) ? $widget['id'] : 0);
+        if (!is_array($shown) || $shown['detail']['page_name'] === '') return null;
+        if (pg_form_page_schema_type($shown['form_page_id']) === 'none') return null;
+        $records = array();
+        foreach ($shown['records'] as $record) {
+            $text = pg_sw_submitted_form_rss_text($record['id']);
+            $records[] = array(
+                'reference_code' => (string)$record['reference_code'],
+                'address_name'   => isset($record['address_name']) ? (string)$record['address_name'] : '',
+                'name'           => $text['title'],
+            );
+        }
+        return pg_form_list_jsonld($records, URL_SCHEME . HOSTNAME_SETTING, defined('PATH') ? PATH : '/',
+            $shown['detail']['page_name'], $shown['detail']['pretty']);
     }
     return null;
 }
