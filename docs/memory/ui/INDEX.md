@@ -746,6 +746,7 @@
 - picker-upload.md: The picker dialog's Upload (picker.php request upload), its Recently used list kept in the browser, and several picks (multiple): rules, keys, where each is checked
 - picker-user-folders.md: What the picker tells a User (role 3) about folders: the folder line kept to their own folders, a binned pick checked in the folder it came from (#12520)
 - picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker() and its options, the tile markup's two twins, the cover's full picture, the Small mark, what the next step changes
+- picture-tiles-file-actions.md: A picture's file actions on the Pictures card (PT4, #13005): Edit in Artifact Canvas, Optimize/Optimized, Scale down to the product ceiling, Rotate; api.php picture_file and its File Manager gate
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
 - picture-tiles-upload-undo.md: The Pictures card's uploads as tiles with their own bars, refused tiles with Close and Try again, the line under the tiles, Remove and Delete with Undo, Home on the grip (PT2, #12968)
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
