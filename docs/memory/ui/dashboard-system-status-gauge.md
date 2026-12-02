@@ -5,13 +5,14 @@ module: health_gauge
 ---
 
 ## Where is the System Status gauge drawn from?
-- `pg_health_gauge($score, $palette)` in `includes/fn/health_gauge.php`: the `.pg-health` block (colour band, gradient laid along the arc, pixel matrix and its clip, groove, glow layers, readout) and the script that pauses an off-screen dial. Owner (2026-11-01): the new dashboard keeps this gauge, not the design's dot half ring.
+- `pg_health_gauge($score, $palette, $alert)` in `includes/fn/health_gauge.php`: the `.pg-health` block (colour band, gradient laid along the arc, pixel matrix and its clip, groove, glow layers, readout) and the script that pauses an off-screen dial. Owner (2026-11-01): the new dashboard keeps this gauge, not the design's dot half ring.
+- `$alert` and the loader `pg_health_gauge_flow_script()` printed after the gauge belong to its flow, the animation of the bar (`system-status-gauge-flow.md`).
 - `pg_health_gauge_band($score, $palette)` (pure): a band's four stops for a dark card, four for a light one and the number's ink for each. Bands are cut under 25, 50, 80 and 90. `'classic'` is widget 2's palette and the default; `'dash'` is the new dashboard's (`dashboard-v2-status-card-look.md`). A palette changes only the custom properties on `.pg-health`, never the drawing.
 - `pg_system_status_chips($checks, $role, $detail_prefix)`: one chip per check, sorted fail, warn, priority, rest (`pg_system_status_order()`, pure); detail rows open under the chip in a panel `<prefix><slot>`, so a second chip list on one page passes its own prefix; `software_repair.php` is dropped for whoever that screen refuses (`notification-links.md`). `pg_system_status_detail_row()` draws a detail row for the chips and for widget 2's job panels.
 - `pg_changelog_dialog()` (`includes/fn/system_status.php`): the Release Notes dialog and its header button, built once by `welcome.php` and by the new card (its "Changes" button).
 
 ## What keeps widget 2 the same?
-- The code moved as it was (#4756). `tests/dashboard_v2_status_test.php` compares the functions with `tests/fixtures/health_gauge/` (gauge at 0, 44, 100; chips for roles 0 and 2), written by widget 2's own code before the move. Change the gauge on purpose: write the fixtures again and say so in the PR.
+- The code moved as it was (#4756). `tests/dashboard_v2_status_test.php` compares the functions with `tests/fixtures/health_gauge/` (gauge at 0, 44, 100; chips for roles 0 and 2), written by widget 2's own code before the move. Change the gauge on purpose: write the fixtures again and say so in the PR, as #PRNUMBER did when the dial began to carry `data-pg-health-score`.
 - The new card asks for its palette by argument, so widget 2's output did not change when the card's colours did (#8448).
 - The SVG ids (`pg_health_gradient`, `pg_health_cell_clip`, …) are fixed, so one page draws one gauge; the two dashboards never share a page.
 
