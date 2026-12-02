@@ -56,7 +56,6 @@ function _dashboard_v2_bc_chat($id, $at, $channel = 'site', $status = 'open')
 		'channel'         => $channel,
 		'status'          => $status,
 		'title'           => 'Visitor #' . $id,
-		'party_name'      => '',
 		'page_url'        => 'https://example.com/pricing?x=1',
 		'preview'         => 'Line ' . $id,
 		'last_message_at' => $at,
@@ -213,9 +212,8 @@ function test_dashboard_v2_chats_view()
 		_dashboard_v2_bc_chat(5, $now - 10, 'site', 'closed'),
 		_dashboard_v2_bc_chat(6, $now - 5),
 	);
-	$list[0]['party_name'] = 'Maya R.';
 	$lasts = array(
-		1 => array('sender_kind' => 'user', 'sender_user_id' => 40, 'initiator_user_id' => 40, 'created_at' => $now - 60),
+		1 => array('sender_kind' => 'user', 'sender_user_id' => 40, 'initiator_user_id' => 40, 'party_name' => 'Maya R.', 'created_at' => $now - 60),
 		2 => array('sender_kind' => 'visitor', 'sender_user_id' => 0, 'initiator_user_id' => 0, 'created_at' => $now - 240),
 		3 => array('sender_kind' => 'user', 'sender_user_id' => 9, 'initiator_user_id' => 0, 'created_at' => $now - 30),
 		4 => array('sender_kind' => 'user', 'sender_user_id' => 8, 'initiator_user_id' => 8, 'created_at' => $now - 10),

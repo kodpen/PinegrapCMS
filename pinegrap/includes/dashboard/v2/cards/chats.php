@@ -84,10 +84,12 @@ function pg_dashboard_v2_chat_wait($seconds)
 
 /**
  * The last line of each chat: who wrote it and when, with who started the
- * chat. One read of at most the chat list's fifty ids.
+ * chat and the name they gave (the list hands out a title, "Visitor #12"
+ * for a guest). One read of at most the chat list's fifty ids.
  *
  * @param int[] $ids chat_conversations ids
- * @return array id => sender_kind, sender_user_id, initiator_user_id, created_at
+ * @return array id => sender_kind, sender_user_id, initiator_user_id,
+ *               party_name, created_at
  */
 function pg_dashboard_v2_chat_lasts($ids)
 {
@@ -99,7 +101,7 @@ function pg_dashboard_v2_chat_lasts($ids)
     }
 
     $rows = db_items(
-        "SELECT c.id, c.initiator_user_id, m.sender_kind, m.sender_user_id, m.created_at
+        "SELECT c.id, c.initiator_user_id, c.party_name, m.sender_kind, m.sender_user_id, m.created_at
         FROM chat_conversations c
         LEFT JOIN chat_messages m ON m.id = c.last_message_id
         WHERE c.id IN (" . implode(', ', $ids) . ")");
@@ -146,7 +148,8 @@ function pg_dashboard_v2_chats_view($conversations, $lasts, $me, $now, $base)
 
         $since = (int) ($last['created_at'] ?? 0) ?: (int) $chat['last_message_at'];
         $path = (string) parse_url((string) $chat['page_url'], PHP_URL_PATH);
-        $name = (trim((string) $chat['party_name']) !== '') ? trim((string) $chat['party_name']) : lang('Visitor');
+        $name = trim((string) ($last['party_name'] ?? ''));
+        $name = ($name !== '') ? $name : lang('Visitor');
         $row = array(
             'text' => ($path !== '') ? lang(array('string' => '{var:1} on {var:2}', 'vars' => array($name, $path))) : $name,
             'meta' => mb_substr(trim((string) $chat['preview']), 0, 120),
