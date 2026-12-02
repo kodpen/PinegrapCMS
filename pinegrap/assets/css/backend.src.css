@@ -35029,6 +35029,11 @@ select.pg-list-table-field option.private {
      does the mark: one value for both. */
   --pg-media-mark-bg: rgba(17, 19, 24, 0.94);
   --pg-media-mark-fg: #ffffff;
+  /* The hairline of a mark or a tool bar over a picture, and the two tones
+     a mark's icon takes there (a warning, a fault): fixed, like the mark. */
+  --pg-media-mark-line: rgba(255, 255, 255, 0.3);
+  --pg-media-mark-warn: #f2b84b;
+  --pg-media-mark-bad: #f58aa0;
   --pg-radius-card: 16px;
   --pg-radius-sheet: 20px;
 
@@ -41131,4 +41136,338 @@ button.pg-var-chip:focus-visible {
   outline: 2px solid var(--pg-accent);
   outline-offset: 3px;
 }
+}
+
+/* ==========================================================================
+   Look A: picture tiles.
+   The Pictures card of the product and product group screens (Design
+   examples "Picture tiles"): a head with the title, the count and quiet
+   buttons; a grid of square tiles, the first one, the cover, two columns by
+   two rows; tools and marks over a tile on the media mark tokens, one value
+   in both themes because a picture does not flip; a dashed "Add" tile last;
+   one line under the tiles; the dashed empty state; the card lit while files
+   are dragged over it; the options sheet behind the sliders button.
+   ========================================================================== */
+@layer custom {
+
+.pg-pics {
+  position: relative;
+}
+.pg-pics-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  margin-bottom: .875rem;
+}
+.pg-pics-head .pg-title-section {
+  margin: 0;
+}
+.pg-pics-count {
+  margin-right: auto;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.pg-pics-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: .75rem;
+}
+.pg-pic {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: .75rem;
+  background: var(--pg-surface-inset);
+  cursor: grab;
+}
+.pg-pic:active {
+  cursor: grabbing;
+}
+.pg-pics-grid > .pg-pic:first-child:not(.pg-pic-add) {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+.pg-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  pointer-events: none;
+}
+/* The picture whole inside the square. An <img> drags natively by default
+   and that drag competes with the sort, so it is turned off. */
+.pg-pic-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+/* Tools: a grip at the top left, Remove (and the menu) at the top right, on
+   the media mark surface; seen on the tile pointed at or holding the focus,
+   and always on a touch screen. */
+.pg-pic-tools {
+  position: absolute;
+  top: .5rem;
+  z-index: 2;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--pg-media-mark-line);
+  border-radius: .625rem;
+  background: var(--pg-media-mark-bg);
+  opacity: 0;
+  transition: opacity .12s ease;
+}
+.pg-pic-tools-start {
+  left: .5rem;
+}
+.pg-pic-tools-end {
+  right: .5rem;
+}
+.pg-pic:hover .pg-pic-tools,
+.pg-pic:focus-within .pg-pic-tools {
+  opacity: 1;
+}
+@media (hover: none) {
+  .pg-pic-tools {
+    opacity: 1;
+  }
+}
+.pg-pic-tool {
+  display: grid;
+  place-items: center;
+  width: 1.625rem;
+  height: 1.625rem;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
+  color: var(--pg-media-mark-fg);
+  font-size: .875rem;
+  cursor: pointer;
+}
+.pg-pic-tool:hover {
+  background: color-mix(in srgb, var(--pg-media-mark-fg) 16%, transparent);
+}
+.pg-pic-tool:focus-visible {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 1px;
+}
+.pg-pic-grip {
+  cursor: grab;
+}
+.pg-pic-remove:hover {
+  background: color-mix(in srgb, var(--pg-media-mark-bad) 16%, transparent);
+  color: var(--pg-media-mark-bad);
+}
+
+/* Marks at the foot of a tile: "Cover", "Small". */
+.pg-pic-marks {
+  position: absolute;
+  left: .5rem;
+  bottom: .5rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  pointer-events: none;
+}
+.pg-pic-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  height: 1.375rem;
+  padding: 0 .5625rem 0 .5rem;
+  border: 1px solid var(--pg-media-mark-line);
+  border-radius: var(--pg-radius-pill);
+  background: var(--pg-media-mark-bg);
+  color: var(--pg-media-mark-fg);
+  font-size: var(--pg-text-meta);
+  font-weight: var(--pg-weight-strong);
+  white-space: nowrap;
+}
+.pg-pic-mark i {
+  font-size: var(--pg-text-count);
+}
+.pg-pic-mark-warn i {
+  color: var(--pg-media-mark-warn);
+}
+.pg-pic-mark-bad i {
+  color: var(--pg-media-mark-bad);
+}
+
+/* Carried (SortableJS): the tile lifted under the float shadow, its place a
+   dashed accent slot. */
+.pg-pic.sortable-ghost {
+  background: color-mix(in srgb, var(--pg-accent) 7%, transparent);
+  outline: 1.5px dashed var(--pg-accent);
+  outline-offset: -1.5px;
+}
+.pg-pic.sortable-ghost > *,
+.pg-pic.sortable-ghost::after {
+  visibility: hidden;
+}
+.pg-pic.sortable-drag,
+.pg-pic.sortable-fallback {
+  box-shadow: var(--pg-shadow-float);
+  opacity: 1;
+}
+
+/* The last tile: dashed, a plus and "Add". */
+.pg-pic-add {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: .4rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 1.5px dashed var(--pg-field-line);
+  outline-offset: -1.5px;
+  background: none;
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+  font-weight: var(--pg-weight-strong);
+  cursor: pointer;
+}
+.pg-pic-add::after {
+  display: none;
+}
+.pg-pic-add:hover {
+  background: var(--pg-hover);
+  color: var(--pg-fg-body);
+}
+.pg-pic-add:focus-visible {
+  outline: 2px solid var(--pg-accent);
+}
+.pg-pic-add-icon {
+  display: grid;
+  place-items: center;
+  width: 2.125rem;
+  height: 2.125rem;
+  border-radius: 50%;
+  background: var(--pg-quiet);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
+  color: var(--pg-fg-body);
+  font-size: .9375rem;
+}
+
+/* One line under the tiles. */
+.pg-pics-foot {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  min-height: 1.375rem;
+  margin: .75rem 0 0;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
+}
+
+/* Empty: one dashed area with the two buttons inside it; the head's
+   buttons, the grid and the line step aside. */
+.pg-pics-empty {
+  display: none;
+  justify-items: center;
+  gap: .375rem;
+  padding: 1.875rem 1.25rem 1.75rem;
+  border-radius: .875rem;
+  outline: 1.5px dashed var(--pg-field-line);
+  outline-offset: -1.5px;
+  text-align: center;
+}
+.pg-pics-empty-title {
+  margin-top: .5rem;
+  font-size: .875rem;
+  font-weight: var(--pg-weight-title);
+}
+.pg-pics-empty-text {
+  color: var(--pg-fg-2);
+  font-size: var(--pg-text-2);
+}
+.pg-pics-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .5rem;
+  margin-top: .625rem;
+}
+.pg-pics.is-empty .pg-pics-empty {
+  display: grid;
+}
+.pg-pics.is-empty .pg-pics-grid,
+.pg-pics.is-empty .pg-pics-foot,
+.pg-pics.is-empty .pg-pics-head-add {
+  display: none;
+}
+
+/* Files dragged over the card: the whole card lights up. */
+.pg-pics.is-over {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: -2px;
+  background: color-mix(in srgb, var(--pg-accent) 6%, var(--pg-surface-1));
+}
+.pg-pics.is-over .pg-pics-grid,
+.pg-pics.is-over .pg-pics-empty {
+  opacity: .45;
+}
+.pg-pics-drop {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 6;
+  display: none;
+  align-items: center;
+  gap: .5rem;
+  height: 2.5rem;
+  padding: 0 1.125rem;
+  border-radius: var(--pg-radius-pill);
+  background: linear-gradient(180deg, var(--pg-accent-1), var(--pg-accent-2));
+  box-shadow: 0 10px 26px -8px var(--pg-accent-glow);
+  color: var(--pg-on-accent-fill);
+  font-size: .875rem;
+  font-weight: var(--pg-weight-strong);
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.pg-pics.is-over .pg-pics-drop {
+  display: inline-flex;
+}
+
+/* The options sheet behind the sliders button: a menu holding a field and
+   two rows. */
+.pg-pics-options {
+  width: 21.25rem;
+  max-width: calc(100vw - 2rem);
+  padding: .875rem .875rem .5rem;
+}
+.pg-pics-options-title {
+  margin: 0 0 .75rem;
+}
+.pg-pics-options-links {
+  margin: .75rem -.5rem 0;
+  padding: .375rem 0 0;
+  border-top: 1px solid var(--pg-border-color-translucent);
+  list-style: none;
+}
+
+@media (max-width: 991.98px) {
+  .pg-pics-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 575.98px) {
+  .pg-pics-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .5rem;
+  }
+}
+
 }
