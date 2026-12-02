@@ -16,6 +16,9 @@ module: contact_list
 - With no contact `MIN(timestamp)` is NULL: `pg_contact_list_range_start()` makes it null, so the range takes the default month and the year picker starts a month ago (`pg_contact_list_year_start()`). Cast to 0, the heading read "January 1, 1970" and the picker offered every year since 1970 (CT1).
 - `view_contacts.php` no longer copies the six date parts into the session itself; it passes `$_REQUEST`, so the advanced filters sending the untouched default back is no pick. The paging action passes nothing. A stop day kept from the session's first day hid the contacts added later (#5324).
 
+## Why does the advanced filters form send contact_groups_sent?
+- An unticked box is not posted: Update with every group unticked sent no `contact_groups`, and the session kept the old ones (list and boxes unchanged). `pg_contact_list_sent_groups($_GET)` reads the hidden `contact_groups_sent` marker: the ticked groups, `array()` for none (the list is then empty), null for any other request (period arrows, view picker), which keeps the session.
+
 ## What does the empty table say?
 - `pg_contact_list_empty_text()`: a site with no contact at all gets "No contact yet." with the buttons "Create Contact" and "Import" (`pg-button pg-button-quiet pg-button-sm`, as the Forms list and Create Campaign draw their doors; two bare links read as one phrase; both open to whoever may open the list); a filter or search that matches nothing keeps the driver's "No records found."; Hot Contacts keeps its own line (CT1).
 
