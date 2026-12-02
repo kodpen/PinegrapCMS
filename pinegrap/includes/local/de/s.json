@@ -6703,6 +6703,7 @@
     "shipping zone ({var:1}) was modified": "Versandzone ({var:1}) wurde geändert",
     "shipping zones changed": "Versandzonen geändert",
     "shipping, cargo, delivery, ups, fedex, usps, recipient, address verification": "Versand, Fracht, Lieferung, ups, fedex, usps, Empfänger, Adressprüfung",
+    "shipping, cargo, delivery, ups, fedex, usps, recipient, address verification, units, kg, kilograms, centimetres, pounds, inches": "Versand, Fracht, Lieferung, ups, fedex, usps, Empfänger, Adressprüfung, Einheiten, kg, Kilogramm, Zentimeter, Pfund, Zoll",
     "shipping, delivery, dispatch, returns, refund, payment, card, bank transfer": "Versand, Lieferung, Abfertigung, Rücksendungen, Erstattung, Zahlung, Karte, Banküberweisung",
     "shipping, stock, delivery": "Versand, Bestand, Lieferung",
     "shipping-address": "lieferadresse",

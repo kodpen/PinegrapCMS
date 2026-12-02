@@ -268,6 +268,8 @@ if (!defined('PG_SETTINGS_ENTRY')) {
     $ecommerce_tax_exempt_label = $row['ecommerce_tax_exempt_label'];
     $ecommerce_shipping = $row['ecommerce_shipping'];
     $ecommerce_recipient_mode = $row['ecommerce_recipient_mode'];
+    // The Units choice (2026.11.0), pounds and inches while the column is missing.
+    $ecommerce_metric_units = (isset($row['ecommerce_metric_units']) && ((int) $row['ecommerce_metric_units'] === 1));
     // The Web Tools user ID USPS retired, kept on file but no longer used:
     // the Shipping card says why rates stopped.
     $usps_legacy_set = ($row['usps_user_id'] != '');

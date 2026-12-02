@@ -616,15 +616,36 @@ function pg_pb_decimal_from_input($value)
 }
 
 /**
+ * The site's Units choice (Site Settings › Ecommerce › Shipping): true for
+ * kilograms and centimetres, false for pounds and inches, which is also the
+ * answer while the column is missing (before the upgrade). The panel boxes
+ * that take a weight or a size show and take figures in these units; the
+ * columns keep pounds and inches. Read once per request.
+ *
+ * @return bool
+ */
+function pg_site_metric_units()
+{
+    static $metric = null;
+
+    if ($metric === null) {
+        $metric = pg_schema_has('config', 'ecommerce_metric_units')
+            && ((int) db_value("SELECT ecommerce_metric_units FROM config LIMIT 1") === 1);
+    }
+
+    return $metric;
+}
+
+/**
  * A weight or dimension typed on the product screen as its column stores
- * it: pounds and inches, converted from kilograms and centimetres when the
- * screen's metric switch is on (the legacy screen's factors). The columns
- * are decimal(12,4), so the converted figure keeps four places: rounded to
- * two, 0.11 kg was stored as 0.24 lb and read back as 0.1089 kg.
+ * it: pounds and inches, converted from kilograms and centimetres on a site
+ * whose Units choice is metric. The columns are decimal(12,4), so the
+ * converted figure keeps four places: rounded to two, 0.11 kg was stored as
+ * 0.24 lb and read back as 0.1089 kg.
  *
  * @param mixed  $value
  * @param string $field   'weight', 'length', 'width' or 'height'
- * @param bool   $metric  The metric switch
+ * @param bool   $metric  The figure is in kilograms or centimetres
  * @return float
  */
 function pg_pb_measure_from_input($value, $field, $metric)
@@ -636,6 +657,32 @@ function pg_pb_measure_from_input($value, $field, $metric)
     }
 
     return $number;
+}
+
+/**
+ * A stored weight or dimension (pounds or inches) as the product screen's box
+ * shows it in the site's units. Imperial is shown as stored. Metric is
+ * converted and trimmed of trailing zeros: kilograms to four places,
+ * centimetres to three, as much as four places of pounds and inches carry,
+ * so a figure typed at that precision comes back as typed (33.3 cm is
+ * stored as 13.1102 in, 33.2999 cm at four places). Pure.
+ *
+ * @param mixed  $stored
+ * @param string $field   'weight', 'length', 'width' or 'height'
+ * @param bool   $metric
+ * @return string
+ */
+function pg_pb_measure_for_screen($stored, $field, $metric)
+{
+    if (!$metric) {
+        return (string) $stored;
+    }
+
+    $weight = ($field === 'weight');
+    $number = round((float) $stored * ($weight ? 0.45359237 : 2.54), $weight ? 4 : 3);
+    $text   = rtrim(rtrim(number_format($number, $weight ? 4 : 3, '.', ''), '0'), '.');
+
+    return ($text === '' || $text === '-0') ? '0' : $text;
 }
 
 /**
@@ -730,9 +777,11 @@ function pg_pb_thousands_separator()
  *
  * @param array  $post
  * @param string $thousands  The panel's thousands separator
+ * @param bool|null $metric  Weight and dimensions in kilograms and
+ *                           centimetres; null reads the site's Units choice
  * @return string
  */
-function pg_pb_number_fields_problem($post, $thousands = ',')
+function pg_pb_number_fields_problem($post, $thousands = ',', $metric = null)
 {
     $whole_fields = array(
         'number_of_payments' => 'Number of Payments',
@@ -800,8 +849,11 @@ function pg_pb_number_fields_problem($post, $thousands = ',')
     // Weight and dimensions: digits and separators only (their reader drops
     // anything else, so "1e5" was stored as 15 and "abc" as 0), and no more
     // than their decimal(12,4) columns hold once stored as pounds and inches
-    // (a larger figure was cut to the column's top).
-    $metric = !empty($post['convert_to_metric_system']);
+    // (a larger figure was cut to the column's top). The figures are in the
+    // site's units (pg_site_metric_units()).
+    if ($metric === null) {
+        $metric = pg_site_metric_units();
+    }
 
     foreach (array('weight' => 'Weight', 'length' => 'Length', 'width' => 'Width', 'height' => 'Height') as $field => $label) {
         if (!array_key_exists($field, $post)) {
@@ -1090,13 +1142,17 @@ function pg_pb_tickets_mark_drawn()
  * variant can differ on (name, price, images, stock) is read per row from the
  * matrix instead — see pg_pb_decode_variants().
  *
+ * @param bool|null $metric  Weight and dimensions in kilograms and
+ *                           centimetres; null reads the site's Units choice
  * @return array column => value
  */
-function pg_pb_common_from_post()
+function pg_pb_common_from_post($metric = null)
 {
-    // Weight and dimensions are stored in pounds and inches; the operator may
-    // have typed metric (pg_pb_measure_from_input()).
-    $metric = !empty($_POST['convert_to_metric_system']);
+    // Weight and dimensions are stored in pounds and inches and typed in the
+    // site's units (pg_site_metric_units()), never by a posted flag.
+    if ($metric === null) {
+        $metric = pg_site_metric_units();
+    }
 
     $weight = pg_pb_measure_from_input(isset($_POST['weight']) ? $_POST['weight'] : 0, 'weight', $metric);
     $length = pg_pb_measure_from_input(isset($_POST['length']) ? $_POST['length'] : 0, 'length', $metric);
@@ -3716,9 +3772,8 @@ function pg_pb_render_switch($props)
         $target   = ' data-bs-target="#' . h($panel_id) . '"';
     }
 
-    // Some switches drive something other than a collapse panel — the metric
-    // conversion one points at the fields it converts, and the handler for that
-    // lives in backend.src.js. An explicit target wins over the panel's.
+    // A switch may drive something other than a collapse panel and name its
+    // own target, which wins over the panel's.
     if (isset($props['target']) && $props['target'] !== '') {
         $target = ' data-bs-target="' . h($props['target']) . '"';
     }
@@ -5295,6 +5350,14 @@ function pg_pb_render_product_screen($values = array(), $context = array())
     // behind it are noise.
     $output_shippable = '';
 
+    // Weight and dimensions are shown and typed in the site's units (Site
+    // Settings › Ecommerce › Shipping › Units of measure); the columns keep pounds and
+    // inches and pg_pb_common_from_post() converts on save. kg and cm read
+    // the same in every language.
+    $metric_units = pg_site_metric_units();
+    $unit_weight = $metric_units ? 'kg' : lang('lbs');
+    $unit_size = $metric_units ? 'cm' : lang('in');
+
     if (defined('ECOMMERCE_SHIPPING') && ECOMMERCE_SHIPPING == TRUE) {
         $output_shippable = pg_pb_render_switch(array(
                                                 'id'      => 'shippable',
@@ -5303,47 +5366,32 @@ function pg_pb_render_product_screen($values = array(), $context = array())
                                                 
                                                 'panel'   =>
 
-                                                    pg_pb_render_switch_row(
-                                                        pg_pb_render_switch(array(
-                                                            'id'    => 'convert_to_metric_system',
-                                                            'name'  => 'convert_to_metric_system',
-                                                            'label' => lang('Convert to metric system'),
-                                                            'help'  => lang('Weight and dimensions are stored in pounds and inches; tick this to type them in kilograms and centimetres.'),
-                                                            // The handler in backend.src.js converts the typed
-                                                            // values and swaps the unit labels. It finds both
-                                                            // through this target list and through a label.unit
-                                                            // sitting in the same input-group, so the fields
-                                                            // below have to be input-groups with those labels —
-                                                            // without them the switch changes nothing on screen.
-                                                            'target' => '#weight,#length,#width,#height',
-                                                        )), 'mt-0') .
-
                                                     '<div class="col-6 lg:col-3 my-1">
                                                         <label for="weight" class="form-label">' . lang('Weight') . '</label>
                                                         <div class="input-group">
-                                                            <input value="' . h($v('weight', '0')) . '" type="text" name="weight" id="weight" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
-                                                            <label class="input-group-text unit" for="weight">' . lang('lbs') . '</label>
+                                                            <input value="' . h(pg_pb_measure_for_screen($v('weight', '0'), 'weight', $metric_units)) . '" type="text" name="weight" id="weight" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
+                                                            <label class="input-group-text unit" for="weight">' . $unit_weight . '</label>
                                                         </div>
                                                     </div>
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="length" class="form-label">' . lang('Length') . '</label>
                                                         <div class="input-group">
-                                                            <input value="' . h($v('length', '0')) . '" type="text" name="length" id="length" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
-                                                            <label class="input-group-text unit" for="length">' . lang('in') . '</label>
+                                                            <input value="' . h(pg_pb_measure_for_screen($v('length', '0'), 'length', $metric_units)) . '" type="text" name="length" id="length" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
+                                                            <label class="input-group-text unit" for="length">' . $unit_size . '</label>
                                                         </div>
                                                     </div>
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="width" class="form-label">' . lang('Width') . '</label>
                                                         <div class="input-group">
-                                                            <input value="' . h($v('width', '0')) . '" type="text" name="width" id="width" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
-                                                            <label class="input-group-text unit" for="width">' . lang('in') . '</label>
+                                                            <input value="' . h(pg_pb_measure_for_screen($v('width', '0'), 'width', $metric_units)) . '" type="text" name="width" id="width" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
+                                                            <label class="input-group-text unit" for="width">' . $unit_size . '</label>
                                                         </div>
                                                     </div>
                                                     <div class="col-6 lg:col-3 my-1">
                                                         <label for="height" class="form-label">' . lang('Height') . '</label>
                                                         <div class="input-group">
-                                                            <input value="' . h($v('height', '0')) . '" type="text" name="height" id="height" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
-                                                            <label class="input-group-text unit" for="height">' . lang('in') . '</label>
+                                                            <input value="' . h(pg_pb_measure_for_screen($v('height', '0'), 'height', $metric_units)) . '" type="text" name="height" id="height" class="form-control" inputmode="decimal" maxlength="20" style="text-align:right;" />
+                                                            <label class="input-group-text unit" for="height">' . $unit_size . '</label>
                                                         </div>
                                                     </div>
 

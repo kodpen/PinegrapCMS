@@ -118,8 +118,8 @@ function test_product_builder_weight_and_dimensions_read_as_numbers()
 	pg_assert_contains(lang('Weight'), pg_pb_number_fields_problem(array('weight' => array('1')), '.'), 'an array');
 	// Kilograms are stored as pounds: 50,000,000 kg is above the column once converted.
 	pg_assert_same('', pg_pb_number_fields_problem(array('weight' => '50000000'), '.'), 'fits in pounds');
-	pg_assert_contains(lang('Weight'), pg_pb_number_fields_problem(array('weight' => '50000000', 'convert_to_metric_system' => '1'), '.'), 'too large once converted');
-	pg_assert_same('', pg_pb_number_fields_problem(array('height' => '99999999', 'convert_to_metric_system' => '1'), '.'), 'centimetres shrink to inches');
+	pg_assert_contains(lang('Weight'), pg_pb_number_fields_problem(array('weight' => '50000000'), '.', true), 'too large once converted');
+	pg_assert_same('', pg_pb_number_fields_problem(array('height' => '99999999'), '.', true), 'centimetres shrink to inches');
 }
 
 function test_product_builder_attributes_cleared_needs_the_mark()

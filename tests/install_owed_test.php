@@ -17,6 +17,7 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+require_once(__DIR__ . '/helpers/source_reader.php');
 
 function install_owed_test_source($path)
 {
@@ -55,7 +56,7 @@ function test_install_owed_pending_for_a_starter_site()
 	$owed = pg_install_owed_new('tr', array('title' => 'A', 'organization_name' => 'A'), 1, true, null);
 
 	pg_assert_same(
-		array('legal_documents', 'image_preview', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail'),
+		array('legal_documents', 'image_preview', 'site_name', 'image_cap', 'webp', 'scheduled_checks', 'admin_dashboard', 'new_site_mark', 'shipping_mail', 'metric_units'),
 		pg_install_owed_pending($owed),
 		'every step but the design template, in order');
 
@@ -81,10 +82,21 @@ function test_install_owed_pending_skips_what_is_done()
 	$owed = pg_install_owed_new('en', array(), 1, false, null);
 	$owed['done'] = array('legal_documents', 'image_preview', 'image_cap');
 
-	pg_assert_same(array('webp', 'scheduled_checks', 'new_site_mark', 'shipping_mail'), pg_install_owed_pending($owed), 'a step written down as done never runs again');
+	pg_assert_same(array('webp', 'scheduled_checks', 'new_site_mark', 'shipping_mail', 'metric_units'), pg_install_owed_pending($owed), 'a step written down as done never runs again');
 
 	$owed['done'] = pg_install_owed_keys();
 	pg_assert_same(array(), pg_install_owed_pending($owed), 'all done');
+}
+
+// A new site starts on kilograms and centimetres; the upgrade gave every
+// site pounds and inches.
+function test_install_owed_new_site_takes_metric_units()
+{
+	$source = pg_test_function_source('pg_install_owed_step');
+
+	pg_assert_contains("case 'metric_units':", $source);
+	pg_assert_contains("install_column_exists('config', 'ecommerce_metric_units')", $source, 'only once the column is there');
+	pg_assert_contains('db("UPDATE config SET ecommerce_metric_units = 1");', $source);
 }
 
 function test_install_owed_restore_takes_the_fixed_id()

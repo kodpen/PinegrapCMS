@@ -2714,61 +2714,6 @@ $(document).ready(function () {
             + "&redirect_uri=" + encodeURIComponent("urn:ietf:wg:oauth:2.0:oob") + "&response_type=code");
     });
 
-    if ($("input[name=convert_to_metric_system]").length > 0) {
-        var unit_lb_label = $("input[name=weight]").parent().find("label.unit");
-        var unit_lb_label_text = unit_lb_label.text();
-        var unit_in_label = $("input[name=length]").parent().find("label.unit");
-        var unit_in_label_text = unit_in_label.text();
-    }
-    // A dimension as typed on the product screen, with either decimal
-    // separator (the server reads "12,5" and "12.5" alike); no digits is 0.
-    function pgProductFigure(text) {
-        var n = parseFloat(String(text).replace(/\s+/g, "").replace(",", "."));
-        return isNaN(n) ? 0 : n;
-    }
-    // The converted figure to four places, the precision the columns hold.
-    function pgProductRound(n) {
-        return Math.round(n * 10000) / 10000;
-    }
-    $("input[name=convert_to_metric_system]").on("click", function () {
-        var switcher = $(this);
-        $($(this).attr("data-bs-target")).each(function () {
-            switch ($(this).attr("id")) {
-                case "weight":
-                    var input = $("#" + $(this).attr("id"));
-                    if (switcher.is(':checked')) {
-                        input.val(pgProductRound(pgProductFigure(input.val()) * 0.45359237));
-                        input.parent().find("label.unit").each(function () {
-                            $(this).text("kg");
-                        });
-                    } else {
-                        input.val(pgProductRound(pgProductFigure(input.val()) * 2.20462262185));
-                        input.parent().find("label.unit").each(function () {
-                            $(this).text(unit_lb_label_text);
-                        });
-                    }
-                    break;
-                case "length":
-                case "width":
-                case "height":
-                    var input = $("#" + $(this).attr("id"));
-                    if (switcher.is(':checked')) {
-                        input.val(pgProductRound(pgProductFigure(input.val()) * 2.54));
-                        input.parent().find("label.unit").each(function () {
-                            $(this).text("cm");
-                        });
-
-                    } else {
-                        input.val(pgProductRound(pgProductFigure(input.val()) * 0.393700787));
-                        input.parent().find("label.unit").each(function () {
-                            $(this).text(unit_in_label_text);
-                        });
-                    }
-                    break;
-            }
-        });
-    });
-
     $('.number-controls .minus').on("click", function () {
         var el = $(this).closest("div").find("input:not(.number-controls-disabled)");
         // we set veriable for min

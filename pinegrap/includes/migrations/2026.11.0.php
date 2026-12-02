@@ -287,6 +287,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_app_mail_send();           // 11.0.295
 	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
 	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
+	upgrade_2026_11_0_metric_units();            // 11.0.298
 
 }
 
@@ -10156,5 +10157,19 @@ function upgrade_2026_11_0_ws_direct_chat_move() {
 	} else {
 		install_skipped(lang('Workspace: no chat talk of the team left to move to direct messages'));
 	}
+
+}
+
+// 11.0.298 - The site's Units choice (Site Settings › Ecommerce › Shipping;
+// pg_site_metric_units() in product_builder.php). ecommerce_metric_units is 1
+// for kilograms and centimetres, 0 for pounds and inches; the product columns
+// keep pounds and inches either way. A running site keeps 0, what its panel
+// showed so far; a new installation writes 1 as one of its last steps
+// (pg_install_owed_step()).
+function upgrade_2026_11_0_metric_units() {
+
+	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
+
+	install_note('Commerce: weights and sizes in the panel follow the new Units of measure choice under Site Settings, Ecommerce, Shipping. This site keeps pounds and inches until it is changed there.');
 
 }
