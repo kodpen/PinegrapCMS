@@ -222,7 +222,7 @@ function test_privacy_centre_rule_sample_url()
 	pg_assert_same('', pg_privacy_centre_rule_sample_url('unknown', 3), 'no screen');
 }
 
-function privacy_centre_test_card($may_change, $dry = null)
+function privacy_centre_test_card($may_change, $dry = null, $present = array('amazon_orders' => true, 'tiktok_shop_orders' => true, 'volunteers' => true))
 {
 	$rules = pg_privacy_rules_normalise(array('contacts' => array('on' => true, 'period' => 3), 'forms' => array('pages' => array(12 => 0))));
 
@@ -234,6 +234,7 @@ function privacy_centre_test_card($may_change, $dry = null)
 		'may_change' => $may_change,
 		'dry'        => $dry,
 		'entries'    => array(),
+		'present'    => $present,
 	));
 }
 
@@ -252,7 +253,11 @@ function test_privacy_centre_rules_card_fields()
 	pg_assert_contains('name="rules[forms][pages][12]" id="privacy_rule_form_12" value="0"', $html, 'a form\'s own period');
 	pg_assert_contains('Contact &lt;form&gt;', $html, 'the form\'s name escaped');
 	pg_assert_contains('name="interval"', $html, 'the interval');
-	pg_assert_contains('href="privacy_centre.php?dry_run=contacts#privacy_rules_dry_run"', $html, 'a rule switched on has Dry run');
+	pg_assert_contains('href="privacy_centre.php?view=rules&amp;dry_run=contacts#privacy_rules_dry_run"', $html, 'a rule switched on has Dry run, in the Retention rules view');
+	pg_assert_contains('<details class="pg-sub-fold"', $html, 'each form\'s own period is the look\'s fold');
+	pg_assert_contains('pg-sub-fold-chevron', $html, 'with its chevron');
+	pg_assert_false(strpos($html, '<details class="pg-sub-fold" open') !== false, 'closed');
+	pg_assert_contains('<button type="submit" class="pg-button pg-button-fill">', $html, 'Save is the view\'s fill button');
 	pg_assert_false(strpos($html, 'dry_run=carts') !== false, 'a rule off has none');
 	pg_assert_false(preg_match('/\bbtn\b|nav-tabs/', $html) === 1, 'look A parts only');
 
@@ -271,6 +276,8 @@ function test_privacy_centre_rules_card_dry_run_and_yes()
 	pg_assert_contains('name="action" value="rules_approve"', $html, 'the yes');
 	pg_assert_contains('name="rule" value="contacts"', $html, 'for that rule');
 	pg_assert_contains('pg-button pg-button-danger', $html, 'the yes is a danger button');
+	pg_assert_contains('href="privacy_centre.php?view=rules#privacy-rules"', $html, 'Close stays in the Retention rules view');
+	pg_assert_false(strpos($html, 'href="privacy_centre.php#') !== false, 'no link back to the Inventory view');
 
 	pg_assert_false(strpos(privacy_centre_test_card(false, $dry), 'rules_approve') !== false, 'no yes for a role that only reads');
 }
@@ -284,4 +291,62 @@ function test_privacy_centre_screen_calls_the_rules_functions()
 	}
 
 	pg_assert_true(strpos($source, 'validate_token_field();') < strpos($source, 'pg_privacy_rules_save('), 'the token is checked before the save');
+}
+
+function test_privacy_centre_views_have_retention_rules_between()
+{
+	$html = pg_privacy_centre_views('rules', 2);
+
+	pg_assert_true(preg_match('~href="privacy_centre.php".*href="privacy_centre.php\?view=rules".*href="privacy_centre.php\?view=requests"~s', $html) === 1, 'Inventory, Retention rules, Requests in that order');
+	pg_assert_contains('href="privacy_centre.php?view=rules" aria-current="page"', $html, 'the rules view is the current one');
+	pg_assert_contains('>Data inventory<', $html, 'the inventory segment has its own text');
+	pg_assert_contains('>Retention rules<', $html, 'the rules segment');
+	pg_assert_contains('pg-seg-count', $html, 'open requests still counted');
+	pg_assert_false(strpos(pg_privacy_centre_views('inventory', 0), 'is-active" href="privacy_centre.php?view=rules"') !== false, 'not current in another view');
+}
+
+function test_privacy_rule_shown_follows_the_catalogue_needs()
+{
+	$catalogue = pg_privacy_rules_catalogue();
+
+	pg_assert_same(array('marketplace' => 'amazon'), $catalogue['amazon_orders']['needs'] ?? null, 'Amazon orders needs an Amazon account');
+	pg_assert_same(array('marketplace' => 'tiktok_shop'), $catalogue['tiktok_shop_orders']['needs'] ?? null, 'TikTok Shop orders needs a TikTok Shop account');
+	pg_assert_same(array('table' => 'volunteers'), $catalogue['volunteers']['needs'] ?? null, 'Volunteers needs a volunteer');
+
+	foreach (array('contacts', 'forms', 'carts', 'orders', 'chats', 'requests') as $key) {
+		pg_assert_false(isset($catalogue[$key]['needs']), $key . ' is bound to nothing');
+		pg_assert_true(pg_privacy_rule_shown($key, array('on' => false), array()), $key . ' always shows');
+	}
+
+	pg_assert_false(pg_privacy_rule_shown('amazon_orders', array('on' => false), array('amazon_orders' => false)), 'off, no Amazon account: no row');
+	pg_assert_true(pg_privacy_rule_shown('amazon_orders', array('on' => true), array('amazon_orders' => false)), 'on: a row whatever the site holds');
+	pg_assert_true(pg_privacy_rule_shown('amazon_orders', array('on' => false), array('amazon_orders' => true)), 'an Amazon account: a row');
+	pg_assert_false(pg_privacy_rule_shown('volunteers', array('on' => false), array()), 'not known: no row');
+}
+
+function test_privacy_centre_rules_card_hides_rules_the_site_cannot_use()
+{
+	$html = privacy_centre_test_card(true, null, array('amazon_orders' => false, 'tiktok_shop_orders' => false, 'volunteers' => false));
+
+	foreach (array('amazon_orders', 'tiktok_shop_orders', 'volunteers') as $key) {
+		pg_assert_false(strpos($html, 'name="rules[' . $key . '][on]"') !== false, $key . ': no row');
+	}
+
+	pg_assert_contains('name="rules[contacts][on]"', $html, 'a rule bound to nothing keeps its row');
+	pg_assert_false(strpos($html, 'Amazon orders: only the order') !== false, 'no Amazon line without its row');
+	pg_assert_false(strpos($html, 'TikTok Shop orders: held') !== false, 'no TikTok Shop line without its row');
+
+	$amazon = privacy_centre_test_card(true, null, array('amazon_orders' => true, 'tiktok_shop_orders' => false, 'volunteers' => false));
+	pg_assert_contains('name="rules[amazon_orders][on]"', $amazon, 'an Amazon account: its row');
+	pg_assert_contains('Amazon orders: only the order', $amazon, 'and its line');
+	pg_assert_false(strpos($amazon, 'TikTok Shop orders: held') !== false, 'not TikTok\'s');
+}
+
+function test_privacy_centre_screen_has_the_rules_view()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/privacy_centre.php');
+
+	pg_assert_contains("/privacy_centre.php?view=rules#privacy-rules');", $source, 'a save comes back to the Retention rules view');
+	pg_assert_contains('pg_privacy_rules_present()', $source, 'the card is told which bound rules the site can use');
+	pg_assert_contains('if ($privacy_centre_view === \'rules\') {', $source, 'the screen draws the rules view');
 }
