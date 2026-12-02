@@ -1,6 +1,6 @@
 ---
 name: ctrl-shortcut-altgr
-description: The panel's Ctrl (Cmd) shortcuts read their letter through window.pgCtrlShortcut() (backend.src.js): Ctrl+Alt and an AltGraph key are typing, not a shortcut (Turkish Q AltGr+Q is "@")
+description: Ctrl (Cmd) shortcuts of the panel (window.pgCtrlShortcut(), backend.src.js) and the site toolbar (software_ctrl_shortcut(), frontend.src.js): Ctrl+Alt and AltGraph are typing
 ---
 
 ## Why does AltGr matter to the shortcuts?
@@ -12,7 +12,7 @@ description: The panel's Ctrl (Cmd) shortcuts read their letter through window.p
 - The Ctrl+D/E/G/Q/S handler switches on it; the panel's Ctrl+K needs it non-empty beside `e.key` 'k'. Pinned by `tests/panel_ctrl_shortcut_altgr_test.php`.
 - Handlers that compare `event.key` with a letter are safe: AltGr gives the typed character as the key. The Workspace's Ctrl+K already left Alt alone.
 
-## What is still open?
-- The site pages' toolbar handler in `frontend.src.js` (Ctrl+D/E/G…, hand-patched `frontend.min.js`) reads the key code the same way; outside the panel; named in the closing message of the keyboard hunt (2026-12-02, `workflow/bug-hunt-areas-keyboard.md`).
+## And the site pages' toolbar?
+- Same rule: its Ctrl+D/E/G/S handler in `frontend.src.js` (and the hand-patched `frontend.min.js`) switches on `software_ctrl_shortcut(event)`, the site's twin of `pgCtrlShortcut()`: site pages do not load `backend.src.js`. AltGr+E (`€`) toggled edit mode before (#12935; keyboard hunt, `workflow/bug-hunt-areas-keyboard.md`). Pinned by `tests/site_toolbar_ctrl_shortcut_altgr_test.php`, both files run under Node.
 
 Related: docs/memory/ui/notifications-menu.md, docs/memory/ui/panel-save-shortcut.md

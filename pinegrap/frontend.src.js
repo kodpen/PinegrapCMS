@@ -419,8 +419,10 @@ software_$(document).ready(function() {
     
         // Add keyboard shortcuts.
         software_$(window).bind('keydown', function(event) {
-            if (event.ctrlKey || event.metaKey) {
-                switch (String.fromCharCode(event.which).toLowerCase()) {
+            var shortcut = software_ctrl_shortcut(event);
+
+            if (shortcut !== '') {
+                switch (shortcut) {
                     case 'd':
                         event.preventDefault();
                         toolbar_button.trigger('click');
@@ -1160,6 +1162,25 @@ function software_open_edit_region_dialog(region_id, region_type, region_name, r
     software_ckeditor_config.startupFocus = true;
 
     CKEDITOR.replace('software_edit_region_textarea', software_ckeditor_config);
+}
+
+// The letter of a Ctrl (Cmd) shortcut, or '' when the key is typing: no
+// Ctrl or Cmd, with Alt, or an AltGraph key. Windows reports AltGr as
+// Ctrl+Alt, and AltGr+E types the euro sign on a Turkish Q keyboard. Twin of
+// window.pgCtrlShortcut() in backend.src.js, which site pages do not load.
+function software_ctrl_shortcut(event)
+{
+    var native = (event && event.originalEvent) || event;
+
+    if (!event || !(event.ctrlKey || event.metaKey) || event.altKey) {
+        return '';
+    }
+
+    if (native && (typeof native.getModifierState === 'function') && native.getModifierState('AltGraph')) {
+        return '';
+    }
+
+    return String.fromCharCode(event.which || event.keyCode || 0).toLowerCase();
 }
 
 // this function initializes the photo gallery
