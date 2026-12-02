@@ -538,7 +538,7 @@ description: Generated from the module field of the memory files: each includes/
 - `tax_zone_list_edit`: [[list-table-quick-edit-tax-zones]]
 - `text_search`: [[capital-i-search-term]], [[find-and-replace-architecture]], [[find-and-replace-results]]
 - `theme_list_edit`: [[list-table-quick-edit-themes]]
-- `tiktok_shop`: [[tiktok-shop-categories]], [[tiktok-shop-connection]], [[tiktok-shop-listings]], [[tiktok-shop-orders]], [[tiktok-shop-search-products]], [[tiktok-shop-shipment]], [[tiktok-shop-stock-price]]
+- `tiktok_shop`: [[marketplace-tiktok]], [[tiktok-shop-categories]], [[tiktok-shop-connection]], [[tiktok-shop-listings]], [[tiktok-shop-orders]], [[tiktok-shop-search-products]], [[tiktok-shop-shipment]], [[tiktok-shop-stock-price]]
 - `translate`: [[content-translation-fallback-engine]], [[content-translation-owner-save-jobs]], [[content-translation-record-save-jobs]], [[error-screen-language-and-status]], [[site-search-translated]], [[translation-sign-in-redirects]], [[translation-source-save]], [[translations-screen-activity]], [[translations-screen-automation]], [[translations-screen-not-served]]
 - `tree_search`: [[tree-search]]
 - `update`: [[ca-store-choice]], [[migration-screen]], [[update-rollback-installer]], [[update-screens-finish]], [[update-status-tile]]
