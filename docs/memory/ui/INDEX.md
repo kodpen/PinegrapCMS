@@ -151,6 +151,7 @@
 - css-class-attribute-subtree-restyle.md: A [class] compound followed by a descendant part (`.row > [class] > …`) makes any class change on any element restyle its whole subtree in Chromium; where backend.src.css has it, why it is still there
 - css-has-outside-subject.md: Never write :has() outside a selector's subject, nor :has() over :hover or the canvas selection; what each cost the visual designer (issue #11987) and what replaced them
 - css-has-whole-document-restyle.md: Chromium restyles the whole document on every DOM insertion while a rule styles every child of a :has() element; the settings card rewrite, the Bootstrap 6 dist rewrite, the guard test [decision: decisions-made-panel-2.md]
+- ctrl-shortcut-altgr.md: The panel's Ctrl (Cmd) shortcuts read their letter through window.pgCtrlShortcut() (backend.src.js): Ctrl+Alt and an AltGraph key are typing, not a shortcut (Turkish Q AltGr+Q is "@")
 - currency-exchange-rate-box.md: Exchange rate box on add/edit currency: five decimals like currencies.exchange_rate and the rate updater (#1341); Update Exchange Rates announces only the rates it wrote
 - currency-shared-form.md: The currency create and edit screens share includes/forms/currency_form.php: what it holds, what stays in the screens
 - current-and-pressed-state.md: The current link or menu item carries aria-current beside .active; a segmented toggle button carries aria-pressed beside its fill (.active or btn-solid)
@@ -467,6 +468,7 @@
 - list-period-order.md: List date ranges: default a month ago to today on every request (pg_list_period_state(), PR #4463), reversed range swapped; Site Log presets in calendar days
 - list-period-week.md: Week's first day (Monday in Turkish, Sunday otherwise) for the list screens' period navigator (#2039) and the get_calendar() grids (#3328)
 - list-quick-edit-keyboard.md: List quick edit keys (backend.src.js cells, the list table driver): Enter, Escape, Tab to the next row, textarea and multiselect, focus past the last row, the old editor's style scope
+- list-row-keys.md: Keys in a list table driver row (pg_list_table.js Driver.prototype.key): Enter opens and Space selects only from the row itself; a row's link or button keeps Enter and Space, a field every key
 - list-row-names.md: Orders, products, submitted forms, pages and files lists: row box names, SEO links, No Image, folder access by icon and word, names and descriptions that wrap instead of a cut
 - list-screen-phone.md: Panel list screens on a touch phone: toolbar and list fields at 16px (no iOS zoom), a tap outside hides a hover popover, bulk buttons on one scrolling line
 - list-seo-details.md: A click on the SEO score of the Pages and Products lists loads the analysis into the Details panel under the SEO line (no drawer); the run buttons and failure lines there [decision: here]
@@ -549,7 +551,7 @@
 - look-list-title-settings-tile.md: Look A shared recipes (SH9, #9726): a list screen's count beside its title, a list's filters as a segmented control (pg_list_seg_filters()), the 34 px icon tile of a settings row (pg_settings_tile()) [decision: here]
 - look-mail-patterns.md: The e-mail settings drawing's seven parts and the Features board's switch rows as Design examples patterns (DX2b #10930), with the classes that draw each
 - look-mapping-grids.md: Column-mapping grids (one small select per column of an uploaded file) keep their own narrow columns in look A; the field widths of add and edit screens are for a record's fields [decision: here]
-- look-mark-over-picture.md: A mark laid over a picture (the poll's picture count, #10037): its own class, colours as the tokens --pg-media-mark-bg / -fg, the same in both themes; a recipe when a second is built [decision: decisions-made-workspace-38.md]
+- look-mark-over-picture.md: A mark laid over a picture: the tokens --pg-media-mark-bg / -fg / -line / -warn / -bad, one value in both themes; the poll's count (#10037) and the picture tiles' marks and tools (#12924) [decision: decisions-made-workspace-38.md]
 - look-marketplace-ranks.md: SH10 (#9755): the Marketplaces and Marketplace Products screens' button ranks (one fill per view, one quiet rank per card) and their views and filter rows as link segments [decision: here]
 - look-menus-regions-screens.md: Menus, regions, ads, styles, theme and design files, the visitor and log screens in look A (S4, #10316): field spans per field, section titles, card tables, what stayed
 - look-new-parts.md: A step's new parts in the panel and Workspace are built from look A's recipes (owner 2026-11-17): pg-button, pg-seg for tabs, no btn btn- or nav-tabs in an added line; the count before a look [decision: decisions-made-panel-10.md]
@@ -618,6 +620,7 @@
 - mass-edit-live-pages-and-input-vars.md: Pages › Mass Edit reads only live pages and posts only changed fields, with a max_input_vars marker
 - menu-item-shared-form.md: The menu item create and edit screens share includes/forms/menu_item_form.php
 - menu-items-sort-order.md: The menu screen's Save Order (sort_menu_items): the posted tree is checked against the menu as it is now before any row is written; stale or looping trees are refused
+- menu-list-items-arrow-keys.md: Arrow keys, Home and End in panel menus whose items sit in <li> rows: Bootstrap 6 finds only direct .menu-item children, pgUI widens the lookup (pg_ui.js); the Home/End crash on a toggle
 - menu-shared-form.md: The menu create and edit screens share includes/forms/menu_form.php: what it holds, the underscore name rule, what stays in the screens
 - messages-area-automatic-tab.md: Communication › Automatic sends (MA8): the flows that send a message on the table driver, its gate, runs today, the ready recipes and ?quick= into the quick setup, the profiles note
 - messages-area-campaigns-tab.md: Communication › Campaigns (MA3, #9215): e-mail and SMS campaigns in one list, the channel and state filters, the merged row ids and Delete Selected, New campaign's channel menu
@@ -736,6 +739,7 @@
 - picker-site-lists.md: Artifact Canvas From the site (Import, Video, Add sound) and the Workspace paperclip's "From the file manager" on the one picker (PK9b, #9256): kinds, site page fallback, refused mark
 - picker-upload.md: The picker dialog's Upload (picker.php request upload), its Recently used list kept in the browser, and several picks (multiple): rules, keys, where each is checked
 - picker-user-folders.md: What the picker tells a User (role 3) about folders: the folder line kept to their own folders, a binned pick checked in the folder it came from (#12520)
+- picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker() and its options, the tile markup's two twins, the cover's full picture, the Small mark, what PT2+ change next
 - print-order-product-links.md: The order print view's product name and image are real links to edit_product.php, reachable from the keyboard
 - print-views-light-paper.md: The order print view and packing slip force the light theme, carry their own title and the store icon; the packing slip's address lines; the campaign popups' title and icon
 - product-attribute-shared-form.md: The product attribute create and edit screens share includes/forms/product_attribute_form.php: what it holds, what stays in the screens
