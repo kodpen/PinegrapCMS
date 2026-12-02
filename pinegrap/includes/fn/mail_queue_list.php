@@ -490,13 +490,17 @@ function pg_mail_queue_sent_app_ties(array $refs, array $items)
  * The applications that sent the given Workspace queue rows' mails by
  * themselves, named as they are called now ("an assistant" for one since
  * deleted), read for one page of a list. A site before the column reads
- * none (the failed query returns false).
+ * none: a failed query would end the request.
  *
  * @param int[] $row_ids mail_outbox ids of type workspace
  * @return array queue row id => the application's name
  */
 function pg_mail_queue_sent_apps(array $row_ids)
 {
+    if (!$row_ids || !pg_schema_has('ws_mail_items', 'sent_app_id')) {
+        return array();
+    }
+
     $refs = pg_mail_queue_workspace_refs($row_ids);
     $item_ids = pg_mail_queue_ref_items($refs);
     $items = $item_ids ? db_items("SELECT id, outbox_id, sent_app_id FROM ws_mail_items WHERE id IN (" . implode(',', $item_ids) . ") AND sent_app_id > 0") : array();

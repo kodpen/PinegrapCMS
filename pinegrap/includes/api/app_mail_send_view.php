@@ -69,7 +69,9 @@ function api_app_mail_send_sent_today($app_ids) {
 
 	$counts = array();
 
-	if (!$app_ids) {
+	// The column may follow the application's in a later pass of the
+	// 2026.11.0 step; a failed query would end the request.
+	if (!$app_ids || !pg_schema_has('ws_mail_items', 'sent_app_id')) {
 		return $counts;
 	}
 
