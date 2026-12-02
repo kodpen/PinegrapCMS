@@ -42,6 +42,8 @@
  * - cron             ok, stalled (a job that ran stopped), never, unknown
  * - team_signed_in   bool, another user signed in at least once
  * - maintenance      bool, maintenance mode is on
+ * - design_later     bool, a site installed with its design chosen later
+ *                    still waits for its first design (pg_design_later_settle())
  * - broken_links     int, the seo_issue rows of code link_broken_internal,
  *                    or 'never' when the SEO structure check has never run
  *
@@ -94,6 +96,7 @@ function pg_launch_journey_purpose($purpose)
 function pg_launch_journey_catalogue()
 {
     return array(
+        'design'        => array('card' => true),
         'domain_ssl'    => array('card' => true),
         'payment_live'  => array('card' => true),
         'booking_hours' => array('card' => true),
@@ -110,28 +113,32 @@ function pg_launch_journey_catalogue()
 }
 
 /**
- * The set-up steps of a purpose, in the order it walks them. Pure.
+ * The set-up steps of a purpose, in the order it walks them. A site installed
+ * with its design chosen later, while it waits for that design (fact
+ * design_later), starts with "Choose your design". Pure.
  *
  * @param string $purpose
+ * @param array  $facts
  * @return string[]
  */
-function pg_launch_journey_steps($purpose)
+function pg_launch_journey_steps($purpose, $facts = array())
 {
     $tail = array('mail', 'legal', 'search_open', 'search_tools', 'backups', 'cron', 'team');
+    $first = (is_array($facts) && !empty($facts['design_later'])) ? array('design') : array();
 
     switch (pg_launch_journey_purpose($purpose)) {
 
         case 'shop':
-            return array_merge(array('domain_ssl', 'payment_live'), $tail);
+            return array_merge($first, array('domain_ssl', 'payment_live'), $tail);
 
         case 'clinic':
-            return array_merge(array('domain_ssl', 'booking_hours'), $tail);
+            return array_merge($first, array('domain_ssl', 'booking_hours'), $tail);
 
         case 'blog':
-            return array('domain_ssl', 'search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team');
+            return array_merge($first, array('domain_ssl', 'search_open', 'search_tools', 'mail', 'legal', 'backups', 'cron', 'team'));
 
         default:
-            return array_merge(array('domain_ssl'), $tail);
+            return array_merge($first, array('domain_ssl'), $tail);
     }
 }
 
@@ -360,6 +367,12 @@ function pg_launch_journey_rule($key, $facts, $purpose)
 
     switch ($key) {
 
+        // Listed only while the site waits for its first design
+        // (pg_launch_journey_steps()); visitors see the "being set up" page
+        // until then, so it blocks.
+        case 'design':
+            return !empty($facts['design_later']) ? pg_launch_journey_answer('todo', 'blocker', 'none_yet') : pg_launch_journey_answer('done');
+
         case 'domain_ssl':
             if (!$has('https')) {
                 return $unknown;
@@ -562,7 +575,7 @@ function pg_launch_journey_state($purpose, $facts, $hidden)
     $groups = array('blocker' => array(), 'warning' => array(), 'none' => array());
     $done = 0;
 
-    foreach (pg_launch_journey_steps($purpose) as $key) {
+    foreach (pg_launch_journey_steps($purpose, $facts) as $key) {
         $row = array('key' => $key) + pg_launch_journey_rule($key, $facts, $purpose);
 
         if (in_array($key, $hidden, true) && ($row['level'] !== 'blocker')) {
@@ -628,7 +641,7 @@ function pg_launch_journey_golive_check($purpose, $facts, $hidden)
     $hidden = pg_launch_journey_hidden_clean($hidden);
     $check = array('blockers' => array(), 'warnings' => array());
 
-    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose), array('broken_links')) as $key) {
+    foreach (array_merge(array('maintenance'), pg_launch_journey_steps($purpose, $facts), array('broken_links')) as $key) {
         $row = array('key' => $key) + pg_launch_journey_rule($key, $facts, $purpose);
 
         if ($row['level'] === 'blocker') {
@@ -806,6 +819,8 @@ function pg_launch_journey_step_face($key)
     };
 
     switch ($key) {
+        case 'design':
+            return $face(lang('Choose your design'), 'bi-palette', 'violet', 'view_system_styles.php?start=template');
         case 'domain_ssl':
             return $face(lang('Domain and SSL'), 'bi-shield-lock', 'teal', '#settings/general/pgset-server');
         case 'payment_live':
@@ -915,6 +930,8 @@ function pg_launch_journey_step_line($row, $facts)
     }
 
     $lines = array(
+        'design:'                          => lang('The site has its design'),
+        'design:none_yet'                  => lang('Visitors see a "being set up" page until the first design is on the site'),
         'domain_ssl:'                      => lang('The site answers over HTTPS'),
         'domain_ssl:no_https'              => lang('The site does not answer over HTTPS'),
         'domain_ssl:certificate_expiring'  => lang('The certificate runs out soon'),
@@ -1324,7 +1341,7 @@ function pg_launch_journey_report($stored, $facts)
     };
     $steps = array();
 
-    foreach (pg_launch_journey_steps($purpose) as $key) {
+    foreach (pg_launch_journey_steps($purpose, $facts) as $key) {
         $steps[] = $row_out(array('key' => $key) + pg_launch_journey_rule($key, $facts, $purpose));
     }
 

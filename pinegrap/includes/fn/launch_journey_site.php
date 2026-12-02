@@ -278,6 +278,14 @@ function pg_launch_journey_facts($user, $purpose)
 
     $facts['maintenance'] = pg_maintenance_holds(pg_maintenance_settings()['on'], pg_maintenance_settings()['until'], $now);
 
+    // A new site installed with its design chosen later: waiting for its
+    // first design, or opened now that it has one (includes/fn/design_later.php).
+    $later = pg_design_later_settle($facts['maintenance']);
+    if ($later === 'open') {
+        $facts['maintenance'] = false;
+    }
+    $facts['design_later'] = in_array($later, array('closed', 'waiting'), true);
+
     // Broken internal links as the SEO check last stored them; this request
     // crawls nothing. No page ever analyzed means the check never ran.
     if (pg_schema_has('seo_issue') && pg_schema_has('page', 'seo_struct_checked_at')) {
