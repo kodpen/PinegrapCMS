@@ -6395,4 +6395,22 @@
       min-height: 2.75rem;
     }
   }
+
+  /* Bookings and Site chat cards: the shop list and its toned tags. A
+     booking already over today reads in the quiet tone. */
+  .pg-dash-bookings .is-over .pg-dash-shop-name {
+    color: var(--pgd-muted);
+  }
+
+  .pg-dash-chats {
+    margin-top: .25rem;
+  }
+
+  /* A phone: a booking or a chat row is a 44 px target. */
+  @media (max-width: 639.98px) {
+    .pg-dash-bookings .pg-dash-shop-link,
+    .pg-dash-chats .pg-dash-shop-link {
+      min-height: 2.75rem;
+    }
+  }
 }

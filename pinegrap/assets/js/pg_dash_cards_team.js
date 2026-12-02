@@ -2,7 +2,7 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The new dashboard's Team cards (assets/js/pg_dash.js draws the frames):
- * Team pulse, My tasks, Waiting on me, My week and Calendars. The data is
+ * Team pulse, My tasks, Waiting on me, My week, Calendars and Bookings. The data is
  * what includes/dashboard/v2/cards/<id>.php returns; every text in it comes
  * from the server.
  *
@@ -346,5 +346,46 @@
             body.appendChild(el("p", "pg-dash-item-none", data.none));
         }
         more(body, data);
+    };
+
+    // ── Bookings ───────────────────────────────────────────────────────────
+
+    // Today's bookings in order, each with its state as a toned tag, one
+    // already over in the quiet tone; the requested ones waiting for a yes
+    // in the foot (pgDash.tagList is the shop cards' list).
+    pgDash.renderers.bookings = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+
+        if (rows.length) {
+            var box = pgDash.tagList(rows, {
+                name: function (row) { return row.text; },
+                meta: function (row) { return row.meta; },
+                value: function () { return ""; },
+                note: function (row) { return row.note; }
+            });
+            box.classList.add("pg-dash-bookings");
+            Array.prototype.forEach.call(box.querySelectorAll(".pg-dash-shop-item"), function (item, i) {
+                if (rows[i].over) {
+                    item.classList.add("is-over");
+                }
+            });
+            body.appendChild(box);
+        } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        var foot = el("div", "pg-dash-found-foot");
+        var note = el("span", "pg-dash-found-foot-note");
+        if (data.waiting) {
+            var tag = el("span", "pg-dash-shop-tag", data.waiting);
+            tag.setAttribute("data-tone", "warn");
+            note.appendChild(tag);
+        }
+        foot.appendChild(note);
+        var open = el("a", "pg-dash-card-more", data.link);
+        open.href = data.url;
+        foot.appendChild(open);
+        body.appendChild(foot);
     };
 })();

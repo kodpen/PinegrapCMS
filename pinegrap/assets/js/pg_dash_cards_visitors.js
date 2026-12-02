@@ -511,4 +511,36 @@
 
         foot(body, data.note, data.url, data.link);
     };
+
+    // Site chat: how many visitors wait for an answer, then the open chats,
+    // the waiting ones first with how long they have waited, the answered
+    // ones after them; the open count in the foot. On the timed refresh
+    // list, so the waits move on their own.
+    pgDash.renderers.chats = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+        var head = el("div", "pg-dash-shop-head");
+
+        head.appendChild(el("p", "pg-dash-shop-figure", data.figure));
+        head.appendChild(el("p", "pg-dash-shop-sub", data.sub));
+        body.appendChild(head);
+
+        if (rows.length) {
+            var box = pgDash.tagList(rows, {
+                name: function (row) { return row.text; },
+                meta: function (row) { return row.meta; },
+                value: function () { return ""; },
+                note: function (row) { return row.note; }
+            });
+            box.classList.add("pg-dash-chats");
+            Array.prototype.forEach.call(box.querySelectorAll(".pg-dash-shop-name"), function (name, i) {
+                name.title = rows[i].text;
+            });
+            body.appendChild(box);
+        } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        foot(body, data.note, data.url, data.link);
+    };
 })();

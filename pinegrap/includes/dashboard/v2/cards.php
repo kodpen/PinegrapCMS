@@ -81,6 +81,7 @@ function pg_dashboard_v2_cards()
     $built = array_merge($built, array('sitesearch', 'notfound'));
     $built = array_merge($built, array('seo', 'forms'));
     $built = array_merge($built, array('customers', 'markets'));
+    $built = array_merge($built, array('bookings', 'chats'));
 
     $card = function ($title, $icon, $category, $width, $period, $gate) {
         return array(
@@ -124,6 +125,7 @@ function pg_dashboard_v2_cards()
         'ga'         => $card(lang('Google Analytics'), 'bi-bar-chart-line', 'visitors', 'M', null, 'ga'),
         'sitesearch' => $card(lang('Site search'), 'bi-search', 'visitors', 'S', 1, 'sitesearch'),
         'notfound'   => $card(lang('Not found (404)'), 'bi-sign-dead-end', 'visitors', 'S', null, 'notfound'),
+        'chats'      => $card(lang('Site chat'), 'bi-chat-dots', 'visitors', 'S', null, 'chats'),
         // Security
         'firewall'   => $card(lang('Firewall'), 'bi-shield-check', 'security', 'S', 0, 'staff'),
         // Team
@@ -132,6 +134,7 @@ function pg_dashboard_v2_cards()
         'waiting'    => $card(lang('Waiting on Me'), 'bi-hourglass-split', 'team', 'S', null, 'workspace'),
         'week'       => $card(lang('My Week'), 'bi-calendar-week', 'team', 'S', null, 'workspace'),
         'calendars'  => $card(lang('Calendars'), 'bi-calendar3', 'team', 'S', null, 'calendars'),
+        'bookings'   => $card(lang('Bookings'), 'bi-calendar-check', 'team', 'S', null, 'bookings'),
         // Ecommerce
         'shop'       => $card(lang('Ecommerce Summary'), 'bi-cash-stack', 'shop', 'M', 2, 'shop_summary'),
         'salesmap'   => $card(lang('Sales Map'), 'bi-map', 'shop', 'M', null, 'shop_reports'),
@@ -192,7 +195,7 @@ function pg_dashboard_v2_card_menu_icons()
 function pg_dashboard_v2_card_timing()
 {
     return array(
-        'refresh' => array('engagement', 'firewall', 'visitors', 'mail'),
+        'refresh' => array('engagement', 'firewall', 'visitors', 'mail', 'chats'),
         'solo'    => array('gsearch', 'ga', 'flows'),
     );
 }
@@ -304,7 +307,7 @@ function pg_dashboard_v2_parts_config($id)
  */
 function pg_dashboard_v2_gates()
 {
-    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms', 'customers', 'markets');
+    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms', 'customers', 'markets', 'bookings', 'chats');
 }
 
 /**
@@ -396,6 +399,36 @@ function pg_dashboard_v2_customers_gate($role, $reports, $shop)
 function pg_dashboard_v2_markets_gate($role, $shop, $accounts)
 {
     return (bool) $shop && ((int) $role < 3) && ((int) $accounts > 0);
+}
+
+/**
+ * May the person see the Bookings card: whoever the agenda opens to
+ * (pg_booking_agenda_user_scope() not false: roles 0-2, a role-3 staff
+ * member), while the Calendars module is on, the booking tables are there
+ * and at least one service exists, as the menu offers Bookings. Pure.
+ *
+ * @param bool           $module   CALENDARS is on
+ * @param bool           $ready    pg_booking_ready()
+ * @param int            $services how many booking services there are
+ * @param int|null|false $scope    pg_booking_agenda_user_scope()
+ * @return bool
+ */
+function pg_dashboard_v2_bookings_gate($module, $ready, $services, $scope)
+{
+    return (bool) $module && (bool) $ready && ((int) $services > 0) && ($scope !== false);
+}
+
+/**
+ * May the person see the Site chat card: while site chat is on
+ * (pg_chat_site_enabled(): the chat, its site switch and an operator). The
+ * card lists only the chats the person's own chat list holds. Pure.
+ *
+ * @param bool $site_chat pg_chat_site_enabled()
+ * @return bool
+ */
+function pg_dashboard_v2_chats_gate($site_chat)
+{
+    return (bool) $site_chat;
 }
 
 /**
@@ -596,6 +629,19 @@ function pg_dashboard_v2_gate($gate, $user)
             }
             require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_status.php');
             return pg_dashboard_v2_markets_gate($role, $shop, pg_marketplace_status_ready() ? pg_marketplace_account_count() : 0);
+        case 'bookings':
+            // The cheap answers first: the module, then the tables.
+            if (!defined('CALENDARS') || (CALENDARS !== true)) {
+                return false;
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/booking_agenda.php');
+            if (!pg_booking_ready()) {
+                return false;
+            }
+            return pg_dashboard_v2_bookings_gate(true, true, (int) db_value("SELECT COUNT(*) FROM booking_services"), pg_booking_agenda_user_scope($user));
+        case 'chats':
+            require_once(PG_FUNCTIONS_DIR . '/chat.php');
+            return pg_dashboard_v2_chats_gate(pg_chat_site_enabled());
     }
 
     return false;
