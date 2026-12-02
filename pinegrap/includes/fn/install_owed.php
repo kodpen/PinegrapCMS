@@ -131,6 +131,79 @@ function pg_install_owed_design_expired($owed, $now)
     return ((int) $now - (int) $owed['design']['created']) > 86400;
 }
 
+// Whether the design template's note, written by its step, still waits for
+// the template's request: the template is owed until it is in place (the
+// request takes the note) or given up after a day; the note having been
+// written does not pay it. $note_exists: is_file() of the note. Pure.
+function pg_install_owed_note_waits($owed, $note_exists, $now)
+{
+    if (!$note_exists || !is_array($owed) || !isset($owed['design']['template']) || !isset($owed['done'])) {
+        return false;
+    }
+
+    return in_array('design_template', (array) $owed['done'], true) && !pg_install_owed_design_expired($owed, $now);
+}
+
+// Whether the installation still owes something: a step not run, or a
+// design template whose note waits. Its state is kept until it owes nothing.
+// Pure.
+function pg_install_owed_outstanding($owed, $note_exists, $now)
+{
+    return (count(pg_install_owed_pending($owed)) > 0) || pg_install_owed_note_waits($owed, $note_exists, $now);
+}
+
+// Whether the design template's request, once the template is written, ends
+// the installation's state ($state: pg_restore_state_read()): its versions
+// are done and every other last step has run. Pure.
+function pg_install_owed_settled_by_template($state)
+{
+    if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade') || !is_array($state['owed'])) {
+        return false;
+    }
+
+    return count(pg_install_owed_pending($state['owed'])) === 0;
+}
+
+// Whether this request may send an administrator from the panel to the
+// installer, which runs what an installation still owes: a GET of a panel
+// screen (a script directly in the software directory, $panel_dir as
+// PATH . SOFTWARE_DIRECTORY), never an XHR, a fetch, the API or a site page,
+// and once a session ($checked). $role: user_role, 0 is the administrator.
+// Pure.
+function pg_install_owed_panel_request(array $server, $role, $checked, $panel_dir)
+{
+    if ($checked || ((string) $role !== '0')) {
+        return false;
+    }
+
+    if (!isset($server['REQUEST_METHOD']) || ($server['REQUEST_METHOD'] !== 'GET')) {
+        return false;
+    }
+
+    if (strtolower(isset($server['HTTP_X_REQUESTED_WITH']) ? (string) $server['HTTP_X_REQUESTED_WITH'] : '') === 'xmlhttprequest') {
+        return false;
+    }
+
+    // A browser says what the answer is for; one that does not is asked for a page.
+    if (isset($server['HTTP_SEC_FETCH_DEST']) && ((string) $server['HTTP_SEC_FETCH_DEST'] !== '')) {
+        if (strtolower((string) $server['HTTP_SEC_FETCH_DEST']) !== 'document') {
+            return false;
+        }
+    } elseif (stripos(isset($server['HTTP_ACCEPT']) ? (string) $server['HTTP_ACCEPT'] : '', 'text/html') === false) {
+        return false;
+    }
+
+    $script = isset($server['SCRIPT_NAME']) ? str_replace('\\', '/', (string) $server['SCRIPT_NAME']) : '';
+
+    $slash = strrpos($script, '/');
+
+    if (($slash === false) || (rtrim(substr($script, 0, $slash), '/') !== rtrim((string) $panel_dir, '/'))) {
+        return false;
+    }
+
+    return !in_array(strtolower(substr($script, $slash + 1)), array('api.php', 'mcp.php', 'index.php'), true);
+}
+
 // Runs one last step on the site's database. Returns array('line' =>
 // array(label, detail, state) or null when there is nothing to report,
 // 'key' => the design template note's key).
@@ -290,7 +363,7 @@ function pg_install_owed_run(array &$state, $save, $design = true)
     // The template was prepared by a request whose answer never reached a screen (it was
     // cut, or its door had no screen): while its note still waits, a door with a screen
     // writes it again, and only the new key opens it.
-    if ($design && ($answer['design_key'] === '') && isset($state['owed']['design']['template']) && in_array('design_template', (array) $state['owed']['done'], true) && !pg_install_owed_design_expired($state['owed'], time()) && is_file(pg_install_owed_design_note_path())) {
+    if ($design && ($answer['design_key'] === '') && pg_install_owed_note_waits($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
         $step = pg_install_owed_step('design_template', $state['owed']);
 
         if ($step['key'] !== '') {
@@ -309,7 +382,8 @@ function pg_install_owed_run(array &$state, $save, $design = true)
 // The door that finishes the versions of an installation other than its own
 // screen (the upgrade screen, the installer opened again by an administrator)
 // runs what the installation still owes, once the database is at the
-// software's version. Forgets the state when nothing is owed any more, and
+// software's version. Forgets the state when nothing is owed any more (a
+// design template's note that still waits is owed), and
 // writes the steps into the site's log. Returns pg_install_owed_run()'s
 // answer, or null when no installation owes anything.
 function pg_install_owed_finish($design = true)
@@ -320,7 +394,9 @@ function pg_install_owed_finish($design = true)
         return null;
     }
 
-    if (count(pg_install_owed_pending($state['owed'])) === 0) {
+    // Every step ran: the state goes, unless the design template's note still
+    // waits, which a door with a screen writes again below with a new key.
+    if (!pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
         pg_restore_state_clear();
         return null;
     }
@@ -331,7 +407,7 @@ function pg_install_owed_finish($design = true)
 
     $answer = pg_install_owed_run($state, $save, $design);
 
-    if (!$answer['busy'] && (count($answer['pending']) === 0)) {
+    if (!$answer['busy'] && !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
         pg_restore_state_clear();
     }
 

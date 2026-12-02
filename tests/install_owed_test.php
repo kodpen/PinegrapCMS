@@ -221,7 +221,7 @@ function test_install_owed_design_template_is_owed_for_a_day_only()
 
 	$source = install_owed_test_source('includes/fn/install_owed.php');
 	pg_assert_contains("if ((\$key === 'design_template') && pg_install_owed_design_expired(\$state['owed'], time())) {", $source, 'the run gives the design template up once it is too old');
-	pg_assert_contains("&& !pg_install_owed_design_expired(\$state['owed'], time()) && is_file(pg_install_owed_design_note_path())", $source, 'and does not write its note again');
+	pg_assert_false(pg_install_owed_note_waits(pg_install_owed_test_done_design($now), true, $now + 86401), 'and does not write its note again');
 }
 
 // A step that could not do its work ("the note for the design template could
@@ -234,4 +234,129 @@ function test_install_owed_notice_marks_a_warning_line()
 	$html = pg_install_owed_notice_html($answer, true);
 	pg_assert_contains('<li>Named the site <span class="fg-secondary">Fırın</span></li>', $html, 'an applied step as before');
 	pg_assert_contains('<li class="fg-warning"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i><span class="visually-hidden">' . h(lang('Warning')) . ': </span>Not installed <span class="fg-secondary">Bakery</span></li>', $html, 'a warning marked as one');
+}
+
+// A state whose design template step ran (its note written) at $now.
+function pg_install_owed_test_done_design($now)
+{
+	$owed = pg_install_owed_new('tr', array(), 7, true, install_owed_test_design(), $now);
+	$owed['done'] = pg_install_owed_pending($owed);
+
+	return $owed;
+}
+
+// A design template is owed until it is installed or given up after a day:
+// its note having been written does not pay it. While the note waits, the
+// state stays.
+function test_install_owed_note_waits_until_the_template_is_in_place()
+{
+	$now = 1764590000;
+	$owed = pg_install_owed_test_done_design($now);
+
+	pg_assert_same(array(), pg_install_owed_pending($owed), 'every step ran');
+	pg_assert_true(pg_install_owed_note_waits($owed, true, $now + 60), 'the note written and still there: the template is still owed');
+	pg_assert_true(pg_install_owed_outstanding($owed, true, $now + 60), 'so the installation still owes something');
+	pg_assert_false(pg_install_owed_note_waits($owed, false, $now + 60), 'the note gone: the template request took it');
+	pg_assert_false(pg_install_owed_outstanding($owed, false, $now + 60), 'nothing owed');
+	pg_assert_false(pg_install_owed_note_waits($owed, true, $now + 86401), 'given up after a day');
+
+	$plain = pg_install_owed_new('tr', array(), 7, true, null, $now);
+	$plain['done'] = pg_install_owed_pending($plain);
+	pg_assert_false(pg_install_owed_note_waits($plain, true, $now), 'no design template, no note to wait for');
+
+	$fresh = pg_install_owed_new('tr', array(), 7, true, install_owed_test_design(), $now);
+	pg_assert_false(pg_install_owed_note_waits($fresh, true, $now), 'a step not run yet is owed as a step, not as a waiting note');
+	pg_assert_true(pg_install_owed_outstanding($fresh, false, $now), 'and owed');
+	pg_assert_false(pg_install_owed_outstanding(null, true, $now), 'no state, nothing owed');
+}
+
+// A cut between the template's note and the last frame (the confirmation
+// e-mail, the result) lost the key: the state and the session's id were
+// already gone, and the resent request met the lock.
+function test_install_owed_cut_last_request_keeps_the_key()
+{
+	$source = install_owed_test_source('install/index.php');
+
+	$waits_at = strpos($source, '$install_note_waits = pg_install_owed_note_waits($install_restore[\'owed\'], is_file(pg_install_owed_design_note_path()), time());');
+	$clear_at = strpos($source, "if ((\$install_owed_result['busy'] == false) && (count(\$install_owed_result['pending']) == 0) && (\$install_note_waits == false)) {");
+	$unset_at = strpos($source, "unset(\$_SESSION['software']['install']['continue_id']);", (int) $clear_at);
+	pg_assert_true(($waits_at !== false) && ($clear_at > $waits_at), 'the state stays while the note waits');
+	pg_assert_true(($unset_at > $clear_at) && (strpos(substr($source, $clear_at, $unset_at - $clear_at), 'if ($install_note_waits == false) {') !== false), 'and the session keeps the id that opens the lock');
+
+	$owed = install_owed_test_source('includes/fn/install_owed.php');
+	pg_assert_contains("if (!pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'the other doors do not drop a state whose note waits');
+	pg_assert_contains("if (!\$answer['busy'] && !pg_install_owed_outstanding(\$state['owed'], is_file(pg_install_owed_design_note_path()), time())) {", $owed, 'and drop it only when nothing is owed');
+}
+
+// The template's own request puts it in place: that pays the debt.
+function test_install_owed_template_request_ends_the_state()
+{
+	$now = 1764590000;
+	$state = array('id' => 'a1', 'phase' => 'upgrade', 'owed' => pg_install_owed_test_done_design($now));
+	pg_assert_true(pg_install_owed_settled_by_template($state), 'every step ran: the template ends the state');
+
+	$open = $state;
+	$open['owed']['done'] = array('legal_documents');
+	pg_assert_false(pg_install_owed_settled_by_template($open), 'a step still owed keeps it');
+
+	$restoring = $state;
+	$restoring['phase'] = 'dump';
+	pg_assert_false(pg_install_owed_settled_by_template($restoring), 'a restore still loading is not touched');
+	pg_assert_false(pg_install_owed_settled_by_template(null), 'no state');
+	pg_assert_false(pg_install_owed_settled_by_template(array('id' => 'a1', 'phase' => 'upgrade')), 'a state without owed steps');
+
+	$source = install_owed_test_source('includes/install_design_template.php');
+	$done_at = strpos($source, "\$idt_state['done'] = true;");
+	$clear_at = strpos($source, 'if (pg_install_owed_settled_by_template(pg_restore_state_read())) {');
+	pg_assert_true(($done_at !== false) && ($clear_at > $done_at), 'the request ends the state once the template is written');
+}
+
+// The panel sends an administrator to the owed run: a GET of a screen, once a
+// session, never a background call.
+function test_install_owed_panel_sends_an_administrator_once()
+{
+	$screen = array('REQUEST_METHOD' => 'GET', 'SCRIPT_NAME' => '/pinegrap/welcome.php', 'HTTP_SEC_FETCH_DEST' => 'document', 'HTTP_ACCEPT' => 'text/html');
+
+	pg_assert_true(pg_install_owed_panel_request($screen, 0, false, '/pinegrap'), 'an administrator opening a panel screen');
+	pg_assert_false(pg_install_owed_panel_request($screen, 0, true, '/pinegrap'), 'once a session');
+	pg_assert_false(pg_install_owed_panel_request($screen, 2, false, '/pinegrap'), 'not a manager');
+	pg_assert_false(pg_install_owed_panel_request($screen, 1, false, '/pinegrap'), 'not a designer');
+	pg_assert_false(pg_install_owed_panel_request(array('REQUEST_METHOD' => 'POST') + $screen, 0, false, '/pinegrap'), 'not a post');
+	pg_assert_false(pg_install_owed_panel_request(array('HTTP_X_REQUESTED_WITH' => 'XMLHttpRequest') + $screen, 0, false, '/pinegrap'), 'not an XHR');
+	pg_assert_false(pg_install_owed_panel_request(array('HTTP_SEC_FETCH_DEST' => 'empty') + $screen, 0, false, '/pinegrap'), 'not a fetch');
+	pg_assert_false(pg_install_owed_panel_request(array('SCRIPT_NAME' => '/pinegrap/api.php') + $screen, 0, false, '/pinegrap'), 'not the API');
+	pg_assert_false(pg_install_owed_panel_request(array('SCRIPT_NAME' => '/index.php') + $screen, 0, false, '/pinegrap'), 'not a site page');
+	pg_assert_false(pg_install_owed_panel_request(array('SCRIPT_NAME' => '/pinegrap/includes/x.php') + $screen, 0, false, '/pinegrap'), 'not a script below the panel');
+
+	$old = $screen;
+	unset($old['HTTP_SEC_FETCH_DEST']);
+	pg_assert_true(pg_install_owed_panel_request($old, 0, false, '/pinegrap'), 'a browser without fetch metadata asking for a page');
+	$old['HTTP_ACCEPT'] = 'application/json';
+	pg_assert_false(pg_install_owed_panel_request($old, 0, false, '/pinegrap'), 'but not one asking for data');
+
+	$auth = install_owed_test_source('includes/fn/auth.php');
+	$gate_at = strpos($auth, "\n    pg_require_current_schema();\n");
+	$send_at = strpos($auth, 'pg_require_owed_install_run($row);');
+	pg_assert_true(($gate_at !== false) && ($send_at > $gate_at), 'validate_user() sends after the schema gate, once the user is known');
+
+	$function_at = strpos($auth, 'function pg_require_owed_install_run(');
+	$body = substr($auth, (int) $function_at, 2500);
+	$file_at = strpos($body, 'is_file(pg_restore_state_path())');
+	$load_at = strpos($body, "require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');");
+	$mark_at = strpos($body, "\$_SESSION['software']['install_owed_checked'] = true;");
+	$go_at = strpos($body, "/install/index.php');");
+	pg_assert_true(($function_at !== false) && ($file_at !== false) && ($load_at > $file_at), 'nothing is loaded while the state file is missing');
+	pg_assert_true(($mark_at !== false) && ($go_at > $mark_at), 'the session is marked before it is sent, so a lock held elsewhere makes no loop');
+}
+
+// The installer opened again lists the template's rows when it is installed,
+// and its "Try again" looks like the button beside it.
+function test_install_owed_reopened_screen_shows_the_template_rows()
+{
+	$source = install_owed_test_source('install/index.php');
+
+	pg_assert_contains('function pg_install_design_row(index, label, detail, state) {', $source, 'the template rows have one writer');
+	pg_assert_contains('var list = $("#pg_install_owed ul");', $source, 'which lists them in the notice when there is no console');
+	pg_assert_false(strpos($source, 'class=\"btn btn-solid theme-primary\" onclick=\"pg_install_apply_design();\"') !== false, 'the old look of "Try again" is gone');
+	pg_assert_contains('class=\"pg-button pg-button-fill\" onclick=\"pg_install_apply_design();\"', $source, '"Try again" is the filled button, as "Go to the control panel"');
 }

@@ -1947,6 +1947,45 @@ function pg_require_current_schema()
     exit();
 }
 
+// An installation cut before it finished may still owe its last steps or its
+// design template (data/temp/restore.json, includes/fn/install_owed.php). Its
+// versions are done once the schema gate has let the request through, so an
+// administrator opening a panel screen is sent once a session to the
+// installer, which applies them, shows the result and leads back to the
+// panel. The session is marked first: while another window holds the steps'
+// lock, the installer shows the existing-site screen and sends nobody back.
+// Nothing is read or loaded while the state file is missing.
+function pg_require_owed_install_run($row)
+{
+    if ((PHP_SAPI === 'cli') || defined('API_USERNAME') || !is_file(pg_restore_state_path())) {
+        return;
+    }
+
+    if (!is_array($row) || !isset($row['user_role'])) {
+        return;
+    }
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_owed.php');
+
+    $checked = !empty($_SESSION['software']['install_owed_checked']);
+
+    if (!pg_install_owed_panel_request($_SERVER, $row['user_role'], $checked, PATH . SOFTWARE_DIRECTORY)) {
+        return;
+    }
+
+    $_SESSION['software']['install_owed_checked'] = true;
+
+    $state = pg_restore_state_read();
+
+    if (!is_array($state) || !isset($state['phase'], $state['owed']) || ($state['phase'] !== 'upgrade')
+        || !pg_install_owed_outstanding($state['owed'], is_file(pg_install_owed_design_note_path()), time())) {
+        return;
+    }
+
+    header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/install/index.php');
+    exit();
+}
+
 // Does the user table carry user_password_algo yet? It arrives with a
 // 2026.4.4 step; until then every row is a bare MD5 (algo 0). Asked once per
 // request, and only on the bridge - after the gate the column is a given.
@@ -2546,6 +2585,8 @@ function validate_user()
         }
         output_error('<a href="javascript:history.go(-1)">' . lang('Invalid login') . '</a>');
     }
+    // An installation that still owes its last steps: to the installer first.
+    pg_require_owed_install_run($row);
     // initialize variables
     $user_id = $row['user_id'];
     $user_username = $row['user_username'];
