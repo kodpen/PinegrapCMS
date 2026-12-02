@@ -78,6 +78,38 @@ function pg_product_question_post_kind($posted, $product_thread, $ready, $staff,
 }
 
 /**
+ * Whether a comment of $kind may be stored as a reply to a comment of
+ * $parent_kind ('' when it answers none). Pure.
+ *
+ * Staff's answer goes under a question, and only there; a question is never
+ * a reply; a comment never answers a question or an answer. The widgets
+ * offer no other reply (pg_product_question_reply_fits()), so anything else
+ * is a forged or stale post: a visitor's "question" under another question
+ * would be drawn nested under it as if it answered it, and a review under a
+ * question would hang in the reviews list without its comment.
+ *
+ * @param string $kind        pg_product_question_post_kind()
+ * @param string $parent_kind pg_product_question_state()'s kind of the comment answered, '' for none
+ * @return bool
+ */
+function pg_product_question_parent_fits($kind, $parent_kind)
+{
+    if ($kind === 'answer') {
+        return $parent_kind === 'question';
+    }
+
+    if ($parent_kind === '') {
+        return true;
+    }
+
+    if ($kind === 'question') {
+        return false;
+    }
+
+    return !in_array($parent_kind, array('question', 'answer'), true);
+}
+
+/**
  * The session slot and the page anchor of a comment form, by the kind it
  * posts. Pure.
  *
@@ -239,6 +271,67 @@ function pg_product_question_split($rows)
     }
 
     return array('comments' => $comments, 'questions' => array_values($questions));
+}
+
+/**
+ * The rows without the answers whose question is not among them. Pure.
+ *
+ * A threaded read draws a reply whose comment it did not read at the top
+ * level, so the answer to a question the reader may not see (held back, not
+ * yet published) would stand alone. The rows keep their order and keys
+ * renumbered.
+ *
+ * @param mixed $rows comment rows with id, kind and answer_of
+ * @return array
+ */
+function pg_product_question_rows_with_question($rows)
+{
+    $rows = is_array($rows) ? $rows : array();
+    $questions = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['kind']) && ($row['kind'] === 'question')) {
+            $questions[_pg_comments_row_int($row, 'id')] = true;
+        }
+    }
+
+    $kept = array();
+
+    foreach ($rows as $row) {
+        if (is_array($row) && isset($row['kind']) && ($row['kind'] === 'answer') && !isset($questions[_pg_comments_row_int($row, 'answer_of')])) {
+            continue;
+        }
+
+        $kept[] = $row;
+    }
+
+    return $kept;
+}
+
+/**
+ * The questions that have an answer among the rows: their ids as keys.
+ * Pure.
+ *
+ * @param mixed $rows comment rows with kind and answer_of
+ * @return array question id => true
+ */
+function pg_product_question_answered_ids($rows)
+{
+    $ids = array();
+
+    foreach ((is_array($rows) ? $rows : array()) as $row) {
+        if (!is_array($row) || !isset($row['kind']) || ($row['kind'] !== 'answer')) {
+            continue;
+        }
+
+        $of = _pg_comments_row_int($row, 'answer_of');
+
+        if ($of > 0) {
+            $ids[$of] = true;
+        }
+    }
+
+    return $ids;
 }
 
 /**
@@ -407,7 +500,10 @@ function pg_product_question_answer_save($question_id, $text, $user_id, $name)
             return '';
         }
 
-        $done = db_q("DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')", array((string) (int) $answer['id']));
+        // An answer staff wrote from the page has a panel notification; left
+        // behind, the bell would name a comment that no longer exists.
+        $notified = db_q("DELETE FROM notifications WHERE comment_id = ?", array((string) (int) $answer['id']));
+        $done = ($notified !== false) ? db_q("DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')", array((string) (int) $answer['id'])) : false;
 
         return ($done !== false) ? 'removed' : '';
     }

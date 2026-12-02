@@ -4802,6 +4802,14 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     // The Preview's case "Empty": a thread nobody has written in yet.
     if (pg_preview_as_flag('empty')) $read = array('rows' => array(), 'count' => 0) + $read;
 
+    // An answer is drawn only under its question: one whose question the
+    // reader may not see would stand alone at the top of the list.
+    if ($questions) {
+        $kept = pg_product_question_rows_with_question($read['rows']);
+        $read['count'] = max(0, (int) $read['count'] - (count($read['rows']) - count($kept)));
+        $read['rows'] = $kept;
+    }
+
     // A product's reviews come newest first and are never pinned or filtered
     // by featured, whatever the widget's order and featured settings say:
     // the order read is kept as it is.
@@ -5006,6 +5014,9 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
     $env = array('is_staff' => $is_staff, 'sees_pending' => $sees_pending, 'show_date' => $settings['show_date'], 'label_lower' => $label_lower, 'badge_label' => $badge_label);
     $rows = array();
 
+    // A question takes one answer: an answered one offers no reply.
+    $answered_ids = $questions ? pg_product_question_answered_ids($read['rows']) : array();
+
     foreach ($paged['entries'] as $entry) {
         $row_flags = pg_comments_widget_row_flags($entry['row'], $entry['featured'], $row_state,
             array('depth' => $entry['depth'], 'quoted' => $entry['quoted'], 'replies' => $entry['replies']));
@@ -5015,7 +5026,7 @@ function _render_system_widget_comments($tree_json, $widget_id, $cfg = array(), 
         // A comment may be answered when the post would take it: in the
         // thread the form posts to (a page's read holds every comment on the
         // page, whatever its item) and visible to the visitor.
-        if ($can_reply && (!$questions || (_pg_comments_row_text($entry['row'], 'kind') === 'question'))) {
+        if ($can_reply && (!$questions || ((_pg_comments_row_text($entry['row'], 'kind') === 'question') && !isset($answered_ids[$entry['id']])))) {
             $check = pg_comment_parent_ok($entry['id'], array(
                 'id' => $entry['id'],
                 'page_id' => $page_id,

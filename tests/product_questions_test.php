@@ -262,7 +262,7 @@ function test_product_question_form_wiring()
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "\$form_names = pg_product_question_form_names(\$_POST['kind'] ?? '');\n\$liveform = new liveform(\$form_names['state'], \$_POST['page_id'] ?? 0);") !== false, 'a question is kept apart from a comment');
 	pg_assert_false(strpos($add, "'#software_add_comment'"), 'every refusal goes back to the form that posted');
-	pg_assert_same(3, substr_count($add, "'#' . \$form_names['anchor']"), 'the three refusals');
+	pg_assert_same(5, substr_count($add, "'#' . \$form_names['anchor']"), 'the five refusals');
 
 	$module = product_questions_test_source('includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');
@@ -277,4 +277,87 @@ function test_product_question_form_wiring()
 		$js = product_questions_test_source($file);
 		pg_assert_true((strpos($js, '.has("form[data-pg-comment-form]")') !== false) || (strpos($js, ".has('form[data-pg-comment-form]')") !== false), $file . ': the reply fills the form of its own widget');
 	}
+}
+
+// A reply is stored only under a comment its kind may answer: staff's answer
+// under a question, a comment under a comment. A question is never a reply,
+// and no comment answers a question or an answer: neither widget offers
+// those replies, so they come only from a forged or stale post.
+function test_product_question_parent_fits()
+{
+	pg_assert_true(pg_product_question_parent_fits('question', ''), 'a question answers none');
+	pg_assert_true(pg_product_question_parent_fits('comment', ''), 'a comment answers none');
+	pg_assert_true(pg_product_question_parent_fits('comment', 'comment'), 'a reply to a review');
+	pg_assert_true(pg_product_question_parent_fits('answer', 'question'), 'staff answer a question');
+
+	pg_assert_false(pg_product_question_parent_fits('question', 'question'), 'a visitor under a question');
+	pg_assert_false(pg_product_question_parent_fits('question', 'answer'), 'a question under an answer');
+	pg_assert_false(pg_product_question_parent_fits('comment', 'question'), 'a review under a question');
+	pg_assert_false(pg_product_question_parent_fits('comment', 'answer'), 'a review under an answer');
+	pg_assert_false(pg_product_question_parent_fits('answer', ''), 'an answer names its question');
+
+	$add = product_questions_test_source('add_comment.php');
+	pg_assert_true(strpos($add, 'pg_product_question_parent_fits($comment_kind, $parent_kind)') !== false, 'add_comment.php asks it');
+}
+
+// A question takes one answer: the widget offers no reply on an answered
+// question, and add_comment.php refuses a second answer from the page, which
+// the Answer box and the API never showed or changed while the asker's mail
+// quoted it.
+function test_product_question_answered_ids()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'question'),
+		array('id' => 2, 'kind' => 'answer', 'answer_of' => 1),
+		array('id' => 3, 'kind' => 'question'),
+		array('id' => 4, 'kind' => 'comment', 'answer_of' => 3),
+		array('id' => 5, 'kind' => 'answer', 'answer_of' => '7'),
+		'not a row',
+	);
+
+	pg_assert_same(array(1 => true, 7 => true), pg_product_question_answered_ids($rows), 'questions with an answer row');
+	pg_assert_same(array(), pg_product_question_answered_ids(null), 'no rows');
+
+	$add = product_questions_test_source('add_comment.php');
+	pg_assert_true(strpos($add, "if ((\$comment_kind === 'answer') && (\$parent_state['answer'] !== null)) {") !== false, 'a second answer is refused');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, '!isset($answered_ids[$entry[\'id\']])') !== false, 'no reply control on an answered question');
+}
+
+// Emptying the Answer box (or the API's answer text) removes the answer and
+// its panel notification: one left behind, for an answer staff wrote from
+// the page, read "There is a new  exist." in the bell and opened
+// edit_comment.php with no id.
+function test_product_question_answer_remove_notifications()
+{
+	$source = product_questions_test_source('includes/fn/product_questions.php');
+	$start = strpos($source, 'function pg_product_question_answer_save(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$notice = strpos($body, 'DELETE FROM notifications WHERE comment_id = ?');
+	$answer = strpos($body, "DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')");
+
+	pg_assert_true($notice !== false, 'the notification is deleted');
+	pg_assert_true(($notice !== false) && ($answer !== false) && ($notice < $answer), 'before the answer');
+}
+
+// The questions widget draws an answer only under its question: the answer
+// to a question held back or not yet published (answered from the Answer
+// box, which publishes at once) stood alone at the top of the list for
+// every visitor, since a reply whose comment is not read becomes top-level.
+function test_product_question_rows_with_question()
+{
+	$rows = array(
+		array('id' => 1, 'kind' => 'question'),
+		array('id' => 2, 'kind' => 'answer', 'answer_of' => 1, 'parent_id' => 1),
+		array('id' => 4, 'kind' => 'answer', 'answer_of' => 3, 'parent_id' => 3),
+		array('id' => 5, 'kind' => 'comment'),
+		array('id' => 6, 'kind' => 'question'),
+	);
+
+	pg_assert_same(array($rows[0], $rows[1], $rows[3], $rows[4]), pg_product_question_rows_with_question($rows), 'the answer of an unread question is dropped');
+	pg_assert_same(array(), pg_product_question_rows_with_question(null), 'no rows');
+
+	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
+	pg_assert_true(strpos($widget, '$kept = pg_product_question_rows_with_question($read[\'rows\']);') !== false, 'the widget asks it');
 }
