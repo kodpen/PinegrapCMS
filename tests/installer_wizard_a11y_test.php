@@ -41,7 +41,7 @@ function test_installer_wizard_step_change_moves_focus()
 	pg_assert_contains('pg_install_set_step(pg_install_step + 1, true);', $php, 'Continue moves focus');
 	pg_assert_contains('pg_install_set_step(pg_install_step - 1, true);', $php, 'Back moves focus');
 	pg_assert_contains('pg_install_set_step(pg_install_step);', $php, 'switching between install and upgrade leaves focus alone');
-	pg_assert_contains('var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading, .card-header").first();', $php, 'the new step\'s heading is the focus target');
+	pg_assert_contains('var header = $(".pg-step-panel[data-panel=" + step + "]").find(".pg-install-heading").first();', $php, 'the new step\'s heading is the focus target');
 	pg_assert_contains('<h1 class="pg-install-heading" id="pg_step_heading_\' . $step . \'" tabindex="-1">', $php, 'the heading can take focus');
 	pg_assert_contains('header.attr("tabindex", "-1");', $php, 'the header can take focus');
 }

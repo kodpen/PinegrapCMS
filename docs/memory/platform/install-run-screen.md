@@ -11,7 +11,7 @@ module: install_first_day
 ## What does the run look like?
 - Install puts `.pg-install-running` on the Summary panel (`pg_install_run_start()`): its rows, note and foot give way, the heading says "The installation is running", and the run area shows what runs now over a bar, then the steps as rows of the server checks' list (`.pg-install-check-list`), ticking as the stream reports them.
 - Both script copies of the step row (`pg_install_run_row()` on the page, the stream page's own) and the PHP one draw the same row; a warning or error mark carries its hidden word.
-- The upgrade's run (ND7) still moves the same area into `#pg_upgrade_run`; nothing there changed.
+- The upgrade's run moves the same area into `#pg_upgrade_run` of the upgrade state (`install-other-states.md`).
 
 ## What is the result?
 - One success block on both copies (streamed and plain page): the green Result line "The installation is complete" with seconds, tables, files; the administrator line when the backup had one; `$output_install_buttons` ("Set up your site" filled, "View site" quiet, `first-day-sign-in.md`); the e-mail and config.php notes.

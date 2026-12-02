@@ -41,17 +41,19 @@ function test_installer_existing_site_warning_comes_before_the_steps()
 
 	pg_assert_true($warning !== false, 'the warning is printed');
 	pg_assert_true(($warning < $hero) && ($hero < $rail), 'the warning stands above the hero and the steps');
-	pg_assert_contains("if ((\$install_site_exists == true) && (\$install_owed_result == false)) {\n\n\t\t\$output_existing_site_warning = '", $php, 'the warning is built only for an existing site, never on the result of owed steps');
+	pg_assert_contains("if ((\$install_site_exists == true) && (\$install_owed_result == false)) {\n\n\t\t\$output_existing_site_warning = pg_install_ui_existing_site(", $php, 'the warning is built only for an existing site, never on the result of owed steps');
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/states.php');
+
 	pg_assert_contains("lang('A site is already installed in this database.')", $php, 'the warning says a site exists');
 	pg_assert_contains("lang('Going on with the installation replaces it: its pages, content, users and settings are deleted. To keep the site, go back to the control panel.')", $php, 'the warning says what going on costs');
-	pg_assert_contains('href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>\' . lang(\'Back to the control panel\')', $php, 'the warning leads back to the panel');
+	pg_assert_contains('href="../welcome.php"><i class="bi bi-arrow-left" aria-hidden="true"></i>\' . h(lang(\'Back to the control panel\'))', $php, 'the warning leads back to the panel');
 }
 
 function test_installer_existing_site_warning_follows_the_upgrade_choice()
 {
 	$php = installer_existing_site_source();
 
-	pg_assert_contains("(((\$upgrade_option == true) && (\$liveform->get_field_value('install_type') != 'install')) ? ' d-none' : '')", $php, 'the warning starts hidden when the upgrade is chosen');
+	pg_assert_contains("pg_install_ui_existing_site((\$upgrade_option == true) && (\$liveform->get_field_value('install_type') != 'install'))", $php, 'the warning starts hidden when the upgrade is chosen');
 	pg_assert_contains("\$(\"#pg_existing_site_warning\").toggleClass(\"d-none\", upgrading);", $php, 'the warning hides and shows with the upgrade choice');
 }
 

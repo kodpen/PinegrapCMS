@@ -8795,6 +8795,7 @@
     "The update took a copy of the files it replaced. If the upgrade fails, put them back and the site runs on its earlier version again. The database is not changed.": "Güncelleme, değiştirdiği dosyaların bir kopyasını aldı. Yükseltme başarısız olursa bu dosyaları geri koyun; site önceki sürümüyle yeniden çalışır. Veritabanı değiştirilmez.",
     "The update was not checked in this session. Start the update again.": "Güncelleme bu oturumda denetlenmedi. Güncellemeyi yeniden başlatın.",
     "The update was stopped.": "Güncelleme durduruldu.",
+    "The upgrade did not finish.": "Yükseltme tamamlanmadı.",
     "The upgrade is complete": "Yükseltme tamamlandı",
     "The upgrade screen opens and starts by itself, one version per request. Take a database backup before you press \"Run the steps again\".": "Yükseltme ekranı açılır ve kendiliğinden başlar; her istekte bir sürüm uygular. \"Adımları yeniden çalıştır\" düğmesine basmadan önce veritabanı yedeği alın.",
     "The upgrade screen opens and starts by itself, one version per request. Take a database backup before you press the button.": "Yükseltme ekranı açılır ve kendiliğinden başlar; her istekte bir sürüm uygular. Düğmeye basmadan önce veritabanı yedeği alın.",

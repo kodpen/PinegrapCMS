@@ -6,8 +6,8 @@ module: install_first_day
 
 ## Where is the screen drawn now?
 - `includes/install/frame.php` (top bar, step line, panel, field, password, foot), `language.php`, `database.php`, `administrator.php`, `summary.php`; functions `pg_install_ui_*`. `install/index.php` calls them; the field names, the requests and the run are unchanged.
-- Style: the installer block at the end of `assets/css/backend.src.css`. Script: `assets/js/pg_install.js`, bundle `pg_install.min.js` (`includes/asset_lists/js/pg_install.txt`); the step machine stays in the page's inline script until ND7.
-- The Design step is `includes/install/design.php` (ND5, `install-design-step.md`); the run, the result and the restore way are `includes/install/run.php` (ND6, `install-run-screen.md`); the other states are ND7's.
+- Style: the installer block at the end of `assets/css/backend.src.css`. Script: `assets/js/pg_install.js` (bundle `pg_install.min.js`); the step machine is still inline (`install-other-states.md`).
+- The Design step is `includes/install/design.php` (ND5, `install-design-step.md`); the run, the result and the restore way are `includes/install/run.php` (ND6, `install-run-screen.md`); the other states are `includes/install/states.php` (ND7, `install-other-states.md`).
 
 ## How is the frame put together?
 - Top bar: logo left; "Version …" and the language menu (`#pg_install_language_menu`) right. The menu and the Language tiles set one hidden `default_software_language`; the menu hides while the upgrade is chosen.
