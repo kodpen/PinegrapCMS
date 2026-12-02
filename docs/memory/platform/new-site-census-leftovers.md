@@ -1,12 +1,12 @@
 ---
 name: new-site-census-leftovers
-description: Census ND1 (sandbox): what a template at installation leaves of the starter site (menus, folders, files, sample products) and a second template of the first
+description: What a template at installation leaves of the starter site since ND10 (menu items, regions, folders taken; products, contacts, calendars, files kept) and a second template of the first
 ---
 
 ## What does a template at installation leave of the starter site?
-- Measured with hello-pinegrap: `pg_idt_remove_starter()` took 181 pages and 50 page styles. It keeps on purpose menus, common regions, products, contacts, calendars, folders and files (its own comment).
-- Left, by count: 2 menus with 148 items, 106 of them linking to removed pages; 169 common regions used by no page; the starter's 26 folders under the root (most now empty); 212 files (96 design files); 27 sample products; 6 calendars; 7 contacts; 3 campaign profiles.
-- A menu item whose page is gone is never drawn (`pg_menu_item_shown()`), so the site looks right; the rows stay dead in the menu editor.
+- Measured with hello-pinegrap (Turkish starter): `pg_idt_remove_starter()` takes 181 pages and 50 page styles; since ND10 `pg_idt_remove_starter_leftovers()` then takes 144 of the 148 menu items, all 169 common regions and 10 of the starter's 27 folders (the answer's `removed` counts them; rules in `install-starter-leftovers.md`).
+- Left on purpose: the 2 menus with 4 items (the home page, and a mega menu column to the template's kept `blog` page), 27 sample products, 7 contacts, 6 calendars, 3 campaign profiles, 212 files (96 design files) and the 17 folders still holding a file, a product's private folder or the e-commerce private folder setting.
+- Before ND10 the menus kept 148 items, 106 linking to removed pages: never drawn (`pg_menu_item_shown()`), but dead rows in the menu editor; and 169 unused common regions and most starter folders stayed empty.
 - The sample products (Donations, eBook, Software, Exam Fee, Leather Pen Case, Gift Cards, Membership Dues...) and their catalog folders show in the template's shop and in `sitemap.xml`.
 - `visitor_content_hourly` keeps 2,671 sample statistics rows naming removed pages (not looked at on the Visitors screens).
 - Not cleared by the removal, but 0 on the starter site: `config.ecommerce_kvkk_page_id`. Not in its list either: `course`, `course_lesson`, `application_programs`, `volunteer_programmes`, `email_campaigns`, `page_translations`, `page_revisions`, `page_drafts` page columns; none pointed at a starter page on the sandbox.

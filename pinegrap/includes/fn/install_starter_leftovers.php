@@ -22,17 +22,22 @@ if (!defined('PG_FUNCTIONS_DIR')) {
 
 // The menu items to remove. $items: every menu item row (id, parent_id,
 // link_page_id, link_url); $starter_ids: the items the starter site had;
-// $pages_left: the page ids still there.
+// $pages_left: page id => page name of the pages still there.
 //
-// A starter item goes when it links to a page that is gone, or when it is a
-// heading (no page, no address) whose sub-items all go; it stays while any
-// item under it stays, so no kept item loses its parent. An item with an
-// address, a link to a kept page, a heading that never had sub-items and
-// every item the starter did not have stay.
+// An item carries a link when it links to a kept page, has an address (one
+// written "{path}<page name>..." only while that page is kept), is not the
+// starter's, or has an item under it that carries one. A starter item that
+// carries none goes when it links to a page that is gone (by id or by its
+// "{path}" address), when it had
+// sub-items (a heading, or a mega menu column marked "#mega-menu", "#title",
+// "#hide"), or when the item above it goes (a column's label). So a kept
+// item never loses its parent, and a starter heading standing alone with no
+// sub-items stays.
 function pg_idt_menu_items_to_remove(array $items, array $starter_ids, array $pages_left)
 {
     $starter = array_fill_keys(array_map('intval', $starter_ids), true);
-    $left    = array_fill_keys(array_map('intval', $pages_left), true);
+    $names = array();
+    foreach ($pages_left as $name) $names[strtolower((string)$name)] = true;
     $rows = array();
     $children = array();
     foreach ($items as $item) {
@@ -41,39 +46,53 @@ function pg_idt_menu_items_to_remove(array $items, array $starter_ids, array $pa
         $children[(int)$item['parent_id']][] = $id;
     }
 
-    $gone = array();
-    // Deepest first, so a heading knows its sub-items' answers.
-    $decide = function ($id, $depth) use (&$decide, &$gone, $rows, $children, $starter, $left) {
-        $kids = isset($children[$id]) ? $children[$id] : array();
-        $kid_stays = false;
-        if ($depth < 50) {
-            foreach ($kids as $kid) {
-                if (!$decide($kid, $depth + 1)) $kid_stays = true;
-            }
-        } elseif ($kids) {
-            $kid_stays = true;
-        }
-        if ($kid_stays || !isset($starter[$id])) return false;
+    $carries = array();
+    $dead_link = array();
+    $carry = function ($id, $depth) use (&$carry, &$carries, &$dead_link, $rows, $children, $starter, $pages_left, $names) {
+        if (isset($carries[$id])) return $carries[$id];
         $item = $rows[$id];
         $page = (int)$item['link_page_id'];
-        if ($page > 0) {
-            $dead = !isset($left[$page]);
+        $url  = trim((string)$item['link_url']);
+        if (!isset($starter[$id])) {
+            $own = true;
+        } elseif ($page > 0) {
+            $own = isset($pages_left[$page]);
+            if (!$own) $dead_link[$id] = true;
+        } elseif ($url === '' || $url[0] === '#') {
+            $own = false;
+        } elseif (stripos($url, '{path}') === 0) {
+            $name = strtolower((string)preg_replace('/[\/?#].*$/s', '', substr($url, 6)));
+            $own = ($name === '') || isset($names[$name]);
+            if (!$own) $dead_link[$id] = true;
         } else {
-            $dead = (trim((string)$item['link_url']) === '') && $kids;
+            $own = true;
         }
-        if ($dead) $gone[$id] = $id;
-        return $dead;
+        $result = $own;
+        foreach ((isset($children[$id]) ? $children[$id] : array()) as $kid) {
+            if ($depth >= 50 || $carry($kid, $depth + 1)) $result = true;
+        }
+        return $carries[$id] = $result;
+    };
+
+    $gone = array();
+    $decide = function ($id, $parent_goes, $depth) use (&$decide, &$gone, &$dead_link, $carry, $children, $starter) {
+        $kids = isset($children[$id]) ? $children[$id] : array();
+        $goes = isset($starter[$id]) && !$carry($id, 0)
+            && (isset($dead_link[$id]) || $kids || $parent_goes);
+        if ($goes) $gone[$id] = $id;
+        if ($depth < 50) {
+            foreach ($kids as $kid) $decide($kid, $goes, $depth + 1);
+        }
     };
     foreach ($rows as $id => $item) {
         // Start from the tops; an item whose parent is not a menu item is one.
-        if (!isset($rows[(int)$item['parent_id']])) $decide($id, 0);
+        if (!isset($rows[(int)$item['parent_id']])) $decide($id, false, 0);
     }
 
     $gone = array_values($gone);
     sort($gone);
     return $gone;
 }
-
 // Whether $text names the common region $name: its <cregion> tag (a page
 // style's code, a page region, a designer region) or a region node of a
 // designer tree (JSON "regionName").

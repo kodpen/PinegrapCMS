@@ -41,11 +41,23 @@ function test_install_starter_menu_items_to_remove()
 		_idt_item(12, 0, 0),            // heading that never had sub-items
 		_idt_item(13, 0, 15),           // not the starter's
 		_idt_item(14, 1, 16),           // under a gone item
+		_idt_item(15, 0, 0, '#mega-menu'), // mega menu column, its sub-items gone
+		_idt_item(16, 15, 0, '#title'),
+		_idt_item(17, 16, 17),
+		_idt_item(18, 0, 0, '#hide'),   // a mark with no sub-items
+		_idt_item(19, 0, 0, '#mega-menu'), // a column holding an address
+		_idt_item(20, 19, 0, '{path}blog/a-post'),
+		_idt_item(21, 15, 0, '#title'),  // a label in a column that goes
+		_idt_item(22, 19, 0, '#title'),  // a label in a column that stays
+		_idt_item(23, 0, 0, '{path}shop-product/Chair'), // address of a gone page
+		_idt_item(24, 0, 0, '{path}'),   // the home page
 	);
-	$starter = array(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14);
-	pg_assert_same(array(1, 4, 5, 6, 8, 14), pg_idt_menu_items_to_remove($items, $starter, array(20)));
-	pg_assert_same(array(), pg_idt_menu_items_to_remove($items, array(), array()), 'no starter item is touched');
-	pg_assert_same(array(), pg_idt_menu_items_to_remove(array(_idt_item(1, 0, 20)), array(1), array(20)), 'a link to a kept page stays');
+	$starter = array(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24);
+	$left = array(20 => 'blog');
+	pg_assert_same(array(1, 4, 5, 6, 8, 14, 15, 16, 17, 21, 23), pg_idt_menu_items_to_remove($items, $starter, $left));
+	pg_assert_same(array(), pg_idt_menu_items_to_remove($items, array(), array()), 'no item the starter did not have is touched');
+	pg_assert_same(array(), pg_idt_menu_items_to_remove(array(_idt_item(1, 0, 20)), array(1), $left), 'a link to a kept page stays');
+	pg_assert_same(array(1), pg_idt_menu_items_to_remove(array(_idt_item(1, 0, 0, '{path}Old-Page')), array(1), array(5 => 'old-page2')), 'a name is matched whole');
 }
 
 function test_install_starter_regions_to_remove()

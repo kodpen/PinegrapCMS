@@ -270,7 +270,10 @@ function pg_idt_remove_starter_leftovers(array $starter)
 {
     require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_starter_leftovers.php');
     $removed = array('menu_items' => 0, 'regions' => 0, 'folders' => 0);
-    $pages_left = array_map('intval', (array)db_values("SELECT page_id FROM page"));
+    $pages_left = array();
+    foreach ((array)db_items("SELECT page_id, page_name FROM page") as $row) {
+        $pages_left[(int)$row['page_id']] = (string)$row['page_name'];
+    }
 
     if ($starter['menu_items'] && pg_idt_has('menu_items', 'link_page_id')) {
         $ids = pg_idt_menu_items_to_remove(
