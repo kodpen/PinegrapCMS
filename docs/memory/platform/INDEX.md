@@ -223,7 +223,7 @@
 - office-pptx-slides-measure.md: DF1 measure of a .pptx drawn as slides: server's Imagick draw against the editor's painter in a browser, seconds to the first and all slides, what each leaves out; DF2 takes the painter
 - office-pptx-slides-preview.md: The .pptx preview's Slides tab (DF2): slides drawn in the browser by the image editor's painter, pictures per slide through the preview's own door as data: addresses, the left-out line, keys, limits [decision: decisions-made-product-120.md]
 - office-pptx-slides-strip.md: The width of a presentation preview's slide strip (.office-slides-strip): sized to its content with a stable scrollbar gutter so it never scrolls sideways, rings never cut
-- office-pptx-write.md: The .pptx writer of the Artifact Canvas's presentation save (CP3b): a slide per picture, the slide's size from the artboard, names, the parts written, how it is tested
+- office-pptx-write.md: The .pptx writer of the Artifact Canvas's presentation save (CP3b, CP3c): a slide per scene, one picture or a plain scene's own text boxes, pictures and shapes; size, names, parts, tests
 - office-save-list.md: One workbook save as an ordered list of changes of every kind (office_edit.php): steps, one lock and version check, each change on the workbook the one before left, refusals naming their place
 - office-sheet-bar-text-borders.md: The workbook format bar's Underline, Strikethrough, Size, Borders and Wrap text (SA2): the controls, the state they show, how the grid draws each, the words' own function [decision: decisions-made-product-115.md]
 - office-sheet-change-list.md: The workbook view's one list of changes (pg_office_view.js, PR #11946, #11964): cells, formats, rows, columns and sheets in order, the grid and tabs drawn from it, the count [decision: decisions-made-product-115.md]
@@ -241,6 +241,7 @@
 - office-sheet-sizes-grid.md: The sheet grid's column widths, row heights and frozen top rows (pg_office_view.js, SA4): how they are drawn, the drag on a head's edge, the menu items, the list entry [decision: decisions-made-product-115.md]
 - office-sheet-sizes.md: Column width, row height and Freeze top row of an .xlsx (office_size.php, SA3): the save entries, how each is written, what the reader gives the grid (widths, heights, frozen row), refusals [decision: decisions-made-product-115.md]
 - office-sheet-tabs.md: The sheet tabs' menu (pg_office_view.js, OE2b) that adds, renames, deletes or moves a sheet of an .xlsx: where it opens, what it puts in the list of changes, how the tabs are drawn
+- office-sheet-text-format.md: A Text-formatted sheet cell (@, built-in 49) in the grid: look n "text", a typed formula or number stays text on screen as in the save and Excel (#12770), the twin typedFormulaTree()
 - office-sheet-tools.md: The workbook view's tools (pg_office_view.js, OE4): sort by a column, filter by value, find in the workbook, Download as CSV of the open sheet; nothing written to the file
 - office-sheet-undo.md: Undo and Redo of a workbook's list of changes (pg_office_view.js, PR #11993): the bar's pair, Ctrl+Z / Ctrl+Y / Ctrl+Shift+Z, what one press takes back, Escape keeping the list
 - office-sheets.md: Add, rename, delete and move a sheet of an .xlsx (office_sheets.php, OE2a): the save entry, what each change writes, what is refused and why, one entry of a save's list
