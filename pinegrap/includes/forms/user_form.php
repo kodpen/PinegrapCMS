@@ -159,6 +159,29 @@ function pg_user_password_state($changed_at, $link_issued_at, $now)
 }
 
 /**
+ * The hint beside Edit User's role cards. Cards that can change say what a
+ * change does; locked cards say why the role stays: a manager's (only an
+ * administrator or a designer hands out roles), or the last enabled
+ * administrator's. Not escaped. Pure.
+ *
+ * @param bool $locked  The cards are drawn disabled
+ * @param int $editor_role
+ * @return string
+ */
+function pg_user_form_role_hint($locked, $editor_role)
+{
+    if (!$locked) {
+        return lang('Changing the role changes the rights below.');
+    }
+
+    if ((int) $editor_role === 0) {
+        return lang('The last administrator keeps this role.');
+    }
+
+    return lang('Only an administrator or a designer can change the role.');
+}
+
+/**
  * The role a posted form asks for: a whole number from 0 to 3. A value that
  * is not one (text, a decimal, an array) is no role, so it can never be read
  * as 0 (administrator) the way a cast or a lenient server would read it.

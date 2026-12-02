@@ -1246,7 +1246,7 @@ if (!$_POST) {
                             <div class="card mb-5">
                                 <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3 row-gap-1">
                                     <span>' . lang('Role') . '</span>
-                                    <span class="small fw-normal fg-secondary">' . lang('Changing the role changes the rights below.') . '</span>
+                                    <span class="small fw-normal fg-secondary">' . h(pg_user_form_role_hint($role_cards_disabled, $user['role'])) . '</span>
                                 </div>
                                 <div class="card-body">
                                     ' . pg_user_role_cards($role, $user['role'], $role_cards_disabled) . '

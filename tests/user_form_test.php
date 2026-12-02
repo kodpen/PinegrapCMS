@@ -323,3 +323,17 @@ function test_edit_user_draws_the_password_state()
 	pg_assert_contains('pg_user_password_state(', $source, 'Edit User reads the password state');
 	pg_assert_contains('pg_set_password_link_issued_at(', $source, 'only a link the panel issued counts');
 }
+
+// The role cards' hint on Edit User. Locked cards (a manager's, the last
+// administrator's) said "Changing the role changes the rights below." though
+// nothing could be changed; they now say why the role stays.
+function test_user_form_role_hint()
+{
+	pg_assert_same(lang('Changing the role changes the rights below.'), pg_user_form_role_hint(false, 0), 'cards that can change');
+	pg_assert_same(lang('Changing the role changes the rights below.'), pg_user_form_role_hint(false, 1), 'a designer changes the role');
+	pg_assert_same(lang('Only an administrator or a designer can change the role.'), pg_user_form_role_hint(true, 2), 'a manager');
+	pg_assert_same(lang('The last administrator keeps this role.'), pg_user_form_role_hint(true, 0), 'the last administrator');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	pg_assert_contains('pg_user_form_role_hint($role_cards_disabled, $user[\'role\'])', $source, 'Edit User draws the hint');
+}
