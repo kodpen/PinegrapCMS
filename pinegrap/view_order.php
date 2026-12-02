@@ -225,12 +225,27 @@ if (!$_POST) {
             </div>'
         : '';
 
-    // The reason is typed when the order is cancelled and was stored without
-    // ever being shown; it belongs next to the status it explains.
+    // A counter sale (add_order.php): its user is the operator who rang it
+    // up, it has no opt-in and no web visit, and its payment is what the
+    // till recorded.
+    $order_is_local = ((string) $row['type'] === 'local');
+
+    // A cancelled order says when and by whom, next to the status it
+    // explains; the reason is a row only when one was typed. A cancel with
+    // no user (a marketplace's own, the unpaid transfer sweep) names nobody.
     $output_cancellation_rows = '';
-    if (($status == 'cancelled') && (($order_cancellation_reason !== '') || ($order_cancelled_at > 0))) {
-        $output_cancellation_rows = pg_order_view_kv(lang('Cancellation reason'), (($order_cancellation_reason !== '') ? h($order_cancellation_reason) : '-')
-            . (($order_cancelled_at > 0) ? '<span class="pg-kv-note">' . get_absolute_time(array('timestamp' => $order_cancelled_at)) . '</span>' : ''));
+    if ($status == 'cancelled') {
+        $order_cancelled_by = (int) ($row['cancelled_by'] ?? 0);
+        $order_cancelled_by_name = ($order_cancelled_by > 0)
+            ? (string) db_value("SELECT user_username FROM user WHERE user_id = '" . $order_cancelled_by . "' LIMIT 1")
+            : '';
+        $order_cancelled_when = ($order_cancelled_at > 0) ? get_absolute_time(array('timestamp' => $order_cancelled_at)) : '';
+        $order_cancelled_who = ($order_cancelled_by_name !== '') ? h(lang(array('string' => 'By {var:1}', 'vars' => array($order_cancelled_by_name)))) : '';
+
+        $output_cancellation_rows = pg_order_view_kv(lang('Cancelled'), ($order_cancelled_when !== '')
+                ? $order_cancelled_when . (($order_cancelled_who !== '') ? '<span class="pg-kv-note">' . $order_cancelled_who . '</span>' : '')
+                : $order_cancelled_who)
+            . (($order_cancellation_reason !== '') ? pg_order_view_kv(lang('Cancellation reason'), h($order_cancellation_reason)) : '');
     }
     $order_refund_reference = isset($row['refund_reference']) ? (string) $row['refund_reference'] : '';
     $order_customer_id = (int) $row['user_id'];
@@ -323,7 +338,7 @@ if (!$_POST) {
         // No name to draw letters from: the look's icon, named for a screen
         // reader. It opens nothing, so it is not a button.
         $output_contact_image = '
-        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(lang('No contact')) . '"><span class="bi bi-question-circle" aria-hidden="true"></span></span>';
+        <span class="pg-icon-button pg-print-none" role="img" aria-label="' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '"><span class="bi ' . (($order_is_local && ($contact_id == '')) ? 'bi-person' : 'bi-question-circle') . '" aria-hidden="true"></span></span>';
     } else {
         $output_contact_image = '
         <div class="col-auto pg-print-none">' . pg_avatar_markup_for($contact_first_name, $contact_last_name, '', isset($contact_id) ? $contact_id : '', 'pg-avatar-50') . '</div>';
@@ -503,6 +518,61 @@ if (!$_POST) {
             </div>';
     }
 
+    // A counter sale stores no payment method: with the ERP on its payment is
+    // the receipts the till wrote against the order's invoice
+    // (pg_local_order_complete()), without it nothing records how it was
+    // paid. The card shows that and no more.
+    $counter_payment = null;
+
+    if ($order_is_local && ($status != 'incomplete')) {
+        $counter_erp = defined('ERP_ENABLED') && ERP_ENABLED && waf_table_has_column('orders', 'erp_invoice_id');
+        $counter_invoice_id = $counter_erp ? (int) ($head_order['erp_invoice_id'] ?? 0) : 0;
+        $counter_receipts = array();
+
+        // A receipt cancelled in the ERP (its reversal row) took nothing.
+        if ($counter_invoice_id > 0) {
+            $counter_receipts = (array) db_items("SELECT c.id, c.payment_method AS method, s.amount, ca.name AS till
+                FROM erp_settlements s
+                INNER JOIN erp_account_transactions t ON (t.id = s.account_txn_id) AND (t.doc_type = 'collection')
+                INNER JOIN erp_cash_transactions c ON c.id = t.doc_id
+                LEFT JOIN erp_cash_accounts ca ON ca.id = c.cash_account_id
+                WHERE (s.invoice_id = '" . $counter_invoice_id . "')
+                    AND NOT EXISTS (SELECT 1 FROM erp_cash_transactions r WHERE (r.doc_type = 'cancel') AND (r.doc_id = c.id))
+                ORDER BY c.id");
+        }
+
+        $counter_payment = pg_order_view_counter_payment(array(
+            'erp' => $counter_erp,
+            'receipts' => $counter_receipts,
+            'total' => $total_cents,
+            'cancelled' => ($status == 'cancelled'),
+        ));
+
+        $counter_opens_receipt = ((int) $user['role'] < 3) || (!empty($user['manage_erp']) && !empty($user['manage_erp_cash']));
+        $counter_rows = '';
+
+        foreach ($counter_receipts as $counter_receipt) {
+            $counter_amount = '<span class="pg-tabular">' . $order_amount((int) $counter_receipt['amount'] / 100) . '</span>';
+            $counter_rows .= pg_order_view_kv(
+                implode(' · ', array_filter(array(lang(pg_order_view_counter_method($counter_receipt['method'])), (string) $counter_receipt['till']), 'strlen')),
+                $counter_opens_receipt
+                    ? '<a class="pg-link-secondary" href="erp_receipt.php?id=' . (int) $counter_receipt['id'] . '" title="' . h(lang('Receipt') . ' #' . (int) $counter_receipt['id']) . '">' . $counter_amount . '</a>'
+                    : $counter_amount);
+        }
+
+        $output_payment_method =
+            '<div>
+                <div class="pg-order-pay-method">
+                    <span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><span class="bi bi-shop"></span></span>
+                    <div class="pg-order-pay-method-text">
+                        <strong class="pg-list-row-title">' . h(lang($counter_payment['title'])) . '</strong>
+                    </div>
+                </div>
+                ' . (($counter_rows !== '') ? '<dl class="pg-kv mt-5">' . $counter_rows . '</dl>' : '') . '
+                ' . (is_array($counter_payment['note']) ? '<p class="small fg-emphasis-warning bg-subtle-warning rounded-4 px-3 py-1 mt-5 mb-0"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>' . h(lang($counter_payment['note'])) . '</p>' : '') . '
+            </div>';
+    }
+
     // If we don't know the IP address for the order, then set it to empty string.
     if ($ip_address == '0.0.0.0') {
         $ip_address = '';
@@ -511,7 +581,8 @@ if (!$_POST) {
     // The Customer card of the side panel: the picture, the contact's name
     // and the count of their placed orders (one query), then the rows that
     // hold a value.
-    $output_customer_who = '<span class="pg-text-meta">' . h(lang('No contact')) . '</span>';
+    // A counter sale with no contact was sold to whoever stood at the till.
+    $output_customer_who = '<span class="pg-text-meta">' . h(($order_is_local && ($contact_id == '')) ? lang('Walk-in customer') : lang('No contact')) . '</span>';
 
     if ($contact_id != '') {
         // The contact's name, else the company, the e-mail address or the
@@ -531,13 +602,19 @@ if (!$_POST) {
             </div>';
     }
 
+    // The order's user: the customer's account, or for a counter sale the
+    // operator, named on the Order Information card as "Sold by".
+    $output_order_user = ($username != '')
+        ? (pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username))
+        : '';
+
     $output_customer_rows = pg_order_view_kv(lang('Email'), ((string) $billing_email_address !== '') ? '<span id="pg_order_email">' . h($billing_email_address) . '</span> <span class="pg-copy">' . pg_copy_button($billing_email_address, lang('Copy the e-mail address'), 'pg_order_email') . '</span>' : '')
         . pg_order_view_kv(lang('Phone'), h($billing_phone_number))
         . pg_order_view_kv(lang('Fax'), h($billing_fax_number))
-        . (($username != '') ? pg_order_view_kv(lang('User'), pg_can_open_user($user, $username_role) ? '<a class="pg-link-secondary" href="edit_user.php?id=' . (int) $user_id . '">' . h($username) . '</a>' : h($username)) : '')
+        . ((($username != '') && !$order_is_local) ? pg_order_view_kv(lang('User'), $output_order_user) : '')
         . pg_order_view_kv(MEMBER_ID_LABEL, h($member_id))
-        . pg_order_view_kv(lang('Opt-In'), $opt_in)
-        . pg_order_view_kv(lang('IP Address'), h($ip_address));
+        // Nobody is asked at the counter, and the address is the till's.
+        . ($order_is_local ? '' : pg_order_view_kv(lang('Opt-In'), $opt_in) . pg_order_view_kv(lang('IP Address'), h($ip_address)));
 
     $output_customer_card =
         '<div class="card pg-card">
@@ -2196,34 +2273,60 @@ if (!$_POST) {
         $cancel_payment_plan = pg_order_cancel_payment_plan($total_cents, $refunded_amount_cents, $payment_method, (string) $transaction_id, $cancel_driver, true, $order_paid_at);
         $cancel_by_transfer = ($payment_method === 'Offline Payment');
 
-        if ($cancel_payment_plan['action'] === 'void') {
-            $cancel_payment_note = '<p class="fg-secondary small">' . lang(array('string' => 'This will void the payment via {var:1}.', 'vars' => h(pg_payment_driver($cancel_driver)['label']))) . '</p>';
-        } elseif ($cancel_payment_plan['action'] === 'manual' && $cancel_payment_plan['refunded'] > 0) {
-            $cancel_payment_note = '<p class="fg-warning small">' . lang(array(
-                'string' => $cancel_by_transfer
-                    ? '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Send it back to the customer by bank transfer.'
-                    : '{var:1} of the payment was refunded already. The remaining {var:2} will NOT be refunded automatically. Process the refund in your payment provider dashboard.',
-                'vars'   => array(
-                    $order_amount($cancel_payment_plan['refunded'] / 100),
-                    $order_amount($cancel_payment_plan['remaining'] / 100)))) . '</p>';
-        } elseif ($cancel_payment_plan['action'] === 'manual') {
-            $cancel_payment_note = '<p class="fg-warning small">' . ($cancel_by_transfer
-                ? lang('The payment will NOT be refunded automatically. Send the amount back to the customer by bank transfer.')
-                : lang('The payment will NOT be refunded automatically. Process the refund in your payment provider dashboard.')) . '</p>';
-        } elseif ($cancel_payment_plan['remaining'] <= 0 && $cancel_payment_plan['refunded'] > 0) {
-            $cancel_payment_note = '<p class="fg-secondary small">' . lang('The payment was already refunded in full. Cancelling the order does not touch it.') . '</p>';
-        } else {
-            $cancel_payment_note = '';
-        }
+        // What the cancel does to this order, a line only where it applies
+        // (pg_order_cancel_effects()), read from the rows
+        // process_order_cancellation() changes.
+        $cancel_order_id = (int) $_GET['id'];
+        $cancel_mails = (!defined('ECOMMERCE_CANCEL_EMAIL_NOTIFICATION') || (ECOMMERCE_CANCEL_EMAIL_NOTIFICATION !== false))
+            && pg_order_cancellation_mails_customer(array('type' => $order_type))
+            && (strpos(trim((string) $billing_email_address), '@') !== false)
+            && defined('EMAIL_ADDRESS') && (EMAIL_ADDRESS !== '');
+        $cancel_yesterday = date('Y-m-d', strtotime('-1 day'));
+        $cancel_commissions = (pg_schema_has('commissions', 'status_before_cancel')
+                ? (int) db_value("SELECT COUNT(*) FROM commissions WHERE (order_id = '" . $cancel_order_id . "') AND (status IN ('pending', 'payable'))")
+                : 0)
+            + (pg_schema_has('recurring_commission_profiles', 'disabled_by_cancel')
+                ? (int) db_value("SELECT COUNT(*) FROM recurring_commission_profiles WHERE (order_id = '" . $cancel_order_id . "') AND (enabled = 1)")
+                : 0);
+        $cancel_event_places = (function_exists('pg_event_tickets_on') && pg_event_tickets_on() && defined('CALENDARS') && CALENDARS)
+            ? (int) db_value("SELECT COUNT(*) FROM order_items
+                INNER JOIN calendar_events ON calendar_events.id = order_items.calendar_event_id
+                WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_items.quantity > 0)
+                    AND (calendar_events.reservations = 1) AND (calendar_events.limit_reservations = 1)" . pg_order_item_active_sql())
+            : 0;
+        $cancel_stock_lines = (pg_schema_has('order_items', 'stock_taken')
+                ? (int) db_value("SELECT COUNT(*) FROM order_items WHERE (order_id = '" . $cancel_order_id . "') AND (stock_taken > 0)" . pg_order_item_active_sql())
+                : 0)
+            + (pg_schema_has('order_item_components', 'stock_taken')
+                ? (int) db_value("SELECT COUNT(*) FROM order_item_components
+                    INNER JOIN order_items ON order_items.id = order_item_components.order_item_id
+                    WHERE (order_items.order_id = '" . $cancel_order_id . "') AND (order_item_components.stock_taken > 0)" . pg_order_item_active_sql())
+                : 0);
 
         // The invoice is the ERP's, and cancelling the order leaves it alone:
         // an official document is taken back with a return, not deleted. The
         // operator is told here, before, and the card offers the steps after.
-        if (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) {
-            $cancel_payment_note .= '<div class="alert theme-info small py-3 mb-3"><i class="bi bi-receipt me-1" aria-hidden="true"></i>'
-                . lang(array('string' => 'This order has invoice {var:1}. Cancelling the order does not change it: afterwards the order\'s document card offers to cancel the invoice (if it has not been made official) or to issue a return invoice, and then to record the money going back.', 'vars' => h((string) $erp_refund_invoice['full_number'])))
-                . '</div>';
+        $cancel_effects = pg_order_cancel_effects(array(
+            'payment' => $cancel_payment_plan,
+            'transfer' => $cancel_by_transfer,
+            'driver_label' => h((string) pg_payment_driver($cancel_driver)['label']),
+            'refunded_text' => $order_amount($cancel_payment_plan['refunded'] / 100),
+            'remaining_text' => $order_amount($cancel_payment_plan['remaining'] / 100),
+            'mails' => $cancel_mails,
+            'gift_cards' => (int) db_value("SELECT COUNT(*) FROM gift_cards WHERE (order_id = '" . $cancel_order_id . "') AND ((expiration_date = '0000-00-00') OR (expiration_date > '" . $cancel_yesterday . "'))"),
+            'commissions' => $cancel_commissions,
+            'event_places' => $cancel_event_places,
+            'stock_lines' => $cancel_stock_lines,
+            'invoice' => (is_array($erp_refund_invoice) && ((string) $erp_refund_invoice['status'] !== 'draft')) ? h((string) $erp_refund_invoice['full_number']) : '',
+        ));
+
+        $cancel_payment_note = '';
+        foreach ($cancel_effects as $cancel_effect) {
+            $cancel_payment_note .= '<li class="pg-cancel-effect' . (($cancel_effect['tone'] === 'secondary') ? '' : ' fg-emphasis-' . $cancel_effect['tone']) . '"><i class="bi ' . h($cancel_effect['icon']) . '" aria-hidden="true"></i><span>' . lang($cancel_effect['text']) . '</span></li>';
         }
+        $cancel_payment_note = ($cancel_payment_note !== '')
+            ? '<p class="fw-semibold mb-2">' . h(lang('Cancelling this order:')) . '</p><ul class="pg-cancel-effects">' . $cancel_payment_note . '</ul>'
+            : '';
 
         $output_cancel_button =
             '<button type="button" class="btn btn-sm btn-outline theme-warning" data-bs-toggle="dialog" data-bs-target="#order-cancel-modal"><i class="bi bi-x-circle me-1"></i>' . lang('Cancel Order') . '</button>';
@@ -2508,6 +2611,12 @@ if (!$_POST) {
     // payment and shipping pills; the grey line; the toolbar at the right.
     $head_states = pg_order_view_states($head_order, $head_addresses, date('Y-m-d'));
 
+    // A counter sale whose invoice the till did not settle in full is not
+    // called paid: the pill follows its receipts.
+    if (is_array($counter_payment) && is_array($counter_payment['pill'])) {
+        $head_states['payment'] = array(lang($counter_payment['pill'][0]), $counter_payment['pill'][1]);
+    }
+
     // The shipment cards, each titled with its place among the order's
     // addresses, the name the customer gave the address and its pill; at
     // the title's right Print Packing Slip and the label buttons. Inside:
@@ -2635,6 +2744,7 @@ if (!$_POST) {
                 <dl class="pg-kv">
                     ' . pg_order_view_kv(lang('Type'), lang(h(ucwords($order_type)))) . '
                     ' . pg_order_view_kv(lang('Order Date'), $order_date) . '
+                    ' . ($order_is_local ? pg_order_view_kv(lang('Sold by'), $output_order_user) : '') . '
                     ' . $output_cancellation_rows . '
                     ' . pg_order_view_kv(lang('Special Offer Code'), h($special_offer_code)) . '
                     ' . pg_order_view_kv(lang('Reference Code'), ((string) $reference_code !== '') ? '<span id="pg_order_reference_code" class="pg-tabular">' . h($reference_code) . '</span> <span class="pg-copy">' . pg_copy_button($reference_code, lang('Copy the reference code'), 'pg_order_reference_code') . '</span>' : '') . '

@@ -1277,6 +1277,9 @@ function pg_order_view_kv($label, $value_html)
  * $facts and one more block here; a caller may replace or drop a line by its
  * 'key'.
  *
+ * The values put into a line ('driver_label', the amounts, 'invoice') are
+ * HTML, escaped by the caller; the lines are printed as lang() returns them.
+ *
  * @param array $facts
  *   'payment'      pg_order_cancel_payment_plan() as the box asks it, or null
  *   'transfer'     the order was paid by bank transfer (Offline Payment)
