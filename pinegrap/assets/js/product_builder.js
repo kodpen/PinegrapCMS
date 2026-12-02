@@ -165,7 +165,7 @@
     var footAction = null;
     var heldTile = null;
 
-    var FOOT_ICONS = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', bad: 'bi-x-circle', removed: 'bi-x-lg' };
+    var FOOT_ICONS = { ok: 'bi-check-circle-fill', warn: 'bi-exclamation-triangle-fill', bad: 'bi-x-circle', removed: 'bi-x-lg', busy: 'bi-hourglass-split' };
 
     function footSay(tone, lead, rest, action) {
 
@@ -354,6 +354,174 @@
         });
     }
 
+    /* ------------------------------------------- a picture's file actions */
+
+    /* The stored name the tile posts: what the picture_file endpoint finds
+       the file by. */
+    function tileStoredName($item) {
+        return String($item.find('input[name="selected_images[]"]').val() || '');
+    }
+
+    /* The file's facts read again, onto the tile's data-pg-* attributes,
+       so its menu and its head say the new size, weight and state. */
+    function applyFacts($item, facts) {
+
+        [['width', 'w'], ['height', 'h'], ['bytes', 'bytes'], ['id', 'id'], ['folder', 'folder']].forEach(function (pair) {
+            var value = parseInt(facts[pair[0]], 10) || 0;
+
+            if (value > 0) {
+                $item.attr('data-pg-' + pair[1], value);
+            } else {
+                $item.removeAttr('data-pg-' + pair[1]);
+            }
+        });
+
+        if (facts.type) {
+            $item.attr('data-pg-type', facts.type);
+        }
+
+        if (facts.optimized) {
+            $item.attr('data-pg-opt', '1');
+        } else {
+            $item.removeAttr('data-pg-opt');
+        }
+    }
+
+    /* The picture asked for again past the cache (a file is cached for a
+       week): its change time as v= on the picture and on its thumb. */
+    function refreshPicture($item, version) {
+
+        var $img = $item.find('.pg-pic-img');
+
+        if (!$img.length || !version) {
+            return;
+        }
+
+        var full = String($img.attr('data-pg-full') || '').replace(/([?&])v=\d+(&|$)/, function (whole, before, after) {
+            return after ? before : '';
+        });
+        var url = full + (full.indexOf('?') === -1 ? '?' : '&') + 'v=' + version;
+        var thumb = window.pgPanelThumbUrl ? window.pgPanelThumbUrl(url) : url;
+        var isCover = $('#software_image_picker_container').children('.item').first()[0] === $item[0];
+
+        $img.attr({ 'data-pg-full': url, 'data-pg-thumb': thumb, src: isCover ? url : thumb });
+    }
+
+    /* One file action through api.php's picture_file: the file is changed
+       wherever it is shown, the tile takes its new facts and picture, the
+       line under the tiles says the result. quiet (the facts read again
+       after the Artifact Canvas) says nothing and changes only what moved. */
+    function runFileAction($item, action, quiet) {
+
+        var name = tileName($item);
+        var stored = tileStoredName($item);
+
+        if (!stored || $item.attr('aria-busy') === 'true') {
+            return;
+        }
+
+        if (!quiet) {
+            footReset();
+            footSay('busy', label('pics_optimizing').replace('{file}', name), '');
+            $item.attr('aria-busy', 'true');
+        }
+
+        $.ajax({
+            url: 'api.php',
+            type: 'POST',
+            contentType: 'application/json',
+            dataType: 'json',
+            data: JSON.stringify({ action: 'picture_file', token: cfg.token || '', 'do': action, name: stored })
+        }).done(function (answer) {
+
+            if (!$item[0].isConnected) {
+                return;
+            }
+
+            if (answer && answer.status === 'success') {
+                var was = parseInt($item.attr('data-pg-version'), 10) || 0;
+
+                applyFacts($item, answer.facts || {});
+
+                if (answer.changed || (quiet && answer.version && answer.version !== was)) {
+                    refreshPicture($item, answer.version);
+                }
+
+                $item.attr('data-pg-version', answer.version || 0);
+            }
+
+            if (quiet) {
+                return;
+            }
+
+            var line = window.pgPicsMenu.pure.said(answer, name, function (key) { return label('pics_' + key); }, readableBytes);
+
+            if (line) {
+                footSay(line.tone, line.lead, line.rest);
+                announce(line.lead + (line.rest ? ' ' + line.rest : ''));
+            }
+        }).fail(function () {
+            if (!quiet) {
+                footSay('bad', label('request_failed'), '');
+            }
+        }).always(function () {
+            $item.removeAttr('aria-busy');
+        });
+    }
+
+    /* Scale down asks first: the file gets smaller on every page that
+       shows it, not only on this product. */
+    function confirmScale($item) {
+
+        var ceiling = parseInt($('#pg_pb_image_drop').attr('data-pg-ceiling'), 10) || 0;
+        var name = tileName($item);
+        var ask = window.pgConfirm
+            ? window.pgConfirm({
+                title: label('pics_scale_title').replace('{file}', name),
+                message: label('pics_scale_text').replace('{px}', ceiling),
+                confirmText: label('pics_scale_button'),
+                variant: 'primary',
+                look: 'a',
+                afterClose: true
+            })
+            : Promise.resolve(window.confirm(label('pics_scale_text').replace('{px}', ceiling)));
+
+        ask.then(function (yes) {
+            if (yes) {
+                runFileAction($item, 'scale');
+            } else {
+                $item.find('.pg-pic-menu').trigger('focus');
+            }
+        });
+    }
+
+    /* Edit in Artifact Canvas opens in a new tab, so nothing typed here is
+       lost; when this screen has the focus again, every tile sent there
+       asks for its picture and facts anew. */
+    var canvasTiles = [];
+    var canvasAsked = 0;
+
+    function canvasReturned() {
+        // The window's focus and the tab becoming visible come together.
+        if (!canvasTiles.length || Date.now() - canvasAsked < 1000) {
+            return;
+        }
+
+        canvasAsked = Date.now();
+        canvasTiles.forEach(function (item) {
+            if (item.isConnected) {
+                runFileAction($(item), 'facts', true);
+            }
+        });
+    }
+
+    $(window).on('focus', canvasReturned);
+    $(document).on('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+            canvasReturned();
+        }
+    });
+
     function runPictureMenu(key, tile) {
 
         var $item = $(tile);
@@ -372,6 +540,23 @@
 
         if (key === 'replace') {
             replacePicture($item);
+            return;
+        }
+
+        if (key === 'optimize' || key === 'rotate_left' || key === 'rotate_right') {
+            runFileAction($item, key);
+            return;
+        }
+
+        if (key === 'scale') {
+            confirmScale($item);
+            return;
+        }
+
+        if (key === 'edit') {
+            if (canvasTiles.indexOf(tile) === -1) {
+                canvasTiles.push(tile);
+            }
             return;
         }
 
@@ -410,6 +595,8 @@
             label: function (key) { return label('pic_menu_' + key); },
             size: readableBytes,
             fileUrl: fileManagerUrl,
+            editUrl: function () { return 'image_editor_edit.php?file_name=' + encodeURIComponent(tileStoredName($item)); },
+            ceiling: parseInt($('#pg_pb_image_drop').attr('data-pg-ceiling'), 10) || 0,
             run: runPictureMenu
         });
     }

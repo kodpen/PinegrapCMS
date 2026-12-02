@@ -3332,7 +3332,7 @@ window.pgPanelThumbUrl = function (url) {
 // panel thumb; product_builder.js gives the cover the picture itself.
 // A picture from another site (a stock photo kept as its address) is drawn
 // as it is and marked "Address". facts are the file's, from the pick or the
-// upload's answer (id, folder, width, height, size, type, optimized),
+// upload's answer (id, folder, width, height, size, type, optimized, edit),
 // printed as data-pg-* attributes for the tile's menu (pg_pics_menu.js).
 window.pgPicsTile = function (src, inputName, inputValue, title, facts) {
     var remote = /^https?:\/\//i.test(String(title || ''));
@@ -3359,6 +3359,13 @@ window.pgPicsTile = function (src, inputName, inputValue, title, facts) {
 
         if (facts.optimized === true || String(facts.optimized) === '1') {
             attributes += ' data-pg-opt="1"';
+        }
+
+        // A pick is listed from the folders the person may edit and an
+        // upload went into one, so the menu offers the file actions; the
+        // picture_file endpoint checks the right again (a design file).
+        if (facts.edit !== false && (parseInt(facts.id, 10) || 0) > 0) {
+            attributes += ' data-pg-edit="1"';
         }
     }
 

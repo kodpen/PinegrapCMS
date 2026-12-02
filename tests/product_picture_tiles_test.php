@@ -90,7 +90,10 @@ function test_picture_facts_of_a_present_file()
 {
 	$facts = pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg', 'folder' => '4', 'size' => '2936012', 'image_width' => '4000', 'image_height' => '3000', 'optimized' => '0'));
 
-	pg_assert_same(array('state' => 'file', 'id' => 12, 'folder' => 4, 'width' => 4000, 'height' => 3000, 'bytes' => 2936012, 'type' => 'jpg', 'optimized' => false), $facts);
+	pg_assert_same(array('state' => 'file', 'id' => 12, 'folder' => 4, 'width' => 4000, 'height' => 3000, 'bytes' => 2936012, 'type' => 'jpg', 'optimized' => false, 'edit' => false), $facts);
+	pg_assert_same(true, pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg'), true)['edit'], 'a file the person may edit says so');
+	pg_assert_same(false, pg_pb_picture_facts('gone.jpg', null, true)['edit'], 'a deleted file has nothing to edit');
+	pg_assert_same(false, pg_pb_picture_facts('https://images.example.com/a.jpg', null, true)['edit'], 'an address has no file to edit');
 	pg_assert_same(true, pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg', 'optimized' => '1'))['optimized'], 'an optimised file says so');
 	pg_assert_same(0, pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg'))['width'], 'a size not measured yet is 0');
 }
@@ -120,6 +123,11 @@ function test_picture_tile_prints_its_facts_and_marks()
 	pg_assert_true(strpos($file, 'data-pg-state="file"') !== false && strpos($file, 'data-pg-id="12"') !== false && strpos($file, 'data-pg-folder="4"') !== false, 'the id and folder are printed');
 	pg_assert_true(strpos($file, 'data-pg-w="800"') !== false && strpos($file, 'data-pg-h="600"') !== false && strpos($file, 'data-pg-bytes="2048"') !== false && strpos($file, 'data-pg-opt="1"') !== false, 'the size, weight and optimised are printed');
 	pg_assert_true(strpos($file, 'pg-pic-menu') !== false, 'the menu button is drawn');
+	pg_assert_true(strpos($file, 'data-pg-edit') === false, 'no edit right is printed unless the person has it');
+
+	$editable = pg_pb_render_picture_tile('lamp.jpg', false, '/', pg_pb_picture_facts('lamp.jpg', array('id' => '12', 'name' => 'lamp.jpg', 'type' => 'jpg'), true));
+
+	pg_assert_true(strpos($editable, 'data-pg-edit="1"') !== false, 'the edit right is printed for the menu\'s file actions');
 	pg_assert_true(strpos($file, 'pg-pic-mark-bad') === false && strpos($file, 'bi-link-45deg') === false, 'a present file has no mark');
 
 	$gone = pg_pb_render_picture_tile('gone.jpg', false, '/', pg_pb_picture_facts('gone.jpg', null));
@@ -167,24 +175,75 @@ function picture_menu_js_run($body)
 function test_picture_menu_entries_by_state()
 {
 	$out = picture_menu_js_run('return [
-		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, false),
-		P.entries({ state: "file", folder: 4 }, { index: 0, total: 3 }, false),
-		P.entries({ state: "address" }, { index: 1, total: 3 }, false),
-		P.entries({ state: "gone" }, { index: 2, total: 3 }, false),
-		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, true),
-		P.entries({ state: "file", folder: 4 }, { index: 0, total: 1 }, true)
+		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", folder: 4 }, { index: 0, total: 3 }, false, 2400),
+		P.entries({ state: "address" }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "gone", edit: false }, { index: 2, total: 3 }, false, 2400),
+		P.entries({ state: "file", folder: 4 }, { index: 1, total: 3 }, true, 2400),
+		P.entries({ state: "file", folder: 4 }, { index: 0, total: 1 }, true, 2400)
 	];');
 
 	if ($out === null) {
 		return;
 	}
 
-	pg_assert_same(array('cover', 'view', '-', 'replace', 'files', '-', 'remove'), $out[0], 'a file past the cover');
+	pg_assert_same(array('cover', 'view', '-', 'replace', 'files', '-', 'remove'), $out[0], 'a file the person may not edit has no file actions');
 	pg_assert_same(array('view', '-', 'replace', 'files', '-', 'remove'), $out[1], 'the cover has no Make cover');
-	pg_assert_same(array('cover', 'view', '-', 'replace', '-', 'remove'), $out[2], 'an address has no File Manager');
+	pg_assert_same(array('cover', 'view', '~edit', '-', '~optimize', '~rotate_left', '~rotate_right', '-', 'replace', '-', 'remove'), $out[2], 'an address has no File Manager and its file actions greyed');
 	pg_assert_same(array('cover', '-', 'replace', '-', 'remove'), $out[3], 'a gone file is replaced or removed');
 	pg_assert_same(array('cover', 'earlier', 'later', 'view', '-', 'replace', 'files', '-', 'remove'), $out[4], 'the phone sheet adds the two moves');
 	pg_assert_same(array('view', '-', 'replace', 'files', '-', 'remove'), $out[5], 'no move where there is nowhere to go');
+}
+
+// The file actions by state: Optimize until the file is optimised, then the
+// inactive Optimized; Scale down only above the shop's ceiling.
+function test_picture_menu_file_entries_by_state()
+{
+	$out = picture_menu_js_run('return [
+		P.entries({ state: "file", edit: true, width: 4000, height: 3000, optimized: false }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", edit: true, width: 2400, height: 1600, optimized: false }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", edit: true, width: 1200, height: 3000, optimized: true }, { index: 1, total: 3 }, false, 2400),
+		P.entries({ state: "file", edit: true, width: 0, height: 0, optimized: true }, { index: 0, total: 1 }, false, 2400),
+		P.entries({ state: "file", edit: true, width: 4000, height: 3000 }, { index: 1, total: 3 }, false, 0),
+		P.entries({ state: "gone", edit: true }, { index: 1, total: 3 }, false, 2400)
+	];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('cover', 'view', 'edit', '-', 'optimize', 'scale', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[0], 'not optimised and above the ceiling: every file action');
+	pg_assert_same(array('cover', 'view', 'edit', '-', 'optimize', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[1], 'at the ceiling: no Scale down');
+	pg_assert_same(array('cover', 'view', 'edit', '-', '~optimized', 'scale', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[2], 'optimised and taller than the ceiling: Optimized greyed, Scale down offered');
+	pg_assert_same(array('view', 'edit', '-', '~optimized', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[3], 'a size not measured has no Scale down');
+	pg_assert_same(array('cover', 'view', 'edit', '-', 'optimize', 'rotate_left', 'rotate_right', '-', 'replace', 'files', '-', 'remove'), $out[4], 'no ceiling, no Scale down');
+	pg_assert_same(array('cover', '-', 'replace', '-', 'remove'), $out[5], 'a deleted file has no file actions');
+}
+
+// What the line under the tiles says after a file action answered.
+function test_picture_menu_says_the_result()
+{
+	$out = picture_menu_js_run('var L = function (k) { return { bytes: "{before} → {after}", optimized: "{file} optimized.", scaled: "{file} scaled down to {w} × {h} px.", as_small: "{file} is already as small as we can make it.", turned_left: "{file} turned left.", turned_right: "{file} turned right.", failed: "Failed." }[k] || k; };
+		var size = function (b) { return b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.round(b / 1024) + " KB"; };
+		return [
+			P.said({ status: "success", action: "optimize", changed: true, bytes_before: 2936012, bytes_after: 655360, facts: {} }, "lamp.jpg", L, size),
+			P.said({ status: "success", action: "scale", changed: true, bytes_before: 2936012, bytes_after: 655360, facts: { width: 2400, height: 1800 } }, "lamp.jpg", L, size),
+			P.said({ status: "success", action: "optimize", changed: false, bytes_before: 1, bytes_after: 1 }, "lamp.jpg", L, size),
+			P.said({ status: "success", action: "rotate_left", changed: true }, "lamp.jpg", L, size),
+			P.said({ status: "error", message: "Access denied" }, "lamp.jpg", L, size),
+			P.said({ status: "success", action: "facts", changed: false }, "lamp.jpg", L, size)
+		];');
+
+	if ($out === null) {
+		return;
+	}
+
+	pg_assert_same(array('tone' => 'ok', 'lead' => 'lamp.jpg optimized.', 'rest' => '2.8 MB → 640 KB'), $out[0]);
+	pg_assert_same(array('tone' => 'ok', 'lead' => 'lamp.jpg scaled down to 2400 × 1800 px.', 'rest' => '2.8 MB → 640 KB'), $out[1]);
+	pg_assert_same('lamp.jpg is already as small as we can make it.', $out[2]['lead'], 'nothing gained');
+	pg_assert_same('lamp.jpg turned left.', $out[3]['lead']);
+	pg_assert_same(array('tone' => 'bad', 'lead' => 'Access denied', 'rest' => ''), $out[4], 'a refusal says the server\'s sentence');
+	pg_assert_same(null, $out[5], 'reading the facts again says nothing');
 }
 
 function test_picture_menu_facts_line()

@@ -924,67 +924,29 @@ $liveform->remove_form('edit_file');
 
     // ROTATE IMAGE (left or right)
     //
-    // Through the image engine, as the file manager's rotate button: it reads
-    // the file by its detected type, turns a phone photo's EXIF orientation
-    // into pixels before the quarter turn, writes the result back in the
-    // file's own format (a BMP stays a BMP) through a temporary file, and
-    // reports a file it could not turn instead of leaving it unchanged under
-    // a success notice.
+    // The same quarter turn the product screens' picture menu runs
+    // (pg_file_rotate_quarter()): through the image engine, written back in
+    // the file's own format, the row's size and pixel size written from what
+    // the engine made, and a file it could not turn reported instead of left
+    // unchanged under a success notice.
     if (!empty($_POST['rotate_left']) || !empty($_POST['rotate_right'])) {
 
-        // The formats the engine can decode and encode; the buttons are only
-        // drawn for these.
-        if (in_array($stored_file_extension, array('jpg', 'jpeg', 'png', 'gif', 'bmp', 'tiff', 'tif', 'webp'), true) == false) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+
+        // The buttons are only drawn for the kinds the engine can turn.
+        if (in_array($stored_file_extension, pg_file_rotatable_types(), true) == false) {
             output_error(lang('Sorry, that type of file cannot be rotated here.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
         }
 
-        // A large photo takes a couple of seconds to re-encode.
-        @set_time_limit(120);
-
-        // The engine turns clockwise, so a quarter to the left is three
-        // quarters to the right. Encoded at a high quality rather than the
-        // optimize ladder: the operator asked for the picture the other way
-        // up, not for a lighter file, and each turn would otherwise cost
-        // another generation of compression. A JPEG saved lower keeps its
-        // own quality, so the turn is not heavier than the original.
-        $rotate_report = pg_process_image_file($stored_file_path, array(
-            'rotate'  => !empty($_POST['rotate_left']) ? 270 : 90,
-            'quality' => pg_image_jpeg_start_quality($stored_file_path)));
+        $rotate_report = pg_file_rotate_quarter(array('id' => (int) ($_POST['id'] ?? 0), 'name' => $row['name']), !empty($_POST['rotate_left']), (int) $user['id']);
 
         // The form's errors are printed as markup, and the sentence carries
         // the file name.
         if ($rotate_report['status'] !== 'success') {
-            $liveform->add_error(h($image_report_message(
-                $rotate_report,
-                $row['name'],
-                lang(array('string' => 'Sorry, we could not rotate that image ({var:1}).', 'vars' => $row['name'])))));
-
-            header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
-            exit();
+            $liveform->add_error(h($rotate_report['message']));
+        } else {
+            $liveform->add_notice(lang('The file was rotated successfully.'));
         }
-
-        @clearstatcache(true, $stored_file_path);
-
-        // A quarter turn swaps width and height, and those two columns are a
-        // cache that is only refilled when it is empty, so they are written
-        // here from what the engine produced. The picture was re-encoded
-        // outside the site's image profile, so the optimized mark no longer
-        // holds and the optimize button is offered again.
-        $query = "UPDATE files SET
-            size = ?,
-            image_width = ?,
-            image_height = ?,
-            optimized = '0',
-            timestamp = UNIX_TIMESTAMP(),
-            user = ?
-            WHERE id = ?";
-        db_q($query, array((string) (int) filesize($stored_file_path), (string) (int) $rotate_report['width'], (string) (int) $rotate_report['height'], (string) $user['id'], (string) ($_POST['id'] ?? ''))) or output_error('Query failed');
-
-        pg_audit_record('update', 'files', (int) $file_id, $audit_before);
-
-        log_activity(lang(array('string'=>'file ({var:1}) was rotated','vars'=>$row['name'])), $_SESSION['sessionusername']);
-
-        $liveform->add_notice(lang('The file was rotated successfully.'));
 
         header('Location: ' . URL_SCHEME . HOSTNAME . PATH . SOFTWARE_DIRECTORY . '/edit_file.php?id=' . urlencode($_POST['id']) . '&send_to=' . urlencode(pg_send_to_url('')));
         exit();

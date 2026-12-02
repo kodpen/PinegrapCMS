@@ -41837,7 +41837,8 @@ main#content.pg-install {
 .pg-pic-busy {
   cursor: default;
 }
-.pg-pic-busy .pg-pic-img {
+.pg-pic-busy .pg-pic-img,
+.pg-pic[aria-busy="true"] .pg-pic-img {
   filter: saturate(.3) brightness(.82);
 }
 .pg-pic-prog {
@@ -42146,6 +42147,12 @@ main#content.pg-install {
 .pg-pics-menu .menu-item > .bi {
   width: 1rem;
   text-align: center;
+}
+/* "not yet" at the right end of Optimize. */
+.pg-pics-menu-note {
+  margin-inline-start: auto;
+  color: var(--pg-fg-3);
+  font-size: var(--pg-text-meta);
 }
 
 /* On a phone: a sheet from the foot of the screen over the scrim, rows of

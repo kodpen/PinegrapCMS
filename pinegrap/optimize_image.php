@@ -35,11 +35,19 @@
  * must survive the optimize button, so the button that changes dimensions is
  * a separate one that says so.
  *
+ * A caller with its own ceiling passes it in $limits: the product screen's
+ * picture menu scales down to the shop's product ceiling
+ * (image_product_max_dimension), not the File Manager's.
+ *
  * @param int    $file_id
- * @param string $mode 'optimize' (default) or 'resize'
- * @return array status => 'success' | 'error', message => string
+ * @param string $mode   'optimize' (default) or 'resize'
+ * @param array  $limits 'max_dimension' and 'resize_trigger' in place of
+ *                       the Image Optimization settings, resize mode only
+ * @return array status => 'success' | 'error', message => string; on success
+ *               also bytes_before, bytes_after, width, height, resized and
+ *               changed
  */
-function optimize_image($file_id, $mode = 'optimize') {
+function optimize_image($file_id, $mode = 'optimize', $limits = array()) {
 
     $resize = ($mode === 'resize');
 
@@ -90,10 +98,13 @@ function optimize_image($file_id, $mode = 'optimize') {
     // through a selection of them.
     @set_time_limit(300);
 
+    $max_dimension = isset($limits['max_dimension']) ? (int) $limits['max_dimension'] : (int) $settings['file_max_dimension'];
+    $resize_trigger = isset($limits['resize_trigger']) ? (int) $limits['resize_trigger'] : (int) $settings['file_resize_trigger'];
+
     $report = pg_process_image_file($file['path'], $resize
         ? array(
-            'max_dimension'  => $settings['file_max_dimension'],
-            'resize_trigger' => $settings['file_resize_trigger'],
+            'max_dimension'  => $max_dimension,
+            'resize_trigger' => $resize_trigger,
             'quality'        => $settings['resize_quality'])
         : array());
 
@@ -126,7 +137,13 @@ function optimize_image($file_id, $mode = 'optimize') {
             'status' => 'success',
             'message' => lang(array(
                 'string' => '{var:1} is already as small as we can make it.',
-                'vars'   => $file['name'])));
+                'vars'   => $file['name'])),
+            'bytes_before' => (int) $file['size'],
+            'bytes_after' => (int) $file['size'],
+            'width' => (int) $report['width'],
+            'height' => (int) $report['height'],
+            'resized' => false,
+            'changed' => false);
     }
 
     // timestamp and user move because the bytes on disk changed; the file
@@ -170,5 +187,11 @@ function optimize_image($file_id, $mode = 'optimize') {
 
     return array(
         'status' => 'success',
-        'message' => $message);
+        'message' => $message,
+        'bytes_before' => (int) $report['bytes_before'],
+        'bytes_after' => (int) $report['bytes_after'],
+        'width' => (int) $report['width'],
+        'height' => (int) $report['height'],
+        'resized' => !empty($report['resized']),
+        'changed' => true);
 }

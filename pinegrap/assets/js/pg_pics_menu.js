@@ -37,11 +37,15 @@
         return (type === 'tif') ? 'TIFF' : type.toUpperCase();
     }
 
-    // The menu's entries, '-' a line between groups. The cover has no Make
-    // cover; a deleted file nothing to view; only a file in the File Manager
-    // is shown there. The phone sheet adds the two moves where there is
-    // room to move.
-    function entries(facts, place, phone) {
+    // The menu's entries, '-' a line between groups, '~' before a key
+    // drawn greyed. The cover has no Make cover; a deleted file nothing to
+    // view; only a file in the File Manager is shown there. The file
+    // actions (the Artifact Canvas, Optimize, Scale down, the two turns) are
+    // the File Manager's own: only on a file the person may edit (facts.edit),
+    // greyed on a picture kept as an address. Optimize turns into the
+    // inactive "Optimized" once done; Scale down shows only above the shop's
+    // ceiling. The phone sheet adds the two moves where there is room.
+    function entries(facts, place, phone, ceiling) {
         var state = (facts && facts.state) || 'file';
         var index = place.index || 0;
         var out = [];
@@ -63,6 +67,18 @@
             out.push('view');
         }
 
+        if (state === 'address') {
+            out.push('~edit', '-', '~optimize', '~rotate_left', '~rotate_right');
+        } else if (state === 'file' && facts.edit) {
+            out.push('edit', '-', facts.optimized ? '~optimized' : 'optimize');
+
+            if (ceiling > 0 && Math.max(facts.width || 0, facts.height || 0) > ceiling) {
+                out.push('scale');
+            }
+
+            out.push('rotate_left', 'rotate_right');
+        }
+
         out.push('-', 'replace');
 
         if (state === 'file') {
@@ -72,6 +88,41 @@
         out.push('-', 'remove');
 
         return out;
+    }
+
+    // What the line under the tiles says after a file action answered:
+    // {tone, lead, rest}. A turn says which way; Optimize and Scale down the
+    // weight before and after, or that nothing was gained.
+    function said(answer, name, label, size) {
+        answer = answer || {};
+
+        if (answer.status !== 'success') {
+            return { tone: 'bad', lead: String(answer.message || label('failed')), rest: '' };
+        }
+
+        var file = function (key) {
+            return label(key).replace('{file}', name);
+        };
+        var facts = answer.facts || {};
+        var weight = label('bytes').replace('{before}', size(answer.bytes_before)).replace('{after}', size(answer.bytes_after));
+
+        switch (answer.action) {
+            case 'rotate_left':
+                return { tone: 'ok', lead: file('turned_left'), rest: '' };
+            case 'rotate_right':
+                return { tone: 'ok', lead: file('turned_right'), rest: '' };
+            case 'optimize':
+            case 'scale':
+                if (!answer.changed) {
+                    return { tone: 'ok', lead: file('as_small'), rest: '' };
+                }
+                if (answer.action === 'scale') {
+                    return { tone: 'ok', lead: file('scaled').replace('{w}', facts.width).replace('{h}', facts.height), rest: weight };
+                }
+                return { tone: 'ok', lead: file('optimized'), rest: weight };
+        }
+
+        return null;
     }
 
     // The head's second line: "4000 × 3000 px · 2.8 MB · JPEG", a part the
@@ -104,7 +155,7 @@
         return parts.join(' · ');
     }
 
-    var pure = { kindLabel: kindLabel, entries: entries, factsLine: factsLine };
+    var pure = { kindLabel: kindLabel, entries: entries, factsLine: factsLine, said: said };
     var doc = root.document;
 
     if (!doc || !doc.createElement) {
@@ -121,7 +172,13 @@
         view: 'bi-eye',
         replace: 'bi-arrow-left-right',
         files: 'bi-folder2-open',
-        remove: 'bi-x-lg'
+        remove: 'bi-x-lg',
+        edit: 'bi-pencil',
+        optimize: 'bi-lightning-charge',
+        optimized: 'bi-check-lg',
+        scale: 'bi-arrows-angle-contract',
+        rotate_left: 'bi-arrow-counterclockwise',
+        rotate_right: 'bi-arrow-clockwise'
     };
 
     var current = null;
@@ -153,13 +210,14 @@
             bytes: number('bytes'),
             type: tile.getAttribute('data-pg-type') || '',
             optimized: tile.getAttribute('data-pg-opt') === '1',
+            edit: tile.getAttribute('data-pg-edit') === '1',
             name: name,
             host: host
         };
     }
 
     function items() {
-        return current ? Array.prototype.slice.call(current.menu.querySelectorAll('.menu-item')) : [];
+        return current ? Array.prototype.slice.call(current.menu.querySelectorAll('.menu-item:not([disabled])')) : [];
     }
 
     function close(focusOpener) {
@@ -272,8 +330,9 @@
      * Opens the menu of one tile.
      *
      * opts: tile and opener (elements), point ({x, y} after a right click),
-     * place ({index, total}), label(key), size(bytes), fileUrl(facts) and
-     * run(key, tile, facts).
+     * place ({index, total}), label(key), size(bytes), fileUrl(facts),
+     * editUrl(facts) (the Artifact Canvas on the file), ceiling (the shop's
+     * long-edge ceiling in px, 0 for none) and run(key, tile, facts).
      */
     function open(opts) {
         close(false);
@@ -283,7 +342,7 @@
         var facts = readFacts(tile);
         var phone = !!(root.matchMedia && root.matchMedia('(max-width: 575.98px)').matches);
         var label = opts.label;
-        var list = entries(facts, opts.place, phone);
+        var list = entries(facts, opts.place, phone, opts.ceiling || 0);
         var name = (facts.state === 'address') ? facts.host || facts.name : facts.name;
         var html = '<div class="pg-pics-menu-head"><b>' + esc(name) + '</b><small>' + esc(factsLine(facts, label, opts.size)) + '</small></div>';
 
@@ -293,13 +352,19 @@
                 return;
             }
 
-            var inner = '<i class="bi ' + ICONS[key] + '" aria-hidden="true"></i><span>' + esc(label(key)) + '</span>';
+            var greyed = (key.charAt(0) === '~');
+
+            key = greyed ? key.substring(1) : key;
+
+            var words = (key === 'scale') ? label(key).replace('{px}', opts.ceiling || 0) : label(key);
+            var inner = '<i class="bi ' + ICONS[key] + '" aria-hidden="true"></i><span>' + esc(words) + '</span>'
+                + ((key === 'optimize' && !greyed) ? '<span class="pg-pics-menu-note">' + esc(label('not_yet')) + '</span>' : '');
 
             // Opened beside the product screen, so nothing typed on it is lost.
-            if (key === 'files') {
-                html += '<a class="menu-item" role="menuitem" data-pg-key="files" href="' + esc(opts.fileUrl(facts)) + '" target="_blank" rel="noopener">' + inner + '</a>';
+            if (key === 'files' || (key === 'edit' && !greyed)) {
+                html += '<a class="menu-item" role="menuitem" data-pg-key="' + key + '" href="' + esc(key === 'files' ? opts.fileUrl(facts) : opts.editUrl(facts)) + '" target="_blank" rel="noopener">' + inner + '</a>';
             } else {
-                html += '<button type="button" class="menu-item' + (key === 'remove' ? ' fg-emphasis-danger' : '') + '" role="menuitem" data-pg-key="' + key + '">' + inner + '</button>';
+                html += '<button type="button" class="menu-item' + (key === 'remove' ? ' fg-emphasis-danger' : '') + '" role="menuitem" data-pg-key="' + key + '"' + (greyed ? ' disabled aria-disabled="true"' : '') + '>' + inner + '</button>';
             }
         });
 
@@ -337,9 +402,13 @@
 
             var key = item.getAttribute('data-pg-key');
 
-            // The link opens its tab itself; the menu just goes.
-            if (key === 'files') {
+            // The link opens its tab itself; the menu just goes. After the
+            // Artifact Canvas the tile reads its picture again (opts.run).
+            if (key === 'files' || key === 'edit') {
                 close(false);
+                if (key === 'edit') {
+                    opts.run(key, tile, facts);
+                }
                 return;
             }
 

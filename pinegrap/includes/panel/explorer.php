@@ -865,3 +865,71 @@ function pg_panel_file_explorer($request, $action)
                 'message' => 'Unknown type.'));
     }
 }
+
+/**
+ * The file actions of a picture's menu on the Pictures card of the product
+ * and product group screens: Optimize, Scale down, Rotate left and right,
+ * and the facts read again after the Artifact Canvas saved the file in
+ * another tab.
+ *
+ * Behind the gate of the File Manager's own actions, so it refuses what the
+ * File Manager would refuse (pg_picture_file_refusal()): the form token, a
+ * picture kept as an address, a deleted file, an ERP document, a file in
+ * the Recycle Bin, and a person without edit rights on the file's folder
+ * (or below Designer on a design file). The answer carries the file's facts
+ * read again (pg_picture_file_answer()).
+ *
+ * Request: do (pg_picture_file_actions()), name (the tile's stored name).
+ */
+function pg_panel_picture_file($request, $action)
+{
+    global $user;
+
+    if (!USER_LOGGED_IN) {
+        respond(panel_login_refusal());
+    }
+    $user = validate_user();
+    validate_token();
+
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/picture_file_actions.php');
+
+    $do = (string) ($request['do'] ?? '');
+    $name = is_string($request['name'] ?? null) ? trim($request['name']) : '';
+
+    if (!in_array($do, pg_picture_file_actions(), true) || ($name === '')) {
+        respond(array('status' => 'error', 'message' => lang('Invalid request.')));
+    }
+
+    $read = function () use ($name) {
+        $row = db_item("SELECT id, name, folder, type, size, design, optimized, image_width, image_height, timestamp FROM files WHERE name = '" . e($name) . "' LIMIT 1");
+
+        return is_array($row) ? $row : null;
+    };
+    $row = preg_match('#^[a-z][a-z0-9+.-]*://#i', $name) ? null : $read();
+
+    $binned = false;
+
+    if ($row && function_exists('pg_recycle_bin_folder_ids')) {
+        $binned = in_array((int) $row['folder'], array_map('intval', (array) pg_recycle_bin_folder_ids()), true);
+    }
+
+    $reason = pg_picture_file_refusal(
+        $name,
+        $row,
+        $row ? (bool) check_edit_access($row['folder']) : false,
+        (int) $user['role'],
+        $row ? pg_files_include_erp_document(array((int) $row['id'])) : false,
+        $binned);
+
+    if ($reason !== '') {
+        if ($reason === 'access') {
+            log_activity(lang('access denied to modify files because user does not have access to file'), $_SESSION['sessionusername']);
+        }
+
+        respond(array('status' => 'error', 'action' => $do, 'reason' => $reason, 'message' => pg_picture_file_refusal_message($reason, $name)));
+    }
+
+    $result = pg_picture_file_run($do, $row, (int) $user['id']);
+
+    respond(pg_picture_file_answer($do, $result, $read()));
+}

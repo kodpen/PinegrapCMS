@@ -3196,6 +3196,25 @@ function pg_pb_picture_upload_labels()
         'pic_menu_replace'   => lang('Replace…'),
         'pic_menu_files'     => lang('Show in File Manager'),
         'pic_menu_remove'    => lang('Remove from product'),
+        'pic_menu_edit'      => lang('Edit in Artifact Canvas'),
+        'pic_menu_optimize'  => lang('Optimize'),
+        'pic_menu_not_yet'   => lang('not yet'),
+        'pic_menu_optimized' => lang('Optimized'),
+        'pic_menu_scale'     => lang('Scale down to {px} px'),
+        'pic_menu_rotate_left'  => lang('Rotate left'),
+        'pic_menu_rotate_right' => lang('Rotate right'),
+        // What the line under the tiles says after a file action.
+        'pics_optimizing'    => lang('Working on {file}…'),
+        'pics_optimized'     => lang('{file} optimized.'),
+        'pics_scaled'        => lang('{file} scaled down to {w} × {h} px.'),
+        'pics_as_small'      => lang('{file} is already as small as we can make it.'),
+        'pics_turned_left'   => lang('{file} turned left.'),
+        'pics_turned_right'  => lang('{file} turned right.'),
+        'pics_bytes'         => lang('{before} → {after}'),
+        'pics_failed'        => lang('Sorry, we could not accept your request.'),
+        'pics_scale_title'   => lang('Scale down {file}?'),
+        'pics_scale_text'    => lang('Its longest side becomes {px} px. The file gets smaller on every page that shows it, not only on this product.'),
+        'pics_scale_button'  => lang('Scale down'),
         'pics_replaced'      => lang('{file} replaced.'),
         'pics_now_cover'     => lang('{file} is the cover.'));
 }
@@ -3255,14 +3274,17 @@ function pg_pb_render_image_picker_assets()
  * Manager (the name stays on the product, ui/deleted-picture-fallback.md).
  * Pure: the caller reads the row (pg_pb_picture_rows()).
  *
- * @param string     $image a stored file name, or a whole address
- * @param array|null $row   its files row (id, folder, type, size,
- *                          image_width, image_height, optimized), null when
- *                          there is none
+ * @param string     $image    a stored file name, or a whole address
+ * @param array|null $row      its files row (id, folder, type, size,
+ *                             image_width, image_height, optimized), null
+ *                             when there is none
+ * @param bool       $may_edit the person may change the file (the File
+ *                             Manager's rule, pg_pb_picture_editable()), so
+ *                             its menu offers the file actions
  * @return array state ('file', 'address' or 'gone'), id, folder, width,
- *               height, bytes, type, optimized
+ *               height, bytes, type, optimized, edit
  */
-function pg_pb_picture_facts($image, $row)
+function pg_pb_picture_facts($image, $row, $may_edit = false)
 {
     $image = (string) $image;
     $remote = (bool) preg_match('#^https?://#i', $image);
@@ -3281,7 +3303,30 @@ function pg_pb_picture_facts($image, $row)
         'height'    => (int) ($row['image_height'] ?? 0),
         'bytes'     => (int) ($row['size'] ?? 0),
         'type'      => $remote ? '' : $type,
-        'optimized' => !empty($row['optimized']));
+        'optimized' => !empty($row['optimized']),
+        'edit'      => ($row && !$remote && $may_edit));
+}
+
+
+/**
+ * Whether the person may change a picture's file from its menu: the File
+ * Manager's rule, edit rights on the file's folder and the Designer role
+ * for a design file. The picture_file endpoint checks it again.
+ *
+ * @param array $row        the files row: folder, design
+ * @param int   $role       the person's role
+ * @param array $folder_may folder id => check_edit_access(), filled as asked
+ * @return bool
+ */
+function pg_pb_picture_editable($row, $role, &$folder_may)
+{
+    $folder = (int) ($row['folder'] ?? 0);
+
+    if (!isset($folder_may[$folder])) {
+        $folder_may[$folder] = (bool) check_edit_access($folder);
+    }
+
+    return $folder_may[$folder] && (empty($row['design']) || ((int) $role <= 1));
 }
 
 
@@ -3311,7 +3356,7 @@ function pg_pb_picture_rows($images)
 
     $rows = array();
 
-    foreach ((array) db_items("SELECT id, name, folder, type, size, image_width, image_height, optimized FROM files WHERE name IN (" . implode(', ', array_unique($names)) . ")") as $row) {
+    foreach ((array) db_items("SELECT id, name, folder, type, size, design, image_width, image_height, optimized FROM files WHERE name IN (" . implode(', ', array_unique($names)) . ")") as $row) {
         if (!(int) $row['image_width'] && function_exists('pg_file_image_dimensions') && in_array(strtolower((string) $row['type']), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'), true)) {
             list($row['image_width'], $row['image_height']) = pg_file_image_dimensions(array('id' => $row['id'], 'name' => $row['name'], 'type' => $row['type'], 'image_width' => null, 'image_height' => null));
         }
@@ -3370,6 +3415,10 @@ function pg_pb_render_picture_tile($image, $is_cover = false, $base = null, $fac
         $attributes .= ' data-pg-opt="1"';
     }
 
+    if (!empty($facts['edit'])) {
+        $attributes .= ' data-pg-edit="1"';
+    }
+
     $marks = $is_cover ? '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>' : '';
 
     if ($state === 'address') {
@@ -3423,10 +3472,17 @@ function pg_pb_render_image_picker($images = array(), $options = array())
 
     $output_tiles = '';
     $rows = pg_pb_picture_rows($images);
+    $role = ($user !== null) ? (int) $user['role'] : (defined('USER_ROLE') ? (int) USER_ROLE : 3);
+    $folder_may = array();
 
     foreach ($images as $index => $image) {
-        $output_tiles .= pg_pb_render_picture_tile($image, $index === 0, null, pg_pb_picture_facts($image, $rows[$image] ?? null));
+        $row = $rows[$image] ?? null;
+        $output_tiles .= pg_pb_render_picture_tile($image, $index === 0, null, pg_pb_picture_facts($image, $row, $row ? pg_pb_picture_editable($row, $role, $folder_may) : false));
     }
+
+    // Scale down is offered above the shop's long-edge ceiling for product
+    // photos (Image Optimization), the size the menu scales down to.
+    $ceiling = function_exists('pg_image_settings') ? (int) (pg_image_settings()['product_max_dimension'] ?? 0) : 0;
 
     // Image settings opens Site Settings at Image Optimization (the settings
     // dialog reads the address off the link), for who may open it.
@@ -3458,7 +3514,7 @@ function pg_pb_render_image_picker($images = array(), $options = array())
     // than "folder" because the sheet sits inside the product form and would
     // otherwise be posted along with the product.
     return
-        '<section id="pg_pb_image_drop" class="card pg-pics' . (count($images) ? '' : ' is-empty') . '" aria-labelledby="pg_pb_pics_title">
+        '<section id="pg_pb_image_drop" class="card pg-pics' . (count($images) ? '' : ' is-empty') . '" aria-labelledby="pg_pb_pics_title" data-pg-ceiling="' . $ceiling . '">
             <div class="card-body">
                 <div class="pg-pics-head">
                     <h2 class="pg-title-section" id="pg_pb_pics_title">' . h(lang('Pictures')) . '</h2>
