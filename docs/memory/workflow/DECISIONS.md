@@ -294,6 +294,8 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-145.md: Does a panel screen say its name on a phone? (owner, 2026-12-02, agent channel poll 25, message 360)
 - decisions-made-product-146.md: Where are the rules and the earlier parts?
 - decisions-made-product-146.md: Is a campaign's price judged by the sales watch price shield? (owner, 2026-12-02, agent channel poll 24, message 358)
+- decisions-made-product-147.md: Where are the rules and the earlier parts?
+- decisions-made-product-147.md: Whom does a zone cover that lists a country and none of its states? (owner, 2026-12-02, agent channel poll 29, message 417)
 - decisions-made-product-15.md: Where are the rules and the earlier parts?
 - decisions-made-product-15.md: What happens to an affiliate commission when its order is cancelled? (#4174)
 - decisions-made-product-15.md: Image editor: redacted save, retention, the site's edit button, SVG animation (#4203)

@@ -89,6 +89,7 @@
 - privacy-centre-first-use-pc5.md: Step PC5 of privacy-centre-first-use: a person with an open privacy request is not erased (owner, poll 28): the erase screen, "Erase and send", the passive contacts rule, an unproven request
 - privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
 - privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC5: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
+- product-attributes-first-use.md: Plan, step PA1: Commerce › Product Attributes on first use: an attribute without a Label prints no heading in three places; nothing says what Name, Label and 'No Thanks' Option do
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
@@ -116,7 +117,8 @@
 - structured-data-feed-quality-steps.md: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home page's WebSite block, the ItemPage record type, the product page's blocks, the list pages' ItemList, the new-install default
 - structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF4, IM1, TP1
 - tax-zones-first-use-tz1.md: Step TZ1 of tax-zones-first-use: Countries and States columns on All Tax Zones, the No country mark, the form's field names, the tax lookup's stated winner and the state read by its id
-- tax-zones-first-use.md: Plan, steps TZ1-TZ2: All Tax Zones says which countries and states a zone covers, a zone with no country is marked, the tax lookup names its winner; TZ2 waits for poll 29
+- tax-zones-first-use-tz2.md: Steps TZ2 and TZ3 of tax-zones-first-use: a zone that lists a country and none of its states covers the whole country (owner, poll 29): both lookups, the ERP, the update's notice, the forms
+- tax-zones-first-use.md: Plan, steps TZ1-TZ3: All Tax Zones says what a zone covers, the tax lookup names its winner, a zone on a country with none of its states covers the whole country (owner, poll 29)
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
