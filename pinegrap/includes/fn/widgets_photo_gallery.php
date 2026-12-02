@@ -267,6 +267,8 @@ function pg_gal_rows($albums, $photos, $page_url, $base = '/')
     $out = array();
     $row = function ($album, $id, $name, $url, $image, $description, $count) {
         return array(
+            // A picture's alt: an album's name, a photo's pg_gal_photo_alt().
+            '__gallery_item_alt'         => $album ? (string)$name : pg_gal_photo_alt($description, (string)$name),
             '__gallery_item_id'          => (string)$id,
             '__gallery_item_name'        => (string)$name,
             '__gallery_item_url'         => (string)$url,
@@ -442,7 +444,8 @@ function _pg_gal_read($folder_id)
 //
 // loop_area: one row per album of the folder shown, then one per photo.
 // Row tokens (pg_gal_rows()): ^^__gallery_item_id^^,
-// ^^__gallery_item_name^^, ^^__gallery_item_url^^ (the album on this page,
+// ^^__gallery_item_name^^, ^^__gallery_item_alt^^ (an album's name, a
+// photo's description or readable file name), ^^__gallery_item_url^^ (the album on this page,
 // or the photo), ^^__gallery_item_image_url^^ (the photo, an album's first
 // photo, empty for an empty album), ^^__gallery_item_description^^,
 // ^^__gallery_item_photo_count^^, ^^__gallery_item_count_label^^,
