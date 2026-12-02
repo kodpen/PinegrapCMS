@@ -3415,15 +3415,19 @@
         // Only the owner publishes: a published flow runs with the owner's
         // rights, so a colleague shared at edit changes the draft and the
         // server refuses them a publish (ws_flow_publish_check()).
+        // Publish and ⋯ end the bar's first row where it takes two rows
+        // (768 to 1199 px): the break before them is drawn only there.
+        ui.bar.appendChild(el('span', 'wsf-bar-break'));
+
         if (publishing) {
-            ui.publish = barButton(BAR_FILL, t('fl_publish'), 'bi-send');
+            ui.publish = barButton(BAR_FILL + ' wsf-bar-end', t('fl_publish'), 'bi-send');
             ui.publish.addEventListener('click', publish);
             ui.bar.appendChild(ui.publish);
         } else {
             ui.publish = null;
 
             if (state.edit) {
-                ui.bar.appendChild(el('span', 'small fg-secondary wsf-publish-owner', t('fl_publish_owner')));
+                ui.bar.appendChild(el('span', 'small fg-secondary wsf-publish-owner wsf-bar-end', t('fl_publish_owner')));
             }
         }
 
@@ -3570,14 +3574,19 @@
     // bar; the choice is kept until the screen is left.
     function viewSwitch() {
         // Centred between the two ends of the bar; under 768 px it starts
-        // its row, wherever the bar wraps.
-        var group = el('div', 'pg-seg md:mx-auto wsf-view');
+        // its row, wherever the bar wraps. Where the bar is short of room
+        // it gives way first: its icons only, the labels kept for screen
+        // readers (.pg-seg-icons), so Publish and ⋯ stay on the first row.
+        var group = el('div', 'pg-seg pg-seg-icons md:mx-auto wsf-view');
 
         group.setAttribute('role', 'group');
         group.setAttribute('aria-label', t('fl_view'));
 
         [[false, 'fl_canvas', 'bi-diagram-3', 'view-canvas'], [true, 'fl_view_list', 'bi-list-ol', 'view-list']].forEach(function (item) {
-            var choice = barButton('pg-seg-item', t(item[1]), item[2]);
+            var choice = barButton('pg-seg-item', '', item[2]);
+
+            choice.appendChild(el('span', 'pg-seg-label', t(item[1])));
+            choice.title = t(item[1]);
 
             choice.setAttribute('aria-pressed', (state.outline === item[0]) ? 'true' : 'false');
             choice.setAttribute('data-refocus', item[3]);
@@ -3612,7 +3621,7 @@
     // alone.
     function moreMenu() {
         var flow = state.flow;
-        var more = el('div', 'pg-menu-wrap');
+        var more = el('div', 'pg-menu-wrap wsf-bar-end');
         var moreButton = barButton(BAR_ICON, t('fl_more'), 'bi-three-dots', true);
         var menu = el('ul', 'menu pg-menu-end');
 
@@ -3819,13 +3828,25 @@
 
     // A task needs a title, so an empty one shows as missing; a start or an
     // end without a name of its own shows what it does in its place.
+    // A box with no title of its own: a task (or an unknown kind) shows it
+    // as missing; any other box is headed by its short line in its place.
+    function titleMissing(node) {
+        return !titleOf(node) && ((node.kind === 'task') || (node.kind === 'task_open') || !KINDS[node.kind]);
+    }
+
+    // The words a box is headed by on its card and in the outline: its
+    // title, "Untitled" for a task without one, else its short line.
+    function headingOf(node) {
+        return titleOf(node) || (titleMissing(node) ? t('fl_untitled_box') : metaOf(node));
+    }
+
     function fillBox(box, node) {
         var title = titleOf(node);
         var meta = metaOf(node);
-        var missing = !title && ((node.kind === 'task') || (node.kind === 'task_open') || !KINDS[node.kind]);
+        var missing = titleMissing(node);
         var titleNode = box.querySelector('.wsf-node-title');
 
-        titleNode.textContent = title || (missing ? t('fl_untitled_box') : meta);
+        titleNode.textContent = headingOf(node);
         titleNode.classList.toggle('wsf-placeholder', missing);
         box.querySelector('.wsf-node-meta').textContent = (title || missing) ? meta : '';
         // Each line is cut to the card's width: the tooltip holds them whole,
@@ -13124,11 +13145,12 @@
 
     // ── The outline ────────────────────────────────────────────────────
 
-    // The heading after the kind: the box's title, if it has one.
+    // The heading after the kind, as the canvas card heads the box
+    // (headingOf()): two untitled e-mail boxes read apart by their lines.
     function outlineTitle(node) {
-        var title = titleOf(node);
+        var heading = headingOf(node);
 
-        return title ? ' · ' + title : ((node.kind === 'task') ? ' · ' + t('fl_untitled_box') : '');
+        return heading ? ' · ' + heading : '';
     }
 
     // The box whose settings the outline shows: the one selected.
@@ -14917,7 +14939,8 @@
 
     // The marks of a trial on the canvas (ws_flow_trial's steps, of which
     // the first `shown` are walked): each walked box done with its outcome,
-    // a Wait passed, a box that would fail failed; the step in turn next.
+    // a Wait passed, a message with nobody to go to idle (it walks on but
+    // sends nothing), a box that would fail failed; the step in turn next.
     // The arrows a walked box left on are taken: its outcome's, and always
     // unless it failed. Pure.
     function trialMarks(steps, shown, edges) {
@@ -14929,7 +14952,7 @@
         list.slice(0, walked).forEach(function (step) {
             var failed = step.status === 'failed';
 
-            marks[step.node_id] = { state: failed ? 'failed' : ((step.kind === 'delay') ? 'passed' : 'done'), outcome: step.outcome || '' };
+            marks[step.node_id] = { state: failed ? 'failed' : ((step.kind === 'delay') ? 'passed' : (step.idle ? 'idle' : 'done')), outcome: step.outcome || '' };
         });
 
         if (steps && (walked < list.length)) {
@@ -15824,7 +15847,8 @@
 
         box.appendChild(el('p', 'mb-1')).appendChild(stepBadge(node, step));
 
-        if (meta) {
+        // An untitled box's heading is already its short line.
+        if (meta && (meta !== headingOf(node))) {
             box.appendChild(el('p', 'small fg-secondary mb-1', meta));
         }
 
@@ -16771,6 +16795,7 @@
     var TRIAL_MARKS = {
         done: ['done', 'bi-check-circle-fill', 'fl_trial_walked'],
         passed: ['skipped', 'bi-skip-forward', 'fl_trial_passed'],
+        idle: ['waiting', 'bi-exclamation-triangle-fill', 'fl_trial_idle'],
         failed: ['failed', 'bi-x-octagon-fill', 'fl_trial_failed'],
         next: ['running', 'bi-arrow-right-circle', 'fl_trial_next']
     };
@@ -16957,9 +16982,25 @@
 
         var badge = trialBadge(node, mark);
 
+        var step = (mark.state === 'idle') ? trialStepOf(node.id) : null;
+        var note = (step && step.said) || '';
+
         box.classList.add('wsf-run-' + TRIAL_MARKS[mark.state][0]);
         box.querySelector('.wsf-node-head').appendChild(badge);
-        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + badge.textContent + '.');
+        box.setAttribute('aria-label', box.getAttribute('aria-label') + ' ' + badge.textContent + '.' + (note ? ' ' + note : ''));
+
+        // Why it sends nothing, under its title in place of its short line.
+        if (note) {
+            box.querySelector('.wsf-node-meta').textContent = note;
+            box.title = [box.getAttribute('data-face'), note].join('\n');
+        }
+    }
+
+    // The trial's answer for a box, null before it is walked.
+    function trialStepOf(id) {
+        var steps = (state.trial && state.trial.answer) ? state.trial.answer.steps : [];
+
+        return steps.filter(function (step) { return step.node_id === id; })[0] || null;
     }
 
     // A trial's mark as a mark and a word, never the colour alone: a box
@@ -17154,8 +17195,9 @@
         top.appendChild(el('span', 'fw-semibold text-break', step.name || step.label));
         item.appendChild(top);
 
+        // A message with nobody to go to says why in the warning's tone.
         if (step.said) {
-            item.appendChild(el('div', 'text-break', step.said));
+            item.appendChild(el('div', (mark.state === 'idle') ? 'fg-warning text-break' : 'text-break', step.said));
         }
 
         if (step.refusal) {
@@ -17204,7 +17246,7 @@
         state.refocus = (trial.shown >= steps.length) ? 'trial-again' : 'trial-step';
         keepFocus(drawTrialViews);
         announce(steps.slice(from, trial.shown).map(function (step) {
-            return t('fl_run_pair', step.name || step.label, step.refusal ? t('fl_trial_failed') : t('fl_trial_walked'));
+            return t('fl_run_pair', step.name || step.label, step.refusal ? t('fl_trial_failed') : t(step.idle ? 'fl_trial_idle' : 'fl_trial_walked'));
         }).join('. ') || t('fl_trial_on'));
     }
 

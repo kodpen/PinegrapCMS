@@ -19,7 +19,7 @@ description: The whole-flow trial on the Flows canvas (FE10b, #11356): Try in th
 - A person's box (task, approval, Pinegrap AI, agent) with two or more `choices` gets an "Outcome" select; a change keeps it in `trial.outcomes` and walks on from the box after it.
 
 ## What marks the canvas?
-- `trialMarks(steps, shown, edges)` (pure, tested): walked boxes `done` with their outcome, a Wait (`delay`) `passed`, a failed one `failed`, the step in turn `next`; the arrows taken are a walked box's outcome and `always` unless it failed.
+- `trialMarks(steps, shown, edges)` (pure, tested): walked boxes `done` with their outcome, a message with nobody to go to `idle` ("Sends nothing", warning tone, `workspace-flows-editor-fit.md`), a Wait (`delay`) `passed`, a failed one `failed`, the step in turn `next`; the arrows taken are a walked box's outcome and `always` unless it failed.
 - `paintTrial()` after `paintRun()` in `fillBox()`: the run-state tone (`TRIAL_MARKS`: done, skipped, failed, running) and a badge with a mark and word: "Tried", "Passed", "Would fail", "Next"; a box with several outcomes says the one it left on (a condition's Yes or No).
 - `drawEdges()` gives the taken arrows `wsf-edge-taken`; `.wsf-trial` shares the run view's rules in `backend.src.css`: taken green, others faint.
 

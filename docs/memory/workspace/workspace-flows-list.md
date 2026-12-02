@@ -4,7 +4,8 @@ description: The Flows screen's flow list (#3172, #3222): table, start words wit
 ---
 
 ## What is it?
-- The flow list, full width in place of the editor (`showNone()` → `listing(true)`, `drawFlows()`); a missing or unreachable `?flow=` shows it too, and so does deleting a flow. A table: Flow (row header, a button that opens it; a click on the row too), How it starts (V2's line icon of the start box and `start_text`, else the kind's name), State (`statusBadge()`), Last run (`runFlag()`, its link opens the flow then the run), Home channel (`#name`). Phones: stacked rows, each value under its column's name (`data-label`).
+- The flow list, full width in place of the editor (`showNone()` → `listing(true)`, `drawFlows()`); a missing or unreachable `?flow=` shows it too, and so does deleting a flow. A table: Flow (row header, a button that opens it; a click on the row too), How it starts (V2's line icon of the start box and `start_text`, else the kind's name), State (`statusBadge()`), Last run (`runFlag()`, its link opens the flow then the run), Home channel (`#name`).
+- Phones: stacked rows, each value under its column's name (`data-label`). No top margin (`workspace-flows-editor-fit.md`).
 
 ## How is it searched and filtered?
 - A search field (every word in name, sentence or channel) and chips `CHIPS` (All, Time, By hand, Event, Join, Draft): a `pg-seg pg-seg-wrap` of `aria-pressed` `pg-seg-item` buttons, each count a `pg-seg-count` (WL3, #11360), whose counts follow the search (`listCounts()`, `listMatches()`; Node test in the canvas test). They replace the start select of #2391.

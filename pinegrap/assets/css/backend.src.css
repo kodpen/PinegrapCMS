@@ -29811,6 +29811,39 @@ button.ws-ack-count:hover {
 .wsf-bar .wsf-save {
   white-space: nowrap;
 }
+.wsf-bar-break {
+  display: none;
+}
+/* Short of room from 768 px, the view switch gives way first: its icons
+   only, the labels kept for screen readers and as tooltips. */
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .wsf-view .pg-seg-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Still short of room, the bar takes two rows: the flow, its state and
+   Publish and ⋯ on the first, the view switch and the tools on the second,
+   so Publish never stands alone on a row of its own. */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .wsf-bar .wsf-name { flex: 1 1 8rem; min-width: 0; }
+  .wsf-bar > .wsf-view,
+  .wsf-bar > .wsf-view ~ * { order: 3; }
+  .wsf-bar > .wsf-view { margin-inline: 0; }
+  .wsf-bar > .wsf-view + * { margin-left: auto; }
+  .wsf-bar > .wsf-view ~ .wsf-bar-break {
+    display: block;
+    flex-basis: 100%;
+    order: 2;
+    height: 0;
+  }
+  .wsf-bar > .wsf-view ~ .wsf-bar-end { order: 1; }
+  .wsf-bar > .wsf-view ~ .wsf-bar-break + .wsf-bar-end { margin-left: auto; }
+}
 /* The whole Flows editor in a full-screen layer over a channel (flowLayer()
    in workspace.js): its bar, then the editor filling the rest; the page
    beneath does not scroll while it is open. Native dialogs sit in the top
@@ -29918,6 +29951,11 @@ html.ws-flow-layer-on body {
   }
   .wsf-app.wsf-side-open .wsf-strip {
     left: calc((100% - 334px) / 2);
+  }
+  /* The List view beside an open card (a run's, a trial's): the rows end
+     before it, so none lies under it. */
+  .wsf-app.wsf-outlined.wsf-side-open .wsf-outline {
+    margin-right: 334px;
   }
 }
 /* A window of the bar (barWindow()): the flow's facts under the chevron
@@ -30101,6 +30139,11 @@ html.ws-flow-layer-on body {
 }
 .wsf-flows-search {
   flex: 0 1 18rem;
+}
+/* The table starts under the search and the chips: the 3rem the panel
+   gives a .table on a page would leave an empty band above it. */
+.wsf-flow-table {
+  margin-top: 0;
 }
 .wsf-flow-table th,
 .wsf-flow-table td {
@@ -31010,11 +31053,29 @@ html.ws-flow-layer-on body {
   flex: 1 1 auto;
   min-width: 0;
 }
+/* A run's or a trial's badge never cuts the kind: when both do not fit on
+   the head's line the badge wraps onto a line of its own, and the short
+   line under the title gives way to it (the column wraps it out of the
+   card, which is 72 px high for the arrows; the tooltip keeps it). */
+.pgc-node.wsf-card .wsf-node-text {
+  display: flex;
+  flex-flow: column wrap;
+  overflow: hidden;
+}
+.pgc-node.wsf-card .wsf-node-text > * {
+  flex: none;
+  width: 100%;
+}
 .pgc-node.wsf-card .wsf-node-head {
-  gap: 4px;
-  height: 14px;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  min-height: 14px;
   font-weight: 650;
+  line-height: 14px;
   letter-spacing: .06em;
+}
+.pgc-node.wsf-card .wsf-node-head .wsf-node-kind {
+  max-width: 100%;
 }
 .pgc-node.wsf-card :is(.wsf-run-badge, .wsf-ai-badge) {
   padding-block: 0;
@@ -32366,7 +32427,9 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   white-space: nowrap;
 }
 .pgc-node .wsf-run-badge {
+  max-width: 100%;
   margin-left: auto;
+  overflow: hidden;
   font-size: 10px;
 }
 /* A run's flag (runFlag()): Completed green, Waiting amber, Running blue,
@@ -32651,7 +32714,6 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .wsf-flow-table th,
   .wsf-flow-table td { display: block; padding: .2rem 0; border: 0; }
   .wsf-flow-table td::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--pg-fg-2); }
-  .wsf-flow-table .wsf-flow-start-in { display: block; }
 }
 /* ── /Workspace ── */
 /* A scheduled action drawn read-only in the Scheduled actions section of

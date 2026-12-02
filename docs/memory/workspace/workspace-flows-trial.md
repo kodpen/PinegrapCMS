@@ -4,7 +4,7 @@ description: A flow's draft tried from start to end without running it (ws_flow_
 ---
 
 ## What does it do?
-- `ws_flow_trial($viewer, $flow, $data)` in `includes/workspace/flow_trial.php` walks the **draft** from its start box as a run walks it (`ws_flow_walk()` over a state kept in memory) and answers every step: `record` (type, id or null), `steps` (node_id, kind, label, name, status done or failed, outcome, choices, said, refusal, texts, empty, next, values), `skipped` (box ids passed by), `state` (`ws_flow_run_state()`: done or failed).
+- `ws_flow_trial($viewer, $flow, $data)` in `includes/workspace/flow_trial.php` walks the **draft** from its start box as a run walks it (`ws_flow_walk()` over a state kept in memory) and answers every step: `record` (type, id or null), `steps` (node_id, kind, label, name, status done or failed, outcome, choices, said, refusal, texts, empty, idle, next, values), `skipped` (box ids passed by), `state` (`ws_flow_run_state()`: done or failed).
 - Nothing is sent, written or kept: the screen sends the record and the outcomes chosen so far, the server walks again each time.
 - Each box is answered by `ws_flow_box_try()` itself, called with `data.trial` = the stand-in run, the values carried so far and what the texts read (`fill`). Only `ws_flow_trial()` passes `trial`; the panel action and the API build their `$data` without it.
 
