@@ -503,7 +503,7 @@ function test_comments_widget_designer_template_install_copies_keys()
 	}
 
 	$install = comments_widget_designer_test_php_body('pg_design_template_install');
-	$prepare = comments_widget_designer_test_php_body('pg_design_template_prepare');
+	$prepare = comments_widget_designer_test_php_body('pg_design_template_prepare_from');
 	pg_assert_contains('pg_design_template_page_comments(', $prepare, 'prepare builds the comments with the helper');
 
 	foreach (array_keys(pg_design_template_page_comments(array(), array())) as $key) {

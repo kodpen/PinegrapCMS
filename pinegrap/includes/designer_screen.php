@@ -621,6 +621,9 @@ function pg_designer_screen_render($ctx)
                 <input type="hidden" name="style_framework" value="' . h($sd_framework['key']) . '">
                 <input type="hidden" name="style_template" value="' . h(isset($style['template']) ? $style['template'] : '') . '">
                 <input type="hidden" name="style_template_version" value="' . h(isset($style['template_version']) ? $style['template_version'] : '') . '">
+                <!-- A new design not opened from a template: the layouts of the
+                     feature pages the site is missing, built on save. -->
+                ' . (($mode !== 'edit' && empty($ctx['template']) && empty($style['template']) && function_exists('pg_feature_pages_editor_field')) ? pg_feature_pages_editor_field() : '') . '
                 <!-- The look and the colour palette (Settings, Design). -->
                 <input type="hidden" name="style_look" id="sd-style-look" value="' . h(isset($style['look']) ? pg_design_look_key($style['look']) : '') . '">
                 <input type="hidden" name="style_palette" id="sd-style-palette" value="' . h(isset($style['palette']) ? pg_design_palette_key($style['palette']) : '') . '">
@@ -3804,6 +3807,10 @@ function pg_designer_screen_post($ctx)
     if (!pg_multi_page_design_ready() && isset($pages[0]['tree_json'])) {
         $style_data['style_tree_json'] = (string)$pages[0]['tree_json'];
     }
+    // A new design not opened from a template gets the feature pages the
+    // site is missing, once its own pages are written (below).
+    $feature_pages_due = ($mode !== 'edit' && $style_id <= 0 && $can_write_design
+        && $style_data['template'] === '' && isset($_POST['feature_starters']));
     if ($can_write_design) {
         // One trail line per save that changed the design's row; a save of
         // pages alone leaves the row as it was and writes none.
@@ -4000,6 +4007,19 @@ function pg_designer_screen_post($ctx)
     }
     foreach ($cf_plan['again'] as $cf_page_id) {
         pg_cf_reconcile_page_form($cf_page_id, $user['id'], pg_designer_resolve_tab_values($cf_jobs[$cf_page_id], $tab_ids));
+    }
+
+    // The feature pages the site is missing (sign-in, account, search; the
+    // shop's with the shop), from hello-pinegrap into this design: every
+    // start but a whole template leaves them out (pg_feature_pages_write()).
+    if ($feature_pages_due && $written) {
+        $fp_starters = json_decode((string)$_POST['feature_starters'], true);
+        $fp = pg_feature_pages_write($style_id, $user, is_array($fp_starters) ? $fp_starters : array());
+        if ($fp['error'] !== '') {
+            $warnings[] = $fp['error'];
+        } elseif ($fp['titles']) {
+            $notes[] = lang(array('string' => 'The pages the site was missing were added to the design: {var:1}.', 'vars' => array(implode(', ', $fp['titles']))));
+        }
     }
 
     // A converted classic style's folder pages, when the editor's "Also

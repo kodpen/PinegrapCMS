@@ -18,12 +18,12 @@ description: Census ND1 (sandbox): where a new site's sign-in, account, cart, se
 - E-mails: a designed widget's `*_email_page_id` chooses the page; with none the software sends its built-in text.
 
 ## What does a site with no pages answer? (measured)
-- `/` 404 until a page is marked home. `my_account.php` 302 to `/` (so 404): `go(get_page_type_url('my account'))` gets false.
+- `/` 404 until a page is marked home. `my_account.php` went 302 to `/` (so 404) before ND9.
 - forgot password, change password, registration entrance, logout and shopping cart: 200, the software's plain screens with no design.
 - Site sign-in: the panel's sign-in form. Site search: no search results page, so nothing to search on.
 
 ## What does this mean for a start on the first day?
 - Only a template start gives a site the account, search and (for 30 templates) shop pages. Any other start leaves the person adding the widgets by hand, or the plain screens above answering.
-- So the steps after ND2 need a source for those pages whatever the start: the architect's call (plan `new-site-design-choice`).
+- Since ND9 the first save of a design from any other start writes the missing pages from hello-pinegrap, and `my_account.php` no longer answers 404 (`designer/new-design-feature-pages.md`).
 
 Related: docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/new-site-census-deletes.md, docs/memory/platform/design-template-install-at-setup.md, docs/memory/designer/system-widget-page-types.md
