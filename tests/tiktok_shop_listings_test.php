@@ -224,6 +224,60 @@ function test_tiktok_shop_listing_edits_the_product_an_earlier_send_made()
 	pg_assert_same('1729592969712207012', $last['body']['skus'][0]['id'], 'the SKU kept by its id');
 }
 
+// Search Products answering page 1 (a deleted product with the codes and a
+// next page token) and, for that token, page 2 (products-search.json).
+function tiktok_listings_test_paged_call($routes, &$calls)
+{
+	$inner = tiktok_listings_test_call($routes, $calls);
+
+	return function ($method, $path, $query = array(), $body = null, $options = array()) use ($inner, &$calls) {
+		if (($method . ' ' . $path) !== 'POST /product/202502/products/search') {
+			return call_user_func($inner, $method, $path, $query, $body, $options);
+		}
+
+		$calls[] = array('key' => $method . ' ' . $path, 'query' => $query, 'body' => $body, 'options' => $options);
+		$name = (isset($query['page_token']) && ($query['page_token'] === 'b2Zmc2V0PTE=')) ? 'products-search.json' : 'products-search-page-1.json';
+
+		return array('ok' => true, 'status' => 200, 'data' => tiktok_listings_test_fixture($name), 'error' => '');
+	};
+}
+
+function test_tiktok_shop_listing_finds_the_product_on_a_later_search_page()
+{
+	$calls = array();
+	$call = tiktok_listings_test_paged_call(array(
+		'POST /product/202309/images/upload'               => array(200, 'image-upload.json'),
+		'PUT /product/202309/products/1729592969712207008' => array(200, 'product-created.json'),
+	), $calls);
+
+	$items = array(
+		tiktok_listings_test_item('SOCK-RED-M', '1729592969712207123', 12),
+		tiktok_listings_test_item('SOCK-BLUE-M', '1729592969712207124', 3),
+	);
+
+	$result = mp_tiktok_shop_create_listings(tiktok_listings_test_account(), $items, $call, 1, 'tiktok_listings_test_read', tiktok_listings_test_sales());
+
+	pg_assert_true($result['ok']);
+	pg_assert_same('b2Zmc2V0PTE=', $calls[1]['query']['page_token'], 'the second page is asked for');
+	$last = end($calls);
+	pg_assert_same('PUT /product/202309/products/1729592969712207008', $last['key'], 'the live product on page 2 is edited, no second one made');
+}
+
+function test_tiktok_shop_listing_status_reads_every_search_page()
+{
+	$calls = array();
+	$call = tiktok_listings_test_paged_call(array(), $calls);
+
+	$result = mp_tiktok_shop_listing_status(tiktok_listings_test_account(), array('SOCK-RED-M', 'HAT-01'), $call);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(array('state' => 'approved', 'content_id' => '1729592969712207008'), $result['data']['listings']['SOCK-RED-M']);
+	pg_assert_same('pending', $result['data']['listings']['HAT-01']['state']);
+	pg_assert_same(2, count(array_filter($calls, function ($one) {
+		return $one['key'] === 'POST /product/202502/products/search';
+	})), 'two pages, then the last page\'s empty token stops');
+}
+
 function test_tiktok_shop_listing_refuses_before_any_call()
 {
 	$calls = array();

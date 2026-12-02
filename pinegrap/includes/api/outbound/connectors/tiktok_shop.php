@@ -58,6 +58,12 @@ if (!defined('PG_TIKTOK_SHOP_PUSH_BUDGET')) {
 	define('PG_TIKTOK_SHOP_PUSH_BUDGET', 20);
 }
 
+// Pages of one Search Products read at most: a hundred codes can match more
+// than a hundred products, a deleted product keeping its seller SKUs.
+if (!defined('PG_TIKTOK_SHOP_SEARCH_PAGES')) {
+	define('PG_TIKTOK_SHOP_SEARCH_PAGES', 10);
+}
+
 function mp_tiktok_shop_connector() {
 
 	return array(
@@ -252,6 +258,68 @@ function mp_tiktok_shop_test_credentials($account, $call = null) {
 	}
 
 	return mp_tiktok_shop_read_choices($account, $call);
+
+}
+
+// The shop's products holding any of the seller SKUs $codes (Search
+// Products), from every page of the answer up to
+// PG_TIKTOK_SHOP_SEARCH_PAGES: array(ok, answer (the last call's), products
+// (data.products of each page, in order)). $between, given the answer, runs
+// before each further page (the pace of a stock and price batch).
+function mp_tiktok_shop_search_products($call, $cipher, $codes, $between = null) {
+
+	$products = array();
+
+	$token = '';
+
+	$answer = array('ok' => false, 'status' => 0, 'data' => array(), 'error' => '');
+
+	for ($page = 0; $page < PG_TIKTOK_SHOP_SEARCH_PAGES; $page++) {
+
+		$query = array('shop_cipher' => $cipher, 'page_size' => '100');
+
+		if ($token !== '') {
+
+			$query['page_token'] = $token;
+
+		}
+
+		$answer = call_user_func($call, 'POST', '/product/202502/products/search', $query, array('seller_skus' => array_values($codes)));
+
+		if (!$answer['ok']) {
+
+			return array('ok' => false, 'answer' => $answer, 'products' => $products);
+
+		}
+
+		$data = (isset($answer['data']['data']) && is_array($answer['data']['data'])) ? $answer['data']['data'] : array();
+
+		foreach ((isset($data['products']) && is_array($data['products'])) ? $data['products'] : array() as $product) {
+
+			$products[] = $product;
+
+		}
+
+		$next = pg_tiktok_shop_next_page_token($data);
+
+		// A token TikTok hands back unchanged would read the same page again.
+		if (($next === '') || ($next === $token)) {
+
+			break;
+
+		}
+
+		$token = $next;
+
+		if (($between !== null) && ($page + 1 < PG_TIKTOK_SHOP_SEARCH_PAGES)) {
+
+			call_user_func($between, $answer);
+
+		}
+
+	}
+
+	return array('ok' => true, 'answer' => $answer, 'products' => $products);
 
 }
 
@@ -638,16 +706,15 @@ function mp_tiktok_shop_create_listings($account, $items, $call = null, $rate = 
 
 	// The product an earlier send made, found by its seller SKUs: TikTok
 	// keeps no listing by SKU, and a second create would list it twice.
-	$search = call_user_func($call, 'POST', '/product/202502/products/search',
-		array('shop_cipher' => $shop['cipher'], 'page_size' => '100'), array('seller_skus' => $codes));
+	$search = mp_tiktok_shop_search_products($call, $shop['cipher'], $codes);
 
 	if (!$search['ok']) {
 
-		return mp_error(pg_tiktok_shop_error_text($search), pg_tiktok_shop_retry($search));
+		return mp_error(pg_tiktok_shop_error_text($search['answer']), pg_tiktok_shop_retry($search['answer']));
 
 	}
 
-	$found = pg_tiktok_shop_found_product(isset($search['data']['data']) ? $search['data']['data'] : array(), $codes);
+	$found = pg_tiktok_shop_found_product(array('products' => $search['products']), $codes);
 
 	$uris = array();
 
@@ -742,18 +809,15 @@ function mp_tiktok_shop_listing_status($account, $codes, $call = null) {
 
 	foreach (array_chunk($codes, 100) as $chunk) {
 
-		$search = call_user_func($call, 'POST', '/product/202502/products/search',
-			array('shop_cipher' => $shop['cipher'], 'page_size' => '100'), array('seller_skus' => $chunk));
+		$search = mp_tiktok_shop_search_products($call, $shop['cipher'], $chunk);
 
 		if (!$search['ok']) {
 
-			return mp_error(pg_tiktok_shop_error_text($search), pg_tiktok_shop_retry($search));
+			return mp_error(pg_tiktok_shop_error_text($search['answer']), pg_tiktok_shop_retry($search['answer']));
 
 		}
 
-		$products = (isset($search['data']['data']['products']) && is_array($search['data']['data']['products'])) ? $search['data']['data']['products'] : array();
-
-		foreach ($products as $product) {
+		foreach ($search['products'] as $product) {
 
 			$id = (is_array($product) && isset($product['id']) && is_scalar($product['id'])) ? trim((string)$product['id']) : '';
 
@@ -964,23 +1028,33 @@ function mp_tiktok_shop_push_stock_price($account, $rows, $call = null, $rate = 
 
 		}
 
-		$search = call_user_func($call, 'POST', '/product/202502/products/search',
-			array('shop_cipher' => $shop['cipher'], 'page_size' => '100'), array('seller_skus' => $chunk));
+		// Between pages the batch keeps the pace of its writes.
+		$search = mp_tiktok_shop_search_products($call, $shop['cipher'], $chunk, function ($answer) use ($sleep, $now) {
 
-		$pace = pg_tiktok_shop_pace($search, ($now === null) ? time() : (int)$now);
+			$pace = pg_tiktok_shop_pace($answer, ($now === null) ? time() : (int)$now);
+
+			if ((int)$pace['wait'] > 0) {
+
+				call_user_func($sleep, (int)$pace['wait']);
+
+			}
+
+		});
+
+		$pace = pg_tiktok_shop_pace($search['answer'], ($now === null) ? time() : (int)$now);
 
 		$wait = (int)$pace['wait'];
 
 		if (!$search['ok']) {
 
-			$retry = pg_tiktok_shop_retry($search);
+			$retry = pg_tiktok_shop_retry($search['answer']);
 
-			return mp_error(pg_tiktok_shop_error_text($search), $retry,
+			return mp_error(pg_tiktok_shop_error_text($search['answer']), $retry,
 				$retry ? array('retry_after' => ($pace['stop'] > 0) ? (int)$pace['stop'] : 30) : array());
 
 		}
 
-		$index = $index + pg_tiktok_shop_sku_index(isset($search['data']['data']) ? $search['data']['data'] : array());
+		$index = $index + pg_tiktok_shop_sku_index(array('products' => $search['products']));
 
 	}
 

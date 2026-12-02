@@ -146,6 +146,17 @@ function test_tiktok_shop_provider_hooks_are_called_by_the_connect_layer()
 	pg_assert_same('TikTok Shop: unsupported grant', $result['error']);
 }
 
+function test_tiktok_shop_setup_names_the_product_scope()
+{
+	// Categories, pictures, products, stock and prices are Product Basic
+	// calls: an app without that scope gets 105005 on each of them.
+	$setup = implode(' ', pg_tiktok_shop_provider()['setup']);
+
+	pg_assert_true(strpos($setup, 'Product Basic') !== false, 'the steps name the scope the listing calls need');
+	pg_assert_true(strpos($setup, 'Shop Authorized Information') !== false);
+	pg_assert_true(strpos($setup, 'Logistics Basic') !== false);
+}
+
 function test_tiktok_shop_purpose_and_registry_name_it()
 {
 	$purposes = pg_connect_purposes();

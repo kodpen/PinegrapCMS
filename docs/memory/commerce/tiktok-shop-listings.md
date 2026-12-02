@@ -22,7 +22,7 @@ module: tiktok_shop
 
 ## How are verdicts and the audit read?
 - An accepted call is every SKU's ok, no listing id: the mapping waits with `remote_id` '' and the listing read (`mp_sync_listing_states()`) asks `listing_status`. A refusal is every SKU's verdict with TikTok's code and message; no answer, 429, 5xx or TikTok's retry codes give the article back to the queue.
-- `mp_tiktok_shop_listing_status()`: Search Products by `seller_skus` (100 a call); `pg_tiktok_shop_listing_state()`: ACTIVATE approved with the product id as `remote_id`; SELLER_DEACTIVATED approved and noted locked; FAILED, PLATFORM_DEACTIVATED, FREEZE rejected with up to three `audit_failed_reasons` from one Get Product a product; DRAFT, PENDING, SCHEDULED pending; DELETED or not found unknown.
+- `mp_tiktok_shop_listing_status()`: Search Products (`tiktok-shop-search-products.md`); `pg_tiktok_shop_listing_state()`: ACTIVATE approved with the product id as `remote_id`; SELLER_DEACTIVATED approved and noted locked; FAILED, PLATFORM_DEACTIVATED, FREEZE rejected with up to three `audit_failed_reasons` from one Get Product a product; DRAFT, PENDING, SCHEDULED pending; DELETED or not found unknown.
 
 ## What is not verified?
 - Built in TT3 of `plans/sales-channels-global-steps.md` from Create Product, Edit Product, Upload Product Image, Search Products (202502) and Get Product (December 2026); fixtures `tests/fixtures/tiktok_shop/product-*.json`, `products-search*.json`, `image-upload.json`, `error-product-weight.json`; tests `tests/tiktok_shop_listings_test.php`.
