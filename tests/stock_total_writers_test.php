@@ -145,7 +145,6 @@ function test_stock_total_routed_writers_keep_their_old_write_without_locations(
 	$routed = array(
 		'includes/api/outbound/orders.php' => array(
 			"pg_stock_total_write(\$product_id, 'adjust', -\$quantity, 0, 'marketplace', \$order_ref);",
-			"pg_stock_total_write(\$product_id, 'adjust', \$units, 0, 'cancel', \$order_ref);",
 		),
 		'includes/erp/stock.php' => array(
 			"pg_stock_total_write((int) \$move['product_id'], 'adjust', \$delta, 0, 'erp', 'erp:' . (int) \$move['id']);",
@@ -174,23 +173,33 @@ function test_stock_total_routed_writers_keep_their_old_write_without_locations(
 	}
 }
 
-function test_stock_total_bundle_return_goes_back_to_the_order_location()
+function test_stock_total_order_put_back_goes_back_to_the_order_location()
 {
-	$bundles = stock_total_test_source('includes/fn/bundles.php');
-	$return = substr($bundles, (int) strpos($bundles, 'function pg_bundle_return_stock('));
-	$return = substr($return, 0, (int) strpos($return, "\n}\n"));
+	$sales = stock_total_test_source('includes/fn/stock_sales.php');
+	$put_back = substr($sales, (int) strpos($sales, 'function pg_order_stock_put_back('));
+	$put_back = substr($put_back, 0, (int) strpos($put_back, "\n}\n"));
+	$row = substr($sales, (int) strpos($sales, 'function pg_order_stock_put_back_row('));
+	$row = substr($row, 0, (int) strpos($row, "\n}\n"));
 
-	pg_assert_contains('$location_id = pg_stock_order_item_location($order_item_id);', $return, 'the location saved on the order');
-	pg_assert_contains("pg_stock_total_write(\$product_id, 'adjust', \$units, \$location_id, 'return',", $return, 'through the writer');
+	pg_assert_contains('$location_id = pg_stock_order_item_location(key($lines));', $put_back, 'the location saved on the order, for plain lines and components');
+	pg_assert_contains("pg_stock_total_write(\$product_id, 'adjust', \$units, \$location_id, 'cancel', \$ref);", $row, 'through the writer');
 
-	$writes = stock_total_test_writes($return);
+	$writes = stock_total_test_writes($row);
 	pg_assert_same(1, count($writes), 'one total write, for a site without locations');
 
 	foreach ($writes as $line) {
-		$end = (int) strpos($return, $line) + strlen($line);
-		$guard = strrpos(substr($return, 0, $end), 'if ($written === null) {');
+		$end = (int) strpos($row, $line) + strlen($line);
+		$guard = strrpos(substr($row, 0, $end), 'if ($written === null) {');
 		pg_assert_true(($guard !== false) && ($end - (int) $guard < 300), 'the total write is the no-locations branch: ' . $line);
 	}
+
+	// A restore's take: the total only when pg_stock_sale_take() answers null.
+	$again = substr($sales, (int) strpos($sales, 'function pg_order_stock_take_again_row('));
+	$again = substr($again, 0, (int) strpos($again, "\n}\n"));
+	$writes = stock_total_test_writes($again);
+	pg_assert_same(1, count($writes), 'one total write in the take-again');
+	$end = (int) strpos($again, $writes[0]);
+	pg_assert_true(strrpos(substr($again, 0, $end), 'if ($sale === null) {') !== false, 'the take-again\'s total write is the no-locations branch');
 
 	$sales = stock_total_test_source('includes/fn/stock_sales.php');
 	$pick = substr($sales, (int) strpos($sales, 'function pg_stock_order_item_location('));
@@ -213,8 +222,8 @@ function test_stock_total_source_pin_of_every_total_writer()
 		// The scan screens: the total only when pg_stock_scan() answers null.
 		'barcode_decrease_inventory.php'             => 1,
 		'barcode_increase_inventory.php'             => 1,
-		// Marketplace take and cancellation: pg_stock_total_write().
-		'includes/api/outbound/orders.php'           => 2,
+		// Marketplace take: pg_stock_total_write().
+		'includes/api/outbound/orders.php'           => 1,
 		// The inventory API: pg_stock_change_from_row() with locations.
 		'includes/api/resources/inventory.php'       => 1,
 		// ERP documents and counts: pg_stock_total_write().
@@ -224,16 +233,18 @@ function test_stock_total_source_pin_of_every_total_writer()
 		'includes/explorer/handle_catalog_edit.php'  => 1,
 		// The bulk edit writes by location when the site has them.
 		'includes/explorer/handle_products_bulk.php' => 3,
-		// A bundle's cached stock (worked out from its components), its
-		// components' take (gated by pg_stock_sale_take()) and their return
-		// (gated by pg_stock_total_write()).
-		'includes/fn/bundles.php'                    => 3,
+		// A bundle's cached stock (worked out from its components) and its
+		// components' take (gated by pg_stock_sale_take()).
+		'includes/fn/bundles.php'                    => 2,
 		// Completion: the total only when pg_stock_sale_take() answers null.
 		'includes/fn/order_completion.php'           => 1,
 		// The import's untracked product, which has no rows.
 		'includes/fn/stock_location_screens.php'     => 1,
 		// The writer itself.
 		'includes/fn/stock_locations.php'            => 3,
+		// A cancel's put-back (gated by pg_stock_total_write()) and a
+		// restore's take (gated by pg_stock_sale_take()).
+		'includes/fn/stock_sales.php'                => 2,
 		// Workspace stock: pg_stock_total_write().
 		'includes/workspace/changes.php'             => 1,
 	);

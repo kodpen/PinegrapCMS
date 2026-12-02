@@ -671,3 +671,379 @@ function pg_stock_scan_location_field()
             <select class="form-ghost" id="scanner_location_input" aria-label="' . h(lang('Stock Location')) . '">' . $options . '</select>
         </label>';
 }
+
+/**
+ * Whether a table records the units a cancel put back (stock_returned, step
+ * 11.0.299): order_items or order_item_components.
+ *
+ * @param string $table
+ * @return bool
+ */
+function pg_stock_returned_ready($table)
+{
+    return function_exists('pg_schema_has') && pg_schema_has((string) $table, 'stock_returned');
+}
+
+/**
+ * The statement that records a put-back on a row: stock_taken goes down by
+ * the units (a row with nothing recorded, which gave its whole quantity, is
+ * left at 0, so a second cancel gives nothing) and stock_returned goes up by
+ * them. '' when there is nothing to write. Pure.
+ *
+ * @param string $table        order_items or order_item_components
+ * @param int    $id
+ * @param int    $units        units put back
+ * @param bool   $has_taken    the table has stock_taken
+ * @param bool   $has_returned the table has stock_returned
+ * @return string
+ */
+function pg_stock_put_back_sql($table, $id, $units, $has_taken, $has_returned)
+{
+    $units = (int) $units;
+
+    if (((int) $id <= 0) || ($units <= 0) || !in_array($table, array('order_items', 'order_item_components'), true) || (!$has_taken && !$has_returned)) {
+        return '';
+    }
+
+    $set = array();
+
+    if ($has_taken) {
+        $set[] = "stock_taken = GREATEST(0, CAST(COALESCE(stock_taken, " . $units . ") AS SIGNED) - " . $units . ")";
+    }
+
+    if ($has_returned) {
+        $set[] = "stock_returned = COALESCE(stock_returned, 0) + " . $units;
+    }
+
+    return "UPDATE " . $table . " SET " . implode(', ', $set) . " WHERE id = '" . (int) $id . "'";
+}
+
+/**
+ * How many units a restore takes again: the smaller of what the cancel put
+ * back and what the stock holds now, never below 0. Pure.
+ *
+ * @param mixed $returned  the row's stock_returned
+ * @param int   $available the stock now (at the order's location with locations)
+ * @return int
+ */
+function pg_stock_take_again_amount($returned, $available)
+{
+    return max(0, min((int) $returned, (int) $available));
+}
+
+/**
+ * The statement that records a restore's take on a row: stock_taken goes up
+ * by what was taken and stock_returned is cleared, so the row holds its stock
+ * again and a second restore takes nothing. Pure.
+ *
+ * @param string $table order_items or order_item_components
+ * @param int    $id
+ * @param int    $taken
+ * @return string '' for a row that is not one
+ */
+function pg_stock_take_again_sql($table, $id, $taken)
+{
+    if (((int) $id <= 0) || !in_array($table, array('order_items', 'order_item_components'), true)) {
+        return '';
+    }
+
+    return "UPDATE " . $table . " SET stock_taken = COALESCE(stock_taken, 0) + " . max(0, (int) $taken) . ", stock_returned = NULL WHERE id = '" . (int) $id . "'";
+}
+
+/**
+ * Whether a put-back or a take-again on an order stays quiet (stamp and
+ * marketplace queue, no inventory.changed or stock.low): only where the
+ * order's own take was quiet, a marketplace order's plain line
+ * (mp_order_take_stock(), the catalogue bulk rule). A bundle's components
+ * announce on every order, as pg_bundle_take_stock() announces them. Pure.
+ *
+ * @param string $source
+ * @param bool   $component a bundle line's component row
+ * @return bool
+ */
+function pg_stock_put_back_quiet($source, $component)
+{
+    return ((string) $source === 'marketplace') && !$component;
+}
+
+/**
+ * The active lines of an order with their product and, for a bundle line,
+ * the component rows it was sold with: the rows a put-back and a take-again
+ * work on. A line saved for later took nothing and is left out.
+ *
+ * @param int $order_id
+ * @return array lines with product_id, quantity, stock_taken, stock_returned,
+ *               inventory, inventory_quantity, name, short_description and
+ *               components (the same keys plus per-bundle quantity)
+ */
+function pg_order_stock_lines($order_id)
+{
+    $order_id = (int) $order_id;
+    $columns = function ($table) {
+        return (pg_stock_taken_ready($table) ? $table . '.stock_taken' : 'NULL AS stock_taken') . ', '
+            . (pg_stock_returned_ready($table) ? $table . '.stock_returned' : 'NULL AS stock_returned');
+    };
+
+    $lines = array();
+
+    foreach ((array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, " . $columns('order_items') . ",
+            products.inventory, products.inventory_quantity, products.name, products.short_description
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id") as $line) {
+        $line['components'] = array();
+        $lines[(int) $line['id']] = $line;
+    }
+
+    if (!$lines || !function_exists('pg_bundles_ready') || !pg_bundles_ready()) {
+        return $lines;
+    }
+
+    foreach ((array) db_items("SELECT order_item_components.id, order_item_components.order_item_id, order_item_components.product_id, order_item_components.quantity, " . $columns('order_item_components') . ",
+            products.inventory, products.inventory_quantity, products.name, products.short_description
+        FROM order_item_components
+        INNER JOIN products ON products.id = order_item_components.product_id
+        WHERE order_item_components.order_id = '" . $order_id . "'
+        ORDER BY order_item_components.id") as $component) {
+        if (isset($lines[(int) $component['order_item_id']])) {
+            $lines[(int) $component['order_item_id']]['components'][] = $component;
+        }
+    }
+
+    return $lines;
+}
+
+/**
+ * Tell the site about a put-back or a take-again on a product: quiet where
+ * pg_stock_put_back_quiet() says so, else as a sale's take is announced.
+ *
+ * @param int        $product_id
+ * @param int        $before   stock before the write
+ * @param string     $source
+ * @param bool       $component
+ * @param array|null $location id, name, quantity left there
+ * @return void
+ */
+function pg_order_stock_announce($product_id, $before, $source, $component, $location)
+{
+    if (pg_stock_put_back_quiet($source, $component)) {
+        // The stamp lets a system syncing with GET /products?updated_since=
+        // list the product; the marketplace queue goes first.
+        db("UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . (int) $product_id . "'");
+        pg_marketplace_product_changed($product_id, 1);
+
+        return;
+    }
+
+    pg_product_stock_changed($product_id, $before, null, $source, $location);
+}
+
+/**
+ * Put back one row's units: the line's own product, or one component of a
+ * bundle line. Untracked products are skipped; only what the sale took goes
+ * back (pg_stock_taken_put_back()), the whole asked quantity once when
+ * nothing was recorded.
+ *
+ * @param string $table       order_items or order_item_components
+ * @param array  $row         a row of pg_order_stock_lines()
+ * @param int    $asked       units the row asked for
+ * @param int    $location_id 0 = the default location
+ * @param string $source
+ * @param string $ref
+ * @return int units put back
+ */
+function pg_order_stock_put_back_row($table, array $row, $asked, $location_id, $source, $ref)
+{
+    if ((string) $row['inventory'] !== '1') {
+        return 0;
+    }
+
+    $product_id = (int) $row['product_id'];
+    $units = pg_stock_taken_put_back($row['stock_taken'], $asked);
+
+    if ($units === 0) {
+        return 0;
+    }
+
+    // Read now, not from the order's first read: a product on two rows of
+    // one order has moved since.
+    $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
+    $location = null;
+    $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'cancel', $ref);
+
+    if ($written === null) {
+        db("UPDATE products SET inventory_quantity = inventory_quantity + " . $units . " WHERE id = '" . $product_id . "'");
+    } elseif (empty($written['ok'])) {
+        return 0;
+    } else {
+        $before = (int) $written['total_before'];
+        $location = array(
+            'id'       => (int) $written['location_id'],
+            'name'     => pg_stock_location_name($written['location_id']),
+            'quantity' => (int) $written['after'],
+        );
+    }
+
+    $sql = pg_stock_put_back_sql($table, $row['id'], $units, pg_stock_taken_ready($table), pg_stock_returned_ready($table));
+
+    if ($sql !== '') {
+        db($sql);
+    }
+
+    db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0)");
+
+    pg_order_stock_announce($product_id, $before, $source, ($table === 'order_item_components'), $location);
+
+    return $units;
+}
+
+/**
+ * Put back in the stock what a cancelled order took. Active lines only; a
+ * bundle line gives back the components it was sold with, a plain line its
+ * product; both go to the order's own location (the default when it names
+ * none). Each row's stock_taken goes down and its stock_returned up by the
+ * units, so a second call gives nothing.
+ *
+ * @param int    $order_id
+ * @param string $source the writer, for pg_product_stock_changed()
+ * @return int units put back
+ */
+function pg_order_stock_put_back($order_id, $source)
+{
+    $lines = pg_order_stock_lines($order_id);
+
+    if (!$lines) {
+        return 0;
+    }
+
+    $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+    $location_id = pg_stock_order_item_location(key($lines));
+    $units = 0;
+
+    foreach ($lines as $line) {
+        $quantity = max(1, (int) $line['quantity']);
+
+        if ($line['components']) {
+            foreach ($line['components'] as $component) {
+                $units += pg_order_stock_put_back_row('order_item_components', $component, max(1, (int) $component['quantity']) * $quantity, $location_id, $source, $ref);
+            }
+
+            continue;
+        }
+
+        $units += pg_order_stock_put_back_row('order_items', $line, $quantity, $location_id, $source, $ref);
+    }
+
+    return $units;
+}
+
+/**
+ * Take again one row's put-back units, as far as the stock holds.
+ *
+ * @param string $table
+ * @param array  $row         a row of pg_order_stock_lines()
+ * @param int    $location_id 0 = the default location
+ * @param string $source
+ * @param string $ref
+ * @return array taken, short
+ */
+function pg_order_stock_take_again_row($table, array $row, $location_id, $source, $ref)
+{
+    $returned = max(0, (int) $row['stock_returned']);
+
+    if ($returned === 0) {
+        return array('taken' => 0, 'short' => 0);
+    }
+
+    $product_id = (int) $row['product_id'];
+
+    // A product that stopped tracking stock has none to take: the record
+    // is cleared and nothing counts as short.
+    if ((string) $row['inventory'] !== '1') {
+        db(pg_stock_take_again_sql($table, $row['id'], 0));
+
+        return array('taken' => 0, 'short' => 0);
+    }
+
+    $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
+    $location = null;
+    $sale = pg_stock_sale_take($product_id, $returned, $location_id, 'checkout', $ref);
+
+    if ($sale === null) {
+        $taken = pg_stock_take_again_amount($returned, $before);
+
+        if ($taken > 0) {
+            db("UPDATE products SET inventory_quantity = GREATEST(0, CAST(inventory_quantity AS SIGNED) - " . $taken . ") WHERE id = '" . $product_id . "'");
+        }
+    } else {
+        $taken = max(0, (int) $sale['taken']);
+        $location = $sale['location'];
+    }
+
+    db(pg_stock_take_again_sql($table, $row['id'], $taken));
+
+    if ($taken > 0) {
+        // Taking the last units raises the out-of-stock warning once, as a
+        // sale does.
+        db("UPDATE products SET out_of_stock = '1', out_of_stock_timestamp = UNIX_TIMESTAMP()
+            WHERE id = '" . $product_id . "' AND inventory_quantity <= 0 AND out_of_stock != '1'");
+
+        if ((mysqli_affected_rows(db::$con) > 0) && function_exists('create_notification')) {
+            if (function_exists('pg_page_cache_mark_dirty')) {
+                pg_page_cache_mark_dirty();
+            }
+
+            create_notification(array(
+                'action'     => 'out_stock',
+                'type'       => 'warning',
+                'title'      => $row['name'] . ' - ' . $row['short_description'],
+                'product_id' => $product_id));
+        }
+
+        pg_order_stock_announce($product_id, $before, $source, ($table === 'order_item_components'), $location);
+    }
+
+    return array('taken' => $taken, 'short' => $returned - $taken);
+}
+
+/**
+ * Take again what a cancel put back, for an order being restored: every
+ * line and component row with stock_returned above 0 takes the smaller of
+ * that and the stock now, at the order's location. The stored component
+ * rows are used as they are (pg_bundle_take_stock() would add new ones).
+ *
+ * @param int    $order_id
+ * @param string $source the writer, for pg_product_stock_changed()
+ * @return array taken (units taken again), short (units the stock could not give)
+ */
+function pg_order_stock_take_again($order_id, $source)
+{
+    $result = array('taken' => 0, 'short' => 0);
+
+    if (!pg_stock_returned_ready('order_items')) {
+        return $result;
+    }
+
+    $lines = pg_order_stock_lines($order_id);
+
+    if (!$lines) {
+        return $result;
+    }
+
+    $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . (int) $order_id . "'");
+    $location_id = pg_stock_order_item_location(key($lines));
+
+    foreach ($lines as $line) {
+        $rows = $line['components'] ? $line['components'] : array($line);
+        $table = $line['components'] ? 'order_item_components' : 'order_items';
+
+        foreach ($rows as $row) {
+            $row_result = pg_order_stock_take_again_row($table, $row, $location_id, $source, $ref);
+            $result['taken'] += $row_result['taken'];
+            $result['short'] += $row_result['short'];
+        }
+    }
+
+    return $result;
+}

@@ -82,13 +82,16 @@ function test_stock_taken_every_taker_records_and_every_cancel_reads()
 	pg_assert_contains('pg_bundle_take_stock(', stock_taken_test_function('includes/fn/order_completion.php', 'pg_order_complete_line_stock'), 'checkout and counter sale');
 	pg_assert_contains('pg_bundle_take_stock(', stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_take_stock'), 'marketplace');
 
-	foreach (array(array('includes/fn/bundles.php', 'pg_bundle_return_stock', 'order_item_components'), array('includes/api/outbound/orders.php', 'mp_order_return_stock', 'order_items')) as $reader) {
-		$body = stock_taken_test_function($reader[0], $reader[1]);
+	// One put-back serves a line and a bundle's components: it gives only
+	// what was taken and records it, so a second cancel gives nothing.
+	$body = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_row');
 
-		pg_assert_contains('pg_stock_taken_put_back(', $body, $reader[1] . ' puts back only what was taken');
-		pg_assert_contains("pg_stock_taken_returned('" . $reader[2] . "'", $body, $reader[1] . ' lowers what was taken, so a second cancel gives nothing');
-		pg_assert_contains('if ($units === 0)', $body, $reader[1] . ': nothing taken, nothing written or announced');
-	}
+	pg_assert_contains('pg_stock_taken_put_back(', $body, 'puts back only what was taken');
+	pg_assert_contains('pg_stock_put_back_sql($table,', $body, 'lowers what was taken and records what went back');
+	pg_assert_contains('if ($units === 0)', $body, 'nothing taken, nothing written or announced');
+	pg_assert_contains("pg_order_stock_put_back_row('order_items'", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back'));
+	pg_assert_contains("pg_order_stock_put_back_row('order_item_components'", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back'));
+	pg_assert_contains("pg_order_stock_put_back(\$order_id, 'marketplace')", stock_taken_test_function('includes/api/outbound/orders.php', 'mp_order_return_stock'), 'the marketplace cancel is a call to it');
 
 	// The record and the lowering touch only these two tables.
 	pg_assert_contains("in_array(\$table, array('order_items', 'order_item_components'), true)", stock_taken_test_function('includes/fn/stock_sales.php', 'pg_stock_taken_record'));
@@ -152,21 +155,13 @@ function test_stock_taken_zero_writes_and_announces_nothing()
 {
 	pg_assert_same(0, pg_stock_taken_put_back(0, 5));
 
-	$readers = array(
-		array('includes/api/outbound/orders.php', 'mp_order_return_stock', array('pg_stock_total_write(', 'inventory_quantity = inventory_quantity +', 'pg_marketplace_product_changed(')),
-		array('includes/fn/bundles.php', 'pg_bundle_return_stock', array('pg_stock_total_write(', 'inventory_quantity = inventory_quantity +', 'pg_product_stock_changed(')),
-	);
+	$body = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_row');
+	$skip = strpos($body, 'if ($units === 0) {');
 
-	foreach ($readers as $reader) {
-		$body = stock_taken_test_function($reader[0], $reader[1]);
-		$skip = strpos($body, 'if ($units === 0) {');
+	pg_assert_true($skip !== false, 'a row that took nothing is skipped');
 
-		pg_assert_true($skip !== false, $reader[1] . ' skips a line that took nothing');
-
-		foreach ($reader[2] as $after) {
-			pg_assert_true(strpos($body, $after, (int) $skip) !== false, $reader[1] . ': ' . $after . ' comes after the skip');
-			pg_assert_true(strpos($body, $after) > $skip, $reader[1] . ': no ' . $after . ' before the skip');
-		}
+	foreach (array('pg_stock_total_write(', 'inventory_quantity = inventory_quantity +', 'pg_order_stock_announce(') as $after) {
+		pg_assert_true(strpos($body, $after) > $skip, 'no ' . $after . ' before the skip');
 	}
 }
 
@@ -180,4 +175,91 @@ function test_stock_taken_step_is_rerunnable()
 	pg_assert_contains('if (install_column_exists($table, $column)) {', $runner, 'an existing column is skipped');
 	pg_assert_contains('return install_skipped(', $runner);
 	pg_assert_same(2, substr_count(stock_taken_test_function('includes/migrations/2026.11.0.php', 'upgrade_2026_11_0_stock_taken'), 'install_add_column('), 'two columns, through the idempotent helper only');
+}
+
+// 5. CK1 of cancel-stock-put-back: the stock_returned step (11.0.299).
+function test_stock_returned_migration_step()
+{
+	$migration = stock_taken_test_source('includes/migrations/2026.11.0.php');
+	$step = stock_taken_test_function('includes/migrations/2026.11.0.php', 'upgrade_2026_11_0_stock_returned');
+
+	pg_assert_contains("upgrade_2026_11_0_stock_returned();          // 11.0.299", $migration, 'called from the open version with its label');
+	pg_assert_contains("install_add_column('order_items', 'stock_returned', \"INT UNSIGNED NULL DEFAULT NULL\");", $step);
+	pg_assert_contains("install_add_column('order_item_components', 'stock_returned', \"INT UNSIGNED NULL DEFAULT NULL\");", $step);
+	pg_assert_same(2, substr_count($step, 'install_add_column('), 'two columns, through the idempotent helper only');
+	pg_assert_contains('install_note(', $step);
+	pg_assert_false(strpos($step, 'db(') !== false, 'no data moved');
+}
+
+// A put-back lowers stock_taken and adds to stock_returned; a row with no
+// figure gave its whole quantity and is left at 0, so a second cancel gives
+// nothing.
+function test_stock_put_back_sql()
+{
+	pg_assert_same(
+		"UPDATE order_items SET stock_taken = GREATEST(0, CAST(COALESCE(stock_taken, 3) AS SIGNED) - 3), stock_returned = COALESCE(stock_returned, 0) + 3 WHERE id = '7'",
+		pg_stock_put_back_sql('order_items', 7, 3, true, true));
+	pg_assert_same(
+		"UPDATE order_item_components SET stock_taken = GREATEST(0, CAST(COALESCE(stock_taken, 2) AS SIGNED) - 2) WHERE id = '4'",
+		pg_stock_put_back_sql('order_item_components', 4, 2, true, false), 'before the step: only stock_taken');
+	pg_assert_same('', pg_stock_put_back_sql('order_items', 7, 0, true, true), 'nothing put back, nothing written');
+	pg_assert_same('', pg_stock_put_back_sql('order_items', 0, 3, true, true), 'no row');
+	pg_assert_same('', pg_stock_put_back_sql('products', 7, 3, true, true), 'only the two tables');
+	pg_assert_same('', pg_stock_put_back_sql('order_items', 7, 3, false, false), 'neither column');
+}
+
+// A restore takes the smaller of what went back and what the stock holds.
+function test_stock_take_again_amount()
+{
+	pg_assert_same(3, pg_stock_take_again_amount(3, 10), 'stock enough: all of it');
+	pg_assert_same(2, pg_stock_take_again_amount(5, 2), 'stock short: what is there');
+	pg_assert_same(0, pg_stock_take_again_amount(4, 0), 'no stock: nothing');
+	pg_assert_same(0, pg_stock_take_again_amount(null, 9), 'nothing went back: nothing');
+	pg_assert_same(0, pg_stock_take_again_amount('3', -2), 'never below 0');
+	pg_assert_same(3, pg_stock_take_again_amount('3', '7'), 'as the database gives it');
+}
+
+function test_stock_take_again_sql()
+{
+	pg_assert_same(
+		"UPDATE order_items SET stock_taken = COALESCE(stock_taken, 0) + 2, stock_returned = NULL WHERE id = '9'",
+		pg_stock_take_again_sql('order_items', 9, 2), 'taken goes up, the record is cleared');
+	pg_assert_same(
+		"UPDATE order_item_components SET stock_taken = COALESCE(stock_taken, 0) + 0, stock_returned = NULL WHERE id = '5'",
+		pg_stock_take_again_sql('order_item_components', 5, -1), 'nothing taken: cleared all the same');
+	pg_assert_same('', pg_stock_take_again_sql('orders', 9, 2));
+	pg_assert_same('', pg_stock_take_again_sql('order_items', 0, 2));
+}
+
+// Quiet only where the order's take was: a marketplace order's plain line.
+function test_stock_put_back_quiet()
+{
+	pg_assert_true(pg_stock_put_back_quiet('marketplace', false), 'marketplace plain line: quiet, as mp_order_take_stock()');
+	pg_assert_false(pg_stock_put_back_quiet('marketplace', true), 'marketplace bundle component: announced, as pg_bundle_take_stock()');
+	pg_assert_false(pg_stock_put_back_quiet('cancel', false), 'a shop cancel announces');
+	pg_assert_false(pg_stock_put_back_quiet('checkout', true));
+}
+
+// The put-back reads active lines only and sends plain lines to the
+// order's own location; the take-again works on the stored rows.
+function test_stock_put_back_and_take_again_shape()
+{
+	$lines = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_lines');
+	pg_assert_contains('pg_order_item_active_sql()', $lines, 'a line saved for later took nothing');
+
+	$put_back = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back');
+	pg_assert_contains('$location_id = pg_stock_order_item_location(', $put_back, 'the order\'s own location');
+
+	$row = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_put_back_row');
+	pg_assert_contains("if ((string) \$row['inventory'] !== '1') {", $row, 'an untracked product is skipped');
+	pg_assert_contains("pg_stock_total_write(\$product_id, 'adjust', \$units, \$location_id, 'cancel', \$ref);", $row);
+
+	$again = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again');
+	pg_assert_false(strpos($again, 'pg_bundle_take_stock(') !== false, 'never adds component rows');
+	pg_assert_contains('$location_id = pg_stock_order_item_location(', $again, 'at the order\'s location');
+
+	$again_row = stock_taken_test_function('includes/fn/stock_sales.php', 'pg_order_stock_take_again_row');
+	pg_assert_contains('pg_stock_sale_take($product_id, $returned, $location_id,', $again_row, 'with locations: what the location gives');
+	pg_assert_contains('pg_stock_take_again_amount($returned, $before)', $again_row, 'without: what the total holds');
+	pg_assert_contains("return array('taken' => \$taken, 'short' => \$returned - \$taken);", $again_row);
 }

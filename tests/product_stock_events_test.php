@@ -308,7 +308,6 @@ function test_product_stock_quiet_writers_move_the_timestamp()
 {
 	$writers = array(
 		array('includes/api/outbound/orders.php', 'mp_order_take_stock'),
-		array('includes/api/outbound/orders.php', 'mp_order_return_stock'),
 		array('includes/erp/stock_counts.php', 'erp_stock_count_apply'),
 	);
 
@@ -326,6 +325,20 @@ function test_product_stock_quiet_writers_move_the_timestamp()
 			preg_match('/(?<![a-z_])timestamp = UNIX_TIMESTAMP\(\)/', $updates[0]) === 1,
 			$function . '() moves products.timestamp: ' . $updates[0]);
 	}
+}
+
+// A marketplace cancel's plain line stays quiet as its take did, and still
+// moves the timestamp and queues the marketplace first.
+function test_product_stock_quiet_put_back_moves_the_timestamp()
+{
+	$announce = product_stock_events_test_function('includes/fn/stock_sales.php', 'pg_order_stock_announce');
+	$quiet = substr($announce, 0, (int) strpos($announce, 'return;'));
+
+	pg_assert_contains('if (pg_stock_put_back_quiet($source, $component)) {', $quiet);
+	pg_assert_contains("db(\"UPDATE products SET timestamp = UNIX_TIMESTAMP() WHERE id = '\" . (int) \$product_id . \"'\");", $quiet, 'stamps the product');
+	pg_assert_contains('pg_marketplace_product_changed($product_id, 1);', $quiet, 'the priority-1 marketplace queue');
+	pg_assert_false(strpos($quiet, 'pg_product_stock_changed(') !== false, 'no inventory.changed');
+	pg_assert_contains("pg_order_stock_put_back(\$order_id, 'marketplace')", product_stock_events_test_function('includes/api/outbound/orders.php', 'mp_order_return_stock'));
 }
 
 // The catalogue's inventory.changed line names the quiet paths, and says

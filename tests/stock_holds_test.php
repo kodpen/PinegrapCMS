@@ -235,7 +235,7 @@ function test_stock_holds_checks_read_units_free()
 
 	$bundles = stock_holds_test_source('includes/fn/bundles.php');
 	$start = strpos($bundles, 'function pg_bundle_check_inventory(');
-	$check = substr($bundles, $start, strpos($bundles, 'function pg_bundle_return_stock(') - $start);
+	$check = substr($bundles, $start, strpos($bundles, 'function pg_bundle_saving(') - $start);
 
 	pg_assert_contains('$stock = pg_bundle_stock_at_location($stock, $at_location);', $check, 'the location read stays');
 	pg_assert_contains('$held = pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id);', $check, 'other orders\' holds read once');
@@ -358,7 +358,7 @@ function test_stock_holds_notice_callers()
 	pg_assert_same(3, substr_count($check, '. $held_words);'), 'every notice of a line gets the words');
 
 	$bundles = stock_holds_test_source('includes/fn/bundles.php');
-	$check = stock_holds_test_between($bundles, 'function pg_bundle_check_inventory(', 'function pg_bundle_return_stock(');
+	$check = stock_holds_test_between($bundles, 'function pg_bundle_check_inventory(', 'function pg_bundle_saving(');
 	pg_assert_contains('$held = pg_stock_hold_held_for(array_keys($stock), $location_id, $order_id);', $check, 'the holds read once');
 	pg_assert_same(3, substr_count($check, '. $held_words);'), 'every notice of a line gets the words');
 
