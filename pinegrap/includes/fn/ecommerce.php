@@ -8886,17 +8886,21 @@ function pg_offer_guest_view($on = null)
 // a visitor with no account, no offer code and an empty cart
 // (pg_offer_guest_view()), whoever's request builds them, so a manager's
 // session never reaches a feed.
-function get_discounted_product_prices($for_member = true)
+// $offer_ends: filled with product id => end_date (Y-m-d) of the offer that
+// gives each campaign price, for a Product block's priceValidUntil; a member's
+// agreed price has none.
+function get_discounted_product_prices($for_member = true, &$offer_ends = null)
 {
     if (!$for_member && !pg_offer_guest_view()) {
         pg_offer_guest_view(true);
         try {
-            return get_discounted_product_prices(false);
+            return get_discounted_product_prices(false, $offer_ends);
         } finally {
             pg_offer_guest_view(false);
         }
     }
     $discounted_product_prices = array();
+    $offer_ends = array();
     $special_offer_code = '';
     $offer_code = '';
     $guest = pg_offer_guest_view();
@@ -8922,7 +8926,9 @@ function get_discounted_product_prices($for_member = true)
 
             offers.code,
 
-            offers.only_apply_best_offer
+            offers.only_apply_best_offer,
+
+            offers.end_date
 
         FROM offers
 
@@ -9057,6 +9063,7 @@ function get_discounted_product_prices($for_member = true)
                     // if this offer and action provides the greatest discount so far, then store discount information in array
                     if ((isset($discounted_product_prices[$product_id]) == false) || ($discounted_price < $discounted_product_prices[$product_id])) {
                         $discounted_product_prices[$product_id] = $discounted_price;
+                        $offer_ends[$product_id] = (string) $offer['end_date'];
                     }
                 }
             }
@@ -9070,6 +9077,7 @@ function get_discounted_product_prices($for_member = true)
             $pick = erp_storefront_price($member['list'], $member['terms'], isset($discounted_product_prices[$product_id]) ? $discounted_product_prices[$product_id] : null);
             if ($pick['source'] === 'account') {
                 $discounted_product_prices[$product_id] = $pick['price'];
+                unset($offer_ends[$product_id]);
             }
         }
     }

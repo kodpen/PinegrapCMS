@@ -2857,6 +2857,303 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * The image of a Product: its picture, then its gallery, each address once,
+ * only files every visitor can open. $public_names lists those file names
+ * (null: no check). One address as a string, several as a list, '' for none.
+ * Pure.
+ *
+ * @param array      $file_names   the picture first, then the gallery
+ * @param array|null $public_names
+ * @param string     $base_url     scheme, host and site path, ending in "/"
+ * @return string|array
+ */
+function pg_product_jsonld_image_value($file_names, $public_names, $base_url)
+{
+    $open = ($public_names === null) ? null : array_flip(array_map('strval', (array) $public_names));
+    $urls = array();
+
+    foreach ((array) $file_names as $file_name) {
+        $file_name = trim((string) $file_name);
+
+        if (($file_name === '') || (($open !== null) && !isset($open[$file_name]))) {
+            continue;
+        }
+
+        $url = pg_normalize_url_slashes((string) $base_url . encode_url_path($file_name));
+
+        if (!in_array($url, $urls, true)) {
+            $urls[] = $url;
+        }
+    }
+
+    if (!$urls) {
+        return '';
+    }
+
+    return (count($urls) === 1) ? $urls[0] : $urls;
+}
+
+/**
+ * The image of a product's Product block (pg_product_jsonld_image_value()):
+ * the picture, then the gallery in file name order, as the product page and
+ * the product feeds read it, only files in a public folder that are no form
+ * upload.
+ *
+ * @param int    $product_id
+ * @param string $image_name products.image_name
+ * @return string|array
+ */
+function pg_product_jsonld_images($product_id, $image_name)
+{
+    $names = array((string) $image_name);
+
+    if ((int) $product_id > 0) {
+        foreach ((array) db_items("SELECT file_name FROM products_images_xref
+            WHERE (product = '" . (int) $product_id . "') AND (file_name != '')
+            ORDER BY file_name ASC") as $row) {
+            $names[] = (string) $row['file_name'];
+        }
+    }
+
+    $names = array_values(array_unique(array_filter(array_map('trim', $names), 'strlen')));
+
+    if (!$names) {
+        return '';
+    }
+
+    $public = null;
+
+    if (function_exists('pg_files_public_sql')) {
+        $public = array();
+
+        foreach ((array) db_items("SELECT name FROM files
+            WHERE (name IN ('" . implode("', '", array_map('e', $names)) . "')) AND " . pg_files_public_sql()) as $row) {
+            $public[] = (string) $row['name'];
+        }
+    }
+
+    return pg_product_jsonld_image_value($names, $public, URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'));
+}
+
+/**
+ * The category of a product's Product block: the trail of groups from the
+ * page's group $root_id down to the deepest group holding the product
+ * (_pg_catalog_product_group_paths(), as the feeds' product_type), '' when
+ * the product sits in no group under it.
+ *
+ * @param int $product_id
+ * @param int $root_id
+ * @return string
+ */
+function pg_product_jsonld_category($product_id, $root_id)
+{
+    if (((int) $product_id <= 0) || ((int) $root_id <= 0) || !function_exists('_pg_catalog_product_group_paths')) {
+        return '';
+    }
+
+    $paths = _pg_catalog_product_group_paths((int) $root_id);
+
+    return isset($paths[(int) $product_id]) ? (string) $paths[(int) $product_id] : '';
+}
+
+/**
+ * An Offer's priceValidUntil: the end date of the offer that gives the price
+ * the block names, when that offer price is the one shown
+ * (pg_product_jsonld_price_cents()) and the date is a real one from $today
+ * on; '' otherwise, as the product's own price has no end. Pure.
+ *
+ * @param int|string      $price       products.price
+ * @param int|string|null $offer_price the offer price, null for none
+ * @param string|null     $offer_end   offers.end_date (Y-m-d) of that offer
+ * @param string          $today       Y-m-d
+ * @return string
+ */
+function pg_product_jsonld_price_valid_until($price, $offer_price, $offer_end, $today)
+{
+    if (($offer_price === null) || ($offer_end === null)
+        || (pg_product_jsonld_price_cents($price, $offer_price) === (int) round((float) $price))
+    ) {
+        return '';
+    }
+
+    $offer_end = trim((string) $offer_end);
+
+    if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $offer_end, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+        return '';
+    }
+
+    return (strcmp($offer_end, (string) $today) >= 0) ? $offer_end : '';
+}
+
+/**
+ * Puts the parts both Product builders share into a Product block: image
+ * (a string or a list, left out when ''), category (left out when '') and
+ * the offer's priceValidUntil (left out when ''). Pure.
+ *
+ * @param array $data  the Product block
+ * @param array $parts image, category, price_valid_until
+ * @return array
+ */
+function pg_product_jsonld_apply_parts($data, $parts)
+{
+    unset($data['image'], $data['category']);
+
+    if (isset($data['offers']) && is_array($data['offers'])) {
+        unset($data['offers']['priceValidUntil']);
+    }
+
+    $image = $parts['image'] ?? '';
+
+    if (is_array($image) ? (bool) $image : ((string) $image !== '')) {
+        $data['image'] = is_array($image) ? array_values($image) : (string) $image;
+    }
+
+    if (trim((string) ($parts['category'] ?? '')) !== '') {
+        $data['category'] = trim((string) $parts['category']);
+    }
+
+    if (isset($data['offers']) && is_array($data['offers']) && ((string) ($parts['price_valid_until'] ?? '') !== '')) {
+        $data['offers']['priceValidUntil'] = (string) $parts['price_valid_until'];
+    }
+
+    return $data;
+}
+
+/**
+ * A product page's breadcrumb: home, the catalog page that lists the
+ * product and opens it here ($list_page, from pg_product_list_page()), the
+ * product. A list on the home page is the home step. Empty when no page
+ * lists the product: no block then. Pure.
+ *
+ * @param string     $site_title
+ * @param string     $home_url
+ * @param array|null $list_page    name, page_name, home
+ * @param string     $list_url
+ * @param string     $product_name
+ * @param string     $product_url
+ * @return array (name, url) pairs for pg_build_breadcrumb_jsonld()
+ */
+function pg_product_breadcrumb_items($site_title, $home_url, $list_page, $list_url, $product_name, $product_url)
+{
+    if (!is_array($list_page) || (trim((string) $product_name) === '')) {
+        return array();
+    }
+
+    $items = array(array('name' => (string) $site_title, 'url' => (string) $home_url));
+
+    if (empty($list_page['home'])) {
+        $items[] = array('name' => (string) ($list_page['name'] ?? ''), 'url' => (string) $list_url);
+    }
+
+    $items[] = array('name' => (string) $product_name, 'url' => (string) $product_url);
+
+    return $items;
+}
+
+/**
+ * A product page's BreadcrumbList (pg_product_breadcrumb_items()) with the
+ * site's home and the list page's address; null when no page lists the
+ * product ($list_page from pg_product_list_page()).
+ *
+ * @param array|null $list_page
+ * @param string     $product_name
+ * @param string     $product_url
+ * @return array|null
+ */
+function pg_product_breadcrumb_jsonld($list_page, $product_name, $product_url)
+{
+    $base = URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/');
+    $items = pg_product_breadcrumb_items(defined('TITLE') ? TITLE : '', $base, $list_page,
+        is_array($list_page) ? $base . encode_url_path((string) $list_page['page_name']) : '', $product_name, $product_url);
+
+    return $items ? pg_build_breadcrumb_jsonld($items) : null;
+}
+
+/**
+ * The catalog page whose products open on the product page $detail_page_id:
+ * a page with a Catalog widget whose detail page it is (or which picked none
+ * while it is the site's catalog detail page, pg_sw_auto_catalog_detail_page()),
+ * or a classic catalog page that names it. Picked as a record's list page is
+ * (pg_record_list_page_pick()), with 'root', the group the list starts
+ * from; null when no page lists products here.
+ *
+ * @param int $detail_page_id
+ * @return array|null name, page_name, home, root
+ */
+function pg_product_list_page($detail_page_id)
+{
+    $detail_page_id = (int) $detail_page_id;
+
+    if ($detail_page_id <= 0) {
+        return null;
+    }
+
+    $roots = array();
+
+    foreach ((array) db_items("SELECT page_id, product_group_id FROM catalog_pages
+        WHERE catalog_detail_page_id = '" . $detail_page_id . "'") as $row) {
+        $roots[(int) $row['page_id']] = (int) $row['product_group_id'];
+    }
+
+    if (function_exists('pg_sw_widget_pages')) {
+        $auto = function_exists('pg_sw_auto_catalog_detail_page') ? pg_sw_auto_catalog_detail_page() : null;
+        $auto_here = is_array($auto) && ((int) $auto['page_id'] === $detail_page_id);
+        $root_of = array();
+
+        $opens_here = function ($cfg) use ($detail_page_id, $auto_here) {
+            $target = (int) ($cfg['detail_page_id'] ?? 0);
+            return ($target === $detail_page_id) || (($target <= 0) && $auto_here);
+        };
+
+        foreach (pg_sw_widget_pages('catalog_listing', $opens_here) as $row) {
+            if (!isset($root_of[(int) $row['page_id']])) {
+                $listing = function_exists('_pg_find_system_widget_on_page') ? _pg_find_system_widget_on_page((int) $row['page_id'], 'catalog_listing') : null;
+                $root_of[(int) $row['page_id']] = is_array($listing) ? (int) $listing['product_group_id'] : 0;
+            }
+
+            $roots[(int) $row['page_id']] = $root_of[(int) $row['page_id']];
+        }
+    }
+
+    unset($roots[0]);
+
+    if (!$roots) {
+        return null;
+    }
+
+    $sql_noindex = pg_page_noindex_ready() ? 'page.noindex' : "'0'";
+    $candidates = array();
+
+    foreach ((array) db_items(
+        "SELECT page.page_id, page.page_name, page.page_title, page.page_home, page.page_folder, page.sitemap,
+            $sql_noindex AS noindex, folder.folder_archived
+        FROM page
+        LEFT JOIN folder ON page.page_folder = folder.folder_id
+        WHERE page.page_id IN (" . implode(', ', array_map('intval', array_keys($roots))) . ")") as $row) {
+        $row['public'] = (get_access_control_type($row['page_folder']) == 'public');
+        $row['archived'] = ((string) ($row['folder_archived'] ?? '0') === '1');
+        $candidates[] = $row;
+    }
+
+    $picked = pg_record_list_page_pick($candidates, $detail_page_id);
+
+    if ($picked === null) {
+        return null;
+    }
+
+    $picked['root'] = 0;
+
+    foreach ($candidates as $candidate) {
+        if ((string) $candidate['page_name'] === $picked['page_name']) {
+            $picked['root'] = (int) $roots[(int) $candidate['page_id']];
+            break;
+        }
+    }
+
+    return $picked;
+}
+
+/**
  * The page number a classic list's canonical address names: a whole number
  * above 1, else 0 for none. "2abc" compared above 1 and was written into the
  * canonical as it was typed.

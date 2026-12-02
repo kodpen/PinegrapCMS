@@ -2317,13 +2317,39 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // depend on which feed the page announces.
             $_pg_sw_form_feed      = (!$_pg_sw_detail_only && function_exists('pg_sw_page_form_feed_widget')) ? pg_sw_page_form_feed_widget($page_id) : null;
             $_pg_sw_listing_widget = $_pg_sw_detail_only ? null : _pg_find_system_widget_on_page($page_id, 'catalog_listing');
-            $_pg_sw_item_widget    = $_pg_sw_listing_widget ? null : _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
+            $_pg_sw_item_widget    = _pg_find_system_widget_on_page($page_id, 'catalog_item_view');
 
             $_pg_sw_page_full  = isset($_GET['page']) ? (string)$_GET['page'] : '';
             $_pg_sw_slash      = mb_strpos($_pg_sw_page_full, '/');
             $_pg_sw_sub_path   = ($_pg_sw_slash !== false) ? mb_substr($_pg_sw_page_full, $_pg_sw_slash + 1) : '';
             $_pg_sw_title      = ($page_title != '') ? h(HOSTNAME) . ' - ' . h(trim($page_title)) : h(HOSTNAME) . ' - ' . h($page_name);
             $_pg_sw_structured_data_enabled = ((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE));
+
+            // The product whose Product block the page writes, the widget that
+            // shows it and the address the block names.
+            $_pg_sw_product = null;
+            $_pg_sw_product_widget = null;
+            $_pg_sw_product_url = '';
+
+            // A list widget takes the page's feed and its address; an address
+            // that names a product of the detail widget beside it is that
+            // product's page all the same, and its structured data the
+            // product's, not the list's.
+            if ($_pg_sw_listing_widget && $_pg_sw_item_widget) {
+                if ($_pg_sw_structured_data_enabled && ($page_home != 'yes')) {
+                    $_pg_sw_product = _pg_catalog_item_address_product($_pg_sw_item_widget['product_group_id']);
+                }
+
+                if (is_array($_pg_sw_product)) {
+                    $_pg_sw_product_widget = $_pg_sw_item_widget;
+                    $_pg_sw_product_url = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($page_name)
+                        . ((($_pg_sw_product['address_name'] ?? '') !== '') ? '/' . encode_url_path((string) $_pg_sw_product['address_name']) : '?pid=' . (int) $_pg_sw_product['id']);
+                } else {
+                    $_pg_sw_product = null;
+                }
+
+                $_pg_sw_item_widget = null;
+            }
 
             if ($_pg_sw_form_feed) {
                 // A list's feed for the value its address applied.
@@ -2352,7 +2378,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     );
                 }
 
-                if ($_pg_sw_structured_data_enabled) {
+                if ($_pg_sw_structured_data_enabled && !$_pg_sw_product) {
                     $_pg_sw_active_group = _pg_catalog_listing_resolve_active_group($_pg_sw_listing_widget['product_group_id'], $_pg_sw_page_full);
                     $_pg_sw_products = _pg_catalog_listing_rss_products($_pg_sw_active_group, 'sort_order', 'DESC', 60);
                     if (is_array($_pg_sw_products) && count($_pg_sw_products) > 0) {
@@ -2383,27 +2409,45 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 if ($_pg_sw_structured_data_enabled) {
                     $_pg_sw_product = _pg_catalog_item_resolve_product($_pg_sw_item_widget['product_group_id']);
                     if (is_array($_pg_sw_product)) {
+                        $_pg_sw_product_widget = $_pg_sw_item_widget;
+                        $_pg_sw_product_url = (is_array($pg_sw_item) || $_pg_sw_detail_only) ? $canonical_url : URL_SCHEME . HOSTNAME_SETTING . $_pg_sw_canonical_path;
+
                         // Remembered for the Open Graph block far below: a
                         // widget-built product page shares with the product's
-                        // picture and og:type=product, like its legacy twin.
+                        // picture and og:type=product, like its legacy twin,
+                        // a product without a picture too.
                         if (!$_pg_sw_detail_only) {
                             $pg_og_sw_product_image_name = (string) ($_pg_sw_product['image_name'] ?? '');
+                            $pg_og_sw_product = true;
                         }
-                        $_pg_sw_canonical_url = (is_array($pg_sw_item) || $_pg_sw_detail_only) ? $canonical_url : URL_SCHEME . HOSTNAME_SETTING . $_pg_sw_canonical_path;
-                        $_pg_sw_product_id = isset($_pg_sw_product['id']) ? $_pg_sw_product['id'] : 0;
-                        // A product's answered questions, while the page's
-                        // questions widget shows them.
-                        $_pg_sw_jsonld = _pg_build_product_jsonld($_pg_sw_product, $_pg_sw_canonical_url,
-                            pg_comment_product_view_rating_shown($page_id, $_pg_sw_product_id),
-                            pg_product_question_markup_shown($page_id, $_pg_sw_product_id) ? pg_product_question_jsonld($page_id, $_pg_sw_product_id) : array());
-                        $content = preg_replace(
-                            '/<\/head>/i',
-                            pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
-                            $content,
-                            1
-                        );
                     }
                 }
+            }
+
+            if (is_array($_pg_sw_product) && $_pg_sw_product_widget) {
+                $_pg_sw_product_id = isset($_pg_sw_product['id']) ? $_pg_sw_product['id'] : 0;
+                // The page that lists the product and opens it here: the
+                // breadcrumb's middle step, and its group, when the widget
+                // names none, the root of the product's category.
+                $_pg_sw_list_page = pg_product_list_page($page_id);
+                $_pg_sw_category_root = ((int) $_pg_sw_product_widget['product_group_id'] > 0)
+                    ? (int) $_pg_sw_product_widget['product_group_id']
+                    : ($_pg_sw_list_page ? (int) $_pg_sw_list_page['root'] : 0);
+                // A product's answered questions, while the page's
+                // questions widget shows them.
+                $_pg_sw_jsonld = _pg_build_product_jsonld($_pg_sw_product, $_pg_sw_product_url,
+                    pg_comment_product_view_rating_shown($page_id, $_pg_sw_product_id),
+                    pg_product_question_markup_shown($page_id, $_pg_sw_product_id) ? pg_product_question_jsonld($page_id, $_pg_sw_product_id) : array(),
+                    $_pg_sw_category_root);
+                $_pg_sw_breadcrumb = pg_product_breadcrumb_jsonld($_pg_sw_list_page, $_pg_sw_jsonld['name'], $_pg_sw_product_url);
+                $content = preg_replace(
+                    '/<\/head>/i',
+                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n"
+                        . ($_pg_sw_breadcrumb ? '<script type="application/ld+json">' . pg_jsonld_script_json($_pg_sw_breadcrumb) . "</script>\n" : '')
+                        . "<!-- End Structured Data -->\n") . '</head>',
+                    $content,
+                    1
+                );
             }
         }
     }
@@ -2795,10 +2839,6 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 'name'     => ($item['short_description'] != '') ? $item['short_description'] : $item['name'],
                             );
 
-                            if ($item['image_name'] != '') {
-                                $jsonld['image'] = URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($item['image_name']);
-                            }
-
                             $jsonld['description'] = ($item['meta_description'] != '')
                                 ? strip_tags($item['meta_description'])
                                 : lang('No Description');
@@ -2825,17 +2865,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                             // The offer price everybody gets is the price
                             // the page shows.
-                            $jsonld_offer_prices = get_discounted_product_prices(false);
-                            $jsonld_price_cents = pg_product_jsonld_price_cents(
-                                (int) str_replace(',', '', $item['price']),
-                                (is_array($jsonld_offer_prices) && isset($jsonld_offer_prices[$item['id']])) ? $jsonld_offer_prices[$item['id']] : null);
+                            $jsonld_offer_ends = array();
+                            $jsonld_offer_prices = get_discounted_product_prices(false, $jsonld_offer_ends);
+                            $jsonld_offer_price = (is_array($jsonld_offer_prices) && isset($jsonld_offer_prices[$item['id']])) ? $jsonld_offer_prices[$item['id']] : null;
+                            $jsonld_price_cents = pg_product_jsonld_price_cents((int) str_replace(',', '', $item['price']), $jsonld_offer_price);
 
                             $jsonld['offers'] = array(
                                 '@type'           => 'Offer',
                                 'url'             => $canonical_url,
                                 'priceCurrency'   => BASE_CURRENCY_CODE,
                                 'price'           => sprintf('%01.2f', $jsonld_price_cents / 100),
-                                'priceValidUntil' => date('Y-m-d', strtotime('+1 year')),
                                 'itemCondition'   => 'https://schema.org/NewCondition',
                                 'availability'    => $availability,
                             );
@@ -2861,6 +2900,23 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 && (($aggregate_rating = pg_review_product_aggregate_jsonld($item['id'])) !== null)
                             ) {
                                 $jsonld['aggregateRating'] = $aggregate_rating;
+                            }
+
+                            // The picture and gallery, the category under the
+                            // list page's group and a real end of the price, as
+                            // the Catalog Detail widget writes them; then home >
+                            // list page > product. Read only when written.
+                            if ((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE)) {
+                                $jsonld_list_page = pg_product_list_page($system_region_properties['page_id']);
+
+                                $jsonld = pg_product_jsonld_apply_parts($jsonld, array(
+                                    'image'             => pg_product_jsonld_images($item['id'], $item['image_name']),
+                                    'category'          => pg_product_jsonld_category($item['id'], $jsonld_list_page ? $jsonld_list_page['root'] : 0),
+                                    'price_valid_until' => pg_product_jsonld_price_valid_until((int) str_replace(',', '', $item['price']), $jsonld_offer_price,
+                                        $jsonld_offer_ends[$item['id']] ?? null, date('Y-m-d')),
+                                ));
+
+                                $jsonld_breadcrumb = pg_product_breadcrumb_jsonld($jsonld_list_page, $jsonld['name'], $canonical_url);
                             }
 
                         // A product group page is a list, and its markup should
@@ -2906,8 +2962,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             $strutured_data_feeds =
                                 "\n<!-- Start Structured Data -->\n"
                                 . '<script type="application/ld+json">' . pg_jsonld_script_json($jsonld) . '</script>'
+                                . (!empty($jsonld_breadcrumb) ? "\n" . '<script type="application/ld+json">' . pg_jsonld_script_json($jsonld_breadcrumb) . '</script>' : '')
                                 . "\n<!-- End Structured Data -->\n";
-                            unset($jsonld);
+                            unset($jsonld, $jsonld_breadcrumb);
                         }
 
                         // && binds tighter than ||: the old test parsed as
@@ -5740,6 +5797,10 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
         if (($pg_sw_item['type'] == 'product') && empty($pg_og_sw_product_image_name) && ($pg_sw_item['image_name'] != '')) {
             $pg_og_sw_product_image_name = $pg_sw_item['image_name'];
         }
+
+        if ($pg_sw_item['type'] == 'product') {
+            $pg_og_sw_product = true;
+        }
     }
 
     // A page built in the visual editor shows a record through its
@@ -5999,11 +6060,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             $og_image = $pg_og_image_candidate;
         }
 
-    } else if (!empty($pg_og_sw_product_image_name)) {
+    } else if (!empty($pg_og_sw_product) || !empty($pg_og_sw_product_image_name)) {
         // A visual-designer page whose product detail widget resolved a
-        // product: the page IS that product's page.
+        // product: the page IS that product's page, with a picture or not.
         $og_type = 'product';
-        $og_image = pg_og_image_from_file_name($pg_og_sw_product_image_name);
+
+        if (!empty($pg_og_sw_product_image_name)) {
+            $og_image = pg_og_image_from_file_name($pg_og_sw_product_image_name);
+        }
     }
 
     // Where the default picture would stand, the page's share card
@@ -6051,6 +6115,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             && ($canonical_url === $pg_own_url)
             && empty($pg_blog_form_id)
             && empty($pg_og_sw_product_image_name)
+            && empty($pg_og_sw_product)
             && !(function_exists('pg_sw_item_missing') && pg_sw_item_missing())
             && (($pg_status === false) || ((int) $pg_status === 200))
         ) {

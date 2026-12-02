@@ -7344,6 +7344,36 @@ function _pg_catalog_item_resolve_product($product_group_id)
     return $p;
 }
 
+// The product a page's address names for its catalog_item_view widget
+// (/<page>/<product address>, or ?pid= on the bare page), as
+// _pg_catalog_item_resolve_product() finds it; null when the address names
+// none (the bare page, a group's address). On a page that carries a
+// catalog_listing beside the widget, such an address is the product's page.
+function _pg_catalog_item_address_product($product_group_id)
+{
+    $full = isset($_GET['page']) ? (string)$_GET['page'] : '';
+    $slash = mb_strpos($full, '/', 0, 'UTF-8');
+    $segment = '';
+    if ($slash !== false) {
+        $segment = mb_substr($full, $slash + 1, null, 'UTF-8');
+        $next = mb_strpos($segment, '/', 0, 'UTF-8');
+        if ($next !== false) $segment = mb_substr($segment, 0, $next, 'UTF-8');
+        $segment = urldecode(trim($segment));
+    }
+    if (strlen($segment) > 200) return null;
+    $by_pid = ($segment === '') && isset($_GET['pid']) && is_scalar($_GET['pid']) && ((int)$_GET['pid'] > 0);
+    if (($segment === '') && !$by_pid) return null;
+
+    $product = _pg_catalog_item_resolve_product($product_group_id);
+    if (!is_array($product)) return null;
+
+    // Another address is a group's: a drill-down or a variant chooser.
+    if (($segment !== '') && (mb_strtolower((string)$product['address_name'], 'UTF-8') !== mb_strtolower($segment, 'UTF-8'))) {
+        return null;
+    }
+    return $product;
+}
+
 // True when a tracked product with no backorder has zero quantity left —
 // same derivation used throughout the codebase (legacy RSS branch, JSON-LD
 // splice, catalog widgets).
@@ -7656,13 +7686,11 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
 //
 // $questions: the product's answered questions the page shows
 // (pg_product_question_jsonld()), carried as the Product's subjectOf.
-function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array())
+// $category_root: the group the page's products come from; the trail down to
+// the product's group is its category (pg_product_jsonld_category()).
+function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = false, $questions = array(), $category_root = 0)
 {
     $currency_code = defined('BASE_CURRENCY_CODE') ? BASE_CURRENCY_CODE : '';
-    $image_url = '';
-    if (!empty($product['image_name'])) {
-        $image_url = URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . encode_url_path($product['image_name']);
-    }
     $description = trim(strip_tags((string)_pg_product_rss_description($product)));
     if ($description === '') $description = (string)lang('No Description');
 
@@ -7673,26 +7701,23 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
         'description' => $description,
         'sku'         => isset($product['name']) ? $product['name'] : '',
     );
-    if ($image_url !== '')          $data['image'] = $image_url;
     if (!empty($product['brand']))  $data['brand'] = array('@type' => 'Brand', 'name' => $product['brand']);
     if (!empty($product['mpn']))    $data['mpn']  = $product['mpn'];
     if (!empty($product['gtin']))   $data['gtin'] = $product['gtin'];
 
     // The offer price everybody gets is the price the page shows a visitor
     // who is not signed in (get_discounted_product_prices(false)).
-    $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
+    $offer_ends = array();
+    $offer_prices = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false, $offer_ends) : array();
     $product_id = isset($product['id']) ? (int)$product['id'] : 0;
-    $price_cents = pg_product_jsonld_price_cents(
-        isset($product['price']) ? $product['price'] : 0,
-        (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null
-    );
+    $offer_price = (is_array($offer_prices) && isset($offer_prices[$product_id])) ? $offer_prices[$product_id] : null;
+    $price_cents = pg_product_jsonld_price_cents(isset($product['price']) ? $product['price'] : 0, $offer_price);
 
     $data['offers'] = array(
         '@type'           => 'Offer',
         'url'             => $canonical_url,
         'priceCurrency'   => $currency_code,
         'price'           => sprintf('%01.2f', $price_cents / 100),
-        'priceValidUntil' => date('Y-m-d', strtotime('+1 year')),
         'itemCondition'   => 'https://schema.org/NewCondition',
         'availability'    => pg_product_jsonld_availability(
             isset($product['inventory']) ? $product['inventory'] : 0,
@@ -7721,7 +7746,15 @@ function _pg_build_product_jsonld($product, $canonical_url, $rating_shown = fals
     if (is_array($questions) && $questions) {
         $data['subjectOf'] = array_values($questions);
     }
-    return $data;
+
+    // The picture and gallery, the category and a real end of the price,
+    // as the classic catalog detail page writes them.
+    return pg_product_jsonld_apply_parts($data, array(
+        'image'             => pg_product_jsonld_images($product_id, isset($product['image_name']) ? $product['image_name'] : ''),
+        'category'          => pg_product_jsonld_category($product_id, $category_root),
+        'price_valid_until' => pg_product_jsonld_price_valid_until(isset($product['price']) ? $product['price'] : 0, $offer_price,
+            isset($offer_ends[$product_id]) ? $offer_ends[$product_id] : null, date('Y-m-d')),
+    ));
 }
 
 // ItemList JSON-LD for a catalog_listing page — one ListItem per listed
