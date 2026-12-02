@@ -28,6 +28,11 @@
     var root = null;
     var grid = null;
     var bar = null;
+    // The preset row: inside the bar, or a row of the page under it on a
+    // phone, where only the band with Cancel and Save sticks.
+    var presetRow = null;
+    var barEnd = null;
+    var watchers = [];
 
     // What is saved besides the cards: the preset, the top-section
     // switches, the shortcuts and the tiles.
@@ -51,6 +56,9 @@
     // pgDash.panel: opened, closed, cancel, saved and changed (the grid or
     // the top section changed here).
     function hook(name) {
+        if (name === "changed") {
+            showStatus();
+        }
         if (pgDash.panel && (typeof pgDash.panel[name] === "function")) {
             pgDash.panel[name]();
         }
@@ -195,6 +203,7 @@
             drawGreeting();
             drawStatus();
             hook("opened");
+            watch();
         }
 
         if (cardId && pgDash.frame(cardId)) {
@@ -209,10 +218,14 @@
         editing = false;
         snapshot = null;
         root.classList.remove("pg-dash-editing");
+        unwatch();
 
         if (bar) {
             bar.remove();
+            presetRow.remove();
             bar = null;
+            presetRow = null;
+            barEnd = null;
         }
 
         pgDash.layout().forEach(function (entry) {
@@ -270,16 +283,24 @@
         bar.appendChild(mark);
 
         var text = el("div", "pg-dash-bar-text");
-        var title = el("h2", "pg-dash-bar-title", S.editing);
+        // The phone band shows the short title; the long one stays the
+        // heading's name for a screen reader.
+        var title = el("h2", "pg-dash-bar-title");
         title.id = "pg_dash_bar_title";
         title.tabIndex = -1;
+        title.appendChild(el("span", "pg-dash-bar-title-long", S.editing));
+        title.appendChild(el("span", "pg-dash-bar-title-short", S.editing_short)).setAttribute("aria-hidden", "true");
         text.appendChild(title);
         var hint = el("p", "pg-dash-bar-hint", S.hint);
         hint.id = "pg_dash_edit_hint";
         text.appendChild(hint);
+        var status = el("p", "pg-dash-bar-status", S.unsaved);
+        status.setAttribute("role", "status");
+        status.hidden = true;
+        text.appendChild(status);
         bar.appendChild(text);
 
-        var presets = el("div", "pg-dash-bar-presets");
+        var presets = presetRow = el("div", "pg-dash-bar-presets");
         var presetId = "pg_dash_preset_label";
         presets.appendChild(el("span", "pg-dash-bar-label", S.preset)).id = presetId;
         var group = el("div", "btn-group btn-group-sm pg-dash-segment");
@@ -296,18 +317,18 @@
             group.appendChild(pick);
         });
         presets.appendChild(group);
-        bar.appendChild(presets);
-
-        var end = el("div", "pg-dash-bar-end");
         var reset = button("pg-dash-btn", S["default"]);
         reset.addEventListener("click", backToDefault);
+        presets.appendChild(reset);
+        bar.appendChild(presets);
+
+        var end = barEnd = el("div", "pg-dash-bar-end");
         var stop = button("pg-dash-btn", S.cancel);
         stop.addEventListener("click", cancel);
         var keep = button("pg-dash-btn pg-dash-btn-main", S.save);
         keep.addEventListener("click", function () {
             save(false, keep);
         });
-        end.appendChild(reset);
         end.appendChild(stop);
         end.appendChild(keep);
         bar.appendChild(end);
@@ -315,8 +336,79 @@
         return bar;
     }
 
+    // Under the title: the hint until something differs from what was
+    // saved (the test the leave warning uses), then "Unsaved changes".
+    function showStatus() {
+        if (!bar) {
+            return;
+        }
+        var changed = dirty();
+        bar.querySelector(".pg-dash-bar-hint").hidden = changed;
+        bar.querySelector(".pg-dash-bar-status").hidden = !changed;
+    }
+
+    // The bar sticks under the top bar; its height places the side panel
+    // under it, the stuck state gives it its shadow, and a dashboard as
+    // narrow as a phone takes the preset row out of the band.
+    function watch() {
+        var measure = function () {
+            if (bar) {
+                root.style.setProperty("--pg-dash-bar-h", bar.offsetHeight + "px");
+            }
+        };
+        var stuck = function () {
+            if (bar) {
+                var top = parseFloat(window.getComputedStyle(bar).top) || 0;
+                bar.classList.toggle("is-stuck", (window.scrollY > 0) && (bar.getBoundingClientRect().top <= top + 1));
+            }
+        };
+        var rows = function () {
+            if (!bar) {
+                return;
+            }
+            var rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+            var style = window.getComputedStyle(root);
+            var width = root.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+            var phone = width < 38 * rem;
+            if (phone && presetRow.parentNode !== root) {
+                bar.after(presetRow);
+            } else if (!phone && presetRow.parentNode !== bar) {
+                bar.insertBefore(presetRow, barEnd);
+            }
+            presetRow.classList.toggle("pg-dash-bar-row", phone);
+            measure();
+        };
+
+        rows();
+        stuck();
+        window.addEventListener("scroll", stuck, {passive: true});
+        watchers.push(function () {
+            window.removeEventListener("scroll", stuck);
+        });
+
+        if (typeof window.ResizeObserver === "function") {
+            var sizes = new window.ResizeObserver(function () {
+                rows();
+                stuck();
+            });
+            sizes.observe(root);
+            sizes.observe(bar);
+            watchers.push(function () {
+                sizes.disconnect();
+            });
+        }
+    }
+
+    function unwatch() {
+        watchers.forEach(function (stop) {
+            stop();
+        });
+        watchers = [];
+        root.style.removeProperty("--pg-dash-bar-h");
+    }
+
     function drawPresetPicks() {
-        bar.querySelectorAll("[data-preset]").forEach(function (pick) {
+        presetRow.querySelectorAll("[data-preset]").forEach(function (pick) {
             pick.setAttribute("aria-pressed", pick.getAttribute("data-preset") === state.preset ? "true" : "false");
         });
     }
@@ -938,8 +1030,12 @@
             greetingChanged: function () {
                 greetingDirty = true;
                 drawGreeting();
+                showStatus();
             },
-            statusChanged: drawStatus,
+            statusChanged: function () {
+                drawStatus();
+                showStatus();
+            },
             cardsChanged: function () {
                 decorateAll();
                 hook("changed");
@@ -957,6 +1053,16 @@
                 save(true);
             }
         };
+
+        // A look pick in the side panel or a drag ending changes nothing
+        // the hooks hear of; the status line is read again after any of them.
+        ["click", "change", "input", "keyup", "pointerup"].forEach(function (type) {
+            root.addEventListener(type, function () {
+                if (editing) {
+                    window.setTimeout(showStatus, 0);
+                }
+            });
+        });
 
         var open = document.getElementById("pg_dash_edit_btn");
         if (open) {

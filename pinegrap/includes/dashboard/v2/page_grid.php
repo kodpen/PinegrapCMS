@@ -205,7 +205,9 @@ function pg_dashboard_v2_edit_strings()
 {
     return array(
         'editing'     => lang('You are editing the dashboard'),
+        'editing_short' => lang('Editing'),
         'hint'        => lang('Drag a card, or move it with the arrow keys on its grip. Changes are only on your dashboard.'),
+        'unsaved'     => lang('Unsaved changes'),
         'preset'      => lang('Preset'),
         'default'     => lang('Back to default'),
         'cancel'      => lang('Cancel'),
