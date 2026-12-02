@@ -318,7 +318,9 @@ function get_photo_gallery($properties) {
                 }
             }
             
-            // get all images from database, they will be used in several places below
+            // get all images from database, they will be used in several places below;
+            // a form or comment attachment is no photo (get_file.php serves it
+            // only to its record's readers, so it would draw broken)
             $query =
                 "SELECT
                     id,
@@ -329,6 +331,7 @@ function get_photo_gallery($properties) {
                 WHERE 
                     type IN (" . pg_gal_image_types_sql() . ")
                     AND (design = 0)
+                    AND (attachment = 0)
                 ORDER BY name";
             $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
             
@@ -943,7 +946,8 @@ function get_photo_gallery($properties) {
             }
         }
         
-        // get all images from database, they will be used in several places below
+        // get all images from database, they will be used in several places below;
+        // a form or comment attachment is no photo (pg_gal_photo_sql())
         $query =
             "SELECT
                 id,
@@ -954,6 +958,7 @@ function get_photo_gallery($properties) {
             WHERE 
                 type IN (" . pg_gal_image_types_sql() . ")
                 AND (design = 0)
+                AND (attachment = 0)
             ORDER BY name";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
         
