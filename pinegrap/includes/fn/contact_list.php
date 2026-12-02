@@ -325,6 +325,32 @@ function pg_contact_list_clean_groups(array $state, array $group_ids, $may_none)
 }
 
 /**
+ * The groups the advanced filters' form sent, read by its marker field
+ * (contact_groups_sent): the ticked ones, array() when every box was
+ * unticked (an unticked box is not posted at all), null for a request
+ * that is not that form and leaves the kept groups as they are. Pure.
+ *
+ * @param array $request the request's values ($_GET)
+ * @return array|null
+ */
+function pg_contact_list_sent_groups(array $request)
+{
+    if (!isset($request['contact_groups_sent'])) {
+        return null;
+    }
+
+    $groups = array();
+
+    foreach ((isset($request['contact_groups']) && is_array($request['contact_groups'])) ? $request['contact_groups'] : array() as $value) {
+        if (is_scalar($value)) {
+            $groups[] = (string) $value;
+        }
+    }
+
+    return $groups;
+}
+
+/**
  * The checked groups the advanced filters open with: every group the user
  * may edit, and [None] above the user role, for [All], so opening the
  * filters leaves the list as it was (without [None] the contacts in no

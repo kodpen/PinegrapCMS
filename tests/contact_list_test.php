@@ -459,3 +459,19 @@ function test_contact_list_empty_text()
 	pg_assert_same(pg_contact_list_hot_empty(true), pg_contact_list_empty_text('hot_contacts', true, true), 'the hot view keeps its own line');
 	pg_assert_same(pg_contact_list_hot_empty(false), pg_contact_list_empty_text('hot_contacts', false, false), 'the hot view even with no contact');
 }
+
+// The advanced filters' Update with every group unticked posts no
+// contact_groups at all; the form's marker tells it from a request that
+// does not send the groups (a period arrow, the view picker), so the
+// session forgets the groups instead of keeping the old ones.
+function test_contact_list_sent_groups()
+{
+	pg_assert_same(null, pg_contact_list_sent_groups(array('filter' => 'my_subscribers')), 'a request without the form keeps the session');
+	pg_assert_same(array(), pg_contact_list_sent_groups(array('contact_groups_sent' => '1')), 'every box unticked');
+	pg_assert_same(array('4', '[' . lang('None') . ']'), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => array('4', '[' . lang('None') . ']'))), 'the ticked boxes');
+	pg_assert_same(array(), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => 'x')), 'a value that is no list');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	pg_assert_contains('<input type="hidden" name="contact_groups_sent" value="1">', $screen, 'the advanced filters form sends the marker');
+	pg_assert_contains('$sent_groups = pg_contact_list_sent_groups($_GET);', $screen, 'the screen reads it');
+}
