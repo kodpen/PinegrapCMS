@@ -73,6 +73,8 @@ if (!$_POST) {
                                                     function change_short_link_mode(mode) {
                                                         var name = document.getElementById(\'name\');
                                                         document.getElementById(\'name_row\').style.display = (mode === \'once\') ? \'none\' : \'\';
+                                                        // Its address is generated: the typed name is not it.
+                                                        document.getElementById(\'short_link_summary_address_row\').style.display = (mode === \'once\') ? \'none\' : \'\';
                                                         document.getElementById(\'duration_row\').style.display = (mode === \'timed\') ? \'\' : \'none\';
                                                         if (mode === \'once\') { name.removeAttribute(\'required\'); } else { name.setAttribute(\'required\', \'required\'); }
                                                     }

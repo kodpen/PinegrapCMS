@@ -153,7 +153,9 @@ function pg_short_link_form_label_blank($options, $label)
  *                     (cards under the summary in the status column),
  *                     'keep' (the product_group_id and product_id the link
  *                     points at, which stay on their lists while in the
- *                     Recycle Bin; nothing on create). The page and File
+ *                     Recycle Bin; nothing on create), 'state' (where a
+                     timed or one-time link stands, pg_short_link_state()'s
+                     label; '' for none). The page and File
  *                     fields are picker fields (pg_picker_field(), kinds
  *                     page, page_catalog, page_catalog_detail and file):
  *                     the chosen one marked when it is in the bin, the
@@ -162,7 +164,7 @@ function pg_short_link_form_label_blank($options, $label)
  */
 function pg_short_link_form_cards($liveform, $form)
 {
-    $form = array_merge(array('extra_rows' => '', 'status' => '', 'keep' => array()), $form);
+    $form = array_merge(array('extra_rows' => '', 'status' => '', 'keep' => array(), 'state' => ''), $form);
     $keep = array_merge(array('product_group_id' => array(), 'product_id' => 0), $form['keep']);
     $style = pg_short_link_form_row_styles($liveform->get_field_value('destination_type'));
     $address_base = URL_SCHEME . HOSTNAME . OUTPUT_PATH;
@@ -258,14 +260,14 @@ function pg_short_link_form_cards($liveform, $form)
                                     </h2>
                                     <div class="card-body pt-0">
                                         <dl class="mb-0">
-                                            <div class="py-2 border-bottom">
+                                            <div class="py-2 border-bottom" id="short_link_summary_address_row">
                                                 <dt class="fw-normal">' . lang('Address') . '</dt>
                                                 <dd class="mb-0 fw-bold text-break" id="short_link_summary_address" data-base="' . h($address_base) . '">' . h($address_base . $name) . '</dd>
                                             </div>
                                             <div class="d-flex justify-content-between py-2">
                                                 <dt class="fw-normal">' . lang('Destination Type') . '</dt>
                                                 <dd class="mb-0 fw-bold" id="short_link_summary_destination">' . h($destination_label) . '</dd>
-                                            </div>
+                                            </div>' . pg_short_link_form_state_row($form['state']) . '
                                         </dl>
                                     </div>
                                 </div>' . $form['status'] . '
@@ -307,6 +309,26 @@ function pg_short_link_form_cards($liveform, $form)
                                 $(\'#short_link_summary_destination\').text(this.value === \'\' ? \'\' : $(this).find(\'option:selected\').text());
                             });
                         </script>';
+}
+
+/**
+ * The summary line that says where a timed or one-time link stands (valid
+ * until, expired, opened), '' for a link that opens for good.
+ *
+ * @param string $label pg_short_link_state()'s label, plain text
+ * @return string
+ */
+function pg_short_link_form_state_row($label)
+{
+    if ((string) $label === '') {
+        return '';
+    }
+
+    return '
+                                            <div class="py-2 border-top" id="short_link_summary_state">
+                                                <dt class="fw-normal">' . h(lang('How it opens')) . '</dt>
+                                                <dd class="mb-0 fw-bold">' . h($label) . '</dd>
+                                            </div>';
 }
 
 /**
