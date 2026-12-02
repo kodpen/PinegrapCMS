@@ -64,6 +64,8 @@
 - first-use-dead-ends-steps-2.md: Plan first-use-dead-ends, step FU3: a button's data-confirm-content question is asked in the panel's own confirm dialog, not the browser's; which handlers, the delete's look, what stays for later
 - first-use-dead-ends-steps.md: Plan first-use-dead-ends, steps FU1 (the Workspace's direct messages) and FU2 (the File Manager's New menu and the editor's close question): what each draws, the texts, tests, screen check
 - first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
+- flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
+- flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -93,6 +95,8 @@
 - new-user-notice-link.md: Plan (owner 2026-12-01): the Create User notice shows a single-use set password link with a copy button, never the password, when "Notify User" is off; one step, NU1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- phone-width-fixes-steps.md: Steps PW1 to PW3 of phone-width-fixes: the list table below 768 px (page scroll, sticky bar, rows on scroll, empty cells), the save bar's disabled button, the counter sale on a phone
+- phone-width-fixes.md: Plan (owner 2026-12-02): what the toured screens show at 375 px; steps PW1-PW3: a list scrolls with the page, its card leaves out empty values; the save bar's disabled button; the counter sale
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
