@@ -6,7 +6,7 @@ module: search_console
 
 ## When do the tiles show a change against the period before?
 - Only when the download reaches back to the first day of that period: `pg_gsc_comparable(pg_gsc_oldest_day(), previous_from)`, the oldest `kind = 'site'` day against `pg_gsc_period()`'s `previous_from`.
-- Why: linking reads the last 90 days and the daily job never reads further back (`pg_gsc_sync_range()`), so for about 90 days after linking the 90-day choice compared with a period mostly never downloaded; its missing days counted as zero and showed a large, false growth (issue #5865).
+- Why: linking reads the last 97 days and the daily job never reads further back (`pg_gsc_sync_range()`, `search-console-download.md`), so for about 90 days after linking the 90-day choice compared with a period mostly never downloaded; its missing days counted as zero and showed a large, false growth (issue #5865).
 - A tile with no change shows no "against the N days before" note either.
 - A low-traffic site whose first days have no impressions has no rows for them, so its oldest day is later and the comparison waits a few days longer: the safe side.
 

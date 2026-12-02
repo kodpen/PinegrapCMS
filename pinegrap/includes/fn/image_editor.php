@@ -566,6 +566,37 @@ function pg_image_edit_color($v)
 }
 
 /**
+ * Whether a document's play options (doc.present) are ones the editor
+ * writes: only on a canvas (an artboard), auto and loop booleans, stay
+ * 'scene' or 5, 10, 20 or 30 seconds, no other key.
+ *
+ * @param array $doc the decoded document, holding 'present'
+ * @return bool
+ */
+function pg_image_edit_present_valid($doc)
+{
+    $present = $doc['present'];
+
+    if (!isset($doc['artboard']) || !is_array($present)) {
+        return false;
+    }
+
+    foreach ($present as $key => $value) {
+        if ((($key === 'auto') || ($key === 'loop')) && is_bool($value)) {
+            continue;
+        }
+
+        if (($key === 'stay') && in_array($value, array('scene', 5, 10, 20, 30), true)) {
+            continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
+/**
  * The document the editor saves, checked before any pixel work and turned
  * into the recipe of pg_process_image_file()'s 'edit' option.
  *
@@ -614,6 +645,14 @@ function pg_image_edit_validate($doc)
                 return $result;
             }
         }
+    }
+
+    // How a canvas plays (doc.present, pg_image_editor_present.js): only on
+    // a canvas, only auto and loop as booleans and stay as one of its five
+    // choices.
+    if (array_key_exists('present', $doc) && !pg_image_edit_present_valid($doc)) {
+        $result['error'] = 'present';
+        return $result;
     }
 
     // A text layer's corrections by hand, one per language: the server's
@@ -5600,6 +5639,19 @@ function pg_image_editor_strings_present()
         'presentClose'   => lang('Leave the presentation'),
         'animFormat_pdf' => lang('PDF'),
         'animPages'      => lang('{n} pages, one a scene'),
+        'presentOf'        => lang('{n} / {total}'),
+        'presentPlay'      => lang('Play'),
+        'presentPause'     => lang('Pause'),
+        'presentOptions'   => lang('Options'),
+        'presentAuto'      => lang('Play automatically'),
+        'presentAutoNote'  => lang('The scenes move on by themselves once opened.'),
+        'presentStay'      => lang('Time on each scene'),
+        'presentStayScene' => lang('The scene\'s own time'),
+        'presentStaySec'   => lang('{n} s'),
+        'presentLoop'      => lang('Back to the start at the end'),
+        'presentLoopNote'  => lang('After the last scene the first one comes.'),
+        'presentReduced'   => lang('With Reduce motion on, playing does not start by itself; it starts when Play is pressed.'),
+        'presentLeft'      => lang('Time left on this scene'),
     );
 }
 

@@ -4,7 +4,7 @@ description: The bug hunt of the Workspace's notification places (2026-12-01): t
 ---
 
 ## Which area was hunted?
-- The places of plan `workspace-notification-places` (NP1 to NP5): the channel and discussion rows' counts, the tools dock cells (Tasks, Notes, Flows, Data, the two calendars), the menu's Workspace count, `ws_notice_records()`, My Tasks' group "With a notification", the unread dots, and the fall of every count when a record is opened.
+- The places of the Workspace's notifications (`workspace/workspace-notice-places.md`): the channel and discussion rows' counts, the tools dock cells (Tasks, Notes, Flows, Data, the two calendars), the menu's Workspace count, `ws_notice_records()`, My Tasks' group "With a notification", the unread dots, and the fall of every count when a record is opened.
 - Read: `includes/workspace/notice_places.php`, the readers in `actions.php` (`ws_task_get`, `ws_tasks`, `ws_notes`, `ws_note_get`, `ws_flow_list`, `ws_flow_get`, the calendars), `workspace_wtables.php`, `ws_channel_notices_read()`, `setCellNotices()` and `PGWsSide.notices()` in `workspace_side.js`, `workspace_my_tasks.js`, the Flows list, the bell's answers.
 
 ## What did the hunt's PR fix?
@@ -20,4 +20,4 @@ description: The bug hunt of the Workspace's notification places (2026-12-01): t
 ## What became of the open question?
 - A discussion's line counted on its parent channel's row when "My discussions" did not list it, yet opening the parent read only the parent's lines: the count went on opening and came back with the next sync. The architect decided (agent channel message 272): such a discussion gets its own row while the notice stands (`workspace/workspace-notice-places.md`).
 
-Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-notifications-bell.md, docs/memory/plans/workspace-notification-places.md
+Related: docs/memory/workflow/bug-hunt.md, docs/memory/workflow/bug-hunt-areas-notifications-bell.md, docs/memory/workspace/workspace-notice-places.md

@@ -16,6 +16,12 @@
  * warehouses (Get Warehouse List), and answers them as data['choices'] for
  * the account's selects (mp_account_choices_merge()).
  *
+ * pull_orders() reads the orders changed since the last pull (Get Order
+ * List, oldest change first) and their details (Get Order Detail, 50 a
+ * call) as packages, one a TikTok package; ship_package() reports a parcel
+ * the shop recorded with Ship Package, its shipping provider matched from
+ * the parcel's carrier among those of the package's delivery option.
+ *
  * push_stock_price() sends the queue's stock and price, one product a call
  * of Update Inventory and of Update Price, the SKU ids looked up by seller
  * SKU first.
@@ -61,7 +67,10 @@ function mp_tiktok_shop_connector() {
 		'category_attributes' => 'mp_tiktok_shop_category_attributes',
 		'create_listings'     => 'mp_tiktok_shop_create_listings',
 		'listing_status'      => 'mp_tiktok_shop_listing_status',
-		'push_stock_price'    => 'mp_tiktok_shop_push_stock_price'
+		'push_stock_price'    => 'mp_tiktok_shop_push_stock_price',
+		'pull_orders'         => 'mp_tiktok_shop_pull_orders',
+		'order_stage'         => 'mp_tiktok_shop_order_stage',
+		'ship_package'        => 'mp_tiktok_shop_ship_package'
 	);
 
 }
@@ -1176,5 +1185,340 @@ function mp_tiktok_shop_push_stock_price($account, $rows, $call = null, $rate = 
 		'deferred'    => $deferred,
 		'retry_after' => $retry_after
 	));
+
+}
+
+/* ---------------------------------------------------------------- orders */
+
+// The orders of the account's shop changed since $since, as packages
+// (pg_tiktok_shop_order_packages()).
+//
+// One window a pass (pg_tiktok_shop_order_window()), read oldest change
+// first by Get Order List, 100 a page and twenty pages at most; the orders
+// of a page that are no longer UNPAID or ON_HOLD are read again by Get Order
+// Detail, 50 a call. An order still waiting is passed by: paying or leaving
+// the hold changes it, so a later window brings it.
+//
+// The cursor moves to the window's end once the last page was read
+// (data['read_to'], data['complete']). A pass that stops before it (the
+// page cap, a throttled call, another fault) moves the cursor to the latest
+// change of the pages read through, so the next pass reads on from five
+// minutes before it, the importer skipping what it has; asking the same
+// window again would read the same pages and never reach the rest. Only a
+// fault with nothing read through keeps the cursor and answers the error.
+//
+// $call and $now replace TikTok and the clock in tests.
+function mp_tiktok_shop_pull_orders($account, $since, $call = null, $now = null) {
+
+	$shop = mp_tiktok_shop_shop($account);
+
+	$markets = pg_tiktok_shop_markets();
+
+	if (($shop['cipher'] === '') || !isset($markets[$shop['region']])) {
+
+		return mp_error(lang('Choose the TikTok Shop account\'s shop first: test the connection, then pick it.'));
+
+	}
+
+	$now = ($now === null) ? time() : (int)$now;
+
+	$window = pg_tiktok_shop_order_window($since, $now);
+
+	if ($window === null) {
+
+		return mp_ok(array('packages' => array(), 'complete' => false));
+
+	}
+
+	list($start, $end) = $window;
+
+	$call = ($call === null) ? mp_tiktok_shop_api_call() : $call;
+
+	if ($call === null) {
+
+		return mp_error(lang('TikTok Shop is not connected. Connect it on Connections first.'), true);
+
+	}
+
+	$notice = lang('TikTok Shop gave no buyer address for this order. Ship it from TikTok Shop Seller Center.');
+
+	$packages = array();
+
+	// The latest change of the pages read through: the list is sorted by it.
+	$latest = 0;
+
+	$token = '';
+
+	$failure = null;
+
+	for ($page = 0; $page < pg_tiktok_shop_order_pages(); $page++) {
+
+		$answer = call_user_func($call, 'POST', '/order/202309/orders/search', pg_tiktok_shop_orders_query($shop['cipher'], $token),
+			array('update_time_ge' => $start, 'update_time_lt' => $end), array('max_body' => 8388608));
+
+		if (!$answer['ok']) {
+
+			$failure = $answer;
+
+			break;
+
+		}
+
+		$data = isset($answer['data']['data']) && is_array($answer['data']['data']) ? $answer['data']['data'] : array();
+
+		$ids = array();
+
+		$page_latest = 0;
+
+		foreach ((isset($data['orders']) && is_array($data['orders'])) ? $data['orders'] : array() as $order) {
+
+			if (!is_array($order)) {
+
+				continue;
+
+			}
+
+			if (isset($order['update_time']) && is_numeric($order['update_time'])) {
+
+				$page_latest = max($page_latest, (int)$order['update_time']);
+
+			}
+
+			$id = pg_tiktok_shop_text($order, 'id');
+
+			if (($id !== '') && !pg_tiktok_shop_order_waits(pg_tiktok_shop_text($order, 'status'))) {
+
+				$ids[$id] = true;
+
+			}
+
+		}
+
+		$read = array();
+
+		foreach (array_chunk(array_keys($ids), 50) as $chunk) {
+
+			$detail = call_user_func($call, 'GET', '/order/202507/orders',
+				array('shop_cipher' => $shop['cipher'], 'ids' => implode(',', $chunk)), null, array('max_body' => 8388608));
+
+			if (!$detail['ok']) {
+
+				$failure = $detail;
+
+				break;
+
+			}
+
+			$orders = (isset($detail['data']['data']['orders']) && is_array($detail['data']['data']['orders'])) ? $detail['data']['data']['orders'] : array();
+
+			foreach ($orders as $order) {
+
+				if (is_array($order)) {
+
+					foreach (pg_tiktok_shop_order_packages($order, $markets[$shop['region']], $notice) as $package) {
+
+						$read[] = $package;
+
+					}
+
+				}
+
+			}
+
+		}
+
+		// A page whose details failed is not read through: its packages are
+		// still imported, but the cursor does not pass its orders.
+		$packages = array_merge($packages, $read);
+
+		if ($failure !== null) {
+
+			break;
+
+		}
+
+		$latest = max($latest, $page_latest);
+
+		$token = pg_tiktok_shop_text($data, 'next_page_token');
+
+		if ($token === '') {
+
+			return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => $end));
+
+		}
+
+	}
+
+	if ($latest > $start + 300) {
+
+		return mp_ok(array('packages' => $packages, 'complete' => true, 'read_to' => min($latest, $end)));
+
+	}
+
+	if (($failure !== null) && (pg_tiktok_shop_pace($failure, $now)['stop'] === 0)) {
+
+		return mp_error(pg_tiktok_shop_error_text($failure), pg_tiktok_shop_retry($failure), array('packages' => $packages, 'complete' => false));
+
+	}
+
+	// Throttled, or the page cap inside five minutes of changes: the window
+	// is asked again on the next pass.
+	return mp_ok(array('packages' => $packages, 'complete' => false));
+
+}
+
+// Where an order stands, from the status its package is kept under
+// (pg_tiktok_shop_order_stage()).
+function mp_tiktok_shop_order_stage($remote_status) {
+
+	return pg_tiktok_shop_order_stage($remote_status);
+
+}
+
+// Report a parcel the shop recorded to TikTok with Ship Package: its
+// tracking number and the shipping provider of the package's delivery
+// option matched from the parcel's carrier, as mp_sync_ship_pending() sends
+// it. The parcel is $package['parcel'], mp_sync_shipment_link()'s answer.
+//
+// Get Package Detail says who ships the package and its delivery option;
+// a package TikTok's own carrier takes is refused with the reason, and so is
+// a carrier no provider of the option matches, or several do. Answers
+// data['remote_status'] AWAITING_COLLECTION, the status of a package whose
+// shipment was arranged. $call replaces TikTok in tests.
+function mp_tiktok_shop_ship_package($account, $package, $tracking_url, $call = null) {
+
+	$parcel = (isset($package['parcel']) && is_array($package['parcel'])) ? $package['parcel'] : array();
+
+	$number = isset($parcel['number']) ? trim((string)$parcel['number']) : '';
+
+	$shop = mp_tiktok_shop_shop($account);
+
+	if ($shop['cipher'] === '') {
+
+		return mp_error(lang('Choose the TikTok Shop account\'s shop first: test the connection, then pick it.'));
+
+	}
+
+	if ($number === '') {
+
+		return mp_error(lang('TikTok Shop needs the parcel\'s tracking number.'));
+
+	}
+
+	$package_id = isset($package['remote_package_id']) ? (string)$package['remote_package_id'] : '';
+
+	if (($package_id === '') || ($package_id === (isset($package['remote_order_id']) ? (string)$package['remote_order_id'] : ''))) {
+
+		return mp_error(lang('TikTok Shop had made no package for this order when it was imported. Report its shipment in TikTok Shop Seller Center.'));
+
+	}
+
+	$call = ($call === null) ? mp_tiktok_shop_api_call() : $call;
+
+	if ($call === null) {
+
+		return mp_error(lang('TikTok Shop is not connected. Connect it on Connections first.'), true);
+
+	}
+
+	$query = array('shop_cipher' => $shop['cipher']);
+
+	$detail = call_user_func($call, 'GET', '/fulfillment/202309/packages/' . rawurlencode($package_id), $query);
+
+	if (!$detail['ok']) {
+
+		return mp_error(pg_tiktok_shop_error_text($detail), pg_tiktok_shop_retry($detail));
+
+	}
+
+	$data = (isset($detail['data']['data']) && is_array($detail['data']['data'])) ? $detail['data']['data'] : array();
+
+	if (strtoupper(pg_tiktok_shop_text($data, 'shipping_type')) !== 'SELLER') {
+
+		return mp_error(lang('TikTok Shop\'s own carrier ships this package. Arrange its shipment in TikTok Shop Seller Center.'));
+
+	}
+
+	$option = pg_tiktok_shop_text($data, 'delivery_option_id');
+
+	if ($option === '') {
+
+		return mp_error(lang('TikTok Shop names no delivery option for this package, so its shipping provider cannot be chosen. Report its shipment in TikTok Shop Seller Center.'));
+
+	}
+
+	$listed = call_user_func($call, 'GET', '/logistics/202309/delivery_options/' . rawurlencode($option) . '/shipping_providers', $query);
+
+	if (!$listed['ok']) {
+
+		return mp_error(pg_tiktok_shop_error_text($listed), pg_tiktok_shop_retry($listed));
+
+	}
+
+	$providers = (isset($listed['data']['data']['shipping_providers']) && is_array($listed['data']['data']['shipping_providers']))
+		? $listed['data']['data']['shipping_providers'] : array();
+
+	$carrier = isset($parcel['carrier']) ? trim((string)$parcel['carrier']) : '';
+
+	$carrier_name = isset($parcel['carrier_name']) ? trim((string)$parcel['carrier_name']) : '';
+
+	$match = pg_tiktok_shop_provider_match($providers, mp_tiktok_shop_carrier_names($carrier, $carrier_name));
+
+	if ($match['id'] === '') {
+
+		$shown = ($carrier_name !== '') ? $carrier_name : $carrier;
+
+		if ($match['several']) {
+
+			return mp_error(lang(array(
+				'string' => 'Several TikTok Shop shipping providers match {var:1}: {var:2}. Report this shipment in TikTok Shop Seller Center.',
+				'vars'   => array($shown, implode(', ', $match['several']))
+			)));
+
+		}
+
+		$names = pg_tiktok_shop_provider_names($providers);
+
+		return mp_error(lang(array(
+			'string' => 'No TikTok Shop shipping provider of this package\'s delivery option matches {var:1}. It offers: {var:2}. Report this shipment in TikTok Shop Seller Center.',
+			'vars'   => array(($shown !== '') ? $shown : lang('no carrier'), $names ? implode(', ', $names) : lang('none'))
+		)));
+
+	}
+
+	$shipped = call_user_func($call, 'POST', '/fulfillment/202309/packages/' . rawurlencode($package_id) . '/ship', $query,
+		pg_tiktok_shop_ship_body($number, $match['id']));
+
+	if (!$shipped['ok']) {
+
+		return mp_error(pg_tiktok_shop_error_text($shipped), pg_tiktok_shop_retry($shipped));
+
+	}
+
+	return mp_ok(array('shipped' => true, 'remote_status' => 'AWAITING_COLLECTION'));
+
+}
+
+// The names a parcel's carrier goes by: as the order screen shows it, and
+// the carrier list's name and aliases for its key.
+function mp_tiktok_shop_carrier_names($carrier, $carrier_name) {
+
+	$names = array($carrier_name, $carrier);
+
+	$carriers = function_exists('pg_shipping_carriers') ? pg_shipping_carriers() : array();
+
+	if (($carrier !== '') && isset($carriers[$carrier]) && is_array($carriers[$carrier])) {
+
+		$names[] = isset($carriers[$carrier]['name']) ? (string)$carriers[$carrier]['name'] : '';
+
+		foreach ((isset($carriers[$carrier]['aliases']) && is_array($carriers[$carrier]['aliases'])) ? $carriers[$carrier]['aliases'] : array() as $alias) {
+
+			$names[] = (string)$alias;
+
+		}
+
+	}
+
+	return array_values(array_filter($names, 'strlen'));
 
 }

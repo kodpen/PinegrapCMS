@@ -19,6 +19,6 @@ description: Traps when INSERTing into orders, the next_order_number lock and wh
 
 ## What are the orders.type values?
 - `online` / `marketplace` / `local`.
-- `view_orders.php`'s default filter was `'online'` and now reads `IN ('online','marketplace')`. Giving marketplace orders their own type and leaving the filter alone would hide them behind a filter nobody changes.
+- `view_orders.php`'s Online filter reads `IN ('online','marketplace')`; the list opens on every type (`commerce/orders-list-hidden-by-filters.md`). Giving marketplace orders their own type and leaving the filter alone would hide them behind a filter nobody changes.
 
 Related: docs/memory/commerce/marketplace-order-import.md

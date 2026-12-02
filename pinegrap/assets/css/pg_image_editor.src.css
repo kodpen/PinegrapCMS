@@ -4994,15 +4994,20 @@ button.pgie-sndfile:hover {
   gap: 4px;
   padding: 4px;
   border-radius: 999px;
-  background: rgba(20, 22, 26, 0.72);
+  max-width: calc(100% - 16px);
+  background: rgba(20, 22, 26, 0.8);
   transform: translateX(-50%);
-  opacity: 0.55;
   transition: opacity 0.2s;
 }
 
-.pgie-pbar:hover,
-.pgie-pbar:focus-within {
-  opacity: 1;
+/* The bar after the pointer rested: gone, and the pointer with it. */
+.pgie-pbar.pgie-pgone {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pgie-present.pgie-prest {
+  cursor: none;
 }
 
 .pgie-pbar .pgie-ibtn {
@@ -5018,7 +5023,7 @@ button.pgie-sndfile:hover {
 }
 
 .pgie-pcount {
-  min-width: 96px;
+  min-width: 56px;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   text-align: center;
@@ -5042,9 +5047,77 @@ button.pgie-sndfile:hover {
   opacity: 0;
 }
 
+/* "Scene 3 of 5" for a screen reader only. */
+.pgie-psay {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The time left on a playing scene, along its lower edge. */
+.pgie-pleft {
+  position: absolute;
+  height: 3px;
+  background: currentColor;
+  opacity: 0.85;
+  transform-origin: left center;
+  transition: transform 0.25s linear;
+  pointer-events: none;
+}
+
+/* The Options card over the bar. */
+.pgie-popts {
+  position: absolute;
+  left: 50%;
+  bottom: 76px;
+  width: min(380px, calc(100% - 32px));
+  max-height: calc(100% - 108px);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 16px;
+  border-radius: 12px;
+  background: var(--pgie-surface);
+  color: var(--pgie-tx);
+  box-shadow: var(--pgie-shadow), 0 0 0 1px var(--pgie-line);
+  transform: translateX(-50%);
+  user-select: text;
+}
+
+.pgie-popthead {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.pgie-poptrow {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pgie-poptrow .pgie-check {
+  margin: 0;
+  font-weight: 550;
+}
+
+.pgie-poptrow .pgie-note {
+  padding-left: 24px;
+}
+
+.pgie-poptname {
+  font-size: 13px;
+  font-weight: 550;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pgie-pbar,
-  .pgie-phint {
+  .pgie-phint,
+  .pgie-pleft {
     transition: none;
   }
 }

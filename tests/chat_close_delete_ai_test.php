@@ -81,10 +81,11 @@ function test_chat_ai_snippet_gets_panel_texts_and_colours()
 	pg_assert_true(strpos($js, "snippet.setAttribute('translations', JSON.stringify(config.ai.translations))") !== false, 'the snippet gets the translations attribute');
 
 	$php = chat_close_delete_source('chat.php');
-	$launcher = chat_close_delete_function($php, "\nfunction pg_chat_render_page(");
+	$launcher = chat_close_delete_function($php, "\nfunction pg_chat_page_config(");
 	foreach (array('chatPlaceholder', 'sendButtonLabel', 'chatEmptyTitle', 'chatEmptyDescription', 'historyTitle', 'newChatButton', 'clearChatButton') as $key) {
 		pg_assert_true(strpos($launcher, "'" . $key . "' => lang(") !== false, 'the snippet text ' . $key . ' goes through lang()');
 	}
-	pg_assert_true(strpos($launcher, '--search-snippet-background: var(--pg-bg-body)') !== false, 'the snippet background follows the panel theme');
-	pg_assert_true(strpos($launcher, '--search-snippet-text-color: var(--pg-fg-body)') !== false, 'the snippet text colour follows the panel theme');
+	$styles = chat_close_delete_function($php, "\nfunction pg_chat_page_styles(");
+	pg_assert_true(strpos($styles, '--search-snippet-background: var(--pg-bg-body)') !== false, 'the snippet background follows the panel theme');
+	pg_assert_true(strpos($styles, '--search-snippet-text-color: var(--pg-fg-body)') !== false, 'the snippet text colour follows the panel theme');
 }

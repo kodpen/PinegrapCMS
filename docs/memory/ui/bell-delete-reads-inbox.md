@@ -14,7 +14,7 @@ description: Deleting a workspace bell row (one or all) marks its ws_inbox line 
 - No: `pg_panel_remove_notifications()` collects the ids the caller sees and passes them at once; the delete reads the workspace rows, writes one `ws_inbox` update per person and one delete per table, in chunks of 500 ids.
 
 ## How do the counts follow without a reload?
-- `edit_notifications` (read, unread, delete) and `remove_notifications` answer `inbox` = `pg_notification_inbox_count()` (null with the Workspace off). `pg_bell_inbox_count()` (`backend.src.js`) hands it to `PGWsSide.inbox()` (`workspace_side.js`), which paints `paintRowBadge()`: the menu row and the Notifications row. On the channel screen the next sync brings the same number in `BOOT.inbox`.
+- `edit_notifications` (read, unread, delete) and `remove_notifications` answer `notices` (`pg_notification_notice_count()`, null with the Workspace off) and `menu_notices` (`pg_notification_menu_count()`). `pg_bell_notice_count()` (`backend.src.js`) hands both to `PGWsSide.notices()` (`workspace_side.js`), which paints the menu row and asks a drawn list again (`workspace/workspace-notice-places-reads.md`). On the channel screen the next sync brings `BOOT.notices`.
 
 ## What repaired the lines already stuck?
 - Step 11.0.293 `upgrade_2026_11_0_ws_inbox_bell_deleted()` (2026.11.0): every unread line with no `workspace` bell row naming it for its person is marked read, only where `notifications.target_user_id` exists. Data only, a second run changes nothing.

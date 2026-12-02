@@ -2,8 +2,8 @@
 /**
  * Pinegrap - Enterprise Website Platform
  *
- * Contrast of the panel chat window: own messages and their read ticks on a
- * gradient fixed in both themes, the active tab and the switched-on emoji
+ * Contrast of the panel chat window: the read ticks on the theme's inks,
+ * the active tab and the switched-on emoji
  * button on the primary emphasis ink, the send button on the accent ink.
  *
  * @author      Erdal Güral (Kodpen)
@@ -31,69 +31,16 @@ function chat_window_contrast_rule($source, $selector)
 	return $match[1];
 }
 
-function chat_window_contrast_rgb($hex)
+// The lines are a Workspace channel's (.ws-msg): the read ticks beside the
+// time take the theme's secondary and primary emphasis inks, no fixed
+// colour that one of the two themes cannot carry.
+function test_chat_window_contrast_ticks()
 {
-	$hex = ltrim($hex, '#');
+	$source = chat_window_contrast_source();
 
-	return array(hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2)));
-}
-
-function chat_window_contrast_luminance(array $rgb)
-{
-	$l = array();
-	foreach ($rgb as $c) {
-		$c /= 255;
-		$l[] = $c <= 0.03928 ? $c / 12.92 : pow(($c + 0.055) / 1.055, 2.4);
-	}
-
-	return 0.2126 * $l[0] + 0.7152 * $l[1] + 0.0722 * $l[2];
-}
-
-function chat_window_contrast_ratio(array $a, array $b)
-{
-	$la = chat_window_contrast_luminance($a);
-	$lb = chat_window_contrast_luminance($b);
-
-	return (max($la, $lb) + 0.05) / (min($la, $lb) + 0.05);
-}
-
-// White at the given alpha laid over a ground.
-function chat_window_contrast_white_over(array $ground, $alpha)
-{
-	$out = array();
-	foreach ($ground as $c) {
-		$out[] = $alpha * 255 + (1 - $alpha) * $c;
-	}
-
-	return $out;
-}
-
-// Own messages: white text, ticks and seen ticks reach 4.5:1 at both ends
-// of a gradient that does not follow the theme's pastel primary.
-function test_chat_window_contrast_own_bubble()
-{
-	$rule = chat_window_contrast_rule(chat_window_contrast_source(), '.pg-chat-bubble-me');
-	pg_assert_true(preg_match('/background: linear-gradient\(135deg, (#[0-9a-f]{6}), (#[0-9a-f]{6})\)/i', $rule, $m) === 1,
-		'own bubble is a gradient of two fixed colours');
-	pg_assert_true(strpos($rule, 'color: #fff') !== false, 'own bubble text is white');
-	if (empty($m)) {
-		return;
-	}
-
-	$tick = chat_window_contrast_rule(chat_window_contrast_source(), '.pg-chat-tick');
-	pg_assert_true(preg_match('/color: rgba\(255,\s*255,\s*255,\s*([0-9.]+)\)/', $tick, $alpha) === 1,
-		'read tick is translucent white');
-	$seen = chat_window_contrast_rule(chat_window_contrast_source(), '.pg-chat-tick-seen');
-	pg_assert_true(preg_match('/color: (#[0-9a-f]{6})/i', $seen, $seenColour) === 1, 'seen tick has a colour');
-
-	foreach (array($m[1], $m[2]) as $end) {
-		$ground = chat_window_contrast_rgb($end);
-		pg_assert_true(chat_window_contrast_ratio(array(255, 255, 255), $ground) >= 4.5, 'white text on ' . $end);
-		pg_assert_true(chat_window_contrast_ratio(chat_window_contrast_white_over($ground, (float) $alpha[1]), $ground) >= 4.5,
-			'read tick on ' . $end);
-		pg_assert_true(chat_window_contrast_ratio(chat_window_contrast_rgb($seenColour[1]), $ground) >= 4.5,
-			'seen tick on ' . $end);
-	}
+	pg_assert_contains('color: var(--pg-fg-2)', chat_window_contrast_rule($source, '.pg-chat-tick'), 'read tick reads the secondary ink');
+	pg_assert_contains('color: var(--pg-primary-fg-emphasis)', chat_window_contrast_rule($source, '.pg-chat-tick-seen'), 'seen tick reads the emphasis ink');
+	pg_assert_same('', chat_window_contrast_rule($source, '.pg-chat-bubble-me'), 'no own bubble on a fixed gradient');
 }
 
 // The active tab and the switched-on emoji button read the emphasis ink,

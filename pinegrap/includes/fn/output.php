@@ -4986,6 +4986,9 @@ function output_menu($properties = false)
             $menu_items[23]['color_class'] = 'workspace-color';
             $menu_items[23]['title'] = $ws_menu_talks ? 'Chat' : 'Workspace';
             $menu_items[23]['context'] = true;
+            // The "Chat" form lights a dot on a phone's menu button while
+            // its count is above 0, as the chat's own row does.
+            $menu_items[23]['chat_dot'] = $ws_menu_talks;
             // The notifications the Workspace list places on its rows and
             // its tools dock's cells, their sum: one bounded count, as this
             // row draws on every panel page.
@@ -5691,7 +5694,7 @@ function output_menu($properties = false)
 
         // no-popover: the row keeps the browser's own title hint, which names
         // the icon on the rail, instead of a hover popover (pgBindTitlePopovers()).
-        $menu_rows[$key] = '<a id="menu_item_' . $options['id'] . '"' . $output_menu_row_panel . ' class="list-group-item list-group-item-action border-0 no-popover' . (($menu_panel_id !== '') ? ' pg-menu-parent' : '') . $active_menu_class . '" title="' . lang($options['title']) . '" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $options['href'] . '" ' . $output_parent_target . '>' . $output_menu_item_icon . '<span class="list-group-text">' . lang($options['title']) . '</span>' . $output_menu_item_badge . $output_menu_row_end . '</a>';
+        $menu_rows[$key] = '<a id="menu_item_' . $options['id'] . '"' . $output_menu_row_panel . (!empty($options['chat_dot']) ? ' data-pg-chat-dot' : '') . ' class="list-group-item list-group-item-action border-0 no-popover' . (($menu_panel_id !== '') ? ' pg-menu-parent' : '') . $active_menu_class . '" title="' . lang($options['title']) . '" href="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $options['href'] . '" ' . $output_parent_target . '>' . $output_menu_item_icon . '<span class="list-group-text">' . lang($options['title']) . '</span>' . $output_menu_item_badge . $output_menu_row_end . '</a>';
 
 
     }

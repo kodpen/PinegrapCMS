@@ -19,8 +19,6 @@
 - agent-channel.md: Plan (owner 2026-11-06, wake doors 2026-11-07): the Workspace channel from which the owner runs coordinators and agents: registry with @handles, wake rules and doors, scheduled wakes, queue, memory
 - agent-memory-search.md: Plan (owner 2026-11-23, opened 2026-11-26): text search and a per-project index in the channel and general memory for agents, this repository's memory mirrored there; steps MS1 to MS4
 - agent-page-words.md: Plan (owner 2026-12-02): an AI agent changes a page's words without clicking the canvas: the guide names Find and Replace, one operation replaces words in a proposal; steps PW1-PW3
-- app-key-mail-send-steps.md: Plan app-key-mail-send, steps MS1 to MS4: the gate and its rule, the Advanced section of Application Access, what people and agents see, close-out
-- app-key-mail-send.md: Plan app-key-mail-send: an application key sends Workspace e-mail without approval under a permission of its own, per application and mailbox, with a daily limit
 - automation-platforms-features.md: Plan automation-platforms, features A1 to A13: the contract the apps rely on, newest-first lists, the subscription limit, event fields and samples, the panel's subscription form, the guide
 - automation-platforms-rules.md: Plan automation-platforms: what the API and Application Access do today that no step may lose (K1 to K9), the rules every step keeps, what a step's PR body carries
 - automation-platforms-steps-2.md: Plan automation-platforms, steps AU8 to AU10 and the order of all ten: the panel's sheet for the owner, the panel build (starting point, subscription form, sample, guide), the pages and close-out
@@ -64,6 +62,8 @@
 - first-use-dead-ends-steps-2.md: Plan first-use-dead-ends, step FU3: a button's data-confirm-content question is asked in the panel's own confirm dialog, not the browser's; which handlers, the delete's look, what stays for later
 - first-use-dead-ends-steps.md: Plan first-use-dead-ends, steps FU1 (the Workspace's direct messages) and FU2 (the File Manager's New menu and the editor's close question): what each draws, the texts, tests, screen check
 - first-use-dead-ends.md: Plan (owner 2026-12-01): dead ends met on first use: direct messages' door, the File Manager's New menu, an editor closed unsaved, Delete asked in the browser's box; steps FU1 to FU3
+- flows-first-use-steps.md: Steps FF1 to FF4 of flows-first-use: box names by kind in the trial, notices, card and log; the editor's List view, run card, badge and bar; Quick setup's dry check; words
+- flows-first-use.md: Plan (owner 2026-12-02): what a first flow meets on the Flows screens; four steps FF1-FF4: box names, the editor's List and run views, Quick setup's Summary, words
 - github-channel-connection.md: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings › Connections, the site sets its own webhook on chosen repositories and writes CI, pull request and label lines into a channel
 - global-features.md: Owner (2026-11-27, poll 246): nine features for selling and working outside Turkey; their order, which plan carries each, which start with a census because they may need a table
 - integrations-census-aggregators.md: Census (2026-11-17) of services where one integration brings many: marketplace integrators, channel and feed tools, cargo and payment aggregators, what each states and whether its API is open
@@ -81,10 +81,6 @@
 - launch-summary-files.md: Plan: the agency summary's customer page shows the steps still open, and a "What we need from you" line can ask for one file or several instead of text; LS1, LS2
 - market-table-stakes.md: Plan (owner 2026-11-17): what the Turkish market's lists expect and the product lacks: a Google XML product feed now (TS1); the price sites, Craftgate and the integrators after 2026.11.0
 - marketplace-trendyol-hepsiburada.md: Plan (approved 2026-10-19): Trendyol (V2) and Hepsiburada on the n11 layer
-- mcp-form-posting-steps-2.md: Plan mcp-form-posting, FP3 (the field facts in detail on GET /forms/{id}/fields) and FP4 (the frame: GET /forms/{id}/record-view, tool forms_record_view, visible and preview_url on a record)
-- mcp-form-posting-steps-3.md: Plan mcp-form-posting, FP5 (the reply route for a person's connection under forms:reply), FP6 (the blog_post prompt and the forms guide carry the whole road), FP7 (close-out, the live trial's list)
-- mcp-form-posting-steps.md: Plan mcp-form-posting, FP1 (an upload field answered with a file id, create and update) and FP2 (the update writes multi-choice, date and time fields; the answer says what the filter removed)
-- mcp-form-posting.md: Plan (owner 2026-11-29): an assistant connected by MCP posts a form whole (a blog post with its cover) and replies to a submission: uploads, field facts, the record's frame; FP1 to FP7
 - mobile-api-shelved-m8.md: Plan mobile-api-shelved, steps M8a to M8d (owner 2026-11-22, beside the other plans): sort=newest on the remaining lists, several reads in one request, a list of deleted records, a CORS allow-list
 - mobile-api-shelved.md: Team-device API work for the closed-source Pinegrap Mobile app (restarted 2026-10-24 outside this repo): what exists (M1–M7), M8 given out beside the other plans, decisions, how its needs arrive
 - new-site-design-choice-screen.md: Plan part (owner 2026-12-01): the installer's screen drawn anew in the panel's look with Bootstrap 6: its frame, each step's fields, the progress and result, what leaves the old screen
@@ -93,6 +89,10 @@
 - new-user-notice-link.md: Plan (owner 2026-12-01): the Create User notice shows a single-use set password link with a copy button, never the password, when "Notify User" is off; one step, NU1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- phone-width-fixes-steps.md: Steps PW1 to PW3 of phone-width-fixes: the list table below 768 px (page scroll, sticky bar, rows on scroll, empty cells), the save bar's disabled button, the counter sale on a phone
+- phone-width-fixes.md: Plan (owner 2026-12-02): what the toured screens show at 375 px; steps PW1-PW3: a list scrolls with the page, its card leaves out empty values; the save bar's disabled button; the counter sale
+- privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
+- privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC3: Retention rules as a view of its own, a request's Answer tab and words, the export's requests
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next
@@ -105,6 +105,7 @@
 - sales-channels-global-census-unread.md: Census (2026-11-27): the TikTok Shop developer pages that could not be read (missing, refused, behind a sign-in) and the points the pages leave unclear or contradict
 - sales-channels-global-census.md: Census (2026-11-27) for selling on Amazon, eBay, Etsy and TikTok Shop: what the marketplace connector base gives a new marketplace, what n11 and Trendyol each added, where the census's other files are
 - sales-channels-global-steps.md: Plan part (architect 2026-12-01): TikTok Shop's steps TT1 to TT6 and what was settled for them, no table and no column; claim as [plan:sales-channels-global] <step>
+- sales-channels-global-tt5b.md: Step TT5b of sales-channels-global (architect 2026-12-02): the Privacy centre rule "TikTok Shop orders", built as Amazon's; a revoked authorization starts nothing; TikTok's clause
 - sales-channels-global.md: Plan (owner 2026-11-27, poll 246): products listed and orders taken from eBay and Etsy (built), then Amazon and TikTok Shop; Amazon's steps AZ1 to AZ8 need no table and no column
 - settings-scan-findings.md: Faults the 2026-11-21 scan of the Site Settings panes left on Maintenance; a step deletes its lines, the last one the file
 - settings-tidy-census-order.md: Survey of the Site Settings categories, its second part: which categories still look old, their plans, and what is decided for every tidy
@@ -136,11 +137,3 @@
 - website-features.md: Start file of the nine website-side plans (owner 2026-11-16, agent channel messages 5651 and 5667): his words, how each plan is laid out, the plans and the order their steps are given in
 - website-second-set-conditions-per-plan.md: What the architect asked of each of the eight website plans of poll 82 before they were written: newsletter, appointment link, map, customer value, referral, wholesale, event tickets, courses
 - website-second-set-conditions.md: The architect's conditions for the eight website plans of poll 82, set before they were written: tables, no second engine, scheduled work, mail, money, personal data, cache, first steps
-- workspace-notification-places-steps-2.md: Plan workspace-notification-places, NP2: the reading rule: a channel's opening reads every notification line of it, for a member or not; "Mark all as read"; the writers checked; tests
-- workspace-notification-places-steps-3.md: Plan workspace-notification-places, NP3: how the list is put together without the "Notifications" row: the accent count as notices, folded places, the Unread filter, the menu's count
-- workspace-notification-places-steps-4.md: Plan workspace-notification-places, NP3 and NP6: what NP3 removes and keeps, where it breaks, its tests and screen check, the memory it corrects; the close-out's files
-- workspace-notification-places-steps-5.md: Plan workspace-notification-places, NP4 part one: which notification with no channel belongs to which tool cell, what a cell counts, the functions, how the cell is drawn
-- workspace-notification-places-steps-6.md: Plan workspace-notification-places, NP4 part two: what reads a tool cell's notifications (the record opened, or the tool's screen for a line with no record), where it breaks, tests, screen check
-- workspace-notification-places-steps-7.md: Plan workspace-notification-places, NP5: the records a tool cell counts are found on its screen: My Tasks' group "With a notification", the unread dot on a task's and a flow's row
-- workspace-notification-places-steps.md: Plan workspace-notification-places, NP1: the notice counts by place on the server: the four functions, the pure part, where they are sent, the menu's bounded count, the cases and tests
-- workspace-notification-places.md: Plan (owner 2026-11-29): the Workspace list's "Notifications" row leaves, a notification is counted on its channel's row or its tool's cell, the menu's count is their sum; NP1 to NP6

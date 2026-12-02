@@ -67,6 +67,13 @@ if (!$_POST) {
 
     log_activity(lang(array('string'=>'shipping method ({var:1}) was created','vars'=>$columns['name'])), $_SESSION['sessionusername']);
 
+    // A method saved with no zone is offered to no address: the list says so.
+    $no_zone_notice = pg_shipping_method_no_zone_notice((array) ($_POST['allowed_zones'] ?? array()));
+
+    if ($no_zone_notice !== '') {
+        (new liveform('view_shipping_methods'))->add_warning(h($columns['name']) . ': ' . h($no_zone_notice));
+    }
+
     // forward user to view shipping methods screen
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_shipping_methods.php');
 }

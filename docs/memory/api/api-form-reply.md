@@ -18,7 +18,7 @@ module: form_reply
 - `pg_form_reply_send()` with the connection's person: the mailer's refusal 502 `mail_not_sent` with its words; a row not kept after a sent mail 500 `server_error` saying it was sent. 201 with FormSubmissionReply {id, submission_id, message, user_id, name, sent_at}.
 
 ## What reads the replies?
-- `GET /forms/{id}/submissions/{sid}/replies` (`forms:read`): `pg_form_reply_rows()`, newest first, one page; `name` the account's name now, else the one kept on the row.
+- `GET /forms/{id}/submissions/{submission_id}/replies` (`forms:read`): `pg_form_reply_rows()`, newest first, one page; `name` the account's name now, else the one kept on the row.
 - FormSubmission's `answered` (bool): `pg_form_answered_sql()` in `api_form_submission_select()`, the Submitted Forms screen's "Answered".
 - `GET /comments` still leaves replies out (`data/form-reply-rules.md`).
 

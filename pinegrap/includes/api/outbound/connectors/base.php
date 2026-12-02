@@ -238,6 +238,13 @@ function mp_providers() {
 		'tiktok_shop' => array(
 			'name'   => 'TikTok Shop',
 			'file'   => 'tiktok_shop.php',
+			// A parcel the shop records is reported with Ship Package
+			// (mp_account_ships_itself()); TikTok refuses it for a package
+			// its own carrier takes, and the refusal says so. The status of
+			// a package not yet shipped, which mp_sync_ship_pending()
+			// reports a parcel for.
+			'ships_itself'  => true,
+			'open_statuses' => array('AWAITING_SHIPMENT'),
 			'help'   => 'Connect your TikTok Shop seller account on Connections first. One account sells in one shop: add an account for each further shop. Save, then test the connection to read your shops; with several shops, choose one, save and test again to read its warehouses.',
 			'fields' => array(
 				'shop'      => array('label' => 'TikTok shop', 'type' => 'select', 'remote' => true, 'options' => array()),
@@ -692,6 +699,46 @@ function mp_credentials_decode($stored) {
 	$values = ($json === '') ? null : json_decode($json, true);
 
 	return is_array($values) ? $values : array();
+
+}
+
+// An account row's credentials for a job that keeps state in them (an order
+// pull's unfinished window): read answers the stored text and its decoded
+// values, write replaces them only while the text is the one read and
+// answers whether it did, so a settings save in between wins.
+function mp_account_credentials_store() {
+
+	return array(
+
+		'read' => function ($account_id) {
+
+			$text = ($account_id > 0)
+				? db_value("SELECT credentials FROM marketplace_accounts WHERE id = '" . e((int)$account_id) . "'")
+				: '';
+
+			$text = is_string($text) ? $text : '';
+
+			return array('stored' => $text, 'credentials' => mp_credentials_decode($text));
+
+		},
+
+		'write' => function ($account_id, $stored, $credentials) {
+
+			if (($account_id <= 0) || ((string)$stored === '')) {
+
+				return false;
+
+			}
+
+			$written = db("UPDATE marketplace_accounts
+				SET credentials = '" . e(mp_credentials_encode($credentials)) . "'
+				WHERE (id = '" . e((int)$account_id) . "') AND (credentials = '" . e((string)$stored) . "')");
+
+			return $written && (mysqli_affected_rows(db::$con) > 0);
+
+		}
+
+	);
 
 }
 

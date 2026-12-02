@@ -6,7 +6,7 @@ description: Direct messages on the Workspace's screens: the list's "Direct mess
 ## Where are direct messages in the list?
 - `workspace_side.js` draws "Direct messages" after Channels and My discussions, over the tools dock, closable as the other sections (key `directs`). Data: `ws_side_payload()['directs']` = `ws_direct_side(ws_directs_for())` while `ws_direct_on()`, else null; the sync (`ws_sync`) sends the same, so the channel screen keeps it current (`BOOT.directs`).
 - A row: the person's face with the presence dot, the name, the unread count; the open one marked; newest line first; 20 (`WS_DIRECTS_SHOWN`), then "Show all (n)". All / Unread applies. No drag, pin, group or row menu.
-- Under them "Site visitors" (`ws_side_chat()`, while `pg_chat_enabled()`): the chat's page with its unread count. CD6 of `plans/chat-direct-messages.md` puts the visitors' talks in its place.
+- Under them the section "Site visitors": the chat's talks, answered at `workspace.php?chat=N` (`direct-messages-site-visitors.md`).
 
 ## How does the Workspace row count?
 - Slot 23's badge = `ws_notice_count()` + `ws_direct_unread_count()` (unread lines of the person's direct messages) + the chat's `pg_chat_unread_total()`. The list repaints it with `rowSum()`.

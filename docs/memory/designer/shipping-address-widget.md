@@ -17,6 +17,9 @@ module: widgets_shipping_address
 - The classic refusals (`pg_sa_recipient_problem()`): not found, order complete or exported, no order in the session, another order. On the live page each is `output_error()` with the classic words.
 - No `ship_to_id` (or `from=control_panel`): the `no_recipient` block, no form. The editor's Preview (`edit`) draws the empty form instead.
 
+## In which language are the handler's errors?
+- Every message the handler marks goes through `lang()`, the required-field ones included; before the shipping step's bug hunt they were English on every site.
+
 ## How are the controls filled?
 - By name, as the account widgets do (`_pg_acct_fill_values()`): typed values after a refused post, else the address book entry of the same ship-to name (signed in, not ghost), else the `ship_tos` row; the default country.
 - `state` is a text box and a pick list, both named `state`. The server unnames and hides the one the country does not use; `pg_sa_state_script()` switches them on a country change, moves the label and sets `required` on the zip code.
@@ -24,6 +27,8 @@ module: widgets_shipping_address
 
 ## How are arrival dates drawn?
 - One loop row per active date: the `arrival_date` radio gets the date id as value; `custom_arrival_date` is renamed `custom_arrival_date_<id>` and dropped for a date without a custom day (row flag `arrival_is_custom`). It is an `<input type="date">`: the handler reads ISO dates (`prepare_form_data_for_input()`).
+- The rows are the dates `pg_arrival_dates_offered_sql()` offers, the handler's own window. The date box has `min` today and `max` the date's `custom_maximum_arrival_date` (`pg_sa_custom_day_bounds()`); a stored day that has passed is not filled back, or it would stop the submit.
+- The checked radio: the recipient's stored choice while the list offers it, else the list's default (`pg_sa_start_arrival_choice()`); an ended stored choice left none checked.
 - Static flags are applied with `arrival_is_custom => true`, so the row flag is decided per row.
 
 ## Where is the verified addresses box?

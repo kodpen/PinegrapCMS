@@ -24,6 +24,6 @@ description: Decisions made, workspace part 53 (2026-11-28 on): My Notes redrawn
 - Owner (2026-11-29, poll 272, message 15996), on a line with no channel: "Araç hücrelerinde de sayılsın", the option that read "Görevler, Notlar, Takvim ve Akışlar hücreleri kendi bildirimlerini de sayar; Çalışma Alanı sayısı hepsinin toplamı olur. Sayı, aracı açınca değil kaydı (görevi, notu) açınca ya da zilde okuyunca düşer."
 - Architect (2026-11-29): accent in the list means a notification; My Tasks' due count (owner 2026-11-22) stays, drawn quiet while its cell holds none. A cell counts records, not lines; a line naming no record is read by opening its tool's screen. My Tasks lists the tasks with a notification in a top group, whatever their state. E-mail and scheduled message lines stay in the bell alone: the list has no cell for them.
 - Owner (2026-11-29, message 16010): these are the look's own choices and wait for no approval.
-- Drawing: `workspace/workspace-notification-places-drawing.md` (messages 15994, 16008). Plan: `plans/workspace-notification-places.md`.
+- Drawing: `workspace/workspace-notification-places-drawing.md` (messages 15994, 16008). Built as `workspace/workspace-notice-places.md` and `workspace-notice-places-reads.md`.
 
 Related: docs/memory/workflow/decisions-made.md, docs/memory/workspace/workspace-notes-list-layout.md, docs/memory/workspace/workspace-notification-places-drawing.md

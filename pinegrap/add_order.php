@@ -326,6 +326,7 @@ $config = array(
         'ready' => lang('Scanner ready — scan wherever the cursor is'),
         'working' => lang('Working…'),
         'noProducts' => lang('No products found.'),
+        'typeMore' => lang('Type one more letter'),
         'noProductsEnter' => lang('No product found. Enter reads the text as a barcode.'),
         'inStock' => lang('In stock: {var:1}'),
         'outOfStock' => lang('Out of stock'),

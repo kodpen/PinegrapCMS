@@ -7,7 +7,7 @@ module: app_mail_send
 ## What decides whether a key sends?
 - `api_apps.mail_send_boxes` (ws_mail_boxes ids, comma separated; empty: not allowed) and `api_apps.mail_send_daily` (mails a day; 0 lets none through). Schema step `upgrade_2026_11_0_app_mail_send()`, 11.0.295. Written only by Application Access's "Send e-mail without approval" row (`api/app-mail-send-screen.md`).
 - `pg_app_mail_send_verdict($app, $box_id, $sent_today)` (`includes/fn/app_mail_send.php`, pure): `not_allowed` (no list, box 0 or not listed; asked before the limit), `daily` (`$sent_today >= mail_send_daily`), else `allowed`. `pg_app_mail_send_boxes()` reads the list.
-- Owner decision and reason: `workflow/decisions-made-product-130.md`; plan `plans/app-key-mail-send.md`.
+- Owner (2026-12-01): a key allowed to may send to any address, new mails and answers; "answers only" would not stop a leak and would read as safe (`workflow/decisions-made-product-130.md`). Built in #12725 (gate), #12790 (screen), #12845 (what is seen).
 
 ## What does the gate do?
 - `ws_api_mail_send_gate($box_id)` (`includes/workspace/api_mail.php`): a device session or an OAuth connection (`api_current_device()` set) passes as before. A key: 403 `forbidden` for a WhatsApp or SMS box (the old person-only words); otherwise it reads the two columns and asks the verdict.
@@ -16,6 +16,10 @@ module: app_mail_send
 - Refusals: 403 `forbidden` "This application is not allowed to send e-mail from this mailbox by itself; keep a draft, or ask an administrator to allow it in Application Access."; 429 `rate_limited` "This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow."
 - It runs once the mailbox is known: reply after the conversation is read (its `box_id`), new mail with the body's `box_id`, a draft after the draft is read. So a key not allowed gets 404 for an unknown conversation or draft before the 403.
 - The person's checks still follow: `workspace:mail_send` scope, `ws_mail_send_check()` / `ws_mail_reply_check()` (box and channel rights, hourly limit, bounce list, `unknown_domain`).
+
+## What stays closed to a key?
+- No switch lets an application do everything without approval: an ability closed to keys is opened one by one, as a named permission under "Advanced" in Application Access (`decisions-made-product-130.md`).
+- Routes marked `moves_money`, user and account management, `ws_api_person_only()` answers (read marks, joining, clearing a channel). Pinegrap AI and model assistants hold no key and keep drafts; an agent's channel tier (`agent-risk-tiers.md`) does not open sending.
 
 ## How is the day counted?
 - `ws_api_mail_app_sent_today()`: out items with `sent_app_id` = the key's application and `created_at >= strtotime('today')` (the site's time zone), failed ones included. No index on `sent_app_id`: a key's send scans the table; only keys allowed to send reach it.

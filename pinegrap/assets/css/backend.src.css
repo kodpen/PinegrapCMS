@@ -15684,6 +15684,10 @@ html[data-bs-theme="dark"] .ws-group-icon {
 .ws-direct-pick-name {
   font-weight: 600;
 }
+/* "The team" and "Other accounts" (staff's chat talks) over their people. */
+.ws-direct-picker-group {
+  padding: .5rem .5rem .125rem;
+}
 /* The list's "Direct messages are off. Turn on Chat": the whole sentence,
    on two lines in a narrow list rather than cut. */
 .ws-side-direct-door {
@@ -40849,5 +40853,282 @@ button.pg-var-chip:focus-visible {
 }
 .pg-install-reset-note {
   margin: 0;
+}
+
+/* The installer's Design step (includes/install/design.php): the purpose
+   chips beside the search, the chosen template's block with its preview,
+   look and palette, the tiles (2 a row, 3 from 768, 4 from 1280, 5 from
+   1536), the "later" choice and the classic sample site's link. */
+.pg-install-purpose {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.pg-install-purpose-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+.pg-install-design-search {
+  flex: 1 1 14rem;
+  max-width: 20rem;
+}
+@media (max-width: 575.98px) {
+  .pg-install-design-search {
+    max-width: none;
+  }
+}
+.pg-design-points li {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+.pg-design-custom {
+  padding: 1rem;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-quiet);
+}
+.pg-design-chosen:not(.d-none) {
+  display: grid;
+  gap: 1.15rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 1280px) {
+  .pg-design-chosen:not(.d-none) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  }
+}
+.pg-design-chosen-text {
+  display: grid;
+  gap: 0.75rem;
+  align-content: start;
+  min-width: 0;
+}
+.pg-design-chosen-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+.pg-design-chosen-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-weight: var(--pg-weight-strong);
+}
+.pg-design-chosen-title .bi {
+  margin-right: 0.25rem;
+}
+.pg-design-chosen-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.pg-design-chosen-more {
+  font-size: var(--pg-text-2);
+}
+.pg-design-chosen-more summary {
+  cursor: pointer;
+}
+.pg-design-picker {
+  display: grid;
+  gap: 0.35rem;
+}
+.pg-design-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.pg-design-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--pg-border-color-translucent);
+  border-radius: var(--pg-radius-lg);
+  background: var(--pg-bg-body);
+}
+.pg-design-frame iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1280px;
+  height: 800px;
+  border: 0;
+  transform-origin: 0 0;
+  background: #fff;
+}
+.pg-design-frame:not(.pg-mobile) iframe {
+  pointer-events: none;
+}
+.pg-design-frame.pg-mobile {
+  aspect-ratio: auto;
+  height: 34rem;
+  background: var(--pg-quiet);
+}
+.pg-design-frame.pg-mobile iframe {
+  left: 50%;
+  width: 390px;
+  height: 100%;
+  margin-left: -195px;
+  transform: none;
+  box-shadow: 0 0 0 1px var(--pg-border-color-translucent);
+}
+.pg-design-frame-open {
+  position: absolute;
+  inset: 0;
+}
+.pg-design-frame.pg-mobile .pg-design-frame-open {
+  display: none;
+}
+.pg-design-frame-wait {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: color-mix(in srgb, var(--pg-bg-body) 70%, transparent);
+  font-size: var(--pg-text-2);
+}
+.pg-design-frame.pg-loading .pg-design-frame-wait {
+  display: flex;
+}
+.pg-design-tour-link {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  box-shadow: var(--pg-shadow);
+}
+.pg-install-design-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.pg-design-tiles {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 768px) {
+  .pg-design-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1280px) {
+  .pg-design-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (min-width: 1536px) {
+  .pg-design-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+.pg-source.pg-design-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--pg-radius-lg);
+}
+.pg-source.pg-design-tile.d-none {
+  display: none;
+}
+.pg-design-tile-picture {
+  position: relative;
+}
+.pg-design-tile .pg-live-picture {
+  border: 0;
+  border-bottom: 1px solid var(--pg-border-color-translucent);
+  border-radius: 0;
+}
+.pg-design-tile-badge {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.4rem;
+}
+.pg-design-tile-check {
+  position: absolute;
+  top: 0.4rem;
+  right: 0.4rem;
+  display: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--pg-accent);
+  color: var(--pg-bg-body);
+}
+.pg-design-tile.selected .pg-design-tile-check {
+  display: inline-flex;
+}
+.pg-design-tile-text {
+  padding: 0.5rem 0.65rem 0.6rem;
+  min-width: 0;
+}
+.pg-design-filter-note:empty {
+  display: none;
+}
+.pg-source.pg-design-later {
+  margin: 1rem 0 0;
+  border-style: dashed;
+}
+.pg-design-later-text {
+  min-width: 0;
+}
+.pg-design-later .pg-design-name {
+  font-weight: var(--pg-weight-strong);
+}
+.pg-design-classic {
+  display: grid;
+  justify-items: start;
+  gap: 0.25rem;
+  margin-top: 0.75rem;
+}
+.pg-design-standard.selected {
+  background: var(--pg-tint);
+  color: var(--pg-fg-body);
+  box-shadow: inset 0 0 0 1px var(--pg-accent);
+}
+.pg-design-classic-note {
+  display: none;
+}
+.pg-design-standard.selected + .pg-design-classic-note {
+  display: block;
+}
+.pg-design-template-note {
+  margin: 0;
+}
+.pg-design-swatch {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  transform: rotate(-45deg);
+  box-shadow: 0 0 0 1px var(--pg-border-color-translucent);
+  cursor: pointer;
+}
+.pg-design-swatch i {
+  flex: 1;
+}
+.btn-check:checked + .pg-design-swatch {
+  border-color: var(--pg-bg-body);
+  box-shadow: 0 0 0 2px var(--pg-fg-body);
+}
+.btn-check:focus-visible + .pg-design-swatch {
+  outline: 2px solid var(--pg-accent);
+  outline-offset: 3px;
 }
 }

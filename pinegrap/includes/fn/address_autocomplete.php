@@ -285,6 +285,21 @@ function pg_addr_label($address)
 }
 
 /**
+ * A place name as two spellings of it are compared: lower case, the Turkish
+ * letters and the dotted and dotless i as plain Latin ones ("İstanbul" and
+ * "Istanbul" are one name).
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_addr_fold($name)
+{
+    $name = strtr(trim((string) $name), array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ç' => 'c', 'ç' => 'c', 'Ğ' => 'g', 'ğ' => 'g', 'Ö' => 'o', 'ö' => 'o', 'Ş' => 's', 'ş' => 's', 'Ü' => 'u', 'ü' => 'u'));
+
+    return mb_strtolower($name, 'UTF-8');
+}
+
+/**
  * The boxes of an address form an address fills, by the labels-by-country
  * rule (commerce/address-labels-by-country.md): a Turkish address is asked
  * as İl in the state box and İlçe in the city box, so its district goes into
@@ -299,11 +314,19 @@ function pg_addr_boxes($address)
 {
     $address = array_merge(pg_addr_empty(), is_array($address) ? $address : array());
     $country = strtoupper((string) $address['country']);
+    $city = (string) $address['city'];
+
+    // Turkey: with no district, a city that is the province (Google's
+    // locality "İstanbul") is no İlçe; the box keeps what was typed.
+    if ($country === 'TR') {
+        $city = ((string) $address['district'] !== '') ? (string) $address['district']
+            : ((pg_addr_fold($city) === pg_addr_fold($address['state'])) ? '' : $city);
+    }
 
     return array(
         'address_1'  => (string) $address['street'],
         'address_2'  => (string) $address['street_2'],
-        'city'       => ($country === 'TR') ? pg_addr_first(array($address['district'], $address['city'])) : (string) $address['city'],
+        'city'       => $city,
         'state'      => (string) $address['state'],
         'state_code' => (string) $address['state_code'],
         'zip_code'   => (string) $address['postcode'],
@@ -614,7 +637,11 @@ function pg_addr_throttled()
  * A pick fills the boxes pg_addr_boxes() answers (a Turkish address: the
  * İlçe in the city box): the country first, with a change event, so the
  * labels and the state pick list follow it; then the state, matched by
- * value (state_code) or by name; a box the answer leaves empty keeps what
+ * name, then by value (state_code; never on the panel's list of state ids,
+ * where a provider's code such as Mapbox's "34" for İstanbul is another
+ * state's id); a state the list does not hold empties the list, so the
+ * state of an address picked before is not kept; a box the answer leaves
+ * empty keeps what
  * was typed, and the second address line is filled only while it is empty.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
@@ -641,16 +668,16 @@ function post(f,data,done){var t=f.elements.token;if(!t)return;data.token=t.valu
 var b=new URLSearchParams();Object.keys(data).forEach(function(k){b.append(k,data[k]);});
 fetch(C.url,{method:"POST",body:b,credentials:"same-origin",headers:{"X-Requested-With":"XMLHttpRequest"}})
 .then(function(r){return r.ok?r.json():null;}).then(function(j){if(j&&j.ok)done(j);}).catch(function(){});}
-function norm(s){return String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
+function norm(s){return String(s||"").replace(/[İIı]/g,"i").normalize("NFD").replace(/[̀-ͯ]/g,"").toLowerCase().trim();}
 function fire(el,type){el.dispatchEvent(new Event(type,{bubbles:true}));}
 function put(el,v,onlyEmpty){if(!el||!el.tagName||v===""||(onlyEmpty&&el.value!==""))return;el.value=v;fire(el,"input");fire(el,"change");}
-function pick(sel,code,name){var i,o,c=norm(code),m=norm(name);
-for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&((c&&norm(o.value)===c)||(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
+function pick(sel,code,name){var i,k,o,c=norm(code),m=norm(name);
+for(k=0;k<2;k++)for(i=0;i<sel.options.length;i++){o=sel.options[i];if(o.value!==""&&(k?(c&&norm(o.value)===c):(m&&norm(o.text)===m))){sel.value=o.value;return true;}}return false;}
 function fill(f,p,b){var e=f.elements,c=e[p+"country"];
 if(c&&c.tagName==="SELECT"&&b.country){var was=c.value;if(pick(c,b.country,"")&&c.value!==was)fire(c,"change");}
 put(e[p+"address_1"],b.address_1);put(e[p+"address_2"],b.address_2,true);put(e[p+"city"],b.city);put(e[p+"zip_code"],b.zip_code);
-var s=e[p+"state"]||e[p+"state_id"];if(s&&!s.tagName&&s.length){s=Array.prototype.filter.call(s,function(x){return !x.hidden;})[0];}
-if(!s)return;if(s.tagName==="SELECT"){if(pick(s,b.state_code,b.state))fire(s,"change");}else put(s,b.state);}
+var ids=!e[p+"state"],s=e[p+"state"]||e[p+"state_id"];if(s&&!s.tagName&&s.length){s=Array.prototype.filter.call(s,function(x){return !x.hidden;})[0];}
+if(!s)return;if(s.tagName==="SELECT"){if(pick(s,ids?"":b.state_code,b.state))fire(s,"change");else if((b.state||b.state_code)&&s.value!==""){s.value="";fire(s,"change");}}else put(s,b.state);}
 function hook(inp){if(inp.getAttribute("data-pg-addr-hooked"))return;var f=inp.form,m=/^(.*)address_1$/.exec(inp.name);if(!f||!m)return;
 inp.setAttribute("data-pg-addr-hooked","1");var p=m[1],id="pg-addr-list-"+(++n),list=document.createElement("ul"),items=[],act=-1,timer=0;
 list.id=id;list.setAttribute("role","listbox");list.setAttribute("aria-label",C.label);list.hidden=true;
@@ -664,9 +691,9 @@ function show(s){items=s;list.innerHTML="";if(!s.length){close();return;}
 s.forEach(function(it,k){var li=document.createElement("li");li.id=id+"-"+k;li.setAttribute("role","option");li.textContent=it.label;li.style.cssText="padding:.375rem .75rem;cursor:pointer";
 li.addEventListener("mousedown",function(ev){ev.preventDefault();choose(k);});list.appendChild(li);});
 list.hidden=false;inp.setAttribute("aria-expanded","true");mark(-1);}
-function choose(k){var it=items[k];close();if(!it)return;
+function choose(k){var it=items[k];clearTimeout(timer);++seq;close();if(!it)return;
 post(f,{action:"fill",id:it.id,lang:document.documentElement.lang||""},function(j){if(j.boxes)fill(f,p,j.boxes);});}
-inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){close();return;}
+inp.addEventListener("input",function(ev){if(!ev.isTrusted)return;clearTimeout(timer);var q=inp.value.trim();if(q.length<3){++seq;close();return;}
 timer=setTimeout(function(){var my=++seq,c=f.elements[p+"country"],cv=(c&&c.value&&/^[A-Za-z]{2}$/.test(c.value))?c.value:"";
 post(f,{action:"suggest",q:q,country:cv,lang:document.documentElement.lang||""},function(j){if(my===seq&&document.activeElement===inp)show(j.suggestions||[]);});},300);});
 inp.addEventListener("keydown",function(ev){if(list.hidden)return;var len=list.children.length;

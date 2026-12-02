@@ -130,9 +130,9 @@ function test_gsc_meta_content_takes_the_tag_or_the_code()
 
 function test_gsc_sync_range_rereads_the_last_days()
 {
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', ''), 'first time: the whole window');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', ''), 'first time: the whole window');
 	pg_assert_same(array('from' => '2026-10-07', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2026-10-10'), 'three days before the last day read');
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2025-01-01'), 'never older than the window');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2025-01-01'), 'never older than the window');
 	pg_assert_same(array('from' => '2026-10-12', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '2026-10-20'), 'a last day in the future');
 	pg_assert_same(array('from' => '2026-10-06', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', '', 7), 'a shorter window');
 }
@@ -144,7 +144,7 @@ function test_gsc_resume_day_starts_over_on_an_empty_table()
 	pg_assert_same('2026-10-10', pg_gsc_resume_day('2026-10-10', true), 'rows: continue');
 	pg_assert_same('', pg_gsc_resume_day('2026-10-10', false), 'restored, no rows: the whole window');
 	pg_assert_same('', pg_gsc_resume_day('', false), 'never read');
-	pg_assert_same(array('from' => '2026-07-15', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', pg_gsc_resume_day('2026-10-12', false)), 'the window after a restore');
+	pg_assert_same(array('from' => '2026-07-08', 'to' => '2026-10-12'), pg_gsc_sync_range('2026-10-13', pg_gsc_resume_day('2026-10-12', false)), 'the window after a restore');
 }
 
 function test_gsc_period_and_the_one_before()
@@ -246,4 +246,58 @@ function test_gsc_comparable_needs_the_whole_period_before()
 	pg_assert_true(!pg_gsc_comparable('2026-07-24', '2026-07-14'), 'its first ten days never read');
 	pg_assert_true(!pg_gsc_comparable('', '2026-07-14'), 'nothing read');
 	pg_assert_true(!pg_gsc_comparable('2026-04-01', ''), 'no period');
+}
+
+// Google publishes a day two or three days late, sometimes later. The day the
+// download has reached is the last one Google gave figures for, not the last
+// one asked for: otherwise a day published after the three-day re-read is
+// never downloaded and counts as zero in every report.
+function test_gsc_synced_day_is_the_last_day_with_figures()
+{
+	$rows = pg_gsc_rows_from_api('site', array(
+		array('keys' => array('2026-10-08'), 'clicks' => 4, 'impressions' => 50),
+		array('keys' => array('2026-10-09'), 'clicks' => 2, 'impressions' => 40),
+	));
+
+	pg_assert_same('2026-10-09', pg_gsc_synced_day($rows, '2026-10-05'), 'the last day Google gave');
+	pg_assert_same('2026-10-09', pg_gsc_synced_day(array_reverse($rows), ''), 'in any order');
+	pg_assert_same('2026-10-05', pg_gsc_synced_day(array(), '2026-10-05'), 'no figures yet: where it was');
+	pg_assert_same('', pg_gsc_synced_day(array(), ''), 'never any figures');
+	pg_assert_same('2026-10-09', pg_gsc_synced_day($rows, '2026-10-12'), 'an older run that wrote the day asked for');
+	pg_assert_same(
+		array('from' => '2026-10-06', 'to' => '2026-10-12'),
+		pg_gsc_sync_range('2026-10-13', pg_gsc_synced_day($rows, '2026-10-05')),
+		'the next run reads the days Google had not published yet');
+}
+
+// The screen's 90-day period ends on the last day with figures, which Google
+// publishes two or three days late. The first download must reach back to
+// that period's first day, or its first days count as zero for three months
+// after linking (and after a restore).
+function test_gsc_first_window_covers_the_90_day_period_despite_the_delay()
+{
+	$today = '2026-10-13';
+	$range = pg_gsc_sync_range($today, '');
+
+	// Google a week late: the latest day with figures is a week ago.
+	$period = pg_gsc_period(date('Y-m-d', strtotime($today . ' 12:00:00') - (7 * 86400)), 90);
+
+	pg_assert_true($range['from'] <= $period['from'], 'the first download reaches the first day of the 90-day period');
+	pg_assert_same('2026-10-12', $range['to'], 'up to yesterday');
+}
+
+// seo_search_daily compares text with utf8mb4_unicode_ci, which takes "ödev"
+// and "odev", "ılık" and "ilik", "/Page" and "/page" for the same word. Google
+// counts them apart, so the top lists group by the row's own key, which keeps
+// every spelling Google gave apart, never by the text column.
+function test_gsc_top_lists_keep_every_spelling_apart()
+{
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/search_console.php');
+	$start = strpos($source, 'function pg_gsc_top(');
+	$body = substr($source, $start);
+
+	pg_assert_true(strpos($body, 'GROUP BY row_key') !== false, 'grouped by the row key');
+	pg_assert_true(strpos($body, 'GROUP BY " . $column') === false, 'not by the folded text');
+	pg_assert_same(true, pg_gsc_row_key('query', '', 'ödev') !== pg_gsc_row_key('query', '', 'odev'), 'the keys tell the spellings apart');
+	pg_assert_same(true, pg_gsc_row_key('page', 'https://example.com/Page', '') !== pg_gsc_row_key('page', 'https://example.com/page', ''), 'and the cases of an address');
 }
