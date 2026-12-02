@@ -12,6 +12,7 @@ module: github_links
 
 ## Who writes the lines?
 - The "GitHub" application: an `api_apps` row with no scope and no secret, made on the first save for the saver; its id is the service entry `github_channel_app` (`pg_connect_service_put()`), made again if the app was deleted. Lines go through `ws_message_send()` with that app id, acting for the link's maker (`created_by`); if the maker can no longer post there, the delivery fails and the card says so.
+- `ws_github_app_id()` loads `keys.php` with `pg_api_panel_require('keys')`: before #13021 the first save ended on an empty page, no row and no app (`core/api-panel-gate.md`).
 
 ## How does github_webhook.php answer?
 - 405 not POST; 429 over 120/min (WAF bucket `github_webhook`); 503 tables missing or Workspace off; 413 over 1 MB; 401 unknown link or wrong `X-Hub-Signature-256` (same answer, firewall offence); 400 not JSON or no delivery id; 200 `pong` (clears the card's error), `ignored`, `duplicate`, `written`; 500 `not_written` with the reason on the card and the delivery id given back so Redeliver works.
