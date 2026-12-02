@@ -2190,8 +2190,8 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             </div>
             <div class="dialog-body" id="folder_delete_body"></div>
             <div class="dialog-footer border-0">
-                <button type="button" class="btn btn-solid theme-secondary" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
-                <button type="button" class="btn btn-solid theme-danger" id="folder_delete_confirm_button" disabled><span class="bi bi-trash me-3"></span><span id="folder_delete_button_text"><?php echo lang('Delete'); ?></span></button>
+                <button type="button" class="pg-button pg-button-quiet" data-bs-dismiss="dialog"><?php echo lang('Cancel'); ?></button>
+                <button type="button" class="pg-button pg-button-danger" id="folder_delete_confirm_button" disabled><span class="bi bi-trash me-3"></span><span id="folder_delete_button_text"><?php echo lang('Delete'); ?></span></button>
             </div>
 </dialog>
 
@@ -12290,6 +12290,22 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // Whether the selection window asks for the typed word. Emptying the
+    // Recycle Bin never does: everything in it was deleted once already. A
+    // move of plain files to the bin is confirmed by the button alone, since
+    // the notice's "Undo" and the bin both give them back. A folder, a page,
+    // a short link, a store row, and any delete that skips the bin still ask.
+    function needsWord(selected, mode) {
+
+        if (mode === 'purge') { return false; }
+
+        if (mode !== 'bin') { return true; }
+
+        return (selected.length === 0) || selected.some(function (item) {
+            return (item.kind !== 'file') || (!!item.short_link);
+        });
+    }
+
     // The confirmation for a selection.
     //
     // A single folder is confirmed by typing its name; several items have no
@@ -12315,7 +12331,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
 
         var folderCount = selected.filter(function (item) { return item.kind === 'folder'; }).length;
 
-        deletePlan = { mode: mode, run: run, selection: selected.map(function (item) { return { kind: binKindOf(item), id: item.id }; }) };
+        deletePlan = { mode: mode, run: run, items: selected, selection: selected.map(function (item) { return { kind: binKindOf(item), id: item.id }; }) };
 
         var body = document.getElementById('folder_delete_body');
         var confirmButton = document.getElementById('folder_delete_confirm_button');
@@ -12347,11 +12363,10 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         }
 
         // Typing the word is for a deletion that takes something away without
-        // warning. Emptying the Recycle Bin is not that: everything in it was
-        // deleted once already, on purpose, and is sitting in the place whose
-        // whole job is to hold things on their way out. Asking twice adds a
-        // ceremony without adding anything the operator did not already know.
-        if (mode !== 'purge') {
+        // warning; needsWord() says which ones those are.
+        var askWord = needsWord(selected, mode);
+
+        if (askWord) {
 
             html += '<label class="form-label" for="folder_delete_name_input">' + esc(fmt(L.type_word_to_confirm, [L.confirm_word])) + '</label>' +
                 '<input type="text" id="folder_delete_name_input" class="form-control" autocomplete="off" placeholder="' + esc(L.confirm_word) + '" />' +
@@ -12361,7 +12376,7 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         html += '<div id="folder_delete_progress" class="d-none mt-5"><div class="progress" style="height:6px;"><div class="progress-bar progress-bar-striped progress-bar-animated bg-danger" style="width:100%"></div></div><p class="mt-3 mb-0 empty-note">' + esc((mode === 'bin') ? L.moving_to_bin : L.deleting) + '...</p></div>';
 
         body.innerHTML = html;
-        confirmButton.disabled = (mode !== 'purge');
+        confirmButton.disabled = askWord;
 
         var wordInput = document.getElementById('folder_delete_name_input');
 
@@ -12380,6 +12395,12 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             deleteModal = pgUI.dialog.get(document.getElementById('folder_delete_modal'));
         }
 
+        // The word's box takes the focus when there is one; without it the
+        // button does, so Return confirms and Esc cancels.
+        pgUI.dialog.on(document.getElementById('folder_delete_modal'), 'shown', function () {
+            (wordInput || confirmButton).focus();
+        }, { once: true });
+
         deleteModal.show();
     }
 
@@ -12389,9 +12410,9 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         var confirmButton = document.getElementById('folder_delete_confirm_button');
         var wordInput = document.getElementById('folder_delete_name_input');
 
-        // No field means the mode does not ask for one; the check is on the
-        // field's answer, not on its absence.
-        if ((wordInput) && (wordInput.value.trim().toLocaleUpperCase() !== L.confirm_word.toLocaleUpperCase())) {
+        // needsWord() decides whether the answer is checked; a selection that
+        // needs the word and has no box with it in is refused.
+        if (needsWord(plan.items, plan.mode) && ((!wordInput) || wordInput.value.trim().toLocaleUpperCase() !== L.confirm_word.toLocaleUpperCase())) {
             var wordError = document.getElementById('folder_delete_name_error');
             if (wordError) { wordError.classList.remove('d-none'); }
             return;
