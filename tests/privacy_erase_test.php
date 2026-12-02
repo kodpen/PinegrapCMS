@@ -628,3 +628,42 @@ function test_privacy_erase_finds_ad_conversion_rows_by_the_hashed_email()
 	$scope = pg_test_function_source('pg_privacy_erase_scope');
 	pg_assert_contains("\$scope['ad_conversion_ids'] = _pg_privacy_export_ids(db_values(\"SELECT id FROM ad_conversion_events WHERE \" . \$by_email))", $scope, 'the rows go into the scope');
 }
+
+// Under a kept section the dry run says in words what is replaced: the
+// inventory's categories of its table, never the column names.
+function test_privacy_erase_section_words()
+{
+	$tables = pg_privacy_erase_tables();
+	$inventory = pg_privacy_inventory();
+	$categories = pg_privacy_inventory_categories();
+	$same = function ($text) {
+		return $text;
+	};
+
+	pg_assert_same('Identity, Contact, Address', pg_privacy_erase_section_words('ship_tos', $tables['ship_tos'], $inventory, $categories, $same), 'shipping addresses');
+	pg_assert_same('Identity, Contact, Messages and notes', pg_privacy_erase_section_words('privacy_requests', $tables['privacy_requests'], $inventory, $categories, $same), 'a privacy request');
+
+	// An entry keyed otherwise than its table reads its table's line.
+	pg_assert_same(
+		pg_privacy_erase_section_words('gift_cards', $tables['gift_cards'], $inventory, $categories, $same),
+		pg_privacy_erase_section_words('store_credit', $tables['store_credit'], $inventory, $categories, $same),
+		'store credit reads gift_cards'
+	);
+
+	pg_assert_same('', pg_privacy_erase_section_words('watchers', $tables['watchers'], $inventory, $categories, $same), 'a deleted section has no line');
+	pg_assert_same('', pg_privacy_erase_section_words('not_listed', array('action' => 'anonymise', 'fields' => array('name' => '')), $inventory, $categories, $same), 'a table the inventory lacks has no line');
+
+	$upper = function ($text) {
+		return strtoupper($text);
+	};
+
+	pg_assert_same('IDENTITY, CONTACT, ADDRESS', pg_privacy_erase_section_words('ship_tos', $tables['ship_tos'], $inventory, $categories, $upper), 'the labels are translated');
+
+	foreach ($tables as $key => $spec) {
+		$words = pg_privacy_erase_section_words($key, $spec, $inventory, $categories, $same);
+
+		foreach (array_keys($spec['fields']) as $column) {
+			pg_assert_false(in_array($column, explode(', ', $words), true), $key . ' names no column');
+		}
+	}
+}
