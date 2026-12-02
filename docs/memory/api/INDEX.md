@@ -85,7 +85,7 @@
 - api-form-reply.md: The API reply to a form submission under forms:reply (a person's connection only, the Reply card's checks, dry_run), GET …/replies, answered, MCP forms_submission_reply [decision: here]
 - api-form-rich-text-in.md: Rich text answers sent through POST /forms/{id}/submissions and its update (sanitised, {path} folded, html limit, what was removed), author_user_id, the Status field written as sent, the record's url [decision: decisions-made-product-36.md]
 - api-form-submission-revisions.md: The History of a collection item over the API: list revisions, one compared with the record, restore (dry_run), through includes/fn/record_revisions.php
-- api-form-submission-writes.md: POST /forms/{id}/submissions, its update and delete routes, GET /forms/{id}/fields: the screens' create and delete path, one answer check for create and update, refusals, events
+- api-form-submission-writes.md: POST /forms/{id}/submissions, its update and delete: the screens' write path, one answer check, refusals, events, the answer; start file of the form API [decision: decisions-made-product-126.md]
 - api-form-upload-answers.md: An upload field answered over the API and MCP: POST /files with form_id and field, then {name, file_id} on create and update; refusals, the screen's write and removal, file_id and url
 - api-github-channel-lines-read.md: The GitHub application's channel lines read back into their parts, and the Activity tab's repository numbers of today counted from them (KA4, #10803) [decision: decisions-made-product-128.md]
 - api-github-channel-links.md: GitHub repository links of a Workspace channel (G2): link tables, the settings card, hook creation and removal, github_webhook.php, the GitHub application, the [ci]/[pr]/[label] lines [decision: decisions-made-product-128.md]
@@ -205,6 +205,7 @@
 - mcp-compact-list.md: The MCP server's compact list (mcp_compact.php, AG7): guide_read, tools_find, tools_describe, tools_read, tools_write and the money tools by name; one OAuth resource with mcp.php; refusal codes; sizes
 - mcp-dry-run-argument.md: MCP tool calls read the dry_run argument by the X-Dry-Run rule (1/true/yes/on, any case); a value that is neither is refused with 400 invalid_dry_run before anything runs
 - mcp-form-guidance.md: What MCP tells a model before it writes a form record: form tool guidance, the pinegrap://forms/{id}/fields resource, the blog_post prompt's road in order, the guide's forms road
+- mcp-form-posting-trial.md: The live trial of a form written from Claude Desktop over MCP on dev.pinegrap.com (blog post with cover, pictures, table, categories; date corrected; a reply sent): the list to run, not yet run
 - mcp-resources-prompts.md: MCP resources (pinegrap://workspace/my-day, channels/{id}/context and /customer, refs/{type}/{id}, forms/{id}/fields) read by their GET routes; prompts; who sees them, errors, caching
 - mcp-tool-budget.md: The MCP tool size budget (AG9): 600 characters a description, 4,096 bytes a tool, every tool held to both by the test since AG12b, and the route key details only OpenAPI reads
 - meta-capi-facts.md: Meta Conversions API as Meta's own documents say it (read 2026-11-20): address and version, body, required fields, hashing, 7-day limit, test code, answers and error codes
