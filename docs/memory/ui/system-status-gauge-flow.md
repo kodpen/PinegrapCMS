@@ -36,4 +36,4 @@ module: health_gauge
 
 ## What pins it?
 - `tests/health_gauge_flow_test.php`: the mark, the loader, the lists, the names script and stylesheet share, the pace's three points. The paint was checked in a browser: both dashboards, both themes.
-- The gauge fixtures of `tests/dashboard_v2_status_test.php` were written again for the dial's score attribute. #PRNUMBER.
+- The gauge fixtures of `tests/dashboard_v2_status_test.php` were written again for the dial's score attribute. #12990.

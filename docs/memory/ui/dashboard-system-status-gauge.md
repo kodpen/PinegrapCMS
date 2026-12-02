@@ -12,7 +12,7 @@ module: health_gauge
 - `pg_changelog_dialog()` (`includes/fn/system_status.php`): the Release Notes dialog and its header button, built once by `welcome.php` and by the new card (its "Changes" button).
 
 ## What keeps widget 2 the same?
-- The code moved as it was (#4756). `tests/dashboard_v2_status_test.php` compares the functions with `tests/fixtures/health_gauge/` (gauge at 0, 44, 100; chips for roles 0 and 2), written by widget 2's own code before the move. Change the gauge on purpose: write the fixtures again and say so in the PR, as #PRNUMBER did when the dial began to carry `data-pg-health-score`.
+- The code moved as it was (#4756). `tests/dashboard_v2_status_test.php` compares the functions with `tests/fixtures/health_gauge/` (gauge at 0, 44, 100; chips for roles 0 and 2), written by widget 2's own code before the move. Change the gauge on purpose: write the fixtures again and say so in the PR, as #12990 did when the dial began to carry `data-pg-health-score`.
 - The new card asks for its palette by argument, so widget 2's output did not change when the card's colours did (#8448).
 - The SVG ids (`pg_health_gradient`, `pg_health_cell_clip`, …) are fixed, so one page draws one gauge; the two dashboards never share a page.
 
