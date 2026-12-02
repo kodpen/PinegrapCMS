@@ -165,3 +165,54 @@ function test_form_subscription_confirm_announces_only_a_new_row()
 	pg_assert_same(array(), pg_fs_confirm_joined(5, -1), 'failed or no write');
 	pg_assert_same(array(), pg_fs_confirm_joined(0, 1), 'no contact');
 }
+
+// A signed-in visitor who left the list on the e-mail preferences screen and
+// signs up again through the list's own single opt-in form is subscribed again
+// (the group's opt_in row 0 is written 1). A double opt-in form holds the
+// group until the link is pressed; a missing or 1 row needs no write; a
+// visitor not signed in, or a form filled in for somebody else, is not the
+// person who left the list.
+function test_form_subscription_resubscribe_decision()
+{
+	pg_assert_true(pg_fs_resubscribe(0, 7, true, '0'), 'single opt-in, signed in, row 0');
+	pg_assert_true(pg_fs_resubscribe(null, '7', true, 0), 'switch column missing, row 0 as an integer');
+	pg_assert_false(pg_fs_resubscribe(1, 7, true, '0'), 'double opt-in: held until the link');
+	pg_assert_false(pg_fs_resubscribe(0, 7, false, '0'), 'not signed in or filled in for somebody else');
+	pg_assert_false(pg_fs_resubscribe(0, 0, true, '0'), 'the form names no list');
+	pg_assert_false(pg_fs_resubscribe(0, 7, true, null), 'no opt_in row: subscribed already');
+	pg_assert_false(pg_fs_resubscribe(0, 7, true, '1'), 'opted in already');
+}
+
+// The subscribe-again writes touch only the group's opt_in row: the person's
+// "all e-mail off" (contacts.opt_in) is never set by them.
+function test_form_subscription_group_opt_in_writes()
+{
+	$writes = pg_fs_group_opt_in_writes(5, 7);
+
+	pg_assert_same(2, count($writes), 'an update and an insert');
+	pg_assert_true(strpos($writes[0], "UPDATE opt_in SET opt_in = '1'") === 0, 'update to 1');
+	pg_assert_true(strpos($writes[1], 'INSERT INTO opt_in') === 0, 'insert when missing');
+	pg_assert_true(strpos($writes[1], 'WHERE NOT EXISTS') !== false, 'one row however many presses');
+
+	foreach ($writes as $query) {
+		pg_assert_true(strpos($query, "contact_id = '5'") !== false, 'the contact');
+		pg_assert_true(strpos($query, "contact_group_id = '7'") !== false, 'the group');
+		pg_assert_false((bool) preg_match('/\bcontacts\b/', $query), 'contacts table untouched');
+	}
+
+	pg_assert_same(array(), pg_fs_group_opt_in_writes(0, 7), 'no contact');
+	pg_assert_same(array(), pg_fs_group_opt_in_writes(5, 0), 'no group');
+}
+
+// The consent row of a subscribe-again is the same granted row a confirmation writes.
+function test_form_subscription_granted_event()
+{
+	pg_assert_same(array(
+		'channel'    => 'email',
+		'purpose'    => 'group:7',
+		'status'     => 'granted',
+		'source'     => 'form',
+		'email'      => 'ali@example.com',
+		'contact_id' => 5,
+	), pg_fs_granted_event('5', '7', 'ali@example.com'));
+}

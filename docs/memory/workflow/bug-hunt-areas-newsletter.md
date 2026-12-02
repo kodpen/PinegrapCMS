@@ -22,7 +22,7 @@ module: custom_form
 - Sign-up form, confirmation page, designed and legacy preferences pages, All Contact Groups, Edit Contact Group, Create Contact Group, Edit Contact at 1440 and 390 px, light and dark: no overflow, no script error, no breakage. The site theme draws no dark look of its own.
 
 ## What was left for a decision?
-- A single opt-in form (no double opt-in) for a list the person left on the preferences screen: a signed-in visitor's contact joins again but its `opt_in` row stays 0, so nothing comes; a visitor not signed in gets a new contact and the mail. Should a form sign-up rewrite the row to 1?
+- Decided, architect (2026-12-02): a signed-in visitor who left a list and signs up again through its single opt-in form is subscribed again (row 1, consent granted; `core/form-single-opt-in-resubscribe.md`).
 - A visitor not signed in may change the address on the preferences page through the link without proving the new address.
 
 Related: docs/memory/workflow/bug-hunt.md, docs/memory/core/form-double-opt-in.md, docs/memory/core/email-campaign-send-opt-out.md
