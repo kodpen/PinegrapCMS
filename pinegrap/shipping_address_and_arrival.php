@@ -56,13 +56,13 @@ if ($row['order_id'] != ($_SESSION['ecommerce']['order_id'] ?? '')) {
 // get page info and make sure that a shipping address & arrival page exists for the id that the user passed
 $query =
     "SELECT
+        page.page_id,
         page.page_name,
         shipping_address_and_arrival_pages.address_type,
         shipping_address_and_arrival_pages.form,
-        next_page.page_name as next_page_name
+        shipping_address_and_arrival_pages.next_page_id
     FROM page
     LEFT JOIN shipping_address_and_arrival_pages ON page.page_id = shipping_address_and_arrival_pages.page_id
-    LEFT JOIN page AS next_page ON shipping_address_and_arrival_pages.next_page_id = next_page.page_id
     WHERE
         (page.page_id = ?)
         AND ((page.page_type = 'shipping address and arrival') OR (shipping_address_and_arrival_pages.page_id IS NOT NULL))";
@@ -78,7 +78,10 @@ $row = mysqli_fetch_assoc($result);
 $page_name = $row['page_name'];
 $address_type = $row['address_type'];
 $form = $row['form'];
-$next_page_name = $row['next_page_name'];
+// A next page that is not set, deleted or in the Recycle Bin: the page of
+// the shipping method step is found instead (pg_checkout_next_page_id()).
+$pg_next_page_id = pg_checkout_next_page_id('shipping_address_and_arrival', (int) $row['page_id'], (int) $row['next_page_id']);
+$pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
 
 $liveform = new liveform('shipping_address_and_arrival');
 
@@ -595,11 +598,19 @@ if ($liveform->check_form_errors() == false) {
         $result = db_q($query, array((string) ($liveform->get_field_value('salutation')), (string) $first_name_with_case_preserved, (string) $last_name_with_case_preserved, (string) $company_with_case_preserved, (string) ($liveform->get_field_value('address_1')), (string) ($liveform->get_field_value('address_2')), (string) ($liveform->get_field_value('city')), (string) ($liveform->get_field_value('state')), (string) ($liveform->get_field_value('zip_code')), (string) ($liveform->get_field_value('country')), (string) ($liveform->get_field_value('phone_number')), (string) ($_SESSION['ecommerce']['order_id'] ?? ''))) or output_error('Query failed.');
     }
     
+    // No shipping method page: the address stays saved and the visitor comes
+    // back here with the reason, never to the site's home page.
+    if ($pg_next_page_name === '') {
+        $liveform->mark_error('', pg_checkout_next_page_missing_message());
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $page_name . '?ship_to_id=' . $_POST['ship_to_id']);
+        exit();
+    }
+
     // remove liveform because software does not need it anymore
     $liveform->remove_form('shipping_address_and_arrival');
 
     // send user to shipping method screen
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $next_page_name . '?ship_to_id=' . $_POST['ship_to_id']);
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $pg_next_page_name . '?ship_to_id=' . $_POST['ship_to_id']);
 
 // else an error does exist
 } else {

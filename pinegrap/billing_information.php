@@ -392,11 +392,24 @@ if ($liveform->check_form_errors() == false) {
         $result = db_q($query, array((string) ($liveform->get_field_value('billing_city')), (string) ($liveform->get_field_value('billing_state')), (string) ($liveform->get_field_value('billing_zip_code')), (string) ($liveform->get_field_value('billing_country')), (string) $_SESSION['software']['visitor_id'])) or output_error('Query failed.');
     }
 
+    // A next page that is not set, deleted or in the Recycle Bin: the order
+    // preview page is found instead. None: the billing details stay saved
+    // and the visitor comes back here with the reason.
+    $pg_next_page_id = pg_checkout_next_page_id('billing_information', (int) ($_POST['page_id'] ?? 0), (int) ($_POST['next_page_id'] ?? 0));
+    $pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
+    if ($pg_next_page_name === '') {
+        $liveform->mark_error('', pg_checkout_next_page_missing_message());
+        $pg_back_page_name = (string) get_page_name($_POST['page_id'] ?? 0);
+        if ($pg_back_page_name === '') output_error(pg_checkout_next_page_missing_message());
+        header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $pg_back_page_name);
+        exit();
+    }
+
     // remove liveform because software does not need it anymore
     $liveform->remove_form('billing_information');
 
     // send user to next form
-    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['next_page_id']));
+    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $pg_next_page_name);
     
 // else an error does exist
 } else {

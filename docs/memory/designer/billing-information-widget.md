@@ -10,6 +10,7 @@ module: widgets_billing_information
 ## Where are the page's settings?
 - In the page's `billing_information_pages` row. A designed page gets one at render; `pg_order_page_known($id, 'billing information')` takes a page of the classic type or one with a row, as for express order.
 - Widget settings `next_page_id`, `po_number`, `custom_field_1/2_label`, `custom_field_1/2_required` are written only when the widget has the key (`pg_bi_page_row_changes()`).
+- The posted `next_page_id` is the row's, else (0, deleted or binned) the order preview page found by `pg_checkout_next_page_id()`; the handler checks it again. None found: staff warning, and the visitor comes back with an error ([[checkout-step-next-page]], #12916).
 
 ## What does the form open with?
 - After a refused post, the liveform. Else `pg_bi_start_values()`: the order's value, else the signed-in contact's; tax number and office from the contact; opt-in and tax exemption from the order; "update my contact" on unless turned off earlier in the session. Default country; a custom billing form's stored answers (`_pg_sa_prefill_custom_form()`).

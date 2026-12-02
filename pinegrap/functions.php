@@ -109,6 +109,7 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_error.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_language.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_comments.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_wishlist.php');
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/checkout_next_page.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_address.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_shipping_method.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/widgets_menu.php');
