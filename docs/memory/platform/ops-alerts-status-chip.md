@@ -4,7 +4,7 @@ description: The System Status Alerts chip on both dashboards: a record of what 
 module: ops_alerts
 ---
 
-## What does the System Status Alerts chip say? (decisions-made-product-151.md)
+## What does the System Status Alerts chip say? (decisions-made-product-152.md)
 - A record of what was sent, the last alert of each code in 7 days: every row "Sent · <when>" and a link to its place. The row carries the code (`alert_code`); `pg_system_status_detail_for()` picks the link for the reader (`pg_ops_alert_row_href()`: `pg_ops_alert_visible()`, `pg_ops_alert_bell_url()`), as the checks are cached for every reader. Called by `pg_system_status_chips()` (new card) and `pg_maintenance_tools_list()` (widget 2's jobs column, where the line is "Operations Alerts").
 - Where the reading can tell, "Still open · Sent <when>" in the alert's tone or "Resolved" with the success dot (`pg_ops_alert_row_state()`, `pg_ops_alert_row_dot()`).
 - The code's optional `holds` in `pg_ops_alert_codes()` names the fact: `backup_age` (backup_stale, Last Backup's age), `cron` (cron_stalled, Scheduled Tasks), `storage` (storage_unreachable, `pg_os_health_recent()`), `security` (security_finding, an open high or critical finding, the API's `at_risk`). Without one: a neutral "Sent" row.

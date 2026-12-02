@@ -607,22 +607,45 @@ function pg_not_found_log_sort_column($sort)
 }
 
 /**
+ * The condition of who asked, as the 404 log's "Who asked" filter applies
+ * it: 'visitors' keeps an address with at least one request that was not a
+ * verified crawler, 'crawlers' one with at least one that was; '' for
+ * anything else (everyone). Pure.
+ *
+ * @param mixed $who
+ * @return string
+ */
+function pg_not_found_log_who_sql($who)
+{
+    $conditions = array('visitors' => 'hit_count > crawler_hits', 'crawlers' => 'crawler_hits > 0');
+
+    return (is_string($who) && isset($conditions[$who])) ? $conditions[$who] : '';
+}
+
+/**
  * One page of GET /seo/not-found, keyset paged on the sort column with the id
  * as the tie, both descending: the rows inside the retention period and asked
- * for at or after $since. $rows is the page plus one, so the caller knows
- * whether there is more.
+ * for at or after $since, of who asked as the log's filter reads $who
+ * (pg_not_found_log_who_sql()). $rows is the page plus one, so the caller
+ * knows whether there is more.
  *
  * @param string     $sort   pg_not_found_log_sort_column()
  * @param int        $since  a unix time, 0 for the whole period
  * @param array|null $cursor api_cursor_decode(): array('v' => the sort value, 'i' => the id)
  * @param int        $rows
  * @param int        $now
+ * @param string     $who    '', 'visitors' or 'crawlers'
  * @return string
  */
-function pg_not_found_log_page_sql($sort, $since = 0, $cursor = null, $rows = 51, $now = 0)
+function pg_not_found_log_page_sql($sort, $since = 0, $cursor = null, $rows = 51, $now = 0, $who = '')
 {
     $column = pg_not_found_log_sort_column($sort);
     $where = array("last_seen >= '" . max((int) $since, pg_not_found_log_since($now)) . "'");
+    $asked = pg_not_found_log_who_sql($who);
+
+    if ($asked !== '') {
+        $where[] = $asked;
+    }
 
     if (is_array($cursor) && isset($cursor['v'], $cursor['i'])) {
         $value = (int) $cursor['v'];
@@ -656,14 +679,10 @@ function pg_not_found_log_where($filters)
     $filters = (array) $filters;
     $where = array("last_seen >= '" . (int) ($filters['since'] ?? 0) . "'");
 
-    switch ((string) ($filters['who'] ?? '')) {
-        case 'visitors':
-            $where[] = "hit_count > crawler_hits";
-            break;
+    $asked = pg_not_found_log_who_sql($filters['who'] ?? '');
 
-        case 'crawlers':
-            $where[] = "crawler_hits > 0";
-            break;
+    if ($asked !== '') {
+        $where[] = $asked;
     }
 
     $search = is_string($filters['search'] ?? null) ? pg_short_link_name_from_address($filters['search']) : '';

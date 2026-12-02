@@ -582,14 +582,16 @@ function pg_site_search_click_rate($clicks, $searches)
 }
 
 /**
- * The figures of a period: the totals, the 100 most searched terms and the
- * 100 terms that found nothing most often.
+ * The figures of a period: the totals, the most searched terms and the
+ * terms that found nothing most often, $limit of each (the Visitors
+ * overview's 100; the dashboard card asks for a few).
  *
- * @param string $from first day, Y-m-d
- * @param string $to   last day, Y-m-d, included
+ * @param string $from  first day, Y-m-d
+ * @param string $to    last day, Y-m-d, included
+ * @param int    $limit terms of each list
  * @return array summary, top, zero
  */
-function pg_site_search_figures($from, $to)
+function pg_site_search_figures($from, $to, $limit = 100)
 {
     $read = function ($sql) use ($from, $to) {
         $rows = array();
@@ -606,8 +608,8 @@ function pg_site_search_figures($from, $to)
 
     return array(
         'summary' => $summary ? $summary[0] : array('searches' => 0, 'zero_results' => 0, 'clicks' => 0, 'terms' => 0),
-        'top'     => $read(pg_site_search_terms_sql('top', 100)),
-        'zero'    => $read(pg_site_search_terms_sql('zero', 100)),
+        'top'     => $read(pg_site_search_terms_sql('top', $limit)),
+        'zero'    => $read(pg_site_search_terms_sql('zero', $limit)),
     );
 }
 

@@ -14,7 +14,7 @@ module: install_first_day
 - At most 100 characters (`pg_install_site_name_max_length()`): `organization_name` is varchar(100).
 
 ## When is it not asked or not written?
-- A restored backup keeps its own names: the field is hidden unless a starter site is chosen, and the server checks and writes it only for a starter.
+- A restored backup keeps its own names: the field is hidden unless "A new site" is chosen on the Language step, and the server checks and writes it only for a starter.
 - A request without the field (the command-line installation, `includes/install_cli.php`, has no variable for it) is not refused and keeps the starter's names.
 
 Related: docs/memory/ui/first-day-drawing.md, docs/memory/platform/install-design-step.md

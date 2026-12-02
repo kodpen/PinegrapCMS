@@ -8,7 +8,7 @@ description: Census ND1 (sandbox): where a new site's sign-in, account, cart, se
 - The 56 shipped templates were read with `pg_design_templates()` and each page tree walked for the widget kinds of `pg_sw_page_type_widgets()`.
 
 ## Where does each feature page come from?
-- The starter site ("Standard installation"): classic page types, one of each (login, registration entrance, my account and its sub-pages, forgot, set and change password, search results, shopping cart, express order, the checkout chain, order receipt), and its e-mails as pages in a private folder.
+- The starter site (the Design step's "Install with the classic sample site (advanced)", or "later"): classic page types, one of each (login, registration entrance, my account and its sub-pages, forgot, set and change password, search results, shopping cart, express order, the checkout chain, order receipt), and its e-mails as pages in a private folder.
 - A template: its own designed pages carrying the widget of each type. All 56 have login, registration, my account, forgot, set and change password and search results. 30 of 56 also have the cart, express order and order view (their shop pages `requires` the shop). E-mails are template pages in its private folder (hello-pinegrap: 8).
 - Blank, Describe it, Figma, Canva, From a document, ZIP file and Pasted markup: none. Describe it writes only the pages of its chips (`pg_site_brief_page_keys()`: home, about, services, products, portfolio, team, courses, events, booking, pricing, blog, faq, donate, contact); the imports write the pages they bring.
 

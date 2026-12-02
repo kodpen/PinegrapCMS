@@ -2,9 +2,10 @@
  * Pinegrap - Enterprise Website Platform
  *
  * The new dashboard's Visitors cards (assets/js/pg_dash.js draws the
- * frames): Visitor summaries, Visitor map, Online engagement, Google Search
- * and Google Analytics. The data is what
- * includes/dashboard/v2/cards/<id>.php returns.
+ * frames): Visitor summaries, Visitor map, Online engagement, Google Search,
+ * Google Analytics, Site search and Not found (404). The data is what
+ * includes/dashboard/v2/cards/<id>.php returns. A search term and a missing
+ * address come from visitors, so every text is written with textContent.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -418,5 +419,96 @@
             link.href = data.url;
             body.appendChild(link);
         }
+    };
+
+    // The card's foot: a note at the start, the link to its screen at the end.
+    function foot(body, note, url, link) {
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-found-foot");
+        box.appendChild(el("span", "pg-dash-found-foot-note", note || ""));
+        if (url && link) {
+            var open = el("a", "pg-dash-card-more", link);
+            open.href = url;
+            box.appendChild(open);
+        }
+        body.appendChild(box);
+    }
+
+    // Site search: the period's searches and those that found nothing, then
+    // the terms, each with its searches at the end, or "Found nothing" in the
+    // warning tone for a term that found nothing.
+    pgDash.renderers.sitesearch = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+
+        body.appendChild(pgDash.tiles(data.tiles));
+
+        if (rows.length) {
+            body.appendChild(el("h3", "pg-dash-rows-title", data.rows_title));
+            var list = el("ul", "pg-dash-items pg-dash-found-list");
+            rows.forEach(function (row) {
+                var item = el("li", "pg-dash-item");
+                var main = el("span", "pg-dash-item-main");
+                var text = el("span", "pg-dash-item-text", row.text);
+                text.title = row.text;
+                main.appendChild(text);
+                item.appendChild(main);
+                if (row.nothing) {
+                    var tag = el("span", "pg-dash-found-tag", data.nothing);
+                    tag.title = row.label;
+                    item.appendChild(tag);
+                } else {
+                    var value = el("span", "pg-dash-item-value", row.value);
+                    value.title = row.label;
+                    item.appendChild(value);
+                }
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+        } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        foot(body, "", data.url, data.link);
+    };
+
+    // Not found (404): how many addresses visitors asked for in the last 7
+    // days, then the ones asked for most, each with its running total and
+    // Redirect while nothing answers it, else what answers it now.
+    pgDash.renderers.notfound = function (body, data) {
+        var el = pgDash.el;
+        var rows = data.rows || [];
+        var head = el("div", "pg-dash-shop-head");
+
+        head.appendChild(el("p", "pg-dash-shop-figure", data.figure));
+        head.appendChild(el("p", "pg-dash-shop-sub", data.sub));
+        body.appendChild(head);
+
+        if (rows.length) {
+            var list = el("ul", "pg-dash-items pg-dash-found-list");
+            rows.forEach(function (row) {
+                var item = el("li", "pg-dash-item");
+                var main = el("span", "pg-dash-item-main");
+                var text = el("span", "pg-dash-item-text pg-dash-found-path", row.text);
+                text.title = row.text;
+                main.appendChild(text);
+                main.appendChild(el("span", "pg-dash-item-note", row.note));
+                item.appendChild(main);
+                if (row.redirect) {
+                    var go = el("a", "pg-dash-item-action pg-dash-found-redirect", data.redirect);
+                    go.href = row.redirect;
+                    go.setAttribute("aria-label", data.redirect + ": " + row.text);
+                    item.appendChild(go);
+                } else if (row.state) {
+                    item.appendChild(el("span", "pg-dash-item-value", row.state));
+                }
+                list.appendChild(item);
+            });
+            body.appendChild(list);
+        } else {
+            body.appendChild(el("p", "pg-dash-item-none", data.none));
+        }
+
+        foot(body, data.note, data.url, data.link);
     };
 })();
