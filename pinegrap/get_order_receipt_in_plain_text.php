@@ -454,7 +454,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                     $recurring_products_exist = true;
                     
                     $output_recurring_products .=
-                        '- ' . $name . ' - ' . $short_description . ', ' . $recurring_payment_period . ', ' . $output_amount . "\n" .
+                        '- ' . $name . ' - ' . $short_description . ', ' . lang($recurring_payment_period) . ', ' . $output_amount . "\n" .
                         "\n";
                     
                     // if product is not in non-recurring, then prepare recurring schedule and form rows
@@ -568,7 +568,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $address .= $country;
                     }
 
-                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id))));
+                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
                     // If the shipping form is not blank then add a new line after it.
                     if ($output_shipping_form != '') {
@@ -613,7 +613,8 @@ function get_order_receipt_in_plain_text_content($order_id)
                         }
                     }
 
-                    $shipping_description .= '; ' . $shipping_method_description;
+                    // A method without a description leaves no "; " at the end.
+                    $shipping_description = pg_order_receipt_shipping_line(array($shipping_description, $shipping_method_description));
                     
                     // if there is an offer applied to this ship to, then prepare to output shipping cost in a certain way and add offer to applied offers array if necessary
                     if ($ship_to_offer_id != 0) {
@@ -734,7 +735,7 @@ function get_order_receipt_in_plain_text_content($order_id)
                         $address .= $country;
                     }
 
-                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id))));
+                    $output_shipping_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_shipping_form', 'ship_to_id' => $ship_to_id, 'skip_empty' => true))));
 
                     // If the shipping form is not blank then add a new line after it.
                     if ($output_shipping_form != '') {
@@ -1108,9 +1109,12 @@ function get_order_receipt_in_plain_text_content($order_id)
         $output_billing_information .= $billing_address_2 . "\n";
     }
 
+    // The parts the address does not have leave no lone comma behind.
+    $billing_city_line = pg_order_receipt_city_line($billing_city, $billing_state, $billing_zip_code);
+
     $output_billing_information .=
-        $billing_city . ', ' . $billing_state . ' ' . $billing_zip_code . "\n" .
-        $billing_country . "\n" .
+        (($billing_city_line !== '') ? $billing_city_line . "\n" : '') .
+        (((string) $billing_country !== '') ? $billing_country . "\n" : '') .
         lang('Phone') . ': ' . $billing_phone_number . "\n";
 
     if ($billing_fax_number) {
@@ -1145,7 +1149,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             "\n";
     }
 
-    $output_billing_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id))));
+    $output_billing_form = rtrim(convert_html_to_text(get_submitted_form_content_with_form_fields(array('type' => 'custom_billing_form', 'order_id' => $order_id, 'skip_empty' => true))));
 
     // If the billing form is not blank then add a new line after it.
     if ($output_billing_form != '') {
@@ -1185,7 +1189,7 @@ function get_order_receipt_in_plain_text_content($order_id)
             
         // else use the default payment method name
         } else {
-            $output_payment_method = $payment_method;
+            $output_payment_method = pg_payment_method_label($payment_method);
         }
         
         $output_credit_debit_card_information = '';

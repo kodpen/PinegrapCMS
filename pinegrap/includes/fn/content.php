@@ -2058,6 +2058,9 @@ function get_submitted_form_content_with_form_fields($properties)
 
     // Only passed for shipping forms.
     $ship_to_id = isset($properties['ship_to_id']) ? $properties['ship_to_id'] : '';
+    // A receipt leaves out a field the customer left empty: a label with no
+    // answer under the address says nothing.
+    $skip_empty = !empty($properties['skip_empty']);
     // Prepare where part of queries differently based on the custom form type.
     switch ($type) {
         case 'custom_billing_form':
@@ -2176,6 +2179,8 @@ function get_submitted_form_content_with_form_fields($properties)
         ORDER BY sort_order ASC");
     $output_rows = '';
     $label_column_width_added = false;
+    // The answered fields written, for a receipt that leaves the empty out.
+    $answered = 0;
     // Loop through form fields.
     foreach ($fields as $field) {
         $output_label_column_width = '';
@@ -2229,6 +2234,10 @@ function get_submitted_form_content_with_form_fields($properties)
                     $data .= $row['data'];
                 }
             }
+            if ($skip_empty && (trim((string) $data) === '')) {
+                continue;
+            }
+            $answered++;
             // If this form field is wysiwyg, then do not prepare for html; the markup is filtered instead.
             if ($field['wysiwyg'] == 1) {
                 $data = prepare_form_data_for_output(pg_sanitize_rich_text($data), $field['type'], $prepare_for_html = false);
@@ -2252,6 +2261,10 @@ function get_submitted_form_content_with_form_fields($properties)
 
                 </tr>';
         }
+    }
+    // A receipt draws no form whose fields were all left empty.
+    if ($skip_empty && ($answered === 0)) {
+        return '';
     }
     // If there is a form name, then output fieldset and legend with table of rows.
     if ($form_name != '') {

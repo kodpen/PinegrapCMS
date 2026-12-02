@@ -3929,9 +3929,12 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
 
                     require_once(dirname(__FILE__) . '/get_order_receipt.php');
                     
+                    // An e-mail names the order it is sent for: no session
+                    // holds it while the receipt is mailed.
                     $system_output .= get_order_receipt(array(
                         'page_id' => $system_region_properties['page_id'],
-                        'device_type' => $device_type));
+                        'device_type' => $device_type,
+                        'order_id' => $email ? (int) ($dynamic_properties['order_id'] ?? 0) : 0));
 
                     // "Notify me on this device" for the order this session
                     // has just completed. Not in an e-mail.
