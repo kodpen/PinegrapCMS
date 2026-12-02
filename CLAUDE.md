@@ -136,7 +136,9 @@ queue (`workflow/agent-channel-wake.md`); a worker never waits on one.
    `merge-train/*` not counted) nobody starts a new task; finished work is
    still marked ready. A PR waiting on a decision goes back to draft.
    `gh api 'repos/kodpen/pinegrapcms/pulls?state=open&per_page=100' --jq '[.[]|select(.draft|not)|select(.head.ref|startswith("merge-train")|not)]|length'`
-9. **Coordinators.** One per account keeps 10 cloud workers working on plan
+9. **Coordinators.** Who gives out work now, with how many workers and
+   whether hunts are started: `workflow/coordinators-running.md`. Otherwise
+   one per account keeps 10 cloud workers working on plan
    steps (design templates paused); a ready PR is not a worker, its place is
    free; it writes no code, merges nothing, and gives
    out bug hunts in areas it picks itself (`workflow/bug-hunt.md`), each
