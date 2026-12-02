@@ -16,7 +16,8 @@
  * settings the site defines from its config row, which the installer never
  * defines. It publishes the template with its home page as the site's home
  * page, then takes away the starter site's pages and page styles and what
- * belonged only to them. The template is written first, with the old page
+ * belonged only to them, then the menu items, common regions and folders
+ * left with nothing. The template is written first, with the old page
  * names moved aside so the template's pages get their own names: when it
  * cannot be written, the names go back and the starter site stays exactly as
  * it was installed.
@@ -100,7 +101,8 @@ function pg_idt_has($table, $column)
 // pages and styles themselves. Settings elsewhere that named one of those
 // pages are cleared (0 is "none chosen" for every one of them); the folders
 // and the administrator's start page are pointed at the new design. Menus,
-// common regions, products, contacts, calendars, folders and files stay.
+// products, contacts, calendars and files stay; the dead menu items, unused
+// common regions and empty folders go after (pg_idt_remove_starter_leftovers()).
 function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
 {
     $removed = array('pages' => 0, 'styles' => 0);
@@ -225,6 +227,112 @@ function pg_idt_remove_starter($page_ids, $style_ids, $style_id, $start_page_id)
     return $removed;
 }
 
+// The starter site's menu items, common regions and folders, read before the
+// template writes its own: only these are ever taken afterwards.
+function pg_idt_starter_rows()
+{
+    $rows = array('menu_items' => array(), 'regions' => array(), 'folders' => array());
+    if (pg_idt_has('menu_items', 'id')) $rows['menu_items'] = array_map('intval', (array)db_values("SELECT id FROM menu_items"));
+    if (pg_idt_has('cregion', 'cregion_id')) $rows['regions'] = array_map('intval', (array)db_values("SELECT cregion_id FROM cregion"));
+    $rows['folders'] = array_map('intval', (array)db_values("SELECT folder_id FROM folder"));
+    return $rows;
+}
+
+// The folders something still names: every whole-number column called
+// "folder", "..._folder" or "...folder_id" outside the folder tables
+// (a page's, a file's, a product's private folder, a form's upload folder,
+// the site's Recycle Bin and Drafts folders in config...).
+function pg_idt_held_folders()
+{
+    $held = array();
+    $cols = db_items(
+        "SELECT TABLE_NAME AS t, COLUMN_NAME AS c FROM information_schema.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND DATA_TYPE IN ('int', 'smallint', 'mediumint', 'bigint')
+           AND TABLE_NAME NOT IN ('folder', 'aclfolder')
+           AND (COLUMN_NAME = 'folder' OR COLUMN_NAME LIKE '%\\_folder' OR COLUMN_NAME LIKE '%folder\\_id')");
+    foreach ((array)$cols as $col) {
+        $t = str_replace('`', '', (string)$col['t']);
+        $c = str_replace('`', '', (string)$col['c']);
+        foreach ((array)db_values("SELECT DISTINCT `$c` FROM `$t` WHERE `$c` > 0") as $id) {
+            $held[(int)$id] = (int)$id;
+        }
+    }
+    return array_values($held);
+}
+
+// What the starter site leaves once its pages are gone: the menu items whose
+// page is gone, the common regions nothing uses and its folders left empty
+// (includes/fn/install_starter_leftovers.php picks them). Menus, sample
+// products, contacts, calendars and files stay, and every row the template
+// wrote.
+function pg_idt_remove_starter_leftovers(array $starter)
+{
+    require_once(PG_FUNCTIONS_DIR . '/includes/fn/install_starter_leftovers.php');
+    $removed = array('menu_items' => 0, 'regions' => 0, 'folders' => 0);
+    $pages_left = array_map('intval', (array)db_values("SELECT page_id FROM page"));
+
+    if ($starter['menu_items'] && pg_idt_has('menu_items', 'link_page_id')) {
+        $ids = pg_idt_menu_items_to_remove(
+            (array)db_items("SELECT id, parent_id, link_page_id, link_url FROM menu_items"),
+            $starter['menu_items'], $pages_left);
+        if ($ids) {
+            db("DELETE FROM menu_items WHERE id IN (" . implode(',', $ids) . ")");
+            $removed['menu_items'] = (int)mysqli_affected_rows(db::$con);
+        }
+    }
+
+    if ($starter['regions'] && pg_idt_has('cregion', 'cregion_content')) {
+        $regions = array();
+        foreach ((array)db_items("SELECT cregion_id, cregion_name, cregion_content FROM cregion") as $row) {
+            $regions[(int)$row['cregion_id']] = array('name' => (string)$row['cregion_name'], 'content' => (string)$row['cregion_content']);
+        }
+        // What the site still draws from.
+        $texts = array();
+        $sources = array(
+            array('style', 'style_code'), array('style', 'style_tree_json'),
+            array('page', 'page_tree_json'), array('pregion', 'pregion_content'),
+            array('shared_components', 'tree_json'),
+        );
+        foreach ($sources as $src) {
+            if (!pg_idt_has($src[0], $src[1])) continue;
+            foreach ((array)db_values("SELECT `{$src[1]}` FROM `{$src[0]}` WHERE `{$src[1]}` IS NOT NULL AND `{$src[1]}` != ''") as $text) {
+                $texts[] = (string)$text;
+            }
+        }
+        // A region made a shared component stays while the component exists.
+        $converted = array();
+        if (pg_idt_has('shared_components', 'category')) {
+            $converted = pg_common_region_ids_from_categories(
+                (array)db_values("SELECT category FROM shared_components WHERE category LIKE 'common\\_region:%'"));
+        }
+        $ids = pg_idt_regions_to_remove($regions, $starter['regions'], $texts, $converted);
+        if ($ids) {
+            $in = implode(',', $ids);
+            db("DELETE FROM cregion WHERE cregion_id IN ($in)");
+            $removed['regions'] = (int)mysqli_affected_rows(db::$con);
+            if (pg_idt_has('users_common_regions_xref', 'common_region_id')) db("DELETE FROM users_common_regions_xref WHERE common_region_id IN ($in)");
+        }
+    }
+
+    if ($starter['folders']) {
+        $folders = array();
+        foreach ((array)db_items("SELECT folder_id, folder_parent FROM folder") as $row) {
+            $folders[(int)$row['folder_id']] = (int)$row['folder_parent'];
+        }
+        $ids = pg_idt_folders_to_remove($folders, $starter['folders'], pg_idt_held_folders());
+        if ($ids) {
+            $in = implode(',', $ids);
+            db("DELETE FROM folder WHERE folder_id IN ($in)");
+            $removed['folders'] = (int)mysqli_affected_rows(db::$con);
+            if (pg_idt_has('aclfolder', 'aclfolder_folder')) db("DELETE FROM aclfolder WHERE aclfolder_folder IN ($in)");
+            if (pg_idt_has('recycle_bin', 'item_id')) db("DELETE FROM recycle_bin WHERE item_type = 'folder' AND item_id IN ($in)");
+        }
+    }
+
+    return $removed;
+}
+
 // ── The request ─────────────────────────────────────────────────────────────
 
 ob_start();
@@ -289,6 +397,7 @@ if (!$idt_template) {
 }
 
 // Everything the starter site brought, and its page names out of the way.
+$idt_starter = pg_idt_starter_rows();
 $idt_page_ids  = array_map('intval', (array)db_values("SELECT page_id FROM page"));
 $idt_style_ids = array_map('intval', (array)db_values("SELECT style_id FROM style"));
 foreach ((array)db_items("SELECT page_id, page_name FROM page") as $idt_row) {
@@ -329,6 +438,7 @@ if (function_exists('pg_launch_journey_template_noted')) {
 
 $idt_start_page = isset($idt_result['pages']['staff']) ? (int)$idt_result['pages']['staff'] : 0;
 $idt_removed = pg_idt_remove_starter($idt_page_ids, $idt_style_ids, (int)$idt_result['style_id'], $idt_start_page);
+$idt_removed += pg_idt_remove_starter_leftovers($idt_starter);
 
 // The "Order Shipped" e-mail of a new site, now that the starter's pages
 // (and the page of its own shipping e-mail) are gone.
