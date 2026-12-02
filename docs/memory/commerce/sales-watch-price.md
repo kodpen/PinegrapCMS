@@ -14,7 +14,7 @@ module: sales_watch
 
 ## Which prices does it read?
 - Only the prices written on the product (by hand, an import, the API): `pg_sales_watch_price_history_sql()` leaves out the rows of source `offer` in both halves (the row before the 30 days and the rows inside them); an empty or NULL source counts as written. An offer's end row is an `offer` row too and is left out. The newest price, the usual price and the under-cost reason all read these rows.
-- Why: owner (2026-12-02): a price an offer gives never enters the shield (`workflow/decisions-made-product-146.md`). Before, a deliberate automatic offer of more than half off on one product that sold well was told as a price error and taken off sale, and again the day after it was put back (#12859, PR #PRNUM).
+- Why: owner (2026-12-02): a price an offer gives never enters the shield (`workflow/decisions-made-product-146.md`). Before, a deliberate automatic offer of more than half off on one product that sold well was told as a price error and taken off sale, and again the day after it was put back (#12859, PR #12966).
 - The cost accepted: a discount typed wrong in an offer (90% for 9%) is not noticed. A price typed under half while an offer runs is still raised.
 
 ## How is it told?
