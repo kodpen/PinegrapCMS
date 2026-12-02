@@ -1,6 +1,6 @@
 ---
 name: photo-gallery-classic-page
-description: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the lightbox's pictures, caption and count
+description: The classic photo gallery page (get_photo_gallery.php): which files are photos, how an album opens, the script list, the album frames, the lightbox's pictures, caption, count and fit to the window
 ---
 
 ## Which files does the classic page show as photos?
@@ -18,6 +18,10 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 ## What does the lightbox show?
 - `assets/lib/lightbox/jquery.lightbox-0.5.js`, loaded on `page_type = 'photo gallery'` pages only (the widget has none). Its button pictures come from `assets/lib/lightbox/images/` (they pointed at a missing `/lightbox/images/`, so the close button had no picture).
 - The caption is the link's title, the photo's description, set as text: markup typed into a description never runs. "Image {var:1} of {var:2}" comes from the page's `translate` map in `get_page_content.php` (#12921).
-- Left open (#12935): on a phone the photo is shown at its full size, wider than the screen, with the close button below it.
+- The photo is drawn at its own size, or scaled down to the window with its ratio kept (`___fit_image_to_window()`): the box, its padding, the caption bar and the top offset of a tenth of the window fit. Before #12935 a phone showed it at full size, wider than the screen, the close button out of view.
+
+## How are the album frames drawn?
+- System layout: two `.album_frame` boxes behind an album picture, placed by inline `position: absolute` in `get_photo_gallery.php`; only a system theme's stylesheet (`generate_system_theme_css.php`) placed them before, so under any other theme they stacked below the picture, the box three pictures tall (#12935). Their border and colour still come from a system theme only.
+- `software_init_photo_gallery()` (`frontend.src.js` and the hand-patched `frontend.min.js`) sizes them to the picture on its load event, or at once when it has loaded (was a 250 ms timer).
 
 Related: docs/memory/designer/photo-gallery-widget.md, docs/memory/workflow/bug-hunt-areas-photo-gallery.md

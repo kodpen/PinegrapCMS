@@ -16443,6 +16443,11 @@ const StyleDesigner = (function () {
                 if (String(node.props.tag || '').toLowerCase() === 'video' && node.props._bindings && node.props._bindings.poster && _semBP.poster) {
                     sem.setAttribute('poster', _semBP.poster);
                 }
+                // A bound <img> draws the picture sample; with no src it was a
+                // broken-image icon on the canvas.
+                if (String(node.props.tag || '').toLowerCase() === 'img' && node.props._bindings && node.props._bindings.src && _semBP.src) {
+                    sem.setAttribute('src', _semBP.src);
+                }
                 if (node.props.tag === 'button') {
                     var btnTypeVal = node.props.btnType || 'button';
                     sem.setAttribute('type', btnTypeVal);
@@ -16823,7 +16828,9 @@ const StyleDesigner = (function () {
         '__gallery_item_name': _sdT('Summer'),
         '__gallery_item_alt': _sdT('Summer'),
         '__gallery_item_url': '#',
-        '__gallery_item_image_url': '',
+        // The sample album has photos: its first photo is the sample picture,
+        // so the starter's "not empty" picture condition holds on the canvas.
+        '__gallery_item_image_url': _sdSamplePictureUri(0, 0),
         '__gallery_item_description': '',
         '__gallery_item_photo_count': '3',
         '__gallery_item_count_label': _sdT('3 Photos'),

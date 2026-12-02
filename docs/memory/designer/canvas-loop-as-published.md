@@ -14,6 +14,7 @@ description: A loop on the designer canvas draws one line of its grid (the card 
 
 ## What does a bound picture draw?
 - A sample photo (`_sdSamplePictureUri()`: a landscape, sky, sun and hills), cut to the node's box with `preserveAspectRatio="xMidYMid slice"`; with no box it has its 300x200 size (`canvas-picture-stand-in-box.md`). Never the grey "Image [token]" box again.
+- A bound `<img>` built as an element (semantic `tag: 'img'`, as the Photo Gallery and express order starters) gets the same sample as `src` (#12935); it had none and drew a broken-image icon.
 - Its title is "Sample picture: <label>" (`_sdBoundPictureTitle()`): the form field's label when the form's fields are cached, else the Bind Data option's name, else the token. A title the element has in its attributes stays; the image renderer's double-click hint is left off a bound picture.
 
 ## How is it checked?
