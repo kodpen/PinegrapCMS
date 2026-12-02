@@ -1186,7 +1186,7 @@
 
     /* One request. Resolves with the parsed response; never rejects, because a
        batch that fails must not take the batches after it down with it. */
-    function sendBatch(files, onProgress) {
+    function sendBatch(files, onProgress, profile) {
 
         var form = new FormData();
         var i;
@@ -1207,8 +1207,11 @@
         /* What marks these as product photos rather than files. add_file.php
            compresses them and scales anything over the ceiling; without this
            field the same script stores the bytes untouched, which is what
-           every other upload on the site still gets. */
-        form.append('image_profile', 'product');
+           every other upload on the site still gets, and what the options
+           sheet's "Compress and scale down" switch turned off asks for. */
+        if (profile) {
+            form.append('image_profile', profile);
+        }
 
         return $.ajax({
             /* jsonreturn is in the query string as well as the body. When the
@@ -1267,6 +1270,17 @@
                 failed: [{ message: (payload && payload.message) ? payload.message : label('request_failed') }]
             }).promise();
         });
+    }
+
+    /* The image_profile of an upload starting now, from the options sheet's
+       switch (pgPicsMenu.pure.uploadProfile, pg_pics_menu.js). */
+    function uploadProfile() {
+
+        var pure = window.pgPicsMenu && window.pgPicsMenu.pure;
+
+        return (pure && pure.uploadProfile)
+            ? pure.uploadProfile(document.getElementById('pg_pb_compress'))
+            : 'product';
     }
 
     /* Uploads go to add_file.php — the same script the file manager and the
@@ -1329,6 +1343,10 @@
            under that variant. */
         pickerTarget = null;
 
+        /* Read once per upload, so turning the switch while it runs does
+           not split one upload between the two ways. */
+        var profile = uploadProfile();
+
         prepareFiles(entries, function (prepared) {
 
             var sending = prepared.ready;
@@ -1340,7 +1358,8 @@
                 after:    0,
                 small:    [],
                 shrunk:   prepared.shrunk,
-                minimum:  0
+                minimum:  0,
+                asSent:   !profile
             };
 
             /* Sequential, not parallel. The batches exist because the server
@@ -1374,7 +1393,7 @@
                         offset += batch[j].size;
                     }
 
-                }).always(function (response) {
+                }, profile).always(function (response) {
 
                     placeBatch(batch, response || {}, result);
 
@@ -1486,7 +1505,9 @@
             return;
         }
 
-        if ((result.before - result.after) > (50 * 1024)) {
+        if (result.asSent) {
+            rest.push(label('pics_as_sent'));
+        } else if ((result.before - result.after) > (50 * 1024)) {
             rest.push(label('pics_compressed')
                 .replace('{before}', readableBytes(result.before))
                 .replace('{after}', readableBytes(result.after)));

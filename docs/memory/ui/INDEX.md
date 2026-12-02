@@ -188,6 +188,7 @@
 - dashboard-v2-cards-look.md: The new dashboard's shop and other cards as drawn (pictures 16-19, V5 #8315): what each card draws, the data added for it, the differences kept on purpose
 - dashboard-v2-chart-tips.md: New dashboard charts show each point's label and figure on hover and keyboard focus: pgDash.chartTips() in pg_dash.js, server texts from tips.php, which charts use it, keys
 - dashboard-v2-content-cards.md: New dashboard cards gsearch, ga, content, comments, files, activity: data sources, helpers shared with widgets 7, 18, 25, the parts Needs optimizing and Top pages, what was left out
+- dashboard-v2-customers-card.md: New dashboard Customers card (DG8): Customers Report gate, stored summary only, 12-month tiles, first and returning orders as paired bars, waiting line before the first rebuild
 - dashboard-v2-drawn-look.md: The new dashboard's drawn look (visual pass V): the --pgd-* palette every part reads, the frame and faces, the drawn Assistant and goals, the differences kept on purpose [decision: decisions-made-panel-7.md]
 - dashboard-v2-edit-bar-stays.md: New dashboard edit mode: the edit bar sticks under the top bar, the side panel under it, "Unsaved changes" under the title, the phone band and its preset row (DG1) [decision: here]
 - dashboard-v2-edit-mode.md: New dashboard edit mode (#4856): presets.php, dashboard_layout_save and its clean-up, pg_dash_edit.js (bar, grip, drag, card tools and settings, greeting and status parts), what Cancel and Save do
@@ -197,6 +198,7 @@
 - dashboard-v2-forms-card.md: New dashboard Form submissions card (DG7): Submitted Forms' gate, a user's folders only, the period's count with its change, five forms as bars, the unanswered tag and the foot
 - dashboard-v2-looks.md: The new dashboard's looks: eight card styles (four only its own: Paper, Outline, Tinted, Sunset), Auto backdrops, the Card style grid of faces, compact density, lights off [decision: decisions-made-panel-7.md]
 - dashboard-v2-mail-card.md: New dashboard Incoming e-mail card (cards/mail.php): who is offered it, the unread head and tab link, the eight newest Incoming conversations as the screen lists them, refresh [decision: decisions-made-product-78.md]
+- dashboard-v2-markets-card.md: New dashboard Marketplaces card (DG8): screen gate, none without an account, queue waiting and failed, account rows with state and orders today, reads shared with marketplace_settings.php
 - dashboard-v2-new-site-default.md: On a new installation everyone starts on the new dashboard: the config_text marker new_installation, the default it gives a person without a row, the first row written, what an upgraded site keeps
 - dashboard-v2-notes-card.md: The new dashboard's My notes card as a shortcut to My Notes (PR #8693): the add box, the latest notes, who is offered it, the one move of the old card's text [decision: decisions-made-panel-5.md]
 - dashboard-v2-notfound-card.md: New dashboard Not found (404) card (DG6): the 404 log's gate, visitors' addresses of the last 7 days, five with their running total in "times", Redirect, the foot to the log
@@ -747,7 +749,7 @@
 - picker-site-lists.md: Artifact Canvas From the site (Import, Video, Add sound) and the Workspace paperclip's "From the file manager" on the one picker (PK9b, #9256): kinds, site page fallback, refused mark
 - picker-upload.md: The picker dialog's Upload (picker.php request upload), its Recently used list kept in the browser, and several picks (multiple): rules, keys, where each is checked
 - picker-user-folders.md: What the picker tells a User (role 3) about folders: the folder line kept to their own folders, a binned pick checked in the folder it came from (#12520)
-- picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker() and its options, the tile markup's two twins, the cover's full picture, the Small mark, what the next step changes
+- picture-tiles-card.md: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker(), the options sheet and its Compress and scale down switch (PT5), the tile's two twins, the Small mark
 - picture-tiles-file-actions.md: A picture's file actions on the Pictures card (PT4, #13005): Edit in Artifact Canvas, Optimize/Optimized, Scale down to the product ceiling, Rotate; api.php picture_file and its File Manager gate
 - picture-tiles-menu.md: A picture's menu on the Pictures card (PT3): facts printed with each tile, entries by state, View, Replace, Show in File Manager (?file=), Address and File is gone marks, phone sheet
 - picture-tiles-upload-undo.md: The Pictures card's uploads as tiles with their own bars, refused tiles with Close and Try again, the line under the tiles, Remove and Delete with Undo, Home on the grip (PT2, #12968)

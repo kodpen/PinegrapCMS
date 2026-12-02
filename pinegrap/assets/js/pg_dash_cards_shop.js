@@ -3,7 +3,7 @@
  *
  * The new dashboard's shop cards (assets/js/pg_dash.js draws the frames):
  * Ecommerce summary, Sales map, Operations Desk, Orders, Offers, Exchange
- * rates and Packing. The data is what includes/dashboard/v2/cards/<id>.php
+ * rates, Packing, Customers and Marketplaces. The data is what includes/dashboard/v2/cards/<id>.php
  * returns; every text in it comes from the server.
  *
  * @author      Erdal Güral (Kodpen)
@@ -432,5 +432,122 @@
         });
         body.appendChild(box);
         more(body, data.url, config);
+    };
+
+    // A foot: a quiet note at the start, the screen's link at the end.
+    function foot(body, note, title, url, link) {
+        var el = pgDash.el;
+        var box = el("div", "pg-dash-found-foot");
+        var text = el("span", "pg-dash-found-foot-note", note || "");
+        if (title) {
+            text.title = title;
+        }
+        box.appendChild(text);
+        if (url && link) {
+            var open = el("a", "pg-dash-card-more", link);
+            open.href = url;
+            box.appendChild(open);
+        }
+        body.appendChild(box);
+    }
+
+    // Customers: the Customers Report's 12-month tiles, then a pair of bars
+    // a month, first orders and returning orders, with their key. Before
+    // the first rebuild only the line saying when the figures come.
+    pgDash.renderers.customers = function (body, data) {
+        var el = pgDash.el;
+
+        if (data.waiting) {
+            body.appendChild(el("p", "pg-dash-item-none", data.waiting));
+            foot(body, "", "", data.url, data.link);
+            return;
+        }
+
+        var tiles = pgDash.tiles(data.tiles);
+        tiles.classList.add("pg-dash-cust-figs");
+        body.appendChild(tiles);
+
+        var months = data.months || [];
+        if (months.length) {
+            var width = 300;
+            var height = 60;
+            var step = width / months.length;
+            var bar = step * 0.34;
+            var max = 1;
+            months.forEach(function (month) {
+                max = Math.max(max, month.first || 0, month.returning || 0);
+            });
+            var svg = document.createElementNS(SVG, "svg");
+            svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+            svg.setAttribute("preserveAspectRatio", "none");
+            svg.setAttribute("role", "img");
+            svg.setAttribute("class", "pg-dash-bars pg-dash-cust-bars");
+            var title = document.createElementNS(SVG, "title");
+            title.textContent = data.chart_label + ": " + (data.tips || []).join("; ");
+            svg.appendChild(title);
+            months.forEach(function (month, i) {
+                var group = document.createElementNS(SVG, "g");
+                [[month.first, "is-first"], [month.returning, "is-back"]].forEach(function (pair, n) {
+                    var h = Math.max(1, ((pair[0] || 0) / max) * height);
+                    var rect = document.createElementNS(SVG, "rect");
+                    rect.setAttribute("x", (i * step + step * 0.13 + n * (bar + step * 0.06)).toFixed(1));
+                    rect.setAttribute("y", (height - h).toFixed(1));
+                    rect.setAttribute("width", bar.toFixed(1));
+                    rect.setAttribute("height", h.toFixed(1));
+                    rect.setAttribute("rx", "1.5");
+                    rect.setAttribute("class", pair[1]);
+                    group.appendChild(rect);
+                });
+                svg.appendChild(group);
+            });
+            if ((data.tips || []).length) {
+                pgDash.chartTips(svg, data.tips, {
+                    mark: function (i) {
+                        Array.prototype.forEach.call(svg.querySelectorAll("g"), function (group, n) {
+                            if (n === i) {
+                                group.setAttribute("data-active", "1");
+                            } else {
+                                group.removeAttribute("data-active");
+                            }
+                        });
+                    }
+                });
+            }
+            var chart = el("div", "pg-dash-chart pg-dash-cust-chart");
+            chart.appendChild(svg);
+            var keys = el("ul", "pg-dash-stack-keys pg-dash-cust-keys");
+            [[data.first_label, "first"], [data.back_label, "back"]].forEach(function (pair) {
+                var key = el("li", "pg-dash-stack-key pg-dash-cust-key", pair[0]);
+                key.setAttribute("data-series", pair[1]);
+                keys.appendChild(key);
+            });
+            chart.appendChild(keys);
+            body.appendChild(chart);
+        }
+
+        foot(body, data.note, data.as_of, data.url, data.link);
+    };
+
+    // Marketplaces: the queue's waiting and failed as tiles, a row an
+    // account with its state as a toned tag, the last run in the foot.
+    pgDash.renderers.markets = function (body, data) {
+        body.appendChild(pgDash.tiles(data.tiles));
+        var rows = data.rows || [];
+        if (rows.length) {
+            var box = list(rows, {
+                name: function (row) { return row.text; },
+                meta: function (row) { return row.meta; },
+                value: function () { return ""; },
+                note: function (row) { return row.note; }
+            });
+            box.classList.add("pg-dash-markets");
+            Array.prototype.forEach.call(box.querySelectorAll(".pg-dash-shop-link"), function (link, i) {
+                if (rows[i].title) {
+                    link.title = rows[i].title;
+                }
+            });
+            body.appendChild(box);
+        }
+        foot(body, data.note, "", data.url, data.link);
     };
 })();

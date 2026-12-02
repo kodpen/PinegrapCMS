@@ -1948,6 +1948,7 @@
     "{var:1} orders per 100 views": "100 görüntülemede {var:1} sipariş",
     "{var:1} order{suffix:1}": "{var:1} sipariş",
     "{var:1} order{suffix:1} not shipped": "{var:1} sipariş kargoya verilmedi",
+    "{var:1} order{suffix:1} today": "Bugün {var:1} sipariş",
     "{var:1} order{suffix:1} with no e-mail and no contact": "e-postası ve kişisi olmayan {var:1} sipariş",
     "{var:1} other offer(s) share this code — apply only the best one": "Bu kodu paylaşan {var:1} teklif daha var — yalnız en iyisini uygula",
     "{var:1} out of 5": "5 üzerinden {var:1}",

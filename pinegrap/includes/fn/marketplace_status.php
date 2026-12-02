@@ -1,0 +1,203 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The marketplace figures the Marketplaces screen (marketplace_settings.php)
+ * and the dashboard's Marketplaces card both read: the sync queue counted by
+ * status, the time of the last sync run, the accounts with their state, and
+ * the orders placed today per account. The functions above the "readers"
+ * line are pure.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+/**
+ * The query counting the sync queue by status: one account's rows, or every
+ * account's for 0. Pure.
+ *
+ * @param int $account_id
+ * @return string
+ */
+function pg_marketplace_queue_counts_query($account_id)
+{
+    $account_id = (int) $account_id;
+
+    return 'SELECT status, COUNT(*) AS n FROM marketplace_sync_queue'
+        . (($account_id > 0) ? " WHERE account_id = '" . $account_id . "'" : '')
+        . ' GROUP BY status';
+}
+
+/**
+ * The queue's counts from the grouped rows: every status present, 0 for one
+ * with no row. A leased row is still "waiting". Pure.
+ *
+ * @param array[] $rows status, n
+ * @return array waiting, sent, done, failed
+ */
+function pg_marketplace_queue_counts_from_rows($rows)
+{
+    $counts = array('waiting' => 0, 'sent' => 0, 'done' => 0, 'failed' => 0);
+
+    foreach (is_array($rows) ? $rows : array() as $row) {
+        $counts[(string) $row['status']] = (int) $row['n'];
+    }
+
+    return $counts;
+}
+
+/**
+ * How long ago a moment was, as the Marketplaces screen words it: "Never",
+ * "Just now", minutes, hours, then days.
+ *
+ * @param int      $timestamp
+ * @param int|null $now
+ * @return string
+ */
+function pg_marketplace_ago($timestamp, $now = null)
+{
+    $timestamp = (int) $timestamp;
+
+    if ($timestamp <= 0) {
+        return lang('Never');
+    }
+
+    $seconds = (($now === null) ? time() : (int) $now) - $timestamp;
+
+    if ($seconds < 60) {
+        return lang('Just now');
+    }
+
+    if ($seconds < 3600) {
+        $count = (int) ($seconds / 60);
+
+        return lang(array('string' => '{var:1} minute{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
+    }
+
+    if ($seconds < 86400) {
+        $count = (int) ($seconds / 3600);
+
+        return lang(array('string' => '{var:1} hour{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
+    }
+
+    $count = (int) ($seconds / 86400);
+
+    return lang(array('string' => '{var:1} day{suffix:1} ago', 'vars' => $count, 'suffix' => ($count == 1 ? '' : 's')));
+}
+
+/**
+ * An account's state as the dashboard names it: "error" while its last
+ * call left an error (the screen prints that error in red) or the status
+ * says so, "paused" for a paused one, else "working". Pure.
+ *
+ * @param array $account status, last_error
+ * @return string error, paused or working
+ */
+function pg_marketplace_account_state($account)
+{
+    if ((trim((string) ($account['last_error'] ?? '')) !== '') || (($account['status'] ?? '') === 'error')) {
+        return 'error';
+    }
+
+    return (($account['status'] ?? '') === 'active') ? 'working' : 'paused';
+}
+
+/* ---------------------------------------------------------------------------
+   Readers
+   --------------------------------------------------------------------------- */
+
+/**
+ * Whether the marketplace tables and the columns these reads use are there.
+ *
+ * @return bool
+ */
+function pg_marketplace_status_ready()
+{
+    return pg_schema_has('marketplace_accounts', 'last_error')
+        && pg_schema_has('marketplace_sync_queue', 'status')
+        && pg_schema_has('marketplace_order_map', 'order_id');
+}
+
+/**
+ * The sync queue counted by status, one account's or every account's (0).
+ *
+ * @param int $account_id
+ * @return array waiting, sent, done, failed
+ */
+function pg_marketplace_queue_counts($account_id = 0)
+{
+    return pg_marketplace_queue_counts_from_rows((array) db_items(pg_marketplace_queue_counts_query($account_id)));
+}
+
+/**
+ * When the marketplace sync job last ran (0: never).
+ *
+ * @return int
+ */
+function pg_marketplace_last_run()
+{
+    return (int) db_value('SELECT marketplace_sync_last_run FROM config');
+}
+
+/**
+ * How many marketplace accounts there are.
+ *
+ * @return int
+ */
+function pg_marketplace_account_count()
+{
+    return (int) db_value('SELECT COUNT(*) FROM marketplace_accounts');
+}
+
+/**
+ * The accounts without their credentials, those in error first, then by
+ * name as the screen lists them; at most $limit.
+ *
+ * @param int $limit
+ * @return array[] id, provider, name, status, last_success, last_failure, last_error
+ */
+function pg_marketplace_account_rows($limit)
+{
+    $rows = array();
+    $result = db_q(
+        "SELECT id, provider, name, status, last_success, last_failure, last_error FROM marketplace_accounts
+        ORDER BY ((last_error <> '') OR (status = 'error')) DESC, name ASC, id ASC LIMIT " . max(1, (int) $limit));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $rows[] = $row;
+    }
+
+    return $rows;
+}
+
+/**
+ * The orders placed since $since that came from each marketplace account:
+ * orders.order_date against the packages of marketplace_order_map, one
+ * order counted once however many packages it was split into.
+ *
+ * @param int $since
+ * @return array account_id => orders
+ */
+function pg_marketplace_orders_since($since)
+{
+    $counts = array();
+    $result = db_q(
+        'SELECT marketplace_order_map.account_id, COUNT(DISTINCT orders.id) AS n
+        FROM orders
+        INNER JOIN marketplace_order_map ON marketplace_order_map.order_id = orders.id
+        WHERE orders.order_date >= ?
+        GROUP BY marketplace_order_map.account_id',
+        array((string) (int) $since));
+
+    while ($result && ($row = mysqli_fetch_assoc($result))) {
+        $counts[(int) $row['account_id']] = (int) $row['n'];
+    }
+
+    return $counts;
+}
