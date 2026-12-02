@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-users
-description: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, the screens on a sandbox, two faults left open
+description: Bug hunt of the Users list, Create User and Edit User after NU1 and FU3 (2026-12-02): four faults fixed, roles and rights read clean, two open faults fixed later
 module: user_write
 ---
 
@@ -20,5 +20,4 @@ module: user_write
 - The set password link: single use (cleared on set), 24 hours, shown only in the notice and never logged; the rights note's title follows the picked role on Create, Edit and Import.
 
 ## What was left open?
-- An administrator can delete their own account (Edit User, Delete Selected) while another enabled administrator exists; the API, Account enabled and Reset refuse one's own account. A product decision.
-- Reset Password & Send Link on a disabled account mails a link that `set_password.php` refuses until the account is enabled again.
+- Nothing of the two faults: the architect (2026-12-02) decided both and they are fixed. One's own account is never deleted from the panel (Edit User, Delete Selected), the API's rule shared (`core/user-write.md`); a disabled account gets no Reset Password & Send Link, and `reset_password.php` refuses it (`core/user-disabled.md`).

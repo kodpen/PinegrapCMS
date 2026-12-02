@@ -43,6 +43,15 @@ if ((int) ($_POST['user_id'] ?? 0) === (int) $user['id']) {
     output_error(lang('Access denied. You may not reset your own password here. Use the change password screen instead.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
 }
 
+// A disabled account gets no set password link: set_password.php refuses
+// the link while the account is disabled, and the reset would only lock out
+// a password nobody can use. The button is not drawn for it (edit_user.php);
+// this refuses a forged post or a page opened before the account was
+// disabled.
+if (pg_user_id_is_disabled((int) ($_POST['user_id'] ?? 0))) {
+    output_error(h(lang('This account is disabled. Enable the account first to send a set password link.')) . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
+}
+
 // get user information
 $query =
     "SELECT

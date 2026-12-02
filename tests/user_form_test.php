@@ -288,7 +288,7 @@ function test_user_form_delete_button_locked_posts_nothing()
 	pg_assert_false(strpos($open, ' disabled') !== false, 'an open Delete is not disabled');
 
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
-	pg_assert_contains('pg_user_form_delete_button($allow_delete)', $source, 'Edit User draws the shared button');
+	pg_assert_contains('pg_user_form_delete_button($allow_delete, $delete_note)', $source, 'Edit User draws the shared button');
 }
 
 // Delete is not held by the browser's check of the form: a blank Username

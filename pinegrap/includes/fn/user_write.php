@@ -192,6 +192,43 @@ function pg_user_is_last_admin($user_id)
 }
 
 /**
+ * Whether this account is the editor's own. One's own account is never
+ * deleted from the panel (Edit User, Delete Selected) nor changed or deleted
+ * by an application (the /users API), whatever other administrators exist.
+ * Pure.
+ *
+ * @param int $user_id
+ * @param int $editor_id
+ * @return bool
+ */
+function pg_user_is_own_account($user_id, $editor_id)
+{
+    return ((int) $user_id > 0) && ((int) $user_id === (int) $editor_id);
+}
+
+/**
+ * Why Edit User's Delete is locked on one's own account. Not escaped.
+ *
+ * @return string
+ */
+function pg_user_own_account_delete_message()
+{
+    return lang('You cannot delete your own account.');
+}
+
+/**
+ * The line Delete Selected shows for one's own row, which it skips while it
+ * deletes the others. Escaped.
+ *
+ * @param string $username
+ * @return string
+ */
+function pg_user_own_account_skipped_message($username)
+{
+    return h(lang(array('string' => '{var:1} was not deleted: you cannot delete your own account.', 'vars' => array((string) $username))));
+}
+
+/**
  * Creates an account with a random password nobody is told (the user sets
  * their own through the set password link), its access records and its
  * audit line. The caller has checked the role (pg_user_role_writable()) and

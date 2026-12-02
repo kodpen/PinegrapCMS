@@ -798,9 +798,12 @@ function api_user_writer_or_fail() {
 // owner's role.
 function api_user_row_writable($row, $owner) {
 
+	// The own-account rule is the panel's (pg_user_is_own_account()).
+	require_once(PG_FUNCTIONS_DIR . '/includes/fn/user_write.php');
+
 	$role = (int)$row['user_role'];
 
-	return ($role !== 0) && ((int)$row['user_id'] !== (int)$owner['id']) && ($role > (int)$owner['role']);
+	return ($role !== 0) && !pg_user_is_own_account($row['user_id'], $owner['id']) && ($role > (int)$owner['role']);
 
 }
 

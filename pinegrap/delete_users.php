@@ -47,7 +47,7 @@ if ($user_ids) {
 
     foreach ($user_ids as $user_id) {
         // get user's role so that we can determine if this logged-in user has access to delete this user
-        $query = "SELECT user_role FROM user WHERE user_id = ?";
+        $query = "SELECT user_role, user_username FROM user WHERE user_id = ?";
         $result = db_q($query, array((string) $user_id)) or output_error(lang('Query failed.'));
         $row = mysqli_fetch_assoc($result);
 
@@ -59,7 +59,14 @@ if ($user_ids) {
         }
 
         $user_role = $row['user_role'];
-        
+
+        // One's own account is never deleted from the panel: its row is
+        // named and skipped, the others are deleted.
+        if (pg_user_is_own_account($user_id, $user['id'])) {
+            $liveform_view_users->add_error(pg_user_own_account_skipped_message($row['user_username']));
+            continue;
+        }
+
         // if logged-in user's role is administrator or if logged-in user's role is above this user's role,
         // then logged-in user has access to delete this user, so continue to delete user
         if (($user['role'] == 0) || ($user['role'] < $user_role)) {
@@ -73,7 +80,7 @@ if ($user_ids) {
                 $number_of_users++;
 
             } else {
-                $liveform_view_users->mark_error('', lang('A user could not be deleted because it was the only administrator.'));
+                $liveform_view_users->add_error(lang('A user could not be deleted because it was the only administrator.'));
             }
         }
     }
