@@ -925,7 +925,7 @@
     }
 
     // The number a cell stores after the save under the look it has then
-    // (`look.n`: number, money, percent, date, or none for general), or
+    // (`look.n`: number, money, percent, date, text, or none for general), or
     // null when it stores no number. `was` is fileKind() of the file's
     // cell; `typed` says the value was typed (pg_office_xlsx_typed()),
     // else it is the file's and a format range may turn its text
@@ -948,7 +948,7 @@
             return numeric ? parseNumber(value, decimal) : ((kind === 'date') ? parseDate(value, date1904) : null);
         }
 
-        if (value === '' || value.charAt(0) === '=') {
+        if (value === '' || value.charAt(0) === '=' || kind === 'text') {
             return null;
         }
 
@@ -967,6 +967,35 @@
         var number = parseNumber(value, decimal);
 
         return (number === null && numeric) ? parsePercent(value, decimal) : number;
+    }
+
+    // The tree of a formula typed into a cell, as the save reads it
+    // (pg_office_xlsx_typed_formula()): text starting with "=" that is a
+    // simple formula, its figures the site's (`comma` for a decimal comma),
+    // its names English or those of `language`; null for any other text. A
+    // cell formatted as text (@, `look.n` text) keeps what is typed as
+    // text, as in Excel.
+    function typedFormulaTree(api, value, look, comma, language) {
+        value = String(value);
+
+        if (!api || (look && look.n === 'text') || value.charAt(0) !== '=') {
+            return null;
+        }
+
+        return api.parse(api.typed(value, comma), language);
+    }
+
+    // Whether a cell the grid does not work out is drawn as a number
+    // (right aligned): numberDrawn()'s answer `number`, else whether its
+    // text reads as one. Text kept as text (`kept`: typed into a
+    // Text-formatted cell, or the file's text reading like a number) never
+    // is.
+    function drawnAsNumber(value, number) {
+        if (number && number.kept) {
+            return false;
+        }
+
+        return isNumber(value) || (number !== null && !!number.num);
     }
 
     // How many of the cells given ({value, typed, was}) hold text the look
@@ -2151,11 +2180,14 @@
 
                 var edited = td.classList.contains('office-edited');
                 var live = !!drawn && drawn.text !== null;
-                var number = (state && state.number && !live) ? state.number(row.n, column) : null;
+                // The file's text reading like a number (row.tx) is drawn
+                // as text in a sheet only looked at too.
+                var fileText = !edited && !!row.tx && row.tx.indexOf(column) !== -1;
+                var number = (state && state.number && !live) ? state.number(row.n, column) : (fileText ? { text: value, num: false, kept: true } : null);
 
                 // A number of the file with no format text: the panel's
                 // decimal mark, in a sheet only looked at too.
-                var plain = (edited || (row.tx && row.tx.indexOf(column) !== -1)) ? value : decimalText(value, strings.number_decimal);
+                var plain = (edited || fileText) ? value : decimalText(value, strings.number_decimal);
 
                 td.textContent = live ? drawn.text : ((number !== null) ? number.text : ((!edited && row.show && own(row.show, column)) ? row.show[column] : plain));
 
@@ -2178,7 +2210,7 @@
                 }
 
                 // Numbers sit to the right, as the sheet shows them.
-                if (live ? drawn.num : (isNumber(value) || (number !== null && number.num))) {
+                if (live ? drawn.num : drawnAsNumber(value, number)) {
                     td.classList.add('office-num');
                 }
 
@@ -2334,8 +2366,8 @@
 
         // The tree of a text a person typed, its figures read the site's
         // way, or null when it is not a simple formula.
-        function typedFormula(api, value) {
-            return api.parse(api.typed(value, formulaComma), formulaLanguage);
+        function typedFormula(api, value, look) {
+            return typedFormulaTree(api, value, look, formulaComma, formulaLanguage);
         }
 
         // The status line's hint while it has nothing else to say.
@@ -2411,11 +2443,13 @@
             return true;
         }
 
-        // A typed text that starts with "=" but is not a simple formula.
-        function refusedFormula(value) {
+        // A typed text that starts with "=" but is not a simple formula; a
+        // cell formatted as text takes any text.
+        function refusedFormula(value, position) {
             var api = formulaApi();
+            var look = lookAt(shown.index, position.row, position.column);
 
-            return !!api && String(value).charAt(0) === '=' && typedFormula(api, value) === null;
+            return !!api && look.n !== 'text' && String(value).charAt(0) === '=' && typedFormula(api, value, look) === null;
         }
 
         function refusedNote() {
@@ -2435,7 +2469,9 @@
             }
 
             if (own(values, address)) {
-                return (String(values[address]).charAt(0) === '=') ? typedFormula(api, values[address]) : null;
+                var parts = /^([A-Z]+)(\d+)$/.exec(address);
+
+                return parts ? typedFormula(api, values[address], lookAt(index, parseInt(parts[2], 10), columnIndex(parts[1]))) : null;
             }
 
             var formula = fileFormulaOf(workbook.sheets[index], address);
@@ -2541,7 +2577,7 @@
                 var row = parseInt(parts[2], 10);
                 var column = columnIndex(parts[1]);
                 var value = String(typed[address]);
-                var tree = (value.charAt(0) === '=') ? typedFormula(api, value) : null;
+                var tree = typedFormula(api, value, lookAt(index, row, column));
 
                 seeds.push([row, column]);
 
@@ -2629,11 +2665,12 @@
         // stores it (pg_office_xlsx_typed()): a number in a text cell only
         // under a number, money or percent format; a yes/no typed into a
         // cell holding a logical value stays one. A cell formatted as a
-        // date reads as before (sheetValue()).
+        // date reads as before (sheetValue()); one formatted as text holds
+        // text.
         function liveTypedValue(index, row, column, value) {
             var look = lookAt(index, row, column);
             var was = fileCell(index, row, column);
-            var bool = (was.kind === 'bool') ? parseBool(value) : null;
+            var bool = (was.kind === 'bool' && look.n !== 'text') ? parseBool(value) : null;
 
             if (bool !== null) {
                 return bool;
@@ -2747,7 +2784,7 @@
             // formula typed again, in any language's names, is no change.
             if (formula) {
                 var api = formulaApi();
-                var tree = (api && value.charAt(0) === '=') ? typedFormula(api, value) : null;
+                var tree = api ? typedFormula(api, value, lookAt(shown.index, position.row, position.column)) : null;
                 var stored = api ? api.parse(formula, 'en') : null;
 
                 was = (tree && stored && api.text(tree) === api.text(stored)) ? value : '=' + formula;
@@ -2771,7 +2808,7 @@
 
             var value = String(editor.input.value).replace(/\r\n?/g, '\n');
 
-            if (value === editText(editor.td) || refusedFormula(value)) {
+            if (value === editText(editor.td) || refusedFormula(value, cellPosition(editor.td))) {
                 return steps;
             }
 
@@ -3084,8 +3121,14 @@
             var entry = rowOf(sheet, row);
 
             if (!typed && !waiting) {
-                if (!entry || column >= entry.cells.length || (entry.show && own(entry.show, column)) || (entry.tx && entry.tx.indexOf(column) !== -1)) {
+                if (!entry || column >= entry.cells.length || (entry.show && own(entry.show, column))) {
                     return null;
+                }
+
+                // The file's text that reads like a number (row.tx) is text,
+                // drawn as text, as a spreadsheet draws it.
+                if (entry.tx && entry.tx.indexOf(column) !== -1) {
+                    return { text: String(entry.cells[column]), num: false, kept: true };
                 }
 
                 var plain = String(entry.cells[column]);
@@ -3102,6 +3145,11 @@
             // something else (a merge, a table's header) keeps it.
             if (!typed && was.kind === 'string' && lockOf(sheet, row, column, rangeIndex(sheet))) {
                 return { text: value, num: false };
+            }
+
+            // A Text-formatted cell draws what was typed, never a number.
+            if (typed && look.n === 'text') {
+                return { text: value, num: false, kept: true };
             }
 
             var stored = storedNumber(value, typed, was, look, date1904, numberSeparators.decimal);
@@ -3531,7 +3579,7 @@
 
             // A leading "=" that is not a simple formula is refused: the
             // cell keeps what it held, the status line says what is allowed.
-            var refused = value !== editText(td) && refusedFormula(value);
+            var refused = value !== editText(td) && refusedFormula(value, position);
 
             if (!refused && value !== editText(td)) {
                 change(function () { listValue(steps, position, value); });
@@ -3561,7 +3609,7 @@
 
             td.textContent = live ? drawn.text : ((number !== null) ? number.text : ((!typed && entry && entry.show && own(entry.show, position.column)) ? entry.show[position.column] : value));
             td.classList.toggle('office-edited', typed);
-            td.classList.toggle('office-num', live ? drawn.num : (isNumber(value) || (number !== null && number.num)));
+            td.classList.toggle('office-num', live ? drawn.num : drawnAsNumber(value, number));
             td.classList.toggle('office-calc', calc);
 
             if (!td.classList.contains('office-locked')) {
@@ -3881,7 +3929,7 @@
                     event.preventDefault();
 
                     // Not a simple formula: the editor stays open on it.
-                    if (input.value !== before && refusedFormula(input.value)) {
+                    if (input.value !== before && refusedFormula(input.value, cellPosition(td))) {
                         shown.note = refusedNote();
                         notify();
                         return;
@@ -11351,6 +11399,8 @@
             parsePercent: parsePercent,
             parseBool: parseBool,
             textCount: formatTextCount,
+            typedFormula: typedFormulaTree,
+            drawnNumber: drawnAsNumber,
             recalc: recalcNote
         },
         // The grid's clipboard: tab-separated text read and written, the

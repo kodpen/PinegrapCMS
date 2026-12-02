@@ -61,7 +61,7 @@ function test_office_cell_looks_from_the_styles_part()
 	pg_assert_same(array('n' => 'percent', 'd' => 1, 'g' => 0), $looks[7], 'a theme colour and fill, general alignment and "not bold" draw nothing');
 	pg_assert_same(array('n' => 'date'), $looks[8], 'a date of the workbook\'s own');
 	pg_assert_same(array('a' => 'left', 'n' => 'money', 'd' => 0, 'g' => 1, 'y' => '€', 'p' => 'before'), $looks[9], 'a currency in brackets before the amount');
-	pg_assert_same(array('n' => 'other'), $looks[10], 'text is a format the controls do not offer');
+	pg_assert_same(array('n' => 'text'), $looks[10], 'the Text format: what is typed there stays text');
 	pg_assert_same(array('n' => 'number', 'd' => 0, 'g' => 1), $looks[11], 'a font or fill that is not there is left out');
 }
 

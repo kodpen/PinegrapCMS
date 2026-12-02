@@ -866,7 +866,10 @@ function pg_office_xlsx_style_looks($styles)
 /**
  * The kind of a number format, as the format controls name it, with what
  * showing a number in it needs (pg_office_xlsx_style_looks() lists the
- * keys). General is an empty list.
+ * keys). General is an empty list. A Text format (built-in 49, or "@" in
+ * the first section, pg_office_xlsx_text_format()) is n "text": the save
+ * keeps what is typed there as text (pg_office_xlsx_style_kinds()), and the
+ * grid draws it so.
  *
  * @param int         $id   numFmtId
  * @param string|null $code the workbook's own formatCode, or null for a built-in id
@@ -883,6 +886,10 @@ function pg_office_xlsx_number_look($id, $code)
         37 => array('number', 0, 1), 38 => array('number', 0, 1), 39 => array('number', 2, 1), 40 => array('number', 2, 1),
         41 => array('number', 0, 1), 42 => array('money', 0, 1), 43 => array('number', 2, 1), 44 => array('money', 2, 1),
     );
+
+    if (($id === 49) || (($code !== null) && pg_office_xlsx_text_format($code))) {
+        return array('n' => 'text');
+    }
 
     if ($code === null) {
         if ($id === 0) {
