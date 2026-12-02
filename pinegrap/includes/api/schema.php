@@ -2406,7 +2406,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => 'StoreCurrency',
 			'summary' => 'Change a currency',
-			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; keeping the stored code is never refused. Announces currency.updated. PATCH is accepted as well; on an IIS server send POST.',
+			'description' => 'Only the fields sent change. A new code another currency has is 409 code_taken; a new code for a currency a market is priced in is 409 market_currency (give the market another currency, or delete it, first); keeping the stored code is never refused. Making it the base rebases every rate in the same save: each divided by its old rate, five decimals. Announces currency.updated, also for each rebased rate. PATCH is accepted as well; on an IIS server send POST.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true),
 				array('name' => 'name',          'in' => 'body', 'type' => 'string', 'max_length' => 100, 'description' => 'The name the currency picker shows.'),
@@ -2426,7 +2426,7 @@ function api_schema() {
 			'dry_run' => true,
 			'returns' => array('id' => 'integer', 'deleted' => 'boolean'),
 			'summary' => 'Delete a currency',
-			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. Announces currency.deleted. Cannot be undone.',
+			'description' => 'Deletes the currency outright, as the currency screen does; orders keep the code they were written with. The base currency is refused with 409 base_currency: make another currency the base first. A currency a market is priced in, enabled or not, is refused with 409 market_currency: give the market another currency, or delete it, first. Announces currency.deleted. Cannot be undone.',
 			'params'  => array(
 				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
 			)

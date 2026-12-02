@@ -105,6 +105,11 @@ if (!$_POST) {
     if (isset($_POST['submit_delete']) && ($_POST['submit_delete'] ?? '') === 'Delete') {
         $delete_error = pg_currency_form_delete_error($stored_base);
 
+        // A market priced in it would be left in a currency nobody chose.
+        if ($delete_error === '') {
+            $delete_error = pg_store_currency_market_refusal($id, null);
+        }
+
         if ($delete_error !== '') {
             $liveform->mark_error('base', $delete_error);
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id);
@@ -146,6 +151,10 @@ if (!$_POST) {
 
         if ($base_error !== '') {
             $liveform->mark_error('base', $base_error);
+        }
+
+        if (!$liveform->check_field_error('code') && (($market_error = pg_store_currency_market_refusal($id, (string) $liveform->get_field_value('code'))) !== '')) {
+            $liveform->mark_error('code', $market_error);
         }
 
         // if there is an error, forward user back to edit currency screen
@@ -191,6 +200,11 @@ if (!$_POST) {
         $liveform->remove_form();
         $liveform_view_currencies = new liveform('view_currencies');
         $liveform_view_currencies->add_notice(lang('The currency has been saved.'));
+
+        // Rates the new base could not rebase keep theirs until the next refresh.
+        if (($unwritten = pg_store_currency_rebase_unwritten()) !== array()) {
+            $liveform_view_currencies->add_warning(lang(array('string' => 'The rate of {var:1} could not be worked out on the new base and is kept until the next rate update.', 'vars' => h(implode(', ', $unwritten)))));
+        }
         header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_currencies.php');
         
         

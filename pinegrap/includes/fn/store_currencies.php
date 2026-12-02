@@ -47,6 +47,17 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
     $base = ((int) $values['base'] === 1) ? 1 : 0;
     $kept = ($currency_id > 0) ? (array) $kept : array();
 
+    // The rates before the write: a currency made the base rebases them
+    // from its old rate.
+    $old_rates = array();
+
+    if (($currency_id > 0) && ($base === 1) && !in_array('base', $kept, true)
+        && ((int) db_value("SELECT base FROM currencies WHERE id = '" . $currency_id . "'") !== 1)) {
+        foreach ((array) db_items("SELECT id, exchange_rate FROM currencies") as $old) {
+            $old_rates[(int) $old['id']] = (string) $old['exchange_rate'];
+        }
+    }
+
     if ($currency_id > 0) {
         list($sets, $row) = pg_store_currency_update_sets($values, $kept);
         $row[] = (int) $user_id;
@@ -86,6 +97,10 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
         }
     }
 
+    if ($old_rates !== array()) {
+        pg_store_currency_rebase($currency_id, $old_rates, $user_id);
+    }
+
     $rate = (string) $values['exchange_rate'];
 
     // A kept column is announced as it stands now, not as it was read.
@@ -101,6 +116,180 @@ function pg_store_currency_save($currency_id, $values, $user_id, $kept = array()
     pg_announce($created ? 'currency.created' : 'currency.updated', pg_store_currency_event((string) $values['code'], $currency_id, $rate, $base));
 
     return $currency_id;
+}
+
+/**
+ * Every rate rebased on a new base: each rate divided by the new base's old
+ * rate, five decimals rounded (pg_store_currency_rate_storable()), the new
+ * base 1.00000; '' for a rate the column cannot keep. Empty when the new
+ * base had no rate above zero to divide by. Pure.
+ *
+ * @param array $rates       id => stored rate, units per old base unit
+ * @param int   $new_base_id
+ * @return array id => rate
+ */
+function pg_store_currency_rebased_rates(array $rates, $new_base_id)
+{
+    $new_base_id = (int) $new_base_id;
+    $divisor = isset($rates[$new_base_id]) ? (float) $rates[$new_base_id] : 0.0;
+
+    if ($divisor <= 0) {
+        return array();
+    }
+
+    $rebased = array();
+
+    foreach ($rates as $id => $rate) {
+        $rebased[(int) $id] = ((int) $id === $new_base_id) ? '1.00000' : pg_store_currency_rate_storable((float) $rate / $divisor);
+    }
+
+    return $rebased;
+}
+
+/**
+ * Writes the rates rebased on a new base (pg_store_currency_rebased_rates())
+ * and announces currency.updated for each rate that moved. A rate the column
+ * cannot keep is left as it was for the next refresh; its code is kept for
+ * pg_store_currency_rebase_unwritten(). Supplier feeds priced in a moved
+ * currency are worked out again, as after a refresh.
+ *
+ * @param int   $new_base_id
+ * @param array $old_rates id => rate read before the base moved
+ * @param int   $user_id
+ * @return void
+ */
+function pg_store_currency_rebase($new_base_id, array $old_rates, $user_id)
+{
+    $unwritten = array();
+    $changed = array();
+    $codes = array();
+
+    foreach ((array) db_items("SELECT id, code FROM currencies") as $row) {
+        $codes[(int) $row['id']] = strtoupper((string) $row['code']);
+    }
+
+    foreach (pg_store_currency_rebased_rates($old_rates, $new_base_id) as $id => $rate) {
+        if (($id === (int) $new_base_id) || !isset($codes[$id])) {
+            continue;
+        }
+
+        if ($rate === '') {
+            $unwritten[] = $codes[$id];
+            continue;
+        }
+
+        if ($rate === number_format((float) $old_rates[$id], 5, '.', '')) {
+            continue;
+        }
+
+        db_q("UPDATE currencies SET
+                exchange_rate = ?,
+                last_modified_user_id = ?,
+                last_modified_timestamp = UNIX_TIMESTAMP()
+            WHERE id = ?", array($rate, (int) $user_id, $id));
+
+        pg_announce('currency.updated', pg_store_currency_event($codes[$id], $id, $rate, 0));
+        $changed[$codes[$id]] = array((float) $old_rates[$id], (float) $rate);
+    }
+
+    pg_store_currency_rebase_unwritten($unwritten);
+
+    if ($changed !== array()) {
+        require_once(PG_FUNCTIONS_DIR . '/includes/fn/supplier_feed_choice.php');
+        pg_supplier_feed_rates_note($changed);
+    }
+}
+
+/**
+ * The codes the last rebase could not write (a rate above 99999.99999 or
+ * under 0.00001 on the new base); they keep their rate until the next
+ * refresh. Called with a list it stores it.
+ *
+ * @param array|null $codes
+ * @return array
+ */
+function pg_store_currency_rebase_unwritten($codes = null)
+{
+    static $unwritten = array();
+
+    if ($codes !== null) {
+        $unwritten = array_values((array) $codes);
+    }
+
+    return $unwritten;
+}
+
+/**
+ * The names of the markets priced in a currency, enabled or not: a disabled
+ * market keeps its currency and sells in it again once switched on. Pure.
+ *
+ * @param array  $markets rows with name and currency_code
+ * @param string $code
+ * @return array
+ */
+function pg_store_currency_markets_naming(array $markets, $code)
+{
+    $code = strtoupper(trim((string) $code));
+    $names = array();
+
+    foreach ($markets as $market) {
+        if (($code !== '') && (strtoupper(trim((string) ($market['currency_code'] ?? ''))) === $code)) {
+            $names[] = (string) $market['name'];
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The refusal of deleting ($new_code null) a currency, or changing its code,
+ * while markets are priced in it: the market would be left in a currency
+ * nobody chose. '' when no market names it or the code stays (case aside).
+ * Pure but for lang().
+ *
+ * @param string      $stored_code
+ * @param string|null $new_code null for a delete
+ * @param array       $market_names
+ * @return string
+ */
+function pg_store_currency_market_error($stored_code, $new_code, array $market_names)
+{
+    $stored_code = strtoupper(trim((string) $stored_code));
+
+    if (($market_names === array()) || (($new_code !== null) && (strtoupper(trim((string) $new_code)) === $stored_code))) {
+        return '';
+    }
+
+    $vars = array(implode(', ', $market_names), $stored_code);
+
+    return ($new_code === null)
+        ? lang(array('string' => 'This currency cannot be deleted: the markets {var:1} are priced in {var:2}. On the Markets screen give them another currency, or delete them, first.', 'vars' => $vars))
+        : lang(array('string' => 'The code cannot be changed: the markets {var:1} are priced in {var:2}. On the Markets screen give them another currency, or delete them, first.', 'vars' => $vars));
+}
+
+/**
+ * pg_store_currency_market_error() for a stored currency, the markets read
+ * from the database ('' on a site without markets).
+ *
+ * @param int         $currency_id
+ * @param string|null $new_code null for a delete
+ * @return string
+ */
+function pg_store_currency_market_refusal($currency_id, $new_code)
+{
+    if (!function_exists('pg_markets_ready') || !pg_markets_ready()) {
+        return '';
+    }
+
+    $stored_code = (string) db_value("SELECT code FROM currencies WHERE id = '" . (int) $currency_id . "'");
+
+    if ($stored_code === '') {
+        return '';
+    }
+
+    $markets = (array) db_items("SELECT name, currency_code FROM markets ORDER BY sort_order, name, id");
+
+    return pg_store_currency_market_error($stored_code, $new_code, pg_store_currency_markets_naming($markets, $stored_code));
 }
 
 /**
