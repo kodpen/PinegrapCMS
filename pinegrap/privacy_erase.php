@@ -110,15 +110,18 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
 
     $privacy_erase_tables = pg_privacy_erase_tables();
     $privacy_erase_labels = pg_privacy_erase_labels();
+    $privacy_erase_inventory = pg_privacy_inventory();
+    $privacy_erase_categories = pg_privacy_inventory_categories();
     $privacy_erase_rows = array('delete' => '', 'anonymise' => '');
 
     foreach ($privacy_erase_result['tables'] as $privacy_erase_table => $privacy_erase_done_table) {
-        $privacy_erase_fields = array_keys($privacy_erase_tables[$privacy_erase_table]['fields']);
+        // What a kept section replaces, by the inventory's categories.
+        $privacy_erase_words = pg_privacy_erase_section_words($privacy_erase_table, $privacy_erase_tables[$privacy_erase_table], $privacy_erase_inventory, $privacy_erase_categories, 'lang');
 
         $privacy_erase_rows[$privacy_erase_done_table['action']] .= '
                         <tr>
                             <td>' . h($privacy_erase_labels[$privacy_erase_table] ?? $privacy_erase_table)
-                                . ($privacy_erase_fields ? '<div class="small fg-secondary text-break">' . h(implode(', ', $privacy_erase_fields)) . '</div>' : '') . '</td>
+                                . (($privacy_erase_words !== '') ? '<div class="pg-text-meta">' . h($privacy_erase_words) . '</div>' : '') . '</td>
                             <td class="text-end">' . pg_format_number((int) $privacy_erase_done_table['rows'], 0) . '</td>
                         </tr>';
     }
@@ -132,12 +135,12 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
         }
 
         $privacy_erase_body .= '
-            <div class="card mb-12">
+            <div class="card overflow-hidden mb-12">
                 <div class="card-header bg-reset border-0 pg-title-section d-flex justify-content-between align-items-center">
                     <span>' . h($privacy_erase_title) . '</span>
                 </div>
-                <div class="card-body p-0">
-                    <table class="table table-hover mb-0">
+                <div class="card-body p-0 table-responsive">
+                    <table class="table table-hover mb-0 pg-card-table">
                         <thead>
                             <tr>
                                 <th>' . h(lang('Section')) . '</th>
@@ -195,7 +198,11 @@ if (is_array($privacy_erase_result) && in_array($privacy_erase_result['status'],
                             </div>
                             <button type="submit" class="btn btn-sm btn-solid theme-danger rounded-pill px-5" data-confirm-content="' . h(lang('WARNING: This person\'s data will be erased for good.')) . '"><i class="bi bi-person-x me-1" aria-hidden="true"></i>' . h(lang('Erase')) . '</button>
                         </form>
-                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Export the person\'s data first if they asked for a copy. Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . '</p>';
+                        <p class="small fg-secondary mt-5 mb-0">' . h(lang('Orders and invoices are kept for the legal retention period without the person\'s name, address and contact details. The erasure is recorded in the audit trail without them.')) . '</p>
+                        <form action="privacy_export.php" method="post" class="disable_shortcut mt-5">
+                            ' . get_token_field() . $privacy_erase_hidden . '
+                            <button type="submit" class="pg-button pg-button-quiet pg-button-sm"><i class="bi bi-download" aria-hidden="true"></i>' . h(lang('Export this person\'s data')) . '</button>
+                        </form>';
 
     $privacy_erase_side = $privacy_erase_done ? '' : '
             <div class="position-sticky" style="top:3.3rem;">

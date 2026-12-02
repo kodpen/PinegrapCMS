@@ -2429,6 +2429,7 @@
     "Orders after this time are seen to the next day.": "Bu saatten sonraki siparişler ertesi güne kalır.",
     "Orders and Classes": "Siparişler ve Atölyeler",
     "Orders and events": "Siparişler ve etkinlikler",
+    "Orders and invoices are kept for the legal retention period without the person's name, address and contact details. The erasure is recorded in the audit trail without them.": "Siparişler ve faturalar yasal saklama süresi boyunca kişinin adı, adresi ve iletişim bilgileri olmadan saklanır. Silme işlemi bunlar olmadan denetim kaydına yazılır.",
     "Orders and makers": "Siparişler ve üreticiler",
     "Orders are behind last week's pace, {var:1} against {var:2}.": "Siparişler geçen haftanın gerisinde: {var:1} sipariş, geçen hafta {var:2}.",
     "Orders are collected at the counter between 10:00 and 18:00 on the day you choose.": "Siparişler seçtiğiniz gün 10:00 ile 18:00 arasında tezgâhtan teslim alınır.",

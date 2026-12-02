@@ -2219,6 +2219,7 @@
     "{var:1} seconds per step": "adım başına {var:1} saniye",
     "{var:1} second{suffix:1}": "{var:1} saniye",
     "{var:1} sections": "{var:1} bölüm",
+    "{var:1} sections hold nothing": "{var:1} bölümde kayıt yok",
     "{var:1} sections stay as they are": "{var:1} bölüm olduğu gibi kalır",
     "{var:1} section{suffix:1}": "{var:1} bölüm",
     "{var:1} section{suffix:1}, saved together": "{var:1} bölüm, birlikte kaydedilir",
