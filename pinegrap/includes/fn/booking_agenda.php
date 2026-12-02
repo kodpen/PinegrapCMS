@@ -553,6 +553,24 @@ function pg_booking_agenda_rows($start, $end, $staff_id, $statuses)
 }
 
 /**
+ * How many requested bookings, waiting to be confirmed, start at or after a
+ * moment, kept to a staff member: the dashboard's Bookings card. The range
+ * on start_at uses its index; only bookings ahead are read.
+ *
+ * @param int $from     unix, inclusive
+ * @param int $staff_id 0 for every staff member
+ * @return int
+ */
+function pg_booking_agenda_requested_count($from, $staff_id)
+{
+    return (int) db_value(
+        "SELECT COUNT(*) FROM bookings
+        WHERE bookings.start_at >= '" . (int) $from . "'
+            AND bookings.status = 'requested'"
+        . (((int) $staff_id > 0) ? " AND bookings.staff_id = '" . (int) $staff_id . "'" : ''));
+}
+
+/**
  * The busy ranges of a staff member's Workspace calendar between two
  * moments: their own events, their departments' and the company's, with
  * the later years' copies of a holiday marked yearly (pg_booking_ws_yearly()).

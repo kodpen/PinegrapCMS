@@ -87,6 +87,10 @@
         return box;
     }
 
+    // Shared with the other card files (Bookings, Site chat): a row with a
+    // toned tag at its end.
+    pgDash.tagList = list;
+
     pgDash.renderers.shop = function (body, data, card, config) {
         var el = pgDash.el;
         body.appendChild(headline(data));
