@@ -2521,7 +2521,7 @@ function pg_file_versions_add($file_id, $source_path, $doc_json, $source, $user_
     $formats = array(IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_GIF => 'gif', IMAGETYPE_WEBP => 'webp', IMAGETYPE_BMP => 'bmp');
 
     if (defined('IMAGETYPE_AVIF')) {
-        $formats[IMAGETYPE_AVIF] = 'avif';
+        $formats[IMAGETYPE_AVIF] = 'avif'; // phpcs:ignore PHPCompatibility.Constants.NewConstants.imagetype_avifFound -- guarded by defined()
     }
 
     // An animation the editor saved that is no picture (a video, a PDF)

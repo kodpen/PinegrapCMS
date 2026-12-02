@@ -3,10 +3,13 @@
  * Pinegrap - Enterprise Website Platform
  *
  * Tests that Pinegrap's own code (the product, the root files, tools/ and
- * tests/) calls nothing PHP 8.1 to 8.5 deprecates: the resource free calls
- * that do nothing since PHP 8.0, the functions, constants and cast names
- * deprecated for removal in PHP 9, the shell backtick operator and the CSV
- * functions without their escape argument. Each one prints "Deprecated"
+ * tests/) calls nothing PHP 8.1 to 8.6 deprecates: the resource free calls
+ * that do nothing since PHP 8.0, the functions, methods, constants and cast
+ * names deprecated for removal in PHP 9, the shell backtick operator, the CSV
+ * functions without their escape argument, define() with its third argument
+ * and a return inside a finally block. PHP 8.6 removes nothing own code could
+ * call; its entries are its deprecations (php-src's UPGRADING for 8.6,
+ * section 4, and the RFCs it names). Each one prints "Deprecated"
  * into the error log when its line runs. A call kept on purpose behind a
  * version check carries a phpcs:ignore on the same line and is let through.
  * Embedded third-party libraries keep their own code and are not read.
@@ -22,13 +25,41 @@ if (!defined('PG_TEST_RUNNER')) {
 }
 
 /**
- * Functions deprecated from PHP 8.1 to 8.5, by lower-case name.
+ * Functions deprecated from PHP 8.1 to 8.6, by lower-case name.
  *
  * @return array<string,string> name => the version that deprecates it
  */
 function deprecated_calls_test_functions()
 {
 	return array(
+		// https://wiki.php.net/rfc/deprecations_php_8_6
+		'mysqli_get_charset' => '8.6',
+		'mysqli_stmt_init' => '8.6',
+		'spl_classes' => '8.6',
+		'spl_object_hash' => '8.6',
+		'metaphone' => '8.6',
+		'is_double' => '8.6',
+		'is_integer' => '8.6',
+		'is_long' => '8.6',
+		'doubleval' => '8.6',
+		'strcoll' => '8.6',
+		// https://wiki.php.net/rfc/eol-oniguruma: every mbregex function.
+		'mb_ereg' => '8.6',
+		'mb_ereg_match' => '8.6',
+		'mb_ereg_replace' => '8.6',
+		'mb_ereg_replace_callback' => '8.6',
+		'mb_ereg_search' => '8.6',
+		'mb_ereg_search_getpos' => '8.6',
+		'mb_ereg_search_getregs' => '8.6',
+		'mb_ereg_search_init' => '8.6',
+		'mb_ereg_search_pos' => '8.6',
+		'mb_ereg_search_regs' => '8.6',
+		'mb_ereg_search_setpos' => '8.6',
+		'mb_eregi' => '8.6',
+		'mb_eregi_replace' => '8.6',
+		'mb_regex_encoding' => '8.6',
+		'mb_regex_set_options' => '8.6',
+		'mb_split' => '8.6',
 		'curl_close' => '8.5',
 		'curl_share_close' => '8.5',
 		'finfo_close' => '8.5',
@@ -60,14 +91,30 @@ function deprecated_calls_test_functions()
 }
 
 /**
- * Constants deprecated from PHP 8.1 to 8.5. PDO::MYSQL_ATTR_* (8.5) is
- * matched by its prefix in deprecated_calls_test_scan().
+ * Constants deprecated from PHP 8.1 to 8.6. PDO::MYSQL_ATTR_* (8.5) is
+ * matched by its prefix in deprecated_calls_test_scan(). SORT_LOCALE_STRING:
+ * https://wiki.php.net/rfc/deprecations_php_8_6; MB_ONIGURUMA_VERSION:
+ * https://wiki.php.net/rfc/eol-oniguruma.
  *
  * @return string[]
  */
 function deprecated_calls_test_constants()
 {
-	return array('FILTER_SANITIZE_STRING', 'FILTER_SANITIZE_STRIPPED', 'FILE_BINARY', 'FILE_TEXT', 'E_STRICT', 'CURLOPT_BINARYTRANSFER', 'MT_RAND_PHP');
+	return array('FILTER_SANITIZE_STRING', 'FILTER_SANITIZE_STRIPPED', 'FILE_BINARY', 'FILE_TEXT', 'E_STRICT', 'CURLOPT_BINARYTRANSFER', 'MT_RAND_PHP', 'SORT_LOCALE_STRING', 'MB_ONIGURUMA_VERSION');
+}
+
+/**
+ * Methods PHP 8.6 deprecates whose names no other class Pinegrap uses has
+ * (https://wiki.php.net/rfc/deprecations_php_8_6): mysqli::get_charset(),
+ * mysqli::stmt_init() and SplFileObject's CSV control. ArrayIterator's
+ * deprecated methods (getFlags(), asort()...) share their names with
+ * ArrayObject's, which stay, so a scan by token cannot tell them apart.
+ *
+ * @return array<string,string> name => the version that deprecates it
+ */
+function deprecated_calls_test_methods()
+{
+	return array('get_charset' => '8.6', 'stmt_init' => '8.6', 'setCsvControl' => '8.6', 'getCsvControl' => '8.6');
 }
 
 /**
@@ -92,8 +139,10 @@ function deprecated_calls_test_scan($source)
 	$functions = deprecated_calls_test_functions();
 	$constants = deprecated_calls_test_constants();
 	$csv = deprecated_calls_test_csv_functions();
+	$methods = deprecated_calls_test_methods();
 	$lines = explode("\n", $source);
 	$tokens = token_get_all($source);
+	$in_finally = deprecated_calls_test_finally_returns($tokens);
 	$count = count($tokens);
 	$found = array();
 	$line = 1;
@@ -107,7 +156,9 @@ function deprecated_calls_test_scan($source)
 
 		$what = '';
 
-		if ($token === '`') {
+		if (isset($in_finally[$i])) {
+			$what = 'return in a finally block (8.6)';
+		} elseif ($token === '`') {
 			$what = 'the backtick operator (8.5)';
 		} elseif (is_array($token) && in_array($token[0], array(T_BOOL_CAST, T_INT_CAST, T_DOUBLE_CAST, T_STRING_CAST), true)) {
 			$cast = strtolower((string) preg_replace('/\s+/', '', $token[1]));
@@ -138,6 +189,8 @@ function deprecated_calls_test_scan($source)
 				$what = 'PDO::' . $name . ' (8.5)';
 			} elseif (($previous === '->') && ($next === '(') && ($name === 'setAccessible')) {
 				$what = '->setAccessible() (8.5)';
+			} elseif (in_array($previous, array('->', '?->'), true) && ($next === '(') && isset($methods[$name])) {
+				$what = '->' . $name . '() (' . $methods[$name] . ')';
 			} elseif (!$after_object && ($next !== '(') && in_array($name, $constants, true)) {
 				$what = $name . ' (constant)';
 			} elseif (!$after_object && ($next === '(')) {
@@ -149,6 +202,9 @@ function deprecated_calls_test_scan($source)
 					$what = $lower . '() without its escape argument (8.4)';
 				} elseif (in_array($lower, array('get_class', 'get_parent_class'), true) && (deprecated_calls_test_arguments($tokens, $i) === 0)) {
 					$what = $lower . '() without an argument (8.3)';
+				} elseif (($lower === 'define') && (deprecated_calls_test_arguments($tokens, $i) >= 3)) {
+					// https://wiki.php.net/rfc/deprecations_php_8_6#deprecate_define_with_case_insensitive_being_specified
+					$what = 'define() with a third argument (8.6)';
 				}
 			}
 		}
@@ -163,6 +219,63 @@ function deprecated_calls_test_scan($source)
 		}
 
 		$found[] = $line . ': ' . $what;
+	}
+
+	return $found;
+}
+
+/**
+ * The return statements directly inside a finally block, which PHP 8.6
+ * deprecates (https://wiki.php.net/rfc/deprecations_php_8_6#deprecate_returning_from_a_finally_block).
+ * A return in a function or closure declared inside the block returns from
+ * that function and is left out.
+ *
+ * @param array<int,mixed> $tokens
+ * @return array<int,true> token index => true
+ */
+function deprecated_calls_test_finally_returns($tokens)
+{
+	$found = array();
+	$count = count($tokens);
+
+	for ($i = 0; $i < $count; $i++) {
+		if (!is_array($tokens[$i]) || ($tokens[$i][0] !== T_FINALLY)) {
+			continue;
+		}
+
+		// Depth of the braces inside the block, and for each function
+		// declared in it the depth its body opens at.
+		$depth = 0;
+		$functions = array();
+		$waiting = false;
+
+		for ($j = $i + 1; $j < $count; $j++) {
+			$token = $tokens[$j];
+			$text = is_array($token) ? $token[1] : $token;
+
+			if (($text === '{') || (is_array($token) && in_array($token[0], array(T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES), true))) {
+				$depth++;
+
+				if ($waiting) {
+					$functions[] = $depth;
+					$waiting = false;
+				}
+			} elseif ($text === '}') {
+				if ($functions && (end($functions) === $depth)) {
+					array_pop($functions);
+				}
+
+				$depth--;
+
+				if ($depth === 0) {
+					break;
+				}
+			} elseif (is_array($token) && ($token[0] === T_FUNCTION)) {
+				$waiting = true;
+			} elseif (is_array($token) && ($token[0] === T_RETURN) && !$functions && ($depth > 0)) {
+				$found[$j] = true;
+			}
+		}
 	}
 
 	return $found;
@@ -321,7 +434,12 @@ function test_deprecated_calls_scan_finds_each_family()
 		. "\$a = PDO::MYSQL_ATTR_INIT_COMMAND;\n"
 		. "\$r->setAccessible(true);\n"
 		. "echo get_class();\n"
-		. "\\utf8_encode(\$s);\n";
+		. "\\utf8_encode(\$s);\n"
+		. "\$k = spl_object_hash(\$o) . mb_ereg_replace('a', 'b', \$s);\n"
+		. "sort(\$a, SORT_LOCALE_STRING);\n"
+		. "\$c = \$db->get_charset();\n"
+		. "define('A', 1, true);\n"
+		. "try { f(); } finally { return 1; }\n";
 
 	pg_assert_same(array(
 		'2: curl_close() (8.5)',
@@ -334,6 +452,12 @@ function test_deprecated_calls_scan_finds_each_family()
 		'8: ->setAccessible() (8.5)',
 		'9: get_class() without an argument (8.3)',
 		'10: utf8_encode() (8.2)',
+		'11: spl_object_hash() (8.6)',
+		'11: mb_ereg_replace() (8.6)',
+		'12: SORT_LOCALE_STRING (constant)',
+		'13: ->get_charset() (8.6)',
+		'14: define() with a third argument (8.6)',
+		'15: return in a finally block (8.6)',
 	), deprecated_calls_test_scan($source));
 }
 
@@ -352,7 +476,11 @@ function test_deprecated_calls_scan_lets_through_what_is_not_deprecated()
 		. "echo get_class(\$e);\n"
 		. "if (PHP_VERSION_ID < 80000) { curl_close(\$ch); } // phpcs:ignore -- guarded\n"
 		. "\$c = \\Pdo\\Mysql::ATTR_USE_BUFFERED_QUERY;\n"
-		. "\$e = 2048; // E_STRICT\n";
+		. "\$e = 2048; // E_STRICT\n"
+		. "define('B', array(1, 2));\n"
+		. "\$id = spl_object_id(\$o) + is_int(\$x) + is_float(\$y);\n"
+		. "try { f(); } finally { \$g = function () { return 1; }; }\n"
+		. "function h() { try { return 1; } finally { log_it(); } }\n";
 
 	pg_assert_same(array(), deprecated_calls_test_scan($source));
 }

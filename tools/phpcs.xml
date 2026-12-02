@@ -22,5 +22,11 @@
 
 	<config name="testVersion" value="7.1-"/>
 
-	<rule ref="PHPCompatibility"/>
+	<rule ref="PHPCompatibility">
+		<!-- PHP 8.6 adds the form feed to what trim(), ltrim() and rtrim()
+		     strip by default. The sniff flags every call without its
+		     $characters argument; stripping a form feed from input too is
+		     harmless for Pinegrap, so the change is not a finding. -->
+		<exclude name="PHPCompatibility.ParameterValues.NewTrimCharactersDefault"/>
+	</rule>
 </ruleset>
