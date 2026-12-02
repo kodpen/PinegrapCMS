@@ -29,4 +29,4 @@ description: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home
 - Tests: the two builders; memory as LD3.
 
 ## LD5: what does a new installation do?
-- Waits for poll 17. On a yes: a last step of the installer (`pg_install_owed_keys()`, beside `image_preview`) sets `config.strutured_data` to 1 for a starter site; a running site and a restored backup keep their value.
+- Poll 17 said yes (`workflow/decisions-made-product-137.md`): a last step of the installer (`pg_install_owed_keys()`, beside `image_preview`) sets `config.strutured_data` to 1 for a starter site; a running site and a restored backup keep their value.

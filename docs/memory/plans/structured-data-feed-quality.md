@@ -1,6 +1,6 @@
 ---
 name: structured-data-feed-quality
-description: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF3, IM1, TP1
+description: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF4, IM1, TP1
 priority: 6
 ---
 
@@ -28,22 +28,23 @@ priority: 6
 - LD2 (S) Record pages: the `ItemPage` type, language, section and picture sizes.
 - LD3 (M) Product page: gallery pictures, category, breadcrumb, real price end date, `og:type`.
 - LD4 (S) Lists: the catalog `ItemList` follows the widget; a form list writes one.
-- LD5 (S) A new installation starts with structured data on. Waits for the owner (poll 17).
+- LD5 (S) A new installation starts with structured data on.
 - RF1 (S) Feed channel: self link, build date, 304, author; a record page's feed is named after its list page.
 - RF2 (M) Feed pictures: Media RSS for every media field, the product gallery.
-- RF3 (S) Full text in a feed by a field role. Waits for the owner (poll 18, schema).
+- RF3 (S) Full text in a feed by a field role; a migration step.
+- RF4 (M) A page with several lists announces each list's feed.
 - IM1 (S) Share pictures wider than 1,440 px go out as their 1,440 px copy.
 - TP1 (M) Built-in templates: `ItemPage` for forms that are not articles, sample photos with an extension. After LD2.
 
 ## Which order?
-- LD1, LD3, LD4, RF1 and IM1 touch different places and may run together; LD3 and LD4 both edit the widget block of `get_page_content.php`: one after the other. RF2 after RF1 and LD2 (it shares their picture list). TP1 after LD2.
-- Details: `structured-data-feed-quality-steps.md` (LD), `structured-data-feed-quality-steps-2.md` (RF, IM, TP).
+- LD1, LD3, LD4, RF1 and IM1 touch different places and may run together; LD3 and LD4 both edit the widget block of `get_page_content.php`: one after the other. LD2 after IM1 (both write a record's `image`). RF1 to RF4 one after the other, RF2 also after LD2 (their picture list). TP1 after LD2. LD5 never beside another open installer PR.
+- Details: `structured-data-feed-quality-steps.md` (LD), `-steps-2.md` (RF1-RF3, IM, TP), `-steps-3.md` (RF4).
 
 ## What waits for the owner?
-- Poll 17: structured data on for a new installation. Poll 18: a "Content" RSS role (`form_fields.rss_field` gains a value). Poll 19: a page with several lists announces each list's feed; a yes adds step RF4.
+- Nothing. Polls 17 to 19 (2026-12-01) said yes: `workflow/decisions-made-product-137.md` (LD5), `decisions-made-schema-61.md` (RF3), `decisions-made-product-138.md` (RF4).
 
 ## What is not built?
 - `sameAs`, address and phone on the Organization (no setting holds them for publishing), `FAQPage`, product variants as `ProductGroup`, a feed per language beyond what the language pass already serves.
 
 ## Close-out
-- The architect deletes the three files once the steps have landed; the rules move to `platform/structured-data-open-graph.md` and `designer/catalog-rss-structured-data.md` with each PR.
+- The architect deletes the four files once the steps have landed; the rules move to `platform/structured-data-open-graph.md` and `designer/catalog-rss-structured-data.md` with each PR.
