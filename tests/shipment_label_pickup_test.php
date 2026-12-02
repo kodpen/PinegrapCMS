@@ -146,9 +146,99 @@ function test_shipment_label_pickup_dialog()
 
 	pg_assert_contains('value="pickup-20"', $html);
 	pg_assert_same(5, substr_count($html, 'form="shipment-label-form"'));
-	pg_assert_contains('name="pickup_again"', $html);
+	pg_assert_contains('name="pickup_again_20"', $html);
 	pg_assert_contains('&lt;b&gt;booked', $html);
 	pg_assert_contains('_from">Earliest time</label>', $html, 'the window has its own words, not the e-mail From');
 	pg_assert_contains('_to">Latest time</label>', $html);
 	pg_assert_false(strpos($html, 'form="') !== false && strpos(pg_shipment_label_pickup_dialog('d', '', 'bulk_pickup'), 'form="') !== false, 'the list dialog uses its own form');
+}
+
+// Each address's dialog on the order screen posts its own fields: every
+// dialog's fields belong to shipment-label-form, so with shared names the
+// last address's date and window were the ones sent.
+function test_shipment_label_pickup_dialog_fields_per_address()
+{
+	$html = pg_shipment_label_pickup_dialog('shipment_pickup_20', 'shipment-label-form', 'pickup-20');
+
+	foreach (array('pickup_date_20', 'pickup_from_20', 'pickup_to_20', 'pickup_again_20') as $name) {
+		pg_assert_contains('name="' . $name . '"', $html);
+	}
+
+	pg_assert_false(strpos($html, 'name="pickup_date"') !== false, 'no shared name on the order screen');
+	pg_assert_contains('name="pickup_date"', pg_shipment_label_pickup_dialog('d', '', 'bulk_pickup'), 'the list dialog keeps its names');
+
+	$post = array(
+		'pickup_date'     => '2026-12-03', 'pickup_from' => '09:00', 'pickup_to' => '17:00',
+		'pickup_date_20'  => '2026-12-10', 'pickup_from_20' => '13:00', 'pickup_to_20' => '15:00',
+		'pickup_date_21'  => '2026-12-04', 'pickup_again_21' => '1',
+	);
+
+	pg_assert_same(array('date' => '2026-12-10', 'from' => '13:00', 'to' => '15:00', 'again' => false), pg_shipment_label_pickup_input($post, 'pickup-20'));
+	pg_assert_same(array('date' => '2026-12-03', 'from' => '09:00', 'to' => '17:00', 'again' => false), pg_shipment_label_pickup_input($post, 'bulk_pickup'));
+	pg_assert_same(true, pg_shipment_label_pickup_input($post, 'pickup-21')['again'], 'the box of its own dialog');
+	pg_assert_same('', pg_shipment_label_pickup_input(array('pickup_date_20' => array('x')), 'pickup-20')['date'], 'not text');
+}
+
+// Enter in a field of the dialog sends the dialog's own request: the order
+// screen's dialog sits inside the order form, so Enter saved the order.
+function test_shipment_label_pickup_dialog_enter_sends_its_request()
+{
+	$html = html_entity_decode(pg_shipment_label_pickup_dialog('shipment_pickup_20', 'shipment-label-form', 'pickup-20'), ENT_QUOTES, 'UTF-8');
+
+	pg_assert_contains('onkeydown="', $html);
+	pg_assert_contains("event.key === 'Enter'", $html);
+	pg_assert_contains('event.preventDefault()', $html);
+	pg_assert_contains('button[name=label_request]', $html);
+}
+
+// A booked pickup is shown in the panel's date and time format, the time in
+// the site's zone the window was asked in.
+function test_shipment_label_pickup_badge()
+{
+	$at = mktime(9, 0, 0, 12, 3, 2026);
+	$text = pg_shipment_label_pickup_badge(array('pickup_ref' => 'PU-1', 'pickup_at' => $at));
+
+	pg_assert_contains('PU-1', $text);
+	pg_assert_contains(get_absolute_time(array('timestamp' => $at, 'type' => 'date')), $text);
+	pg_assert_contains(get_absolute_time(array('timestamp' => $at, 'type' => 'time', 'timezone_type' => 'site')), $text);
+	pg_assert_contains('PU-&lt;2&gt;', pg_shipment_label_pickup_badge(array('pickup_ref' => 'PU-<2>', 'pickup_at' => $at)), 'the confirmation is escaped, the times are markup');
+	pg_assert_same('', pg_shipment_label_pickup_badge(array('pickup_ref' => '', 'pickup_at' => 0)));
+	pg_assert_same('', pg_shipment_label_pickup_badge(array()));
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_order.php');
+	pg_assert_contains('pg_shipment_label_pickup_badge($shipment_label)', $source);
+	pg_assert_false(strpos($source, 'h($shipment_label_pickup_badge)') !== false, 'the badge is HTML, not escaped twice');
+	pg_assert_false(strpos($source, "date('Y-m-d H:i', (int) \$shipment_label['pickup_at'])") !== false, 'no raw ISO date on the card');
+}
+
+// A cancelled or incomplete order's labels take no pickup: the order
+// screen offers none and Create Labels skips them, but the orders list's
+// Request Pickup took their active labels.
+function test_shipment_label_pickup_rows_skip_cancelled_orders()
+{
+	$body = shipment_label_pickup_test_body('includes/fn/shipment_labels.php', 'pg_shipment_label_pickup_rows');
+
+	pg_assert_contains('JOIN orders AS o ON o.id = sl.order_id', $body);
+	pg_assert_contains("o.status NOT IN ('incomplete', 'cancelled')", $body);
+}
+
+// A refused request names the service and says the driver's reason once:
+// the drivers' reasons are whole sentences ("The carrier refused the pickup
+// request. (...)", "could not be reached"), which the panel wrapped in "The
+// service refused the pickup request: ..." again.
+function test_shipment_label_pickup_failure_text()
+{
+	$name = pg_shipment_label_driver_name('shippo');
+	$refused = pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => false, 'error' => 'The carrier refused the pickup request. (No pickup on Sunday)', 'reference' => ''));
+
+	pg_assert_same($name . ': The carrier refused the pickup request. (No pickup on Sunday)', $refused);
+	pg_assert_same(0, substr_count($refused, 'refused the pickup request:'), 'no second refusal around the reason');
+
+	$unclear = pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => true, 'error' => 'The carrier label service could not be reached.', 'reference' => ''));
+	pg_assert_contains('did not say whether the pickup was booked', $unclear);
+	pg_assert_contains($name . ': ', $unclear);
+
+	pg_assert_contains('did not say whether the pickup was booked', pg_shipment_label_pickup_failure('shippo', array('success' => true, 'unclear' => false, 'error' => '', 'reference' => str_repeat('x', 65))), 'a confirmation too long to keep');
+	pg_assert_contains('refused the pickup request.', pg_shipment_label_pickup_failure('shippo', array('success' => false, 'unclear' => false, 'error' => '', 'reference' => '')), 'no reason given');
+	pg_assert_same('', pg_shipment_label_pickup_failure('shippo', array('success' => true, 'unclear' => false, 'error' => '', 'reference' => 'PU-1')));
 }

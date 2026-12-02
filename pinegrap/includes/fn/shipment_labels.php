@@ -2315,8 +2315,34 @@ function pg_shipment_label_pickup_warning($booked)
 }
 
 /**
+ * What a label with a booked pickup shows: the confirmation and the start
+ * of the window, in the panel's date and time format and in the site's time
+ * zone the window was asked in.
+ *
+ * @param array $label a shipment_labels row
+ * @return string HTML (the times are get_absolute_time()'s <time>), '' when
+ *                no pickup is booked
+ */
+function pg_shipment_label_pickup_badge($label)
+{
+    $reference = isset($label['pickup_ref']) ? (string) $label['pickup_ref'] : '';
+
+    if ($reference === '') {
+        return '';
+    }
+
+    $at = isset($label['pickup_at']) ? (int) $label['pickup_at'] : 0;
+    $when = ($at > 0)
+        ? get_absolute_time(array('timestamp' => $at, 'type' => 'date')) . ' ' . get_absolute_time(array('timestamp' => $at, 'type' => 'time', 'timezone_type' => 'site'))
+        : '';
+
+    return lang(array('string' => 'Pickup booked: {var:1}, {var:2}', 'vars' => array(h($reference), $when)));
+}
+
+/**
  * Active outbound labels of orders or of one address, with the parcel's
- * carrier.
+ * carrier. A cancelled or incomplete order's labels are left out, as the
+ * order screen offers them no pickup and Create Labels skips such orders.
  *
  * @param array $order_ids
  * @param int   $ship_to_id 0 for the orders' labels
@@ -2346,9 +2372,39 @@ function pg_shipment_label_pickup_rows($order_ids, $ship_to_id = 0)
     return db_items(
         "SELECT sl.*, " . $carrier . " AS carrier
         FROM shipment_labels AS sl
+        JOIN orders AS o ON o.id = sl.order_id
         LEFT JOIN shipping_tracking_numbers AS stn ON stn.ship_to_id = sl.ship_to_id AND stn.number = sl.number AND sl.number <> ''
         WHERE " . $where . " AND sl.state = 'active' AND sl.is_return = 0
+            AND o.status NOT IN ('incomplete', 'cancelled')
         ORDER BY sl.order_id, sl.ship_to_id, sl.id");
+}
+
+/**
+ * What a pickup answer that booked nothing says, with the service's name:
+ * the driver's own reason (a whole sentence, said once), or that the
+ * service did not say whether it booked one. Pure but for the names.
+ *
+ * @param string $driver
+ * @param array  $answer pg_label_answer() of pickup()
+ * @return string '' for a booking with a confirmation that can be kept
+ */
+function pg_shipment_label_pickup_failure($driver, $answer)
+{
+    $reference = isset($answer['reference']) ? (string) $answer['reference'] : '';
+
+    if (!empty($answer['success']) && ($reference !== '') && (strlen($reference) <= 64)) {
+        return '';
+    }
+
+    $error = isset($answer['error']) ? trim((string) $answer['error']) : '';
+
+    if (!empty($answer['success']) || !empty($answer['unclear'])) {
+        $text = lang('The service did not say whether the pickup was booked. Check it there before asking again.');
+    } else {
+        $text = ($error !== '') ? $error : lang('The carrier refused the pickup request.');
+    }
+
+    return pg_shipment_label_driver_name($driver) . ': ' . $text;
 }
 
 /**
@@ -2402,10 +2458,10 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
         $account = pg_label_account(pg_label_fields($driver), pg_label_settings($driver));
         $answer = pg_label_call($driver, 'pickup', array(array('references' => $references, 'start' => $window['start'], 'end' => $window['end']), $account));
 
-        if (!$answer['success'] || ($answer['reference'] === '') || (strlen($answer['reference']) > 64)) {
-            $out['failed'][] = (!$answer['success'] && !$answer['unclear'])
-                ? lang(array('string' => 'The service refused the pickup request: {var:1}', 'vars' => array($answer['error'])))
-                : lang('The service did not say whether the pickup was booked. Check it there before asking again.');
+        $failure = pg_shipment_label_pickup_failure($driver, $answer);
+
+        if ($failure !== '') {
+            $out['failed'][] = $failure;
             continue;
         }
 
@@ -2416,6 +2472,43 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
 
         log_activity(lang(array('string' => 'A carrier pickup was booked for {var:1} label(s): {var:2}', 'vars' => array(count($ids), $answer['reference']))));
     }
+
+    return $out;
+}
+
+/**
+ * The end of the pickup fields' names for a request: '' for the orders
+ * list's one dialog, "_<ship_to_id>" for an address on the order screen,
+ * whose dialogs all post with shipment-label-form and would otherwise send
+ * the last address's date and window. Pure.
+ *
+ * @param string $request bulk_pickup or pickup-<ship_to_id>
+ * @return string
+ */
+function pg_shipment_label_pickup_suffix($request)
+{
+    return (preg_match('/^pickup-([1-9][0-9]*)$/', (string) $request, $match) === 1) ? '_' . $match[1] : '';
+}
+
+/**
+ * The date, window and "book another" box a request posted, read from its
+ * own dialog's fields. Pure.
+ *
+ * @param array  $post    the posted fields
+ * @param string $request bulk_pickup or pickup-<ship_to_id>
+ * @return array date, from, to (text, '' when missing), again (bool)
+ */
+function pg_shipment_label_pickup_input($post, $request)
+{
+    $suffix = pg_shipment_label_pickup_suffix($request);
+    $out = array();
+
+    foreach (array('date', 'from', 'to') as $name) {
+        $value = isset($post['pickup_' . $name . $suffix]) ? $post['pickup_' . $name . $suffix] : '';
+        $out[$name] = is_scalar($value) ? (string) $value : '';
+    }
+
+    $out['again'] = !empty($post['pickup_again' . $suffix]);
 
     return $out;
 }
@@ -2437,9 +2530,16 @@ function pg_shipment_label_pickup_request($rows, $date, $from, $to, $again)
 function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
 {
     $owner = ($form !== '') ? ' form="' . h($form) . '"' : '';
+    $suffix = pg_shipment_label_pickup_suffix($request);
     $tomorrow = date('Y-m-d', strtotime('+1 day'));
 
-    return '<dialog id="' . h($id) . '" class="dialog" aria-labelledby="' . h($id) . '_title">
+    // Enter in a field sends this dialog's request: the drawn date and time
+    // boxes carry no form attribute, so Enter there submitted the form around
+    // the dialog (on the order screen, the order form, which saved the order).
+    // A change goes first, so a typed date or time reaches its posted field.
+    $enter = "if (event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); event.target.dispatchEvent(new Event('change', { bubbles: true })); this.querySelector('button[name=label_request]').click(); }";
+
+    return '<dialog id="' . h($id) . '" class="dialog" aria-labelledby="' . h($id) . '_title" onkeydown="' . h($enter) . '">
             <div class="dialog-header">
                 <h5 class="dialog-title" id="' . h($id) . '_title">' . lang('Request Pickup') . '</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="dialog" aria-label="' . h(lang('Close')) . '"></button>
@@ -2450,19 +2550,19 @@ function pg_shipment_label_pickup_dialog($id, $form, $request, $note = '')
                 <div class="row g-5">
                     <div class="col-12 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_date">' . lang('Date') . '</label>
-                        <input type="date" data-pg-date class="form-control" id="' . h($id) . '_date" name="pickup_date" value="' . h($tomorrow) . '" min="' . h(date('Y-m-d')) . '"' . $owner . '>
+                        <input type="date" data-pg-date class="form-control" id="' . h($id) . '_date" name="pickup_date' . $suffix . '" value="' . h($tomorrow) . '" min="' . h(date('Y-m-d')) . '"' . $owner . '>
                     </div>
                     <div class="col-6 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_from">' . lang('Earliest time') . '</label>
-                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_from" name="pickup_from" value="09:00"' . $owner . '>
+                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_from" name="pickup_from' . $suffix . '" value="09:00"' . $owner . '>
                     </div>
                     <div class="col-6 sm:col-4">
                         <label class="form-label" for="' . h($id) . '_to">' . lang('Latest time') . '</label>
-                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_to" name="pickup_to" value="17:00"' . $owner . '>' . get_date_picker_format() . pg_fields_script() . '
+                        <input type="time" data-pg-time class="form-control" id="' . h($id) . '_to" name="pickup_to' . $suffix . '" value="17:00"' . $owner . '>' . get_date_picker_format() . pg_fields_script() . '
                     </div>
                     <div class="col-12">
                         <div class="form-field">
-                            <input class="check" type="checkbox" id="' . h($id) . '_again" name="pickup_again" value="1"' . $owner . '>
+                            <input class="check" type="checkbox" id="' . h($id) . '_again" name="pickup_again' . $suffix . '" value="1"' . $owner . '>
                             <label for="' . h($id) . '_again">' . lang('Book another pickup') . '</label>
                             <div class="form-text">' . lang('Needed only for labels that already have a pickup booked: a second pickup may be charged again.') . '</div>
                         </div>

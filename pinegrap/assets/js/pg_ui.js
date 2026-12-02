@@ -454,7 +454,15 @@
     // focuses a control on shown runs first (its listener sits on the
     // dialog) and is left alone. On a touch screen the dialog itself takes
     // it, so the on-screen keyboard does not cover the dialog as it opens.
+    // A first field whose focus opens a calendar (pg_fields.js: a drawn date
+    // or time box, or a site-format date field) leaves it to the dialog too,
+    // or the calendar would open over the dialog's other fields and buttons.
     var FOCUS_FIRST = 'input:not([type=hidden]), select, textarea';
+
+    function opensCalendar(el) {
+        return el.hasAttribute('data-pg-date') || el.hasAttribute('data-pg-datetime') || el.hasAttribute('data-pg-time')
+            || /(^|\s)pg-(date|time|datetime)-box(\s|$)/.test(String(el.className || ''));
+    }
 
     function canFocus(el) {
         if (!el || el.disabled || el.tabIndex < 0 || (el.closest && el.closest('[inert]'))) {
@@ -499,7 +507,13 @@
         if (active && active !== document.body && el.contains(active)) {
             return;
         }
-        var to = touchOnly() ? null : (firstOf(el, '[autofocus]') || firstOf(el, FOCUS_FIRST));
+        var to = touchOnly() ? null : firstOf(el, '[autofocus]');
+        if (!to && !touchOnly()) {
+            to = firstOf(el, FOCUS_FIRST);
+            if (to && opensCalendar(to)) {
+                to = null;
+            }
+        }
         if (!to) {
             if (!el.hasAttribute('tabindex')) {
                 el.setAttribute('tabindex', '-1');
