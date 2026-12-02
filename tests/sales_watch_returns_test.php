@@ -164,3 +164,17 @@ function test_sales_watch_returns_enabled_follows_the_store_pause()
 	pg_assert_true(pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('paused' => array('store' => $now - 60))), $now));
 	pg_assert_true(pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('paused' => array('site' => $now + 3600))), $now));
 }
+
+// Units asked back leave out counter sales, as the units sold they are set
+// against do: a return taken at the till must not read as a spike.
+function test_sales_watch_returns_sql_leaves_out_counter_sales()
+{
+	$sql = pg_sales_watch_returns_sql(1000, 2000, 3000);
+
+	pg_assert_true(strpos($sql, 'INNER JOIN orders ON orders.id = order_items.order_id') !== false);
+	pg_assert_true(strpos($sql, "(orders.type <> 'local')") !== false);
+	pg_assert_true(strpos($sql, "(order_returns.requested_at > '1000')") !== false);
+	pg_assert_true(strpos($sql, "(order_returns.requested_at > '2000') AS recent") !== false);
+	pg_assert_true(strpos($sql, "(order_returns.requested_at <= '3000')") !== false);
+	pg_assert_true(strpos($sql, "(order_returns.status <> 'rejected')") !== false);
+}
