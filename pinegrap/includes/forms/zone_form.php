@@ -211,7 +211,8 @@ function pg_zone_form_choices($zone_id = 0, $selected = null)
  * The country and state options' labels, as the countries list names them:
  * a country in the panel's language (pg_geo_country_label()), and a name two
  * rows share carries its code (pg_geo_label_disambiguate()), so a site with
- * old country rows does not list "Vatikan" twice. A state reads
+ * old country rows does not list "Vatikan" twice; a label the code leaves
+ * shared (two rows with one code) adds the stored name. A state reads
  * "Country: State" under that label, its own code added when two states
  * read the same. Countries are ordered by label, states by their country's
  * label, keeping the given order within a country. Pure.
@@ -223,6 +224,7 @@ function pg_zone_form_choices($zone_id = 0, $selected = null)
  */
 function pg_zone_form_labels(array $countries, array $states)
 {
+    $countries = array_values($countries);
     $country_rows = array();
 
     foreach ($countries as $row) {
@@ -230,6 +232,21 @@ function pg_zone_form_labels(array $countries, array $states)
     }
 
     $country_rows = pg_geo_label_disambiguate($country_rows);
+
+    // Old rows can share the code too ("Vatican City" and "Holy See", both
+    // VA, both named "Vatikan"): a label still shared names the stored row.
+    $label_counts = array_count_values(array_map(function ($row) {
+        return mb_strtolower($row['label'], 'UTF-8');
+    }, $country_rows));
+
+    foreach ($country_rows as $i => $row) {
+        $stored = trim((string) $countries[$i]['name']);
+
+        if (($label_counts[mb_strtolower($row['label'], 'UTF-8')] > 1) && ($stored !== '')) {
+            $country_rows[$i]['label'] = $row['label'] . ' – ' . $stored;
+        }
+    }
+
     $country_labels = array_column($country_rows, 'label', 'id');
     $state_rows = array();
 

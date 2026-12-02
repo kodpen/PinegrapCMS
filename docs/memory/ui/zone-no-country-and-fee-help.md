@@ -18,10 +18,10 @@ description: Shipping zones: a zone with no country and no state is marked No co
 - `tests/zone_form_test.php` pins the zone line of the sum in `shipping.php`.
 
 ## How are twin countries told apart?
-- `pg_zone_form_labels()` (pure): country labels through `pg_geo_country_label()` and `pg_geo_label_disambiguate()`, as the countries list, so a site with old rows reads "Vatikan (VA)" and "Vatikan (XV)"; a state reads "Country: State" under that label, its own code added when two states read the same.
+- `pg_zone_form_labels()` (pure): country labels through `pg_geo_country_label()` and `pg_geo_label_disambiguate()`, as the countries list, so a site with old rows reads "Vatikan (VA)" and "Vatikan (XV)". Two rows with one code (the old "Vatican City" and "Holy See", both VA) still read alike, so the label adds the stored name: "Vatikan (VA) – Holy See". A state reads "Country: State" under that label, its own code added when two states read the same.
 
 ## What does the product screen say?
-- Edit Product, under "Primary Weight Points" and "Secondary Weight Points": each point is multiplied by the weight rate of the same name of the shipping method and of its zone (Shipping Methods, Zones) and by the quantity.
+- Edit Product, under "Primary Weight Points" and "Secondary Weight Points": "Multiplied by the Primary (Secondary) Weight Rate set in Shipping Methods and Zones, and by the quantity." Kept short: the fields stand in a quarter-width column (two per row on a phone).
 
 ## What else changed?
 - The zones list's headings are whole: "Primary Weight Rate", "Secondary Weight Rate" (columns and sort menu), as on the shipping methods list.

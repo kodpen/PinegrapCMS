@@ -1911,6 +1911,8 @@
     "Multiple": "Çoklu",
     "Multiple choice": "Çoklu seçim",
     "Multiple files": "Çoklu dosya",
+    "Multiplied by the Primary Weight Rate set in Shipping Methods and Zones, and by the quantity.": "Nakliye Yöntemleri ve Bölgeler'de girilen Birincil Ağırlık Ücreti ve adetle çarpılır.",
+    "Multiplied by the Secondary Weight Rate set in Shipping Methods and Zones, and by the quantity.": "Nakliye Yöntemleri ve Bölgeler'de girilen İkincil Ağırlık Ücreti ve adetle çarpılır.",
     "Multiplied together": "Çarpım",
     "Multiplier": "Çarpan",
     "Multiplies the numbers.": "Sayıları çarpar.",

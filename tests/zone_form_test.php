@@ -218,4 +218,14 @@ function test_zone_form_labels_tell_twin_countries_apart()
 	pg_assert_same($countries['1'] . ': Roma (RO)', $states['11']);
 	pg_assert_same($countries['2'] . ': Roma', $states['12'], 'the country code tells it apart');
 	pg_assert_same(': Lost', $states['13'], 'a state with no country row');
+
+	// Two old rows with one code: the stored name tells them apart.
+	$same_code = array_column(pg_zone_form_labels(array(
+		array('id' => '5', 'name' => 'Vatikan', 'code' => 'XA'),
+		array('id' => '6', 'name' => 'Holy See', 'code' => 'XA'),
+		array('id' => '7', 'name' => 'holy see', 'code' => 'XA'),
+	), array())['countries'], 'label', 'id');
+	pg_assert_same('Vatikan', $same_code['5'], 'a label no other row has');
+	pg_assert_same('Holy See (XA) – Holy See', $same_code['6']);
+	pg_assert_same('holy see (XA) – holy see', $same_code['7']);
 }
