@@ -437,7 +437,8 @@ function get_photo_gallery($properties) {
                         // output the number of photos, singular only for one
                         $output_number_of_photos = '(' . pg_gal_count_label($album['number_of_photos']) . ')';
                         
-                        // output the cell
+                        // output the cell; the album's name links to it, so an album
+                        // with no photo of its own (only albums below it) opens too
                         $output_album_thumbnail_table_cells .= 
                             '<td class="album mobile_left" style="vertical-align: top' . $output_max_cell .'">
                                 <div class="thumbnail" style="position: relative;">
@@ -445,7 +446,7 @@ function get_photo_gallery($properties) {
                                     <div id="album_frame_1" class="album_frame"></div>
                                     <div id="album_frame_2" class="album_frame"></div>
                                 </div>
-                                <div class="name">' . h($album['name']) . '</div>
+                                <div class="name"><a href="' . OUTPUT_PATH . h(encode_url_path($page_name)) . '?folder_id=' . (int) $album['id'] . '">' . h($album['name']) . '</a></div>
                                 <div class="number_of_photos">' . h($output_number_of_photos) . '</div>
                             </td>';
                         
