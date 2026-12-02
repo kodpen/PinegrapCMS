@@ -17,7 +17,7 @@ description: Steps RF1 to RF3, IM1 and TP1 of the plan structured-data-feed-qual
 - The designer and the classic form settings let more than one file field take the media role if they refuse it today.
 
 ## RF3: full text?
-- Waits for poll 18. On a yes: `form_fields.rss_field` gains `content` through a migration step; the field with that role is written as `content:encoded` (`xmlns:content`), its HTML cleaned as the page prints it, addresses made absolute. No role: the feed is as today. A teaser carries none.
+- Poll 18 said yes (`workflow/decisions-made-schema-61.md`): `form_fields.rss_field` gains `content` through a migration step of the open version that leaves the stored roles as they are; the field with that role is written as `content:encoded` (`xmlns:content`), its HTML cleaned as the page prints it, addresses made absolute. No role: the feed is as today. A teaser carries none.
 
 ## IM1: which address does a share picture go out at?
 - `og:image`, the Twitter card and JSON-LD `image`: a site file whose stored width is above 1,440 px is named at its 1,440 px copy (`?w=1440`, `platform/image-derivatives.md`), with that copy's width and height; any other picture at its own address as today.
