@@ -68,8 +68,14 @@ function test_report_screens_grand_total_percent_follows_number_format()
 		$source = report_screens_bs6_source($screen);
 
 		pg_assert_false(strpos($source, '100.00%') !== false, $screen . ': no hard-coded 100.00%');
-		pg_assert_contains("'vars' => pg_format_number(100, 2)", $source, $screen . ': 100 % is formatted');
 	}
+
+	pg_assert_contains("'vars' => pg_format_number(100, 2)", report_screens_bs6_source('view_visitor_report.php'), 'view_visitor_report.php: 100 % is formatted');
+
+	// The order report's shares, its Grand Total included, are formatted by
+	// pg_order_report_share_text(), which prints a dash for a zero whole.
+	pg_assert_contains('h(pg_order_report_share_text($grand_total, $grand_total))', report_screens_bs6_source('view_order_report.php'), 'view_order_report.php: 100 % is formatted');
+	pg_assert_contains("lang(array('string' => '{var:1}%', 'vars' => pg_format_number(\$part / \$whole * 100, 2)))", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/order_report.php'), 'the share is formatted');
 }
 
 function test_report_screens_visitor_pager_is_named()

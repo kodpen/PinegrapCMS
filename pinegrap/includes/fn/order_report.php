@@ -171,6 +171,59 @@ function pg_order_report_charge_columns($grand)
 }
 
 /**
+ * The sort choices of a summarize-by level, label => stored value. The
+ * first keeps the level's own order: names A to Z, dates oldest first, as
+ * the query returns them. Its stored value stays 'alphabet' so saved and
+ * ready reports open in the same order; only its label changed, since
+ * "Alphabetical" was wrong on a Year, Month or Day level.
+ *
+ * @return array
+ */
+function pg_order_report_sort_options()
+{
+    return array(
+        lang('Name or date') => 'alphabet',
+        lang('Number of orders') => 'number of orders',
+        lang('Total') => 'total',
+    );
+}
+
+/**
+ * The group figure a stored sort choice orders by, largest first, or ''
+ * to keep the level's own order. Pure.
+ *
+ * @param string $order_by the stored value
+ * @return string
+ */
+function pg_order_report_sort_key($order_by)
+{
+    switch ((string) $order_by) {
+        case 'number of orders': return 'count';
+        case 'total': return 'total';
+    }
+
+    return '';
+}
+
+/**
+ * A part's share of its whole as the table prints it: "12.50%", or a dash
+ * when the whole is zero. A share of nothing has no meaning, so an empty
+ * period's Grand Total and the rows of free orders never read 100% or 0%.
+ *
+ * @param int|float $part
+ * @param int|float $whole
+ * @return string
+ */
+function pg_order_report_share_text($part, $whole)
+{
+    if ((float) $whole == 0.0) {
+        return '—';
+    }
+
+    return lang(array('string' => '{var:1}%', 'vars' => pg_format_number($part / $whole * 100, 2)));
+}
+
+/**
  * The group keys a row is filed under, one per summarize-by level, level 1
  * first. A name is matched without case within its parent group, also when
  * rows of other names came in between: the query sorts by the database's

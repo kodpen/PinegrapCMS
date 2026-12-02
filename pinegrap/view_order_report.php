@@ -260,11 +260,7 @@ if (!$_POST) {
         $output_ready_strip = '<nav class="pg-report-strip" aria-label="' . h(lang('Ready reports')) . '"><span class="pg-report-label" aria-hidden="true">' . h(lang('Ready reports')) . '</span><div class="pg-seg">' . $output_ready_strip . '</div></nav>';
     }
 
-    $order_by_options = array(
-        lang('Alphabetical') => 'alphabet',
-        lang('Number of orders') => 'number of orders',
-        lang('Total') => 'total'
-    );
+    $order_by_options = pg_order_report_sort_options();
     
     // get filters
     $filters = array();
@@ -1250,7 +1246,14 @@ if (!$_POST) {
                 ' . pg_js_bundle_tags('assets/js/pg_dash.min.js') . pg_js_bundle_tags('assets/js/pg_report_view.min.js') . '
                 <section class="pg-card pg-report-frame" aria-labelledby="pg_report_table_title">
                     <div class="pg-report-frame-head"><h3 class="pg-report-frame-title" id="pg_report_table_title">' . h($output_table_title) . '</h3><span class="pg-report-frame-note">' . $output_table_note . '</span></div>
-                    <div class="pg-report-frame-body">
+                    <div class="pg-report-frame-body">';
+
+    // A period with no order says so in place of the table: a table of a
+    // Grand Total row alone read as a report of nothing.
+    if ($grand_count == 0) {
+        print '<p class="text-center fg-secondary py-7 mb-0">' . h(($output_date_changer !== '') ? lang('No orders in this period.') : lang('No orders match this report.')) . '</p>';
+    } else {
+        print '
                         <table class="pg-report-table pg-report-share">
                             <thead>
                                 <tr>
@@ -1268,16 +1271,17 @@ if (!$_POST) {
                                 </tr>
                             </thead>
                             <tbody>';
+    }
 
     // if there is at least one summarize by
     if ($number_of_summarize_bys >= 1) {
         // if an order by has been selected for summarize by 1
-        if (get_order_by_sort_value($liveform->get_field_value('order_by_1'))) {
+        if (pg_order_report_sort_key($liveform->get_field_value('order_by_1'))) {
             // prepare temp array in order to sort array
             $temp = array();    
             
             foreach ($results as $result) {
-                 $temp[] = $result[get_order_by_sort_value($liveform->get_field_value('order_by_1'))];
+                 $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_1'))];
             }
 
             array_multisort($temp, SORT_DESC, $results);
@@ -1286,37 +1290,30 @@ if (!$_POST) {
         foreach ($results as $summarize_by_1_result) {
             $summarize_by_1_name = pg_report_view_country_name($liveform->get_field_value('summarize_by_1'), update_summarize_by_name($summarize_by_1_result['name'], $liveform->get_field_value('summarize_by_1')), pg_report_view_country_names());
             
-            // prevent division by zero
-            if ($grand_total > 0) {
-                $total_percentage = $summarize_by_1_result['total'] / $grand_total * 100;
-            } else {
-                $total_percentage = 0;
-            }
-            
             print
                 '<tr class="pg-report-l1">
                     <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . h($summarize_by_1_name) . '</th>
                     ' . $output_report_detail_cells . '
                     <td class="align-middle text-end">' . pg_format_number($summarize_by_1_result['count'], 0) . '</td>
-                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($summarize_by_1_result['count'] / $grand_count * 100, 2)))) . '</td>
+                    <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['count'], $grand_count)) . '</td>
                     <td class="align-middle text-end">' . prepare_amount($summarize_by_1_result['subtotal'] / 100) . '</td>
                     <td class="align-middle text-end">' . pg_format_money($summarize_by_1_result['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle text-end">' . pg_format_money($summarize_by_1_result['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     <td class="align-middle text-end">' . pg_format_money($summarize_by_1_result['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                     ' . $output_charge_cells($summarize_by_1_result) . '
                     <td class="align-middle text-end">' . prepare_amount($summarize_by_1_result['total'] / 100) . '</td>
-                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                    <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_1_result['total'], $grand_total)) . '</td>
                 </tr>';
             
             // if there is at least 2 summarize bys
             if ($number_of_summarize_bys >= 2) {
                 // if an order by has been selected for summarize by 2
-                if (get_order_by_sort_value($liveform->get_field_value('order_by_2'))) {
+                if (pg_order_report_sort_key($liveform->get_field_value('order_by_2'))) {
                     // prepare temp array in order to sort array
                     $temp = array();    
                     
                     foreach ($summarize_by_1_result['results'] as $result) {
-                         $temp[] = $result[get_order_by_sort_value($liveform->get_field_value('order_by_2'))];
+                         $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_2'))];
                     }
 
                     array_multisort($temp, SORT_DESC, $summarize_by_1_result['results']);
@@ -1327,38 +1324,31 @@ if (!$_POST) {
                     
                     $colspan = $number_of_summarize_bys - 1;
                     
-                    // prevent division by zero
-                    if ($summarize_by_1_result['total'] > 0) {
-                        $total_percentage = $summarize_by_2_result['total'] / $summarize_by_1_result['total'] * 100;
-                    } else {
-                        $total_percentage = 0;
-                    }
-                    
                     print
                         '<tr class="pg-report-l2">
                             <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
                             <th scope="row" class="align-middle text-nowrap" colspan="' . $colspan . '">' . h($summarize_by_2_name) . '</th>
                             ' . $output_report_detail_cells . '
                             <td class="align-middle text-end">' . pg_format_number($summarize_by_2_result['count'], 0) . '</td>
-                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($summarize_by_2_result['count'] / $summarize_by_1_result['count'] * 100, 2)))) . '</td>
+                            <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['count'], $summarize_by_1_result['count'])) . '</td>
                             <td class="align-middle text-end">' . prepare_amount($summarize_by_2_result['subtotal'] / 100) . '</td>
                             <td class="align-middle text-end">' . pg_format_money($summarize_by_2_result['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                             <td class="align-middle text-end">' . pg_format_money($summarize_by_2_result['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                             <td class="align-middle text-end">' . pg_format_money($summarize_by_2_result['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                             ' . $output_charge_cells($summarize_by_2_result) . '
                             <td class="align-middle text-end">' . prepare_amount($summarize_by_2_result['total'] / 100) . '</td>
-                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                            <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_2_result['total'], $summarize_by_1_result['total'])) . '</td>
                         </tr>';
                     
                     // if there are 3 summarize bys
                     if ($number_of_summarize_bys == 3) {
                         // if an order by has been selected for summarize by 3
-                        if (get_order_by_sort_value($liveform->get_field_value('order_by_3'))) {
+                        if (pg_order_report_sort_key($liveform->get_field_value('order_by_3'))) {
                             // prepare temp array in order to sort array
                             $temp = array();    
                             
                             foreach ($summarize_by_2_result['results'] as $result) {
-                                 $temp[] = $result[get_order_by_sort_value($liveform->get_field_value('order_by_3'))];
+                                 $temp[] = $result[pg_order_report_sort_key($liveform->get_field_value('order_by_3'))];
                             }
 
                             array_multisort($temp, SORT_DESC, $summarize_by_2_result['results']);
@@ -1367,13 +1357,6 @@ if (!$_POST) {
                         foreach ($summarize_by_2_result['results'] as $summarize_by_3_result) {
                             $summarize_by_3_name = pg_report_view_country_name($liveform->get_field_value('summarize_by_3'), update_summarize_by_name($summarize_by_3_result['name'], $liveform->get_field_value('summarize_by_3')), pg_report_view_country_names());
 
-                            // prevent division by zero
-                            if ($summarize_by_2_result['total'] > 0) {
-                                $total_percentage = $summarize_by_3_result['total'] / $summarize_by_2_result['total'] * 100;
-                            } else {
-                                $total_percentage = 0;
-                            }
-
                             print
                                 '<tr class="pg-report-l3">
                                     <td>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</td>
@@ -1381,27 +1364,20 @@ if (!$_POST) {
                                     <th scope="row" class="align-middle text-nowrap">' . h($summarize_by_3_name) . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($summarize_by_3_result['count'], 0) . '</td>
-                                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($summarize_by_3_result['count'] / $summarize_by_2_result['count'] * 100, 2)))) . '</td>
+                                    <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['count'], $summarize_by_2_result['count'])) . '</td>
                                     <td class="align-middle text-end">' . prepare_amount($summarize_by_3_result['subtotal'] / 100) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($summarize_by_3_result['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($summarize_by_3_result['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($summarize_by_3_result['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     ' . $output_charge_cells($summarize_by_3_result) . '
                                     <td class="align-middle text-end">' . prepare_amount($summarize_by_3_result['total'] / 100) . '</td>
-                                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                                    <td class="align-middle text-end">' . h(pg_order_report_share_text($summarize_by_3_result['total'], $summarize_by_2_result['total'])) . '</td>
                                 </tr>';
                             
                             if ($liveform->get_field_value('detail') == 1) {
                                 foreach ($summarize_by_3_result['orders'] as $order) {
                                     if (!$order['order_number']) {
                                         $order['order_number'] = '[' . lang('Incomplete') . ']';
-                                    }
-                                    
-                                    // prevent division by zero
-                                    if ($summarize_by_3_result['total'] > 0) {
-                                        $total_percentage = $order['total'] / $summarize_by_3_result['total'] * 100;
-                                    } else {
-                                        $total_percentage = 0;
                                     }
                                     
                                     print
@@ -1417,7 +1393,7 @@ if (!$_POST) {
                                             <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                             ' . $output_charge_cells($order) . '
                                             <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                            <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                                            <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_3_result['total'])) . '</td>
                                         </tr>';
                                 }
                             }
@@ -1429,13 +1405,6 @@ if (!$_POST) {
                             foreach ($summarize_by_2_result['orders'] as $order) {
                                 if (!$order['order_number']) {
                                     $order['order_number'] = '[' . lang('Incomplete') . ']';
-                                }
-                                
-                                // prevent division by zero
-                                if ($summarize_by_2_result['total'] > 0) {
-                                    $total_percentage = $order['total'] / $summarize_by_2_result['total'] * 100;
-                                } else {
-                                    $total_percentage = 0;
                                 }
                                 
                                 print
@@ -1451,7 +1420,7 @@ if (!$_POST) {
                                         <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                         ' . $output_charge_cells($order) . '
                                         <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                        <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                                        <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_2_result['total'])) . '</td>
                                     </tr>';
                             }
                         }
@@ -1464,13 +1433,6 @@ if (!$_POST) {
                     foreach ($summarize_by_1_result['orders'] as $order) {
                         if (!$order['order_number']) {
                             $order['order_number'] = '[' . lang('Incomplete') . ']';
-                        }
-                        
-                        // prevent division by zero
-                        if ($summarize_by_1_result['total'] > 0) {
-                            $total_percentage = $order['total'] / $summarize_by_1_result['total'] * 100;
-                        } else {
-                            $total_percentage = 0;
                         }
                         
                         print
@@ -1486,7 +1448,7 @@ if (!$_POST) {
                                 <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                 ' . $output_charge_cells($order) . '
                                 <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                                <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                                <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $summarize_by_1_result['total'])) . '</td>
                             </tr>';
                     }
                 }
@@ -1499,13 +1461,6 @@ if (!$_POST) {
             foreach ($orders as $order) {
                 if (!$order['order_number']) {
                     $order['order_number'] = '[' . lang('Incomplete') . ']';
-                }
-                
-                // prevent division by zero
-                if ($grand_total > 0) {
-                    $total_percentage = $order['total'] / $grand_total * 100;
-                } else {
-                    $total_percentage = 0;
                 }
                 
                 print
@@ -1521,28 +1476,32 @@ if (!$_POST) {
                         <td class="align-middle text-end">' . pg_format_money($order['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                         ' . $output_charge_cells($order) . '
                         <td class="align-middle text-end">' . prepare_amount($order['total'] / 100) . '</td>
-                        <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number($total_percentage, 2)))) . '</td>
+                        <td class="align-middle text-end">' . h(pg_order_report_share_text($order['total'], $grand_total)) . '</td>
                     </tr>';
             }
         }
     }
 
+    if ($grand_count > 0) {
                             print
                                 '<tr class="pg-report-total">
                                     <th scope="row" class="align-middle text-nowrap" colspan="' . $number_of_summarize_bys . '">' . lang('Grand Total') . '</th>
                                     ' . $output_report_detail_cells . '
                                     <td class="align-middle text-end">' . pg_format_number($grand_count, 0) . '</td>
-                                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2)))) . '</td>
+                                    <td class="align-middle text-end">' . h(pg_order_report_share_text($grand_count, $grand_count)) . '</td>
                                     <td class="align-middle text-end">' . prepare_amount($grand['subtotal'] / 100) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($grand['discount'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($grand['tax'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     <td class="align-middle text-end">' . pg_format_money($grand['shipping'] / 100, BASE_CURRENCY_SYMBOL) . '</td>
                                     ' . $output_charge_cells($grand) . '
                                     <td class="align-middle text-end">' . prepare_amount($grand_total / 100) . '</td>
-                                    <td class="align-middle text-end">' . h(lang(array('string' => '{var:1}%', 'vars' => pg_format_number(100, 2)))) . '</td>
+                                    <td class="align-middle text-end">' . h(pg_order_report_share_text($grand_total, $grand_total)) . '</td>
                                 </tr>
                             </tbody>
-                        </table>
+                        </table>';
+    }
+
+    print '
                     </div>
                 </section>
             </div>
@@ -1945,13 +1904,4 @@ function update_summarize_by_name($summarize_by_name, $summarize_by) {
     }
     
     return $summarize_by_name;
-}
-
-function get_order_by_sort_value($order_by)
-{
-    switch ($order_by) {
-        case 'alphabet': return '';
-        case 'number of orders': return 'count';
-        case 'total': return 'total';
-    }
 }
