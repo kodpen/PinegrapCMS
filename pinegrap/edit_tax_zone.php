@@ -65,6 +65,12 @@ if (!$_POST || $errors) {
         FROM tax_zones
         LEFT JOIN user ON user.user_id = tax_zones.user
         WHERE tax_zones.id = '" . $id . "'");
+    // Places another tax zone covers on the same level: a warning, never a
+    // refusal.
+    $overlap_box = pg_tax_zone_form_overlap_box($errors
+        ? pg_tax_zone_form_overlap_notices($id, $values['allowed_countries'], $values['allowed_states'])
+        : pg_tax_zone_form_overlap_notices($id, db_values("SELECT country_id FROM tax_zones_countries_xref WHERE tax_zone_id = '" . $id . "'"), db_values("SELECT state_id FROM tax_zones_states_xref WHERE tax_zone_id = '" . $id . "'")));
+
     $status_rows = pg_tax_zone_form_status_row(lang('Last Modified'), pg_list_when((int) ($last_change['timestamp'] ?? 0), (string) ($last_change['user_username'] ?? '')));
 
     $output =
@@ -82,6 +88,7 @@ if (!$_POST || $errors) {
                     <div class="row">
                 <div class="col-12">
                     
+                    ' . $overlap_box . '
                     <form name="form" action="edit_tax_zone.php" method="post">
                         ' . get_token_field() . '
                         <input type="hidden" name="id" value="' . $id . '">
@@ -121,17 +128,18 @@ if (!$_POST || $errors) {
 
         log_activity(lang(array('string' => 'tax zone ({var:1}) was deleted', 'vars' => $deleted_name)), $_SESSION['sessionusername']);
 
+        (new liveform('view_tax_zones'))->add_notice(lang('The tax zone has been deleted.'));
+
     } else {
         pg_store_tax_zone_save($id, $values['name'], $tax_rate, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
 
         log_activity(lang(array('string' => 'tax zone ({var:1}) was modified', 'vars' => $values['name'])), $_SESSION['sessionusername']);
 
-        // A zone saved with no country taxes no address: the list says so once.
-        $no_country_notice = pg_tax_zone_form_no_country_notice($values['allowed_countries']);
-
-        if ($no_country_notice !== '') {
-            (new liveform('view_tax_zones'))->add_warning(h($values['name']) . ': ' . h($no_country_notice));
-        }
+        // The list says once that the zone was saved, and warns when it taxes
+        // no address or covers a place another zone covers on the same level.
+        $liveform_view_tax_zones = new liveform('view_tax_zones');
+        $liveform_view_tax_zones->add_notice(lang('The tax zone has been saved.'));
+        pg_tax_zone_form_saved_warnings($liveform_view_tax_zones, $id, $values);
     }
 
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_tax_zones.php');

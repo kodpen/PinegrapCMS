@@ -290,6 +290,13 @@ function pg_notification_visible($notification, $rights)
 		return (((int) $rights['role'] === 0) && (ECOMMERCE === true));
 	}
 
+	// An update that made zones cover a whole country
+	// (pg_zone_whole_country_notice_run()): for the administrators, as the
+	// mail is, while the shop is on.
+	if ($action == 'zone_whole_country') {
+		return (((int) $rights['role'] === 0) && (ECOMMERCE === true));
+	}
+
 	// A privacy request's 30 days ending (includes/fn/privacy_requests.php):
 	// for whoever opens the Privacy centre, manager and above.
 	if ($action == 'privacy_request') {
@@ -738,6 +745,17 @@ function pg_notification_display($notification, $reader_role = null)
 		$display['short']   = lang('EU VAT rates changed');
 		$display['brief']   = h(implode(', ', $lines));
 		$display['url']     = 'settings.php';
+		$display['action']  = $action;
+
+	} elseif ($action == 'zone_whole_country') {
+
+		// title is the zones and countries (pg_zone_whole_country_line()),
+		// order_total the screen to open: 'tax' or 'shipping'.
+		$display['title']   = lang('An update made zones cover whole countries.');
+		$display['details'] = h((string) $notification['title']);
+		$display['short']   = lang('Zones now cover whole countries');
+		$display['brief']   = h((string) $notification['title']);
+		$display['url']     = ((string) ($notification['order_total'] ?? '') === 'shipping') ? 'view_zones.php' : 'view_tax_zones.php';
 		$display['action']  = $action;
 
 	} elseif ($action == 'software_update') {

@@ -210,6 +210,223 @@ function pg_tax_zone_form_choices($tax_zone_id = 0, $selected = null)
 }
 
 /**
+ * The help line under States (owner, poll 29): a zone with none of a
+ * country's states covers the whole country.
+ *
+ * @return string plain text
+ */
+function pg_tax_zone_form_states_help()
+{
+    return lang('Leave a country\'s states unchosen to cover the whole country. Choose states to cover only those.');
+}
+
+/**
+ * The places a tax zone covers on each level (pg_zone_address_zones()): the
+ * countries it lists with none of their states, and the states it names
+ * whose country it lists. A state without its country covers nothing.
+ * Pure.
+ *
+ * @param array $country_ids   the zone's countries
+ * @param array $state_ids     the zone's states
+ * @param array $state_country state id => its country's id
+ * @return array 'countries' and 'states', int ids
+ */
+function pg_tax_zone_form_levels(array $country_ids, array $state_ids, array $state_country)
+{
+    $country_ids = array_values(array_unique(array_map('intval', $country_ids)));
+    $named = array();
+    $countries_with_states = array();
+
+    foreach (array_unique(array_map('intval', $state_ids)) as $state_id) {
+        $country_id = (int) ($state_country[$state_id] ?? 0);
+
+        if (($country_id > 0) && in_array($country_id, $country_ids, true)) {
+            $named[] = $state_id;
+            $countries_with_states[$country_id] = true;
+        }
+    }
+
+    $whole = array();
+
+    foreach ($country_ids as $country_id) {
+        if (($country_id > 0) && !isset($countries_with_states[$country_id])) {
+            $whole[] = $country_id;
+        }
+    }
+
+    return array('countries' => $whole, 'states' => $named);
+}
+
+/**
+ * The countries and states another tax zone covers on the same level as
+ * this zone: for each, the other zone and which of the two is charged, the
+ * older (lower id; a zone not yet saved is the newest). Pure.
+ *
+ * @param int     $tax_zone_id   this zone, 0 before it is saved
+ * @param array   $country_ids   this zone's countries
+ * @param array   $state_ids     this zone's states
+ * @param array[] $others        the other zones: id, name, countries, states
+ * @param array   $state_country state id => its country's id
+ * @return array[] kind ('country' or 'state'), place_id, zone_id,
+ *                 zone_name, other_charged (bool), in this zone's order
+ */
+function pg_tax_zone_form_overlaps($tax_zone_id, array $country_ids, array $state_ids, array $others, array $state_country)
+{
+    $tax_zone_id = (int) $tax_zone_id;
+    $own = pg_tax_zone_form_levels($country_ids, $state_ids, $state_country);
+    $overlaps = array();
+
+    usort($others, function ($a, $b) {
+        return (int) $a['id'] - (int) $b['id'];
+    });
+
+    foreach (array('countries' => 'country', 'states' => 'state') as $level => $kind) {
+        foreach ($own[$level] as $place_id) {
+            foreach ($others as $other) {
+                if ((int) $other['id'] === $tax_zone_id) {
+                    continue;
+                }
+
+                $their = pg_tax_zone_form_levels((array) ($other['countries'] ?? array()), (array) ($other['states'] ?? array()), $state_country);
+
+                if (in_array($place_id, $their[$level], true)) {
+                    $overlaps[] = array(
+                        'kind'          => $kind,
+                        'place_id'      => $place_id,
+                        'zone_id'       => (int) $other['id'],
+                        'zone_name'     => (string) $other['name'],
+                        'other_charged' => ($tax_zone_id < 1) || ((int) $other['id'] < $tax_zone_id),
+                    );
+                }
+            }
+        }
+    }
+
+    return $overlaps;
+}
+
+/**
+ * The sentence of a pg_tax_zone_form_overlaps() row.
+ *
+ * @param array  $overlap
+ * @param string $place the country's or the state's name, plain text
+ * @return string plain text
+ */
+function pg_tax_zone_form_overlap_text(array $overlap, $place)
+{
+    return lang(array(
+        'string' => $overlap['other_charged']
+            ? '{var:1} is covered by the tax zone {var:2} too: {var:2} is charged there, as the older zone.'
+            : '{var:1} is covered by the tax zone {var:2} too: this zone is charged there, as the older zone.',
+        'vars'   => array((string) $place, (string) $overlap['zone_name']),
+    ));
+}
+
+/**
+ * The overlap sentences of a tax zone (pg_tax_zone_form_overlaps()), read
+ * from every tax zone's links, the places named as the pickers name them
+ * (pg_zone_form_labels()).
+ *
+ * @param int   $tax_zone_id
+ * @param array $country_ids the zone's countries
+ * @param array $state_ids   the zone's states
+ * @return string[] plain text
+ */
+function pg_tax_zone_form_overlap_notices($tax_zone_id, $country_ids, $state_ids)
+{
+    $countries = (array) db_items("SELECT id, name, code FROM countries");
+    $states = (array) db_items("SELECT id, name, code, country_id FROM states ORDER BY name");
+    $state_country = array_map('intval', array_column($states, 'country_id', 'id'));
+    $others = array();
+
+    foreach ((array) db_items("SELECT id, name FROM tax_zones WHERE id <> " . (int) $tax_zone_id) as $row) {
+        $others[(int) $row['id']] = array('id' => (int) $row['id'], 'name' => (string) $row['name'], 'countries' => array(), 'states' => array());
+    }
+
+    if (!$others) {
+        return array();
+    }
+
+    foreach ((array) db_items("SELECT tax_zone_id, country_id FROM tax_zones_countries_xref") as $row) {
+        if (isset($others[(int) $row['tax_zone_id']])) {
+            $others[(int) $row['tax_zone_id']]['countries'][] = (int) $row['country_id'];
+        }
+    }
+
+    foreach ((array) db_items("SELECT tax_zone_id, state_id FROM tax_zones_states_xref") as $row) {
+        if (isset($others[(int) $row['tax_zone_id']])) {
+            $others[(int) $row['tax_zone_id']]['states'][] = (int) $row['state_id'];
+        }
+    }
+
+    $overlaps = pg_tax_zone_form_overlaps($tax_zone_id, pg_tax_zone_form_link_ids($country_ids), pg_tax_zone_form_link_ids($state_ids), array_values($others), $state_country);
+
+    if (!$overlaps) {
+        return array();
+    }
+
+    $labels = pg_zone_form_labels($countries, $states);
+    $names = array(
+        'country' => array_column($labels['countries'], 'label', 'id'),
+        'state'   => array_column($labels['states'], 'label', 'id'),
+    );
+    $lines = array();
+
+    foreach ($overlaps as $overlap) {
+        $lines[] = pg_tax_zone_form_overlap_text($overlap, (string) ($names[$overlap['kind']][$overlap['place_id']] ?? ''));
+    }
+
+    return $lines;
+}
+
+/**
+ * The warnings a save leaves for All Tax Zones, once, each after the zone's
+ * name: no country chosen (pg_tax_zone_form_no_country_notice()), and each
+ * place another tax zone covers on the same level.
+ *
+ * @param liveform $liveform    the list's liveform (view_tax_zones)
+ * @param int      $tax_zone_id the saved zone
+ * @param array    $values      pg_tax_zone_form_post_values()
+ * @return void
+ */
+function pg_tax_zone_form_saved_warnings($liveform, $tax_zone_id, array $values)
+{
+    $warnings = array(pg_tax_zone_form_no_country_notice($values['allowed_countries'] ?? array()));
+
+    foreach (pg_tax_zone_form_overlap_notices($tax_zone_id, $values['allowed_countries'] ?? array(), $values['allowed_states'] ?? array()) as $line) {
+        $warnings[] = $line;
+    }
+
+    foreach ($warnings as $warning) {
+        if ($warning !== '') {
+            $liveform->add_warning(h($values['name']) . ': ' . h($warning));
+        }
+    }
+}
+
+/**
+ * The overlap notice on Edit Tax Zone: a warning box above the form, '' for
+ * none. It warns and never refuses.
+ *
+ * @param string[] $lines pg_tax_zone_form_overlap_notices()
+ * @return string HTML
+ */
+function pg_tax_zone_form_overlap_box(array $lines)
+{
+    if (!$lines) {
+        return '';
+    }
+
+    $content = '<p class="alert-heading description fw-bold mb-2">' . liveform::alert_icon('bi-exclamation-circle-fill', true) . h(lang('Another tax zone covers the same places')) . ':</p>';
+
+    foreach ($lines as $line) {
+        $content .= '<p class="warning">' . h($line) . '</p>';
+    }
+
+    return liveform::alert_box('tax_zone_overlap', 'warning', $content, true);
+}
+
+/**
  * The form column (Options, Countries and States cards) and the sticky
  * status column (a Summary of the name, the rate and the number of
  * countries and states as they are picked, then the screen's own rows: the
@@ -282,7 +499,8 @@ function pg_tax_zone_form_cards($values, $country_options, $state_options, $erro
                                 </h2>
                                 <div class="card-body pt-0">
                                     <label for="allowed_states" class="form-label">' . lang('States') . '</label>
-                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple">' . $state_options . '</select>' . pg_fields_script() . '
+                                    <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select state(s)') . '" id="allowed_states" name="allowed_states[]" multiple="multiple" aria-describedby="allowed_states_help">' . $state_options . '</select>' . pg_fields_script() . '
+                                    <div class="form-text" id="allowed_states_help">' . h(pg_tax_zone_form_states_help()) . '</div>
                                 </div>
                             </div>
                         </div>

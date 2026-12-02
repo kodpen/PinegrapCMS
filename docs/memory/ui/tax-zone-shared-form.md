@@ -8,6 +8,8 @@ description: The tax zone screens share includes/forms/tax_zone_form.php: wide l
 - A screen keeps its gates (`validate_user()`, `validate_ecommerce_access()`), the edit screen's not-found guard and record load, the form tag, buttons (edit adds Delete), the edit screen's hidden `id`, the INSERT / UPDATE, the edit screen's link delete before a save or a delete, the log line and the redirect.
 - The fields' names and the No country mark: `tax-zone-no-country-mark.md`.
 
+- The help line under States, another zone on the same places, and the list's notices after Create, Save and Delete: `tax-zone-overlap-notice.md`.
+
 ## How is the screen laid out?
 - The product_builder pattern (`ui/edit-screen-wide-layout.md`, B11): form column, sticky status column, sticky save bar. The Summary shows the name, the rate (`pg_tax_zone_form_rate_label()`: as the All Tax Zones list writes it, the panel's separators and the localized `{var:1}%`, TR "%8,25"; empty while no rate is typed; the live script fills the span's `data-template` with `data-decimal`) and the number of picked countries and states, and follows the fields as they change (the selects through jQuery `change`, `ui/pg-field-wrappers.md`); edit adds Last Modified (`tax_zones.timestamp` and `user`, through `pg_list_when()`: "A moment ago by admin"). Edit's Delete is `formnovalidate`, so an emptied name or rate box does not block it in the browser.
 

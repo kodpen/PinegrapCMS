@@ -81,16 +81,15 @@ if (!$_POST || $errors) {
         output_error(lang('Enter a tax rate between 0 and 100.') . ' <a href="javascript:history.go(-1)">' . lang('Go back') . '</a>.');
     }
 
-    pg_store_tax_zone_save(0, $values['name'], $tax_rate, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
+    $tax_zone_id = pg_store_tax_zone_save(0, $values['name'], $tax_rate, $values['allowed_countries'], $values['allowed_states'], (int) $user['id']) or output_error('Query failed.');
 
     log_activity(lang(array('string' => 'tax zone ({var:1}) was created', 'vars' => $values['name'])), $_SESSION['sessionusername']);
 
-    // A zone saved with no country taxes no address: the list says so once.
-    $no_country_notice = pg_tax_zone_form_no_country_notice($values['allowed_countries']);
-
-    if ($no_country_notice !== '') {
-        (new liveform('view_tax_zones'))->add_warning(h($values['name']) . ': ' . h($no_country_notice));
-    }
+    // The list says once that the zone was created, and warns when it taxes
+    // no address or covers a place another zone covers on the same level.
+    $liveform_view_tax_zones = new liveform('view_tax_zones');
+    $liveform_view_tax_zones->add_notice(lang('The tax zone has been created.'));
+    pg_tax_zone_form_saved_warnings($liveform_view_tax_zones, (int) $tax_zone_id, $values);
 
     header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/view_tax_zones.php');
 }
