@@ -4,7 +4,7 @@ description: New dashboard side panel (#4888): gallery.php data, pg_dash_panel.j
 ---
 
 ## Where does the gallery's data come from?
-- `includes/dashboard/v2/gallery.php`: `pg_dashboard_v2_gallery_cards()` gives every card of `cards.php` its line, `new` (1 when no old widget grew into it) and a sketch kind (`pg_dashboard_v2_sketches()`). Kept apart from `cards.php` so card steps flipping `$built` do not touch it. `pg_dashboard_v2_config()` copies them onto `config.cards` and sends each preset's `recommended` cut to the visible cards.
+- `includes/dashboard/v2/gallery.php`: `pg_dashboard_v2_gallery_cards()` gives every card of `cards.php` its line, `new` (1 when no old widget grew into it) and a sketch kind (`pg_dashboard_v2_sketches()`, drawn as in `dashboard-v2-sketches.md`). Kept apart from `cards.php` so card steps flipping `$built` do not touch it. `pg_dashboard_v2_config()` copies them onto `config.cards` and sends each preset's `recommended` cut to the visible cards.
 - Only built cards the person may see are in `config.cards`, so the gallery offers only those.
 
 ## How does the panel work?
@@ -21,7 +21,7 @@ description: New dashboard side panel (#4888): gallery.php data, pg_dash_panel.j
 ## How do edit mode and the panel look (V3, #8222)?
 - From the drawings (pictures 05-11) on the `--pgd-*` palette: `--pgd-pick` / `-pick-line` (pressed option, cyan), `--pgd-edit-bg` / `-edit-line` / `-edit-dash` (bar, tool row, dashed card frame), `--pgd-check`, `--pgd-tag-new` (fuchsia NEW), `--pgd-live`.
 - One segment look for presets, widths, period, compare and look options (`.pg-dash .pg-dash-segment > .btn`: 34 px, hairline splits, 10 px frame); in the panel it keeps its own width (`align-self: flex-start`). Bar buttons are `.pg-dash-btn`, Save `.pg-dash-btn-main`; the bar carries a pencil chip.
-- The panel is a `pg-dash-card` (it wears the card face); checks are `.pg-dash-check` (native box, `accent-color`), fields `.pg-dash-field` (40 px), small buttons `.pg-dash-btn-sm`. Sketches use the chart colours on a 74 px field.
+- The panel is a `pg-dash-card` (it wears the card face); checks are `.pg-dash-check` (native box, `accent-color`), fields `.pg-dash-field` (40 px), small buttons `.pg-dash-btn-sm`.
 - A hidden System Status in edit mode is one dashed line, "System Status hidden" and Show (`.pg-dash-status-off`); Details is hidden while editing.
 - Kept different: the bar is a rounded band inside the page, not a full-width strip (the panel frame has no edge to edge row); preset label and button words are the language file's ("Ön ayar", "İptal Et", "Bitti").
 

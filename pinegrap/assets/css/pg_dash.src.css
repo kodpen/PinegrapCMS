@@ -4346,16 +4346,19 @@
     color: var(--pgd-new);
   }
 
-  /* Sketches: a few shapes in the drawings' colours on a 74 px field
-     with a 10 px corner. */
+  /* Sketches (pg_dash_panel.js): one inline SVG per kind on a 112 by 56
+     field in a 74 px box with a 10 px corner. Five tones: ground, middle
+     and ink are the muted text colour at 24, 46 and 78%, the accent is
+     the first chart colour (o1-o3 fainter for the rest of a series) and
+     live is for "now" alone; fd is the field, for cut-outs. A card's
+     category never colours its sketch. */
   .pg-dash-sketch {
-    --pg-sk: color-mix(in srgb, var(--pgd-chart-1) 60%, transparent);
-    --pg-sk-dim: color-mix(in srgb, var(--pgd-muted) 28%, transparent);
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    gap: .25rem;
+    --pg-sk-g: color-mix(in srgb, var(--pgd-muted) 24%, transparent);
+    --pg-sk-m: color-mix(in srgb, var(--pgd-muted) 46%, transparent);
+    --pg-sk-k: color-mix(in srgb, var(--pgd-muted) 78%, transparent);
+    --pg-sk-a: var(--pgd-chart-1);
+    display: grid;
+    place-items: center;
     height: 4.625rem;
     padding: .5rem;
     overflow: hidden;
@@ -4364,212 +4367,50 @@
     background: var(--pgd-field);
   }
 
-  .pg-dash-sketch > span {
+  .pg-dash-sk {
     display: block;
-  }
-
-  .pg-dash-sketch[data-sketch="bars"] > span,
-  .pg-dash-sketch[data-sketch="funnel"] > span,
-  .pg-dash-sketch[data-sketch="live"] > span:not(.pg-dash-sk-pulse) {
-    flex: 1;
-    border-radius: 3px 3px 0 0;
-    background: var(--pg-sk);
-  }
-
-  .pg-dash-sketch[data-sketch="funnel"] > span:nth-child(2),
-  .pg-dash-sketch[data-sketch="bars"] > span:nth-child(2) {
-    background: color-mix(in srgb, var(--pgd-chart-2) 60%, transparent);
-  }
-
-  .pg-dash-sketch[data-sketch="funnel"] > span:nth-child(n+3),
-  .pg-dash-sketch[data-sketch="bars"] > span:nth-child(n+3) {
-    background: color-mix(in srgb, var(--pgd-chart-3) 60%, transparent);
-  }
-
-  .pg-dash-sketch[data-sketch="live"] > span:not(.pg-dash-sk-pulse) {
-    background: color-mix(in srgb, var(--pgd-live) 50%, transparent);
-  }
-
-  .pg-dash-sketch[data-sketch="chat"] .pg-dash-sk-mine {
-    background: var(--pgd-main);
-  }
-
-  .pg-dash-sketch[data-sketch="live"] .pg-dash-sk-pulse {
-    position: absolute;
-    top: .5rem;
-    left: .5rem;
-    width: .75rem;
-    height: .75rem;
-    border-radius: 50%;
-    background: var(--pgd-live);
-    box-shadow: 0 0 0 4px var(--pgd-good-bg);
-  }
-
-  .pg-dash-sketch[data-sketch="line"] svg {
     width: 100%;
     height: 100%;
   }
 
-  .pg-dash-sketch[data-sketch="line"] polygon {
-    fill: var(--pgd-chart-area);
-  }
+  .pg-dash-sk .g { fill: var(--pg-sk-g); }
+  .pg-dash-sk .m { fill: var(--pg-sk-m); }
+  .pg-dash-sk .k { fill: var(--pg-sk-k); }
+  .pg-dash-sk .a { fill: var(--pg-sk-a); }
+  .pg-dash-sk .lv { fill: var(--pgd-live); }
+  .pg-dash-sk .fd { fill: var(--pgd-field); }
+  .pg-dash-sk .af { fill: var(--pg-sk-a); opacity: .18; }
 
-  .pg-dash-sketch[data-sketch="line"] polyline {
+  .pg-dash-sk .gs,
+  .pg-dash-sk .ms,
+  .pg-dash-sk .as,
+  .pg-dash-sk .as1,
+  .pg-dash-sk .ts,
+  .pg-dash-sk .gs5,
+  .pg-dash-sk .as5,
+  .pg-dash-sk .gs7,
+  .pg-dash-sk .as7,
+  .pg-dash-sk .wd,
+  .pg-dash-sk .wa {
     fill: none;
-    stroke: var(--pgd-chart-1);
-    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
   }
 
-  .pg-dash-sketch[data-sketch="rows"],
-  .pg-dash-sketch[data-sketch="timeline"],
-  .pg-dash-sketch[data-sketch="note"],
-  .pg-dash-sketch[data-sketch="chat"] {
-    flex-direction: column;
-    align-items: stretch;
-    justify-content: center;
-    gap: .375rem;
-  }
-
-  .pg-dash-sketch > .pg-dash-sk-row {
-    display: flex;
-    align-items: center;
-    gap: .375rem;
-  }
-
-  .pg-dash-sk-dot {
-    flex: 0 0 auto;
-    width: .625rem;
-    height: .625rem;
-    border-radius: 3px;
-    background: var(--pg-sk);
-  }
-
-  .pg-dash-sketch[data-sketch="timeline"] .pg-dash-sk-dot {
-    border-radius: 50%;
-  }
-
-  .pg-dash-sk-line {
-    height: .3125rem;
-    border-radius: 3px;
-    background: var(--pg-sk-dim);
-  }
-
-  .pg-dash-sketch[data-sketch="note"] {
-    border-color: var(--pgd-warn-line);
-    background: var(--pgd-warn-bg);
-  }
-
-  .pg-dash-sketch[data-sketch="note"] .pg-dash-sk-line {
-    background: var(--pgd-warn-line);
-  }
-
-  .pg-dash-sk-bubble {
-    width: 72%;
-    height: 1rem;
-    border-radius: 8px 8px 8px 2px;
-    background: var(--pg-sk-dim);
-  }
-
-  .pg-dash-sk-bubble.pg-dash-sk-mine {
-    width: 56%;
-    margin-inline-start: auto;
-    border-radius: 8px 8px 2px 8px;
-    background: var(--pg-sk);
-  }
-
-  .pg-dash-sketch[data-sketch="rings"],
-  .pg-dash-sketch[data-sketch="avatars"],
-  .pg-dash-sketch[data-sketch="gauge"],
-  .pg-dash-sketch[data-sketch="flow"] {
-    align-items: center;
-    gap: .5rem;
-  }
-
-  .pg-dash-sk-ring {
-    width: 2.25rem;
-    height: 2.25rem;
-    border-radius: 50%;
-    background: conic-gradient(var(--pgd-chart-1), var(--pgd-chart-2) var(--pg-sk-p, 70%), var(--pg-sk-dim) 0);
-    -webkit-mask: radial-gradient(circle, transparent 52%, #000 54%);
-    mask: radial-gradient(circle, transparent 52%, #000 54%);
-  }
-
-  .pg-dash-sketch[data-sketch="avatars"] .pg-dash-sk-ring {
-    width: 1.625rem;
-    height: 1.625rem;
-    background: var(--pg-sk);
-    -webkit-mask: none;
-    mask: none;
-  }
-
-  .pg-dash-sketch[data-sketch="gauge"] .pg-dash-sk-ring {
-    width: 4.5rem;
-    height: 4.5rem;
-    margin-bottom: -2.25rem;
-    background: conic-gradient(from 270deg, var(--pgd-live) 0 54deg, var(--pg-sk-dim) 54deg 180deg, transparent 180deg);
-  }
-
-  .pg-dash-sketch[data-sketch="flow"] > span {
-    width: .875rem;
-    height: .875rem;
-    border: 2px solid var(--pg-sk-dim);
-    border-radius: 50%;
-  }
-
-  .pg-dash-sketch[data-sketch="flow"] > .pg-dash-sk-on {
-    border-color: var(--pgd-live);
-  }
-
-  .pg-dash-sketch[data-sketch="boxes"],
-  .pg-dash-sketch[data-sketch="cells"] {
-    align-items: stretch;
-  }
-
-  .pg-dash-sketch[data-sketch="boxes"] {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .pg-dash-sketch[data-sketch="boxes"] > span {
-    border-radius: 4px;
-    background: var(--pg-sk-dim);
-  }
-
-  .pg-dash-sketch[data-sketch="boxes"] > span:first-child {
-    background: var(--pg-sk);
-  }
-
-  .pg-dash-sketch[data-sketch="cells"] {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    gap: 2px;
-  }
-
-  .pg-dash-sketch[data-sketch="cells"] > span {
-    border-radius: 2px;
-    background: var(--pg-sk-dim);
-  }
-
-  .pg-dash-sketch[data-sketch="cells"] > .pg-dash-sk-on {
-    background: var(--pgd-chart-1);
-  }
-
-  .pg-dash-sk-land {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 40% 55% 45% 50%;
-    background: var(--pg-sk-dim);
-  }
-
-  .pg-dash-sk-land .pg-dash-sk-dot {
-    display: block;
-    position: absolute;
-    width: .75rem;
-    height: .75rem;
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-  }
+  .pg-dash-sk .gs { stroke: var(--pg-sk-g); stroke-width: 1.5; }
+  .pg-dash-sk .ms { stroke: var(--pg-sk-m); stroke-width: 1.5; }
+  .pg-dash-sk .as { stroke: var(--pg-sk-a); stroke-width: 2; }
+  .pg-dash-sk .as1 { stroke: var(--pg-sk-a); stroke-width: 1.5; }
+  .pg-dash-sk .ts { stroke: var(--pgd-field); stroke-width: 1.6; }
+  .pg-dash-sk .gs5 { stroke: var(--pg-sk-g); stroke-width: 5; }
+  .pg-dash-sk .as5 { stroke: var(--pg-sk-a); stroke-width: 5; }
+  .pg-dash-sk .gs7 { stroke: var(--pg-sk-g); stroke-width: 7; }
+  .pg-dash-sk .as7 { stroke: var(--pg-sk-a); stroke-width: 7; }
+  .pg-dash-sk .wd { stroke: var(--pg-sk-m); stroke-width: 2.7; }
+  .pg-dash-sk .wa { stroke: var(--pg-sk-a); stroke-width: 2.7; }
+  .pg-dash-sk .o1 { opacity: .72; }
+  .pg-dash-sk .o2 { opacity: .48; }
+  .pg-dash-sk .o3 { opacity: .28; }
 
   /* Add card: a dashed tile, the cyan plus box, its title and note. */
   .pg-dash-addtile {

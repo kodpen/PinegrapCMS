@@ -40,12 +40,37 @@ function test_dashboard_v2_gallery_covers_every_card()
 	pg_assert_same(1, $gallery['notes']['new']);
 }
 
+// The script's sketch table holds exactly the listed kinds, each drawn as
+// SVG markup on the 112 by 56 field, and an unknown kind falls back to rows.
 function test_dashboard_v2_gallery_script_draws_every_sketch()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_panel.js');
+	$kinds = pg_dashboard_v2_sketches();
 
-	foreach (pg_dashboard_v2_sketches() as $kind) {
-		pg_assert_true(preg_match('/^\s{8}' . $kind . ': function \(box\)/m', $source) === 1, 'sketch ' . $kind);
+	pg_assert_same(20, count($kinds));
+	pg_assert_same(count($kinds), count(array_unique($kinds)));
+
+	pg_assert_true(preg_match('/\n {4}var sketches = \{\n(.*?)\n {4}\};/s', $source, $table) === 1, 'sketch table');
+	preg_match_all('/^ {8}([a-z]+): /m', $table[1], $keys);
+	pg_assert_same($kinds, $keys[1]);
+
+	pg_assert_true(strpos($source, 'viewBox="0 0 112 56"') !== false, 'sketch field');
+	pg_assert_true(strpos($source, ' ? kind : "rows";') !== false, 'unknown kind draws rows');
+}
+
+// Every card takes the kind the drawing's board 3 gives it.
+function test_dashboard_v2_gallery_cards_take_drawn_kinds()
+{
+	$gallery = pg_dashboard_v2_gallery_cards();
+	$drawn = array(
+		'launch' => 'check', 'firstweek' => 'check', 'starthere' => 'check', 'mytasks' => 'check',
+		'gsearch' => 'tiles', 'week' => 'week', 'calendars' => 'cells', 'visitmap' => 'map',
+		'salesmap' => 'regions', 'ops' => 'lanes', 'packing' => 'lanes', 'engagement' => 'live',
+		'perf' => 'gauge', 'flows' => 'flow', 'team' => 'avatars', 'notes' => 'note',
+	);
+
+	foreach ($drawn as $id => $kind) {
+		pg_assert_same($kind, $gallery[$id]['sketch'], 'sketch of ' . $id);
 	}
 }
 

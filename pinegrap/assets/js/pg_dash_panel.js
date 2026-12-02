@@ -32,7 +32,6 @@
 
     var pgDash = window.pgDash = window.pgDash || {};
     var el = pgDash.el;
-    var SVG = "http://www.w3.org/2000/svg";
 
     var config = null;
     var S = {};
@@ -75,98 +74,259 @@
 
     // ── Sketches ───────────────────────────────────────────────────────────
 
-    // A few shapes in place of a picture of each card; colours come from
-    // the stylesheet. Kinds are pg_dashboard_v2_sketches().
+    // The world as a 28 by 13 grid of dots, 4 units apart from (2, 4) on the
+    // sketch's 112 by 56 field; "#" is land.
+    var WORLD = [
+        "......###.##.........##.....",
+        ".########.#.#.##############",
+        "....######...############.#.",
+        "....######...###########.#..",
+        "....####.....############...",
+        ".....###.....##########.....",
+        "......##....######.#####....",
+        "........##...#####..####....",
+        ".......#####..###....#####..",
+        "........###...####.....###..",
+        "........##.....###....####..",
+        "........##.....#.......###.#",
+        "........#................#.#"
+    ];
+
+    // The world's land dots as round-capped zero-length strokes. Each region
+    // [first column, first row, last column, last row, tone] lights the land
+    // dots inside it in the accent, at the tone's strength.
+    function world(regions) {
+        var rest = "";
+        var lit = regions.map(function () {
+            return "";
+        });
+
+        WORLD.forEach(function (row, r) {
+            for (var c = 0; c < row.length; c++) {
+                if (row.charAt(c) !== "#") {
+                    continue;
+                }
+                var dot = "M" + (2 + 4 * c) + " " + (4 + 4 * r) + "h0";
+                var at = -1;
+                regions.forEach(function (g, i) {
+                    if ((c >= g[0]) && (c <= g[2]) && (r >= g[1]) && (r <= g[3])) {
+                        at = i;
+                    }
+                });
+                if (at < 0) {
+                    rest += dot;
+                } else {
+                    lit[at] += dot;
+                }
+            }
+        });
+
+        return regions.reduce(function (out, g, i) {
+            return out + '<path class="wa' + g[4] + '" d="' + lit[i] + '"/>';
+        }, '<path class="wd" d="' + rest + '"/>');
+    }
+
+    // One set of shapes in place of a picture of each card, drawn on a 112
+    // by 56 field in five tones the stylesheet colours: g, m and k (ground,
+    // middle, ink: the muted text colour at three strengths), a (the
+    // accent; o1-o3 make it fainter for the rest of a series) and lv (live,
+    // for "now" alone); fd is the field, for cut-outs. Kinds are
+    // pg_dashboard_v2_sketches(); the markup is the script's own.
     var sketches = {
-        line: function (box) {
-            var svg = document.createElementNS(SVG, "svg");
-            svg.setAttribute("viewBox", "0 0 120 56");
-            svg.setAttribute("preserveAspectRatio", "none");
-            var area = document.createElementNS(SVG, "polygon");
-            area.setAttribute("points", "0,56 0,48 15,46 30,40 45,42 60,30 75,26 90,18 105,20 120,10 120,56");
-            var line = document.createElementNS(SVG, "polyline");
-            line.setAttribute("points", "0,48 15,46 30,40 45,42 60,30 75,26 90,18 105,20 120,10");
-            svg.appendChild(area);
-            svg.appendChild(line);
-            box.appendChild(svg);
-        },
-        bars: function (box) {
-            [40, 55, 48, 70, 62, 85, 74, 92].forEach(function (h) {
-                box.appendChild(el("span")).style.height = h + "%";
-            });
-        },
-        funnel: function (box) {
-            [92, 66, 44, 26].forEach(function (h) {
-                box.appendChild(el("span")).style.height = h + "%";
-            });
-        },
-        rows: function (box) {
-            [100, 80, 60].forEach(function (w) {
-                var row = box.appendChild(el("span", "pg-dash-sk-row"));
-                row.appendChild(el("span", "pg-dash-sk-dot"));
-                row.appendChild(el("span", "pg-dash-sk-line")).style.width = w + "%";
-            });
-        },
-        timeline: function (box) {
-            sketches.rows(box);
-        },
-        rings: function (box) {
-            [86, 62, 35].forEach(function (p) {
-                box.appendChild(el("span", "pg-dash-sk-ring")).style.setProperty("--pg-sk-p", p + "%");
-            });
-        },
-        avatars: function (box) {
-            for (var i = 0; i < 4; i++) {
-                box.appendChild(el("span", "pg-dash-sk-ring"));
-            }
-        },
-        chat: function (box) {
-            box.appendChild(el("span", "pg-dash-sk-bubble"));
-            box.appendChild(el("span", "pg-dash-sk-bubble pg-dash-sk-mine"));
-            box.appendChild(el("span", "pg-dash-sk-line")).style.width = "40%";
-        },
-        note: function (box) {
-            [80, 65, 72].forEach(function (w) {
-                box.appendChild(el("span", "pg-dash-sk-line")).style.width = w + "%";
-            });
-        },
-        boxes: function (box) {
-            for (var i = 0; i < 4; i++) {
-                box.appendChild(el("span"));
-            }
-        },
-        cells: function (box) {
-            for (var i = 0; i < 21; i++) {
-                box.appendChild(el("span", (i === 11) ? "pg-dash-sk-on" : ""));
-            }
-        },
-        map: function (box) {
-            var land = box.appendChild(el("span", "pg-dash-sk-land"));
-            [[20, 30], [55, 55], [78, 35]].forEach(function (at) {
-                var dot = land.appendChild(el("span", "pg-dash-sk-dot"));
-                dot.style.left = at[0] + "%";
-                dot.style.top = at[1] + "%";
-            });
-        },
-        live: function (box) {
-            box.appendChild(el("span", "pg-dash-sk-pulse"));
-            sketches.bars(box);
-        },
-        gauge: function (box) {
-            box.appendChild(el("span", "pg-dash-sk-ring"));
-        },
-        flow: function (box) {
-            for (var i = 0; i < 5; i++) {
-                box.appendChild(el("span", (i < 3) ? "pg-dash-sk-on" : ""));
-            }
-        }
+        line: '<path class="gs" d="M6 50.5h100"/>' +
+            '<path class="af" d="M6 42 20 34 34 38 48 24 62 28 76 14 90 20 106 8V50H6z"/>' +
+            '<path class="as" d="M6 42 20 34 34 38 48 24 62 28 76 14 90 20 106 8"/>' +
+            '<circle class="a" cx="106" cy="8" r="3"/>',
+        bars: '<path class="gs" d="M4 50.75h104"/>' +
+            '<rect class="a o2" x="6" y="36" width="8" height="14" rx="2"/>' +
+            '<rect class="a o2" x="19" y="28" width="8" height="22" rx="2"/>' +
+            '<rect class="a o2" x="32" y="32" width="8" height="18" rx="2"/>' +
+            '<rect class="a o2" x="45" y="20" width="8" height="30" rx="2"/>' +
+            '<rect class="a o2" x="58" y="26" width="8" height="24" rx="2"/>' +
+            '<rect class="a o2" x="71" y="14" width="8" height="36" rx="2"/>' +
+            '<rect class="a o2" x="84" y="22" width="8" height="28" rx="2"/>' +
+            '<rect class="a" x="97" y="10" width="8" height="40" rx="2"/>',
+        funnel: '<rect class="a" x="6.0" y="5" width="100" height="9" rx="3"/>' +
+            '<rect class="a o1" x="18.0" y="17" width="76" height="9" rx="3"/>' +
+            '<rect class="a o2" x="30.0" y="29" width="52" height="9" rx="3"/>' +
+            '<rect class="a o3" x="41.0" y="41" width="30" height="9" rx="3"/>',
+        rows: '<circle class="a" cx="9" cy="13" r="3"/>' +
+            '<rect class="m" x="18" y="11" width="62" height="4" rx="2"/>' +
+            '<rect class="a" x="92" y="9" width="14" height="8" rx="4"/>' +
+            '<circle class="k" cx="9" cy="28" r="3"/>' +
+            '<rect class="m" x="18" y="26" width="70" height="4" rx="2"/>' +
+            '<rect class="g" x="92" y="24" width="14" height="8" rx="4"/>' +
+            '<circle class="k" cx="9" cy="43" r="3"/>' +
+            '<rect class="m" x="18" y="41" width="48" height="4" rx="2"/>' +
+            '<rect class="g" x="92" y="39" width="14" height="8" rx="4"/>',
+        check: '<rect class="a" x="6" y="8" width="10" height="10" rx="3"/>' +
+            '<path class="ts" d="M8.6 13l1.9 1.9 3.3-3.8"/>' +
+            '<rect class="g" x="22" y="11" width="70" height="4" rx="2"/>' +
+            '<rect class="a" x="6" y="23" width="10" height="10" rx="3"/>' +
+            '<path class="ts" d="M8.6 28l1.9 1.9 3.3-3.8"/>' +
+            '<rect class="g" x="22" y="26" width="56" height="4" rx="2"/>' +
+            '<rect class="ms" x="6.75" y="38.75" width="8.5" height="8.5" rx="2.5"/>' +
+            '<rect class="m" x="22" y="41" width="64" height="4" rx="2"/>',
+        timeline: '<path class="gs" d="M10 9v38"/>' +
+            '<circle class="a" cx="10" cy="11" r="3.5"/>' +
+            '<rect class="m" x="20" y="9" width="58" height="4" rx="2"/>' +
+            '<rect class="g" x="96" y="9.5" width="10" height="3" rx="2"/>' +
+            '<circle class="k" cx="10" cy="28" r="3.5"/>' +
+            '<rect class="m" x="20" y="26" width="70" height="4" rx="2"/>' +
+            '<rect class="g" x="96" y="26.5" width="10" height="3" rx="2"/>' +
+            '<circle class="k" cx="10" cy="45" r="3.5"/>' +
+            '<rect class="m" x="20" y="43" width="44" height="4" rx="2"/>' +
+            '<rect class="g" x="96" y="43.5" width="10" height="3" rx="2"/>',
+        rings: '<circle class="gs5" cx="22" cy="28" r="12"/>' +
+            '<circle class="as5" cx="22" cy="28" r="12" stroke-dasharray="58.8 75.4" transform="rotate(-90 22 28)"/>' +
+            '<circle class="gs5" cx="56" cy="28" r="12"/>' +
+            '<circle class="as5" cx="56" cy="28" r="12" stroke-dasharray="37.7 75.4" transform="rotate(-90 56 28)"/>' +
+            '<circle class="gs5" cx="90" cy="28" r="12"/>' +
+            '<circle class="as5" cx="90" cy="28" r="12" stroke-dasharray="21.1 75.4" transform="rotate(-90 90 28)"/>',
+        avatars: '<circle class="fd" cx="82" cy="19" r="10.5"/>' +
+            '<circle class="g" cx="82" cy="19" r="9"/>' +
+            '<circle class="fd" cx="66" cy="19" r="10.5"/>' +
+            '<circle class="m" cx="66" cy="19" r="9"/>' +
+            '<circle class="fd" cx="50" cy="19" r="10.5"/>' +
+            '<circle class="m" cx="50" cy="19" r="9"/>' +
+            '<circle class="fd" cx="34" cy="19" r="10.5"/>' +
+            '<circle class="m" cx="34" cy="19" r="9"/>' +
+            '<circle class="fd" cx="18" cy="19" r="10.5"/>' +
+            '<circle class="a" cx="18" cy="19" r="9"/>' +
+            '<circle class="fd" cx="25" cy="26" r="4.2"/>' +
+            '<circle class="lv" cx="25" cy="26" r="3"/>' +
+            '<circle class="fd" cx="41" cy="26" r="4.2"/>' +
+            '<circle class="lv" cx="41" cy="26" r="3"/>' +
+            '<rect class="m" x="9" y="37" width="56" height="4" rx="2"/>' +
+            '<rect class="g" x="9" y="45" width="38" height="4" rx="2"/>',
+        chat: '<rect class="g" x="6" y="5" width="58" height="13" rx="6.5"/>' +
+            '<rect class="a" x="50" y="21.5" width="56" height="13" rx="6.5"/>' +
+            '<rect class="g" x="6" y="38" width="40" height="13" rx="6.5"/>',
+        note: '<path class="g" d="M39 6h27l10 10v31a3 3 0 0 1-3 3H39a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3z"/>' +
+            '<path class="a" d="M66 6l10 10h-7a3 3 0 0 1-3-3z"/>' +
+            '<rect class="m" x="42" y="21" width="28" height="3.5" rx="2"/>' +
+            '<rect class="m" x="42" y="29" width="28" height="3.5" rx="2"/>' +
+            '<rect class="m" x="42" y="37" width="18" height="3.5" rx="2"/>',
+        boxes: '<rect class="g" x="6" y="6" width="47" height="20" rx="4"/>' +
+            '<rect class="a" x="12" y="12" width="8" height="8" rx="2.5"/>' +
+            '<rect class="m" x="25" y="14" width="20" height="4" rx="2"/>' +
+            '<rect class="g" x="59" y="6" width="47" height="20" rx="4"/>' +
+            '<rect class="k" x="65" y="12" width="8" height="8" rx="2.5"/>' +
+            '<rect class="m" x="78" y="14" width="20" height="4" rx="2"/>' +
+            '<rect class="g" x="6" y="30" width="47" height="20" rx="4"/>' +
+            '<rect class="k" x="12" y="36" width="8" height="8" rx="2.5"/>' +
+            '<rect class="m" x="25" y="38" width="20" height="4" rx="2"/>' +
+            '<rect class="g" x="59" y="30" width="47" height="20" rx="4"/>' +
+            '<rect class="k" x="65" y="36" width="8" height="8" rx="2.5"/>' +
+            '<rect class="m" x="78" y="38" width="20" height="4" rx="2"/>',
+        tiles: '<rect class="g" x="6" y="6" width="30" height="24" rx="4"/>' +
+            '<rect class="a" x="11" y="12" width="14" height="5" rx="2"/>' +
+            '<rect class="m" x="11" y="21" width="18" height="3" rx="2"/>' +
+            '<rect class="g" x="41" y="6" width="30" height="24" rx="4"/>' +
+            '<rect class="k" x="46" y="12" width="14" height="5" rx="2"/>' +
+            '<rect class="m" x="46" y="21" width="18" height="3" rx="2"/>' +
+            '<rect class="g" x="76" y="6" width="30" height="24" rx="4"/>' +
+            '<rect class="k" x="81" y="12" width="14" height="5" rx="2"/>' +
+            '<rect class="m" x="81" y="21" width="18" height="3" rx="2"/>' +
+            '<path class="as" d="M6 46 22 42 38 44 54 38 70 41 86 36 106 38"/>',
+        cells: '<rect class="g" x="5" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="20" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="35" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="50" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="65" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="80" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="95" y="5" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="5" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="20" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="35" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="a" x="50" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="65" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="80" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="95" y="17" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="5" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="20" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="35" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="50" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="65" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="80" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="95" y="29" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="5" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="20" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="35" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="50" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="65" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="80" y="41" width="12" height="9" rx="2.5"/>' +
+            '<rect class="g" x="95" y="41" width="12" height="9" rx="2.5"/>' +
+            '<circle class="k" cx="26" cy="9.5" r="1.8"/>' +
+            '<circle class="k" cx="86" cy="33.5" r="1.8"/>' +
+            '<circle class="k" cx="41" cy="45.5" r="1.8"/>',
+        week: '<rect class="g" x="6" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="m" x="7.5" y="10" width="7" height="10" rx="2"/>' +
+            '<rect class="g" x="21" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="m" x="22.5" y="22" width="7" height="14" rx="2"/>' +
+            '<rect class="g" x="36" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="as1" x="35.75" y="5.75" width="10.5" height="44.5" rx="3.2"/>' +
+            '<rect class="a" x="37.5" y="9" width="7" height="9" rx="2"/>' +
+            '<rect class="m" x="37.5" y="30" width="7" height="10" rx="2"/>' +
+            '<rect class="g" x="51" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="m" x="52.5" y="16" width="7" height="12" rx="2"/>' +
+            '<rect class="g" x="66" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="m" x="67.5" y="10" width="7" height="18" rx="2"/>' +
+            '<rect class="g" x="81" y="6" width="10" height="44" rx="3"/>' +
+            '<rect class="m" x="82.5" y="34" width="7" height="9" rx="2"/>' +
+            '<rect class="g" x="96" y="6" width="10" height="44" rx="3"/>',
+        map: world([]) +
+            '<circle class="a o3" cx="62" cy="16" r="7"/>' +
+            '<circle class="a" cx="62" cy="16" r="3.2"/>' +
+            '<circle class="a o3" cx="26" cy="20" r="5"/>' +
+            '<circle class="a" cx="26" cy="20" r="2.4"/>' +
+            '<circle class="a o3" cx="90" cy="20" r="4"/>' +
+            '<circle class="a" cx="90" cy="20" r="2"/>',
+        regions: world([[13, 2, 16, 4, ""], [4, 2, 8, 4, " o1"], [21, 3, 23, 5, " o2"], [8, 8, 10, 10, " o2"]]),
+        live: '<circle class="lv o3" cx="11" cy="11" r="7"/>' +
+            '<circle class="lv" cx="11" cy="11" r="3.5"/>' +
+            '<rect class="m" x="23" y="9" width="30" height="4" rx="2"/>' +
+            '<rect class="a o2" x="6.0" y="42" width="5" height="8" rx="1.5"/>' +
+            '<rect class="a o2" x="14.5" y="38" width="5" height="12" rx="1.5"/>' +
+            '<rect class="a o2" x="23.0" y="44" width="5" height="6" rx="1.5"/>' +
+            '<rect class="a o2" x="31.5" y="36" width="5" height="14" rx="1.5"/>' +
+            '<rect class="a o2" x="40.0" y="40" width="5" height="10" rx="1.5"/>' +
+            '<rect class="a o2" x="48.5" y="32" width="5" height="18" rx="1.5"/>' +
+            '<rect class="a o2" x="57.0" y="41" width="5" height="9" rx="1.5"/>' +
+            '<rect class="a o2" x="65.5" y="37" width="5" height="13" rx="1.5"/>' +
+            '<rect class="a o2" x="74.0" y="30" width="5" height="20" rx="1.5"/>' +
+            '<rect class="a o2" x="82.5" y="35" width="5" height="15" rx="1.5"/>' +
+            '<rect class="a o2" x="91.0" y="28" width="5" height="22" rx="1.5"/>' +
+            '<rect class="a" x="99.5" y="24" width="5" height="26" rx="1.5"/>',
+        gauge: '<path class="gs7" d="M26 46a30 30 0 0 1 60 0"/>' +
+            '<path class="as7" d="M26 46a30 30 0 0 1 46.08-25.33"/>' +
+            '<rect class="k" x="46" y="35" width="20" height="7" rx="3.5"/>',
+        flow: '<rect class="a" x="6" y="18" width="24" height="16" rx="4"/>' +
+            '<rect class="g" x="9" y="40" width="18" height="3.5" rx="2"/>' +
+            '<rect class="a o2" x="44" y="18" width="24" height="16" rx="4"/>' +
+            '<rect class="g" x="47" y="40" width="18" height="3.5" rx="2"/>' +
+            '<rect class="ms" x="82.75" y="18.75" width="22.5" height="14.5" rx="3.5"/>' +
+            '<rect class="g" x="85" y="40" width="18" height="3.5" rx="2"/>' +
+            '<path class="ts" d="M11.5 26l2.3 2.3 4-4.6"/>' +
+            '<path class="ms" d="M32 26h9M38 22.8l3.2 3.2-3.2 3.2"/>' +
+            '<path class="ms" d="M70 26h9M76 22.8l3.2 3.2-3.2 3.2"/>',
+        lanes: '<rect class="k" x="6" y="6" width="16" height="3.5" rx="2"/>' +
+            '<rect class="a" x="6" y="14" width="30" height="10" rx="3"/>' +
+            '<rect class="g" x="6" y="27" width="30" height="10" rx="3"/>' +
+            '<rect class="g" x="6" y="40" width="30" height="10" rx="3"/>' +
+            '<rect class="k" x="41" y="6" width="16" height="3.5" rx="2"/>' +
+            '<rect class="g" x="41" y="14" width="30" height="10" rx="3"/>' +
+            '<rect class="g" x="41" y="27" width="30" height="10" rx="3"/>' +
+            '<rect class="k" x="76" y="6" width="16" height="3.5" rx="2"/>' +
+            '<rect class="g" x="76" y="14" width="30" height="10" rx="3"/>'
     };
 
     function sketch(kind) {
         var box = el("span", "pg-dash-sketch");
+        var known = Object.prototype.hasOwnProperty.call(sketches, kind) ? kind : "rows";
         box.setAttribute("aria-hidden", "true");
-        box.setAttribute("data-sketch", sketches[kind] ? kind : "boxes");
-        (sketches[kind] || sketches.boxes)(box);
+        box.setAttribute("data-sketch", known);
+        box.innerHTML = '<svg class="pg-dash-sk" viewBox="0 0 112 56" focusable="false">' + sketches[known] + "</svg>";
         return box;
     }
 

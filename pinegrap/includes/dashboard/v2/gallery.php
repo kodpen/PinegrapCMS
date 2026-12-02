@@ -19,13 +19,17 @@ if (!defined('PG_DASHBOARD_V2')) {
 }
 
 /**
- * The sketch kinds pg_dash_edit.js knows how to draw.
+ * The sketch kinds pg_dash_panel.js draws, in the drawing's order. A kind
+ * the script does not know draws rows.
  *
  * @return string[]
  */
 function pg_dashboard_v2_sketches()
 {
-    return array('line', 'bars', 'funnel', 'rows', 'timeline', 'rings', 'avatars', 'chat', 'note', 'boxes', 'cells', 'map', 'live', 'gauge', 'flow');
+    return array(
+        'line', 'bars', 'funnel', 'rows', 'check', 'timeline', 'rings', 'avatars', 'chat', 'note',
+        'boxes', 'tiles', 'cells', 'week', 'map', 'regions', 'live', 'gauge', 'flow', 'lanes',
+    );
 }
 
 /**
@@ -42,9 +46,9 @@ function pg_dashboard_v2_gallery_cards()
     };
 
     return array(
-        'launch'     => $g(lang('The steps before going live, marked from the settings'), 1, 'rows'),
-        'firstweek'  => $g(lang('The seven days after going live: first order or entry, visitors, mail, alerts'), 1, 'rows'),
-        'starthere'  => $g(lang('A new team member\'s first screens for their role'), 1, 'rows'),
+        'launch'     => $g(lang('The steps before going live, marked from the settings'), 1, 'check'),
+        'firstweek'  => $g(lang('The seven days after going live: first order or entry, visitors, mail, alerts'), 1, 'check'),
+        'starthere'  => $g(lang('A new team member\'s first screens for their role'), 1, 'check'),
         'ai'         => $g(lang('A daily summary, proposals and jobs from the connected Claude'), 1, 'chat'),
         'goals'      => $g(lang('Goals you set yourself, progress ring by ring'), 1, 'rings'),
         'pipeline'   => $g(lang('From visit to result step by step; named after the kind of site'), 1, 'funnel'),
@@ -60,22 +64,22 @@ function pg_dashboard_v2_gallery_cards()
         'visitors'   => $g(lang('Visit chart, most read pages, sources'), 0, 'line'),
         'visitmap'   => $g(lang('Visitors city by city on a map'), 1, 'map'),
         'engagement' => $g(lang('Who is on the site now, the last 30 minutes, and when users were last online'), 0, 'live'),
-        'gsearch'    => $g(lang('Search Console clicks, impressions and queries'), 0, 'boxes'),
+        'gsearch'    => $g(lang('Search Console clicks, impressions and queries'), 0, 'tiles'),
         'ga'         => $g(lang('GA4 figures and traffic sources'), 0, 'bars'),
         'firewall'   => $g(lang('Blocked requests, bots, failed sign-ins'), 0, 'bars'),
         'team'       => $g(lang('Who is online and who is on what'), 0, 'avatars'),
-        'mytasks'    => $g(lang('The tasks on your list; tick them off'), 0, 'rows'),
+        'mytasks'    => $g(lang('The tasks on your list; tick them off'), 0, 'check'),
         'waiting'    => $g(lang('Work your teammates are waiting on you for'), 0, 'rows'),
-        'week'       => $g(lang('This week day by day'), 0, 'cells'),
+        'week'       => $g(lang('This week day by day'), 0, 'week'),
         'calendars'  => $g(lang('The next five weeks at a glance'), 0, 'cells'),
         'shop'       => $g(lang('Revenue, daily sales, best sellers, stock'), 0, 'bars'),
-        'salesmap'   => $g(lang('Sales region by region on a map'), 0, 'map'),
-        'ops'        => $g(lang('Shipping, returns and products that do not sell'), 0, 'boxes'),
+        'salesmap'   => $g(lang('Sales region by region on a map'), 0, 'regions'),
+        'ops'        => $g(lang('Shipping, returns and products that do not sell'), 0, 'lanes'),
         'orders'     => $g(lang('The latest orders and their status'), 0, 'rows'),
         'offers'     => $g(lang('Active campaigns and coupons'), 0, 'rows'),
         'recovery'   => $g(lang('Left carts the messages brought back, by channel'), 1, 'funnel'),
         'fx'         => $g(lang('Rates and their weekly course'), 0, 'line'),
-        'packing'    => $g(lang('Parcels waiting to be packed and each packer\'s week'), 1, 'boxes'),
+        'packing'    => $g(lang('Parcels waiting to be packed and each packer\'s week'), 1, 'lanes'),
         'perf'       => $g(lang('Response time gauge and slow pages'), 0, 'gauge'),
         'subs'       => $g(lang('The state of the Pinegrap subscription'), 0, 'boxes'),
     );
