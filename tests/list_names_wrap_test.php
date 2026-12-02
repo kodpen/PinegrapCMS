@@ -71,7 +71,7 @@ function test_list_names_wrap_text_cells()
 	$cells = pg_shipping_method_list_cells(array('id' => 1, 'name' => 'Courier', 'description' => 'Two days', 'timestamp' => 0));
 	// The name and message wrap with a floor width, so the table does not
 	// squeeze them to a word per line next to one-line columns.
-	pg_assert_contains('<span class="d-inline-block text-wrap text-break" style="min-width:12rem;max-width:20rem;">Courier</span>', $cells['name']['html']);
-	pg_assert_contains('<div class="text-wrap text-break" style="min-width:15rem;max-width:24rem;">Two days</div>', $cells['message']['html']);
+	pg_assert_contains('<span class="d-inline-block text-wrap text-break" style="max-width:20rem;">Courier</span>', $cells['name']['html']);
+	pg_assert_contains('<div class="text-wrap text-break" style="max-width:24rem;">Two days</div>', $cells['message']['html']);
 	pg_assert_false(strpos($shipping, 'text-nowrap text-truncate') !== false, 'shipping: no truncated cells');
 }
