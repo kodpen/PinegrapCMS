@@ -80,6 +80,7 @@ function pg_dashboard_v2_cards()
     $built = array_merge($built, array('firstweek', 'starthere'));
     $built = array_merge($built, array('sitesearch', 'notfound'));
     $built = array_merge($built, array('seo', 'forms'));
+    $built = array_merge($built, array('customers', 'markets'));
 
     $card = function ($title, $icon, $category, $width, $period, $gate) {
         return array(
@@ -140,6 +141,8 @@ function pg_dashboard_v2_cards()
         'recovery'   => $card(lang('Recovered carts'), 'bi-cart-check', 'shop', 'S', 2, 'shop_summary'),
         'fx'         => $card(lang('Exchange rates'), 'bi-currency-exchange', 'shop', 'S', null, 'shop'),
         'packing'    => $card(lang('Packing'), 'bi-box-seam', 'shop', 'M', null, 'shop'),
+        'customers'  => $card(lang('Customers'), 'bi-person-hearts', 'shop', 'M', null, 'customers'),
+        'markets'    => $card(lang('Marketplaces'), 'bi-shop', 'shop', 'S', null, 'markets'),
         // System
         'perf'       => $card(lang('Performance'), 'bi-speedometer2', 'system', 'S', null, 'perf'),
         'subs'       => $card(lang('Subscriptions'), 'bi-patch-check', 'system', 'S', null, 'designer'),
@@ -301,7 +304,7 @@ function pg_dashboard_v2_parts_config($id)
  */
 function pg_dashboard_v2_gates()
 {
-    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms');
+    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound', 'seo', 'submitted_forms', 'customers', 'markets');
 }
 
 /**
@@ -363,6 +366,36 @@ function pg_dashboard_v2_seo_gate($role, $ready)
 function pg_dashboard_v2_forms_gate($role, $manage_forms, $module)
 {
     return (bool) $module && (((int) $role < 3) || (bool) $manage_forms);
+}
+
+/**
+ * May the person see the Customers card: whoever may open the Customers
+ * Report (validate_ecommerce_report_access(): role < 3, or a user with the
+ * commerce reports right), while commerce is on. Pure.
+ *
+ * @param int  $role
+ * @param bool $reports the user row's manage_ecommerce_reports
+ * @param bool $shop    ECOMMERCE is on
+ * @return bool
+ */
+function pg_dashboard_v2_customers_gate($role, $reports, $shop)
+{
+    return (bool) $shop && (((int) $role < 3) || (bool) $reports);
+}
+
+/**
+ * May the person see the Marketplaces card: whoever may open the
+ * Marketplaces screen (manager and above, validate_area_access() 'manager'),
+ * while commerce is on and at least one account is connected. Pure.
+ *
+ * @param int  $role
+ * @param bool $shop     ECOMMERCE is on
+ * @param int  $accounts how many marketplace accounts there are (0 before the tables)
+ * @return bool
+ */
+function pg_dashboard_v2_markets_gate($role, $shop, $accounts)
+{
+    return (bool) $shop && ((int) $role < 3) && ((int) $accounts > 0);
 }
 
 /**
@@ -555,6 +588,14 @@ function pg_dashboard_v2_gate($gate, $user)
             return pg_dashboard_v2_seo_gate($role, pg_seo_schema_ready());
         case 'submitted_forms':
             return pg_dashboard_v2_forms_gate($role, !empty($user['manage_forms']), defined('FORMS') && (FORMS === true));
+        case 'customers':
+            return pg_dashboard_v2_customers_gate($role, !empty($user['manage_ecommerce_reports']), $shop);
+        case 'markets':
+            if (!$shop || ($role >= 3)) {
+                return false;
+            }
+            require_once(PG_FUNCTIONS_DIR . '/includes/fn/marketplace_status.php');
+            return pg_dashboard_v2_markets_gate($role, $shop, pg_marketplace_status_ready() ? pg_marketplace_account_count() : 0);
     }
 
     return false;

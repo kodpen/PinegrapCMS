@@ -69,7 +69,7 @@ function test_panel_sentence_keys_pages_and_files_notices_are_sentences()
 
 function test_panel_sentence_keys_relative_times_have_singular()
 {
-	foreach (array('api_settings.php', 'chat.php', 'marketplace_settings.php') as $path) {
+	foreach (array('api_settings.php', 'chat.php', 'includes/fn/marketplace_status.php') as $path) {
 		$source = panel_sentence_keys_source($path);
 
 		foreach (array('minutes', 'hours', 'days') as $unit) {

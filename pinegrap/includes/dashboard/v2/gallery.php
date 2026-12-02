@@ -84,6 +84,8 @@ function pg_dashboard_v2_gallery_cards()
         'recovery'   => $g(lang('Left carts the messages brought back, by channel'), 1, 'funnel'),
         'fx'         => $g(lang('Rates and their weekly course'), 0, 'line'),
         'packing'    => $g(lang('Parcels waiting to be packed and each packer\'s week'), 1, 'lanes'),
+        'customers'  => $g(lang('Customers of the last 12 months, how many came back, first orders month by month'), 1, 'bars'),
+        'markets'    => $g(lang('Each marketplace account, whether it works, its orders today and the queue'), 1, 'boxes'),
         'perf'       => $g(lang('Response time gauge and slow pages'), 0, 'gauge'),
         'subs'       => $g(lang('The state of the Pinegrap subscription'), 0, 'boxes'),
     );

@@ -25,7 +25,7 @@ function test_dashboard_v2_cards_has_the_thirty_ids()
 	$ids = array('launch', 'firstweek', 'starthere', 'ai', 'goals', 'pipeline', 'queue', 'activity', 'flows', 'pins', 'notes', 'mail',
 		'content', 'comments', 'files', 'seo', 'forms', 'visitors', 'visitmap', 'engagement', 'gsearch', 'ga', 'sitesearch', 'notfound',
 		'firewall', 'team', 'mytasks', 'waiting', 'week', 'calendars',
-		'shop', 'salesmap', 'ops', 'orders', 'offers', 'recovery', 'fx', 'packing', 'perf', 'subs');
+		'shop', 'salesmap', 'ops', 'orders', 'offers', 'recovery', 'fx', 'packing', 'customers', 'markets', 'perf', 'subs');
 
 	pg_assert_same($ids, array_keys(pg_dashboard_v2_cards()));
 }
