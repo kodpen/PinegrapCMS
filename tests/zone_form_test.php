@@ -176,7 +176,20 @@ function test_zone_form_no_member_notice()
 	pg_assert_same(pg_zone_form_no_member_text(), pg_zone_form_no_member_notice(array(), array()), 'nothing chosen');
 	pg_assert_same(pg_zone_form_no_member_text(), pg_zone_form_no_member_notice(array('0', ''), array()), 'no real id');
 	pg_assert_same('', pg_zone_form_no_member_notice(array('3'), array()), 'a country');
-	pg_assert_same('', pg_zone_form_no_member_notice(array(), array('7')), 'a state');
+	// Checkout matches a zone's states only inside its countries
+	// (get_valid_zones_for_destination()): states alone match no address.
+	pg_assert_same(pg_zone_form_no_member_text(), pg_zone_form_no_member_notice(array(), array('7')), 'states only');
+	pg_assert_same('', pg_zone_form_no_member_notice(array('3'), array('7')), 'a country and a state');
+}
+
+function test_zone_form_warning_follows_the_countries_only()
+{
+	$states_only = pg_zone_form_cards(array('name' => 'X', 'base_rate' => '0', 'primary_weight_rate' => '0', 'secondary_weight_rate' => '0', 'item_rate' => '0'), '', '', array(), array('countries' => 0, 'states' => 2));
+	$warning = substr($states_only, strpos($states_only, 'id="zone_member_warning"') - 80, 120);
+
+	pg_assert_true(strpos($warning, 'd-none') === false, 'shown for a zone with states only');
+	pg_assert_contains("var chosen = \$('#allowed_countries option:selected').length;", $states_only);
+	pg_assert_contains('states', pg_zone_form_no_member_text());
 }
 
 function test_zone_form_member_warning_hidden_while_a_member_is_chosen()

@@ -289,28 +289,30 @@ function pg_zone_form_fee_help()
 }
 
 /**
- * The sentence that says a zone with no country and no state matches no
- * address: checkout finds a delivery address's zones through their
- * countries and states. It warns only; the zone is saved.
+ * The sentence that says a zone with no country matches no address:
+ * checkout finds a delivery address's zones through their countries and
+ * matches a zone's states only inside them (get_valid_zones_for_destination()),
+ * so states alone match nothing. It warns only; the zone is saved.
  *
  * @return string
  */
 function pg_zone_form_no_member_text()
 {
-    return lang('No country or state is chosen: this zone matches no address.');
+    return lang('No country is chosen: this zone matches no address, even with states chosen.');
 }
 
 /**
  * The notice a save leaves for the zones list when the zone was saved with
- * no country and no state, else ''.
+ * no country, else ''. Its states do not count: without a country they
+ * match no address.
  *
  * @param array $country_ids the posted Allowed Countries
- * @param array $state_ids   the posted Allowed States
+ * @param array $state_ids   the posted Allowed States (not read)
  * @return string
  */
 function pg_zone_form_no_member_notice($country_ids, $state_ids)
 {
-    foreach (array_merge((array) $country_ids, (array) $state_ids) as $id) {
+    foreach ((array) $country_ids as $id) {
         if (is_scalar($id) && ((int) $id > 0)) {
             return '';
         }
@@ -321,10 +323,10 @@ function pg_zone_form_no_member_notice($country_ids, $state_ids)
 
 /**
  * The warning line under the Allowed Countries picker. It is always drawn,
- * hidden while a country or a state is chosen, so the pickers' change can
- * show or hide it.
+ * hidden while a country is chosen, so the picker's change can show or
+ * hide it.
  *
- * @param bool $has_member whether a country or a state is chosen
+ * @param bool $has_member whether a country is chosen
  * @return string HTML
  */
 function pg_zone_form_member_warning($has_member)
@@ -455,7 +457,7 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                                 <div class="card-body pt-0">
                                     <label for="allowed_countries" class="form-label mt-3">' . lang('Allowed Countries') . '</label>
                                     <select data-pg-combobox class="form-control w-100" data-placeholder="' . lang('Click to select country(s)') . '" id="allowed_countries" name="allowed_countries[]" multiple="multiple" aria-describedby="zone_member_warning">' . $country_options . '</select>
-                                    ' . pg_zone_form_member_warning(((int) ($summary['countries'] ?? 0) + (int) ($summary['states'] ?? 0)) > 0) . '
+                                    ' . pg_zone_form_member_warning((int) ($summary['countries'] ?? 0) > 0) . '
                                 </div>
                             </div>
                             <div class="card mb-7">
@@ -485,8 +487,8 @@ function pg_zone_form_cards($values, $country_options, $state_options, $errors =
                         <script>
                             $(document).on(\'change\', \'#allowed_countries, #allowed_states\', function () {
                                 $(this.id === \'allowed_countries\' ? \'#zone_country_count\' : \'#zone_state_count\').text($(this).find(\'option:selected\').length);
-                                // The warning follows both pickers: shown while neither has a pick.
-                                var chosen = $(\'#allowed_countries option:selected, #allowed_states option:selected\').length;
+                                // The warning follows the countries: states alone match no address.
+                                var chosen = $(\'#allowed_countries option:selected\').length;
                                 document.getElementById(\'zone_member_warning\').classList.toggle(\'d-none\', chosen > 0);
                             });
                         </script>';
