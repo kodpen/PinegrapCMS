@@ -5,8 +5,9 @@
  * The All Containers list (view_containers.php) and its quick edit: every
  * value the container screen (edit_container.php) changes is a field,
  * checked and written by that screen's own form code
- * (includes/forms/container_form.php). The sizes are typed in inches and
- * the weight in pounds, the units the screen stores.
+ * (includes/forms/container_form.php). The sizes and the weight are shown
+ * and typed in the site's units (pg_site_metric_units()) and stored in
+ * inches and pounds.
  *
  * Loaded where it is needed (require_once), not by functions.php; it needs
  * includes/forms/container_form.php.
@@ -101,14 +102,16 @@ function pg_container_list_sql($id = 0)
  * The value a container's field opens with: a figure at up to four places
  * without trailing zeros or thousands separators, in the site's decimal
  * style (the screen reads a comma like a point); the cost as an amount; a
- * blank weight or cost for none, as the screen shows them. Pure but for
- * the site's separators.
+ * blank weight or cost for none, as the screen shows them. A size or the
+ * weight is in the site's units, converted as the screen shows it
+ * (pg_pb_measure_for_screen()). Pure but for the site's separators.
  *
- * @param string $field a pg_container_quick_edit_columns() field
- * @param array  $container containers row, cost in minor units
+ * @param string    $field a pg_container_quick_edit_columns() field
+ * @param array     $container containers row, cost in minor units
+ * @param bool|null $metric the site's Units choice; null reads it
  * @return string
  */
-function pg_container_quick_value($field, array $container)
+function pg_container_quick_value($field, array $container, $metric = null)
 {
     $raw = $container[$field] ?? '';
 
@@ -132,7 +135,9 @@ function pg_container_quick_value($field, array $container)
         case 'width':
         case 'height':
             $separators = function_exists('pg_number_separators') ? pg_number_separators() : array('decimal' => '.');
-            $shown = rtrim(rtrim(number_format((float) $raw, 4, '.', ''), '0'), '.');
+            $metric = ($metric === null) ? pg_site_metric_units() : (bool) $metric;
+            $figure = $metric ? (float) pg_pb_measure_for_screen($raw, $field, true) : (float) $raw;
+            $shown = rtrim(rtrim(number_format($figure, 4, '.', ''), '0'), '.');
 
             return str_replace('.', (string) ($separators['decimal'] ?? '.'), $shown);
     }
@@ -142,8 +147,11 @@ function pg_container_quick_value($field, array $container)
 
 /**
  * The form's values for a change made on the list: the stored container as
- * the edit screen opens it, with the one changed value in its field. Pure
- * but for the site's separators.
+ * the edit screen opens it on a pounds-and-inches site, with the one
+ * changed value in its field. The unchanged figures stay as stored, so a
+ * change to one field never rounds the others through the conversion;
+ * pg_container_quick_metric_fields() names the changed figure when it is
+ * typed in kilograms or centimetres. Pure but for the site's separators.
  *
  * @param array  $container containers row, cost in minor units
  * @param string $field
@@ -155,7 +163,7 @@ function pg_container_quick_form_values(array $container, $field, $value)
     $values = array();
 
     foreach (array_keys(pg_container_quick_edit_columns()) as $key) {
-        $values[$key] = pg_container_quick_value($key, $container);
+        $values[$key] = pg_container_quick_value($key, $container, false);
     }
 
     // The screen posts no enabled field when the switch is off.
@@ -169,26 +177,45 @@ function pg_container_quick_form_values(array $container, $field, $value)
 }
 
 /**
+ * The figures of a quick edit change typed in kilograms or centimetres:
+ * the changed size or weight on a metric site, none otherwise.
+ *
+ * @param string    $field the changed field
+ * @param bool|null $metric the site's Units choice; null reads it
+ * @return array
+ */
+function pg_container_quick_metric_fields($field, $metric = null)
+{
+    $metric = ($metric === null) ? pg_site_metric_units() : (bool) $metric;
+
+    return ($metric && in_array($field, array('length', 'width', 'height', 'weight'), true)) ? array($field) : array();
+}
+
+/**
  * A container's cells on the list, with their quick edit attributes.
  *
- * @param array $container pg_container_list_sql() row
- * @param array $quick_edit field => definition, empty for none
+ * @param array     $container pg_container_list_sql() row
+ * @param array     $quick_edit field => definition, empty for none
+ * @param bool|null $metric the site's Units choice; null reads it
  * @return array key => pg_list_cell()
  */
-function pg_container_list_cells(array $container, array $quick_edit)
+function pg_container_list_cells(array $container, array $quick_edit, $metric = null)
 {
     $id = (int) $container['id'];
+    $metric = ($metric === null) ? pg_site_metric_units() : (bool) $metric;
 
-    $attributes = function ($field, array $more = array()) use ($container, $quick_edit, $id) {
-        return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_container_quick_value($field, $container));
+    $attributes = function ($field, array $more = array()) use ($container, $quick_edit, $id, $metric) {
+        return $more + pg_list_edit_cell_attributes($quick_edit, $field, $id, pg_container_quick_value($field, $container, $metric));
     };
 
-    // A measure cell: the value with its unit, empty when not set; sorted by
-    // the number.
-    $measure = function ($field, $unit) use ($container, $attributes) {
+    // A measure cell: the value in the site's units with its unit, empty
+    // when not set; sorted by the stored number, the same order in either
+    // unit.
+    $measure = function ($field) use ($container, $attributes, $metric) {
         $value = $container[$field];
+        $shown = pg_pb_measure_for_screen($value, $field, $metric);
 
-        return pg_list_cell(($value > 0) ? pg_container_format_measure($value) . ' ' . $unit : '', 'align-middle', $attributes($field, array('data-pg-sort-value' => (float) $value)));
+        return pg_list_cell(($value > 0) ? pg_container_format_measure($shown) . ' ' . h(pg_measure_unit_label($field, $metric)) : '', 'align-middle', $attributes($field, array('data-pg-sort-value' => (float) $value)));
     };
 
     // The icon is hidden from screen readers; the word beside it says the state.
@@ -201,10 +228,10 @@ function pg_container_list_cells(array $container, array $quick_edit)
     return array(
         'name' => pg_list_cell('<a href="edit_container.php?id=' . $id . '" data-pg-open>' . h($container['name']) . '</a>', 'align-middle ' . ($container['enabled'] ? 'status_enabled' : 'status_disabled'), $attributes('name')),
         'enabled' => pg_list_cell($output_enabled, 'align-middle', $attributes('enabled', array('data-pg-sort-value' => $container['enabled'] ? 1 : 0))),
-        'length' => $measure('length', lang('in')),
-        'width' => $measure('width', lang('in')),
-        'height' => $measure('height', lang('in')),
-        'weight' => $measure('weight', lang('lbs')),
+        'length' => $measure('length'),
+        'width' => $measure('width'),
+        'height' => $measure('height'),
+        'weight' => $measure('weight'),
         'cost' => pg_list_cell(($cost > 0) ? pg_format_money($cost, BASE_CURRENCY_SYMBOL) : '', 'align-middle', $attributes('cost', array('data-pg-sort-value' => (float) $cost))),
         'created' => pg_list_table_when_cell($container['created_timestamp'], $container['created_username'] ?? ''),
         'last_modified' => pg_list_table_when_cell($container['last_modified_timestamp'], $container['last_modified_username'] ?? ''),
@@ -277,7 +304,8 @@ function pg_container_quick_update($id, $field, $value, array $user, array $quic
         $form->assign_field_value($form_field, $form_value);
     }
 
-    pg_container_form_validate($form, (int) $id);
+    $metric_fields = pg_container_quick_metric_fields($field);
+    pg_container_form_validate($form, (int) $id, $metric_fields);
 
     if ($form->check_form_errors()) {
         $messages = array_values(array_filter($form->field_error_texts(), 'strlen'));
@@ -286,7 +314,7 @@ function pg_container_quick_update($id, $field, $value, array $user, array $quic
         return $refuse($messages ? $messages[0] : lang('The value could not be saved.'));
     }
 
-    $saved = pg_container_form_save($form, (int) $id, (int) $user['id']);
+    $saved = pg_container_form_save($form, (int) $id, (int) $user['id'], $metric_fields);
     $name = (string) $form->get_field_value('name');
     $form->remove_form();
 

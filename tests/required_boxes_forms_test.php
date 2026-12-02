@@ -44,7 +44,7 @@ function test_required_boxes_forms_marked_required()
 		'includes/forms/ad_form.php' => array('name', 'ad_region_id'),
 		'includes/forms/login_region_form.php' => array('name'),
 		'includes/forms/verified_shipping_address_form.php' => array('address_1', 'city', 'zip_code'),
-		'includes/forms/container_form.php' => array('name'),
+		'includes/forms/container_form.php' => array('name', 'length', 'width', 'height'),
 		'includes/forms/ship_date_adjustment_form.php' => array('zip_code_prefix', 'shipping_method_id', 'adjustment_days'),
 		'includes/forms/email_campaign_profile_form.php' => array('name', 'subject', 'from_name', 'from_email_address'),
 		'includes/forms/calendar_event_location_form.php' => array('name'),
@@ -77,11 +77,9 @@ function test_required_boxes_forms_marked_required()
 
 function test_required_boxes_forms_swapping_boxes_stay_optional()
 {
-	// The dimension boxes sit in inch/cm groups swapped with d-none (the
-	// container script sets required on the shown group only), and the state
-	// box is a combobox: a required hidden box would block the save.
+	// The state box is a combobox: a required hidden box would block the
+	// save.
 	$fields = array(
-		'includes/forms/container_form.php' => array('length', 'width', 'height'),
 		'includes/forms/verified_shipping_address_form.php' => array('state_id'),
 	);
 

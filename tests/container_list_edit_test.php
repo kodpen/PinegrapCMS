@@ -141,3 +141,31 @@ function test_container_quick_saved_draws_the_whole_row()
 	pg_assert_true(isset($answer['cells']['last_modified']));
 	pg_assert_false(isset($answer['cells']['enabled']));
 }
+
+// On a kilograms-and-centimetres site the list shows and its fields open
+// with the metric figures; a changed figure is typed in them.
+function test_container_list_follows_the_metric_units()
+{
+	$row = pg_test_container_quick_row(array('length' => '13.1102', 'weight' => '0.2756'));
+
+	pg_assert_same(pg_test_container_decimal('33.3'), pg_container_quick_value('length', $row, true), 'cm');
+	pg_assert_same(pg_test_container_decimal('0.125'), pg_container_quick_value('weight', $row, true), 'kg');
+	pg_assert_same(pg_test_container_decimal('13.1102'), pg_container_quick_value('length', $row, false), 'inches as stored');
+
+	$cells = pg_container_list_cells($row, pg_container_quick_edit_columns(), true);
+	pg_assert_contains(pg_test_container_decimal('33.3') . ' cm', $cells['length']['html']);
+	pg_assert_contains(pg_test_container_decimal('0.125') . ' kg', $cells['weight']['html']);
+	pg_assert_same(pg_test_container_decimal('33.3'), $cells['length']['attributes']['data-pg-edit-value']);
+
+	$cells = pg_container_list_cells($row, array(), false);
+	pg_assert_contains(lang('in'), $cells['length']['html']);
+	pg_assert_contains(lang('lbs'), $cells['weight']['html']);
+
+	// The unchanged figures reach the check as stored, so a change to one
+	// field never rounds the others through the conversion.
+	$values = pg_container_quick_form_values($row, 'width', '20');
+	pg_assert_same(pg_test_container_decimal('13.1102'), $values['length']);
+	pg_assert_same(array('width'), pg_container_quick_metric_fields('width', true));
+	pg_assert_same(array(), pg_container_quick_metric_fields('name', true));
+	pg_assert_same(array(), pg_container_quick_metric_fields('width', false));
+}
