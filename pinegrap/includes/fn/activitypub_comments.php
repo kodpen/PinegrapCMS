@@ -98,9 +98,18 @@ function pg_ap_note_text($html, $site)
 {
     $html = (string) $html;
 
-    // The mention of the site that opens a Mastodon reply.
+    // The mention of the site that opens a Mastodon reply. Mastodon links a
+    // remote account's mention to its profile page (the actor's url, the
+    // site's home), other servers to the actor's id; the link text starts
+    // with "@", so a plain link to the home page stays.
     $urls = pg_ap_urls($site);
-    $html = preg_replace('#^\s*(<p[^>]*>)?\s*(<span[^>]*>\s*)?<a[^>]*href="' . preg_quote(htmlspecialchars($urls['id'], ENT_QUOTES, 'UTF-8'), '#') . '"[^>]*>.*?</a>(\s*</span>)?\s*#is', '$1', $html);
+    $hrefs = array();
+
+    foreach (array($urls['id'], $urls['url']) as $href) {
+        $hrefs[] = preg_quote(htmlspecialchars($href, ENT_QUOTES, 'UTF-8'), '#');
+    }
+
+    $html = preg_replace('#^\s*(<p[^>]*>)?\s*(<span[^>]*>\s*)?<a[^>]*href="(?:' . implode('|', $hrefs) . ')"[^>]*>\s*@.*?</a>(\s*</span>)?\s*#is', '$1', $html);
 
     $html = preg_replace('#<br\s*/?>#i', "\n", $html);
     $html = preg_replace('#</p>\s*<p[^>]*>#i', "\n\n", $html);

@@ -11,7 +11,8 @@ module: activitypub_comments
 
 ## What does the row hold?
 - `remote_actor` = sender, `remote_id` = note id; a stored pair is skipped (replays add nothing). `name` = the sender's name and handle, `Alice (@alice@mastodon.example)` (`pg_ap_reply_name()`, 100 characters): the name from its `ap_followers` row, else its fetched document; the handle from the address's last part (`pg_ap_actor_handle()`).
-- `message` = `pg_ap_note_text()`: the note's HTML to plain text (paragraphs and breaks as new lines, the leading mention of the site dropped, tags stripped, entities decoded), cut to `PG_AP_REPLY_MAX_TEXT` (10,000). No text: not stored. No file, no rating, `created_user_id` 0.
+- `message` = `pg_ap_note_text()`: the note's HTML to plain text (paragraphs and breaks as new lines, tags stripped, entities decoded), cut to `PG_AP_REPLY_MAX_TEXT` (10,000). No text: not stored. No file, no rating, `created_user_id` 0.
+- The leading mention of the site is dropped: a link to the actor's id or to its `url` (the site's home) whose text starts with "@". Mastodon links a remote account's mention to its profile page, the `url`; before, every Mastodon reply kept "@handle" at its start. A plain link to the home page stays.
 
 ## Who decides and who is told?
 - `published` follows the page's automatic publish switch. `pg_ap_reply_stored()` does what `add_comment.php` does for a new comment: cancels scheduled comments set to be cancelled (when published), the panel notification, the record's counters (`pg_comment_refresh_record_info()`), the moderators' mail to the page's address (marked "From the Fediverse"; no conditional or form-editor addresses), the watchers' and the record sender's mails when published, `pg_page_cache_mark_dirty()`.
