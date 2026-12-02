@@ -372,3 +372,24 @@ function test_contact_form_affiliate_code_taken_is_a_refusal()
 	$form = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
 	pg_assert_contains('pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true)', $form, 'the save check asks it');
 }
+
+// A User (role 3) who reaches a contact only through a group filled by
+// rules can still save it: the rules keep the contact in that group, and
+// the form has no switch for it to tick.
+function test_contact_form_rule_group_keeps_the_contact()
+{
+	$groups = array(array('id' => 4), array('id' => 9));
+	$may_edit = function ($id) { return $id == 9; };
+
+	pg_assert_true(pg_contact_form_keeps_a_group(array('role' => 3), $groups, array(), $may_edit, true), 'kept by a rule group they may edit');
+	pg_assert_false(pg_contact_form_keeps_a_group(array('role' => 3), $groups, array(), $may_edit, false), 'no rule group: still refused');
+
+	pg_assert_true(pg_contact_form_rule_group_kept(array('role' => 3), array(7, 12), function ($id) { return $id == 12; }), 'a rule group of theirs');
+	pg_assert_false(pg_contact_form_rule_group_kept(array('role' => 3), array(7), function ($id) { return $id == 12; }), 'a rule group of another user');
+	pg_assert_false(pg_contact_form_rule_group_kept(array('role' => 3), array(), function ($id) { return true; }), 'in no rule group');
+
+	$form = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/forms/contact_form.php');
+	pg_assert_contains('pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))', $form, 'the save asks the stored rule groups');
+	$quick = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/contact_list_edit.php');
+	pg_assert_contains('pg_contact_form_keeps_a_group($user, $groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))', $quick, 'the list\'s groups cell too');
+}

@@ -344,11 +344,14 @@ function pg_contact_form_edit_title($contact)
  * @param array    $contact_groups list of array('id')
  * @param array    $post
  * @param callable $may_edit       group id => bool (validate_contact_group_access() for $user)
+ * @param bool     $kept_by_rule   the contact stays in a group of theirs filled by
+ *                                 rules (pg_contact_form_rule_group_kept()): the form
+ *                                 has no switch for it and the save leaves it alone
  * @return bool
  */
-function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)
+function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit, $kept_by_rule = false)
 {
-    if ((int) ($user['role'] ?? 0) != 3) {
+    if (((int) ($user['role'] ?? 0) != 3) || $kept_by_rule) {
         return true;
     }
 
@@ -359,6 +362,48 @@ function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)
     }
 
     return false;
+}
+
+/**
+ * Whether a stored contact stays in a group filled by rules that the user
+ * may edit. Such a group has no switch on the form and no save takes the
+ * contact out of it, so a user with the user role keeps reaching the
+ * contact through it. Pure.
+ *
+ * @param array    $user      the viewer (role)
+ * @param array    $group_ids the contact's groups filled by rules (pg_contact_form_rule_group_ids())
+ * @param callable $may_edit  group id => bool (validate_contact_group_access() for $user)
+ * @return bool
+ */
+function pg_contact_form_rule_group_kept($user, array $group_ids, $may_edit)
+{
+    foreach ($group_ids as $group_id) {
+        if (call_user_func($may_edit, $group_id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The ids of the groups filled by rules a stored contact is in; none for a
+ * new contact or before the rules exist.
+ *
+ * @param int $contact_id 0 for a new contact
+ * @return array
+ */
+function pg_contact_form_rule_group_ids($contact_id)
+{
+    if (((int) $contact_id < 1) || !pg_audience_ready()) {
+        return array();
+    }
+
+    return (array) db_values(
+        "SELECT contacts_contact_groups_xref.contact_group_id
+        FROM contacts_contact_groups_xref
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        WHERE (contacts_contact_groups_xref.contact_id = '" . (int) $contact_id . "') AND (contact_groups.kind = 'dynamic')");
 }
 
 /**
@@ -970,7 +1015,7 @@ function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
         return validate_contact_group_access($user, $group_id) == true;
     };
 
-    if (!pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)) {
+    if (!pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))) {
         return array('field' => 'contact_groups', 'message' => lang('Please select at least one contact group for the contact') . '.');
     }
 
