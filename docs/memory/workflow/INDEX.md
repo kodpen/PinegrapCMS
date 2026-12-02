@@ -383,6 +383,11 @@
 - decisions-made-product-14.md: Decisions list, product part 14 (2026-10-31 on): own image editor, nothing alone under a screen's title, no PDF of ours for a purchase invoice, Site Settings regrouped
 - decisions-made-product-140.md: Decisions made, product part 140 (2026-12-02): the Orders list opens on every order type, counter sales included; the Order Type filter stays and still narrows the list to one
 - decisions-made-product-141.md: Decisions made, product part 141 (2026-12-02): a cancelled order's stock is put back, asked by a switch in the order screen's cancel box; without a box, unless the order has a tracking number
+- decisions-made-product-142.md: Decisions made, product part 142 (2026-12-02): a person with an open privacy request is not erased from Personal data erasure; the request is answered first, an erasure request with "Erase and send"
+- decisions-made-product-143.md: Decisions made, product part 143 (2026-12-02): "Add request" in the Privacy centre keeps the e-mail address required; a request with no address is not kept in the request box
+- decisions-made-product-144.md: Decisions made, product part 144 (2026-12-02): a list's phone card shows the record's name, its first four shown columns and its buttons; "Details" opens the rest in the details panel
+- decisions-made-product-145.md: Decisions made, product part 145 (2026-12-02): below 768 px every panel screen shows its name in one line above its content; the top bar stays as it is
+- decisions-made-product-146.md: Decisions made, product part 146 (2026-12-02): a price an offer gives never enters the sales watch price shield; the shield judges the price written on the product
 - decisions-made-product-15.md: Decisions list, product part 15 (2026-10-31 on): affiliate commission voided on cancel; image editor redacted save, retention, site button, SVG animation; P7 api2 key; cash tills never below zero
 - decisions-made-product-16.md: Decisions list, product part 16 (2026-11-01 on): design templates finished (comments, events, testimonials); Turkish address fields (İl and İlçe); image editor animation and video
 - decisions-made-product-17.md: Decisions list, product part 17 (2026-11-01 midday on): WebP at a picture's own address; the new dashboard's four questions and its gauge; the Turkish district list and country place packs

@@ -82,11 +82,13 @@
 - offer-editor-first-use.md: Plan (owner 2026-12-02): what a first offer meets on Create Offer: the empty code named under its field, the template choice kept reachable, a Copy button for new key codes; one step, OE1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
+- phone-width-fixes-pw4.md: Steps PW4 and PW5 of phone-width-fixes: a phone card shows the name, the first four shown columns and "Details" (owner, poll 26); a panel screen names itself in one line on a phone (poll 25)
 - phone-width-fixes-steps.md: Steps PW1 to PW3 of phone-width-fixes: the list table below 768 px (page scroll, sticky bar, rows on scroll, empty cells), the save bar's disabled button, the counter sale on a phone
-- phone-width-fixes.md: Plan (owner 2026-12-02): what the toured screens show at 375 px; steps PW1-PW3: a list scrolls with the page, its card leaves out empty values; the save bar's disabled button; the counter sale
-- privacy-centre-first-use-pc4.md: Step PC4 of privacy-centre-first-use: the dry run and the sections table of Contacts › Personal data erasure and export, the export's button; poll 28 on a person with an open request
+- phone-width-fixes.md: Plan (owner 2026-12-02): what the toured screens show at 375 px; steps PW1-PW5: a list's scroll and card, the save bar's disabled button, the counter sale, the card's four columns, a screen's name
+- privacy-centre-first-use-pc4.md: Step PC4 of privacy-centre-first-use: the dry run and the sections table of Contacts › Personal data erasure and export, the export's button; PC5 follows it
+- privacy-centre-first-use-pc5.md: Step PC5 of privacy-centre-first-use: a person with an open privacy request is not erased (owner, poll 28): the erase screen, "Erase and send", the passive contacts rule, an unproven request
 - privacy-centre-first-use-steps.md: Steps PC1 to PC3 of privacy-centre-first-use: the Retention rules view and which rules show; a request's Answer tab, list and words; the export's section
-- privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC4: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
+- privacy-centre-first-use.md: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC5: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
 - product-name-field.md: Plan (owner 2026-12-01): the product screen's "Short Description" box is called "Product Name" and comes first, before "Product ID / SKU"; label and order only; one step, PN1
 - product-picture-tiles-screens.md: Plan product-picture-tiles: its screens in words by the drawing's boards: card, tile states, menu, options sheet, status line, variant strip
 - product-picture-tiles-steps.md: Plan product-picture-tiles: what each step PT1-PT7 changes, where, and what it leaves to the next

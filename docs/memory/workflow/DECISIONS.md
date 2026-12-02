@@ -284,6 +284,16 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-140.md: Does the Orders list open on online orders only? (owner, 2026-12-02, agent channel poll 21, message 339)
 - decisions-made-product-141.md: Where are the rules and the earlier parts?
 - decisions-made-product-141.md: Does a cancel put the order's stock back? (owner, 2026-12-02, agent channel poll 22, message 340)
+- decisions-made-product-142.md: Where are the rules and the earlier parts?
+- decisions-made-product-142.md: Is a person with an open privacy request erased? (owner, 2026-12-02, agent channel poll 28, message 392)
+- decisions-made-product-143.md: Where are the rules and the earlier parts?
+- decisions-made-product-143.md: Can a privacy request with no e-mail address be typed in? (owner, 2026-12-02, agent channel poll 27, message 378)
+- decisions-made-product-144.md: Where are the rules and the earlier parts?
+- decisions-made-product-144.md: What does a list's card show on a phone? (owner, 2026-12-02, agent channel poll 26, message 361)
+- decisions-made-product-145.md: Where are the rules and the earlier parts?
+- decisions-made-product-145.md: Does a panel screen say its name on a phone? (owner, 2026-12-02, agent channel poll 25, message 360)
+- decisions-made-product-146.md: Where are the rules and the earlier parts?
+- decisions-made-product-146.md: Is a campaign's price judged by the sales watch price shield? (owner, 2026-12-02, agent channel poll 24, message 358)
 - decisions-made-product-15.md: Where are the rules and the earlier parts?
 - decisions-made-product-15.md: What happens to an affiliate commission when its order is cancelled? (#4174)
 - decisions-made-product-15.md: Image editor: redacted save, retention, the site's edit button, SVG animation (#4203)
