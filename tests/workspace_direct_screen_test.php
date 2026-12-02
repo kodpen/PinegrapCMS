@@ -228,3 +228,12 @@ function test_workspace_direct_composer_no_send_later()
 	pg_assert_same('item', ws_direct_action_class('ws_scheduled_message_save'));
 	pg_assert_contains('if (CFG.scheduled_messages && !self.era && !direct) {', $composer, 'the clock is left out in a direct message');
 }
+
+// The person card opened from a direct message's head offers no "Message"
+// to that same person: it led back to the talk already open.
+function test_workspace_direct_card_no_message_to_same_talk()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("if ((person.id !== BOOT.me.id) && !(channel && channel.direct && channel.direct.person && (channel.direct.person.id === person.id))) {", $js);
+}

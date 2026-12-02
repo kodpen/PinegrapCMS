@@ -6190,7 +6190,8 @@
 
         var actions = el('div', 'ws-person-card-actions');
 
-        if (person.id !== BOOT.me.id) {
+        // Not in the direct message with this person: it is the talk open.
+        if ((person.id !== BOOT.me.id) && !(channel && channel.direct && channel.direct.person && (channel.direct.person.id === person.id))) {
             var message = el('button', 'pg-button pg-button-quiet pg-button-sm');
 
             message.type = 'button';
