@@ -182,3 +182,26 @@ function test_referral_source_screens_use_wide_layout()
 		pg_assert_contains('pg_referral_source_form_layout(', (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file), $file . ' draws the shared save bar');
 	}
 }
+
+// Every pick list of the referral sources a customer or a staff member
+// chooses from lists them by Sort Order, then by name: the system checkout
+// pages read the table in the order it was written, so a source given 999
+// to sit last showed among the first.
+function test_referral_source_pick_lists_follow_sort_order()
+{
+	$files = array('get_billing_information.php', 'get_express_order.php', 'includes/fn/forms.php', 'includes/fn/contacts.php', 'includes/fn/widgets_billing_information.php', 'includes/fn/widgets_cart.php');
+	$lists = 0;
+
+	foreach ($files as $file) {
+		$source = file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+
+		preg_match_all('/SELECT\s+name,\s*code\s+FROM\s+referral_sources\b[^"]*"/i', $source, $matches);
+
+		foreach ($matches[0] as $query) {
+			$lists++;
+			pg_assert_true(preg_match('/ORDER BY\s+sort_order\s*,\s*name\s*"$/i', $query) === 1, $file . ' lists the sources by Sort Order, then name: ' . preg_replace('/\s+/', ' ', $query));
+		}
+	}
+
+	pg_assert_same(8, $lists, 'every pick list was read');
+}

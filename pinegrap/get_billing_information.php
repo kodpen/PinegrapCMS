@@ -475,7 +475,7 @@ function get_billing_information($properties) {
         }
         
         // check to see if there is at least one referral source
-        $query = "SELECT name, code FROM referral_sources";
+        $query = "SELECT name, code FROM referral_sources ORDER BY sort_order, name";
         $result = mysqli_query(db::$con, $query) or output_error('Query failed.');
 
         // if there is at least one referral source, prepare referral source drop-down selection field

@@ -126,10 +126,13 @@ function pg_referral_account_rows($code)
  * @param array    $rows        pg_referral_account_rows()
  * @param callable $money       minor units => text
  * @param string   $date_format
+ * @param array|null $totals    rewarded, taken_back, earned over every
+ *                              referral row (pg_referral_account_totals());
+ *                              null counts the listed rows only
  * @return array rows (friend, date, state, state_label, tone, amount_info),
  *               rewarded, taken_back, earned (minor units), earned_info
  */
-function pg_referral_account_view(array $rows, $money, $date_format)
+function pg_referral_account_view(array $rows, $money, $date_format, $totals = null)
 {
     $view = array('rows' => array(), 'rewarded' => 0, 'taken_back' => 0, 'earned' => 0, 'earned_info' => '');
 
@@ -154,9 +157,64 @@ function pg_referral_account_view(array $rows, $money, $date_format)
         );
     }
 
+    // The list stops at PG_REFERRAL_ACCOUNT_LIMIT rows; the counts and the
+    // credit cover every row.
+    if (is_array($totals)) {
+        $view['rewarded'] = (int) ($totals['rewarded'] ?? 0);
+        $view['taken_back'] = (int) ($totals['taken_back'] ?? 0);
+        $view['earned'] = (int) ($totals['earned'] ?? 0);
+    }
+
     $view['earned_info'] = (string) $money($view['earned']);
 
     return $view;
+}
+
+/**
+ * The part's totals from the referral rows grouped by status: a paid row is
+ * a reward kept, any other a reward taken back; only kept rewards count in
+ * the credit earned. Pure.
+ *
+ * @param array $groups rows of status, rows, amount (the group's sum)
+ * @return array rewarded, taken_back, earned (minor units)
+ */
+function pg_referral_account_totals_from(array $groups)
+{
+    $totals = array('rewarded' => 0, 'taken_back' => 0, 'earned' => 0);
+
+    foreach ($groups as $group) {
+        if ((string) $group['status'] === 'paid') {
+            $totals['rewarded'] += (int) $group['rows'];
+            $totals['earned'] += (int) $group['amount'];
+        } else {
+            $totals['taken_back'] += (int) $group['rows'];
+        }
+    }
+
+    return $totals;
+}
+
+/**
+ * The totals of every referral row of the customer's code, past the rows
+ * the part lists.
+ *
+ * @param string $code the customer's referral code
+ * @return array|null pg_referral_account_totals_from(); null with no row
+ *                    read, so the part counts the rows it lists
+ */
+function pg_referral_account_totals($code)
+{
+    if (((string) $code === '') || !pg_referral_ready()) {
+        return null;
+    }
+
+    $groups = db_items(
+        "SELECT status, COUNT(*) AS `rows`, COALESCE(SUM(amount), 0) AS amount
+        FROM commissions
+        WHERE (affiliate_code = '" . e((string) $code) . "') AND " . pg_referral_row_sql('affiliate_code') . "
+        GROUP BY status");
+
+    return !empty($groups) ? pg_referral_account_totals_from($groups) : null;
 }
 
 /**
@@ -215,9 +273,11 @@ function pg_referral_account_html(array $part)
         return $html . ($reason === 'ready' ? '<p class="small text-body-secondary mb-0">' . h(lang('No referrals yet.')) . '</p>' : '') . '</div>';
     }
 
-    $html .= '<p class="mb-2">' . h(lang(array('string' => 'Rewards earned: {var:1}', 'vars' => array((int) $view['rewarded']))))
-        . '<span class="text-body-secondary mx-2">·</span>'
-        . h(lang(array('string' => 'Store credit earned: {var:1}', 'vars' => array((string) $view['earned_info'])))) . '</p>'
+    // Each total stays whole and the two wrap as items: a separator between
+    // them was left hanging at a line end on a phone.
+    $html .= '<p class="mb-2 d-flex flex-wrap column-gap-3">'
+        . '<span class="text-nowrap">' . h(lang(array('string' => 'Rewards earned: {var:1}', 'vars' => array((int) $view['rewarded'])))) . '</span>'
+        . '<span class="text-nowrap">' . h(lang(array('string' => 'Store credit earned: {var:1}', 'vars' => array((string) $view['earned_info'])))) . '</span></p>'
         . '<div class="list-group pg-sw-referrals">';
 
     foreach ($view['rows'] as $row) {
@@ -275,7 +335,7 @@ function pg_referral_account($user_id, $contact_id)
         'share'         => pg_referral_share_links($link, $message),
         'reward_info'   => $money($settings['reward']),
         'smallest_info' => ($settings['smallest'] > 0) ? $money($settings['smallest']) : '',
-        'view'          => pg_referral_account_view(pg_referral_account_rows($code), $money, pg_sw_default_date_format('date')),
+        'view'          => pg_referral_account_view(pg_referral_account_rows($code), $money, pg_sw_default_date_format('date'), pg_referral_account_totals($code)),
     );
 
     return array('section' => pg_referral_account_html($part), 'link' => $link, 'has' => true, 'can' => ($reason === 'ready'));

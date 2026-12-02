@@ -2052,7 +2052,7 @@ function select_referral_source($referral_source_code = '')
     // only ever appended to below, so it has to start out empty
     $output = '';
 
-    $query = "SELECT name, code FROM referral_sources ORDER BY sort_order";
+    $query = "SELECT name, code FROM referral_sources ORDER BY sort_order, name";
     $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
     while ($row = mysqli_fetch_assoc($result)) {
         if (($referral_source_code) && ($row['code'] == $referral_source_code)) {

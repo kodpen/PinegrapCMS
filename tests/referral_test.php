@@ -555,3 +555,57 @@ function test_referral_check_self_by_the_contact_email()
 		'buyer'    => array('user_id' => 0, 'contact_id' => 0, 'email' => ''),
 	))), 'no e-mail on either side is not a match');
 }
+
+// "Rewards earned" and "Store credit earned" summed only the rows the part
+// lists, the newest 50: a customer with more referrals saw too little. The
+// totals come from every referral row of the code.
+function test_referral_account_view_totals_over_every_row()
+{
+	$money = function ($cents) {
+		return '₺' . number_format($cents / 100, 2, ',', '.');
+	};
+	$rows = array(
+		array('status' => 'paid', 'amount' => 5000, 'created_timestamp' => 1763600000, 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Kaya'),
+		array('status' => 'ineligible', 'amount' => 5000, 'created_timestamp' => 1763500000, 'billing_first_name' => '', 'billing_last_name' => ''),
+	);
+	$view = pg_referral_account_view($rows, $money, 'd.m.Y', array('rewarded' => 55, 'taken_back' => 4, 'earned' => 275000));
+
+	pg_assert_same(2, count($view['rows']), 'the listed rows');
+	pg_assert_same(55, $view['rewarded'], 'rewards kept, over every row');
+	pg_assert_same(4, $view['taken_back'], 'rewards taken back, over every row');
+	pg_assert_same(275000, $view['earned'], 'credit earned, over every row');
+	pg_assert_same('₺2.750,00', $view['earned_info'], 'formatted');
+
+	pg_assert_same(array('rewarded' => 3, 'taken_back' => 1, 'earned' => 12500), pg_referral_account_totals_from(array(
+		array('status' => 'paid', 'rows' => '3', 'amount' => '12500'),
+		array('status' => 'ineligible', 'rows' => '1', 'amount' => '5000'),
+	)), 'the totals of the grouped rows: paid kept, any other state taken back');
+	pg_assert_same(array('rewarded' => 0, 'taken_back' => 0, 'earned' => 0), pg_referral_account_totals_from(array()), 'none');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
+	pg_assert_contains('pg_referral_account_totals($code)', $source, 'the part reads the totals of every row');
+}
+
+// On a phone the totals line wrapped after its "·", which hung at the end of
+// the first line with the credit's amount alone on the next. The two totals
+// are kept whole and wrap as two items, with a gap and no separator.
+function test_referral_account_totals_wrap_whole()
+{
+	$part = array(
+		'reason' => 'no_order',
+		'view'   => pg_referral_account_view(array(
+			array('status' => 'paid', 'amount' => 5000, 'created_timestamp' => 1763600000, 'billing_first_name' => 'A', 'billing_last_name' => 'K'),
+		), function ($c) { return '₺' . ($c / 100); }, 'd.m.Y'),
+	);
+	$html = pg_referral_account_html($part);
+
+	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $html, 'the totals wrap as items');
+	pg_assert_contains('<span class="text-nowrap">', $html, 'each total kept whole');
+	pg_assert_true(strpos($html, '·') === false, 'no separator left at a line end');
+
+	$designer = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
+	$start = strpos($designer, 'function _sdAccountReferralHtml()');
+	$twin = substr($designer, $start, strpos($designer, 'function _sdAccountBookingsHtml', $start) - $start);
+	pg_assert_contains('<p class="mb-2 d-flex flex-wrap column-gap-3">', $twin, 'the designer canvas draws the same');
+	pg_assert_true(strpos($twin, '·') === false, 'the canvas has no separator either');
+}
