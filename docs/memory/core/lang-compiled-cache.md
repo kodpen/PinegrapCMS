@@ -11,7 +11,7 @@ description: The compiled language cache data/temp/lang_<code>.php that pg_lang_
 ## Why no is_writable() check, and what when rename() fails?
 - Only `is_dir()` is asked; the write answers. On the Windows dev site `is_writable()` of `data/temp` (read-only attribute set by OneDrive) said no, so the cache was never written and every request decoded the 28 shards (issue #6069, platform/windows-folder-is-writable.md).
 - Windows does not rename over an existing file (above all one another request reads): `pg_lang_write_file()` then deletes the target and renames again; a request in between finds no cache and decodes the shards.
-- Test: `tests/lang_files_test.php` writes through a stream wrapper whose folder stat is mode 0555.
+- Test: `tests/lang_files_test.php` writes through a stream wrapper whose folder stat is mode 0555. The wrapper has `stream_flush()`: since PHP 8.6 `file_put_contents()` answers false when the flush fails, and a wrapper without the method fails every flush (issue #13036). A test wrapper that opens streams needs it.
 - The file starts with the Pinegrap header and the `PG_FUNCTIONS_DIR` gate, so it cannot run as a page (`data/temp/.htaccess` also denies it). Safe to delete; clearing `data/temp` only costs one rebuild.
 - A caller naming its own `$local` folder gets the cache only with its own `$temp` (the tests do); the tests' default `pg_lang_map('tr')` writes `pinegrap/data/temp/lang_tr.php` in the checkout, which git ignores.
 
