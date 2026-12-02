@@ -2780,6 +2780,91 @@
     display: none;
   }
 
+  /* A card's menu (board 5): 226 px wide, 34 px rows on the card colour,
+     Remove from dashboard in the danger tone. */
+  .pg-dash-card-menu .menu {
+    --bs-menu-min-width: 14.125rem;
+    --bs-menu-padding-x: .375rem;
+    --bs-menu-padding-y: .375rem;
+    --bs-menu-bg: var(--pgd-card);
+    --bs-menu-color: var(--pgd-fg);
+    --bs-menu-border-color: var(--pgd-line-2);
+    --bs-menu-border-radius: .8125rem;
+    --bs-menu-box-shadow: var(--pgd-shadow);
+    --bs-menu-font-size: .84375rem;
+    --bs-menu-item-padding-x: .625rem;
+    --bs-menu-item-padding-y: .375rem;
+    --bs-menu-item-border-radius: .5rem;
+    --bs-menu-item-color: var(--pgd-fg);
+    --bs-menu-item-hover-color: var(--pgd-strong);
+    --bs-menu-item-hover-bg: var(--pgd-fill);
+    --bs-menu-divider-bg: var(--pgd-line);
+    --bs-menu-divider-margin-x: .25rem;
+    --bs-menu-divider-margin-y: .3125rem;
+  }
+
+  .pg-dash-card-menu .menu-item {
+    min-height: 2.125rem;
+  }
+
+  .pg-dash-card-menu .menu-item.pg-menu-danger {
+    --bs-theme-fg: var(--pgd-bad);
+    --bs-theme-fg-emphasis: var(--pgd-bad);
+    --bs-theme-bg-subtle: var(--pgd-bad-bg);
+  }
+
+  /* The Undo chip after a card left the dashboard: at the foot of the
+     screen, centred, above the cards. */
+  .pg-dash-undo {
+    position: fixed;
+    z-index: 1070;
+    bottom: 1rem;
+    left: 50%;
+    display: inline-flex;
+    align-items: center;
+    gap: .625rem;
+    max-width: calc(100vw - 2rem);
+    min-height: 2.5rem;
+    padding: .375rem .5rem .375rem .875rem;
+    border: 1px solid var(--pgd-line-2);
+    border-radius: .75rem;
+    background: var(--pgd-card);
+    box-shadow: var(--pgd-shadow);
+    font-size: .8125rem;
+    color: var(--pgd-fg);
+    transform: translateX(-50%);
+  }
+
+  .pg-dash-undo > .bi {
+    color: var(--pgd-good);
+  }
+
+  .pg-dash-undo-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .pg-dash-undo-btn {
+    flex: none;
+    min-height: 1.75rem;
+    padding: 0 .625rem;
+    border: 0;
+    border-radius: .5rem;
+    background: var(--pgd-pick);
+    color: var(--pgd-accent);
+    font-weight: 650;
+  }
+
+  .pg-dash-undo-btn:hover {
+    color: var(--pgd-strong);
+  }
+
+  .pg-dash-undo-btn:focus-visible {
+    outline: 2px solid var(--pg-primary-ink);
+    outline-offset: 2px;
+  }
+
   .pg-dash-saved {
     display: inline-flex;
     align-items: center;

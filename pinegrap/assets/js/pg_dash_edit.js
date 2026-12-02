@@ -114,7 +114,7 @@
         return editing && (greetingDirty || (panelLook() !== null) || (JSON.stringify(current()) !== JSON.stringify(snapshot)));
     }
 
-    function save(quiet, saveButton) {
+    function save(quiet, saveButton, onFail) {
         if (saveButton) {
             saveButton.disabled = true;
         }
@@ -137,11 +137,17 @@
         }).done(function (answer) {
             if (!answer || answer.status !== "success") {
                 failed(answer && answer.message);
+                if (onFail) {
+                    onFail();
+                }
             } else if (!quiet) {
                 saved();
             }
         }).fail(function () {
             failed();
+            if (onFail) {
+                onFail();
+            }
         }).always(function () {
             if (saveButton) {
                 saveButton.disabled = false;
@@ -182,10 +188,14 @@
 
     // ── Entering and leaving ───────────────────────────────────────────────
 
-    function enter(cardId) {
+    function enter(cardId, keepInView) {
         if (config.edit.locked) {
             return;
         }
+
+        // An Undo left from a removal would put a card back into the
+        // layout being edited.
+        undoClose();
 
         if (!editing) {
             editing = true;
@@ -206,7 +216,16 @@
             watch();
         }
 
-        if (cardId && pgDash.frame(cardId)) {
+        if (cardId && pgDash.frame(cardId) && keepInView) {
+            // The card's grip takes the focus; the card stays in view under
+            // the bar (its scroll-margin-top in edit mode).
+            var item = pgDash.frame(cardId);
+            var grip = item.box.querySelector(".pg-dash-grip");
+            if (grip) {
+                grip.focus({preventScroll: true});
+            }
+            item.box.scrollIntoView({block: "nearest"});
+        } else if (cardId && pgDash.frame(cardId)) {
             openSettings(pgDash.frame(cardId), true);
         } else {
             bar.querySelector(".pg-dash-bar-title").focus();
@@ -603,6 +622,107 @@
 
         var next = entries[Math.min(index, entries.length - 1)];
         (next ? pgDash.frame(next.id).box.querySelector(".pg-dash-grip") : bar.querySelector(".pg-dash-bar-title")).focus();
+    }
+
+    // Remove from dashboard in a card's menu, outside edit mode: nothing is
+    // asked, the layout without the card is saved at once and a chip at
+    // the foot of the screen offers Undo. A save that fails puts the card
+    // back.
+    function drop(id) {
+        var item = pgDash.frame(id);
+        if (!item || config.edit.locked) {
+            return;
+        }
+        if (editing) {
+            removeCard(item);
+            return;
+        }
+
+        var kept = pgDash.layout();
+        var index = kept.indexOf(item.entry);
+        var rest = kept.filter(function (entry) {
+            return entry !== item.entry;
+        });
+        var title = config.cards[id].title;
+        var back = function () {
+            undoClose();
+            pgDash.place(kept);
+            var again = pgDash.frame(id);
+            if (again) {
+                again.box.querySelector(".pg-dash-card-title").focus();
+            }
+        };
+
+        pgDash.place(rest);
+        save(true, null, back);
+
+        var next = rest[Math.min(index, rest.length - 1)];
+        var target = next ? pgDash.frame(next.id).box.querySelector(".pg-dash-card-title") : document.getElementById("pg_dash_edit_btn");
+        if (target) {
+            target.focus();
+        }
+
+        announce(fmt(S.removed, title));
+        undoShow(fmt(S.removed, title), function () {
+            back();
+            save(true, null, function () {
+                pgDash.place(rest);
+            });
+        });
+    }
+
+    // The Undo chip: eight seconds, kept while the pointer or the focus is
+    // on it and eight seconds again after they leave. It follows the grid
+    // in the page, so Tab reaches it after the cards.
+    var undoChip = null;
+    var undoTimer = null;
+
+    function undoClose() {
+        window.clearTimeout(undoTimer);
+        undoTimer = null;
+        if (undoChip) {
+            undoChip.remove();
+            undoChip = null;
+        }
+    }
+
+    function undoShow(text, run) {
+        undoClose();
+
+        var chip = el("div", "pg-dash-undo");
+        chip.appendChild(icon("bi-check2-circle"));
+        var said = el("span", "pg-dash-undo-text", text);
+        said.id = "pg_dash_undo_text";
+        chip.appendChild(said);
+        var undo = button("pg-dash-undo-btn", S.undo);
+        undo.setAttribute("aria-describedby", said.id);
+        chip.appendChild(undo);
+
+        var held = function () {
+            return chip.matches(":hover") || chip.contains(document.activeElement);
+        };
+        var later = function () {
+            window.clearTimeout(undoTimer);
+            undoTimer = window.setTimeout(function () {
+                if (!held()) {
+                    undoClose();
+                }
+            }, 8000);
+        };
+
+        chip.addEventListener("focusin", function () {
+            window.clearTimeout(undoTimer);
+        });
+        chip.addEventListener("pointerenter", function () {
+            window.clearTimeout(undoTimer);
+        });
+        chip.addEventListener("focusout", later);
+        chip.addEventListener("pointerleave", later);
+        undo.addEventListener("click", run);
+
+        grid.after(chip);
+        undoChip = chip;
+        later();
     }
 
     // Dragging by the grip: the mouse picks the card up once it moves a few
@@ -1019,6 +1139,12 @@
         // change of it needs.
         pgDash.edit = {
             enter: enter,
+            // Edit dashboard from a card's menu: edit mode without the
+            // card's settings, the card kept in view.
+            editAt: function (id) {
+                enter(id, true);
+            },
+            drop: drop,
             editing: function () {
                 return editing;
             },
