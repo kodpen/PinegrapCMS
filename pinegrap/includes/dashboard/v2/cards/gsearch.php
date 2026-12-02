@@ -73,6 +73,29 @@ function pg_dashboard_v2_position_change($now, $before)
     return array('tone' => '', 'text' => lang('no change'));
 }
 
+/**
+ * The change notes of the clicks, impressions and position tiles. $before is
+ * null when the download does not reach back to the period before: its
+ * missing days would count as zero and read as a large growth, so no tile
+ * shows a change then.
+ *
+ * @param array      $now    clicks, impressions, position
+ * @param array|null $before the same, or null when not comparable
+ * @return array clicks, impressions, position: each array|null
+ */
+function pg_dashboard_v2_gsearch_changes($now, $before)
+{
+    if (!is_array($before)) {
+        return array('clicks' => null, 'impressions' => null, 'position' => null);
+    }
+
+    return array(
+        'clicks'      => pg_dashboard_v2_change($now['clicks'], $before['clicks']),
+        'impressions' => pg_dashboard_v2_change($now['impressions'], $before['impressions']),
+        'position'    => pg_dashboard_v2_position_change($now['position'], $before['position']),
+    );
+}
+
 function pg_dashboard_v2_card_gsearch($user, $period, $compare)
 {
     if (((int) $user['role'] >= 3) && empty($user['manage_visitors'])) {
@@ -95,7 +118,12 @@ function pg_dashboard_v2_card_gsearch($user, $period, $compare)
 
     $range = pg_gsc_period($latest, pg_dashboard_v2_gsearch_days($period));
     $now = pg_gsc_totals($range['from'], $range['to']);
-    $before = pg_gsc_totals($range['previous_from'], $range['previous_to']);
+    // Days never downloaded would count as zero, so the period before is
+    // compared with only when the download reaches back to its start.
+    $before = pg_gsc_comparable(pg_gsc_oldest_day(), $range['previous_from'])
+        ? pg_gsc_totals($range['previous_from'], $range['previous_to'])
+        : null;
+    $changes = pg_dashboard_v2_gsearch_changes($now, $before);
 
     $tile = function ($label, $text, $change) {
         return array(
@@ -107,10 +135,10 @@ function pg_dashboard_v2_card_gsearch($user, $period, $compare)
     };
 
     $tiles = array(
-        $tile(lang('Clicks'), pg_format_number($now['clicks'], 0), pg_dashboard_v2_change($now['clicks'], $before['clicks'])),
-        $tile(lang('Impressions'), pg_format_number($now['impressions'], 0), pg_dashboard_v2_change($now['impressions'], $before['impressions'])),
+        $tile(lang('Clicks'), pg_format_number($now['clicks'], 0), $changes['clicks']),
+        $tile(lang('Impressions'), pg_format_number($now['impressions'], 0), $changes['impressions']),
         $tile(lang('Click rate'), lang(array('string' => '{var:1}%', 'vars' => pg_format_number($now['ctr'] * 100, 1))), null),
-        $tile(lang('Average position'), ($now['impressions'] > 0) ? pg_format_number($now['position'], 1) : '–', pg_dashboard_v2_position_change($now['position'], $before['position'])),
+        $tile(lang('Average position'), ($now['impressions'] > 0) ? pg_format_number($now['position'], 1) : '–', $changes['position']),
     );
 
     $rows = array();

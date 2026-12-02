@@ -52,7 +52,11 @@ function pg_dashboard_widget_31($request, $user)
 
     $period = pg_gsc_period($latest, 28);
     $now = pg_gsc_totals($period['from'], $period['to']);
-    $before = pg_gsc_totals($period['previous_from'], $period['previous_to']);
+    // Days never downloaded would count as zero, so the period before is
+    // compared with only when the download reaches back to its start.
+    $before = pg_gsc_comparable(pg_gsc_oldest_day(), $period['previous_from'])
+        ? pg_gsc_totals($period['previous_from'], $period['previous_to'])
+        : null;
 
     $week = array();
 
@@ -61,6 +65,10 @@ function pg_dashboard_widget_31($request, $user)
     }
 
     $change = function ($now, $before) {
+        if ($before === null) {
+            return '';
+        }
+
         $moved = pg_gsc_change($now, $before);
 
         if ($moved === null) {
@@ -111,8 +119,8 @@ function pg_dashboard_widget_31($request, $user)
     $output_data = '
     <div class="card-body p-0 d-flex flex-column" style="overflow-x:hidden;overflow-y:auto">
         <div class="d-flex align-items-end gap-5 px-5 pt-3 pb-3">
-            ' . $figure(lang('Clicks'), $now['clicks'], $change($now['clicks'], $before['clicks'])) . '
-            ' . $figure(lang('Impressions'), $now['impressions'], $change($now['impressions'], $before['impressions'])) . '
+            ' . $figure(lang('Clicks'), $now['clicks'], $change($now['clicks'], $before ? $before['clicks'] : null)) . '
+            ' . $figure(lang('Impressions'), $now['impressions'], $change($now['impressions'], $before ? $before['impressions'] : null)) . '
             <span title="' . h(lang('Clicks in the last 7 days with figures')) . '">' . pg_widget_bars($week, lang('Clicks')) . '</span>
         </div>
         <div class="fg-secondary px-5 pb-1" style="font-size:.625rem">' . h(prepare_form_data_for_output($period['from'], 'date', false) . ' – ' . prepare_form_data_for_output($period['to'], 'date', false)) . '</div>
