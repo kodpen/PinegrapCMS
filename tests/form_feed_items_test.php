@@ -266,6 +266,8 @@ function test_feed_content_in_both_form_feeds_and_editors()
 	pg_assert_true(pg_cf_rss_role_single('content'), 'one field holds it');
 	pg_assert_contains('value="content"', select_rss_field('content'), 'the field screen offers it');
 	pg_assert_contains('selected', select_rss_field('content'), 'and shows it chosen');
+	pg_assert_contains('>' . h(lang('Content')) . ' (content)</option>', select_rss_field(''), 'labelled from the capitalised key, never ucwords()');
+	pg_assert_same('', pg_rss_field_label('nope'), 'an unknown role has no label');
 	pg_assert_contains("'description', 'media', 'content') as \$element", (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/field_list.php'), 'the field list offers it');
 	$node = pg_cf_with_role(array('type' => 'input'), 'content');
 	pg_assert_same('content', $node['props']['_cf']['rss_field'], 'a template may give it');

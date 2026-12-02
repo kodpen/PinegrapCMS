@@ -5194,6 +5194,19 @@ function get_address_type($address)
     }
     return $address_type;
 }
+// The label of RSS role $role, from its capitalised key: ucwords() works
+// byte by byte and turns the Turkish "içerik" into "Içerik". '' for none.
+function pg_rss_field_label($role)
+{
+    $labels = array(
+        'category'    => lang('Category'),
+        'title'       => lang('Title'),
+        'description' => lang('Description'),
+        'media'       => lang('Media'),
+        'content'     => lang('Content'),
+    );
+    return isset($labels[(string)$role]) ? $labels[(string)$role] : '';
+}
 function select_rss_field($rss_field = '')
 {
     $rss_field_options = '';
@@ -5219,7 +5232,7 @@ function select_rss_field($rss_field = '')
             $rss_field_option_in_array_for_title = '-' . lang(array('string' => 'Select {var:1}', 'vars' => lang('Element'))) . '-';
         }
 
-        $rss_field_options .= '<option value="' . h($rss_field_option_in_array) . '"' . $selected . '>' . h(ucwords(lang($rss_field_option_in_array))) . $rss_field_option_in_array_for_title . '</option>';
+        $rss_field_options .= '<option value="' . h($rss_field_option_in_array) . '"' . $selected . '>' . h(pg_rss_field_label($rss_field_option_in_array)) . $rss_field_option_in_array_for_title . '</option>';
     }
     return $rss_field_options;
 }
