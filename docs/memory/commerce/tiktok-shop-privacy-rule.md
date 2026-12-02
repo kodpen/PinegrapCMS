@@ -24,4 +24,4 @@ module: privacy_retention
 - Inventory retention `tiktok_shop_orders` ("Rule: TikTok Shop orders") on `orders` and `ship_tos`. Sample rows open `view_order.php`. Not in the Site Settings overview.
 
 ## Tests?
-- `tests/privacy_retention_test.php` (`test_privacy_rule_tiktok_shop_orders`), `tests/privacy_centre_test.php` (sample link), `tests/tiktok_shop_test.php` (setup lines). Built in TT5b of `plans/sales-channels-global.md`.
+- `tests/privacy_retention_test.php` (`test_privacy_rule_tiktok_shop_orders`), `tests/privacy_centre_test.php` (sample link), `tests/tiktok_shop_test.php` (setup lines). Built in TT5b (`marketplace-tiktok.md`).

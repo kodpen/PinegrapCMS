@@ -23,4 +23,4 @@ module: amazon
 - Stopped, no answer or 5xx: that SKU and the rest are deferred (`data['deferred']`, `retry_after` as above, 30 s for a fault). Nothing pushed and nothing refused: the batch fails as retryable. Past `PG_AMAZON_PUSH_BUDGET` (20 s) the rest is deferred.
 
 ## What is not verified?
-- Built in AZ5 of `plans/sales-channels-global.md` from Amazon's documentation; fixtures `listing-accepted.json`, `listing-preview-invalid.json`, `quota-exceeded.json`; tests `tests/amazon_stock_price_test.php`. Whether patchListingsItem takes productType PRODUCT on every marketplace, and whether replacing `purchasable_offer` keeps a minimum price set in Seller Central, show on the owner's first try.
+- Built in AZ5 (`marketplace-amazon.md`) from Amazon's documentation; fixtures `listing-accepted.json`, `listing-preview-invalid.json`, `quota-exceeded.json`; tests `tests/amazon_stock_price_test.php`. Whether patchListingsItem takes productType PRODUCT on every marketplace, and whether replacing `purchasable_offer` keeps a minimum price set in Seller Central, show on the owner's first try.

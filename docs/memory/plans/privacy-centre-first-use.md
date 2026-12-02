@@ -9,7 +9,7 @@ priority: 6
 
 ## What was seen?
 - The Retention rules card sits under the Personal data table of 71 lines: 6,400 px down the page wide and 8,800 px on a phone, where the table scrolls sideways. A save comes back to `#privacy-rules`, so its notice, drawn at the page's top, is never seen.
-- Every rule of the catalogue has a row whatever the site uses (the loop of `pg_privacy_centre_rules_card()` has no condition): "Amazon orders" and the line about it under the rows show on a site with no Amazon account. TT5b adds another.
+- Every rule of the catalogue has a row whatever the site uses (the loop of `pg_privacy_centre_rules_card()` has no condition): "Amazon orders" and the line about it under the rows show on a site with no Amazon account. TT5b added "TikTok Shop orders".
 - "Each form's own period" is a `<summary class="pg-field-label">`: a bold label with no mark that it opens.
 - In Turkish the segment "Inventory" reads "Stok": the shared text's commerce meaning.
 - A privacy request has three Turkish names on one screen: "İstekler" and "İstek" (segment, tab), "Başvuru ekle", "Talep" (the steps). KVKK's word is "başvuru".
@@ -30,7 +30,7 @@ priority: 6
 - PC4 (S) Personal data erasure and export: what their tables say, the export's button; after PC3: `privacy-centre-first-use-pc4.md`.
 
 ## Which order?
-- PC1 and PC3 can run together. PC2 starts after PC1 has landed (both change `includes/fn/privacy_requests.php`). PC1 and TT5b of `sales-channels-global` both change the rules card: the second starts after the first has landed.
+- PC1 and PC3 can run together. PC2 starts after PC1 has landed (both change `includes/fn/privacy_requests.php`). PC1 brings the TikTok rule's condition (on, a `tiktok_shop` account or order).
 - Details: `privacy-centre-first-use-steps.md`.
 
 ## What waits for the owner?
@@ -39,4 +39,4 @@ priority: 6
 ## Close-out
 - PC1 corrects `core/privacy-rules-card.md` and `privacy-centre-screen.md`, PC2 `privacy-requests.md` and `privacy-request-answer.md`, PC3 `personal-data-export.md`. The worker of the step that lands last deletes the plan's three files.
 
-Related: docs/memory/core/privacy-centre.md, docs/memory/core/privacy-rules-card.md, docs/memory/core/privacy-request-answer.md, docs/memory/plans/sales-channels-global-tt5b.md
+Related: docs/memory/core/privacy-centre.md, docs/memory/core/privacy-rules-card.md, docs/memory/core/privacy-request-answer.md, docs/memory/commerce/tiktok-shop-privacy-rule.md

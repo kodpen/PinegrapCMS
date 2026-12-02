@@ -28,4 +28,4 @@ module: amazon
 - On Marketplace Products › Listings of the Amazon account, the same view, category search and attribute dialog as the others: it appears because the connector can `category_tree`.
 
 ## What is not verified?
-- Built in AZ2 of `plans/sales-channels-global.md` from Amazon's documentation; fixtures `tests/fixtures/amazon/product-types.json`, `product-type-definition.json`, `product-type-schema.json`; tests in `tests/amazon_test.php`. Whether the list without keywords holds every type, and the schema's size for a large type, show on the owner's first try.
+- Built in AZ2 (`marketplace-amazon.md`) from Amazon's documentation; fixtures `tests/fixtures/amazon/product-types.json`, `product-type-definition.json`, `product-type-schema.json`; tests in `tests/amazon_test.php`. Whether the list without keywords holds every type, and the schema's size for a large type, show on the owner's first try.

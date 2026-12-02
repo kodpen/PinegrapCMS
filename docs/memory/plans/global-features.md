@@ -19,7 +19,7 @@ priority: 5
   - A whole site from one brief: done, `designer/site-from-brief.md`.
   - A knowledge base and support requests: done, `workspace/support-requests.md` and `designer/help-centre-collections.md`.
   - QuickBooks and Xero sync: done, `api/accounting-sync-rules.md`.
-  - Global sales channels (Amazon, eBay, Etsy, TikTok Shop): `plans/sales-channels-global.md`.
+  - Global sales channels (Amazon, eBay, Etsy, TikTok Shop): done, `commerce/marketplace-global-channels.md`.
 - A census is memory only; after it the architect writes the build's steps and asks the owner what is his.
 
 ## What does every plan of the list keep?

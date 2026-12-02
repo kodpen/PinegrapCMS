@@ -21,4 +21,4 @@ module: etsy
 - Another error answer refuses that listing's products with Etsy's message.
 
 ## What is not verified?
-- Built in ET4 of `plans/sales-channels-global.md` from Etsy's documentation; fixtures `tests/fixtures/etsy/listings-batch-inventory.json`, `error-rate-limit.json`; tests `tests/etsy_stock_price_test.php`. Not settled: inventory included by `getListingsByListingIds` (the single read covers it), header names as documented.
+- Built in ET4 (`marketplace-etsy.md`) from Etsy's documentation; fixtures `tests/fixtures/etsy/listings-batch-inventory.json`, `error-rate-limit.json`; tests `tests/etsy_stock_price_test.php`. Not settled: inventory included by `getListingsByListingIds` (the single read covers it), header names as documented.

@@ -33,5 +33,5 @@ module: amazon
 - A refusal goes to `last_error`; no answer, no connection, 429 or 5xx waits for the next pass.
 
 ## What is not verified?
-- Built in AZ6 of `plans/sales-channels-global.md` from Amazon's reference pages; fixtures `tests/fixtures/amazon/orders.json`, `orders-no-address.json`, `shipment-error.json`; tests `tests/amazon_orders_test.php`.
+- Built in AZ6 (`marketplace-amazon.md`) from Amazon's reference pages; fixtures `tests/fixtures/amazon/orders.json`, `orders-no-address.json`, `shipment-error.json`; tests `tests/amazon_orders_test.php`.
 - Unverified: whether BUYER/RECIPIENT without the roles only leaves fields out; the unit price's tax.

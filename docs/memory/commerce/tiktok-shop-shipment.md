@@ -10,5 +10,5 @@ module: tiktok_shop
 - Refused with the reason in `last_error`: shipping type not SELLER (TikTok's carrier), no delivery option, no provider matches (the reason lists those offered), several match, TikTok's own refusal. 429 and faults wait.
 
 ## What is not verified?
-- Built in TT5 of `plans/sales-channels-global-steps.md` from Get Package Detail, Get Shipping Providers and Ship Package (202309, December 2026); orders: `tiktok-shop-orders.md`. Not tried live; unverified: the status after a self-shipment, whether TikTok takes a number the provider's format rejects (code 11028006).
+- Built in TT5 (`marketplace-tiktok.md`) from Get Package Detail, Get Shipping Providers and Ship Package (202309, December 2026); orders: `tiktok-shop-orders.md`. Not tried live; unverified: the status after a self-shipment, whether TikTok takes a number the provider's format rejects (code 11028006).
 - Fixtures `tests/fixtures/tiktok_shop/package-detail*.json`, `shipping-providers.json`, `ship-package.json`, `error-ship-package.json`; tests `tests/tiktok_shop_orders_test.php`.

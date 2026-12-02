@@ -22,7 +22,7 @@ module: amazon
 
 ## Where is it named?
 - `pg_connections_registry()['amazon']` (marketplaces, place `marketplace_settings.php`) covers the marketplace, connect provider and purpose; privacy inventory US with order data. The setup lines name the private developer registration, the roles, the 180-day secret rotation and the 30-day data rule.
-- Built in AZ1 of `plans/sales-channels-global.md`. Tests: `tests/amazon_test.php`, fixtures `tests/fixtures/amazon/` from Amazon's documentation.
+- Built in AZ1 (`marketplace-amazon.md`). Tests: `tests/amazon_test.php`, fixtures `tests/fixtures/amazon/` from Amazon's documentation.
 
 ## What is not verified?
 - Nothing was tried against Amazon. Whether a refresh token of a unified account answers in more than one region, and whether searchListingsItems refuses a wrong seller id with 403 or 400, shows on the owner's first try.
