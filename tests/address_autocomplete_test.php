@@ -411,3 +411,25 @@ function test_address_autocomplete_fill_state_matched_by_name_before_code()
 	$dotless = addr_test_fill_run(array('state' => array('value' => '', 'options' => array('' => '', 'Kırklareli' => 'Kırklareli'))), array('state' => 'Kirklareli', 'state_code' => '') + $boxes);
 	pg_assert_same('Kırklareli', $dotless['values']['state']);
 }
+
+// A picked address whose state the list does not hold must not keep the
+// state of the address picked before it: the customer would send Kadıköy to
+// Ankara. The list is emptied, so a required state is asked for again; an
+// answer with no state leaves the box as it was.
+function test_address_autocomplete_fill_unmatched_state_is_not_kept()
+{
+	$boxes = array('address_1' => 'Bağdat Caddesi 100', 'address_2' => '', 'city' => 'Kadıköy', 'state' => 'Istanbul Province', 'state_code' => '', 'zip_code' => '34728', 'country' => 'TR');
+	$list = array('value' => 'Ankara', 'options' => array('' => '', 'Ankara' => 'Ankara', 'İstanbul' => 'İstanbul'));
+
+	$result = addr_test_fill_run(array('shipping_address_1' => '', 'shipping_state' => $list), $boxes, 'shipping_');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['values']['shipping_state'], 'Ankara is not kept');
+	pg_assert_contains('change', implode(',', $result['events']['shipping_state']));
+
+	$none = addr_test_fill_run(array('shipping_state' => $list), array('state' => '') + $boxes, 'shipping_');
+	pg_assert_same('Ankara', $none['values']['shipping_state'], 'no state in the answer: as it was');
+}

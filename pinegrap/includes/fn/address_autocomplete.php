@@ -616,7 +616,9 @@ function pg_addr_throttled()
  * labels and the state pick list follow it; then the state, matched by
  * name, then by value (state_code; never on the panel's list of state ids,
  * where a provider's code such as Mapbox's "34" for İstanbul is another
- * state's id); a box the answer leaves empty keeps what
+ * state's id); a state the list does not hold empties the list, so the
+ * state of an address picked before is not kept; a box the answer leaves
+ * empty keeps what
  * was typed, and the second address line is filled only while it is empty.
  * The list is an ARIA combobox: arrow keys, Enter, Escape.
  *
@@ -652,7 +654,7 @@ function fill(f,p,b){var e=f.elements,c=e[p+"country"];
 if(c&&c.tagName==="SELECT"&&b.country){var was=c.value;if(pick(c,b.country,"")&&c.value!==was)fire(c,"change");}
 put(e[p+"address_1"],b.address_1);put(e[p+"address_2"],b.address_2,true);put(e[p+"city"],b.city);put(e[p+"zip_code"],b.zip_code);
 var ids=!e[p+"state"],s=e[p+"state"]||e[p+"state_id"];if(s&&!s.tagName&&s.length){s=Array.prototype.filter.call(s,function(x){return !x.hidden;})[0];}
-if(!s)return;if(s.tagName==="SELECT"){if(pick(s,ids?"":b.state_code,b.state))fire(s,"change");}else put(s,b.state);}
+if(!s)return;if(s.tagName==="SELECT"){if(pick(s,ids?"":b.state_code,b.state))fire(s,"change");else if((b.state||b.state_code)&&s.value!==""){s.value="";fire(s,"change");}}else put(s,b.state);}
 function hook(inp){if(inp.getAttribute("data-pg-addr-hooked"))return;var f=inp.form,m=/^(.*)address_1$/.exec(inp.name);if(!f||!m)return;
 inp.setAttribute("data-pg-addr-hooked","1");var p=m[1],id="pg-addr-list-"+(++n),list=document.createElement("ul"),items=[],act=-1,timer=0;
 list.id=id;list.setAttribute("role","listbox");list.setAttribute("aria-label",C.label);list.hidden=true;
