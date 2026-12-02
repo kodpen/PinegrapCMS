@@ -143,9 +143,11 @@ function pg_maintenance_tools_list($facts, $role)
 
         } elseif ($key === 'Write Permissions') {
 
-            // Only while something refuses, and only to an administrator: it
-            // changes who may write into the software directory.
-            if (($state !== 'ok') && ($role === 0)) {
+            // Only while something refuses (red: folders, amber: files), and
+            // only to an administrator: it changes who may write into the
+            // software directory. Grey is a scan that ran out of time with
+            // nothing refusing, so there is nothing to fix.
+            if ((($state === 'fail') || ($state === 'warn')) && ($role === 0)) {
                 $action = pg_maintenance_tool_job('write_permissions_repair', 'bi-wrench-adjustable', lang('Fix'), lang('Fixing'), lang('The permissions could not be changed.'),
                     lang('The folders and files the web server cannot write to will be set to 0777 / 0666. On a server shared with other accounts this lets them write there too; on a server that is yours alone it costs nothing.'),
                     lang('Sets every folder the web server cannot write into to 0777 and every such file to 0666, so that both the web server and your FTP or file manager user can replace them during an update. Entries that belong to another system user cannot be changed from here and are listed afterwards.'), true);

@@ -14367,6 +14367,15 @@ window.pgCodeEditorReady = function (markup, done) {
 
         pgInitInjected($pane);
 
+        // The Tools row of Updates and maintenance carries "Notifications on
+        // this device", drawn hidden. The push script reveals every
+        // .pg-push-row when it paints, and its paint ran at page load, before
+        // this pane existed; without a fresh one the line stayed hidden until
+        // the tab was left and came back to.
+        if ($pane.find('.pg-push-row').length && (typeof pg_push_refresh === 'function')) {
+            pg_push_refresh();
+        }
+
         // What the pane arrived holding, whole and control by control. Read
         // here and not a frame later: a fill that lands in between would become
         // the baseline, and then the next save would store it without anybody
