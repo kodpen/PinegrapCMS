@@ -258,6 +258,76 @@ function test_designer_part_loader_retries_after_a_failure()
 	pg_assert_same(array('unknown', 'empty'), $r[2], 'a part not handed over is refused');
 }
 
+// What a key pressed while a part with a text field loads does: a modifier
+// on its own passes, a character is kept (AltGr reports Ctrl and Alt, a
+// Mac's Option only Alt), Backspace takes one back, Escape cancels, any
+// other key and every Ctrl or Cmd shortcut is dropped (#12809).
+function test_designer_part_typeahead_key_kinds()
+{
+	$r = designer_parts_run(
+		'function k(key, o) { var e = { key: key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };'
+		. ' for (var n in (o || {})) e[n] = o[n]; return _sdTypeAheadKey(e); }'
+		. 'out([k("a"), k("A", { shiftKey: true }), k(" "), k("ş"), k("😀"), k("Shift"), k("Control"), k("Meta"), k("Alt")]);'
+		. 'out([k("@", { ctrlKey: true, altKey: true }), k("€", { altKey: true }), k("z", { ctrlKey: true }), k("f", { metaKey: true }), k("v", { ctrlKey: true })]);'
+		. 'out([k("Backspace"), k("Escape"), k("Enter"), k("Delete"), k("ArrowLeft"), k("Tab"), k("F5"), k("Process"), k("")]);'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array('text', 'text', 'text', 'text', 'text', 'pass', 'pass', 'pass', 'pass'), $r[0], 'characters are kept, modifiers pass');
+	pg_assert_same(array('text', 'text', 'drop', 'drop', 'drop'), $r[1], 'AltGr and Option characters are kept, shortcuts dropped');
+	pg_assert_same(array('back', 'cancel', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop', 'drop'), $r[2], 'Backspace, Escape, the rest dropped');
+}
+
+// Keys typed while the part loads never reach the editor's or the canvas's
+// handlers: once the part has opened its window the characters are in the
+// field, with an input event, and the listeners are gone. Escape closes the
+// window as it opens; a loaded part opens with no listener at all.
+function test_designer_part_call_typed_keeps_the_keys()
+{
+	$r = designer_parts_run(
+		'function makeWin() { var l = { keydown: [], keyup: [] }; return { l: l,'
+		. ' addEventListener: function (t, f, c) { if (c === true) l[t].push(f); },'
+		. ' removeEventListener: function (t, f, c) { l[t] = l[t].filter(function (g) { return g !== f; }); } }; }'
+		. 'var reached = [];'
+		. 'function fire(w, t, key, o) { var e = { type: t, key: key, code: "K" + key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, stopped: false,'
+		. ' preventDefault: function () { this.prevented = true; }, stopImmediatePropagation: function () { this.stopped = true; } };'
+		. ' for (var n in (o || {})) e[n] = o[n]; w.l[t].forEach(function (f) { f(e); }); if (!e.stopped) reached.push(t + ":" + key); }'
+		. 'var window = makeWin(); var cw = makeWin(); var canvasDoc = { defaultView: cw };'
+		. 'var events = []; var field = { value: "", focused: 0, focus: function () { this.focused++; },'
+		. ' setSelectionRange: function () {}, dispatchEvent: function (e) { events.push(e.type); } };'
+		. 'var asked = []; document.querySelector = function (s) { asked.push(s); return field; };'
+		. 'var calls = []; _sdPartApis.ai = { open: function () { calls.push("open"); }, close: function () { calls.push("close"); } };'
+		. 'var p = _sdPartCallTyped("ai", "open", [], "#sd-fr-find");'
+		. 'out([window.l.keydown.length, cw.l.keydown.length, window.l.keyup.length]);'
+		. 'fire(window, "keydown", "a"); fire(window, "keydown", "Shift"); fire(window, "keydown", "B", { shiftKey: true }); fire(cw, "keydown", "x");'
+		. 'fire(cw, "keydown", "Backspace"); fire(window, "keydown", "z", { ctrlKey: true }); fire(window, "keydown", "Delete"); fire(window, "keydown", "ç");'
+		. 'fire(window, "keyup", "a"); fire(window, "keyup", "Shift");'
+		. 'out([reached, calls]);'
+		. 'flush().then(function () { finish(0, true); return flush(); }).then(function () { finish(1, true); return p; })'
+		. '.then(function () { out([calls, field.value, events, field.focused, asked, window.l.keydown.length, cw.l.keydown.length, window.l.keyup.length]);'
+		. ' reached = []; fire(window, "keydown", "q"); out(reached);'
+		. ' var again = _sdPartCallTyped("ai", "open", [], "#sd-fr-find"); out(window.l.keydown.length); return again; })'
+		. '.then(function () { delete _sdParts.ai; calls = []; field.value = ""; events = [];'
+		. ' var q = _sdPartCallTyped("ai", "open", [], "#sd-fr-find"); fire(window, "keydown", "a"); fire(window, "keydown", "Escape"); fire(window, "keydown", "b");'
+		. ' return flush().then(function () { finish(2, true); return flush(); }).then(function () { finish(3, true); return q; }); })'
+		. '.then(function () { out([calls, field.value, events, window.l.keydown.length]); });'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_same(array(1, 1, 1), $r[0], 'the editor and the canvas listen while the part loads');
+	pg_assert_same(array(array('keydown:Shift', 'keyup:Shift'), array()), $r[1], 'only the modifier reached the handlers; nothing opened yet');
+	pg_assert_same(array(array('open'), 'aBç', array('input'), 1, array('#sd-fr-find'), 0, 0, 0), $r[2], 'the characters are in the field, the listeners gone');
+	pg_assert_same(array('keydown:q'), $r[3], 'keys reach the handlers again');
+	pg_assert_same(0, $r[4], 'a loaded part adds no listener');
+	pg_assert_same(array(array('open', 'close'), '', array(), 0), $r[5], 'Escape closes the window as it opens');
+}
+
 // The core's kit for the parts cut out of it: the keys of the object
 // _sdPartKit() builds, functions and state alike.
 function designer_parts_kit_keys()

@@ -225,7 +225,7 @@ function test_find_replace_content_level_words_only()
 function test_find_replace_opens_the_part()
 {
 	$src = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer.src.js');
-	pg_assert_true(strpos($src, "_sdPartCall('findreplace', 'open', [])") !== false, 'the window is the part findreplace');
+	pg_assert_true(strpos($src, "_sdPartCallTyped('findreplace', 'open', [], '#sd-fr-find')") !== false, 'the window is the part findreplace, keys typed while it loads kept for its Find field');
 	pg_assert_true(strpos($src, 'function _frReplaceAll') === false, 'the one-page replace left the core');
 
 	$part = file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/style_designer_findreplace.js');

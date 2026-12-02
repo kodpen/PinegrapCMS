@@ -87932,8 +87932,10 @@ const StyleDesigner = (function () {
         if (node.children) for (var i = 0; i < node.children.length; i++) _frWalk(node.children[i], fn);
     }
 
+    // On the first opening the part still loads: the keys typed meanwhile
+    // go into the Find field, never to the canvas shortcuts.
     function openFindReplaceModal() {
-        _sdPartCall('findreplace', 'open', []).catch(_sdPartFailed);
+        _sdPartCallTyped('findreplace', 'open', [], '#sd-fr-find').catch(_sdPartFailed);
     }
 
     // Notes popup — view/edit/delete a note on a single node
@@ -101489,6 +101491,87 @@ const StyleDesigner = (function () {
 
     function _sdPartFailed() {
         sdToast(esc(_sdT('This part of the editor could not be loaded. Check the connection and try again.')), 'error');
+    }
+
+    // What a key pressed while a part with a text field loads does
+    // (_sdPartCallTyped()): 'pass' a modifier on its own, which handlers
+    // follow down and up; 'text' a character, kept for the field (AltGr
+    // reports Ctrl and Alt together, a Mac's Option only Alt); 'back'
+    // Backspace, taking the last one back; 'cancel' Escape; 'drop' every
+    // other key and every Ctrl or Cmd shortcut, so no editor shortcut runs.
+    function _sdTypeAheadKey(e) {
+        var k = (e && typeof e.key === 'string') ? e.key : '';
+        if (k === 'Shift' || k === 'Control' || k === 'Alt' || k === 'Meta' || k === 'AltGraph' || k === 'CapsLock') return 'pass';
+        if (k === 'Escape') return 'cancel';
+        if (k === 'Backspace') return 'back';
+        var one = k.length === 1 || /^[\uD800-\uDBFF][\uDC00-\uDFFF]$/.test(k);
+        var altGr = !!(e.ctrlKey && e.altKey);
+        if (one && !e.metaKey && (altGr || !e.ctrlKey)) return 'text';
+        return 'drop';
+    }
+
+    // _sdPartCall() for a method that opens a window with a text field
+    // (selector `field`). Until the part has run, nothing has the focus to
+    // take typing, so the editor's and the canvas's key handlers would run
+    // their shortcuts on the letters (#12809). While it loads, keydown is
+    // caught first on both windows and its keyup with it: the characters
+    // are kept and written into the field once it is there, with an input
+    // event, as if typed; Escape closes the window as it opens. A loaded
+    // part is called at once.
+    function _sdPartCallTyped(name, method, args, field) {
+        if (_sdPartLoaded(name)) return _sdPartCall(name, method, args);
+        var typed = [], cancel = false, held = {};
+        var wins = [window];
+        var cw = (typeof canvasDoc !== 'undefined' && canvasDoc) ? canvasDoc.defaultView : null;
+        if (cw && cw !== window) wins.push(cw);
+        var down = function (e) {
+            var kind = _sdTypeAheadKey(e);
+            if (kind === 'pass') return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            held[e.code || e.key] = true;
+            if (cancel) return;
+            if (kind === 'text') typed.push(e.key);
+            else if (kind === 'back') typed.pop();
+            else if (kind === 'cancel') { cancel = true; typed = []; }
+        };
+        var up = function (e) {
+            var id = e.code || e.key;
+            if (!held[id]) return;
+            delete held[id];
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        };
+        wins.forEach(function (w) {
+            w.addEventListener('keydown', down, true);
+            w.addEventListener('keyup', up, true);
+        });
+        var stop = function () {
+            wins.forEach(function (w) {
+                w.removeEventListener('keydown', down, true);
+                w.removeEventListener('keyup', up, true);
+            });
+        };
+        return _sdPartCall(name, method, args).then(function (v) {
+            stop();
+            var api = _sdPartApis[name];
+            if (cancel) {
+                if (api && typeof api.close === 'function') api.close();
+                return v;
+            }
+            var inp = field ? document.querySelector(field) : null;
+            if (!inp) return v;
+            inp.focus();
+            if (typed.length) {
+                inp.value += typed.join('');
+                if (typeof inp.setSelectionRange === 'function') inp.setSelectionRange(inp.value.length, inp.value.length);
+                inp.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            return v;
+        }, function (err) {
+            stop();
+            throw err;
+        });
     }
 
     // What the parts cut out of this file may use: the editor's functions
