@@ -5,9 +5,9 @@
  * The Site Settings dialog's guard against password-manager fills
  * (assets/js/backend.src.js, pgSettingsModal) counts only a person: a
  * script's keydown, pointerdown, paste or drop is no gesture, a focus opens a
- * shut field only right after a trusted key or press, the focused field is
- * the operator's only when a person moved the focus there, and the press that
- * asked for a pane is forgotten once it is painted.
+ * shut field only right after a trusted key or press, a focus alone makes no
+ * fill the operator's (the shared rule: settings_drawer_autofill_test.php),
+ * and the press that asked for a pane is forgotten once it is painted.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -72,7 +72,7 @@ function test_settings_modal_autofill_focus_opens_only_after_a_person()
 	pg_assert_contains('((Date.now() - gesture) < 1200)', $listener, 'a focus right after a trusted gesture');
 	pg_assert_contains('(gestureKey || !gestureControl || (gestureControl === control))', $listener, 'a key, or a press on this field or on no field');
 	pg_assert_contains("if (led) {\n                unlatch(event.target);", $listener, 'only a led focus opens the field');
-	pg_assert_contains('focusControl = led ? control : null;', $listener, 'and only a led focus claims it');
+	pg_assert_false(strpos($listener, 'focusControl') !== false, 'a focus claims no field: a manager fills the field taking the focus (#13020)');
 	pg_assert_true(!preg_match('/^\s{12}unlatch\(event\.target\);/m', $listener), 'no focus opens a field unconditionally');
 }
 
@@ -82,8 +82,9 @@ function test_settings_modal_autofill_focus_alone_is_not_ownership()
 	$at = strpos($dialog, '    function sweep(');
 	$sweep = substr($dialog, (int) $at, (int) strpos($dialog, "\n    function ", (int) $at + 10) - $at);
 
-	pg_assert_contains('((control === document.activeElement) && (control === focusControl))', $sweep, 'the focused field counts when a person put the focus there');
-	pg_assert_true(strpos($sweep, '|| (control === document.activeElement)) {') === false, 'a script focus no longer makes a fill the operator\'s');
+	pg_assert_contains('hand.typed = typed.has(control);', $sweep, 'the field a person\'s own input reached counts');
+	pg_assert_contains('pgSettingsFill.owns(control, hand)', $sweep, 'the shared rule decides');
+	pg_assert_false(strpos($sweep, 'document.activeElement') !== false, 'the focus alone makes no fill the operator\'s');
 }
 
 function test_settings_modal_autofill_pane_forgets_the_press_that_asked_for_it()
@@ -94,7 +95,7 @@ function test_settings_modal_autofill_pane_forgets_the_press_that_asked_for_it()
 	pg_assert_true($hold !== false, 'the pane is held when it is painted');
 
 	$after = substr($dialog, (int) $hold, 600);
-	foreach (array('gesture = 0;', 'gestureControl = null;', 'gestureKey = false;', 'focusControl = null;') as $reset) {
+	foreach (array('gesture = 0;', 'gestureControl = null;', 'gestureKey = false;', 'gestureWriter = false;', 'typed.clear();') as $reset) {
 		pg_assert_contains($reset, $after, 'after the paint: ' . $reset);
 	}
 }

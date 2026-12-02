@@ -225,7 +225,8 @@ function pg_settings_modal_markup($user)
     data-pgsaved="' . h(lang('The Site Settings have been saved.')) . '"
     data-pgsearching="' . h(lang('Searching...')) . '"
     data-pgnohits="' . h(lang('No settings match.')) . '"
-    data-pgfilled="' . h(lang('A password manager filled in a field nobody was editing, so it has been put back.')) . '">
+    data-pgfilled="' . h(lang('A password manager filled in a field nobody was editing, so it has been put back.')) . '"
+    data-pgfilledlist="' . h(lang('Put back: {var:1}.')) . '">
 
             <aside class="pg-sm-side" id="pg_settings_modal_side">
                 <div class="pg-sm-brand pg-title-section">' . h(lang('Site Settings')) . '</div>

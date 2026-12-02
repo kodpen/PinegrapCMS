@@ -1,27 +1,29 @@
 ---
 name: settings-modal-autofill-restore
-description: Settings dialog defence against password-manager fills: hold()/review() restore, gesture-clock ownership, patrol() polling, three-restore limit.
+description: Settings defence against password-manager fills, dialog and page screens: hold/sweep restore, the gesture rule pgSettingsFill.owns(), patrol polling, the notice naming fields (#13020).
 ---
 
 ## Why are unchosen values put back instead of only not counted dirty?
-- Identity-filling managers (Kaspersky) ignore `autocomplete` and vendor opt-out attributes (Kuruluş Adresi 2 was filled in the field). Merely "not counting dirty" leaves the value on screen and it enters the database at the NEXT save, silently.
-- `hold()` keeps the value of every VISIBLE control when the pane arrives; `review()` writes an ownerless change back to its old value and says `say('filled')` once per pane.
-- Hidden controls are excluded: the token, the tag field's hidden input and a code field's textarea are written by this software; restoring them would be fighting ourselves.
-- A control that becomes visible later (operator opened a block) is taken into the list at every review with its current value; while closed it could not have been filled.
+- Identity-filling managers (Kaspersky) ignore `autocomplete` and vendor opt-outs. Merely "not counting dirty" leaves the value on screen and it enters the database at the next save.
+- The dialog's `hold()` and the page guard's `hold()` keep every non-hidden control of `form.elements` (cards and drawers); `sweep()` writes an ownerless change back. A shut textarea is left out (code editors write it).
+- The page guard holds after the page's ready handlers (`setTimeout` 0), so `pgSettingsRestore`'s typed values after a refused save are kept.
 
-## Who owns a change?
-- Ownership is decided by the clock: a hand gesture within the last 1200 ms. Which control was pressed is ignored, because often it is another control (operator presses "Üret", value appears in an untouched field).
-- `pointerdown` and `keydown` are listened on the document in the CAPTURE phase: a card's own dialog lives in the box beside the settings dialog and a file picker elsewhere, yet pressing in both is working on this pane.
-- Only trusted events count (`event.isTrusted`; for `paste`/`drop` the jQuery `originalEvent`). A password manager focused the box with `focus()`, then dispatched its own `keydown`, `input` and `change`: the keydown restarted the clock and "admin" stayed in five Accounts and sign-in boxes, the pane asking to be saved (#9086).
-- The focused control is the operator's only when a person moved the focus there (`focusControl`, set by a focusin led by a trusted gesture), not merely `document.activeElement`: the manager focuses the box it fills.
-- When a pane is painted the clock and the claimed controls are cleared: the press that asked for the pane was made on another one and must not cover a fill landing a moment later.
+## Who owns a change? (`pgSettingsFill.owns()`)
+- The control a trusted `beforeinput` reached (typing, paste, drop, an input method) since it was last held: a fill raises none.
+- The control the last trusted key or press landed on, however long ago, while it keeps the focus (a native select browsed for seconds).
+- Any other control only within 1200 ms of a gesture that landed on a widget that writes fields: a button ("Generate"), a card, a picker, a select, a box to tick, no control at all. A press or a Tab into a TEXT field makes only that field the operator's.
+- A focus alone claims nothing. #13020: a password manager filled Hostname and Username of "How should system e-mail leave?" when a field took the focus; the old rule adopted every change within 1200 ms of any gesture.
+- A card's script that writes with nobody's hand on the page calls `pgSettingsAdopt(list)` (dialog and page).
+- Only trusted events count. A manager focused the box with `focus()` and dispatched its own `keydown`, `input` and `change` (#9086).
+- When a dialog pane is painted the gesture, the landed control and the typed set are cleared.
 
 ## What if the filler fires no event?
-- Kaspersky writes the value straight onto the control: no `input`, no `change`, so every event-bound listener sleeps. While the dialog is open `patrol()` polls every 600 ms.
-- Polling is one string comparison per visible control; the expensive half (pushing code fields to textarea and serializing the form) runs only on a tick that really found something.
-- Polling withdraws while the operator works (gesture within 1200 ms), because `review()` is running then anyway.
+- Kaspersky writes the value with no event. `patrol()` polls every 600 ms (dialog while open; the page always), standing down within 1200 ms of a gesture.
 
-## What happens when a manager keeps rewriting a restored field?
-- A field restored three times is left alone on screen but not sent: a manager that rewrites as you restore would make it flicker while the dialog is open. After the third restore the value stays on screen and `save()` returns it to its held value right BEFORE serializing. What shows on screen is debatable; what enters the database is not.
+## What does the operator see?
+- One notice per newly put-back field, naming them: `data-pgfilled` + `data-pgfilledlist` ("Put back: {var:1}.") on the dialog and on `#pg_settings_page_form`; the dialog's notice box, a warning toast on the page.
 
-Related: docs/memory/ui/settings-modal-autofill-lock.md
+## What if a manager keeps rewriting?
+- Every rewrite is put back. Right before the dialog's save (`harden()`) and the page's submit, a field put back before and changed again returns to its held value.
+
+Related: settings-modal-autofill-lock.md

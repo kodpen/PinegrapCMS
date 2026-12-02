@@ -79,7 +79,9 @@ function pg_settings_fragment($key, $user, $liveform)
         // inside the pane: a Bootstrap modal nested in another modal shares the
         // outer one's backdrop and ends up behind it, so the browser puts these
         // on the body instead.
-        'modals'   => implode('', $pg_settings_modals),
+        // Stamped like the cards: a drawer's Hostname, Username and Password
+        // read as a sign-in form to a password manager (#13020).
+        'modals'   => pg_settings_stamp_autocomplete(implode('', $pg_settings_modals)),
         'scripts'  => implode('', $pg_settings_scripts),
         'head'     => $pg_settings_head,
         // From the accessor, not from $row: the cards read the config row by
@@ -87,52 +89,6 @@ function pg_settings_fragment($key, $user, $liveform)
         'meta'     => pg_settings_last_modified(pg_settings_config_row()),
         'sections' => $category['sections'],
     );
-}
-
-
-/**
- * Mark every control the screen draws as not-to-be-autofilled.
- *
- * The two decoy fields in the form absorb the browser's username and password
- * guess, which is what the single screen relied on. They are not enough on
- * their own: a password manager will also put the saved username into a field
- * it reads as an e-mail address, and on these screens that lands in the support
- * address or the store address, is saved with everything else, and nobody
- * notices until mail stops arriving.
- *
- * One pass rather than 258 attributes, so a control added later is covered
- * without anyone having to remember. A control that already says what it wants
- * keeps what it says.
- *
- * "off" alone is ignored by Chrome on fields it is confident about; a token it
- * does not know is respected, and every browser treats an unknown token as off.
- *
- * @param string $html
- * @return string
- */
-function pg_settings_stamp_autocomplete($html)
-{
-    // The opt-outs the password managers publish. Each one is that vendor's
-    // own attribute, and a manager that does not know an attribute ignores it,
-    // so they are all stamped together. They are the polite half of the
-    // defence only: a manager is free to ignore all of it, and Kaspersky does
-    // -- what actually keeps an unasked-for value out of the database is the
-    // dialog putting it back (pgSettingsModal, review()).
-    $ignore = ' data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"';
-
-    return preg_replace_callback(
-        '/<(input|select|textarea)\b([^>]*)>/i',
-        function ($match) use ($ignore) {
-
-            $attributes = $match[2];
-
-            if (stripos($attributes, 'autocomplete=') === false) {
-                $attributes = ' autocomplete="pg-no-autofill"' . $attributes;
-            }
-
-            return '<' . $match[1] . $ignore . $attributes . '>';
-        },
-        $html);
 }
 
 

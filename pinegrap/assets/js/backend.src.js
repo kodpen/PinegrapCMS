@@ -12574,6 +12574,182 @@ function pgInitInjected(scope) {
 
 
 /* ────────────────────────────────────────────────────────────────────────────
+   WHO WROTE INTO A SETTINGS FIELD
+   ────────────────────────────────────────────────────────────────────────────
+   The part of the autofill defence the Settings dialog (pgSettingsModal) and a
+   settings page (settings_<key>.php, form pg_settings_page_form) share: which
+   control a gesture landed on, which fields are held shut until a person
+   reaches for them, and whose a change is. Every control of the form counts,
+   wherever it is drawn -- a card, a drawer, a sheet -- because both read
+   form.elements, which holds a drawer's form= fields too.
+   ──────────────────────────────────────────────────────────────────────────── */
+var pgSettingsFill = (function () {
+
+    var WINDOW = 1200;  // ms a gesture covers a change it did not land on
+
+    // Input types a fill cannot reach or that a person never types into.
+    var UNTYPED = '|checkbox|radio|file|color|range|button|submit|reset|image|hidden|';
+
+
+    /**
+     * The form control a gesture landed on, if it landed on one. A click on a
+     * label or on the arrow inside a field is a click on the field.
+     */
+    function controlOf(target) {
+
+        if (!target || !target.closest) {
+            return null;
+        }
+
+        var control = target.closest('input, select, textarea');
+
+        if (control) {
+            return control;
+        }
+
+        var label = target.closest('label');
+
+        return (label && label.control) ? label.control : null;
+    }
+
+
+    /**
+     * A field a person types into (and a password manager writes into).
+     */
+    function textField(control) {
+
+        if (!control || !control.tagName) {
+            return false;
+        }
+
+        if (control.tagName === 'TEXTAREA') {
+            return true;
+        }
+
+        return (control.tagName === 'INPUT')
+            && (UNTYPED.indexOf('|' + String(control.type || 'text').toLowerCase() + '|') < 0);
+    }
+
+
+    /**
+     * Does a gesture that landed here write into other fields? A button, a
+     * card, a picker, a select, a box to tick, or no control at all ("Generate",
+     * the image picker, a ways card) may; a text field only writes itself.
+     * A press or a Tab in a text field is the operator reaching for THAT field:
+     * a password manager fills when a field takes the focus, and writes its
+     * neighbours in the same moment.
+     */
+    function writes(landed) {
+
+        return !textField(landed);
+    }
+
+
+    /**
+     * Whose is a change? The pure rule both guards ask, field by field.
+     *
+     * @param {Element} control the control whose value changed
+     * @param {{age: number, landed: ?Element, writer: boolean, typed: boolean}} hand
+     *     age: ms since the last trusted gesture (Infinity for none);
+     *     landed: the control that gesture landed on while it keeps the focus;
+     *     writer: whether that gesture landed on a widget that writes fields;
+     *     typed: a trusted beforeinput (typing, paste, drop, an input method)
+     *     reached this control since its value was last held
+     * @return {boolean} true: the operator's, adopt it; false: put it back
+     */
+    function owns(control, hand) {
+
+        if (hand.typed) {
+            return true;
+        }
+
+        // The control the gesture landed on is the operator's however long
+        // they take: a native select browsed for seconds sends nothing between
+        // the press that opened it and the change that closes it.
+        if (hand.landed && (hand.landed === control)) {
+            return true;
+        }
+
+        return hand.writer && (hand.age < WINDOW);
+    }
+
+
+    /**
+     * Hold a text field shut until somebody reaches for it: autofill and the
+     * password managers skip a read-only field. Set from the script and never
+     * from the server, so a broken script leaves the field open, not locked.
+     * A field the screen itself made read-only keeps it: the mark says who
+     * shut it.
+     */
+    function latch(control) {
+
+        if (!textField(control) || control.readOnly || control.disabled) {
+            return;
+        }
+
+        control.readOnly = true;
+        control.setAttribute('data-pgro', '');
+    }
+
+
+    /**
+     * And open it, at the first sign of a person.
+     */
+    function unlatch(target) {
+
+        var control = (target && target.closest) ? target.closest('[data-pgro]') : null;
+
+        if (!control) {
+            return;
+        }
+
+        control.readOnly = false;
+        control.removeAttribute('data-pgro');
+    }
+
+
+    /**
+     * The name the operator reads beside a control, for the notice that names
+     * what was put back.
+     */
+    function label(control) {
+
+        var text = '';
+
+        if (control.labels && control.labels.length) {
+            text = control.labels[0].textContent;
+        }
+
+        text = String(text || control.getAttribute('aria-label') || control.getAttribute('placeholder') || control.name || '');
+
+        return text.replace(/\s+/g, ' ').replace(/[\s*:]+$/, '').trim();
+    }
+
+
+    /**
+     * "Put back: Hostname, Username." from the server's sentence.
+     */
+    function named(sentence, names) {
+
+        return (sentence && names.length) ? String(sentence).replace('{var:1}', names.join(', ')) : '';
+    }
+
+
+    return {
+        WINDOW: WINDOW,
+        controlOf: controlOf,
+        textField: textField,
+        writes: writes,
+        owns: owns,
+        latch: latch,
+        unlatch: unlatch,
+        label: label,
+        named: named
+    };
+})();
+
+
+/* ────────────────────────────────────────────────────────────────────────────
    THE SETTINGS MODAL
 
    Site Settings is not a page any more. The gear in the header opens it over
@@ -12622,7 +12798,9 @@ var pgSettingsModal = (function () {
     var gesture = 0;            // when a person last did something in here
     var gestureControl = null;  // and which control they did it to
     var gestureKey = false;     // and whether it was a key rather than a press
-    var focusControl = null;    // the control a person moved the focus to
+    var gestureWriter = false;  // and whether it landed on a widget that writes fields
+    var typed = new Set();      // controls a trusted beforeinput reached (typing, paste)
+    var filled = [];            // the names of the fields put back on this pane
     var touched = false;        // and whether that ever changed anything
     var warned = false;         // a fill has been reported on this pane
     var reviewing = 0;
@@ -12906,6 +13084,7 @@ var pgSettingsModal = (function () {
             leaving = false;
             touched = false;
             warned = false;
+            filled = [];
             baseline = '';
             held = null;
             heldSet = null;
@@ -13110,6 +13289,7 @@ var pgSettingsModal = (function () {
             gesture = Date.now();
             gestureControl = controlOf(event.target);
             gestureKey = false;
+            gestureWriter = pgSettingsFill.writes(gestureControl);
             review();
         }, true);
 
@@ -13121,7 +13301,20 @@ var pgSettingsModal = (function () {
             gesture = Date.now();
             gestureControl = controlOf(event.target);
             gestureKey = true;
+            gestureWriter = pgSettingsFill.writes(gestureControl);
             review();
+        }, true);
+
+        // The browser announces a person's own edit of a field -- a key, a
+        // paste, a drop, an input method -- with a trusted beforeinput that
+        // names its inputType; a fill raises none. That field's next change
+        // is the operator's, whatever the clock says.
+        document.addEventListener('beforeinput', function (event) {
+            var control = event.isTrusted ? controlOf(event.target) : null;
+
+            if (control) {
+                typed.add(control);
+            }
         }, true);
 
         // Reaching a field with the keyboard is reaching for it too, and the
@@ -13140,10 +13333,13 @@ var pgSettingsModal = (function () {
             var led = ((Date.now() - gesture) < 1200)
                 && (gestureKey || !gestureControl || (gestureControl === control));
 
+            // A led focus opens the field; it does not make what lands in it
+            // the operator's. A password manager fills the field that takes
+            // the focus: a key or a press ON it, or a trusted beforeinput,
+            // does that (sweep()).
             if (led) {
                 unlatch(event.target);
             }
-            focusControl = led ? control : null;
 
             // Leaving a control ends the operator's claim on it. The claim
             // exists so that a field being worked in is not overruled while
@@ -13161,6 +13357,7 @@ var pgSettingsModal = (function () {
             gesture = Date.now();
             gestureControl = controlOf(document.activeElement);
             gestureKey = false;
+            gestureWriter = false;
             review();
         });
 
@@ -13640,19 +13837,7 @@ var pgSettingsModal = (function () {
      */
     function controlOf(target) {
 
-        if (!target || !target.closest) {
-            return null;
-        }
-
-        var control = target.closest('input, select, textarea');
-
-        if (control) {
-            return control;
-        }
-
-        var label = target.closest('label');
-
-        return (label && label.control) ? label.control : null;
+        return pgSettingsFill.controlOf(target);
     }
 
 
@@ -13763,21 +13948,7 @@ var pgSettingsModal = (function () {
      */
     function latch(control) {
 
-        if ((control.tagName !== 'INPUT') && (control.tagName !== 'TEXTAREA')) {
-            return;
-        }
-
-        if (control.readOnly || control.disabled) {
-            return;
-        }
-
-        if ((control.tagName === 'INPUT')
-            && ('|checkbox|radio|file|color|range|button|submit|reset|image|'.indexOf('|' + control.type + '|') >= 0)) {
-            return;
-        }
-
-        control.readOnly = true;
-        control.setAttribute('data-pgro', '');
+        pgSettingsFill.latch(control);
     }
 
 
@@ -13786,14 +13957,7 @@ var pgSettingsModal = (function () {
      */
     function unlatch(target) {
 
-        var control = (target && target.closest) ? target.closest('[data-pgro]') : null;
-
-        if (!control) {
-            return;
-        }
-
-        control.readOnly = false;
-        control.removeAttribute('data-pgro');
+        pgSettingsFill.unlatch(target);
     }
 
 
@@ -13831,13 +13995,14 @@ var pgSettingsModal = (function () {
      * Walk the pane once: adopt what the operator did, put back what they did
      * not.
      *
-     * Did a person cause this? Nothing in the change itself says so, but the
-     * clock does: a fill arrives on its own, seconds after the pane was painted
-     * and with nobody having touched anything. A fill the operator asked for --
-     * clicking the manager's own icon inside the field -- lands inside the
-     * window and counts as theirs, which is right: they asked for it. So do the
-     * buttons a card publishes ("Generate", the image picker), which write into
-     * a field a moment after the click that ran them.
+     * Did a person cause this? Nothing in the change itself says so, but where
+     * the last gesture landed and how old it is do: a fill arrives on its own,
+     * after the pane was painted or the moment a field takes the focus. A fill
+     * the operator asked for -- clicking the manager's own icon inside the
+     * field -- lands on that field and counts as theirs, which is right: they
+     * asked for it. So do the buttons a card publishes ("Generate", the image
+     * picker), which write into a field a moment after the click that ran
+     * them.
      *
      * @return number how many were put back
      */
@@ -13847,7 +14012,12 @@ var pgSettingsModal = (function () {
             return 0;
         }
 
-        var mine = (Date.now() - gesture) < 1200;
+        var hand = {
+            age: gesture ? (Date.now() - gesture) : Infinity,
+            landed: gestureControl,
+            writer: gestureWriter,
+            typed: false
+        };
         var putback = 0;
 
         for (var i = 0; i < held.length; i++) {
@@ -13858,21 +14028,20 @@ var pgSettingsModal = (function () {
                 continue;
             }
 
-            // The clock is not the whole answer. A native <select> the
-            // operator opens and reads through -- the hour list on the
-            // overdue card runs to twenty-four entries -- sends the page
-            // nothing between the click that opened it and the change that
-            // closes it, so a browse of more than a second looked like a fill
-            // and the choice was put back under the operator's eyes. A
-            // control they are working in is theirs however long they take:
-            // the one the last gesture landed on, or the one that has focus.
-            // A fill into some other field, which is the whole point of this
-            // machinery, still has nobody's hand on it. The focus counts only
-            // when a person moved it there: a password manager focuses the
-            // field it is about to fill.
-            if (mine || (control === gestureControl)
-                || ((control === document.activeElement) && (control === focusControl))) {
+            // Whose the change is: pgSettingsFill.owns(). The field a key, a
+            // press or a person's own input landed on is theirs however long
+            // they take (a native select browsed for seconds sends nothing
+            // until it closes). Another field is theirs only while a gesture
+            // that writes fields is fresh -- "Generate", a picker, a ways card
+            // -- not after a press or a Tab into a text field: a password
+            // manager fills the field taking the focus and its neighbours in
+            // the same moment (Hostname and Username of the system e-mail
+            // drawer read "admin", #13020).
+            hand.typed = typed.has(control);
+
+            if (pgSettingsFill.owns(control, hand)) {
                 held[i][1] = valueOf(control);
+                typed.delete(control);
                 touched = true;
                 continue;
             }
@@ -13886,6 +14055,13 @@ var pgSettingsModal = (function () {
 
             putBack(held[i]);
             putback++;
+
+            var name = pgSettingsFill.label(control);
+
+            if (name && (filled.indexOf(name) < 0)) {
+                filled.push(name);
+                warned = false;
+            }
         }
 
         return putback;
@@ -13921,7 +14097,7 @@ var pgSettingsModal = (function () {
 
             if (sweep() && !warned) {
                 warned = true;
-                notice(say('filled'), true);
+                notice(filledSentence(), true);
             }
 
             controls().forEach(keep);
@@ -13946,6 +14122,18 @@ var pgSettingsModal = (function () {
      * operator is working the timer stands down -- their own events are already
      * driving review().
      */
+    /**
+     * The notice of a fill put back, naming the fields: "… so it has been put
+     * back. Put back: Hostname, Username."
+     */
+    function filledSentence() {
+
+        var list = pgSettingsFill.named(say('filledlist'), filled);
+
+        return say('filled') + (list ? ' ' + list : '');
+    }
+
+
     function patrol() {
 
         if (!held || ((Date.now() - gesture) < 1200)) {
@@ -13958,7 +14146,7 @@ var pgSettingsModal = (function () {
 
         if (!warned) {
             warned = true;
-            notice(say('filled'), true);
+            notice(filledSentence(), true);
         }
 
         setDirty(touched && (snapshot() !== baseline));
@@ -14633,7 +14821,9 @@ window.pgCodeEditorReady = function (markup, done) {
         gesture = 0;
         gestureControl = null;
         gestureKey = false;
-        focusControl = null;
+        gestureWriter = false;
+        typed.clear();
+        filled = [];
 
         $(el).find('.pg-sm-link[data-pane]').each(function () {
             this.classList.toggle('is-active', this.getAttribute('data-pane') === key);
@@ -16006,6 +16196,272 @@ window.pgSettingsRestore = function (form, data) {
         first.focus();
     }
 };
+
+
+/* ---------------------------------------------------------------------------
+ * A settings page's guard against a password manager's fill.
+ *
+ * settings_<key>.php draws the same cards and drawers as the Settings dialog
+ * and posts them natively (form pg_settings_page_form). A manager that took a
+ * drawer's Hostname, Username and Password for a sign-in form wrote the saved
+ * user name ("admin") into Hostname and Username, and the next Save of the
+ * screen stored it (#13020). The page gets the dialog's defence: every text
+ * field of the form -- card, drawer or sheet, all in form.elements -- is held
+ * shut until a person reaches for it, and a change nobody made is put back
+ * and named in a notice. Whose a change is: pgSettingsFill.owns().
+ * ------------------------------------------------------------------------- */
+(function () {
+
+    var form = null;
+    var held = null;            // [control, value, times put back]
+    var heldSet = null;
+    var gesture = 0;            // when a person last did something
+    var landed = null;          // the control it landed on, while it keeps the focus
+    var writer = false;         // whether it landed on a widget that writes fields
+    var typed = new Set();      // controls a trusted beforeinput reached
+    var filled = [];            // the names of the fields put back
+    var reviewing = 0;
+
+    function valueOf(control) {
+
+        if ((control.type === 'checkbox') || (control.type === 'radio')) {
+            return control.checked ? '1' : '';
+        }
+
+        return String(control.value);
+    }
+
+    function putBack(entry) {
+
+        if ((entry[0].type === 'checkbox') || (entry[0].type === 'radio')) {
+            entry[0].checked = (entry[1] === '1');
+        } else {
+            entry[0].value = entry[1];
+        }
+    }
+
+    // As the dialog's keep(): a hidden control and a shut textarea are
+    // written by this software (tokens, tag fields, code editors).
+    function keep(control) {
+
+        if (!held || (control.type === 'hidden') || heldSet.has(control)) {
+            return;
+        }
+
+        if ((control.offsetParent === null) && (control.tagName === 'TEXTAREA')) {
+            return;
+        }
+
+        heldSet.add(control);
+        held.push([control, valueOf(control)]);
+        pgSettingsFill.latch(control);
+    }
+
+    function controls() {
+
+        return form ? Array.prototype.slice.call(form.elements) : [];
+    }
+
+    function mine(target) {
+
+        return !!(form && target && (target.form === form));
+    }
+
+    function sweep() {
+
+        if (!held) {
+            return 0;
+        }
+
+        var hand = { age: gesture ? (Date.now() - gesture) : Infinity, landed: landed, writer: writer, typed: false };
+        var putback = 0;
+
+        for (var i = 0; i < held.length; i++) {
+
+            var control = held[i][0];
+
+            if (!control.form || (valueOf(control) === held[i][1])) {
+                continue;
+            }
+
+            hand.typed = typed.has(control);
+
+            if (pgSettingsFill.owns(control, hand)) {
+                held[i][1] = valueOf(control);
+                typed.delete(control);
+                continue;
+            }
+
+            held[i][2] = (held[i][2] || 0) + 1;
+            putBack(held[i]);
+            putback++;
+
+            var name = pgSettingsFill.label(control);
+
+            if (name && (filled.indexOf(name) < 0)) {
+                filled.push(name);
+            }
+        }
+
+        if (putback) {
+            say();
+        }
+
+        return putback;
+    }
+
+    // One warning toast, naming every field put back so far; the toast stack
+    // keeps a single copy of the same text.
+    function say() {
+
+        if (typeof window.pgToast !== 'function') {
+            return;
+        }
+
+        var list = pgSettingsFill.named(form.getAttribute('data-pgfilledlist'), filled);
+
+        window.pgToast({
+            message: (form.getAttribute('data-pgfilled') || '') + (list ? ' ' + list : ''),
+            variant: 'warning'
+        });
+    }
+
+    function review() {
+
+        window.clearTimeout(reviewing);
+        reviewing = window.setTimeout(function () {
+            sweep();
+            controls().forEach(keep);
+        }, 120);
+    }
+
+    function hold() {
+
+        held = [];
+        heldSet = new Set();
+        controls().forEach(keep);
+    }
+
+    function start() {
+
+        form = document.getElementById('pg_settings_page_form');
+
+        if (!form) {
+            return;
+        }
+
+        // Shut at once, held once the page's ready handlers have run: a
+        // refused save's typed values (pgSettingsRestore) and a card's own
+        // set-up are the page's, not a fill.
+        controls().forEach(pgSettingsFill.latch);
+        window.setTimeout(hold, 0);
+
+        // Only a trusted event is a person: a manager focuses a field and
+        // dispatches a keydown of its own before it writes.
+        var gestureKey = false;
+        var hand = function (event, key) {
+
+            if (!event.isTrusted) {
+                return;
+            }
+
+            pgSettingsFill.unlatch(event.target);
+            gesture = Date.now();
+            landed = pgSettingsFill.controlOf(event.target);
+            writer = pgSettingsFill.writes(landed);
+            gestureKey = key;
+            review();
+        };
+
+        document.addEventListener('pointerdown', function (event) { hand(event, false); }, true);
+        document.addEventListener('keydown', function (event) { hand(event, true); }, true);
+
+        // A focus opens a shut field only right after a person's key, or a
+        // press on that field or on no field (a tag box, a select2 box).
+        // Leaving the control the gesture landed on ends its claim.
+        document.addEventListener('focusin', function (event) {
+
+            var control = pgSettingsFill.controlOf(event.target);
+
+            if (((Date.now() - gesture) < pgSettingsFill.WINDOW)
+                && (gestureKey || !landed || (landed === control))) {
+                pgSettingsFill.unlatch(event.target);
+            }
+
+            if (control !== landed) {
+                landed = null;
+            }
+        }, true);
+
+        document.addEventListener('beforeinput', function (event) {
+
+            var control = event.isTrusted ? pgSettingsFill.controlOf(event.target) : null;
+
+            if (control && mine(control)) {
+                typed.add(control);
+            }
+        }, true);
+
+        document.addEventListener('paste', function (event) {
+            if (event.isTrusted && mine(document.activeElement)) {
+                gesture = Date.now();
+                landed = document.activeElement;
+                writer = false;
+                gestureKey = false;
+            }
+        }, true);
+
+        document.addEventListener('input', function (event) { if (mine(event.target)) { review(); } }, true);
+        document.addEventListener('change', function (event) { if (mine(event.target)) { review(); } }, true);
+
+        // Kaspersky writes the value onto the control and raises nothing.
+        window.setInterval(function () {
+            if (held && (!gesture || ((Date.now() - gesture) >= pgSettingsFill.WINDOW))) {
+                sweep();
+            }
+        }, 600);
+
+        // The last moment: a value a manager wrote back after being put back
+        // is not posted. The operator's own edits were adopted as made.
+        form.addEventListener('submit', function () {
+
+            if (!held) {
+                return;
+            }
+
+            for (var g = 0; g < held.length; g++) {
+                if (held[g][2] && (valueOf(held[g][0]) !== held[g][1])) {
+                    putBack(held[g]);
+                }
+            }
+        }, true);
+
+        // A card's script that writes a field with nobody's hand on the page
+        // says so, as in the dialog.
+        var dialogAdopt = window.pgSettingsAdopt;
+
+        window.pgSettingsAdopt = function (list) {
+
+            if (typeof dialogAdopt === 'function') {
+                dialogAdopt(list);
+            }
+
+            if (!held) {
+                return;
+            }
+
+            Array.prototype.forEach.call(list || [], function (control) {
+                for (var i = 0; i < held.length; i++) {
+                    if (held[i][0] === control) {
+                        held[i][1] = valueOf(control);
+                    }
+                }
+            });
+        };
+    }
+
+    $(start);
+})();
 
 
 // A settings page's own check before it posts (a pattern, a number's range):
