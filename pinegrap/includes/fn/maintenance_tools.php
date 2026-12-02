@@ -181,7 +181,11 @@ function pg_maintenance_tools_list($facts, $role)
             'name'   => $check['title'],
             'note'   => $check['value'],
             'hint'   => $check['message'],
-            'detail' => (isset($check['detail']) && is_array($check['detail'])) ? $check['detail'] : array(),
+            'detail' => (isset($check['detail']) && is_array($check['detail']))
+                ? array_map(function ($row) use ($role) {
+                    return pg_system_status_detail_for($row, $role);
+                }, $check['detail'])
+                : array(),
             'action' => $action,
         );
     }

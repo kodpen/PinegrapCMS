@@ -755,6 +755,26 @@ function pg_system_status_detail_row($detail_row)
 }
 
 /**
+ * A cached detail row made ready for one reader: an alert's row carries its
+ * code, not an address, as the checks are cached for every reader, and gets
+ * the link that reader may follow here, as on the bell
+ * (pg_ops_alert_row_href()).
+ *
+ * @param array      $detail_row a row of a check's 'detail'
+ * @param int|string $role       the reader's role
+ * @return array the row, with 'href' when it carried an alert's code
+ */
+function pg_system_status_detail_for($detail_row, $role)
+{
+    if (isset($detail_row['alert_code']) && function_exists('pg_ops_alert_row_href')) {
+        $alert_href = pg_ops_alert_row_href((string) $detail_row['alert_code'], $role, (defined('ECOMMERCE') && ECOMMERCE));
+        $detail_row['href'] = ($alert_href !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $alert_href : '';
+    }
+
+    return $detail_row;
+}
+
+/**
  * The checks in chip order: failed, warning, the priority checks that lead
  * when nothing is wrong, then the rest, each group in its given order. Pure.
  *
@@ -897,14 +917,7 @@ function pg_system_status_chips($reading_checks, $role, $detail_prefix = 'system
 
             foreach ($check_detail as $detail_row) {
 
-                // An alert's row carries its code, not an address: the
-                // checks are cached for every reader, so the link the
-                // reader may follow is chosen here, as the bell does.
-                if (isset($detail_row['alert_code']) && function_exists('pg_ops_alert_row_href')) {
-                    $alert_href = pg_ops_alert_row_href((string) $detail_row['alert_code'], $role, (defined('ECOMMERCE') && ECOMMERCE));
-                    $detail_row['href'] = ($alert_href !== '') ? OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/' . $alert_href : '';
-                }
-
+                $detail_row = pg_system_status_detail_for($detail_row, $role);
                 $check_rows .= pg_system_status_detail_row($detail_row);
             }
 
