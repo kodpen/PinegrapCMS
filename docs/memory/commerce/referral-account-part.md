@@ -21,6 +21,7 @@ module: widgets_referral
 ## What does the referrals list show?
 - `pg_referral_account_rows()`: the referral `commissions` rows of the customer's code, newest first, 50 at most, with the order's billing name. Shown for `ready`, `no_order` and `affiliate` alike once there is one; `ready` with none says "No referrals yet."
 - `pg_referral_account_view()` (pure): the friend only as initials (`pg_referral_initials()`, "A. K.", else "A friend"), the row's date, `paid` Rewarded (green), any other state Taken back (grey), the reward. Above it "Rewards earned" (kept rewards) and "Store credit earned" (their amounts; a taken-back reward counts in neither).
+- The two totals cover every referral row of the code (`pg_referral_account_totals()`, one GROUP BY status), not only the 50 listed (#12957): before, a customer with more referrals saw too little.
 - Money is minor units through `pg_money_text()` with the base currency, escaped once by the section.
 
 ## What does the designer draw?

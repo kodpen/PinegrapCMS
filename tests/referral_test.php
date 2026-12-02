@@ -555,3 +555,33 @@ function test_referral_check_self_by_the_contact_email()
 		'buyer'    => array('user_id' => 0, 'contact_id' => 0, 'email' => ''),
 	))), 'no e-mail on either side is not a match');
 }
+
+// "Rewards earned" and "Store credit earned" summed only the rows the part
+// lists, the newest 50: a customer with more referrals saw too little. The
+// totals come from every referral row of the code.
+function test_referral_account_view_totals_over_every_row()
+{
+	$money = function ($cents) {
+		return '₺' . number_format($cents / 100, 2, ',', '.');
+	};
+	$rows = array(
+		array('status' => 'paid', 'amount' => 5000, 'created_timestamp' => 1763600000, 'billing_first_name' => 'Ayşe', 'billing_last_name' => 'Kaya'),
+		array('status' => 'ineligible', 'amount' => 5000, 'created_timestamp' => 1763500000, 'billing_first_name' => '', 'billing_last_name' => ''),
+	);
+	$view = pg_referral_account_view($rows, $money, 'd.m.Y', array('rewarded' => 55, 'taken_back' => 4, 'earned' => 275000));
+
+	pg_assert_same(2, count($view['rows']), 'the listed rows');
+	pg_assert_same(55, $view['rewarded'], 'rewards kept, over every row');
+	pg_assert_same(4, $view['taken_back'], 'rewards taken back, over every row');
+	pg_assert_same(275000, $view['earned'], 'credit earned, over every row');
+	pg_assert_same('₺2.750,00', $view['earned_info'], 'formatted');
+
+	pg_assert_same(array('rewarded' => 3, 'taken_back' => 1, 'earned' => 12500), pg_referral_account_totals_from(array(
+		array('status' => 'paid', 'rows' => '3', 'amount' => '12500'),
+		array('status' => 'ineligible', 'rows' => '1', 'amount' => '5000'),
+	)), 'the totals of the grouped rows: paid kept, any other state taken back');
+	pg_assert_same(array('rewarded' => 0, 'taken_back' => 0, 'earned' => 0), pg_referral_account_totals_from(array()), 'none');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets_referral.php');
+	pg_assert_contains('pg_referral_account_totals($code)', $source, 'the part reads the totals of every row');
+}
