@@ -23,7 +23,7 @@ description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_imag
 - Only after an upload on this screen whose answer carries `too_small` (`markSmall()`); a reload or a pick from the library draws no mark. The other marks, Address and File is gone: `picture-tiles-menu.md`.
 
 ## What is left for the next steps?
-- PT4: the menu's file actions (Optimize, Scale down, Rotate, Edit picture).
+- The menu's file actions landed with PT4 (`picture-tiles-file-actions.md`); PT5 adds the switch to the options sheet.
 - The words the card's script says come from `pg_pb_picture_upload_labels()`, merged into both label lists (product screen and `pg_pb_render_image_picker_assets()`).
 
 Related: docs/memory/ui/picture-tiles-menu.md, docs/memory/ui/picture-tiles-upload-undo.md, docs/memory/plans/product-picture-tiles.md, docs/memory/ui/look-mark-over-picture.md, docs/memory/platform/image-panel-thumbnails.md
