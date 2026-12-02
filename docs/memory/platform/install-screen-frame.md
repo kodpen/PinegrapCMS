@@ -4,7 +4,7 @@ description: The installer's frame (ND4): top bar and language menu, step line, 
 module: install_first_day
 ---
 
-## Where is the screen drawn now?
+## Where is the screen drawn?
 - `includes/install/frame.php` (top bar, step line, panel, field, password, foot), `language.php`, `database.php`, `administrator.php`, `summary.php`; functions `pg_install_ui_*`. `install/index.php` calls them; the field names, the requests and the run are unchanged.
 - Style: the installer block at the end of `assets/css/backend.src.css`. Script: `assets/js/pg_install.js` (bundle `pg_install.min.js`); the step machine is still inline (`install-other-states.md`).
 - The Design step is `includes/install/design.php` (ND5, `install-design-step.md`); the run, the result and the restore way are `includes/install/run.php` (ND6, `install-run-screen.md`); the other states are `includes/install/states.php` (ND7, `install-other-states.md`).
@@ -21,7 +21,7 @@ module: install_first_day
 
 ## What does each step hold?
 - Language: tiles (Choice cards), the chosen one first; the server checks as one green "This server is ready" that opens the list, or the failing checks open with what to do and "All server checks" folded; "Restore a backup instead" opens `#pg_restore_way` (`install-run-screen.md`), "Install a new site instead" closes it and picks the new site. Open from the start for a chosen backup, an unfinished restore, or no starter on the server.
-- Database: server, name, user, password with show/hide. No port or table prefix: neither the installer nor `config.php` has one; the plan's "Advanced" fold was left out.
+- Database: server, name, user, password with show/hide. No port or table prefix: neither the installer nor `config.php` has one; there is no "Advanced" fold.
 - Administrator: site name, e-mail, user name, password with show/hide and strength. No confirm fields: `pg_install_fill_confirm_fields()` gives the server's confirm checks the asked value when a post lacks them (`$_POST` and `$_REQUEST`, which the form reads); the command line still posts both.
 - The old "Advanced Options" (system SMTP, e-mail campaign job) went: none of its values was written anywhere; only an SMTP host gated the confirmation e-mail, which is now never sent from the installer (the result says e-mail is set up in the settings).
 - Summary: value rows Language, Database, Administrator, Design (or Restored backup), each with Change (`.pg-install-change`); the foot's primary is `#submit`, labelled "Install".
@@ -29,4 +29,4 @@ module: install_first_day
 ## What pins it?
 - `tests/installer_frame_test.php`, `installer_five_steps_test.php`, `installer_wizard_a11y_test.php`, `install_first_day_test.php`.
 
-Related: docs/memory/platform/install-five-steps.md, docs/memory/ui/installer-wizard-a11y.md, docs/memory/plans/new-site-design-choice-screen.md
+Related: docs/memory/platform/install-overview.md, docs/memory/platform/install-five-steps.md, docs/memory/ui/installer-wizard-a11y.md

@@ -1,15 +1,15 @@
 ---
 name: design-template-install-at-setup
-description: Install wizard step "Site Tasarımı": two-request template install, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists.
+description: The installer's Design step installs a template: the two requests, StyleDesigner.starterTree() API, home/staff keys, starter removal and preview lists
 ---
 
-## How does the template step of the install wizard work?
-- Step 3 "Site Tasarımı": the starter site as-is, or a template from `pg_design_templates()`. Choosing a template removes the starter site's pages, page styles and records bound only to them, then its dead menu items, unused common regions and empty folders (`install-starter-leftovers.md`). The template is published as the new design, its home page the site's.
+## How does the installer's Design step install a template?
+- Step 4 "Design": a template from `pg_design_templates()`, the classic sample site (`standard`) or "later" (`install-design-later.md`). Choosing a template removes the starter site's pages, page styles and records bound only to them, then its dead menu items, unused common regions and empty folders (`install-starter-leftovers.md`). The template is published as the new design, its home page the site's.
 - The step's screen (tiles, chosen block, tour, width): `install-design-step.md`.
 
 ## Why are there two requests?
 - `pg_design_template_install()` does NOT run in the install request: it relies on constants `init.php` defines from config.
-- Install leaves a note (`data/temp/install_design_template.json`, hash of the key); the wizard fires a second request `install/index.php?install_action=design_template`. At the very top of the file this is handed to `includes/install_design_template.php`, where `init.php` loads (`NON_ROOT_INDEX`, `SOFTWARE_LANGUAGE` = initial language).
+- Install leaves an owed note (`install-owed-steps.md`) (`data/temp/install_design_template.json`, hash of the key); the wizard fires a second request `install/index.php?install_action=design_template`. At the very top of the file this is handed to `includes/install_design_template.php`, where `init.php` loads (`NON_ROOT_INDEX`, `SOFTWARE_LANGUAGE` = initial language).
 - Do not add install code in front of that branch.
 
 ## What must be remembered about starter widgets?

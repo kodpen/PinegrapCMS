@@ -19,7 +19,7 @@ module: install_first_day
 - The owed-run result screen (`install-owed-steps.md`, `#pg_install_owed`) is drawn by `includes/fn/install_owed.php` and was not changed.
 
 ## What does a fault show?
-- The red notice with what stopped (the failed version, "The installation stopped at version" or the upgrade's), the step's message and statement, then a filled **Try again** (`pg_install_retry()`, which posts the same form; every step can run again). `return_to_form()` adds a quiet "Installation" back to the steps. A second cut at the same point still offers **Continue** (`install-run-continues.md`).
+- The red notice with what stopped (the failed version, "The installation stopped at version" or the upgrade's), the step's message and statement, then a filled **Try again** (`pg_install_retry()`, which posts the same form; every step can run again). `return_to_form()` adds a quiet "Installation" back to the steps. A second cut at the same point still offers **Continue** (`install-owed-steps.md`).
 
 ## How does the restore way look?
 - "Restore a backup instead" opens `#pg_restore_way`: "Backups on this server" as radio rows (`.pg-install-backup`, the folder or archive name, then date · size · version, or why it cannot be restored as a disabled row), the first restorable one chosen on opening; under them the upload drop area, always shown when the screen was unlocked, otherwise the FTP note.

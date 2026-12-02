@@ -17,7 +17,7 @@ module: install_first_day
 - Upgrade done: one success block (Control Panel filled, View Site quiet) streamed or built by the script; a form posted without script gets `upgraded()` on a page of its own. Stopped: the fault with Try again; another run holding the lock: a warning with Refresh.
 - Demo notice: one state, "Back to the installer" filled. Reinstall question on the Summary: a red notice with the `pg-checkbox` box.
 
-## What did ND7 leave?
-- The step machine (about 1,400 lines with 90 `lang()` strings put in by PHP) is still the page's inline script; moving it into `pg_install.js` alone is over one step's size. The architect is asked to cut it as a step of its own.
+## What is still inline?
+- The step machine (about 1,400 lines with 90 `lang()` strings put in by PHP) is still the page's inline script; moving it into `pg_install.js` alone is over one step's size and is no step of any plan yet. The design tiles' markup is also still built in `install/index.php` and handed to `pg_install_ui_design_step()`.
 
 Related: docs/memory/platform/install-screen-frame.md, docs/memory/platform/install-run-screen.md, docs/memory/platform/install-existing-site-warning.md
