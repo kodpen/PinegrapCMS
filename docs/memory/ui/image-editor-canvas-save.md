@@ -10,7 +10,8 @@ module: image_editor
 - The vignette covers the picture only, in the preview (`placeVignette()`) and the save.
 
 ## What happens to pictures from this computer?
-- `addPicture()` keeps `fileName` and turns any type but PNG or JPEG into PNG. A save sends each image layer with a data: src and no `fileId` as `pictures` [{id, data, name}] for replace, new and a canvas's copy; a photo's copy sends none and keeps none (it keeps no document: the pictures are in its pixels).
+- `addPicture()` keeps `fileName` and turns any type but PNG or JPEG into PNG. A save sends each image or frame layer with a data: src and no `fileId`, in every scene (`M.animPictures()`), as `pictures` [{id, data, name}] for replace, new and a canvas's copy; a photo's copy sends none and keeps none (it keeps no document: the pictures are in its pixels).
+- Before 2026-12-02 only the open scene's were sent: a closed scene's picture stayed a data: address, the document could not be kept (`pg_file_versions_doc_storable()`) and the saved .pptx or .png no longer opened with its layers ("This file cannot be opened in the Artifact Canvas.").
 - After the file is written `pg_image_editor_pictures_saved()` keeps each as its own `files` row in the target folder, through the site's upload cap (`pg_image_upload_cap_apply()`, as a File Manager upload), points the document's layer at it (`src`, `fileId`) before the version keeps it, and answers `pictures` (layer id => {id, url}); `takePictures()` updates the editor. Nothing is sent before Save, so a cancelled edit leaves no file.
 
 ## How does a canvas keep its document in Files? (holder's review on #4741)
