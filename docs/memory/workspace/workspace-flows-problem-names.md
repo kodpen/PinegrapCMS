@@ -10,7 +10,7 @@ description: Flow problems, the trial, run notices, the activity log, the dashbo
 - `ws_flow_card_graph()` names the boxes of a draft card, the flow window and the scheduled flow window (its section headings) the same way: they showed `start` and `post`.
 
 ## Where else does a box go by that name?
-- What people read of a run or a trial (FF1 of flows-first-use, PR #FF1PR): the Try panel's step `name` (`flow_trial.php`), a box try's split/delay refusal, the loop try's sentences, a task's title when its own title is empty, the activity log's "tried again"/"skipped" line.
+- What people read of a run or a trial (FF1 of flows-first-use, PR #12915): the Try panel's step `name` (`flow_trial.php`), a box try's split/delay refusal, the loop try's sentences, a task's title when its own title is empty, the activity log's "tried again"/"skipped" line.
 - Also the failure notice (`flow_run_chain_notice.php`), run events and the API's `steps[].name` (`node_id` stays the id), the dashboard flows card (path and "Failed at"), a failure's empty values, the AI draft card's lines and removed boxes.
 - `ws_flow_graph_box_name($graph, $node)`: the names worked out once per graph (cached by its boxes), for a run's steps read one by one.
 - `ws_flow_box_kind_name($node, $kinds = null)`: where only the box is at hand (a Split box run): the title (`ws_flow_box_raw_title()`), else the kind's label; never the id, values not named, no number.
