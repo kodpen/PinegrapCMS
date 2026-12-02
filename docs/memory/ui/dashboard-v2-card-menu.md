@@ -1,19 +1,32 @@
 ---
 name: dashboard-v2-card-menu
-description: A new dashboard card has one "…" menu, in its head: pgDash.cardMenu() turns the frame's card-settings button into a menu with the renderer's items (Set up your site, Start here; #12590)
+description: New dashboard card's three dots open one menu (Card settings, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2)
 ---
 
-## How many "…" menus does a card have?
-- One, in the card's head. The frame draws `.pg-dash-card-edit` (opens the card's settings, `pgDash.edit.enter(id)`; none while the dashboard is locked). A renderer that needs its own items calls `pgDash.cardMenu(id, label, items)` (`assets/js/pg_dash.js`): the head's button becomes a menu with "Card settings" first, then the items.
-- Before, Set up your site (`launch`) and Start here (`starthere`) drew a second "…" in their body beside the head's one: two menus on one card (#12590).
+## What do a card's three dots open?
+- Always one menu (board 5 of `ui/dashboard-gallery-drawing/gallery.html`): Card settings; the card's own items between two lines; Edit dashboard; Remove from dashboard in the danger tone. Without own items a single line stands before Remove.
+- Owner (2026-12-01): the dots opened options on one card and edit mode on the others, which left the person lost. Before DG2 the plain dots entered edit mode on the card's settings.
+- Card settings still enters edit mode on that card's settings (`pgDash.edit.enter(id)`) until DG3 opens them on the card.
 
 ## How is the menu built?
-- `pgDash.menu(label, items, buttonClass)` returns `span.pg-menu-wrap` with the icon button (`data-bs-toggle="menu"`, aria-label) and `ul.menu.pg-menu-end` of `button.menu-item`; each item is `{text, run}`. The step rows' "Not for this site" menu of `pg_dash_cards_launch.js` uses it too.
-- The menu button keeps the class `pg-dash-card-edit` (its wrap is `.pg-dash-card-menu`), so it takes the head button's place and look and hides in edit mode like it.
-- Every `draw()` of a card puts the plain head button back first (`cardMenuClear()`); the renderer adds its menu again, so a reload never stacks menus. Locked: the menu is appended to the head without "Card settings".
+- `pgDash.cardMenuItems(fixed, own, editing)` (`assets/js/pg_dash.js`, pure) gives the rows; `frame()` draws the menu with no own items, `pgDash.cardMenu(id, label, items)` redraws it with a renderer's items. Every `draw()` puts the plain menu back first (`cardMenuClear()`), so a reload never stacks menus.
+- `pgDash.menu(label, items, buttonClass)`: items are `{text, run}`, `{line: true}` or `danger: true`; a function instead of a list is read again each time the button opens. Rows are `div.menu`'s own children (`button.menu-item`, `hr.menu-divider`): Bootstrap 6 walks only `.menu > .menu-item` with the arrow keys, so rows wrapped in `li` never took the focus and a phone threw "Illegal invocation". The step rows' "Not for this site" menu of `pg_dash_cards_launch.js` uses it too.
+- The button keeps the class `pg-dash-card-edit` (wrap `.pg-dash-card-menu`) and hides in edit mode; the rows leave Edit dashboard out while editing. Its label is "More for {var:1}" (string `card_menu`). The menu's look reads the `--pgd-*` palette: 226 px, 34 px rows.
+
+## What does Edit dashboard do?
+- `pgDash.edit.editAt(id)`: edit mode without the settings; the card's grip takes the focus and the card is scrolled to the top of the view, under the sticky bar (`scroll-margin-top`).
+
+## What does Remove from dashboard do?
+- `pgDash.edit.drop(id)` (`pg_dash_edit.js`): asks nothing, places the layout without the card (the frame is parked) and saves it through `dashboard_layout_save`; a failed save puts the card back. Focus goes to the next card's title.
+- `.pg-dash-undo` chip, fixed at the foot of the screen, after the grid in the page so Tab reaches it: "{var:1} removed" and Undo, announced through `pgAnnounce`. It stays 8 s, kept while hovered or focused and 8 s again after. Undo places the kept layout and saves it; entering edit mode closes the chip.
+
+## And on a locked dashboard?
+- No fixed items: a card shows the three dots only when its renderer adds items (`cardMenu()` appends the menu to the head).
 
 ## Which items do the cards add?
-- Set up your site: "Change purpose", "Agency summary", "Hide set-up" (`launch-journey-setup-card.md`).
-- Start here: "Hide" (stores `tour_seen`).
+- Set up your site: "Change purpose", "Agency summary", "Hide set-up" (`launch-journey-setup-card.md`). Start here: "Hide" (stores `tour_seen`).
 
-Related: `dashboard-v2-edit-mode.md` (the card's "…" opens its settings).
+## What checks it?
+- `tests/dashboard_v2_card_menu_test.php` (the rows in Node, the texts, Remove and Undo).
+
+Related: `dashboard-v2-edit-mode.md`, `dashboard-v2-edit-bar-stays.md`.

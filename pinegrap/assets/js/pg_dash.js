@@ -437,18 +437,12 @@
             });
         }
 
+        // The three dots: the card's menu (cardMenuItems()). A locked
+        // dashboard has no fixed items, so only a card with items of its own
+        // shows the three dots there (pgDash.cardMenu()).
         var more = null;
         if (!config.edit.locked) {
-            more = el("button", "pg-dash-card-edit");
-            more.type = "button";
-            more.setAttribute("aria-label", (config.strings.edit_card || "").replace("{var:1}", meta.title));
-            more.appendChild(el("i", "bi bi-three-dots"));
-            more.firstChild.setAttribute("aria-hidden", "true");
-            more.addEventListener("click", function () {
-                if (pgDash.edit) {
-                    pgDash.edit.enter(entry.id);
-                }
-            });
+            more = cardMenuWrap(entry.id, []);
             head.appendChild(more);
         }
 
@@ -622,8 +616,10 @@
         return frames[id] || null;
     };
 
-    // A "more" menu: an icon button and a Bootstrap menu of buttons, each
-    // item {text, run}.
+    // A "more" menu: an icon button and a Bootstrap menu of buttons. Each
+    // item is {text, run}, {line: true} for a line between groups, and may
+    // say danger: true. items can be a function: the list is then built
+    // again each time the button opens it.
     pgDash.menu = function (label, items, buttonClass) {
         var wrap = el("span", "pg-menu-wrap");
         var button = el("button", buttonClass || "pg-icon-button pg-icon-button-sm");
@@ -636,19 +632,93 @@
         button.appendChild(glyph);
         wrap.appendChild(button);
 
-        var list = el("ul", "menu pg-menu-end");
-        items.forEach(function (item) {
-            var li = el("li");
-            var entry = el("button", "menu-item", item.text);
-            entry.type = "button";
-            entry.addEventListener("click", item.run);
-            li.appendChild(entry);
-            list.appendChild(li);
-        });
+        // The rows are the menu's own children: Bootstrap's arrow keys walk
+        // only ".menu > .menu-item", not items wrapped in list items.
+        var list = el("div", "menu pg-menu-end");
+        var fill = function (rows) {
+            list.textContent = "";
+            rows.forEach(function (item) {
+                if (item.line) {
+                    list.appendChild(el("hr", "menu-divider"));
+                    return;
+                }
+                var entry = el("button", "menu-item" + (item.danger ? " pg-menu-danger" : ""), item.text);
+                entry.type = "button";
+                entry.addEventListener("click", item.run);
+                list.appendChild(entry);
+            });
+        };
+        if (typeof items === "function") {
+            // The button's own listener runs before the menu opens, so the
+            // rows are those of the moment it opens.
+            button.addEventListener("click", function () {
+                fill(items());
+            });
+            fill(items());
+        } else {
+            fill(items);
+        }
         wrap.appendChild(list);
 
         return wrap;
     };
+
+    // The rows of a card's menu, in order: Card settings; the card's own
+    // items between two lines; Edit dashboard, left out in edit mode;
+    // Remove from dashboard in the danger tone. Without own items one line
+    // stands before Remove. fixed is null on a locked dashboard: the card's
+    // own items alone. Pure: fixed = {settings, edit, remove} rows.
+    pgDash.cardMenuItems = function (fixed, own, editing) {
+        own = own || [];
+        if (!fixed) {
+            return own.slice();
+        }
+        var all = [fixed.settings];
+        if (own.length) {
+            all.push({line: true});
+            all = all.concat(own);
+            all.push({line: true});
+        }
+        if (!editing) {
+            all.push(fixed.edit);
+        }
+        if (!own.length) {
+            all.push({line: true});
+        }
+        all.push(fixed.remove);
+        return all;
+    };
+
+    // Card settings still opens the card's settings in edit mode; Edit
+    // dashboard enters edit mode with the card in view; Remove takes the
+    // card off and saves at once, with Undo (pg_dash_edit.js).
+    function cardMenuFixed(id) {
+        if (config.edit.locked) {
+            return null;
+        }
+        var run = function (name) {
+            return function () {
+                if (pgDash.edit && (typeof pgDash.edit[name] === "function")) {
+                    pgDash.edit[name](id);
+                }
+            };
+        };
+        return {
+            settings: {text: config.strings.card_settings, run: run("enter")},
+            edit: {text: config.strings.edit, run: run("editAt")},
+            remove: {text: config.strings.remove_card, run: run("drop"), danger: true}
+        };
+    }
+
+    function cardMenuWrap(id, own, label) {
+        var title = config.cards[id].title;
+        var wrap = pgDash.menu(label || (config.strings.card_menu || "").replace("{var:1}", title), function () {
+            var editing = !!(pgDash.edit && (typeof pgDash.edit.editing === "function") && pgDash.edit.editing());
+            return pgDash.cardMenuItems(cardMenuFixed(id), own, editing);
+        }, "pg-dash-card-edit");
+        wrap.classList.add("pg-dash-card-menu");
+        return wrap;
+    }
 
     function cardMenuClear(item) {
         if (!item.menu) {
@@ -662,27 +732,20 @@
         item.menu = null;
     }
 
-    // A card with a menu of its own puts its items under the head's "…"
-    // rather than drawing a second "…" in its body: "Card settings" first
-    // (what the plain "…" opens), then the card's items. While the
-    // dashboard is locked there is no plain "…", so the menu holds the
-    // card's items alone. Each draw starts from the plain "…" again.
+    // A card with items of its own puts them in the head's menu between
+    // the fixed ones rather than drawing a second "…" in its body. While
+    // the dashboard is locked the menu holds the card's items alone. Each
+    // draw starts from the plain menu again.
     pgDash.cardMenu = function (id, label, items) {
         var item = frames[id];
         if (!item) {
             return;
         }
         cardMenuClear(item);
-        var all = items.slice();
-        if (item.edit) {
-            all.unshift({text: config.strings.card_settings, run: function () {
-                if (pgDash.edit) {
-                    pgDash.edit.enter(id);
-                }
-            }});
+        if (!item.edit && !items.length) {
+            return;
         }
-        item.menu = pgDash.menu(label, all, "pg-dash-card-edit");
-        item.menu.classList.add("pg-dash-card-menu");
+        item.menu = cardMenuWrap(id, items.slice(), label);
         if (item.edit) {
             item.edit.replaceWith(item.menu);
         } else {
