@@ -217,6 +217,7 @@ function test_privacy_centre_rule_sample_url()
 	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('carts', 9), 'a cart');
 	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('orders', 9), 'an order');
 	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('amazon_orders', 9), 'an Amazon order');
+	pg_assert_same('view_order.php?id=9', pg_privacy_centre_rule_sample_url('tiktok_shop_orders', 9), 'a TikTok Shop order');
 	pg_assert_same('privacy_centre.php?view=requests&request=3', pg_privacy_centre_rule_sample_url('requests', 3), 'a request');
 	pg_assert_same('', pg_privacy_centre_rule_sample_url('unknown', 3), 'no screen');
 }

@@ -423,3 +423,43 @@ function test_privacy_rule_amazon_orders()
 
 	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now);", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
 }
+
+// TikTok Shop orders: Amazon's rule over the orders mapped to a tiktok_shop
+// account, off by default, 30 days at most (TikTok's policy 18.1).
+function test_privacy_rule_tiktok_shop_orders()
+{
+	$catalogue = pg_privacy_rules_catalogue();
+	pg_assert_same($catalogue['amazon_orders'], $catalogue['tiktok_shop_orders'], 'the same rule as Amazon\'s');
+	pg_assert_same(array('amazon_orders' => 'amazon', 'tiktok_shop_orders' => 'tiktok_shop'), pg_privacy_rule_marketplaces(), 'the marketplace each rule reads');
+
+	$rules = pg_privacy_rules_normalise(array());
+	pg_assert_same(false, $rules['tiktok_shop_orders']['on'], 'off by default');
+	pg_assert_same(30, $rules['tiktok_shop_orders']['period'], '30 days suggested');
+	pg_assert_true(isset(pg_privacy_rules_labels()['rules']['tiktok_shop_orders']), 'a name in the Privacy centre');
+
+	$out = pg_privacy_rules_from_input(array('tiktok_shop_orders' => array('on' => '1', 'period' => '31')), $rules);
+	pg_assert_same(array('tiktok_shop_orders' => 'period'), $out['errors'], 'more than TikTok\'s 30 days refused');
+	$out = pg_privacy_rules_from_input(array('tiktok_shop_orders' => array('on' => '1', 'period' => '1')), $rules);
+	pg_assert_same(array(), $out['errors'], 'one day taken');
+	pg_assert_same(0, $out['rules']['tiktok_shop_orders']['approved_at'], 'a dry run and a yes come first');
+
+	$now = mktime(12, 0, 0, 12, 2, 2026);
+	$has = array('map' => true, 'parcel_dates' => true, 'cancelled_at' => true);
+	$where = pg_privacy_rule_candidate_where('tiktok_shop_orders', $rules['tiktok_shop_orders'], $now, array('pending' => '(p)', 'tiktok_shop' => $has));
+	pg_assert_contains("(m.order_id = orders.id) AND (a.provider = 'tiktok_shop')", $where, 'TikTok Shop\'s orders only');
+	pg_assert_false(strpos($where, "'amazon'") !== false, 'not Amazon\'s');
+	pg_assert_contains(' AND (p) AND ', $where, 'still holding buyer data');
+	pg_assert_contains(" < '" . ($now - 30 * 86400) . "')", $where, '30 days back');
+	pg_assert_same('', pg_privacy_rule_candidate_where('tiktok_shop_orders', $rules['tiktok_shop_orders'], $now, array('pending' => '(p)', 'tiktok_shop' => array('map' => false))), 'no marketplace tables: nothing');
+
+	$amazon = pg_privacy_rule_amazon_sql($now, $has);
+	$tiktok = pg_privacy_rule_amazon_sql($now, $has, 'tiktok_shop');
+	pg_assert_same($amazon['day'], $tiktok['day'], 'the day as Amazon\'s: cancellation, delivery, else shipping');
+	pg_assert_same($amazon['base'], $tiktok['base'], 'the same bases');
+	pg_assert_same(str_replace("'amazon'", "'tiktok_shop'", $amazon['scope']), $tiktok['scope'], 'only the provider differs');
+
+	$one = pg_test_function_source('pg_privacy_rule_one');
+	pg_assert_contains("if (\$key === 'tiktok_shop_orders') {\n        return pg_privacy_rule_one('amazon_orders', \$id, \$cutoff, \$now, \$apply);", $one, 'held back and anonymised as an Amazon order');
+	pg_assert_contains("\$result['bases'] = pg_privacy_rule_amazon_bases(\$rule, \$now, 'tiktok_shop');", pg_test_function_source('pg_privacy_rule_dry_run'), 'the dry run counts the bases');
+	pg_assert_contains("'tiktok_shop_orders'", pg_test_function_source('_pg_privacy_rule_where'), 'the order field set is read');
+}
