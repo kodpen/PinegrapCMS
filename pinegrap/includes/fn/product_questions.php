@@ -465,7 +465,10 @@ function pg_product_question_answer_save($question_id, $text, $user_id, $name)
             return '';
         }
 
-        $done = db_q("DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')", array((string) (int) $answer['id']));
+        // An answer staff wrote from the page has a panel notification; left
+        // behind, the bell would name a comment that no longer exists.
+        $notified = db_q("DELETE FROM notifications WHERE comment_id = ?", array((string) (int) $answer['id']));
+        $done = ($notified !== false) ? db_q("DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')", array((string) (int) $answer['id'])) : false;
 
         return ($done !== false) ? 'removed' : '';
     }

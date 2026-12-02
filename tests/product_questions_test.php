@@ -324,3 +324,19 @@ function test_product_question_answered_ids()
 	$widget = product_questions_test_source('includes/fn/widgets_comments.php');
 	pg_assert_true(strpos($widget, '!isset($answered_ids[$entry[\'id\']])') !== false, 'no reply control on an answered question');
 }
+
+// Emptying the Answer box (or the API's answer text) removes the answer and
+// its panel notification: one left behind, for an answer staff wrote from
+// the page, read "There is a new  exist." in the bell and opened
+// edit_comment.php with no id.
+function test_product_question_answer_remove_notifications()
+{
+	$source = product_questions_test_source('includes/fn/product_questions.php');
+	$start = strpos($source, 'function pg_product_question_answer_save(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$notice = strpos($body, 'DELETE FROM notifications WHERE comment_id = ?');
+	$answer = strpos($body, "DELETE FROM comments WHERE (id = ?) AND (kind = 'answer')");
+
+	pg_assert_true($notice !== false, 'the notification is deleted');
+	pg_assert_true(($notice !== false) && ($answer !== false) && ($notice < $answer), 'before the answer');
+}
