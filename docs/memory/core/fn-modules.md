@@ -235,7 +235,7 @@ description: Generated from the module field of the memory files: each includes/
 - `google_reviews`: [[connections-google-reviews-page]], [[google-reviews-widget]]
 - `graph_canvas`: [[graph-canvas-core-focus]], [[graph-canvas-core-logic]], [[graph-canvas-core-module]], [[graph-canvas-core-routing]], [[graph-canvas-core-several]]
 - `guarded_frame`: [[canvas-bridge]], [[canvas-consents]], [[canvas-measures]], [[guarded-frame]]
-- `health_gauge`: [[dashboard-system-status-gauge]]
+- `health_gauge`: [[dashboard-system-status-gauge]], [[system-status-gauge-flow]]
 - `image`: [[bound-picture-empty-address]], [[helper-fixes-2026-11]], [[image-accent-colour]], [[image-derivative-upkeep]], [[image-editor-jpeg-start-quality]], [[image-gd-palette-png]], [[image-panel-thumbnails]], [[image-same-address-switches]], [[image-upload-cap]], [[no-image-placeholder]]
 - `image_draw`: [[image-server-draw]], [[image-server-draw-fidelity]]
 - `image_draw_data`: [[image-server-draw-data]]

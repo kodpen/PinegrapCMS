@@ -305,6 +305,10 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - decisions-made-product-15.md: Image editor: redacted save, retention, the site's edit button, SVG animation (#4203)
 - decisions-made-product-15.md: Does P7 remove the fixed api2 key before the v1 switch is on? (#4396)
 - decisions-made-product-15.md: May a transfer, payment or expense take a cash till below zero? (#4460)
+- decisions-made-product-150.md: Where are the rules and the earlier parts?
+- decisions-made-product-150.md: How does the bar of the System Status gauge move? (owner, 2026-12-02, said to the architect)
+- decisions-made-product-150.md: When does the gauge flare red? (owner, 2026-12-02, said to the architect)
+- decisions-made-product-150.md: What did the architect settle around it?
 - decisions-made-product-16.md: Where are the rules and the earlier parts?
 - decisions-made-product-16.md: Design templates finished: comment threads, events, testimonials (2026-11-01)
 - decisions-made-product-16.md: Turkish address fields: İl and İlçe (2026-11-01)
@@ -1794,6 +1798,7 @@ Search it rather than read it whole, then open the part or file that matches: `g
 - ui/settings-revealed-groups.md: Fields a switch opens inside a Site Settings card: no frame, tint or arrow, lined up with the label text, the indent dropped under 576 px; the divider over a nested row's first field and .pg-set-ruled
 - ui/settings-system-tools.md: The System tools screen (system_tools.php): the screens beside Site Settings as cards, the dialog's one row to it, the palette rows; gates from pg_settings_tool_groups()
 - ui/site-editor-picker-frame.md: On a site page in Edit mode the editor's Link and Image dialogs open the picker in a same-origin frame (picker_frame.php) inside a native dialog (#9117); the messages, the rights, what was refused
+- ui/system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost
 - ui/translations-screen-overview.md: The Translations screen (translations.php) as a whole: what it is, the rules of its 2026-11 redraw, its parts by label and which memory file holds each
 - ui/variable-chips.md: Variable chips (WA8b): a message's {{n}} drawn as chips naming what they stand for, the shared pgVarChips editor and pg_var_chip_html(), drag, click, move and remove, what the textarea keeps
 - ui/visitors-clicks-section.md: The Clicks and scrolling section of the Visitors overview (includes/visitors/clicks.php, CM3): the switch-off empty state, the pages list, a page's own view, the device filter, labels as text
