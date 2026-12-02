@@ -1153,6 +1153,7 @@
     "Enter the fixed part as an amount of 0 or more.": "Sabit kısmı 0 veya daha büyük bir tutar olarak girin.",
     "Enter the full address of the website to import pages and files from.": "Sayfa ve dosyaları içe aktarmak istediğiniz web sitesinin tam adresini girin.",
     "Enter the header's name.": "Başlığın adını girin.",
+    "Enter the host name the certificate is issued for, or ask the mail provider for a certificate for this name.": "Sertifikanın verildiği sunucu adını girin ya da e-posta sağlayıcısından bu ad için bir sertifika isteyin.",
     "Enter the invoice series in 1 to 10 Latin letters or digits, for example PGF.": "Fatura serisini 1 ile 10 arası Latin harf ya da rakamla girin, örneğin PGF.",
     "Enter the key, or switch address autocomplete off.": "Anahtarı girin ya da adres otomatik tamamlamayı kapatın.",
     "Enter the key.": "Anahtarı girin.",

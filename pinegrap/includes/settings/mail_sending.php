@@ -57,6 +57,11 @@ $mail_providers = pg_mail_settings_providers();
 // A define's value as the box shows it. The passwords are never drawn back:
 // an empty box keeps the saved one, and the placeholder says one is saved.
 $mail_value = function ($key) {
+    // A port the test's certificate repair stored in this request.
+    if (pg_smtp_tls_stored_port($key) !== null) {
+        return h((string) pg_smtp_tls_stored_port($key));
+    }
+
     return defined($key) ? h((string) constant($key)) : '';
 };
 

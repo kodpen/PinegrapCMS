@@ -357,6 +357,8 @@ function ws_mail_reply_route($box, $site_domain)
         'port'   => (int) ($settings['smtp_port'] ?? 587),
         'user'   => (string) $settings['user'],
         'secret' => (string) $settings['secret'],
+        // The box whose port a certificate repair stores (includes/fn/smtp_tls.php).
+        'box'    => (int) ($box['id'] ?? 0),
     ));
 }
 
