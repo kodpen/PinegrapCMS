@@ -165,6 +165,44 @@ function test_tiktok_shop_push_sends_one_inventory_and_one_price_call_a_product(
 	pg_assert_same(array(1000000, 1000000), $slept, 'a second between writes');
 }
 
+function test_tiktok_shop_push_reads_every_search_page()
+{
+	$calls = array();
+	$slept = array();
+	$base = '/product/202309/products/1729592969712207008';
+	$inner = tiktok_stock_call(array(
+		'POST ' . $base . '/inventory/update' => array(200, 'inventory-update.json'),
+		'POST ' . $base . '/prices/update'    => array(200, 'price-update.json'),
+	), $calls);
+
+	// Page 1 holds a deleted product with the codes; the live one is on
+	// page 2, behind the next page token.
+	$call = function ($method, $path, $query = array(), $body = null, $options = array()) use ($inner, &$calls) {
+		if (($method . ' ' . $path) !== 'POST /product/202502/products/search') {
+			return call_user_func($inner, $method, $path, $query, $body, $options);
+		}
+
+		$calls[] = array('key' => $method . ' ' . $path, 'query' => $query, 'body' => $body);
+		$name = (isset($query['page_token']) && ($query['page_token'] === 'b2Zmc2V0PTE=')) ? 'products-search.json' : 'products-search-page-1.json';
+
+		return array('ok' => true, 'status' => 200, 'data' => tiktok_stock_fixture($name), 'error' => '', 'headers' => array());
+	};
+
+	$result = mp_tiktok_shop_push_stock_price(tiktok_stock_account(), array(
+		tiktok_stock_row(1, 'SOCK-RED-M'),
+		tiktok_stock_row(2, 'SOCK-BLUE-M'),
+	), $call, 1, function ($us) use (&$slept) {
+		$slept[] = $us;
+	}, 60);
+
+	pg_assert_true($result['ok']);
+	pg_assert_same(array(1, 2), $result['data']['pushed'], 'not refused as unlisted');
+	pg_assert_same(array(), $result['data']['refused']);
+	pg_assert_same(array('POST /product/202502/products/search', 'POST /product/202502/products/search', 'POST ' . $base . '/inventory/update', 'POST ' . $base . '/prices/update'), tiktok_stock_keys($calls));
+	pg_assert_same('b2Zmc2V0PTE=', $calls[1]['query']['page_token']);
+	pg_assert_same(array(1000000, 1000000, 1000000), $slept, 'a second between pages as between writes');
+}
+
 function test_tiktok_shop_push_refuses_skus_inventory_names()
 {
 	$calls = array();
