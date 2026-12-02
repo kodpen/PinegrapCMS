@@ -1,0 +1,21 @@
+---
+name: install-starter-leftovers
+description: ND10: which starter menu items, common regions and folders a template at installation takes after the starter's pages, and what keeps each
+module: install_starter_leftovers
+---
+
+## Which menu items, common regions and folders go? (ND10)
+- Only rows the starter had (ids read before the template is written, `pg_idt_starter_rows()`); the pickers are pure, in `includes/fn/install_starter_leftovers.php`, tested in `tests/install_starter_leftovers_test.php`.
+- Menu item: goes when it carries no link and links to a gone page (by id or a `{path}<page name>` address), had sub-items (a heading, a `#mega-menu`/`#title`/`#hide` column) or sits under an item that goes. It stays while it or an item under it links to a kept page or has another address; a heading standing alone stays.
+- Common region: goes when no page style's code or tree, no kept page's region or tree and no shared component's tree names it (`<cregion>` tag or `regionName`), directly or through a used designer region; a region a shared component draws (`common_region:<id>`) stays.
+- Folder: goes when nothing names it (every whole-number `folder`, `*_folder`, `*folder_id` column outside `folder` and `aclfolder`: pages, files, products, upload folders, config's Recycle Bin, Drafts and private folders) and every folder under it goes; never the root.
+
+## Why?
+- Census ND1 measured 106 of 148 menu items linking to removed pages (dead rows in the menu editor), 169 common regions used by no page and most starter folders left empty (`new-site-census-leftovers.md`). The plan's ND10 takes them; sample products, contacts, calendars and files stay.
+- Only at installation, in the second request (`includes/install_design_template.php`). The command line installation, a restored backup and the Standard installation write no template and take none of it.
+
+## What must the next change keep?
+- A new column naming a folder is read only when called `folder`, `*_folder` or `*folder_id` (`pg_idt_held_folders()`).
+- A new place printing a common region goes into the texts `pg_idt_remove_starter_leftovers()` reads, or a used starter region is taken.
+
+Related: docs/memory/platform/new-site-census-leftovers.md, docs/memory/platform/design-template-install-at-setup.md

@@ -4,7 +4,7 @@ description: Install wizard step "Site Tasarımı": two-request template install
 ---
 
 ## How does the template step of the install wizard work?
-- Step 3 "Site Tasarımı": the starter site as-is, or a template from `pg_design_templates()`. Choosing a template removes the starter site's pages, page styles and records bound only to them; the template is published as the new design and its home page is the site's home page.
+- Step 3 "Site Tasarımı": the starter site as-is, or a template from `pg_design_templates()`. Choosing a template removes the starter site's pages, page styles and records bound only to them, then its dead menu items, unused common regions and empty folders (`install-starter-leftovers.md`). The template is published as the new design, its home page the site's.
 - The step's screen (tiles, chosen block, tour, width): `install-design-step.md`.
 
 ## Why are there two requests?
@@ -29,4 +29,4 @@ description: Install wizard step "Site Tasarımı": two-request template install
 ## Why does a one-story band preview three stories?
 - The DB-less preview repeats every loop three times; a template whose band shows one record hides rows 2-3 with its own CSS (`pinegrap-magazine`: `.pm-one`).
 
-Related: docs/memory/designer/design-templates-file-format.md, docs/memory/designer/design-templates-rows.md
+Related: docs/memory/platform/install-starter-leftovers.md, docs/memory/designer/design-templates-file-format.md, docs/memory/designer/design-templates-rows.md
