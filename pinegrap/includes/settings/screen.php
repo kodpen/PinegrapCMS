@@ -204,32 +204,18 @@ if (!$_POST) {
 
     // ── autofill ─────────────────────────────────────────────────────────
     //
-    // The two decoy fields below absorb the browser's username and password
-    // guess, which is what the single screen relied on. They are not enough on
-    // their own: a password manager will also put the saved username into a
-    // field it reads as an e-mail address, and on these screens that lands in
-    // the support address or the store address, gets saved with everything
-    // else, and nobody notices until mail stops arriving.
+    // A password manager puts the saved user name into a field it reads as a
+    // user name or an e-mail address, and on these screens that lands in the
+    // support address, or the Hostname and Username of a drawer, gets saved
+    // with everything else, and nobody notices until mail stops arriving.
     //
-    // So every control the screen draws is marked as well. Done here rather
-    // than in the 258 controls themselves: one pass, and a control added later
-    // is covered without anyone having to remember. A control that already
-    // says what it wants keeps what it says. The toolbar's filter box is drawn
-    // outside the body, so it carries the token itself.
-    $pg_settings_body = preg_replace_callback(
-        '/<(input|select|textarea)\b([^>]*)>/i',
-        function ($match) {
-
-            if (stripos($match[2], 'autocomplete=') !== false) {
-                return $match[0];
-            }
-
-            // "off" alone is ignored by Chrome on fields it is confident about;
-            // a token it does not know is respected, and every browser treats
-            // an unknown token as off.
-            return '<' . $match[1] . ' autocomplete="pg-no-autofill"' . $match[2] . '>';
-        },
-        $pg_settings_body);
+    // So every control the screen draws is marked, the cards and what they
+    // hand over beside the form (a drawer, a sheet) alike, by the pass the
+    // dialog uses (drawer.php). The toolbar's filter box is drawn outside
+    // both, so it carries the token itself. The page's script holds the
+    // fields shut and puts a fill back (pgSettingsFill, backend.src.js).
+    $pg_settings_body = pg_settings_stamp_autocomplete($pg_settings_body);
+    $pg_settings_modals_html = pg_settings_stamp_autocomplete(implode('', $pg_settings_modals));
 
     // ── a refused save ───────────────────────────────────────────────────
     //
@@ -257,7 +243,7 @@ if (!$_POST) {
     <script>
         $(function () {
             pgSettingsRestore(document.getElementById("pg_settings_sections").closest("form"), ' . json_encode(array(
-                'values' => is_array($pg_settings_typed) ? (object) pg_settings_typed_restorable($pg_settings_typed, $pg_settings_body) : null,
+                'values' => is_array($pg_settings_typed) ? (object) pg_settings_typed_restorable($pg_settings_typed, $pg_settings_body . $pg_settings_modals_html) : null,
                 'fields' => (object) $pg_settings_marked,
             ), JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_PARTIAL_OUTPUT_ON_ERROR) . ');
         });
@@ -279,7 +265,7 @@ if (!$_POST) {
             ' . $liveform->output_errors() . '
             ' . $liveform->get_warnings() . '
             ' . $liveform->output_notices() . '
-            ' . implode('', $pg_settings_modals) . '
+            ' . $pg_settings_modals_html . '
 
             <div class="pg-toolbar d-flex flex-wrap align-items-center gap-3 mb-5">
                 <div class="pg-menu-wrap">
@@ -302,7 +288,7 @@ if (!$_POST) {
                 <div class="d-flex gap-1">' . $pg_settings_step_links . '</div>
             </div>
 
-            <form name="form" id="pg_settings_page_form" action="' . h($pg_settings_self) . '" method="post" autocomplete="off">
+            <form name="form" id="pg_settings_page_form" action="' . h($pg_settings_self) . '" method="post" autocomplete="off" data-pgfilled="' . h(lang('A password manager filled in a field nobody was editing, so it has been put back.')) . '" data-pgfilledlist="' . h(lang('Put back: {var:1}.')) . '">
                 <!--
                     Return in a text field presses the first submit button of
                     the form. This one stands first and has no name, so Return

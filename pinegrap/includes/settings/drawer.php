@@ -99,3 +99,68 @@ function pg_settings_drawer_refused($id = null)
 
     return $drawer;
 }
+
+
+/**
+ * Mark every control a settings screen draws as not-to-be-autofilled: the
+ * cards, and everything a card hands over beside them in $pg_settings_modals
+ * (a drawer, a sheet, a form of its own), in the Settings dialog
+ * (fragment.php) and on the settings_<key>.php page (screen.php) alike.
+ *
+ * A password manager puts the saved user name into a field it reads as a
+ * user name or an e-mail address: a support address, or the Hostname and
+ * Username of the system e-mail drawer, saved with everything else and found
+ * when mail stops arriving (#13020).
+ *
+ * One pass rather than an attribute per control, so a control added later --
+ * in a card or a drawer -- is covered without anyone having to remember. A
+ * control that already names an autocomplete token keeps it; a control
+ * already stamped is not stamped twice. Script blocks are left as they are: a
+ * control written inside a script's string is not a control yet, and an
+ * attribute with double quotes would end a double-quoted string.
+ *
+ * "off" alone is ignored by Chrome on fields it is confident about; a token it
+ * does not know is respected, and every browser treats an unknown token as off.
+ *
+ * @param string $html
+ * @return string
+ */
+function pg_settings_stamp_autocomplete($html)
+{
+    // The opt-outs the password managers publish. Each one is that vendor's
+    // own attribute, and a manager that does not know an attribute ignores it,
+    // so they are all stamped together. They are the polite half of the
+    // defence only: a manager is free to ignore all of it, and Kaspersky does
+    // -- what actually keeps an unasked-for value out of the database is the
+    // screen putting it back (pgSettingsFill in backend.src.js).
+    $ignore = ' data-lpignore="true" data-1p-ignore data-bwignore data-form-type="other"';
+
+    $parts = preg_split('#(<script\b.*?</script>)#is', (string) $html, -1, PREG_SPLIT_DELIM_CAPTURE);
+
+    foreach ($parts as $at => $part) {
+
+        if ($at % 2) {
+            continue;
+        }
+
+        $parts[$at] = preg_replace_callback(
+            '/<(input|select|textarea)\b([^>]*)>/i',
+            function ($match) use ($ignore) {
+
+                $attributes = $match[2];
+
+                if (stripos($attributes, 'autocomplete=') === false) {
+                    $attributes = ' autocomplete="pg-no-autofill"' . $attributes;
+                }
+
+                if (stripos($attributes, 'data-1p-ignore') === false) {
+                    $attributes = $ignore . $attributes;
+                }
+
+                return '<' . $match[1] . $attributes . '>';
+            },
+            $part);
+    }
+
+    return implode('', $parts);
+}
