@@ -79,6 +79,7 @@
 - new-site-design-choice-steps.md: Plan part (architect 2026-12-01): steps ND3 to ND11: the installer's five steps, its screen drawn anew in the panel's look, the design step, design later, feature pages, leftovers
 - new-site-design-choice.md: Plan (owner 2026-11-30, 2026-12-01): a new site's design chosen in the installer's five steps and in the panel's New design window; steps in new-site-design-choice-steps.md
 - new-user-notice-link.md: Plan (owner 2026-12-01): the Create User notice shows a single-use set password link with a copy button, never the password, when "Notify User" is off; one step, NU1
+- offer-editor-first-use.md: Plan (owner 2026-12-02): what a first offer meets on Create Offer: the empty code named under its field, the template choice kept reachable, a Copy button for new key codes; one step, OE1
 - parasut-devhub-connection.md: Plan (2026-11-25): connecting Paraşüt with a client from its Developer Portal (DevHub): the registered redirect address, sign-in at id.parasut.com with PKCE, short tokens; step PD1
 - parasut-devhub-staging.md: Plan (owner 2026-11-26): Paraşüt's test environment (staging) for a Developer Portal client: the choice on Paraşüt's page of Connections, the sign-in host, the mark on the status line; step PS1
 - phone-width-fixes-steps.md: Steps PW1 to PW3 of phone-width-fixes: the list table below 768 px (page scroll, sticky bar, rows on scroll, empty cells), the save bar's disabled button, the counter sale on a phone
