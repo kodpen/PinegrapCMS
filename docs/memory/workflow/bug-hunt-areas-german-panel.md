@@ -17,7 +17,7 @@ description: Bug hunt of the German panel (2026-12-01, PR #12766): what it fixed
 
 ## What became an issue?
 - #12772: dates are built from the site's date order only, so German reads "Dienstag, 1 Dezember, 2026", "Mo 17 Mai 2021" and, through `prepare_form_data_for_output()`, "1/1/2016" (Offers' Start Date); a per-language pattern is a choice for the shared date helpers.
-- #12773: `ws_calc_decimal_comma()` (`workspace/calc.php`) is Turkish only, so a German sheet reads `1,5` the English way; sheet formulas were held by another hunt (#12760).
+- #12773: `ws_calc_decimal_comma()` (`workspace/calc.php`) was Turkish only, so a German sheet read `1,5` the English way; it follows `pg_number_separators()` now (`workspace/workspace-calc-numbers.md`).
 
 ## What read clean?
 - `lang_pack.php de --check` 0 problems; no German wording keeps `{suffix:N}`, none holds Turkish text; figures and money use 1.234,56 from the `1,234.56` key.

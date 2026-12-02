@@ -19,7 +19,7 @@ module: office_formula
 
 ## Where does the site's choice come from?
 - The same mark a typed number of the sheet is read with (`office-sheet-decimal-mark.md`): `pg_office_typed_decimal_mark()` in the save (`pg_office_xlsx_typed_formula()`), `number_decimal` of the view's strings in the grid (`formulaComma` in `pg_office_view.js`). Both come from `pg_number_separators()`.
-- Not `ws_calc_decimal_comma()`, which the plan named: `includes/workspace/calc.php` is loaded only by the Workspace, not by the File Manager's file window, and a cell's "1,5" and "=1,5" must be read by one mark. On a Turkish site both answer a comma.
+- Not `ws_calc_decimal_comma()`, which the plan named: `includes/workspace/calc.php` is loaded only by the Workspace, not by the File Manager's file window, and a cell's "1,5" and "=1,5" must be read by one mark. Both follow `pg_number_separators()` (#12773), so they agree on every site.
 
 ## What in the grid follows it?
 - A typed formula (`typedFormula()`), the editor's opening text of a file formula, a formula cell's title, the status line's hint and the "Functions" list's examples (`formulaExample()`: `=YUVARLA(B2; 2)`).

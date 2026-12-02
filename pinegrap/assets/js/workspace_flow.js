@@ -12606,7 +12606,7 @@
         box.appendChild(field(t('fl_cond_value'), input, (rule.op === 'within') ? t('fl_cond_within_help') : ''));
     }
 
-    // The site's decimal mark (ws_flow_js_config()): ',' in Turkish.
+    // The site's decimal mark (ws_flow_js_config()): ',' where the panel writes 1.234,5.
     function siteDecimal() {
         return (FL.decimal === ',') ? ',' : '.';
     }

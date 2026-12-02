@@ -5,6 +5,11 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 
 ## How is a figure inside an expression read?
 - `ws_calc_tokens()` reads it with `ws_calc_figure_at()`, by the site's separators (`ws_calc_decimal_comma()`), as `ws_calc_number()` reads a lone figure.
+
+## Which sites read a decimal comma?
+- Every one whose panel writes figures with a decimal comma: `ws_calc_decimal_comma()` asks `pg_number_separators()` (`ws_calc_separators_comma()`), so German (1.234,5) reads `1,5` as one and a half, as Turkish does. Below, "Turkish" stands for every such site.
+- Only a Turkish site (`ws_calc_turkish()`) writes a share `%20` and puts TOPLA, EĞER… into a formula (`ws_calc_local_name()`); German writes `20%`, `12,5%` and SUM.
+- Until #12773 the comma was Turkish only: a German sheet read `1,5` the English way.
 - Turkish: `15.000` is fifteen thousand, `1.250,50` has decimals, `1.5` (dot not before three digits) is one and a half. One comma per figure, so `SUM(1,2,3)` is `SUM(1,2; 3)`.
 - English: a dot is the decimal. A comma groups thousands outside every bracket and inside a plain bracket (`(1,250.50 + 100) * 2` 2701, `SUM((1,000), 2)` 1002); directly inside a function's bracket it separates arguments: `MAX(10,20)` 20, `SUM(1,2,3)` 6, `IF(1>0,5,6)` 5, `SUM(1,000)` 1. `1,5` outside a function is a syntax error.
 - Until #12501 a plain bracket counted as a function's: `(1,250.50 + 100) * 2` was a syntax error on an English site.
@@ -27,4 +32,4 @@ description: Figures inside a workspace sum (ws_calc_tokens(), ws_calc_inline(),
 - Turkish: `15.000 + 750` gave 765, `1.250,50` was a syntax error, `1.000 * %20` an error. English: `MAX(10,20)` gave 10.2. The tokenizer read `[0-9]*([.,][0-9]+)?` and turned `,` into `.` whatever the language.
 
 ## How is it tested?
-- `tests/workspace_calc_numbers_test.php` runs each case on both sites through `ws_calc_decimal_comma(true|false)`, the setter the function takes for tests.
+- `tests/workspace_calc_numbers_test.php` runs each case on both sites through `ws_calc_decimal_comma(true|false)` and `ws_calc_turkish()`, the setters the functions take for tests; `test_workspace_calc_numbers_german_site` the comma without Turkish.
