@@ -379,10 +379,12 @@ function ws_side_talks_payload($viewer, $screen)
 }
 
 /**
- * The list's "Site visitors" row: the chat's page and its unread count,
- * while the chat is on; null otherwise.
+ * The list's section "Site visitors", while the chat is on: its unread
+ * count and what the chat's own script (chat_backend.src.js) needs to draw
+ * the person's chat conversations into it, each a link to its talk in the
+ * frame (workspace.php?chat=N); null otherwise.
  *
- * @return array|null url, unread
+ * @return array|null url, unread, script, config
  */
 function ws_side_chat()
 {
@@ -395,8 +397,10 @@ function ws_side_chat()
     }
 
     return array(
-        'url'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/conversations.php',
+        'url'    => OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php?chat=',
         'unread' => (int) pg_chat_unread_total(),
+        'script' => pg_chat_script_url(),
+        'config' => pg_chat_page_config(),
     );
 }
 

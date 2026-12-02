@@ -44,12 +44,13 @@ function test_installer_source_cards_are_a_radio_group()
 function test_installer_design_cards_are_a_radio_group()
 {
 	$php = installer_choice_cards_source();
+	$step = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/install/design.php');
 
-	pg_assert_contains('<div role="radiogroup" aria-label="\' . h(lang(\'Site Design\')) . \'">', $php, 'the design cards are one named group');
-	pg_assert_contains('<div class="pg-design-tiles">\' . $output_design_choices . \'</div>', $php, 'the template tiles sit in the group');
-	pg_assert_contains('<div class="mt-5">\' . $output_design_standard . \'</div>', $php, 'the standard installation sits in the same group');
+	pg_assert_contains('<div role="radiogroup" aria-label="\' . h(lang(\'Templates\')) . \'">', $step, 'the design cards are one named group');
+	pg_assert_contains('<div class="pg-design-tiles" id="pg_design_tiles">\' . $args[\'tiles\'] . \'</div>', $step, 'the template tiles sit in the group');
+	pg_assert_contains('name="pg_design_choice" value="later" aria-labelledby="pg_design_name_later"', $step, '"later" sits in the same group as a radio');
 	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="\' . h($design_template[\'id\']) . \'" aria-labelledby="pg_design_name_\' . $design_template_number . \'"', $php, 'a template card holds a radio');
-	pg_assert_contains('<input type="radio" class="visually-hidden pg-choice-input" name="pg_design_choice" value="standard" aria-labelledby="pg_design_name_standard"', $php, 'the standard installation card holds a radio');
+	pg_assert_contains('id="pg_design_standard" data-design="standard"', $step, 'the classic sample site is a small button in place of the standard row');
 	pg_assert_contains('$(".pg-design-template .pg-choice-input").prop("disabled", !starter);', $php, 'a template that cannot be used is a disabled radio, skipped by the arrow keys');
 }
 
@@ -69,8 +70,10 @@ function test_installer_choice_cards_show_focus()
 	$php = installer_choice_cards_source();
 
 	pg_assert_contains('.pg-source:has(> .pg-choice-input:focus-visible) { outline: 2px solid var(--pg-primary-ink); outline-offset: 2px; }', $php, 'a focused card shows the panel ring');
-	pg_assert_contains('.btn-check:focus-visible + .pg-design-swatch { outline: 2px solid var(--pg-primary-ink); outline-offset: 3px; }', $php, 'a focused swatch is ringed with an outline');
-	pg_assert_false(strpos($php, '.btn-check:focus-visible + .pg-design-swatch { box-shadow') !== false, 'focus no longer replaces the chosen swatch\'s ring');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+
+	pg_assert_contains(".btn-check:focus-visible + .pg-design-swatch {\n  outline: 2px solid var(--pg-accent);\n  outline-offset: 3px;\n}", $css, 'a focused swatch is ringed with an outline');
+	pg_assert_false(strpos($css, ".btn-check:focus-visible + .pg-design-swatch {\n  box-shadow") !== false, 'focus no longer replaces the chosen swatch\'s ring');
 }
 
 function test_installer_design_step_previews_and_tour()

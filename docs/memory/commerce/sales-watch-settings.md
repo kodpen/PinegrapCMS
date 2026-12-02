@@ -15,7 +15,7 @@ module: sales_watch
 
 ## How does the pause work?
 - "Pause the watch until" a date, for the whole store or one channel (the site, each active marketplace account that pulls orders, `pg_sales_watch_channel_list()`). The day is paused through its end: the pause ends at the next midnight of the site's time zone (`pg_sales_watch_pause_end()`).
-- `pg_sales_watch_paused($settings, $key, $now)`: the channel's own pause or the store's. In `pg_sales_watch_check()` a paused store reads nothing; a paused channel is not judged (so the other channel alone is named by its own name, not as the store); `payment_broken` needs the site unpaused.
+- `pg_sales_watch_paused($settings, $key, $now)`: the channel's own pause or the store's. In `pg_sales_watch_check()` a paused store reads nothing; a paused channel is not judged (so the other channel alone is named by its own name, not as the store); `payment_broken` needs the site unpaused. The price error shield and the return spike stop only for the store's pause.
 - A past date is dropped on save; a text that is no date refuses the save ("This is not a date.").
 
 ## Where is it on the screen?

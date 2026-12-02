@@ -695,6 +695,46 @@ function mp_credentials_decode($stored) {
 
 }
 
+// An account row's credentials for a job that keeps state in them (an order
+// pull's unfinished window): read answers the stored text and its decoded
+// values, write replaces them only while the text is the one read and
+// answers whether it did, so a settings save in between wins.
+function mp_account_credentials_store() {
+
+	return array(
+
+		'read' => function ($account_id) {
+
+			$text = ($account_id > 0)
+				? db_value("SELECT credentials FROM marketplace_accounts WHERE id = '" . e((int)$account_id) . "'")
+				: '';
+
+			$text = is_string($text) ? $text : '';
+
+			return array('stored' => $text, 'credentials' => mp_credentials_decode($text));
+
+		},
+
+		'write' => function ($account_id, $stored, $credentials) {
+
+			if (($account_id <= 0) || ((string)$stored === '')) {
+
+				return false;
+
+			}
+
+			$written = db("UPDATE marketplace_accounts
+				SET credentials = '" . e(mp_credentials_encode($credentials)) . "'
+				WHERE (id = '" . e((int)$account_id) . "') AND (credentials = '" . e((string)$stored) . "')");
+
+			return $written && (mysqli_affected_rows(db::$con) > 0);
+
+		}
+
+	);
+
+}
+
 // A credential for a log line or a screen: enough to recognise, not enough to use.
 function mp_credential_hint($value) {
 

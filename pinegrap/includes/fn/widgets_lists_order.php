@@ -482,7 +482,9 @@ function pg_sw_list_order_entity_tokens($entity)
 // One recipient's row from its ship_tos row (first_name, last_name,
 // company, phone_number, address_1, address_2, city, state, zip_code,
 // country, arrival_date, shipping_method: the order view's shipping
-// columns) as the order view's shipping tokens print them. $arrival
+// columns) as the order view's shipping tokens print them; 'country_label'
+// (pg_geo_country_label_site()) names the country in the one-line address,
+// as the order view's own shipping address does. $arrival
 // formats a Y-m-d arrival date, and the shipped and delivered dates of its
 // allow-listed values (pg_sw_entity_fields('ship_to')), which ride along.
 // The item count is set by pg_sw_list_order_rows().
@@ -492,7 +494,8 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     $name = implode(' ', array_filter(array(trim($g('first_name')), trim($g('last_name')))));
     $full = implode(', ', array_filter(array(
         $name, $g('company'), $g('address_1'), $g('address_2'),
-        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')), $g('country'),
+        _pg_sw_list_order_city_line($g('zip_code'), $g('city'), $g('state'), $g('district')),
+        isset($st['country_label']) ? (string)$st['country_label'] : $g('country'),
     )));
     $date = $g('arrival_date');
     return array(
@@ -515,6 +518,22 @@ function pg_sw_list_order_shipment_row($st, $arrival)
     ) + pg_sw_entity_values('ship_to', $st, array(
         'format_stamp' => function ($ts) use ($arrival) { return is_callable($arrival) ? (string)$arrival(date('Y-m-d', $ts)) : date('Y-m-d', $ts); },
     ));
+}
+
+// An item's shipping address on one line (__item_ship_to): name, first
+// address line, the city line as the recipient's address writes it, the
+// country. $r: the order view's item query row (st_first_name, st_last_name,
+// st_address_1, st_city, st_state, st_zip, st_district, st_country and
+// st_country_label, the name the caller gave it). '' without a recipient.
+function pg_sw_list_order_item_ship_to($r)
+{
+    $g = function ($k) use ($r) { return isset($r[$k]) ? (string)$r[$k] : ''; };
+    return implode(', ', array_filter(array(
+        trim($g('st_first_name') . ' ' . $g('st_last_name')),
+        trim($g('st_address_1')),
+        _pg_sw_list_order_city_line($g('st_zip'), $g('st_city'), $g('st_state'), $g('st_district')),
+        isset($r['st_country_label']) ? trim((string)$r['st_country_label']) : trim($g('st_country')),
+    ), 'strlen'));
 }
 
 // One item's row from the order view's item (its $items entry), raw: the
@@ -569,6 +588,20 @@ function pg_sw_order_parcels($rows, $default)
         );
     }
     return $parcels;
+}
+
+// The order view's timeline events once the order is settled: a cancelled
+// order ships nothing, so its checkout estimates (Estimated shipping,
+// Estimated delivery) are left out; a step a record backs stays. Pure.
+function pg_sw_order_steps_settled($events)
+{
+    $events = is_array($events) ? $events : array();
+    $cancelled = false;
+    foreach ($events as $e) {
+        if (is_array($e) && isset($e['kind']) && $e['kind'] === 'cancelled' && !empty($e['ts'])) $cancelled = true;
+    }
+    if (!$cancelled) return $events;
+    return array_values(array_filter($events, function ($e) { return !is_array($e) || empty($e['estimate']); }));
 }
 
 // The rows of the order lists, as pg_sw_list_publish('order') files them:

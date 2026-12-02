@@ -1240,42 +1240,11 @@ function mp_amazon_resume_save($store, $account, $stored, $kept, $state) {
 
 }
 
-// The account row's credentials for the order pull: read answers the stored
-// text and its decoded values, write replaces them only while the text is
-// the one read and answers whether it did.
+// The account row's credentials for the order pull
+// (mp_account_credentials_store()).
 function mp_amazon_resume_store() {
 
-	return array(
-
-		'read' => function ($account_id) {
-
-			$text = ($account_id > 0)
-				? db_value("SELECT credentials FROM marketplace_accounts WHERE id = '" . e((int)$account_id) . "'")
-				: '';
-
-			$text = is_string($text) ? $text : '';
-
-			return array('stored' => $text, 'credentials' => mp_credentials_decode($text));
-
-		},
-
-		'write' => function ($account_id, $stored, $credentials) {
-
-			if (($account_id <= 0) || ((string)$stored === '')) {
-
-				return false;
-
-			}
-
-			$written = db("UPDATE marketplace_accounts
-				SET credentials = '" . e(mp_credentials_encode($credentials)) . "'
-				WHERE (id = '" . e((int)$account_id) . "') AND (credentials = '" . e((string)$stored) . "')");
-
-			return $written && (mysqli_affected_rows(db::$con) > 0);
-
-		}
-
-	);
+	return mp_account_credentials_store();
 
 }
 

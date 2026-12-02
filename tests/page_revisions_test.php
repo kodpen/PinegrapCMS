@@ -387,3 +387,18 @@ function test_page_revisions_page_more_only_past_limit()
 	pg_assert_same(array(array_slice($rows, 0, 2), true), pg_page_revisions_page($rows, 2));
 	pg_assert_same(array(array(), false), pg_page_revisions_page(array(), 50));
 }
+
+// The daily sweep picks only pages that hold a revision past the age limit:
+// a page whose extra revisions are all young is not picked again every day,
+// where it took a place of the 1,000 a page with old rows needed.
+function test_page_revisions_sweep_pages_sql()
+{
+	$sql = pg_page_revisions_sweep_pages_sql(30, 1700000000);
+
+	pg_assert_true(strpos($sql, 'HAVING COUNT(*) > 30 AND MIN(created_at) < 1700000000') !== false, $sql);
+	pg_assert_true(strpos($sql, 'LIMIT 1000') !== false, 'still 1,000 pages a day');
+	pg_assert_true(strpos(pg_page_revisions_sweep_pages_sql('5 OR 1', '9; x'), 'COUNT(*) > 5 AND MIN(created_at) < 9') !== false, 'numbers only');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/page_revisions.php');
+	pg_assert_true(strpos($source, 'db_items(pg_page_revisions_sweep_pages_sql(') !== false, 'the sweep uses it');
+}

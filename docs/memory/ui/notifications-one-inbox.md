@@ -28,7 +28,7 @@ description: The bell as the one inbox (#3817): filters in bell-filters.md, a fl
 ## Where is the Workspace's count?
 - The bell and its Team chip count every unread line (`ws_inbox_unread_count()`).
 - The main menu's Workspace row counts only the lines the list places (`ws_notice_count()` in `output_menu()`; `notices` of `ws_side_payload()`): the sum of the accent counts on the list's rows and tools dock cells. `paintRowBadge()` sets the list's sum; the channel screen's follows `BOOT.notices`.
-- After a read or a delete the bell's answer carries `notices` (`pg_notification_notice_count()`); `PGWsSide.notices()` paints the row and asks the list again where it is drawn.
+- After a read or a delete the bell's answer carries `notices` (`pg_notification_notice_count()`) and `menu_notices` (#12783): `workspace/workspace-notice-places-reads.md`.
 - Owner (2026-11-29, `workflow/decisions-made-workspace-53.md`): the list's "Notifications" row (2026-11-28) was the old Inbox back; the count stands on the place a notification is in.
 
 ## Why?

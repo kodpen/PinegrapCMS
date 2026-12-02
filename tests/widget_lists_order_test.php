@@ -242,3 +242,45 @@ function test_widget_lists_order_account_end_to_end()
 	$out = _widget_ord_finished($tree, 'my_account', 'account', $rows, array('account_id' => '8'));
 	pg_assert_same(array(), _widget_ord_texts($out, 'ono'));
 }
+
+// A recipient row's one-line address names the country as the order view's
+// own shipping address does (pg_geo_country_label_site()), not by its stored
+// code; __shipping_country keeps the code.
+function test_widget_lists_order_shipment_row_country_name()
+{
+	$row = pg_sw_list_order_shipment_row(array('id' => 5, 'first_name' => 'Ayşe', 'last_name' => 'Kaya', 'city' => 'Izmir',
+		'zip_code' => '35000', 'country' => 'TR', 'country_label' => 'Türkiye', 'address_1' => 'Çiçek Sk. 1'), null);
+	pg_assert_same('Ayşe Kaya, Çiçek Sk. 1, 35000 Izmir, Türkiye', $row['__shipping_full_address']);
+	pg_assert_same('TR', $row['__shipping_country']);
+}
+
+// An item's shipping line (__item_ship_to) writes the city line as the
+// recipient's address does: zip first, the district when it is not the city,
+// a state named like its city once, and the country by its name.
+function test_widget_lists_order_item_ship_to_city_line()
+{
+	pg_assert_same('Ayşe Kaya, Çiçek Sk. 1, 35000 Bornova Izmir, Türkiye', pg_sw_list_order_item_ship_to(array(
+		'st_first_name' => 'Ayşe', 'st_last_name' => 'Kaya', 'st_address_1' => 'Çiçek Sk. 1', 'st_city' => 'Izmir',
+		'st_state' => 'IZMIR', 'st_zip' => '35000', 'st_district' => 'Bornova', 'st_country' => 'TR', 'st_country_label' => 'Türkiye',
+	)));
+	pg_assert_same('Can, Ankara', pg_sw_list_order_item_ship_to(array('st_first_name' => 'Can', 'st_city' => 'Ankara')));
+	pg_assert_same('', pg_sw_list_order_item_ship_to(array('st_first_name' => null, 'st_city' => null)), 'a digital item has none');
+}
+
+// A cancelled order goes nowhere: its checkout estimates leave the steps,
+// while a shipment or delivery a record backs stays.
+function test_widget_lists_order_cancelled_drops_estimates()
+{
+	$events = array(
+		array('ts' => '20.10.2026 10:00', 'kind' => 'created'),
+		array('ts' => '21.10.2026 10:00', 'kind' => 'paid'),
+		array('ts' => '28.10.2026', 'kind' => 'shipped', 'estimate' => true),
+		array('ts' => '30.10.2026', 'kind' => 'delivered', 'estimate' => true),
+		array('ts' => '22.10.2026 09:00', 'kind' => 'cancelled'),
+	);
+	pg_assert_same(array('created', 'paid', 'cancelled'), array_column(pg_sw_order_steps_settled($events), 'kind'));
+	$events[2]['estimate'] = false;
+	pg_assert_same(array('created', 'paid', 'shipped', 'cancelled'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'a real shipment stays');
+	array_pop($events);
+	pg_assert_same(array('created', 'paid', 'shipped', 'delivered'), array_column(pg_sw_order_steps_settled($events), 'kind'), 'an open order keeps its estimate');
+}

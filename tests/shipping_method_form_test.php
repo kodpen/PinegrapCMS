@@ -414,3 +414,76 @@ function test_shipping_method_form_errors_numbers_and_times()
 	pg_assert_same(2, substr_count($source, 'data-inputmask-alias="integer" data-inputmask-allowMinus="false"'), 'the day boxes take whole numbers only');
 	pg_assert_false(strpos($source, 'data-inputmask-alias="decimal"') !== false, 'no decimal mask left on a day box');
 }
+
+function test_shipping_method_no_zone_notice()
+{
+	pg_assert_same(pg_shipping_method_no_zone_text(), pg_shipping_method_no_zone_notice(array()), 'no zone posted: the save warns');
+	pg_assert_same(pg_shipping_method_no_zone_text(), pg_shipping_method_no_zone_notice(array('', '0')), 'blank and zero ids are no zone');
+	pg_assert_same(pg_shipping_method_no_zone_text(), pg_shipping_method_no_zone_notice('x'), 'a value that is no list is no zone');
+	pg_assert_same('', pg_shipping_method_no_zone_notice(array('3')), 'a zone: nothing to say');
+
+	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $screen) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $screen);
+		pg_assert_contains("(new liveform('view_shipping_methods'))->add_warning(", $source, $screen . ' leaves the warning for the list');
+		pg_assert_true(strpos($source, 'pg_shipping_method_save(') < strpos($source, 'pg_shipping_method_no_zone_notice('), $screen . ' warns after the save, never instead of it');
+	}
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
+	pg_assert_contains('$liveform->get_warnings()', $list, 'the list prints the warning');
+	pg_assert_contains('$liveform->remove_form();', $list, 'and clears it once drawn');
+}
+
+function test_shipping_method_zone_warning()
+{
+	$zones = array(array('id' => 2, 'name' => 'Europe'), array('id' => 5, 'name' => 'Asia'));
+
+	$none = pg_shipping_method_zone_warning(pg_shipping_method_zone_options($zones, array()));
+	pg_assert_contains('id="allowed_zones_warning"', $none, 'the line the picker toggles');
+	pg_assert_contains(h(pg_shipping_method_no_zone_text()), $none, 'says the method reaches no address');
+	pg_assert_false(strpos($none, 'd-none') !== false, 'shown while no zone is chosen');
+	pg_assert_false(strpos($none, 'add_zone.php') !== false, 'no Create a zone while the site has zones');
+
+	$chosen = pg_shipping_method_zone_warning(pg_shipping_method_zone_options($zones, array(5)));
+	pg_assert_contains('d-none', $chosen, 'hidden while a zone is chosen');
+
+	$empty = pg_shipping_method_zone_warning(pg_shipping_method_zone_options(array(), array()));
+	pg_assert_contains('<a href="add_zone.php">' . h(lang('Create a zone')) . '</a>', $empty, 'a site with no zone is led to Create Zone');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	pg_assert_contains('pg_shipping_method_zone_warning($zone_options)', $source, 'the line stands under the picker');
+	pg_assert_contains("jQuery(document).on(\\'change\\', \\'#allowed_zones\\'", $source, 'and follows its change');
+}
+
+function test_shipping_method_fee_help()
+{
+	$help = pg_shipping_method_fee_help();
+
+	pg_assert_same(array('base_rate', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'first_item', 'sum', 'protected'), array_keys($help), 'a line for each fee field, the first-item switch, the sum and Protected');
+
+	foreach ($help as $key => $text) {
+		pg_assert_true(trim($text) !== '', $key . ' has a line');
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/shipping_method_form.php');
+	pg_assert_contains("lang('Skip the first item')", $source, 'the first-item switches read Skip the first item');
+	pg_assert_false(strpos($source, 'apply to first item') !== false, 'the old wording is gone');
+
+	foreach (array('base_rate', 'protected') as $field) {
+		pg_assert_contains("h(\$fee_help['" . $field . "'])", $source, $field . ' gets its help line');
+	}
+
+	pg_assert_contains('h($fee_help[$rate])', $source, 'each weight and item rate gets its help line');
+	pg_assert_contains("h(\$fee_help['first_item'])", $source, 'each Skip the first item switch gets its help line');
+	pg_assert_contains("h(\$fee_help['sum'])", $source, 'the card ends with the whole sum');
+
+	// The help says what the sum does: if the sum changes, the words do too.
+	$shipping = (string) file_get_contents(PG_FUNCTIONS_DIR . '/shipping.php');
+	pg_assert_contains("(\$order_item['primary_weight_points'] * \$shipping_method_primary_weight_rate * \$shipping_method_primary_weight_rate_quantity)", $shipping, 'primary rate × points × quantity');
+	pg_assert_contains("(\$shipping_method_item_rate * \$shipping_method_item_rate_quantity)", $shipping, 'item rate × quantity');
+	pg_assert_contains("AND (products.free_shipping = '0')", $shipping, 'only items without free shipping');
+	pg_assert_contains('$shipping_method_primary_weight_rate_quantity--;', $shipping, 'the first item is one unit less');
+	pg_assert_contains('$shipping_cost += $zone_base_rate;', $shipping, 'the zone\'s rates on top');
+
+	$filter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_contains("((USER_ROLE == 3) and empty(\$_SESSION['software']['logged_in_as_different_user']))", $filter, 'a protected method is hidden from role 3 unless logged in as another user');
+}

@@ -98,6 +98,21 @@ function test_ap_inbox_undo_of_another_actors_follow_is_ignored()
 	pg_assert_same('ignore', $plan[0]['do']);
 }
 
+function test_ap_inbox_undo_of_a_follow_of_another_account_is_ignored()
+{
+	// Alice's server sends this to the account she stops following; signed,
+	// it may be passed on to this inbox, where she still follows the site.
+	$undo = ap_inbox_test_fixture('undo_follow.json');
+	$undo['object']['object'] = 'https://mastodon.example/users/bob';
+
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do']);
+
+	// One that names the Follow by its id alone is still taken.
+	$undo = ap_inbox_test_fixture('undo_follow.json');
+	unset($undo['object']['object']);
+	pg_assert_same('unfollow', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do']);
+}
+
 function test_ap_inbox_like_and_announce_are_reactions()
 {
 	$like = pg_ap_inbox_plan(ap_inbox_test_fixture('like.json'), ap_inbox_test_site());
@@ -160,6 +175,27 @@ function test_ap_inbox_undo_like()
 	pg_assert_same('https://mastodon.example/users/alice#likes/5678', $plan[0]['activity']);
 }
 
+function test_ap_inbox_undo_that_names_no_activity_is_ignored()
+{
+	// Without the undone activity's id, or its kind and object, nothing
+	// names one reaction: the sender's reactions stored without an id would
+	// all match an empty id.
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	unset($undo['object']);
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do'], 'no object');
+
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	$undo['object'] = array('type' => 'Like');
+	pg_assert_same('ignore', pg_ap_inbox_plan($undo, ap_inbox_test_site())[0]['do'], 'a Like with neither id nor object');
+
+	// A Like without an id but with its object is found by its key.
+	$undo = ap_inbox_test_fixture('undo_like.json');
+	unset($undo['object']['id']);
+	$plan = pg_ap_inbox_plan($undo, ap_inbox_test_site());
+	pg_assert_same('unreact', $plan[0]['do']);
+	pg_assert_same('', $plan[0]['activity']);
+}
+
 function test_ap_inbox_delete_of_the_actor()
 {
 	$plan = pg_ap_inbox_plan(ap_inbox_test_fixture('delete_actor.json'), ap_inbox_test_site());
@@ -188,6 +224,19 @@ function test_ap_inbox_reply_is_handed_on()
 	pg_assert_same('reply', $plan[0]['do']);
 	pg_assert_same('https://mastodon.example/users/alice', $plan[0]['actor']);
 	pg_assert_same($create['object']['id'], $plan[0]['note']['id']);
+}
+
+function test_ap_inbox_reply_whose_note_lives_on_another_server_is_ignored()
+{
+	// A Delete is taken only from the note's own server, so a note stored
+	// under another server's address could never be removed by its writer.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['object']['id'] = 'https://other.example/notes/1';
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do']);
+
+	$create = ap_inbox_test_fixture('create_note.json');
+	unset($create['object']['id']);
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'no id');
 }
 
 function test_ap_inbox_note_that_answers_none_of_ours_is_ignored()
@@ -254,6 +303,11 @@ function test_ap_inbox_blocks()
 	pg_assert_true(pg_ap_blocked('https://social.SPAM.example/users/x', $blocks), 'a subdomain');
 	pg_assert_false(pg_ap_blocked('https://notspam.example/users/x', $blocks), 'not a suffix without a dot');
 	pg_assert_false(pg_ap_blocked('', $blocks));
+
+	// A host written with the root's trailing dot is the same host.
+	pg_assert_true(pg_ap_blocked('https://spam.example./users/x', $blocks), 'a trailing dot');
+	pg_assert_true(pg_ap_blocked('https://social.spam.example./users/x#main-key', $blocks), 'a subdomain with a trailing dot');
+	pg_assert_same('spam.example', pg_ap_host('https://Spam.Example.:443/x'));
 }
 
 function test_ap_inbox_follower_from_mastodon_actor()

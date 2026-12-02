@@ -6377,6 +6377,22 @@ function api_schema() {
 			)
 		),
 
+		array(
+			'id'      => 'design.proposals.apply',
+			'method'  => 'POST',
+			'path'    => '/design/proposals/{id}/apply',
+			'scope'   => 'design:write',
+			'handler' => 'api_design_proposals_apply',
+			'dry_run' => true,
+			'returns' => 'DesignProposal',
+			'summary' => 'Apply your own change of a page\'s words',
+			'description' => 'Applies a pending proposal this application made itself when every operation changes words only: replace_text, or update with node and text alone. Written to the saved page in the owner\'s name (status applied); a designer takes it back as any applied proposal. 409 proposal_not_yours, proposal_not_words (a designer applies it), proposal_closed, proposal_stale (ask again) or page_open_in_editor. Run it with dry_run first.',
+			'details' => 'The write is a publish with source ai, applied_to page. proposal_not_yours: another application, a person or a workspace request made it; a proposal made with request_id belongs to the person who asked. Classes, styles, attributes, names and whole-page or html operations always wait for a designer in the Visual Page Editor. proposal_stale: the operations no longer find their words on the page as it is now. page_open_in_editor: somebody has the page open in the Page Design Studio, whose next save would put its copy back. The dry run lists the steps as the page is now. The activity log names the application.',
+			'params'  => array(
+				array('name' => 'id', 'in' => 'path', 'type' => 'int', 'min' => 1, 'required' => true)
+			)
+		),
+
 		/* ----- Ads and ad regions (includes/api/resources/design_ads.php) ------- */
 
 		array(

@@ -4,7 +4,7 @@ description: The Turkish words the shipping screens use for fees, handling and t
 ---
 
 ## What is a shipping "rate" in Turkish?
-- A fee in money, so `Ücret`, never `Oran` (which reads as a percentage): Base Rate `Temel Ücret`, Primary/Secondary Weight Rate `Birincil/İkincil Ağırlık Ücreti` (list `… A. Ücreti`), Item Rate `Ürün Başına Ücret`, Real-Time Rate `Gerçek Zamanlı Ücret`. The keys are shared by the shipping method and shipping zone screens and lists, so both read the same.
+- A fee in money, so `Ücret`, never `Oran` (which reads as a percentage): Base Rate `Temel Ücret`, Primary/Secondary Weight Rate `Birincil/İkincil Ağırlık Ücreti` (whole on the shipping methods list since #12874; the zones list still `… A. Ücreti`), Item Rate `Ürün Başına Ücret`, Real-Time Rate `Gerçek Zamanlı Ücret`. The keys are shared by the shipping method and shipping zone screens and lists, so both read the same.
 
 ## Do the list headings match the form?
 - Yes: the short list keys carry the form's names. Handling = Handling Time = `Hazırlama Süresi` (not `Ambalajlama`, packing), Transit = Base Transit Time = `Teslimat Süresi`, Street = `Sokak Adresi`. Those short keys are used only by `view_shipping_methods.php`.

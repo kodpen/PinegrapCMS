@@ -326,3 +326,143 @@ function test_address_autocomplete_form_hook_script()
 	pg_assert_contains('role","combobox"', $script);
 	pg_assert_contains('!pg_addr_ready()', $script, 'nothing while no provider is on');
 }
+
+// Runs the form script's fill in Node on a stand-in form: $controls is name
+// => value (an input) or array('value' => …, 'options' => array(value =>
+// text)) (a pick list). Returns name => value after the fill and the events
+// each control got; null when Node cannot run.
+function addr_test_fill_run($controls, $boxes, $prefix = '')
+{
+	if (!function_exists('exec')) {
+		return null;
+	}
+
+	$out = array();
+	$code = 1;
+	@exec('node --version 2>&1', $out, $code);
+
+	if ($code !== 0) {
+		return null;
+	}
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$start = strpos($source, "<<<'JS'\n", strpos($source, "\nfunction pg_addr_suggest_script("));
+	$end = strpos($source, "\nJS\n", $start);
+	$body = substr($source, $start + 8, $end - $start - 8);
+
+	$script = 'var document = { readyState: "complete", documentElement: { lang: "" }, querySelectorAll: function () { return []; } };' . "\n"
+		. 'function control(name, c) {' . "\n"
+		. '    var el = { name: name, tagName: "INPUT", value: "", events: [], dispatchEvent: function (e) { this.events.push(e.type); } };' . "\n"
+		. '    if (c !== null && typeof c === "object") { el.tagName = "SELECT"; el.value = c.value;' . "\n"
+		. '        el.options = Object.keys(c.options).map(function (v) { return { value: v, text: c.options[v] }; }); } else { el.value = c; }' . "\n"
+		. '    return el;' . "\n"
+		. '}' . "\n"
+		. 'var given = ' . json_encode((object) $controls, JSON_UNESCAPED_UNICODE) . ', elements = {};' . "\n"
+		. 'Object.keys(given).forEach(function (n) { elements[n] = control(n, given[n]); });' . "\n"
+		. '(function () { var C = { url: "", label: "" };' . "\n" . $body . "\n"
+		. 'fill({ elements: elements }, ' . json_encode((string) $prefix) . ', ' . json_encode($boxes, JSON_UNESCAPED_UNICODE) . ');' . "\n"
+		. '})();' . "\n"
+		. 'var result = { values: {}, events: {} };' . "\n"
+		. 'Object.keys(elements).forEach(function (n) { result.values[n] = elements[n].value; result.events[n] = elements[n].events; });' . "\n"
+		. 'console.log(JSON.stringify(result));';
+
+	$file = @tempnam(sys_get_temp_dir(), 'pgaddr');
+
+	if ($file === false) {
+		return null;
+	}
+
+	file_put_contents($file, $script);
+	$out = array();
+	@exec('node ' . escapeshellarg($file) . ' 2>&1', $out, $code);
+	@unlink($file);
+
+	pg_assert_same(0, $code, 'the Node script runs: ' . implode("\n", array_slice($out, 0, 8)));
+
+	return json_decode(implode("\n", $out), true);
+}
+
+// The panel's verified address form picks its state from a list of state
+// ids. A provider's state code is no id: Mapbox answers İstanbul's code as
+// "34", which is the id of New Mexico on the Turkish install, and the name
+// has to win. A name written with a dotless ı matches its list entry when the
+// provider wrote it with a plain i.
+function test_address_autocomplete_fill_state_matched_by_name_before_code()
+{
+	$boxes = array('address_1' => 'Bağdat Caddesi 100', 'address_2' => '', 'city' => 'Kadıköy', 'state' => 'İstanbul', 'state_code' => '34', 'zip_code' => '34728', 'country' => 'TR');
+	$controls = array(
+		'address_1' => '', 'city' => '', 'zip_code' => '',
+		'state_id'  => array('value' => '', 'options' => array('' => '', '34' => 'New Mexico', '70' => 'İstanbul')),
+	);
+
+	$result = addr_test_fill_run($controls, $boxes);
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('70', $result['values']['state_id'], 'the state named İstanbul, not the id 34');
+	pg_assert_same('Kadıköy', $result['values']['city']);
+
+	// A list of codes still matches by code (Google's US state).
+	$us = addr_test_fill_run(array('state' => array('value' => '', 'options' => array('' => '', 'CA' => 'Kaliforniya'))), array('state' => 'California', 'state_code' => 'CA') + $boxes);
+	pg_assert_same('CA', $us['values']['state']);
+
+	$dotless = addr_test_fill_run(array('state' => array('value' => '', 'options' => array('' => '', 'Kırklareli' => 'Kırklareli'))), array('state' => 'Kirklareli', 'state_code' => '') + $boxes);
+	pg_assert_same('Kırklareli', $dotless['values']['state']);
+}
+
+// A picked address whose state the list does not hold must not keep the
+// state of the address picked before it: the customer would send Kadıköy to
+// Ankara. The list is emptied, so a required state is asked for again; an
+// answer with no state leaves the box as it was.
+function test_address_autocomplete_fill_unmatched_state_is_not_kept()
+{
+	$boxes = array('address_1' => 'Bağdat Caddesi 100', 'address_2' => '', 'city' => 'Kadıköy', 'state' => 'Istanbul Province', 'state_code' => '', 'zip_code' => '34728', 'country' => 'TR');
+	$list = array('value' => 'Ankara', 'options' => array('' => '', 'Ankara' => 'Ankara', 'İstanbul' => 'İstanbul'));
+
+	$result = addr_test_fill_run(array('shipping_address_1' => '', 'shipping_state' => $list), $boxes, 'shipping_');
+
+	if ($result === null) {
+		return;
+	}
+
+	pg_assert_same('', $result['values']['shipping_state'], 'Ankara is not kept');
+	pg_assert_contains('change', implode(',', $result['events']['shipping_state']));
+
+	$none = addr_test_fill_run(array('shipping_state' => $list), array('state' => '') + $boxes, 'shipping_');
+	pg_assert_same('Ankara', $none['values']['shipping_state'], 'no state in the answer: as it was');
+}
+
+// A Turkish answer with no district whose city is the province (Google's
+// locality or Mapbox's place "İstanbul" without administrative_area_level_2)
+// must not write the İl into the İlçe box: the box keeps what was typed.
+function test_address_autocomplete_boxes_tr_province_is_no_district()
+{
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'city' => 'İstanbul', 'state' => 'Istanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'the province is not the district');
+	pg_assert_same('Istanbul', $boxes['state']);
+
+	$google = addr_test_fixture('google_details_tr');
+	$google['addressComponents'] = array_values(array_filter($google['addressComponents'], function ($c) {
+		return !in_array('administrative_area_level_2', $c['types'], true);
+	}));
+	$google['addressComponents'][] = array('longText' => 'İstanbul', 'shortText' => 'İstanbul', 'types' => array('locality', 'political'));
+	pg_assert_same('', pg_addr_boxes(pg_addr_google_places_address($google))['city']);
+
+	pg_assert_same('Ankara', pg_addr_boxes(array('city' => 'Ankara', 'country' => 'TR'))['city'], 'no state to tell: the city');
+	pg_assert_same('Kadıköy', pg_addr_boxes(array('city' => 'İstanbul', 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR'))['city']);
+}
+
+// A pick or a box cut under three characters cancels the request still
+// waiting (its timer and its answer): the list must not open again over the
+// filled boxes, and a later list would replace the suggestions the session
+// keeps, so the pick's fill found no suggestion.
+function test_address_autocomplete_form_hook_cancels_the_waiting_request()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/address_autocomplete.php');
+	$script = substr($source, strpos($source, "\nfunction pg_addr_suggest_script("), 9000);
+
+	pg_assert_contains('function choose(k){var it=items[k];clearTimeout(timer);++seq;close();', $script);
+	pg_assert_contains('if(q.length<3){++seq;close();return;}', $script);
+}

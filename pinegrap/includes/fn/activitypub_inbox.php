@@ -69,14 +69,16 @@ function pg_ap_id($value)
 }
 
 /**
- * The host of an address, lower-case.
+ * The host of an address, lower-case, without the root's trailing dot:
+ * `spam.example.` resolves to the same server as `spam.example`, so a
+ * domain block must cover both.
  *
  * @param string $url
  * @return string
  */
 function pg_ap_host($url)
 {
-    return strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+    return rtrim(strtolower((string) parse_url((string) $url, PHP_URL_HOST)), '.');
 }
 
 /**
@@ -261,17 +263,32 @@ function pg_ap_inbox_plan($activity, $site)
             }
 
             if ($inner_type === 'Follow') {
+                // Only the end of a Follow of this actor; the sender's Undo of
+                // a Follow of another account, passed on here, is not one.
+                if (isset($object['object']) && (pg_ap_id($object['object']) !== $urls['id'])) {
+                    return $ignore('an Undo of a Follow of another actor');
+                }
+
                 return array(array('do' => 'unfollow', 'actor' => $actor));
             }
 
             if (($inner_type === 'Like') || ($inner_type === 'Announce') || ($inner_type === '')) {
                 // Mastodon embeds the undone activity; a bare id still finds
                 // the reaction by its activity id.
+                $kind = ($inner_type === '') ? '' : strtolower($inner_type);
+                $reacted = is_array($object) ? pg_ap_id(isset($object['object']) ? $object['object'] : '') : '';
+
+                // Neither an id nor a kind and object names one reaction; an
+                // empty id would match every reaction stored without one.
+                if (($object_id === '') && (($kind === '') || ($reacted === ''))) {
+                    return $ignore('an Undo that names no activity');
+                }
+
                 return array(array(
                     'do'       => 'unreact',
-                    'kind'     => ($inner_type === '') ? '' : strtolower($inner_type),
+                    'kind'     => $kind,
                     'actor'    => $actor,
-                    'object'   => is_array($object) ? pg_ap_id(isset($object['object']) ? $object['object'] : '') : '',
+                    'object'   => $reacted,
                     'activity' => $object_id,
                 ));
             }
@@ -292,8 +309,11 @@ function pg_ap_inbox_plan($activity, $site)
         case 'Create':
             $reply_to = is_array($object) ? pg_ap_id(isset($object['inReplyTo']) ? $object['inReplyTo'] : '') : '';
 
+            // The note must live on its sender's server: a Delete is taken
+            // only from there, so any other address could never be removed.
             if (is_array($object) && isset($object['type']) && ($object['type'] === 'Note') && pg_ap_is_ours($reply_to, $site)
-                && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)) {
+                && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)
+                && ($object_id !== '') && (pg_ap_host($object_id) === pg_ap_host($actor))) {
                 return array(array('do' => 'reply', 'actor' => $actor, 'note' => $object));
             }
 
@@ -354,7 +374,12 @@ function pg_ap_inbox_apply($actions, $site)
                 break;
 
             case 'unreact':
-                if (($action['kind'] !== '') && ($action['object'] !== '')) {
+                if (($action['kind'] !== '') && ($action['object'] !== '') && ($action['activity'] === '')) {
+                    db_q(
+                        "DELETE FROM ap_reactions WHERE actor_id = ? AND reaction_key = ?",
+                        array($action['actor'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))
+                    );
+                } elseif (($action['kind'] !== '') && ($action['object'] !== '')) {
                     db_q(
                         "DELETE FROM ap_reactions WHERE actor_id = ? AND (activity_id = ? OR reaction_key = ?)",
                         array($action['actor'], $action['activity'], pg_ap_reaction_key($action['kind'], $action['actor'], $action['object']))

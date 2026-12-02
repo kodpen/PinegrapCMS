@@ -1,6 +1,6 @@
 ---
 name: page-revisions
-description: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, retention and the daily sweep, what is not covered
+description: Page revisions (page_revisions, 11.0.15): what a row holds, when a save writes one, the lazy first row of a page without one, source labels, where retention is, what is not covered
 ---
 
 ## What is a revision and when is one written?
@@ -16,12 +16,10 @@ description: Page revisions (page_revisions, 11.0.15): what a row holds, when a 
 - `publish` (editor save, external API), `restore` (History, the API, a bundle taken back), `import` (HTML/ZIP/site importer, design template), `ai` (the AI editor), `bundle` (`release-bundle-publish.md`). Callers pass `revision_source`; `pg_page_revision_source()` turns anything else into `publish`: a bad label mislabels, never breaks.
 
 ## How long are revisions kept?
-- `PAGE_REVISIONS_KEEP` (30) and `PAGE_REVISIONS_DAYS` (90) from config, clamped by `pg_page_revisions_retention()` (1–500, 1–3650). A row goes only when beyond the last `keep` AND older than `days` (`pg_page_revisions_expired()`, pure). `pg_page_revisions_trim()` runs after every write (`LIMIT keep, 1000`).
-- `job.php` runs `pg_page_revisions_sweep()` daily (state `data/temp/page_revisions_sweep.json`): rows of deleted pages (no delete path knows this table), then pages over `keep`.
-- Site Settings › Features › Page Revisions (`pgset-revisions`); an empty or non-numeric box keeps the stored value (1 would let the sweep keep one revision).
+- Retention, the trim after each write and the daily sweep: `page-revisions-retention.md`.
 
 ## What is not covered?
 - Classic (legacy) pages: no revisions and no scheduling (`page-designer-retired.md`).
 - Open: shared components (`shared_component` actions) have no writer. Same table with a `shared_id` column, or one of their own?
 
-Related: docs/memory/designer/page-revisions-concurrency.md, docs/memory/designer/page-revisions-history-panel.md, docs/memory/designer/page-schedule.md
+Related: docs/memory/designer/page-revisions-retention.md, docs/memory/designer/page-revisions-concurrency.md, docs/memory/designer/page-revisions-history-panel.md, docs/memory/designer/page-schedule.md

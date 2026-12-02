@@ -32,6 +32,13 @@ if ($pg_chat_direct !== '') {
     go($pg_chat_direct);
 }
 
+// A person of the team answers the chat in the Workspace's frame: the list
+// under "Site visitors", the talk at workspace.php?chat=N. The page stays
+// for an account outside the team.
+if (pg_chat_viewer_mount($user) === 'frame') {
+    go(pg_chat_frame_url(OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/workspace.php', $_GET));
+}
+
 echo
 pg_page_shell([
         'title' => lang('Chat'),
