@@ -632,20 +632,20 @@
         button.appendChild(glyph);
         wrap.appendChild(button);
 
-        var list = el("ul", "menu pg-menu-end");
+        // The rows are the menu's own children: Bootstrap's arrow keys walk
+        // only ".menu > .menu-item", not items wrapped in list items.
+        var list = el("div", "menu pg-menu-end");
         var fill = function (rows) {
             list.textContent = "";
             rows.forEach(function (item) {
-                var li = el("li");
                 if (item.line) {
-                    li.appendChild(el("hr", "menu-divider"));
-                } else {
-                    var entry = el("button", "menu-item" + (item.danger ? " pg-menu-danger" : ""), item.text);
-                    entry.type = "button";
-                    entry.addEventListener("click", item.run);
-                    li.appendChild(entry);
+                    list.appendChild(el("hr", "menu-divider"));
+                    return;
                 }
-                list.appendChild(li);
+                var entry = el("button", "menu-item" + (item.danger ? " pg-menu-danger" : ""), item.text);
+                entry.type = "button";
+                entry.addEventListener("click", item.run);
+                list.appendChild(entry);
             });
         };
         if (typeof items === "function") {

@@ -224,7 +224,7 @@
             if (grip) {
                 grip.focus({preventScroll: true});
             }
-            item.box.scrollIntoView({block: "nearest"});
+            item.box.scrollIntoView({block: "start"});
         } else if (cardId && pgDash.frame(cardId)) {
             openSettings(pgDash.frame(cardId), true);
         } else {

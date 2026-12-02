@@ -88,6 +88,8 @@ function test_dashboard_v2_card_menu_texts_and_undo()
 		pg_assert_true(isset($strings[$key]), 'menu text ' . $key);
 	}
 
+	pg_assert_contains('var list = el("div", "menu pg-menu-end");', $grid, 'rows are the menu\'s own children, so the arrow keys walk them');
+	pg_assert_true(strpos($grid, 'el("li")') === false, 'no list item wraps a row');
 	pg_assert_contains('drop: drop,', $edit, 'the menu reaches Remove');
 	pg_assert_contains('save(true, null, back);', $edit, 'Remove saves at once and a failed save puts the card back');
 	pg_assert_contains('}, 8000);', $edit, 'the chip stays eight seconds');

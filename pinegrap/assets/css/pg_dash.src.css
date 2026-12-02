@@ -2818,12 +2818,14 @@
   .pg-dash-undo {
     position: fixed;
     z-index: 1070;
+    right: 1rem;
     bottom: 1rem;
-    left: 50%;
-    display: inline-flex;
+    left: 1rem;
+    display: flex;
+    width: fit-content;
+    margin-inline: auto;
     align-items: center;
     gap: .625rem;
-    max-width: calc(100vw - 2rem);
     min-height: 2.5rem;
     padding: .375rem .5rem .375rem .875rem;
     border: 1px solid var(--pgd-line-2);
@@ -2832,7 +2834,6 @@
     box-shadow: var(--pgd-shadow);
     font-size: .8125rem;
     color: var(--pgd-fg);
-    transform: translateX(-50%);
   }
 
   .pg-dash-undo > .bi {

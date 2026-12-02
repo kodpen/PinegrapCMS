@@ -10,11 +10,11 @@ description: New dashboard card's three dots open one menu (Card settings, own i
 
 ## How is the menu built?
 - `pgDash.cardMenuItems(fixed, own, editing)` (`assets/js/pg_dash.js`, pure) gives the rows; `frame()` draws the menu with no own items, `pgDash.cardMenu(id, label, items)` redraws it with a renderer's items. Every `draw()` puts the plain menu back first (`cardMenuClear()`), so a reload never stacks menus.
-- `pgDash.menu(label, items, buttonClass)`: items are `{text, run}`, `{line: true}` or `danger: true`; a function instead of a list is read again each time the button opens. The step rows' "Not for this site" menu of `pg_dash_cards_launch.js` uses it too.
+- `pgDash.menu(label, items, buttonClass)`: items are `{text, run}`, `{line: true}` or `danger: true`; a function instead of a list is read again each time the button opens. Rows are `div.menu`'s own children (`button.menu-item`, `hr.menu-divider`): Bootstrap 6 walks only `.menu > .menu-item` with the arrow keys, so rows wrapped in `li` never took the focus and a phone threw "Illegal invocation". The step rows' "Not for this site" menu of `pg_dash_cards_launch.js` uses it too.
 - The button keeps the class `pg-dash-card-edit` (wrap `.pg-dash-card-menu`) and hides in edit mode; the rows leave Edit dashboard out while editing. Its label is "More for {var:1}" (string `card_menu`). The menu's look reads the `--pgd-*` palette: 226 px, 34 px rows.
 
 ## What does Edit dashboard do?
-- `pgDash.edit.editAt(id)`: edit mode without the settings; the card's grip takes the focus and the card is scrolled into view under the sticky bar (`scroll-margin-top`).
+- `pgDash.edit.editAt(id)`: edit mode without the settings; the card's grip takes the focus and the card is scrolled to the top of the view, under the sticky bar (`scroll-margin-top`).
 
 ## What does Remove from dashboard do?
 - `pgDash.edit.drop(id)` (`pg_dash_edit.js`): asks nothing, places the layout without the card (the frame is parked) and saves it through `dashboard_layout_save`; a failed save puts the card back. Focus goes to the next card's title.
