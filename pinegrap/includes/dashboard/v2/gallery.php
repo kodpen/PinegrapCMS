@@ -66,6 +66,8 @@ function pg_dashboard_v2_gallery_cards()
         'engagement' => $g(lang('Who is on the site now, the last 30 minutes, and when users were last online'), 0, 'live'),
         'gsearch'    => $g(lang('Search Console clicks, impressions and queries'), 0, 'tiles'),
         'ga'         => $g(lang('GA4 figures and traffic sources'), 0, 'bars'),
+        'sitesearch' => $g(lang('What people look for on the site, and the words that found nothing'), 1, 'rows'),
+        'notfound'   => $g(lang('Addresses people ask for that are not there, each with Redirect'), 1, 'rows'),
         'firewall'   => $g(lang('Blocked requests, bots, failed sign-ins'), 0, 'bars'),
         'team'       => $g(lang('Who is online and who is on what'), 0, 'avatars'),
         'mytasks'    => $g(lang('The tasks on your list; tick them off'), 0, 'check'),

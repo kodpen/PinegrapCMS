@@ -78,6 +78,7 @@ function pg_dashboard_v2_cards()
     $built[] = 'packing';
     $built[] = 'launch';
     $built = array_merge($built, array('firstweek', 'starthere'));
+    $built = array_merge($built, array('sitesearch', 'notfound'));
 
     $card = function ($title, $icon, $category, $width, $period, $gate) {
         return array(
@@ -117,6 +118,8 @@ function pg_dashboard_v2_cards()
         'engagement' => $card(lang('Online Engagement'), 'bi-broadcast-pin', 'visitors', 'S', null, 'staff'),
         'gsearch'    => $card(lang('Google Search'), 'bi-google', 'visitors', 'S', 1, 'gsearch'),
         'ga'         => $card(lang('Google Analytics'), 'bi-bar-chart-line', 'visitors', 'M', null, 'ga'),
+        'sitesearch' => $card(lang('Site search'), 'bi-search', 'visitors', 'S', 1, 'sitesearch'),
+        'notfound'   => $card(lang('Not found (404)'), 'bi-sign-dead-end', 'visitors', 'S', null, 'notfound'),
         // Security
         'firewall'   => $card(lang('Firewall'), 'bi-shield-check', 'security', 'S', 0, 'staff'),
         // Team
@@ -295,7 +298,36 @@ function pg_dashboard_v2_parts_config($id)
  */
 function pg_dashboard_v2_gates()
 {
-    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere');
+    return array('all', 'staff', 'designer', 'files', 'visitors', 'gsearch', 'ga', 'workspace', 'team', 'notes', 'calendars', 'shop', 'shop_summary', 'shop_reports', 'perf', 'flows', 'mail', 'launch', 'firstweek', 'starthere', 'sitesearch', 'notfound');
+}
+
+/**
+ * May the person see the Site search card: whoever may open the Visitors
+ * overview, while site_search_daily is there (pg_site_search_stats_ready()),
+ * without which its Site Search section draws nothing. Pure.
+ *
+ * @param bool $visitors the Visitors screen's access (role < 3 or manage_visitors)
+ * @param bool $ready    pg_site_search_stats_ready()
+ * @return bool
+ */
+function pg_dashboard_v2_sitesearch_gate($visitors, $ready)
+{
+    return (bool) $visitors && (bool) $ready;
+}
+
+/**
+ * May the person see the Not found (404) card: whoever may open the 404 log
+ * (view_not_found_log.php: managers and up, role < 3), while not_found_log
+ * is there (pg_not_found_log_ready()), without which the screen only asks
+ * for the upgrade. Pure.
+ *
+ * @param int  $role
+ * @param bool $ready pg_not_found_log_ready()
+ * @return bool
+ */
+function pg_dashboard_v2_notfound_gate($role, $ready)
+{
+    return ((int) $role < 3) && (bool) $ready;
 }
 
 /**
@@ -476,6 +508,10 @@ function pg_dashboard_v2_gate($gate, $user)
             require_once(PG_FUNCTIONS_DIR . '/includes/workspace/frame.php');
             $visible = pg_messages_mail_visible($user);
             return pg_dashboard_v2_mail_gate($visible, $visible && ws_mail_reads_ready());
+        case 'sitesearch':
+            return pg_dashboard_v2_sitesearch_gate($visitors, $visitors && pg_site_search_stats_ready());
+        case 'notfound':
+            return pg_dashboard_v2_notfound_gate($role, ($role < 3) && pg_not_found_log_ready());
     }
 
     return false;

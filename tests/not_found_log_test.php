@@ -190,6 +190,16 @@ function test_not_found_log_where()
 	pg_assert_same(1000 - (90 * 86400), pg_not_found_log_since(1000), 'ninety days');
 }
 
+// Who asked, as the log's filter and the dashboard card read it.
+function test_not_found_log_who_sql()
+{
+	pg_assert_same('hit_count > crawler_hits', pg_not_found_log_who_sql('visitors'));
+	pg_assert_same('crawler_hits > 0', pg_not_found_log_who_sql('crawlers'));
+	pg_assert_same('', pg_not_found_log_who_sql(''), 'everyone');
+	pg_assert_same('', pg_not_found_log_who_sql(array('visitors')), 'a list is no filter');
+	pg_assert_same('', pg_not_found_log_who_sql("x' OR 1=1"), 'an unknown value is no filter');
+}
+
 function test_not_found_log_redirect_url_fills_the_short_link_screen()
 {
 	pg_assert_same('add_short_link.php?name=eski-sayfa&redirect_code=301', pg_not_found_log_redirect_url('eski-sayfa'), 'name and answer');
