@@ -74,6 +74,19 @@ function test_ap_comments_note_text_drops_the_mention_and_tags()
 	pg_assert_same('Great post, thanks!', pg_ap_note_text($note['object']['content'], ap_comments_test_site()));
 }
 
+function test_ap_comments_note_text_drops_the_mention_linked_to_the_profile()
+{
+	// Mastodon links a mention of a remote account to its profile page (the
+	// actor's url, here the site's home), not to the actor's id.
+	$site = ap_comments_test_site();
+	$html = '<p><span class="h-card" translate="no"><a href="https://blog.example/" class="u-url mention">@<span>news</span></a></span> Great post, thanks!</p>';
+
+	pg_assert_same('Great post, thanks!', pg_ap_note_text($html, $site));
+
+	// A plain link to the home page that opens a reply is text, not a mention.
+	pg_assert_same('home is nice', pg_ap_note_text('<p><a href="https://blog.example/">home</a> is nice</p>', $site));
+}
+
 function test_ap_comments_note_text_keeps_paragraphs_and_breaks()
 {
 	$site = ap_comments_test_site();
