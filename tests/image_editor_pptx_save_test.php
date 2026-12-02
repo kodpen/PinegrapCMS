@@ -317,3 +317,79 @@ function test_image_editor_pptx_slides_boxes_taken()
 	@unlink($path);
 	@unlink($stem);
 }
+
+// Runs $script with the model as M and the editor's core and canvas parts
+// loaded, Editor their constructor; null without Node.
+function image_editor_pptx_parts_node($script)
+{
+	$js = PG_FUNCTIONS_DIR . '/assets/js/';
+
+	return image_editor_pptx_node('global.window = global; global.document = { activeElement: null, addEventListener: function () {} };' . "\n"
+		. 'window.PgImageEditorModel = M;' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor.js') . '); require(' . json_encode($js . 'pg_image_editor_layers.js') . ');' . "\n"
+		. 'require(' . json_encode($js . 'pg_image_editor_area.js') . '); require(' . json_encode($js . 'pg_image_editor_artboard.js') . ');' . "\n"
+		. 'var Editor = window.PgImageEditor.parts.Editor;' . "\n" . $script);
+}
+
+// A save sends the pictures from this computer of every scene, not only the
+// open one's: a closed scene's left as a data: address kept the canvas's
+// document from being stored, so the saved .pptx no longer opened with its
+// layers.
+function test_image_editor_pptx_save_sends_every_scene_picture()
+{
+	$r = image_editor_pptx_parts_node(
+		'var png = "data:image/png;base64,iVBORw0KGgo=";' . "\n"
+		. 'var e = Object.create(Editor.prototype); e.opts = { save: { folderId: 3 } };' . "\n"
+		. 'e.doc = { v: 1, artboard: { width: 100, height: 50, background: "#ffffff" }, layers: [{ id: "a", type: "image", src: png, x: 0, y: 0, w: 10, h: 10 }],' . "\n"
+		. ' scene: "s1", scenes: [{ id: "s1", name: "" }, { id: "s2", name: "", layers: [{ id: "b", type: "image", src: png, x: 0, y: 0, w: 10, h: 10, fileName: "b.png" },' . "\n"
+		. ' { id: "c", type: "image", src: "/kept.png", fileId: 4, x: 0, y: 0, w: 10, h: 10 }] }] };' . "\n"
+		. 'var out = {};' . "\n"
+		. '["new", "replace"].forEach(function (mode) { var body = {}; Editor.saveHooks.forEach(function (h) { try { h.call(e, body, mode); } catch (err) {} });' . "\n"
+		. ' out[mode] = (body.pictures || []).map(function (p) { return p.id + ":" + p.name; }); });' . "\n"
+		. 'console.log(JSON.stringify(out));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('a:', 'b:b.png'), $r['new'], 'a new canvas sends the open and the closed scene\'s pictures');
+	pg_assert_same(array('a:', 'b:b.png'), $r['replace'], 'a save over the file too');
+}
+
+// The File Manager's New image and New presentation say a save by the
+// file's own kind: a presentation saved as Name.pptx is the name typed, not
+// a warning that it was stored under another name.
+function test_image_editor_pptx_new_file_saved_notice()
+{
+	$folders = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_folders.php');
+
+	pg_assert_false(strpos($folders, "response.name !== name + '.png'") !== false, 'no .png expected of a presentation');
+	pg_assert_contains("var made = name + '.' + ((response.kind === 'pptx') ? 'pptx' : 'png');", $folders, 'the name typed with the kind saved');
+	pg_assert_contains("if (response.name && (notice || (response.name !== made))) {", $folders, 'warned only when stored under another name');
+}
+
+// "Save as a video…" opens Save animation on MP4 once the browser has said
+// it makes one: the dialog's first draw comes before the video formats are
+// known and fell back to GIF for good.
+function test_image_editor_pptx_video_row_format()
+{
+	$r = image_editor_pptx_node(
+		'var set = M.animDefaults({}, "mp4", false), first = M.animShown(set, ["gif", "apng", "pdf"], set),' . "\n"
+		. ' then = M.animShown(first.set, ["gif", "apng", "mp4", "webm", "pdf"], first.want),' . "\n"
+		. ' none = M.animShown(first.set, ["gif", "apng", "pdf"], null), own = M.animShown(M.animSwitch(set, "webm"), ["gif", "webm"], null);' . "\n"
+		. 'console.log(JSON.stringify({ first: [first.set.format, first.want && first.want.format], then: [then.set.format, then.want, then.set.edge, then.set.fps],' . "\n"
+		. ' none: [none.set.format, none.want], own: own.set.format }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('gif', 'mp4'), $r['first'], 'GIF while the video formats are not known, MP4 still asked for');
+	pg_assert_same(array('mp4', null, 1280, 30), $r['then'], 'MP4 at its own size and rate once known');
+	pg_assert_same(array('gif', null), $r['none'], 'nothing asked: GIF');
+	pg_assert_same('webm', $r['own'], 'a format the browser makes stays');
+}

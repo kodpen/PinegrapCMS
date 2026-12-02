@@ -739,10 +739,13 @@
         }
 
         this.animSet = this.animSet || M.animDefaults(this.doc, (typeof format === 'string') ? format : 'gif', small);
-
         if ((typeof format === 'string') && (this.animSet.format !== format)) {
             this.animSet = M.animSwitch(this.animSet, format);
         }
+
+        // The settings asked for: a video's formats are known only after the
+        // first draw (animVia).
+        this.animWant = (typeof format === 'string') ? this.animSet : null;
 
         // The formats again: PDF only while there are scenes.
         this.animKinds = null;
@@ -810,9 +813,15 @@
 
         this.animKinds = this.animKinds || M.animFormats(Object.assign(animCaps(), this.animVia, { scenes: M.sceneCount(this.doc) > 1 }));
 
-        if (this.animKinds.indexOf(set.format) < 0) {
-            this.animSet = set = M.animSwitch(set, 'gif');
-            f = M.ANIM_FORMATS.gif;
+        // The format asked for (animWant) is taken once the browser has said
+        // it makes it; until then, or when it does not, GIF (M.animShown()).
+        var shown = M.animShown(set, this.animKinds, this.animWant);
+
+        this.animWant = shown.want;
+
+        if (shown.set !== set) {
+            this.animSet = set = shown.set;
+            f = M.ANIM_FORMATS[set.format];
             size = M.animSize(out, set.edge, f.even);
             long = ms > f.maxMs;
         }
@@ -843,7 +852,11 @@
             self.renderAnimation();
         }
 
-        main.appendChild(chips(t('animFormat'), this.animKinds.map(function (k) { return [k, t('animFormat_' + k)]; }), set.format, function (v) { change(M.animSwitch(set, v)); }));
+        main.appendChild(chips(t('animFormat'), this.animKinds.map(function (k) { return [k, t('animFormat_' + k)]; }), set.format, function (v) {
+            // A format picked here is the person's: the one asked for is dropped.
+            self.animWant = null;
+            change(M.animSwitch(set, v));
+        }));
 
         // Which formats carry the document's sound, and a video's Sound
         // field (pg_image_editor_mix.js).
