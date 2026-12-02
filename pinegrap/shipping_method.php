@@ -359,7 +359,19 @@ if ($liveform->check_form_errors() == false) {
             
             // if billing information is not complete, send user to billing information screen
             if ($billing_complete == 0) {
-                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . get_page_name($_POST['next_page_id']));
+                // A next page that is not set, deleted or in the Recycle Bin:
+                // the billing information page is found instead. None: the
+                // method stays saved and the visitor comes back here.
+                $pg_next_page_id = pg_checkout_next_page_id('shipping_method', (int) ($_POST['page_id'] ?? 0), (int) ($_POST['next_page_id'] ?? 0));
+                $pg_next_page_name = ($pg_next_page_id > 0) ? (string) get_page_name($pg_next_page_id) : '';
+                if ($pg_next_page_name === '') {
+                    $liveform->mark_error('', pg_checkout_next_page_missing_message());
+                    $pg_back_page_name = (string) get_page_name($_POST['page_id'] ?? 0);
+                    if ($pg_back_page_name === '') output_error(pg_checkout_next_page_missing_message());
+                    header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $pg_back_page_name . '?ship_to_id=' . $_POST['ship_to_id']);
+                    exit();
+                }
+                header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . $pg_next_page_name);
                 exit();
                 
             // else billing information is complete, so send user to order preview screen

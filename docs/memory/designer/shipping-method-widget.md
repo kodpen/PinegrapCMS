@@ -9,7 +9,7 @@ module: widgets_shipping_method
 - The handler has no page type check, so a designed page needs no page row. `pg_sw_page_type_widgets()` maps the classic type to it.
 
 ## Where does the next page come from?
-- The widget's `next_page_id`, else the classic page's `shipping_method_pages.next_page_id`; it is posted and stored as the session's billing information page.
+- The widget's `next_page_id`, else the classic page's `shipping_method_pages.next_page_id`, else (0, deleted or binned) the billing information page found by `pg_checkout_next_page_id()`; it is posted and stored as the session's billing information page. None found: staff warning, and the handler sends the visitor back with an error ([[checkout-step-next-page]], #12882).
 
 ## Which recipient does it accept?
 - The same refusals as the shipping address widget (`pg_sa_recipient_problem()`, `output_error()` on the live page); no `ship_to_id`: the `no_recipient` block. The editor's Preview has no recipient either: methods need one.
