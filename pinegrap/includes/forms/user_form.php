@@ -113,6 +113,75 @@ function pg_user_form_reset_password_button()
 }
 
 /**
+ * Edit User's Delete in the save bar. Locked (the last enabled
+ * administrator), it is a disabled control without the delete value: a
+ * class alone left it focusable, and Enter or Space posted the form without
+ * "Delete", which the screen took for a save. Open, it skips the browser's
+ * check of the fields: a blank Username kept the account from being deleted.
+ *
+ * @param bool $allow_delete
+ * @return string
+ */
+function pg_user_form_delete_button($allow_delete)
+{
+    $label = '<i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string' => 'Delete')) . '</span>';
+
+    if (!$allow_delete) {
+        return '<button type="button" class="btn my-1 btn-solid theme-danger" disabled="disabled">' . $label . '</button>';
+    }
+
+    return '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="'
+        . h(lang(array('string' => 'WARNING: This {var:1} will be permanently deleted.', 'vars' => array(lang('user'))))) . '">' . $label . '</button>';
+}
+
+/**
+ * What Edit User's Password fact says. An account the panel created or
+ * reset holds a random password nobody is told, stamped as changed at that
+ * moment, and a set password link issued at the same time or later: until
+ * the owner uses the link no password of theirs exists, so the stamp is no
+ * "last changed" date. Pure.
+ *
+ * @param int $changed_at  user_password_changed_at, 0 when not recorded
+ * @param int $link_issued_at  pg_set_password_link_issued_at(), 0 for none
+ * @param int $now
+ * @return string 'link_waiting', 'link_expired', 'changed' or 'unknown'
+ */
+function pg_user_password_state($changed_at, $link_issued_at, $now)
+{
+    $changed_at = (int) $changed_at;
+    $link_issued_at = (int) $link_issued_at;
+
+    if (($link_issued_at > 0) && ($changed_at <= $link_issued_at)) {
+        return pg_set_password_link_live($link_issued_at, $now) ? 'link_waiting' : 'link_expired';
+    }
+
+    return ($changed_at > 0) ? 'changed' : 'unknown';
+}
+
+/**
+ * The hint beside Edit User's role cards. Cards that can change say what a
+ * change does; locked cards say why the role stays: a manager's (only an
+ * administrator or a designer hands out roles), or the last enabled
+ * administrator's. Not escaped. Pure.
+ *
+ * @param bool $locked  The cards are drawn disabled
+ * @param int $editor_role
+ * @return string
+ */
+function pg_user_form_role_hint($locked, $editor_role)
+{
+    if (!$locked) {
+        return lang('Changing the role changes the rights below.');
+    }
+
+    if ((int) $editor_role === 0) {
+        return lang('The last administrator keeps this role.');
+    }
+
+    return lang('Only an administrator or a designer can change the role.');
+}
+
+/**
  * The role a posted form asks for: a whole number from 0 to 3. A value that
  * is not one (text, a decimal, an array) is no role, so it can never be read
  * as 0 (administrator) the way a cast or a lenient server would read it.

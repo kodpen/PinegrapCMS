@@ -3246,6 +3246,8 @@
     "Not set up": "Kurulmadı",
     "Not set up: no message is sent": "Kurulmadı: hiçbir mesaj gönderilmez",
     "Not set yet": "Henüz ayarlanmadı",
+    "Not set yet. The set password link has expired; send a new one with Reset Password & Send Link.": "Henüz belirlenmedi. Parola belirleme bağlantısının süresi doldu; Parolayı Sıfırla ve Bağlantı Gönder ile yenisini gönderin.",
+    "Not set yet. The set password link works until {var:1}.": "Henüz belirlenmedi. Parola belirleme bağlantısı {var:1} tarihine kadar çalışır.",
     "Not set: the pages set no mode, as before, and a theme switcher follows the system.": "Seçilmedi: sayfalar önceden olduğu gibi bir mod belirlemez, tema değiştirici de sistemi izler.",
     "Not shared outside": "Dışarıyla paylaşılmadı",
     "Not shared with anybody yet.": "Henüz kimseyle paylaşılmadı.",

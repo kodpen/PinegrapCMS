@@ -483,11 +483,7 @@ if (!$_POST) {
             </div>';
     }
 
-    if ($allow_delete == true) {
-        $output_delete_button = '<button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . lang(array('string'=>'WARNING: This {var:1} will be permanently deleted.','vars'=>array(lang('user')))) . '"><i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete')) . '</span></button>';
-    } else {
-        $output_delete_button = '<button type="submit" name="submit_delete" class="btn my-1 btn-solid theme-danger disabled"><i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string'=>'Delete')) . '</span></button>';
-    }
+    $output_delete_button = pg_user_form_delete_button($allow_delete);
 
     $output_password_hint_field = "";
 
@@ -922,9 +918,24 @@ if (!$_POST) {
         ? (int) db_value("SELECT user_password_changed_at FROM user WHERE user_id = '" . escape($_GET['id']) . "'")
         : 0;
 
-    $output_password_note = ($password_changed_at > 0)
-        ? lang(array('string' => 'Last changed {var:1}', 'vars' => get_absolute_time(array('timestamp' => $password_changed_at, 'type' => 'date', 'format' => 'plain_text'))))
-        : lang('Change date not recorded');
+    // A set password link the panel issued and nobody has used yet means the
+    // account holds only the random password it was given: no date of a
+    // password of the owner's own.
+    $password_link_issued_at = pg_set_password_link_issued_at((int) $_GET['id']);
+
+    switch (pg_user_password_state($password_changed_at, $password_link_issued_at, time())) {
+        case 'link_waiting':
+            $output_password_note = lang(array('string' => 'Not set yet. The set password link works until {var:1}.', 'vars' => get_absolute_time(array('timestamp' => $password_link_issued_at + 86400, 'format' => 'plain_text'))));
+            break;
+        case 'link_expired':
+            $output_password_note = lang('Not set yet. The set password link has expired; send a new one with Reset Password & Send Link.');
+            break;
+        case 'changed':
+            $output_password_note = lang(array('string' => 'Last changed {var:1}', 'vars' => get_absolute_time(array('timestamp' => $password_changed_at, 'type' => 'date', 'format' => 'plain_text'))));
+            break;
+        default:
+            $output_password_note = lang('Change date not recorded');
+    }
 
     $output_identity_rows = $user_identities
         ? ''
@@ -1235,7 +1246,7 @@ if (!$_POST) {
                             <div class="card mb-5">
                                 <div class="card-header bg-reset border-0 pg-title-section d-flex flex-wrap justify-content-between align-items-center gap-3 row-gap-1">
                                     <span>' . lang('Role') . '</span>
-                                    <span class="small fw-normal fg-secondary">' . lang('Changing the role changes the rights below.') . '</span>
+                                    <span class="small fw-normal fg-secondary">' . h(pg_user_form_role_hint($role_cards_disabled, $user['role'])) . '</span>
                                 </div>
                                 <div class="card-body">
                                     ' . pg_user_role_cards($role, $user['role'], $role_cards_disabled) . '

@@ -269,3 +269,71 @@ function test_user_form_screens_use_the_layout()
 		pg_assert_true(strpos($source, 'xl:col-8') === false, $file . ': no older two-column row');
 	}
 }
+
+// The last administrator's Delete is drawn greyed out. With only the class
+// it still took focus and Enter or Space posted the form without the delete
+// value, which saved the user instead ("The user has been saved.").
+function test_user_form_delete_button_locked_posts_nothing()
+{
+	$locked = pg_user_form_delete_button(false);
+
+	pg_assert_contains(' disabled', $locked, 'a locked Delete is a disabled control');
+	pg_assert_false(strpos($locked, 'value="Delete"') !== false, 'a locked Delete carries no delete value');
+	pg_assert_false(strpos($locked, 'data-confirm-content') !== false, 'a locked Delete asks nothing');
+
+	$open = pg_user_form_delete_button(true);
+
+	pg_assert_contains('name="submit_delete" value="Delete"', $open, 'Delete posts its value');
+	pg_assert_contains('data-confirm-content="', $open, 'Delete asks first');
+	pg_assert_false(strpos($open, ' disabled') !== false, 'an open Delete is not disabled');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	pg_assert_contains('pg_user_form_delete_button($allow_delete)', $source, 'Edit User draws the shared button');
+}
+
+// Delete is not held by the browser's check of the form: a blank Username
+// or a stored address the e-mail field calls invalid kept the account from
+// being deleted, as on the other edit screens.
+function test_user_form_delete_button_skips_field_checks()
+{
+	pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', pg_user_form_delete_button(true), 'Delete is not blocked by a required field');
+}
+
+// Edit User's Password fact. An account created or reset from the panel
+// gets a random password nobody is told, stamped as changed, so the fact
+// read "Last changed <today>" while its owner had set nothing and the set
+// password link was still waiting (or had run out).
+function test_user_form_password_state()
+{
+	$now = 1800000000;
+
+	pg_assert_same('link_waiting', pg_user_password_state($now - 60, $now - 60, $now), 'created, link not used yet');
+	pg_assert_same('link_waiting', pg_user_password_state($now - 120, $now - 60, $now), 'reset after the last change');
+	pg_assert_same('link_expired', pg_user_password_state($now - 90000, $now - 90000, $now), 'the link ran out unused');
+	pg_assert_same('changed', pg_user_password_state($now - 30, $now - 60, $now), 'set after the link was issued');
+	pg_assert_same('changed', pg_user_password_state($now - 30, 0, $now), 'no link pending');
+	pg_assert_same('unknown', pg_user_password_state(0, 0, $now), 'no date recorded');
+	pg_assert_same('link_waiting', pg_user_password_state(0, $now - 60, $now), 'an old row with a link waiting');
+}
+
+function test_edit_user_draws_the_password_state()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+
+	pg_assert_contains('pg_user_password_state(', $source, 'Edit User reads the password state');
+	pg_assert_contains('pg_set_password_link_issued_at(', $source, 'only a link the panel issued counts');
+}
+
+// The role cards' hint on Edit User. Locked cards (a manager's, the last
+// administrator's) said "Changing the role changes the rights below." though
+// nothing could be changed; they now say why the role stays.
+function test_user_form_role_hint()
+{
+	pg_assert_same(lang('Changing the role changes the rights below.'), pg_user_form_role_hint(false, 0), 'cards that can change');
+	pg_assert_same(lang('Changing the role changes the rights below.'), pg_user_form_role_hint(false, 1), 'a designer changes the role');
+	pg_assert_same(lang('Only an administrator or a designer can change the role.'), pg_user_form_role_hint(true, 2), 'a manager');
+	pg_assert_same(lang('The last administrator keeps this role.'), pg_user_form_role_hint(true, 0), 'the last administrator');
+
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
+	pg_assert_contains('pg_user_form_role_hint($role_cards_disabled, $user[\'role\'])', $source, 'Edit User draws the hint');
+}

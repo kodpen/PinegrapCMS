@@ -5272,6 +5272,7 @@
     "The last Thursday of each month, 18:30": "Her ayın son perşembesi, 18:30",
     "The last action was undone.": "Son işlem geri alındı.",
     "The last administrator keeps the role.": "Son yönetici rolünü korur.",
+    "The last administrator keeps this role.": "Son yönetici bu rolü korur.",
     "The last answer of the update server is more than a week old, so it is not known whether an update is waiting.": "Güncelleme sunucusunun son yanıtı bir haftadan eski, bu yüzden bir güncellemenin beklenip beklenmediği bilinmiyor.",
     "The last backup is more than a month old, and {var:1} is a five minute job.": "Son yedek bir aydan eski; {var:1} beş dakikalık bir iş.",
     "The last backup is older than it should be, and {var:1} is a five minute job.": "Son yedek olması gerekenden eski; {var:1} beş dakikalık bir iş.",
