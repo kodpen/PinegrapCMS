@@ -15,7 +15,7 @@ description: Panel top bar (#header) on a phone: below 768px the mascot alone an
 - 768 is where the full logo stops fitting: the old rule cropped the old lockup to a 14px sliver and the title to a few letters, which the owner saw as cut off, and asked for both to go at phone width (#4529). Since the new logo (owner, 2026-11-04, `ui/brand-logo.md`) a narrow place shows the square mascot, so the mascot came back where the bar has room. The panel's own 1024/1280 breakpoints are untouched.
 
 ## Where does a screen say its name on a phone?
-- Below 768px a screen that passes a `heading` shows its name in one line under the breadcrumb strip (owner, poll 25, `workflow/decisions-made-product-145.md`; before, a list opened straight on its rows): `pg_header_phone_name()` in `includes/fn/output.php`, printed by `output_header()` after `$output_breadcrumb`. The heading's words alone as plain text, cut with an ellipsis; no description, count or popover (PW5).
+- Below 768px a screen that passes a `heading` shows its name in one line under the breadcrumb strip (owner, poll 25, `workflow/decisions-made-product-145.md`; before, a list opened straight on its rows): `pg_header_phone_name()` in `includes/fn/output.php`, printed by `output_header()` after `$output_breadcrumb`. The heading's words alone as plain text, cut with an ellipsis; no description, count or popover (PW5, #12967).
 - No line when the breadcrumb trail's last label is the same words (plain text, white space folded, letters as typed) or on a screen with no top bar (`bar_in_drawer`, Page Design Studio).
 - It is an `h1.pg-phone-name`, `display: none` from 768px and shown below, while the bar's `.pg-navhead` h1 is hidden below 768px: one rank-1 heading shows at every width.
 
