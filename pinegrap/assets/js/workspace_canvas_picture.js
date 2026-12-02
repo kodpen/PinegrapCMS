@@ -280,9 +280,13 @@
         var key = message.id + ':' + (file.canvas_part || '') + ':' + String(file.url || '');
         var url;
 
+        // Only shown in this browser, never posted: a canvas with a data
+        // layer is drawn from this reader's rows, as follow() draws it.
+        var shownRows = !!file.canvas_data;
+
         if (!docs[key]) {
             url = doorOf(message, h);
-            docs[key] = Promise.all([fetchDoc(url, h.cfg.token), file.canvas_data ? fetchReads(url, h.cfg.token) : null]).then(function (loaded) {
+            docs[key] = Promise.all([fetchDoc(url, h.cfg.token), shownRows ? fetchReads(url, h.cfg.token) : null]).then(function (loaded) {
                 var doc = loaded[0];
 
                 return { doc: doc, count: (doc && Array.isArray(doc.scenes)) ? doc.scenes.length : 0, reads: loaded[1] || null };
