@@ -226,6 +226,19 @@ function test_ap_inbox_reply_is_handed_on()
 	pg_assert_same($create['object']['id'], $plan[0]['note']['id']);
 }
 
+function test_ap_inbox_reply_whose_note_lives_on_another_server_is_ignored()
+{
+	// A Delete is taken only from the note's own server, so a note stored
+	// under another server's address could never be removed by its writer.
+	$create = ap_inbox_test_fixture('create_note.json');
+	$create['object']['id'] = 'https://other.example/notes/1';
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do']);
+
+	$create = ap_inbox_test_fixture('create_note.json');
+	unset($create['object']['id']);
+	pg_assert_same('ignore', pg_ap_inbox_plan($create, ap_inbox_test_site())[0]['do'], 'no id');
+}
+
 function test_ap_inbox_note_that_answers_none_of_ours_is_ignored()
 {
 	$create = ap_inbox_test_fixture('create_note.json');

@@ -309,8 +309,11 @@ function pg_ap_inbox_plan($activity, $site)
         case 'Create':
             $reply_to = is_array($object) ? pg_ap_id(isset($object['inReplyTo']) ? $object['inReplyTo'] : '') : '';
 
+            // The note must live on its sender's server: a Delete is taken
+            // only from there, so any other address could never be removed.
             if (is_array($object) && isset($object['type']) && ($object['type'] === 'Note') && pg_ap_is_ours($reply_to, $site)
-                && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)) {
+                && (pg_ap_id(isset($object['attributedTo']) ? $object['attributedTo'] : $actor) === $actor)
+                && ($object_id !== '') && (pg_ap_host($object_id) === pg_ap_host($actor))) {
                 return array(array('do' => 'reply', 'actor' => $actor, 'note' => $object));
             }
 
