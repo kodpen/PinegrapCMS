@@ -107,11 +107,11 @@ function pg_file_rotate_quarter($file, $left, $user_id)
     // Turned in the file directory; a stored file is brought there first.
     $path = function_exists('pg_file_make_local') ? pg_file_make_local($name) : '';
 
-    if ($path === '') {
+    if (($path === '') && defined('FILE_DIRECTORY_PATH')) {
         $path = FILE_DIRECTORY_PATH . '/' . $name;
     }
 
-    if (!is_file($path)) {
+    if (($path === '') || !is_file($path)) {
         return $refuse('missing');
     }
 

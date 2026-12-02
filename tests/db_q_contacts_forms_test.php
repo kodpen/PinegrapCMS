@@ -145,7 +145,7 @@ function db_q_contacts_forms_test_files()
 		'edit_theme_file.php' => 4,
 		'includes/forms/theme_file_form.php' => 4,
 		'add_theme_file.php' => 5,
-		'edit_file.php' => 7,
+		'edit_file.php' => 6,
 		'edit_custom_style.php' => 2,
 		'includes/forms/custom_style_form.php' => 1,
 		'includes/panel/explorer.php' => 9,
