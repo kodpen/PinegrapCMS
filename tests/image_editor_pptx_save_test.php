@@ -369,3 +369,27 @@ function test_image_editor_pptx_new_file_saved_notice()
 	pg_assert_contains("var made = name + '.' + ((response.kind === 'pptx') ? 'pptx' : 'png');", $folders, 'the name typed with the kind saved');
 	pg_assert_contains("if (response.name && (notice || (response.name !== made))) {", $folders, 'warned only when stored under another name');
 }
+
+// "Save as a video…" opens Save animation on MP4 once the browser has said
+// it makes one: the dialog's first draw comes before the video formats are
+// known and fell back to GIF for good.
+function test_image_editor_pptx_video_row_format()
+{
+	$r = image_editor_pptx_node(
+		'var set = M.animDefaults({}, "mp4", false), first = M.animShown(set, ["gif", "apng", "pdf"], set),' . "\n"
+		. ' then = M.animShown(first.set, ["gif", "apng", "mp4", "webm", "pdf"], first.want),' . "\n"
+		. ' none = M.animShown(first.set, ["gif", "apng", "pdf"], null), own = M.animShown(M.animSwitch(set, "webm"), ["gif", "webm"], null);' . "\n"
+		. 'console.log(JSON.stringify({ first: [first.set.format, first.want && first.want.format], then: [then.set.format, then.want, then.set.edge, then.set.fps],' . "\n"
+		. ' none: [none.set.format, none.want], own: own.set.format }));'
+	);
+
+	if ($r === null) {
+		return;
+	}
+
+	pg_assert_false(isset($r['error']), isset($r['error']) ? $r['error'] : 'ran');
+	pg_assert_same(array('gif', 'mp4'), $r['first'], 'GIF while the video formats are not known, MP4 still asked for');
+	pg_assert_same(array('mp4', null, 1280, 30), $r['then'], 'MP4 at its own size and rate once known');
+	pg_assert_same(array('gif', null), $r['none'], 'nothing asked: GIF');
+	pg_assert_same('webm', $r['own'], 'a format the browser makes stays');
+}
