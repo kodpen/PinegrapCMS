@@ -199,6 +199,7 @@ description: Generated from the module field of the memory files: each includes/
 - `experiments_results`: [[experiments-screen]]
 - `experiments_sheet`: [[designer-publish-sheet-held-row]], [[page-experiments-sheet]]
 - `explorer_side`: [[explorer-menu-tree]]
+- `feature_pages`: [[new-design-feature-pages]]
 - `features_fold`: [[settings-features-rows]]
 - `features_modules`: [[settings-features]]
 - `fediverse_settings_fold`: [[settings-fediverse]], [[settings-fediverse-lists]]
