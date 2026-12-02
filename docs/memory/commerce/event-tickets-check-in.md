@@ -22,7 +22,7 @@ module: event_check_in
 
 ## Which answers are there?
 - In order: unknown code, not allowed (no right on the ticket; nothing of it shown), void, another event or date (names the event, or the product by its short description else its name, `pg_check_in_product_label()`), used before (when and by whom), valid ("Valid ticket", the name and "ticket 2 of 4", the order number). `pg_check_in_answer()`, words in `pg_check_in_answer_text()`.
-- Void says "It was returned." unless the order is `cancelled` (#12927); the line joins its non-empty parts.
+- Void says "It was returned." unless the order is `cancelled` (#12927).
 - A seventh, "failed" ("The ticket could not be checked in", scan it again), only after a write that failed; it is never announced (#10754).
 - The guest's name: the one the tickets page shows, `pg_event_ticket_guest_name()` on the unit's product form (`form_data.quantity_number` = the ticket's unit; `pg_check_in_names_from_forms()`), else the buyer's billing name.
 
