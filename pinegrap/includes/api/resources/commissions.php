@@ -368,9 +368,11 @@ function api_commissions_update($params) {
 /* ----- Recurring commission profiles ---------------------------------- */
 
 // A profile is written at checkout for a recurring product bought with an
-// affiliate's code; the daily check (update_recurring_commissions()) writes
-// one commission per period from it while it is enabled. The screen only
-// switches it on and off.
+// affiliate's code. While it is enabled, a store-run subscription's line gets
+// one commission per paid renewal order
+// (pg_subscription_renewal_commission_write()); a legacy gateway's line gets
+// one per period from the daily check (update_recurring_commissions()). The
+// screen only switches it on and off.
 function api_commission_recurring_profile_select() {
 
 	return "SELECT recurring_commission_profiles.*, orders.order_number,

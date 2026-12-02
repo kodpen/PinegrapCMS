@@ -5,7 +5,9 @@ module: ecommerce, commission_list
 ---
 
 ## What does cancelling an order do to its affiliate commissions?
-- `process_order_cancellation()`, after the guarded status write (so a double cancel runs it once), calls `pg_order_cancel_commissions($order_id, $user_id)`: the order's `pending`/`payable` commissions become `ineligible` with the old status in `commissions.status_before_cancel`; its enabled recurring commission profiles get `enabled = 0`, `disabled_by_cancel = 1`, so the periodic job writes no more commissions. Recurring commissions the job already wrote carry the `order_id` and are voided too.
+- `process_order_cancellation()`, after the guarded status write (so a double cancel runs it once), calls `pg_order_cancel_commissions($order_id, $user_id)`: the order's `pending`/`payable` commissions become `ineligible` with the old status in `commissions.status_before_cancel`.
+- Its enabled recurring commission profiles get `enabled = 0`, `disabled_by_cancel = 1`, so neither the calendar job nor a store-run subscription's renewal writes more (`subscriptions-affiliate-commission.md`).
+- Recurring commissions the calendar job wrote carry the first order's `order_id` and are voided too; a renewal's commission carries the renewal order's id and is voided when that order is cancelled.
 - A `paid` commission stays. One site log line (`pg_order_commission_cancel_line()`), none when nothing changed.
 - Symptom fixed (#4174): a cancelled order's commission stayed `pending` and counted in Pending Total, so it could be paid by mistake.
 

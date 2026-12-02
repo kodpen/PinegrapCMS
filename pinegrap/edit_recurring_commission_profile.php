@@ -48,6 +48,7 @@ $query =
         recurring_commission_profiles.start_date,
         recurring_commission_profiles.period,
         recurring_commission_profiles.number_of_commissions,
+        " . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions')) . " AS store_run,
         contacts.affiliate_name,
         orders.order_number,
         orders.status AS order_status

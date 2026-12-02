@@ -23,7 +23,8 @@ module: subscription_renewal
 - First order or its line gone: not charged, a ladder step as for a refusal.
 
 ## What is the renewal order?
-- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line at the stored price, the rest of the amount as `tax_total` (`pg_subscription_renewal_figures()`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`. Stock, membership, folder access, receipt, webhooks and invoice as for any order; no shipping, discount or commission. Marked only through `subscription_events.order_id`.
+- `pg_subscription_renewal_order_write()`: an `incomplete` online order copying the first order's customer, billing and currency (new `reference_code`), its recipient, one line at the stored price, the rest of the amount as `tax_total` (`pg_subscription_renewal_figures()`); then `pg_order_complete()` with the checkout page's receipt and `pg_erp_auto_invoice()`.
+- Stock, membership, folder access, receipt, webhooks, invoice as for any order; no shipping or discount; commission: `subscriptions-affiliate-commission.md`. Marked only through `subscription_events.order_id`.
 - `charge_renewal` gets the first order as `order` (iyzico's buyer and address).
 
 ## Which mails?
@@ -31,6 +32,6 @@ module: subscription_renewal
 
 ## Tested?
 - `tests/subscriptions_renewal_test.php` (pure rules; stand-in io: lock, one charge), `tests/subscription_series_dst_test.php`. No DB or live run.
-- `tests/payment_stripe_webhook_test.php`: the renewal's `payment_intent.succeeded`.
+- `tests/payment_stripe_webhook_test.php`: Stripe's paid report.
 
 Related: commerce/subscriptions-held-renewal.md, commerce/subscriptions.md, commerce/subscriptions-stripe.md, commerce/subscriptions-decisions.md
