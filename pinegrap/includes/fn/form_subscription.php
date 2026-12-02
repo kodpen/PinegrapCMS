@@ -188,6 +188,78 @@ function pg_fs_hold_group($double_opt_in, $group_id, $is_member)
 }
 
 /**
+ * Whether a single opt-in form submission subscribes the contact to the form's
+ * group again: the form does not ask for confirmation, names a group, the
+ * contact is the signed-in visitor's own (not one filled in for somebody
+ * else), and its opt_in row for the group says 0 (left on the e-mail
+ * preferences screen). Joining the group alone would keep that 0, so nothing
+ * would be sent. A missing row or a row of 1 needs no write.
+ *
+ * @param mixed $double_opt_in
+ * @param mixed $group_id
+ * @param bool  $own_contact   signed in, and the contact is the visitor's
+ * @param mixed $group_opt_in  opt_in.opt_in, null when there is no row
+ * @return bool
+ */
+function pg_fs_resubscribe($double_opt_in, $group_id, $own_contact, $group_opt_in)
+{
+    return ((int) $double_opt_in !== 1)
+        && ((int) $group_id > 0)
+        && $own_contact
+        && ($group_opt_in !== null) && ($group_opt_in !== '')
+        && ((int) $group_opt_in === 0);
+}
+
+/**
+ * The statements that set a contact's opt_in row for a group to 1: an update,
+ * and an insert that checks and writes together, so two requests at once
+ * leave one row. Only the group's row; contacts.opt_in is never touched.
+ *
+ * @param int $contact_id
+ * @param int $group_id
+ * @return string[]  empty without a contact or a group
+ */
+function pg_fs_group_opt_in_writes($contact_id, $group_id)
+{
+    $contact_id = (int) $contact_id;
+    $group_id = (int) $group_id;
+
+    if (($contact_id <= 0) || ($group_id <= 0)) {
+        return array();
+    }
+
+    $where = "(contact_id = '" . $contact_id . "') AND (contact_group_id = '" . $group_id . "')";
+
+    return array(
+        "UPDATE opt_in SET opt_in = '1' WHERE " . $where,
+        "INSERT INTO opt_in (contact_id, contact_group_id, opt_in)
+        SELECT '" . $contact_id . "', '" . $group_id . "', '1' FROM DUAL
+        WHERE NOT EXISTS (SELECT 1 FROM opt_in WHERE " . $where . ")",
+    );
+}
+
+/**
+ * The consent_log row of a yes to a group given on a form: a confirmed
+ * double opt-in, or a single opt-in sign-up again.
+ *
+ * @param int    $contact_id
+ * @param int    $group_id
+ * @param string $email
+ * @return array  the event pg_consent_log_record() takes
+ */
+function pg_fs_granted_event($contact_id, $group_id, $email)
+{
+    return array(
+        'channel'    => 'email',
+        'purpose'    => 'group:' . (int) $group_id,
+        'status'     => 'granted',
+        'source'     => 'form',
+        'email'      => (string) $email,
+        'contact_id' => (int) $contact_id,
+    );
+}
+
+/**
  * Whether another confirmation mail may go to an address for a group: one a
  * day, so a form submitted again and again with somebody else's address does
  * not fill their mailbox.
@@ -293,14 +365,26 @@ function pg_fs_is_member($contact_id, $group_id)
         return false;
     }
 
+    return pg_fs_subscribed(true, pg_fs_group_opt_in($contact_id, $group_id));
+}
+
+/**
+ * A contact's opt_in row for a group: '0', '1', or null when there is none.
+ *
+ * @param int $contact_id
+ * @param int $group_id
+ * @return string|null
+ */
+function pg_fs_group_opt_in($contact_id, $group_id)
+{
     $opt_in = db_value(
         "SELECT MIN(opt_in)
         FROM opt_in
         WHERE
-            (contact_id = '" . $contact_id . "')
-            AND (contact_group_id = '" . $group_id . "')");
+            (contact_id = '" . (int) $contact_id . "')
+            AND (contact_group_id = '" . (int) $group_id . "')");
 
-    return pg_fs_subscribed(true, (($opt_in === '') || ($opt_in === null)) ? null : $opt_in);
+    return (($opt_in === '') || ($opt_in === null) || ($opt_in === false)) ? null : (string) $opt_in;
 }
 
 /**
@@ -540,11 +624,7 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         WHERE NOT EXISTS (SELECT 1 FROM contacts_contact_groups_xref WHERE " . $where . ")",
     );
 
-    $writes = array_merge($member_write, array(
-        "UPDATE opt_in SET opt_in = '1' WHERE " . $where,
-        "INSERT INTO opt_in (contact_id, contact_group_id, opt_in)
-        SELECT '" . $contact_id . "', '" . $group_id . "', '1' FROM DUAL
-        WHERE NOT EXISTS (SELECT 1 FROM opt_in WHERE " . $where . ")",
+    $writes = array_merge($member_write, pg_fs_group_opt_in_writes($contact_id, $group_id), array(
         "UPDATE contacts SET timestamp = UNIX_TIMESTAMP() WHERE id = '" . $contact_id . "'",
     ));
 
@@ -568,14 +648,7 @@ function pg_fs_confirm($contact_id, $group_id, $email)
         pg_announce_contact_group_members($group_id, $joined);
     }
 
-    pg_consent_log_record(array(
-        'channel'    => 'email',
-        'purpose'    => 'group:' . $group_id,
-        'status'     => 'granted',
-        'source'     => 'form',
-        'email'      => $email,
-        'contact_id' => $contact_id,
-    ));
+    pg_consent_log_record(pg_fs_granted_event($contact_id, $group_id, $email));
 
     // The signed link proves the mailbox is the person's: a bounce or
     // complaint block on it lifts.
@@ -586,6 +659,38 @@ function pg_fs_confirm($contact_id, $group_id, $email)
     log_activity(lang(array(
         'string' => '{var:1} confirmed the subscription to contact group {var:2}.',
         'vars'   => array((string) $email, (string) $group_id))), 'UNKNOWN');
+
+    return true;
+}
+
+/**
+ * A single opt-in form sign-up of a signed-in visitor who had left the form's
+ * group (pg_fs_resubscribe()): sets the group's opt_in row to 1 and records
+ * the consent, as pg_fs_confirm() does. contacts.opt_in is left as it is,
+ * for the reason given there. A bounce block stays: an unconfirmed form
+ * proves no mailbox. A failed write is logged and stops nothing.
+ *
+ * @param int $contact_id
+ * @param int $group_id
+ * @return bool  false when a write failed
+ */
+function pg_fs_resubscribe_write($contact_id, $group_id)
+{
+    $writes = pg_fs_group_opt_in_writes($contact_id, $group_id);
+
+    if (!$writes) {
+        return false;
+    }
+
+    foreach ($writes as $query) {
+        // Not db(): the submission is stored already and must not end in an error page.
+        if (@mysqli_query(db::$con, $query) === false) {
+            error_log('Pinegrap: form subscription again failed: ' . mysqli_error(db::$con));
+            return false;
+        }
+    }
+
+    pg_consent_log_record(pg_fs_granted_event($contact_id, $group_id, pg_fs_contact_email($contact_id)));
 
     return true;
 }

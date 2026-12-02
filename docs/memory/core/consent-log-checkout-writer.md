@@ -1,0 +1,16 @@
+---
+name: consent-log-checkout-writer
+description: The checkout writer of consent_log (source checkout): where pg_consent_log_checkout() is called, which posts write a row, which buyers get none
+---
+
+## Where is the checkout consent row written?
+- `pg_consent_log_checkout()` right after the `UPDATE contacts` that writes `opt_in` (billing_information.php, express_order.php's update-cart post, submit_order()'s express block), with that value, so a submit later refused or never paid keeps its row. SMS: same call.
+
+## Which posts write one?
+- Only for `opt_in_displayed === 'true'`, never while ghosting; an address `validate_email_address()` refuses stays out.
+- A designed express order posts `opt_in_displayed=true` only when `_eo_tree_asks_opt_in()` finds the box after the visibility and section bindings.
+
+## Who gets none?
+- A signed-in buyer whose card is not updated (`update_contact` off or not posted, as on a designed express order without that control, the default tree included).
+
+Related: docs/memory/core/consent-log-writers.md, docs/memory/commerce/checkout-kvkk-notice.md

@@ -1437,7 +1437,22 @@ if ($liveform->check_form_errors() == false) {
                 }
             }
         }
-        
+
+        // A signed-in visitor who left the form's list on the e-mail
+        // preferences screen and signs up again through a single opt-in form
+        // is subscribed again: the group's opt_in row 0 would otherwise keep
+        // every mail of the list away (pg_fs_resubscribe()).
+        if (!$form_contact_group_held
+            && in_array($form_contact_group_id, array_map('intval', $contact_groups), true)
+            && pg_fs_resubscribe(
+                $double_opt_in,
+                $form_contact_group_id,
+                USER_LOGGED_IN && !$contact_for_someone_else,
+                pg_fs_group_opt_in($contact_id, $form_contact_group_id))
+            && (pg_fs_group($form_contact_group_id) !== null)) {
+            pg_fs_resubscribe_write($contact_id, $form_contact_group_id);
+        }
+
         // connect contact to submitted form
         $query =
             "UPDATE forms

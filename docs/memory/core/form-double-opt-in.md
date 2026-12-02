@@ -9,6 +9,8 @@ description: Double opt-in for custom forms that add to a contact group (11.0.27
 - Legacy page form (inside "Add to Contact Group") and designer form settings (`data-s="double_opt_in"`). Every read and write waits for `pg_fs_ready()`; the designer shows the switch only with `formMeta.doubleOptIn`.
 - The form's own confirmation message does not mention the mail; the switch's help text tells the editor to say it there.
 
+- Single opt-in, signed in, left the list: `form-single-opt-in-resubscribe.md`.
+
 ## How is the link made and checked?
 - `includes/fn/form_subscription.php`. HMAC-SHA256 of `subscribe-confirm:c:g:t:<normalised email>` under `ENCRYPTION_KEY`; query `c`, `g`, `t`, `s`; nothing stored; 7 days, 5 min clock skew. `pg_fs_link_state()`: invalid, member, expired, confirm (member first: a second click says "already subscribed").
 - A changed address or key invalidates open links. No key or no contact address: the group stays out, `log_activity()` says why.
@@ -17,7 +19,7 @@ description: Double opt-in for custom forms that add to a contact group (11.0.27
 - Mail scanners open links. GET never writes; POST checks `validate_token_field()` and the signature again. Headers `no-store`, `noindex`, `no-referrer`; frame `output_header_secure()`.
 
 ## What does confirming write?
-- `pg_fs_confirm()`: the xref row and `opt_in` row = 1, each one `INSERT … SELECT … WHERE NOT EXISTS` (two presses at once leave one row; the xref table has no unique key), `consent_log` granted, `log_activity()`. Writes go through `mysqli_query`, not `db()`, so a failure shows "could not be saved" instead of ending the request.
+- `pg_fs_confirm()`: the xref row and `opt_in` row = 1, each one `INSERT … SELECT … WHERE NOT EXISTS` (two presses at once leave one row; the xref table has no unique key), `consent_log` granted, `log_activity()`. Writes use `mysqli_query`, not `db()`: a failure shows "could not be saved".
 - `contacts.opt_in` is never set: a contact with every e-mail turned off keeps that, because a yes to one group must not restart the other groups' mail (non-subscription groups read only `contacts.opt_in`). The page then says to turn e-mail back on in the e-mail preferences. Open for the owner: whether the confirm page should offer that switch itself.
 
 ## What goes into consent_log?
