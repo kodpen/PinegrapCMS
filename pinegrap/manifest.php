@@ -39,7 +39,7 @@ $software_url = PATH . SOFTWARE_DIRECTORY;
 // that an operator holding several Pinegrap sites can tell the icons apart and
 // nobody mistakes the panel for the public site. The launcher shortens what
 // does not fit rather than showing the wrong half.
-define('PG_APP_NAME', 'PineGrap ' . TITLE);
+define('PG_APP_NAME', pg_app_manifest_name(TITLE));
 
 // The panel installs as its own application.
 //
@@ -54,68 +54,7 @@ define('PG_APP_NAME', 'PineGrap ' . TITLE);
 // The identifier is scoped to the software directory rather than to the host,
 // because the site in front of the panel may ship a manifest of its own and two
 // applications on one origin cannot share an id without replacing each other.
-// What the launcher is given.
-//
-// An operator who chose an icon in Settings gets it rendered to the exact sizes
-// by manifest_icon.php, and gets a maskable entry as well: that endpoint draws
-// the margin Android needs, which is the thing a hand-made file usually lacks.
-// With nothing chosen the shipped squares are used, and the maskable entry is
-// only claimed when a purpose-built file has been put beside them - declaring
-// an ordinary icon maskable would have its edges shaved off.
-function pg_app_manifest_icons()
-{
-    $chosen = (defined('APP_ICON')) ? trim((string) APP_ICON) : '';
-
-    if ($chosen != '') {
-
-        return [
-            [
-                "src" => "manifest_icon.php?size=192",
-                "sizes" => "192x192",
-                "type" => "image/png",
-                "purpose" => "any"
-            ],
-            [
-                "src" => "manifest_icon.php?size=512",
-                "sizes" => "512x512",
-                "type" => "image/png",
-                "purpose" => "any"
-            ],
-            [
-                "src" => "manifest_icon.php?size=512&purpose=maskable",
-                "sizes" => "512x512",
-                "type" => "image/png",
-                "purpose" => "maskable"
-            ]
-        ];
-    }
-
-    $icons = [
-        [
-            "src" => "assets/images/icon-192.png",
-            "sizes" => "192x192",
-            "type" => "image/png",
-            "purpose" => "any"
-        ],
-        [
-            "src" => "assets/images/icon-512.png",
-            "sizes" => "512x512",
-            "type" => "image/png",
-            "purpose" => "any"
-        ]
-    ];
-
-    if (file_exists(dirname(__FILE__) . '/assets/images/icon-maskable-512.png')) {
-        $icons[] = [
-            "src" => "assets/images/icon-maskable-512.png",
-            "sizes" => "512x512",
-            "type" => "image/png",
-            "purpose" => "maskable"
-        ];
-    }
-
-    return $icons;
-}
+// What the launcher is given: pg_app_manifest_icons() (includes/fn/site_icon.php).
 
 $array = [
     "manifest_version"=> 3,
@@ -140,7 +79,11 @@ $array = [
         "client_mode" => ["navigate-existing", "auto"]
     ],
 
-    "icons" => pg_app_manifest_icons(),
+    "icons" => pg_app_manifest_icons(
+        defined('APP_ICON') ? (string) APP_ICON : '',
+        defined('APP_ICON') ? pg_app_icon_version((string) APP_ICON) : '',
+        file_exists(dirname(__FILE__) . '/assets/images/icon-maskable-512.png')
+    ),
     "screenshots" => [
         [
             "src" => "assets/images/screenshot.png",

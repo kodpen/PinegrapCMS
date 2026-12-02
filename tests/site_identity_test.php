@@ -48,6 +48,41 @@ function test_site_icon_notification_icon()
 	pg_assert_false(strpos($php, "PATH . 'apple-touch-icon.png'") !== false, 'no fixed address for any kind');
 }
 
+// The installed panel's name spells the product as it is written.
+function test_app_manifest_name()
+{
+	pg_assert_same('Pinegrap Kodpen', pg_app_manifest_name(' Kodpen '));
+	pg_assert_same('Pinegrap', pg_app_manifest_name(''));
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest.php');
+	pg_assert_false(strpos($php, "'PineGrap '") !== false);
+	pg_assert_contains('pg_app_manifest_name(TITLE)', $php);
+}
+
+// The chosen Application Icon's addresses carry the picture's version: the
+// icons are cached for a week, so a replaced picture needs a new address.
+function test_app_manifest_icons()
+{
+	$chosen = pg_app_manifest_icons('logo.png', 'abcdef0123456789', false);
+	pg_assert_same(3, count($chosen));
+	pg_assert_same('manifest_icon.php?size=192&v=abcdef01', $chosen[0]['src']);
+	pg_assert_same('manifest_icon.php?size=512&v=abcdef01', $chosen[1]['src']);
+	pg_assert_same('manifest_icon.php?size=512&purpose=maskable&v=abcdef01', $chosen[2]['src']);
+	pg_assert_same('maskable', $chosen[2]['purpose']);
+	pg_assert_same('manifest_icon.php?size=192', pg_app_manifest_icons('logo.png', '', false)[0]['src'], 'no version, no parameter');
+
+	$shipped = pg_app_manifest_icons('', 'abc', false);
+	pg_assert_same(array('assets/images/icon-192.png', 'assets/images/icon-512.png'), array_column($shipped, 'src'));
+	pg_assert_same('assets/images/icon-maskable-512.png', pg_app_manifest_icons('', '', true)[2]['src']);
+
+	pg_assert_same('', pg_app_icon_version('', ''));
+	pg_assert_same('', pg_app_icon_version('logo.png', ''), 'no file, no version');
+
+	$php = (string) file_get_contents(PG_FUNCTIONS_DIR . '/manifest.php');
+	pg_assert_contains('pg_app_manifest_icons(', $php);
+	pg_assert_false(strpos($php, 'function pg_app_manifest_icons') !== false, 'one definition, in the module');
+}
+
 // A picture renamed in the File Manager keeps the settings that name it.
 function test_file_rename_setting_changes()
 {
