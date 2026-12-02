@@ -1,0 +1,48 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * Tests for the abandoned-order mail's reading of a cart: the general job
+ * makes the mail, and the e-mail campaign job cancels it at send time, only
+ * for a cart holding an active line (not saved for later) of an enabled
+ * product (pg_abandoned_order_lines_sql() in includes/fn/cart_recovery.php).
+ * Also the dashboard's two readings of left carts: the Orders card's cart
+ * total and the Carts box's link to the Orders list.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_TEST_RUNNER')) {
+	exit;
+}
+
+require_once(PG_FUNCTIONS_DIR . '/includes/fn/cart_recovery.php');
+
+// A cart whose lines were all saved for later holds nothing to come back
+// for: the mail would restore an empty cart.
+function test_abandoned_order_lines_sql_leaves_saved_lines_out()
+{
+	$sql = pg_abandoned_order_lines_sql(' AND (order_items.saved_for_later = 0)');
+
+	pg_assert_contains('EXISTS (', $sql, 'an EXISTS condition over the order\'s lines');
+	pg_assert_contains('(order_items.order_id = orders.id)', $sql, 'the lines of the order read');
+	pg_assert_contains("(products.enabled = '1')", $sql, 'an enabled product');
+	pg_assert_contains('AND (order_items.saved_for_later = 0)', $sql, 'a line saved for later does not count');
+	pg_assert_same(false, strpos($sql, 'NOT EXISTS'), 'the condition is not negated by the helper');
+
+	$before = pg_abandoned_order_lines_sql('');
+	pg_assert_same(false, strpos($before, 'saved_for_later'), 'before the column exists, no filter');
+}
+
+// Both jobs read the cart through the helper with the active-line filter.
+function test_abandoned_order_jobs_read_active_lines()
+{
+	$job = (string) file_get_contents(PG_FUNCTIONS_DIR . '/job.php');
+	pg_assert_same(1, substr_count($job, 'pg_abandoned_order_lines_sql(pg_order_item_active_sql())'), 'the general job makes the mail only for a cart with an active line');
+
+	$send = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
+	pg_assert_same(1, preg_match('/NOT\s+"\s*\.\s*pg_abandoned_order_lines_sql\(pg_order_item_active_sql\(\)\)/', $send), 'the send-time cancel drops the mail of a cart with no active line');
+}

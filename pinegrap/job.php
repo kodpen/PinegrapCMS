@@ -327,7 +327,8 @@ if (
 
     // Get all incomplete orders that have a contact that are at least 6 hours old,
     // but not more than a week old, and where auto campaigns have not already
-    // been added for it, and where the order has at least one enabled order item.
+    // been added for it, and where the order has at least one enabled order item
+    // that is not saved for later.
     // The week old check makes sure that we don't create a ton of campaigns for very old
     // orders the moment after an abandoned order profile is created.
 
@@ -351,14 +352,7 @@ if (
                 FROM email_campaigns
                 WHERE email_campaigns.order_id = orders.id
                 LIMIT 1)
-            AND EXISTS (
-                SELECT 1
-                FROM order_items
-                LEFT JOIN products ON order_items.product_id = products.id
-                WHERE
-                    (order_items.order_id = orders.id)
-                    AND (products.enabled = '1')
-                LIMIT 1)");
+            AND " . pg_abandoned_order_lines_sql(pg_order_item_active_sql()));
 
     foreach ($orders as $order) {
 
