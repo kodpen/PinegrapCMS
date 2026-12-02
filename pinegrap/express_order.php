@@ -399,6 +399,14 @@ if (!$is_gateway_return && pg_credit_checkout_take_post((int) ($_SESSION['ecomme
     $order_submitted = false;
 }
 
+// A quantity changed on the page and sent with "Complete Order" is written as
+// an update and the page shown again: the order is never placed with the
+// quantities the visitor changed, nor charged for a total not seen.
+if ($order_submitted && !$is_gateway_return && pg_express_order_quantities_changed($order_items, $_POST['quantity'] ?? null)) {
+    $order_submitted = false;
+    $liveform->add_notice(lang('Your quantities have been updated. Please review the new total and submit the order again.'));
+}
+
 // if the order has not been submitted yet, then update order items
 if ($order_submitted == false) {
     // The form posts its quantities and donation amounts as lists keyed by item

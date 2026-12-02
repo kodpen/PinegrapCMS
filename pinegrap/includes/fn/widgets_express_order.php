@@ -50,6 +50,42 @@ function pg_express_order_api_url($base_path = null, $software_dir = null, $lang
     return ($language !== '') ? $url . '?pg_lang=' . rawurlencode($language) : $url;
 }
 
+/**
+ * Whether the quantity boxes sent with "Complete Order" differ from the cart:
+ * a new quantity, 0, or a box that holds no whole number. express_order.php
+ * writes quantities only on an update, so such a submit is taken as one and
+ * the page comes back with the new total instead of placing the order with
+ * the quantities the visitor changed. A box the update leaves alone (a list,
+ * a line no longer in the cart) changes nothing here either. Pure.
+ *
+ * @param array      $order_items  the cart's lines: id, quantity
+ * @param mixed      $posted       $_POST['quantity'], item id => value
+ * @param array|null $separators   pg_number_separators(); null reads the site's
+ * @return bool
+ */
+function pg_express_order_quantities_changed($order_items, $posted, $separators = null)
+{
+    if (!is_array($posted)) {
+        return false;
+    }
+
+    foreach ((array) $order_items as $item) {
+        $id = (string) ($item['id'] ?? '');
+
+        if (($id === '') || !isset($posted[$id]) || !is_string($posted[$id])) {
+            continue;
+        }
+
+        $quantity = pg_cart_posted_quantity($posted[$id], $separators);
+
+        if (($quantity === null) || ($quantity !== (int) $item['quantity'])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 // ── Designer bindings: walk tree for express-order section markers ──────────
 // Uses the SAME convention as the catalog widget: `props._bindings.section`
 // (not a top-level `_bindings`). Values are prefixed `eo_` so they don't
