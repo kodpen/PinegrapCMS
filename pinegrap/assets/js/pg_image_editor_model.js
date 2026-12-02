@@ -8378,13 +8378,13 @@
         return { x: Math.round((vw - w) / 2), y: Math.round((vh - h) / 2), w: w, h: h };
     }
 
-    // What a key does while presenting: next, prev, first, last, close or
-    // null (the key is not Present's).
+    // What a key does while presenting: next, prev, first, last, close,
+    // play (P plays or pauses) or null (the key is not Present's).
     function presentKey(key) {
         var map = {
             ArrowRight: 'next', ArrowDown: 'next', PageDown: 'next', ' ': 'next', Spacebar: 'next', Enter: 'next',
             ArrowLeft: 'prev', ArrowUp: 'prev', PageUp: 'prev', Backspace: 'prev',
-            Home: 'first', End: 'last', Escape: 'close', Esc: 'close'
+            Home: 'first', End: 'last', Escape: 'close', Esc: 'close', p: 'play', P: 'play'
         };
 
         return map.hasOwnProperty(key) ? map[key] : null;
@@ -8520,8 +8520,94 @@
         return out;
     }
 
+    // The play options' choices of a scene's stay: its own time or seconds.
+    var PRESENT_STAYS = ['scene', 5, 10, 20, 30];
+    // Playing never moves on sooner than this; the bar hides after the
+    // pointer rests this long.
+    var PRESENT_STAY_MIN = 2000, PRESENT_BAR_REST = 3000;
+
+    // How the canvas plays (doc.present): auto starts playing when Present
+    // opens, stay is a choice of PRESENT_STAYS, loop starts over after the
+    // last scene. Absent or odd values read as off, the scene's own time,
+    // off.
+    function presentOptions(doc) {
+        var o = (doc && doc.present && (typeof doc.present === 'object')) ? doc.present : {};
+
+        return {
+            auto: o.auto === true,
+            stay: (PRESENT_STAYS.indexOf(o.stay) > 0) ? o.stay : 'scene',
+            loop: o.loop === true
+        };
+    }
+
+    // Changes the play options by patch; back at all off it takes
+    // doc.present away, so the canvas saves as one never set.
+    function presentOptionsSet(doc, patch) {
+        var o = presentOptions(doc);
+
+        patch = patch || {};
+        ['auto', 'stay', 'loop'].forEach(function (k) {
+            if (patch.hasOwnProperty(k)) {
+                o[k] = patch[k];
+            }
+        });
+        o = presentOptions({ present: o });
+
+        if (!o.auto && (o.stay === 'scene') && !o.loop) {
+            delete doc.present;
+        } else {
+            doc.present = o;
+        }
+
+        return doc;
+    }
+
+    // How long scene index stays while playing, in ms: its own duration or
+    // the seconds chosen, never under PRESENT_STAY_MIN.
+    function presentStay(doc, index) {
+        var o = presentOptions(doc), list = sceneList(doc), s = list[Math.max(0, Math.min(list.length - 1, index))];
+
+        return Math.max(PRESENT_STAY_MIN, (o.stay === 'scene') ? s.duration : o.stay * 1000);
+    }
+
+    // The time left of a stay as a share from 1 to 0 (the thin line).
+    function presentLeft(elapsed, stay) {
+        return Math.max(0, Math.min(1, 1 - (Number(elapsed) || 0) / Math.max(1, stay)));
+    }
+
+    // The scene playing goes on to from index of count: the next one; after
+    // the last the first with loop, else -1 (playing stops).
+    function presentNext(index, count, loop) {
+        if (index + 1 < count) {
+            return index + 1;
+        }
+
+        return loop ? 0 : -1;
+    }
+
+    // Where Play starts from: here, but the last scene without loop has
+    // nothing after it, so the first.
+    function presentPlayFrom(index, count, loop) {
+        return (!loop && (count > 1) && (index >= count - 1)) ? 0 : index;
+    }
+
+    // Whether Present starts playing when it opens: with auto, never for a
+    // person who asked for reduced motion.
+    function presentAutoStart(doc, reduced) {
+        return presentOptions(doc).auto && !reduced;
+    }
+
+    // Whether the bar hides after the pointer rested restMs; never while
+    // one of its buttons has the focus.
+    function presentBarHides(restMs, barFocused) {
+        return !barFocused && (restMs >= PRESENT_BAR_REST);
+    }
+
     var PRESENT = {
-        presentFit: presentFit, presentKey: presentKey, presentGesture: presentGesture, presentGo: presentGo, presentTime: presentTime, pdfFile: pdfFile
+        presentFit: presentFit, presentKey: presentKey, presentGesture: presentGesture, presentGo: presentGo, presentTime: presentTime, pdfFile: pdfFile,
+        PRESENT_STAYS: PRESENT_STAYS, PRESENT_STAY_MIN: PRESENT_STAY_MIN, PRESENT_BAR_REST: PRESENT_BAR_REST, presentOptions: presentOptions,
+        presentOptionsSet: presentOptionsSet, presentStay: presentStay, presentLeft: presentLeft, presentNext: presentNext, presentPlayFrom: presentPlayFrom,
+        presentAutoStart: presentAutoStart, presentBarHides: presentBarHides
     };
 
     // -- outlines (pg_image_editor_outline.js) --
