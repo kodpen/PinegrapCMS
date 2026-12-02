@@ -531,6 +531,10 @@ function ws_message_payload($viewer, $row, $refs, $people, $tasks, $assignees, $
                 // A canvas with a data layer: this browser draws it again
                 // from the rows its reader may read (pg_image_editor_data_card_reads()).
                 'canvas_data'    => $canvas && !empty($canvas['data']),
+                // A canvas with a list of scenes: from two scenes on, the
+                // card shows the first with "{n} scenes" and Present, and
+                // the Preview its scenes as Slides (workspace_canvas_picture.js).
+                'canvas_scenes'  => $canvas && !empty($canvas['scenes']),
                 // A person's canvas an agent edited: "Edited by @handle", and
                 // Undo for whoever may edit the message (ws_canvas_undo()
                 // checks it again).

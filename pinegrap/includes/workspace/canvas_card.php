@@ -145,6 +145,8 @@ function ws_canvas_joined_card($message, $can_post, $viewer)
             'pending' => (($state['pending'] || $state['server']) && $can_post) ? (int) $state['version_no'] : 0,
             // A data layer in it: drawn again from the reader's rows.
             'data'    => !empty($state['data']),
+            // A list of scenes in it: the pill and Present on this part.
+            'scenes'  => !empty($state['scenes']),
         ),
         'page'     => $page,
         'versions' => ws_canvas_card_versions(array(

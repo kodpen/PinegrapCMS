@@ -70,8 +70,11 @@ function pg_explorer_webp_base_name($name)
 function pg_explorer_handle_office_preview($type, $request, $user)
 {
     $office_file = pg_explorer_file_row((int) (isset($request['id']) ? $request['id'] : 0));
+    // Quick Look asks a picture whether it is a canvas of several scenes
+    // (canvas): read with the same view rights below.
+    $office_canvas = !empty($request['canvas']) && $office_file && pg_image_editor_canvas_slides_named($office_file['name']);
 
-    if (!$office_file || (pg_office_preview_kind($office_file['name']) === '')) {
+    if (!$office_file || (!$office_canvas && (pg_office_preview_kind($office_file['name']) === ''))) {
         respond(array('status' => 'error', 'message' => lang('There is no preview for this kind of file.')));
     }
 
@@ -86,6 +89,21 @@ function pg_explorer_handle_office_preview($type, $request, $user)
         || !pg_file_panel_content_verdict($office_file['attachment'], check_edit_access($office_file['folder']), $user['id'], $user['role'], pg_file_chat_conversations($office_file['id']))
     ) {
         respond(array('status' => 'error', 'message' => lang('Access denied')));
+    }
+
+    // A canvas of two scenes or more answers its document, drawn as Slides
+    // in the browser; any other picture answers none and shows as itself.
+    // can_edit offers Edit in Artifact Canvas, which opens through the
+    // editor's own open and its own check.
+    if ($office_canvas) {
+        $canvas_doc = pg_image_editor_canvas_slides_doc((int) $office_file['id']);
+
+        respond(array(
+            'status'     => 'success',
+            'request'    => $type,
+            'canvas_doc' => $canvas_doc,
+            'can_edit'   => ($canvas_doc !== null) && !$office_erp && pg_explorer_file_editable_by($office_file, $user),
+        ));
     }
 
     // A presentation's Slides tab asks for one slide's pictures at a time

@@ -38,6 +38,12 @@
  *                       {pictures: {layer id: data: address}} or done(null);
  *                       without it, or without the image editor on the
  *                       page, the text list alone is drawn
+ *           for a canvas (pgOfficeView.renderCanvas(), only looked at):
+ *             editCanvas  function (): opens the canvas in the Artifact
+ *                       Canvas; without it the button is not drawn
+ *             dataReads { table id: read } its data layers are drawn
+ *                       from; without it they are drawn with no rows
+ *             presentNow true opens Present at once
  *           for an .xls (kind 'xls', only looked at):
  *             saveCopy  function (done): saves a copy as .xlsx and calls
  *                       done(true, message) or done(false, message);
@@ -10673,6 +10679,66 @@
         return title ? name + ': ' + title : name;
     }
 
+    // How many scenes a canvas document holds (doc.scenes), 0 for one
+    // without a list or no canvas.
+    function canvasSceneCount(doc) {
+        return (doc && doc.artboard && Array.isArray(doc.scenes)) ? doc.scenes.length : 0;
+    }
+
+    // What a canvas opens as outside the editor: 'slides' from two scenes
+    // on, else 'picture' (its drawn picture, as before).
+    function canvasViewOf(doc) {
+        return (canvasSceneCount(doc) >= 2) ? 'slides' : 'picture';
+    }
+
+    // A canvas document as the Slides view's presentation: one page a
+    // scene, each the scene's own document as sceneView (the model's
+    // M.sceneView()) gives it, its name as the slide's title. null below
+    // two scenes.
+    function canvasPages(doc, sceneView) {
+        var count = canvasSceneCount(doc);
+        var pages = [];
+        var slides = [];
+        var i;
+
+        if (count < 2 || typeof sceneView !== 'function') {
+            return null;
+        }
+
+        for (i = 0; i < count; i++) {
+            pages.push({ n: i + 1, hidden: false, doc: sceneView(doc, i) });
+            slides.push({ n: i + 1, title: (doc.scenes[i] && typeof doc.scenes[i].name === 'string') ? doc.scenes[i].name : '' });
+        }
+
+        return {
+            kind: 'pptx',
+            slides: slides,
+            design: { width: doc.artboard.width, height: doc.artboard.height, count: count, pages: pages }
+        };
+    }
+
+    // The pill of a canvas card: "5 scenes".
+    function scenesPill(strings, count) {
+        return String((strings && strings.scenes_count) || '').replace('{1}', count);
+    }
+
+    // The reads a painter holds: one for every table a data layer of the
+    // document names, so it never asks the editor's own action; a table
+    // with no answer draws as no rows (null).
+    function heldReads(doc, reads) {
+        var held = {};
+
+        ((doc && Array.isArray(doc.layers)) ? doc.layers : []).forEach(function (layer) {
+            var key = (layer && layer.type === 'data' && layer.data) ? String(parseInt(layer.data.table, 10) || 0) : '0';
+
+            if (key !== '0') {
+                held[key] = (reads && reads[key]) ? reads[key] : null;
+            }
+        });
+
+        return held;
+    }
+
     // A presentation: the tabs Slides and Text. Slides draws each slide's
     // document (office.design, mapped on the server) with the image editor's
     // painter, its pictures asked for one slide at a time through
@@ -10683,8 +10749,13 @@
         var design = office && office.design;
         var pages = (design && Array.isArray(design.pages)) ? design.pages : [];
         var ask = options && (typeof options.slidePictures === 'function') ? options.slidePictures : null;
+        // A canvas's scenes (renderCanvas()): no Text tab, no notes, its
+        // pictures read from their own addresses, Present playing as the
+        // canvas says (doc.present).
+        var canvasDoc = (options && options.canvas) || null;
+        var dataReads = (options && options.dataReads) || null;
 
-        if (!pages.length || !ask || !(design.width > 0) || !(design.height > 0) || typeof window === 'undefined' || !window.pgImageEditor || !window.pgImageEditor.load) {
+        if (!pages.length || (!ask && !canvasDoc) || !(design.width > 0) || !(design.height > 0) || typeof window === 'undefined' || !window.pgImageEditor || !window.pgImageEditor.load) {
             return renderSlideList(container, office, strings);
         }
 
@@ -10791,7 +10862,10 @@
             });
         }
 
-        head.appendChild(tabs);
+        if (!canvasDoc) {
+            head.appendChild(tabs);
+        }
+
         head.appendChild(actions);
         wrap.appendChild(head);
 
@@ -10870,6 +10944,10 @@
         function picturesOf(page) {
             var n = page.n;
 
+            if (canvasDoc) {
+                return Promise.resolve(null);
+            }
+
             if (!asked[n]) {
                 asked[n] = (page.doc && (page.doc.layers || []).some(function (layer) { return layer && layer.type === 'image'; }))
                     ? new Promise(function (resolve) {
@@ -10893,7 +10971,7 @@
 
                 painters[index] = Promise.all([loadEditor(), picturesOf(page)]).then(function (loaded) {
                     var parts = loaded[0];
-                    var opened = parts ? parts.M.canvasOpenDoc(slideDoc(page.doc, loaded[1])) : null;
+                    var opened = parts ? parts.M.canvasOpenDoc(canvasDoc ? page.doc : slideDoc(page.doc, loaded[1])) : null;
 
                     if (!opened) {
                         throw new Error('slide');
@@ -10904,9 +10982,9 @@
                     painter.doc = opened;
                     painter.pictures = {};
                     painter.textFonts = {};
-                    painter.dataReads = {};
+                    painter.dataReads = dataReads ? heldReads(opened, dataReads) : {};
                     painter.dataAsked = {};
-                    painter.dataBareDraw = true;
+                    painter.dataBareDraw = !dataReads;
                     painter.layersDirty = true;
                     painter.renderView = function () { /* no stage to draw */ };
 
@@ -11199,6 +11277,10 @@
             var closeGlyph = el('span', 'bi bi-x-lg');
             var wentFull = false;
             var drawn = '';
+            // A canvas plays as its options say (the model's PRESENT part):
+            // P or the button plays and pauses, each scene stays its time.
+            var play = canvasDoc ? { on: false, timer: 0, at: -1, M: null } : null;
+            var playButton = null;
 
             order.forEach(function (index, position) {
                 if (index <= current) {
@@ -11219,6 +11301,71 @@
             layer.appendChild(frame);
             layer.appendChild(closeButton);
             layer.appendChild(spoken);
+
+            if (play) {
+                playButton = el('button', 'pg-icon-button office-slides-present-play');
+                playButton.type = 'button';
+                playButton.addEventListener('click', function () {
+                    setPlaying(!play.on);
+                });
+                layer.appendChild(playButton);
+                drawPlay();
+            }
+
+            function drawPlay() {
+                var label = play.on ? (strings.slides_pause || '') : (strings.slides_play || '');
+                var glyph = el('span', 'bi ' + (play.on ? 'bi-pause-fill' : 'bi-play-fill'));
+
+                glyph.setAttribute('aria-hidden', 'true');
+                playButton.innerHTML = '';
+                playButton.appendChild(glyph);
+                playButton.setAttribute('aria-label', label);
+                playButton.title = label;
+            }
+
+            // The next scene after the stay of the one shown, while playing;
+            // after the last it stops, or starts over with loop.
+            function schedule() {
+                if (!play || !play.on || !play.M) {
+                    return;
+                }
+
+                if (play.at === at && play.timer) {
+                    return;
+                }
+
+                clearTimeout(play.timer);
+                play.at = at;
+                play.timer = setTimeout(function () {
+                    var to = play.M.presentNext(at, order.length, play.M.presentOptions(canvasDoc).loop);
+
+                    play.timer = 0;
+
+                    if (to < 0) {
+                        setPlaying(false);
+                        return;
+                    }
+
+                    show(to);
+                }, play.M.presentStay(canvasDoc, order[at]));
+            }
+
+            function setPlaying(on) {
+                if (!play || !play.M) {
+                    return;
+                }
+
+                clearTimeout(play.timer);
+                play.timer = 0;
+                play.at = -1;
+                play.on = !!on;
+                drawPlay();
+
+                if (play.on) {
+                    show(play.M.presentPlayFrom(at, order.length, play.M.presentOptions(canvasDoc).loop));
+                    schedule();
+                }
+            }
 
             function show(position) {
                 at = Math.max(0, Math.min(order.length - 1, position));
@@ -11241,6 +11388,7 @@
                 frame.appendChild(box);
                 spoken.textContent = slideName(strings, page.n, count, (byNumber[page.n] || {}).title || '');
                 paint(index, box, fit.w, fit.h);
+                schedule();
             }
 
             function onKey(event) {
@@ -11256,7 +11404,14 @@
                 }
 
                 // A focused button keeps its own Enter and Space.
-                if ((event.key === 'Enter' || event.key === ' ') && event.target === closeButton) {
+                if ((event.key === 'Enter' || event.key === ' ') && (event.target === closeButton || (playButton && event.target === playButton))) {
+                    return;
+                }
+
+                if (play && (event.key === 'p' || event.key === 'P')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setPlaying(!play.on);
                     return;
                 }
 
@@ -11303,6 +11458,12 @@
                 }
 
                 showing = null;
+
+                if (play) {
+                    clearTimeout(play.timer);
+                    play.on = false;
+                }
+
                 document.removeEventListener('keydown', onKey, true);
                 document.removeEventListener('fullscreenchange', onFull);
                 document.removeEventListener('webkitfullscreenchange', onFull);
@@ -11346,11 +11507,62 @@
             }
 
             show(at);
+
+            // With "Play automatically" it starts playing; never by itself
+            // for a person who asked for reduced motion.
+            if (play) {
+                loadEditor().then(function (parts) {
+                    var reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+                    if (!parts || showing !== layer) {
+                        return;
+                    }
+
+                    play.M = parts.M;
+
+                    if (play.M.presentAutoStart(canvasDoc, reduced)) {
+                        setPlaying(true);
+                    }
+                });
+            }
         }
 
         choose(0, false);
 
+        if (options && options.presentNow) {
+            present();
+        }
+
         return null;
+    }
+
+    // A canvas of two scenes or more as the Slides view: the scenes drawn in
+    // this browser by the image editor's painter from the canvas's own
+    // document. Answers a promise of true once drawn, false when it is no
+    // such canvas or the painter is not on the page (the caller then shows
+    // the picture).
+    function renderCanvas(container, doc, strings, options) {
+        if (canvasViewOf(doc) !== 'slides' || typeof window === 'undefined' || !window.pgImageEditor || !window.pgImageEditor.load) {
+            return Promise.resolve(false);
+        }
+
+        return window.pgImageEditor.load().then(function (E) {
+            var parts = (E && E.parts) ? E.parts : (window.PgImageEditor && window.PgImageEditor.parts) || null;
+            var office = parts ? canvasPages(doc, parts.M.sceneView) : null;
+
+            if (!office || !container.isConnected) {
+                return false;
+            }
+
+            strings = strings || {};
+            container.innerHTML = '';
+            container.classList.add('office-view');
+            renderSlides(container, office, strings, Object.assign({}, options || {}, { canvas: doc, slidePictures: null }));
+
+            return true;
+        }).catch(function () {
+            return false;
+        });
     }
 
     window.pgOfficeView = {
@@ -11464,8 +11676,14 @@
             name: slideName,
             presentFit: presentFit,
             presentOrder: presentOrder,
-            presentKey: presentKey
+            presentKey: presentKey,
+            canvasCount: canvasSceneCount,
+            canvasView: canvasViewOf,
+            canvasPages: canvasPages,
+            scenesPill: scenesPill,
+            heldReads: heldReads
         },
+        renderCanvas: renderCanvas,
         docPicture: {
             pictureType: pictureType,
             pictureRefusal: pictureRefusal,

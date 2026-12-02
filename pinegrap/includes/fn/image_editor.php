@@ -3794,6 +3794,71 @@ function pg_image_editor_canvas_open_doc($file_id)
 }
 
 /**
+ * How many scenes a canvas document holds: the length of its scenes list,
+ * 0 for a document without one (a canvas of one scene) or no canvas. Pure.
+ *
+ * @param mixed $doc decoded as objects or arrays
+ * @return int
+ */
+function pg_image_editor_canvas_scene_count($doc)
+{
+    if (is_object($doc)) {
+        $doc = get_object_vars($doc);
+    }
+
+    if (!is_array($doc) || !isset($doc['artboard']) || !isset($doc['scenes']) || !is_array($doc['scenes'])) {
+        return 0;
+    }
+
+    return count($doc['scenes']);
+}
+
+/**
+ * The document a preview draws a canvas's scenes from: the newest saved
+ * document (pg_image_editor_canvas_open_doc(), so none once the file was
+ * changed outside the editor), only when it holds two scenes or more; a
+ * canvas of one scene shows its picture. No other version and no table rows
+ * go with it. The caller has checked the reader's right to view the file.
+ *
+ * @param int $file_id
+ * @return object|null
+ */
+function pg_image_editor_canvas_slides_doc($file_id)
+{
+    $name = ((int) $file_id > 0) ? (string) db_value("SELECT name FROM files WHERE id = '" . (int) $file_id . "'") : '';
+
+    return pg_image_editor_canvas_slides_pick($name, pg_image_editor_canvas_slides_named($name) ? pg_image_editor_canvas_open_doc((int) $file_id) : null);
+}
+
+/**
+ * Whether a file of this name can open as a canvas's Slides: a PNG canvas.
+ * A canvas saved as a presentation reads as Slides through its own .pptx
+ * preview. Pure.
+ *
+ * @param string $name
+ * @return bool
+ */
+function pg_image_editor_canvas_slides_named($name)
+{
+    return ((string) $name !== '') && (strtolower((string) pathinfo((string) $name, PATHINFO_EXTENSION)) === 'png');
+}
+
+/**
+ * What a preview's door answers for a file: its saved document when the
+ * file is a PNG canvas whose document holds two scenes or more, else null
+ * (one scene, no document, or a file changed outside the editor, whose
+ * document reads as null). Pure.
+ *
+ * @param string $name
+ * @param mixed  $doc  pg_image_editor_canvas_open_doc()'s answer
+ * @return mixed|null
+ */
+function pg_image_editor_canvas_slides_pick($name, $doc)
+{
+    return (pg_image_editor_canvas_slides_named($name) && (pg_image_editor_canvas_scene_count($doc) >= 2)) ? $doc : null;
+}
+
+/**
  * A canvas's drawn picture saved as a new file of a folder, in one of the
  * formats a save writes here (pg_image_editor_export_formats()): a PNG as it
  * was drawn, any other format encoded by the engine at the save's own

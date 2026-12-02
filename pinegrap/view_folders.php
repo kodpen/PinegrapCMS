@@ -7287,6 +7287,22 @@ body.col-resizing { cursor: col-resize; user-select: none; }
             loadOfficePreview(document.getElementById('quicklook_office'), item.id);
         }
 
+        // A picture is asked whether it is a canvas of several scenes, with
+        // the preview's view rights; then its scenes show as Slides.
+        if ((item.kind === 'file') && item.is_image && !item.erp && (String(item.type || '').toLowerCase() === 'png') && window.pgImageEditor) {
+            api({ type: 'explorer_office_preview', id: item.id, canvas: 1 }, function (response) {
+
+                if ((quickLookItem !== item) || !response || (response.status !== 'success') || !response.canvas_doc) { return; }
+
+                loadCanvasSlides(document.getElementById('quicklook_media'), response.canvas_doc, response.can_edit ? function () {
+                    closeQuickLook();
+                    openImageEditorFor(item);
+                } : null, function () {
+                    return quickLookItem === item;
+                });
+            });
+        }
+
         drawQuickLookHead(item);
 
         var at = state.ordered.indexOf(item);
@@ -15623,6 +15639,30 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         });
     }
 
+    // A canvas of two scenes or more drawn in host as the Slides view
+    // (pgOfficeView.renderCanvas()) from the document its door answered, in
+    // place of its picture while still() holds; the picture comes back when
+    // the scenes cannot be drawn. edit, for whoever may edit the file, opens
+    // it in the Artifact Canvas through the editor's own open.
+    function loadCanvasSlides(host, doc, edit, still) {
+
+        loadAssets('office_view', function () {
+
+            if (!host || !host.isConnected || !still() || !window.pgOfficeView || !window.pgOfficeView.renderCanvas) { return; }
+
+            var picture = host.innerHTML;
+            var box = document.createElement('div');
+
+            box.className = 'office-view';
+            host.innerHTML = '';
+            host.appendChild(box);
+
+            window.pgOfficeView.renderCanvas(box, doc, OFFICE_STRINGS, { editCanvas: edit }).then(function (drawn) {
+                if (!drawn && box.isConnected && still()) { host.innerHTML = picture; }
+            });
+        });
+    }
+
     // Where a workbook or a document stands in its box (the open sheet, how
     // far its grid or page is scrolled), for loadOfficePreview() to draw the
     // file read again after a save at the same place.
@@ -16028,6 +16068,17 @@ body.col-resizing { cursor: col-resize; user-select: none; }
         fileEdit = { item: item, file: file, kind: kind, editor: null, host: null, baseline: null, office: null, headUndo: false, saving: false, failed: null };
 
         document.getElementById('file_edit_preview').innerHTML = filePreviewHtml(file, kind);
+
+        // A canvas of two scenes or more: its scenes as Slides in place of
+        // the picture, which stays while they are drawn or if they cannot be.
+        if ((kind === 'image') && file.canvas_doc && window.pgImageEditor) {
+            loadCanvasSlides(document.getElementById('file_edit_preview'), file.canvas_doc, function () {
+                var editing = fileEdit && fileEdit.item;
+                if (editing) { openImageEditorFor(editing); }
+            }, function () {
+                return !!(fileEdit && (fileEdit.file === file));
+            });
+        }
 
         // A workbook's grid or a document's page takes the room: the file's
         // fields wait folded under "File details".

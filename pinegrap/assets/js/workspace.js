@@ -2103,9 +2103,37 @@
         }
     }
 
+    // A canvas card's pill "{n} scenes" and its Present, under the picture.
+    function canvasScenesBar(count, present) {
+        var bar = el('div', 'ws-canvas-scenes d-flex align-items-center gap-2 mt-1');
+        var strings = (CFG.office && CFG.office.strings) || {};
+        var play = button('pg-button pg-button-ghost pg-button-sm', strings.slides_present || '', 'bi-play-fill');
+
+        bar.appendChild(el('span', 'pg-pill', window.pgOfficeView ? window.pgOfficeView.slides.scenesPill(strings, count) : String(strings.scenes_count || '').replace('{1}', count)));
+        play.addEventListener('click', present);
+        bar.appendChild(play);
+
+        return bar;
+    }
+
     function previewFile(file, onSaved, again) {
-        if ((file.kind || '') === 'image' || file.image) {
-            viewImages([{ src: file.url, alt: file.name, caption: file.name }], 0);
+        // A canvas of two scenes or more opens as Slides, its scenes read
+        // from its document through the canvas's door; any other picture in
+        // the viewer.
+        if (((file.kind || '') === 'image' || file.image) && !file.canvasDoc) {
+            if (file.canvas_scenes && file.message_id && window.PGWsCanvasPicture && window.pgImageEditor) {
+                window.PGWsCanvasPicture.sceneDoc({ id: file.message_id, file: file }, featureHelpers()).then(function (read) {
+                    if (read.count >= 2) {
+                        previewFile(Object.assign({}, file, { canvasDoc: read.doc, canvasReads: read.reads }), onSaved);
+                    } else {
+                        viewImages([{ src: file.drawn || file.url, alt: file.name, caption: file.name }], 0);
+                    }
+                });
+
+                return;
+            }
+
+            viewImages([{ src: file.drawn || file.url, alt: file.name, caption: file.name }], 0);
             return;
         }
 
@@ -2175,6 +2203,32 @@
             video.autoplay = true;
             video.playsInline = true;
             body.appendChild(video);
+        } else if (file.canvasDoc) {
+            // A canvas's scenes as Slides, drawn in this browser
+            // (pgOfficeView.renderCanvas()); the picture's viewer when they
+            // cannot be.
+            var slides = el('div', 'ws-preview-office office-view');
+
+            slides.appendChild(skeleton(3));
+            body.appendChild(slides);
+            loadOfficeView().then(function () {
+                if (previewNow !== now || !window.pgOfficeView.renderCanvas) {
+                    return null;
+                }
+
+                return window.pgOfficeView.renderCanvas(slides, file.canvasDoc, (CFG.office && CFG.office.strings) || {}, {
+                    dataReads: file.canvasReads || null,
+                    presentNow: !!file.presentNow,
+                    editCanvas: file.canvasEdit || null
+                });
+            }).catch(function () {
+                return false;
+            }).then(function (drawn) {
+                if ((drawn === false) && (previewNow === now)) {
+                    pgUI.dialog.hide(previewModal);
+                    viewImages([{ src: file.drawn || file.url, alt: file.name, caption: file.name }], 0);
+                }
+            });
         } else if (file.office && file.message_id) {
             // Read on the server, drawn here (ws_file_office).
             var box = el('div', 'ws-preview-office office-view');
@@ -16470,7 +16524,19 @@
             if (file.joined && window.PGWsPageCard && window.PGWsPageCard.joined) {
                 return window.PGWsPageCard.joined(message, featureHelpers(), {
                     replace: function (changed) { self.replaceMessage(changed); },
-                    showImage: function (url) { self.showImage(url); }
+                    showImage: function (url) { self.showImage(url); },
+                    // The drawing part of two scenes or more: its pill and
+                    // Present, and its scenes as Slides in the Preview.
+                    scenesBar: canvasScenesBar,
+                    scenes: function (drawing, present) {
+                        previewFile(Object.assign({}, drawing, {
+                            image: true,
+                            canvas_scenes: true,
+                            message_id: message.id,
+                            name: file.joined.name || file.name,
+                            presentNow: !!present
+                        }));
+                    }
                 });
             }
 
@@ -16495,12 +16561,31 @@
                 img.loading = 'lazy';
                 link.appendChild(img);
                 link.appendChild(el('span', 'ws-image-name', file.name));
+
+                // A canvas of two scenes or more opens as Slides; Edit in
+                // Artifact Canvas for whoever may edit its picture here.
+                var openScenes = function (present) {
+                    previewFile(Object.assign({}, file, {
+                        presentNow: !!present,
+                        canvasEdit: self.channel.can_post ? function () {
+                            pgUI.dialog.hide(document.getElementById('ws-preview'));
+                            self.editImage(message);
+                        } : null
+                    }));
+                };
+
                 link.addEventListener('click', function (event) {
                     if (event.ctrlKey || event.metaKey || event.shiftKey || event.button === 1) {
                         return;
                     }
 
                     event.preventDefault();
+
+                    if (file.scenes >= 2) {
+                        openScenes(false);
+                        return;
+                    }
+
                     self.showImage(file.drawn || file.url);
                 });
 
@@ -16510,9 +16595,22 @@
                     window.PGWsCanvasPicture.mount(message, img, link, featureHelpers());
                 }
 
-                // A canvas with data layers: drawn again from the rows this
-                // reader may read.
-                if (file.canvas_data && window.PGWsCanvasPicture) {
+                // A canvas with a list of scenes: from two scenes on, its
+                // first scene, the pill and Present; with data layers drawn
+                // again from the rows this reader may read.
+                if (file.canvas_scenes && window.PGWsCanvasPicture && window.PGWsCanvasPicture.scenes) {
+                    var scenesBar = null;
+
+                    window.PGWsCanvasPicture.scenes(message, img, featureHelpers(), function (count) {
+                        file.scenes = count;
+
+                        if (scenesBar || !link.parentNode) {
+                            return;
+                        }
+
+                        scenesBar = link.parentNode.insertBefore(canvasScenesBar(count, function () { openScenes(true); }), link.nextSibling);
+                    });
+                } else if (file.canvas_data && window.PGWsCanvasPicture) {
                     window.PGWsCanvasPicture.follow(message, img, featureHelpers());
                 }
 

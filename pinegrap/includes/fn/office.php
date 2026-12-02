@@ -3856,6 +3856,9 @@ function pg_office_view_strings()
         'slides_present'    => lang('Present'),
         'slides_present_close' => lang('Close the presentation'),
         'slides_edit_canvas' => lang('Edit in Artifact Canvas'),
+        'slides_play'       => lang('Play'),
+        'slides_pause'      => lang('Pause'),
+        'scenes_count'      => lang('{1} scenes'),
         'picture'           => lang('picture'),
     );
 }

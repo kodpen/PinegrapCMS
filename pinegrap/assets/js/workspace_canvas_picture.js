@@ -22,6 +22,14 @@
  * and its image viewer. Nothing is posted or kept: changed rows make no
  * version, and each reader sees only the rows they may read.
  *
+ * A canvas whose document holds a list of scenes (file.canvas_scenes)
+ * reads that document through the same door once its picture comes into
+ * view (scenes()): from two scenes on, the card shows the first scene,
+ * drawn here (from the reader's rows when it has a data layer), and the
+ * card adds the pill and Present; the Preview draws the scenes as Slides
+ * (pgOfficeView.renderCanvas()) from sceneDoc(). Below two scenes it is a
+ * picture as before.
+ *
  * assets/js/workspace.js calls mount() and follow() from filePreview() with
  * its own helpers; workspace_page_card.js does for a joined card's drawing.
  *
@@ -253,5 +261,95 @@
         watch.observe(img);
     }
 
-    window.PGWsCanvasPicture = { draw: draw, mount: mount, render: render, follow: follow, readsFor: readsFor };
+    // The door of a message's canvas, or of its drawing part.
+    function doorOf(message, h) {
+        var file = message.file || {};
+
+        return h.cfg.urls.file_save + '?message=' + encodeURIComponent(message.id)
+            + ((file.canvas_part === 'drawing') ? '&part=drawing' : '');
+    }
+
+    // Canvas documents read on this page, by message, part and picture: a
+    // promise of { doc, count, reads } (reads only for a canvas with a data
+    // layer, read with this reader's rights), doc null when it could not be
+    // read.
+    var docs = {};
+
+    function sceneDoc(message, h) {
+        var file = message.file || {};
+        var key = message.id + ':' + (file.canvas_part || '') + ':' + String(file.url || '');
+        var url;
+
+        if (!docs[key]) {
+            url = doorOf(message, h);
+            docs[key] = Promise.all([fetchDoc(url, h.cfg.token), file.canvas_data ? fetchReads(url, h.cfg.token) : null]).then(function (loaded) {
+                var doc = loaded[0];
+
+                return { doc: doc, count: (doc && Array.isArray(doc.scenes)) ? doc.scenes.length : 0, reads: loaded[1] || null };
+            }).catch(function () {
+                return { doc: null, count: 0, reads: null };
+            });
+            docs[key].then(function (read) {
+                if (!read.doc) {
+                    delete docs[key];
+                }
+            });
+        }
+
+        return docs[key];
+    }
+
+    // A card's canvas with a list of scenes, once its picture comes into
+    // view: from two scenes on the first scene is drawn in its place and
+    // shown(count, read) lets the card add the pill and Present; otherwise
+    // a canvas with data layers follows its rows as before.
+    function scenes(message, img, h, shown) {
+        var file = message.file || {};
+        var watch;
+
+        if (!window.pgImageEditor || !window.fetch || !img) {
+            return;
+        }
+
+        function start() {
+            sceneDoc(message, h).then(function (read) {
+                if (read.count < 2) {
+                    if (file.canvas_data) {
+                        follow(message, img, h);
+                    }
+
+                    return null;
+                }
+
+                shown(read.count, read);
+
+                return window.pgImageEditor.load().then(function () {
+                    var parts = window.PgImageEditor && window.PgImageEditor.parts;
+
+                    return parts ? render(parts.M.sceneView(read.doc, 0), read.reads, !read.reads) : null;
+                }).then(function (picture) {
+                    if (picture) {
+                        file.drawn = picture;
+                        img.src = picture;
+                    }
+                });
+            }).catch(function () { /* the stored picture stays */ });
+        }
+
+        if (!window.IntersectionObserver) {
+            start();
+
+            return;
+        }
+
+        watch = new window.IntersectionObserver(function (seen) {
+            if (seen.some(function (x) { return x.isIntersecting; })) {
+                watch.disconnect();
+                start();
+            }
+        });
+        watch.observe(img);
+    }
+
+    window.PGWsCanvasPicture = { draw: draw, mount: mount, render: render, follow: follow, readsFor: readsFor, sceneDoc: sceneDoc, scenes: scenes };
 }());
