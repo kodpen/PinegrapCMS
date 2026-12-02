@@ -5,7 +5,8 @@ module: cart_quotes
 ---
 
 ## How does the list keep its columns on screen?
-- The products cell shows the first 3 as "name × quantity" and "and N more" (`pg_cart_quote_lines_summary()`), in a cell that wraps (inline `white-space: normal`, 12-24rem). One ten-product quote made the cell ~1400 px and pushed State, Valid until and Created off a desktop screen. The shared `table.chart` nowrap rule stays.
+- The Items cell counts the quote's products (its lines), as the Summary of the new cart quote screen, the Workspace tag and the customer card do; it read the sum of the quantities as "{n} product(s)" before #12837.
+- Below the count, the first 3 as "name × quantity" and "and N more" (`pg_cart_quote_lines_summary()`), inline after a `<br>`: the list table keeps one line per cell and ends it with its ellipsis; the phone card and the details panel show it whole. In a block (`<div>`) the names were cut off mid-word under the State column (#12837).
 
 ## Which actions ask first?
 - New link and Cancel both ask (`data-confirm-content`): either kills the link the customer has. New link asked nothing before.
