@@ -526,7 +526,7 @@ function pg_short_link_read_request($request, $user, $current = null)
             $file_id = (int) $value('file_id');
 
             if ($file_id <= 0) {
-                return array('error' => 'file_id', 'message' => lang('Destination URL is required.'));
+                return array('error' => 'file_id', 'message' => lang('File is required.'));
             }
 
             if (db_value("SELECT COUNT(*) FROM files WHERE id = '" . e($file_id) . "'") == 0) {
@@ -554,6 +554,8 @@ function pg_short_link_read_request($request, $user, $current = null)
     return array(
         'type' => $type,
         'page_id' => $page_id,
-        'tracking_code' => $value('tracking_code'),
+        // Read by a page only: a URL or a file link keeps none, though the
+        // wizard's hidden field still posts what it held.
+        'tracking_code' => pg_short_link_tracking_code_kept($type, $value('tracking_code')),
         'columns' => $columns);
 }

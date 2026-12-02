@@ -46,6 +46,7 @@ $query =
         short_links.tracking_code,
         short_links.created_user_id,
         " . (pg_short_link_redirects_ready() ? "short_links.redirect_code, short_links.is_pattern," : "") . "
+        " . (pg_short_link_modes_ready() ? "short_links.link_mode, short_links.expires_at, short_links.used_at," : "") . "
         page.page_folder AS folder_id,
         page.page_type
     FROM short_links
@@ -150,6 +151,8 @@ if (!$_POST) {
             pg_short_link_form_cards($liveform, array(
                 'extra_rows' => pg_short_link_form_redirect_code_row($liveform),
                 'status' => $output_short_link_qr_card,
+                // A timed link says until when it opens, or that it closed.
+                'state' => pg_short_link_state($short_link)['label'],
                 'keep' => array(
                     'product_group_id' => $liveform->get_field_value('product_group_id'),
                     'product_id' => $liveform->get_field_value('product_id')))),

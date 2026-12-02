@@ -1260,6 +1260,25 @@ function pg_short_link_destination_gone($link)
 }
 
 /**
+ * The tracking code a link keeps: it rides in the address as ?t=, which only
+ * a page, a product group or a product reads, so a link to an address or a
+ * file keeps none. The forms hide the field for those types but still post
+ * what it held. Pure.
+ *
+ * @param string $type  The destination type
+ * @param mixed  $code  The posted tracking code
+ * @return string
+ */
+function pg_short_link_tracking_code_kept($type, $code)
+{
+    if (!is_scalar($code) || !in_array((string) $type, array('page', 'product_group', 'product'), true)) {
+        return '';
+    }
+
+    return (string) $code;
+}
+
+/**
  * Where a link that sends visitors on sends them.
  *
  * A page is reached at the page's own address (under the language prefix the
