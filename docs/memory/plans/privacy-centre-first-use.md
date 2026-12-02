@@ -1,6 +1,6 @@
 ---
 name: privacy-centre-first-use
-description: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC4: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
+description: Plan (owner 2026-12-02): what a first use meets on Contacts › Privacy centre; steps PC1-PC5: the Rules view, a request's Answer tab and words, the export's requests, the erasure and export tables
 priority: 6
 ---
 
@@ -22,21 +22,20 @@ priority: 6
 ## Which rules hold?
 - `core/privacy-centre-decisions.md` binds every step: rules opt-in and off, a dry run and a yes, who changes them. Nothing here changes what a rule removes or what an answer does.
 - The Answer tab keeps its four steps and the stepper (`core/privacy-request-answer.md`); which step is open changes.
+- "Add request" keeps the e-mail address required (`workflow/decisions-made-product-143.md`).
 
 ## Which steps?
 - PC1 (M) Retention rules is a view of its own; a rule bound to a provider or a module shows only where it can matter; the fold; the segment's word. Opened on a sandbox.
 - PC2 (M) A request: "Write the answer" open after the check, the steps' marks, the list led by the person, one word for a request, the texts. Opened on a sandbox.
 - PC3 (S) The export has a section for the person's own privacy requests. Opened on a sandbox.
 - PC4 (S) Personal data erasure and export: what their tables say, the export's button; after PC3: `privacy-centre-first-use-pc4.md`.
+- PC5 (S) Erasure: an open request holds it (poll 28); after PC4: `privacy-centre-first-use-pc5.md`.
 
 ## Which order?
 - PC1 and PC3 can run together. PC2 starts after PC1 has landed (both change `includes/fn/privacy_requests.php`). PC1 and TT5b of `sales-channels-global` both change the rules card: the second starts after the first has landed.
 - Details: `privacy-centre-first-use-steps.md`.
 
-## What waits for the owner?
-- Poll 27 (2026-12-02, message 378): whether a request with no e-mail address (a letter, a call) can be typed in. No step waits; a yes becomes a step after PC2.
-
 ## Close-out
-- PC1 corrects `core/privacy-rules-card.md` and `privacy-centre-screen.md`, PC2 `privacy-requests.md` and `privacy-request-answer.md`, PC3 `personal-data-export.md`. The worker of the step that lands last deletes the plan's three files.
+- PC1 corrects `core/privacy-rules-card.md` and `privacy-centre-screen.md`, PC2 `privacy-requests.md` and `privacy-request-answer.md`, PC3 `personal-data-export.md`. The worker of the step that lands last deletes the plan's four files.
 
 Related: docs/memory/core/privacy-centre.md, docs/memory/core/privacy-rules-card.md, docs/memory/core/privacy-request-answer.md, docs/memory/plans/sales-channels-global-tt5b.md

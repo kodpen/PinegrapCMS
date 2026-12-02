@@ -1,6 +1,6 @@
 ---
 name: privacy-centre-first-use-pc4
-description: Step PC4 of privacy-centre-first-use: the dry run and the sections table of Contacts › Personal data erasure and export, the export's button; poll 28 on a person with an open request
+description: Step PC4 of privacy-centre-first-use: the dry run and the sections table of Contacts › Personal data erasure and export, the export's button; PC5 follows it
 ---
 
 ## What was seen? (2026-12-02, 1440 and 375 px, a person with one contact and one open request)
@@ -19,8 +19,8 @@ description: Step PC4 of privacy-centre-first-use: the dry run and the sections 
 - Tests: `tests/privacy_erase_test.php` (a section's words), `tests/privacy_export_test.php` (which sections are listed); both pure. Opened on a sandbox at 1440 and 375 px: a person with an order and a request, the export, the dry run, then the erasure.
 - Memory: `core/personal-data-erasure.md`, `core/personal-data-export.md` (what each screen shows).
 
-## What waits for the owner?
-- Poll 28 (2026-12-02, message 392): what happens when the person to erase has an open privacy request: the erasure is refused until the request is answered (recommended; an erasure request is then done from its Answer tab, "Erase and send"), the erasure closes the request as erased, or as today. PC4 does not wait; the answer becomes a step after it, written into this file.
+## What follows?
+- PC5 (`privacy-centre-first-use-pc5.md`): a person with an open request is not erased (owner, poll 28). It changes `privacy_erase.php` too and starts after PC4 has landed.
 
 ## Which order?
 - PC4 starts after PC3 has landed: both change `privacy_export.php`. It shares no file with PC1 and PC2.
