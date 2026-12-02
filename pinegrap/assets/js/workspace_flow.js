@@ -762,15 +762,7 @@
         }
 
         if (node.kind === 'email') {
-            if (config.recipient === 'group') {
-                return mailGroupMeta(config);
-            }
-
-            if (config.recipient === 'record_person') {
-                return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
-            }
-
-            return config.to ? t('fl_email_meta', config.to) : t('fl_email_no_to');
+            return mailSubjectLine(config.subject, mailRecipientMeta(config));
         }
 
         if (node.kind === 'sms') {
@@ -11825,6 +11817,28 @@
     }
 
     // Its contact group, by name.
+    // Whom an e-mail box writes to, as its card's short line says it.
+    function mailRecipientMeta(config) {
+        if (config.recipient === 'group') {
+            return mailGroupMeta(config);
+        }
+
+        if (config.recipient === 'record_person') {
+            return t((config.purpose === 'marketing') ? 'fl_email_person_marketing' : 'fl_email_person_info');
+        }
+
+        return config.to ? t('fl_email_meta', config.to) : t('fl_email_no_to');
+    }
+
+    // An e-mail box's short line: its subject on one line, a value or a
+    // recipient's word in it as "…", then whom it writes to; the recipient
+    // alone while the subject is empty. Pure.
+    function mailSubjectLine(subject, recipient) {
+        var text = String(subject || '').replace(VALUE_TOKEN, '…').replace(/\^\^[a-z_][a-z0-9_]*\^\^/g, '…').replace(/\s+/g, ' ').trim();
+
+        return text ? text + ' · ' + recipient : recipient;
+    }
+
     function mailGroupMeta(config) {
         var group = mailGroups().filter(function (item) { return item.id === (parseInt(config.group_id, 10) || 0); })[0];
 
@@ -13145,12 +13159,10 @@
 
     // ── The outline ────────────────────────────────────────────────────
 
-    // The heading after the kind, as the canvas card heads the box
+    // The heading under the kind, as the canvas card heads the box
     // (headingOf()): two untitled e-mail boxes read apart by their lines.
     function outlineTitle(node) {
-        var heading = headingOf(node);
-
-        return heading ? ' · ' + heading : '';
+        return headingOf(node) || '';
     }
 
     // The box whose settings the outline shows: the one selected.
@@ -17270,6 +17282,14 @@
         K.ask(trial.record ? t('fl_trial_preview_for', step.name || step.label, trial.record.label) : t('fl_trial_preview_title', step.name || step.label), t('fl_trial_preview_close'), false, card, { info: true });
     }
 
+    // Does a graph open tasks: a task, task_open or approval box? Run's
+    // question speaks of tasks only then. Pure.
+    function opensTasks(graph) {
+        return ((graph && graph.nodes) || []).some(function (node) {
+            return ['task', 'task_open', 'approval'].indexOf(node.kind) !== -1;
+        });
+    }
+
     // Run: asked first, then started once. A second click while it is asked
     // or sent does nothing; the token goes with the request and is kept
     // until the server answers it, so a start sent again after an answer was
@@ -17289,9 +17309,10 @@
         state.starting = 'ask';
 
         var now = timeStarted();
-        var customer = (FL.run_customer && !now) ? customerPicker() : null;
+        var tasks = opensTasks(flow.graph);
+        var customer = (FL.run_customer && !now) ? customerPicker({ help: t(tasks ? 'fl_run_customer_help' : 'fl_run_customer_help_plain') }) : null;
 
-        K.ask(t(now ? 'fl_run_now_ask' : 'fl_run_ask', flow.name, flow.version), t('fl_run_do'), false, customer ? customer.node : null).then(function (yes) {
+        K.ask(t(now ? 'fl_run_now_ask' : (tasks ? 'fl_run_ask' : 'fl_run_ask_plain'), flow.name, flow.version), t('fl_run_do'), false, customer ? customer.node : null).then(function (yes) {
             if (!yes || (state.flow !== flow)) {
                 state.starting = false;
                 state.refocus = 'run';

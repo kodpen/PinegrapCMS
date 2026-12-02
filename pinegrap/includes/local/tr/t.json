@@ -7509,6 +7509,7 @@
     "The run in words, for example %s.": "Gösterim dönemi yazıyla, örneğin %s.",
     "The run is about no contact the flow's owner reaches.": "Çalışma, akışın sahibinin erişebildiği bir kişiyle ilgili değil.",
     "The run is about no order, form, booking, contact or e-mail with a person to write to.": "Çalıştırma, yazılacak bir kişisi olan bir siparişle, formla, rezervasyonla, kişiyle ya da e-postayla ilgili değil.",
+    "The run is about the customer; while a run for them is open, Run opens that run.": "Çalıştırma bu müşteri hakkındadır; onun için açık bir çalıştırma varken Çalıştır o çalıştırmayı açar.",
     "The run is no longer followed; it is shown as it was last read.": "Çalıştırma artık izlenmiyor; en son okunduğu hâliyle gösteriliyor.",
     "The run left the flow: {var:1}.": "Çalıştırma akıştan çıktı: {var:1}.",
     "The run left the flow: {var:1}. Its approval request stays open.": "Çalıştırma akıştan çıktı: {var:1}. Onay isteği açık kalır.",
