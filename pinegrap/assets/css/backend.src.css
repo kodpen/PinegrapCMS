@@ -5773,6 +5773,16 @@ nav.buttons.navigation .btn-solid.theme-secondary {
   --bs-btn-hover-border-color: var(--pg-border-color);
   --bs-btn-hover-color: var(--pg-primary-ink);
 }
+/* For the same reason a disabled button on the bar is not faded: Bootstrap's
+   disabled opacity let the form scrolling under a sticky bar show through
+   the label ("Create · 1 missing" on Offers). It keeps full opacity and takes
+   a solid quiet fill with muted text, light and dark. */
+nav.buttons.navigation .btn:is(:disabled, .disabled) {
+  --bs-btn-disabled-opacity: 1;
+  --bs-btn-disabled-bg: color-mix(in srgb, var(--pg-fg-body) 6%, var(--pg-surface-1));
+  --bs-btn-disabled-border-color: var(--pg-border-color);
+  --bs-btn-disabled-color: var(--pg-fg-3);
+}
 
 /* Two actions per row on a phone. Three long labels side by side cannot fit,
    but one per row turned a four- or five-action bar into a 190-240px sticky
@@ -36304,7 +36314,10 @@ body.pg-measure-edit .row > .order-3 > nav.buttons.navigation .btn:focus-visible
 }
 .pg-savebar > nav.buttons.navigation .btn:is(:disabled, .disabled),
 body.pg-measure-edit .row > .order-3 > nav.buttons.navigation .btn:is(:disabled, .disabled) {
-  opacity: 0.5;
+  opacity: 1;
+  background: color-mix(in srgb, var(--pg-fg-body) 6%, var(--pg-surface-1));
+  color: var(--pg-fg-3);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
 }
 
 }
