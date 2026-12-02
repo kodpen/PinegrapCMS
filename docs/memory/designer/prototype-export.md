@@ -22,4 +22,4 @@ description: The Prototype view's "Export site map…" (PF7): the dialog, the pr
 ## Which tests?
 - `test_proto_hotspots_site_map_rows` (levels, an unreached page, an e-mail page, one page, the escaped cells, the CSV), `test_proto_hotspots_view_export_site_map` (the row, dialog, frame without `innerHTML`).
 
-Related: docs/memory/designer/prototype-site-map.md, docs/memory/designer/prototype-status-lens.md, docs/memory/plans/prototype-features.md
+Related: docs/memory/designer/prototype-site-map.md, docs/memory/designer/prototype-status-lens.md

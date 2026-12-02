@@ -17,15 +17,16 @@ module: page_clicks
 - Badge and line look: `_sdClicksCanvasStyle()` puts `<style id="sd-clicks-style">` into each canvas document, since `style_designer.css` does not reach the frame. Panel look (`.sd-clicks-*`): `style_designer.css`.
 
 ## Where do the figures come from?
-- Sub action `page_clicks` of the designer endpoint (`includes/panel/designer.php`, a JSON POST through `_pgApiPost`): `{page_id, device?}` gives `{status, page}`, `page` in the `PageClicksPage` shape of `GET /reports/page-clicks` (`api_page_clicks_page_present()`), last 30 days (`pg_page_clicks_designer_window()`). Refused without `pg_page_clicks_may_view()`. Open to content-level operators; a clean sub action for the page cache.
+- Sub action `page_clicks` of the designer endpoint (`includes/panel/designer.php`, JSON POST via `_pgApiPost`): `{page_id, device?}` gives `{status, page}`, `page` in the `PageClicksPage` shape of `GET /reports/page-clicks` (`api_page_clicks_page_present()`), last 30 days (`pg_page_clicks_designer_window()`). Refused without `pg_page_clicks_may_view()`. Open to content-level operators; a clean sub action for the page cache.
 - The part's `ask(pageId, device)` builds the request; null for a page not saved yet.
+- Also read by the Prototype view's Visitors lens (`designer/prototype-visitors-lens.md`).
 
 ## Who gets it?
 - `sdDesign.clicks` = `pg_page_clicks_designer_config()` (`includes/fn/page_clicks.php`, built in `includes/designer_screen.php`): null without the Visitors right (role up to 2, or `manage_visitors`), else `{visitors, features: role up to 2, on, ready, turnOn: visitors_clicks_switch.php}`. The part is in `sdDesign.parts` only with it.
 
 ## What while the switch is off?
 - C17: the Visitors section's two lines, then "Turn on" only when `features`; others read "A manager can turn it on…". The button posts `token` to `turnOn` (CM3's saver, `page-clicks-switch.md`), redirect not followed, then loads the figures. No reader or saver of its own.
-- The post's answer tells nothing: an ended session redirects to sign-in and a refused token answers 200 with an error page. So the `page_clicks` read answers `on` (the reader), and with `on: false` or no figures the layer shows the empty state again with "Counting could not be turned on. Try again." Before, it showed "No page views were counted" while the switch stayed off.
+- The post's answer tells nothing: an ended session redirects to sign-in and a refused token answers 200 with an error page. So the `page_clicks` read answers `on` (the reader), and with `on: false` or no figures the layer shows the empty state again with "Counting could not be turned on. Try again."
 
 ## Which functions are tested?
 - Part: `foldUrl`, `foldLabel`, `name`, `match`, `lines`, `ask`, `deviceOf`, `empty`, `list`, `pct` in `tests/designer_clicks_part_test.php`. Server: the config and the window in `tests/page_clicks_test.php`.

@@ -32,4 +32,4 @@ module: prototype_status
 ## Which tests?
 - `test_proto_hotspots_status_of`, `test_proto_hotspots_view_status_lens`; `tests/prototype_status_test.php` (the fold a page, the links that count).
 
-Related: docs/memory/plans/prototype-features.md, docs/memory/designer/prototype-approval-fingerprints.md, docs/memory/designer/prototype-far-and-states.md
+Related: docs/memory/designer/prototype-approval-fingerprints.md, docs/memory/designer/prototype-far-and-states.md

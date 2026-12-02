@@ -23,4 +23,4 @@ description: Decisions made, product part 125 (2026-11-29 on): a market keeps it
 - Also the architect's reading: a board he has seen is a reviewed place (CLAUDE.md, Fixed rules 6) and stays as drawn; a step that has to leave one says where and why in its PR, as `designer/prototype-modern-drawing.md` asks.
 - Running sites: nothing changes by this entry.
 
-Related: docs/memory/workflow/decisions-made-product-124.md, docs/memory/designer/prototype-modern-drawing.md, docs/memory/plans/prototype-features.md
+Related: docs/memory/workflow/decisions-made-product-124.md, docs/memory/designer/prototype-modern-drawing.md, docs/memory/designer/prototype-overview.md
