@@ -83,11 +83,7 @@ if ($_POST) {
 
 		$sync = pg_gsc_sync(120);
 
-		if ($sync['ok']) {
-			pg_connect_flash('notice', lang(array('string' => 'The search figures up to {var:1} were downloaded.', 'vars' => prepare_form_data_for_output($sync['to'], 'date', false))));
-		} else {
-			pg_connect_flash('error', lang(array('string' => 'The search figures could not be downloaded yet: {var:1}', 'vars' => $sync['error'])));
-		}
+		pg_connect_flash($sync['ok'] ? 'notice' : 'error', pg_gsc_sync_notice($sync));
 
 	} elseif ($action === 'sitemap') {
 
