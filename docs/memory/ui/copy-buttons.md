@@ -12,6 +12,7 @@ description: Hand-written panel Copy buttons: label kept, icon swapped, polite s
 
 ## Which helper does a new screen use?
 - `pg_copy_button($text, $label, $source_id)` (`includes/fn/output.php`): a `pg-icon-button-sm` with `data-pg-copy` and its `aria-label`, then the status span above. One delegated listener in `assets/js/backend.src.js` copies it; for 1.5 s the icon is a check and the tooltip reads "Copied". On a refusal the element `$source_id` names is selected. First used by View Order's order number (#11098); Design examples "Copy button".
+- `$from_field = true` (fourth argument): the button copies the value its source field (input, textarea) holds at the press, for a box a script fills later (Create Offer's new key codes). A refusal focuses and selects a field: `selectAllChildren()` reaches no text inside one.
 
 ## Which screens follow it?
 - ERP accountant link (`erp_accountant.php`), Workspace Settings › Claude in channels and its one-time secret sheet (`$copy` in `includes/workspace/claude.php`, also used by the setup guide), the Chrome browser pages on Site Settings › Languages and Translations (`pg_tr_browser_pages_html()`, one delegated listener bound once per page because the list also arrives over Ajax), Site Log error rows (`view_log.php` handler, status printed by `pg_site_log_list_description()` in `includes/fn/site_log_list.php`), Connections' Redirect address, the Workspace calendar feed address.

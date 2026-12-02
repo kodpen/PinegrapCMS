@@ -16931,7 +16931,8 @@ $(document).on('submit', 'form', function (event) {
 // clipboard API only exists in a secure context; elsewhere, or when it
 // refuses, a hidden field and execCommand("copy") decide. A refused copy is
 // said in the status and the text the screen shows is selected, if the
-// button names it (data-pg-copy-source).
+// button names it (data-pg-copy-source). With data-pg-copy-field the text is
+// the value of that field at the press.
 (function () {
     function say(button, key) {
         var status = button.nextElementSibling;
@@ -16979,7 +16980,12 @@ $(document).on('submit', 'form', function (event) {
 
         say(button, 'data-refused');
 
-        if (source && window.getSelection) {
+        // A field's text is selected through the field itself:
+        // selectAllChildren() reaches no text inside an input or a textarea.
+        if (source && /^(INPUT|TEXTAREA)$/.test(source.tagName)) {
+            source.focus();
+            source.select();
+        } else if (source && window.getSelection) {
             window.getSelection().selectAllChildren(source);
         }
     }
@@ -17019,7 +17025,9 @@ $(document).on('submit', 'form', function (event) {
             return;
         }
 
-        var text = button.getAttribute('data-pg-copy') || '';
+        // A button made with $from_field copies the value its field holds now.
+        var field = document.getElementById(button.getAttribute('data-pg-copy-source') || '');
+        var text = (field && button.hasAttribute('data-pg-copy-field')) ? field.value : (button.getAttribute('data-pg-copy') || '');
 
         event.preventDefault();
 

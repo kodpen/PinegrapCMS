@@ -41,6 +41,10 @@
     var ACTION_TYPES = D.action_types;
     var isNew = (S.offer.id <= 0);
     var templateChosen = false;
+    // The template card opened again from "Start from another template",
+    // and the template chosen last (focus goes back to it).
+    var quickOpen = false;
+    var lastTemplate = '';
     var dirty = false;
     var serverErrors = {};
 
@@ -690,6 +694,28 @@
         show(el, on);
     }
     // Codes are generated for the saved offer, so the button waits for a save.
+    // The code's line under its field: what the server refused it with, else
+    // the empty code in the server's own words (_pg_offer_validate()).
+    function codeError() {
+        return serverErrors['offer.code'] || (S.offer.code.trim() ? '' : L.enterCode);
+    }
+    function renderCodeError() {
+        var el = $('#pg-if-code-error'), field = $('#pg-if-code');
+        if (!el || !field) { return; }
+        var message = codeError();
+        el.textContent = message;
+        show(el, !!message);
+        field.setAttribute('aria-invalid', message ? 'true' : 'false');
+    }
+    // On an offer not saved yet the template choice stays reachable: the card
+    // while nothing is in the offer (or after "Start from another template"),
+    // else the row that opens it again. A saved offer shows neither.
+    function renderQuick() {
+        var folded = templateChosen || S.conditions.length > 0 || S.actions.length > 0;
+        show($('#pg-if-quick'), isNew && (quickOpen || !folded));
+        show($('#pg-if-quick-again'), isNew && !quickOpen && folded);
+        show($('#pg-if-quick-cancel'), quickOpen);
+    }
     function renderGenerate() {
         var generate = $('[data-on="keycodes-generate"]');
         if (!generate) { return; }
@@ -698,6 +724,7 @@
     }
     function renderHeader() {
         $('#pg-if-code').value = S.offer.code;
+        renderCodeError();
         renderCodeFollow();
         $('#pg-if-description').value = S.offer.description;
         $('#pg-if-enabled').checked = !!S.offer.enabled;
@@ -709,7 +736,7 @@
         $('#pg-if-orders-count').textContent = fmt(L.orderCount, [C.order_count]);
         $('#pg-if-keycodes-count').textContent = fmt(L.keyCodes, [C.key_code_count]);
         show($('#pg-if-keycodes-delete-wrap'), !isNew && C.key_code_count > 0);
-        show($('#pg-if-quick'), isNew && !templateChosen && !S.conditions.length && !S.actions.length);
+        renderQuick();
         $$('[data-saved-only]').forEach(function (el) { show(el, !isNew); });
         renderSteps();
     }
@@ -967,7 +994,11 @@
             case 'scope':
                 S.offer.scope = el.getAttribute('data-scope'); touch(); render(); break;
             case 'quick':
-                quickStart(el.getAttribute('data-template')); break;
+                chooseTemplate(el.getAttribute('data-template')); break;
+            case 'quick-again':
+                quickOpen = true; render(['[data-on="quick"][data-template="' + lastTemplate + '"]', '[data-on="quick"]']); break;
+            case 'quick-cancel':
+                quickOpen = false; render(['[data-on="quick-again"]']); break;
             case 'save':
                 save(); break;
             case 'delete':
@@ -1049,7 +1080,7 @@
             case 'code':
                 S.offer.code = el.value; touch();
                 delete serverErrors['offer.code'];
-                show($('#pg-if-code-error'), false);
+                renderCodeError();
                 renderCodeFollow();
                 renderSummary(); break;
             case 'description':
@@ -1128,6 +1159,21 @@
     function allMethods() {
         return METHODS.map(function (m) { return m.id; });
     }
+    // A template over rows already in the offer replaces them, so the panel's
+    // confirm asks first; on an empty offer it fills the rows at once.
+    function chooseTemplate(key) {
+        if (!S.conditions.length && !S.actions.length) { quickStart(key); return; }
+        var ask = window.pgConfirm
+            ? window.pgConfirm({ look: 'a', afterClose: true, title: L.templateReplaceTitle, message: L.templateReplaceMessage, confirmText: L.templateReplaceButton, cancelText: L.cancelButton, variant: 'primary' })
+            : Promise.resolve(window.confirm(L.templateReplaceTitle + '\n' + L.templateReplaceMessage));
+        ask.then(function (ok) { if (ok) { quickStart(key); } });
+    }
+    // The server's messages for rows that a template takes away.
+    function dropListErrors() {
+        Object.keys(serverErrors).forEach(function (k) {
+            if (/^(conditions|actions)\./.test(k)) { delete serverErrors[k]; }
+        });
+    }
     function quickStart(key) {
         var firstProduct = 0;
         for (var p = 0; p < PRODUCTS.length; p++) {
@@ -1140,16 +1186,23 @@
             if (GROUPS[gi].label.indexOf('\u203a') >= 0) { firstGroup = GROUPS[gi].id; break; }
         }
         if (!firstGroup && GROUPS.length) { firstGroup = GROUPS[0].id; }
+        var hadRows = S.conditions.length > 0 || S.actions.length > 0;
         templateChosen = true;
+        quickOpen = false;
+        lastTemplate = key;
+        // A template replaces the rows only; the code, the message and the
+        // options stay as they are.
+        S.conditions = [];
+        S.actions = [];
+        dropListErrors();
         // Picking a second template must not leave the first one's trigger
         // behind: only the two code templates ask the customer to type
         // something, so the switch is set from the template rather than left
         // as it was found.
         S.offer.require_code = (key === 'code' || key === 'oncecode') ? 1 : 0;
         if (key === 'blank') {
-            renderHeader();
-            var code = $('#pg-if-code');
-            if (code) { code.focus(); }
+            if (hadRows) { touch(); }
+            render(['#pg-if-code']);
             return;
         }
         // ── the plain ones ───────────────────────────────────────────────
@@ -1261,7 +1314,7 @@
         };
         var message = fmt(L.keyCodesDeleteConfirm, [C.key_code_count]);
         if (window.pgConfirm) {
-            window.pgConfirm({ title: L.keyCodesDeleteTitle, message: message, confirmText: L.deleteButton, cancelText: L.cancelButton, variant: 'danger' })
+            window.pgConfirm({ look: 'a', afterClose: true, title: L.keyCodesDeleteTitle, message: message, confirmText: L.deleteButton, cancelText: L.cancelButton, variant: 'danger' })
                 .then(function (ok) { if (ok) { go(); } });
         } else if (window.confirm(message)) {
             go();
@@ -1300,9 +1353,6 @@
                     window.location.href = C.list_url;
                 } else {
                     serverErrors = res.errors || {};
-                    if (serverErrors['offer.code']) {
-                        var ce = $('#pg-if-code-error'); ce.textContent = serverErrors['offer.code']; show(ce, true);
-                    }
                     render();
                     btn.disabled = false;
                     toast(res.message || L.requestFailed, 'danger');
@@ -1327,7 +1377,7 @@
             }).catch(function () { toast(L.requestFailed, 'danger'); });
         };
         if (window.pgConfirm) {
-            window.pgConfirm({ title: L.deleteTitle, message: L.deleteConfirm, confirmText: L.deleteButton, cancelText: L.cancelButton, variant: 'danger' })
+            window.pgConfirm({ look: 'a', afterClose: true, title: L.deleteTitle, message: L.deleteConfirm, confirmText: L.deleteButton, cancelText: L.cancelButton, variant: 'danger' })
                 .then(function (ok) { if (ok) { go(); } });
         } else if (window.confirm(L.deleteConfirm)) {
             go();

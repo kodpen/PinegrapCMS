@@ -8488,6 +8488,7 @@
     "The template language is not a code such as en_US or tr.": "Şablon dili en_US ya da tr gibi bir kod değil.",
     "The template stopped half way: {var:1}": "Şablon yarıda kaldı: {var:1}",
     "The template suggests the name, who can see it, the department and the colour; change them as you like.": "Şablon adı, kimlerin görebileceğini, departmanı ve rengi önerir; dilediğiniz gibi değiştirebilirsiniz.",
+    "The template takes the place of this offer's conditions and results. The code, the message and the options stay as they are.": "Şablon bu teklifin koşullarının ve sonuçlarının yerini alır. Kod, mesaj ve seçenekler olduğu gibi kalır.",
     "The template the design was made from, and its version. For reference only: a later version of the template does not change this design.": "Tasarımın oluşturulduğu şablon ve sürümü. Yalnız bilgi içindir: şablonun sonraki bir sürümü bu tasarımı değiştirmez.",
     "The template was archived: {var:1}. The channels made from it keep what they were given.": "Şablon arşivlendi: {var:1}. Ondan açılan kanallar aldıklarını korur.",
     "The template was deleted.": "Şablon silindi.",
