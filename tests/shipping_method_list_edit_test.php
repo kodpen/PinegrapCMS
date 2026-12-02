@@ -179,3 +179,16 @@ function test_shipping_list_headings_are_whole()
 	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_shipping_methods.php');
 	pg_assert_false(strpos($list, 'W. Rate') !== false, 'the sort menu names them whole too');
 }
+
+function test_shipping_method_links_only_zones_that_exist()
+{
+	// A form opened before a zone was deleted posts its id: the link is not
+	// written, and a link to no zone does not count as one on the list, so
+	// the No zone badge shows for a method checkout offers to no address.
+	$save = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_methods.php');
+	pg_assert_contains('INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?', $save);
+
+	$list = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/shipping_method_list_edit.php');
+	pg_assert_contains("FROM shipping_methods_zones_xref
+        JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id", $list);
+}

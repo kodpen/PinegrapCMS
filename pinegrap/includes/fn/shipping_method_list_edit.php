@@ -442,7 +442,8 @@ function pg_shipping_method_list_sql($id = 0)
 }
 
 /**
- * The zones a method ships to, by name.
+ * The zones a method ships to, by name. A link to a zone that is gone is
+ * no zone: checkout offers the method nowhere through it.
  *
  * @param int $id
  * @return array zone id => name
@@ -454,7 +455,7 @@ function pg_shipping_method_list_zones($id)
     foreach ((array) db_items(
         "SELECT zones.id, zones.name
         FROM shipping_methods_zones_xref
-        LEFT JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id
+        JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id
         WHERE shipping_methods_zones_xref.shipping_method_id = '" . (int) $id . "'
         ORDER BY zones.name") as $zone) {
         $zones[(string) $zone['id']] = (string) $zone['name'];

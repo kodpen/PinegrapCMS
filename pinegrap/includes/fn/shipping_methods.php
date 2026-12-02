@@ -106,8 +106,10 @@ function pg_shipping_method_save_zones($shipping_method_id, $zone_ids)
         return false;
     }
 
+    // Only a zone that exists is linked: a form opened before a zone was
+    // deleted still posts its id.
     foreach (pg_store_zone_link_ids($zone_ids) as $zone_id) {
-        if (!db_q("INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) VALUES (?, ?)", array($shipping_method_id, $zone_id))) {
+        if (!db_q("INSERT INTO shipping_methods_zones_xref (shipping_method_id, zone_id) SELECT ?, id FROM zones WHERE id = ?", array($shipping_method_id, $zone_id))) {
             return false;
         }
     }
