@@ -101,7 +101,7 @@ function pg_dashboard_v2_card_customers($user, $period, $compare)
         return array('status' => 'success', 'data' => array(
             'waiting' => pg_dashboard_v2_customers_waiting($pass),
             'url'     => $url,
-            'link'    => lang('Customer report'),
+            'link'    => lang('Customers Report'),
         ));
     }
 
@@ -117,6 +117,6 @@ function pg_dashboard_v2_card_customers($user, $period, $compare)
         'note'         => lang('New and returning, 12 months'),
         'as_of'        => ($view['at'] > 0) ? lang(array('string' => 'As of {var:1}', 'vars' => html_entity_decode(strip_tags(get_absolute_time(array('timestamp' => $view['at']))), ENT_QUOTES | ENT_HTML5, 'UTF-8'))) : '',
         'url'          => $url,
-        'link'         => lang('Customer report'),
+        'link'         => lang('Customers Report'),
     ));
 }

@@ -6339,4 +6339,53 @@
       min-height: 2.75rem;
     }
   }
+
+  /* Customers and Marketplaces cards: a pair of bars a month, first orders
+     in the chart colour and returning orders in the second, as the drawing
+     pairs them; a key under them. The marketplace rows reuse the shop list
+     and its toned tags. */
+  .pg-dash-cust-chart {
+    margin-top: .75rem;
+  }
+
+  .pg-dash-cust-bars {
+    height: 2.75rem;
+  }
+
+  .pg-dash-cust-bars .is-first {
+    fill: var(--pgd-chart-1);
+  }
+
+  .pg-dash-cust-bars .is-back {
+    fill: color-mix(in srgb, var(--pgd-chart-2) 60%, transparent);
+  }
+
+  .pg-dash-cust-bars g[data-active] rect {
+    fill: var(--pgd-strong);
+  }
+
+  .pg-dash-cust-key[data-series="first"] { --pg-dash-part: var(--pgd-chart-1); }
+  .pg-dash-cust-key[data-series="back"] { --pg-dash-part: color-mix(in srgb, var(--pgd-chart-2) 60%, transparent); }
+
+  .pg-dash-cust-key {
+    font-size: .75rem;
+    color: var(--pgd-muted);
+  }
+
+  .pg-dash-markets {
+    margin-top: .5rem;
+  }
+
+  @media (forced-colors: active) {
+    .pg-dash-cust-bars .is-first { fill: CanvasText; }
+    .pg-dash-cust-bars .is-back { fill: GrayText; }
+    .pg-dash-cust-bars g[data-active] rect { fill: Highlight; }
+  }
+
+  /* A phone: a marketplace row is a 44 px target. */
+  @media (max-width: 639.98px) {
+    .pg-dash-markets .pg-dash-shop-link {
+      min-height: 2.75rem;
+    }
+  }
 }

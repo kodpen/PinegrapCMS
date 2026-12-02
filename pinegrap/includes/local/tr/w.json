@@ -107,6 +107,7 @@
     "Waiting since {var:1}": "{var:1} tarihinden beri bekliyor",
     "Waiting to be sent": "Gönderilmeyi bekliyor",
     "Waiting to be sent to Claude": "Claude'a iletilmeyi bekliyor",
+    "Waiting to send": "Gönderilmeyi bekleyen",
     "Waiting to start": "Başlamayı bekliyor",
     "Waiting work is picked up every 5 minutes, with nobody on this screen.": "Bekleyen iş, bu ekranda kimse yokken de 5 dakikada bir ele alınır.",
     "Waiting: Claude could not be reached. Next try: {var:1}.": "Bekliyor: Claude'a ulaşılamadı. Sonraki deneme: {var:1}.",
