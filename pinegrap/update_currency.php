@@ -27,9 +27,8 @@ validate_token_field();
 // rate of 0, init.php does not use the pick, and its code written on the
 // cart's order would name a currency the visitor was never shown.
 if (is_scalar($_REQUEST['currency_id'] ?? null) && $_REQUEST['currency_id']) {
-    $chosen = pg_visitor_currency_choice(db_item(
-        "SELECT id, code, exchange_rate FROM currencies WHERE id = '" . (int) $_REQUEST['currency_id'] . "'"
-    ), pg_currency_choice_shown());
+    $result = db_q("SELECT id, code, exchange_rate FROM currencies WHERE id = ?", array((int) $_REQUEST['currency_id'])) or output_error('Query failed.');
+    $chosen = pg_visitor_currency_choice(mysqli_fetch_assoc($result), pg_currency_choice_shown());
 
     if ($chosen) {
         $_SESSION['ecommerce']['currency_id'] = $chosen['id'];
