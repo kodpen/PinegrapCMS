@@ -195,7 +195,7 @@ function pg_dashboard_v2_status($user, $status = null, $off = false, $tools = nu
                 <h2 class="pg-dash-status-title" id="pg_dash_status_title"><span class="pg-dash-status-icon" aria-hidden="true"><i class="bi bi-activity"></i></span>' . h(lang('System Status')) . '</h2>
                 ' . (($details !== '') ? '<span class="pg-dash-status-links">' . $details . '</span>' : '') . '
             </div>
-            ' . pg_health_gauge($score, 'dash') . '
+            ' . pg_health_gauge($score, 'dash', pg_system_status_security_problem($checks)) . pg_health_gauge_flow_script() . '
             <div class="pg-checks pg-dash-status-checks">' . pg_dashboard_v2_status_chips($checks, $user['role'], pg_maintenance_tools_fixes($tools)) . '
             </div>
             <script>

@@ -1163,6 +1163,29 @@
     stroke: rgba(15, 23, 42, .1);
   }
 
+  /* The same two styles for the gauge's flow (backend_health_flow.src.css),
+     whose canvases stand in for those layers: each strength is the flow's
+     own, scaled as the layer's is above. */
+  html[data-bs-theme="dark"] .pg-dash[data-widget-theme="neon"] .pg-health-flow-glow {
+    opacity: .9;
+  }
+
+  html[data-bs-theme="dark"] .pg-dash[data-widget-theme="neon"] .pg-health-flow-bloom {
+    opacity: .9;
+  }
+
+  html[data-bs-theme="light"] .pg-dash[data-widget-theme="neon"] .pg-health-flow-glow {
+    opacity: .42;
+  }
+
+  html[data-bs-theme="dark"] .pg-dash[data-widget-theme="glass"] .pg-health-flow-glow {
+    opacity: .585;
+  }
+
+  html[data-bs-theme="dark"] .pg-dash[data-widget-theme="glass"] .pg-health-flow-bloom {
+    opacity: .386;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     html[data-bs-theme="dark"] .pg-dash[data-widget-theme="neon"] .pg-health-layer-glow {
       animation-name: pg-dash-gauge-glow-neon;
@@ -1306,7 +1329,9 @@
   }
 
   .pg-dash-calm .pg-health-layer-bloom,
-  .pg-dash-calm .pg-health-layer-glow {
+  .pg-dash-calm .pg-health-layer-glow,
+  .pg-dash-calm .pg-health-flow-bloom,
+  .pg-dash-calm .pg-health-flow-glow {
     display: none;
   }
 

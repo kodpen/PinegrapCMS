@@ -1,0 +1,91 @@
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The System Status gauge's flow: the canvases assets/js/pg_health_flow.js
+ * lays into the dial that pg_health_gauge() writes
+ * (includes/fn/health_gauge.php), what they replace of the SVG once a frame
+ * is drawn, and the strengths the script reads for each theme. A source of
+ * backend.min.css (includes/asset_lists/css/backend.txt).
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+@layer custom {
+
+  /* The four canvases cover the dial's box as the SVG layers do: painted
+     over them, under the SVG that keeps the hairline. The script sets each
+     blurred one's filter, in pixels of the dial's width. */
+  .pg-health-flow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+  }
+
+  /* Once the script has a frame on screen the SVG's own bar gives way: the
+     squares, their halo and the two arc glows. The groove and the hairline
+     stay. Not drawn at all rather than faded, so their animations stop. */
+  .pg-health-dial.is-flowing > .pg-health-layer-bloom,
+  .pg-health-dial.is-flowing > .pg-health-layer-glow,
+  .pg-health-dial.is-flowing > .pg-health-layer-halo,
+  .pg-health-dial.is-flowing .pg-health-cells {
+    display: none;
+  }
+
+  /* What the script reads from the dial.
+     floor: how far a dim square is lifted towards full strength.
+     shade: the shadow the cut edge throws into the slit and the groove.
+     rim:   the cut edge catching the light from under it.
+     flare: how far a bright square is pulled towards white.
+     alert: the colour a square flares in while a security check fails. */
+  .pg-health-dial {
+    --pg-health-flow-floor: 0;
+    --pg-health-flow-shade: .5;
+    --pg-health-flow-rim: .3;
+    --pg-health-flow-flare: 1;
+    --pg-health-flow-alert: #ff3b3b;
+  }
+
+  /* A light card: a dim square would be lost on it and a white one is the
+     card itself, so the dim ones are lifted, nothing whitens, the shadow is
+     a trace and the red is the theme's darker one. */
+  html[data-bs-theme="light"] .pg-health-dial {
+    --pg-health-flow-floor: .34;
+    --pg-health-flow-shade: .16;
+    --pg-health-flow-rim: .5;
+    --pg-health-flow-flare: 0;
+    --pg-health-flow-alert: #dc2626;
+  }
+
+  /* The light that leaks out of the slit, strongest first. The script
+     breathes the glow and the bloom in its paint, down from these. */
+  .pg-health-flow-glow {
+    opacity: .825;
+  }
+
+  .pg-health-flow-halo {
+    opacity: .66;
+  }
+
+  .pg-health-flow-bloom {
+    opacity: .594;
+  }
+
+  /* On a light card light does not read as light: a trace of glow, a trace
+     of halo and no bloom, as the SVG layers they replace. */
+  html[data-bs-theme="light"] .pg-health-flow-glow {
+    opacity: .21;
+  }
+
+  html[data-bs-theme="light"] .pg-health-flow-halo {
+    opacity: .22;
+  }
+
+  html[data-bs-theme="light"] .pg-health-flow-bloom {
+    display: none;
+  }
+}

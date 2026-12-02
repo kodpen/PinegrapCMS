@@ -8,7 +8,10 @@
  * page's look (card style, backdrop, density, lights). The fixtures under
  * tests/fixtures/health_gauge/ were written by widget 2's own code before
  * the gauge and chips moved out of it, so widget 2's output stays the same;
- * the card draws the same gauge in the dashboard's own palette.
+ * the card draws the same gauge in the dashboard's own palette. The gauge
+ * fixtures were written again when the dial began to carry its score for
+ * the flow (tests/health_gauge_flow_test.php): that attribute is their only
+ * difference from widget 2's first output.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -18,6 +21,13 @@
 
 if (!defined('PG_TEST_RUNNER')) {
 	exit;
+}
+
+// The card prints the address of the flow's script.
+foreach (array('OUTPUT_PATH' => '/', 'OUTPUT_SOFTWARE_DIRECTORY' => 'pinegrap') as $dashboard_v2_status_test_name => $dashboard_v2_status_test_value) {
+	if (!defined($dashboard_v2_status_test_name)) {
+		define($dashboard_v2_status_test_name, $dashboard_v2_status_test_value);
+	}
 }
 
 require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/layout.php');
@@ -69,7 +79,7 @@ function test_dashboard_v2_status_widget_2_calls_the_shared_functions()
 {
 	$widget = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_2.php');
 
-	pg_assert_contains('pg_health_gauge($health_score)', $widget);
+	pg_assert_contains("pg_health_gauge(\$health_score, 'classic', pg_system_status_security_problem(\$health_checks))", $widget);
 	pg_assert_contains("pg_system_status_chips(\$reading_checks, \$user['role'])", $widget);
 	pg_assert_false(strpos($widget, '<linearGradient') !== false, 'the gauge markup left widget 2');
 }
@@ -270,7 +280,8 @@ function test_dashboard_v2_status_calm_and_compact_rules()
 {
 	$css = dashboard_v2_status_css();
 
-	pg_assert_true((bool) preg_match('/\.pg-dash-calm \.pg-health-layer-bloom,\s*\.pg-dash-calm \.pg-health-layer-glow\s*\{\s*display:\s*none;/', $css), 'lights off drops the light around the bar');
+	pg_assert_true((bool) preg_match('/\.pg-dash-calm \.pg-health-layer-bloom,\s*\.pg-dash-calm \.pg-health-layer-glow,\s*\.pg-dash-calm \.pg-health-flow-bloom,\s*\.pg-dash-calm \.pg-health-flow-glow\s*\{\s*display:\s*none;/', $css), 'lights off drops the light around the bar, the layers and the canvases of the flow alike');
+	pg_assert_false((bool) preg_match('/\.pg-dash-calm[^{}]*\.pg-health-flow-(halo|cells)/', $css), 'lights off keeps the squares and their halo');
 	pg_assert_false((bool) preg_match('/\.pg-dash-calm[^{}]*\{[^}]*animation-play-state/', $css), 'lights off does not hold the twinkle');
 	pg_assert_contains('.pg-dash-compact .pg-dash-card', $css);
 
@@ -300,6 +311,17 @@ function test_dashboard_v2_status_gauge_follows_the_card_style()
 	}
 
 	pg_assert_true((bool) preg_match('/\.pg-dash\[data-widget-theme="glass"\] \.pg-health-track\s*\{[^}]*stroke:/', $css), 'Glass draws its own groove');
+
+	// The flow's canvases stand in for those layers, so the same two
+	// styles set the same two of them; the flow breathes in its own
+	// paint and takes no animation here.
+	foreach (array('neon', 'glass') as $style) {
+		foreach (array('glow', 'bloom') as $layer) {
+			pg_assert_true((bool) preg_match('/html\[data-bs-theme="dark"\] \.pg-dash\[data-widget-theme="' . $style . '"\] \.pg-health-flow-' . $layer . '\s*\{\s*opacity:\s*\.\d+;\s*\}/', $css), $style . ' sets the ' . $layer . ' of the flow');
+		}
+	}
+
+	pg_assert_false((bool) preg_match('/\.pg-health-flow[^{}]*\{[^}]*animation/', $css), 'no animation on a canvas of the flow');
 
 	// Every infinite animation of the gauge stays inside the block a
 	// reduced-motion visitor does not get.
