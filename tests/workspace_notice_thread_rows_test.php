@@ -23,9 +23,9 @@ require_once(PG_FUNCTIONS_DIR . '/includes/workspace/bootstrap.php');
 require_once(__DIR__ . '/helpers/source_reader.php');
 
 // A discussion as ws_notice_apply() reads it for a line in neither list.
-function workspace_notice_thread_rows_test_found($id, $parent, $at = 100)
+function workspace_notice_thread_rows_test_found($id, $parent, $at = 100, $joined = 1, $archived = 0)
 {
-	return array('channel_id' => $id, 'parent_channel_id' => $parent, 'message_id' => $id * 10, 'name' => 'talk ' . $id, 'last_message_at' => $at);
+	return array('channel_id' => $id, 'parent_channel_id' => $parent, 'message_id' => $id * 10, 'name' => 'talk ' . $id, 'last_message_at' => $at, 'archived_at' => $archived, 'joined' => $joined);
 }
 
 function workspace_notice_thread_rows_test_channels()
@@ -46,7 +46,25 @@ function test_workspace_notice_thread_rows_take_the_list_format()
 		'message_id'      => 210,
 		'unread'          => 0,
 		'last_message_at' => 500,
+		'mine'            => true,
+		'can_join'        => false,
 	)), $rows);
+}
+
+// One the reader is not in: drawn for staff, who join it on opening, never
+// for anybody who could not open it; an archived one is not drawn.
+function test_workspace_notice_thread_rows_of_a_discussion_the_reader_is_not_in()
+{
+	$found = array(
+		workspace_notice_thread_rows_test_found(21, 3, 100, 0),
+		workspace_notice_thread_rows_test_found(22, 3, 100, 1, 900),
+	);
+	$rows = ws_notice_thread_rows($found, workspace_notice_thread_rows_test_channels(), array(), true);
+
+	pg_assert_same(array(21), array_column($rows, 'id'));
+	pg_assert_same(false, $rows[0]['mine']);
+	pg_assert_same(true, $rows[0]['can_join'], 'opening it joins first');
+	pg_assert_same(array(), ws_notice_thread_rows($found, workspace_notice_thread_rows_test_channels(), array(), false), 'not for one who cannot join');
 }
 
 // A parent the list does not draw (archived, a mailbox room, a private
@@ -59,7 +77,7 @@ function test_workspace_notice_thread_rows_need_a_listed_parent()
 			workspace_notice_thread_rows_test_found(21, 3),
 			workspace_notice_thread_rows_test_found(22, 8),
 			workspace_notice_thread_rows_test_found(20, 4),
-			array('channel_id' => '23', 'parent_channel_id' => '4', 'message_id' => '5', 'name' => 'x', 'last_message_at' => '7'),
+			array('channel_id' => '23', 'parent_channel_id' => '4', 'message_id' => '5', 'name' => 'x', 'last_message_at' => '7', 'archived_at' => '0', 'joined' => '1'),
 		),
 		workspace_notice_thread_rows_test_channels(),
 		array(array('id' => 20))
@@ -128,6 +146,12 @@ function test_workspace_notice_reset_on_opening_stays_on_the_opened_row()
                         item.unread = 0;
                         BOOT.notices = Math.max(0, (BOOT.notices || 0) - (parseInt(item.notices, 10) || 0));
                         item.notices = 0;", $source, 'a discussion lowers its own row');
+
+	// A row the list adds for a discussion the reader is not in joins it
+	// first, from the list and from the address.
+	pg_assert_contains('mine: thread.mine !== false, can_join: !!thread.can_join', $source, 'the list\'s row');
+	pg_assert_contains('return (item.id === asked.id) && (item.mine === false) && item.can_join;', $source, 'the address');
+	pg_assert_contains('self.threadGo(listed);', $source);
 
 	// The server reads only the opened place's own lines.
 	pg_assert_contains('channel_id = " . $channel_id . " AND read_at = 0', pg_test_function_source('ws_channel_notices_condition'));

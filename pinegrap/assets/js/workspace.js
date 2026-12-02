@@ -10588,7 +10588,9 @@
                 // The list asked for again after Mark all as read.
                 reload: function () { self.reloadChannels(0); },
                 openChannel: function (id) { self.open(id, 0); },
-                openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: true }); },
+                // A row the list adds for a notice of a discussion the
+                // reader is not in (mine false) joins it first.
+                openThread: function (thread) { self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: thread.mine !== false, can_join: !!thread.can_join }); },
                 newChannel: function () {
                     channelForm(null, {}, function (id) { self.reloadChannels(id); });
                 },
@@ -12690,6 +12692,15 @@
             if (!thread.mine && thread.can_join) {
                 api('ws_thread_join', { thread_id: thread.id }).then(function () {
                     toast(t('th_joined'), 'success');
+
+                    // The list's row is the reader's now: opening it again
+                    // does not join twice.
+                    (BOOT.threads || []).forEach(function (item) {
+                        if (item.id === thread.id) {
+                            item.mine = true;
+                            item.can_join = false;
+                        }
+                    });
                     self.threadGo({ id: thread.id, channel_id: thread.channel_id, mine: true });
                     self.sync();
                 }).catch(fail);
@@ -12931,9 +12942,19 @@
 
                 if (self.pendingThread) {
                     var asked = self.pendingThread;
+                    // A discussion the list holds for a notice while the
+                    // reader is not in it is joined first (threadGo()).
+                    var listed = (BOOT.threads || []).filter(function (item) {
+                        return (item.id === asked.id) && (item.mine === false) && item.can_join;
+                    })[0];
 
                     self.pendingThread = null;
-                    self.openThread(asked.id, asked.message);
+
+                    if (listed) {
+                        self.threadGo(listed);
+                    } else {
+                        self.openThread(asked.id, asked.message);
+                    }
                 }
 
                 // A scheduled message picked on the scheduled screen to be

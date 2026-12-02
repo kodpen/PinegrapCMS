@@ -664,17 +664,21 @@ function ws_notice_places(array $lines, array $channels, array $threads, array $
  * The rows of "My discussions" for discussions the list does not hold but a
  * notification line of the reader names, in ws_threads_for()'s format: only
  * those whose parent channel is a row of the list (so the reader may read
- * it), and none already listed. 'unread' is 0: the row stands for its
- * notice. Pure.
+ * it), none already listed, none archived. 'unread' is 0: the row stands for
+ * its notice. 'mine' says the reader is in it; one they are not in is drawn
+ * only when they may join it (staff, as ws_thread_can_join() allows), and
+ * 'can_join' makes opening it join first, since only its people read it.
+ * Pure.
  *
  * @param array[] $found    discussions read for the lines: channel_id,
  *                          parent_channel_id, message_id, name,
- *                          last_message_at
+ *                          last_message_at, archived_at, joined
  * @param array[] $channels the list's channel rows (id, name)
  * @param array[] $threads  the list's discussion rows (id)
+ * @param bool    $staff    the reader is staff (may join a discussion)
  * @return array[]
  */
-function ws_notice_thread_rows(array $found, array $channels, array $threads)
+function ws_notice_thread_rows(array $found, array $channels, array $threads, $staff = false)
 {
     $parents = array();
     $listed = array();
@@ -693,7 +697,10 @@ function ws_notice_thread_rows(array $found, array $channels, array $threads)
         $id = (int) ($row['channel_id'] ?? 0);
         $parent = (int) ($row['parent_channel_id'] ?? 0);
 
-        if (($id <= 0) || ($parent <= 0) || isset($listed[$id]) || !isset($parents[$parent])) {
+        $mine = !empty($row['joined']);
+
+        if (($id <= 0) || ($parent <= 0) || isset($listed[$id]) || !isset($parents[$parent])
+            || ((int) ($row['archived_at'] ?? 0) > 0) || (!$mine && !$staff)) {
             continue;
         }
 
@@ -706,6 +713,8 @@ function ws_notice_thread_rows(array $found, array $channels, array $threads)
             'message_id'      => (int) ($row['message_id'] ?? 0),
             'unread'          => 0,
             'last_message_at' => (int) ($row['last_message_at'] ?? 0),
+            'mine'            => $mine,
+            'can_join'        => !$mine,
         );
     }
 
@@ -773,16 +782,18 @@ function ws_notice_apply($viewer, array $channels, array $threads, $tools = null
         // of it stands, when its parent is a channel row: opening it reads
         // the notice, and the next sync leaves the row out.
         if (!empty($missing) && ws_threads_ready()) {
-            $found = (array) db_items("SELECT t.channel_id, t.parent_channel_id, t.message_id, c.name, c.last_message_at
+            $found = (array) db_items("SELECT t.channel_id, t.parent_channel_id, t.message_id, c.name, c.last_message_at, c.archived_at,
+                    IF(m.user_id IS NULL, 0, 1) AS joined
                 FROM ws_threads t
                 INNER JOIN ws_channels c ON c.id = t.channel_id
+                LEFT JOIN ws_channel_members m ON m.channel_id = t.channel_id AND m.user_id = '" . (int) ($viewer['id'] ?? 0) . "'
                 WHERE t.channel_id IN (" . implode(',', $missing) . ")");
 
             foreach ($found as $row) {
                 $parents[(int) $row['channel_id']] = (int) $row['parent_channel_id'];
             }
 
-            $added = ws_notice_thread_rows($found, $channels, $threads);
+            $added = ws_notice_thread_rows($found, $channels, $threads, ((int) ($viewer['role'] ?? 3) < 3));
 
             if (!empty($added)) {
                 $threads = ws_notice_thread_order(array_merge($threads, $added));
