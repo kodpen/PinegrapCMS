@@ -21,8 +21,10 @@ module: auth
 
 ## What does the user screen do?
 - `edit_user.php`: "Account enabled" switch, drawn and saved only with the column. `pg_user_form_may_disable()` (`includes/forms/user_form.php`) refuses one's own account and the last enabled administrator; off revokes remember-me tokens. The last-administrator checks of the screen count enabled administrators only. "Login as User" is hidden for a disabled account.
+- "Reset Password & Send Link" is not offered for a disabled account (architect 2026-12-02): `pg_user_form_reset_offer($user_id, $editor_id, $disabled)` (pure: `own`, `disabled`, `offer`); in its place "Enable the account first to send a set password link.".
+- `reset_password.php` refuses a disabled account itself with `pg_user_id_is_disabled()` before the password is replaced (a forged post, a page opened before the account was disabled), as `set_password.php` refuses its link. Tests: `tests/user_reset_disabled_test.php`.
 - The user list shows a Disabled badge (`includes/fn/user_list.php`).
 
 ## What is not covered?
-- `delete_users.php` and the list's administrator count still count disabled administrators.
+- The list's administrator count still counts disabled administrators (`delete_users.php` asks `pg_user_is_last_admin()`, enabled only).
 - The installer lock's password check runs on the bridge and is left alone.

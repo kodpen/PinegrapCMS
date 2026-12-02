@@ -407,10 +407,17 @@ if (!$_POST) {
     // administrator out of it. The gate that counts is in reset_password.php;
     // here the button simply is not offered, and the change password screen -
     // which keeps the browser signed in - is offered in its place.
+    // A disabled account is not offered it either: set_password.php refuses
+    // the link of a disabled account, so the mail would carry a dead link
+    // (reset_password.php refuses it too).
     $output_reset_password_button = '';
     $output_reset_password_form   = '';
+    $reset_offer = pg_user_form_reset_offer($id, USER_ID, pg_user_is_disabled($row));
 
-    if ($id != USER_ID) {
+    if ($reset_offer === 'disabled') {
+        $output_reset_password_button = '<span class="fg-secondary small">' . h(lang('Enable the account first to send a set password link.')) . '</span>';
+
+    } elseif ($reset_offer === 'offer') {
         $output_reset_password_button = pg_user_form_reset_password_button();
 
         $output_reset_password_form =
@@ -483,7 +490,16 @@ if (!$_POST) {
             </div>';
     }
 
-    $output_delete_button = pg_user_form_delete_button($allow_delete);
+    // One's own account is never deleted from the panel, whatever other
+    // administrators exist (the /users API refuses it the same way).
+    $delete_note = '';
+
+    if (pg_user_is_own_account($id, USER_ID)) {
+        $allow_delete = false;
+        $delete_note  = pg_user_own_account_delete_message();
+    }
+
+    $output_delete_button = pg_user_form_delete_button($allow_delete, $delete_note);
 
     $output_password_hint_field = "";
 
@@ -1350,8 +1366,11 @@ if (!$_POST) {
         // hold an unsaved edit, or nothing at all.
         $deleted_username = (string) $deleted_user['user_username'];
 
-        // The last enabled administrator is not deleted.
-        $allow_delete = !(($user['role'] == 0) && ($role == 0) && pg_user_is_last_admin($audit_user_id));
+        // One's own account and the last enabled administrator are not
+        // deleted; the drawn Delete is locked for both, a forged post is
+        // refused here.
+        $own_account = pg_user_is_own_account($audit_user_id, $user['id']);
+        $allow_delete = !$own_account && !(($user['role'] == 0) && ($role == 0) && pg_user_is_last_admin($audit_user_id));
 
         // if the user is allowed to be deleted
         if ($allow_delete == true) {
@@ -1373,7 +1392,9 @@ if (!$_POST) {
             
 		// else user is not allowed to be deleted, so output error
         } else {
-            $liveform_view_users->add_notice(lang('The user may not be deleted because it is the only administrator.'));
+            $liveform_view_users->add_notice($own_account
+                ? h(pg_user_own_account_delete_message())
+                : lang('The user may not be deleted because it is the only administrator.'));
             
             // If there is a send to value then send user back to that screen
             if ((isset($_REQUEST['send_to']) == TRUE) && ($_REQUEST['send_to'] != '')) {

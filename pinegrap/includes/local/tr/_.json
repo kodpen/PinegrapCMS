@@ -2493,6 +2493,7 @@
     "{var:1} was moved to the Recycle Bin on Claude's proposal. It held: {var:2}": "{var:1}, Claude'un önerisiyle Geri Dönüşüm Kutusuna taşındı. İçerdikleri: {var:2}",
     "{var:1} was moved to the quarantine folder.": "{var:1} karantina klasörüne taşındı.",
     "{var:1} was not built: {var:2}": "{var:1} oluşturulmadı: {var:2}",
+    "{var:1} was not deleted: you cannot delete your own account.": "{var:1} silinmedi: kendi hesabınızı silemezsiniz.",
     "{var:1} was not fetched: {var:2}": "{var:1} alınamadı: {var:2}",
     "{var:1} was not imported: it lies more than {var:2} folders deep.": "{var:1} alınmadı: {var:2} klasörden daha derinde.",
     "{var:1} was not imported: the design uses its own Bootstrap / jQuery.": "{var:1} içe aktarılmadı: tasarım kendi Bootstrap / jQuery'sini kullanıyor.",

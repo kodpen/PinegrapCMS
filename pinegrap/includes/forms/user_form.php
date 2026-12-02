@@ -90,6 +90,26 @@ function pg_user_form_layout($form_html, $status_html, $buttons_html, $sticky_st
 }
 
 /**
+ * Whether Edit User offers "Reset Password & Send Link": never on one's own
+ * account (reset_password.php refuses it; the change password screen is
+ * offered instead), and not on a disabled account, whose set password link
+ * set_password.php would refuse. Pure.
+ *
+ * @param int $user_id
+ * @param int $editor_id
+ * @param bool $disabled  pg_user_is_disabled() of the account
+ * @return string 'own', 'disabled' or 'offer'
+ */
+function pg_user_form_reset_offer($user_id, $editor_id, $disabled)
+{
+    if ((int) $user_id === (int) $editor_id) {
+        return 'own';
+    }
+
+    return $disabled ? 'disabled' : 'offer';
+}
+
+/**
  * The edit screen's "Reset Password & Send Link" link. The confirmation's texts go
  * into the handler as one JSON object and the handler through h(), so an
  * apostrophe or a quote in any language's wording cannot end a JavaScript
@@ -113,21 +133,23 @@ function pg_user_form_reset_password_button()
 }
 
 /**
- * Edit User's Delete in the save bar. Locked (the last enabled
- * administrator), it is a disabled control without the delete value: a
+ * Edit User's Delete in the save bar. Locked (one's own account, the last
+ * enabled administrator), it is a disabled control without the delete value: a
  * class alone left it focusable, and Enter or Space posted the form without
  * "Delete", which the screen took for a save. Open, it skips the browser's
  * check of the fields: a blank Username kept the account from being deleted.
  *
  * @param bool $allow_delete
+ * @param string $note  The sentence beside a locked Delete, not escaped
  * @return string
  */
-function pg_user_form_delete_button($allow_delete)
+function pg_user_form_delete_button($allow_delete, $note = '')
 {
     $label = '<i class="bi bi-trash me-3"></i><span class="pg-btn-label">' . lang(array('string' => 'Delete')) . '</span>';
 
     if (!$allow_delete) {
-        return '<button type="button" class="btn my-1 btn-solid theme-danger" disabled="disabled">' . $label . '</button>';
+        return '<button type="button" class="btn my-1 btn-solid theme-danger" disabled="disabled">' . $label . '</button>'
+            . (($note !== '') ? '<span class="form-text fg-secondary small my-1">' . h($note) . '</span>' : '');
     }
 
     return '<button type="submit" name="submit_delete" value="Delete" formnovalidate class="btn my-1 btn-solid theme-danger" data-confirm-content="'
