@@ -110,6 +110,7 @@ $story_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Pass Stories'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The pass story is published.'),
         'confirmation_page_id' => '{{tab:stories}}',
         'sample_records'       => $sample_stories,

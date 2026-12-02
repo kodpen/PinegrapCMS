@@ -241,6 +241,7 @@ $catalogue_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Catalogue'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The title is in the catalogue.'),
         'confirmation_page_id' => '{{tab:catalogue}}',
         'sample_records'       => $sample_items,

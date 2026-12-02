@@ -183,6 +183,7 @@ $trainer_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Trainers'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The trainer is published.'),
         'confirmation_page_id' => '{{tab:trainers}}',
         'sample_records'       => $sample_trainers,

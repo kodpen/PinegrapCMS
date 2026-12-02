@@ -138,6 +138,7 @@ $match_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Matches'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The match is published.'),
         'confirmation_page_id' => '{{tab:fixtures}}',
         'sample_records'       => $sample_matches,

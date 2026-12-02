@@ -169,6 +169,7 @@ $event_page_list[] = array(
     'form'    => array(
         'form_name'            => lang('Events'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The event is published.'),
         'confirmation_page_id' => '{{tab:events}}',
         'sample_records'       => $sample_events,

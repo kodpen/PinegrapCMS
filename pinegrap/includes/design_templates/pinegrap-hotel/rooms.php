@@ -159,6 +159,7 @@ $room_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Rooms'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The room is published.'),
         'confirmation_page_id' => '{{tab:rooms}}',
         'sample_records'       => $sample_rooms,

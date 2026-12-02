@@ -117,6 +117,7 @@ $career_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Job Openings'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The job opening is published.'),
         'confirmation_page_id' => '{{tab:careers}}',
         'sample_records'       => $sample_jobs,

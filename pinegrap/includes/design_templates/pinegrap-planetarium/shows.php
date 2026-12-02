@@ -169,6 +169,7 @@ $show_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Dome Shows'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The dome show is published.'),
         'confirmation_page_id' => '{{tab:shows}}',
         'sample_records'       => $sample_shows,

@@ -131,6 +131,7 @@ $career_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Crew Calls'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The crew call is published.'),
         'confirmation_page_id' => '{{tab:careers}}',
         'sample_records'       => $sample_jobs,

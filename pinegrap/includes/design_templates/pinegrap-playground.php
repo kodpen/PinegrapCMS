@@ -169,7 +169,7 @@ $ai_summary = function () use ($el, $link, $icon, $span, $attr, $bind, $show_whe
 
 // The sample photos (picsum.photos gives the same picture for the same seed).
 $photo = function ($seed, $w, $h) {
-    return 'https://picsum.photos/seed/pl-' . $seed . '/' . $w . '/' . $h;
+    return 'https://picsum.photos/seed/pl-' . $seed . '/' . $w . '/' . $h . '.jpg';
 };
 // The avatar carries the initials of the site owner's name as the language
 // writes it, so it matches the name beside it.
@@ -1424,7 +1424,7 @@ $sample_posts = array(
             lang('Drawing the same thing every day takes the pressure off. Some days the sketch is great, most days it is just a cat-shaped potato, and that is fine.'),
             lang('The surprise is how much it changed my other work. My lines are looser, I give up less, and I notice small things, like the way a tail says more than a face.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('How I made a game in 48 hours'),
@@ -1434,7 +1434,7 @@ $sample_posts = array(
             lang('We cut half of our plans on Saturday night. That was the best decision of the weekend: twelve small levels that work are better than thirty that do not.'),
             lang('On Sunday we recorded the music on a ukulele and pressed the upload button with four minutes to spare. I would do it all again next month.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('My favourite pens, ranked by a very serious jury'),
@@ -1444,7 +1444,7 @@ $sample_posts = array(
             lang('In second place, the brush pen I take everywhere. One pen, thick lines and thin lines, and no excuse not to draw on the bus.'),
             lang('And the winner: the pencil stub that has been in my pocket for three years. It is two centimetres long, and I would run back into a burning house for it.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('A Sunday ride and the goat that judged me'),
@@ -1454,7 +1454,7 @@ $sample_posts = array(
             lang('This week the photo chose itself. A goat stood on a wall by the road, looked at my helmet for a long time and then turned away. I have never felt so judged.'),
             lang('The roll is at the lab now. If the goat came out well, it is going on the wall of the guest book page.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-playground-post-4/1200/675.jpg',
     ),
 );
 
@@ -1505,6 +1505,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

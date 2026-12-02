@@ -207,6 +207,7 @@ $team_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Pharmacists'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The pharmacist is published.'),
         'confirmation_page_id' => '{{tab:team}}',
         'sample_records'       => $sample_pharmacists,

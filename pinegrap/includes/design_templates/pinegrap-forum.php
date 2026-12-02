@@ -2165,7 +2165,7 @@ $post_sample = function ($i) use ($post_heads) {
     return array(
         'title'   => $post_heads[$i][0],
         'summary' => $post_heads[$i][1],
-        'cover'   => 'https://picsum.photos/seed/pinegrap-forum-post-' . ($i + 1) . '/1200/675',
+        'cover'   => 'https://picsum.photos/seed/pinegrap-forum-post-' . ($i + 1) . '/1200/675.jpg',
     );
 };
 // Sample post $i: its head, its cover and its text.
@@ -3776,6 +3776,7 @@ $pages[] = array(
     'form'    => array(
         'form_name'            => lang('Community Team Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ),

@@ -144,6 +144,7 @@ $gallery_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Galleries'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The gallery is published.'),
         'confirmation_page_id' => '{{tab:galleries}}',
         'sample_records'       => $sample_galleries,

@@ -1925,7 +1925,7 @@ $sample_posts = array(
             lang('Fill half your plate with vegetables, choose olive oil over butter and keep salt for the table, not the pot.'),
             lang('Sleep seven hours, stop smoking and know your numbers: blood pressure, cholesterol and blood sugar. A yearly check-up is the easiest way to keep them in view.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('Is it a cold or the flu?'),
@@ -1935,7 +1935,7 @@ $sample_posts = array(
             lang('Both are viruses, so antibiotics do not help. Rest, drink plenty and take something for the fever if you need it.'),
             lang('See a doctor if the fever lasts more than three days, if breathing becomes hard, or if a baby, an older person or someone with a long-term illness is unwell.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('Your child\'s vaccination calendar'),
@@ -1945,7 +1945,7 @@ $sample_posts = array(
             lang('Keeping to the schedule protects your child at the age when these illnesses are most dangerous. A dose that was missed can almost always be caught up.'),
             lang('Bring the vaccination card to every visit; we note each dose and send you a reminder when the next one is due.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('Sun and skin: a summer guide'),
@@ -1955,7 +1955,7 @@ $sample_posts = array(
             lang('Stay in the shade between eleven and three, when the sun is strongest, and keep babies out of direct sun altogether.'),
             lang('Check your moles once a month. One that grows, changes colour or bleeds is worth a visit; a yearly skin check takes ten minutes.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-clinic-post-4/1200/675.jpg',
     ),
 );
 
@@ -2003,6 +2003,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

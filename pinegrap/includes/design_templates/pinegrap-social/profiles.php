@@ -227,6 +227,7 @@ $profile_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Profiles'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('Your profile is saved. Members see it on your page and in the people list.'),
         'confirmation_page_id' => '{{tab:my_profile}}',
         'sample_records'       => $sample_profiles,

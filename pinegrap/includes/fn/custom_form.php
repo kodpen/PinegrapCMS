@@ -4172,7 +4172,7 @@ function pg_cf_seed_sample_records($page_id, $source, $user_id)
             $cover_file = (int)db_value("SELECT id FROM files WHERE name = '" . e($file_name) . "' LIMIT 1");
             if ($cover_file > 0) $cover_data = $file_name;
         }
-        if ($cover_file <= 0) $cover_data = 'https://picsum.photos/seed/pinegrap-post-' . ($i + 1) . '/1200/675';
+        if ($cover_file <= 0) $cover_data = 'https://picsum.photos/seed/pinegrap-post-' . ($i + 1) . '/1200/675.jpg';
 
         $when = $now - ($i * 4 + 1) * 86400;
         db("INSERT INTO forms (page_id, complete, user_id, reference_code, submitted_timestamp, last_modified_user_id, last_modified_timestamp)

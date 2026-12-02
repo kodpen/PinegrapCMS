@@ -201,6 +201,7 @@ $vet_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Vets'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The vet is published.'),
         'confirmation_page_id' => '{{tab:vets}}',
         'sample_records'       => $sample_vets,

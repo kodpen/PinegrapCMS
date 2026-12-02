@@ -169,7 +169,7 @@ $portrait = function ($name, $size = 480) {
 };
 // A sample photo, the same for a seed on every site.
 $photo = function ($seed, $w, $h) {
-    return 'https://picsum.photos/seed/pinegrap-cafe-' . $seed . '/' . $w . '/' . $h;
+    return 'https://picsum.photos/seed/pinegrap-cafe-' . $seed . '/' . $w . '/' . $h . '.jpg';
 };
 
 // ── The company: its cafés, its menu and its catering ──────────────────
@@ -2728,6 +2728,7 @@ $pages[] = $staff_form_page('menu_new', lang('add-to-the-menu'), lang('Add to th
     array(
         'form_name'            => lang('Menu'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The dish is on the menu.'),
         'confirmation_page_id' => '{{tab:menu}}',
         // The template's dishes are written in when the form is made, so the
@@ -2739,6 +2740,7 @@ $pages[] = $staff_form_page('event_new', lang('new-event'), lang('New Event'),
     array(
         'form_name'            => lang('Event Calendar'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The event is published.'),
         'confirmation_page_id' => '{{tab:events}}',
         'sample_records'       => $sample_events,
@@ -2759,6 +2761,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

@@ -320,6 +320,7 @@ $menu_pages[] = $menu_staff_page('dish_new', lang('new-dish'), lang('New Dish'),
     array(
         'form_name'            => lang('Menu'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The dish is on the menu now.'),
         'confirmation_page_id' => '{{tab:menu}}',
         // The template's dishes are written in when the form is made, so
@@ -376,6 +377,7 @@ $menu_pages[] = $menu_staff_page('event_new', lang('new-event'), lang('New Event
     array(
         'form_name'            => lang('Events'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The event is published.'),
         'confirmation_page_id' => '{{tab:events}}',
         'sample_records'       => $sample_events,

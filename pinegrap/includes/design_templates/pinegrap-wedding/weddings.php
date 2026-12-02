@@ -151,6 +151,7 @@ $wedding_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Real Weddings'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The wedding story is published.'),
         'confirmation_page_id' => '{{tab:weddings}}',
         'sample_records'       => $sample_weddings,

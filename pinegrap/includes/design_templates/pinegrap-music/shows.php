@@ -128,6 +128,7 @@ $show_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Tour Shows'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The show is published.'),
         'confirmation_page_id' => '{{tab:tour}}',
         'sample_records'       => $sample_shows,

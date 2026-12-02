@@ -192,6 +192,7 @@ $press_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Press Files'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The file is in the press kit.'),
         'confirmation_page_id' => '{{tab:press}}',
         'sample_records'       => $press_samples,

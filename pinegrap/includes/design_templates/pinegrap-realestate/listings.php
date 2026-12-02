@@ -187,6 +187,7 @@ $listing_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Listings'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The listing is published.'),
         'confirmation_page_id' => '{{tab:listings}}',
         'sample_records'       => $sample_listings,

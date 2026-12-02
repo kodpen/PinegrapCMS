@@ -3733,7 +3733,7 @@ function test_forum_blog_form()
 		pg_assert_false(isset($titles[$r['title']]), 'post ' . $i . ' has a title of its own');
 		$titles[$r['title']] = true;
 		pg_assert_true(mb_strlen($r['title'], 'UTF-8') <= 150, 'post ' . $i . ' title fits');
-		pg_assert_same('https://picsum.photos/seed/pinegrap-forum-post-' . ($i + 1) . '/1200/675', $r['cover_image'], 'post ' . $i . ' cover');
+		pg_assert_same('https://picsum.photos/seed/pinegrap-forum-post-' . ($i + 1) . '/1200/675.jpg', $r['cover_image'], 'post ' . $i . ' cover');
 		pg_assert_true(isset($tr[$r['title']], $tr[$r['summary']]), 'post ' . $i . ' title and summary have Turkish values');
 		pg_assert_same(0, strpos($r['content'], '<p>'), 'post ' . $i . ' starts with a paragraph');
 		pg_assert_same(0, preg_match('~<(?!/?(p|h2|ul|ol|li|pre|code)>)~', $r['content']), 'post ' . $i . ' has no other markup (escaped words)');

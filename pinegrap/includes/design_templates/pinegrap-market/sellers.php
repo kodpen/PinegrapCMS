@@ -184,6 +184,7 @@ $seller_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Sellers'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The maker\'s page is published.'),
         'confirmation_page_id' => '{{tab:sellers}}',
         'sample_records'       => $sample_sellers,

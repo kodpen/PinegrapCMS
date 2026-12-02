@@ -1690,7 +1690,7 @@ $sample_posts = array(
             lang('Put your jewellery on last, after perfume and cream, and take it off before swimming or washing up. Wipe it with a soft cloth when you take it off.'),
             lang('Store each piece on its own, in a small pouch or a lined box, so the chains do not tangle and the stones do not scratch each other.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-1/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-1/1200/675.jpg',
     ),
     array(
         'title'       => lang('Choosing sunglasses for your face'),
@@ -1700,7 +1700,7 @@ $sample_posts = array(
             lang('Look at the top of the frame: it should follow your eyebrows rather than cut across them. And the frame should be no wider than the widest part of your face.'),
             lang('When in doubt, come to the boutique. Trying on five pairs in front of a good mirror tells you more than any rule.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-2/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-2/1200/675.jpg',
     ),
     array(
         'title'       => lang('The story behind a handmade bag'),
@@ -1710,7 +1710,7 @@ $sample_posts = array(
             lang('The pieces are cut one by one, the edges are painted and polished, and every seam is stitched slowly so it holds for a lifetime.'),
             lang('It takes a day to make one bag. That is why no two are exactly alike, and why we think they are worth the wait.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-3/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-3/1200/675.jpg',
     ),
     array(
         'title'       => lang('The art of wrapping a gift'),
@@ -1720,7 +1720,7 @@ $sample_posts = array(
             lang('Use thick paper in a quiet colour and fold the edges under before you tape them, so no cut edge shows. A real ribbon, tied by hand, does the rest.'),
             lang('Finish with a card written by hand. Two honest lines mean more than a long printed message.'),
         )),
-        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-4/1200/675',
+        'cover_image' => 'https://picsum.photos/seed/pinegrap-boutique-post-4/1200/675.jpg',
     ),
 );
 
@@ -1768,6 +1768,7 @@ $pages[] = $staff_form_page('staff_entry', lang('add-to-staff-directory'), lang(
     array(
         'form_name'            => lang('Staff Directory'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The person is in the staff directory.'),
         'confirmation_page_id' => '{{tab:staff_directory}}',
     ));

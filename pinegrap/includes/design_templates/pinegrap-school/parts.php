@@ -119,7 +119,7 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 // The sample shows rooms, gardens and things children make, never a
 // child's face.
 $photo = function ($seed, $width, $height) {
-    return 'https://picsum.photos/seed/pinegrap-school-' . $seed . '/' . (int)$width . '/' . (int)$height;
+    return 'https://picsum.photos/seed/pinegrap-school-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
 // A sample portrait: initials on the palette's colour. The initials follow
 // the name in the site's language.

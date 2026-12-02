@@ -154,6 +154,7 @@ $performance_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Performances'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The performance is published.'),
         'confirmation_page_id' => '{{tab:whats_on}}',
         'sample_records'       => $sample_performances,

@@ -168,6 +168,7 @@ $unit_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Pitches and Cabins'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The pitch or cabin is published.'),
         'confirmation_page_id' => '{{tab:units}}',
         'sample_records'       => $sample_units,

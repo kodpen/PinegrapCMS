@@ -166,6 +166,7 @@ $production_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Productions'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The production is published.'),
         'confirmation_page_id' => '{{tab:season}}',
         'sample_records'       => $sample_productions,

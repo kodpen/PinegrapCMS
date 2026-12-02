@@ -118,7 +118,7 @@ $lang_switcher = function ($class = '', $variant = 'secondary') {
 // A sample picture with a fixed seed, so the same picture comes back on
 // every opening until the studio puts its own photographs in its place.
 $photo = function ($seed, $width, $height) {
-    return 'https://picsum.photos/seed/pinegrap-photo-' . $seed . '/' . (int)$width . '/' . (int)$height;
+    return 'https://picsum.photos/seed/pinegrap-photo-' . $seed . '/' . (int)$width . '/' . (int)$height . '.jpg';
 };
 // A sample portrait: initials on the palette's colour. The initials follow
 // the name in the site's language.

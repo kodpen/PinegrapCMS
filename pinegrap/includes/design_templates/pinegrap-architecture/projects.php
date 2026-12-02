@@ -169,6 +169,7 @@ $project_pages[] = array(
     'form'    => array(
         'form_name'            => lang('Projects'),
         'collection'           => 1,
+        'schema_type'          => 'ItemPage',
         'confirmation_message' => lang('The project is published.'),
         'confirmation_page_id' => '{{tab:projects}}',
         'sample_records'       => $sample_projects,
