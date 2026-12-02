@@ -1,6 +1,6 @@
 ---
 name: bug-hunt-areas-maintenance-tools
-description: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, one left for a fix of its own
+description: Bug hunt of the maintenance tools home (2026-12-01): Site Settings' Tools row, its jobs, confirmations and answers, on a sandbox at 1440 and 390 px; two faults fixed, a third in a PR of its own
 module: maintenance_tools
 ---
 
@@ -13,8 +13,8 @@ module: maintenance_tools
 - "Notifications on this device" never showed in the row: the push script reveals `.pg-push-row` when it paints, at page load, before the pane exists. The dialog now asks for a fresh paint when a pane carrying that line arrives.
 - Write Permissions offered Fix (0777 / 0666) while grey: a scan that ran out of time with nothing refusing. Fix is now offered only while the check is red or amber, in the row, the widget and the card's chip.
 
-## What was left for a fix of its own?
-- After a job the row keeps its old facts (the CA bundle's date and count beside an answer naming the new ones) and a done Fix stays pressable: `pgHealthReload()` redraws only widget 2. Reading the pane again needs an entry point on `pgSettingsModal`, the dialog code the Site Settings search hunt (#12729) was changing; written up in the hunt's PR.
+## What was fixed in a PR of its own?
+- After a job the row kept its old facts and a done Fix stayed pressable (`pgHealthReload()` redrew only widget 2). Fixed since: the pane is read again through `pgSettingsModal.refresh()` (`ui/settings-maintenance-tools.md`).
 
 ## What read clean?
 - Roles: buttons drawn only for the role each endpoint answers; tokens checked; a manager sees Run and Clear, an administrator also Fix and Update.

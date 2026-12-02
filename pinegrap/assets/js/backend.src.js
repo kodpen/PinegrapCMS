@@ -8979,10 +8979,32 @@ $(function () {
         $(state).text(busy);
         $(result).addClass('d-none');
 
-        function settle(summary, message) {
+        // A button of Site Settings' Tools row: the pane is read again, so
+        // the row's facts and its Fix follow the job, as the widget's do; the
+        // answer is written into the fresh row. With an unsaved change in the
+        // pane, refresh() leaves it alone and only the answer opens.
+        function redraw(after) {
             window.pgHealthReload(function () {
+                if (window.pgSettingsModal && (typeof window.pgSettingsModal.refresh === 'function')
+                    && $('#' + id).closest('#pg_settings_modal_pane').length) {
+                    window.pgSettingsModal.refresh(after);
+                } else {
+                    after();
+                }
+            });
+        }
+
+        function settle(summary, message) {
+            redraw(function (tell) {
                 var fresh = document.getElementById(id);
                 var active = document.activeElement;
+
+                // A Fix that worked takes its line out of the Tools row (the
+                // line is drawn only while its Fix is offered): the answer
+                // goes to the dialog's toast instead.
+                if (!fresh && (typeof tell === 'function')) {
+                    tell(message);
+                }
 
                 $(state).text(summary);
                 $(note).text(message);
@@ -8994,7 +9016,7 @@ $(function () {
                 // Focus was on the pressed button, which the redraw removed, so
                 // it fell to the body. It goes to the new button, unless the
                 // operator has moved on to something else meanwhile.
-                if (fresh && (fresh !== active) && (!active || (active === document.body) || !document.contains(active) || $(active).closest('.card[widget-id="2"]').length)) {
+                if (fresh && (fresh !== active) && (!active || (active === document.body) || !document.contains(active) || $(active).closest('.card[widget-id="2"], #pg_settings_modal_pane').length)) {
                     fresh.focus({ preventScroll: true });
                 }
 
@@ -14063,7 +14085,7 @@ var pgSettingsModal = (function () {
      * @param {?{scroll: number, drawer: string, drawerScroll: number}} [place]
      *     where the operator was when a save asked for the pane again (send())
      */
-    function load(key, place) {
+    function load(key, place, after) {
 
         // Tapping a second category before the first arrives is a normal
         // thing to do on a slow link. Both requests run, but only the newest
@@ -14071,6 +14093,16 @@ var pgSettingsModal = (function () {
         // category the sidebar is no longer pointing at.
         var mine = ++seq;
         var later = false;
+
+        // The caller's callback runs once, whether this read painted, failed
+        // or lost to a newer one: refresh() hands it a job's answer to write.
+        var finish = function () {
+            if (typeof after === 'function') {
+                var then = after;
+                after = null;
+                then();
+            }
+        };
 
         var settle = function () {
             $(form).removeClass('is-loading');
@@ -14110,6 +14142,7 @@ var pgSettingsModal = (function () {
             later = window.pgCodeEditorReady(String(response.html || '') + String(response.modals || '') + String(response.scripts || ''), function () {
 
                 if (mine !== seq) {
+                    finish();
                     return;
                 }
 
@@ -14117,6 +14150,7 @@ var pgSettingsModal = (function () {
 
                 if (later) {
                     settle();
+                    finish();
                 }
             });
 
@@ -14133,12 +14167,47 @@ var pgSettingsModal = (function () {
 
             busy--;
 
-            if ((mine !== seq) || later) {
-                return;
+            if ((mine === seq) && !later) {
+                settle();
             }
 
-            settle();
+            if (!later || (mine !== seq)) {
+                finish();
+            }
         });
+    }
+
+
+    /**
+     * Reads the pane on screen again, kept where the person is (the form's
+     * scroll, the open folded rows, an open card drawer), so a row a job has
+     * changed shows what the server sees now: the Tools row's CA bundle facts,
+     * a Fix that is no longer needed. Only while nothing would be lost: with
+     * an unsaved change, a request in flight or the dialog closed it reads
+     * nothing and answers false. after() runs either way, once; after a read
+     * it is given tell(text), which shows a sentence in the toast under the
+     * pane's head (in view at any scroll), for an answer whose line the fresh
+     * pane no longer draws.
+     */
+    function refresh(after) {
+
+        if (!el || !pane || !pgUI.dialog.isOpen(el) || dirty || working()) {
+            if (typeof after === 'function') {
+                after();
+            }
+
+            return false;
+        }
+
+        load(pane, spot(null), function () {
+            if (typeof after === 'function') {
+                after(function (text) {
+                    confirmSave([text]);
+                });
+            }
+        });
+
+        return true;
     }
 
 
@@ -15263,7 +15332,7 @@ window.pgCodeEditorReady = function (markup, done) {
     }
 
 
-    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl };
+    return { ready: ready, open: open, fromHash: fromHash, asked: asked, fromUrl: fromUrl, refresh: refresh };
 })();
 
 

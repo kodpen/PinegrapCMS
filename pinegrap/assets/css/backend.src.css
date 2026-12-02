@@ -12179,6 +12179,12 @@ html.pg-is-leaving * { cursor: progress !important; }
   box-shadow: var(--pg-shadow-lg);
   pointer-events: auto;
 }
+/* A sentence naming a file path is one long word: without these the body
+   grows past the toast and the path and the Close are cut off. */
+.pg-sm-saved > .toast .toast-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .pg-sm.is-drawer-open .pg-sm-saved {
   left: auto;
   width: min(42rem, 100%);

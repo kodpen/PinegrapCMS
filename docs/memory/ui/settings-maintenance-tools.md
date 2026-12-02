@@ -5,7 +5,7 @@ module: maintenance_tools
 ---
 
 ## Why do the tools live in Site Settings?
-- Owner (2026-11-30): the old System Status widget's "Maintenance and tools" column had no place on the new dashboard, so people on it could not use them. Built in #12604 (list and row) and #12637 (card).
+- Owner (2026-11-30): the old System Status widget's "Maintenance and tools" column had no place on the new dashboard, so people on it could not use them. Built in #12604 (row) and #12637 (card).
 - Architect (2026-11-30): not on the card, whose face shows only failed checks (`workflow/decisions-made-product-41.md`); a tool living only on a dashboard is lost with the next one, while Site Settings is searched and opens over every screen.
 
 ## Where is the list?
@@ -20,7 +20,7 @@ module: maintenance_tools
 - The System Status card's head (`includes/dashboard/v2/page_status.php`) reads "Tools" beside "Changes": a link to `settings_maintenance.php#pgset-tools`, which the Site Settings dialog takes over. Left out when the row has no line for the person.
 - Until #12637 a local `var moved` in `fromUrl()` (`backend.src.js`) shadowed the moved map, so a `settings_<pane>.php` link opened the page, not the dialog; `tests/settings_email_tabs_test.php` pins it.
 - A check whose way out is a tool (Web Server Rules, Write Permissions) carries its Fix at the foot of its chip's panel, from `pg_maintenance_tools_fixes()`; a chip with a Fix opens a panel even without detail rows. Widget 2 passes no fixes, so its chips are unchanged.
-- The Fix ids start with `pg_dash_tool_`; the answer opens under the button, the card is not redrawn (`pgHealthReload()` redraws widget 2 only).
+- The Fix ids start with `pg_dash_tool_`; the answer opens under the button, the card is not redrawn.
 - The greeting's deep database check line (`pg_dashboard_brief_deep_check()` in `includes/dashboard/brief.php`): on the new dashboard it names Tools in Updates and maintenance and offers the link; on the old one it still names the widget, with no link.
 
 ## Who may press what?
@@ -29,7 +29,7 @@ module: maintenance_tools
 
 ## Why are the row's ids different?
 - The Site Settings dialog opens over the old dashboard. The widget keeps `purge_cache`, `database_deep_check_state`, `push_widget_row` and the rest; the row's are `pgset_tool_<action>`, `_state`, `_result`, `_message`.
-- One delegated handler in `backend.src.js` runs any `[data-pg-tool]` button; `pg_health_job()` finds the parts from the pressed button's id, then redraws the widget if it is on the page. The notification line is painted by class (`.pg-push-row`, `.pg-push-note`); the dialog calls `pg_push_refresh()` when a pane carrying it arrives (the page-load paint ran before it).
+- One delegated handler in `backend.src.js` runs any `[data-pg-tool]` button; `pg_health_job()` finds the parts from the pressed button's id, then redraws the widget and reads the row again (`settings-maintenance-tools-after-job.md`). The notification line is painted by class (`.pg-push-row`, `.pg-push-note`); the dialog calls `pg_push_refresh()` when a pane carrying it arrives (the page-load paint ran before it).
 - The row's buttons are `type="button"` with `no-submit`: nothing posts with the pane's Save.
 
 Related: docs/memory/ui/settings-maintenance.md, docs/memory/ui/dashboard-old-new-parts.md
