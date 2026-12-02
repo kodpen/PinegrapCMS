@@ -16,6 +16,9 @@ description: Order view timeline events/sources, readonly form/gift-card blocks,
 - #3454: the steps compared the checkout estimates with today, so an unpaid offline-payment order with a same-day estimate read "Sevk edildi <today>" right after checkout. Since #3574 an estimate stays "Estimated …" even after its day. There is no payment gate: a cash-on-delivery order ships before it is paid, and the record rule already keeps an unshipped order from saying Shipped.
 | İptal Edildi | bi-x-circle | danger | `orders.cancelled_at` (probe, 2026.1.26+) |
 
+## What does a cancelled order show?
+- Its checkout estimates (Estimated shipping, Estimated delivery) are left out by `pg_sw_order_steps_settled()`; a Shipped or Delivered step a record backs stays (#12872). Before, a cancelled order still told the customer when it would arrive.
+
 ## Where is the printable invoice?
 - `order_invoice_print.php` behind `__order_invoice_pdf_url` (flag `can_print_invoice`): `order-invoice-print.md`.
 
