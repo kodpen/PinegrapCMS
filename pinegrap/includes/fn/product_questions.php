@@ -78,6 +78,38 @@ function pg_product_question_post_kind($posted, $product_thread, $ready, $staff,
 }
 
 /**
+ * Whether a comment of $kind may be stored as a reply to a comment of
+ * $parent_kind ('' when it answers none). Pure.
+ *
+ * Staff's answer goes under a question, and only there; a question is never
+ * a reply; a comment never answers a question or an answer. The widgets
+ * offer no other reply (pg_product_question_reply_fits()), so anything else
+ * is a forged or stale post: a visitor's "question" under another question
+ * would be drawn nested under it as if it answered it, and a review under a
+ * question would hang in the reviews list without its comment.
+ *
+ * @param string $kind        pg_product_question_post_kind()
+ * @param string $parent_kind pg_product_question_state()'s kind of the comment answered, '' for none
+ * @return bool
+ */
+function pg_product_question_parent_fits($kind, $parent_kind)
+{
+    if ($kind === 'answer') {
+        return $parent_kind === 'question';
+    }
+
+    if ($parent_kind === '') {
+        return true;
+    }
+
+    if ($kind === 'question') {
+        return false;
+    }
+
+    return !in_array($parent_kind, array('question', 'answer'), true);
+}
+
+/**
  * The session slot and the page anchor of a comment form, by the kind it
  * posts. Pure.
  *

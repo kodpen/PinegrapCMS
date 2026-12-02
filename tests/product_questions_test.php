@@ -262,7 +262,7 @@ function test_product_question_form_wiring()
 	$add = product_questions_test_source('add_comment.php');
 	pg_assert_true(strpos($add, "\$form_names = pg_product_question_form_names(\$_POST['kind'] ?? '');\n\$liveform = new liveform(\$form_names['state'], \$_POST['page_id'] ?? 0);") !== false, 'a question is kept apart from a comment');
 	pg_assert_false(strpos($add, "'#software_add_comment'"), 'every refusal goes back to the form that posted');
-	pg_assert_same(3, substr_count($add, "'#' . \$form_names['anchor']"), 'the three refusals');
+	pg_assert_same(4, substr_count($add, "'#' . \$form_names['anchor']"), 'the four refusals');
 
 	$module = product_questions_test_source('includes/fn/widgets_comments.php');
 	$start = strpos($module, 'function _render_system_widget_comments(');
@@ -277,4 +277,25 @@ function test_product_question_form_wiring()
 		$js = product_questions_test_source($file);
 		pg_assert_true((strpos($js, '.has("form[data-pg-comment-form]")') !== false) || (strpos($js, ".has('form[data-pg-comment-form]')") !== false), $file . ': the reply fills the form of its own widget');
 	}
+}
+
+// A reply is stored only under a comment its kind may answer: staff's answer
+// under a question, a comment under a comment. A question is never a reply,
+// and no comment answers a question or an answer: neither widget offers
+// those replies, so they come only from a forged or stale post.
+function test_product_question_parent_fits()
+{
+	pg_assert_true(pg_product_question_parent_fits('question', ''), 'a question answers none');
+	pg_assert_true(pg_product_question_parent_fits('comment', ''), 'a comment answers none');
+	pg_assert_true(pg_product_question_parent_fits('comment', 'comment'), 'a reply to a review');
+	pg_assert_true(pg_product_question_parent_fits('answer', 'question'), 'staff answer a question');
+
+	pg_assert_false(pg_product_question_parent_fits('question', 'question'), 'a visitor under a question');
+	pg_assert_false(pg_product_question_parent_fits('question', 'answer'), 'a question under an answer');
+	pg_assert_false(pg_product_question_parent_fits('comment', 'question'), 'a review under a question');
+	pg_assert_false(pg_product_question_parent_fits('comment', 'answer'), 'a review under an answer');
+	pg_assert_false(pg_product_question_parent_fits('answer', ''), 'an answer names its question');
+
+	$add = product_questions_test_source('add_comment.php');
+	pg_assert_true(strpos($add, 'pg_product_question_parent_fits($comment_kind, $parent_kind)') !== false, 'add_comment.php asks it');
 }
