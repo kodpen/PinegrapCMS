@@ -272,16 +272,28 @@ function pg_sales_watch_returns_subject($now)
 }
 
 /**
- * Whether the return spike is on: the Sales watch settings' own value, on
- * until they store one.
+ * Whether the return spike runs: the Sales watch settings' own value, on
+ * until they store one, and not while the whole store is paused (the pause
+ * tells nothing for the store through its last day). A channel's pause does
+ * not stop it: returns are not counted per channel.
  *
+ * @param array|null $settings pg_sales_watch_settings_normalize(); null reads them
+ * @param int|null   $now      null for now
  * @return bool
  */
-function pg_sales_watch_returns_enabled()
+function pg_sales_watch_returns_enabled($settings = null, $now = null)
 {
-    $settings = function_exists('pg_sales_watch_settings') ? pg_sales_watch_settings() : array();
+    if (!is_array($settings)) {
+        $settings = function_exists('pg_sales_watch_settings') ? pg_sales_watch_settings() : array();
+    }
 
-    return !isset($settings['return_spike']) || !empty($settings['return_spike']);
+    if (isset($settings['return_spike']) && empty($settings['return_spike'])) {
+        return false;
+    }
+
+    $now = ($now === null) ? time() : (int) $now;
+
+    return !(isset($settings['paused']['store']) && ($now < (int) $settings['paused']['store']));
 }
 
 /**
@@ -408,7 +420,7 @@ function pg_sales_watch_check_returns($now)
 {
     $found = array();
 
-    if (!defined('ECOMMERCE') || (ECOMMERCE !== true) || !pg_sales_watch_returns_enabled() || !pg_returns_ready()) {
+    if (!defined('ECOMMERCE') || (ECOMMERCE !== true) || !pg_sales_watch_returns_enabled(null, $now) || !pg_returns_ready()) {
         return $found;
     }
 

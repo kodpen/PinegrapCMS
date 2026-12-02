@@ -150,3 +150,17 @@ function test_sales_watch_returns_subject()
 	pg_assert_same($one, pg_sales_watch_returns_subject(mktime(23, 59, 0, 11, 20, 2026)));
 	pg_assert_same($one, pg_sales_watch_returns_subject(mktime(3, 0, 0, 11, 22, 2026)));
 }
+
+// The return spike keeps to the Sales watch settings: off when switched off,
+// and silent while the whole store is paused, as the pause promises.
+function test_sales_watch_returns_enabled_follows_the_store_pause()
+{
+	$now = mktime(3, 10, 0, 11, 20, 2026);
+
+	pg_assert_true(pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(''), $now));
+	pg_assert_true(!pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('off' => array('return_spike'))), $now));
+	pg_assert_true(!pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('paused' => array('store' => $now + 3600))), $now));
+	// A pause already over, or one of a single channel, does not stop it.
+	pg_assert_true(pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('paused' => array('store' => $now - 60))), $now));
+	pg_assert_true(pg_sales_watch_returns_enabled(pg_sales_watch_settings_normalize(array('paused' => array('site' => $now + 3600))), $now));
+}
