@@ -689,9 +689,9 @@
         return all;
     };
 
-    // Card settings still opens the card's settings in edit mode; Edit
-    // dashboard enters edit mode with the card in view; Remove takes the
-    // card off and saves at once, with Undo (pg_dash_edit.js).
+    // Card settings opens the card's settings on the card, saved at once;
+    // Edit dashboard enters edit mode with the card in view; Remove takes
+    // the card off and saves at once, with Undo (pg_dash_edit.js).
     function cardMenuFixed(id) {
         if (config.edit.locked) {
             return null;
@@ -704,7 +704,7 @@
             };
         };
         return {
-            settings: {text: config.strings.card_settings, run: run("enter")},
+            settings: {text: config.strings.card_settings, run: run("settings")},
             edit: {text: config.strings.edit, run: run("editAt")},
             remove: {text: config.strings.remove_card, run: run("drop"), danger: true}
         };

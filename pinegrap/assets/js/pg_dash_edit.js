@@ -9,7 +9,8 @@
  * the layout to api.php's dashboard_layout_save. Leaving the page with
  * changes not saved asks first. Every text comes from the page's config.
  *
- * Outside edit mode a card's period pill saves the layout at once.
+ * Outside edit mode a card's period pill, and Card settings from its menu
+ * (a popover on the card, a sheet on a phone), save the layout at once.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -114,7 +115,7 @@
         return editing && (greetingDirty || (panelLook() !== null) || (JSON.stringify(current()) !== JSON.stringify(snapshot)));
     }
 
-    function save(quiet, saveButton, onFail) {
+    function save(quiet, saveButton, onFail, onDone) {
         if (saveButton) {
             saveButton.disabled = true;
         }
@@ -142,6 +143,8 @@
                 }
             } else if (!quiet) {
                 saved();
+            } else if (onDone) {
+                onDone();
             }
         }).fail(function () {
             failed();
@@ -194,8 +197,10 @@
         }
 
         // An Undo left from a removal would put a card back into the
-        // layout being edited.
+        // layout being edited; a card's settings popover gives way to the
+        // settings under its tool row.
         undoClose();
+        popClose(true);
 
         if (!editing) {
             editing = true;
@@ -806,6 +811,66 @@
 
     // ── Card settings ──────────────────────────────────────────────────────
 
+    // The settings groups of a card drawn into holder: Width (asked for by
+    // the popover; edit mode has it in the tool row), Period, Compare,
+    // Card parts and the "New" badge, each only where the card has it.
+    // changed() runs after every choice, once the entry holds it.
+    function settingsGroups(item, holder, withWidth, changed) {
+        var meta = config.cards[item.entry.id];
+        changed = changed || function () {};
+
+        if (withWidth) {
+            holder.appendChild(segment(S.width, {0: S.narrow, 1: S.medium, 2: S.full}, function () {
+                return ["S", "M", "L"].indexOf(item.entry.w);
+            }, function (value) {
+                item.entry.w = ["S", "M", "L"][value];
+                item.box.setAttribute("data-width", item.entry.w);
+                changed("w");
+            }));
+        }
+
+        if (meta.period !== null) {
+            holder.appendChild(segment(S.per_title, config.periods, function () {
+                return item.entry.per;
+            }, function (value) {
+                item.entry.per = value;
+                pgDash.reload(item.entry);
+                changed("per");
+            }));
+            // Only a card that reads the compare offers it.
+            if (meta.compare) {
+                holder.appendChild(segment(S.cmp_title, S.cmp, function () {
+                    return item.entry.cmp;
+                }, function (value) {
+                    item.entry.cmp = value;
+                    pgDash.reload(item.entry);
+                    changed("cmp");
+                }));
+            }
+        }
+
+        if ((meta.parts || []).length) {
+            holder.appendChild(partsGroup(item, changed));
+        }
+
+        var check = el("div", "pg-dash-check pg-dash-settings-badge");
+        var box = el("input");
+        box.type = "checkbox";
+        box.id = "pg_dash_badge_" + item.entry.id + (withWidth ? "_pop" : "");
+        box.checked = !!item.entry.badge;
+        box.addEventListener("change", function () {
+            item.entry.badge = box.checked ? 1 : 0;
+            item.box.setAttribute("data-badge", String(item.entry.badge));
+            changed("badge");
+        });
+        check.appendChild(box);
+        var label = el("label", "", S.badge);
+        label.setAttribute("for", box.id);
+        check.appendChild(label);
+        holder.appendChild(check);
+    }
+
+    // Edit mode: the settings under the card's tool row, kept until Save.
     function openSettings(item, open) {
         var gear = item.box.querySelector(".pg-dash-tool-settings");
         var panel = item.box.querySelector(".pg-dash-settings");
@@ -829,42 +894,7 @@
         gear.setAttribute("aria-controls", panel.id);
         gear.setAttribute("aria-expanded", "true");
 
-        if (config.cards[item.entry.id].period !== null) {
-            panel.appendChild(segment(S.per_title, config.periods, function () {
-                return item.entry.per;
-            }, function (value) {
-                item.entry.per = value;
-                pgDash.reload(item.entry);
-            }));
-            // Only a card that reads the compare offers it.
-            if (config.cards[item.entry.id].compare) {
-                panel.appendChild(segment(S.cmp_title, S.cmp, function () {
-                    return item.entry.cmp;
-                }, function (value) {
-                    item.entry.cmp = value;
-                    pgDash.reload(item.entry);
-                }));
-            }
-        }
-
-        if ((config.cards[item.entry.id].parts || []).length) {
-            panel.appendChild(partsGroup(item));
-        }
-
-        var check = el("div", "pg-dash-check pg-dash-settings-badge");
-        var box = el("input");
-        box.type = "checkbox";
-        box.id = "pg_dash_badge_" + item.entry.id;
-        box.checked = !!item.entry.badge;
-        box.addEventListener("change", function () {
-            item.entry.badge = box.checked ? 1 : 0;
-            item.box.setAttribute("data-badge", String(item.entry.badge));
-        });
-        check.appendChild(box);
-        var label = el("label", "", S.badge);
-        label.setAttribute("for", box.id);
-        check.appendChild(label);
-        panel.appendChild(check);
+        settingsGroups(item, panel, false);
 
         var done = button("btn btn-outline theme-secondary btn-sm pg-dash-settings-done", S.done);
         done.addEventListener("click", function () {
@@ -883,9 +913,154 @@
         panel.querySelector("button, input").focus();
     }
 
+    // Outside edit mode: Card settings from the card's menu opens on the
+    // card, 312 px under the three dots, or as a sheet from the foot of the
+    // screen when the dashboard is phone-narrow. Every choice saves the
+    // layout at once, as the period pill does; the foot then says "Saved".
+    var pop = null;
+
+    // The phone look's own test: the dashboard's content box under 38rem
+    // (its container query), or a window under 640 px.
+    function phoneNarrow() {
+        var rem = parseFloat(window.getComputedStyle(document.documentElement).fontSize) || 16;
+        var dash = grid.closest(".pg-dash") || grid;
+        var style = window.getComputedStyle(dash);
+        var inner = dash.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+        return (inner < 38 * rem) || window.matchMedia("(max-width: 639.98px)").matches;
+    }
+
+    function popClose(keepFocus) {
+        if (!pop) {
+            return;
+        }
+        var was = pop;
+        pop = null;
+        document.removeEventListener("pointerdown", was.outside, true);
+        was.node.remove();
+        if (was.scrim) {
+            was.scrim.remove();
+        }
+        was.item.box.classList.remove("pg-dash-popping");
+        // A renderer may have drawn the menu again meanwhile: the three
+        // dots are looked up now.
+        var dots = was.item.box.querySelector(".pg-dash-card-edit");
+        if (!keepFocus && dots) {
+            dots.focus();
+        }
+    }
+
+    function popOpen(id) {
+        var item = pgDash.frame(id);
+        if (!item || editing || config.edit.locked) {
+            return;
+        }
+        popClose(true);
+        undoClose();
+
+        var meta = config.cards[id];
+        var sheet = phoneNarrow();
+        var node = el("div", "pg-dash-pop" + (sheet ? " pg-dash-pop-sheet" : ""));
+        node.id = "pg_dash_pop_" + id;
+        node.setAttribute("role", "dialog");
+        node.setAttribute("aria-modal", sheet ? "true" : "false");
+
+        var head = el("div", "pg-dash-pop-head");
+        // The title the card's head shows: a renderer may name the card
+        // for this site (Sales pipeline on a shop).
+        var shown = item.box.querySelector(".pg-dash-card-title");
+        var title = el("h3", "pg-dash-pop-title", (shown && shown.textContent) || meta.title);
+        title.id = node.id + "_title";
+        node.setAttribute("aria-labelledby", title.id);
+        head.appendChild(title);
+        var close = button("pg-dash-pop-close", "", S.close);
+        close.appendChild(icon("bi-x-lg"));
+        close.addEventListener("click", function () {
+            popClose();
+        });
+        head.appendChild(close);
+        node.appendChild(head);
+
+        var groups = el("div", "pg-dash-pop-groups");
+        node.appendChild(groups);
+
+        var foot = el("div", "pg-dash-pop-foot");
+        var status = el("span", "pg-dash-pop-status");
+        status.setAttribute("role", "status");
+        foot.appendChild(status);
+        var done = button("pg-dash-settings-done", S.done);
+        done.addEventListener("click", function () {
+            popClose();
+        });
+        foot.appendChild(done);
+        node.appendChild(foot);
+
+        settingsGroups(item, groups, true, function () {
+            status.textContent = "";
+            save(true, null, null, function () {
+                status.textContent = "";
+                status.appendChild(icon("bi-check2"));
+                status.appendChild(document.createTextNode(S.saved));
+            });
+        });
+
+        node.addEventListener("keydown", function (event) {
+            if (event.key === "Escape") {
+                event.stopPropagation();
+                popClose();
+                return;
+            }
+            // Focus stays inside: Tab past the last control comes back to
+            // the first, Shift+Tab before the first goes to the last.
+            if (event.key === "Tab") {
+                var all = Array.prototype.filter.call(node.querySelectorAll("button, input"), function (one) {
+                    return !one.disabled;
+                });
+                var first = all[0];
+                var last = all[all.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            }
+        });
+
+        var opened = {item: item, node: node, scrim: null, outside: null};
+
+        if (sheet) {
+            // Fixed to the screen from the dashboard, not the card: a card
+            // style with a backdrop blur would hold a fixed child inside it.
+            var scrim = el("div", "pg-dash-pop-scrim");
+            scrim.addEventListener("click", function () {
+                popClose();
+            });
+            opened.scrim = scrim;
+            grid.after(scrim, node);
+        } else {
+            var dots = item.box.querySelector(".pg-dash-card-edit");
+            var boxTop = item.box.getBoundingClientRect().top;
+            var under = dots ? dots.getBoundingClientRect().bottom - boxTop : 0;
+            node.style.top = (under + 6) + "px";
+            item.box.classList.add("pg-dash-popping");
+            item.box.appendChild(node);
+        }
+
+        opened.outside = function (event) {
+            if (!node.contains(event.target) && (!opened.scrim || event.target !== opened.scrim)) {
+                popClose(true);
+            }
+        };
+        document.addEventListener("pointerdown", opened.outside, true);
+        pop = opened;
+
+        node.querySelector(".pg-dash-segment button, input").focus();
+    }
+
     // The card's parts under the kicker "Parts", one check a part. A change
     // is written into the entry's parts and the card is drawn again at once.
-    function partsGroup(item) {
+    function partsGroup(item, changed) {
         var row = el("div", "pg-dash-settings-row pg-dash-settings-parts");
         var kicker = el("span", "pg-dash-settings-label", S.parts);
         kicker.id = "pg_dash_parts_" + item.entry.id;
@@ -905,6 +1080,7 @@
                 item.entry.parts = item.entry.parts || {};
                 item.entry.parts[part.key] = input.checked ? 1 : 0;
                 pgDash.reload(item.entry);
+                changed("parts");
             });
             check.appendChild(input);
             var label = el("label", "", part.label);
@@ -1145,6 +1321,15 @@
                 enter(id, true);
             },
             drop: drop,
+            // Card settings from a card's menu: on the card outside edit
+            // mode, under its tool row in edit mode.
+            settings: function (id) {
+                if (editing) {
+                    enter(id);
+                } else {
+                    popOpen(id);
+                }
+            },
             editing: function () {
                 return editing;
             },
