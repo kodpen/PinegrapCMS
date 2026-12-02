@@ -238,6 +238,13 @@ function mp_providers() {
 		'tiktok_shop' => array(
 			'name'   => 'TikTok Shop',
 			'file'   => 'tiktok_shop.php',
+			// A parcel the shop records is reported with Ship Package
+			// (mp_account_ships_itself()); TikTok refuses it for a package
+			// its own carrier takes, and the refusal says so. The status of
+			// a package not yet shipped, which mp_sync_ship_pending()
+			// reports a parcel for.
+			'ships_itself'  => true,
+			'open_statuses' => array('AWAITING_SHIPMENT'),
 			'help'   => 'Connect your TikTok Shop seller account on Connections first. One account sells in one shop: add an account for each further shop. Save, then test the connection to read your shops; with several shops, choose one, save and test again to read its warehouses.',
 			'fields' => array(
 				'shop'      => array('label' => 'TikTok shop', 'type' => 'select', 'remote' => true, 'options' => array()),

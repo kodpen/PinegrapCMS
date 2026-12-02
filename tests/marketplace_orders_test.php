@@ -89,6 +89,7 @@ function test_marketplace_orders_relay_addresses_are_not_personal()
 	pg_assert_false(mp_order_email_is_personal('pf+k3j9x2@trendyolmail.com'), 'Trendyol buyer relay');
 	pg_assert_false(mp_order_email_is_personal('PF+K3J9X2@TrendyolMail.com'), 'the domain in any case');
 	pg_assert_false(mp_order_email_is_personal('buyer@mail.n11.com'));
+	pg_assert_false(mp_order_email_is_personal('v2b2V5@chat.seller.tiktok.com'), 'TikTok Shop buyer relay');
 	pg_assert_false(mp_order_email_is_personal('buyer@trendyol.com'));
 	pg_assert_false(mp_order_email_is_personal('no-at-sign'));
 	pg_assert_true(mp_order_email_is_personal('ayse@example.com'));

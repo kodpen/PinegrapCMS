@@ -1393,3 +1393,536 @@ function pg_tiktok_shop_pace($result, $now)
 
     return array('wait' => 0, 'stop' => max(1, min(3600, $after)));
 }
+
+
+/* ---------------------------------------------------------------------------
+   Orders and shipment
+   --------------------------------------------------------------------------- */
+
+/**
+ * The window of last update one order pull asks for: from five minutes
+ * before the cursor (the importer skips what it has seen) to now or a week
+ * past the cursor, whichever is first. A first pull reads the last week.
+ * null when there is nothing to ask. Pure.
+ *
+ * @param int $since the cursor, 0 before the first pull
+ * @param int $now
+ * @return array|null array(start, end) in unix seconds
+ */
+function pg_tiktok_shop_order_window($since, $now)
+{
+    $since = (int) $since;
+    $now = (int) $now;
+
+    if ($since <= 0) {
+        $since = $now - 604800;
+    }
+
+    $start = max(0, $since - 300);
+    $end = min($now, $since + 604800);
+
+    return ($end > $start) ? array($start, $end) : null;
+}
+
+/**
+ * The most pages of Get Order List one pull reads, 100 orders a page. Pure.
+ *
+ * @return int
+ */
+function pg_tiktok_shop_order_pages()
+{
+    return 20;
+}
+
+/**
+ * The query of one page of Get Order List: the shop, 100 a page, the oldest
+ * change first, so a pass that stops early knows how far it read. Pure.
+ *
+ * @param string $cipher
+ * @param string $token next_page_token of the page before, or ''
+ * @return array
+ */
+function pg_tiktok_shop_orders_query($cipher, $token)
+{
+    $query = array('shop_cipher' => (string) $cipher, 'page_size' => '100', 'sort_field' => 'update_time', 'sort_order' => 'ASC');
+
+    if ((string) $token !== '') {
+        $query['page_token'] = (string) $token;
+    }
+
+    return $query;
+}
+
+/**
+ * Whether an order is not the shop's to import yet: UNPAID (not paid) or
+ * ON_HOLD (the buyer may still cancel, and TikTok gives no address). Paying
+ * or leaving the hold changes the order, so a later pull brings it. Pure.
+ *
+ * @param string $status
+ * @return bool
+ */
+function pg_tiktok_shop_order_waits($status)
+{
+    return in_array(strtoupper(trim((string) $status)), array('UNPAID', 'ON_HOLD'), true);
+}
+
+/**
+ * A text field of a TikTok answer, trimmed; '' when it is not text. Pure.
+ *
+ * @param mixed  $row
+ * @param string $key
+ * @return string
+ */
+function pg_tiktok_shop_text($row, $key)
+{
+    return (is_array($row) && isset($row[$key]) && is_scalar($row[$key])) ? trim((string) $row[$key]) : '';
+}
+
+/**
+ * An amount TikTok sends as a decimal string in the currency's own units
+ * ("12.50", "5000") in hundredths, the minor units orders keep, rounded
+ * half away from zero; a negative amount counts as its size, 0 when it does
+ * not read. Pure.
+ *
+ * @param mixed $amount
+ * @return int
+ */
+function pg_tiktok_shop_minor($amount)
+{
+    if (!is_scalar($amount) || !is_numeric($amount)) {
+        return 0;
+    }
+
+    return (int) abs(round(round((float) $amount * 100, 6)));
+}
+
+/**
+ * Where a package stands, in the words of an order's status: the order's
+ * own status, but for the packages of a partly shipped order their own
+ * (TO_FULFILL AWAITING_SHIPMENT, PROCESSING AWAITING_COLLECTION, FULFILLING
+ * IN_TRANSIT, COMPLETED DELIVERED), and CANCELLED for a package all of
+ * whose lines were cancelled. Pure.
+ *
+ * @param string $order_status
+ * @param array  $lines the package's line items as TikTok gives them
+ * @return string
+ */
+function pg_tiktok_shop_package_status($order_status, $lines)
+{
+    $order_status = strtoupper(trim((string) $order_status));
+    $cancelled = (bool) $lines;
+    $package_status = '';
+
+    foreach ($lines as $line) {
+        if (strtoupper(pg_tiktok_shop_text($line, 'display_status')) !== 'CANCELLED') {
+            $cancelled = false;
+        }
+
+        if ($package_status === '') {
+            $package_status = strtoupper(pg_tiktok_shop_text($line, 'package_status'));
+        }
+    }
+
+    if ($cancelled || ($order_status === 'CANCELLED')) {
+        return 'CANCELLED';
+    }
+
+    $words = array(
+        'TO_FULFILL' => 'AWAITING_SHIPMENT',
+        'PROCESSING' => 'AWAITING_COLLECTION',
+        'FULFILLING' => 'IN_TRANSIT',
+        'COMPLETED'  => 'DELIVERED',
+        'CANCELLED'  => 'CANCELLED',
+    );
+
+    if (($order_status === 'PARTIALLY_SHIPPING') && isset($words[$package_status])) {
+        return $words[$package_status];
+    }
+
+    return mb_substr($order_status, 0, 40);
+}
+
+/**
+ * Where an order stands in the shop's four words, from the status its
+ * package is kept under. Pure.
+ *
+ * @param string $remote_status
+ * @return string open, shipped, delivered or cancelled
+ */
+function pg_tiktok_shop_order_stage($remote_status)
+{
+    switch (strtoupper((string) $remote_status)) {
+        case 'CANCELLED':
+            return 'cancelled';
+
+        case 'AWAITING_COLLECTION':
+        case 'IN_TRANSIT':
+            return 'shipped';
+
+        case 'DELIVERED':
+        case 'COMPLETED':
+            return 'delivered';
+    }
+
+    return 'open';
+}
+
+/**
+ * The recipient address of an order in the importer's shape, or an empty
+ * array when TikTok gave no street. The administrative areas come from
+ * district_info: L0 the country, L1 the state, the deepest of L2 and L3 the
+ * city (the UK's post town before it), L4 the district. Pure.
+ *
+ * @param array $order
+ * @return array
+ */
+function pg_tiktok_shop_order_address($order)
+{
+    $address = (isset($order['recipient_address']) && is_array($order['recipient_address'])) ? $order['recipient_address'] : array();
+    $first = pg_tiktok_shop_text($address, 'address_line1');
+
+    if ($first === '') {
+        $first = pg_tiktok_shop_text($address, 'address_detail');
+    }
+
+    if ($first === '') {
+        return array();
+    }
+
+    $levels = array();
+
+    foreach ((isset($address['district_info']) && is_array($address['district_info'])) ? $address['district_info'] : array() as $area) {
+        $level = strtoupper(pg_tiktok_shop_text($area, 'address_level'));
+
+        if (($level !== '') && !isset($levels[$level])) {
+            $levels[$level] = pg_tiktok_shop_text($area, 'address_name');
+        }
+    }
+
+    $city = pg_tiktok_shop_text($address, 'post_town');
+
+    foreach (array('L3', 'L2') as $level) {
+        if (($city === '') && isset($levels[$level])) {
+            $city = $levels[$level];
+        }
+    }
+
+    $second = array();
+
+    foreach (array('address_line2', 'address_line3', 'address_line4') as $key) {
+        if (pg_tiktok_shop_text($address, $key) !== '') {
+            $second[] = pg_tiktok_shop_text($address, $key);
+        }
+    }
+
+    $name = pg_tiktok_shop_text($address, 'name');
+
+    if ($name === '') {
+        $name = trim(pg_tiktok_shop_text($address, 'first_name') . ' ' . pg_tiktok_shop_text($address, 'last_name'));
+    }
+
+    return array(
+        'name'      => $name,
+        'company'   => '',
+        'address_1' => $first,
+        'address_2' => implode(', ', $second),
+        'city'      => $city,
+        'state'     => isset($levels['L1']) ? $levels['L1'] : '',
+        'district'  => isset($levels['L4']) ? $levels['L4'] : '',
+        'zip'       => pg_tiktok_shop_text($address, 'postal_code'),
+        'country'   => strtoupper(pg_tiktok_shop_text($address, 'region_code')),
+        'phone'     => pg_tiktok_shop_text($address, 'phone_number'),
+        'email'     => pg_tiktok_shop_text($order, 'buyer_email'),
+    );
+}
+
+/**
+ * The importer's lines of one package: TikTok gives one line item a unit,
+ * so the items of one SKU at one price and discount become a line with
+ * their count as its quantity. A cancelled item is left out while the
+ * package keeps others. The price is the item's original price (with VAT
+ * where the market shows prices so), the seller's discount its discount;
+ * the platform's discount is TikTok's money and the sales tax TikTok
+ * collects is TikTok's, both left out as eBay's are. Pure.
+ *
+ * @param array $items the package's line items
+ * @return array
+ */
+function pg_tiktok_shop_package_lines($items)
+{
+    $kept = array();
+
+    foreach ($items as $item) {
+        if (strtoupper(pg_tiktok_shop_text($item, 'display_status')) !== 'CANCELLED') {
+            $kept[] = $item;
+        }
+    }
+
+    $kept = $kept ? $kept : $items;
+    $lines = array();
+
+    foreach ($kept as $item) {
+        $sku = pg_tiktok_shop_text($item, 'seller_sku');
+        $price = pg_tiktok_shop_minor(isset($item['original_price']) ? $item['original_price'] : null);
+
+        if ($price === 0) {
+            $price = pg_tiktok_shop_minor(isset($item['sale_price']) ? $item['sale_price'] : null);
+        }
+
+        $discount = min($price, pg_tiktok_shop_minor(isset($item['seller_discount']) ? $item['seller_discount'] : null));
+        $key = pg_tiktok_shop_text($item, 'sku_id') . '|' . $sku . '|' . $price . '|' . $discount;
+
+        if (isset($lines[$key])) {
+            $lines[$key]['quantity']++;
+            $lines[$key]['discount_total'] += $discount;
+            continue;
+        }
+
+        $name = pg_tiktok_shop_text($item, 'product_name');
+        $variant = pg_tiktok_shop_text($item, 'sku_name');
+
+        $lines[$key] = array(
+            'remote_line_id' => pg_tiktok_shop_text($item, 'id'),
+            'code'           => $sku,
+            'sku'            => $sku,
+            'name'           => ($variant !== '') ? trim($name . ' (' . $variant . ')') : $name,
+            'quantity'       => 1,
+            'price'          => $price,
+            'tax'            => 0,
+            'discount'       => $discount,
+            'discount_total' => $discount,
+            'status'         => in_array(strtoupper(pg_tiktok_shop_text($item, 'package_status')), array('PROCESSING', 'FULFILLING', 'COMPLETED'), true) ? 'shipped' : '',
+        );
+    }
+
+    return array_values($lines);
+}
+
+/**
+ * One order of Get Order Detail as the packages mp_import_order() takes: a
+ * package each TikTok package its line items name, keyed on the package id,
+ * the order's items without one under the order's id. An order still
+ * UNPAID or ON_HOLD gives none; it comes back when it changes.
+ *
+ * Amounts are in the order's currency, in hundredths. The shipping is the
+ * order's shipping fee before discounts less the seller's own shipping
+ * discounts, on the order's first package only. A parcel TikTok's carrier
+ * took (shipping type TIKTOK) comes with its tracking number; the shop's own
+ * parcels are reported to TikTok, never read back as TikTok's. An order
+ * without a street is imported with $no_address as its notice. Only what
+ * delivering the order needs is kept of the buyer. Pure.
+ *
+ * @param array  $order
+ * @param string $currency   the shop's, when the order names none
+ * @param string $no_address the notice of an order without an address
+ * @return array
+ */
+function pg_tiktok_shop_order_packages($order, $currency, $no_address)
+{
+    $order_id = pg_tiktok_shop_text($order, 'id');
+    $status = strtoupper(pg_tiktok_shop_text($order, 'status'));
+
+    if (($order_id === '') || ($status === '') || pg_tiktok_shop_order_waits($status)) {
+        return array();
+    }
+
+    $groups = array();
+
+    foreach ((isset($order['packages']) && is_array($order['packages'])) ? $order['packages'] : array() as $package) {
+        $id = pg_tiktok_shop_text($package, 'id');
+
+        if ($id !== '') {
+            $groups[$id] = array();
+        }
+    }
+
+    foreach ((isset($order['line_items']) && is_array($order['line_items'])) ? $order['line_items'] : array() as $item) {
+        if (!is_array($item)) {
+            continue;
+        }
+
+        $id = pg_tiktok_shop_text($item, 'package_id');
+        $groups[($id !== '') ? $id : $order_id][] = $item;
+    }
+
+    $payment = (isset($order['payment']) && is_array($order['payment'])) ? $order['payment'] : array();
+    $order_currency = strtoupper(pg_tiktok_shop_text($payment, 'currency'));
+    $order_currency = ($order_currency !== '') ? $order_currency : strtoupper((string) $currency);
+
+    $fee = isset($payment['original_shipping_fee']) ? $payment['original_shipping_fee'] : (isset($payment['shipping_fee']) ? $payment['shipping_fee'] : null);
+    $shipping = max(0, pg_tiktok_shop_minor($fee)
+        - pg_tiktok_shop_minor(isset($payment['shipping_fee_seller_discount']) ? $payment['shipping_fee_seller_discount'] : null)
+        - pg_tiktok_shop_minor(isset($payment['shipping_fee_cofunded_discount']) ? $payment['shipping_fee_cofunded_discount'] : null));
+
+    $address = pg_tiktok_shop_order_address($order);
+    $billing = $address ? $address : array_fill_keys(array('name', 'company', 'address_1', 'address_2', 'city', 'state', 'district', 'zip', 'country', 'phone', 'email'), '');
+    $recipient = (isset($order['recipient_address']) && is_array($order['recipient_address'])) ? $order['recipient_address'] : array();
+    $first_name = pg_tiktok_shop_text($recipient, 'first_name');
+    $last_name = pg_tiktok_shop_text($recipient, 'last_name');
+
+    if (($first_name === '') && isset($address['name'])) {
+        $first_name = $address['name'];
+    }
+
+    $by_tiktok = strtoupper(pg_tiktok_shop_text($order, 'shipping_type')) === 'TIKTOK';
+    $packages = array();
+
+    foreach ($groups as $package_id => $items) {
+        $lines = pg_tiktok_shop_package_lines($items);
+
+        if (!$lines) {
+            continue;
+        }
+
+        $package_status = pg_tiktok_shop_package_status($status, $items);
+
+        $package = array(
+            'remote_order_id'   => $order_id,
+            'remote_package_id' => (string) $package_id,
+            'remote_status'     => $package_status,
+            // The update time, on the scale the pull is asked on: "Try again"
+            // moves the pull cursor back to it.
+            'placed_at'         => isset($order['update_time']) ? (int) $order['update_time'] : 0,
+            'currency'          => $order_currency,
+            'customer'          => array(
+                'first_name' => $first_name,
+                'last_name'  => $last_name,
+                'email'      => pg_tiktok_shop_text($order, 'buyer_email'),
+                'phone'      => isset($address['phone']) ? $address['phone'] : '',
+                'company'    => '',
+            ),
+            'billing'           => $billing,
+            'shipping_address'  => $address,
+            'shipping_cost'     => $packages ? 0 : $shipping,
+            'lines'             => $lines,
+        );
+
+        if ($by_tiktok) {
+            foreach ($items as $item) {
+                $number = pg_tiktok_shop_text($item, 'tracking_number');
+
+                if ($number !== '') {
+                    $carrier = pg_tiktok_shop_text($item, 'shipping_provider_name');
+                    $package['tracking'] = array('number' => $number, 'carrier' => ($carrier !== '') ? $carrier : pg_tiktok_shop_text($order, 'shipping_provider'));
+                    break;
+                }
+            }
+        }
+
+        if (!$address && ($package_status !== 'CANCELLED')) {
+            $package['notice'] = (string) $no_address;
+        }
+
+        $packages[] = $package;
+    }
+
+    return $packages;
+}
+
+/**
+ * A carrier name as it is compared with TikTok's shipping providers: lower
+ * case letters and digits only, Turkish and accented letters folded. Pure.
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_tiktok_shop_carrier_key($name)
+{
+    $name = mb_strtolower(trim((string) $name), 'UTF-8');
+    $name = strtr($name, array('ç' => 'c', 'ğ' => 'g', 'ı' => 'i', 'ö' => 'o', 'ş' => 's', 'ü' => 'u', 'ä' => 'a', 'é' => 'e', 'è' => 'e', 'á' => 'a', 'ó' => 'o', 'í' => 'i', 'ñ' => 'n', 'ã' => 'a', 'ê' => 'e'));
+
+    return (string) preg_replace('/[^a-z0-9]+/', '', $name);
+}
+
+/**
+ * The shipping provider of the package's delivery option a parcel's carrier
+ * is: a provider whose name is one of the carrier's names, else the one
+ * provider whose name starts with one ("DHL" for "DHL Parcel UK"). Answers
+ * the provider's id, or '' with the providers that matched alike (none, or
+ * several). Pure.
+ *
+ * @param array $providers Get Shipping Providers' data.shipping_providers
+ * @param array $names     the carrier's names: as the order screen shows it, its list name and aliases
+ * @return array id, name, several (names)
+ */
+function pg_tiktok_shop_provider_match($providers, $names)
+{
+    $keys = array();
+
+    foreach ($names as $name) {
+        $key = pg_tiktok_shop_carrier_key($name);
+
+        if (strlen($key) >= 2) {
+            $keys[$key] = true;
+        }
+    }
+
+    $exact = array();
+    $prefix = array();
+
+    foreach (is_array($providers) ? $providers : array() as $provider) {
+        $id = pg_tiktok_shop_text($provider, 'id');
+        $name = pg_tiktok_shop_text($provider, 'name');
+        $key = pg_tiktok_shop_carrier_key($name);
+
+        if (($id === '') || ($key === '')) {
+            continue;
+        }
+
+        if (isset($keys[$key])) {
+            $exact[$id] = $name;
+            continue;
+        }
+
+        foreach (array_keys($keys) as $wanted) {
+            if (strpos($key, (string) $wanted) === 0) {
+                $prefix[$id] = $name;
+                break;
+            }
+        }
+    }
+
+    $found = $exact ? $exact : $prefix;
+
+    if (count($found) === 1) {
+        return array('id' => (string) key($found), 'name' => (string) reset($found), 'several' => array());
+    }
+
+    return array('id' => '', 'name' => '', 'several' => array_values($found));
+}
+
+/**
+ * The names of the providers TikTok offers, for a refusal. Pure.
+ *
+ * @param array $providers
+ * @return array
+ */
+function pg_tiktok_shop_provider_names($providers)
+{
+    $names = array();
+
+    foreach (is_array($providers) ? $providers : array() as $provider) {
+        $name = pg_tiktok_shop_text($provider, 'name');
+
+        if ($name !== '') {
+            $names[] = $name;
+        }
+    }
+
+    return $names;
+}
+
+/**
+ * The body of Ship Package for a parcel the seller ships itself. Pure.
+ *
+ * @param string $number
+ * @param string $provider_id
+ * @return array
+ */
+function pg_tiktok_shop_ship_body($number, $provider_id)
+{
+    return array('self_shipment' => array(
+        'tracking_number'      => mb_substr(trim((string) $number), 0, 100),
+        'shipping_provider_id' => (string) $provider_id,
+    ));
+}

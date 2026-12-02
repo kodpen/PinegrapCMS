@@ -1,0 +1,220 @@
+{
+  "code": 0,
+  "message": "Success",
+  "request_id": "202203070749000101890810281E8C70B7",
+  "data": {
+    "orders": [
+      {
+        "id": "576461413038785752",
+        "status": "AWAITING_SHIPMENT",
+        "shipping_type": "SELLER",
+        "fulfillment_type": "FULFILLMENT_BY_SELLER",
+        "create_time": 1764590000,
+        "update_time": 1764600000,
+        "paid_time": 1764590100,
+        "buyer_email": "v2b2V5@chat.seller.tiktok.com",
+        "user_id": "7021436810468230477",
+        "delivery_option_id": "7091146663229654785",
+        "shipping_provider": "",
+        "shipping_provider_id": "",
+        "packages": [
+          {
+            "id": "1152321127278713123"
+          }
+        ],
+        "payment": {
+          "currency": "GBP",
+          "sub_total": "31.48",
+          "shipping_fee": "2.99",
+          "seller_discount": "1.50",
+          "platform_discount": "1.00",
+          "total_amount": "34.47",
+          "original_total_product_price": "33.98",
+          "original_shipping_fee": "3.99",
+          "shipping_fee_seller_discount": "1.00",
+          "shipping_fee_platform_discount": "0",
+          "shipping_fee_cofunded_discount": "0",
+          "tax": "0"
+        },
+        "recipient_address": {
+          "full_address": "1 High Street, Ribbleton, Preston PR2 6AA",
+          "phone_number": "(+44)7700***123",
+          "name": "Jane Smith",
+          "first_name": "Jane",
+          "last_name": "Smith",
+          "region_code": "GB",
+          "postal_code": "PR2 6AA",
+          "post_town": "Preston",
+          "address_line1": "1 High Street",
+          "address_line2": "Flat 2",
+          "address_line3": "",
+          "address_line4": "",
+          "district_info": [
+            {
+              "address_level_name": "Country",
+              "address_name": "United Kingdom",
+              "address_level": "L0",
+              "iso_code": "GB"
+            },
+            {
+              "address_level_name": "Country",
+              "address_name": "England",
+              "address_level": "L1",
+              "iso_code": "GB-ENG"
+            },
+            {
+              "address_level_name": "County",
+              "address_name": "Lancashire",
+              "address_level": "L2",
+              "iso_code": ""
+            }
+          ],
+          "address_detail": "1 High Street Flat 2"
+        },
+        "line_items": [
+          {
+            "id": "577086512123755001",
+            "sku_id": "2729382476852921560",
+            "product_id": "1729582718312380123",
+            "product_name": "Women's Winter Crochet Clothes",
+            "sku_name": "Red, M",
+            "original_price": "12.99",
+            "sale_price": "12.24",
+            "platform_discount": "0",
+            "seller_discount": "0.75",
+            "display_status": "AWAITING_SHIPMENT",
+            "seller_sku": "red-m",
+            "currency": "GBP",
+            "package_id": "1152321127278713123",
+            "package_status": "TO_FULFILL",
+            "shipping_provider_name": "",
+            "tracking_number": "",
+            "is_gift": false
+          },
+          {
+            "id": "577086512123755002",
+            "sku_id": "2729382476852921560",
+            "product_id": "1729582718312380123",
+            "product_name": "Women's Winter Crochet Clothes",
+            "sku_name": "Red, M",
+            "original_price": "12.99",
+            "sale_price": "12.24",
+            "platform_discount": "0",
+            "seller_discount": "0.75",
+            "display_status": "AWAITING_SHIPMENT",
+            "seller_sku": "red-m",
+            "currency": "GBP",
+            "package_id": "1152321127278713123",
+            "package_status": "TO_FULFILL",
+            "shipping_provider_name": "",
+            "tracking_number": "",
+            "is_gift": false
+          },
+          {
+            "id": "577086512123755003",
+            "sku_id": "2729382476852921999",
+            "product_id": "1729582718312380123",
+            "product_name": "Women's Winter Crochet Clothes",
+            "sku_name": "",
+            "original_price": "8.00",
+            "sale_price": "7.0",
+            "platform_discount": "1.00",
+            "seller_discount": "0",
+            "display_status": "AWAITING_SHIPMENT",
+            "seller_sku": "hat-blue",
+            "currency": "GBP",
+            "package_id": "1152321127278713123",
+            "package_status": "TO_FULFILL",
+            "shipping_provider_name": "",
+            "tracking_number": "",
+            "is_gift": false
+          }
+        ]
+      },
+      {
+        "id": "576461413038785799",
+        "status": "CANCELLED",
+        "shipping_type": "SELLER",
+        "update_time": 1764601000,
+        "cancel_reason": "Buyer changed mind",
+        "cancellation_initiator": "BUYER",
+        "buyer_email": "x9y8@chat.seller.tiktok.com",
+        "packages": [
+          {
+            "id": "1152321127278713199"
+          }
+        ],
+        "payment": {
+          "currency": "GBP",
+          "sub_total": "31.48",
+          "shipping_fee": "2.99",
+          "seller_discount": "1.50",
+          "platform_discount": "1.00",
+          "total_amount": "34.47",
+          "original_total_product_price": "33.98",
+          "original_shipping_fee": "3.99",
+          "shipping_fee_seller_discount": "1.00",
+          "shipping_fee_platform_discount": "0",
+          "shipping_fee_cofunded_discount": "0",
+          "tax": "0"
+        },
+        "recipient_address": {
+          "full_address": "1 High Street, Ribbleton, Preston PR2 6AA",
+          "phone_number": "(+44)7700***123",
+          "name": "Jane Smith",
+          "first_name": "Jane",
+          "last_name": "Smith",
+          "region_code": "GB",
+          "postal_code": "PR2 6AA",
+          "post_town": "Preston",
+          "address_line1": "1 High Street",
+          "address_line2": "Flat 2",
+          "address_line3": "",
+          "address_line4": "",
+          "district_info": [
+            {
+              "address_level_name": "Country",
+              "address_name": "United Kingdom",
+              "address_level": "L0",
+              "iso_code": "GB"
+            },
+            {
+              "address_level_name": "Country",
+              "address_name": "England",
+              "address_level": "L1",
+              "iso_code": "GB-ENG"
+            },
+            {
+              "address_level_name": "County",
+              "address_name": "Lancashire",
+              "address_level": "L2",
+              "iso_code": ""
+            }
+          ],
+          "address_detail": "1 High Street Flat 2"
+        },
+        "line_items": [
+          {
+            "id": "577086512123755099",
+            "sku_id": "2729382476852921999",
+            "product_id": "1729582718312380123",
+            "product_name": "Women's Winter Crochet Clothes",
+            "sku_name": "",
+            "original_price": "8.00",
+            "sale_price": "8.0",
+            "platform_discount": "0",
+            "seller_discount": "0",
+            "display_status": "CANCELLED",
+            "seller_sku": "hat-blue",
+            "currency": "GBP",
+            "package_id": "1152321127278713199",
+            "package_status": "CANCELLED",
+            "shipping_provider_name": "",
+            "tracking_number": "",
+            "is_gift": false
+          }
+        ]
+      }
+    ]
+  }
+}

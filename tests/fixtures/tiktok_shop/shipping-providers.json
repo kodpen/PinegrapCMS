@@ -1,0 +1,29 @@
+{
+  "code": 0,
+  "message": "Success",
+  "request_id": "202203070749000101890810281E8C70B7",
+  "data": {
+    "shipping_providers": [
+      {
+        "id": "7117858858072016686",
+        "name": "Royal Mail"
+      },
+      {
+        "id": "7117858858072016687",
+        "name": "DPD"
+      },
+      {
+        "id": "7117858858072016688",
+        "name": "Evri"
+      },
+      {
+        "id": "7117858858072016689",
+        "name": "DHL Parcel UK"
+      },
+      {
+        "id": "7117858858072016690",
+        "name": "DHL Express"
+      }
+    ]
+  }
+}

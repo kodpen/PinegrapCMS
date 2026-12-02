@@ -1,0 +1,17 @@
+{
+  "code": 0,
+  "message": "Success",
+  "request_id": "202203070749000101890810281E8C70B7",
+  "data": {
+    "package_id": "1152321127278713123",
+    "orders": [
+      {
+        "id": "576461413038785752"
+      }
+    ],
+    "package_status": "TO_FULFILL",
+    "shipping_type": "TIKTOK",
+    "delivery_option_id": "7091146663229654785",
+    "shipping_provider_name": "TT Virtual express"
+  }
+}
