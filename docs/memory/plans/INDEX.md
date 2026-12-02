@@ -115,6 +115,8 @@
 - structured-data-feed-quality-steps-3.md: Step RF4 of the plan structured-data-feed-quality: a designed page that carries several lists announces a feed for each list, and the address each of those feeds answers at
 - structured-data-feed-quality-steps.md: Steps LD1 to LD5 of the plan structured-data-feed-quality: the home page's WebSite block, the ItemPage record type, the product page's blocks, the list pages' ItemList, the new-install default
 - structured-data-feed-quality.md: Plan (owner 2026-12-01): what the JSON-LD and the ?rss=true feeds of site, record, product and list pages lack, measured on dev.pinegrap.com; steps LD1-LD5, RF1-RF4, IM1, TP1
+- tax-zones-first-use-tz1.md: Step TZ1 of tax-zones-first-use: Countries and States columns on All Tax Zones, the No country mark, the form's field names, the tax lookup's stated winner and the state read by its id
+- tax-zones-first-use.md: Plan, steps TZ1-TZ2: All Tax Zones says which countries and states a zone covers, a zone with no country is marked, the tax lookup names its winner; TZ2 waits for poll 29
 - user-docs-2026-11-modules.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which module page of pinegrap.com (designer, SEO, commerce, ERP, Workspace, API, security), with the memory to write it from
 - user-docs-2026-11-new-pages.md: Plan user-docs-2026-11: the new pinegrap.com documentation pages (/templates, /visual-page-editor-cont, /artifact-canvas), what each holds, and where the other planned pages went instead
 - user-docs-2026-11-pages.md: Plan user-docs-2026-11: which 2026.11.0 feature goes on which existing pinegrap.com page, with the memory to write it from
