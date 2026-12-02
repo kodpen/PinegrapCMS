@@ -20,4 +20,4 @@ module: seo
 - Not on a page with a record view (`form_item_view`) or one that writes a Product block: such a page describes its one item.
 
 ## What gates all of it?
-- The Structured data switch (`STRUTURED_DATA`), a public page, not edit mode. No setting.
+- The Structured data switch (`STRUTURED_DATA`), a public page, not edit mode. No setting. Added by PR #12883 (LD4 of plan structured-data-feed-quality).
