@@ -55,3 +55,12 @@ function test_dashboard_orders_card_cart_total_as_the_orders_list()
 	pg_assert_contains('pg_order_list_cart_totals($carts)', $source, 'the card reads the cart totals the Orders list reads');
 	pg_assert_same(false, strpos($source, 'SUM(order_items.price * order_items.quantity)'), 'no per-cart sum that counts a saved line');
 }
+
+// The greeting's "N baskets left this week" opens the Orders list on that
+// week's carts, not the list's default month.
+function test_dashboard_greeting_baskets_link_holds_the_week()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/brief.php');
+	pg_assert_same(false, strpos($source, "'view_orders.php?reset=true&status=incomplete'"), 'no link without the week');
+	pg_assert_same(1, preg_match("/greeting_carts_link = \\\$greeting_link\\(pg_dashboard_list_url\\('view_orders\\.php', array\\(\\s*'reset'\\s*=> 'true',\\s*'status' => 'incomplete',\\s*'type'\\s*=> 'any'\\), \\\$greeting_week_start, \\\$greeting_now\\)/", $source), 'the link carries the week counted');
+}
