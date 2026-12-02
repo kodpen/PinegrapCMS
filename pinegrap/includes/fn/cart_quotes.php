@@ -194,12 +194,13 @@ function pg_cart_quote_lines_clean($given)
  * product as the catalogue has it now. A product that is gone or disabled,
  * a donation (its amount is the visitor's to give) and a product out of
  * stock without backorder are left out; a quantity is brought within the
- * product's minimum and maximum and, without backorder, within the stock.
- * Pure.
+ * product's minimum and maximum, a gift card's within the cards one line
+ * issues (pg_order_gift_card_count()) and, without backorder, within the
+ * stock. Pure.
  *
  * @param array $lines    list of product_id, quantity (cart_quote_items)
  * @param array $products product id => products row (enabled, selection_type,
- *                        inventory, inventory_quantity, backorder,
+ *                        gift_card, inventory, inventory_quantity, backorder,
  *                        minimum_quantity, maximum_quantity)
  * @return array add (list of product_id, quantity), skipped (list of
  *               product_id, reason: missing | unavailable | stock)
@@ -233,6 +234,12 @@ function pg_cart_quote_plan(array $lines, array $products)
 
         if ($maximum > 0) {
             $quantity = min($quantity, $maximum);
+        }
+
+        // add_order_item() refuses a gift card line over the cards one line
+        // issues, which would lose the whole line in the cart.
+        if ((string) ($product['gift_card'] ?? '0') === '1') {
+            $quantity = min($quantity, pg_order_gift_card_count($quantity));
         }
 
         if (((int) ($product['inventory'] ?? 0) === 1) && ((int) ($product['backorder'] ?? 0) !== 1)) {
@@ -572,7 +579,7 @@ function pg_cart_quote_products(array $lines)
 
     $products = array();
 
-    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, inventory, inventory_quantity, backorder, minimum_quantity, maximum_quantity
+    foreach ((array) db_items("SELECT id, name, short_description, enabled, selection_type, gift_card, inventory, inventory_quantity, backorder, minimum_quantity, maximum_quantity
         FROM products WHERE id IN (" . implode(',', $ids) . ")") as $row) {
         $products[(int) $row['id']] = $row;
     }
@@ -628,7 +635,8 @@ function pg_cart_quote_view($token)
  * add_order_item(), then prices the cart and applies the offers as any
  * addition does. The quote remembers the cart (order_id) so its completion
  * marks the quote ordered, and announces cart_quote.applied; a second POST
- * into the same cart adds and announces nothing.
+ * into the same cart adds and announces nothing. A cart that took none of
+ * the lines is refused and not remembered.
  *
  * @param string $token
  * @return array ok, error, added (lines added), again (the cart already had them)
@@ -671,6 +679,16 @@ function pg_cart_quote_apply($token)
         if (add_order_item($line['product_id'], $line['quantity'], 0, 'myself', '')) {
             $added++;
         }
+    }
+
+    // A cart that took no line is not remembered: the next press would read
+    // it as the same cart again and add nothing.
+    if ($added === 0) {
+        $fail['error'] = pg_gift_card_quantity_refusal_take()
+            ? pg_gift_card_line_quantity_error()
+            : lang('None of the products of this cart quote can be ordered now.');
+
+        return $fail;
     }
 
     update_order_item_prices();

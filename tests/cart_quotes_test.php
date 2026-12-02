@@ -330,3 +330,53 @@ function test_cart_quote_event_payload()
 	pg_assert_same(array(), $open['items']);
 	pg_assert_false(strpos(json_encode($payload), 'Ab3dE9') !== false || strpos(json_encode($payload), str_repeat('a', 64)) !== false, 'neither the token\'s hint nor its hash');
 }
+
+// A gift card line issues at most pg_order_gift_card_count() cards and
+// add_order_item() refuses a line over that: the link brings the quantity
+// down to it, as it does a maximum, instead of losing the line in the cart.
+function test_cart_quote_plan_brings_a_gift_card_within_its_unit_limit()
+{
+	$plan = pg_cart_quote_plan(
+		array(
+			array('product_id' => 1, 'quantity' => 250),
+			array('product_id' => 2, 'quantity' => 250),
+			array('product_id' => 3, 'quantity' => 250),
+		),
+		array(
+			1 => cart_quotes_test_product(array('gift_card' => '1')),
+			2 => cart_quotes_test_product(array('gift_card' => '0')),
+			3 => cart_quotes_test_product(array('gift_card' => '1', 'maximum_quantity' => '40')),
+		)
+	);
+
+	pg_assert_same(array(
+		array('product_id' => 1, 'quantity' => 100),
+		array('product_id' => 2, 'quantity' => 250),
+		array('product_id' => 3, 'quantity' => 40),
+	), $plan['add'], 'a gift card cut to the cards one line issues');
+	pg_assert_true(pg_gift_card_line_quantity_allowed($plan['add'][0]['quantity']), 'the cart takes the line');
+}
+
+// The list's Items column counts the quote's products, as the new cart quote
+// screen's Summary, the Workspace tag and the customer card do: one product
+// of 100 units read "100 product(s)".
+function test_cart_quote_list_counts_products_not_units()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+
+	pg_assert_contains("\$products = count(\$row['lines']);", $source, 'the products are the lines');
+	pg_assert_contains("'{var:1} product(s)', 'vars' => array(\$products)", $source, 'the cell names them');
+	pg_assert_false(strpos($source, "\$quantity += \$line['quantity'];") !== false, 'units are not added up as products');
+}
+
+// A list table cell holds one line per row and ends a long text in an
+// ellipsis; a block inside it escaped that and was cut off mid-word under the
+// next column. The names run inline after a line break, so the cell's own
+// ellipsis ends them and the phone card shows them whole.
+function test_cart_quote_list_ends_long_names_in_the_cells_ellipsis()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_cart_quotes.php');
+
+	pg_assert_contains("'<br><span class=\"small fg-secondary\">' . h(\$names) . '</span>'", $source, 'inline names');
+	pg_assert_false(strpos($source, '<div class="small fg-secondary text-wrap">') !== false, 'no block in the cell');
+}
