@@ -74,7 +74,7 @@ if (!$_POST) {
                     <div class="container">
                         <div class="btn-group flex-wrap justify-content-center">
                             ' . pg_save_bar_return_button() . '
-                            <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" data-confirm-content="' . h(implode(' ', array_map('lang', pg_shipping_method_form_delete_confirm(...pg_shipping_method_form_delete_counts($id))))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
+                            <button type="submit" name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate data-confirm-content="' . h(implode(' ', array_map('lang', pg_shipping_method_form_delete_confirm(...pg_shipping_method_form_delete_counts($id))))) . '"><span class="material-icons me-3">delete</span><span class="pg-btn-label">' . lang(array('string'=>'Delete') ) . '</span></button>
                             <button type="submit" id="save_button" name="submit_save" value="Save" class="btn my-1 btn-solid theme-success"><span class="material-icons me-3">save</span><span class="pg-btn-label">' . lang(array('string'=>'Save') ) . '</span></button>
                         </div>
                     </div>

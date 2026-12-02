@@ -493,3 +493,11 @@ function test_shipping_method_fee_help()
 	$filter = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
 	pg_assert_contains("((USER_ROLE == 3) and empty(\$_SESSION['software']['logged_in_as_different_user']))", $filter, 'a protected method is hidden from role 3 unless logged in as another user');
 }
+
+function test_shipping_method_delete_is_not_held_by_the_form_checks()
+{
+	// The name is required: an emptied name must not stop Delete in the
+	// browser, as on Edit Zone.
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_shipping_method.php');
+	pg_assert_contains('name="submit_delete" value="Delete" class="btn my-1 btn-solid theme-danger" formnovalidate', $source);
+}
