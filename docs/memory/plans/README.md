@@ -21,7 +21,6 @@ Unfinished and shelved plans: remaining work, decisions made, open questions, wh
 - `integrations-census-*`: 12 files; start at `integrations-census.md`.
 - `sales-channels-*`: 7 files.
 - `storefront-api-*`: 9 files.
-- `workspace-notification-*`: 8 files.
 
 ## Files
 
