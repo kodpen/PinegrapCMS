@@ -15697,9 +15697,14 @@ html[data-bs-theme="dark"] .ws-group-icon {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* The list's "Direct messages": a face in the row's icon place. */
+/* The list's "Direct messages": a face in the row's icon place. At this
+   size Bootstrap's .75rem presence dot and its 2px ring covered most of the
+   letters: a smaller dot, and letters that fit the face. */
 .ws-side-face {
   --bs-avatar-size: 1.25rem;
+  --bs-avatar-status-size: .5rem;
+  --bs-avatar-status-border-width: 1px;
+  font-size: .5rem;
   flex: 0 0 auto;
 }
 .ws-head-tags {
