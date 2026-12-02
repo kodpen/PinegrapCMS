@@ -6511,6 +6511,14 @@ html[data-bs-theme="dark"] .cke_chrome {
   border: 1px solid #282828 !important;
 }
 
+/* The editor draws the panel's ring round its frame while its writing area
+   or toolbar has the focus (CKEditor's .cke_focus): Tab into the writing
+   area, an iframe, showed nothing at all. No other rule outlines the frame. */
+.cke_chrome.cke_focus {
+  outline: var(--pg-focus-ring-width) solid var(--pg-primary-ink);
+  outline-offset: var(--pg-focus-ring-offset);
+}
+
 html[data-bs-theme="dark"] .cke_path_item,
 html[data-bs-theme="dark"] .cke_path_empty {
   color: #ffffff !important;
