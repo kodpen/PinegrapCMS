@@ -434,14 +434,8 @@ function get_photo_gallery($properties) {
                             $output_album_thumbnail_image_tag = add_edit_button_for_images('photo_gallery', 0, $output_album_thumbnail_image_tag);
                         }
                         
-                        // output the number of photos, pluralized when there is more than one
-                        $photo_suffix = '';
-
-                        if ($album['number_of_photos'] > 1) {
-                            $photo_suffix = 's';
-                        }
-
-                        $output_number_of_photos = '(' . lang(array('string' => '{var:1} Photo{suffix:1}', 'vars' => array($album['number_of_photos']), 'suffix' => array($photo_suffix))) . ')';
+                        // output the number of photos, singular only for one
+                        $output_number_of_photos = '(' . pg_gal_count_label($album['number_of_photos']) . ')';
                         
                         // output the cell
                         $output_album_thumbnail_table_cells .= 
