@@ -290,3 +290,11 @@ function test_user_form_delete_button_locked_posts_nothing()
 	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_user.php');
 	pg_assert_contains('pg_user_form_delete_button($allow_delete)', $source, 'Edit User draws the shared button');
 }
+
+// Delete is not held by the browser's check of the form: a blank Username
+// or a stored address the e-mail field calls invalid kept the account from
+// being deleted, as on the other edit screens.
+function test_user_form_delete_button_skips_field_checks()
+{
+	pg_assert_contains('name="submit_delete" value="Delete" formnovalidate', pg_user_form_delete_button(true), 'Delete is not blocked by a required field');
+}
