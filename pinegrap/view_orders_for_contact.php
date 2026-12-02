@@ -22,6 +22,10 @@ require_once(PG_FUNCTIONS_DIR . '/includes/fn/list_table.php');
 $user = validate_user();
 validate_contacts_access($user);
 
+// The orders are commerce data: a User without the commerce right is
+// refused, as on the orders list (Edit Contact hides View Orders from them).
+validate_ecommerce_access($user);
+
 // An id sent as an array (?id[]=x) counts as not given: kept in the session,
 // it gave every later visit an error page.
 if (isset($_GET['id']) && !is_string($_GET['id'])) {

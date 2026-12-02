@@ -12,5 +12,8 @@ module: contact_list
 ## Why does view_contacts.php check the role itself?
 - The merge runs `merge_contacts()` on whatever filter the request names. Role 3 is kept from the duplicates view and its button, but before #5124 a request with another filter (All My Contacts, a group) and a valid token merged that user's same-address contacts: contacts deleted and their records moved, which the bulk path refuses to role 3.
 
+## How does Merge Selected read the contacts?
+- One row per contact: `edit_contacts.php` reads them with the account join only. A group join (removed in the Contacts list and Edit Contact bug hunt PR) gave a contact in two groups two rows, so it counted as its own duplicate: Merge Selected on it alone "merged" it with itself and wrote a merge line in the Audit Trail.
+
 ## Tests?
 - `tests/contact_list_test.php`: `test_contact_list_merge_needs_a_role_above_user` (the roles, and the check placed before `merge_contacts(` in the screen's merge branch).

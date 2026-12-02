@@ -10,11 +10,12 @@ description: Create Contact / Edit Contact: an empty contact is refused, every r
 - The list's quick edit refuses a cell change that empties the last of these fields, with the same text (`pg_contact_quick_leaves_empty()`, `list-table-quick-edit-contacts.md`).
 
 ## Where does a refusal go?
-- `pg_contact_form_problem()` answers the first of: an e-mail address that is not one, `pg_contact_form_refusal_at()` (empty, expiration date, commission rate), a role 3 user leaving no group. `pg_contact_form_refuse()` marks it on the screen's liveform (`add_contact`, `edit_contact`), stores the post (`add_fields_to_session()`) and redirects to the screen with its `send_to` (and `id`).
+- `pg_contact_form_problem($user, $groups, $post, $contact_id)` answers the first of: an e-mail address that is not one, `pg_contact_form_refusal_at()` (empty, expiration date, commission rate), an affiliate code another contact uses (`pg_contact_form_affiliate_code_refusal()`, marked on Affiliate Code), a role 3 user leaving no group (`ui/contact-user-role-groups.md`).
+- `pg_contact_form_refuse()` marks it on the screen's liveform (`add_contact`, `edit_contact`), stores the post (`add_fields_to_session()`) and redirects to the screen with its `send_to` (and `id`).
 - The refused box is marked `is-invalid` (`pg_contact_form_mark_invalid()`, pure): the panel puts the message under it and sets `aria-invalid`.
 - The screen prints `output_errors()` above the form, draws from `pg_contact_form_redraw_values()` (pure: posted text over the stored contact, unticked switches off, the picture as posted) and `pg_contact_form_sent_group_states()` (static groups as posted, rule groups as stored), then `remove_form()`. Edit refills only when the stored `id` is the contact opened.
 - Before, each of them drew the error page with "Go back" and the form came back as the browser kept it.
-- Still on the error page: an affiliate code already in use, a missing contact, access denied, a refused delete.
+- Still on the error page: a missing contact, access denied, a refused delete. A taken affiliate code drew the error page (typed form lost) until the Contacts list and Edit Contact bug hunt PR; `pg_contact_form_affiliate_code()` keeps that page only as a backstop.
 
 ## How does "Opt-In Status" start on Create Contact?
 - Off (owner decision `workflow/decisions-made-product-136.md`), with the line "Turn on only for a person who agreed to receive commercial messages." under it. `pg_contact_form_new_opt_in($sent)` (pure): off on a first visit, the posted position after a refused save.

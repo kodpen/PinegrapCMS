@@ -111,7 +111,7 @@ if (!$_POST) {
 
     // A refusal goes back to the form with what was typed; nothing is
     // saved or announced.
-    $problem = pg_contact_form_problem($user, $contact_groups, $_POST);
+    $problem = pg_contact_form_problem($user, $contact_groups, $_POST, 0);
 
     if ($problem) {
         $send_to_query = pg_contact_form_send_to_query();

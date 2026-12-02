@@ -344,11 +344,14 @@ function pg_contact_form_edit_title($contact)
  * @param array    $contact_groups list of array('id')
  * @param array    $post
  * @param callable $may_edit       group id => bool (validate_contact_group_access() for $user)
+ * @param bool     $kept_by_rule   the contact stays in a group of theirs filled by
+ *                                 rules (pg_contact_form_rule_group_kept()): the form
+ *                                 has no switch for it and the save leaves it alone
  * @return bool
  */
-function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)
+function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit, $kept_by_rule = false)
 {
-    if ((int) ($user['role'] ?? 0) != 3) {
+    if (((int) ($user['role'] ?? 0) != 3) || $kept_by_rule) {
         return true;
     }
 
@@ -359,6 +362,48 @@ function pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)
     }
 
     return false;
+}
+
+/**
+ * Whether a stored contact stays in a group filled by rules that the user
+ * may edit. Such a group has no switch on the form and no save takes the
+ * contact out of it, so a user with the user role keeps reaching the
+ * contact through it. Pure.
+ *
+ * @param array    $user      the viewer (role)
+ * @param array    $group_ids the contact's groups filled by rules (pg_contact_form_rule_group_ids())
+ * @param callable $may_edit  group id => bool (validate_contact_group_access() for $user)
+ * @return bool
+ */
+function pg_contact_form_rule_group_kept($user, array $group_ids, $may_edit)
+{
+    foreach ($group_ids as $group_id) {
+        if (call_user_func($may_edit, $group_id)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * The ids of the groups filled by rules a stored contact is in; none for a
+ * new contact or before the rules exist.
+ *
+ * @param int $contact_id 0 for a new contact
+ * @return array
+ */
+function pg_contact_form_rule_group_ids($contact_id)
+{
+    if (((int) $contact_id < 1) || !pg_audience_ready()) {
+        return array();
+    }
+
+    return (array) db_values(
+        "SELECT contacts_contact_groups_xref.contact_group_id
+        FROM contacts_contact_groups_xref
+        INNER JOIN contact_groups ON contact_groups.id = contacts_contact_groups_xref.contact_group_id
+        WHERE (contacts_contact_groups_xref.contact_id = '" . (int) $contact_id . "') AND (contact_groups.kind = 'dynamic')");
 }
 
 /**
@@ -910,17 +955,41 @@ function pg_contact_form_kind_column()
 }
 
 /**
+ * The refusal of an affiliate code another contact already uses, marked on
+ * the code box, array() when the code is free, blank (one is generated on
+ * approval) or the affiliate program is off. Pure but for $taken.
+ *
+ * @param array    $post
+ * @param int      $contact_id   the contact itself, 0 for a new one
+ * @param bool     $affiliate_on whether the affiliate program is on
+ * @param callable $taken        pg_contact_form_affiliate_code_taken() (tests stub it)
+ * @return array  array('field', 'message') or array()
+ */
+function pg_contact_form_affiliate_code_refusal($post, $contact_id, $affiliate_on, $taken = 'pg_contact_form_affiliate_code_taken')
+{
+    $affiliate_code = trim(pg_contact_form_posted($post, 'affiliate_code'));
+
+    if (!$affiliate_on || ($affiliate_code === '') || !call_user_func($taken, $affiliate_code, (int) $contact_id)) {
+        return array();
+    }
+
+    return array('field' => 'affiliate_code', 'message' => lang('That affiliate code is already in use. Please use a different code') . '.');
+}
+
+/**
  * Why the posted contact cannot be saved and the box it is marked on,
  * array() when it can: an e-mail address that is not one, a refusal of
- * pg_contact_form_refusal_at(), or a user with the user role leaving it in
- * no group they may edit (pg_contact_form_keeps_a_group()).
+ * pg_contact_form_refusal_at(), an affiliate code another contact uses, or
+ * a user with the user role leaving it in no group they may edit
+ * (pg_contact_form_keeps_a_group()).
  *
  * @param array $user           the viewer (validate_user())
  * @param array $contact_groups pg_contact_form_all_groups()'s answer
  * @param array $post           with the e-mail address trimmed (pg_contact_form_email())
+ * @param int   $contact_id     the contact saved, 0 for a new one
  * @return array  array('field', 'message') or array()
  */
-function pg_contact_form_problem($user, $contact_groups, $post)
+function pg_contact_form_problem($user, $contact_groups, $post, $contact_id = 0)
 {
     $email_address = pg_contact_form_posted($post, 'email_address');
 
@@ -934,11 +1003,19 @@ function pg_contact_form_problem($user, $contact_groups, $post)
         return $refusal;
     }
 
+    // Refused here, the form comes back with what was typed; the code's own
+    // check at the save (pg_contact_form_affiliate_code()) drew an error page.
+    $refusal = pg_contact_form_affiliate_code_refusal($post, $contact_id, AFFILIATE_PROGRAM == true);
+
+    if ($refusal) {
+        return $refusal;
+    }
+
     $may_edit = function ($group_id) use ($user) {
         return validate_contact_group_access($user, $group_id) == true;
     };
 
-    if (!pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit)) {
+    if (!pg_contact_form_keeps_a_group($user, $contact_groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))) {
         return array('field' => 'contact_groups', 'message' => lang('Please select at least one contact group for the contact') . '.');
     }
 

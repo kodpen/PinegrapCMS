@@ -87,6 +87,14 @@ foreach ($_REQUEST as $key => $value) {
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/contact_list.php');
 require_once(PG_FUNCTIONS_DIR . '/includes/fn/advanced_filters.php');
 
+// An unticked box is not posted: the advanced filters' Update with every
+// group unticked sends no contact_groups, and the old ones stayed checked.
+$sent_groups = pg_contact_list_sent_groups($_GET);
+
+if ($sent_groups !== null) {
+    $_SESSION['software']['view_contacts']['contact_groups'] = $sent_groups;
+}
+
 // The view from the query string. A name the list does not know, or one sent
 // as an array (?filter[]=x), lists like All My Contacts.
 $filter = pg_contact_list_filter_name($_GET['filter'] ?? '');
@@ -835,6 +843,7 @@ if ((($_GET['submit_data'] ?? '') == 'Export Contacts') || pg_list_excel_asked()
                 ' . pg_advanced_filters_head('view_contacts.php?advanced_filters=' . $output_advanced_filters_value . '&filter=' . urlencode($filter), $output_advanced_filters_label, 0) . '
                 <form class="advanced-filter-body disable_shortcut" id="search_advanced" action="view_contacts.php" method="get">
                     <input type="hidden" name="filter" value="' . h($filter) . '">
+                    <input type="hidden" name="contact_groups_sent" value="1">
                     <div class="advanced-filter-scroll"><div class="row">
                         <div class="col-12"><h5 class="pg-group-label mt-7 mb-3">' . lang('Contact Groups') . '</h5></div>
                         <div class="col-12 md:col-12 my-1">

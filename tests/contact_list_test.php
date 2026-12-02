@@ -459,3 +459,50 @@ function test_contact_list_empty_text()
 	pg_assert_same(pg_contact_list_hot_empty(true), pg_contact_list_empty_text('hot_contacts', true, true), 'the hot view keeps its own line');
 	pg_assert_same(pg_contact_list_hot_empty(false), pg_contact_list_empty_text('hot_contacts', false, false), 'the hot view even with no contact');
 }
+
+// The advanced filters' Update with every group unticked posts no
+// contact_groups at all; the form's marker tells it from a request that
+// does not send the groups (a period arrow, the view picker), so the
+// session forgets the groups instead of keeping the old ones.
+function test_contact_list_sent_groups()
+{
+	pg_assert_same(null, pg_contact_list_sent_groups(array('filter' => 'my_subscribers')), 'a request without the form keeps the session');
+	pg_assert_same(array(), pg_contact_list_sent_groups(array('contact_groups_sent' => '1')), 'every box unticked');
+	pg_assert_same(array('4', '[' . lang('None') . ']'), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => array('4', '[' . lang('None') . ']'))), 'the ticked boxes');
+	pg_assert_same(array(), pg_contact_list_sent_groups(array('contact_groups_sent' => '1', 'contact_groups' => 'x')), 'a value that is no list');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_contacts.php');
+	pg_assert_contains('<input type="hidden" name="contact_groups_sent" value="1">', $screen, 'the advanced filters form sends the marker');
+	pg_assert_contains('$sent_groups = pg_contact_list_sent_groups($_GET);', $screen, 'the screen reads it');
+}
+
+// Organize Selected keeps a User's (role 3) contact in one of their groups,
+// as the contact card and the list's groups cell do: the removals that
+// would leave it in none are not made.
+function test_contact_list_organize_removals_keep_a_group()
+{
+	$may_edit = function ($id) { return in_array((string) $id, array('4', '9'), true); };
+
+	pg_assert_same(array('4'), pg_contact_list_organize_removals(array('role' => 2), array('4'), array('4'), $may_edit), 'a manager may leave no group');
+	pg_assert_same(array(), pg_contact_list_organize_removals(array('role' => 3), array('4'), array('4'), $may_edit), 'their only group stays');
+	pg_assert_same(array(), pg_contact_list_organize_removals(array('role' => 3), array('4', '9'), array('4', '9'), $may_edit), 'both of their groups stay');
+	pg_assert_same(array(), pg_contact_list_organize_removals(array('role' => 3), array('4', '7'), array('4'), $may_edit), 'another user\'s group does not keep it for them');
+	pg_assert_same(array('4'), pg_contact_list_organize_removals(array('role' => 3), array('4', '9'), array('4'), $may_edit), 'one of their groups is left');
+	pg_assert_same(array('4'), pg_contact_list_organize_removals(array('role' => 3), array('4', '12'), array('4'), function ($id) { return in_array((string) $id, array('4', '12'), true); }), 'a group of theirs filled by rules, which Organize never changes, keeps it');
+
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	pg_assert_contains('pg_contact_list_organize_removals($user, pg_contact_quick_member_ids($contact_id), $remove_from_contact_groups, $may_edit)', $screen, 'the organize asks it per contact');
+}
+
+// Merge Selected reads each selected contact once: joined to its groups,
+// a contact in two groups was a "duplicate" of itself and was merged with
+// itself (a merge line in the Audit Trail, nothing merged).
+function test_contact_list_merge_selected_reads_each_contact_once()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/edit_contacts.php');
+	$start = strpos($screen, "case 'merge':");
+	$merge = substr($screen, $start, strpos($screen, '= merge_contacts(', $start) - $start);
+
+	pg_assert_true(strpos($merge, 'contacts_contact_groups_xref') === false, 'the merge read has no group join');
+	pg_assert_contains('LEFT JOIN user AS contact_user ON contacts.id = contact_user.user_contact', $merge, 'the account join stays');
+}

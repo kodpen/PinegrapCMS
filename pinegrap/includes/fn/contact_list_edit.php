@@ -223,7 +223,7 @@ function pg_contact_quick_groups_write($user, array $stored, array $chosen, arra
         return validate_contact_group_access($user, $group_id) == true;
     };
 
-    if (!pg_contact_form_keeps_a_group($user, $groups, $post, $may_edit)) {
+    if (!pg_contact_form_keeps_a_group($user, $groups, $post, $may_edit, pg_contact_form_rule_group_kept($user, pg_contact_form_rule_group_ids($contact_id), $may_edit))) {
         return lang('Please select at least one contact group for the contact') . '.';
     }
 

@@ -249,6 +249,37 @@ function pg_contact_list_organized_count(array $moved)
 }
 
 /**
+ * The groups Organize Selected takes one contact out of: all it was asked
+ * to, unless the user has the user role and the contact would be left in
+ * no group they may edit, which takes it out of their reach; then none,
+ * as the contact card and the list's groups cell refuse it
+ * (pg_contact_form_keeps_a_group()). A group filled by rules counts as
+ * kept: Organize never changes one. Pure.
+ *
+ * @param array    $user       the viewer (role)
+ * @param array    $member_ids the ids of every group the contact is in
+ * @param array    $remove_ids the groups to take it out of
+ * @param callable $may_edit   group id => bool (validate_contact_group_access() for $user)
+ * @return array the group ids to take it out of, as text
+ */
+function pg_contact_list_organize_removals($user, array $member_ids, array $remove_ids, $may_edit)
+{
+    $remove_ids = array_values(array_map('strval', $remove_ids));
+
+    if ((int) ($user['role'] ?? 0) != 3) {
+        return $remove_ids;
+    }
+
+    foreach (array_diff(array_map('strval', $member_ids), $remove_ids) as $group_id) {
+        if (call_user_func($may_edit, $group_id)) {
+            return $remove_ids;
+        }
+    }
+
+    return array();
+}
+
+/**
  * The group ids an Organize Selected post names in one field: the dialog
  * posts them as one comma-separated text. Anything else (a field sent as an
  * array) names no group: explode() on it ended the request with a fatal
@@ -322,6 +353,32 @@ function pg_contact_list_clean_groups(array $state, array $group_ids, $may_none)
     }
 
     return $state;
+}
+
+/**
+ * The groups the advanced filters' form sent, read by its marker field
+ * (contact_groups_sent): the ticked ones, array() when every box was
+ * unticked (an unticked box is not posted at all), null for a request
+ * that is not that form and leaves the kept groups as they are. Pure.
+ *
+ * @param array $request the request's values ($_GET)
+ * @return array|null
+ */
+function pg_contact_list_sent_groups(array $request)
+{
+    if (!isset($request['contact_groups_sent'])) {
+        return null;
+    }
+
+    $groups = array();
+
+    foreach ((isset($request['contact_groups']) && is_array($request['contact_groups'])) ? $request['contact_groups'] : array() as $value) {
+        if (is_scalar($value)) {
+            $groups[] = (string) $value;
+        }
+    }
+
+    return $groups;
 }
 
 /**

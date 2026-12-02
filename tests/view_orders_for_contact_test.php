@@ -33,3 +33,14 @@ function test_view_orders_for_contact_shows_the_status()
 	pg_assert_contains('"SELECT id, order_number, total, order_date, status, payment_method, parasut_exported, parasut_invoice_id" . ($paid_at_column_exists ? ", paid_at" : "") . "', $screen, 'the row carries what the badge reads');
 	pg_assert_contains("array('url' => 'view_orders.php', 'columns' => \$quick_edit)", $screen, 'the status changes in place through the orders list\'s answer');
 }
+
+function test_view_orders_for_contact_needs_commerce_rights()
+{
+	$screen = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_orders_for_contact.php');
+
+	// A User (role 3) without the commerce right sees no order list: Edit
+	// Contact hides View Orders from them, and the orders list refuses them.
+	$gate = strpos($screen, 'validate_ecommerce_access($user);');
+	pg_assert_true($gate !== false, 'the screen asks for the commerce right');
+	pg_assert_true($gate < strpos($screen, 'FROM orders'), 'before any order is read');
+}
