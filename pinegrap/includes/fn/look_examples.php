@@ -510,8 +510,9 @@ function pg_look_examples_patterns($prefix = 'light')
  * (pg_pb_render_image_picker()): the head with the title, the count and the
  * quiet buttons, the tiles with the cover first and twice the size, a tile
  * pointed at with its tools, the "Small" mark, the dashed Add tile and the
- * line under the tiles; then the empty card with its buttons inside the
- * dashed area.
+ * line under the tiles; a tile uploading with its bar, a refused tile and
+ * the line's uploaded and removed sentences; then the empty card with its
+ * buttons inside the dashed area.
  *
  * @return array id, title, classes, html
  */
@@ -546,6 +547,25 @@ function pg_look_examples_picture_tiles_pattern()
         . '</div>'
         . '<p class="pg-pics-foot"><i class="bi bi-arrows-move" aria-hidden="true"></i><span>' . h(lang('Drag to change the order. The first picture is the cover.')) . '</span></p>'
         . '</div>'
+        // While files go up and after: a tile with its bar, a failed tile,
+        // and the line's uploaded and removed sentences.
+        . '<div class="pg-card pg-pics pg-look-pad mt-3"><div class="pg-pics-grid">'
+        . $tile('pinegrap-mascot-still.webp', '<span class="pg-pic-mark"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>')
+        . '<div class="pg-pic pg-pic-busy"><img class="pg-pic-img" src="' . h($base . 'icon-512.png') . '" alt="" draggable="false">'
+        . '<span class="pg-pic-prog" role="progressbar" aria-label="' . h(str_replace('{file}', 'mug-side.jpg', lang('Uploading {file}'))) . '" aria-valuemin="0" aria-valuemax="100" aria-valuenow="62">'
+        . '<span class="pg-pic-prog-head"><span class="pg-pic-prog-name">mug-side.jpg</span><span class="pg-pic-prog-num">62%</span></span>'
+        . '<span class="pg-pic-prog-track"><span class="pg-pic-prog-bar" style="width:62%"></span></span></span></div>'
+        . '<div class="pg-pic pg-pic-fail" role="group" aria-label="' . h(lang('Not uploaded')) . '">'
+        . '<b class="pg-pic-fail-title"><i class="bi bi-exclamation-circle" aria-hidden="true"></i><span>' . h(lang('Not uploaded')) . '</span></b>'
+        . '<span class="pg-pic-fail-text">' . h(lang('Sorry, we could not accept your request.')) . '</span>'
+        . '<button type="button" class="pg-button pg-button-quiet pg-button-sm">' . h(lang('Try again')) . '</button>'
+        . '<button type="button" class="pg-icon-button pg-icon-button-sm pg-pic-fail-close" aria-label="' . h(lang('Close')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>'
+        . '<button type="button" class="pg-pic pg-pic-add"><span class="pg-pic-add-icon" aria-hidden="true"><i class="bi bi-plus-lg"></i></span>' . h(lang('Add')) . '</button>'
+        . '</div>'
+        . '<p class="pg-pics-foot is-ok"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><span><b>' . h(str_replace(array('{count}', '{total}'), array('1', '2'), lang('{count} of {total} photos uploaded.'))) . '</b> ' . h(str_replace(array('{before}', '{after}'), array('4.1 MB', '1.2 MB'), lang('Compressed: {before} → {after}'))) . '</span></p>'
+        . '<p class="pg-pics-foot"><i class="bi bi-x-lg" aria-hidden="true"></i><span><b>' . h(str_replace('{file}', 'plug.jpg', lang('{file} removed from this product.'))) . '</b> ' . h(lang('The file stays in the File Manager.')) . '</span>'
+        . '<button type="button" class="pg-button pg-button-ghost pg-button-sm pg-pics-foot-action">' . h(lang('Undo')) . '</button></p>'
+        . '</div>'
         . '<div class="pg-card pg-pics is-empty pg-look-pad mt-3">' . $head(0, '')
         . '<div class="pg-pics-empty"><span class="pg-icon-tile pg-icon-tile-lg pg-tone-blue" aria-hidden="true"><i class="bi bi-images"></i></span>'
         . '<div class="pg-pics-empty-title">' . h(lang('No pictures yet')) . '</div>'
@@ -556,7 +576,7 @@ function pg_look_examples_picture_tiles_pattern()
     return array(
         'id'      => 'pattern-picture-tiles',
         'title'   => lang('Picture tiles'),
-        'classes' => array('.pg-pics', '.is-empty', '.pg-pics-head', '.pg-pics-count', '.pg-pics-head-add', '.pg-pics-grid', '.pg-pic', '.pg-pic-img', '.pg-pic-tools', '.pg-pic-tools-start', '.pg-pic-tools-end', '.pg-pic-tool', '.pg-pic-grip', '.pg-pic-remove', '.pg-pic-marks', '.pg-pic-mark', '.pg-pic-mark-warn', '.pg-pic-add', '.pg-pic-add-icon', '.pg-pics-foot', '.pg-pics-empty'),
+        'classes' => array('.pg-pics', '.is-empty', '.pg-pics-head', '.pg-pics-count', '.pg-pics-head-add', '.pg-pics-grid', '.pg-pic', '.pg-pic-img', '.pg-pic-tools', '.pg-pic-tools-start', '.pg-pic-tools-end', '.pg-pic-tool', '.pg-pic-grip', '.pg-pic-remove', '.pg-pic-marks', '.pg-pic-mark', '.pg-pic-mark-warn', '.pg-pic-add', '.pg-pic-add-icon', '.pg-pics-foot', '.pg-pics-empty', '.pg-pic-busy', '.pg-pic-prog', '.pg-pic-fail', '.pg-pic-fail-close', '.pg-pics-foot-action'),
         'html'    => $html
             . '<p class="pg-text-meta">' . h(lang('From the product screen\'s Pictures card: six tiles across, four from 992 px down, three on a phone; the first is the cover, two by two. The tools show on the tile pointed at or in focus, always on a touch screen; files dropped on the card upload.')) . '</p>',
     );

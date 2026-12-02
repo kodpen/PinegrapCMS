@@ -1,6 +1,6 @@
 ---
 name: picture-tiles-card
-description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker() and its options, the tile markup's two twins, the cover's full picture, the Small mark, what PT2+ change next
+description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_image_picker() and its options, the tile markup's two twins, the cover's full picture, the Small mark, what the next steps change
 ---
 
 ## Where is the card drawn?
@@ -23,7 +23,7 @@ description: The Pictures card as picture tiles (PT1, #12924): pg_pb_render_imag
 - Only after an upload on this screen whose answer carries `too_small` (`markSmall()`); a reload or a pick from the library draws no mark. The facts per tile come with PT3.
 
 ## What is left for the next steps?
-- PT2: `#pg_pb_image_progress` and `#pg_pb_image_notice` (still the old bar and alerts) become tile bars and the line `#pg_pb_pics_foot`; Remove with Undo.
-- PT3: the menu button in `.pg-pic-tools-end` before Remove, `.pg-pic-mark-bad` ("File is gone") is defined but not drawn yet.
+- PT3: the menu button in `.pg-pic-tools-end` before Remove, `.pg-pic-mark-bad` ("File is gone") is defined but not drawn yet; the phone sheet's Move rows.
+- The words the card's script says come from `pg_pb_picture_upload_labels()`, merged into both label lists (product screen and `pg_pb_render_image_picker_assets()`).
 
-Related: docs/memory/plans/product-picture-tiles.md, docs/memory/ui/look-mark-over-picture.md, docs/memory/platform/image-panel-thumbnails.md
+Related: docs/memory/ui/picture-tiles-upload-undo.md, docs/memory/plans/product-picture-tiles.md, docs/memory/ui/look-mark-over-picture.md, docs/memory/platform/image-panel-thumbnails.md

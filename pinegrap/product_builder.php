@@ -3165,7 +3165,7 @@ function pg_pb_picture_upload_labels()
         'pic_not_picture'    => lang('{file} is not a picture.'),
         'pic_too_big'        => lang('{file} is larger than {limit}, the biggest file this server accepts.'),
         'pic_uploading'      => lang('Uploading {file}'),
-        'Dismiss'            => lang('Dismiss'),
+        'Close'              => lang('Close'),
         'Try again'          => lang('Try again'),
         'Undo'               => lang('Undo'),
         'Show'               => lang('Show'),
