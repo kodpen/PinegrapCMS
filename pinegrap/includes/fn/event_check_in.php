@@ -477,7 +477,7 @@ function pg_check_in_rows($sql, array $params)
 
 /** The columns a ticket is read with, its order's and its checker's. */
 define('PG_CHECK_IN_TICKET_COLUMNS', "t.id, t.order_id, t.order_item_id, t.unit, t.product_id, t.calendar_event_id,
-    t.recurrence_number, t.state, t.used_at, t.used_by, orders.order_number, orders.billing_first_name,
+    t.recurrence_number, t.state, t.used_at, t.used_by, orders.order_number, orders.status AS order_status, orders.billing_first_name,
     orders.billing_last_name, user.user_username AS used_by_name,
     (SELECT COUNT(*) FROM event_tickets AS s WHERE s.order_item_id = t.order_item_id) AS line_tickets");
 
@@ -856,7 +856,12 @@ function pg_check_in_answer_text($answer, $ticket, $for = '')
             return array('pill' => lang('Other event'), 'title' => lang('Ticket for another event or date'), 'detail' => trim($for . ' · ' . $name . ' · ' . $order, ' ·'), 'tone' => 'rose');
 
         case 'void':
-            return array('pill' => lang('Voided'), 'title' => lang('Void ticket'), 'detail' => trim(lang('Its order was cancelled.') . ' ' . $order), 'tone' => 'rose');
+            // A refunded return voids its units while the order stands.
+            $why = (is_array($ticket) && isset($ticket['order_status']) && ((string) $ticket['order_status'] !== 'cancelled'))
+                ? lang('It was returned.')
+                : lang('Its order was cancelled.');
+
+            return array('pill' => lang('Voided'), 'title' => lang('Void ticket'), 'detail' => trim($why . ' ' . $order), 'tone' => 'rose');
 
         case 'failed':
             return array('pill' => lang('Not checked in'), 'title' => lang('The ticket could not be checked in'), 'detail' => lang('Scan it again.'), 'tone' => 'rose');
