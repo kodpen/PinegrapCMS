@@ -69,14 +69,16 @@ function pg_ap_id($value)
 }
 
 /**
- * The host of an address, lower-case.
+ * The host of an address, lower-case, without the root's trailing dot:
+ * `spam.example.` resolves to the same server as `spam.example`, so a
+ * domain block must cover both.
  *
  * @param string $url
  * @return string
  */
 function pg_ap_host($url)
 {
-    return strtolower((string) parse_url((string) $url, PHP_URL_HOST));
+    return rtrim(strtolower((string) parse_url((string) $url, PHP_URL_HOST)), '.');
 }
 
 /**

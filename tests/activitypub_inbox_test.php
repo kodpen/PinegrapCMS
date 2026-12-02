@@ -254,6 +254,11 @@ function test_ap_inbox_blocks()
 	pg_assert_true(pg_ap_blocked('https://social.SPAM.example/users/x', $blocks), 'a subdomain');
 	pg_assert_false(pg_ap_blocked('https://notspam.example/users/x', $blocks), 'not a suffix without a dot');
 	pg_assert_false(pg_ap_blocked('', $blocks));
+
+	// A host written with the root's trailing dot is the same host.
+	pg_assert_true(pg_ap_blocked('https://spam.example./users/x', $blocks), 'a trailing dot');
+	pg_assert_true(pg_ap_blocked('https://social.spam.example./users/x#main-key', $blocks), 'a subdomain with a trailing dot');
+	pg_assert_same('spam.example', pg_ap_host('https://Spam.Example.:443/x'));
 }
 
 function test_ap_inbox_follower_from_mastodon_actor()
