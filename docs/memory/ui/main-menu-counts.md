@@ -14,7 +14,7 @@ module: output
 | Orders (10) | red | orders "To ship", every period | `pg_order_to_ship_menu_count()` | "{var:1} order(s) to ship" | To ship |
 | Products (11) | quiet, warning dot | products out of stock | `pg_product_out_of_stock_menu_count()` | "{var:1} product(s) out of stock" | Out of stock |
 | ERP (22) | red | sales invoices past due | `pg_erp_overdue_badge_count()` | "{var:1} document(s) past due" | Overdue |
-| Workspace (23) | red | the person's unread `ws_inbox` rows | `ws_inbox_unread_count()` | "{var:1} new item(s) for you" | the list's Notifications row |
+| Workspace (23) | red | notifications the list places, direct messages, chat | `ws_notice_count()` + direct + chat | "{var:1} new item(s) for you" | the list (`workspace/workspace-notice-places.md`) |
 | Automation flows (26) | quiet, green pulsing dot | flows with a run running or waiting | `ws_flows_running_count()` | "{var:1} flow(s) running now" | none (one screen) |
 
 ## How is each kind drawn?
@@ -28,7 +28,7 @@ module: output
 - A count asks the rule of the list its entry opens, never a looser copy. The ERP count (`pg_erp_overdue_badge_sql()`) counts what Invoices › Overdue shows (`erp_aging_invoices()`): issued by today, past due, and still owed after payments and live returns. Before #12484 an invoice returned in full, which stays issued (`erp_invoice_refresh_paid()`), was counted and not listed.
 
 ## Where is each one told in detail?
-- Forms: `main-menu-forms-unread.md`. Orders: `commerce/orders-list-quick-filters.md`. Products: `main-menu-products-out-of-stock.md`. E-mail: `main-menu-mail-row.md`. Workspace: `notifications-one-inbox.md`, `workspace/workspace-menu-list.md`. Flows: `main-menu-automation-flows-row.md`.
+- Forms: `main-menu-forms-unread.md`. Orders: `commerce/orders-list-quick-filters.md`. Products: `main-menu-products-out-of-stock.md`. E-mail: `main-menu-mail-row.md`. Workspace: `workspace/workspace-notice-places.md`, `notifications-one-inbox.md`. Flows: `main-menu-automation-flows-row.md`.
 
 ## How was the menu checked at the close?
 - 2026-11-28 (#12355), on a `setup_sandbox.sh` instance with five products out of stock: All Orders and Products with the menu expanded and mini at 1440 and 1024 px and the drawer at 390 px, light and dark, by Playwright (`shoot.js` has no 1024 px viewport). The open row's filled tile (`main-menu-open-row.md`) and the Products quiet count read in both themes, no script error. The sandbox had no order to ship, so the red pill was not seen there.
