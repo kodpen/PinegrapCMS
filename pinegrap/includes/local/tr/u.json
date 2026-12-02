@@ -384,6 +384,7 @@
     "Update now": "Şimdi güncelleyin",
     "Update of \"{var}\"": "\"{var}\" güncellemesi",
     "Update status": "Güncelleme",
+    "Update the CA bundle in System Status, or ask the mail provider for a certificate from a known issuer.": "Sistem Durumu'ndan CA paketini güncelleyin ya da e-posta sağlayıcısından bilinen bir yayıncının sertifikasını isteyin.",
     "Update the Smtp settings for the Software Mail Function.": "Yazılım Posta İşlevi için Smtp ayarlarını güncelleyin.",
     "Update the app on every device: an old version can stop syncing after the service is updated.": "Uygulamayı her cihazda güncelleyin: hizmet güncellendikten sonra eski bir sürüm eşitlemeyi bırakabilir.",
     "Update the app: since version 4.2, reminders keep their local time when the clocks change.": "Uygulamayı güncelleyin: 4.2 sürümünden beri hatırlatıcılar saatler değiştiğinde yerel saatlerini koruyor.",

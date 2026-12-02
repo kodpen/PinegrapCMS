@@ -536,7 +536,13 @@ function pg_mail_settings_send_test($liveform)
 
     pg_config_text_save('mail_test_last', pg_mail_test_result_encode(time(), (bool) $result, $reason));
 
-    if ($result && ($transport !== 'smtp') && (pg_mail_connection('system') === null)) {
+    // The server's certificate failed on its port and the other port
+    // verified: the site now sends there (includes/fn/smtp_tls.php).
+    if (pg_smtp_tls_last_repair() !== '') {
+        $liveform->add_notice(h(pg_smtp_tls_last_repair()));
+    }
+
+    if ($result &&($transport !== 'smtp') && (pg_mail_connection('system') === null)) {
         $liveform->add_notice(lang(array('string' => 'Test email accepted by {var:1}. Please check mailbox: {var:2}', 'vars' => array(h($transports[$transport]['label']), h(EMAIL_ADDRESS)))));
         log_activity(lang(array('string' => 'Test email accepted by {var:1}. Mailbox: {var:2}', 'vars' => array($transports[$transport]['label'], EMAIL_ADDRESS))), $_SESSION['sessionusername']);
     } elseif ($result) {
