@@ -84,3 +84,34 @@ function test_confirm_button_dialog_handlers_use_the_panel_dialog()
 	$confirm = confirm_button_dialog_part($js, '    window.pgConfirm = function');
 	pg_assert_contains("'pg-button pg-button-danger'", $confirm, 'a delete is the soft rose button');
 }
+
+// The main button reads the control's words without its icon: a Material
+// Icons glyph is a word the font draws ("delete"), and Edit Country's Delete
+// asked under "deleteDelete" with a button reading the same.
+function test_confirm_button_dialog_label_leaves_icons_out()
+{
+	$js = confirm_button_dialog_js();
+	$fns = confirm_button_dialog_part($js, 'function pgConfirmControlText(');
+	$node = trim((string) @shell_exec('command -v node 2>/dev/null'));
+
+	pg_assert_contains('pgConfirmButtonLabel(pgConfirmControlText(el)', confirm_button_dialog_part($js, 'window.pgConfirmClick = function'));
+
+	if ($node === '') {
+		return;
+	}
+
+	$cases = "function t(v){return {nodeType:3,nodeValue:v};}"
+		. "function e(cls,kids,hidden){return {nodeType:1,className:cls,childNodes:kids,getAttribute:function(n){return n==='aria-hidden'&&hidden?'true':null;}};}"
+		. "console.log(JSON.stringify(["
+		. "pgConfirmControlText(e('btn',[e('material-icons me-3',[t('delete')]),e('pg-btn-label',[t('Delete')])])),"
+		. "pgConfirmControlText(e('btn',[e('material-symbols-outlined',[t('close')]),t(' Remove ')])),"
+		. "pgConfirmControlText(e('btn',[e('bi bi-trash',[t('x')],true),t('Purge')])),"
+		. "pgConfirmControlText(e('btn',[e('',[t('Send ')]),e('badge',[t('3')])]))"
+		. "]));";
+	$file = tempnam(sys_get_temp_dir(), 'pgconfirm');
+	file_put_contents($file, $fns . "\n" . $cases);
+	$out = trim((string) shell_exec(escapeshellarg($node) . ' ' . escapeshellarg($file)));
+	unlink($file);
+
+	pg_assert_same('["Delete"," Remove ","Purge","Send 3"]', $out);
+}

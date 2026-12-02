@@ -15518,6 +15518,35 @@ function pgConfirmButtonLabel(text, value, aria) {
 }
 
 /**
+ * A control's words as a reader hears them: its text without an icon. A
+ * Material Icons glyph is written as a word ("delete") the font draws as a
+ * picture, so textContent read "deleteDelete"; an icon marked aria-hidden
+ * is left out the same way.
+ *
+ * @param {Node} node
+ * @return {string}
+ */
+function pgConfirmControlText(node) {
+
+    var out = '';
+    var kids = (node && node.childNodes) || [];
+
+    for (var i = 0; i < kids.length; i++) {
+        var kid = kids[i];
+
+        if (kid.nodeType === 3) {
+            out += kid.nodeValue;
+        } else if ((kid.nodeType === 1)
+            && !(kid.getAttribute && (kid.getAttribute('aria-hidden') === 'true'))
+            && !/(^|\s)material-(icons|symbols)[\w-]*(\s|$)/.test(String(kid.className || ''))) {
+            out += pgConfirmControlText(kid);
+        }
+    }
+
+    return out;
+}
+
+/**
  * Whether a control's act deletes: the danger tone on it, or a name or value
  * that names a delete (submit_delete, "Delete"). A delete is asked with the
  * soft rose button, anything else with the filled one.
@@ -15601,7 +15630,7 @@ window.pgConfirmClick = function (el, event) {
     event.preventDefault();
     event.stopImmediatePropagation();
 
-    var label = pgConfirmButtonLabel(el.textContent, el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
+    var label = pgConfirmButtonLabel(pgConfirmControlText(el), el.tagName === 'INPUT' ? el.value : '', el.getAttribute('aria-label') || el.getAttribute('title'));
     var parts = pgConfirmQuestionParts(question, label || lang('Confirm'));
     var linkHref = el.getAttribute('data-confirm-link-href');
 
