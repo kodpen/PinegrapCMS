@@ -850,9 +850,29 @@ function pg_page_revisions_sweep_due()
 }
 
 /**
+ * The pages the daily sweep trims: more revisions than the count rule keeps
+ * and one older than the age rule's cutoff. Revision numbers follow time,
+ * so the oldest row is past the kept ones; a page whose rows past them are
+ * all young has nothing to remove and is not picked, which would keep it
+ * among the first 1,000 every day and leave the pages after it untrimmed.
+ *
+ * @param int $keep   pg_page_revisions_retention()['keep']
+ * @param int $cutoff rows created before this go
+ * @return string SQL
+ */
+function pg_page_revisions_sweep_pages_sql($keep, $cutoff)
+{
+    return "SELECT page_id
+         FROM page_revisions
+         GROUP BY page_id
+         HAVING COUNT(*) > " . (int) $keep . " AND MIN(created_at) < " . (int) $cutoff . "
+         LIMIT 1000";
+}
+
+/**
  * The daily pass (job.php): the rows of pages that no longer exist go, then
- * every page that has more revisions than the count rule keeps is trimmed by
- * the age rule. Writes the state file when through.
+ * up to 1,000 pages that have more revisions than the count rule keeps and
+ * one past the age rule's cutoff are trimmed by the age rule. Writes the state file when through.
  *
  * @return array orphans, trimmed (rows removed), pages (trimmed)
  */
@@ -874,12 +894,7 @@ function pg_page_revisions_sweep()
 
     $retention = pg_page_revisions_retention();
 
-    $pages = db_items(
-        "SELECT page_id
-         FROM page_revisions
-         GROUP BY page_id
-         HAVING COUNT(*) > " . (int) $retention['keep'] . "
-         LIMIT 1000");
+    $pages = db_items(pg_page_revisions_sweep_pages_sql($retention['keep'], time() - $retention['days'] * 86400));
 
     foreach ((array) $pages as $row) {
         $removed = pg_page_revisions_trim((int) $row['page_id']);
