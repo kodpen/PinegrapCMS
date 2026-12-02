@@ -520,6 +520,33 @@ function pg_contact_merge_group_opted_out($opt_in)
 }
 
 /**
+ * The mailing lists an imported contact is opted out of: those it is
+ * imported into that another contact with its address left (an opt_in row
+ * of 0). The import makes a new contact without opt_in rows, which the
+ * campaigns read as subscribed, so without these rows the address got a
+ * list's mail again after leaving it. Pure.
+ *
+ * @param array $imported_group_ids the groups the row is imported into
+ * @param array $left_group_ids     subscription groups the address left
+ * @return int[]
+ */
+function pg_contact_import_list_opt_outs(array $imported_group_ids, array $left_group_ids)
+{
+    $left = array_map('intval', $left_group_ids);
+    $out = array();
+
+    foreach ($imported_group_ids as $group_id) {
+        $group_id = (int) $group_id;
+
+        if (($group_id > 0) && in_array($group_id, $left, true) && !in_array($group_id, $out, true)) {
+            $out[] = $group_id;
+        }
+    }
+
+    return $out;
+}
+
+/**
  * Which of the merge's optional columns this site's contacts table has.
  *
  * @return array  column => bool

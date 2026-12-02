@@ -96,3 +96,28 @@ function test_dashboard_v2_card_menu_texts_and_undo()
 	pg_assert_contains('chip.contains(document.activeElement)', $edit, 'and longer while it has the focus');
 	pg_assert_contains('undoClose();', $edit, 'entering edit mode drops a waiting Undo');
 }
+
+// Card settings opens on the card outside edit mode: one function draws
+// the groups for the popover and for edit mode, and each choice in the
+// popover saves the layout at once, as the period pill does.
+function test_dashboard_v2_card_settings_on_card()
+{
+	require_once(PG_FUNCTIONS_DIR . '/includes/dashboard/v2/page_grid.php');
+
+	$grid = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash.js');
+	$edit = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/pg_dash_edit.js');
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/pg_dash.src.css');
+	$strings = pg_dashboard_v2_edit_strings();
+
+	pg_assert_contains('run: run("settings")', $grid, 'the menu\'s Card settings goes to pgDash.edit.settings');
+	pg_assert_contains('settingsGroups(item, panel, false);', $edit, 'edit mode draws the shared groups, width in its tool row');
+	pg_assert_contains('settingsGroups(item, groups, true, function () {', $edit, 'the popover draws the same groups with Width');
+	pg_assert_contains('save(true, null, null, function () {', $edit, 'a popover choice saves at once and the foot says Saved');
+	pg_assert_contains('item.box.setAttribute("data-width", item.entry.w);', $edit, 'Width reflows the grid at once');
+	pg_assert_contains('popClose(true);', $edit, 'entering edit mode closes the popover');
+	pg_assert_contains('.pg-dash-pop.pg-dash-pop-sheet', $css, 'a phone gets the sheet');
+	pg_assert_contains('width: 19.5rem;', $css, 'the popover is 312 px wide');
+	foreach (array('close', 'done', 'saved', 'width', 'narrow', 'medium', 'full') as $key) {
+		pg_assert_true(isset($strings[$key]), 'popover text ' . $key);
+	}
+}

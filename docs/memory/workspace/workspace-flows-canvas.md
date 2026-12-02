@@ -19,8 +19,8 @@ description: The flow canvas (workspace_flows.php, workspace_flow.js): who sees 
 - Over the canvas: the add rail and its list card at the top left, the bottom strip (Undo, Redo, zoom, Fit, Tidy, Data threads, Note, Map), the map card (`workspace-flows-canvas-tools.md`, `-palette.md`, `-tidy-map.md`); the chosen box's card at the right, closed with nothing chosen (`-side-panel.md`, `-name-window.md`).
 - Stage: a layer moved by translate+scale; SVG arrows under the cards, grid 16. Pan: drag the empty canvas, Space, middle button, wheel. Zoom: Ctrl+wheel, pinch, the strip's − % + and Fit (0.25-2).
 - Building: "+" on an arrow (`-add-here.md`), several boxes (`-several-boxes.md`), notes and frames (`-notes-frames.md`). Try (`-trial-canvas.md`), Counts (`-counts-canvas.md`), runs (`-run-view.md`).
-- Run/view access: the live graph read-only, no rail, drag, Publish. Share dialog (⋯): `workspace-flows-shares.md`.
-- Box look: `-box-look.md`; arrow names: `-arrow-names.md`; data threads: `-thread-focus.md`; titles with values, live hint: `-run-notice.md`.
+- Run/view access: read-only, no rail, drag, Publish. Share dialog (⋯): `workspace-flows-shares.md`.
+- Box look: `-box-look.md`; arrows: `-arrow-names.md`; threads: `-thread-focus.md`; values in titles: `-run-notice.md`.
 
 ## How is it saved?
 - 1.5 s after the last change, on blur, Ctrl+S; Publish, Pause, another flow, the way back to the list save first.
@@ -32,7 +32,7 @@ description: The flow canvas (workspace_flows.php, workspace_flow.js): who sees 
 - Tab in arrow order; arrows move 16 (Shift 64), several chosen boxes together; C "Connect to…"; A, /: `-add-here.md`; Delete; Enter: Settings' first field; + − 0; Esc; F6 between the areas. Undo: `workspace-flows-undo.md`.
 
 ## What is the outline view?
-- The bar's List choice, default under 768 px: boxes in arrow order; a box's heading opens its settings and "Connect to…" (`outlineOpen()`), one at a time.
+- The bar's List choice, default under 768 px: boxes in arrow order, headed as the card (`workspace-flows-editor-fit.md`); a heading opens its settings and "Connect to…" (`outlineOpen()`), one at a time.
 
 ## Where is it tested?
 - `tests/workspace_flows_canvas_test.php` (Node), the browser harness by hand (`workspace-flows-canvas-harness.md`).

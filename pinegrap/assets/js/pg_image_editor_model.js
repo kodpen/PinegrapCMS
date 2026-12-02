@@ -5482,6 +5482,20 @@
         });
     }
 
+    // The settings the Save animation dialog shows from kinds (the formats
+    // this browser makes): want (the settings asked for on opening, "Save as
+    // a video…") once kinds holds its format, else the set's own format while
+    // kinds holds it, else GIF. The first draw comes before the video formats
+    // are known, so want is kept, whole, until it can be taken. Answers
+    // { set, want }. Pure.
+    function animShown(set, kinds, want) {
+        if (want && (kinds.indexOf(want.format) >= 0)) {
+            return { set: want, want: null };
+        }
+
+        return { set: (kinds.indexOf(set.format) < 0) ? animSwitch(set, 'gif') : set, want: want || null };
+    }
+
     // Repeat choices: forever (0), once, three times, and the document's own.
     function animLoops(loop) {
         var list = [0, 1, 3];
@@ -5566,7 +5580,7 @@
     }
 
     var RENDER = {
-        ANIM_FORMATS: ANIM_FORMATS, animFormats: animFormats, animSwitch: animSwitch, animLoops: animLoops, animDefaults: animDefaults, animSize: animSize, animEdges: animEdges,
+        ANIM_FORMATS: ANIM_FORMATS, animFormats: animFormats, animSwitch: animSwitch, animShown: animShown, animLoops: animLoops, animDefaults: animDefaults, animSize: animSize, animEdges: animEdges,
         animBitrate: animBitrate, animFrames: animFrames, animSamples: animSamples, animEstimate: animEstimate, animName: animName
     };
 

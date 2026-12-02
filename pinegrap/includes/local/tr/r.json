@@ -2628,6 +2628,7 @@
     "Rule and result records that no offer uses will be permanently deleted.": "Hiçbir teklifin kullanmadığı kural ve sonuç kayıtları kalıcı olarak silinecek.",
     "Rule run": "Kural çalıştı",
     "Rule: Amazon orders": "Kural: Amazon siparişleri",
+    "Rule: TikTok Shop orders": "Kural: TikTok Shop siparişleri",
     "Rule: closed requests": "Kural: kapanmış başvurular",
     "Rule: form submissions": "Kural: form gönderimleri",
     "Rule: incomplete carts": "Kural: tamamlanmamış sepetler",

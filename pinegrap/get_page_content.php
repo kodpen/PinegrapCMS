@@ -2387,14 +2387,14 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                 }
 
                 if ($_pg_sw_structured_data_enabled && !$_pg_sw_product) {
-                    $_pg_sw_active_group = _pg_catalog_listing_resolve_active_group($_pg_sw_listing_widget['product_group_id'], $_pg_sw_page_full);
-                    $_pg_sw_products = _pg_catalog_listing_rss_products($_pg_sw_active_group, 'sort_order', 'DESC', 60);
-                    if (is_array($_pg_sw_products) && count($_pg_sw_products) > 0) {
-                        $_pg_sw_detail_page_id = isset($_pg_sw_listing_widget['cfg']['detail_page_id']) ? (int)$_pg_sw_listing_widget['cfg']['detail_page_id'] : 0;
-                        $_pg_sw_detail_page_name = ($_pg_sw_detail_page_id > 0)
-                            ? (string)db_value("SELECT page_name FROM page WHERE page_id = '" . $_pg_sw_detail_page_id . "' LIMIT 1")
-                            : '';
-                        $_pg_sw_jsonld = _pg_build_catalog_listing_jsonld($_pg_sw_products, $page_name, $_pg_sw_detail_page_name);
+                    // The products the widget showed on the page asked for,
+                    // in its order and number, at the addresses its cards
+                    // link to; nothing when it showed none.
+                    $_pg_sw_shown = pg_jsonld_list_shown($_pg_sw_listing_widget['widget_id']);
+                    $_pg_sw_jsonld = is_array($_pg_sw_shown)
+                        ? _pg_build_catalog_listing_jsonld($_pg_sw_shown['products'], $page_name, $_pg_sw_shown['detail_page_name'])
+                        : null;
+                    if ($_pg_sw_jsonld) {
                         $content = preg_replace(
                             '/<\/head>/i',
                             pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
@@ -2453,6 +2453,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                     pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_jsonld) . "</script>\n"
                         . ($_pg_sw_breadcrumb ? '<script type="application/ld+json">' . pg_jsonld_script_json($_pg_sw_breadcrumb) . "</script>\n" : '')
                         . "<!-- End Structured Data -->\n") . '</head>',
+                    $content,
+                    1
+                );
+            }
+
+            // A form list's records as an ItemList (pg_sw_form_list_jsonld()),
+            // on a page that shows no single record or product of its own.
+            if ($_pg_sw_structured_data_enabled && !$_pg_sw_detail_only && !$_pg_sw_product
+                && function_exists('pg_sw_form_list_jsonld')
+                && !pg_sw_page_widget($page_id, 'form_item_view')
+                && ($_pg_sw_form_list_jsonld = pg_sw_form_list_jsonld($page_id))
+            ) {
+                $content = preg_replace(
+                    '/<\/head>/i',
+                    pg_regex_replacement("\n<!-- Start Structured Data -->\n<script type=\"application/ld+json\">" . pg_jsonld_script_json($_pg_sw_form_list_jsonld) . "</script>\n<!-- End Structured Data -->\n") . '</head>',
                     $content,
                     1
                 );
@@ -2748,20 +2763,17 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
                         }
 
-                        // ── ItemList JSON-LD (2026.4.4) ─────────────────────
+                        // ── ItemList JSON-LD ────────────────────────────────
                         //
-                        // The detail page describes one product; this page IS
-                        // a list, and its markup should say so - the RSS side
-                        // has always treated the two separately, the schema
-                        // side only covered the detail. The widget path has
-                        // emitted ItemList since it was written; this reuses
-                        // its resolver, fetcher and builder verbatim, so a
-                        // legacy catalog page and a widget listing produce the
-                        // same block for the same group.
-                        //
+                        // The products the page lists, as get_catalog() lists
+                        // them while browsing: the group's own products in
+                        // sort order, then name; none while it shows search
+                        // results. Built by the Catalog widget's builder.
                         // Gated up front rather than at the splice: with the
                         // setting off there is no reason to run the queries.
-                        if ((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE)) {
+                        if (((defined('STRUTURED_DATA') == FALSE) || (STRUTURED_DATA == TRUE))
+                            && (pg_catalog_search_term($system_region_properties['page_id'], get_layout_type($system_region_properties['page_id'])) == '')
+                        ) {
                             // The page's own group. Zero has always meant the
                             // top-level group here - the sitemap builder reads
                             // it the same way - and the resolver then follows
@@ -2783,14 +2795,21 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                             }
 
                             $legacy_catalog_group_id = _pg_catalog_listing_resolve_active_group($legacy_catalog_group_id, (string) ($_GET['page'] ?? ''));
-                            $legacy_catalog_products = _pg_catalog_listing_rss_products($legacy_catalog_group_id, 'sort_order', 'DESC', 60);
+                            $legacy_catalog_products = db_items(
+                                "SELECT products.id, products.name, products.short_description, products.address_name
+                                FROM products_groups_xref
+                                INNER JOIN products ON products.id = products_groups_xref.product
+                                WHERE
+                                    (products_groups_xref.product_group = '" . (int) $legacy_catalog_group_id . "')
+                                    AND (products.enabled = '1')
+                                ORDER BY products_groups_xref.sort_order ASC, products.name ASC");
 
-                            if (is_array($legacy_catalog_products) && count($legacy_catalog_products) > 0) {
-                                $jsonld = _pg_build_catalog_listing_jsonld(
-                                    $legacy_catalog_products,
-                                    $system_region_properties['page_name'],
-                                    (string) ($legacy_catalog_info['catalog_detail_page_name'] ?? ''));
+                            $jsonld = _pg_build_catalog_listing_jsonld(
+                                (array) $legacy_catalog_products,
+                                $system_region_properties['page_name'],
+                                (string) ($legacy_catalog_info['catalog_detail_page_name'] ?? ''));
 
+                            if ($jsonld) {
                                 $content = preg_replace(
                                     '/<\/head>/i',
                                     pg_regex_replacement(
@@ -2799,8 +2818,9 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                         . "\n<!-- End Structured Data -->\n") . '</head>',
                                     $content,
                                     1);
-                                unset($jsonld);
                             }
+
+                            unset($jsonld);
                         }
 
                         break;

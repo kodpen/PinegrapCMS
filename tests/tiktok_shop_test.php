@@ -403,3 +403,14 @@ function test_tiktok_shop_category_attributes_become_attribute_rows()
 	pg_assert_false($result['ok']);
 	pg_assert_same(array(), $calls, 'an id that is not a number is never sent');
 }
+
+// The setup lines end with the Privacy centre rule and TikTok's 30 days
+// after the authorization ends: a revoked authorization starts nothing.
+function test_tiktok_shop_setup_names_the_privacy_rule()
+{
+	$setup = pg_tiktok_shop_provider()['setup'];
+	$last = $setup[count($setup) - 1];
+	pg_assert_contains('Switch on the rule TikTok Shop orders in Contacts › Privacy centre › Retention rules', $setup[count($setup) - 2], 'the rule\'s place');
+	pg_assert_contains('within 30 days after the authorization ends', $last, 'TikTok\'s clause');
+}
+

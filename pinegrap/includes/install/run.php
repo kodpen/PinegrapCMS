@@ -1,0 +1,311 @@
+<?php
+/**
+ * Pinegrap - Enterprise Website Platform
+ *
+ * The installer's run, its result and the restore way (install/index.php):
+ * the run area that takes the Summary's place (what runs now, a bar, the
+ * steps as a list ticking live, the result), the success block with its one
+ * primary action, the backups on the server as rows with one chosen and the
+ * backup upload as a drop area under them. What the form posts and how the
+ * run streams are unchanged.
+ *
+ * @author      Erdal Güral (Kodpen)
+ * @link        https://kodpen.com
+ * @copyright   2017–2026 Kodpen
+ * @license     https://opensource.org/licenses/mit-license.html MIT License
+ */
+
+if (!defined('PG_FUNCTIONS_DIR')) {
+    exit;
+}
+
+// The run area: hidden until Install (or the upgrade) starts it. The page's
+// script fills #pg_run_console with one row a step as the stream reports it
+// and puts the result into #pg_run_result.
+function pg_install_ui_run()
+{
+    return '<div class="d-none pg-install-run" id="pg_run_area" tabindex="-1" role="region" aria-label="' . h(lang('Progress')) . '">'
+        . '<div class="pg-install-run-now">'
+        . '<span class="pg-install-run-text" id="pg_run_now" role="status">' . h(lang('Please Wait')) . '</span>'
+        . '<span class="pg-text-meta" id="pg_run_percent">%0</span>'
+        . '</div>'
+        . '<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_run_bar" style="width:0;"></div></div>'
+        . '<ul class="pg-install-check-list pg-install-run-list" id="pg_run_console" aria-label="' . h(lang('Installation steps')) . '"></ul>'
+        . '<div id="pg_run_result" tabindex="-1"></div>'
+        . '</div>';
+}
+
+// One step of the run as a row of the list: a check (a warning or an error
+// mark with its hidden word), the step's name, what it did and the seconds.
+// The page's script draws the same row (pg_install_stream_step()).
+function pg_install_ui_run_row($label, $detail, $seconds, $state = 'ok')
+{
+    $state = in_array($state, array('ok', 'warning', 'error'), true) ? $state : 'ok';
+    $icons = array('ok' => 'bi-check-circle-fill', 'warning' => 'bi-exclamation-triangle-fill', 'error' => 'bi-x-circle-fill');
+    $words = array('ok' => '', 'warning' => lang('Warning'), 'error' => lang('Error'));
+
+    return '<li class="pg-install-check pg-install-check-' . $state . '">'
+        . '<i class="bi ' . $icons[$state] . '" aria-hidden="true"></i>'
+        . (($words[$state] !== '') ? '<span class="visually-hidden">' . h($words[$state]) . ': </span>' : '')
+        . '<div class="pg-install-check-text"><span>' . h($label) . '</span>'
+        . (((string) $detail !== '') ? '<div class="pg-field-help">' . h($detail) . '</div>' : '')
+        . '</div>'
+        . '<span class="pg-text-meta">' . h(number_format((float) $seconds, 1)) . ' s</span>'
+        . '</li>';
+}
+
+// The result of a finished run: the green Result line with what was done,
+// a line about the administrator, the actions ($actions, the primary one
+// first) and the notes under them. .pg-install-done is what the design
+// template's second half hides while it runs.
+function pg_install_ui_result($title, $line, $person, $actions, $notes)
+{
+    $output_notes = '';
+
+    foreach ($notes as $note) {
+        $output_notes .= '<p class="pg-field-help">' . $note . '</p>';
+    }
+
+    return '<div class="pg-install-done pg-install-result">'
+        . '<div class="pg-result" role="status">'
+        . '<span class="pg-icon-tile pg-icon-tile-lg pg-tone-teal" aria-hidden="true"><i class="bi bi-check-lg"></i></span>'
+        . '<div><span class="pg-result-title">' . h($title) . '</span>'
+        . (((string) $line !== '') ? '<span class="pg-result-line">' . h($line) . '</span>' : '')
+        . '</div></div>'
+        . (((string) $person !== '') ? '<p class="pg-install-result-person"><i class="bi bi-person-check" aria-hidden="true"></i> ' . h($person) . '</p>' : '')
+        . $actions
+        . $output_notes
+        . '</div>';
+}
+
+// A run that stopped: the red notice with what stopped it ($title), the
+// step's message and what to do ($body, markup), then the way on ($actions:
+// Try again first). The page's script draws the same from the progress file.
+function pg_install_ui_fault($title, $body, $actions)
+{
+    return '<div class="pg-install-fault">'
+        . '<div class="alert theme-danger d-flex gap-3 align-items-start mb-0" role="alert">'
+        . '<i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>'
+        . '<div class="flex-grow-1"><b>' . h($title) . '</b>' . $body . '</div>'
+        . '</div>'
+        . pg_install_ui_result_actions($actions)
+        . '</div>';
+}
+
+// The result's actions: the primary one, then the quiet ones.
+function pg_install_ui_result_actions($primary, $quiet = '')
+{
+    return '<div class="pg-install-result-actions">' . $primary . $quiet . '</div>';
+}
+
+// What a backup's row says under its name: when it was taken, its size and
+// the software version it was taken with, or why it cannot be restored.
+function pg_install_ui_backup_line($backup)
+{
+    if (empty($backup['installable'])) {
+        return (string) $backup['problem'];
+    }
+
+    $parts = array();
+
+    if (!empty($backup['modified'])) {
+        $parts[] = date('d.m.Y H:i', (int) $backup['modified']);
+    }
+
+    if (isset($backup['size']) && ((string) $backup['size'] !== '')) {
+        $parts[] = (string) $backup['size'];
+    }
+
+    if (isset($backup['version']) && ((string) $backup['version'] !== '')) {
+        $parts[] = lang('Version') . ' ' . $backup['version'];
+    }
+
+    return implode(' · ', $parts);
+}
+
+// The backups on the server as rows, one chosen: each row is a radio whose
+// value is the folder (or archive) the installation restores. A backup that
+// cannot be restored is a disabled row saying why. $selected is the folder
+// chosen, '' for none.
+function pg_install_ui_backup_rows($backups, $selected)
+{
+    if (count($backups) === 0) {
+        return '<div class="pg-group-label" id="pg_backups_heading">' . h(lang('Backups on this server')) . '</div>'
+            . '<p class="pg-field-help" id="pg_backups_none">' . h(lang('There is no backup on this server yet.')) . '</p>';
+    }
+
+    $rows = '';
+    $number = 0;
+
+    foreach ($backups as $backup) {
+        $number++;
+        $id = 'pg_backup_' . $number;
+        $usable = !empty($backup['installable']);
+        $chosen = $usable && ((string) $backup['folder'] === (string) $selected);
+
+        $rows .= '<div class="pg-source pg-install-backup' . ($chosen ? ' selected' : '') . ($usable ? '' : ' disabled') . '" data-source="backup" data-folder="' . h($backup['folder']) . '">'
+            . '<input type="radio" class="pg-choice-input radio" name="pg_source_choice" value="backup" id="' . $id . '" aria-describedby="' . $id . '_line"' . ($chosen ? ' checked' : '') . ($usable ? '' : ' disabled') . '>'
+            . '<label class="pg-install-backup-text" for="' . $id . '">'
+            . '<span class="pg-list-row-title">' . h($backup['folder']) . '</span>'
+            . '<span class="pg-text-meta" id="' . $id . '_line">' . h(pg_install_ui_backup_line($backup)) . '</span>'
+            . '</label>'
+            . '</div>';
+    }
+
+    return '<div class="pg-group-label" id="pg_backups_heading">' . h(lang('Backups on this server')) . '</div>'
+        . '<div class="pg-card-inner pg-install-backups" role="radiogroup" aria-labelledby="pg_backups_heading">' . $rows . '</div>';
+}
+
+// The backup upload under the rows: a drop area with the archive field, the
+// server's limit and the button that uploads and extracts it, after which
+// the backup is one of the rows. $limit is in bytes.
+function pg_install_ui_backup_drop($limit, $limit_label)
+{
+    return '<div class="pg-drop pg-install-drop" id="pg_zip_area">'
+        . '<i class="bi bi-file-earmark-zip" aria-hidden="true"></i>'
+        . '<label class="pg-list-row-title" for="backup_zip">' . h(lang('Upload a backup archive')) . '</label>'
+        . '<span class="pg-field-help" id="backup_zip_help">' . h(lang(array('string' => 'Only .zip files, and the server accepts at most {var:1}.', 'vars' => $limit_label))) . '</span>'
+        . '<input type="file" name="backup_zip" id="backup_zip" accept=".zip,application/zip" class="pg-install-drop-file" aria-describedby="backup_zip_help" data-limit="' . (int) $limit . '">'
+        . '<div class="pg-field-help pg-field-error d-none" id="pg_zip_too_large" role="alert"></div>'
+        . '<button type="submit" class="pg-button pg-button-quiet pg-button-sm" name="submit_backup_zip" value="1" formnovalidate><i class="bi bi-upload" aria-hidden="true"></i>' . h(lang('Upload and Extract')) . '</button>'
+        . '<p class="pg-field-help">' . h(lang('The archive has to contain a folder with sql.sql inside it, otherwise nothing is extracted. Paths in the archive are trimmed, so a prepared file cannot write outside of the backups folder.')) . '</p>'
+        . '</div>';
+}
+
+// The software version a backup's database dump was taken with, read from
+// its config table's CREATE TABLE (the column's place) and its INSERT row.
+// $lines gives the dump's lines in order; '' when the dump does not say.
+function pg_install_backup_version_from_lines($lines)
+{
+    $columns = null;
+    $in_config = false;
+
+    foreach ($lines as $line) {
+        if ($columns === null) {
+            if (strpos($line, 'CREATE TABLE `config` (') === 0) {
+                $in_config = true;
+                $columns = array();
+            }
+
+            continue;
+        }
+
+        if ($in_config) {
+            if (preg_match('/^\s*`([^`]+)`\s/', $line, $match) === 1) {
+                $columns[] = $match[1];
+
+                continue;
+            }
+
+            $in_config = false;
+        }
+
+        if (strpos($line, 'INSERT INTO `config` VALUES (') !== 0) {
+            continue;
+        }
+
+        $place = array_search('version', $columns, true);
+
+        if ($place === false) {
+            return '';
+        }
+
+        $values = pg_install_sql_row_values(substr($line, strlen('INSERT INTO `config` VALUES (')));
+
+        return (isset($values[$place]) && (preg_match('/^\d{4}\.\d{1,2}\.\d+$|^\d+(\.\d+)+$/', (string) $values[$place]) === 1)) ? (string) $values[$place] : '';
+    }
+
+    return '';
+}
+
+// The values of one row of an INSERT, from just after its "(" to its ")":
+// quoted strings unescaped, NULL as null, the rest as written.
+function pg_install_sql_row_values($text)
+{
+    $values = array();
+    $length = strlen($text);
+    $index = 0;
+
+    while ($index < $length) {
+        if ($text[$index] === "'") {
+            $value = '';
+            $index++;
+
+            while ($index < $length) {
+                $character = $text[$index];
+
+                if ($character === '\\' && ($index + 1 < $length)) {
+                    $value .= $text[$index + 1];
+                    $index += 2;
+
+                    continue;
+                }
+
+                if ($character === "'") {
+                    if (($index + 1 < $length) && ($text[$index + 1] === "'")) {
+                        $value .= "'";
+                        $index += 2;
+
+                        continue;
+                    }
+
+                    $index++;
+
+                    break;
+                }
+
+                $value .= $character;
+                $index++;
+            }
+
+            $values[] = $value;
+        } else {
+            $end = $index;
+
+            while (($end < $length) && ($text[$end] !== ',') && ($text[$end] !== ')')) {
+                $end++;
+            }
+
+            $raw = trim(substr($text, $index, $end - $index));
+            $values[] = (strtoupper($raw) === 'NULL') ? null : $raw;
+            $index = $end;
+        }
+
+        if (($index >= $length) || ($text[$index] === ')')) {
+            break;
+        }
+
+        // the comma between two values
+        $index++;
+    }
+
+    return $values;
+}
+
+// The version a backup folder's sql.sql was taken with. The config table
+// comes early in a dump; the reading stops after $max_lines lines so a large
+// dump does not hold up the screen.
+function pg_install_backup_version($sql_path, $max_lines = 20000)
+{
+    $handle = @fopen($sql_path, 'rb');
+
+    if ($handle === false) {
+        return '';
+    }
+
+    $reader = function () use ($handle, $max_lines) {
+        $count = 0;
+
+        while (($count < $max_lines) && (($line = fgets($handle)) !== false)) {
+            $count++;
+
+            yield rtrim($line, "\r\n");
+        }
+    };
+
+    $version = pg_install_backup_version_from_lines($reader());
+
+    fclose($handle);
+
+    return $version;
+}

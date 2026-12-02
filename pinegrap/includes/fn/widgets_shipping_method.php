@@ -153,7 +153,8 @@ function _pg_sm_items_html($ship_to_id, $order_id, $country, $state)
 // Currency picker: the currency_id select and the currency_update button
 // (pg_sw_currency_picker()), shown by has_currency_choice.
 // Flags: pg_sm_flags(). Errors: liveform 'shipping_method'.
-// cfg: next_page_id (else the classic page's own, else the handler's).
+// cfg: next_page_id (else the classic page's own, else the page found by
+// pg_checkout_next_page_id()).
 function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = array(), $mode = 'preview')
 {
     $widget_id = (int)$widget_id;
@@ -171,6 +172,9 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     if ($next_page_id <= 0 && $page_id > 0) {
         $next_page_id = (int)db_value("SELECT next_page_id FROM shipping_method_pages WHERE page_id = '" . (int)$page_id . "'");
     }
+    // Not set, deleted or in the Recycle Bin: the billing information page
+    // is found instead (pg_checkout_next_page_id()).
+    $next_page_id = pg_checkout_next_page_id('shipping_method', $page_id, $next_page_id);
     if ($next_page_id > 0 && $mode !== 'background') {
         // The cart sends the visitor on to the billing step from here.
         $_SESSION['ecommerce']['billing_information_page_id'] = $next_page_id;
@@ -197,6 +201,11 @@ function _render_system_widget_shipping_method($tree_json, $widget_id, $cfg = ar
     $multi = defined('ECOMMERCE_RECIPIENT_MODE') && ECOMMERCE_RECIPIENT_MODE === 'multi-recipient';
 
     $lf = new liveform('shipping_method');
+    // Staff are told when the step has nowhere to go on to.
+    if ($mode !== 'background') {
+        $next_warning = pg_checkout_next_page_staff_warning($next_page_id);
+        if ($next_warning !== '') $lf->add_warning($next_warning);
+    }
     $methods = array();
     $none_message = '';
     $arrival = '';

@@ -113,3 +113,17 @@ function test_mail_queue_sent_app_ties()
 	unset($record['sent_app']);
 	pg_assert_false(strpos(pg_list_row_html(pg_messages_sends_row($record, $now)), 'pg-tone-violet') !== false, 'none for a mail of the panel');
 }
+
+// A failed query ends the request (pg_db_run()), so Communication › Sends
+// reads ws_mail_items.sent_app_id only once the 2026.11.0 step added it;
+// before, a page with a Workspace mail stopped at "Query failed".
+function test_mail_queue_sent_apps_waits_for_the_column()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/mail_queue_list.php');
+	$start = strpos($source, 'function pg_mail_queue_sent_apps(');
+	$body = substr($source, $start, strpos($source, "\n}\n", $start) - $start);
+	$guard = strpos($body, "pg_schema_has('ws_mail_items', 'sent_app_id')");
+
+	pg_assert_true($guard !== false, 'the column is asked for');
+	pg_assert_true(($guard !== false) && ($guard < strpos($body, 'SELECT id, outbox_id, sent_app_id')), 'before it is read');
+}

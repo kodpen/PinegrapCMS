@@ -992,12 +992,15 @@ function pg_bundle_check_inventory($liveform, $order_id, $bundle_ids)
 /**
  * Put back the components a sold bundle line took, from the contents it was
  * sold with (order_item_components), so an edit of the bundle since then
- * changes nothing. A component that no longer tracks stock is skipped.
+ * changes nothing. Each component gives what it took
+ * (pg_stock_taken_put_back()) to the location saved on the order, recorded
+ * on its row (pg_stock_put_back_units()). A component that no longer tracks
+ * stock is skipped. Called by pg_order_stock_put_back().
  *
  * @param int    $order_item_id
  * @param int    $quantity bundles to put back
  * @param string $source   the writer, for pg_product_stock_changed()
- * @return bool false when the line was not sold as a bundle
+ * @return int|false the units put back; false when the line was not sold as a bundle
  */
 function pg_bundle_return_stock($order_item_id, $quantity, $source)
 {
@@ -1007,7 +1010,7 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source)
 
     $taken_column = pg_stock_taken_ready('order_item_components') ? 'order_item_components.stock_taken' : 'NULL AS stock_taken';
     $components = db_items(
-        "SELECT order_item_components.id, order_item_components.product_id, order_item_components.quantity, " . $taken_column . ", products.inventory, products.inventory_quantity
+        "SELECT order_item_components.id, order_item_components.product_id, order_item_components.quantity, " . $taken_column . ", products.inventory
         FROM order_item_components
         INNER JOIN products ON products.id = order_item_components.product_id
         WHERE order_item_components.order_item_id = '" . (int) $order_item_id . "'");
@@ -1019,14 +1022,14 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source)
     // With stock locations the units go back where the order took them:
     // the location saved on the order, the default when it names none.
     $location_id = pg_stock_order_item_location($order_item_id);
+    $ref = (string) db_value("SELECT orders.order_number FROM order_items INNER JOIN orders ON orders.id = order_items.order_id WHERE order_items.id = '" . (int) $order_item_id . "'");
+    $put_back = 0;
 
     foreach ($components as $component) {
         if ((string) $component['inventory'] !== '1') {
             continue;
         }
 
-        $product_id = (int) $component['product_id'];
-        $before = (int) $component['inventory_quantity'];
         // Only what the sale took goes back (stock_taken); nothing taken,
         // nothing written and nothing announced.
         $units = pg_stock_taken_put_back($component['stock_taken'], max(1, (int) $component['quantity']) * max(0, (int) $quantity));
@@ -1035,30 +1038,10 @@ function pg_bundle_return_stock($order_item_id, $quantity, $source)
             continue;
         }
 
-        $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'return', 'order_item:' . (int) $order_item_id);
-        $location = null;
-
-        if ($written === null) {
-            db("UPDATE products SET inventory_quantity = inventory_quantity + '" . $units . "' WHERE id = '" . $product_id . "'");
-        } elseif ($written['ok']) {
-            $before = (int) $written['total_before'];
-            $location = array(
-                'id'       => (int) $written['location_id'],
-                'name'     => pg_stock_location_name($written['location_id']),
-                'quantity' => (int) $written['after'],
-            );
-        }
-
-        if (($written === null) || $written['ok']) {
-            pg_stock_taken_returned('order_item_components', $component['id'], $units);
-        }
-
-        db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0)");
-
-        pg_product_stock_changed($product_id, $before, null, $source, $location);
+        $put_back += pg_stock_put_back_units('order_item_components', $component['id'], $component['product_id'], $units, $location_id, $source, $ref);
     }
 
-    return true;
+    return $put_back;
 }
 
 /**

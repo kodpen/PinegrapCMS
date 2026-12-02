@@ -12,6 +12,7 @@ module: widgets_shipping_address
 - In the page's `shipping_address_and_arrival_pages` row, which the handler reads (`address_type`, `form`, `next_page_id`). A page of the classic type keeps its row; any other page gets one at render (`INSERT IGNORE`, `page_id` is unique), as the express order widget does.
 - The handler takes a page of the classic type or one with a row (its page query).
 - Widget settings `next_page_id`, `address_type`, `address_type_page_id` are written into the row only when the widget has the key (`pg_sa_page_row_changes()`); a next page of 0 changes nothing. So a converted classic page keeps what its own screen stored.
+- A next page that is 0, deleted or binned: the handler finds the shipping method page itself, else sends the visitor back with an error; staff see a warning on the widget ([[checkout-step-next-page]], #12916).
 
 ## Which recipient does it accept?
 - The classic refusals (`pg_sa_recipient_problem()`): not found, order complete or exported, no order in the session, another order. On the live page each is `output_error()` with the classic words.

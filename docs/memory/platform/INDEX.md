@@ -139,6 +139,7 @@
 - install-owed-design-day.md: A design template an installation still owes is given up after a day, with a warning line, instead of being installed over a site worked on since (bug hunt, installer continued run)
 - install-owed-panel.md: A design template stays owed while its note waits (the state and continue_id are kept, a cut last request gets a new key); the panel sends an administrator once a session to the installer's owed run
 - install-owed-steps.md: A new installation's last steps are owed in its state, run once by the door that finishes the versions; a waiting template note keeps the state; the panel sends to the run (#12603, #12632) [decision: here]
+- install-run-screen.md: The installer's run, result and restore way (ND6): steps ticking in the Summary's place, one success block, a fault with Try again, backups as rows over a drop area
 - install-screen-frame.md: The installer's frame (ND4): top bar and language menu, step line, 720 px column, Language tiles and server checks, Database Continue tests the connection, Summary rows with Change
 - install-site-name.md: The installer's "Site name" field on the Administrator step (2026-11-28): its check, the two config values it writes, when it is not asked
 - iys-client.md: İYS client (PR #1895): account in connect_apps iys, dry run, daily push of e-mail consent answers and pull of refusals, contacts.iys_email_status, campaign filter [decision: decisions-made-data.md]
@@ -321,7 +322,8 @@
 - speculation-prefetch.md: Speculation Rules prefetch of menu links (2026.11.0, 11.0.127, #3184): what the block lists, what is left out, who gets none, the Features switch, counting and the page cache [decision: decisions-made-product-4.md]
 - starter-site-defaults.md: Starter dump defaults (empty AddThis code, no Twitter feeds, Turkish title and arrival name) and the scheduled jobs a new install switches on (search index, structure, accessibility). [decision: decisions-made-product-8.md, decisions-made-product-99.md]
 - stored-file-name-upload-rule.md: prepare_file_name() applies the upload rule (pg_upload_neutralize_name()) after the 100-character cut, so a cut never leaves a refused extension such as .php
-- structured-data-open-graph.md: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers, SEO card key. [decision: decisions-made-product-137.md, decisions-made-seo.md]
+- structured-data-open-graph.md: Rules for JSON-LD and Open Graph (2026.4.4): no invented data, json_encode only, custom JSON-LD, merchant parts, OG image resolvers. [decision: decisions-made-product-137.md, decisions-made-seo.md]
+- structured-data-switch.md: The structured data switch (config.strutured_data): where it sits, when JSON-LD is not emitted, and that a new installation starts with it on [decision: here]
 - system-status-ca-bundle.md: The "CA Store" and "CA Certificate Bundle" system status checks - which store outbound TLS verifies against and why, the probe from System Status, the bundle age, thresholds, weights and cache.
 - system-status-check-rules.md: System Status rules - a check row and its button share one read, the cache dropped by pg_system_status_forget() after a save, per-check detail boxes, confirm tiles on buttons.
 - system-status-payment-mode.md: The "Payment Mode" System Status row - a switched-on payment way in test on a live shop, by the set-up card's own rule; when it is drawn, what it names, which saves drop the cache [decision: here]

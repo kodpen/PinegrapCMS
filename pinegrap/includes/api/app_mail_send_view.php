@@ -69,7 +69,9 @@ function api_app_mail_send_sent_today($app_ids) {
 
 	$counts = array();
 
-	if (!$app_ids) {
+	// The column may follow the application's in a later pass of the
+	// 2026.11.0 step; a failed query would end the request.
+	if (!$app_ids || !pg_schema_has('ws_mail_items', 'sent_app_id')) {
 		return $counts;
 	}
 
@@ -189,8 +191,8 @@ function api_app_mail_send_section_html($id_prefix) {
 								</div>
 								<div class="pg-text-meta" id="' . $p . '_line" data-mail-line>' . lang('Off: it keeps drafts, and a person sends them.') . '</div>
 								<div class="pg-text-meta" id="' . $p . '_reason" data-mail-reason hidden>' . lang('Choose Write for "Send e-mail" in the permissions above first.') . '</div>
+								<button type="button" class="pg-button pg-button-quiet pg-button-sm mt-2" data-mail-change hidden>' . lang('Change') . '</button>
 							</div>
-							<button type="button" class="pg-button pg-button-quiet pg-button-sm" data-mail-change hidden>' . lang('Change') . '</button>
 							<input type="checkbox" class="pg-switch" role="switch" id="' . $p . '_on" data-mail-switch aria-describedby="' . $p . '_line ' . $p . '_reason">
 						</div>
 					</div>
@@ -308,19 +310,22 @@ function api_app_mail_send_script($person) {
 	}
 
 	// The row\'s line and buttons from its hidden fields; the switch is
-	// disabled while the form gives no Write to "Send e-mail".
+	// disabled while the form gives no Write to "Send e-mail". Without it the
+	// save writes the columns off, so the row reads Off; the fields keep the
+	// choice for Write chosen again.
 	function paint(section) {
 		var on = field(section, "on").value === "1";
 		var form = section.closest("form");
 		var scope = form ? form.querySelector("[name=\'scope[workspace_mail]\']:checked") : null;
 		var may = !!scope && scope.value === "write";
+		var shown = on && may;
 		var toggle = section.querySelector("[data-mail-switch]");
-		toggle.checked = on;
+		toggle.checked = shown;
 		toggle.disabled = !may || section.dataset.locked === "1";
 		section.querySelector("[data-mail-reason]").hidden = may;
-		section.querySelector("[data-mail-change]").hidden = !on || toggle.disabled;
+		section.querySelector("[data-mail-change]").hidden = !shown || toggle.disabled;
 		var line = section.querySelector("[data-mail-line]");
-		line.textContent = on
+		line.textContent = shown
 			? fill(TEXT.on, [boxIds(field(section, "boxes").value).map(function (id) { return BOXES[id]; }).join(", "),
 				section.dataset.sent || "0", field(section, "daily").value])
 			: TEXT.off;

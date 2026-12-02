@@ -24,5 +24,5 @@ module: tiktok_shop
 - Shipping type TIKTOK: the item's `tracking_number` and provider name come in as `tracking` (source marketplace). A SELLER package's number is never read back.
 
 ## What is open?
-- Buyers' data: TikTok's TSP Security and Data Protection Policy 18.1 (effective 20 December 2026, read 2026-12-02) keeps buyers' order data no longer than 30 days after delivery. Architect (2026-12-02): a Privacy centre rule `tiktok_shop_orders` built as `amazon_orders` in its own step TT5b; a revoked authorization starts nothing.
+- Buyers' data: TikTok's TSP Security and Data Protection Policy 18.1 keeps buyers' order data no longer than 30 days after delivery: the Privacy centre rule `tiktok_shop_orders` (`commerce/tiktok-shop-privacy-rule.md`).
 - Shipment: `tiktok-shop-shipment.md`. Not tried live. Unverified: district levels by market, the buyer e-mail's relay domain. Fixtures `tests/fixtures/tiktok_shop/orders-*.json`, tests `tests/tiktok_shop_orders_test.php`. Built in TT5 of `plans/sales-channels-global-steps.md`.

@@ -192,3 +192,15 @@ function test_api_form_reply_mcp_guidance()
 	pg_assert_contains('dry_run', $guidance, 'rehearse first');
 	pg_assert_same('forms_submission_reply', pg_mcp_tool_name('forms.submission_reply'), 'the tool name');
 }
+
+// The consent screen's Forms row says what forms:write lets an application
+// do: since the create and delete routes it adds and deletes records, so the
+// person granting it is told so.
+function test_api_forms_consent_line_names_what_writing_does()
+{
+	$groups = api_scope_groups();
+	$text = api_settings_group_text('forms', $groups['forms']);
+
+	pg_assert_contains('adds', $text[1], 'a new record');
+	pg_assert_contains('deletes', $text[1], 'a deleted record');
+}

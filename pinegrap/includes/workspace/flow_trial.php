@@ -402,7 +402,7 @@ function ws_flow_trial_record($viewer, $flow, $start, $owner, $data)
  * @param array $data run_id or contact_id (the record, optional), outcomes (ws_flow_trial_outcomes_read())
  * @return array ok, error, status, field; record (type, id; null), steps
  *               (node_id, kind, label, name, status, outcome, choices, said,
- *               refusal, texts, empty, next, values), skipped, state
+ *               refusal, texts, empty, idle, next, values), skipped, state
  */
 function ws_flow_trial($viewer, $flow, $data)
 {
@@ -482,6 +482,7 @@ function ws_flow_trial($viewer, $flow, $data)
             'refusal' => !empty($tried['ok']) ? (string) $tried['refusal'] : (string) $tried['error'],
             'texts'   => (array) ($tried['texts'] ?? array()),
             'empty'   => (array) ($tried['empty'] ?? array()),
+            'idle'    => !empty($tried['idle']) && ($step['status'] === 'done'),
             'next'    => (array) ($tried['next'] ?? array()),
             'values'  => array_map(function ($value) {
                 return is_scalar($value) ? (string) $value : '';

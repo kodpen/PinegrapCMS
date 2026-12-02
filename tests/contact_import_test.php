@@ -162,3 +162,14 @@ function test_contact_import_affiliate_code_taken()
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/import_users.php');
 	pg_assert_contains('pg_import_affiliate_code(', $source, 'the user importer checks the code');
 }
+
+// An imported row whose address left a mailing list keeps that refusal in
+// each list it is imported into; a list nobody with the address left, or a
+// left list it is not imported into, writes nothing.
+function test_contact_import_list_opt_outs_kept()
+{
+	pg_assert_same(array(8), pg_contact_import_list_opt_outs(array(8, 21), array(8, 9)), 'left list 8 imported into');
+	pg_assert_same(array(), pg_contact_import_list_opt_outs(array(21), array(8)), 'left list not imported into');
+	pg_assert_same(array(), pg_contact_import_list_opt_outs(array(8), array()), 'no list left');
+	pg_assert_same(array(8), pg_contact_import_list_opt_outs(array('8'), array('8', '8')), 'ids as strings, once');
+}

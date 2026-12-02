@@ -10,7 +10,9 @@ module: app_mail_send
 - Owner (2026-12-01): a key allowed to may send to any address, new mails and answers; "answers only" would not stop a leak and would read as safe (`workflow/decisions-made-product-130.md`). Built in #12725 (gate), #12790 (screen), #12845 (what is seen).
 
 ## What does the gate do?
-- `ws_api_mail_send_gate($box_id)` (`includes/workspace/api_mail.php`): a device session or an OAuth connection (`api_current_device()` set) passes as before. A key: 403 `forbidden` for a WhatsApp or SMS box (the old person-only words); otherwise it reads the two columns (a failed read before the upgrade: not allowed) and asks the verdict.
+- `ws_api_mail_send_gate($box_id)` (`includes/workspace/api_mail.php`): a device session or an OAuth connection (`api_current_device()` set) passes as before. A key: 403 `forbidden` for a WhatsApp or SMS box (the old person-only words); otherwise it reads the two columns and asks the verdict.
+- Before 11.0.295 has added its columns a key is not allowed (`ws_api_mail_app_send_ready()`); a failed query would end the request, so no reader touches them before (`workflow/bug-hunt-areas-app-mail-send.md`).
+- A dry run at the limit gets the 429 and tells nobody.
 - Refusals: 403 `forbidden` "This application is not allowed to send e-mail from this mailbox by itself; keep a draft, or ask an administrator to allow it in Application Access."; 429 `rate_limited` "This application has reached its daily limit of {var:1} e-mails set in Application Access; keep a draft, or send again tomorrow."
 - It runs once the mailbox is known: reply after the conversation is read (its `box_id`), new mail with the body's `box_id`, a draft after the draft is read. So a key not allowed gets 404 for an unknown conversation or draft before the 403.
 - The person's checks still follow: `workspace:mail_send` scope, `ws_mail_send_check()` / `ws_mail_reply_check()` (box and channel rights, hourly limit, bounce list, `unknown_domain`).

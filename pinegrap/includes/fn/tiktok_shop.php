@@ -277,6 +277,8 @@ function pg_tiktok_shop_provider()
             lang('Copy the app key as the Client ID, the app secret as the client secret and the service ID here, save, then press Connect and authorize as the shop\'s seller.'),
             lang('TikTok Shop sells in Brazil, France, Germany, Indonesia, Ireland, Italy, Japan, Malaysia, Mexico, the Philippines, Singapore, Spain, Thailand, the United Kingdom, the United States and Vietnam. Turkey is not one; a partner registered in one country is told to choose only its local market.'),
             lang('Try the app on a development shop of Partner Center first: it needs no KYC.'),
+            lang('Switch on the rule TikTok Shop orders in Contacts › Privacy centre › Retention rules: after its dry run and your yes it anonymises the buyer data of each order 30 days after delivery, or after shipping when no delivery is recorded.'),
+            lang('TikTok asks that buyers\' data be deleted within 30 days after the authorization ends; ending it starts nothing here, and the rule with a short period removes the orders that have a day.'),
         ),
     );
 }

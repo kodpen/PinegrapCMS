@@ -5773,6 +5773,16 @@ nav.buttons.navigation .btn-solid.theme-secondary {
   --bs-btn-hover-border-color: var(--pg-border-color);
   --bs-btn-hover-color: var(--pg-primary-ink);
 }
+/* For the same reason a disabled button on the bar is not faded: Bootstrap's
+   disabled opacity let the form scrolling under a sticky bar show through
+   the label ("Create · 1 missing" on Offers). It keeps full opacity and takes
+   a solid quiet fill with muted text, light and dark. */
+nav.buttons.navigation .btn:is(:disabled, .disabled) {
+  --bs-btn-disabled-opacity: 1;
+  --bs-btn-disabled-bg: color-mix(in srgb, var(--pg-fg-body) 6%, var(--pg-surface-1));
+  --bs-btn-disabled-border-color: var(--pg-border-color);
+  --bs-btn-disabled-color: var(--pg-fg-3);
+}
 
 /* Two actions per row on a phone. Three long labels side by side cannot fit,
    but one per row turned a four- or five-action bar into a 190-240px sticky
@@ -15697,9 +15707,14 @@ html[data-bs-theme="dark"] .ws-group-icon {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-/* The list's "Direct messages": a face in the row's icon place. */
+/* The list's "Direct messages": a face in the row's icon place. At this
+   size Bootstrap's .75rem presence dot and its 2px ring covered most of the
+   letters: a smaller dot, and letters that fit the face. */
 .ws-side-face {
   --bs-avatar-size: 1.25rem;
+  --bs-avatar-status-size: .5rem;
+  --bs-avatar-status-border-width: 1px;
+  font-size: .5rem;
   flex: 0 0 auto;
 }
 .ws-head-tags {
@@ -29811,6 +29826,39 @@ button.ws-ack-count:hover {
 .wsf-bar .wsf-save {
   white-space: nowrap;
 }
+.wsf-bar-break {
+  display: none;
+}
+/* Short of room from 768 px, the view switch gives way first: its icons
+   only, the labels kept for screen readers and as tooltips. */
+@media (min-width: 768px) and (max-width: 1279.98px) {
+  .wsf-view .pg-seg-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Still short of room, the bar takes two rows: the flow, its state and
+   Publish and ⋯ on the first, the view switch and the tools on the second,
+   so Publish never stands alone on a row of its own. */
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .wsf-bar .wsf-name { flex: 1 1 8rem; min-width: 0; }
+  .wsf-bar > .wsf-view,
+  .wsf-bar > .wsf-view ~ * { order: 3; }
+  .wsf-bar > .wsf-view { margin-inline: 0; }
+  .wsf-bar > .wsf-view + * { margin-left: auto; }
+  .wsf-bar > .wsf-view ~ .wsf-bar-break {
+    display: block;
+    flex-basis: 100%;
+    order: 2;
+    height: 0;
+  }
+  .wsf-bar > .wsf-view ~ .wsf-bar-end { order: 1; }
+  .wsf-bar > .wsf-view ~ .wsf-bar-break + .wsf-bar-end { margin-left: auto; }
+}
 /* The whole Flows editor in a full-screen layer over a channel (flowLayer()
    in workspace.js): its bar, then the editor filling the rest; the page
    beneath does not scroll while it is open. Native dialogs sit in the top
@@ -29918,6 +29966,11 @@ html.ws-flow-layer-on body {
   }
   .wsf-app.wsf-side-open .wsf-strip {
     left: calc((100% - 334px) / 2);
+  }
+  /* The List view beside an open card (a run's, a trial's): the rows end
+     before it, so none lies under it. */
+  .wsf-app.wsf-outlined.wsf-side-open .wsf-outline {
+    margin-right: 334px;
   }
 }
 /* A window of the bar (barWindow()): the flow's facts under the chevron
@@ -30101,6 +30154,11 @@ html.ws-flow-layer-on body {
 }
 .wsf-flows-search {
   flex: 0 1 18rem;
+}
+/* The table starts under the search and the chips: the 3rem the panel
+   gives a .table on a page would leave an empty band above it. */
+.wsf-flow-table {
+  margin-top: 0;
 }
 .wsf-flow-table th,
 .wsf-flow-table td {
@@ -31010,11 +31068,29 @@ html.ws-flow-layer-on body {
   flex: 1 1 auto;
   min-width: 0;
 }
+/* A run's or a trial's badge never cuts the kind: when both do not fit on
+   the head's line the badge wraps onto a line of its own, and the short
+   line under the title gives way to it (the column wraps it out of the
+   card, which is 72 px high for the arrows; the tooltip keeps it). */
+.pgc-node.wsf-card .wsf-node-text {
+  display: flex;
+  flex-flow: column wrap;
+  overflow: hidden;
+}
+.pgc-node.wsf-card .wsf-node-text > * {
+  flex: none;
+  width: 100%;
+}
 .pgc-node.wsf-card .wsf-node-head {
-  gap: 4px;
-  height: 14px;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  min-height: 14px;
   font-weight: 650;
+  line-height: 14px;
   letter-spacing: .06em;
+}
+.pgc-node.wsf-card .wsf-node-head .wsf-node-kind {
+  max-width: 100%;
 }
 .pgc-node.wsf-card :is(.wsf-run-badge, .wsf-ai-badge) {
   padding-block: 0;
@@ -32366,7 +32442,9 @@ html[data-bs-theme="dark"] .wsf-tone-text-2 { --wsf-tone: #f0c060; }
   white-space: nowrap;
 }
 .pgc-node .wsf-run-badge {
+  max-width: 100%;
   margin-left: auto;
+  overflow: hidden;
   font-size: 10px;
 }
 /* A run's flag (runFlag()): Completed green, Waiting amber, Running blue,
@@ -32651,7 +32729,6 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
   .wsf-flow-table th,
   .wsf-flow-table td { display: block; padding: .2rem 0; border: 0; }
   .wsf-flow-table td::before { content: attr(data-label); display: block; font-size: .72rem; color: var(--pg-fg-2); }
-  .wsf-flow-table .wsf-flow-start-in { display: block; }
 }
 /* ── /Workspace ── */
 /* A scheduled action drawn read-only in the Scheduled actions section of
@@ -33251,6 +33328,38 @@ html[data-bs-theme="dark"] .wsf-flag-failed { --wsf-flag-bg: #2a1d21; --wsf-flag
    line with its column's name at the left and its value in one column at
    the right, however many pieces the value is made of. */
 @media (max-width: 767.98px) {
+  /* The page scrolls, not the frame: a scroll box under a phone's toolbar
+     was shorter than one record's card. The frame clips sideways only;
+     clip, unlike hidden, makes no scroll container, so the bar can stick
+     to the window. The rows' box keeps its sideways clip and its
+     position (see .pg-list-table-scroll). */
+  .pg-list-table {
+    max-height: none;
+    overflow: hidden;
+    overflow: clip;
+  }
+  .pg-list-table-body > .pg-list-table-scroll {
+    overflow-x: hidden;
+    overflow: clip visible;
+    overscroll-behavior: auto;
+  }
+  /* The bar sticks under the top bar while its list is on screen, on an
+     opaque surface: the rows pass under it. */
+  .pg-list-table-bar {
+    position: sticky;
+    top: var(--pg-navbar-h, 0px);
+    z-index: 3;
+    background: linear-gradient(color-mix(in srgb, var(--pg-accent) 7%, transparent), color-mix(in srgb, var(--pg-accent) 7%, transparent)), var(--pg-list-table-bg);
+  }
+  .pg-list-table-bar.is-empty {
+    background: var(--pg-list-table-bg);
+  }
+  /* A cell with no value is left out of the card, as the details panel
+     leaves it out (ui/details-panel-rule.md); pg_list_table.js marks it,
+     never the name, the row's buttons or a quick edit field. */
+  .pg-list-table-grid > tbody > tr > td[data-pg-empty] {
+    display: none;
+  }
   .pg-list-table-grid > thead {
     position: absolute;
     width: 1px;
@@ -36237,7 +36346,10 @@ body.pg-measure-edit .row > .order-3 > nav.buttons.navigation .btn:focus-visible
 }
 .pg-savebar > nav.buttons.navigation .btn:is(:disabled, .disabled),
 body.pg-measure-edit .row > .order-3 > nav.buttons.navigation .btn:is(:disabled, .disabled) {
-  opacity: 0.5;
+  opacity: 1;
+  background: color-mix(in srgb, var(--pg-fg-body) 6%, var(--pg-surface-1));
+  color: var(--pg-fg-3);
+  box-shadow: inset 0 0 0 1px var(--pg-border-color-translucent);
 }
 
 }
@@ -40869,6 +40981,124 @@ button.pg-var-chip:focus-visible {
 }
 .pg-install-reset-note {
   margin: 0;
+}
+
+/* The installer's run, result and restore way (includes/install/run.php):
+   the run takes the Summary's column (its rows and foot give way), what
+   runs now over the bar, the steps as the server checks' rows ticking live,
+   the green Result line with the actions under it, a fault with Try again,
+   the backups as rows in one frame and the upload's drop area under them. */
+.pg-install-running > .pg-install-body {
+  display: none;
+}
+.pg-install-run {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+}
+.pg-install-running > .pg-install-run {
+  margin-top: 0;
+}
+.pg-install-run-now {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.pg-install-run-text {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--pg-text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-install-run-bar {
+  height: 6px;
+}
+.pg-install-run-list {
+  max-height: 360px;
+  overflow: auto;
+}
+.pg-install-run-list > .pg-install-check > .pg-text-meta {
+  flex: none;
+}
+.pg-install-run-list:empty {
+  display: none;
+}
+#pg_run_result:empty {
+  display: none;
+}
+/* Once the run has its result, the result leads and the steps follow; what
+   ran last and the full bar have nothing more to say. */
+#pg_run_result {
+  order: -1;
+}
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-now,
+.pg-install-run:has(> #pg_run_result:not(:empty)) > .pg-install-run-bar {
+  display: none;
+}
+#pg_run_result:focus {
+  outline: none;
+}
+.pg-install-result,
+.pg-install-fault {
+  display: grid;
+  gap: 12px;
+  margin-top: 8px;
+}
+.pg-install-result > p {
+  margin: 0;
+}
+.pg-install-result-person .bi {
+  color: var(--pg-tone-teal);
+}
+.pg-install-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pg-install-backups > .pg-source.pg-install-backup {
+  align-items: center;
+  margin: 0;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+.pg-install-backups > .pg-source.pg-install-backup + .pg-install-backup {
+  border-top: 1px solid var(--pg-border-color-translucent);
+}
+.pg-install-backups > .pg-source.pg-install-backup.selected {
+  background: color-mix(in srgb, var(--pg-accent) 8%, transparent);
+}
+.pg-install-backup-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.pg-install-backup-text > .pg-list-row-title {
+  overflow-wrap: anywhere;
+}
+.pg-install-backup.disabled .pg-install-backup-text {
+  cursor: not-allowed;
+}
+.pg-install-drop {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+.pg-install-drop > .bi {
+  color: var(--pg-accent);
+  font-size: 24px;
+}
+.pg-install-drop > p {
+  margin: 0;
+}
+.pg-install-drop-file {
+  max-width: 100%;
+  font-size: var(--pg-text-2);
 }
 
 /* The installer's Design step (includes/install/design.php): the purpose

@@ -413,6 +413,7 @@ function pg_privacy_centre_rule_faces()
         'requests' => array('bi-envelope-check', 'pg-tone-rose'),
         'chats'    => array('bi-chat-dots', 'pg-tone-blue'),
         'amazon_orders' => array('bi-box-seam', 'pg-tone-amber'),
+        'tiktok_shop_orders' => array('bi-box-seam', 'pg-tone-rose'),
     );
 }
 
@@ -457,6 +458,7 @@ function pg_privacy_centre_rule_sample_url($key, $id)
         'carts'    => 'view_order.php?id=',
         'orders'   => 'view_order.php?id=',
         'amazon_orders' => 'view_order.php?id=',
+        'tiktok_shop_orders' => 'view_order.php?id=',
         'requests' => 'privacy_centre.php?view=requests&request=',
     );
 
@@ -468,7 +470,7 @@ function pg_privacy_centre_rule_sample_url($key, $id)
  * of them would lose by erase entry, and who would be left alone and why.
  * Pure but for lang().
  *
- * The Amazon orders rule adds what its orders are counted from (delivery,
+ * The marketplace order rules add what their orders are counted from (delivery,
  * shipping, cancellation) and how many have no day to count from.
  *
  * @param array $dry     pg_privacy_rule_dry_run()
@@ -664,6 +666,7 @@ function pg_privacy_centre_rules_card(array $card)
                         <div class="pg-set-fold">' . $rows . '</div>
                         <div class="pg-field-help">' . h(lang('Never removed by a rule: invoices, accounting records, order documents, and anyone with an open order or return, a gift card or store credit balance, a booking ahead or a panel role.')) . '</div>
                         <div class="pg-field-help">' . h(lang('Amazon orders: only the order\'s own open return or a refund not settled holds one; only the order is anonymised, never the person or their account.')) . '</div>
+                        <div class="pg-field-help">' . h(lang('TikTok Shop orders: held and anonymised as Amazon orders. TikTok asks that buyers\' data be deleted within 30 days after the authorization ends; ending it starts nothing, a short period here removes the orders that have a day.')) . '</div>
                         ' . $forms . '
                         <div class="mt-5">
                             <label class="pg-field-label" for="privacy_rules_interval">' . h(lang('Run the rules every')) . '</label>

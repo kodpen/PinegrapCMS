@@ -1,6 +1,6 @@
 ---
 name: catalog-rss-structured-data
-description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules, the full text by the RSS role Content.
+description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge functions, integration points in get_page.php/get_page_content.php, channel/entity/review rules, full text.
 ---
 
 ## Why do bridge functions exist?
@@ -14,6 +14,7 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - `_pg_build_product_rss_item($product, $url, $extra)`: one `<item>`; `$extra`: `sale_price_cents`, `product_type`.
 - `_pg_build_catalog_listing_rss_parts()` / `_pg_build_catalog_item_rss_parts()`: channel parts.
 - `_pg_build_product_jsonld()` / `_pg_build_catalog_listing_jsonld()`: Product / ItemList JSON-LD; what a product page writes (gallery, category, priceValidUntil, breadcrumb): [[product-page-jsonld]].
+- What a list page's ItemList names (the products or records its widget shows): [[list-page-itemlist-jsonld]].
 
 ## Where is it integrated?
 - `get_page.php`: the `elseif` chain in the `rss=true` branch.
@@ -36,4 +37,4 @@ description: RSS feeds and JSON-LD for system widget pages: _pg_ bridge function
 - Every media field of a form record (enclosure plus Media RSS) and a product's gallery (`g:additional_image_link`): [[feed-pictures]].
 
 ## Does a feed item carry the record's full text?
-- When a form field holds the RSS role "Content" (`form_fields.rss_field = 'content'`, step 11.0.300): `<content:encoded>` under the Structured data switch, [[feed-full-text]]. Added by PR #12931 (RF3 of plan structured-data-feed-quality).
+- By the RSS role "Content" (`rss_field = 'content'`): `<content:encoded>`, [[feed-full-text]] (PR #12931).

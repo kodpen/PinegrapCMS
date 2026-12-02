@@ -87,9 +87,9 @@ function test_installer_wizard_run_is_announced()
 {
 	$php = installer_wizard_a11y_source();
 
-	pg_assert_contains('<div class="d-none" id="pg_run_area" tabindex="-1"', $php, 'the run area can take focus');
+	pg_assert_contains('<div class="d-none pg-install-run" id="pg_run_area" tabindex="-1"', $php, 'the run area can take focus');
 	pg_assert_contains('id="pg_run_now" role="status"', $php, 'what the run is doing is a polite status');
-	pg_assert_contains('<div class="progress flex-grow-1" style="height:7px;" aria-hidden="true"><div class="progress-bar" id="pg_run_bar"', $php, 'the bar is hidden beside its percent');
+	pg_assert_contains('<div class="progress pg-install-run-bar" aria-hidden="true"><div class="progress-bar" id="pg_run_bar"', $php, 'the bar is hidden beside its percent');
 	pg_assert_contains('function pg_install_focus_run() {', $php, 'one helper moves focus into the run');
 	pg_assert_contains("\$(\"#pg_upgrade_actions\").addClass(\"d-none\");\n\t\t\tpg_install_focus_run();", $php, 'the upgrade start focuses the run area');
 	pg_assert_contains("\$(\".pg-install-step\").prop(\"disabled\", true);\n\t\t\t\t}\n\t\t\t\tpg_install_focus_run();", $php, 'the install start focuses the run area');
@@ -104,9 +104,10 @@ function test_installer_wizard_console_glyphs_have_words()
 {
 	$php = installer_wizard_a11y_source();
 
-	$mark = 'var mark = (state === "warning") ? "<span class=\"pg-warning\"><span aria-hidden=\"true\">&#9650;</span><span class=\"visually-hidden\">\' . escape_javascript(lang(\'Warning\')) . \'</span></span>"';
-	pg_assert_true(substr_count($php, $mark) === 2, 'both console copies say Warning');
-	pg_assert_true(substr_count($php, '<span class=\"pg-error\"><span aria-hidden=\"true\">&#10007;</span><span class=\"visually-hidden\">\' . escape_javascript(lang(\'Error\')) . \'</span></span>') === 2, 'both console copies say Error');
-	pg_assert_true(substr_count($php, '<span class=\"pg-ok\" aria-hidden=\"true\">&#10003;</span>') === 2, 'the tick is decoration');
+	$word = 'var word = (state === "warning") ? "\' . escape_javascript(lang(\'Warning\')) . \'" : ((state === "error") ? "\' . escape_javascript(lang(\'Error\')) . \'" : "");';
+	pg_assert_true(substr_count($php, $word) === 2, 'both copies of the step row say Warning and Error');
+	pg_assert_true(substr_count($php, 'var icon = (state === "warning") ? "bi-exclamation-triangle-fill" : ((state === "error") ? "bi-x-circle-fill" : "bi-check-circle-fill");') === 2, 'the marks are icons');
+	pg_assert_contains('hidden.className = "visually-hidden";', $php, 'the word is hidden beside the mark');
+	pg_assert_contains('mark.setAttribute("aria-hidden", "true");', $php, 'the mark is decoration');
 	pg_assert_contains('id="pg_stream_now" role="status"', $php, 'the stand-alone run page says what it is doing');
 }

@@ -194,6 +194,304 @@ function pg_stock_taken_returned($table, $id, $units)
 }
 
 /**
+ * Whether a table records the units a cancel put back (stock_returned, step
+ * 11.0.299): order_items or order_item_components. Before the step a cancel
+ * only lowers stock_taken and a restore takes nothing again.
+ *
+ * @param string $table
+ * @return bool
+ */
+function pg_stock_returned_ready($table)
+{
+    return function_exists('pg_schema_has') && pg_schema_has((string) $table, 'stock_returned');
+}
+
+/**
+ * A row's stock_taken and stock_returned after a cancel put $units back:
+ * taken lowered, never below 0, and a tracked row with nothing recorded (a
+ * line from before stock_taken) recorded 0, so the next cancel gives
+ * nothing; returned raised by the units. The SQL of
+ * pg_stock_put_back_record() writes the same. Pure.
+ *
+ * @param mixed $taken    the row's stock_taken: null for not recorded
+ * @param mixed $returned the row's stock_returned: null for nothing put back
+ * @param int   $units
+ * @return array array(taken, returned)
+ */
+function pg_stock_put_back_after($taken, $returned, $units)
+{
+    $units = max(0, (int) $units);
+    $taken = (($taken === null) || ($taken === '')) ? 0 : max(0, (int) $taken - $units);
+
+    return array($taken, max(0, (int) $returned) + $units);
+}
+
+/**
+ * Keep on a row the units a cancel put back (pg_stock_put_back_after()).
+ * Before step 11.0.299 only stock_taken is lowered, as it was.
+ *
+ * @param string $table order_items or order_item_components
+ * @param int    $id
+ * @param int    $units
+ * @return void
+ */
+function pg_stock_put_back_record($table, $id, $units)
+{
+    if (((int) $id <= 0) || ((int) $units <= 0) || !in_array($table, array('order_items', 'order_item_components'), true) || !pg_stock_taken_ready($table)) {
+        return;
+    }
+
+    if (!pg_stock_returned_ready($table)) {
+        pg_stock_taken_returned($table, $id, $units);
+        return;
+    }
+
+    db("UPDATE " . $table . "
+        SET stock_taken = IF(stock_taken IS NULL, 0, GREATEST(0, CAST(stock_taken AS SIGNED) - " . (int) $units . ")),
+            stock_returned = COALESCE(stock_returned, 0) + " . (int) $units . "
+        WHERE id = '" . (int) $id . "'");
+}
+
+/**
+ * Put a cancelled line's units back on a tracked product at the order's
+ * location, record them on the line (pg_stock_put_back_record()) and
+ * announce the product as a sale's take announces it
+ * (pg_product_stock_changed(): updated_since stamp, inventory.changed,
+ * stock.low, the marketplace queue).
+ *
+ * @param string $table       order_items or order_item_components
+ * @param int    $row_id      the line or component row
+ * @param int    $product_id
+ * @param int    $units       above 0 (pg_stock_taken_put_back())
+ * @param int    $location_id 0 = the default location
+ * @param string $source      the writer, for pg_product_stock_changed()
+ * @param string $ref         the order number, kept on the stock move
+ * @return int the units put back, 0 when the write was refused
+ */
+function pg_stock_put_back_units($table, $row_id, $product_id, $units, $location_id, $source, $ref)
+{
+    $product_id = (int) $product_id;
+    $units = (int) $units;
+    $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
+
+    $written = pg_stock_total_write($product_id, 'adjust', $units, $location_id, 'cancel', (string) $ref);
+    $location = null;
+
+    if ($written === null) {
+        db("UPDATE products SET inventory_quantity = inventory_quantity + '" . $units . "' WHERE id = '" . $product_id . "'");
+    } elseif (!$written['ok']) {
+        return 0;
+    } else {
+        $before = (int) $written['total_before'];
+        $location = array(
+            'id'       => (int) $written['location_id'],
+            'name'     => pg_stock_location_name($written['location_id']),
+            'quantity' => (int) $written['after'],
+        );
+    }
+
+    pg_stock_put_back_record($table, $row_id, $units);
+
+    db("UPDATE products SET out_of_stock = '0' WHERE (id = '" . $product_id . "') AND (inventory_quantity > 0)");
+
+    pg_product_stock_changed($product_id, $before, null, $source, $location);
+
+    // A marketplace's own cancel sends the stock back to the marketplaces
+    // first in their queue, as its put-back always did.
+    if ((string) $source === 'marketplace') {
+        pg_marketplace_product_changed($product_id, 1);
+    }
+
+    return $units;
+}
+
+/**
+ * Put back what a cancelled order took from the stock. Only the lines in
+ * the order (pg_order_item_active_sql(): a line saved for later took
+ * nothing); a product that does not track stock is skipped. Each line and
+ * each bundle component gives pg_stock_taken_put_back() of what it took,
+ * back to the order's own location, and records it (stock_taken lowered,
+ * stock_returned raised), so the same cancel applied twice gives the stock
+ * back once and a restore can take it again (pg_order_stock_take_again()).
+ *
+ * @param int    $order_id
+ * @param string $source   the writer, for pg_product_stock_changed()
+ * @return int the units put back
+ */
+function pg_order_stock_put_back($order_id, $source)
+{
+    $order_id = (int) $order_id;
+
+    if ($order_id <= 0) {
+        return 0;
+    }
+
+    $taken_column = pg_stock_taken_ready('order_items') ? 'order_items.stock_taken' : 'NULL AS stock_taken';
+
+    $items = (array) db_items("SELECT order_items.id, order_items.product_id, order_items.quantity, " . $taken_column . ", products.inventory
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "')" . pg_order_item_active_sql() . "
+        ORDER BY order_items.id");
+
+    if (!$items) {
+        return 0;
+    }
+
+    $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
+    $location_id = pg_stock_order_item_location($items[0]['id']);
+    $put_back = 0;
+
+    foreach ($items as $item) {
+        $quantity = max(1, (int) $item['quantity']);
+
+        // A bundle line puts back the components it took, as recorded when
+        // it was sold.
+        $bundle = pg_bundle_return_stock($item['id'], $quantity, $source);
+
+        if ($bundle !== false) {
+            $put_back += $bundle;
+            continue;
+        }
+
+        if ((string) $item['inventory'] !== '1') {
+            continue;
+        }
+
+        // Only what the sale took goes back; nothing taken, nothing written
+        // and nothing announced.
+        $units = pg_stock_taken_put_back($item['stock_taken'], $quantity);
+
+        if ($units === 0) {
+            continue;
+        }
+
+        $put_back += pg_stock_put_back_units('order_items', $item['id'], $item['product_id'], $units, $location_id, $source, $ref);
+    }
+
+    return $put_back;
+}
+
+/**
+ * How many units a restore takes again for a row a cancel put back: the
+ * smaller of what was put back and the stock now, never below 0. Pure.
+ *
+ * @param mixed $returned the row's stock_returned
+ * @param int   $stock    units the product has now (at the order's location)
+ * @return int
+ */
+function pg_stock_take_again_amount($returned, $stock)
+{
+    return max(0, min(max(0, (int) $returned), (int) $stock));
+}
+
+/**
+ * Take again what a cancel put back, for a cancelled order that is
+ * restored: every line and bundle component with stock_returned above 0
+ * takes pg_stock_take_again_amount() at the order's location, raises
+ * stock_taken by it and clears stock_returned. It works on the stored
+ * component rows, so a bundle edited since the sale changes nothing. A
+ * product that stopped tracking stock takes nothing and is not short.
+ *
+ * @param int    $order_id
+ * @param string $source   the writer: a key of pg_stock_reasons() for the
+ *                         stock move ('panel' otherwise), and the source the
+ *                         announcement carries
+ * @return array taken (units taken again), short (units the stock could not give)
+ */
+function pg_order_stock_take_again($order_id, $source)
+{
+    $order_id = (int) $order_id;
+    $result = array('taken' => 0, 'short' => 0);
+
+    if (($order_id <= 0) || !pg_stock_returned_ready('order_items')) {
+        return $result;
+    }
+
+    $rows = (array) db_items("SELECT 'order_items' AS row_table, order_items.id, order_items.id AS order_item_id,
+            order_items.product_id, order_items.stock_returned, products.name, products.short_description, products.inventory
+        FROM order_items
+        INNER JOIN products ON products.id = order_items.product_id
+        WHERE (order_items.order_id = '" . $order_id . "') AND (order_items.stock_returned > 0)
+        ORDER BY order_items.id");
+
+    if (pg_stock_returned_ready('order_item_components')) {
+        $components = db_items("SELECT 'order_item_components' AS row_table, order_item_components.id, order_item_components.order_item_id,
+                order_item_components.product_id, order_item_components.stock_returned, products.name, products.short_description, products.inventory
+            FROM order_item_components
+            INNER JOIN products ON products.id = order_item_components.product_id
+            WHERE (order_item_components.order_id = '" . $order_id . "') AND (order_item_components.stock_returned > 0)
+            ORDER BY order_item_components.id");
+
+        $rows = array_merge($rows, (array) $components);
+    }
+
+    if (!$rows) {
+        return $result;
+    }
+
+    $ref = (string) db_value("SELECT order_number FROM orders WHERE id = '" . $order_id . "'");
+    $location_id = pg_stock_order_item_location($rows[0]['order_item_id']);
+    $reason = in_array((string) $source, pg_stock_reasons(), true) ? (string) $source : 'panel';
+
+    foreach ($rows as $row) {
+        $table = ($row['row_table'] === 'order_item_components') ? 'order_item_components' : 'order_items';
+        $product_id = (int) $row['product_id'];
+        $returned = max(0, (int) $row['stock_returned']);
+        $taken = 0;
+        $location = null;
+        $before = (int) db_value("SELECT inventory_quantity FROM products WHERE id = '" . $product_id . "'");
+
+        if ((string) $row['inventory'] === '1') {
+            $sale = pg_stock_sale_take($product_id, $returned, $location_id, $reason, $ref);
+
+            if ($sale === null) {
+                $taken = pg_stock_take_again_amount($returned, $before);
+
+                if ($taken > 0) {
+                    db("UPDATE products SET inventory_quantity = GREATEST(0, CAST(inventory_quantity AS SIGNED) - " . $taken . ") WHERE id = '" . $product_id . "'");
+                }
+            } else {
+                $taken = (int) $sale['taken'];
+                $location = $sale['location'];
+            }
+
+            $result['short'] += $returned - $taken;
+        }
+
+        db("UPDATE " . $table . "
+            SET stock_taken = COALESCE(stock_taken, 0) + " . $taken . ", stock_returned = NULL
+            WHERE id = '" . (int) $row['id'] . "'");
+
+        if ($taken === 0) {
+            continue;
+        }
+
+        $result['taken'] += $taken;
+
+        // The same flag and warning a sale raises when it empties a product.
+        db("UPDATE products SET out_of_stock = '1', out_of_stock_timestamp = UNIX_TIMESTAMP()
+            WHERE id = '" . $product_id . "' AND inventory_quantity <= 0 AND out_of_stock != '1'");
+
+        if (mysqli_affected_rows(db::$con) > 0) {
+            if (function_exists('pg_page_cache_mark_dirty')) {
+                pg_page_cache_mark_dirty();
+            }
+
+            create_notification(array(
+                'action'     => 'out_stock',
+                'type'       => 'warning',
+                'title'      => $row['name'] . ' - ' . $row['short_description'],
+                'product_id' => $product_id));
+        }
+
+        pg_product_stock_changed($product_id, $before, null, $source, $location);
+    }
+
+    return $result;
+}
+
+/**
  * Whether a line took fewer units than it asked: stock_taken recorded and
  * below the quantity. A line with nothing recorded (an untracked product, an
  * order from before the column) is never short. Pure.

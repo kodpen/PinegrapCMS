@@ -771,6 +771,11 @@ function _render_system_widget_shipping_address_and_arrival($tree_json, $widget_
     // The Preview's case "Error": as after a submission with a required
     // field left empty.
     pg_preview_as_form_error($lf, 'shipping_address_and_arrival');
+    // Staff are told when the handler will find no shipping method page.
+    if ($mode !== 'background') {
+        $next_warning = pg_checkout_next_page_staff_warning(pg_checkout_next_page_id('shipping_address_and_arrival', $page_id, isset($settings['next_page_id']) ? (int)$settings['next_page_id'] : 0));
+        if ($next_warning !== '') $lf->add_warning($next_warning);
+    }
     if ($custom_form && $ship_to_id > 0 && !$lf->field_in_session('first_name')) {
         _pg_sa_prefill_custom_form($lf, "form_data.ship_to_id = '" . $ship_to_id . "'");
     }

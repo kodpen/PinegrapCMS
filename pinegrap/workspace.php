@@ -63,8 +63,11 @@ if (!$ws_talks_only) {
 $headings = ws_channels_screen_headings();
 $heading = ((($_GET['view'] ?? '') === 'home') && empty($_GET['channel'])) ? $headings['home'] : $headings['channel'];
 
+// With the Workspace off every view reads "Chat": the script swaps the
+// heading to its view's entry when a talk opens.
 if ($ws_talks_only) {
-    $heading = array('heading' => lang('Chat'), 'description' => '');
+    $headings = ws_talks_headings($headings);
+    $heading = $headings['channel'];
 }
 
 require_once(PG_FUNCTIONS_DIR . '/chat.php');

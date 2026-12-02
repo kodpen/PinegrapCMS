@@ -10,6 +10,7 @@ module: privacy_retention
 ## What is the rule?
 - `amazon_orders` in `pg_privacy_rules_catalogue()` (`includes/fn/privacy_retention.php`): days, default 30, 1 to 30 (more than Amazon allows is refused), table `orders`, entries `ship_tos`, `order_returns`, `shipment_labels`, `orders` (anonymised, rows kept). Off by default, dry run and yes first, as every rule (`core/privacy-retention-rules.md`). No table, no column.
 - Picks finished orders (complete, exported, cancelled) linked to an `amazon` account through `marketplace_order_map`, still holding buyer data (the orders field set's pending condition), whose day is before the period (`pg_privacy_rule_amazon_sql()`).
+- `pg_privacy_rule_amazon_sql()` and `pg_privacy_rule_amazon_bases()` take the provider (default `amazon`); TikTok Shop's rule reuses them (`commerce/tiktok-shop-privacy-rule.md`).
 
 ## Which day does an order count from?
 - Architect (2026-12-01): a cancelled order from `orders.cancelled_at`; any other from the recorded delivery (latest parcel `delivered_at`, else a `ship_tos.delivery_date` not after today), else the ship day (latest parcel `shipped_at`, else a `ship_tos.ship_date` not after today). Why: the import records no delivery for Amazon (`mp_amazon_order_stage()` has no delivered stage, `amazon-orders.md`), so without the ship day most orders would never be reached; AZ6's pull stays as it is.

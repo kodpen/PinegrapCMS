@@ -105,6 +105,7 @@ function pg_privacy_inventory_retentions()
         'closed_requests'  => 'Rule: closed requests',
         'left_volunteers'  => 'Rule: volunteers who left',
         'amazon_orders'    => 'Rule: Amazon orders',
+        'tiktok_shop_orders' => 'Rule: TikTok Shop orders',
         'queue_keep'       => 'The queue place\'s keep period',
         'lead_journey'     => 'The journey\'s keep period (13 months)',
     );
@@ -162,9 +163,9 @@ function pg_privacy_inventory()
 
         // Orders and money.
         'orders' => array('categories' => array('identity', 'contact', 'address', 'order_payment', 'ip_cookie'), 'subjects' => array('customer'),
-            'purpose' => 'Orders, carts, their payment and delivery', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders'), 'person' => array('billing_email_address', 'text')),
+            'purpose' => 'Orders, carts, their payment and delivery', 'ground' => 'contract', 'retention' => array('orders', 'incomplete_carts', 'amazon_orders', 'tiktok_shop_orders'), 'person' => array('billing_email_address', 'text')),
         'ship_tos' => array('categories' => array('identity', 'contact', 'address'), 'subjects' => array('customer'),
-            'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders')),
+            'purpose' => 'Delivery addresses of orders', 'ground' => 'contract', 'retention' => array('orders', 'amazon_orders', 'tiktok_shop_orders')),
         'order_documents' => array('categories' => array('ip_cookie'), 'subjects' => array('customer'),
             'purpose' => 'Proof that an order\'s legal documents were accepted', 'ground' => 'legal_obligation', 'retention' => 'orders'),
         'order_returns' => array('categories' => array('identity', 'order_payment', 'messages'), 'subjects' => array('customer'),

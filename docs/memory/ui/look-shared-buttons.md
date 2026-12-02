@@ -1,6 +1,6 @@
 ---
 name: look-shared-buttons
-description: LM2 (#9680): the toolbar's primary pill and labelled text buttons as look A's .pg-button, the save bar's buttons by role; what was left and why
+description: LM2 (#9680): the toolbar's primary pill and labelled text buttons as look A's .pg-button, the save bar's buttons by role, a disabled one solid (#12918); what was left and why
 module: output
 ---
 
@@ -20,5 +20,10 @@ module: output
 
 ## How is the save bar drawn?
 - By role in the block "Look A: add and edit screens", markup untouched: `ui/look-edit-screens.md`, "What is the save bar?".
+
+## How is a disabled button on the save bar drawn?
+- Solid, never faded (PW2, #12918): on any `nav.buttons.navigation` (sticky, `.pg-savebar`, the edit layout's bar) a disabled `.btn` keeps opacity 1 and takes `color-mix(in srgb, var(--pg-fg-body) 6%, var(--pg-surface-1))` with `--pg-fg-3` text, light and dark.
+- Why: the bar has no surface of its own (or a translucent one), so the old 0.5 / Bootstrap opacity let the form under it show through the label; Offers' "Create · 1 missing" was unreadable. Pinned by `tests/save_bar_disabled_test.php`.
+- Not on the bar: `.pg-button:disabled` elsewhere still fades to 0.5.
 
 Related: docs/memory/ui/admin-screen-toolbar.md, docs/memory/ui/look-edit-screens.md

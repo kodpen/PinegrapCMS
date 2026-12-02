@@ -152,3 +152,44 @@ function test_workspace_direct_off_row_list_and_card()
 		pg_assert_true(isset(ws_side_js_strings()[$key]), $key . ' is translated for the list');
 	}
 }
+
+// With the Workspace off the record search and the block search answer "The
+// workspace is not switched on.": a talk's composer offers neither the "#"
+// button, the "#" list nor "Pull" in its insert menu.
+function test_workspace_direct_off_composer_no_records()
+{
+	pg_assert_false(ws_action_switch_allows('ws_ref_search', array('type' => 'all'), false, false, false, true), 'the record search');
+	pg_assert_false(ws_action_switch_allows('ws_block_search', array(), false, false, false, true), 'the block search');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("if (!CFG.talks) {\n                parts.push(record);", $js, 'no # button');
+	pg_assert_contains('if (!CFG.talks && (match = /(^', $js, 'no # list');
+	pg_assert_contains("(CFG.blocks && !CFG.talks) ? { icon: 'bi-box-arrow-in-down'", $js, 'no Pull');
+}
+
+// With the Workspace off the page reads "Chat" in every view: workspace.js
+// swaps the heading to the entry of the view it draws (screenHeading()), and
+// the way back on a phone names the list "Chat", not "Channels".
+function test_workspace_direct_off_heading_stays_chat()
+{
+	$headings = ws_talks_headings(array(
+		'channel' => array('heading' => 'Channels', 'description' => 'Conversations'),
+		'home'    => array('heading' => 'Today', 'description' => 'What waits'),
+	));
+
+	pg_assert_same(array('channel', 'home'), array_keys($headings));
+
+	foreach ($headings as $key => $entry) {
+		pg_assert_same(array('heading' => lang('Chat'), 'description' => ''), $entry, $key);
+	}
+
+	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/workspace.php');
+
+	pg_assert_contains('$headings = ws_talks_headings($headings);', $page);
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("t(CFG.talks ? 'dm_back' : 'channels')", $js);
+	pg_assert_same(lang('Chat'), ws_direct_js_strings()['dm_back']);
+}

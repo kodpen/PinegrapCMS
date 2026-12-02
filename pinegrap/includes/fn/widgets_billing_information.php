@@ -226,6 +226,13 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     // The Preview's case "Error": as after a submission with a required
     // field left empty.
     pg_preview_as_form_error($lf, 'billing_information');
+    // Not set, deleted or in the Recycle Bin: the order preview page is
+    // found instead; staff are told when there is none.
+    $next_page_id = pg_checkout_next_page_id('billing_information', $page_id, isset($settings['next_page_id']) ? (int)$settings['next_page_id'] : 0);
+    if ($mode !== 'background') {
+        $next_warning = pg_checkout_next_page_staff_warning($next_page_id);
+        if ($next_warning !== '') $lf->add_warning($next_warning);
+    }
     $custom_form = !empty($settings['form']);
     if ($lf->field_in_session('billing_first_name')) {
         $values = array();
@@ -323,7 +330,6 @@ function _render_system_widget_billing_information($tree_json, $widget_id, $cfg 
     $form_id = 'pg-bi-form-w' . $widget_id;
     $folder_id = $page_id > 0 ? (int)db_value("SELECT page_folder FROM page WHERE page_id = '" . (int)$page_id . "'") : 0;
     $scripts .= pg_sa_state_script($form_id, $states, $zip, 'billing_') . pg_ship_to_district_script();
-    $next_page_id = isset($settings['next_page_id']) ? (int)$settings['next_page_id'] : 0;
     $hidden = array(
         'page_id'          => $page_id,
         'next_page_id'     => $next_page_id > 0 ? $next_page_id : '',

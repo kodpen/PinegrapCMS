@@ -1506,13 +1506,7 @@ function api_form_submission_update($params) {
 
 		$fields = pg_submitted_form_fields((int)$row['page_id']);
 
-		$choices = array();
-
-		foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . (int)$row['page_id'] . "'") as $option) {
-
-			$choices[(int)$option['form_field_id']][] = (string)$option['value'];
-
-		}
+		$choices = api_form_answer_choices((int)$row['page_id'], $fields);
 
 		$answers = api_form_submission_answers($params['values'], $fields, $choices, null, $uploads, $removed);
 
@@ -1539,6 +1533,54 @@ function api_form_submission_update($params) {
 	if (empty($answers) && empty($uploads) && !array_key_exists('complete', $params)) {
 
 		api_fail_validation(lang('No writable field was sent.'));
+
+	}
+
+	// A record complete after the update keeps its required fields filled;
+	// one being completed needs the ones it stores too.
+	$complete_after = array_key_exists('complete', $params) ? (bool)$params['complete'] : ((int)$row['complete'] === 1);
+
+	$filled = null;
+
+	if ($complete_after && ((int)$row['complete'] !== 1)) {
+
+		if (!$fields) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+			$fields = pg_submitted_form_fields((int)$row['page_id']);
+
+		}
+
+		$filled = array();
+
+		foreach (api_rows("SELECT DISTINCT form_field_id FROM form_data WHERE form_id = '" . $id . "' AND (data != '' OR file_id > 0)") as $stored) {
+
+			$filled[(int)$stored['form_field_id']] = true;
+
+		}
+
+	}
+
+	$refusal = api_form_update_required_refusal($fields, $answers, $uploads, $complete_after, $filled);
+
+	if ($refusal !== '') {
+
+		api_fail_validation($refusal, 'values');
+
+	}
+
+	// A collection's number, reference, product and page answers, as the
+	// screen checks them; a number is stored the screen's way.
+	if ($answers) {
+
+		$answers = api_form_kind_answers($answers, $fields, function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$row['page_id']) : array(), 'pg_coll_kind_options');
+
+		if (!is_array($answers)) {
+
+			api_fail_validation($answers, 'values');
+
+		}
 
 	}
 
@@ -1605,13 +1647,15 @@ function api_form_submission_update($params) {
 
 			}
 
-			$removed = pg_submitted_form_set_upload($id, $field, isset($given[$field_id]) ? $given[$field_id]['file_id'] : 0);
+			// The name of the file the field named before, '' for none; the
+			// filter's list in $removed stays the answer's.
+			$deleted_file = pg_submitted_form_set_upload($id, $field, isset($given[$field_id]) ? $given[$field_id]['file_id'] : 0);
 
-			if ($removed !== '') {
+			if ($deleted_file !== '') {
 
 				log_activity(lang(array(
 					'string' => 'The file {var:1} of the submitted form ({var:2}) was deleted through the API by the application {var:3} (key {var:4}).',
-					'vars'   => array($removed, (string)$row['reference_code'], $app['name'], $app['api_key'])
+					'vars'   => array($deleted_file, (string)$row['reference_code'], $app['name'], $app['api_key'])
 				)), $app['owner']['username']);
 
 			}
@@ -2077,6 +2121,171 @@ function api_form_fields($params) {
 function api_form_unsendable_field_types() {
 
 	return array('file upload', 'signature');
+
+}
+
+// The option values each choice field of a form takes, field id => list:
+// the options drawn for it (form_field_options), except a collection's
+// reference, product or page field, which offers the records, products or
+// pages of its kind instead (api_form_kind_choices()).
+function api_form_answer_choices($page_id, $fields) {
+
+	$choices = array();
+
+	foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . (int)$page_id . "' ORDER BY sort_order ASC, id ASC") as $option) {
+
+		$choices[(int)$option['form_field_id']][] = (string)$option['value'];
+
+	}
+
+	$kinds = function_exists('pg_coll_field_kinds') ? pg_coll_field_kinds((int)$page_id) : array();
+
+	return api_form_kind_choices($choices, $fields, $kinds, 'pg_coll_kind_options');
+
+}
+
+// $choices with the choice fields that have a reference, product or page kind
+// offering what their kind offers, as the site form and the submission
+// screens draw them (pg_cf_reference_choices_for()): the keys of
+// $options_of($kind) as strings (a record's reference code, a product id, a
+// page id). A kind whose list is null (a reference whose form is gone) keeps
+// the drawn options. Pure: $kinds is pg_coll_field_kinds(), $options_of
+// pg_coll_kind_options().
+function api_form_kind_choices($choices, $fields, $kinds, $options_of) {
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (!isset($kinds[$key]) || !pg_cf_type_has_options((string)$field['type']) || !in_array($kinds[$key]['kind'], array('reference', 'product', 'page'), true)) {
+
+			continue;
+
+		}
+
+		$options = call_user_func($options_of, $kinds[$key]);
+
+		if (is_array($options)) {
+
+			$choices[$key] = array_map('strval', array_keys($options));
+
+		}
+
+	}
+
+	return $choices;
+
+}
+
+// The answers of an update held to what a collection field's kind takes, as
+// the Edit Submitted Form screen holds them (pg_coll_check_field()): a
+// number is stored as pg_coll_number_value() writes it, a reference, product
+// or page names one of what its kind offers ($options_of($kind), null when
+// its form is gone: not checked), in a text box too. An empty answer passes.
+// Returns the answers, or the refusal as a string. The create holds them in
+// the same check through its live form. Pure: $kinds is pg_coll_field_kinds(),
+// $options_of pg_coll_kind_options().
+function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
+
+	foreach ($fields as $field) {
+
+		$key = (int)$field['id'];
+
+		if (!array_key_exists($key, $answers) || !isset($kinds[$key])) {
+
+			continue;
+
+		}
+
+		$kind = $kinds[$key]['kind'];
+
+		$label = ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name'];
+
+		if ($kind === 'number') {
+
+			$number = pg_coll_number_value(is_array($answers[$key]) ? '' : (string)$answers[$key]);
+
+			if ($number === null) {
+
+				return lang(array('string' => 'Please enter a number for {var:1}', 'vars' => $label));
+
+			}
+
+			$answers[$key] = $number;
+
+		} elseif (in_array($kind, array('reference', 'product', 'page'), true)) {
+
+			$options = call_user_func($options_of, $kinds[$key]);
+
+			if (is_array($options) && !pg_coll_reference_ok($answers[$key], $options)) {
+
+				return lang(array('string' => 'Please choose one of the listed items for {var:1}', 'vars' => $label));
+
+			}
+
+		}
+
+	}
+
+	return $answers;
+
+}
+
+// Why an update cannot leave a record as it asks, '' when it can: a record
+// complete after the update keeps every required field filled, as the Edit
+// Submitted Form screen's save does. A required answer sent empty (a text
+// left blank, every choice taken off) is refused; and when the update
+// completes a record saved for later ($filled given), a required field
+// neither sent nor stored is refused too, as the screen's Complete button
+// refuses it. Pure.
+//
+// $fields    field rows (id, name, label, type, required)
+// $answers   api_form_submission_answers()'s typed answers
+// $uploads   field id => file id (null empties it) for each upload answered
+// $complete  the record is complete after the update
+// $filled    field id => true for each field the record stores a value or a
+//            file for, null when the record was complete already
+function api_form_update_required_refusal($fields, $answers, $uploads, $complete, $filled) {
+
+	if (!$complete) {
+
+		return '';
+
+	}
+
+	foreach ($fields as $field) {
+
+		if (empty($field['required'])) {
+
+			continue;
+
+		}
+
+		$key = (int)$field['id'];
+
+		if (array_key_exists($key, $answers)) {
+
+			$given = is_array($answers[$key]) ? (count($answers[$key]) > 0) : ((string)$answers[$key] !== '');
+
+		} elseif (array_key_exists($key, $uploads)) {
+
+			$given = ($uploads[$key] !== null);
+
+		} else {
+
+			$given = ($filled === null) || isset($filled[$key]);
+
+		}
+
+		if (!$given) {
+
+			return lang(array('string' => '{var:1} is required.', 'vars' => ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name']));
+
+		}
+
+	}
+
+	return '';
 
 }
 
@@ -2665,13 +2874,7 @@ function api_form_submission_create($params) {
 
 	$fields = pg_submitted_form_fields($id);
 
-	$choices = array();
-
-	foreach (api_rows("SELECT form_field_id, value FROM form_field_options WHERE page_id = '" . $id . "'") as $option) {
-
-		$choices[(int)$option['form_field_id']][] = (string)$option['value'];
-
-	}
+	$choices = api_form_answer_choices($id, $fields);
 
 	$uploads = array();
 

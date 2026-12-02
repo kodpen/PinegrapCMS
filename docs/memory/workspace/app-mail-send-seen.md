@@ -16,7 +16,7 @@ module: app_mail_send
 - Shown with the Workspace off (`pg_notification_mail_kinds()`); nothing is written before the notices table exists.
 
 ## How does a key learn whether it may send?
-- `GET /auth/me` answers `mail_send` (null without `workspace:mail_send`): `as` person (a device session or OAuth connection; `allowed` true, the person's mailbox rights decide) or application (`allowed`, `box_ids` still e-mail mailboxes, `daily_limit`, `sent_today`). Pure part: `pg_app_mail_send_reach()`.
+- `GET /auth/me` answers `mail_send` (null without `workspace:mail_send`): `as` person (a device session or OAuth connection; `allowed` true, the person's mailbox rights decide) or application (`allowed`, `box_ids`: its listed e-mail mailboxes the person may send from, `ws_mail_send_boxes()`, `daily_limit`, `sent_today`). Before #12896 `box_ids` named a listed box the person could not send from, and the send then answered 403. Pure part: `pg_app_mail_send_reach()`.
 - `auth.me` is no MCP tool: the guide names it as `GET /auth/me`.
 
 ## What do routes and agents read?

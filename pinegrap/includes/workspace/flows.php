@@ -4071,6 +4071,7 @@ function ws_flow_js_strings()
         'fl_trial_loading'    => lang('Walking the draft…'),
         'fl_trial_walked'     => lang('Tried'),
         'fl_trial_passed'     => lang('Passed'),
+        'fl_trial_idle'       => lang('Sends nothing'),
         'fl_trial_failed'     => lang('Would fail'),
         'fl_trial_next'       => lang('Next'),
         'fl_trial_step'       => lang('Next step'),

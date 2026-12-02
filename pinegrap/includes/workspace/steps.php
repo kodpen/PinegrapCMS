@@ -2363,7 +2363,8 @@ function ws_step_run($run, $step, $node, $graph, $owner)
  * @return array ok, error, status, field; node_id, kind, label, outcome (what
  *               the box would leave on, '' when it would fail), refusal (why
  *               it would fail), said, texts (key, text), empty (values left
- *               empty), next (moments), run_id
+ *               empty), next (moments), run_id; idle (a message with nobody
+ *               to go to: it leaves on done but sends nothing)
  */
 function ws_flow_box_try($viewer, $flow, $data)
 {
@@ -2460,6 +2461,7 @@ function ws_flow_box_try($viewer, $flow, $data)
         'empty'   => array(),
         'next'    => array(),
         'run_id'  => $run_id,
+        'idle'    => false,
     );
 
     if (!empty(ws_flow_kinds()[$kind]['step'])) {
@@ -2480,7 +2482,7 @@ function ws_flow_box_try($viewer, $flow, $data)
             }
 
             if (($person['error'] !== '') || ($refusal !== '')) {
-                return array('outcome' => 'done', 'said' => ($person['error'] !== '') ? $person['error'] : $refusal) + $answer;
+                return array('outcome' => 'done', 'said' => ($person['error'] !== '') ? $person['error'] : $refusal, 'idle' => true) + $answer;
             }
 
             $config['to'] = $person['email'];
@@ -2497,7 +2499,7 @@ function ws_flow_box_try($viewer, $flow, $data)
             $refusal = ($person['error'] === '') && (($config['purpose'] ?? '') === 'marketing') ? ws_step_sms_marketing_refusal($person['number']) : '';
 
             if (($person['error'] !== '') || ($refusal !== '')) {
-                return array('outcome' => 'done', 'said' => ($person['error'] !== '') ? $person['error'] : $refusal) + $answer;
+                return array('outcome' => 'done', 'said' => ($person['error'] !== '') ? $person['error'] : $refusal, 'idle' => true) + $answer;
             }
 
             $config['to'] = pg_sms_dial($person['number']);
@@ -2514,7 +2516,7 @@ function ws_flow_box_try($viewer, $flow, $data)
             $person = ws_step_whatsapp_person($owner, $run, !empty($config['fallback']));
 
             if (($person['number'] === '') && empty($config['fallback'])) {
-                return array('outcome' => 'done', 'said' => $person['error']) + $answer;
+                return array('outcome' => 'done', 'said' => $person['error'], 'idle' => true) + $answer;
             }
 
             $config['to'] = ($person['number'] !== '') ? pg_sms_dial($person['number']) : '';

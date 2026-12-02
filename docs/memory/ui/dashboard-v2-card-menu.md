@@ -1,12 +1,12 @@
 ---
 name: dashboard-v2-card-menu
-description: New dashboard card's three dots open one menu (Card settings, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2)
+description: New dashboard card's three dots open one menu (Card settings on the card, own items, Edit dashboard, Remove with Undo); locked shows own items only (DG2, DG3)
 ---
 
 ## What do a card's three dots open?
 - Always one menu (board 5 of `ui/dashboard-gallery-drawing/gallery.html`): Card settings; the card's own items between two lines; Edit dashboard; Remove from dashboard in the danger tone. Without own items a single line stands before Remove.
 - Owner (2026-12-01): the dots opened options on one card and edit mode on the others, which left the person lost. Before DG2 the plain dots entered edit mode on the card's settings.
-- Card settings still enters edit mode on that card's settings (`pgDash.edit.enter(id)`) until DG3 opens them on the card.
+- Card settings opens the card's settings on the card (DG3, `ui/dashboard-v2-card-settings.md`); it no longer enters edit mode.
 
 ## How is the menu built?
 - `pgDash.cardMenuItems(fixed, own, editing)` (`assets/js/pg_dash.js`, pure) gives the rows; `frame()` draws the menu with no own items, `pgDash.cardMenu(id, label, items)` redraws it with a renderer's items. Every `draw()` puts the plain menu back first (`cardMenuClear()`), so a reload never stacks menus.
@@ -29,4 +29,4 @@ description: New dashboard card's three dots open one menu (Card settings, own i
 ## What checks it?
 - `tests/dashboard_v2_card_menu_test.php` (the rows in Node, the texts, Remove and Undo).
 
-Related: `dashboard-v2-edit-mode.md`, `dashboard-v2-edit-bar-stays.md`.
+Related: `dashboard-v2-edit-mode.md`, `dashboard-v2-edit-bar-stays.md`, `dashboard-v2-card-settings.md`.

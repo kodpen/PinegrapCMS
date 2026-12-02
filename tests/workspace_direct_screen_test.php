@@ -218,3 +218,36 @@ function test_workspace_direct_side_section()
 	pg_assert_contains('paintRowBadge(rowSum(data));', $side);
 	pg_assert_false(strpos(substr($side, (int) strpos($side, 'if (data.directs) {')), 'makeSortable') !== false, 'no drag');
 }
+
+// A direct message takes no scheduled message (ws_scheduled_message_save is
+// an item there): the composer offers no "Send later" clock beside Send.
+function test_workspace_direct_composer_no_send_later()
+{
+	$composer = workspace_direct_screen_test_method('composer');
+
+	pg_assert_same('item', ws_direct_action_class('ws_scheduled_message_save'));
+	pg_assert_contains('if (CFG.scheduled_messages && !self.era && !direct) {', $composer, 'the clock is left out in a direct message');
+}
+
+// The person card opened from a direct message's head offers no "Message"
+// to that same person: it led back to the talk already open.
+function test_workspace_direct_card_no_message_to_same_talk()
+{
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("if ((person.id !== BOOT.me.id) && !(channel && channel.direct && channel.direct.person && (channel.direct.person.id === person.id))) {", $js);
+}
+
+// The list's face is 1.25rem: Bootstrap's .75rem presence dot with its 2px
+// ring covered most of the letters, so the face takes a smaller dot.
+function test_workspace_direct_side_face_dot()
+{
+	$css = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/css/backend.src.css');
+	$start = (int) strpos($css, "\n.ws-side-face {");
+	$rule = substr($css, $start, (int) strpos($css, '}', $start) - $start);
+
+	pg_assert_contains('--bs-avatar-size: 1.25rem;', $rule);
+	pg_assert_contains('--bs-avatar-status-size: .5rem;', $rule);
+	pg_assert_contains('--bs-avatar-status-border-width: 1px;', $rule);
+	pg_assert_contains('font-size: .5rem;', $rule);
+}

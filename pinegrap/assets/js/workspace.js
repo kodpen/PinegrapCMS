@@ -3878,10 +3878,11 @@
         var toggle = el('button', 'ws-channels-toggle');
 
         toggle.type = 'button';
-        toggle.title = t('channels_show');
+        toggle.title = CFG.talks ? t('dm_back') : t('channels_show');
         toggle.setAttribute('aria-label', toggle.title);
         toggle.appendChild(icon('bi-chevron-left'));
-        toggle.appendChild(el('span', 'ws-channels-toggle-label', t('channels')));
+        // With the Workspace off the list holds talks only: it is "Chat".
+        toggle.appendChild(el('span', 'ws-channels-toggle-label', t(CFG.talks ? 'dm_back' : 'channels')));
         toggle.addEventListener('click', function () {
             if (window.PGWsSide) {
                 window.PGWsSide.reveal({ focus: true });
@@ -6189,7 +6190,8 @@
 
         var actions = el('div', 'ws-person-card-actions');
 
-        if (person.id !== BOOT.me.id) {
+        // Not in the direct message with this person: it is the talk open.
+        if ((person.id !== BOOT.me.id) && !(channel && channel.direct && channel.direct.person && (channel.direct.person.id === person.id))) {
             var message = el('button', 'pg-button pg-button-quiet pg-button-sm');
 
             message.type = 'button';
@@ -21393,7 +21395,11 @@
 
             var record = button('pg-icon-button pg-icon-button-sm', '', 'bi-hash', t('tag_record'));
             record.addEventListener('click', function () { self.insertTrigger('#'); });
-            parts.push(record);
+
+            // With the Workspace off a talk tags no record (CFG.talks).
+            if (!CFG.talks) {
+                parts.push(record);
+            }
 
             var emoji = button('pg-icon-button pg-icon-button-sm', '', 'bi-emoji-smile', t('insert_emoji'));
             emoji.addEventListener('click', function (event) {
@@ -21443,7 +21449,7 @@
                     (CFG.saved_replies && window.PGWsReplies && self.rich) ? { icon: 'bi-chat-square-quote', label: t('replies_title'), action: function () {
                         window.PGWsReplies.drawer(self, featureHelpers());
                     } } : null,
-                    CFG.blocks ? { icon: 'bi-box-arrow-in-down', label: t('pull_title'), action: function () {
+                    (CFG.blocks && !CFG.talks) ? { icon: 'bi-box-arrow-in-down', label: t('pull_title'), action: function () {
                         blockPuller(function (data) { self.insertPulled(data); });
                     } } : null,
                     // A flow the member may start here, offered only where
@@ -21506,8 +21512,10 @@
 
             // Beside it, the times the message can wait for instead
             // (scheduled_messages.php): one split button, Send its main half
-            // and the clock flush on its right (.pg-button-split).
-            if (CFG.scheduled_messages && !self.era) {
+            // and the clock flush on its right (.pg-button-split). A direct
+            // message takes messages only, so nothing waits for a time there
+            // (ws_scheduled_message_save is an item, direct.php).
+            if (CFG.scheduled_messages && !self.era && !direct) {
                 var sendGroup = el('span', 'pg-button-split ws-send-group');
                 var later = menuButton(button('pg-button pg-button-fill pg-button-sm pg-button-split-more ws-send-later', '', 'bi-clock', t('sm_send_later')));
 
@@ -24041,7 +24049,9 @@
                 return;
             }
 
-            if ((match = /(^|[\s\uFFFC])#([^\n#@<>\uFFFC]{0,40})$/.exec(before)) && self.recordQuery(match[2], before.length - match[2].length - 1)) {
+            // With the Workspace off records are not tagged: its record
+            // search answers "The workspace is not switched on." (CFG.talks).
+            if (!CFG.talks && (match = /(^|[\s\uFFFC])#([^\n#@<>\uFFFC]{0,40})$/.exec(before)) && self.recordQuery(match[2], before.length - match[2].length - 1)) {
                 self.openPicker('record', match[2], before.length - match[2].length - 1);
                 return;
             }

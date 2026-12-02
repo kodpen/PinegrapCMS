@@ -28,7 +28,10 @@
  * column: a list printed whole keeps the rows whose cell carries that
  * data-pg-filter value, a server list sends it with its parameters. Below
  * 768 px each row is drawn
- * as a card, every cell under its column's name (data-pg-label). Pictures
+ * as a card, every cell under its column's name (data-pg-label), a cell
+ * with no value left out (data-pg-empty), and the page scrolls instead of
+ * the rows' box: the observers that load rows and pictures watch the
+ * window there (watchRoot()). Pictures
  * named by img[data-pg-thumb] load as they come into sight, six at a time.
  *
  * Served minified as assets/js/pg_list_table.min.js (pg_js_bundles(),
@@ -535,6 +538,36 @@
         return narrow ? (!!sheet && !!picked) : !!kept;
     }
 
+    /**
+     * Whether a cell shows anything: text, a picture, an icon, a field, a
+     * button or a link. White space and an empty wrapper are nothing,
+     * which CSS :empty cannot tell.
+     */
+    function cellShows(cell) {
+        return !!((cell.textContent || '').trim() || cell.querySelector('img, svg, i, input, select, textarea, button, a[href]'));
+    }
+
+    /**
+     * Whether a row's cell is marked empty (data-pg-empty), which leaves it
+     * out of the phone card. The name (first) and the row's buttons always
+     * show; a quick edit field is a value even when it is empty.
+     */
+    function cellEmpty(cell, first) {
+        if (first || (cell.getAttribute('data-pg-col') === 'actions') || cell.pgQuick) {
+            return false;
+        }
+
+        return !cellShows(cell);
+    }
+
+    /**
+     * The root of the observers that load rows and pictures: below 768 px
+     * the page scrolls (null, the window), from 768 px the rows' box.
+     */
+    function watchRoot(phone, scroll) {
+        return phone ? null : scroll;
+    }
+
     // ------------------------------------------------------------------
     // The driver.
     // ------------------------------------------------------------------
@@ -564,6 +597,8 @@
         // The details sheet below 1024 px: pressed on this page, never kept.
         this.sheet = false;
         this.narrowQuery = (typeof window.matchMedia === 'function') ? window.matchMedia('(max-width: 1023.98px)') : null;
+        this.phoneQuery = (typeof window.matchMedia === 'function') ? window.matchMedia('(max-width: 767.98px)') : null;
+        this.rowsWatch = null;
         this.params = readJson(root, 'data-pg-list-params', {});
         this.texts = readJson(root, 'data-pg-list-texts', {});
         this.levels = sortParse(root.getAttribute('data-pg-list-sort'));
@@ -608,8 +643,10 @@
         this.applyColumns();
         this.fit();
         this.paint();
+        this.markEmpty(this.tbody.rows);
         this.watch();
         this.watchThumbs(this.tbody);
+        this.watchPhone();
 
         root.pgListTable = this;
 
@@ -1014,7 +1051,7 @@
             return (typeof cells[key].pgQuickHtml === 'string') ? cells[key].pgQuickHtml : cells[key].innerHTML;
         };
         var sections = detailsSections(this.columns.filter(function (column) { return !!cells[column.key]; }), function (key) {
-            return !!(cells[key].textContent.trim() || cells[key].querySelector('img, svg, i, input, select, button, a[href]'));
+            return cellShows(cells[key]);
         });
         var block = function (className, keys) {
             if (!keys.length) {
@@ -1170,7 +1207,7 @@
                         self.queueThumb(entry.target);
                     }
                 });
-            }, { root: this.scroll, rootMargin: '200px 0px' });
+            }, { root: watchRoot(this.phone(), this.scroll), rootMargin: '200px 0px' });
         }
 
         Array.prototype.forEach.call(images, function (img) {
@@ -1179,7 +1216,9 @@
     };
 
     Driver.prototype.queueThumb = function (img) {
-        if (!img.getAttribute('data-pg-thumb')) {
+        // A picture watched again after the width crossed 768 px may
+        // already wait.
+        if (!img.getAttribute('data-pg-thumb') || (this.thumbs.waiting.indexOf(img) !== -1)) {
             return;
         }
 
@@ -1226,11 +1265,72 @@
             return;
         }
 
-        new IntersectionObserver(function (entries) {
+        if (this.rowsWatch) {
+            this.rowsWatch.disconnect();
+        }
+
+        this.rowsWatch = new IntersectionObserver(function (entries) {
             if (entries[0].isIntersecting && self.next && !self.loading && !self.failed) {
                 self.load();
             }
-        }, { root: this.scroll, rootMargin: '0px 0px 400px 0px' }).observe(this.sentinel);
+        }, { root: watchRoot(this.phone(), this.scroll), rootMargin: '0px 0px 400px 0px' });
+        this.rowsWatch.observe(this.sentinel);
+    };
+
+    /** Below 768 px the page scrolls, not the rows' box (backend.src.css). */
+    Driver.prototype.phone = function () {
+        return !!(this.phoneQuery && this.phoneQuery.matches);
+    };
+
+    /**
+     * When the width crosses 768 px the scrolling box changes, so the
+     * observers of the rows and the pictures are made again on the other
+     * root.
+     */
+    Driver.prototype.watchPhone = function () {
+        var self = this;
+
+        if (!this.phoneQuery || !('IntersectionObserver' in window)) {
+            return;
+        }
+
+        var crossed = function () {
+            self.watch();
+
+            if (self.thumbWatch) {
+                self.thumbWatch.disconnect();
+                self.thumbWatch = null;
+                self.watchThumbs(self.tbody);
+            }
+        };
+
+        if (typeof this.phoneQuery.addEventListener === 'function') {
+            this.phoneQuery.addEventListener('change', crossed);
+        } else if (typeof this.phoneQuery.addListener === 'function') {
+            this.phoneQuery.addListener(crossed);
+        }
+    };
+
+    /** Marks the cells with no value in the given rows (data-pg-empty). */
+    Driver.prototype.markEmpty = function (rows) {
+        Array.prototype.forEach.call(rows, function (row) {
+            Array.prototype.forEach.call(row.cells, function (cell, index) {
+                Driver.markCell(cell, index === 0);
+            });
+        });
+    };
+
+    /** One cell's mark, after it was drawn again (a quick edit). */
+    Driver.markCell = function (cell, first) {
+        if (cell.tagName !== 'TD') {
+            return;
+        }
+
+        if (cellEmpty(cell, (first === undefined) ? (cell === cell.parentNode.cells[0]) : first)) {
+            cell.setAttribute('data-pg-empty', '');
+        } else {
+            cell.removeAttribute('data-pg-empty');
+        }
     };
 
     /** The list fills the window from where it starts. */
@@ -1624,6 +1724,9 @@
         if (this.quickRows) {
             this.quickRows(rows);
         }
+
+        // After quick edit made its fields: a field is a value.
+        this.markEmpty(rows);
 
         this.say(text(this.texts.loaded, this.tbody.rows.length));
         this.paint();
@@ -2163,6 +2266,8 @@
         columnsReset: columnsReset,
         detailsSections: detailsSections,
         detailsOpen: detailsOpen,
+        cellEmpty: cellEmpty,
+        watchRoot: watchRoot,
         init: init
     };
 
