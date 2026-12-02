@@ -339,6 +339,19 @@ function pg_products_mass_edit_problem($post)
     return '';
 }
 
+// The status of the Catalog Manager's bulk edit answer: 'error' when no
+// product was written (every change was refused), so the panel stays open on
+// the values; 'partial' when some product kept its price or its count;
+// 'success' otherwise. Pure.
+function pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large)
+{
+    if ((int) $updated <= 0) {
+        return 'error';
+    }
+
+    return (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0)) ? 'partial' : 'success';
+}
+
 // ── Bulk product edit: the choices the panel can offer ──────────
 //
 // Which fields the panel draws depends on what this installation
@@ -470,7 +483,10 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     if ($bulk_quantity_mode !== '') {
 
-        $bulk_quantity_value = pg_explorer_bulk_quantity_value($bulk_quantity_value);
+        // A whole count of zero or more, as Modify Selected reads it: the
+        // mode says which way it goes, and the SET piece would turn a
+        // negative figure into 0 (a set) or into no change at all.
+        $bulk_quantity_value = pg_products_mass_quantity_value($bulk_quantity_value);
 
         if ($bulk_quantity_value === null) {
             respond(array('status' => 'error', 'message' => lang('Enter an inventory quantity.')));
@@ -491,7 +507,15 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
 
     } elseif ($bulk_tax_method === 'set') {
 
-        $bulk_tax_rate = parse_tax_rate(isset($set['tax_value']) ? $set['tax_value'] : '');
+        $bulk_tax_value = isset($set['tax_value']) ? $set['tax_value'] : '';
+
+        // Outside 0..100 is a typo: parse_tax_rate() would hold it to the
+        // bound and store a rate nobody typed.
+        if (pg_tax_rate_problem($bulk_tax_value) === 'out_of_range') {
+            respond(array('status' => 'error', 'message' => lang('Enter a tax rate between 0 and 100.')));
+        }
+
+        $bulk_tax_rate = parse_tax_rate($bulk_tax_value);
 
         if ($bulk_tax_rate === NULL) {
             // Asking to set a rate and giving none is a mistake, not an
@@ -529,7 +553,21 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         respond(array('status' => 'error', 'message' => lang('Invalid request.')));
     }
 
+    // Every field but the price and the stock count is written to each
+    // product; those two can be refused for one product, and a product
+    // whose only change was refused is neither written nor counted.
+    $bulk_asks_besides_figures =
+        ($bulk_enabled !== '')
+        || ($bulk_inventory !== '')
+        || ($bulk_tax_sql !== '')
+        || (count($bulk_allow_zones) > 0)
+        || (count($bulk_disallow_zones) > 0)
+        || ($bulk_add_group > 0)
+        || ($bulk_remove_group > 0)
+        || $bulk_barcodes;
+
     $updated = 0;
+    $quantity_changed = 0;
     $price_changed = 0;
     $price_skipped = 0;
     $price_too_large = 0;
@@ -540,6 +578,53 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     foreach ($product_ids as $product_id => $product_row) {
 
         $sql_parts = array();
+
+        // The price and the count first, without a write: a product whose
+        // only change is refused is skipped before anything is written.
+        $price_written = false;
+
+        if ($bulk_price_method !== '') {
+
+            $new_price = pg_explorer_bulk_product_new_price($product_row['price'], $bulk_price_method, $bulk_price_value);
+
+            // A result the column cannot hold is skipped and counted, not
+            // cut to the column's top.
+            if (pg_product_price_too_large($new_price)) {
+                $price_too_large++;
+            } elseif ($new_price <= 0) {
+                $price_skipped++;
+            } else {
+                $price_written = true;
+            }
+        }
+
+        $new_quantity = null;
+        $stock_stored = null;
+        $quantity_written = false;
+
+        if (($bulk_quantity_mode !== '') || ($bulk_inventory !== '')) {
+            $stock_stored = db_item("SELECT inventory, inventory_quantity, out_of_stock FROM products WHERE id = '" . e($product_id) . "'");
+        }
+
+        if ($bulk_quantity_mode !== '') {
+
+            $current_quantity = (int) ($stock_stored['inventory_quantity'] ?? 0);
+
+            $new_quantity = pg_explorer_bulk_product_new_quantity($current_quantity, $bulk_quantity_mode, $bulk_quantity_value);
+
+            // An increase past what the column holds keeps the stock as it
+            // is and is counted, not cut to the column's top.
+            if (pg_inventory_quantity_too_large($new_quantity)) {
+                $quantity_too_large++;
+                $new_quantity = null;
+            } else {
+                $quantity_written = true;
+            }
+        }
+
+        if (!$bulk_asks_besides_figures && !$price_written && !$quantity_written) {
+            continue;
+        }
 
         if ($bulk_enabled !== '') {
 
@@ -570,41 +655,15 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             $sql_parts[] = "seo_analysis_current = '0'";
         }
 
-        if ($bulk_price_method !== '') {
-
-            $new_price = pg_explorer_bulk_product_new_price($product_row['price'], $bulk_price_method, $bulk_price_value);
-
-            // A result the column cannot hold is skipped and counted, not
-            // cut to the column's top.
-            if (pg_product_price_too_large($new_price)) {
-                $price_too_large++;
-            } elseif ($new_price <= 0) {
-                $price_skipped++;
-            } else {
-                $sql_parts[] = "price = '" . e($new_price) . "'";
-                $price_changed++;
-            }
+        if ($price_written) {
+            $sql_parts[] = "price = '" . e($new_price) . "'";
+            $price_changed++;
         }
 
-        $new_quantity = null;
-        $stock_stored = null;
+        if ($quantity_written) {
+            $quantity_changed++;
 
-        if (($bulk_quantity_mode !== '') || ($bulk_inventory !== '')) {
-            $stock_stored = db_item("SELECT inventory, inventory_quantity, out_of_stock FROM products WHERE id = '" . e($product_id) . "'");
-        }
-
-        if ($bulk_quantity_mode !== '') {
-
-            $current_quantity = (int) ($stock_stored['inventory_quantity'] ?? 0);
-
-            $new_quantity = pg_explorer_bulk_product_new_quantity($current_quantity, $bulk_quantity_mode, $bulk_quantity_value);
-
-            // An increase past what the column holds keeps the stock as it
-            // is and is counted, not cut to the column's top.
-            if (pg_inventory_quantity_too_large($new_quantity)) {
-                $quantity_too_large++;
-                $new_quantity = null;
-            } elseif ($bulk_by_location) {
+            if ($bulk_by_location) {
                 // Written by location after the row, and the mark with it.
                 $new_quantity = null;
             } else {
@@ -698,7 +757,8 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             ? db_item("SELECT inventory, inventory_quantity FROM products WHERE id = '" . e($product_id) . "'")
             : null;
 
-        $location_write = $bulk_by_location && ($bulk_quantity_mode !== '');
+        // Not for a count already found too large above: it is counted once.
+        $location_write = $bulk_by_location && $quantity_written;
 
         if ((count($sql_parts) > 0) || ($bulk_tax_sql !== '') || $location_write) {
 
@@ -741,7 +801,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
             // (includes/fn/bundles.php).
             pg_bundle_refresh((int) $product_id);
 
-            if ($bulk_price_method !== '') {
+            if ($price_written) {
                 pg_price_history_queue($product_id, 'panel');
             }
 
@@ -794,7 +854,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
         $notes[] = ($bulk_inventory === '1') ? lang('stock tracking on') : lang('stock tracking off');
     }
 
-    if ($bulk_quantity_mode !== '') {
+    if ($quantity_changed > 0) {
         $notes[] = lang('stock quantity changed');
     }
 
@@ -859,7 +919,7 @@ function pg_explorer_handle_products_bulk_edit($type, $request, $user)
     log_activity($message, $_SESSION['sessionusername']);
 
     respond(array(
-        'status' => (($price_skipped > 0) || ($price_too_large > 0) || ($quantity_too_large > 0)) ? 'partial' : 'success',
+        'status' => pg_explorer_bulk_edit_status($updated, $price_skipped, $price_too_large, $quantity_too_large),
         'request' => $type,
         'updated' => $updated,
         'price_skipped' => $price_skipped,

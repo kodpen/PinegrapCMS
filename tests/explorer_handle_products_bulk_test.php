@@ -231,3 +231,64 @@ function test_stock_writers_refuse_a_count_past_the_column()
 	pg_assert_true(strpos($scan, 'pg_inventory_quantity_too_large($new_inventory_quantity)') !== false, 'barcode increase: refused');
 	pg_assert_true(strpos($scan, 'pg_inventory_quantity_too_large($new_inventory_quantity)') < strpos($scan, 'UPDATE products'), 'before the write');
 }
+
+// The Catalog Manager's bulk quantity takes a whole count of zero or more,
+// as Modify Selected does: "Set to -5" stored 0 on every selected product, and
+// an increase or a decrease by a negative figure wrote nothing while the
+// answer said "stock quantity changed".
+function test_explorer_bulk_edit_refuses_a_negative_quantity()
+{
+	$handler = pg_test_function_source('pg_explorer_handle_products_bulk_edit');
+
+	pg_assert_contains('$bulk_quantity_value = pg_products_mass_quantity_value($bulk_quantity_value);', $handler, 'read by the reader that refuses a minus sign');
+	pg_assert_same(false, strpos($handler, 'pg_explorer_bulk_quantity_value('), 'not by the reader that keeps one');
+	pg_assert_same(null, pg_products_mass_quantity_value('-5'), 'a negative figure is refused');
+}
+
+// A tax rate outside 0..100 is refused with the screen's own message, as
+// Modify Selected refuses it, rather than stored as 100 or 0.
+function test_explorer_bulk_edit_refuses_a_tax_rate_out_of_range()
+{
+	$handler = pg_test_function_source('pg_explorer_handle_products_bulk_edit');
+	$check = strpos($handler, "pg_tax_rate_problem(\$bulk_tax_value) === 'out_of_range'");
+
+	pg_assert_true($check !== false, 'asks the shared rule');
+	pg_assert_true($check < strpos($handler, '= parse_tax_rate($bulk_tax_value);'), 'before the rate is held to the bound');
+	pg_assert_contains("lang('Enter a tax rate between 0 and 100.')", $handler, 'with its message');
+	pg_assert_same('out_of_range', pg_tax_rate_problem('150'), '150 is out of range');
+	pg_assert_same('100.000', parse_tax_rate('150'), 'which parse_tax_rate() would store as 100');
+}
+
+// A product whose only change was refused (its price would fall to zero or
+// below or pass the top, its count would pass the top) is neither written nor
+// counted as updated, and a run in which nothing was written answers as an
+// error, so the panel stays open on the values; before, "3 products were
+// updated" came back over three untouched products.
+function test_explorer_bulk_edit_status()
+{
+	pg_assert_same('success', pg_explorer_bulk_edit_status(3, 0, 0, 0), 'all written');
+	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 1, 0, 0), 'one price left alone');
+	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 0, 1, 0), 'one price too large');
+	pg_assert_same('partial', pg_explorer_bulk_edit_status(2, 0, 0, 1), 'one quantity too large');
+	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 3, 0, 0), 'nothing written');
+	pg_assert_same('error', pg_explorer_bulk_edit_status(0, 0, 0, 0), 'nothing at all');
+}
+
+function test_explorer_bulk_edit_counts_only_written_products()
+{
+	$handler = pg_test_function_source('pg_explorer_handle_products_bulk_edit');
+	$skip = strpos($handler, 'if (!$bulk_asks_besides_figures && !$price_written && !$quantity_written) {');
+
+	pg_assert_true($skip !== false, 'a product with nothing to write is skipped');
+	pg_assert_true($skip < strpos($handler, 'foreach ($bulk_allow_zones as $zone_id)'), 'before any write');
+	pg_assert_true($skip < strpos($handler, '$updated++;'), 'and not counted');
+	pg_assert_contains("'status' => pg_explorer_bulk_edit_status(\$updated, \$price_skipped, \$price_too_large, \$quantity_too_large),", $handler, 'the answer\'s status');
+	pg_assert_contains('if ($price_written) {' . "\n                pg_price_history_queue(", $handler, 'history only for a written price');
+
+	// A count the check before the write found too large is counted once:
+	// the location writer is not asked again for it.
+	pg_assert_contains('$location_write = $bulk_by_location && $quantity_written;', $handler, 'no second count at a location');
+
+	// "stock quantity changed" only when a count was written.
+	pg_assert_contains('if ($quantity_changed > 0) {' . "\n        \$notes[] = lang('stock quantity changed');", $handler, 'note only for a written count');
+}
