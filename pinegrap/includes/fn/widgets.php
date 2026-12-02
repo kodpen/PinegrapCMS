@@ -6156,6 +6156,67 @@ function pg_feed_etag($content)
     return '"' . md5((string)$content) . '"';
 }
 
+// Whether the Structured data switch is on (the STRUTURED_DATA constant,
+// on when not defined): a feed's self link, build date, validators and item
+// authors are written under it.
+function pg_feed_structured_data_on()
+{
+    return !defined('STRUTURED_DATA') || STRUTURED_DATA == true;
+}
+
+// The author of the feed item of submitted form $form_id, under the
+// Structured data switch: the name its BlogPosting JSON-LD gives
+// (pg_submitted_form_author_name()); '' for a teaser or when the form names
+// the site.
+function pg_feed_item_author($form_id, $teaser)
+{
+    if ($teaser || (int)$form_id <= 0 || !pg_feed_structured_data_on() || !function_exists('pg_submitted_form_author_name')) {
+        return '';
+    }
+    return (string)pg_submitted_form_author_name((int)$form_id);
+}
+
+// The <dc:creator> of a classic list feed's item (pg_feed_item_author()).
+function pg_feed_item_creator($form_id, $teaser)
+{
+    return pg_sw_feed_creator_xml(pg_feed_item_author($form_id, $teaser));
+}
+
+// Sends a feed's validators and answers 304 when the reader's match: an
+// ETag over the bytes written and, when an item has a date ($newest),
+// Last-Modified. Only for a GET or HEAD answered 200 to a visitor who is
+// not signed in: a signed-in reader's feed may hold what a viewer filter
+// lets only them see. Returns the body to send ('' for a 304).
+function pg_feed_conditional_answer($content, $newest)
+{
+    $method = isset($_SERVER['REQUEST_METHOD']) ? strtoupper((string)$_SERVER['REQUEST_METHOD']) : 'GET';
+    if ((defined('USER_LOGGED_IN') && USER_LOGGED_IN) || headers_sent()
+        || ($method !== 'GET' && $method !== 'HEAD') || (int)http_response_code() !== 200) {
+        return $content;
+    }
+    $etag = pg_feed_etag($content);
+    header('ETag: ' . $etag);
+    if ((int)$newest > 0) {
+        header('Last-Modified: ' . gmdate('D, d M Y H:i:s', (int)$newest) . ' GMT');
+    }
+    // A reader may keep the answer but asks again each time (the session's
+    // no-store would forbid keeping it).
+    header('Cache-Control: no-cache');
+    header_remove('Pragma');
+    header_remove('Expires');
+    if (pg_feed_not_modified(
+        isset($_SERVER['HTTP_IF_NONE_MATCH']) ? $_SERVER['HTTP_IF_NONE_MATCH'] : '',
+        isset($_SERVER['HTTP_IF_MODIFIED_SINCE']) ? $_SERVER['HTTP_IF_MODIFIED_SINCE'] : '',
+        $etag,
+        $newest
+    )) {
+        http_response_code(304);
+        header_remove('Content-Type');
+        return '';
+    }
+    return $content;
+}
+
 // Whether a reader that sent back the feed's validators gets 304: an
 // If-None-Match header decides alone when sent (a listed tag, weak or not,
 // or *); otherwise If-Modified-Since at or after $last_modified (a
@@ -6184,7 +6245,8 @@ function pg_feed_not_modified($if_none_match, $if_modified_since, $etag, $last_m
 // An item links to the widget's detail page (?r=) when it has one, and to the
 // page itself for a record page; the channel describes the host page.
 // An item whose page is not public is a teaser (pg_sw_feed_item_xml()).
-// Same return shape as _pg_build_catalog_listing_rss_parts().
+// Same return shape as _pg_build_catalog_listing_rss_parts(), with self: the
+// feed's own address when the channel link is another page's ('' otherwise).
 function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_description, $feed)
 {
     $pick             = pg_sw_form_feed_pick($page_id, $page_name, $feed);
@@ -6247,9 +6309,20 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
             'pubDate'     => date('r', (int)$record['submitted_timestamp']),
             'categories'  => $categories,
             'enclosure'   => $enclosure,
+            'creator'     => pg_feed_item_author($form_id, $teaser),
         ), $teaser);
     }
 
+    // A record page's feed is named after the page that lists its records
+    // (pg_sw_form_feed_list_channel()); its items stay its own.
+    $self = '';
+    if ($feed['type'] === 'form_item_view' && ($list = pg_sw_form_feed_list_channel($page_id))) {
+        // The feed's own address stays the record page's.
+        $self                  = pg_feed_self_url($site . $base_path . encode_url_path($page_name));
+        $page_name             = $list['page_name'];
+        $page_title            = $list['page_title'];
+        $page_meta_description = $list['page_meta_description'];
+    }
     $channel_title = trim((string)$page_title) !== '' ? trim((string)$page_title) : $page_name;
     $channel_desc  = trim((string)$page_meta_description) !== '' ? trim((string)$page_meta_description) : $channel_title;
     $channel_link  = $site . $base_path . encode_url_path($page_name);
@@ -6282,6 +6355,24 @@ function pg_sw_form_feed_parts($page_id, $page_name, $page_title, $page_meta_des
         'link'        => $channel_link,
         'description' => h($channel_desc),
         'items'       => $items,
+        'self'        => $self,
+    );
+}
+
+// The list page a record page's feed is named after, under the Structured
+// data switch: pg_record_list_page() picks it; its page_name, page_title
+// and page_meta_description. null without one: the record page names its
+// feed itself.
+function pg_sw_form_feed_list_channel($record_page_id)
+{
+    if (!pg_feed_structured_data_on() || !function_exists('pg_record_list_page')) return null;
+    $list = pg_record_list_page((int)$record_page_id);
+    if (!is_array($list) || (string)$list['page_name'] === '') return null;
+    $page = db_item("SELECT page_title, page_meta_description FROM page WHERE page_name = '" . escape($list['page_name']) . "' LIMIT 1");
+    return array(
+        'page_name'             => (string)$list['page_name'],
+        'page_title'            => is_array($page) ? (string)$page['page_title'] : '',
+        'page_meta_description' => is_array($page) ? (string)$page['page_meta_description'] : '',
     );
 }
 

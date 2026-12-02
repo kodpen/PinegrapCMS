@@ -106,3 +106,12 @@ function test_translate_feed_ignores_other_content()
 	pg_assert_same($html, pg_tr_rss_localize($html, 'tr', 'translate_feed_rewrite'), 'html page');
 	pg_assert_same('', pg_tr_rss_localize('', 'tr'), 'empty');
 }
+
+// The feed's self link names the address in the language it is read in.
+function test_translate_feed_rewrites_self_link()
+{
+	$feed = str_replace("<description>Picked one by one.</description>\r\n", "<description>Picked one by one.</description>\r\n        <atom:link href=\"https://example.com/shop?rss=true\" rel=\"self\" type=\"application/rss+xml\"/>\r\n", translate_feed_sample());
+
+	pg_assert_contains('<atom:link href="https://example.com/tr/shop?rss=true" rel="self"', pg_tr_rss_localize($feed, 'tr', 'translate_feed_rewrite'), 'rewritten');
+	pg_assert_contains('<atom:link href="https://example.com/shop?rss=true" rel="self"', pg_tr_rss_localize($feed, 'en'), 'source unchanged');
+}
