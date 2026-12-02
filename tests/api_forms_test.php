@@ -955,3 +955,27 @@ function test_api_forms_update_checks_kind_answers()
 	$update = api_forms_test_function_source('api_form_submission_update');
 	pg_assert_true(strpos($update, 'api_form_kind_answers(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
 }
+
+// The update does not empty a required field of a record that is complete
+// after it, and completing a saved-for-later record needs every required
+// field filled, sent or stored, as the screen's Complete button does.
+function test_api_forms_update_holds_required_fields()
+{
+	$fields = array(
+		array('id' => 51, 'name' => 'title', 'label' => 'Title', 'type' => 'text box', 'required' => 1),
+		array('id' => 52, 'name' => 'tags', 'label' => 'Tags', 'type' => 'check box', 'required' => 1),
+		array('id' => 53, 'name' => 'note', 'label' => 'Note', 'type' => 'text box', 'required' => 0),
+		array('id' => 54, 'name' => 'cover', 'label' => 'Cover', 'type' => 'file upload', 'required' => 1),
+	);
+
+	pg_assert_same('', api_form_update_required_refusal($fields, array(51 => 'New', 53 => ''), array(), true, null), 'a filled required field and an emptied optional one');
+	pg_assert_true(api_form_update_required_refusal($fields, array(51 => ''), array(), true, null) !== '', 'an emptied required field of a complete record');
+	pg_assert_true(api_form_update_required_refusal($fields, array(52 => array()), array(), true, null) !== '', 'every choice of a required group taken off');
+	pg_assert_same('', api_form_update_required_refusal($fields, array(51 => ''), array(), false, null), 'a record saved for later may be partial');
+
+	pg_assert_true(api_form_update_required_refusal($fields, array(), array(), true, array(51 => true, 52 => true)) !== '', 'completing without the required file');
+	pg_assert_same('', api_form_update_required_refusal($fields, array(), array(54 => 9), true, array(51 => true, 52 => true)), 'completing with every required field sent or stored');
+
+	$update = api_forms_test_function_source('api_form_submission_update');
+	pg_assert_true(strpos($update, 'api_form_update_required_refusal(') < strpos($update, 'api_dry_run_stop('), 'checked before the rehearsal stops');
+}

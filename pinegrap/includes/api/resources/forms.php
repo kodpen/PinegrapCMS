@@ -1536,6 +1536,40 @@ function api_form_submission_update($params) {
 
 	}
 
+	// A record complete after the update keeps its required fields filled;
+	// one being completed needs the ones it stores too.
+	$complete_after = array_key_exists('complete', $params) ? (bool)$params['complete'] : ((int)$row['complete'] === 1);
+
+	$filled = null;
+
+	if ($complete_after && ((int)$row['complete'] !== 1)) {
+
+		if (!$fields) {
+
+			require_once(PG_FUNCTIONS_DIR . '/includes/fn/submitted_form_writes.php');
+
+			$fields = pg_submitted_form_fields((int)$row['page_id']);
+
+		}
+
+		$filled = array();
+
+		foreach (api_rows("SELECT DISTINCT form_field_id FROM form_data WHERE form_id = '" . $id . "' AND (data != '' OR file_id > 0)") as $stored) {
+
+			$filled[(int)$stored['form_field_id']] = true;
+
+		}
+
+	}
+
+	$refusal = api_form_update_required_refusal($fields, $answers, $uploads, $complete_after, $filled);
+
+	if ($refusal !== '') {
+
+		api_fail_validation($refusal, 'values');
+
+	}
+
 	// A collection's number, reference, product and page answers, as the
 	// screen checks them; a number is stored the screen's way.
 	if ($answers) {
@@ -2194,6 +2228,64 @@ function api_form_kind_answers($answers, $fields, $kinds, $options_of) {
 	}
 
 	return $answers;
+
+}
+
+// Why an update cannot leave a record as it asks, '' when it can: a record
+// complete after the update keeps every required field filled, as the Edit
+// Submitted Form screen's save does. A required answer sent empty (a text
+// left blank, every choice taken off) is refused; and when the update
+// completes a record saved for later ($filled given), a required field
+// neither sent nor stored is refused too, as the screen's Complete button
+// refuses it. Pure.
+//
+// $fields    field rows (id, name, label, type, required)
+// $answers   api_form_submission_answers()'s typed answers
+// $uploads   field id => file id (null empties it) for each upload answered
+// $complete  the record is complete after the update
+// $filled    field id => true for each field the record stores a value or a
+//            file for, null when the record was complete already
+function api_form_update_required_refusal($fields, $answers, $uploads, $complete, $filled) {
+
+	if (!$complete) {
+
+		return '';
+
+	}
+
+	foreach ($fields as $field) {
+
+		if (empty($field['required'])) {
+
+			continue;
+
+		}
+
+		$key = (int)$field['id'];
+
+		if (array_key_exists($key, $answers)) {
+
+			$given = is_array($answers[$key]) ? (count($answers[$key]) > 0) : ((string)$answers[$key] !== '');
+
+		} elseif (array_key_exists($key, $uploads)) {
+
+			$given = ($uploads[$key] !== null);
+
+		} else {
+
+			$given = ($filled === null) || isset($filled[$key]);
+
+		}
+
+		if (!$given) {
+
+			return lang(array('string' => '{var:1} is required.', 'vars' => ((string)$field['label'] !== '') ? (string)$field['label'] : (string)$field['name']));
+
+		}
+
+	}
+
+	return '';
 
 }
 
