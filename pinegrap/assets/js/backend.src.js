@@ -32,6 +32,26 @@ window.pgFoldTR = function (s) {
         .replace(/\u0131/g, 'i').replace(/\u00f6/g, 'o').replace(/\u00e7/g, 'c');
 };
 
+// The letter of a panel Ctrl (Cmd) shortcut in lower case, or '' for a key
+// that is none. Windows reports AltGr as Ctrl+Alt, and AltGr types a
+// character on many keyboards (Turkish Q: AltGr+Q is "@", AltGr+E is "€"),
+// so Ctrl+Alt and an AltGraph key are typing, never a shortcut. Read from
+// the key code, so Shift, Caps Lock or a non-Latin layout give the same
+// letter. Takes a DOM event or a jQuery one.
+window.pgCtrlShortcut = function (event) {
+    var native = (event && event.originalEvent) || event;
+
+    if (!event || !(event.ctrlKey || event.metaKey) || event.altKey) {
+        return '';
+    }
+
+    if (native && (typeof native.getModifierState === 'function') && native.getModifierState('AltGraph')) {
+        return '';
+    }
+
+    return String.fromCharCode(event.which || event.keyCode || 0).toLowerCase();
+};
+
 // Whether a Site Settings card drawer opens again on the pane read back after
 // a save made from it. Not after a button that takes the record away (named
 // ..._delete, ..._remove, ..._archive): its drawer has nothing left to show.
@@ -1107,7 +1127,7 @@ $(document).ready(function () {
     // Add keyboard shortcuts.
     $(window).bind('keydown', function (event) {
         if (event.ctrlKey || event.metaKey) {
-            switch (String.fromCharCode(event.which).toLowerCase()) {
+            switch (window.pgCtrlShortcut(event)) {
                 // Add keyboard shortcut (Ctrl+D) for fullscreen toggle
                 // for when focus is on the toolbar.
                 case 'd':
@@ -2949,7 +2969,8 @@ $(document).ready(function () {
         $(document).on('keydown', function (e) {
             // Lower case: with Caps Lock or Shift the key reads 'K', and the
             // browser's own Ctrl+K (address bar search) would run instead.
-            if ((e.ctrlKey || e.metaKey) && (String(e.key).toLowerCase() === 'k')) {
+            // AltGr (Ctrl+Alt) types a character and is no shortcut.
+            if ((window.pgCtrlShortcut(e) !== '') && (String(e.key).toLowerCase() === 'k')) {
                 e.preventDefault();
                 pgUI.dialog[pgUI.dialog.isOpen($modal) ? 'hide' : 'show']($modal);
             }
