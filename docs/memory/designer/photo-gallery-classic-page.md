@@ -18,6 +18,6 @@ description: The classic photo gallery page (get_photo_gallery.php): which files
 ## What does the lightbox show?
 - `assets/lib/lightbox/jquery.lightbox-0.5.js`, loaded on `page_type = 'photo gallery'` pages only (the widget has none). Its button pictures come from `assets/lib/lightbox/images/` (they pointed at a missing `/lightbox/images/`, so the close button had no picture).
 - The caption is the link's title, the photo's description, set as text: markup typed into a description never runs. "Image {var:1} of {var:2}" comes from the page's `translate` map in `get_page_content.php` (#12921).
-- Left open (issue of #12921): on a phone the photo is shown at its full size, wider than the screen, with the close button below it.
+- Left open (#12935): on a phone the photo is shown at its full size, wider than the screen, with the close button below it.
 
 Related: docs/memory/designer/photo-gallery-widget.md, docs/memory/workflow/bug-hunt-areas-photo-gallery.md
