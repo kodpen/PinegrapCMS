@@ -10236,7 +10236,8 @@ function upgrade_2026_11_0_rss_field_content() {
 // tells the administrators once which zones that changes, the way a changed
 // EU VAT rate is told (pg_zone_whole_country_notice_run() in
 // includes/fn/store_zones.php); config_text keeps it to once, so a second
-// run tells nothing, and a site with no such zone is told nothing.
+// run tells nothing, and a site with no such zone, or a new installation, is
+// told nothing.
 function upgrade_2026_11_0_zones_whole_country() {
 
 	if (!install_table_exists('states') || !install_table_exists('config_text')) {
@@ -10247,7 +10248,9 @@ function upgrade_2026_11_0_zones_whole_country() {
 
 	}
 
-	$told = pg_zone_whole_country_notice_run();
+	// A new installation from a starter site runs these steps too; its
+	// starter zones were never used under the old rule.
+	$told = pg_zone_whole_country_notice_run(pg_zone_whole_country_new_site(function_exists('pg_restore_state_read') ? pg_restore_state_read() : null));
 
 	if ($told > 0) {
 

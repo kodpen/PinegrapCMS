@@ -62,3 +62,19 @@ function test_zone_whole_country_step_tells_once()
 	$migration = file_get_contents(PG_FUNCTIONS_DIR . '/includes/migrations/2026.11.0.php');
 	pg_assert_contains("upgrade_2026_11_0_zones_whole_country();     // 11.0.301", $migration, 'the step is called');
 }
+
+// A new installation from a starter site is told nothing; a restored backup
+// (no starter language) and a running site are.
+function test_zone_whole_country_new_site()
+{
+	pg_assert_true(pg_zone_whole_country_new_site(array('phase' => 'upgrade', 'owed' => array('language' => 'tr'))), 'a starter installation');
+	pg_assert_false(pg_zone_whole_country_new_site(array('phase' => 'upgrade', 'owed' => array('language' => ''))), 'a restored backup');
+	pg_assert_false(pg_zone_whole_country_new_site(null), 'a running site, no installation state');
+	pg_assert_false(pg_zone_whole_country_new_site(array('phase' => 'done', 'owed' => array('language' => 'tr'))), 'an installation already done');
+
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/store_zones.php');
+	$start = strpos($source, 'function pg_zone_whole_country_notice_run(');
+	$body = substr($source, $start, strpos($source, "\nfunction ", $start + 10) - $start);
+
+	pg_assert_true(strpos($body, '|| $new_site)') > strpos($body, "pg_config_text_claim('zones_whole_country_told'"), 'the new site takes the mark, then stops');
+}

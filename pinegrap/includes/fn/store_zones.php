@@ -339,19 +339,40 @@ function pg_zone_whole_country_read()
 }
 
 /**
+ * Whether the upgrade steps run inside a new installation from a starter
+ * site: the installation's state (data/temp/restore.json,
+ * pg_restore_state_read()) owes the last steps of a starter language
+ * (pg_install_owed_new()). Its starter zones were never used under the old
+ * rule, so there is nothing to tell; a restored backup has no starter
+ * language and is told. Pure.
+ *
+ * @param mixed $state pg_restore_state_read()
+ * @return bool
+ */
+function pg_zone_whole_country_new_site($state)
+{
+    return is_array($state)
+        && (($state['phase'] ?? '') === 'upgrade')
+        && is_array($state['owed'] ?? null)
+        && ((string) ($state['owed']['language'] ?? '') !== '');
+}
+
+/**
  * Tells the administrators once, the way a changed EU VAT rate is told
  * (pg_eu_vat_rate_notice_run()), which zones the update made cover a whole
  * country: a bell line zone_whole_country for role 0, a queued plain-text
  * mail to every enabled administrator with an address, and a Site Log line.
  * config_text zones_whole_country_told keeps it to once, so a second run of
- * the upgrade steps tells nothing. A site with no such zone is told
- * nothing.
+ * the upgrade steps tells nothing. A site with no such zone, and a new
+ * installation (pg_zone_whole_country_new_site()), are told nothing; the
+ * new installation takes the mark all the same.
  *
+ * @param bool $new_site pg_zone_whole_country_new_site()
  * @return int how many zone and country pairs were told, 0 for none
  */
-function pg_zone_whole_country_notice_run()
+function pg_zone_whole_country_notice_run($new_site = false)
 {
-    if (!function_exists('pg_config_text_claim') || !pg_config_text_claim('zones_whole_country_told', '', (string) time())) {
+    if (!function_exists('pg_config_text_claim') || !pg_config_text_claim('zones_whole_country_told', '', (string) time()) || $new_site) {
         return 0;
     }
 

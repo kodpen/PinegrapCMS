@@ -17,6 +17,6 @@ module: store_zones
 ## What did the update tell?
 - Step 11.0.301 (`upgrade_2026_11_0_zones_whole_country()`, no schema) calls `pg_zone_whole_country_notice_run()` (`includes/fn/store_zones.php`): the tax and shipping zones that list a country with states and none of them (pure `pg_zone_whole_country_rows()`).
 - Told once, as a changed EU rate is: bell line `zone_whole_country` for role 0 while the shop is on (title "Tax zone X: Country, …", opens All Tax Zones, or All Shipping Zones when only shipping zones), a queued mail to the enabled administrators, a Site Log line.
-- `config_text` `zones_whole_country_told` is claimed before the read, so a second run tells nothing; a site with no such zone is told nothing. Tests: `tests/zone_whole_country_test.php`.
+- `config_text` `zones_whole_country_told` is claimed before the read, so a second run tells nothing; a site with no such zone is told nothing. A new installation from a starter runs the steps too: `pg_zone_whole_country_new_site()` (the restore state owes a starter language) takes the mark and tells nothing; a restored backup is told. Tests: `tests/zone_whole_country_test.php`.
 
 Related: docs/memory/commerce/product-tax-rate.md, docs/memory/commerce/tax-line-rate-renewal-import.md, docs/memory/ui/tax-zone-shared-form.md
