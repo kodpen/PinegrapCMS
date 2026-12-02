@@ -44,7 +44,7 @@ function test_file_stamped_address_used_by_the_faces()
 		'includes/fn/widgets_account.php' => array('files.timestamp AS image_file_timestamp', "pg_file_stamped_address(\$output, \$row['image_file_name']"),
 		'includes/fn/contact_list.php' => array('SELECT id, name, timestamp FROM files', 'pg_file_stamped_address(PATH, $file_name'),
 		'edit_user.php' => array('pg_contact_picture_address($contact_file_id)'),
-		'edit_contact.php' => array("pg_contact_picture_address(\$row['file_id'])"),
+		'includes/forms/contact_form.php' => array('SELECT id, name, folder, type, size, design, image_width, image_height, optimized, timestamp FROM files', "pg_file_stamped_address(\$base, encode_url_path(\$name), \$row['timestamp'] ?? 0)"),
 		'view_order.php' => array('pg_contact_picture_address($contact_file_id)'),
 	);
 

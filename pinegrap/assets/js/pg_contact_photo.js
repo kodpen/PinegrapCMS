@@ -401,6 +401,12 @@
             choose(false);
         });
 
+        // A pick drawn from outside this file (software_image_picker())
+        // takes the dashed tile's place too.
+        if ('MutationObserver' in root) {
+            new root.MutationObserver(refresh).observe($box[0], { childList: true });
+        }
+
         refresh();
     });
 

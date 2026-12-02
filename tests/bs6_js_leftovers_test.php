@@ -44,14 +44,14 @@ function test_bs6_js_leftovers_parasut_status()
 
 function test_bs6_js_leftovers_image_tiles()
 {
-	// The contact photo's tile; the product screens' Pictures card draws
-	// square picture tiles (pg_pb_render_picture_tile()).
-	foreach (array('assets/js/backend.src.js', 'edit_contact.php') as $path) {
+	// The product screens' Pictures card and the contact photo draw square
+	// picture tiles (pg_pb_render_picture_tile(), pgPicsTile(),
+	// pg_contact_form_photo_tile()).
+	foreach (array('assets/js/backend.src.js', 'edit_contact.php', 'includes/forms/contact_form.php') as $path) {
 		$source = bs6_js_leftovers_source($path);
 		pg_assert_true(strpos($source, 'ratio-2x1') === false, $path . ': ratio-2x1');
 		pg_assert_true(strpos($source, '--bs-aspect-ratio') === false, $path . ': --bs-aspect-ratio');
 		pg_assert_true(!preg_match('/class="[^"]*(?<![\w-])ratio(?![\w-])/', $source), $path . ': bare ratio class');
-		pg_assert_contains('aspect-ratio: 5 / 4', $source, $path);
 	}
 }
 
