@@ -1,6 +1,6 @@
 ---
 name: personal-data-export-privacy-requests
-description: The personal data export's "Privacy requests" section (PR #PCNUM): how the person's own requests are found, the columns read, no unproven row, a person with only a request is found
+description: The personal data export's "Privacy requests" section (PR #12913): how the person's own requests are found, the columns read, no unproven row, a person with only a request is found
 module: privacy_export
 ---
 
