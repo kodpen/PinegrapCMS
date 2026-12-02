@@ -982,13 +982,17 @@ function test_subscription_renewal_commission_stops_with_the_subscription()
 
 function test_subscription_renewal_commission_calendar_skips_store_run_lines()
 {
-	$sql = pg_recurring_commission_calendar_sql(true);
-	pg_assert_contains("(enabled = '1')", $sql);
-	pg_assert_contains('AND NOT ((recurring_commission_profiles.order_item_id > 0) AND EXISTS (SELECT 1 FROM subscriptions', $sql);
+	$sql = pg_recurring_commission_store_run_sql(true);
+	pg_assert_contains('(recurring_commission_profiles.order_item_id > 0) AND EXISTS (SELECT 1 FROM subscriptions', $sql);
+	pg_assert_contains('subscriptions.order_id = recurring_commission_profiles.order_id', $sql);
 	pg_assert_contains('subscriptions.order_item_id = recurring_commission_profiles.order_item_id', $sql);
-	pg_assert_same(1, substr_count($sql, '?'), 'today is the only placeholder');
+	pg_assert_false(strpos($sql, 'status') !== false, 'any status: a cancelled subscription keeps its line off the calendar');
+	pg_assert_same(0, substr_count($sql, '?'));
 
 	// Without the table every profile is a legacy one and keeps the calendar.
-	pg_assert_false(strpos(pg_recurring_commission_calendar_sql(false), 'subscriptions') !== false);
 	pg_assert_same('(1 = 0)', pg_recurring_commission_store_run_sql(false));
+
+	// The calendar job excludes the store-run lines with it.
+	$source = file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/ecommerce.php');
+	pg_assert_contains("AND NOT \" . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions'));", $source);
 }

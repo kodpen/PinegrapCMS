@@ -14,7 +14,7 @@ module: subscription_renewal, ecommerce, commission_list
 - Cancelled, ended or refused: no renewal order, no commission. `number_of_commissions` is not read for these profiles; the subscription's count ends the payments (`subscriptions-number-of-payments.md`).
 
 ## What does the calendar job do?
-- `update_recurring_commissions()` (`includes/fn/ecommerce.php`) reads `pg_recurring_commission_calendar_sql()`: enabled, started, and NOT `pg_recurring_commission_store_run_sql()` (a `subscriptions` row of the profile's order and line, any status). Read at run time, so profiles on running sites follow without a migration.
+- `update_recurring_commissions()` (`includes/fn/ecommerce.php`) reads profiles enabled, started, and NOT `pg_recurring_commission_store_run_sql()` (a `subscriptions` row of the profile's order and line, any status). Read at run time, so profiles on running sites follow without a migration.
 - Legacy gateway lines (Authorize.Net ARB, Payflow, PayPal Payments Pro, Sage, First Data; no `subscriptions` row) keep the calendar as it was: count, N+1 and the catch-up after a switch-off.
 - Past commissions were not touched: nothing voided, removed or added.
 

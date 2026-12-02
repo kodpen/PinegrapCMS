@@ -10314,23 +10314,6 @@ function pg_recurring_commission_store_run_sql($subscriptions)
         . ' AND (subscriptions.order_item_id = recurring_commission_profiles.order_item_id)))';
 }
 
-/**
- * The query of the profiles the calendar job writes commissions for: enabled,
- * started on or before the bound day, and not a store-run subscription's.
- * Pure.
- *
- * @param bool $subscriptions whether the subscriptions table exists
- * @return string one placeholder: today, Y-m-d
- */
-function pg_recurring_commission_calendar_sql($subscriptions)
-{
-    return "SELECT id, affiliate_code, order_id, amount, start_date, period, number_of_commissions
-        FROM recurring_commission_profiles
-        WHERE (enabled = '1')
-            AND (start_date <= ?)
-            AND NOT " . pg_recurring_commission_store_run_sql($subscriptions);
-}
-
 // create function that will be responsible for checking if commissions need to be created from recurring profiles
 function update_recurring_commissions()
 {
@@ -10341,7 +10324,11 @@ function update_recurring_commissions()
         $result = mysqli_query(db::$con, $query) or output_error(lang('Query failed.'));
         // Enabled profiles started today or before; a store-run
         // subscription's profile follows its paid renewals instead.
-        $query = pg_recurring_commission_calendar_sql(pg_schema_has('subscriptions'));
+        $query = "SELECT id, affiliate_code, order_id, amount, start_date, period, number_of_commissions
+            FROM recurring_commission_profiles
+            WHERE (enabled = '1')
+                AND (start_date <= ?)
+                AND NOT " . pg_recurring_commission_store_run_sql(pg_schema_has('subscriptions'));
         $result = db_q($query, array((string) date('Y-m-d'))) or output_error(lang('Query failed.'));
         $recurring_commission_profiles = array();
         // loop through profiles in order to add them to array
