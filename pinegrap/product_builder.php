@@ -3183,7 +3183,21 @@ function pg_pb_picture_upload_labels()
         'pics_small_why'     => lang('Google Merchant Center will not accept such photos from 2027.'),
         'pics_removed'       => lang('{file} removed from this product.'),
         'pics_removed_kept'  => lang('The file stays in the File Manager.'),
-        'pics_put_back'      => lang('{file} put back.'));
+        'pics_put_back'      => lang('{file} put back.'),
+        // A picture's menu (pg_pics_menu.js), 'pic_menu_' and its own key.
+        'pic_menu_menu'      => lang('Picture menu'),
+        'pic_menu_px'        => lang('{w} × {h} px'),
+        'pic_menu_gone'      => lang('File is gone'),
+        'pic_menu_address'   => lang('Address'),
+        'pic_menu_cover'     => lang('Make cover'),
+        'pic_menu_earlier'   => lang('Move earlier'),
+        'pic_menu_later'     => lang('Move later'),
+        'pic_menu_view'      => lang('View'),
+        'pic_menu_replace'   => lang('Replace…'),
+        'pic_menu_files'     => lang('Show in File Manager'),
+        'pic_menu_remove'    => lang('Remove from product'),
+        'pics_replaced'      => lang('{file} replaced.'),
+        'pics_now_cover'     => lang('{file} is the cover.'));
 }
 
 
@@ -3233,19 +3247,99 @@ function pg_pb_render_image_picker_assets()
 
 
 /**
+ * What a tile knows of its picture, printed with it so its menu asks
+ * nothing: the files row's id, folder, size in pixels, weight, kind and
+ * whether it was optimised. A picture kept as its address (a stock photo)
+ * has no row; a stored name whose row is gone was deleted in the File
+ * Manager (the name stays on the product, ui/deleted-picture-fallback.md).
+ * Pure: the caller reads the row (pg_pb_picture_rows()).
+ *
+ * @param string     $image a stored file name, or a whole address
+ * @param array|null $row   its files row (id, folder, type, size,
+ *                          image_width, image_height, optimized), null when
+ *                          there is none
+ * @return array state ('file', 'address' or 'gone'), id, folder, width,
+ *               height, bytes, type, optimized
+ */
+function pg_pb_picture_facts($image, $row)
+{
+    $image = (string) $image;
+    $remote = (bool) preg_match('#^https?://#i', $image);
+    $row = is_array($row) ? $row : array();
+    $type = isset($row['type']) ? (string) $row['type'] : '';
+
+    if (($type === '') && !$remote) {
+        $type = strtolower((string) pathinfo($image, PATHINFO_EXTENSION));
+    }
+
+    return array(
+        'state'     => $remote ? 'address' : ($row ? 'file' : 'gone'),
+        'id'        => (int) ($row['id'] ?? 0),
+        'folder'    => (int) ($row['folder'] ?? 0),
+        'width'     => (int) ($row['image_width'] ?? 0),
+        'height'    => (int) ($row['image_height'] ?? 0),
+        'bytes'     => (int) ($row['size'] ?? 0),
+        'type'      => $remote ? '' : $type,
+        'optimized' => !empty($row['optimized']));
+}
+
+
+/**
+ * The files rows of a product's pictures in one query, keyed by name. A
+ * size not measured yet is measured once here (pg_file_image_dimensions()
+ * fills the files row, the cache it is), so the menu's head can say it.
+ *
+ * @param string[] $images stored names and addresses
+ * @return array name => row
+ */
+function pg_pb_picture_rows($images)
+{
+    $names = array();
+
+    foreach ((array) $images as $image) {
+        $image = (string) $image;
+
+        if (($image !== '') && !preg_match('#^https?://#i', $image)) {
+            $names[] = "'" . escape($image) . "'";
+        }
+    }
+
+    if (!$names) {
+        return array();
+    }
+
+    $rows = array();
+
+    foreach ((array) db_items("SELECT id, name, folder, type, size, image_width, image_height, optimized FROM files WHERE name IN (" . implode(', ', array_unique($names)) . ")") as $row) {
+        if (!(int) $row['image_width'] && function_exists('pg_file_image_dimensions') && in_array(strtolower((string) $row['type']), array('jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp'), true)) {
+            list($row['image_width'], $row['image_height']) = pg_file_image_dimensions(array('id' => $row['id'], 'name' => $row['name'], 'type' => $row['type'], 'image_width' => null, 'image_height' => null));
+        }
+
+        $rows[$row['name']] = $row;
+    }
+
+    return $rows;
+}
+
+
+/**
  * One picture tile of the Pictures card ("picture tiles" in backend.src.css).
  *
  * The picker appends the same markup from backend.src.js (pgPicsTile()), so
  * a stored picture and one just picked or uploaded behave alike. The cover
  * draws the picture itself, every other tile its 320 px panel thumb;
- * product_builder.js swaps the two when the order changes.
+ * product_builder.js swaps the two when the order changes. The facts are
+ * printed as data-pg-* attributes for the tile's menu (pg_pics_menu.js); a
+ * picture at an address is marked "Address", a deleted file "File is gone"
+ * with an icon in place of a broken picture.
  *
  * @param string      $image    a stored file name, or a whole address
  * @param bool        $is_cover the first tile
  * @param string|null $base     the site's root address, OUTPUT_PATH when null
+ * @param array|null  $facts    pg_pb_picture_facts(); null reads none
  * @return string
  */
-function pg_pb_render_picture_tile($image, $is_cover = false, $base = null)
+function pg_pb_render_picture_tile($image, $is_cover = false, $base = null, $facts = null)
 {
     $image = (string) $image;
     $base = ($base === null) ? OUTPUT_PATH : (string) $base;
@@ -3256,16 +3350,44 @@ function pg_pb_render_picture_tile($image, $is_cover = false, $base = null)
     $full = $remote ? $image : $base . encode_url_path($image);
     $thumb = $remote ? $image : pg_image_panel_thumb_url($full);
     $name = $remote ? $image : basename($image);
+    $facts = is_array($facts) ? $facts : array('state' => $remote ? 'address' : 'file');
+    $state = (string) ($facts['state'] ?? 'file');
+
+    $attributes = ' data-pg-state="' . h($state) . '"';
+
+    foreach (array('id' => 'id', 'folder' => 'folder', 'width' => 'w', 'height' => 'h', 'bytes' => 'bytes') as $key => $attribute) {
+        if (!empty($facts[$key])) {
+            $attributes .= ' data-pg-' . $attribute . '="' . (int) $facts[$key] . '"';
+        }
+    }
+
+    if (!empty($facts['type'])) {
+        $attributes .= ' data-pg-type="' . h($facts['type']) . '"';
+    }
+
+    if (!empty($facts['optimized'])) {
+        $attributes .= ' data-pg-opt="1"';
+    }
+
+    $marks = $is_cover ? '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>' : '';
+
+    if ($state === 'address') {
+        $marks .= '<span class="pg-pic-mark pg-pic-mark-address"><i class="bi bi-link-45deg" aria-hidden="true"></i>' . h(lang('Address')) . '</span>';
+    } elseif ($state === 'gone') {
+        $marks .= '<span class="pg-pic-mark pg-pic-mark-bad"><i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>' . h(lang('File is gone')) . '</span>';
+    }
 
     return
-        '<div class="item pg-pic" data-pg-name="' . h($name) . '">'
+        '<div class="item pg-pic' . (($state === 'gone') ? ' is-gone' : '') . '" data-pg-name="' . h($name) . '"' . $attributes . '>'
         . '<input type="hidden" name="selected_images[]" value="' . h($image) . '" />'
-        . '<img class="pg-pic-img" src="' . h($is_cover ? $full : $thumb) . '" data-pg-full="' . h($full) . '" data-pg-thumb="' . h($thumb) . '" alt="" draggable="false" loading="lazy" />'
+        . (($state === 'gone')
+            ? '<span class="pg-pic-gone" aria-hidden="true"><i class="bi bi-image-alt"></i></span>'
+            : '<img class="pg-pic-img" src="' . h($is_cover ? $full : $thumb) . '" data-pg-full="' . h($full) . '" data-pg-thumb="' . h($thumb) . '" alt="" draggable="false" loading="lazy" />')
         . '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip pg-pb-move" aria-label="' . h(lang('Move photo')) . '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
-        . '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
-        . '<span class="pg-pic-marks">'
-        . ($is_cover ? '<span class="pg-pic-mark pg-pic-mark-cover"><i class="bi bi-star-fill" aria-hidden="true"></i>' . h(lang('Cover')) . '</span>' : '')
-        . '</span>'
+        . '<span class="pg-pic-tools pg-pic-tools-end">'
+        . '<button type="button" class="pg-pic-tool pg-pic-menu" aria-haspopup="menu" aria-expanded="false" aria-label="' . h(lang('Picture menu')) . '" title="' . h(lang('Picture menu')) . '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        . '<button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' . h(lang('Remove')) . '" title="' . h(lang('Remove')) . '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+        . '<span class="pg-pic-marks">' . $marks . '</span>'
         . '</div>';
 }
 
@@ -3299,9 +3421,10 @@ function pg_pb_render_image_picker($images = array(), $options = array())
     $user = isset($options['user']) && is_array($options['user']) ? $options['user'] : null;
 
     $output_tiles = '';
+    $rows = pg_pb_picture_rows($images);
 
     foreach ($images as $index => $image) {
-        $output_tiles .= pg_pb_render_picture_tile($image, $index === 0);
+        $output_tiles .= pg_pb_render_picture_tile($image, $index === 0, null, pg_pb_picture_facts($image, $rows[$image] ?? null));
     }
 
     // Image settings opens Site Settings at Image Optimization (the settings
@@ -3367,7 +3490,11 @@ function pg_pb_render_image_picker($images = array(), $options = array())
                 <input type="file" id="pg_pb_image_file" class="d-none" accept="image/jpeg,image/png,image/gif,image/webp,image/bmp,image/tiff" multiple />
                 <span class="pg-pics-drop" aria-hidden="true"><i class="bi bi-cloud-arrow-up"></i>' . h(lang('Drop to upload')) . '</span>
             </div>
-        </section>';
+        </section>'
+        // A picture's menu and View's picture viewer come with the card, on
+        // every screen that draws it.
+        . (function_exists('_pg_lightbox_assets_once') ? _pg_lightbox_assets_once() : '')
+        . '<script src="' . OUTPUT_PATH . OUTPUT_SOFTWARE_DIRECTORY . '/assets/js/pg_pics_menu.js?v=' . @filemtime(dirname(__FILE__) . '/assets/js/pg_pics_menu.js') . '" defer></script>';
 }
 
 

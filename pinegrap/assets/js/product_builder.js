@@ -264,6 +264,156 @@
         held.$item.find('.pg-pb-move').trigger('focus');
     }
 
+    /* ------------------------------------------------ a picture's menu */
+
+    function placeOf($item) {
+        var $items = $('#software_image_picker_container').children('.item');
+
+        return { index: $items.index($item), total: $items.length };
+    }
+
+    function sayPosition($item) {
+        var place = placeOf($item);
+        var text = label('reorder_position')
+            .replace('{position}', place.index + 1)
+            .replace('{total}', place.total);
+
+        announce(place.index === 0 ? text + '. ' + label('Cover') : text);
+    }
+
+    /* Where Show in File Manager opens: the file's folder with the file
+       chosen (view_folders.php's file=). */
+    function fileManagerUrl(facts) {
+        return 'view_folders.php?' + (facts.folder > 0 ? 'folder=' + facts.folder : 'view=files') + '&file=' + facts.id;
+    }
+
+    /* View: the panel's picture viewer over the product's pictures, from
+       this one. A deleted file has nothing to show and is left out. */
+    function viewPictures($item) {
+
+        if (!window.pgLightbox) {
+            return;
+        }
+
+        var list = [];
+        var start = 0;
+
+        $('#software_image_picker_container').children('.item').each(function () {
+            var $img = $(this).find('.pg-pic-img');
+
+            if (!$img.length) {
+                return;
+            }
+            if (this === $item[0]) {
+                start = list.length;
+            }
+            list.push({ src: $img.attr('data-pg-full'), alt: tileName($(this)) });
+        });
+
+        window.pgLightbox.open(list, start);
+    }
+
+    /* Replace: the picker for one picture; the chosen one takes this tile's
+       place, so the order holds. One already on the product is shaken where
+       it stands and nothing changes. */
+    function replacePicture($item) {
+
+        if (!window.pgEditorPicker || !window.pgEditorPicker.usable()) {
+            return;
+        }
+
+        var name = tileName($item);
+
+        window.pgEditorPicker.pictures({ multiple: false }).then(function (picks) {
+
+            var pick = (picks || [])[0];
+
+            if (!pick || !$item[0].isConnected) {
+                return;
+            }
+
+            var $container = $('#software_image_picker_container');
+            var count = $container.children('.item').length;
+
+            footReset();
+            window.software_image_picker({
+                'return': true,
+                image_name: pick.url ? pick.url : encodeURIComponent(pick.name),
+                file_id: pick.url ? 0 : pick.id,
+                facts: pick.url ? null : pick
+            });
+
+            if ($container.children('.item').length > count) {
+                var $new = $container.children('.item').last();
+
+                $item.replaceWith($new);
+                refreshCoverBadge();
+                footSay('ok', label('pics_replaced').replace('{file}', name), '');
+                $new.find('.pg-pic-menu').trigger('focus');
+            }
+        });
+    }
+
+    function runPictureMenu(key, tile) {
+
+        var $item = $(tile);
+        var $container = $('#software_image_picker_container');
+        var opener = $item.find('.pg-pic-menu')[0];
+
+        if (key === 'remove') {
+            removeTile($item, '.pg-pic-menu');
+            return;
+        }
+
+        if (key === 'view') {
+            viewPictures($item);
+            return;
+        }
+
+        if (key === 'replace') {
+            replacePicture($item);
+            return;
+        }
+
+        footReset();
+
+        if (key === 'cover') {
+            $container.prepend($item);
+            announce(label('pics_now_cover').replace('{file}', tileName($item)));
+        } else if (key === 'earlier') {
+            $item.insertBefore($item.prev('.item'));
+            sayPosition($item);
+        } else if (key === 'later') {
+            $item.insertAfter($item.next('.item'));
+            sayPosition($item);
+        }
+
+        refreshCoverBadge();
+
+        /* A moved element loses the focus: it goes back to its dots. */
+        if (opener) {
+            opener.focus();
+        }
+    }
+
+    function openPictureMenu($item, opener, point) {
+
+        if (!window.pgPicsMenu || !window.pgPicsMenu.open || !opener) {
+            return;
+        }
+
+        window.pgPicsMenu.open({
+            tile: $item[0],
+            opener: opener,
+            point: point,
+            place: placeOf($item),
+            label: function (key) { return label('pic_menu_' + key); },
+            size: readableBytes,
+            fileUrl: fileManagerUrl,
+            run: runPictureMenu
+        });
+    }
+
     (function mainImages() {
 
         var $container = $('#software_image_picker_container');
@@ -282,6 +432,10 @@
                 draggable: '.item',
                 animation: 100,
                 forceFallback: true,
+                /* On a touch screen a tile is carried after a short hold, so
+                   a swipe over the grid still scrolls the screen. */
+                delay: 250,
+                delayOnTouchOnly: true,
                 /* Otherwise a press on Remove starts a sort, and the click
                    that was meant to take the tile out never lands. The grip
                    is a button too but is where a tile is held, so it is let
@@ -303,13 +457,27 @@
             removeTile($(this).closest('.item'));
         });
 
-        /* Delete on a tile's grip or Remove does the same, the focus staying
-           on the same tool of the next tile. */
+        /* Delete on a tile's grip, menu button or Remove does the same, the
+           focus staying on the same tool of the next tile. */
         $container.on('keydown', '.item .pg-pic-tool', function (event) {
             if (event.key === 'Delete') {
                 event.preventDefault();
-                removeTile($(this).closest('.item'), $(this).hasClass('pg-pb-move') ? '.pg-pb-move' : '.pg-pic-remove');
+                removeTile($(this).closest('.item'), $(this).hasClass('pg-pb-move') ? '.pg-pb-move' : ($(this).hasClass('pg-pic-menu') ? '.pg-pic-menu' : '.pg-pic-remove'));
             }
+        });
+
+        /* A picture's menu (pg_pics_menu.js): the three dots, Enter on
+           them, or a right click on the tile. */
+        $container.on('click', '.item .pg-pic-menu', function () {
+            openPictureMenu($(this).closest('.item'), this, null);
+        });
+
+        $container.on('contextmenu', '.item', function (event) {
+            if (!window.pgPicsMenu || !window.pgPicsMenu.open) {
+                return;
+            }
+            event.preventDefault();
+            openPictureMenu($(this), $(this).find('.pg-pic-menu')[0], { x: event.clientX, y: event.clientY });
         });
 
         /* Choosing from Files is the next action too. */
@@ -1084,7 +1252,9 @@
             window.software_image_picker({
                 'return':     true,
                 'image_name': encodeURIComponent(file.name),
-                'file_id':    file.id
+                'file_id':    file.id,
+                /* The answer's facts for the tile's menu. */
+                'facts':      file
             });
 
             dropTile(item.$tile);

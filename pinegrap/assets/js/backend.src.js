@@ -3331,18 +3331,45 @@ window.pgPanelThumbUrl = function (url) {
 // pg_pb_render_picture_tile() (product_builder.php). It is drawn with the
 // panel thumb; product_builder.js gives the cover the picture itself.
 // A picture from another site (a stock photo kept as its address) is drawn
-// as it is.
-window.pgPicsTile = function (src, inputName, inputValue, title) {
+// as it is and marked "Address". facts are the file's, from the pick or the
+// upload's answer (id, folder, width, height, size, type, optimized),
+// printed as data-pg-* attributes for the tile's menu (pg_pics_menu.js).
+window.pgPicsTile = function (src, inputName, inputValue, title, facts) {
     var remote = /^https?:\/\//i.test(String(title || ''));
     var thumb = remote ? src : window.pgPanelThumbUrl(src);
     var name = remote ? title : String(title || '').split('/').pop();
+    var attributes = ' data-pg-state="' + (remote ? 'address' : 'file') + '"';
 
-    return '<div class="item pg-pic" data-pg-name="' + h(name) + '">'
+    facts = facts || {};
+
+    if (!remote) {
+        [['id', 'id'], ['folder', 'folder'], ['width', 'w'], ['height', 'h'], ['size', 'bytes']].forEach(function (pair) {
+            var value = parseInt(facts[pair[0]], 10) || 0;
+
+            if (value > 0) {
+                attributes += ' data-pg-' + pair[1] + '="' + value + '"';
+            }
+        });
+
+        var type = String(facts.type || name.split('.').pop() || '').toLowerCase();
+
+        if (/^[a-z0-9]+$/.test(type)) {
+            attributes += ' data-pg-type="' + type + '"';
+        }
+
+        if (facts.optimized === true || String(facts.optimized) === '1') {
+            attributes += ' data-pg-opt="1"';
+        }
+    }
+
+    return '<div class="item pg-pic" data-pg-name="' + h(name) + '"' + attributes + '>'
         + '<input type="hidden" name="' + h(String(inputName)) + '" value="' + h(String(inputValue)) + '"/>'
         + '<img class="pg-pic-img" src="' + h(thumb) + '" data-pg-full="' + h(src) + '" data-pg-thumb="' + h(thumb) + '" alt="" draggable="false" loading="lazy"/>'
         + '<span class="pg-pic-tools pg-pic-tools-start"><button type="button" class="pg-pic-tool pg-pic-grip pg-pb-move" aria-label="' + h(pgLang('Move photo')) + '"><i class="bi bi-grip-vertical" aria-hidden="true"></i></button></span>'
-        + '<span class="pg-pic-tools pg-pic-tools-end"><button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' + h(pgLang('Remove')) + '" title="' + h(pgLang('Remove')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
-        + '<span class="pg-pic-marks"></span>'
+        + '<span class="pg-pic-tools pg-pic-tools-end">'
+        + '<button type="button" class="pg-pic-tool pg-pic-menu" aria-haspopup="menu" aria-expanded="false" aria-label="' + h(pgLang('Picture menu')) + '" title="' + h(pgLang('Picture menu')) + '"><i class="bi bi-three-dots" aria-hidden="true"></i></button>'
+        + '<button type="button" class="pg-pic-tool pg-pic-remove" aria-label="' + h(pgLang('Remove')) + '" title="' + h(pgLang('Remove')) + '"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>'
+        + '<span class="pg-pic-marks">' + (remote ? '<span class="pg-pic-mark pg-pic-mark-address"><i class="bi bi-link-45deg" aria-hidden="true"></i>' + h(pgLang('Address')) + '</span>' : '') + '</span>'
         + '</div>';
 };
 
@@ -3369,7 +3396,9 @@ function software_image_picker(properties) {
                     // An Unsplash photo is no file: its address is the name
                     // and its file id 0 (the save then reads image_url).
                     image_name: pick.url ? pick.url : encodeURIComponent(pick.name),
-                    file_id: pick.url ? 0 : pick.id
+                    file_id: pick.url ? 0 : pick.id,
+                    // The file's facts for the tile's menu: no request per tile.
+                    facts: pick.url ? null : pick
                 });
             });
         });
@@ -3407,7 +3436,7 @@ function software_image_picker(properties) {
                 // The product screens' Pictures card takes a picture tile
                 // (pgPicsTile()); the contact photo keeps its own one.
                 if (!properties.SingleImage && $('#software_image_picker_container').hasClass('pg-pics-grid')) {
-                    $('#software_image_picker_container').append(window.pgPicsTile(_img_src, $output_input_name, $output_input_value, decodeURIComponent(properties.image_name)));
+                    $('#software_image_picker_container').append(window.pgPicsTile(_img_src, $output_input_name, $output_input_value, decodeURIComponent(properties.image_name), properties.facts));
                     return;
                 }
                 $('#software_image_picker_container').append('\

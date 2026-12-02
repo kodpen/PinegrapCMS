@@ -107,6 +107,10 @@ function output_control_panel_header_includes($include_assistant = true, $help_t
         'Hold, move and reposition' => lang('Hold, move and reposition'),
         'Pin' => lang('Pin'),
         'Remove' => lang('Remove'),
+        // A picture tile of the product screens (pgPicsTile()).
+        'Move photo' => lang('Move photo'),
+        'Picture menu' => lang('Picture menu'),
+        'Address' => lang('Address'),
         'Field to set' => lang('Field to set'),
         'New value' => lang('New value'),
         'Close' => lang('Close'),
