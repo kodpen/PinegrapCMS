@@ -8,9 +8,9 @@ module: tax_zone_list_edit
 - Every list value `edit_tax_zone.php` changes (`pg_tax_zone_quick_edit_columns()`): Name (required, 50 characters) and Tax Rate. Text: Countries, States (several choices, changed on the screen) and Last Modified. `tests/tax_zone_list_edit_test.php` fails for a new column that is neither.
 
 ## What do Countries and States show?
-- Since #12948's PR (2026-12): two text columns after Tax Rate. A cell names what the zone lists as the form's pickers name them (`pg_zone_form_labels()`: the panel's language, twins told apart, a state as "Country: State"), in the pickers' order: the first three, then "+N" (`pg_tax_zone_list_names_html()`). Before, a zone's places were seen only by opening it, so two zones on one country went unnoticed.
+- Since #12948's PR (2026-12): two text columns after Tax Rate. A cell names what the zone lists as the form's pickers name them (`pg_zone_form_labels()`: the panel's language, twins told apart, a state as "Country: State"), in the pickers' order: the first three, then "+N" (`pg_zone_list_place_cell()` in `includes/forms/zone_form.php`, shared with All Shipping Zones). Before, a zone's places were seen only by opening it, so two zones on one country went unnoticed.
 - The cell also holds the whole list in `.pg-list-table-all`, hidden in the row and shown by the Details panel instead of the short form (`backend.src.css`); the list's search reads it, so a country's name finds every zone on it. The cell sorts by the whole list.
-- One read for the whole list (`pg_tax_zone_list_read_places()`: countries, states and the two link tables, four queries), never one per row.
+- One read for the whole list (`pg_zone_list_read_places('tax')`: countries, states and the two link tables, four queries), never one per row.
 - A zone with no country: a `No country` amber pill on a line of its own under the name (`pg_zone_no_country_pill()`, shared with All Shipping Zones; `pg_tax_zone_list_sql()` reads `country_count`). The name cell sorts by the name.
 - Before, the list had no quick edit.
 

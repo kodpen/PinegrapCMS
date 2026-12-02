@@ -21,7 +21,7 @@ description: Bug hunt of the Shipping Methods and Zones screens after SM1 and SZ
 - On the sandbox: both lists, Create and Edit of both, at 1440 and 390 px, light and dark; no PHP notice or console error.
 
 ## What was seen and left?
-- A zone with a country that has states in the database matches only the states it lists (`get_valid_zones_for_destination()`): a zone with a country and none of its states matches almost nothing, and the forms do not say so. A product rule, not marked.
+- A zone on a country with none of its states matched almost nothing and the forms did not say so: answered by the owner (poll 29), it covers the whole country (`commerce/zone-whole-country.md`).
 - A method whose zones all match no address shows no `No zone` badge; the plan marks only a method with no zone.
 - Two zones of one name read alike in Allowed Zones and the list's Zones column.
 - Tax zones match a state by its code across countries: issue #12948.
