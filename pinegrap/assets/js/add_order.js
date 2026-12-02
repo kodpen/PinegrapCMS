@@ -913,12 +913,28 @@
     var productTimer = null;
     var productTicket = 0;
 
+    // What the list under the product box does for the text typed so far:
+    // closed for an empty box, a request for one more letter for a single
+    // one (the search needs two), a search otherwise. Enter and the scanner
+    // read the box as a barcode whatever this says.
+    function productBoxState(q) {
+        if (q.length === 0) {
+            return 'closed';
+        }
+        return (q.length < 2) ? 'more' : 'search';
+    }
+
     function searchProducts() {
         var q = el.product.value.trim();
         var ticket = ++productTicket;
+        var state = productBoxState(q);
 
-        if (q.length < 2) {
+        if (state === 'closed') {
             productList.close();
+            return;
+        }
+        if (state === 'more') {
+            productList.show('<div class="pg-sale-res-empty">' + esc(t.typeMore) + '</div>', []);
             return;
         }
 
