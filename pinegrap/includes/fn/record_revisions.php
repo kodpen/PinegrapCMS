@@ -147,7 +147,30 @@ function pg_record_revision_json($value)
 {
     $json = json_encode($value ? $value : new stdClass(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
+    // A byte that is not UTF-8 (text stored before the database spoke
+    // UTF-8) makes json_encode() fail for the whole array: the bad bytes
+    // become '?' instead, so the item is never recorded as {}, which a
+    // restore would empty every field from.
+    if (!is_string($json) && $value) {
+        $json = json_encode(pg_record_revision_utf8($value), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
     return is_string($json) ? $json : '{}';
+}
+
+/**
+ * Every string of a value made valid UTF-8, an invalid byte replaced.
+ *
+ * @param mixed $value
+ * @return mixed
+ */
+function pg_record_revision_utf8($value)
+{
+    if (is_array($value)) {
+        return array_map('pg_record_revision_utf8', $value);
+    }
+
+    return (is_string($value) && !mb_check_encoding($value, 'UTF-8')) ? mb_convert_encoding($value, 'UTF-8', 'UTF-8') : $value;
 }
 
 /**
@@ -163,6 +186,30 @@ function pg_record_revision_record_fields($row)
         'address_name' => is_array($row) && isset($row['address_name']) ? (string) $row['address_name'] : '',
         'complete'     => is_array($row) && !empty($row['complete']) ? 1 : 0,
     );
+}
+
+/**
+ * LIKE patterns (before e()) that find a revision holding one of the values
+ * as a whole value of a field, written as pg_record_revision_json() writes
+ * it. The erasure uses them for an address an earlier revision held. Pure.
+ *
+ * @param array $values strings
+ * @return array<int,string>
+ */
+function pg_record_revision_value_patterns(array $values)
+{
+    $out = array();
+
+    foreach ($values as $value) {
+        $value = (string) $value;
+        $json  = ($value !== '') ? json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : false;
+
+        if (is_string($json)) {
+            $out[$value] = '%' . escape_like($json) . '%';
+        }
+    }
+
+    return array_values($out);
 }
 
 /**
@@ -488,6 +535,26 @@ function pg_record_revisions_sweep_due()
 }
 
 /**
+ * The items the daily sweep trims: more revisions than the count rule keeps
+ * and one older than the age rule's cutoff. Revision numbers follow time,
+ * so the oldest row is past the kept ones; an item whose rows past them are
+ * all young has nothing to remove and is not picked, which would keep it
+ * among the first 1,000 every day and leave the items after it untrimmed.
+ *
+ * @param int $keep   pg_page_revisions_retention()['keep']
+ * @param int $cutoff rows created before this go
+ * @return string SQL
+ */
+function pg_record_revisions_sweep_items_sql($keep, $cutoff)
+{
+    return "SELECT form_id
+         FROM record_revisions
+         GROUP BY form_id
+         HAVING COUNT(*) > " . (int) $keep . " AND MIN(created_at) < " . (int) $cutoff . "
+         LIMIT 1000";
+}
+
+/**
  * The daily pass (job.php): the rows of items and forms that no longer
  * exist go, then every item holding more revisions than the count rule
  * keeps is trimmed by the age rule. Writes the state file when through.
@@ -518,12 +585,7 @@ function pg_record_revisions_sweep()
 
     $retention = pg_page_revisions_retention();
 
-    $items = db_items(
-        "SELECT form_id
-         FROM record_revisions
-         GROUP BY form_id
-         HAVING COUNT(*) > " . (int) $retention['keep'] . "
-         LIMIT 1000");
+    $items = db_items(pg_record_revisions_sweep_items_sql($retention['keep'], time() - $retention['days'] * 86400));
 
     foreach ((array) $items as $row) {
         $removed = pg_record_revisions_trim((int) $row['form_id']);

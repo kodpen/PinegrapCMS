@@ -42,6 +42,23 @@ function test_record_revisions_values_from_rows()
 	pg_assert_same('{"3":["Çay"]}', pg_record_revision_json(array('3' => array('Çay'))), 'unicode kept as is');
 }
 
+// A value that is not valid UTF-8 (text saved before the database spoke
+// UTF-8) keeps its field and the other fields: the whole item is never
+// stored as {}, which a restore would empty every field from.
+function test_record_revisions_invalid_utf8_value()
+{
+	$values = pg_record_revision_values(array(
+		array('form_field_id' => 3, 'data' => 'Title', 'file_id' => 0),
+		array('form_field_id' => 4, 'data' => "Caf\xE9", 'file_id' => 0),
+	));
+	$json = pg_record_revision_json($values);
+
+	pg_assert_true($json !== '{}', 'the item is not stored as {}');
+	pg_assert_same(array('Title'), pg_record_revision_decode($json)['3'], 'the valid field is kept');
+	pg_assert_true(isset(pg_record_revision_decode($json)['4']), 'the field with the broken byte is kept');
+	pg_assert_true(pg_record_revision_json(pg_record_revision_record_fields(array('address_name' => "caf\xE9", 'complete' => 0))) !== '{}', 'the record columns are not stored as {}');
+}
+
 // A blank row where there was none reads as the same state.
 function test_record_revisions_blank_rows_do_not_count()
 {
@@ -145,6 +162,32 @@ function test_record_revisions_writers()
 		pg_assert_true($after > strrpos(substr($source, 0, $after), 'update_submitted_form_address_name('), $file . ' after the rename');
 		pg_assert_contains($expect[1], substr($source, $after, 200), $file . ' source');
 	}
+}
+
+// An erasure finds the items whose earlier revision held the address as a
+// whole value, written as values_json writes it, LIKE's own characters
+// taken literally.
+function test_record_revisions_erasure_value_patterns()
+{
+	pg_assert_same(array('%"ada\\_l@example.com"%'), pg_record_revision_value_patterns(array('ada_l@example.com')));
+	pg_assert_same(array('%"a\\%b@x.org"%', '%"çay@x.org"%'), pg_record_revision_value_patterns(array('a%b@x.org', 'çay@x.org', '', 'a%b@x.org')));
+	pg_assert_same(array(), pg_record_revision_value_patterns(array()));
+
+	$json = pg_record_revision_json(array('3' => array('ada_l@example.com')));
+	pg_assert_true(strpos($json, '"ada_l@example.com"') !== false, 'the pattern matches what values_json stores');
+}
+
+// The daily sweep picks only items that hold a revision past the age
+// limit: an item whose extra revisions are all young is not picked again
+// every day, where it took a place of the 1,000 an item with old rows
+// needed.
+function test_record_revisions_sweep_items_sql()
+{
+	$sql = pg_record_revisions_sweep_items_sql(30, 1700000000);
+
+	pg_assert_true(strpos($sql, 'HAVING COUNT(*) > 30 AND MIN(created_at) < 1700000000') !== false, $sql);
+	pg_assert_true(strpos($sql, 'LIMIT 1000') !== false, 'still 1,000 items a day');
+	pg_assert_true(strpos(pg_record_revisions_sweep_items_sql('5 OR 1', '9; x'), 'COUNT(*) > 5 AND MIN(created_at) < 9') !== false, 'numbers only');
 }
 
 // An erasure removes the revisions of records it deletes and of those it
