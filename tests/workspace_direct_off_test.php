@@ -152,3 +152,18 @@ function test_workspace_direct_off_row_list_and_card()
 		pg_assert_true(isset(ws_side_js_strings()[$key]), $key . ' is translated for the list');
 	}
 }
+
+// With the Workspace off the record search and the block search answer "The
+// workspace is not switched on.": a talk's composer offers neither the "#"
+// button, the "#" list nor "Pull" in its insert menu.
+function test_workspace_direct_off_composer_no_records()
+{
+	pg_assert_false(ws_action_switch_allows('ws_ref_search', array('type' => 'all'), false, false, false, true), 'the record search');
+	pg_assert_false(ws_action_switch_allows('ws_block_search', array(), false, false, false, true), 'the block search');
+
+	$js = (string) file_get_contents(PG_FUNCTIONS_DIR . '/assets/js/workspace.js');
+
+	pg_assert_contains("if (!CFG.talks) {\n                parts.push(record);", $js, 'no # button');
+	pg_assert_contains('if (!CFG.talks && (match = /(^', $js, 'no # list');
+	pg_assert_contains("(CFG.blocks && !CFG.talks) ? { icon: 'bi-box-arrow-in-down'", $js, 'no Pull');
+}

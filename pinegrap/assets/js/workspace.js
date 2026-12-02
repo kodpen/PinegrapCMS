@@ -21393,7 +21393,11 @@
 
             var record = button('pg-icon-button pg-icon-button-sm', '', 'bi-hash', t('tag_record'));
             record.addEventListener('click', function () { self.insertTrigger('#'); });
-            parts.push(record);
+
+            // With the Workspace off a talk tags no record (CFG.talks).
+            if (!CFG.talks) {
+                parts.push(record);
+            }
 
             var emoji = button('pg-icon-button pg-icon-button-sm', '', 'bi-emoji-smile', t('insert_emoji'));
             emoji.addEventListener('click', function (event) {
@@ -21443,7 +21447,7 @@
                     (CFG.saved_replies && window.PGWsReplies && self.rich) ? { icon: 'bi-chat-square-quote', label: t('replies_title'), action: function () {
                         window.PGWsReplies.drawer(self, featureHelpers());
                     } } : null,
-                    CFG.blocks ? { icon: 'bi-box-arrow-in-down', label: t('pull_title'), action: function () {
+                    (CFG.blocks && !CFG.talks) ? { icon: 'bi-box-arrow-in-down', label: t('pull_title'), action: function () {
                         blockPuller(function (data) { self.insertPulled(data); });
                     } } : null,
                     // A flow the member may start here, offered only where
@@ -24043,7 +24047,9 @@
                 return;
             }
 
-            if ((match = /(^|[\s\uFFFC])#([^\n#@<>\uFFFC]{0,40})$/.exec(before)) && self.recordQuery(match[2], before.length - match[2].length - 1)) {
+            // With the Workspace off records are not tagged: its record
+            // search answers "The workspace is not switched on." (CFG.talks).
+            if (!CFG.talks && (match = /(^|[\s\uFFFC])#([^\n#@<>\uFFFC]{0,40})$/.exec(before)) && self.recordQuery(match[2], before.length - match[2].length - 1)) {
                 self.openPicker('record', match[2], before.length - match[2].length - 1);
                 return;
             }
