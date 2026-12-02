@@ -285,6 +285,21 @@ function pg_addr_label($address)
 }
 
 /**
+ * A place name as two spellings of it are compared: lower case, the Turkish
+ * letters and the dotted and dotless i as plain Latin ones ("İstanbul" and
+ * "Istanbul" are one name).
+ *
+ * @param string $name
+ * @return string
+ */
+function pg_addr_fold($name)
+{
+    $name = strtr(trim((string) $name), array('İ' => 'i', 'I' => 'i', 'ı' => 'i', 'Ç' => 'c', 'ç' => 'c', 'Ğ' => 'g', 'ğ' => 'g', 'Ö' => 'o', 'ö' => 'o', 'Ş' => 's', 'ş' => 's', 'Ü' => 'u', 'ü' => 'u'));
+
+    return mb_strtolower($name, 'UTF-8');
+}
+
+/**
  * The boxes of an address form an address fills, by the labels-by-country
  * rule (commerce/address-labels-by-country.md): a Turkish address is asked
  * as İl in the state box and İlçe in the city box, so its district goes into
@@ -299,11 +314,19 @@ function pg_addr_boxes($address)
 {
     $address = array_merge(pg_addr_empty(), is_array($address) ? $address : array());
     $country = strtoupper((string) $address['country']);
+    $city = (string) $address['city'];
+
+    // Turkey: with no district, a city that is the province (Google's
+    // locality "İstanbul") is no İlçe; the box keeps what was typed.
+    if ($country === 'TR') {
+        $city = ((string) $address['district'] !== '') ? (string) $address['district']
+            : ((pg_addr_fold($city) === pg_addr_fold($address['state'])) ? '' : $city);
+    }
 
     return array(
         'address_1'  => (string) $address['street'],
         'address_2'  => (string) $address['street_2'],
-        'city'       => ($country === 'TR') ? pg_addr_first(array($address['district'], $address['city'])) : (string) $address['city'],
+        'city'       => $city,
         'state'      => (string) $address['state'],
         'state_code' => (string) $address['state_code'],
         'zip_code'   => (string) $address['postcode'],

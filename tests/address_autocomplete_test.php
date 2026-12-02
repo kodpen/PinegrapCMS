@@ -433,3 +433,23 @@ function test_address_autocomplete_fill_unmatched_state_is_not_kept()
 	$none = addr_test_fill_run(array('shipping_state' => $list), array('state' => '') + $boxes, 'shipping_');
 	pg_assert_same('Ankara', $none['values']['shipping_state'], 'no state in the answer: as it was');
 }
+
+// A Turkish answer with no district whose city is the province (Google's
+// locality or Mapbox's place "İstanbul" without administrative_area_level_2)
+// must not write the İl into the İlçe box: the box keeps what was typed.
+function test_address_autocomplete_boxes_tr_province_is_no_district()
+{
+	$boxes = pg_addr_boxes(array('street' => 'Moda Caddesi 12', 'city' => 'İstanbul', 'state' => 'Istanbul', 'country' => 'TR'));
+	pg_assert_same('', $boxes['city'], 'the province is not the district');
+	pg_assert_same('Istanbul', $boxes['state']);
+
+	$google = addr_test_fixture('google_details_tr');
+	$google['addressComponents'] = array_values(array_filter($google['addressComponents'], function ($c) {
+		return !in_array('administrative_area_level_2', $c['types'], true);
+	}));
+	$google['addressComponents'][] = array('longText' => 'İstanbul', 'shortText' => 'İstanbul', 'types' => array('locality', 'political'));
+	pg_assert_same('', pg_addr_boxes(pg_addr_google_places_address($google))['city']);
+
+	pg_assert_same('Ankara', pg_addr_boxes(array('city' => 'Ankara', 'country' => 'TR'))['city'], 'no state to tell: the city');
+	pg_assert_same('Kadıköy', pg_addr_boxes(array('city' => 'İstanbul', 'district' => 'Kadıköy', 'state' => 'İstanbul', 'country' => 'TR'))['city']);
+}
