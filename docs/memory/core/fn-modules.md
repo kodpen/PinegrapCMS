@@ -407,6 +407,7 @@ description: Generated from the module field of the memory files: each includes/
 - `privacy_requests`: [[bug-hunt-areas-privacy-requests]], [[privacy-request-answer]], [[privacy-request-words]], [[privacy-requests]]
 - `privacy_retention`: [[amazon-privacy-rule]], [[bug-hunt-areas-privacy-new-tables]], [[privacy-centre-decisions]], [[privacy-log-retention]], [[privacy-retention-rules]], [[privacy-rule-site-chats]], [[privacy-rules-shown]], [[settings-privacy-retention]], [[tiktok-shop-privacy-rule]]
 - `privacy_settings_fold`: [[settings-privacy]]
+- `product_attributes`: [[product-attribute-title]]
 - `product_bins`: [[pick-pack-shelf-address]]
 - `product_customs`: [[carrier-label-customs]], [[product-customs-fields]]
 - `product_feeds`: [[bug-hunt-areas-product-feeds]], [[market-product-feed]]
