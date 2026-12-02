@@ -1752,6 +1752,22 @@ if (!defined('PG_CARD_DATA_SWEEP_BATCHES')) {
 }
 
 /**
+ * Splits a card's single Expiration field ("MM/YY" or "MM/YYYY") into its
+ * month and year, each trimmed. A value without a slash, or with an empty
+ * side, gives '' for the missing part instead of reading an array key that
+ * is not there, so the caller refuses it as not valid without a PHP warning.
+ *
+ * @param string|null $expiration The posted Expiration value
+ * @return string[] array(month, year)
+ */
+function pg_card_expiration_split($expiration): array
+{
+    $parts = explode('/', (string) $expiration);
+
+    return array(trim($parts[0]), isset($parts[1]) ? trim($parts[1]) : '');
+}
+
+/**
  * Whether an order row still holds card data that clearing would change: a
  * card number that is not masked yet, or any stored security code (a masked
  * one included: the code is never kept, not even its length).

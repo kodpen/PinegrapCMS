@@ -1249,9 +1249,7 @@ function submit_order($type) {
                     // If there was a single expiration field (new way) then get month and year.
                     if ($expiration_single) {
 
-                        $expiration_parts = explode('/', $liveform->get('expiration'));
-                        $expiration_month = trim($expiration_parts[0]);
-                        $expiration_year = trim($expiration_parts[1]);
+                        list($expiration_month, $expiration_year) = pg_card_expiration_split($liveform->get('expiration'));
 
                         if (!$expiration_month or !$expiration_year) {
 
