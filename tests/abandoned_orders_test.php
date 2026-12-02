@@ -46,3 +46,12 @@ function test_abandoned_order_jobs_read_active_lines()
 	$send = (string) file_get_contents(PG_FUNCTIONS_DIR . '/email_campaign_job.php');
 	pg_assert_same(1, preg_match('/NOT\s+"\s*\.\s*pg_abandoned_order_lines_sql\(pg_order_item_active_sql\(\)\)/', $send), 'the send-time cancel drops the mail of a cart with no active line');
 }
+
+// The dashboard's Orders card prints each open cart's total as the Orders
+// list does: one read of the page's carts, a line saved for later left out.
+function test_dashboard_orders_card_cart_total_as_the_orders_list()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/dashboard/widgets/widget_8.php');
+	pg_assert_contains('pg_order_list_cart_totals($carts)', $source, 'the card reads the cart totals the Orders list reads');
+	pg_assert_same(false, strpos($source, 'SUM(order_items.price * order_items.quantity)'), 'no per-cart sum that counts a saved line');
+}
