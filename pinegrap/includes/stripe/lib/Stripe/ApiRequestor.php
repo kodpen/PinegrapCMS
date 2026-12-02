@@ -7,6 +7,12 @@ class Stripe_ApiRequestor
    */
   public $apiKey;
 
+  /**
+   * @var string|null $_apiKey The key this requestor was built with; null
+   *    falls back to Stripe::$apiKey.
+   */
+  private $_apiKey;
+
   private static $_preFlight;
 
   private static function blacklistedCerts()

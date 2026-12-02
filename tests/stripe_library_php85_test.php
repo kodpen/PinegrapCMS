@@ -10,7 +10,10 @@
  * and the cURL handle is unset instead of passed to curl_close(). The test
  * runner lets a deprecation raised inside a bundled library through, so the
  * library is loaded and exercised in a PHP process of its own that reports
- * every error.
+ * every error. The static API methods name their class with __CLASS__, not
+ * get_class() without arguments (deprecated in 8.3), and Stripe_ApiRequestor
+ * declares $_apiKey; the request test drives create(), retrieve() and
+ * refund() against a closed local port, so no request leaves the machine.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -65,6 +68,64 @@ echo "OUT " . implode(",", $out) . "\n";
 	pg_assert_same('OUT set,unset,ch_1,/v1/charges,/v1/account,a,636166c3a9,café,number|card_declined|402|body,amount|400', trim($output));
 }
 
+function test_stripe_library_requests_run_without_notices()
+{
+	if (!function_exists('mb_convert_encoding') || !function_exists('curl_init')) {
+		return;
+	}
+
+	$library = PG_FUNCTIONS_DIR . '/includes/stripe/lib/Stripe.php';
+	$script = tempnam(sys_get_temp_dir(), 'pg_stripe');
+	// Port 1 on the loopback address is closed, so every request ends in
+	// Stripe_ApiConnectionError without touching the network. The certificate
+	// preflight is marked done because it would open a socket of its own.
+	$code = '<?php
+error_reporting(E_ALL);
+ini_set("display_errors", "1");
+set_error_handler(function ($severity, $message, $file, $line) {
+	echo "ERROR " . $message . " (" . basename($file) . ":" . $line . ")\n";
+	return true;
+});
+require ' . var_export($library, true) . ';
+Stripe::setApiKey("sk_test_local");
+Stripe::$apiBase = "https://127.0.0.1:1";
+$preflight = Closure::bind(function () {
+	self::$_preFlight = true;
+}, null, "Stripe_ApiRequestor");
+$preflight();
+$calls = array(
+	"charge" => function () {
+		return Stripe_Charge::create(array("amount" => 100, "currency" => "usd", "card" => array("number" => "4242424242424242", "exp_month" => 1, "exp_year" => 2030), "capture" => true));
+	},
+	"retrieve" => function () {
+		return Stripe_Charge::retrieve("ch_1");
+	},
+	"customer" => function () {
+		return Stripe_Customer::create(array("description" => "x"));
+	},
+	"refund" => function () {
+		$charge = new Stripe_Charge("ch_1", "sk_test_local");
+		return $charge->refund();
+	},
+);
+$out = array();
+foreach ($calls as $name => $call) {
+	try {
+		$call();
+		$out[] = $name . ":answered";
+	} catch (Exception $e) {
+		$out[] = $name . ":" . get_class($e);
+	}
+}
+echo "OUT " . implode(",", $out) . "\n";
+';
+	file_put_contents($script, $code);
+	$output = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script) . ' 2>&1');
+	unlink($script);
+
+	pg_assert_same('OUT charge:Stripe_ApiConnectionError,retrieve:Stripe_ApiConnectionError,customer:Stripe_ApiConnectionError,refund:Stripe_ApiConnectionError', trim($output));
+}
+
 function test_stripe_library_calls_no_deprecated_function()
 {
 	$found = array();
@@ -75,9 +136,13 @@ function test_stripe_library_calls_no_deprecated_function()
 			continue;
 		}
 
-		foreach (token_get_all((string) file_get_contents($file->getPathname())) as $token) {
+		$tokens = token_get_all((string) file_get_contents($file->getPathname()));
+
+		foreach ($tokens as $index => $token) {
 			if (is_array($token) && ($token[0] === T_STRING) && in_array(strtolower($token[1]), array('curl_close', 'utf8_encode', 'utf8_decode'), true)) {
 				$found[] = $file->getFilename() . ':' . $token[2] . ' ' . $token[1];
+			} elseif (is_array($token) && ($token[0] === T_STRING) && (strtolower($token[1]) === 'get_class') && isset($tokens[$index + 2]) && ($tokens[$index + 1] === '(') && ($tokens[$index + 2] === ')')) {
+				$found[] = $file->getFilename() . ':' . $token[2] . ' get_class()';
 			} elseif (is_array($token) && ($token[0] === T_DOLLAR_OPEN_CURLY_BRACES)) {
 				$found[] = $file->getFilename() . ':' . $token[2] . ' ${';
 			}

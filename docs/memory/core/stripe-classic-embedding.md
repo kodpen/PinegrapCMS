@@ -12,10 +12,14 @@ description: The classic Stripe library (1.17.2, includes/stripe) behind the 'St
 
 ## What does the patch change?
 - `#[\ReturnTypeWillChange]` above `Stripe_Object::offsetGet()`/`offsetSet()`/`offsetExists()`/`offsetUnset()` and `Stripe_Util_Set::getIterator()` (8.1 reported them when the class loaded). PHP 7 reads the line as a comment.
-- `Stripe_Error` declares `$httpStatus`, `$httpBody`, `$jsonBody`; `Stripe_CardError` and `Stripe_InvalidRequestError` declare `$param` (8.2 dynamic properties).
+- `Stripe_Error` declares `$httpStatus`, `$httpBody`, `$jsonBody`; `Stripe_CardError` and `Stripe_InvalidRequestError` declare `$param`; `Stripe_ApiRequestor` declares `private $_apiKey` (8.2 dynamic properties; the last was logged on every request until #13037).
+- The class methods (`create()`, `retrieve()`, `all()`, `save()`, `delete()`, `constructFrom()`...) name their class with `__CLASS__`, not `get_class()` without arguments (8.3). `__CLASS__` is the same answer: the class the method is written in, not a subclass (`get_called_class()` would be).
 - `"/v1/${base}"` is `"/v1/{$base}"` in `ApiResource.php` and `SingletonApiResource.php` (8.2).
 - `Stripe_ApiRequestor::utf8()` calls `mb_convert_encoding($value, 'UTF-8', 'ISO-8859-1')`, which gives the same bytes as `utf8_encode()` (8.2); the method already needed mbstring for `mb_detect_encoding()`.
 - The cURL handle is `unset()`, not passed to `curl_close()` (8.5, `deprecated-resource-free-calls.md`).
 
 ## What keeps it?
-- `tests/stripe_library_php85_test.php` loads the library in its own PHP process that reports every error and runs the patched paths; a second test fails on `curl_close()`, `utf8_encode()` or `${` in its files. A library update re-applies the patch.
+- `tests/stripe_library_php85_test.php` loads the library in its own PHP process that reports every error and runs the patched paths.
+- A second test calls `Stripe_Charge::create()`, `retrieve()`, `Stripe_Customer::create()` and `refund()` against the closed port `https://127.0.0.1:1` (certificate preflight marked done, no network) and expects `Stripe_ApiConnectionError` from each with no notice.
+- A third test fails on `curl_close()`, `utf8_encode()`, `get_class()` or `${` in its files. A library update re-applies the patch.
+- Symptom fixed by #13037: the charge `submit_order.php` makes logged two deprecations on 8.3 and later, because the first test never sent a request.
