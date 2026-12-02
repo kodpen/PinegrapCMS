@@ -42,6 +42,7 @@
 - api-connected-accounts-github.md: GitHub in connected accounts (model A, no OpenID): identity from /user, a token that does not end, comma scopes, revoke and Check, the channel_links purpose with admin:repo_hook only
 - api-connected-accounts-own-endpoints.md: Connect providers whose authorize page or token address is not OAuth's: the authorize_builder and token_request hooks of a provider file, and auth_denied
 - api-connected-accounts-pasted.md: Connected accounts made from a pasted refresh token ('connect_by' => 'refresh_token', Amazon): the form in the provider's drawer, pg_connect_paste(), paste_identity, what the redirect path refuses
+- api-connected-accounts-redirect-issuer.md: Connected accounts and the redirect's iss parameter (RFC 9207): the issuers and iss_required keys of a provider, the activity log line of a refused issuer, which providers name themselves
 - api-connected-accounts-renewal.md: Connected accounts: renewal only under the connection's lock (a waiter that timed out gets busy), Google not revoked while another row holds the account
 - api-connected-accounts-usage.md: Connected accounts at work: mail through Gmail or Microsoft 365, cloud backups to Drive, OneDrive or Dropbox, a Connect button inside a settings form, response headers, what api_http_request() refuses
 - api-connected-accounts.md: The site as an OAuth client (connected accounts, includes/fn/connect.php, 2026.4.10, model A): provider and purpose files, the Connect button, tokens and provider calls, refresh, service tokens
@@ -202,7 +203,7 @@
 - mcp-agent-own-tools.md: An application agent's own routes as MCP tools ('mcp' => 'agent', #10867): which ten, only for an active app agent's own key, the callers that never see them, the budget, the second sending form [decision: decisions-made-workspace-43.md]
 - mcp-compact-list.md: The MCP server's compact list (mcp_compact.php, AG7): guide_read, tools_find, tools_describe, tools_read, tools_write and the money tools by name; one OAuth resource with mcp.php; refusal codes; sizes
 - mcp-dry-run-argument.md: MCP tool calls read the dry_run argument by the X-Dry-Run rule (1/true/yes/on, any case); a value that is neither is refused with 400 invalid_dry_run before anything runs
-- mcp-form-guidance.md: What MCP tells a model before it writes a form record (PR #8042): guidance on the form write tools, the pinegrap://forms/{id}/fields resource, the blog_post prompt and its text argument
+- mcp-form-guidance.md: What MCP tells a model before it writes a form record: form tool guidance, the pinegrap://forms/{id}/fields resource, the blog_post prompt's road in order, the guide's forms road
 - mcp-resources-prompts.md: MCP resources (pinegrap://workspace/my-day, channels/{id}/context and /customer, refs/{type}/{id}, forms/{id}/fields) read by their GET routes; prompts; who sees them, errors, caching
 - mcp-tool-budget.md: The MCP tool size budget (AG9): 600 characters a description, 4,096 bytes a tool, every tool held to both by the test since AG12b, and the route key details only OpenAPI reads
 - meta-capi-facts.md: Meta Conversions API as Meta's own documents say it (read 2026-11-20): address and version, body, required fields, hashing, 7-day limit, test code, answers and error codes

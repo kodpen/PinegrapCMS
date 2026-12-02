@@ -27,7 +27,7 @@ Orders, cart, checkout, shipping, products and variants, express order.
 - `customer-rhythm-*`: 7 files; start at `customer-rhythm.md`.
 - `delivery-tower-*`: 8 files; start at `delivery-tower.md`.
 - `event-tickets-*`: 9 files; start at `event-tickets.md`.
-- `express-order-*`: 8 files.
+- `express-order-*`: 9 files.
 - `gift-card-*`: 9 files.
 - `order-completion-*`: 10 files; start at `order-completion.md`.
 - `order-returns-*`: 14 files; start at `order-returns.md`.
