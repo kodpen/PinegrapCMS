@@ -84537,9 +84537,16 @@ const StyleDesigner = (function () {
     // the page: the frames get numbered badges and the path is drawn thick
     // (the core's flow()). Two editors: the last save wins.
 
+    // A tab a flow can hold: a saved page of this design. A page picked
+    // from another design keeps its page id but is not this design's until
+    // it is saved here; the server's normaliser would drop it.
+    function _sdProtoFlowHolds(p) {
+        return !!p && p.page_id > 0 && !p.pickedPending;
+    }
+
     function _sdProtoFlowKnown() {
         var out = [];
-        _pages.forEach(function (p) { if (p.page_id > 0) out.push(parseInt(p.page_id, 10)); });
+        _pages.forEach(function (p) { if (_sdProtoFlowHolds(p)) out.push(parseInt(p.page_id, 10)); });
         return out;
     }
 
@@ -84685,7 +84692,7 @@ const StyleDesigner = (function () {
     function _sdProtoFlowAdd(item) {
         var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
         if (!page) return;
-        if (!(page.page_id > 0)) {
+        if (!_sdProtoFlowHolds(page)) {
             sdToast(esc(_sdT('Save the page to add it to a flow.')), 'info', 4000);
             return;
         }
@@ -84879,7 +84886,7 @@ const StyleDesigner = (function () {
             none.value = '';
             pick.appendChild(none);
             _pages.forEach(function (p) {
-                if (!(p.page_id > 0) || inFlow[parseInt(p.page_id, 10)]) return;
+                if (!_sdProtoFlowHolds(p) || inFlow[parseInt(p.page_id, 10)]) return;
                 var o = _sdProtoEl('option', '', p.page_name || _sdT('Untitled page'));
                 o.value = String(parseInt(p.page_id, 10));
                 pick.appendChild(o);
@@ -85019,7 +85026,7 @@ const StyleDesigner = (function () {
         Object.keys(_sdProto.frameNodes).forEach(function (id) {
             var item = _sdProto.byId[id];
             var page = (item && item.kind === 'page') ? _pgPageByKey(item.key) : null;
-            if (!page || page.page_id > 0 || _sdProto.frameNodes[id].hasAttribute('title')) return;
+            if (!page || _sdProtoFlowHolds(page) || _sdProto.frameNodes[id].hasAttribute('title')) return;
             _sdProto.frameNodes[id].setAttribute('data-flow-tip', '1');
             _sdProto.frameNodes[id].title = _sdT('Save the page to add it to a flow.');
         });

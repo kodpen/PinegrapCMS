@@ -1068,6 +1068,14 @@ function test_proto_hotspots_view_flows_tab()
 	) as $needle => $what) {
 		pg_assert_contains($needle, $source, $what);
 	}
+	// A page picked from another design is not this design's until it is
+	// saved here: the server's normaliser drops it, so the tab never offers
+	// it, a press on its frame says to save it, and it is no known page.
+	pg_assert_contains("return !!p && p.page_id > 0 && !p.pickedPending;", $source, 'a flow holds a saved page of this design');
+	pg_assert_contains("_pages.forEach(function (p) { if (_sdProtoFlowHolds(p)) out.push(parseInt(p.page_id, 10)); });", $source, 'the known pages leave out a picked page');
+	pg_assert_contains("if (!_sdProtoFlowHolds(page)) {", $source, 'a press on a picked page asks to save it');
+	pg_assert_contains("if (!_sdProtoFlowHolds(p) || inFlow[parseInt(p.page_id, 10)]) return;", $source, 'the picker leaves out a picked page');
+	pg_assert_contains("if (!page || _sdProtoFlowHolds(page) || _sdProto.frameNodes[id].hasAttribute('title')) return;", $source, 'a picked page\'s frame says why while a flow is open');
 	// A row plays its flow in the viewer and shares it; both wait for a
 	// step that is a saved draft.
 	pg_assert_contains("_sdT('Play the flow')", $source, 'a row plays its flow');
