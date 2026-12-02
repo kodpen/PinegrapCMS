@@ -15,7 +15,7 @@ description: Plan (owner 2026-11-08): connect GitHub with OAuth from Settings â€
 
 - G3 (S) Model B for GitHub once the broker exists.
 
-- Then this repository's CI moves to the connection and the four `PG_WS_*` secrets and the `channel` jobs can go (asked first: the merging session reads those lines).
+- This repository is not linked to the agent channel. Owner (2026-12-02): not while it brings nothing, the lines are noise for him. Checked that day: no agent reads them (an agent wakes only when it is named, the merging session on its GitHub waiter, `workflow/merge-train.md`). The `PG_WS_*` secrets and the `channel` jobs stay as they are, silent without the secrets.
 
 ## Open questions (asked when the step is claimed)
 - A GitHub App (fine-grained, one central webhook address, a Kodpen relay) instead of an OAuth app, for model B.

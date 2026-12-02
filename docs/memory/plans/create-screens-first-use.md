@@ -34,7 +34,7 @@ priority: 6
 - The five steps share no file with each other or with `first-use-dead-ends.md`, `product-name-field.md`, `site-units-setting.md`, `new-user-notice-link.md`, `file-bin-confirm-word.md`: any order, side by side.
 
 ## What waits for the owner?
-- Whether a contact added by hand starts with "Opt-In Status" on, as today (agent channel poll 16). CT1 leaves the switch as it is.
+- Nothing. Poll 16 (2026-12-01) said a contact added by hand starts opted out (`workflow/decisions-made-product-136.md`); that is a plan of its own, and CT1 leaves the switch as it is.
 
 ## Close-out
 - The architect deletes this file and its two `-steps` files once the five steps have landed.

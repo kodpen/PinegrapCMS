@@ -33,7 +33,7 @@ priority: 6
 - Each step is one worker and one PR; the three share no screen and wait for nothing. Details: `first-use-dead-ends-steps.md` (FU1, FU2), `first-use-dead-ends-steps-2.md` (FU3).
 
 ## What waits for the owner?
-- Asked as polls in the agent channel on 2026-12-01; a step is added here on a yes: the Create User notice that shows a password when "Notify User" is off; the product screen's name field ("Short Description" today) and its place; a site-wide choice of kilograms and centimetres.
+- Nothing. Polls 12 to 14 (2026-12-01) said yes and became plans of their own: `workflow/decisions-made-product-134.md` (the Create User notice), `decisions-made-product-135.md` (the product screen's name box), `decisions-made-schema-60.md` (the site's units).
 
 ## Close-out
 - The architect deletes this plan and its steps file once the steps have landed; the lasting rules are written by the steps' own PRs.
