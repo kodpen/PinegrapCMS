@@ -97,10 +97,13 @@ function pg_stock_hold_units_free($stock, array $holds, $order_id, $now)
  * component for its quantity per bundle times the line's quantity, added to
  * the same product bought alone (one pool, as pg_bundle_cart_allowance()
  * counts). A product that does not track stock, takes back orders or is not
- * in $stock is never held. Pure.
+ * in $stock is never held, except a component of a bundle line marked
+ * 'backorder' => false: the bundle's own Backorder is off, so it is sold only
+ * from every tracked component's stock (pg_bundle_cart_allowance()). Pure.
  *
  * @param array $lines rows with product_id, quantity and, for a bundle,
- *                     components: rows with product_id and quantity
+ *                     components: rows with product_id and quantity, and
+ *                     optional backorder (the bundle's cached backorder)
  * @param array $stock product_id => array(tracked, backorder)
  * @return array
  */
@@ -108,7 +111,7 @@ function pg_stock_hold_order_needs(array $lines, array $stock)
 {
     $needs = array();
 
-    $add = function ($product_id, $units) use (&$needs, $stock) {
+    $add = function ($product_id, $units, $no_backorder = false) use (&$needs, $stock) {
         $product_id = (int) $product_id;
         $units = (int) $units;
 
@@ -116,7 +119,7 @@ function pg_stock_hold_order_needs(array $lines, array $stock)
             return;
         }
 
-        if (empty($stock[$product_id]['tracked']) || !empty($stock[$product_id]['backorder'])) {
+        if (empty($stock[$product_id]['tracked']) || (!$no_backorder && !empty($stock[$product_id]['backorder']))) {
             return;
         }
 
@@ -131,8 +134,10 @@ function pg_stock_hold_order_needs(array $lines, array $stock)
         }
 
         if (isset($line['components']) && is_array($line['components'])) {
+            $no_backorder = array_key_exists('backorder', $line) && empty($line['backorder']);
+
             foreach ($line['components'] as $component) {
-                $add($component['product_id'], (int) $component['quantity'] * $quantity);
+                $add($component['product_id'], (int) $component['quantity'] * $quantity, $no_backorder);
             }
 
             continue;
@@ -226,6 +231,9 @@ function pg_stock_hold_order_lines($order_id)
                 $contents[$product_id] = pg_bundle_items($product_id);
             }
 
+            // The bundle's cached backorder: off, every tracked component
+            // is held, as the cart check limits it by every one.
+            $line['backorder'] = ((string) $row['backorder'] === '1');
             $line['components'] = array();
 
             foreach ($contents[$product_id] as $component) {
