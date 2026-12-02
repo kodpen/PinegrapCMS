@@ -38,7 +38,9 @@ $stored_base = (int) db_value("SELECT base FROM currencies WHERE id = '" . $id .
 
 if (!$_POST) {
     // if edit currency screen has not been submitted already, pre-populate fields with data
-    if (isset($_SESSION['software']['liveforms']['edit_currency'][$_GET['id']]) == false) {
+    // A refused Delete leaves only its message in the session: the stored
+    // values still fill the boxes then.
+    if (!isset($_SESSION['software']['liveforms']['edit_currency'][$_GET['id']]['name']['value'])) {
         // get currency information
         $query =
             "SELECT
@@ -111,7 +113,7 @@ if (!$_POST) {
         }
 
         if ($delete_error !== '') {
-            $liveform->mark_error('base', $delete_error);
+            $liveform->mark_error('', $delete_error);
             header('Location: ' . URL_SCHEME . $_SERVER['HTTP_HOST'] . PATH . SOFTWARE_DIRECTORY . '/edit_currency.php?id=' . $id);
             exit();
         }
