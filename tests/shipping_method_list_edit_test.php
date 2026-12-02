@@ -192,3 +192,13 @@ function test_shipping_method_links_only_zones_that_exist()
 	pg_assert_contains("FROM shipping_methods_zones_xref
         JOIN zones ON shipping_methods_zones_xref.zone_id = zones.id", $list);
 }
+
+function test_shipping_method_no_zone_notice_reads_the_stored_links()
+{
+	// A posted zone that is gone is not linked: the notice after a save
+	// says what was stored, not what was posted.
+	foreach (array('add_shipping_method.php', 'edit_shipping_method.php') as $file) {
+		$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/' . $file);
+		pg_assert_contains('pg_shipping_method_no_zone_notice(pg_shipping_method_stored_zone_ids($saved_id))', $source, $file);
+	}
+}

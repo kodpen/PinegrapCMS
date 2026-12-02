@@ -118,6 +118,17 @@ function pg_shipping_method_save_zones($shipping_method_id, $zone_ids)
 }
 
 /**
+ * The zone ids a shipping method is linked to, as stored.
+ *
+ * @param int $shipping_method_id
+ * @return array
+ */
+function pg_shipping_method_stored_zone_ids($shipping_method_id)
+{
+    return (array) db_values("SELECT zone_id FROM shipping_methods_zones_xref WHERE shipping_method_id = '" . (int) $shipping_method_id . "'");
+}
+
+/**
  * Replaces the zones and the excluded transit dates of a shipping method.
  *
  * @param int   $shipping_method_id

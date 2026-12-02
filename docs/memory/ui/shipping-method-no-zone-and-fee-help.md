@@ -9,7 +9,7 @@ description: Shipping methods: a method with no zone is marked No zone on the fo
 
 ## Where is it shown?
 - Form: under Allowed Zones a `No zone` amber pill and "No zone is chosen: this method is offered to no address." (`pg_shipping_method_zone_warning()`, `#allowed_zones_warning`). Always drawn, `d-none` while a zone is chosen; an inline jQuery `change` listener on `#allowed_zones` toggles it. On a site with no zone at all it adds the link "Create a zone" (`add_zone.php`).
-- After a save: `add_shipping_method.php` and `edit_shipping_method.php` leave `pg_shipping_method_no_zone_notice()` as a warning on the `view_shipping_methods` liveform, after the save; the list prints `get_warnings()` and calls `remove_form()`, so it shows once.
+- After a save: `add_shipping_method.php` and `edit_shipping_method.php` leave `pg_shipping_method_no_zone_notice()` as a warning on the `view_shipping_methods` liveform, after the save, from the links stored (`pg_shipping_method_stored_zone_ids()`), not the posted ids (#12937); the list prints `get_warnings()` and calls `remove_form()`, so it shows once.
 - List: a `No zone` amber pill on a line of its own under the name (`pg_shipping_method_list_cells()`), as the state word. A link to a zone that is gone is no zone: `pg_shipping_method_list_zones()` joins `zones`, and `pg_shipping_method_save_zones()` links only a zone that exists (a form opened before a zone was deleted posted its id; #12937). After the name on the same line it was cut with a long name; before it, the list driver cut the name to an ellipsis (rows are one line from 768 px).
 
 ## What do the fee help lines say?
