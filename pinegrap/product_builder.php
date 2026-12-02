@@ -3600,7 +3600,7 @@ function pg_pb_render_compress_switch($settings)
         : (($state['ceiling'] > 0)
             ? lang(array(
                 'string' => 'Photos over {var:1} px are scaled down, all are compressed. Off: the file is kept as it was sent.',
-                'vars'   => array(number_format($state['ceiling']))))
+                'vars'   => array($state['ceiling'])))
             : lang('Photos are compressed. Off: the file is kept as it was sent.'));
 
     return '<div class="pg-set-switch-row pg-pics-compress' . ($state['locked'] ? ' is-locked' : '') . '">'

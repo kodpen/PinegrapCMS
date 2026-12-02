@@ -33,7 +33,7 @@ function test_compress_switch_is_on_when_the_shop_compresses()
 	pg_assert_true(strpos($html, 'disabled') === false, 'may be turned off');
 	pg_assert_true(strpos($html, 'is-locked') === false, 'not greyed');
 	pg_assert_contains('Compress and scale down', $html);
-	pg_assert_contains('2,400 px', $html, 'the help names the shop\'s ceiling');
+	pg_assert_contains('2400 px', $html, 'the help names the shop\'s ceiling');
 	pg_assert_contains('aria-describedby="pg_pb_compress_line"', $html, 'the help is the switch\'s description');
 	pg_assert_true(strpos($html, 'name=') === false, 'posted nowhere with the product form');
 }
