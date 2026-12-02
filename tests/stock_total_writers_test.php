@@ -145,7 +145,6 @@ function test_stock_total_routed_writers_keep_their_old_write_without_locations(
 	$routed = array(
 		'includes/api/outbound/orders.php' => array(
 			"pg_stock_total_write(\$product_id, 'adjust', -\$quantity, 0, 'marketplace', \$order_ref);",
-			"pg_stock_total_write(\$product_id, 'adjust', \$units, 0, 'cancel', \$order_ref);",
 		),
 		'includes/erp/stock.php' => array(
 			"pg_stock_total_write((int) \$move['product_id'], 'adjust', \$delta, 0, 'erp', 'erp:' . (int) \$move['id']);",
@@ -181,14 +180,21 @@ function test_stock_total_bundle_return_goes_back_to_the_order_location()
 	$return = substr($return, 0, (int) strpos($return, "\n}\n"));
 
 	pg_assert_contains('$location_id = pg_stock_order_item_location($order_item_id);', $return, 'the location saved on the order');
-	pg_assert_contains("pg_stock_total_write(\$product_id, 'adjust', \$units, \$location_id, 'return',", $return, 'through the writer');
+	pg_assert_contains("pg_stock_put_back_units('order_item_components', \$component['id'], \$component['product_id'], \$units, \$location_id,", $return, 'through the shared put-back');
+	pg_assert_same(0, count(stock_total_test_writes($return)), 'no total write of its own');
 
-	$writes = stock_total_test_writes($return);
+	$sales = stock_total_test_source('includes/fn/stock_sales.php');
+	$put = substr($sales, (int) strpos($sales, 'function pg_stock_put_back_units('));
+	$put = substr($put, 0, (int) strpos($put, "\n}\n"));
+
+	pg_assert_contains("pg_stock_total_write(\$product_id, 'adjust', \$units, \$location_id, 'cancel',", $put, 'through the writer, at the location given');
+
+	$writes = stock_total_test_writes($put);
 	pg_assert_same(1, count($writes), 'one total write, for a site without locations');
 
 	foreach ($writes as $line) {
-		$end = (int) strpos($return, $line) + strlen($line);
-		$guard = strrpos(substr($return, 0, $end), 'if ($written === null) {');
+		$end = (int) strpos($put, $line) + strlen($line);
+		$guard = strrpos(substr($put, 0, $end), 'if ($written === null) {');
 		pg_assert_true(($guard !== false) && ($end - (int) $guard < 300), 'the total write is the no-locations branch: ' . $line);
 	}
 
@@ -213,8 +219,8 @@ function test_stock_total_source_pin_of_every_total_writer()
 		// The scan screens: the total only when pg_stock_scan() answers null.
 		'barcode_decrease_inventory.php'             => 1,
 		'barcode_increase_inventory.php'             => 1,
-		// Marketplace take and cancellation: pg_stock_total_write().
-		'includes/api/outbound/orders.php'           => 2,
+		// Marketplace take: pg_stock_total_write().
+		'includes/api/outbound/orders.php'           => 1,
 		// The inventory API: pg_stock_change_from_row() with locations.
 		'includes/api/resources/inventory.php'       => 1,
 		// ERP documents and counts: pg_stock_total_write().
@@ -224,14 +230,16 @@ function test_stock_total_source_pin_of_every_total_writer()
 		'includes/explorer/handle_catalog_edit.php'  => 1,
 		// The bulk edit writes by location when the site has them.
 		'includes/explorer/handle_products_bulk.php' => 3,
-		// A bundle's cached stock (worked out from its components), its
-		// components' take (gated by pg_stock_sale_take()) and their return
-		// (gated by pg_stock_total_write()).
-		'includes/fn/bundles.php'                    => 3,
+		// A bundle's cached stock (worked out from its components) and its
+		// components' take (gated by pg_stock_sale_take()).
+		'includes/fn/bundles.php'                    => 2,
 		// Completion: the total only when pg_stock_sale_take() answers null.
 		'includes/fn/order_completion.php'           => 1,
 		// The import's untracked product, which has no rows.
 		'includes/fn/stock_location_screens.php'     => 1,
+		// A cancel's put-back (gated by pg_stock_total_write()) and a
+		// restore's take again (gated by pg_stock_sale_take()).
+		'includes/fn/stock_sales.php'                => 2,
 		// The writer itself.
 		'includes/fn/stock_locations.php'            => 3,
 		// Workspace stock: pg_stock_total_write().

@@ -288,6 +288,7 @@ function upgrade_to_2026_11_0() {
 	upgrade_2026_11_0_prototype_link_pages();    // 11.0.296
 	upgrade_2026_11_0_ws_direct_chat_move();     // 11.0.297
 	upgrade_2026_11_0_metric_units();            // 11.0.298
+	upgrade_2026_11_0_stock_returned();          // 11.0.299
 
 }
 
@@ -10171,5 +10172,20 @@ function upgrade_2026_11_0_metric_units() {
 	install_add_column('config', 'ecommerce_metric_units', "TINYINT(1) UNSIGNED NOT NULL DEFAULT 0");
 
 	install_note('Commerce: weights and sizes in the panel follow the new Units of measure choice under Site Settings, Ecommerce, Shipping. This site keeps pounds and inches until it is changed there.');
+
+}
+
+// 11.0.299 - What a cancel put back on the stock (owner, poll 23):
+// order_items.stock_returned and order_item_components.stock_returned, beside
+// stock_taken. A cancel's put-back lowers stock_taken and adds its units here,
+// and a restore of the cancelled order takes them again, never more. NULL is
+// "nothing put back": every line until a cancel puts its stock back. No data
+// is moved and no key is added.
+function upgrade_2026_11_0_stock_returned() {
+
+	install_add_column('order_items', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
+	install_add_column('order_item_components', 'stock_returned', "INT UNSIGNED NULL DEFAULT NULL");
+
+	install_note('Orders: each order line now records how many units a cancel put back on the stock, so restoring the order takes those again; earlier orders are not changed.');
 
 }
