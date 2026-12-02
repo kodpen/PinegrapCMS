@@ -599,7 +599,7 @@ function pg_event_tickets_page_html(array $order, array $views)
         . '<div class="d-flex flex-wrap align-items-center justify-content-between gap-5 mb-7">'
         . '<div><h1 class="h4 mb-3"><i class="bi bi-ticket-perforated me-3" aria-hidden="true"></i>' . h(lang('Your tickets')) . '</h1>'
         . '<p class="mb-0 fg-secondary">' . h(lang(array('string' => 'Order #{var:1}', 'vars' => array((string) $order['order_number']))))
-        . ' · ' . h(lang(array('string' => '{var:1} tickets', 'vars' => array(count($views))))) . '</p></div>'
+        . ' · ' . h(lang(array('string' => '{var:1} ticket{suffix:1}', 'vars' => array(count($views)), 'suffix' => (count($views) === 1) ? '' : 's'))) . '</p></div>'
         . '<button type="button" class="pg-button pg-button-quiet pg-print-none" onclick="window.print()">'
         . '<i class="bi bi-printer me-3" aria-hidden="true"></i>' . h(lang('Print')) . '</button>'
         . '</div>';

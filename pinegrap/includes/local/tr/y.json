@@ -1144,6 +1144,7 @@
     "Your order #{var:1} has been cancelled": "#{var:1} numaralı siparişiniz iptal edildi",
     "Your order #{var:1} has been cancelled.": "#{var:1} numaralı siparişiniz iptal edildi.",
     "Your order #{var:1} holds {var:2} tickets.": "#{var:1} numaralı siparişinizde {var:2} bilet var.",
+    "Your order #{var:1} holds {var:2} ticket{suffix:1}.": "#{var:1} numaralı siparişinizde {var:2} bilet var.",
     "Your order and its receipt are also on the order page:": "Siparişiniz ve makbuzu sipariş sayfasında da var:",
     "Your order goes into the oven with the morning bake and is packed with your name.": "Siparişiniz sabah ürünleriyle fırına girer ve adınızla paketlenir.",
     "Your order has been cancelled.": "Siparişiniz iptal edildi.",
