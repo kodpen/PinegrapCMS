@@ -2048,7 +2048,7 @@ const StyleDesigner = (function () {
                 var src = _cfLabelSource(c);
                 var rss = String(rec.rss_field || '');
                 if (rss && roles[rss]) rss = '';
-                if (rss) roles[rss] = true;
+                if (rss && _cfRoleSingle(rss)) roles[rss] = true;
                 byKey[key] = {
                     key: key, name: c.name, lead: c.node, members: [],
                     label: src.text || c.name, labelSource: src,
@@ -2389,6 +2389,12 @@ const StyleDesigner = (function () {
         return touched;
     }
 
+    // Whether one field of a form at most holds an rss role: media may sit
+    // on every picture field. Twin of pg_cf_rss_role_single().
+    function _cfRoleSingle(role) {
+        return role !== 'media';
+    }
+
     // Which control of a widget holds an rss role, other than `except`.
     function _cfRoleHolder(root, role, except) {
         var hit = null;
@@ -2405,9 +2411,8 @@ const StyleDesigner = (function () {
         var fields = _cfFieldsOf(root);
         Object.keys(meta.rss || {}).forEach(function (role) {
             if (!role) return;
-            var holder = null;
-            fields.forEach(function (f) { if (!holder && f.rss_field === role) holder = f; });
-            out.push({ role: role, label: meta.rss[role], field: holder });
+            var holders = fields.filter(function (f) { return f.rss_field === role; });
+            out.push({ role: role, label: meta.rss[role], field: holders[0] || null, fields: holders });
         });
         return out;
     }
@@ -2755,7 +2760,7 @@ const StyleDesigner = (function () {
 
         html += row(_sdT('RSS / list role'),
             _cfSel('sd-cf-rss', rec.rss_field || '', rss, null) +
-            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is the image (og:image). Each role belongs to one field in the form.')));
+            _cfHint(_sdT('<strong>Title</strong> is the submission\'s name, address and RSS title; <strong>Description</strong> is the meta description; <strong>Media</strong> is a picture (og:image, the feed). Several fields may hold Media, read in field order; every other role belongs to one field.')));
 
         if (isText) {
             html += row(_sdT('Format rule'),
@@ -3075,7 +3080,7 @@ const StyleDesigner = (function () {
         });
         on('sd-cf-rss', 'change', function (el) {
             var role = el.value;
-            if (role) {
+            if (role && _cfRoleSingle(role)) {
                 var other = _cfRoleHolder(w.tree, role, lead);
                 if (other) {
                     // One title per form. The role moves; the operator is told
@@ -42800,7 +42805,7 @@ const StyleDesigner = (function () {
                     _cfList += '<div style="font-size:.66rem;color:#888;line-height:1.5;margin-top:4px">' +
                         _cfRoles.map(function (r) {
                             return '<span class="me-3">' + esc(r.label) + ': ' +
-                                   (r.field ? '<code>' + esc(r.field.name) + '</code>' : '—') + '</span>';
+                                   (r.fields.length ? r.fields.map(function (f) { return '<code>' + esc(f.name) + '</code>'; }).join(', ') : '—') + '</span>';
                         }).join('') +
                         '</div>' +
                         (_cfNoTitle

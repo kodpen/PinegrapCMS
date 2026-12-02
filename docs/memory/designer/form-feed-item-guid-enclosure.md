@@ -14,6 +14,7 @@ module: widgets
 - Why: every item used to carry the page address as guid; readers de-duplicate by guid, so subscribers saw one item and nothing new ever arrived, and validators failed (issue #4039, PR #4205). The older feed wrote an error text as link and guid; it now links to the list page too.
 
 ## What enclosure does a media field give?
+- The first picture of the record's media fields; each is also Media RSS under the Structured data switch ([[feed-pictures]]).
 - An upload: its real size and type, only when a visitor who is not signed in may open it (`pg_file_open_to_everyone()`).
 - An address typed into the field: `pg_sw_feed_url_enclosure_xml($url, $site)`. Size unknown, so `length="0"` (the RSS convention); type from the path's extension through `get_mime_type()`. A site path (`/…`) is made absolute with the site. No extension, an unknown type (`application/octet-stream`) or text that is not an http(s) address or site path: no enclosure, never a made-up one. Before, both feeds wrote `length="50000" type="image/jpeg"` for any typed address.
 

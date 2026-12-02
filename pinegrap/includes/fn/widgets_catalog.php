@@ -7482,6 +7482,9 @@ function _pg_catalog_product_group_paths($root_id)
 // $extra accepts:
 //   'sale_price_cents' — offer-discounted price, emitted as <g:sale_price>
 //   'product_type'     — " > "-delimited category trail for <g:product_type>
+//   'gallery'          — gallery file names (_pg_product_rss_galleries()) for
+//                        <g:additional_image_link>; given only under the
+//                        Structured data switch
 function _pg_build_product_rss_item($product, $detail_url, $extra = array())
 {
     if (!is_array($extra)) $extra = array();
@@ -7507,6 +7510,13 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
     if (!empty($product['image_name'])) {
         $image_url = URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/') . h(encode_url_path($product['image_name']));
         $image_link = '<g:image_link>' . $image_url . '</g:image_link>';
+    }
+    if (!empty($extra['gallery'])) {
+        $image_link .= _pg_product_rss_additional_images_xml(
+            isset($product['image_name']) ? $product['image_name'] : '',
+            $extra['gallery'],
+            URL_SCHEME . HOSTNAME_SETTING . (defined('OUTPUT_PATH') ? OUTPUT_PATH : '/')
+        );
     }
     $availability = _pg_product_is_out_of_stock($product) ? 'out of stock' : 'in stock';
     $category = '';
@@ -7536,6 +7546,58 @@ function _pg_build_product_rss_item($product, $detail_url, $extra = array())
             ' . $product_type . '
             <g:availability>' . $availability . '</g:availability>
         </item>';
+}
+
+// The <g:additional_image_link> elements of a product feed item: the
+// gallery file names $gallery after the item's picture $image_name, in the
+// order given, each address once and never the picture's own, ten at most
+// (Merchant Center reads no more). $base_url is scheme, host and site path,
+// ending in "/". Pure.
+function _pg_product_rss_additional_images_xml($image_name, $gallery, $base_url)
+{
+    $main = trim((string)$image_name);
+    $seen = ($main !== '') ? array((string)$base_url . encode_url_path($main) => true) : array();
+    $xml  = '';
+    $count = 0;
+    foreach ((array)$gallery as $file_name) {
+        $file_name = trim((string)$file_name);
+        if ($file_name === '') continue;
+        $url = (string)$base_url . encode_url_path($file_name);
+        if (isset($seen[$url])) continue;
+        $seen[$url] = true;
+        $xml .= '<g:additional_image_link>' . h($url) . '</g:additional_image_link>';
+        if (++$count >= 10) break;
+    }
+    return $xml;
+}
+
+// The gallery of products $product_ids for their feed items: file names
+// from products_images_xref in file name order, as the product page, its
+// JSON-LD and the product feeds read it, only files every visitor opens
+// (pg_files_public_sql()). Product id => list of names; none under the
+// Structured data switch turned off.
+function _pg_product_rss_galleries($product_ids)
+{
+    $ids = array();
+    foreach ((array)$product_ids as $id) {
+        if ((int)$id > 0) $ids[(int)$id] = (int)$id;
+    }
+    if (!$ids || !pg_feed_structured_data_on() || !function_exists('pg_files_public_sql')) {
+        return array();
+    }
+    $out = array();
+    foreach ((array)db_items(
+        "SELECT products_images_xref.product, products_images_xref.file_name
+         FROM products_images_xref
+         JOIN files ON files.name = products_images_xref.file_name
+         WHERE (products_images_xref.product IN (" . implode(', ', $ids) . "))
+             AND (products_images_xref.file_name != '')
+             AND " . pg_files_public_sql() . "
+         ORDER BY products_images_xref.product ASC, products_images_xref.file_name ASC"
+    ) as $row) {
+        $out[(int)$row['product']][] = (string)$row['file_name'];
+    }
+    return $out;
 }
 
 // Resolve the absolute detail-page URL for a product listed in a
@@ -7614,6 +7676,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
 
     $items = '';
     if (is_array($products)) {
+        $_gallery = _pg_product_rss_galleries(array_column($products, 'id'));
         foreach ($products as $product) {
             $_pid = (int)$product['id'];
             $items .= _pg_build_product_rss_item(
@@ -7622,6 +7685,7 @@ function _pg_build_catalog_listing_rss_parts($page_id, $page_name, $widget)
                 array(
                     'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
                     'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
+                    'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
                 )
             );
         }
@@ -7656,9 +7720,11 @@ function _pg_build_catalog_item_rss_parts($page_id, $page_name, $widget)
         $_disc  = function_exists('get_discounted_product_prices') ? get_discounted_product_prices(false) : array();
         if (!is_array($_disc)) $_disc = array();
         $_paths = ($widget['product_group_id'] > 0) ? _pg_catalog_product_group_paths($widget['product_group_id']) : array();
+        $_gallery = _pg_product_rss_galleries(array($_pid));
         $items  = _pg_build_product_rss_item($product, $channel_link, array(
             'sale_price_cents' => isset($_disc[$_pid]) ? $_disc[$_pid] : null,
             'product_type'     => isset($_paths[$_pid]) ? $_paths[$_pid] : '',
+            'gallery'          => isset($_gallery[$_pid]) ? $_gallery[$_pid] : array(),
         ));
         $title  = _pg_product_rss_title($product);
     }

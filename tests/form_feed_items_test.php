@@ -7,7 +7,8 @@
  * pg_sw_feed_url_enclosure_xml() writes an enclosure for an address typed
  * into a media field without making up its size or type; the channel
  * parts every feed carries (self link, lastBuildDate, validators and 304)
- * and an item's dc:creator.
+ * and an item's dc:creator; the pictures of every media field
+ * (pg_sw_feed_pictures_xml()): the first as the enclosure, each as Media RSS.
  *
  * @author      Erdal Güral (Kodpen)
  * @link        https://kodpen.com
@@ -97,6 +98,68 @@ function test_feed_namespaces()
 		pg_feed_namespaces_xml(' xmlns:g="http://base.google.com/ns/1.0"', '<item><dc:creator>A</dc:creator></item>'),
 		'dc only when an item names an author, beside what is declared'
 	);
+	pg_assert_same(
+		' xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/"',
+		pg_feed_namespaces_xml('', '<item><media:content url="x" type="image/png" medium="image"/></item>'),
+		'media only when an item carries Media RSS'
+	);
+}
+
+function test_feed_url_picture()
+{
+	pg_assert_same(
+		array('url' => 'https://example.com/a.png', 'length' => 0, 'type' => 'image/png', 'width' => 0, 'height' => 0),
+		pg_sw_feed_url_picture('/a.png', 'https://example.com'),
+		'a site path made absolute'
+	);
+	pg_assert_same(null, pg_sw_feed_url_picture('https://picsum.photos/seed/x/600/400'), 'no extension, no picture');
+}
+
+function test_feed_media_medium()
+{
+	pg_assert_same('image', pg_feed_media_medium('image/webp'));
+	pg_assert_same('video', pg_feed_media_medium('video/mp4'));
+	pg_assert_same('audio', pg_feed_media_medium('audio/mpeg'));
+	pg_assert_same('document', pg_feed_media_medium('application/pdf'));
+	pg_assert_same('document', pg_feed_media_medium(''));
+}
+
+function test_feed_pictures_xml()
+{
+	$a = array('url' => 'https://example.com/a b.jpg', 'length' => 1200, 'type' => 'image/jpeg', 'width' => 800, 'height' => 600);
+	$b = array('url' => 'https://cdn.example.com/b.png?x=1&y=2', 'length' => 0, 'type' => 'image/png', 'width' => 0, 'height' => 0);
+
+	pg_assert_same('', pg_sw_feed_pictures_xml(array(), true), 'no picture, nothing');
+	pg_assert_same(
+		'<enclosure url="https://example.com/a b.jpg" length="1200" type="image/jpeg"/>',
+		pg_sw_feed_pictures_xml(array($a, $b), false),
+		'without Media RSS only the first, as the enclosure'
+	);
+	pg_assert_same(
+		'<enclosure url="https://example.com/a b.jpg" length="1200" type="image/jpeg"/>'
+		. '<media:content url="https://example.com/a b.jpg" type="image/jpeg" medium="image" width="800" height="600"/>'
+		. '<media:content url="https://cdn.example.com/b.png?x=1&amp;y=2" type="image/png" medium="image"/>',
+		pg_sw_feed_pictures_xml(array($a, $b), true),
+		'the first is the enclosure, each a media:content; a size only when both are known'
+	);
+	$half = $a;
+	$half['height'] = 0;
+	pg_assert_true(strpos(pg_sw_feed_media_content_xml($half), 'width=') === false, 'one edge alone is no size');
+
+	$item = array('title' => 'T', 'link' => 'L', 'guid' => '<guid>L</guid>', 'description' => 'D', 'pubDate' => 'P', 'categories' => '', 'enclosure' => pg_sw_feed_pictures_xml(array($a), true));
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, false), '<media:content ') !== false, 'an item carries its pictures');
+	pg_assert_true(strpos(pg_sw_feed_item_xml($item, true), 'media:content') === false && strpos(pg_sw_feed_item_xml($item, true), 'enclosure') === false, 'a teaser carries none');
+}
+
+// Both form feeds read every media field through the same helpers.
+function test_feed_pictures_in_both_form_feeds()
+{
+	$designed = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/includes/fn/widgets.php');
+	$classic = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
+	foreach (array('designed' => $designed, 'classic' => $classic) as $name => $source) {
+		pg_assert_true(strpos($source, 'pg_sw_feed_media_field_ids(') !== false, $name . ' reads every media field');
+		pg_assert_true(strpos($source, 'pg_sw_feed_pictures_xml(pg_sw_feed_record_pictures(') !== false, $name . ' writes them with the shared builder');
+	}
 }
 
 function test_feed_newest_date()

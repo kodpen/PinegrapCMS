@@ -51,3 +51,25 @@ function test_custom_form_role_refuses_unknown()
 	pg_assert_same($node, pg_cf_with_role($node, ''), 'empty role');
 	pg_assert_same('x', pg_cf_with_role('x', 'title'), 'not a node');
 }
+
+// Title, description and category name a record once: a later field's
+// role is cleared. Media may sit on every picture field, in field order.
+function test_custom_form_media_role_on_several_fields()
+{
+	$control = function ($name, $role) {
+		return pg_cf_with_role(array('type' => 'semantic', 'props' => array(
+			'tag' => 'input',
+			'_attrs' => array(array('name' => 'type', 'value' => 'text'), array('name' => 'name', 'value' => $name)),
+		), 'children' => array()), $role);
+	};
+	$fields = _pg_cf_controls(array('type' => 'semantic', 'props' => array('tag' => 'form'), 'children' => array(
+		$control('title', 'title'), $control('subtitle', 'title'),
+		$control('cover', 'media'), $control('photo', 'media'),
+	)));
+
+	pg_assert_same('title', $fields['title']['rss_field'], 'the first title stays');
+	pg_assert_same('', $fields['subtitle']['rss_field'], 'a second title is cleared');
+	pg_assert_same('media', $fields['cover']['rss_field'], 'the first media field');
+	pg_assert_same('media', $fields['photo']['rss_field'], 'a second media field keeps its role');
+	pg_assert_true(!pg_cf_rss_role_single('media') && pg_cf_rss_role_single('title') && pg_cf_rss_role_single('category'), 'only media repeats');
+}

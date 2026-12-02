@@ -84,6 +84,15 @@ function pg_cf_rss_fields()
     );
 }
 
+// Whether one field of a form at most holds RSS role $role: title,
+// description and category name the record once; media may sit on every
+// picture field, read in field order by the feed and the share image
+// (pg_record_media_field_ids()). Twin of _cfRoleSingle() in the designer.
+function pg_cf_rss_role_single($role)
+{
+    return (string)$role !== 'media';
+}
+
 // A control of a form widget tree with an RSS role (`_cf.rss_field`) on it,
 // for code that builds form trees itself - the design templates. The role is
 // what names a record: its page title and description, its feed item and its
@@ -3563,7 +3572,9 @@ function _pg_cf_node_record($node)
  * A radio / checkbox group shares one name and comes back as ONE field whose
  * options are the group's controls; a second text control with a name already
  * taken is ignored (the first wins). A role (rss_field) taken by an earlier
- * field is cleared on a later one - one title per form.
+ * field is cleared on a later one - one title per form - but for the media
+ * role, which every picture field of the form may hold
+ * (pg_cf_rss_role_single()).
  *
  * $page_id selects which row id the control's `_cf.ids` map carries for this
  * page; a shared widget drawn on two pages has a row on each.
@@ -3645,7 +3656,7 @@ function _pg_cf_controls($widget_tree, $page_id = 0)
                 if (!isset($out[$key])) {
                     $rss = $cf['rss_field'];
                     if ($rss !== '' && isset($roles_taken[$rss])) $rss = '';
-                    if ($rss !== '') $roles_taken[$rss] = true;
+                    if ($rss !== '' && pg_cf_rss_role_single($rss)) $roles_taken[$rss] = true;
 
                     $row_id = (isset($cf['ids'][(string)$page_id])) ? (int)$cf['ids'][(string)$page_id] : 0;
                     if ($row_id <= 0 && isset($cf['ids'][$page_id])) $row_id = (int)$cf['ids'][$page_id];

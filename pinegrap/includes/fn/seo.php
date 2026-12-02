@@ -1354,48 +1354,65 @@ function pg_record_share_image_setting_ready()
 }
 
 /**
+ * The ids of a form's fields with the RSS media role, in the order given
+ * (field order): the list a record's pictures are read in, by its feed
+ * items, its share image and the image of its JSON-LD alike.
+ *
+ * @param array $fields The form's fields in field order: id, rss_field
+ * @return int[]
+ */
+function pg_record_media_field_ids($fields)
+{
+    $ids = array();
+
+    foreach ((is_array($fields) ? $fields : array()) as $field) {
+        $id = (int) ($field['id'] ?? 0);
+
+        if (($id > 0) && (($field['rss_field'] ?? '') === 'media') && !in_array($id, $ids, true)) {
+            $ids[] = $id;
+        }
+    }
+
+    return $ids;
+}
+
+/**
  * The fields of a form a record page's share image is read from, in order:
  * the chosen share image field (custom_form_pages.share_image_field_id) when
- * it is a file field of the form, read as an upload only; then the field with
- * the RSS media role, whose value decides (pg_resolve_submitted_form_og_image()).
- * Nothing else is guessed: without either the default share image applies.
+ * it is a file field of the form, read as an upload only; then each field
+ * with the RSS media role in field order (pg_record_media_field_ids()),
+ * whose value decides (pg_resolve_submitted_form_og_image()). A media field
+ * chosen as the share image field comes first and is read once, by the
+ * media rule. Nothing else is guessed: without either the default share
+ * image applies. The og:image and the record's JSON-LD image are the first
+ * picture this list gives.
  *
  * @param mixed $configured_field_id custom_form_pages.share_image_field_id
- * @param array $fields              The form's fields: id, type, rss_field
+ * @param array $fields              The form's fields in field order: id, type, rss_field
  * @return array List of array('id' => int, 'file_only' => bool)
  */
 function pg_record_share_image_sources($configured_field_id, $fields)
 {
     $configured_field_id = (int) $configured_field_id;
     $configured = 0;
-    $media = 0;
 
     foreach ((is_array($fields) ? $fields : array()) as $field) {
-        $id = (int) ($field['id'] ?? 0);
-
-        if ($id <= 0) {
-            continue;
-        }
-
-        if (($id === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
-            $configured = $id;
-        }
-
-        if (($media === 0) && (($field['rss_field'] ?? '') === 'media')) {
-            $media = $id;
+        if (($configured_field_id > 0) && ((int) ($field['id'] ?? 0) === $configured_field_id) && (($field['type'] ?? '') === 'file upload')) {
+            $configured = $configured_field_id;
         }
     }
 
+    $media = pg_record_media_field_ids($fields);
     $sources = array();
 
-    // The media field chosen as the share image field is read once, by the
-    // media rule.
-    if (($configured > 0) && ($configured !== $media)) {
-        $sources[] = array('id' => $configured, 'file_only' => true);
+    if ($configured > 0) {
+        $sources[] = array('id' => $configured, 'file_only' => !in_array($configured, $media, true));
     }
 
-    if ($media > 0) {
-        $sources[] = array('id' => $media, 'file_only' => false);
+    foreach ($media as $id) {
+        if ($id !== $configured) {
+            $sources[] = array('id' => $id, 'file_only' => false);
+        }
     }
 
     return $sources;

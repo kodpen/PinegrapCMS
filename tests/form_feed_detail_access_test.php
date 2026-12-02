@@ -79,5 +79,5 @@ function test_form_feed_classic_feed_reads_detail_access()
 	$source = (string) file_get_contents(dirname(__DIR__) . '/pinegrap/get_page.php');
 	pg_assert_contains("\$rss_teaser = (\$form_item_view_page_id != '') && pg_sw_feed_teaser_access(pg_sw_feed_page_access(\$form_item_view_page_id));", $source, 'the classic feed checks the detail page');
 	pg_assert_same(2, substr_count($source, "(\$rss_teaser ? '' : '<description>' . \$output_rss_description . '</description>')"), 'both classic item builders leave the description out');
-	pg_assert_contains("if (\$rss_teaser)\n\t\t\t\t\t\t{\n\t\t\t\t\t\t\t\$output_rss_media = '';", $source, 'the classic teaser leaves the media out');
+	pg_assert_contains("\$output_rss_media = (\$rss_media_field_ids && !\$rss_teaser)", $source, 'the classic teaser leaves the media out');
 }

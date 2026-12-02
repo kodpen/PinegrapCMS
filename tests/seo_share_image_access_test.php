@@ -53,16 +53,20 @@ function test_seo_share_image_resolver_asks_first()
 	pg_assert_contains('return pg_record_file_anonymous_access($file_id);', $body);
 }
 
-// The classic feed writes the media upload's enclosure only inside the
-// open-file check; a typed address is written as before.
+// Both form feeds read a record's pictures through one reader, which writes
+// an upload only after the open-file check; a typed address as before.
 function test_seo_share_image_classic_feed_asks_first()
 {
 	$page = (string) file_get_contents(PG_FUNCTIONS_DIR . '/get_page.php');
+	$widgets = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/fn/widgets.php');
 
-	$ask       = strpos($page, "if (pg_file_open_to_everyone(\$submitted_form['media_file'])) {");
-	$enclosure = strpos($page, '<enclosure url="\' . URL_SCHEME . HOSTNAME_SETTING . PATH');
-	$typed     = strpos($page, "pg_sw_feed_url_enclosure_xml(\$submitted_form['media_text']");
-	pg_assert_true($ask !== false && $enclosure !== false && $typed !== false);
-	pg_assert_true($ask < $enclosure && $enclosure < $typed, 'the upload inside the check, the typed address after it');
-	pg_assert_same(1, substr_count($page, 'pg_file_open_to_everyone('));
+	pg_assert_true(strpos($page, 'pg_sw_feed_record_pictures(') !== false, 'the classic feed reads the shared reader');
+	pg_assert_true(strpos($page, '<enclosure url=') === false, 'and writes no enclosure of its own');
+
+	$reader = substr($widgets, (int) strpos($widgets, 'function pg_sw_feed_record_pictures('));
+	$ask    = strpos($reader, 'if (!pg_file_open_to_everyone($media[\'file_id\'])) {');
+	$file   = strpos($reader, 'SELECT * FROM files');
+	$typed  = strpos($reader, 'pg_sw_feed_url_picture($media[\'data\']');
+	pg_assert_true($ask !== false && $file !== false && $typed !== false);
+	pg_assert_true($ask < $file && $file < $typed, 'the upload after the check, the typed address after it');
 }
