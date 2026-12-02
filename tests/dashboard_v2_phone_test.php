@@ -38,7 +38,9 @@ function test_dashboard_v2_phone_edit_bar_band()
 {
 	$block = pg_test_dashboard_v2_phone_block();
 
-	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{[^}]*margin: -\.25rem -1rem 1rem;/', $block), 'the bar takes back the 1rem padding');
+	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{[^}]*margin: -\.25rem -1rem 0;/', $block), 'the bar takes back the 1rem padding');
+	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{[^}]*top: var\(--pg-navbar-h\);/', $block), 'the band sticks right under the top bar');
+	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar-row \{/', $block), 'the preset row is a row of the page under the band');
 	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{[^}]*border-width: 0 0 1px;/', $block), 'only the rule under it');
 	pg_assert_true((bool) preg_match('/\.pg-dash > \.pg-dash-bar \{[^}]*border-radius: 0;/', $block), 'no corner');
 }
