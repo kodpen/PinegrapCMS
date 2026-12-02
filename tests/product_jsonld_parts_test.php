@@ -112,3 +112,25 @@ function test_product_jsonld_builders_share_the_parts()
 	pg_assert_contains('$pg_og_sw_product = true;', $page, 'og:type without a picture');
 	pg_assert_contains('get_discounted_product_prices(false, $offer_ends)', $catalog, 'the widget reads the offer end');
 }
+
+// The Product description: the meta description, else the full description
+// as text; nothing when the product has neither. The classic catalog detail
+// page skipped the full description, and both builders wrote the words
+// "No Description" as the product's description.
+function test_product_jsonld_description()
+{
+	pg_assert_same('Short & sweet', pg_product_jsonld_description(array('meta_description' => ' <b>Short</b> &amp; sweet ', 'full_description' => '<p>Long</p>')));
+	pg_assert_same('Long text', pg_product_jsonld_description(array('meta_description' => '', 'full_description' => '<p>Long text</p>')));
+	pg_assert_same('', pg_product_jsonld_description(array('meta_description' => '', 'full_description' => '')));
+	pg_assert_same('', pg_product_jsonld_description(array()));
+}
+
+// Both builders take it, and neither writes a stand-in text.
+function test_product_jsonld_builders_share_the_description()
+{
+	$page = file_get_contents(__DIR__ . '/../pinegrap/get_page_content.php');
+	$widget = file_get_contents(__DIR__ . '/../pinegrap/includes/fn/widgets_catalog.php');
+	pg_assert_true(strpos($page, 'pg_product_jsonld_description($item)') !== false, 'the classic page');
+	pg_assert_true(strpos($widget, 'pg_product_jsonld_description($product)') !== false, 'the widget');
+	pg_assert_same(false, strpos($page . $widget, "lang('No Description')"));
+}

@@ -2178,17 +2178,18 @@ function pg_build_blogposting_jsonld($properties)
 
     // A person when we know one; the site otherwise, at the address the home
     // page's Organization gives (pg_build_organization_jsonld()).
+    $site_name = pg_jsonld_site_name(defined('TITLE') ? TITLE : '', defined('HOSTNAME_SETTING') ? HOSTNAME_SETTING : '');
     $author = pg_blogposting_author_node(
         $properties['author'] ?? '',
-        defined('TITLE') ? TITLE : '',
+        $site_name,
         (defined('URL_SCHEME') && defined('HOSTNAME_SETTING')) ? URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/') : '');
 
     if ($author !== null) {
         $data['author'] = $author;
     }
 
-    if (defined('TITLE')) {
-        $publisher = array('@type' => 'Organization', 'name' => TITLE);
+    if ($site_name !== '') {
+        $publisher = array('@type' => 'Organization', 'name' => $site_name);
         $logo = defined('ORGANIZATION_LOGO') ? pg_resolve_config_image(ORGANIZATION_LOGO) : null;
 
         if (!empty($logo['url'])) {
@@ -2202,6 +2203,22 @@ function pg_build_blogposting_jsonld($properties)
 }
 
 /**
+ * The site's name in its JSON-LD: the site title, else the host. A title
+ * can be saved blank, and an empty name leaves the Organization and WebSite
+ * unnamed and drops the home step of a breadcrumb. Pure.
+ *
+ * @param string|null $title the site title (TITLE)
+ * @param string      $host  the site's host (HOSTNAME_SETTING)
+ * @return string
+ */
+function pg_jsonld_site_name($title, $host)
+{
+    $title = trim((string) $title);
+
+    return ($title !== '') ? $title : trim((string) $host);
+}
+
+/**
  * The home page's address and the site's name, as the home page's blocks
  * write them: 'name' (the site title, else the host) and 'url'.
  *
@@ -2210,7 +2227,7 @@ function pg_build_blogposting_jsonld($properties)
 function pg_home_jsonld_identity()
 {
     return array(
-        'name' => defined('TITLE') ? (string) TITLE : HOSTNAME_SETTING,
+        'name' => pg_jsonld_site_name(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING),
         'url'  => URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/'),
     );
 }
@@ -3027,6 +3044,22 @@ function pg_product_jsonld_availability($inventory, $inventory_quantity, $backor
 }
 
 /**
+ * The description of a Product block: its meta description, else its full
+ * description as text (_pg_product_rss_description(), entities decoded),
+ * without tags; '' when the product has neither, and the block then leaves
+ * description out rather than state a stand-in text.
+ *
+ * @param array $product meta_description, full_description
+ * @return string
+ */
+function pg_product_jsonld_description($product)
+{
+    $text = function_exists('_pg_product_rss_description') ? (string) _pg_product_rss_description((array) $product) : '';
+
+    return trim(strip_tags($text));
+}
+
+/**
  * The image of a Product: its picture, then its gallery, each address once,
  * only files every visitor can open. $public_names lists those file names
  * (null: no check). One address as a string, several as a list, '' for none.
@@ -3233,7 +3266,7 @@ function pg_product_breadcrumb_items($site_title, $home_url, $list_page, $list_u
 function pg_product_breadcrumb_jsonld($list_page, $product_name, $product_url)
 {
     $base = URL_SCHEME . HOSTNAME_SETTING . (defined('PATH') ? PATH : '/');
-    $items = pg_product_breadcrumb_items(defined('TITLE') ? TITLE : '', $base, $list_page,
+    $items = pg_product_breadcrumb_items(pg_jsonld_site_name(defined('TITLE') ? TITLE : '', HOSTNAME_SETTING), $base, $list_page,
         is_array($list_page) ? $base . encode_url_path((string) $list_page['page_name']) : '', $product_name, $product_url);
 
     return $items ? pg_build_breadcrumb_jsonld($items) : null;
@@ -3302,6 +3335,34 @@ function pg_catalog_list_jsonld($products, $base, $listing_page_name, $detail_pa
             : $base . encode_url_path((string) $listing_page_name) . '?pid=' . (int) ($product['id'] ?? 0);
 
         $entries[] = array('url' => $url, 'name' => _pg_product_rss_title($product));
+    }
+
+    return pg_item_list_jsonld($entries);
+}
+
+/**
+ * The ItemList of a product group shown on a classic catalog detail page:
+ * its products at /<detail page>/<address name>, named as the list names
+ * them (short description, else the stock name). A product without an
+ * address name has no page of its own there and is left out. null for none.
+ *
+ * @param array  $products          rows with name, short_description, address_name
+ * @param string $base              the site's address with its path ("https://host/")
+ * @param string $detail_page_name  the catalog detail page
+ * @return array|null
+ */
+function pg_catalog_group_list_jsonld($products, $base, $detail_page_name)
+{
+    $entries = array();
+
+    foreach ((array) $products as $product) {
+        $address = trim((string) ($product['address_name'] ?? ''));
+        $name = trim((string) ($product['short_description'] ?? ''));
+
+        $entries[] = array(
+            'url'  => ($address !== '') ? $base . encode_url_path((string) $detail_page_name) . '/' . encode_url_path($address) : '',
+            'name' => ($name !== '') ? $name : (string) ($product['name'] ?? ''),
+        );
     }
 
     return pg_item_list_jsonld($entries);

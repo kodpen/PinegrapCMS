@@ -2868,9 +2868,11 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                 'name'     => ($item['short_description'] != '') ? $item['short_description'] : $item['name'],
                             );
 
-                            $jsonld['description'] = ($item['meta_description'] != '')
-                                ? strip_tags($item['meta_description'])
-                                : lang('No Description');
+                            // The meta description, else the full one as
+                            // text, as the Catalog Detail widget writes it.
+                            if (($jsonld_description = pg_product_jsonld_description($item)) !== '') {
+                                $jsonld['description'] = $jsonld_description;
+                            }
 
                             if ($item['name'] != '') {
                                 $jsonld['sku'] = $item['name'];
@@ -2966,25 +2968,16 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
                                     AND (products.enabled = '1')
                                 ORDER BY products_groups_xref.sort_order ASC");
 
-                            $list_items = array();
-                            $list_position = 1;
+                            // Each product at its own address under this
+                            // page (pg_catalog_group_list_jsonld()).
+                            $group_jsonld = pg_catalog_group_list_jsonld((array) $group_products,
+                                URL_SCHEME . HOSTNAME_SETTING . PATH, $system_region_properties['page_name']);
 
-                            foreach ($group_products as $group_product) {
-                                $list_items[] = array(
-                                    '@type'    => 'ListItem',
-                                    'position' => $list_position++,
-                                    'name'     => ($group_product['short_description'] != '') ? $group_product['short_description'] : $group_product['name'],
-                                    'url'      => URL_SCHEME . HOSTNAME_SETTING . PATH . encode_url_path($system_region_properties['page_name']) . '/' . encode_url_path($group_product['address_name']),
-                                );
+                            if ($group_jsonld) {
+                                $jsonld = $group_jsonld;
                             }
 
-                            if (count($list_items) > 0) {
-                                $jsonld = array(
-                                    '@context'        => 'https://schema.org/',
-                                    '@type'           => 'ItemList',
-                                    'itemListElement' => $list_items,
-                                );
-                            }
+                            unset($group_jsonld);
                         }
 
                         if (isset($jsonld)) {
@@ -6411,7 +6404,7 @@ function get_page_content($page_id, $system_content = '', $extra_system_content 
             // title and address; none when no public page does. The post's
             // own address names the record page, not the list.
             $pg_breadcrumb_items = array(
-                array('name' => TITLE, 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
+                array('name' => pg_jsonld_site_name(TITLE, HOSTNAME_SETTING), 'url' => URL_SCHEME . HOSTNAME_SETTING . PATH),
             );
 
             $pg_list_page = pg_record_list_page($page_id);

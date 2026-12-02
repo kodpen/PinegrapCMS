@@ -6,7 +6,7 @@ module: seo
 
 ## What does the home page write?
 - Two blocks, home page only, under the Structured data switch (`get_page_content.php`): `Organization` (`pg_build_organization_jsonld()`) and `WebSite` (`pg_build_website_jsonld()`). Before this, only the Organization; search engines take a site's shown name from the WebSite block.
-- Both take the name (site title, else the host) and the home address from `pg_home_jsonld_identity()`.
+- Both take the name and the home address from `pg_home_jsonld_identity()`. The name is `pg_jsonld_site_name()`: the site title, else the host when the title is blank (Site Settings saves a blank one). The BlogPosting's publisher and site author and both breadcrumbs' home step use it too; before, a blank title left every one of them empty and dropped the home step.
 
 ## What is in each block?
 - `Organization` (`pg_organization_jsonld()`): `@id` home address + `#organization`, name, url; `logo` as `ImageObject` with width and height only when the file row has both. No `sameAs`, address or phone: no setting holds them.

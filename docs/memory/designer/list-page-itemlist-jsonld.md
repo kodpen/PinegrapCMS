@@ -12,6 +12,7 @@ module: seo
 - Catalog widget: the products the widget showed on the page asked for, in its order and number (sort, page, search, filters, group), at the address its cards link to (the detail page, the automatic one too). The widget files them with `pg_jsonld_list_shown($widget_id, …)` while it draws; `get_page_content.php` reads the page's first Catalog widget's (lowest id). No product shown: no ItemList.
 - Before: `sort_order` DESC, 60 at most, of the whole subtree, whatever the widget showed.
 - Classic catalog page: the group's own products as `get_catalog()` lists them while browsing (`sort_order` ASC, then name); none while it shows search results.
+- Classic catalog detail page showing a product group: `pg_catalog_group_list_jsonld()`, each product at `/<detail page>/<address name>`; a product without an address name is left out (it was written as the bare detail page).
 - A product address on a page with a Catalog Detail widget writes the Product block instead: [[product-page-jsonld]].
 
 ## When does a form list write an ItemList?

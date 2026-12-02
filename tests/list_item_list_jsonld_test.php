@@ -87,3 +87,21 @@ function test_list_item_list_jsonld_shown_registry()
 	pg_assert_same(array('rows' => array(1)), pg_jsonld_list_shown(990001));
 	pg_assert_same(null, pg_jsonld_list_shown(0, array('rows' => array())), 'no widget');
 }
+
+// A product group shown on a classic catalog detail page lists its products
+// at /<detail page>/<address name>; a product with no address name has no
+// page of its own there and is left out (it was written as the detail page's
+// bare address), and an empty name is not written.
+function test_catalog_group_list_jsonld()
+{
+	$list = pg_catalog_group_list_jsonld(array(
+		array('name' => 'SKU-1', 'short_description' => 'Blue mug', 'address_name' => 'blue-mug'),
+		array('name' => 'SKU-2', 'short_description' => 'Red mug', 'address_name' => ''),
+		array('name' => '', 'short_description' => '', 'address_name' => 'plain mug'),
+	), 'https://example.com/', 'product');
+	pg_assert_same(array(
+		array('@type' => 'ListItem', 'position' => 1, 'url' => 'https://example.com/product/blue-mug', 'name' => 'Blue mug'),
+		array('@type' => 'ListItem', 'position' => 2, 'url' => 'https://example.com/product/plain%20mug'),
+	), $list['itemListElement']);
+	pg_assert_same(null, pg_catalog_group_list_jsonld(array(array('name' => 'SKU-2', 'address_name' => '')), 'https://example.com/', 'product'));
+}
