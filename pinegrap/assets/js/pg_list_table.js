@@ -1333,6 +1333,20 @@
     Driver.prototype.key = function (event) {
         var row = event.target.closest ? event.target.closest('tr[data-pg-id]') : null;
         var mod = event.ctrlKey || event.metaKey;
+        // A field keeps every key (Space, the arrows, Ctrl+A on its text); a
+        // control of the row (the name link, Preview, an e-mail address, the
+        // SEO score, a row button) takes Enter and Space as its own. Before,
+        // Enter on any of them opened the row's edit screen.
+        var field = event.target.closest ? event.target.closest('input, select, textarea, [contenteditable]') : null;
+        var control = event.target.closest ? event.target.closest('a, button, summary, [role="button"], [role="link"]') : null;
+
+        if (field) {
+            return;
+        }
+
+        if (control && ((event.key === 'Enter') || (event.key === ' '))) {
+            return;
+        }
 
         if (mod && ((event.key === 'a') || (event.key === 'A'))) {
             event.preventDefault();
