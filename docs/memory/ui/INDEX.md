@@ -520,7 +520,7 @@
 - list-table-quick-edit-users.md: Users list quick edit (includes/fn/user_list_edit.php): which cells are fields for whom and in which view, how a username, e-mail, role, start page or right is checked and written
 - list-table-quick-edit-values.md: Which values of each driver list change in quick edit, which stay text and why, how such an edit is checked, written and drawn (includes/fn/list_table_edit.php) [decision: here]
 - list-table-quick-edit-verified-addresses.md: All Verified Shipping Addresses list quick edit (verified_shipping_address_list_edit.php): the address parts and the state, the address screen's checks and save
-- list-table-quick-edit-zones.md: All Shipping Zones list quick edit (zone_list_edit.php): name and the four rates as fields, the zone screen's checks and save, rates not edited written as stored
+- list-table-quick-edit-zones.md: All Shipping Zones list (zone_list_edit.php): Countries and States columns, quick edit of the name and the four rates through the zone screen's checks and save
 - list-table-quick-edit.md: Quick edit mode of the list table driver (assets/js/pg_list_table_edit.js): the source's edit key, F2, save on leave, refused values, undo, apply to the selected rows
 - list-table-region-lists.md: Regions, ads and form fields on the list table driver (TD9c): printed whole, list names, quick edit fields and checks, what stays on the edit screen; menu items stay a plain table
 - list-table-rollout.md: How the panel lists moved from DataTables to the list table driver (TD1-TD14, done with #8253): the driver, the rules that still hold, where each batch is noted, what the removal took out [decision: decisions-made-product-22.md]
@@ -920,7 +920,7 @@
 - system-status-gauge-flow.md: System Status gauge's flow, the animation of its bar on both dashboards (pg_health_flow.js): data drifting under a slit, pace by score, red on a failed security check, light by card style, cost [decision: decisions-made-product-150.md]
 - system-status-gauge-layers.md: System Status gauge (widget 2) as five stacked SVGs: paint order, which layer animates, will-change, the off-screen pause and its redraw guard, reduced motion [decision: decisions-made-product-150.md]
 - tax-zone-no-country-mark.md: Tax zone form: fields named Countries and States; a zone with no country is marked No country on the form, warned once on All Tax Zones after a save and pilled on the list
-- tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete
+- tax-zone-overlap-notice.md: The tax zone form warns of a country or state another tax zone covers on the same level, and which is charged; the list's notices after Create, Save and Delete [decision: decisions-made-product-147.md]
 - tax-zone-shared-form.md: The tax zone screens share includes/forms/tax_zone_form.php: wide layout with a Summary, options, links; a blank name is refused and redrawn; states under the country's shown name
 - theme-csv-import.md: Create Theme system theme CSV import (add_theme_file.php): heading and rows checked before the file record is written, quoted rule columns, rollback of a refused rule insert
 - theme-screens-names-and-returns.md: Theme screens: no ".." in stored names, the design-file gate, the new name said, upload errors on the form, Edit CSS's way back, System refused on the server
@@ -978,5 +978,6 @@
 - workspace-screen-bar-notes-data.md: The one-line bar and empty screen of My Notes (startNotes(), "⋯" with the list's order, Pin to the menu, Import, Export all) and Data (ws_wtable_list_bar(), ws_empty_screen_html())
 - workspace-screen-bar.md: A Workspace screen's one-line bar (My Tasks first): "Filter", its box and tags line, views as a select when narrow, the empty screen; barFilter(), emptyScreen() in workspace.js [decision: decisions-made-workspace-48.md]
 - write-a-post-blog-form.md: The blog form (config_text blog_form_page_id from a template's blog_new, else the form BLOG), the "Write a post" shortcut, the Add Submitted Form heading [decision: decisions-made-product-123.md]
-- zone-no-country-and-fee-help.md: Shipping zones: a zone with no country, even with states, is marked No country on the form, after a save and on the list; the fee help lines, twin country labels, the product's weight points help
+- zone-fee-help.md: Shipping zone form: the help line under each zone rate and under the Fees card; Edit Product's weight points help
+- zone-no-country-and-fee-help.md: Shipping zones: a zone with no country, a state or not, is marked No country on the form, after a save and on the list; the States help line; twin country labels [decision: decisions-made-product-147.md]
 - zone-shared-form.md: add_zone.php and edit_zone.php draw the shipping zone form and read its rates through includes/forms/zone_form.php; what each screen keeps
