@@ -28,11 +28,11 @@ function zone_list_edit_test_zone(array $over = array())
 		'secondary_weight_rate' => 75, 'item_rate' => 100, 'user' => '<b>ayse</b>', 'timestamp' => time());
 }
 
-function test_zone_quick_edit_every_column_but_last_modified_is_a_field()
+function test_zone_quick_edit_every_column_but_places_and_last_modified_is_a_field()
 {
 	$columns = pg_zone_quick_edit_columns();
 	$text = array_diff(array_keys(pg_zone_list_columns(true)), array_keys($columns));
-	pg_assert_same(array('last_modified'), array_values($text), 'only the last change stays text');
+	pg_assert_same(array('countries', 'states', 'last_modified'), array_values($text), 'the places and the last change stay text');
 	pg_assert_same(50, $columns['name']['max'], 'the screen\'s name length');
 	pg_assert_true(!empty($columns['name']['required']));
 	foreach (pg_store_zone_rate_columns() as $rate) {
@@ -82,7 +82,7 @@ function test_zone_quick_saved_answers_every_cell()
 	$answer = pg_zone_quick_saved(pg_zone_list_cells(zone_list_edit_test_zone(), pg_zone_quick_edit_columns()), 'base_rate');
 	pg_assert_true($answer['ok']);
 	pg_assert_same('1250', $answer['sort']);
-	pg_assert_same(array('name', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'last_modified'), array_keys($answer['cells']));
+	pg_assert_same(array('name', 'primary_weight_rate', 'secondary_weight_rate', 'item_rate', 'last_modified'), array_keys($answer['cells']), 'the places are not redrawn: a quick edit keeps them');
 	pg_assert_same('Europe', $answer['cells']['name']['value']);
 }
 
@@ -101,6 +101,7 @@ function test_zone_list_marks_a_zone_with_no_country()
 	$cells = pg_zone_list_cells($zone, array());
 	pg_assert_contains('pg-tone-amber', $cells['name']['html']);
 	pg_assert_contains(h(lang('No country')), $cells['name']['html']);
+	pg_assert_contains(pg_zone_no_country_pill(pg_zone_form_no_member_text()), $cells['name']['html'], 'the pill names the sentence');
 	pg_assert_same('Europe', $cells['name']['attributes']['data-pg-sort-value'], 'sorted by its name, not the badge');
 
 	$zone['country_count'] = '2';
@@ -116,4 +117,48 @@ function test_zone_list_headings_are_whole()
 	$columns = pg_zone_list_columns(false);
 	pg_assert_same(lang('Primary Weight Rate'), $columns['primary_weight_rate']['heading']);
 	pg_assert_same(lang('Secondary Weight Rate'), $columns['secondary_weight_rate']['heading']);
+}
+
+// Countries and States, as All Tax Zones shows them, from the same helper.
+function test_zone_list_place_cells()
+{
+	$columns = array_keys(pg_zone_list_columns(false));
+	pg_assert_same(array('countries', 'states', 'last_modified'), array_slice($columns, -3), 'after the rates');
+
+	$one = pg_zone_list_cells(zone_list_edit_test_zone(array('country_count' => '1', 'countries' => array('Türkiye'), 'states' => array())), array());
+	pg_assert_same(pg_zone_list_place_cell(array('Türkiye')), $one['countries'], 'the shared cell');
+	pg_assert_contains('<span class="pg-list-table-few">Türkiye</span>', $one['countries']['html'], 'one name');
+	pg_assert_same('', $one['states']['html'], 'no state: an empty cell');
+
+	$five = pg_zone_list_cells(zone_list_edit_test_zone(array('country_count' => '1', 'countries' => array('US'), 'states' => array('A', 'B', 'C', 'D', 'E'))), array());
+	pg_assert_contains('<span class="fg-secondary">+2</span>', $five['states']['html'], 'three, then +N');
+	pg_assert_same('A, B, C, D, E', $five['states']['attributes']['data-pg-sort-value'], 'sorts by the whole list');
+
+	$none = pg_zone_list_cells(zone_list_edit_test_zone(array('country_count' => '0', 'states' => array('US: WA'))), array());
+	pg_assert_contains(pg_zone_no_country_pill(pg_zone_form_no_member_text()), $none['name']['html'], 'a state and no country: the pill');
+	pg_assert_same('', $none['countries']['html'], 'no country: an empty cell');
+}
+
+function test_zone_list_places_from_the_link_rows()
+{
+	$places = pg_zone_list_places(
+		array(array('id' => '1', 'name' => 'United States', 'code' => 'US'), array('id' => '2', 'name' => 'Austria', 'code' => 'AT')),
+		array(array('id' => '10', 'name' => 'Washington', 'code' => 'WA', 'country_id' => '1')),
+		array(array('zone_id' => '4', 'country_id' => '1'), array('zone_id' => '4', 'country_id' => '2')),
+		array(array('zone_id' => '6', 'state_id' => '10')));
+
+	pg_assert_same(array(4, 6), array_keys($places), 'zones with a link');
+	pg_assert_same(array(pg_geo_country_label('Austria', 'AT'), pg_geo_country_label('United States', 'US')), $places[4]['countries'], 'the pickers\' order');
+	pg_assert_same(array(), $places[6]['countries'], 'a state alone');
+	pg_assert_contains(': Washington', $places[6]['states'][0], 'a state as Country: State');
+}
+
+// One read for the whole list: the view reads the places before its loop.
+function test_zone_list_reads_places_once()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/view_zones.php');
+	$read = strpos($source, "pg_zone_list_read_places('shipping')");
+	$loop = strpos($source, 'foreach ((array) db_items(pg_zone_list_sql()');
+
+	pg_assert_true(($read !== false) && ($loop !== false) && ($read < $loop), 'read before the rows');
 }

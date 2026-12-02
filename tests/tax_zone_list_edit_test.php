@@ -130,11 +130,11 @@ function test_tax_zone_list_answers_quick_edit_before_its_access_check()
 // form's pickers name them.
 function test_tax_zone_list_places_named_as_the_pickers()
 {
-	$places = pg_tax_zone_list_places(
+	$places = pg_zone_list_places(
 		array(array('id' => '1', 'name' => 'United States', 'code' => 'US'), array('id' => '2', 'name' => 'Austria', 'code' => 'AT'), array('id' => '3', 'name' => 'Australia', 'code' => 'AU')),
 		array(array('id' => '10', 'name' => 'Washington', 'code' => 'WA', 'country_id' => '1'), array('id' => '11', 'name' => 'Western Australia', 'code' => 'WA', 'country_id' => '3')),
-		array(array('tax_zone_id' => '4', 'country_id' => '1'), array('tax_zone_id' => '4', 'country_id' => '2'), array('tax_zone_id' => '5', 'country_id' => '3')),
-		array(array('tax_zone_id' => '4', 'state_id' => '11'), array('tax_zone_id' => '4', 'state_id' => '10')));
+		array(array('zone_id' => '4', 'country_id' => '1'), array('zone_id' => '4', 'country_id' => '2'), array('zone_id' => '5', 'country_id' => '3')),
+		array(array('zone_id' => '4', 'state_id' => '11'), array('zone_id' => '4', 'state_id' => '10')));
 
 	pg_assert_same(array(4, 5), array_keys($places), 'zones with a link');
 	pg_assert_same(array(pg_geo_country_label('Austria', 'AT'), pg_geo_country_label('United States', 'US')), $places[4]['countries'], 'the pickers\' order');
@@ -168,7 +168,7 @@ function test_tax_zone_list_place_cells()
 function test_tax_zone_list_reads_places_once()
 {
 	$source = file_get_contents(PG_FUNCTIONS_DIR . '/view_tax_zones.php');
-	$read = strpos($source, 'pg_tax_zone_list_read_places()');
+	$read = strpos($source, "pg_zone_list_read_places('tax')");
 	$loop = strpos($source, 'foreach ((array) db_items(pg_tax_zone_list_sql()');
 
 	pg_assert_true(($read !== false) && ($loop !== false) && ($read < $loop), 'read before the rows');

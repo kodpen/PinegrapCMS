@@ -71,7 +71,7 @@ $decimal = pg_number_separators()['decimal'];
 $list_rows = array();
 
 // The countries and states of every zone, read once for the whole list.
-$places = pg_tax_zone_list_read_places();
+$places = pg_zone_list_read_places('tax');
 
 foreach ((array) db_items(pg_tax_zone_list_sql() . " ORDER BY " . $order_by) as $tax_zone) {
     $tax_zone += $places[(int) $tax_zone['id']] ?? array('countries' => array(), 'states' => array());

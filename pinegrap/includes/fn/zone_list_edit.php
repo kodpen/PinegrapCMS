@@ -6,8 +6,8 @@
  * list value the zone screen (edit_zone.php) changes is a field - the name
  * and the four rates - checked by that screen's own rules
  * (includes/forms/zone_form.php) and written by its save
- * (pg_store_zone_save()). The countries and states are several choices and
- * not on the list; Last Modified stays text.
+ * (pg_store_zone_save()). Countries, States (several choices, changed on
+ * the screen) and Last Modified stay text.
  *
  * Loaded where it is needed (require_once), not by functions.php; it needs
  * includes/forms/zone_form.php and includes/fn/list_table.php.
@@ -40,7 +40,8 @@ function pg_zone_quick_edit_columns()
 }
 
 /**
- * The list's columns; each one the screen changes is editable.
+ * The list's columns; the name and the rates are editable, Countries,
+ * States and Last Modified are text.
  *
  * @param bool $edit whether the list has quick edit
  * @return array key => spec, as pg_list_table_printed() takes them
@@ -53,6 +54,8 @@ function pg_zone_list_columns($edit)
         'primary_weight_rate' => array('heading' => lang('Primary Weight Rate'), 'kind' => 'money', 'editable' => 'money'),
         'secondary_weight_rate' => array('heading' => lang('Secondary Weight Rate'), 'kind' => 'money', 'editable' => 'money'),
         'item_rate' => array('heading' => lang('Item Rate'), 'kind' => 'money', 'editable' => 'money'),
+        'countries' => array('heading' => lang('Countries')),
+        'states' => array('heading' => lang('States')),
         'last_modified' => array('heading' => lang('Last Modified'), 'kind' => 'date'),
     );
 
@@ -109,7 +112,9 @@ function pg_zone_quick_value($field, array $zone)
  * A zone's cells, drawn the one way the list and the answer to an edit both
  * use.
  *
- * @param array $zone       pg_zone_list_sql() row
+ * @param array $zone       pg_zone_list_sql() row, with 'countries' and
+ *                          'states' (pg_zone_list_places()) when the list
+ *                          shows them
  * @param array $quick_edit pg_zone_quick_edit_columns(), empty without quick edit
  * @return array column => pg_list_cell()
  */
@@ -122,7 +127,7 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
     };
 
     // A zone with no country matches no address, whatever states it lists;
-    // the badge has a line of its own under the name, as on the shipping
+    // the pill has a line of its own under the name, as on the shipping
     // methods list.
     $output_no_member = (isset($zone['country_count']) && ((int) $zone['country_count'] === 0))
         ? pg_zone_no_country_pill(pg_zone_form_no_member_text())
@@ -136,6 +141,8 @@ function pg_zone_list_cells(array $zone, array $quick_edit)
         $cells[$rate] = pg_list_cell(prepare_amount($zone[$rate] / 100), 'align-middle', $attributes($rate, array('data-pg-sort-value' => (int) $zone[$rate])));
     }
 
+    $cells['countries'] = pg_zone_list_place_cell((array) ($zone['countries'] ?? array()));
+    $cells['states'] = pg_zone_list_place_cell((array) ($zone['states'] ?? array()));
     $cells['last_modified'] = pg_list_table_when_cell($zone['timestamp'], (string) $zone['user']);
 
     return $cells;
@@ -205,7 +212,9 @@ function pg_zone_quick_error(array $values, $field)
 
 /**
  * The quick edit answer from a zone read again: the edited cell and every
- * other cell of the row, each with the value its field opens with.
+ * other cell of the row, each with the value its field opens with. The
+ * countries and states are left as drawn: a quick edit never changes them
+ * and the row read again does not carry them.
  *
  * @param array  $cells pg_zone_list_cells()
  * @param string $field
@@ -232,7 +241,7 @@ function pg_zone_quick_saved(array $cells, $field)
     $answer['cells'] = array();
 
     foreach ($cells as $key => $cell) {
-        if ($key !== $field) {
+        if (($key !== $field) && ($key !== 'countries') && ($key !== 'states')) {
             $answer['cells'][$key] = $view($cell);
         }
     }
