@@ -969,5 +969,5 @@
 - workspace-screen-bar-notes-data.md: The one-line bar and empty screen of My Notes (startNotes(), "⋯" with the list's order, Pin to the menu, Import, Export all) and Data (ws_wtable_list_bar(), ws_empty_screen_html())
 - workspace-screen-bar.md: A Workspace screen's one-line bar (My Tasks first): "Filter", its box and tags line, views as a select when narrow, the empty screen; barFilter(), emptyScreen() in workspace.js [decision: decisions-made-workspace-48.md]
 - write-a-post-blog-form.md: The blog form (config_text blog_form_page_id from a template's blog_new, else the form BLOG), the "Write a post" shortcut, the Add Submitted Form heading [decision: decisions-made-product-123.md]
-- zone-no-country-and-fee-help.md: Shipping zones: a zone with no country and no state is marked No country on the form, after a save and on the list; the fee help lines, twin country labels, the product's weight points help
+- zone-no-country-and-fee-help.md: Shipping zones: a zone with no country, even with states, is marked No country on the form, after a save and on the list; the fee help lines, twin country labels, the product's weight points help
 - zone-shared-form.md: add_zone.php and edit_zone.php draw the shipping zone form and read its rates through includes/forms/zone_form.php; what each screen keeps
