@@ -142,3 +142,16 @@ function test_currency_form_rate_sentence()
 	pg_assert_same('', pg_currency_form_rate_sentence('TRY', '', 'USD'), 'no line without a rate');
 	pg_assert_same('', pg_currency_form_rate_sentence('TRY', '0,03', ' '), 'no line without a code');
 }
+
+// The Summary shows the symbol as the site prints it (€), not the stored
+// HTML (&euro;) the Symbol box holds; the script decodes a typed one alike.
+function test_currency_form_summary_symbol_is_decoded()
+{
+	$source = (string) file_get_contents(PG_FUNCTIONS_DIR . '/includes/forms/currency_form.php');
+
+	pg_assert_same('€', pg_currency_form_symbol_text('&euro;'));
+	pg_assert_same('₺', pg_currency_form_symbol_text('&#8378;'));
+	pg_assert_same('oz.gold', pg_currency_form_symbol_text('oz.gold'));
+	pg_assert_contains('h(pg_currency_form_symbol_text((string) $liveform->get_field_value(\'symbol\')))', $source, 'the server draws the decoded symbol');
+	pg_assert_contains('DOMParser', $source, 'the script decodes the typed symbol');
+}
