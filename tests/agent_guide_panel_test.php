@@ -117,6 +117,22 @@ function test_agent_guide_panel_editor_section_follows_the_design_gate()
 	}
 }
 
+// An agent that clicked the canvas could not change a sentence: the
+// designer section names the editor's Find and Replace window and the
+// panel's Find & Replace screen, and warns off clicking by coordinates.
+function test_agent_guide_panel_designer_section_names_find_and_replace()
+{
+	$designer = agent_guide_panel_test_text(agent_guide_panel_test_gate(1));
+
+	foreach (array('Ctrl+F', 'Find and Replace', 'This page', 'All pages', 'Replace All', 'find_and_replace.php', 'Escape', 'coordinates') as $needle) {
+		pg_assert_contains($needle, $designer, 'the designer section says ' . $needle);
+	}
+
+	$manager = agent_guide_panel_test_text(agent_guide_panel_test_gate(2));
+
+	pg_assert_false(strpos($manager, 'Ctrl+F') !== false, 'no editor words for a manager');
+}
+
 function test_agent_guide_panel_user_row_reads_the_rights()
 {
 	$user = pg_agent_guide_panel_user(array(
@@ -156,7 +172,7 @@ function test_agent_guide_panel_size_and_rules()
 		pg_assert_contains('(#' . $section . ')', $text, 'section ' . $section);
 	}
 
-	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'Never drag') as $needle) {
+	foreach (array('Save button', 'Ctrl+K', 'Assistant box', 'design_proposals_create', 'never drag') as $needle) {
 		pg_assert_contains($needle, $text, 'says ' . $needle);
 	}
 

@@ -195,7 +195,9 @@ function pg_agent_guide_panel_build($screens, $gate, $folder) {
 			'heading' => 'Visual Page Editor',
 			'lines'   => array(
 				'Change a page with the editor\'s Assistant box, or with the tools: {tool:design.pages.get}, then {tool:design.proposals.create}.',
-				'Never drag or drop on the canvas.'
+				'Change words with Ctrl+F in the editor (Find and Replace: This page or All pages, then Replace All; Undo takes it back), or over the site on the Find & Replace screen (find_and_replace.php).',
+				'Type only once the window shows. Escape in a text being edited on the canvas takes the edit back.',
+				'Never click the canvas by coordinates, and never drag or drop on it.'
 			)
 		);
 
