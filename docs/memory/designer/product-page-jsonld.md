@@ -7,6 +7,9 @@ module: seo
 ## Which builders write a product page's Product block?
 - The classic 'catalog detail' case of `get_page_content.php` and `_pg_build_product_jsonld()` (Catalog Detail widget). Both put the shared parts in with `pg_product_jsonld_apply_parts()` (`includes/fn/seo.php`); tests `tests/product_jsonld_parts_test.php`.
 
+## What is the description?
+- `pg_product_jsonld_description()`: the meta description, else the full description as text, in both builders; none: no `description`. Before, the classic page skipped the full description and both wrote the words "No Description".
+
 ## What is the image?
 - `pg_product_jsonld_images()`: the product's picture, then its gallery (`products_images_xref`, file name order, as the product feeds read it), each address once, only files every visitor opens (`pg_files_public_sql()`). One address stays a string, several a list; none: no `image`.
 
