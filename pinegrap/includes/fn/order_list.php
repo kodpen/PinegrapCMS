@@ -505,18 +505,31 @@ function pg_order_list_summary_html(array $top, array $payments)
 
 /**
  * The Customer cell's text: the billing first and last name, else the
- * billing company. Plain text, not escaped.
+ * billing company, else the order's contact. A cart has no billing name
+ * before the checkout's billing step, but a signed-in shopper's cart, and
+ * every cart the abandoned-order mail goes to, holds a contact. Plain text,
+ * not escaped.
  *
- * @param mixed $first_name   orders.billing_first_name
- * @param mixed $last_name    orders.billing_last_name
- * @param mixed $company      orders.billing_company
+ * @param mixed $first_name         orders.billing_first_name
+ * @param mixed $last_name          orders.billing_last_name
+ * @param mixed $company            orders.billing_company
+ * @param mixed $contact_first_name contacts.first_name of orders.contact_id
+ * @param mixed $contact_last_name  contacts.last_name of orders.contact_id
  * @return string
  */
-function pg_order_list_customer_text($first_name, $last_name, $company)
+function pg_order_list_customer_text($first_name, $last_name, $company, $contact_first_name = '', $contact_last_name = '')
 {
     $name = trim(trim((string) $first_name) . ' ' . trim((string) $last_name));
 
-    return ($name !== '') ? $name : trim((string) $company);
+    if ($name !== '') {
+        return $name;
+    }
+
+    if (trim((string) $company) !== '') {
+        return trim((string) $company);
+    }
+
+    return trim(trim((string) $contact_first_name) . ' ' . trim((string) $contact_last_name));
 }
 
 /**
